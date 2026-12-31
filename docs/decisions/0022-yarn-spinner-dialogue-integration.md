@@ -25,3 +25,7 @@ The document poses five open questions ("Risques et décisions à valider") abou
 ## Note (2026-12-25, audit S23-D2)
 
 The first decision above is not implemented: `DialogueService` references neither `World` nor `GameManager`. Until it is attached, the game owns the service: it creates it and closes it when the world changes. Attaching it to the world is left for later (author's answer, 2026-12-25).
+
+## Note (2026-12-29, ADR-0569)
+
+`DialogueService` stays independent of the world: only boxes are attached to it. `World.DialogueBoxes` opens named boxes, each with its own service, and closes them when the world is cleared or their view goes away ([ADR-0569](0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md)). A service the game creates itself is still closed by the game.

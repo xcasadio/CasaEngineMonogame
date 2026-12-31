@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.UI.Backend.MonoGame;
 using MGUI.Backend.MonoGame;
@@ -36,6 +37,25 @@ public sealed class UIRoot : IUIViewRuntime
 
     // Null when the project names no UI input mapping: MGUI then reads the keyboard and the gamepad itself.
     private readonly UINavigationInput _navigationInput;
+
+    // The time given to the screens under a driver, kept so that a frame allocates nothing.
+    private readonly GameTime _driverTime = new();
+    private IUIRootDriver _driver;
+
+    /// <summary>What gives the design resolution and the time of the screens in place of the game, or null, the default: a preview of
+    /// the editor sets it (ADR-0569). The design resolution applies at once, for a screen pushed before the next update.</summary>
+    internal IUIRootDriver Driver
+    {
+        get => _driver;
+        set
+        {
+            _driver = value;
+            if (value != null)
+            {
+                ScreenStack.DesignResolution = value.DesignResolution;
+            }
+        }
+    }
 
     /// <summary>The backend runtime that powers this MGUI desktop.</summary>
     public IUIDesktopRuntime Runtime { get; }
@@ -75,6 +95,9 @@ public sealed class UIRoot : IUIViewRuntime
     public UIViewInputState InputState => new(IsPointerOverUI, IsPointerCaptured, IsKeyboardCaptured, HasModalInput);
 
     public bool HasModalInput => ScreenStack.HasModalInput;
+
+    /// <inheritdoc/>
+    public bool BlocksPlayer => ScreenStack.BlocksPlayer;
 
     public void UpdateMetrics(UIViewMetrics metrics)
     {
@@ -129,14 +152,14 @@ public sealed class UIRoot : IUIViewRuntime
 
     /// <summary>
     /// What <see cref="UINavigationInput.CancelNotHandled"/> does here, once the focused element did not consume a press of
-    /// <c>Cancel</c>: when the last screen pushed is a <see cref="DataDrivenScreen"/>, it is told (<see cref="DataDrivenScreen.ReportCancel"/>,
+    /// <c>Cancel</c>: when the screen that takes the keys (<see cref="ScreenStack.InputScreen"/>) is a <see cref="DataDrivenScreen"/>, it is told (<see cref="DataDrivenScreen.ReportCancel"/>,
     /// its <c>cancel_command</c>) and nothing else is; otherwise the screen at the top of the highest layer acts on it when it is an
     /// <see cref="IUIScreenCancelHandler"/> (ADR-0420). One screen at most per press. Allocation-free. Apart from the instance so
     /// that a test runs this very code.
     /// </summary>
     internal static void ReportCancelToTopScreen(ScreenStack screenStack)
     {
-        if (screenStack.Top is DataDrivenScreen screen)
+        if (screenStack.InputScreen is DataDrivenScreen screen)
         {
             screen.ReportCancel();
             return;
@@ -148,23 +171,53 @@ public sealed class UIRoot : IUIViewRuntime
         }
     }
 
-    private bool HandleSubmitOrCancel(InputAction action) => HandleSubmitOrCancel(ScreenStack, action);
+    private bool HandleSubmitOrCancel(InputAction action)
+        => HandleSubmitOrCancel(ScreenStack, action, _navigationInput, _game.InputComponent);
 
     /// <summary>
     /// What <see cref="UINavigationInput.SubmitOrCancelActionPressed"/> does here: the screen at the top skips its videos
-    /// (<see cref="SkipVideosOfTopScreen(ScreenStack)"/>), then, for <see cref="InputAction.Submit"/>, the screen at the top of
-    /// the highest layer acts on it when it is an <see cref="IUIScreenSubmitHandler"/> (ADR-0446). Apart from the instance so
-    /// that a test runs this very code.
+    /// (<see cref="SkipVideosOfTopScreen(ScreenStack)"/>), then, for <see cref="InputAction.Submit"/>, the screen that gets it
+    /// (<see cref="ScreenStack.SubmitScreen"/>) acts on it when it is an <see cref="IUIScreenSubmitHandler"/> (ADR-0446). Apart from
+    /// the instance so that a test runs this very code. With a <paramref name="navigation"/> and the <paramref name="devices"/> of
+    /// the game, a press the screen or its elements used up (<see cref="IUIScreenSubmitHandler.HidesSubmitFromGame"/>) is hidden
+    /// from the game.
     /// </summary>
     /// <returns>True when the press is consumed.</returns>
-    internal static bool HandleSubmitOrCancel(ScreenStack screenStack, InputAction action)
-        => SkipVideosOfTopScreen(screenStack)
-           || action == InputAction.Submit && TopOfHighestLayer(screenStack) is IUIScreenSubmitHandler handler && handler.HandleSubmit();
+    internal static bool HandleSubmitOrCancel(
+        ScreenStack screenStack, InputAction action, UINavigationInput navigation = null, InputComponent devices = null)
+    {
+        // Submit may come through while the top screen waits, for a screen below: its videos then go on.
+        if (!screenStack.IsNavigationSuspended && SkipVideosOfTopScreen(screenStack))
+        {
+            return true;
+        }
+
+        if (action != InputAction.Submit || screenStack.SubmitScreen is not IUIScreenSubmitHandler handler)
+        {
+            return false;
+        }
+
+        bool isConsumed = handler.HandleSubmit();
+        if (handler.HidesSubmitFromGame && devices != null && navigation?.PressedInput is { } input)
+        {
+            if (isConsumed)
+            {
+                devices.HideUntilReleased(input, navigation.GamePad);
+            }
+            else
+            {
+                navigation.HideFromWhenHandled = devices;
+            }
+        }
+
+        return isConsumed;
+    }
 
     /// <summary>
     /// The screen of the highest <see cref="UILayer"/>, the last pushed among those of that layer; null for an empty stack. A
     /// modal dialogue box stays the one that gets <c>Submit</c> when a screen of a lower layer, such as a HUD, is pushed after
-    /// it. Allocation-free.
+    /// it. A screen frozen by a modal one above it, or that waits for no key, does not count (ADR-0569): a modal menu gets
+    /// <c>Submit</c> over a dialogue box of a higher layer. Allocation-free.
     /// </summary>
     internal static IUIScreen TopOfHighestLayer(ScreenStack screenStack)
     {
@@ -172,9 +225,14 @@ public sealed class UIRoot : IUIViewRuntime
         IUIScreen top = null;
         for (int i = screens.Count - 1; i >= 0; i--)
         {
-            if (top == null || screens[i].Layer > top.Layer)
+            if (ScreenStack.AcceptsInput(screens[i]) && (top == null || screens[i].Layer > top.Layer))
             {
                 top = screens[i];
+            }
+
+            if (screens[i].BlocksViewsBelow)
+            {
+                break;
             }
         }
 
@@ -188,7 +246,7 @@ public sealed class UIRoot : IUIViewRuntime
     /// </summary>
     /// <returns>True when a video was skipped, so that the press is consumed.</returns>
     internal static bool SkipVideosOfTopScreen(ScreenStack screenStack)
-        => screenStack.Top is DataDrivenScreen screen && screen.SkipVideos();
+        => screenStack.InputScreen is DataDrivenScreen screen && screen.SkipVideos();
 
     private FontStashSharpTextEngine CreateFontStashSharpTextEngine(CasaEngineGame game)
     {
@@ -226,7 +284,18 @@ public sealed class UIRoot : IUIViewRuntime
             return;
         }
 
-        ScreenStack.DesignResolution = GameManager.DesignResolutionOf(_game.ActiveVirtualResolution);
+        if (_driver is { } driver)
+        {
+            ScreenStack.DesignResolution = driver.DesignResolution;
+            _driverTime.TotalGameTime = gameTime.TotalGameTime;
+            _driverTime.ElapsedGameTime = driver.TakeElapsedTime();
+            gameTime = _driverTime;
+        }
+        else
+        {
+            ScreenStack.DesignResolution = GameManager.DesignResolutionOf(_game.ActiveVirtualResolution);
+        }
+
         RunFrame(Desktop, _navigationInput, ScreenStack, gameTime);
     }
 
@@ -249,6 +318,7 @@ public sealed class UIRoot : IUIViewRuntime
         if (navigationInput != null)
         {
             navigationInput.IsSuspended = screenStack.IsNavigationSuspended;
+            navigationInput.IsSubmitSuspended = screenStack.IsSubmitSuspended;
             navigationInput.NavigationDirections = screenStack.NavigationDirections;
             navigationInput.Update(gameTime.TotalGameTime);
         }
@@ -370,7 +440,7 @@ public sealed class UIRoot : IUIViewRuntime
         }
 
         _disposed = true;
-        ScreenStack.Clear();
+        ScreenStack.CloseView();
         _fonts?.Detach(_textEngine);
 
         // The default CasaUIAssetProvider (ADR-0038, ADR-0016) holds sprite asset handles it resolved for

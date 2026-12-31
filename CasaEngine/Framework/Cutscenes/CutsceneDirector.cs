@@ -84,10 +84,14 @@ public sealed class CutsceneDirector
     // The named sounds of the play in progress, which end with it (ADR-0419).
     private readonly CutsceneHeldSounds _heldSounds;
 
+    // The dialogue boxes of the play in progress, which end with it (ADR-0569).
+    private readonly CutsceneDialogueBoxes _dialogueBoxes;
+
     public CutsceneDirector(World world)
     {
         _world = world ?? throw new ArgumentNullException(nameof(world));
         _heldSounds = new CutsceneHeldSounds(world);
+        _dialogueBoxes = new CutsceneDialogueBoxes(world);
     }
 
     /// <summary>
@@ -1021,13 +1025,16 @@ public sealed class CutsceneDirector
         _playParameters.Clear();
         _rolePoses.Clear();
         ClearSignals();
+
+        // Last, with the asset read before: a handler of a box that closes may start the next play.
+        CutsceneAsset asset = _currentAsset;
+        _dialogueBoxes.CloseAll();
         EventHandler<CutsceneEndedEventArgs> handler = Ended;
         if (handler == null)
         {
             return;
         }
 
-        CutsceneAsset asset = _currentAsset;
         try
         {
             handler(this, new CutsceneEndedEventArgs(state, asset));
@@ -1754,6 +1761,9 @@ public sealed class CutsceneDirector
             _heldSounds.Stop(name, fadeOutSeconds);
         }
     }
+
+    /// <summary>The dialogue boxes of the play in progress (ADR-0569).</summary>
+    internal CutsceneDialogueBoxes DialogueBoxes => _dialogueBoxes;
 
     /// <summary>The number of voices the play in progress holds, the ones that fade out included.</summary>
     internal int HeldSoundCount => _heldSounds.Count;

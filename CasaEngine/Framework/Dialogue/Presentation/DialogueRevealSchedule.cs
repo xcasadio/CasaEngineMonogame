@@ -15,7 +15,8 @@ namespace CasaEngine.Framework.Dialogue.Presentation;
 /// <para/>
 /// Markup: <c>[speed=c]…[/speed]</c> types the characters it covers at c characters per second (c above 0), the innermost
 /// attribute winning when two overlap; <c>[pause=s/]</c> holds the reveal s seconds (0 or more) before the character at its
-/// position, or at the end of the line after the last character. Any other attribute is ignored, <c>[space=n/]</c> included: the box
+/// position, or at the end of the line after the last character. A live value, <c>[value=name/]</c>, counts as one character
+/// at its position, whatever it shows (<see cref="DialogueValueTag"/>). Any other attribute is ignored, <c>[space=n/]</c> included: the box
 /// hands it to its text block as a tag that counts no character (<see cref="DialogueTextBlockMarkup"/>). A value that is not a number, a speed of 0 or less, a negative pause, or a space
 /// that is not a whole number of pixels from 1 to 9999 makes
 /// the line invalid whatever the speed of the box: <see cref="Validate"/> and <see cref="Reset"/> throw a
@@ -65,7 +66,7 @@ public sealed class DialogueRevealSchedule
         }
 
         _segments.Clear();
-        CharacterCount = CountCharacters(text);
+        CharacterCount = CountCharacters(text) + CountValues(attributes);
         DurationSeconds = 0d;
 
         if (!(charactersPerSecond > 0f) || CharacterCount == 0)
@@ -78,38 +79,68 @@ public sealed class DialogueRevealSchedule
         int segment = -1;
         double segmentSeconds = 0d;
 
-        for (int index = 0; index < text.Length; index++)
+        // The pauses and the values of a position come before its character, in the order of the line. A pause after the last
+        // character holds the end of the reveal.
+        for (int index = 0; index <= text.Length; index++)
         {
-            double pause = PauseAt(attributes, index);
-            if (pause > 0d)
+            for (int i = 0; i < attributes.Count; i++)
             {
-                time += pause;
-                segment = -1;
+                DialogueMarkupAttribute attribute = attributes[i];
+                if (attribute.Position != index)
+                {
+                    continue;
+                }
+
+                if (attribute.Name == DialogueValueTag.ValueAttributeName)
+                {
+                    Type(1);
+                }
+                else if (attribute.Name == PauseAttributeName && TryReadNumber(attribute, PauseAttributeName, out double pause) && pause > 0d)
+                {
+                    time += pause;
+                    segment = -1;
+                }
             }
 
-            int characters = CharactersAt(text, index);
-            if (characters == 0)
+            int characters = index < text.Length ? CharactersAt(text, index) : 0;
+            if (characters > 0)
             {
-                continue;
+                Type(characters);
             }
 
-            double secondsPerCharacter = 1d / SpeedAt(attributes, index, charactersPerSecond);
-            if (segment < 0 || secondsPerCharacter != segmentSeconds)
+            void Type(int typed)
             {
-                _segments.Add(new Segment(time, count, secondsPerCharacter));
-                segment = _segments.Count - 1;
-                segmentSeconds = secondsPerCharacter;
-            }
+                double secondsPerCharacter = 1d / SpeedAt(attributes, index, charactersPerSecond);
+                if (segment < 0 || secondsPerCharacter != segmentSeconds)
+                {
+                    _segments.Add(new Segment(time, count, secondsPerCharacter));
+                    segment = _segments.Count - 1;
+                    segmentSeconds = secondsPerCharacter;
+                }
 
-            Segment current = _segments[segment];
-            current.Count += characters;
-            _segments[segment] = current;
-            count += characters;
-            time += characters * secondsPerCharacter;
+                Segment current = _segments[segment];
+                current.Count += typed;
+                _segments[segment] = current;
+                count += typed;
+                time += typed * secondsPerCharacter;
+            }
         }
 
-        // A pause after the last character holds the end of the reveal.
-        DurationSeconds = time + PauseAt(attributes, text.Length);
+        DurationSeconds = time;
+    }
+
+    private static int CountValues(IReadOnlyList<DialogueMarkupAttribute> attributes)
+    {
+        int count = 0;
+        for (int i = 0; i < attributes.Count; i++)
+        {
+            if (attributes[i].Name == DialogueValueTag.ValueAttributeName)
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     /// <summary>True when the reveal is over <paramref name="seconds"/> after it started: every character is visible and a pause at
@@ -215,8 +246,8 @@ public sealed class DialogueRevealSchedule
     }
 
     /// <summary>
-    /// False, with a message that names the attribute and its value, when a <c>speed</c>, a <c>pause</c> or a <c>space</c>
-    /// (<see cref="DialogueTextBlockMarkup"/>) attribute of the line has an invalid value. Allocates only for an invalid line.
+    /// False, with a message that names the attribute and its value, when a <c>speed</c>, a <c>pause</c>, a <c>space</c>
+    /// (<see cref="DialogueTextBlockMarkup"/>) or a <c>value</c> (<see cref="DialogueValueTag"/>) attribute of the line has an invalid value. Allocates only for an invalid line.
     /// </summary>
     public static bool TryValidate(string text, IReadOnlyList<DialogueMarkupAttribute> attributes, out string error)
     {
@@ -242,6 +273,14 @@ public sealed class DialogueRevealSchedule
                     return false;
                 }
             }
+            else if (attribute.Name == DialogueValueTag.ValueAttributeName)
+            {
+                if (!DialogueValueTag.TryRead(attribute, out _, out string property, out string expected))
+                {
+                    error = InvalidValue(text, attribute, property, expected);
+                    return false;
+                }
+            }
             else if (attribute.Name == DialogueTextBlockMarkup.SpaceAttributeName && !DialogueTextBlockMarkup.IsValidSpace(attribute))
             {
                 error = DialogueTextBlockMarkup.InvalidSpace(text, attribute);
@@ -258,8 +297,14 @@ public sealed class DialogueRevealSchedule
         string value = attribute.Properties.TryGetValue(property, out object raw)
             ? Convert.ToString(raw, CultureInfo.InvariantCulture)
             : "(none)";
-        return $"Dialogue line \"{text}\": the attribute '{attribute.Name}' at {attribute.Position} has the value '{value}'; it must be {expected}.";
+        return $"Dialogue line \"{text}\": {Subject(attribute, property)} has the value '{value}'; it must be {expected}.";
     }
+
+    // The property of the same name as its attribute is written once: [speed=5].
+    private static string Subject(DialogueMarkupAttribute attribute, string property)
+        => property == attribute.Name
+            ? $"the attribute '{attribute.Name}' at {attribute.Position}"
+            : $"the property '{property}' of the attribute '{attribute.Name}' at {attribute.Position}";
 
     private static bool TryReadNumber(DialogueMarkupAttribute attribute, string property, out double value)
     {
@@ -299,22 +344,6 @@ public sealed class DialogueRevealSchedule
         }
 
         return speed;
-    }
-
-    private static double PauseAt(IReadOnlyList<DialogueMarkupAttribute> attributes, int index)
-    {
-        double pause = 0d;
-        for (int i = 0; i < attributes.Count; i++)
-        {
-            DialogueMarkupAttribute attribute = attributes[i];
-            if (attribute.Name == PauseAttributeName && attribute.Position == index
-                && TryReadNumber(attribute, PauseAttributeName, out double value))
-            {
-                pause += value;
-            }
-        }
-
-        return pause;
     }
 
     private struct Segment

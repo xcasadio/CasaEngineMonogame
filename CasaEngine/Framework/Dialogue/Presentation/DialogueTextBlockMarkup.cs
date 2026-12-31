@@ -35,8 +35,16 @@ public static class DialogueTextBlockMarkup
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(attributes);
+        return WithTags(text, attributes, values: null);
+    }
 
-        int spaces = 0;
+    /// <summary><see cref="WithSpaceTags"/>, which also gives where each live value of the line goes in the result
+    /// (<see cref="DialogueValueTag"/>): its attribute and an index, in order. A tag put there is not escaped by the backslashes
+    /// before it: they are doubled, which draws the same.</summary>
+    /// <param name="values">Receives the values, or null to leave them out.</param>
+    internal static string WithTags(string text, IReadOnlyList<DialogueMarkupAttribute> attributes, List<(int Index, DialogueMarkupAttribute Attribute)> values)
+    {
+        int tags = 0;
         for (int i = 0; i < attributes.Count; i++)
         {
             if (attributes[i].Name == SpaceAttributeName)
@@ -46,16 +54,20 @@ public static class DialogueTextBlockMarkup
                     throw new FormatException(InvalidSpace(text, attributes[i]));
                 }
 
-                spaces++;
+                tags++;
+            }
+            else if (IsValue(attributes[i], values))
+            {
+                tags++;
             }
         }
 
-        if (spaces == 0)
+        if (tags == 0)
         {
             return text;
         }
 
-        var builder = new StringBuilder(text.Length + spaces * 12);
+        var builder = new StringBuilder(text.Length + tags * 12);
         for (int index = 0; index <= text.Length; index++)
         {
             int runEnd = index;
@@ -64,17 +76,22 @@ public static class DialogueTextBlockMarkup
                 runEnd++;
             }
 
-            // Tags of the positions inside the run go before it: a backslash just before a '[' would escape the tag.
+            // A backslash just before a '[' would escape the tag. Spaces inside the run go before it; with a value there, each tag
+            // stays in its place and the backslashes before it are doubled.
+            bool keepsPlaces = HasValueIn(attributes, text.Length, index + 1, runEnd, values);
+            int written = index;
             for (int position = index; position <= runEnd; position++)
             {
-                AppendSpaceTags(builder, attributes, text.Length, position);
-                if (position == runEnd)
+                if (keepsPlaces && position > written && HasTagAt(attributes, text.Length, position, values))
                 {
-                    break;
+                    builder.Append('\\', 2 * (position - written));
+                    written = position;
                 }
+
+                AppendTags(builder, attributes, text.Length, position, values);
             }
 
-            builder.Append(text, index, runEnd - index);
+            builder.Append(text, written, runEnd - written);
             if (runEnd < text.Length)
             {
                 builder.Append(text[runEnd]);
@@ -94,14 +111,53 @@ public static class DialogueTextBlockMarkup
         return $"Dialogue line \"{text}\": the attribute '{attribute.Name}' at {attribute.Position} has the value '{value}'; it must be a whole number of pixels from 1 to {MaxSpaceWidth}.";
     }
 
-    private static void AppendSpaceTags(StringBuilder builder, IReadOnlyList<DialogueMarkupAttribute> attributes, int length, int position)
+    private static bool IsValue(DialogueMarkupAttribute attribute, List<(int Index, DialogueMarkupAttribute Attribute)> values)
+        => values != null && attribute.Name == DialogueValueTag.ValueAttributeName;
+
+    private static bool HasValueIn(IReadOnlyList<DialogueMarkupAttribute> attributes, int length, int first, int last, List<(int Index, DialogueMarkupAttribute Attribute)> values)
+    {
+        for (int i = 0; i < attributes.Count; i++)
+        {
+            int position = Math.Min(attributes[i].Position, length);
+            if (position >= first && position <= last && IsValue(attributes[i], values))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasTagAt(IReadOnlyList<DialogueMarkupAttribute> attributes, int length, int position, List<(int Index, DialogueMarkupAttribute Attribute)> values)
+    {
+        for (int i = 0; i < attributes.Count; i++)
+        {
+            if (Math.Min(attributes[i].Position, length) == position && (attributes[i].Name == SpaceAttributeName || IsValue(attributes[i], values)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static void AppendTags(StringBuilder builder, IReadOnlyList<DialogueMarkupAttribute> attributes, int length, int position, List<(int Index, DialogueMarkupAttribute Attribute)> values)
     {
         for (int i = 0; i < attributes.Count; i++)
         {
             DialogueMarkupAttribute attribute = attributes[i];
-            if (attribute.Name == SpaceAttributeName && Math.Min(attribute.Position, length) == position)
+            if (Math.Min(attribute.Position, length) != position)
+            {
+                continue;
+            }
+
+            if (attribute.Name == SpaceAttributeName)
             {
                 builder.Append("[space=").Append((int)attribute.Properties[SpaceAttributeName]).Append(']');
+            }
+            else if (IsValue(attribute, values))
+            {
+                values.Add((builder.Length, attribute));
             }
         }
     }

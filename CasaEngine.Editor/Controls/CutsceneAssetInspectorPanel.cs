@@ -17,6 +17,7 @@ using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Dialogue.Assets;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering.ScreenEffects;
@@ -80,6 +81,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private Guid _manualPreviewWorldId;
     private PreviewStatusKey _lastPreviewStatusKey;
 
+    private readonly Func<string, DialogueAsset?> _findDialogue;
     private CutsceneClipboard _clipboard = new();
     private CutsceneEditSession? _session;
     private CutsceneReadOnlyDocument? _document;
@@ -96,6 +98,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     public CutsceneAssetInspectorPanel(MGWindow window)
     {
         _window = window;
+        _findDialogue = new CutsceneDialogueFiles().Find;
     }
 
     /// <summary>Creates a panel with a world preview and its transport controls (ADR-0135).</summary>
@@ -109,7 +112,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         _graphicsDevice = graphicsDevice;
         _editorRuntime = editorRuntime;
         _windowInputSource = windowInputSource;
-        _preview = new CutscenePreviewSession(editorRuntime);
+        _preview = new CutscenePreviewSession(editorRuntime) { InterfaceView = () => _previewViewport?.MainView?.UIView };
         _preview.PrerollStarting += ShowPreviewWorldForPreroll;
     }
 
@@ -128,6 +131,16 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     {
         _timelineClipDurationsForTests = lookup;
     }
+
+    /// <summary>The dialogue asset of a name or id, read from its file, or null (ADR-0569).</summary>
+    internal DialogueAsset? FindDialogue(string nameOrId) => _findDialogue(nameOrId);
+
+    /// <summary>
+    /// What gives the length of the ShowDialogue bars to every projection of this document (ADR-0569): the lines of the dialogue
+    /// assets, and the default speed of the preview world, 0 without one.
+    /// </summary>
+    internal CutsceneDialogueTiming TimelineDialogues
+        => new(_findDialogue, PreviewWorld?.DialogueBoxes.DefaultOptions.CharactersPerSecond ?? 0f);
 
     /// <summary>The world the preview plays in, or null; a test may give its own (<see cref="SetPreviewWorldForTests"/>).</summary>
     internal CasaEngine.Framework.Scene.World.World? PreviewWorld => _hasPreviewWorldForTests ? _previewWorldForTests : _preview?.World;
@@ -1056,7 +1069,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
     /// <summary>The times of the actions as the timeline shows them, for the edits that convert a time of the timeline.</summary>
     internal CutsceneTimelineLayout BuildTimelineLayout(CutsceneActionData? root)
-        => CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions, null, null, _preview?.RandomSeed ?? 0);
+        => CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions, null, null, _preview?.RandomSeed ?? 0, TimelineDialogues);
 
     private static CutsceneTimelineItem? FindPrimaryItem(CutsceneTimelineLayout layout, CutsceneActionData action)
     {
@@ -1324,7 +1337,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         _loadedCatalogId = OpenAssetFile.CatalogIdOf(_loadedRelativePath);
         _message = string.Empty;
-        _document = CutsceneReadOnlyDocumentBuilder.Build(session.Asset, _runtimeSnapshot);
+        _document = CutsceneReadOnlyDocumentBuilder.Build(session.Asset, _runtimeSnapshot, _findDialogue);
 
         if (TryGetHistoryContext(out var historyContext))
         {
@@ -1358,7 +1371,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         var previous = _document;
-        _document = CutsceneReadOnlyDocumentBuilder.Build(_session.Asset, runtimeSnapshot);
+        _document = CutsceneReadOnlyDocumentBuilder.Build(_session.Asset, runtimeSnapshot, _findDialogue);
         if (previous != null && HasSameIdleRuntimeDisplay(previous, _document))
         {
             return;
@@ -2592,7 +2605,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
                 break;
         }
 
-        _document = CutsceneReadOnlyDocumentBuilder.Build(_session.Asset, _runtimeSnapshot);
+        _document = CutsceneReadOnlyDocumentBuilder.Build(_session.Asset, _runtimeSnapshot, _findDialogue);
         RefreshHeader();
         NotifyDirtyStateIfChanged();
         RaiseDocumentChanged();

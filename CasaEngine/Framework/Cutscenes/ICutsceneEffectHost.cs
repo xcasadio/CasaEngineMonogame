@@ -29,4 +29,12 @@ public interface ICutsceneEffectHost
     /// </summary>
     /// <param name="action">The action about to run.</param>
     bool AllowGameRequest(CutsceneActionData action);
+
+    /// <summary>
+    /// How long a line that waits for the player stays once it is typed, in seconds of the play (ADR-0569). Null, the default, waits
+    /// for the player. With a value, the action ends by itself that long after the end of the typing, the box takes no key, and the
+    /// project needs no UI input mapping. Asked when a <c>ShowDialogue</c> with <c>accepts_input</c> starts.
+    /// </summary>
+    /// <param name="action">The action that shows the line.</param>
+    float? GetDialogueReadSeconds(ShowDialogueCutsceneActionData action) => null;
 }

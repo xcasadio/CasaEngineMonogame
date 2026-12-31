@@ -127,6 +127,8 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.TintGroup => LoadTintGroup(node),
             CutsceneActionTypes.CameraShake => LoadCameraShake(node),
             CutsceneActionTypes.AnimateTransform => LoadAnimateTransform(node),
+            CutsceneActionTypes.ShowDialogue => LoadShowDialogue(node),
+            CutsceneActionTypes.CloseDialogue => LoadCloseDialogue(node),
             _ => new UnknownCutsceneActionData(actionType)
         };
     }
@@ -323,6 +325,30 @@ public static class CutsceneAssetJsonSerializer
         var action = new WaitSignalCutsceneActionData();
         action.Name = ReadString(node, "name", action.FormatErrors);
         action.TimeoutSeconds = ReadNumber(node, "timeout_seconds", action.FormatErrors);
+        return action;
+    }
+
+    private static ShowDialogueCutsceneActionData LoadShowDialogue(JObject node)
+    {
+        var action = new ShowDialogueCutsceneActionData();
+        action.Box = ReadString(node, "box", action.FormatErrors);
+        action.Text = ReadString(node, "text", action.FormatErrors);
+        action.Dialogue = ReadString(node, "dialogue", action.FormatErrors);
+        action.Line = ReadString(node, "line", action.FormatErrors);
+        action.X = ReadInteger(node, "x", action.FormatErrors);
+        action.Y = ReadInteger(node, "y", action.FormatErrors);
+        action.Width = ReadInteger(node, "width", action.FormatErrors);
+        action.Height = ReadInteger(node, "height", action.FormatErrors);
+        action.AcceptsInput = ReadBoolean(node, "accepts_input", action.FormatErrors) ?? true;
+        action.BlocksPlayer = ReadBoolean(node, "blocks_player", action.FormatErrors) ?? true;
+        action.CharactersPerSecond = ReadNumber(node, "characters_per_second", action.FormatErrors);
+        return action;
+    }
+
+    private static CloseDialogueCutsceneActionData LoadCloseDialogue(JObject node)
+    {
+        var action = new CloseDialogueCutsceneActionData();
+        action.Box = ReadString(node, "box", action.FormatErrors);
         return action;
     }
 

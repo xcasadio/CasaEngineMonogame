@@ -161,6 +161,9 @@ public enum UIScreenNavigationDirections
 
     /// <summary>Left and right; up and down send nothing.</summary>
     Horizontal,
+
+    /// <summary>No direction moves the focus (ADR-0569). For a screen written in code: it has no name in a file.</summary>
+    None,
 }
 
 /// <summary>The names of <see cref="UIScreenNavigationDirections"/> in a <c>.uiscreen</c> file.</summary>
@@ -207,8 +210,12 @@ public static class UIScreenNavigationDirectionsNames
 
     /// <summary>True when <paramref name="directions"/> lets the direction <paramref name="isVertical"/> describes move the focus.</summary>
     public static bool Accepts(UIScreenNavigationDirections directions, bool isVertical)
-        => directions == UIScreenNavigationDirections.All
-           || (directions == UIScreenNavigationDirections.Vertical) == isVertical;
+        => directions switch
+        {
+            UIScreenNavigationDirections.All => true,
+            UIScreenNavigationDirections.None => false,
+            _ => (directions == UIScreenNavigationDirections.Vertical) == isVertical,
+        };
 }
 
 /// <summary>One step of a <see cref="UIScreenCommandData"/>.</summary>

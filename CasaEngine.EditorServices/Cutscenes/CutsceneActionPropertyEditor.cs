@@ -93,6 +93,8 @@ public static class CutsceneActionPropertyEditor
             ExitOnInputCutsceneActionData exitOnInput => exitOnInput.FormatErrors,
             EventCutsceneActionData eventAction => eventAction.FormatErrors,
             WaitSignalCutsceneActionData waitSignal => waitSignal.FormatErrors,
+            ShowDialogueCutsceneActionData showDialogue => showDialogue.FormatErrors,
+            CloseDialogueCutsceneActionData closeDialogue => closeDialogue.FormatErrors,
             PlayClipCutsceneActionData playClip => playClip.FormatErrors,
             FaceEntityCutsceneActionData faceEntity => faceEntity.FormatErrors,
             MoveRelativeCutsceneActionData moveRelative => moveRelative.FormatErrors,
@@ -336,6 +338,24 @@ public static class CutsceneActionPropertyEditor
                 NullableNumber<CameraShakeCutsceneActionData>("half_life_seconds", a => a.HalfLifeSeconds, (a, v) => a.HalfLifeSeconds = v).Within(0, isMinimumExclusive: true),
                 Number<CameraShakeCutsceneActionData>("fade_out_seconds", a => a.FadeOutSeconds, (a, v) => a.FadeOutSeconds = v).Within(0).OmittedAtDefault(),
                 Flag<CameraShakeCutsceneActionData>("wait", a => a.Wait, (a, v) => a.Wait = v).OmittedAtDefault(),
+            ],
+            [CutsceneActionTypes.ShowDialogue] =
+            [
+                Text<ShowDialogueCutsceneActionData>("box", a => a.Box, (a, v) => a.Box = v),
+                Text<ShowDialogueCutsceneActionData>("text", a => a.Text, (a, v) => a.Text = v),
+                Text<ShowDialogueCutsceneActionData>("dialogue", a => a.Dialogue, (a, v) => a.Dialogue = v).Means(CutsceneActionPropertySemantic.Dialogue),
+                Text<ShowDialogueCutsceneActionData>("line", a => a.Line, (a, v) => a.Line = v).Means(CutsceneActionPropertySemantic.DialogueLine),
+                NullableInteger<ShowDialogueCutsceneActionData>("x", a => a.X, (a, v) => a.X = v),
+                NullableInteger<ShowDialogueCutsceneActionData>("y", a => a.Y, (a, v) => a.Y = v),
+                NullableInteger<ShowDialogueCutsceneActionData>("width", a => a.Width, (a, v) => a.Width = v).Within(1),
+                NullableInteger<ShowDialogueCutsceneActionData>("height", a => a.Height, (a, v) => a.Height = v).Within(1),
+                Flag<ShowDialogueCutsceneActionData>("accepts_input", a => a.AcceptsInput, (a, v) => a.AcceptsInput = v).OmittedAtDefault(),
+                Flag<ShowDialogueCutsceneActionData>("blocks_player", a => a.BlocksPlayer, (a, v) => a.BlocksPlayer = v).OmittedAtDefault(),
+                NullableNumber<ShowDialogueCutsceneActionData>("characters_per_second", a => a.CharactersPerSecond, (a, v) => a.CharactersPerSecond = v).Within(0),
+            ],
+            [CutsceneActionTypes.CloseDialogue] =
+            [
+                Text<CloseDialogueCutsceneActionData>("box", a => a.Box, (a, v) => a.Box = v),
             ],
             [CutsceneActionTypes.PlayEffect] =
             [

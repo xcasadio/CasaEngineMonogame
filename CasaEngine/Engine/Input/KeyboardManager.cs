@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Input;
 using Microsoft.Xna.Framework.Input;
 
 namespace CasaEngine.Engine.Input;
@@ -148,6 +149,13 @@ public class KeyboardManager
             Keys.Add => "+",
             _ => ""
         };
+    }
+
+    /// <summary>Takes the hidden keys out of what was read already, as if they had never been pressed.</summary>
+    internal void Hide(HiddenPresses hidden)
+    {
+        _previousState = hidden.Without(_previousState);
+        _currentState = hidden.Without(_currentState);
     }
 
     internal void Update(KeyboardState keyboardState)

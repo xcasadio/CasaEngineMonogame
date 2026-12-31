@@ -35,6 +35,9 @@ public sealed class CutscenePreviewCompanionHost : ICutsceneEffectHost
     public ScreenEffectService ScreenEffects => _previewHost.ScreenEffects;
 
     /// <inheritdoc />
+    public float? GetDialogueReadSeconds(ShowDialogueCutsceneActionData action) => _previewHost.GetDialogueReadSeconds(action);
+
+    /// <inheritdoc />
     public bool AllowGameRequest(CutsceneActionData action)
     {
         ArgumentNullException.ThrowIfNull(action);

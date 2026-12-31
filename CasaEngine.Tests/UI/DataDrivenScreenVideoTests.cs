@@ -1,4 +1,6 @@
 using CasaEngine.Engine.Input;
+using CasaEngine.Framework.Dialogue.Runtime;
+using CasaEngine.Framework.Dialogue.UI;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.UI.MGUI;
@@ -31,6 +33,7 @@ public sealed class DataDrivenScreenVideoTests : IDisposable
     private readonly UIScreenActionContext _context;
     private readonly ScreenStack _stack = new(null);
     private int _frame;
+    private bool _isFading;
 
     public DataDrivenScreenVideoTests()
     {
@@ -50,12 +53,49 @@ public sealed class DataDrivenScreenVideoTests : IDisposable
             PlaySound = _ => { },
             Quit = () => _calls.Add("quit"),
             StartFade = _ => { },
-            IsFadeRunning = () => false,
+            IsFadeRunning = () => _isFading,
             HasUIInputMapping = true,
         };
     }
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    [Fact]
+    public void AScreenThatWaitsWithoutTheFocus_KeepsItsVideo_WhenAPressGoesToTheBoxUnderIt()
+    {
+        var service = new DialogueService();
+        var box = new DialogueScreen(service) { Modal = false, ShowCloseButton = false, CharactersPerSecond = 10f };
+        _desktop.Windows.Add(box.BuildWindow(_desktop));
+        _stack.PushBuilt(box);
+        box.Show();
+        service.ShowLine(new DialogueLine("A line that is typed slowly."));
+
+        File.WriteAllText(Path.Combine(_root, "video.xaml"), SkippableVideo());
+        var asset = new UIScreenAsset { SourceXamlFile = "video.xaml", CancelCommand = "Back" };
+        asset.UICommands.Add(Command("Play", "quit"));
+        asset.UICommands.Add(Command(
+            "Back",
+            JObject.Parse("""{ "type": "fade_screen", "layer": "AboveUI", "blend_mode": "Subtractive", "from": [ 0, 0, 0 ], "to": [ 255, 255, 255 ], "duration_seconds": 0.5 }"""),
+            JObject.Parse("""{ "type": "wait_fade" }""")));
+        var screen = new DataDrivenScreen(asset, _envelopePath, _context);
+        _desktop.Windows.Add(screen.BuildWindow(_desktop));
+        Assert.True(Assert.Single(screen.GetWindows()).TryGetElementByName("btnPlay", out MGButton button));
+        button.Visibility = Visibility.Collapsed;
+        var navigation = Open(screen);
+        navigation.SubmitOrCancelPressed = null;
+        navigation.SubmitOrCancelActionPressed = action => UIRoot.HandleSubmitOrCancel(_stack, action);
+        var video = Video(screen);
+        _isFading = true;
+        screen.ReportCancel();
+        Frames(navigation, 2);
+        Assert.True(screen.IsCommandSuspended);
+
+        Tap(navigation, Keys.Z);
+
+        Assert.True(video.IsPlaying);
+        Assert.Empty(_events);
+        Assert.False(box.IsRevealing);
+    }
 
     [Fact]
     public void AVideo_NamingAnUndeclaredEndedCommand_IsRefusedAtLoad()
@@ -377,6 +417,9 @@ public sealed class DataDrivenScreenVideoTests : IDisposable
     }
 
     private static UIScreenCommandData Command(string name, string actionType)
+        => Command(name, new JObject { ["type"] = actionType });
+
+    private static UIScreenCommandData Command(string name, params JObject[] actions)
     {
         var holder = new UIScreenAsset();
         holder.Load(new JObject
@@ -386,7 +429,7 @@ public sealed class DataDrivenScreenVideoTests : IDisposable
             ["ui_commands"] = new JArray(new JObject
             {
                 ["name"] = name,
-                ["actions"] = new JArray(new JObject { ["type"] = actionType }),
+                ["actions"] = new JArray(actions),
             }),
         });
 

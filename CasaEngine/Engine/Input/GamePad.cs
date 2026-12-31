@@ -1,4 +1,5 @@
 using CasaEngine.Engine.Input.Providers;
+using CasaEngine.Framework.Input;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 
@@ -187,6 +188,14 @@ public class GamePad
         _previousState = _currentState;
         // The raw state keeps what was read, or the filtered state: the device is not read now.
         _isRawStateRead = true;
+    }
+
+    /// <summary>Takes the hidden buttons out of what was read already, as if they had never been pressed.</summary>
+    internal void Hide(HiddenPresses hidden)
+    {
+        _previousState = hidden.Without(_playerIndex, _previousState);
+        _currentState = hidden.Without(_playerIndex, _currentState);
+        _rawState = hidden.Without(_playerIndex, _rawState);
     }
 
     internal void Update(IGamePadStateProvider gamePadStateProvider)

@@ -65,6 +65,12 @@ public class InputMapping : ObjectBase
     {
         PressedPreviousFrame = Pressed;
         _previousHeldSources = _heldSources;
+        ReadDevices(keyboardManager, mouseManager, gamePadManager);
+    }
+
+    /// <summary>Reads the devices, and leaves what was held on the update before as it is.</summary>
+    internal void ReadDevices(KeyboardManager keyboardManager, MouseManager mouseManager, GamePadManager gamePadManager)
+    {
         _heldSources = InputSources.None;
 
         if (ButtonBehavior == ButtonBehaviors.DigitalInput)

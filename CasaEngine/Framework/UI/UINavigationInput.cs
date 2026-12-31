@@ -4,6 +4,7 @@ using CasaEngine.Framework.UI.MGUI;
 using MGUI.Core.UI;
 using MGUI.Shared.Input.Keyboard;
 using MGUI.Shared.Input.Semantic;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 
 namespace CasaEngine.Framework.UI;
@@ -136,6 +137,16 @@ public sealed class UINavigationInput
     /// </summary>
     public Func<InputAction, bool> SubmitOrCancelActionPressed { get; set; }
 
+    /// <summary>The key or button of the press being sent, for <see cref="SubmitOrCancelActionPressed"/>; null outside of it.</summary>
+    internal KeyButton PressedInput { get; private set; }
+
+    /// <summary>Set by <see cref="SubmitOrCancelActionPressed"/> for the press being sent: the devices to hide it from when the
+    /// desktop handles it.</summary>
+    internal InputComponent HideFromWhenHandled { get; set; }
+
+    /// <summary>The gamepad the UI reads.</summary>
+    internal PlayerIndex GamePad => _desktop.InputTracker.GamePad.PlayerIndex;
+
     /// <summary>
     /// While true, nothing goes from here to the desktop, so a focus that exists stays where it is (ADR-0081). The
     /// desktop's own auto-focus does not stop: with nothing focused, a key or a button gives the focus. The devices are
@@ -143,6 +154,9 @@ public sealed class UINavigationInput
     /// turns false, until it is released.
     /// </summary>
     public bool IsSuspended { get; set; }
+
+    /// <summary>The same for <see cref="InputAction.Submit"/> alone. Null, the default: it follows <see cref="IsSuspended"/>.</summary>
+    internal bool? IsSubmitSuspended { get; set; }
 
     /// <summary>
     /// The directions that move the focus (ADR-0337). A binding of another direction sends nothing and does not repeat;
@@ -188,6 +202,7 @@ public sealed class UINavigationInput
         ReadBindings(read, _heldBindings, isHeld, readAxis);
 
         bool ignoresWhatIsHeld = !_hasReadDevices || IsSuspended;
+        bool ignoresHeldSubmit = !_hasReadDevices || (IsSubmitSuspended ?? IsSuspended);
         UpdateNamedEntries(isHeld, ignoresWhatIsHeld);
         _hasReadDevices = true;
 
@@ -197,7 +212,9 @@ public sealed class UINavigationInput
 
         for (int i = 0; i < read.Length; i++)
         {
-            if (read[i] && (ignoresWhatIsHeld || !IsAccepted(_slots[_slotOfBinding[i]])))
+            var slot = _slots[_slotOfBinding[i]];
+            bool isIgnored = slot.Action == InputAction.Submit ? ignoresHeldSubmit : ignoresWhatIsHeld;
+            if (read[i] && (isIgnored || !IsAccepted(slot)))
             {
                 _ignoredBindings[i] = true;
             }
@@ -206,7 +223,7 @@ public sealed class UINavigationInput
             read[i] &= !_ignoredBindings[i];
 
             hasChanged |= read[i] != held[i];
-            isRepeatingHeld |= read[i] && _slots[_slotOfBinding[i]].Repeats;
+            isRepeatingHeld |= read[i] && slot.Repeats;
         }
 
         if (hasChanged)
@@ -338,10 +355,15 @@ public sealed class UINavigationInput
             InputActionMapper.TryMapKeyboardAction(shifted, isHeld(LeftShift) || isHeld(RightShift), out action);
         }
 
-        if (!isRepeat && action is InputAction.Submit or InputAction.Cancel
-            && (SubmitOrCancelPressed?.Invoke() == true || SubmitOrCancelActionPressed?.Invoke(action) == true))
+        if (!isRepeat && action is InputAction.Submit or InputAction.Cancel)
         {
-            return;
+            PressedInput = input;
+            bool isConsumed = SubmitOrCancelPressed?.Invoke() == true || SubmitOrCancelActionPressed?.Invoke(action) == true;
+            PressedInput = null;
+            if (isConsumed)
+            {
+                return;
+            }
         }
 
         var context = new InputActionContext(
@@ -351,7 +373,13 @@ public sealed class UINavigationInput
             isRepeat,
             key);
 
+        InputComponent hideFrom = HideFromWhenHandled;
+        HideFromWhenHandled = null;
         bool isHandled = _desktop.TryHandleInputAction(new InputActionEvent(action, context));
+        if (isHandled)
+        {
+            hideFrom?.HideUntilReleased(input, GamePad);
+        }
 
         if (!isHandled && action == InputAction.Cancel && !IsKeptByAFocusedTextBox(key))
         {

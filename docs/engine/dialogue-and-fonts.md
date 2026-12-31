@@ -33,6 +33,7 @@ The generic choice state and the font registration path are also described in th
 
 - A dialogue state machine with `TryOpen`, `ShowLine`, `ShowChoices`, `SelectChoice` and `Close`, and the events `StateChanged`, `PresentationChanged` and `ChoiceSelected`.
 - A dialogue box that shows the current line (speaker in bold, then the text), a vertical list of choice buttons, and a Close button. It grows with its content (150 px minimum) and sits at the bottom of the screen, 720 px wide at most.
+- Named boxes owned by the world, several at once, placed in a rectangle and showing live values ([the boxes of a world](dialogue-choices-and-bitmap-fonts.md#14-the-boxes-of-a-world)).
 - A replacement of the box by a project `.uiscreen`, named by the `DialogueScreenAsset` setting of the project file.
 - Yarn Spinner support: lines, `<<command>>` handlers, functions, shared variable storage, markup attributes, the `character` attribute as the speaker, and a locale code for the `plural` and `ordinal` markers.
 - Reading one Yarn line outside a dialogue (`DialogueAsset.TryGetLineText` and `YarnLineTextParser`), for a menu or an inventory.
@@ -48,7 +49,8 @@ The generic choice state and the font registration path are also described in th
 | Variables | Works; `VariableStorage` keeps them from one dialogue to the next when set. |
 | Markup (`[b]...[/b]`, `select`, `plural`, `ordinal`) | Parsed into `DialogueLine.Attributes`; the default box does not use the attributes. |
 | Options (`->`) | **Not supported.** When the dialogue reaches a choice, the runner writes an error that names the dialogue, then stops it and closes the box. See [Limitations](#limitations). |
-| Saving variables, several locales, asynchronous commands, a cutscene action | Not built. `CutsceneActionTypes` has no dialogue action. |
+| Saving variables, several locales, asynchronous commands | Not built |
+| A line in a cutscene | The actions [`ShowDialogue` and `CloseDialogue`](cutscene_commandes_sequentielles_async_coroutine.md#showdialogue-and-closedialogue-adr-0569) show one line of a `.dialogue`. They do not run its Yarn script: no command, choice or variable |
 
 ## Prerequisites
 
@@ -98,7 +100,7 @@ A `.fnt` file is the BMFont text format. `BitmapFontDescriptor` reads two things
 
 ## Required components
 
-Not applicable: the system has no entity component. `DialogueService`, `YarnDialogueRunner` and `DialogueScreen` are plain objects the game creates and holds.
+Not applicable: the system has no entity component. `DialogueService`, `YarnDialogueRunner` and `DialogueScreen` are plain objects the game creates and holds. For the boxes of a scene, [`World.DialogueBoxes`](dialogue-choices-and-bitmap-fonts.md#14-the-boxes-of-a-world) creates them.
 
 ## Visible lifecycle
 
@@ -108,9 +110,9 @@ Not applicable: the system has no entity component. `DialogueService`, `YarnDial
 4. The player acts; the game calls `Continue()` for the next line. At the end of the script, the runner closes the service (`DialogueService.Close`).
 5. Closing the dialogue does not remove the screen: the game removes it.
 
-Nothing advances by frame. There is no typewriter effect, no timer and no fade: the dialogue moves only on `Continue`, `SelectChoice` and `Close`.
+The dialogue moves only on `Continue`, `SelectChoice` and `Close`: no timer continues a line. Only the box advances by frame, for its typed reveal, its animations, its anchor and its live values.
 
-Changing the world does not close a dialogue. The service does not know the world. The game must stop the runner and close the service itself ([D2 of the review](../audits/retrodoc-review-dialogue-and-fonts.md)).
+The boxes of `World.DialogueBoxes` close with their world. For a service the game created, changing the world does not close a dialogue: the service does not know the world. The game must stop the runner and close the service itself ([D2 of the review](../audits/retrodoc-review-dialogue-and-fonts.md)).
 
 ## C# usage
 
@@ -212,7 +214,7 @@ There is no dialogue editor and no `.yarn` import in the editor (`rg` over `Casa
 - `ShowChoices` needs a non-empty list. `SelectChoice` does nothing outside `AwaitingChoice`, and throws for an index outside the list.
 - `YarnDialogueRunner.Start` stops the running dialogue first, and so closes the service, even a box opened by `TryOpen`.
 - A command handler name and a function name can be registered once per runner.
-- `DialogueScreen.IsModal` is true. A screen stack with a modal screen updates only that screen and the ones above it, and a view with such a screen reports modal input (`ScreenStack.HasModalInput`); `InputRouter` and `ScriptArcBallCamera` read it. Whether other gameplay input stops is outside this system and not checked here.
+- `DialogueScreen.IsModal` is true unless `Modal` is false ([several boxes at once](dialogue-choices-and-bitmap-fonts.md#11-several-boxes-at-once)). A screen stack with a modal screen updates only that screen and the ones above it, and a view with such a screen reports modal input (`ScreenStack.HasModalInput`); `InputRouter` and `ScriptArcBallCamera` read it. Whether other gameplay input stops is outside this system and not checked here.
 - The `.dialogue` format version is 1. A bitmap font page must be catalogued.
 - A `DialogueScreen` calls `Logs.WriteWarning` for replacement markup problems; the runner logs an error for a choice and a warning for a command with no handler, `YarnLineTextParser` a warning for invalid markup, and the asset loader uses `Logs.WriteException`.
 
@@ -221,7 +223,7 @@ There is no dialogue editor and no `.yarn` import in the editor (`rg` over `Casa
 These come from the [review of the system](../audits/retrodoc-review-dialogue-and-fonts.md). The first four change what you can do.
 
 1. **Yarn options are not supported (D1).** A script that reaches `->` options writes an error to the log, then the runner stops: the box closes, `IsRunning` is false, `Continue` returns false and another dialogue can start. The presenter has `ShowChoices` and `SelectChoice`, but the runner never calls them.
-2. **Nothing attaches the service to a world (D2).** `DialogueService` references neither `World` nor `GameManager`, and nothing closes a dialogue when the world changes. The game owns the service: it creates it and calls `Close` (or `YarnDialogueRunner.Stop`) when the world changes; attaching it to the world is left for later (dated note in ADR-0022). [ADR-0022](../decisions/0022-yarn-spinner-dialogue-integration.md) says it is attached to the world or the game context and that the first version blocks gameplay input during a dialogue: no code of the dialogue folder does either. The only trace is `DialogueScreen.IsModal`.
+2. **Nothing attaches the service to a world (D2).** `DialogueService` references neither `World` nor `GameManager`, and nothing closes a dialogue when the world changes. The game owns the service: it creates it and calls `Close` (or `YarnDialogueRunner.Stop`) when the world changes; attaching it to the world is left for later (dated note in ADR-0022). [ADR-0022](../decisions/0022-yarn-spinner-dialogue-integration.md) says it is attached to the world or the game context and that the first version blocks gameplay input during a dialogue: no code of the dialogue folder does either. The only trace is `DialogueScreen.IsModal`. The named boxes of `World.DialogueBoxes` ([ADR-0569](../decisions/0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md)) are attached to the world: they close with it.
 3. **Invalid markup is only a warning (D3).** `YarnLineTextParser.Parse` does not throw: it writes a warning with the text of the line. An unhandled `<<command>>` writes a warning, once per name, and raises `UnhandledCommand`.
 4. **No chain from `.yarn` to `.dialogue` (D4).** In this repository `YarnDialogueCompiler` has no caller outside the tests (the Alundra converter, another repository, calls it), and `DialogueAssetJsonWriter.Save` is called only by tests. The only `.dialogue` in the repository is `CasaEngine.Demos/Content/Dialogues/greeting.dialogue`. To get a `.dialogue` you must call the compiler and the serializer yourself.
 5. **Loading is lenient (D5).** A missing `version`, `start_node`, `program_base64` or `line_texts` is accepted without a warning. A version of 0 or less is refused with the message "newer than supported". `Load` does not guard a `null` line text, which `FromCompiledProgram` does. `DialogueAssetLoader` logs the failure with the file name and returns `null`.
@@ -235,13 +237,13 @@ These come from the [review of the system](../audits/retrodoc-review-dialogue-an
 13. **Speaker and text go through MGUI formatting (D13, open question).** `DialogueScreen` builds `[b]speaker[/b]\n text`, so a literal bracket in a line may be read by MGUI as formatting. The behaviour of MGUI was not read.
 14. **Two owners can close the box (D14, open question).** `YarnDialogueRunner.Stop` closes the presenter even if another caller opened it, and `Start` calls `Stop`.
 15. **Duplicates (X1, C1).** `DialogueStateChangedEventArgs` and `DialoguePresentationChangedEventArgs` are the same type under two names. `TryOpen` and `ShowLine` both open a closed box.
-16. **No cutscene action, no multi-locale, no saved variables.** `CutsceneActionTypes` has no dialogue action; `LocaleCode` is one string for the markers only.
+16. **No multi-locale, no saved variables, no Yarn script in a cutscene.** The cutscene actions show single lines ([reference](cutscene_commandes_sequentielles_async_coroutine.md#showdialogue-and-closedialogue-adr-0569)); `LocaleCode` is one string for the markers only.
 17. **`DialogueScreen(presenter)` shows a Close button that does nothing (D16).** The one-argument constructor passes an empty action as `requestClose`, `ShowCloseButton` is true by default, and the button and `WindowClosed` call only `requestClose`. The click closes neither the presenter nor the dialogue. The repository has no call to that constructor; the demo uses the two-argument one. What MGUI does with the window on `WindowClosed` was not read ([D16](../audits/retrodoc-review-dialogue-and-fonts.md)).
 18. **Not verified.** The look and behaviour of the dialogue box in the running demo, and the sample `Projects/PixelUiSample` and `Projects/TimedScreenSample`. The default box does not render `DialogueLine.Attributes`.
 
 ## Performance
 
-- Nothing in the dialogue code runs per frame: it moves on calls and events.
+- `DialogueScreen.Update` runs per frame for the typed reveal, the animations, the anchor and the [live values](dialogue-choices-and-bitmap-fonts.md#13-live-values-in-a-line); it allocates nothing while the shown text stays the same. The rest of the dialogue code moves on calls and events.
 - `DialogueScreen` allocates on each presentation change (an interpolated string, new buttons and capturing lambdas for the choices) and rebuilds the choice list each time. That happens per line or choice, not per frame.
 - `YarnDialogueRunner.Start` decodes the whole program on each call. `YarnLineTextParser` allocates a list per line.
 - Loading a font reads the file, acquires every page texture and builds the glyph table once; the asset manager shares the font afterwards ([asset-handles-and-bitmap-fonts.md](asset-handles-and-bitmap-fonts.md)).

@@ -11,6 +11,7 @@ using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Dialogue.Assets;
 using CasaEngine.Framework.Effects;
 using Microsoft.Xna.Framework;
 using MGUI.Core.UI;
@@ -63,6 +64,7 @@ internal sealed class CutsceneDetailsPanel
     private string _builtRolesKey = string.Empty;
     private string _builtTracksKey = string.Empty;
     private string _builtJointsKey = string.Empty;
+    private string _builtDialogueKey = string.Empty;
     private bool _builtWaitDelays;
     private RandomChoiceCutsceneActionData? _builtChoice;
     private CasaEngine.Framework.Scene.World.World? _builtJointsWorld;
@@ -222,6 +224,7 @@ internal sealed class CutsceneDetailsPanel
             && string.Equals(GetRolesKey(document), _builtRolesKey, StringComparison.Ordinal)
             && string.Equals(GetJointsKey(document, selected), _builtJointsKey, StringComparison.Ordinal)
             && string.Equals(GetTracksKey(selected), _builtTracksKey, StringComparison.Ordinal)
+            && string.Equals(GetDialogueKey(document, selected), _builtDialogueKey, StringComparison.Ordinal)
             && IsDelayingWait(document.Session, selected) == _builtWaitDelays
             && ReferenceEquals(GetChoice(document.Session, selected), _builtChoice))
         {
@@ -310,6 +313,26 @@ internal sealed class CutsceneDetailsPanel
     }
 
     /// <summary>
+    /// What the list of lines of a ShowDialogue offers, as one text (ADR-0569): the dialogue asset it names, then its lines. Empty
+    /// for another action, and for an asset that cannot be read.
+    /// </summary>
+    private static string GetDialogueKey(CutsceneAssetInspectorPanel document, CutsceneActionData action)
+    {
+        if (action is not ShowDialogueCutsceneActionData show || document.FindDialogue(show.Dialogue) is not { } dialogue)
+        {
+            return string.Empty;
+        }
+
+        var key = new System.Text.StringBuilder(show.Dialogue);
+        foreach (var line in dialogue.LineTexts)
+        {
+            key.Append('\n').Append(line.Key).Append('|').Append(line.Value);
+        }
+
+        return key.ToString();
+    }
+
+    /// <summary>
     /// What the rows of the tracks of an action are made of, as one text: the tracks, their kind and the times of their keys. A change
     /// of a value alone leaves it as it is, so the rows are then refilled in place. Empty for an action without tracks.
     /// </summary>
@@ -361,6 +384,7 @@ internal sealed class CutsceneDetailsPanel
         _errors.Clear();
         _builtRolesKey = _document == null ? string.Empty : GetRolesKey(_document);
         _builtJointsKey = string.Empty;
+        _builtDialogueKey = string.Empty;
         _builtTracksKey = string.Empty;
         _builtJointsWorld = _document?.PreviewWorld;
         _builtJointsBinding = _document?.PreviewBinding;
@@ -480,6 +504,7 @@ internal sealed class CutsceneDetailsPanel
     {
         _builtFor = action;
         _builtJointsKey = _document == null ? string.Empty : GetJointsKey(_document, action);
+        _builtDialogueKey = _document == null ? string.Empty : GetDialogueKey(_document, action);
 
         AddTitle(action.Type);
         _pathText = AddSecondary(GetPathText(session, action));
@@ -792,6 +817,13 @@ internal sealed class CutsceneDetailsPanel
             _document.CollectJointChoices(action, property, joints);
             return joints.Count == 0 ? null : CreateJointChoiceProperty(action, property, joints);
         }
+        else if (property.Semantic == CutsceneActionPropertySemantic.DialogueLine && action is ShowDialogueCutsceneActionData show)
+        {
+            // The lines of the dialogue asset the action names (ADR-0569); none keeps the text field.
+            return _document?.FindDialogue(show.Dialogue) is { LineTexts.Count: > 0 } dialogue
+                ? CreateListedProperty(action, property, GetLineChoices(dialogue))
+                : null;
+        }
         else
         {
             return null;
@@ -813,6 +845,31 @@ internal sealed class CutsceneDetailsPanel
             choices.Add(new CutsceneChoice(joints[index].Label, joints[index].Name));
         }
 
+        return CreateListedProperty(action, property, choices);
+    }
+
+    /// <summary>"(none)", then each line of a dialogue asset in the order of its id: the id, then the start of its text. The value is the
+    /// id alone.</summary>
+    private static List<CutsceneChoice> GetLineChoices(DialogueAsset dialogue)
+    {
+        const int MaximumTextLength = 40;
+        var choices = new List<CutsceneChoice>(dialogue.LineTexts.Count + 1) { new(NoneLabel, string.Empty) };
+        foreach (var line in System.Linq.Enumerable.OrderBy(dialogue.LineTexts, line => line.Key, StringComparer.Ordinal))
+        {
+            string text = (line.Value ?? string.Empty).ReplaceLineEndings(" ");
+            string start = text.Length > MaximumTextLength ? text.Substring(0, MaximumTextLength) + "..." : text;
+            choices.Add(new CutsceneChoice($"{line.Key}  {start}", line.Key));
+        }
+
+        return choices;
+    }
+
+    /// <summary>
+    /// A text chosen among <paramref name="choices"/>, whose first one is "(none)". A stored text that is none of them is shown marked
+    /// "(missing)", kept, never dropped.
+    /// </summary>
+    private ActionProperty<CutsceneChoice> CreateListedProperty(CutsceneActionData action, CutsceneActionProperty property, List<CutsceneChoice> choices)
+    {
         CutsceneChoice Read()
         {
             string text = property.GetText(action);

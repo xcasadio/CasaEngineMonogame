@@ -1,5 +1,6 @@
 using System.Globalization;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Dialogue.Assets;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Scripting.Coroutines;
 
@@ -8,10 +9,24 @@ namespace CasaEngine.EditorServices.Cutscenes;
 public static class CutsceneReadOnlyDocumentBuilder
 {
     public static CutsceneReadOnlyDocument Build(CutsceneAsset asset, CutsceneDebugSnapshot? runtimeSnapshot = null)
+        => Build(asset, runtimeSnapshot, null);
+
+    /// <param name="asset">The cutscene to describe and validate.</param>
+    /// <param name="runtimeSnapshot">The state of the game that plays it, if any.</param>
+    /// <param name="findDialogue">
+    /// The dialogue asset of a name or id (ADR-0569): with it, a <c>ShowDialogue</c> whose asset or line does not exist, or has an
+    /// invalid markup, is an error too, as it is when the cutscene plays. Null leaves the lines of the assets unchecked.
+    /// </param>
+    public static CutsceneReadOnlyDocument Build(CutsceneAsset asset, CutsceneDebugSnapshot? runtimeSnapshot, Func<string, DialogueAsset?>? findDialogue)
     {
         ArgumentNullException.ThrowIfNull(asset);
 
         var validationResult = asset.Validate();
+        if (findDialogue != null && asset.RootAction != null)
+        {
+            CheckDialogueLines(asset.RootAction, "root_action", findDialogue, validationResult);
+        }
+
         return new CutsceneReadOnlyDocument(
             string.IsNullOrWhiteSpace(asset.Name) ? "<unnamed cutscene>" : asset.Name,
             asset.FileName ?? string.Empty,
@@ -24,6 +39,25 @@ public static class CutsceneReadOnlyDocumentBuilder
             runtimeSnapshot?.ActiveActionDestination,
             runtimeSnapshot?.ActiveActionState,
             runtimeSnapshot?.ActiveActionStopReason);
+    }
+
+    // Only the lines of the assets: the validator has checked the texts, and it reports a line that is given twice or in part.
+    private static void CheckDialogueLines(CutsceneActionData action, string path, Func<string, DialogueAsset?> findDialogue, CutsceneValidationResult result)
+    {
+        if (action is ShowDialogueCutsceneActionData show
+            && string.IsNullOrWhiteSpace(show.Text)
+            && !string.IsNullOrWhiteSpace(show.Dialogue)
+            && !string.IsNullOrWhiteSpace(show.Line)
+            && !CutsceneDialogueLines.TryGetLine(show, findDialogue, out _, out string failure))
+        {
+            result.AddError(path, $"{show.Type}: {failure}");
+        }
+
+        var children = CutsceneActionCatalog.GetChildren(action);
+        for (int index = 0; index < children.Count; index++)
+        {
+            CheckDialogueLines(children[index], $"{path}.actions[{index}]", findDialogue, result);
+        }
     }
 
     private static CutsceneReadOnlyActionNode BuildAction(CutsceneActionData action, string path)
@@ -111,6 +145,25 @@ public static class CutsceneReadOnlyDocumentBuilder
             case WaitSignalCutsceneActionData waitSignalAction:
                 node.AddProperty("name", waitSignalAction.Name ?? string.Empty);
                 node.AddProperty("timeout_seconds", waitSignalAction.TimeoutSeconds is { } timeoutSeconds ? FormatNumber(timeoutSeconds) : string.Empty);
+                break;
+
+            case ShowDialogueCutsceneActionData showDialogueAction:
+                // The place, the speed and each way to give the line only when given, as they are saved.
+                node.AddProperty("box", showDialogueAction.Box ?? string.Empty);
+                AddIfGiven(node, "text", showDialogueAction.Text);
+                AddIfGiven(node, "dialogue", showDialogueAction.Dialogue);
+                AddIfGiven(node, "line", showDialogueAction.Line);
+                AddIfGiven(node, "x", showDialogueAction.X?.ToString(CultureInfo.InvariantCulture));
+                AddIfGiven(node, "y", showDialogueAction.Y?.ToString(CultureInfo.InvariantCulture));
+                AddIfGiven(node, "width", showDialogueAction.Width?.ToString(CultureInfo.InvariantCulture));
+                AddIfGiven(node, "height", showDialogueAction.Height?.ToString(CultureInfo.InvariantCulture));
+                node.AddProperty("accepts_input", FormatBool(showDialogueAction.AcceptsInput));
+                node.AddProperty("blocks_player", FormatBool(showDialogueAction.BlocksPlayer));
+                AddIfGiven(node, "characters_per_second", showDialogueAction.CharactersPerSecond is { } speed ? FormatNumber(speed) : null);
+                break;
+
+            case CloseDialogueCutsceneActionData closeDialogueAction:
+                node.AddProperty("box", closeDialogueAction.Box ?? string.Empty);
                 break;
 
             case OpenScreenCutsceneActionData openScreenAction:
@@ -392,6 +445,14 @@ public static class CutsceneReadOnlyDocumentBuilder
         }
 
         return node;
+    }
+
+    private static void AddIfGiven(CutsceneReadOnlyActionNode node, string name, string? value)
+    {
+        if (!string.IsNullOrEmpty(value))
+        {
+            node.AddProperty(name, value);
+        }
     }
 
     private static string FormatNumber(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);

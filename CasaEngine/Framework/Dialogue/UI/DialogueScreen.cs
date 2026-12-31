@@ -33,7 +33,7 @@ namespace CasaEngine.Framework.Dialogue.UI;
 /// name, missing file, unreadable envelope, markup that fails to load) falls back to the embedded markup, which
 /// declares every element and so never has a problem to report.
 /// </summary>
-public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
+public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, IScreenStackObserver
 {
     private const string XamlResourceName = "CasaEngine.Framework.Dialogue.UI.DialogueScreen.xaml";
 
@@ -62,9 +62,21 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     private readonly List<MGButton> _choiceButtons = new();
     private MGButton _closeButton;
     private bool _subscribed;
+    private bool _blocksPlayer = true;
+
+    // The focus of a non-modal box that shows choices (ADR-0569): it asks for it until it gets it, and gives it back.
+    private bool _isSubmitScreen;
+    private bool _isChoiceFocusWanted;
+    private bool _hasTakenFocus;
+    private int _lastFocusedChoice;
+    private MGElement _focusBeforeChoices;
+
+    // The last press of Submit moved the box on, or goes on to its focused element.
+    private bool _usesSubmit;
 
     // Hidden after it was shown: removed from its stack, so a later Close has nothing to close (ADR-0446).
     private bool _hidden;
+    private bool _isGone;
 
     // While ContinueRequested runs, the end of the dialogue (the presenter closing) is held so that the box keeps its last line
     // for its closing animation; it is applied after the handlers when the box is not closing.
@@ -81,6 +93,11 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     private bool _isRevealing;
     private float _charactersPerSecond;
 
+    // The line shown when it has live values, and whether the markup already declared the size of its text block stable.
+    private readonly DialogueValueLine _valueLine = new();
+    private DialogueValues _values = new();
+    private bool _isLineFootprintStable;
+
     // The placement on a world point (ADR-0423). _isLaidOutAnchored says which of the two layouts the window has now.
     private DialogueAnchor _anchor;
     private DialogueTailSide _tailSide;
@@ -94,6 +111,8 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     private HorizontalAlignment _tailRightAlignment;
     private bool _isLaidOutAnchored;
     private Vector2 _pivot = new(0.5f, 1f);
+    private Rectangle? _placement;
+    private bool _isTooHighReported;
     private int _screenMargin = 8;
     private int _minWidth = 320;
     private int _maxWidth = 720;
@@ -137,6 +156,10 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     /// control flags it posted still set. Read once, when the window is built.
     /// </summary>
     public bool ShowCloseButton { get; init; } = true;
+
+    /// <summary>The box of <see cref="DialogueBoxes"/>: the embedded markup shows no title bar. A replacement markup keeps the one it
+    /// declares, without the closing cross, since these boxes have no close button at all.</summary>
+    internal bool HidesTitleBar { get; init; }
 
     public DialogueScreen(IDialoguePresenter presenter)
         : this(presenter, static () => { })
@@ -198,6 +221,19 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     /// False before the window is built.</summary>
     internal bool UsesReplacementMarkupForTests { get; private set; }
 
+    /// <summary>What gives the box its lines and its choices: the presenter given to the constructor. A
+    /// <see cref="Yarn.YarnDialogueRunner"/> takes it to play a dialogue in this box.</summary>
+    public IDialoguePresenter Presenter => _presenter;
+
+    /// <summary>The box starts to close; <see cref="Closed"/> tells the end of it. Not raised again while it closes.</summary>
+    internal event Action Closing;
+
+    /// <summary>The box will not come back: it is disposed, or its view went away. Raised once until the box is shown again.</summary>
+    internal event Action Gone;
+
+    /// <summary>Called each time the box leaves its view, whoever takes it off: <see cref="DialogueBoxes"/> forgets it then.</summary>
+    internal Action Hidden { get; set; }
+
     /// <summary>
     /// The speed at which a line is typed, in characters per second of elapsed time (ADR-0421). 0, the default, shows the
     /// whole line at once, as before. The <c>[speed=c]…[/speed]</c> and <c>[pause=s/]</c> attributes of a line change it
@@ -216,6 +252,20 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
             }
 
             _charactersPerSecond = value;
+        }
+    }
+
+    /// <summary>
+    /// The numbers the line shows with <c>[value=name/]</c> (ADR-0569), read again at each update: the game sets them when it
+    /// likes. The box has its own by default; several boxes may share one.
+    /// </summary>
+    public DialogueValues Values
+    {
+        get => _values;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            _values = value;
         }
     }
 
@@ -256,9 +306,12 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     {
         if (!ContinueOnSubmit || Window == null || _phase != AnimationPhase.None || _presenter.HasChoices)
         {
-            return false;
+            // Under a non-modal box, another box may hold the focus: the press goes on only to an element of this one.
+            _usesSubmit = HasFocusInside();
+            return !Modal && !_usesSubmit;
         }
 
+        _usesSubmit = true;
         if (_isRevealing)
         {
             FinishReveal();
@@ -311,6 +364,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     /// of the point, kept <see cref="ScreenMargin"/> pixels inside the screen. A point that does not project (behind the
     /// camera, no camera) leaves the box where it last was.
     /// </summary>
+    /// <exception cref="InvalidOperationException">The box has a <see cref="Placement"/>.</exception>
     public DialogueAnchor Anchor
     {
         get => _anchor;
@@ -321,7 +375,49 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
                 return;
             }
 
+            if (value != null && _placement != null)
+            {
+                throw new InvalidOperationException("A dialogue box has a Placement or an Anchor, not both. Set Placement to null first.");
+            }
+
             _anchor = value;
+            ResizeToFitContent();
+        }
+    }
+
+    /// <summary>
+    /// The rectangle the box fills (ADR-0569), or null, the default. In pixels of the design resolution from the top left corner
+    /// of the view, drawn at <see cref="XamlUIScreenBase.DesignScale"/>, so pixels of the view in a project that does not scale
+    /// its UI. The box stays whole on the screen. A text too high for it makes the box grow downwards, with one warning: nothing
+    /// is cut.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The box has an <see cref="Anchor"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The width or the height is not positive.</exception>
+    public Rectangle? Placement
+    {
+        get => _placement;
+        set
+        {
+            if (_placement == value)
+            {
+                return;
+            }
+
+            if (value is { } rectangle)
+            {
+                if (_anchor != null)
+                {
+                    throw new InvalidOperationException("A dialogue box has a Placement or an Anchor, not both. Set Anchor to null first.");
+                }
+
+                if (rectangle.Width <= 0 || rectangle.Height <= 0)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(value), value, "The placement must have a positive width and height.");
+                }
+            }
+
+            _placement = value;
+            _isTooHighReported = false;
             ResizeToFitContent();
         }
     }
@@ -418,6 +514,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
             return;
         }
 
+        RefreshValues();
         if (_phase != AnimationPhase.Opening)
         {
             AdvanceReveal(revealElapsed);
@@ -426,7 +523,102 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
         RemoveAnimationOffset();
         PlaceAtAnchor();
         ApplyAnimationOffset();
+        FocusChoices();
     }
+
+    void IScreenStackObserver.OnSubmitScreenChanged(bool isSubmitScreen)
+    {
+        if (isSubmitScreen && !_isSubmitScreen)
+        {
+            _isChoiceFocusWanted = true;
+        }
+
+        _isSubmitScreen = isSubmitScreen;
+    }
+
+    void IScreenStackObserver.OnViewClosed() => RaiseGone();
+
+    private void RaiseGone()
+    {
+        if (!_isGone)
+        {
+            _isGone = true;
+            Gone?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Gives the focus to the first choice of a non-modal box that takes the keys, or to the choice it had when it takes them
+    /// again. MGUI gives a new window no focus while another
+    /// one has it, and refuses it to a button it has not updated yet: asked at each update until the box has it. Allocates only
+    /// while it asks.
+    /// </summary>
+    private void FocusChoices()
+    {
+        if (!_isSubmitScreen || Modal || _choiceButtons.Count == 0 || Window == null)
+        {
+            return;
+        }
+
+        if (HasFocusInside())
+        {
+            _isChoiceFocusWanted = false;
+            int focused = _choiceButtons.IndexOf(Window.GetDesktop().FocusedKeyboardHandler as MGButton);
+            _lastFocusedChoice = Math.Max(0, focused);
+            return;
+        }
+
+        if (!_isChoiceFocusWanted)
+        {
+            return;
+        }
+
+        if (!_hasTakenFocus)
+        {
+            _hasTakenFocus = true;
+            _focusBeforeChoices = Window.GetDesktop().FocusedKeyboardHandler;
+        }
+
+        _choiceButtons[_lastFocusedChoice].Focus();
+    }
+
+    /// <summary>Takes the focus off choices that leave a non-modal box, and gives it back to what had it. A button only taken out
+    /// of its panel keeps the focus for ever; MGUI takes it from a collapsed one at its next update.</summary>
+    private void GiveFocusBack()
+    {
+        if (!_hasTakenFocus)
+        {
+            return;
+        }
+
+        bool hadFocus = HasFocusInside();
+        for (int i = 0; i < _choiceButtons.Count; i++)
+        {
+            _choiceButtons[i].Visibility = Visibility.Collapsed;
+        }
+
+        MGElement focusBefore = _focusBeforeChoices;
+        _hasTakenFocus = false;
+        _focusBeforeChoices = null;
+        if (hadFocus)
+        {
+            focusBefore?.Focus();
+        }
+    }
+
+    // The box may open or close while another screen has the keys: a click, or a key MGUI reads itself, then chooses nothing.
+    private void SelectChoice(int index)
+    {
+        if (!IsNavigationSuspended)
+        {
+            _presenter.SelectChoice(index);
+        }
+    }
+
+    // A visible element of this box has the focus.
+    private bool HasFocusInside()
+        => Window?.GetDesktop().FocusedKeyboardHandler is { Visibility: Visibility.Visible } focused
+           && ReferenceEquals(focused.SelfOrParentWindow, Window);
 
     /// <summary>
     /// How the box opens when it is shown (ADR-0424), or null, the default: it appears at once, as before. The box grows from
@@ -456,6 +648,36 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     /// <summary>True while the closing animation plays, between <see cref="Close"/> and the request to close.</summary>
     public bool IsClosing => _phase == AnimationPhase.Closing;
 
+    /// <summary>
+    /// Whether the box waits for keys (ADR-0569): true by default. Among the boxes that wait, the last opened takes the keys,
+    /// and gives them back when it closes or stops waiting. It says which screen takes the keys; <see cref="ContinueOnSubmit"/>
+    /// says what the box does with <c>Submit</c> once it has them. A box that shows choices always waits: this then reads true.
+    /// </summary>
+    public override bool AcceptsInput
+    {
+        get => base.AcceptsInput || _presenter.HasChoices;
+        set => base.AcceptsInput = value;
+    }
+
+    /// <summary>
+    /// Whether an open non-modal box keeps the player of its view from reading the keyboard, the mouse and the gamepad
+    /// (ADR-0569): true by default. A cutscene can still be skipped. A box that shows choices always blocks: this then reads true.
+    /// Not used by a modal box, which has its own rule (<see cref="Modal"/>).
+    /// </summary>
+    public override bool BlocksPlayer
+    {
+        get => _blocksPlayer || _presenter.HasChoices;
+        set => _blocksPlayer = value;
+    }
+
+    // A non-modal box leaves the devices to the game: the press it uses is not for the game too.
+    bool IUIScreenSubmitHandler.HidesSubmitFromGame => !Modal && _usesSubmit;
+
+    /// <summary>All the directions, but none for a non-modal box that shows no choice or does not have the focus yet: they would
+    /// move the focus of another box.</summary>
+    public override UIScreenNavigationDirections NavigationDirections
+        => Modal || (_presenter.HasChoices && HasFocusInside()) ? UIScreenNavigationDirections.All : UIScreenNavigationDirections.None;
+
     /// <inheritdoc/>
     public override bool IsNavigationSuspended => SuspendNavigationWhileAnimating && _phase != AnimationPhase.None;
 
@@ -471,6 +693,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
             return;
         }
 
+        Closing?.Invoke();
         if (_closeAnimation == null || Window == null || _closeAnimation.DurationSeconds <= 0d)
         {
             StopAnimation();
@@ -482,7 +705,17 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     }
 
     public override UILayer Layer => UILayer.Modal;
-    public override bool IsModal => true;
+
+    /// <summary>
+    /// Whether the box freezes the screens under it and keeps the keyboard and the mouse from the game: true by default, as
+    /// before. False lets the other boxes go on writing and animating (ADR-0569); a modal screen opened above still freezes it.
+    /// Turn <see cref="ShowCloseButton"/> off as well when the player moves meanwhile: MGUI gives the focus to a lone button on
+    /// the first key pressed, which takes the keyboard from the game.
+    /// </summary>
+    public bool Modal { get; set; } = true;
+
+    /// <inheritdoc/>
+    public override bool IsModal => Modal;
 
     /// <summary>Minimum (and initial) window height; the window then GROWS to fit its content -
     /// a wrapped multi-line text plus visible choice buttons overflowed the previous fixed 150 px
@@ -503,6 +736,9 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
         int room = Math.Max(1, (int)(bounds.Width / _baseScale));
         return Math.Min(room, Math.Min(UnanchoredMaxWidth, Math.Max(UnanchoredMinWidth, room - UnanchoredSideMargin)));
     }
+
+    // Never negative: a view may have no real size yet on its first frame. The box is laid out again with the size.
+    private static int ContentPanelWidth(int width) => Math.Max(1, width - ContentPanelInset);
 
     // A length of the box in pixels of the desktop, at the scale it is drawn at when its animation is full.
     private int ToDesktopPixels(int length) => (int)MathF.Round(length * _baseScale);
@@ -548,7 +784,15 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
         window.WindowWidth = width;
         window.Left = bounds.X + (bounds.Width - ToDesktopPixels(width)) / 2;
         window.Top = bounds.Y + Math.Max(ToDesktopPixels(TopMargin), bounds.Height - ToDesktopPixels(MinWindowHeight + BottomMargin));
-        window.WindowClosed += (_, _) => RequestClose();
+        window.WindowClosed += (_, _) =>
+        {
+            if (_phase != AnimationPhase.Closing)
+            {
+                Closing?.Invoke();
+            }
+
+            RequestClose();
+        };
 
         // Tolerant lookups: a missing or mistyped element (only ever possible from a replacement markup -- the
         // embedded one declares all four) leaves the matching field null, and the part it drives is simply not
@@ -556,13 +800,14 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
         _contentPanel = TryFindElement<MGStackPanel>(window, ContentPanelName);
         if (_contentPanel != null)
         {
-            _contentPanel.PreferredWidth = width - ContentPanelInset;
+            _contentPanel.PreferredWidth = ContentPanelWidth(width);
         }
 
         _lineText = TryFindElement<MGTextBlock>(window, LineTextName);
         if (_lineText != null)
         {
             ApplyFontFamily(_lineText);
+            _isLineFootprintStable = _lineText.HasStableTextFootprint;
         }
 
         _choicesPanel = TryFindElement<MGStackPanel>(window, ChoicesPanelName);
@@ -609,6 +854,11 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
             _closeButton = null;
         }
 
+        if (HidesTitleBar)
+        {
+            window.IsCloseButtonVisible = false;
+        }
+
         RefreshPresentation();
     }
 
@@ -644,7 +894,13 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
         }
 
         UsesReplacementMarkupForTests = false;
-        return base.LoadWindow(desktop);
+        MGWindow embedded = base.LoadWindow(desktop);
+        if (HidesTitleBar)
+        {
+            embedded.IsTitleBarVisible = false;
+        }
+
+        return embedded;
     }
 
     /// <summary>Gives back the project's replacement markup, then what the base class holds.</summary>
@@ -652,6 +908,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     {
         _replacementHandle?.Dispose();
         base.Dispose();
+        RaiseGone();
     }
 
     /// <summary>Every element the replacement markup is missing, or declares with the wrong type -- empty when it
@@ -719,6 +976,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
         }
 
         _hidden = false;
+        _isGone = false;
 
         // A box shown again starts its line over, at the speed set meanwhile, even when the presenter still holds the same line.
         _revealLine = null;
@@ -743,6 +1001,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
         }
 
         _hidden = true;
+        Hidden?.Invoke();
     }
 
     private void OnDialoguePresentationChanged(object sender, DialoguePresentationChangedEventArgs args)
@@ -780,6 +1039,10 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
         {
             ResizeAnchored();
         }
+        else if (_placement is { } placement)
+        {
+            ResizeInRectangle(placement);
+        }
         else
         {
             ResizeUnanchored();
@@ -794,12 +1057,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     private void ResizeUnanchored()
     {
         Rectangle bounds = Window.GetDesktop().ValidScreenBounds;
-        if (_isLaidOutAnchored)
-        {
-            _isLaidOutAnchored = false;
-            RestoreTail(_tailLeft, _tailLeftMargin, _tailLeftAlignment);
-            RestoreTail(_tailRight, _tailRightMargin, _tailRightAlignment);
-        }
+        LeaveAnchoredLayout();
 
         int width = UnanchoredWidth(bounds);
         if (Window.WindowWidth != width)
@@ -807,9 +1065,9 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
             Window.WindowWidth = width;
         }
 
-        if (_contentPanel != null && _contentPanel.PreferredWidth != width - ContentPanelInset)
+        if (_contentPanel != null && _contentPanel.PreferredWidth != ContentPanelWidth(width))
         {
-            _contentPanel.PreferredWidth = width - ContentPanelInset;
+            _contentPanel.PreferredWidth = ContentPanelWidth(width);
         }
 
         int top = bounds.Y + ToDesktopPixels(TopMargin);
@@ -822,6 +1080,54 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
             UpdateLayoutImmediately: true);
         Window.Top = Math.Max(top, bounds.Bottom - ToDesktopPixels(BottomMargin) - DrawnHeight);
         Window.ValidateWindowSizeAndPosition();
+    }
+
+    /// <summary>The box in its <see cref="Placement"/>, measured from the top left of the screen so that nothing clamps it. Its size
+    /// is in pixels of the box, which its markup may scale (<see cref="MGWindow.Scale"/>).</summary>
+    private void ResizeInRectangle(Rectangle placement)
+    {
+        Rectangle bounds = Window.GetDesktop().ValidScreenBounds;
+        LeaveAnchoredLayout();
+        if (_contentPanel != null)
+        {
+            _contentPanel.PreferredWidth = null;
+        }
+
+        int roomHeight = Math.Max(1, (int)(bounds.Height / _baseScale));
+        int width = Math.Clamp((int)MathF.Round(placement.Width * DesignScale / _baseScale), 1, Math.Max(1, (int)(bounds.Width / _baseScale)));
+        int height = Math.Clamp((int)MathF.Round(placement.Height * DesignScale / _baseScale), 1, roomHeight);
+        Window.Left = bounds.X;
+        Window.Top = bounds.Y;
+        Window.ApplySizeToContent(
+            SizeToContent.WidthAndHeight,
+            MinWidth: width,
+            MinHeight: height,
+            MaxWidth: width,
+            MaxHeight: roomHeight,
+            UpdateLayoutImmediately: true);
+        if (Window.WindowHeight > height && !_isTooHighReported)
+        {
+            _isTooHighReported = true;
+            Logs.WriteWarning(
+                $"DialogueScreen: the text is higher than its Placement {placement}: the box grows from {height} to {Window.WindowHeight} pixels.");
+        }
+
+        Window.Left = ClampInside(bounds.X + placement.X * DesignScale, bounds.X, bounds.Right - DrawnWidth);
+        Window.Top = ClampInside(bounds.Y + placement.Y * DesignScale, bounds.Y, bounds.Bottom - DrawnHeight);
+        Window.ValidateWindowSizeAndPosition();
+    }
+
+    // The tails an anchored box aimed go back where the markup puts them.
+    private void LeaveAnchoredLayout()
+    {
+        if (!_isLaidOutAnchored)
+        {
+            return;
+        }
+
+        _isLaidOutAnchored = false;
+        RestoreTail(_tailLeft, _tailLeftMargin, _tailLeftAlignment);
+        RestoreTail(_tailRight, _tailRightMargin, _tailRightAlignment);
     }
 
     /// <summary>The layout of an anchored box: as wide as its whole text between the two bounds, as high as its content, measured
@@ -1056,6 +1362,20 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
         return true;
     }
 
+    /// <summary>
+    /// Ends at once what the box is doing: a box that opens is open and its line is whole; one that closes asks to close. For a preview
+    /// that jumps to another time.
+    /// </summary>
+    internal void Settle()
+    {
+        if (_phase != AnimationPhase.None && EndPhase())
+        {
+            return;
+        }
+
+        CompleteReveal();
+    }
+
     private void RequestClose()
     {
         _requestClose();
@@ -1153,13 +1473,16 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
         // DialogueService refuses a line with an invalid speed or pause before it changes anything (ADR-0421). Another
         // presenter may still hand one over: the box then warns once and shows the line whole, since a subscriber that threw
         // would leave that presenter half changed.
+        string speaker = line.Speaker.Length == 0 ? string.Empty : $"[b]{line.Speaker}[/b]\n";
         if (isNewLine)
         {
+            _valueLine.Clear();
             if (DialogueRevealSchedule.TryValidate(line.Text, line.Attributes, out string error))
             {
                 _reveal.Reset(line.Text, line.Attributes, _charactersPerSecond);
-                // [space=n/] of the line becomes the space tag of the text block, which counts no character (DialogueTextBlockMarkup).
-                _blockLineText = DialogueTextBlockMarkup.WithSpaceTags(line.Text, line.Attributes);
+                // [space=n/] of the line becomes the space tag of the text block, which counts no character (DialogueTextBlockMarkup),
+                // and [value=name/] a block of the text block, which counts one (DialogueValueLine).
+                _blockLineText = _lineText == null ? line.Text : _valueLine.Reset(speaker, line.Text, line.Attributes, _lineText);
             }
             else
             {
@@ -1171,13 +1494,38 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
 
         if (_lineText != null)
         {
-            string text = line.Speaker.Length == 0 ? _blockLineText : $"[b]{line.Speaker}[/b]\n{_blockLineText}";
-            _lineText.SetText(text, MGTextInvalidationMode.ReflowLocal);
+            // A value that changes keeps the size of the text: the layout of the box is not done again for it.
+            _lineText.HasStableTextFootprint = _isLineFootprintStable || _valueLine.HasValues;
+            if (_valueLine.HasValues)
+            {
+                _valueLine.Refresh(_values, warns: false, out _);
+                _lineText.SetText(_valueLine.Text, MGTextInvalidationMode.ReflowLocal);
+            }
+            else
+            {
+                _lineText.SetText(speaker + _blockLineText, MGTextInvalidationMode.ReflowLocal);
+            }
         }
 
         if (isNewLine)
         {
             StartReveal(line);
+        }
+    }
+
+    /// <summary>Shows the values of the line as they are now. The box is laid out again only when one takes another room. Allocation-free
+    /// while the text shown stays the same: every update.</summary>
+    private void RefreshValues()
+    {
+        if (!_valueLine.HasValues || !_valueLine.Refresh(_values, warns: true, out bool isRoomChanged))
+        {
+            return;
+        }
+
+        _lineText.SetText(_valueLine.Text, MGTextInvalidationMode.ReflowLocal);
+        if (isRoomChanged)
+        {
+            ResizeToFitContent();
         }
     }
 
@@ -1256,6 +1604,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
             return;
         }
 
+        GiveFocusBack();
         foreach (MGButton button in _choiceButtons)
         {
             _choicesPanel.TryRemoveChild(button);
@@ -1273,7 +1622,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
         for (int i = 0; i < labels.Count; i++)
         {
             int choiceIndex = i;
-            var button = new MGButton(Window, _ => _presenter.SelectChoice(choiceIndex))
+            var button = new MGButton(Window, _ => SelectChoice(choiceIndex))
             {
                 HorizontalAlignment = HorizontalAlignment.Left,
             };
@@ -1284,6 +1633,8 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
         }
 
         _choicesPanel.Visibility = Visibility.Visible;
+        _lastFocusedChoice = 0;
+        _isChoiceFocusWanted = true;
     }
 
     private void ApplyFontFamily(MGTextBlock textBlock)

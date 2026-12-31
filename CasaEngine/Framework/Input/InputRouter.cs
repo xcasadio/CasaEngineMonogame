@@ -379,6 +379,13 @@ public sealed class InputRouter
             || (WindowUI?.IsKeyboardCaptured ?? false);
     }
 
+    /// <summary>
+    /// Returns true while the UI of <paramref name="view"/> keeps its player from reading the devices
+    /// (<see cref="IUIViewRuntime.BlocksPlayer"/>, ADR-0569), or while the window-level UI does.
+    /// </summary>
+    public bool IsPlayerBlockedByUI(RenderView view)
+        => view.UIView?.BlocksPlayer == true || WindowUI?.BlocksPlayer == true;
+
     private RenderView ResolveModalView()
     {
         for (int i = _viewManager.Views.Count - 1; i >= 0; i--)

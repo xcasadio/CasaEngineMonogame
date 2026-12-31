@@ -13,6 +13,7 @@ using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
+using CasaEngine.Framework.UI;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 
@@ -33,6 +34,9 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     private readonly HostedEditorGameAdapter _editorRuntime;
     private readonly PreviewWorldDriver _driver;
     private readonly CutscenePreviewEffectHost _host;
+
+    // ADR-0569: the dialogue boxes of the preview world, in the view of the preview and on its time.
+    private readonly CutscenePreviewDialogues _dialogues;
 
     // ADR-0383: the companion cutscenes of the binding, each on a director of its own in the preview world.
     private readonly CutscenePreviewCompanionSet _companions;
@@ -82,6 +86,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         _clipDurations = (entityName, clipName) => CutsceneClipDurations.Find(_driver.World, _binding.ResolveEntityName(entityName), clipName);
         _spritePositions = entityName => _spriteStarts.TryGetValue(entityName, out var position) ? position : null;
         _host = new CutscenePreviewEffectHost(editorRuntime.AudioSystemComponent?.Service);
+        _dialogues = new CutscenePreviewDialogues(() => InterfaceView?.Invoke(), () => editorRuntime.RuntimeContext?.ProjectSettings?.VirtualResolution);
         _companions = new CutscenePreviewCompanionSet(_host);
         _loadCompanion = id => _editorRuntime.AssetContentManager.LoadCopy<CutsceneAsset>(id);
         _driver = new PreviewWorldDriver(
@@ -105,6 +110,12 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     /// draws the preview gives its view this world, so that the images taken in those steps have a view (ADR-0568).
     /// </summary>
     public event Action? PrerollStarting;
+
+    /// <summary>
+    /// Gives the interface of the view that shows the preview, where the dialogue boxes of the cutscene open (ADR-0569). Read each time a box
+    /// opens. Without it, or when it gives null, no box is drawn and the lines last as long.
+    /// </summary>
+    public Func<IUIViewRuntime?>? InterfaceView { get; set; }
 
     /// <summary>The preview world, or null when none is loaded.</summary>
     public World? World => _driver.World;
@@ -525,6 +536,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
             if (inPlace)
             {
                 RestoreEditorAudio();
+                _dialogues.Settle();
                 _transport.Seek(target, ElapsedSeconds);
                 return true;
             }
@@ -540,6 +552,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
             ShowFirstInstant();
         }
 
+        _dialogues.Settle();
         _transport.Seek(target, ElapsedSeconds);
         return true;
     }
@@ -661,6 +674,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         }
 
         _companions.RunUntilEditedStart(this);
+        _dialogues.Settle();
 
         _director!.RandomSeed = RandomSeed;
 
@@ -702,6 +716,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     {
         _director?.Stop();
         _companions.Stop();
+        _dialogues.Settle();
         RestoreEditorAudio();
     }
 
@@ -730,7 +745,14 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         // or faster play and the zero-duration update of the first instant (done outside this method) would play every sound
         // of their path at once or out of the time of the preview.
         _host.IsNormalPlayStep = _transport.IsNormalPlayStep;
+        bool isSeeking = _transport.Mode == CutscenePreviewTransportMode.Seeking;
         _transport.Advance(this, frameSeconds);
+        if (isSeeking)
+        {
+            // The steps of a seek give no time to the interface: what is open is shown as it stands.
+            _dialogues.Settle();
+        }
+
         _host.IsNormalPlayStep = false;
     }
 
@@ -746,6 +768,11 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         if (_director != null && _director.IsPlaying)
         {
             _companions.LaunchDue(_director.PlayElapsedSeconds);
+        }
+
+        if (_transport.Mode != CutscenePreviewTransportMode.Seeking)
+        {
+            _dialogues.Advance(seconds);
         }
 
         _driver.Tick(seconds);
@@ -797,6 +824,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
         RecordSpriteStarts(_driver.World!);
         _binding = CutscenePreviewBindings.Resolve(_driver.World!.Entities, BoundCutsceneId);
+        _dialogues.Attach(_driver.World!);
         _director = _driver.World!.CutsceneDirector;
         _director.EffectHost = _host;
         _director.Ended += OnEnded;
@@ -822,6 +850,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     {
         // The directors of the companions are released from the world they were created in, before it is rebuilt or dropped.
         _companions.Release();
+        _dialogues.Detach();
         if (_director != null)
         {
             _director.Ended -= OnEnded;
