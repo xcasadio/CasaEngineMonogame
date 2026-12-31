@@ -18,6 +18,11 @@ silent (S14-D26).
   held at its end past the last key, so the interval a longer loop period adds gives no move. Backward playback is symmetric.
 - **Fades.** In a cross-fade or an inertialized transition each state gives its own move and the weight of the fade mixes them. The
   gap between the two clips is not a move.
+- **Facing of a clip.** Each clip, of a state or of a graph node, takes the rotation its root has at time 0 as facing forward. After a
+  fade a clip moves the character as when it is played. The difference of posture between the two clips is lost: it does not turn
+  the character, as `Play` does not turn it.
+- **Events.** The move of a step is read before its events are raised: a handler that starts a fade does not change it. After
+  `Play`, `PlayGraph`, `Stop` or `Seek` from a handler, the step gives no move.
 - **Layers.** After the layers advance, each active layer raises the events of its clip through `AnimationEventTriggered`, so its
   sounds play through the same reader: current state first, then the layers by number. A layer of zero weight, disabled or paused
   raises nothing.
@@ -33,5 +38,8 @@ the frame a delta is given in and how to apply it, is unchanged.
 - **A clip with a sound, played in a layer, is now heard**, and its events reach the gameplay handlers. A layer sound can double a
   sound of the body: the content decides.
 - When a layer writes the root joint (mask weight above zero there), the move is still measured on the output pose, loop wrap
-  included: mixing the root motion of a layer is out of scope.
+  included: mixing the root motion of a layer is out of scope. An additive layer whose clip has no track for the root does not
+  write it.
+- Events are not made for backward playback (negative speed): they fire only on the updates that wrap the loop and can fire
+  twice. The current state had this defect already; the layers have it too, with their sounds. Not corrected here.
 - `PreserveRootTranslationVelocity` acts on the pose only: the move is the mix of the moves of both states.

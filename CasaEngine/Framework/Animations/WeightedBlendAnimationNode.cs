@@ -3,7 +3,7 @@ namespace CasaEngine.Framework.Animations;
 /// <summary>
 /// Blends an arbitrary number of input poses according to per-input weights.
 /// The weights are normalized by their sum, so <c>result = Σ wᵢ·poseᵢ / Σ wᵢ</c>.
-/// When every weight is zero the node falls back to the bind pose.
+/// When every weight is zero the node gives the pose of its first input.
 /// </summary>
 public sealed class WeightedBlendAnimationNode : IAnimationGraphRuntimeNode, IAnimationGraphRootMotionNode
 {

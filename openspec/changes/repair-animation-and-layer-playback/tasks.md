@@ -32,6 +32,12 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile, et 
 - [ ] ⏳ 4.1 Relecture indépendante, suite complète par groupes sous le chien de garde, tests graphiques en série, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the animation playback`.
 - [ ] ⏳ 4.2 🧪 Essai de l'auteur, dix minutes : démo de fondu, coup en couche avec son message ; marche en root motion sur plusieurs tours ; un `.anim2d` passé en PingPong, dans l'éditeur puis en Play.
 
+## Restes
+
+- `ScreenEffectComponent` met encore le voile sous l'interface en file à chaque `Update` : même défaut que S18-D3, petite tâche à part avec son test.
+- Lecture à l'envers : les événements ne partent qu'aux images de boucle, parfois deux fois (état courant et couches). Test ignoré dans `AnimationRootMotionChangeTests`.
+- Une couche `Override` qui couvre la racine, ou une couche `Additive` qui l'anime, remet la mesure sur la pose, retour de boucle compris.
+
 ## Points ouverts
 
 - Aucun. Réponses de l'auteur du 2026-12-31 : un calque est dessiné une seule fois par image (S18-D3) ; PingPong fait l'aller-retour sans fin.

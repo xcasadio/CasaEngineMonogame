@@ -19,6 +19,11 @@ of entries with the same sort key does not change between them.
 
 - A layer or a quad is queued once per drawn frame, at the state of the last update. A game with one update per draw sees no difference.
 - A hidden component (`Visible` false) is not drawn.
+- A disabled component (`Enabled` false) is no longer advanced but stays on screen, frozen: hide it with `Visible`. Before, it
+  was not drawn.
+- "Once per drawn frame" supposes a view is drawn: when no view is redrawn (`Throttled` or `OnDemand` views), the queue is not
+  emptied and the layers add up until the next draw, as before. Game views are `RealTime` by default. Read in the code, not
+  measured.
 - The device scissor is read when the frame starts to be drawn.
 - Code that drives these components by hand calls `Draw` after `Update` to queue them.
 - The screen effect veil below the interface is still queued in `Update`: it is not part of this decision.
