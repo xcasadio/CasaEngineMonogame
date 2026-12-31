@@ -200,6 +200,28 @@ public sealed class AnimationClipEventInspectorTests : IDisposable
     }
 
     [Fact]
+    public void TheShownLastEventFollowsThePlayback()
+    {
+        var rig = Open();
+        HeadlessUiTestHarness.AdvanceFrame(rig.Runtime, rig.Window.Desktop, 0);
+        HeadlessUiTestHarness.AdvanceFrame(rig.Runtime, rig.Window.Desktop, 16);
+        Assert.True(rig.Inspector.Tree.TryFind("clip/last_event", out InspectorNode node));
+        Assert.True(rig.Inspector.TryGetRow(node, out InspectorRow row));
+        Assert.Equal("<none>", InspectorAdoptionAssert.TextBoxOf(row.Editor).Text);
+
+        var clipNode = (AnimationClipNode)typeof(AnimationClipPreviewPanel)
+            .GetField("_selectedClipNode", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(rig.Document)!;
+        clipNode.TimeSeconds = 0.4f;
+        Invoke(rig, "RecordCrossedEvent", 0.2f);
+        Invoke(rig, "RefreshMetricsText");
+
+        Assert.Equal("Step", InspectorAdoptionAssert.TextBoxOf(row.Editor).Text);
+    }
+
+    private static void Invoke(Rig rig, string method, params object[] arguments)
+        => typeof(AnimationClipPreviewPanel).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(rig.Document, arguments);
+
+    [Fact]
     public void AValueBeingTypedIsWrittenBeforeTheSelectionChanges()
     {
         var rig = Open();

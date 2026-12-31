@@ -1,4 +1,4 @@
-using CasaEngine.Core.Serialization;
+﻿using CasaEngine.Core.Serialization;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -1276,17 +1276,26 @@ internal sealed partial class AnimationClipPreviewPanel : ITimelineTransport, ID
     /// </summary>
     private void RefreshMetricsText()
     {
+        bool changed = false;
         int rootMotionThousandths = (int)MathF.Round(_lastRootMotionMagnitude * 1000f);
         if (rootMotionThousandths != _shownRootMotionThousandths)
         {
             _shownRootMotionThousandths = rootMotionThousandths;
             _rootMotionText = _lastRootMotionMagnitude.ToString("F3", CultureInfo.InvariantCulture);
+            changed = true;
         }
 
         if (!string.Equals(_lastEventName, _shownEventName, StringComparison.Ordinal))
         {
             _shownEventName = _lastEventName;
             _lastEventText = string.IsNullOrWhiteSpace(_lastEventName) ? "<none>" : _lastEventName;
+            changed = true;
+        }
+
+        // The inspector does not read its rows by itself; only the clip view shows these two.
+        if (changed && _selectedEventIds.Count == 0)
+        {
+            _inspector?.RefreshValues();
         }
     }
 
