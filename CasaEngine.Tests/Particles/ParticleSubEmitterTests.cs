@@ -426,6 +426,21 @@ public class ParticleSubEmitterTests
         Assert.Contains(diagnostic, Assert.Throws<JsonSerializationException>(() => new ParticleEffectAsset().Load(Save(asset))).Message);
     }
 
+    [Fact]
+    public void ADisabledTargetEmitsNothingWhenCalled_AndRefusesNoBirth()
+    {
+        var (asset, source, target) = CreateEffect(ParticleEventKind.Birth, 2);
+        target.Enabled = false;
+        var instance = new ParticleRuntimeInstance(asset);
+
+        instance.Play();
+        int emittedCount = instance.Emit(1);
+
+        Assert.Equal(1, emittedCount);
+        Assert.Equal(0, instance.Emitters[1].AliveCount);
+        Assert.Equal(0, instance.RejectedSubEmitterBirthCount);
+    }
+
     private static (ParticleEffectAsset Asset, ParticleEmitterDefinition Source, ParticleEmitterDefinition Target) CreateEffect(
         ParticleEventKind kind, int count)
     {

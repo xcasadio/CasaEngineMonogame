@@ -1,7 +1,7 @@
 # Editor plugins
 
 > **Status:** Implemented
-> **Verified against:** `ac43ebc09`
+> **Verified against:** `ac43ebc09`; the rebuild after an added, renamed or removed source against `2020d9962 + this change`
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How the editor module of a project plugin adds component details, panels, menu commands, asset types and viewport handles to the editor, and how the editor builds and reloads the plugins.
 > **Code:** `CasaEngine.Editor.Extensibility/`, `CasaEngine.EditorServices/Plugins/`, `CasaEngine.Editor/Extensibility/`, `CasaEngine.Editor/GameEditor.Plugins.cs`, `Projects/PluginSample/Plugins/Spinner/Source/Spinner.Editor/`
@@ -96,11 +96,13 @@ An `AssetTypeContribution` gives an extension a name in the content browser and,
 | Action | Effect |
 |---|---|
 | `File` > `Build Scripts` | Builds and reloads all the plugins and the gameplay project |
-| Play | Does the same first, when a source is newer than the loaded module or when an IDE rebuilt it |
+| Play | Does the same first, when a source is newer than the loaded module, was added, renamed or removed, or when an IDE rebuilt it |
 
 1. A modified document of a plugin, or a shared asset edited in the viewport and not saved, refuses the reload, with a message that names it: save or undo first.
-2. All the modules are built, in `.casaeditor/plugin-build/`. If one does not build, nothing changes: the old code stays in use.
+2. All the modules are built, in `.casaeditor/plugin-build/`. If one does not build, nothing changes: the old code stays in use. When `dotnet` cannot be started, the reload is refused with a message.
 3. The world is kept in memory, the plugins are stopped, the new modules are copied to `Binaries` and loaded, and the world is created again with the new types. The contents of the panels are created after the world, here and when a project opens.
+
+Each installed build writes the list of the sources of a module to `.casaeditor/script-build/<assembly name>.sources.txt`, with the date of the assembly it describes; nothing is added to `Binaries`. A module that has no list for the date of its DLL, delivered with its sources, built by an older editor or by an IDE, is built once at the next Play.
 
 The editor deletes the previous build when a new one is installed, and a failed one at once. It loads copies of the modules, kept in one temporary folder until it closes. The next editor deletes the folders of those that ended, never those of one that runs.
 
@@ -126,6 +128,8 @@ The editor stays usable, and the log names the plugin.
 | A handler of `SelectionChanged` | Logs the error; the other handlers are called |
 
 Repair the source and use `File` > `Build Scripts` again.
+
+A project that was never built here (no `.casaeditor/script-build` and no `.casaeditor/plugin-build` folder) is not a failure to repair: a module that has a csproj and no assembly yet, the plugins that depend on it and the gameplay assembly are logged as information, not as errors, and Play builds them first. Once a build has run, a failed one included, a missing module is an error again.
 
 ## Known limits
 

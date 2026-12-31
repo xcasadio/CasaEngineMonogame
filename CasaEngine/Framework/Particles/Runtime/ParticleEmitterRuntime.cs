@@ -249,6 +249,13 @@ public sealed class ParticleEmitterRuntime
 
     private int EmitParticles(int particleCount)
     {
+        // A disabled emitter keeps its place and its clock, so sub-emitter indices do not move, but gives birth to nothing
+        // (ADR-0584).
+        if (!Definition.Enabled)
+        {
+            return 0;
+        }
+
         int emittedCount = 0;
         for (int particleIndex = 0; particleIndex < particleCount; particleIndex++)
         {

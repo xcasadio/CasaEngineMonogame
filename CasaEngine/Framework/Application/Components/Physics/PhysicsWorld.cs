@@ -90,15 +90,17 @@ public sealed class PhysicsWorld : IPhysicsWorld, IDisposable
 
     public PhysicsBody AddStaticObject(Shape3d shape, Vector3 localScale, ref Matrix worldMatrix, object component, PhysicsDefinition physicsDefinition, int collisionProfileId, string fixtureTag = null)
     {
-        physicsDefinition.Mass = 0f;
-        return AddRigidBody(shape, localScale, ref worldMatrix, component, physicsDefinition, collisionProfileId, fixtureTag);
+        return AddRigidBody(shape, localScale, ref worldMatrix, component, AsStatic(physicsDefinition), collisionProfileId, fixtureTag);
     }
 
     public PhysicsBody AddStaticObject(IReadOnlyList<ColliderFixture> fixtures, Vector3 localScale, ref Matrix worldMatrix, object component, PhysicsDefinition physicsDefinition, int collisionProfileId)
     {
-        physicsDefinition.Mass = 0f;
-        return AddRigidBody(fixtures, localScale, ref worldMatrix, component, physicsDefinition, collisionProfileId);
+        return AddRigidBody(fixtures, localScale, ref worldMatrix, component, AsStatic(physicsDefinition), collisionProfileId);
     }
+
+    // The mobility of a body comes from its mass: a static body is built from a massless copy, so the authored mass
+    // stays in the definition of the caller.
+    private static PhysicsDefinition AsStatic(PhysicsDefinition physicsDefinition) => new(physicsDefinition) { Mass = 0f };
 
     public PhysicsBody AddRigidBody(Shape3d shape, Vector3 localScale, ref Matrix worldMatrix, object component, PhysicsDefinition physicsDefinition, int collisionProfileId, string fixtureTag = null)
     {

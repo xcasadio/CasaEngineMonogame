@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Configuration.Project;
@@ -76,15 +75,16 @@ public sealed class EditorPluginReloadCoordinator
             EditorPluginBuildService.EnsureEnginePathProps(modules, AppContext.BaseDirectory);
             build = _buildService.Build(modules, projectPath);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            // The build could not even run: a full disk, a folder held by another program, dotnet that is not found.
+            // The build could not even run: a full disk, a folder held by another program.
             return Refuse(exception.Message);
         }
 
         if (!build.Success)
         {
-            return false;
+            // A module that does not compile has its errors in the log; a compiler that did not start is told to the author.
+            return build.CompilerNotStarted ? Refuse(string.Join(" ", build.Errors)) : false;
         }
 
         try

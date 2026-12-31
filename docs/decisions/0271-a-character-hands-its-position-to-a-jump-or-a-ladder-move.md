@@ -5,6 +5,7 @@
 - **Source**: this chantier: `docs/tasks/walk-mesh-tasks.md` (decision D2, settled with the author on 2026-11-30; proposal P11, approved by the author on 2026-11-30), branch `chantier/walk-mesh`. Follows ADR-0268 (the walk mesh mode and the fixed step) and ADR-0270 (the segment events).
 - Renumbered from ADR-0168 on 2026-12-04 when origin/main was merged (its ADR-0168 is another decision)
 - Amended by ADR-0283 on 2026-12-04: "walk mesh" below means the `.collisionMesh` field (`TriangleMeshCollisionField`, ADR-0282) and the "walk mesh mode" is the `HeadingDeflect` mode of the controller; `BeginExternalMove` is refused for a controller in another mode, and a triangle id is a triangle index. The decision is unchanged.
+- Amended by [ADR-0588](0588-a-jump-has-a-duration-in-seconds.md) on 2026-12-31: a jump is given a duration in seconds through `JumpMove.WithDuration`, not a number of steps; the constructor with `stepCount` is removed.
 
 ## Context
 

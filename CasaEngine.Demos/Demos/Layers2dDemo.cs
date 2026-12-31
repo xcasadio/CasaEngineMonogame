@@ -47,6 +47,7 @@ public class Layers2dDemo : Demo
     private CasaEngineGame? _game;
     private Vector3 _cameraTarget;
     private int _scrollX;
+    private readonly Layers2dTickClock _tickClock = new();
     private bool _travel = true;
     private bool _snow = true;
 
@@ -237,24 +238,27 @@ public class Layers2dDemo : Demo
             _game.CellularLayerComponent.Service.SetLayerActive(SnowLayerId, _snow);
         }
 
+        // The logic ticks of this update: 60 per second, whatever the frame rate.
+        int ticks = _tickClock.Advance((float)gameTime.ElapsedGameTime.TotalSeconds);
+
         // The camera scroll, in pixels of the layer picture. In a game it comes from the camera that follows the player.
         if (DemoInput.IsDown(_game, DemoInput.MoveRight))
         {
-            _scrollX += 3;
+            _scrollX += 3 * ticks;
         }
         else if (DemoInput.IsDown(_game, DemoInput.MoveLeft))
         {
-            _scrollX -= 3;
+            _scrollX -= 3 * ticks;
         }
         else if (_travel)
         {
-            _scrollX += 1;
+            _scrollX += ticks;
         }
 
-        // The push of the frame: the scroll, the number of logic ticks since the last push (one per update here), and
+        // The push of the frame: the scroll, the number of logic ticks since the last push (from the elapsed time), and
         // where the centre of the view is in the world. The layer components do the rest in their own update.
-        _game.ScrollingLayerComponent.Service.SetFrame(_scrollX, 0, 1, _cameraTarget);
-        _game.CellularLayerComponent.Service.SetFrame(0, 0, 1, _cameraTarget);
+        _game.ScrollingLayerComponent.Service.SetFrame(_scrollX, 0, ticks, _cameraTarget);
+        _game.CellularLayerComponent.Service.SetFrame(0, 0, ticks, _cameraTarget);
     }
 
     public override void Clean()
@@ -280,6 +284,7 @@ public class Layers2dDemo : Demo
 
         _registeredTextures.Clear();
         _scrollX = 0;
+        _tickClock.Reset();
         _travel = true;
         _snow = true;
         _randomState = 12345u;

@@ -10,6 +10,9 @@ public class EntityReference
 {
     private JObject _nodeToLoad;
 
+    // The enabled state of a placed instance, which replaces the one of its asset (ADR-0583).
+    private bool _isEnabled = true;
+
     //if id = Guid.Empty => no reference, the world save the entire entity
     public Guid AssetId { get; set; } = Guid.Empty;
     public string Name { get; set; }
@@ -28,6 +31,8 @@ public class EntityReference
         {
             var owner = $"entity reference to the asset {AssetId}";
             Name = element.ReadOptionalText("name", owner, string.Empty);
+            // Absent is the normal case, so it gives no warning.
+            _isEnabled = !element.ContainsKey("is_enabled") || element.ReadRequired("is_enabled", owner, JsonHelper.GetBoolean);
 
             var initialLocalTransformNodeName = "initial_local_transform";
             if (element.ContainsKey("initial_coordinates"))
@@ -65,6 +70,7 @@ public class EntityReference
             }
 
             Entity.RootComponent?.CopyLocalTransformFrom(InitialLocalTransform);
+            Entity.IsEnabled = _isEnabled;
         }
     }
 

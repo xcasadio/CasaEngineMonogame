@@ -185,6 +185,65 @@ public sealed class GameplayModeRunnerTests
     }
 
     [Fact]
+    public void ARestartedObjectiveMode_StartsFromZero()
+    {
+        var runner = new GameplayModeRunner();
+        var mode = new TestObjectiveGameplayMode();
+        var timer = new SurviveTimerObjective { Duration = 0.5f };
+        var coins = new CollectItemsObjective { RequiredCount = 1 };
+        mode.AddObjective(timer);
+        mode.AddObjective(coins);
+        runner.Start(mode, new GameplayContext(new World(), runner.Events));
+        runner.Events.Publish(new ItemCollectedEvent(new Entity(), "coin"));
+        runner.Update(FrameTime.FromElapsedTime(0.5f, 1));
+        Assert.Equal(GameplayResult.Success, runner.CurrentState.Result);
+
+        runner.Restart();
+        runner.Update(FrameTime.FromElapsedTime(0.25f, 2));
+
+        Assert.Equal(GameplayResult.Running, runner.CurrentState.Result);
+        Assert.False(timer.IsCompleted);
+        Assert.Equal(0, coins.CurrentCount);
+
+        runner.Events.Publish(new ItemCollectedEvent(new Entity(), "coin"));
+        runner.Update(FrameTime.FromElapsedTime(0.25f, 3));
+
+        Assert.Equal(GameplayResult.Success, runner.CurrentState.Result);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACancelledObjectiveMode_ListensNoMore_UntilItIsRestarted(bool cancelledByItsResult)
+    {
+        var runner = new GameplayModeRunner();
+        var mode = new TestObjectiveGameplayMode();
+        var coins = new CollectItemsObjective { RequiredCount = 5 };
+        mode.AddObjective(coins);
+        runner.Start(mode, new GameplayContext(new World(), runner.Events));
+
+        if (cancelledByItsResult)
+        {
+            mode.Cancelled = true;
+            runner.Update(FrameTime.FromElapsedTime(0.1f, 1));
+        }
+        else
+        {
+            runner.Abort();
+        }
+
+        runner.Events.Publish(new ItemCollectedEvent(new Entity(), "coin"));
+
+        Assert.Equal(0, coins.CurrentCount);
+
+        mode.Cancelled = false;
+        runner.Restart();
+        runner.Events.Publish(new ItemCollectedEvent(new Entity(), "coin"));
+
+        Assert.Equal(1, coins.CurrentCount);
+    }
+
+    [Fact]
     public void GameplayModeAssetCreatesConfiguredMode()
     {
         var asset = new GameplayModeAsset();
@@ -257,6 +316,10 @@ public sealed class GameplayModeRunnerTests
 
     private sealed class TestObjectiveGameplayMode : ObjectiveGameplayMode
     {
+        public bool Cancelled { get; set; }
+
+        public override GameplayResult EvaluateResult() => Cancelled ? GameplayResult.Cancelled : base.EvaluateResult();
+
         public void AddObjective(GameplayObjective objective)
         {
             Objectives.Add(objective);

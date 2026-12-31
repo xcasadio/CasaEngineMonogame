@@ -1,7 +1,7 @@
 # CasaEngine — Particle system
 
 > **Status:** Partial
-> **Verified against:** `008bbaffc`, plus the demo and documentation task of the same plan and [discrete spawn sampling](../tasks/particle-events-tasks.md)
+> **Verified against:** `008bbaffc`, plus the demo and documentation task of the same plan and [discrete spawn sampling](../tasks/particle-events-tasks.md); the loop of the component, the disabled emitter and the always visible effect against `984095ee5` (code)
 > **Verification:** manual check missing
 > **Summary:** The CPU billboard particle system: `.particle` effect assets, fixed authoring modules, runtime pools, render packets, `ParticleSystemComponent`, the additions used by visual effects (seed, random flip, camera offset, exact step playback driven by an owner, shape arc and orientation, per-axis start velocity and damping, uniform start size), and the editor tools around them. Stackable modules, GPU simulation and the other roadmap items are in the design notes.
 > **Code:** `CasaEngine/Framework/Particles/`, `ParticleSystemComponent`, `ParticleRendererComponent`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`
@@ -44,7 +44,7 @@ The asset never holds live particles: several components can share one asset (he
 | `Flip` (`ParticleFlipModule`) | never flips | module present, both probabilities between 0 and 1 |
 | `Trail` (`ParticleTrailModule`) | null: no ribbon | see [Ribbons](#ribbons) |
 
-`Enabled` is serialized and editable but the runtime does not read it (`ParticleEmitterRuntime` and `ParticleRenderPacketExtractor` never test it; D8, see [particles.md](particles.md#limitations)).
+A disabled emitter (`Enabled` false) keeps its place in the effect but gives birth to no particle, even when a sub-emission rule calls it ([ADR-0584](../decisions/0584-the-effect-decides-its-loop-and-emitter-flags-take-effect.md)).
 
 ### Modules
 
@@ -280,13 +280,13 @@ Counters on the component (reset each `Update`): `FrameFlushedParticleCount`, `F
 |---|---|---|
 | `ParticleEffectAssetId` | `particle_effect_asset_id` | `Guid.Empty` |
 | `PlayOnStart` | `play_on_start` | true |
-| `Looping` | `looping` | true (applied to every emitter when the runtime is rebuilt, overriding the emitter value; D7, see [particles.md](particles.md#limitations)) |
+| `LoopingOverride` | `looping_override` | empty: each emitter follows its own `Looping`; `true` or `false` is imposed on every emitter when the runtime is rebuilt. An older `looping: false` is read as `false`, `looping: true` as empty ([ADR-0584](../decisions/0584-the-effect-decides-its-loop-and-emitter-flags-take-effect.md)) |
 | `SimulateInEditor` | `simulate_in_editor` | true |
 | `SimulationSpeed` | `simulation_speed` | 1 (finite, not negative) |
 | `EmissionScale` | `emission_scale` | 1 (finite, not negative) |
 | `ColorTint` | `color_tint` | white |
 
-Read-only: `ParticleEffectAsset`, `RuntimeInstance`, `LastEmittedCount`, `LastExtractedPacketCount`, `LastExtractionCpuMilliseconds`, `AlwaysVisible` (true when any emitter has `Renderer.AlwaysVisible`; no culling code reads it). Methods: `Play`, `Pause`, `Stop(clearParticles = true)`, `Restart(clearParticles = true)`, `Emit(count)`, `SetParticleEffectAsset(asset)` (the caller keeps ownership; plays with the seed of the asset), `SetParticleEffectAsset(asset, randomSeed)` (the same with another seed, so that an effect that plays one asset in several places draws a different, reproducible sequence for each), `ClearParticleEffectAsset`.
+Read-only: `ParticleEffectAsset`, `RuntimeInstance`, `LastEmittedCount`, `LastExtractedPacketCount`, `LastExtractionCpuMilliseconds`, `AlwaysVisible` (true when any emitter has `Renderer.AlwaysVisible`; the world then draws the entity in every view). Methods: `Play`, `Pause`, `Stop(clearParticles = true)`, `Restart(clearParticles = true)`, `Emit(count)`, `SetParticleEffectAsset(asset)` (the caller keeps ownership; plays with the seed of the asset), `SetParticleEffectAsset(asset, randomSeed)` (the same with another seed, so that an effect that plays one asset in several places draws a different, reproducible sequence for each), `ClearParticleEffectAsset`.
 
 Owner-driven playback (ADR-0351): `OwnerDriven` (runtime value, not saved nor copied; default false) stops `Update` from advancing the instance. Its owner then calls `UpdateByOwner(seconds)` (elapsed time) or `StepByOwner(stepsPerSecond)` (one step of the laws of "Step playback"); both do nothing while the component is not active in the world and return the number of particles born. Drawing, bounds and the rest are unchanged. `ParticleRuntimeInstance.CameraOffsetOverride` (a nullable number, runtime only) replaces the camera offset of every emitter when the packets are extracted.
 
@@ -337,7 +337,6 @@ A discrete range is an object such as `{ "origin": -0.5, "step": 0.25, "count": 
 - `ParticleRenderMode.Sprite` uses the billboard path. No skeletal meshes, no smoothing of a ribbon and no ribbon between particles.
 - Collision is point-to-ground only. Sub-emission is one level within the same effect, with no public callbacks. No vector fields, soft particles, lighting, GPU simulation or instancing.
 - Modules are fixed properties; curves and gradients are linear and normalized to 0..1. An HDR colour is an 8-bit colour and an intensity per key, not a float colour; the tint of a `ParticleSystemComponent` has no intensity.
-- `ParticleEmitterDefinition.Enabled` and `ParticleRendererModule.AlwaysVisible` are stored but not consumed at runtime (D8, see [particles.md](particles.md#limitations)).
 - No prewarm and no parameters or overrides on the asset itself; a visual effect ([visual-effects.md](visual-effects.md)) passes a seed and a camera offset per play. The `Seed` of a `.particle` is used when a `ParticleSystemComponent` plays the asset alone.
 - Batching is per texture, blend and depth state, not per custom material.
 - The preview uses an isolated world and does not guarantee identical results in every game world.

@@ -1331,6 +1331,224 @@ public sealed class FileOperationServiceTests : IDisposable
         });
     }
 
+    // A catalog may write its file names with '/', whatever the separator of the machine.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnEntryWrittenWithSlashes_FollowsItsFolder(bool move)
+    {
+        WithProject(() =>
+        {
+            string folder = Path.Combine(_rootPath, "Meshes");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "field.collisionMesh"), "{}");
+            var id = Guid.NewGuid();
+            EditorAssetCatalogService.Add(id, "field", "Meshes/field.collisionMesh");
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+
+            if (move)
+            {
+                string target = Path.Combine(_rootPath, "Other");
+                Directory.CreateDirectory(target);
+                Assert.True(_service.TryMoveOperation(new[] { folder }, target, out var operation));
+                Assert.Equal(
+                    Path.Combine("Other", "Meshes", "field.collisionMesh"),
+                    AssetCatalog.Get(id).FileName);
+            }
+            else
+            {
+                DeleteWithHistory(folder);
+                Assert.Null(AssetCatalog.Get(id));
+            }
+        });
+    }
+
+    [Fact]
+    public void ARenameOfAFileWrittenWithSlashes_RenamesItsEntry()
+    {
+        WithProject(() =>
+        {
+            Directory.CreateDirectory(Path.Combine(_rootPath, "Meshes"));
+            string file = Path.Combine(_rootPath, "Meshes", "field.collisionMesh");
+            File.WriteAllText(file, "{}");
+            var id = Guid.NewGuid();
+            EditorAssetCatalogService.Add(id, "field", "Meshes/field.collisionMesh");
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+
+            Assert.True(_service.TryRenameOperation(file, "ground.collisionMesh", out _));
+
+            Assert.Equal("ground", AssetCatalog.Get(id).Name);
+        });
+    }
+
+    // Every asset that carries its own id in its file: a copy is another asset, in the catalog and in its content.
+    [Theory]
+    [InlineData(".sprite")]
+    [InlineData(".anim2d")]
+    [InlineData(".sound")]
+    [InlineData(".particle")]
+    [InlineData(".material")]
+    [InlineData(".texture")]
+    [InlineData(".world")]
+    [InlineData(".entity")]
+    [InlineData(".vfx")]
+    public void ACopiedAsset_CarriesItsOwnId(string extension)
+    {
+        WithProject(() =>
+        {
+            var id = Guid.NewGuid();
+            var other = Guid.NewGuid();
+            string original = $$"""
+                { "id": "{{id}}", "name": "hero", "sheet": "{{other}}", "parts": [ { "id": "{{other}}" } ] }
+                """;
+            string path = Path.Combine(_rootPath, "hero" + extension);
+            File.WriteAllText(path, original, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            EditorAssetCatalogService.Add(id, "hero", "hero" + extension);
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+
+            Assert.True(_service.TryCopyOperation(new[] { path }, _rootPath, out _));
+
+            var copy = Assert.Single(AssetCatalog.AssetInfos, info => info.Id != id);
+            byte[] bytes = File.ReadAllBytes(Path.Combine(_rootPath, copy.FileName));
+            Assert.Equal(System.Text.Encoding.UTF8.Preamble.ToArray(), bytes.Take(3).ToArray());
+            Assert.Equal(original.Replace(id.ToString(), copy.Id.ToString()), File.ReadAllText(Path.Combine(_rootPath, copy.FileName)));
+            Assert.Equal(original, File.ReadAllText(path));
+        });
+    }
+
+    [Fact]
+    public void ADuplicatedFolder_GivesEachAssetItsOwnId_AndKeepsItsOtherFiles()
+    {
+        WithProject(() =>
+        {
+            var id = Guid.NewGuid();
+            string folder = Path.Combine(_rootPath, "Hero");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "hero.sprite"), $$"""{ "id": "{{id}}" }""");
+            File.WriteAllText(Path.Combine(folder, "notes.txt"), "{ not json");
+            EditorAssetCatalogService.Add(id, "hero", Path.Combine("Hero", "hero.sprite"));
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+            string target = Path.Combine(_rootPath, "Copies");
+            Directory.CreateDirectory(target);
+
+            Assert.True(_service.TryCopyOperation(new[] { folder }, target, out var operation));
+
+            string copied = Path.Combine(target, "Hero");
+            Assert.DoesNotContain(id.ToString(), File.ReadAllText(Path.Combine(copied, "hero.sprite")));
+            Assert.Equal("{ not json", File.ReadAllText(Path.Combine(copied, "notes.txt")));
+        });
+    }
+
+    [Fact]
+    public void ACopyOfAJsonThatIsNotUtf8_HasTheBytesOfTheOriginal()
+    {
+        WithProject(() =>
+        {
+            var id = Guid.NewGuid();
+            // Latin-1: the last letter of the name is the single byte E9, which UTF-8 does not accept.
+            byte[] original = System.Text.Encoding.Latin1.GetBytes($$"""{ "id": "{{id}}", "name": "hé" }""");
+            string path = Path.Combine(_rootPath, "hero.sprite");
+            File.WriteAllBytes(path, original);
+            EditorAssetCatalogService.Add(id, "hero", "hero.sprite");
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+
+            Assert.True(_service.TryCopyOperation(new[] { path }, _rootPath, out _));
+
+            var copy = Assert.Single(AssetCatalog.AssetInfos, info => info.Id != id);
+            Assert.Equal(original, File.ReadAllBytes(Path.Combine(_rootPath, copy.FileName)));
+        });
+    }
+
+    private string WriteFont(string name, params string[] pages)
+    {
+        var text = new System.Text.StringBuilder("info face=\"Test\" size=16\ncommon lineHeight=18\n");
+        for (int i = 0; i < pages.Length; i++)
+        {
+            text.Append($"page id={i} file=\"{pages[i]}\"\n");
+        }
+
+        string path = Path.Combine(_rootPath, name);
+        File.WriteAllText(path, text.ToString());
+        return path;
+    }
+
+    [Fact]
+    public void AMovedFont_TakesItsPagesAlong_AndAnUndoBringsThemBack()
+    {
+        WithProject(() =>
+        {
+            Directory.CreateDirectory(Path.Combine(_rootPath, "pages"));
+            string font = WriteFont("ui.fnt", "ui_0.png", "pages/ui_1.png");
+            File.WriteAllText(Path.Combine(_rootPath, "ui_0.png"), "first");
+            File.WriteAllText(Path.Combine(_rootPath, "pages", "ui_1.png"), "second");
+            var pageId = Guid.NewGuid();
+            EditorAssetCatalogService.Add(pageId, "ui_1", Path.Combine("pages", "ui_1.png"));
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+            string target = Path.Combine(_rootPath, "Fonts");
+            Directory.CreateDirectory(target);
+
+            Assert.True(_service.TryMoveOperation(new[] { font }, target, out var operation));
+
+            Assert.True(File.Exists(Path.Combine(target, "ui.fnt")));
+            Assert.Equal("first", File.ReadAllText(Path.Combine(target, "ui_0.png")));
+            Assert.Equal("second", File.ReadAllText(Path.Combine(target, "pages", "ui_1.png")));
+            Assert.False(File.Exists(Path.Combine(_rootPath, "ui_0.png")));
+            Assert.Equal(Path.Combine("Fonts", "pages", "ui_1.png"), AssetCatalog.Get(pageId).FileName);
+
+            var history = new EditorHistoryStack();
+            history.Execute(new ContentBrowserPanel.ExecutedContentBrowserCommand("Move", _service, operation, () => { }, () => { }));
+            history.Undo();
+
+            Assert.True(File.Exists(Path.Combine(_rootPath, "ui_0.png")));
+            Assert.True(File.Exists(Path.Combine(_rootPath, "pages", "ui_1.png")));
+            Assert.Equal(Path.Combine("pages", "ui_1.png"), AssetCatalog.Get(pageId).FileName);
+        });
+    }
+
+    [Fact]
+    public void AMovedFont_WhosePageAnotherFontUses_IsRefused()
+    {
+        WithProject(() =>
+        {
+            string font = WriteFont("ui.fnt", "shared.png");
+            WriteFont("other.fnt", "shared.png");
+            File.WriteAllText(Path.Combine(_rootPath, "shared.png"), "shared");
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+            string target = Path.Combine(_rootPath, "Fonts");
+            Directory.CreateDirectory(target);
+            var errors = new List<string>();
+            _service.ErrorOccurred += errors.Add;
+
+            Assert.False(_service.TryMoveOperation(new[] { font }, target, out _));
+
+            Assert.True(File.Exists(font));
+            Assert.True(File.Exists(Path.Combine(_rootPath, "shared.png")));
+            Assert.False(File.Exists(Path.Combine(target, "ui.fnt")));
+            var error = Assert.Single(errors);
+            Assert.Contains("shared.png", error);
+            Assert.Contains("other.fnt", error);
+        });
+    }
+
+    [Fact]
+    public void AMovedFont_WhosePageNameIsTakenInTheTarget_IsRefused()
+    {
+        WithProject(() =>
+        {
+            string font = WriteFont("ui.fnt", "ui_0.png");
+            File.WriteAllText(Path.Combine(_rootPath, "ui_0.png"), "mine");
+            string target = Path.Combine(_rootPath, "Fonts");
+            Directory.CreateDirectory(target);
+            File.WriteAllText(Path.Combine(target, "ui_0.png"), "theirs");
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+
+            Assert.False(_service.TryMoveOperation(new[] { font }, target, out _));
+
+            Assert.True(File.Exists(font));
+            Assert.Equal("theirs", File.ReadAllText(Path.Combine(target, "ui_0.png")));
+        });
+    }
+
     private EditorHistoryStack DeleteWithHistory(params string[] paths)
     {
         Assert.True(_service.TryDeleteOperation(paths, out var operation));

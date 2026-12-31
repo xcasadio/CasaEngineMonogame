@@ -8,6 +8,12 @@ public sealed class SurviveTimerObjective : GameplayObjective
 
     private float _elapsedTime;
 
+    public override void Reset()
+    {
+        base.Reset();
+        _elapsedTime = 0f;
+    }
+
     public override void Update(FrameTime frameTime)
     {
         if (IsCompleted || IsFailed)

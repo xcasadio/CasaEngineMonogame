@@ -1404,6 +1404,25 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         Assert.False(assetButNoContent.IsDirty);
     }
 
+    // ───────────────────────── the status line ─────────────────────────
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_Invitation_To_Open_A_Sound_Is_Shown_Only_While_None_Is_Open(bool buildContentFirst)
+    {
+        var harness = ContentBrowserViewTestHarness.Create(900, 900);
+        var empty = new SoundAssetInspectorPanel(harness.Window);
+        Assert.Contains(TextsOf(empty.CreateInspectorContent()), text => text.StartsWith("Open a .sound asset", StringComparison.Ordinal));
+
+        Rig rig = Open(CreateAsset(), buildContentFirst);
+
+        Assert.DoesNotContain(TextsOf(rig.Content), text => text.StartsWith("Open a .sound asset", StringComparison.Ordinal));
+    }
+
+    private static IEnumerable<string> TextsOf(MGElement content)
+        => content.TraverseVisualTree().OfType<MGTextBlock>().Select(text => text.Text ?? string.Empty).ToArray();
+
     // ───────────────────────── the drawing of the audio file (T10.9, P56) ─────────────────────────
 
     /// <summary>A stereo wav in the project folder: the left channel at +0.25 and the right channel at -0.5 throughout.</summary>

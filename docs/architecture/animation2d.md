@@ -62,7 +62,7 @@ The runtime reads `.anim2d` (`Animation2dData.Load`) and has no save method for 
 
 1. `InitializeWithWorld`: gets the `SpriteRendererComponent`, the `DepthSortable2DComponent`, the asset manager; destroys old collision bodies; clears `Animations`, the sampler table, the current animation and the sprite handles; acquires each `Animation2dData` by id; calls `RegisterAnimation` for them and for the animations added by code; then `SetCurrentAnimation(0, true)` if any.
 2. `RegisterAnimation`: `Animation2d.Initialize`, add to the list, `RegisterCompositionSampler` (adapter, sampler, event hook), then `CacheAnimationSprites` (collector, then `ResolveSprite` per id).
-3. `SetCurrentAnimation`: same-name shortcut (D9); otherwise sets the current animation, looks up its sampler, resets it and the logical clock, then refreshes the current sprite and the collision timeline.
+3. `SetCurrentAnimation`: the current animation itself takes a shortcut; otherwise sets the current animation, looks up its sampler, resets it and the logical clock, then refreshes the current sprite and the collision timeline.
 4. `Update`: see the next section.
 5. `OnEnable` samples the collision timeline; `OnDisable` destroys the bodies (ADR-0257).
 6. `Detach` destroys bodies and releases sprite and animation handles. `InitializeWithWorld` does the same releases when the component enters another world.

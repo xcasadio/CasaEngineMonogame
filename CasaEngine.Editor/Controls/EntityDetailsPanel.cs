@@ -99,7 +99,10 @@ public sealed class EntityDetailsPanel
 
     public event Action<EntityComponent> SelectedComponentChanged;
 
-    /// <summary>Raised after the "Visible in game" row changed an entity's <c>is_visible</c>, and after its undo and redo, so the hierarchy can dim or restore the name.</summary>
+    /// <summary>
+    /// Raised after the "Visible in game" or "Enabled" row changed an entity, and after its undo and redo, so the hierarchy
+    /// and the viewport picking can follow.
+    /// </summary>
     public event Action<Entity> EntityVisibilityChanged;
 
     public EditorHistoryContext HistoryContext
@@ -159,7 +162,7 @@ public sealed class EntityDetailsPanel
         // The selected component: one inspector, kept for the panel's lifetime, with its own scrolling, search and label column.
         _componentHeaderText = new MGTextBlock(_window, string.Empty)
         {
-            WrapText = false,
+            WrapText = true,
             Margin = new Thickness(6, 6, 6, 4),
         };
         _componentInspector = new MGInspector(_window)
@@ -389,14 +392,14 @@ public sealed class EntityDetailsPanel
             ColumnSpacing = 6,
         };
         toolbar.AddRow(GridLength.Auto);
-        toolbar.AddColumn(GridLength.CreatePixelLength(44));
+        // The label takes the width of its text, so the font of the editor never cuts it.
+        toolbar.AddColumn(GridLength.Auto);
         toolbar.AddColumn(GridLength.CreateWeightedLength(1));
         toolbar.AddColumn(GridLength.CreatePixelLength(34));
 
         toolbar.TryAddChild(0, 0, new MGTextBlock(_window, "Entity")
         {
             VerticalAlignment = VerticalAlignment.Center,
-            PreferredWidth = 44,
         });
 
         _entityNameTextBox = new MGTextBox(_window)
@@ -928,6 +931,22 @@ public sealed class EntityDetailsPanel
             CreateNote(_window, "Edit entity-level policies. Engine defaults are derived from attached components until you switch the source to Explicit."));
 
         category.Property(
+            "enabled",
+            new InspectorProperty<bool>(
+                () => entity.IsEnabled,
+                value =>
+                {
+                    if (EditorHistoryService.Current.RefuseWhileSuspended("Set Enabled"))
+                    {
+                        return false;
+                    }
+
+                    SetEntityEnabled(entity, value);
+                    return true;
+                }),
+            "Enabled");
+
+        category.Property(
             "visibleInGame",
             new InspectorProperty<bool>(
                 () => entity.IsVisible,
@@ -972,6 +991,25 @@ public sealed class EntityDetailsPanel
         category.Property("effectivePolicy", new InspectorProperty<string>(effectivePolicy.Get), "Effective runtime policy");
 
         return builder.Build();
+    }
+
+    // One undoable entry, none when the value does not change (ADR-0583 saves the disabled state).
+    private void SetEntityEnabled(Entity entity, bool isEnabled)
+    {
+        bool previous = entity.IsEnabled;
+        if (previous == isEnabled)
+        {
+            return;
+        }
+
+        void Apply(bool enabled)
+        {
+            entity.IsEnabled = enabled;
+            EntityVisibilityChanged?.Invoke(entity);
+            RefreshInspectorValues();
+        }
+
+        ExecuteHistoryCommand("Change Entity Enabled", () => Apply(isEnabled), () => Apply(previous));
     }
 
     /// <summary>The "Effective runtime policy" line of an entity, formatted again only when one of its policies changed (read at each refresh).</summary>

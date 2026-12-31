@@ -1,5 +1,8 @@
 using CasaEngine.EditorServices;
+using CasaEngine.Engine.Geometry;
 using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Application.Components.Physics;
+using CasaEngine.Framework.Physics;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Xunit;
@@ -137,5 +140,23 @@ public class PhysicsDefinitionSerializationTests
         Assert.Equal(original.Restitution, roundTripped.Restitution);
         Assert.Equal(original.ApplyGravity, roundTripped.ApplyGravity);
         Assert.Equal(original.DebugColor, roundTripped.DebugColor);
+    }
+
+    [Fact]
+    public void AStaticBody_KeepsTheAuthoredMass_AndDoesNotMove()
+    {
+        using var physicsWorld = new PhysicsWorld(useExternalViewManagement: false);
+        var definition = new PhysicsDefinition { PhysicsType = PhysicsType.Static, Mass = 5f };
+        var shape = new Box { Size = Vector3.One };
+        var fixtures = new[] { new ColliderFixture { Shape = shape }, new ColliderFixture { Shape = shape } };
+        Matrix worldMatrix = Matrix.Identity;
+
+        var single = physicsWorld.AddStaticObject(shape, Vector3.One, ref worldMatrix, new object(), definition, CollisionProfileIds.WorldStatic);
+        var compound = physicsWorld.AddStaticObject(fixtures, Vector3.One, ref worldMatrix, new object(), definition, CollisionProfileIds.WorldStatic);
+        physicsWorld.Update(0.5f);
+
+        Assert.Equal(5f, definition.Mass);
+        Assert.Equal(Vector3.Zero, single.WorldTransform.Translation);
+        Assert.Equal(Vector3.Zero, compound.WorldTransform.Translation);
     }
 }

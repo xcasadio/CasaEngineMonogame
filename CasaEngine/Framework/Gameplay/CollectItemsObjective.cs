@@ -6,6 +6,12 @@ public sealed class CollectItemsObjective : GameplayObjective, IGameplayEventLis
     public string RequiredItemId { get; set; } = string.Empty;
     public int CurrentCount { get; private set; }
 
+    public override void Reset()
+    {
+        base.Reset();
+        CurrentCount = 0;
+    }
+
     public void OnItemCollected()
     {
         CurrentCount++;

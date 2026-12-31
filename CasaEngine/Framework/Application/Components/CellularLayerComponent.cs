@@ -16,12 +16,10 @@ namespace CasaEngine.Framework.Application.Components;
 /// <see cref="ScrollingLayerComponent"/> - a parallel sibling, not an extension of it
 /// (docs/engine/cellular-layers.md, plan-e9d-mode-cellulaire.md D3).
 ///
-/// Submission happens from this component's own <see cref="Update"/>, not <c>Draw</c> - same reasoning
-/// as <see cref="ScrollingLayerComponent"/>: the game DLL pushes this frame's camera/ticks to
-/// <see cref="Service"/> from <c>GameManager.UpdateWorld</c>, which every <c>GameComponent.Update</c>
-/// (this one included) runs after, so the state read here is already final for the frame.
+/// <see cref="Update"/> advances the pending frame and <see cref="Draw"/> submits it, so a cell is queued once per drawn frame
+/// however many updates ran before it (ADR-0581). The draw order puts it before the views are drawn.
 /// </summary>
-public class CellularLayerComponent : GameComponent
+public class CellularLayerComponent : DrawableGameComponent
 {
     private readonly CasaEngineGame _game;
     private Texture2D[][] _layerSheets = System.Array.Empty<Texture2D[]>();
@@ -37,6 +35,7 @@ public class CellularLayerComponent : GameComponent
         Service = new CellularLayerService();
 
         UpdateOrder = (int)ComponentUpdateOrder.CellularLayers;
+        DrawOrder = (int)ComponentDrawOrder.DebugManager; // before the views are drawn
         game.Components.Add(this);
     }
 
@@ -91,13 +90,18 @@ public class CellularLayerComponent : GameComponent
             Service.Advance(RandomSource);
         }
 
+        base.Update(gameTime);
+    }
+
+    public override void Draw(GameTime gameTime)
+    {
         if (Service.FramesPushed > 0 && _game?.SpriteRendererComponent != null)
         {
             var scissorRectangle = ResolveScissorRectangle();
             Submit(_game.SpriteRendererComponent, Service.CameraTarget, scissorRectangle);
         }
 
-        base.Update(gameTime);
+        base.Draw(gameTime);
     }
 
     /// <summary>

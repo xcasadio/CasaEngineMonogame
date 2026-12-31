@@ -121,6 +121,23 @@ public sealed class EditorPluginBuildServiceTests : IDisposable
     }
 
     [Fact]
+    public void AModule_IsOutOfDate_WhenASourceWasRemoved()
+    {
+        AddPluginWithSources("Removed");
+        string extra = Path.Combine(_project.Path, "Plugins", "Removed", "Source", "Removed.Editor", "Extra.cs");
+        File.WriteAllText(extra, string.Empty);
+        var service = new EditorPluginBuildService(FakeBuild);
+        service.Install(service.Build(FindModules(), _project.Path));
+        Assert.False(EditorPluginBuildService.IsOutOfDate(FindModules()));
+        Assert.True(File.Exists(Path.Combine(_project.Path, ".casaeditor", "script-build", "Removed.Editor.sources.txt")));
+        Assert.Empty(Directory.GetFiles(Path.Combine(_project.Path, "Plugins"), "*.sources.txt", SearchOption.AllDirectories));
+
+        File.Delete(extra);
+
+        Assert.True(EditorPluginBuildService.IsOutOfDate(FindModules()));
+    }
+
+    [Fact]
     public void TheEnginePath_IsWrittenBesideACsprojThatImportsIt_Only()
     {
         AddPluginWithSources("Imports");

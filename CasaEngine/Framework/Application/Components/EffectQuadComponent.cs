@@ -12,13 +12,11 @@ namespace CasaEngine.Framework.Application.Components;
 /// and submits every quad of the pushed frame through <c>SpriteRendererComponent.DrawPsxQuad</c>
 /// (docs/engine/effect-quads.md, ADR-0071). Same house pattern as <see cref="CellularLayerComponent"/>.
 ///
-/// Submission happens from this component's own <see cref="Update"/>, not <c>Draw</c>: the game DLL pushes this frame's quads to
-/// <see cref="Service"/> from <c>GameManager.UpdateWorld</c>, which every <c>GameComponent.Update</c> (this one included) runs
-/// after, so the frame read here is already final. The frame persists, so every drawn frame submits it once (a fixed time step that
-/// ran several updates per drawn frame would queue it several times; the game of this repository does not use one).
+/// The frame persists and <see cref="Draw"/> submits it, so a quad is queued once per drawn frame however many updates ran before it
+/// (ADR-0581). The draw order puts it before the views are drawn.
 /// The component does not sort: the order is the one of the sprite pass, from each quad's sort key.
 /// </summary>
-public class EffectQuadComponent : GameComponent
+public class EffectQuadComponent : DrawableGameComponent
 {
     private readonly CasaEngineGame _game;
     private Texture2D[] _sheets = System.Array.Empty<Texture2D>();
@@ -36,6 +34,7 @@ public class EffectQuadComponent : GameComponent
         Service = new EffectQuadService();
 
         UpdateOrder = (int)ComponentUpdateOrder.EffectQuads;
+        DrawOrder = (int)ComponentDrawOrder.DebugManager; // before the views are drawn
         game.Components.Add(this);
     }
 
@@ -49,12 +48,17 @@ public class EffectQuadComponent : GameComponent
             ResolveTextures(_loadTexture);
         }
 
+        base.Update(gameTime);
+    }
+
+    public override void Draw(GameTime gameTime)
+    {
         if (Service.QuadCount > 0 && _game?.SpriteRendererComponent != null)
         {
             Submit(_game.SpriteRendererComponent, ResolveScissorRectangle());
         }
 
-        base.Update(gameTime);
+        base.Draw(gameTime);
     }
 
     /// <summary>

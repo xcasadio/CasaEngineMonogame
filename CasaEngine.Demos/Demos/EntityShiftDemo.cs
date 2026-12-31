@@ -647,7 +647,6 @@ public sealed class EntityShiftDemo : Demo
         var component = new ParticleSystemComponent
         {
             PlayOnStart = true,
-            Looping = true,
             SimulateInEditor = true,
         };
         entity.RootComponent = component;

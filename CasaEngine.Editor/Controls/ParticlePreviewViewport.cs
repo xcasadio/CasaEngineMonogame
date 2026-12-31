@@ -620,7 +620,6 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
             {
                 PlayOnStart = false,
                 OwnerDriven = true,
-                Looping = _isLooping,
                 SimulateInEditor = true,
                 ColorTint = Color.White,
             };
@@ -641,7 +640,7 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
         _seekTarget = null;
         _previewStep = -1;
         _stepBudget = 0;
-        _particleComponent.Looping = _isLooping;
+        _particleComponent.LoopingOverride = _loopOverride;
 
         if (_particleAsset == null)
         {
@@ -686,10 +685,6 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
     private void ResetSimulation()
     {
         _particleComponent.SetParticleEffectAsset(_particleAsset);
-        foreach (var emitter in _particleComponent.RuntimeInstance.Emitters)
-        {
-            emitter.Looping = _loopOverride ?? emitter.Definition.Looping;
-        }
         _particleComponent.Play();
         _previewStep = -1;
     }

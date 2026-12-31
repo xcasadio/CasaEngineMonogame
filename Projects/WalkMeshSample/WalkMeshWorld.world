@@ -452,6 +452,1156 @@
           "nodes": []
         }
       }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f006b-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "floor-west",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": -6.0,
+              "y": 0.0,
+              "z": -0.1
+            },
+            "scale": {
+              "x": 4.0,
+              "y": 8.0,
+              "z": 0.2
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f0018-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f006c-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "floor-south-of-pit",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": -3.0,
+              "y": -3.0,
+              "z": -0.1
+            },
+            "scale": {
+              "x": 2.0,
+              "y": 2.0,
+              "z": 0.2
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f0018-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f006d-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "floor-north-of-pit",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": -3.0,
+              "y": 3.0,
+              "z": -0.1
+            },
+            "scale": {
+              "x": 2.0,
+              "y": 2.0,
+              "z": 0.2
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f0018-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f006e-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "floor-east",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": -1.0,
+              "y": 0.0,
+              "z": -0.1
+            },
+            "scale": {
+              "x": 2.0,
+              "y": 8.0,
+              "z": 0.2
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f0018-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f006f-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "pit-bottom",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": -3.0,
+              "y": 0.0,
+              "z": -1.1
+            },
+            "scale": {
+              "x": 2.0,
+              "y": 4.0,
+              "z": 0.2
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f0024-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f0070-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "ramp",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": 2.04472,
+              "y": 0.0,
+              "z": 0.91056
+            },
+            "scale": {
+              "x": 4.47214,
+              "y": 4.0,
+              "z": 0.2
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": -0.22975,
+              "z": 0.0,
+              "w": 0.97325
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f001b-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f0071-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "plateau",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": 6.0,
+              "y": 0.0,
+              "z": 1.0
+            },
+            "scale": {
+              "x": 4.0,
+              "y": 8.0,
+              "z": 2.0
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f001e-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f0072-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "gate-floor",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": 9.0,
+              "y": 0.0,
+              "z": 1.0
+            },
+            "scale": {
+              "x": 2.0,
+              "y": 8.0,
+              "z": 2.0
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f0027-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f0073-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "balcony",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": -6.0,
+              "y": 3.0,
+              "z": 2.9
+            },
+            "scale": {
+              "x": 4.0,
+              "y": 2.0,
+              "z": 0.2
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f001e-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f0074-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "wall-west",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": -8.06,
+              "y": 0.0,
+              "z": 0.175
+            },
+            "scale": {
+              "x": 0.12,
+              "y": 8.0,
+              "z": 0.35
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f0021-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f0075-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "wall-south-lower",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": -4.0,
+              "y": -4.06,
+              "z": 0.175
+            },
+            "scale": {
+              "x": 8.0,
+              "y": 0.12,
+              "z": 0.35
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f0021-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f0076-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "wall-north-lower",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": -4.0,
+              "y": 4.06,
+              "z": 0.175
+            },
+            "scale": {
+              "x": 8.0,
+              "y": 0.12,
+              "z": 0.35
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f0021-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f0077-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "wall-south-of-ramp-lower",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": 0.06,
+              "y": -3.06,
+              "z": 0.175
+            },
+            "scale": {
+              "x": 0.12,
+              "y": 1.88,
+              "z": 0.35
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f0021-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f0078-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "wall-north-of-ramp-lower",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": 0.06,
+              "y": 3.06,
+              "z": 0.175
+            },
+            "scale": {
+              "x": 0.12,
+              "y": 1.88,
+              "z": 0.35
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f0021-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f0079-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "wall-ramp-south",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": 1.92174,
+              "y": -2.06,
+              "z": 1.15652
+            },
+            "scale": {
+              "x": 4.47214,
+              "y": 0.12,
+              "z": 0.35
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": -0.22975,
+              "z": 0.0,
+              "w": 0.97325
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f0021-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f007a-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "wall-ramp-north",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": 1.92174,
+              "y": 2.06,
+              "z": 1.15652
+            },
+            "scale": {
+              "x": 4.47214,
+              "y": 0.12,
+              "z": 0.35
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": -0.22975,
+              "z": 0.0,
+              "w": 0.97325
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f0021-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f007b-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "wall-south-of-ramp-upper",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": 4.06,
+              "y": -3.06,
+              "z": 2.175
+            },
+            "scale": {
+              "x": 0.12,
+              "y": 1.88,
+              "z": 0.35
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f0021-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f007c-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "wall-north-of-ramp-upper",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": 4.06,
+              "y": 3.06,
+              "z": 2.175
+            },
+            "scale": {
+              "x": 0.12,
+              "y": 1.88,
+              "z": 0.35
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f0021-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f007d-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "wall-south-upper",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": 7.0,
+              "y": -4.06,
+              "z": 2.175
+            },
+            "scale": {
+              "x": 6.0,
+              "y": 0.12,
+              "z": 0.35
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f0021-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f007e-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "wall-north-upper",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": 7.0,
+              "y": 4.06,
+              "z": 2.175
+            },
+            "scale": {
+              "x": 6.0,
+              "y": 0.12,
+              "z": 0.35
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f0021-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f007f-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "wall-east",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": 10.06,
+              "y": 0.0,
+              "z": 2.175
+            },
+            "scale": {
+              "x": 0.12,
+              "y": 8.0,
+              "z": 0.35
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f0021-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f0080-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "balcony-rail-south",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": -6.0,
+              "y": 1.94,
+              "z": 3.175
+            },
+            "scale": {
+              "x": 4.0,
+              "y": 0.12,
+              "z": 0.35
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f0021-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "7a1f0081-5c3e-4b6d-9a20-0000000f7f00",
+        "name": "balcony-rail-east",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": -3.94,
+              "y": 3.0,
+              "z": 3.175
+            },
+            "scale": {
+              "x": 0.12,
+              "y": 2.0,
+              "z": 0.35
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "7a1f0021-5c3e-4b6d-9a20-0000000f7f00"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
     }
   ],
   "script_class_name": "CasaEngine.WalkMeshSample.WalkMeshSampleScript",

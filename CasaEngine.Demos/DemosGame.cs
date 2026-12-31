@@ -131,11 +131,6 @@ public class DemosGame : CasaEngineGame
         Logs.AddLogger(new FileLogger("log.txt"));
         Logs.Verbosity = LogVerbosity.Trace;
 
-        if (_frameStats != null)
-        {
-            RuntimeContext.ProjectSettings.VSyncEnabled = false;
-        }
-
         // Push demo UI screens whenever the engine finishes building views for a world.
         // On startup the first demo is prepared before GameManager loads the world, so
         // its camera/UI setup must be finalized only after the world and views exist.
@@ -152,6 +147,12 @@ public class DemosGame : CasaEngineGame
         // Window title, mouse visibility, resizing, project path and the asset catalog
         // all come from Content\DemosGame.json, loaded by the base class (see constructor).
         base.Initialize();
+
+        // After base.Initialize(): it reads the project, whose vertical synchronisation would replace this one.
+        if (_frameStats != null)
+        {
+            ApplyDisplaySettings(GetDisplaySettings().WithVSync(false), persistToProjectSettings: false);
+        }
     }
 
     protected override void LoadContentPrivate()

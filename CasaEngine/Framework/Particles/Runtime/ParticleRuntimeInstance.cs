@@ -336,7 +336,7 @@ public sealed class ParticleRuntimeInstance
             {
                 foreach (ResolvedParticleSubEmitter route in _subEmitterRoutes[source])
                 {
-                    if (route.Event != particleEvent.Kind)
+                    if (route.Event != particleEvent.Kind || !Emitters[route.TargetIndex].Definition.Enabled)
                     {
                         continue;
                     }

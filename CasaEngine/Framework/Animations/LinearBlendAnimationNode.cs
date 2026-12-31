@@ -1,6 +1,6 @@
 namespace CasaEngine.Framework.Animations;
 
-public sealed class LinearBlendAnimationNode : IAnimationGraphRuntimeNode
+public sealed class LinearBlendAnimationNode : IAnimationGraphRuntimeNode, IAnimationGraphRootMotionNode
 {
     private readonly SkeletonPoseLocal _sourcePose;
     private readonly SkeletonPoseLocal _targetPose;
@@ -92,6 +92,29 @@ public sealed class LinearBlendAnimationNode : IAnimationGraphRuntimeNode
         Inputs[lowerIndex].Evaluate(_sourcePose);
         Inputs[upperIndex].Evaluate(_targetPose);
         AnimationPoseBlender.Blend(_sourcePose, _targetPose, clampedParameter - lowerIndex, outputPose);
+    }
+
+    void IAnimationGraphRootMotionNode.BeginRootMotionStep(AnimationController controller)
+    {
+        for (var inputIndex = 0; inputIndex < Inputs.Count; inputIndex++)
+        {
+            AnimationGraphRootMotion.BeginStep(Inputs[inputIndex], controller);
+        }
+    }
+
+    bool IAnimationGraphRootMotionNode.TryGetRootMotion(AnimationController controller, out RootMotionDelta delta)
+    {
+        if (Inputs.Count == 2)
+        {
+            return AnimationGraphRootMotion.TryBlend(Source, Target, Math.Clamp(Parameter, 0f, 1f), controller, out delta);
+        }
+
+        var clampedParameter = Math.Clamp(Parameter, 0f, Inputs.Count - 1f);
+        var lowerIndex = (int)MathF.Floor(clampedParameter);
+        var upperIndex = Math.Min(lowerIndex + 1, Inputs.Count - 1);
+        return lowerIndex == upperIndex
+            ? AnimationGraphRootMotion.TryGet(Inputs[lowerIndex], controller, out delta)
+            : AnimationGraphRootMotion.TryBlend(Inputs[lowerIndex], Inputs[upperIndex], clampedParameter - lowerIndex, controller, out delta);
     }
 
     private static void AdvanceNode(IAnimationGraphNode node, float elapsedSeconds)

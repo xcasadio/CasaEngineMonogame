@@ -144,14 +144,12 @@ public sealed class ParticleSystemDemo : Demo
         bool playOnStart,
         out ParticleSystemComponent component)
     {
-        // The component is the entity's root, so LocalPosition places the emitter. Looping is copied from the asset's first
-        // emitter because the component writes its own Looping value into every emitter when the effect is set, and the
-        // properties must be assigned before SetParticleEffectAsset for that reason (PlayOnStart is also read then).
+        // The component is the entity's root, so LocalPosition places the emitter. Each emitter loops as the asset says, and
+        // PlayOnStart is read by SetParticleEffectAsset, so it is assigned before.
         var entity = new Entity { Name = name };
         component = new ParticleSystemComponent
         {
             PlayOnStart = playOnStart,
-            Looping = asset.Emitters[0].Looping,
             SimulateInEditor = true,
         };
         entity.RootComponent = component;

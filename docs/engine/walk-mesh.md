@@ -1,7 +1,7 @@
 # Walk mesh
 
 > **Status:** Implemented
-> **Verified against:** `bb78b7d43`; surface tag and event sounds against `05448a848`
+> **Verified against:** `bb78b7d43`; surface tag and event sounds against `05448a848`; the duration of a jump against `c8eb3e76f + this change`
 > **Verification:** code, tests, manual check missing
 > **Summary:** The walk mesh built on the triangle collision field: locator, component, debug draw, heading walking mode, fixed step and MoveTo.
 > **Code:** `CasaEngine/Engine/Physics/TriangleMeshCollisionField.cs`, `CasaEngine/Engine/Physics/TriangleMeshLocator.cs`, `CasaEngine/Framework/Scene/Entities/Components/CollisionMeshComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/CharacterControllerComponent.WalkMesh.cs`, `CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs`
@@ -85,6 +85,10 @@ controller.Teleport(new Vector3(1f, 1f, 0f), triangleId: 0);
 controller.SetMoveIntent(new Vector2(0f, 1f), MoveIntentSource.Player);
 ```
 
+### `Move` and root motion
+
+`Move(displacement)`, which the root motion bridge calls, stays on the mesh ([ADR-0582](../decisions/0582-root-motion-stays-on-the-walk-mesh-and-a-dash-is-refused-there.md)): the horizontal part is walked with the walls, locked triangles, obstacles, solids, push events and deflection of the walk, the part along the up axis is ignored, and the root stays on the plane of the triangle under it. A displacement longer than the radius of the character is cut in steps of at most that length. The heading, the orientation, the velocity and the ground information are not changed, and `InputHeadingOffset` does not apply. It returns the displacement really made, which is zero during an external move or without a triangle under the character. A segment crossed by a `Move` is not reported as `Crossed`.
+
 ## The fixed step, the hooks and the up axis
 
 - `World.CharacterMotionFixedTimeStep` (saved as `character_motion_fixed_step` when above 0) sets `CharacterMotionSystem.FixedTimeStep`. With 0 a step is the whole frame.
@@ -137,15 +141,19 @@ Events of one segment come in the order `Crossed`, `TouchBegin`, `TouchEnd`, `To
 `controller.BeginExternalMove(move)` (heading mode only) hands the position of a character to a move until it is completed or `CancelExternalMove()` is called ([ADR-0271](../decisions/0271-a-character-hands-its-position-to-a-jump-or-a-ladder-move.md)). It advances once per step of the controller (the fixed step of the world): no gravity, no ground look-up, no wall, obstacle or deflection, no segment event; the move writes the position and the current triangle.
 
 ```csharp
-//  Jump in 12 steps, 1.5 units above the straight line at the middle, landing on triangle 42 (an index).
-var jump = new JumpMove(root.Position, target, arrivalTriangleId: 42, stepCount: 12, height: 1.5f);
+//  Jump of 0.2 s, 1.5 units above the straight line at the middle, landing on triangle 42 (an index).
+var jump = JumpMove.WithDuration(root.Position, target, arrivalTriangleId: 42, duration: 0.2f, height: 1.5f);
 controller.BeginExternalMove(jump);
 
 //  Climb: forward/backward intent moves along the segment, an end sets its triangle and completes the move.
 controller.BeginExternalMove(new LadderMove(bottom, 0, top, 1, LadderIntentAxis.ForwardBackward, speed: 2f));
 ```
 
-At the last step of a jump the position is exactly the target and the triangle the one given. A ladder starts from the projection of the character on the segment, advances by `intent * speed * dt`, stands still without intent and, when the intent takes it to an end, puts the character exactly on that end and on its triangle (`ReachedEnd`). `Teleport` and `RestoreStateSnapshot` cancel a move.
+A jump lasts its `duration` in seconds at every update rate ([ADR-0588](../decisions/0588-a-jump-has-a-duration-in-seconds.md)); `Duration` and `ElapsedTime` say where it is. At the end the position is exactly the target and the triangle the one given.
+
+**Moving from a number of steps.** The constructor `new JumpMove(start, target, triangle, stepCount, height)` and `StepCount`/`StepsDone` no longer exist. Replace it with `JumpMove.WithDuration(start, target, triangle, stepCount * stepSeconds, height)`, where `stepSeconds` is the fixed step of the world (`character_motion_fixed_step`); without a fixed step use `1f / 60f`, the duration the steps had at 60 updates per second. Code that read `StepsDone` reads `ElapsedTime`, and progress is `ElapsedTime / Duration`.
+
+A ladder starts from the projection of the character on the segment, advances by `intent * speed * dt`, stands still without intent and, when the intent takes it to an end, puts the character exactly on that end and on its triangle (`ReachedEnd`). `Teleport` and `RestoreStateSnapshot` cancel a move.
 
 ## Debug draw
 

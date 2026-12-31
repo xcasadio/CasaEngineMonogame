@@ -21,8 +21,15 @@ public sealed class UniformGridSteeringSpatialIndex : ISteeringSpatialIndex2D
     private readonly Dictionary<long, List<SteeringWallSnapshot>> _wallCells = [];
     private readonly List<ObstacleProviderRegistration> _obstacleProviders = [];
     private readonly List<WallProviderRegistration> _wallProviders = [];
+    private readonly Stack<List<SteeringObstacleSnapshot>> _freeObstacleCells = [];
+    private readonly Stack<List<SteeringWallSnapshot>> _freeWallCells = [];
+
+    // What the static grids were built from, in the order of the registrations.
+    private readonly List<SteeringObstacleSnapshot> _builtObstacles = [];
+    private readonly List<SteeringWallSnapshot> _builtWalls = [];
 
     private bool _staticIndexDirty = true;
+    private int _checkedUpdateSequence = -1;
     private int _builtNeighborUpdateSequence = -1;
 
     public UniformGridSteeringSpatialIndex(GameWorld world, float cellSize = DefaultCellSize)
@@ -259,37 +266,95 @@ public sealed class UniformGridSteeringSpatialIndex : ISteeringSpatialIndex2D
 
     private void RebuildStaticIndexIfNeeded()
     {
+        // A provider moves without telling: once per world update, the providers are compared with what was read of them.
+        if (!_staticIndexDirty && _checkedUpdateSequence != _world.UpdateSequence)
+        {
+            _staticIndexDirty = HasAProviderChanged();
+        }
+
+        _checkedUpdateSequence = _world.UpdateSequence;
+
         if (!_staticIndexDirty)
         {
             return;
         }
 
-        _obstacleCells.Clear();
-        _wallCells.Clear();
+        ReleaseCells(_obstacleCells, _freeObstacleCells);
+        ReleaseCells(_wallCells, _freeWallCells);
+        _builtObstacles.Clear();
+        _builtWalls.Clear();
 
         for (int registrationIndex = 0; registrationIndex < _obstacleProviders.Count; registrationIndex++)
         {
-            ObstacleProviderRegistration registration = _obstacleProviders[registrationIndex];
-            SteeringObstacleSnapshot snapshot = new(
-                registration.Owner,
-                registration.Provider.SteeringObstaclePosition,
-                registration.Provider.SteeringObstacleRadius);
-            Add(_obstacleCells, CreateBounds(snapshot.Position, snapshot.Radius), snapshot);
+            SteeringObstacleSnapshot snapshot = ReadObstacle(_obstacleProviders[registrationIndex]);
+            _builtObstacles.Add(snapshot);
+            Add(_obstacleCells, _freeObstacleCells, CreateBounds(snapshot.Position, snapshot.Radius), snapshot);
         }
 
         for (int registrationIndex = 0; registrationIndex < _wallProviders.Count; registrationIndex++)
         {
-            WallProviderRegistration registration = _wallProviders[registrationIndex];
-            SteeringWallSnapshot snapshot = new(
-                registration.Owner,
-                registration.Provider.SteeringWallStart,
-                registration.Provider.SteeringWallEnd,
-                registration.Provider.SteeringWallNormal,
-                registration.Provider.SteeringWallThickness);
-            Add(_wallCells, CreateBounds(snapshot.Start, snapshot.End, snapshot.Thickness * 0.5f), snapshot);
+            SteeringWallSnapshot snapshot = ReadWall(_wallProviders[registrationIndex]);
+            _builtWalls.Add(snapshot);
+            Add(_wallCells, _freeWallCells, CreateBounds(snapshot.Start, snapshot.End, snapshot.Thickness * 0.5f), snapshot);
         }
 
         _staticIndexDirty = false;
+    }
+
+    // Only called while the index is not dirty: the built snapshots are then those of the registrations, in order.
+    private bool HasAProviderChanged()
+    {
+        for (int index = 0; index < _obstacleProviders.Count; index++)
+        {
+            SteeringObstacleSnapshot current = ReadObstacle(_obstacleProviders[index]);
+            SteeringObstacleSnapshot built = _builtObstacles[index];
+            if (current.Position != built.Position || current.Radius != built.Radius)
+            {
+                return true;
+            }
+        }
+
+        for (int index = 0; index < _wallProviders.Count; index++)
+        {
+            SteeringWallSnapshot current = ReadWall(_wallProviders[index]);
+            SteeringWallSnapshot built = _builtWalls[index];
+            if (current.Start != built.Start || current.End != built.End
+                || current.Normal != built.Normal || current.Thickness != built.Thickness)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static SteeringObstacleSnapshot ReadObstacle(ObstacleProviderRegistration registration)
+    {
+        return new SteeringObstacleSnapshot(
+            registration.Owner,
+            registration.Provider.SteeringObstaclePosition,
+            registration.Provider.SteeringObstacleRadius);
+    }
+
+    private static SteeringWallSnapshot ReadWall(WallProviderRegistration registration)
+    {
+        return new SteeringWallSnapshot(
+            registration.Owner,
+            registration.Provider.SteeringWallStart,
+            registration.Provider.SteeringWallEnd,
+            registration.Provider.SteeringWallNormal,
+            registration.Provider.SteeringWallThickness);
+    }
+
+    private static void ReleaseCells<T>(Dictionary<long, List<T>> cells, Stack<List<T>> freeCells)
+    {
+        foreach (KeyValuePair<long, List<T>> cell in cells)
+        {
+            cell.Value.Clear();
+            freeCells.Push(cell.Value);
+        }
+
+        cells.Clear();
     }
 
     private static void RegisterProvider<TRegistration, TProvider>(List<TRegistration> registrations, TRegistration registration, Func<TRegistration, TProvider> providerSelector, ref bool isDirty)
@@ -356,7 +421,7 @@ public sealed class UniformGridSteeringSpatialIndex : ISteeringSpatialIndex2D
         }
     }
 
-    private void Add(Dictionary<long, List<SteeringObstacleSnapshot>> cells, BoundingBox bounds, SteeringObstacleSnapshot snapshot)
+    private void Add<T>(Dictionary<long, List<T>> cells, Stack<List<T>> freeCells, BoundingBox bounds, T snapshot)
     {
         int minCellX = ToCell(bounds.Min.X);
         int maxCellX = ToCell(bounds.Max.X);
@@ -368,32 +433,13 @@ public sealed class UniformGridSteeringSpatialIndex : ISteeringSpatialIndex2D
             for (int cellY = minCellY; cellY <= maxCellY; cellY++)
             {
                 long key = CombineCellKey(cellX, cellY);
-                if (!cells.TryGetValue(key, out List<SteeringObstacleSnapshot> cellItems))
+                if (!cells.TryGetValue(key, out List<T> cellItems))
                 {
-                    cellItems = [];
-                    cells.Add(key, cellItems);
-                }
+                    if (!freeCells.TryPop(out cellItems))
+                    {
+                        cellItems = [];
+                    }
 
-                cellItems.Add(snapshot);
-            }
-        }
-    }
-
-    private void Add(Dictionary<long, List<SteeringWallSnapshot>> cells, BoundingBox bounds, SteeringWallSnapshot snapshot)
-    {
-        int minCellX = ToCell(bounds.Min.X);
-        int maxCellX = ToCell(bounds.Max.X);
-        int minCellY = ToCell(bounds.Min.Y);
-        int maxCellY = ToCell(bounds.Max.Y);
-
-        for (int cellX = minCellX; cellX <= maxCellX; cellX++)
-        {
-            for (int cellY = minCellY; cellY <= maxCellY; cellY++)
-            {
-                long key = CombineCellKey(cellX, cellY);
-                if (!cells.TryGetValue(key, out List<SteeringWallSnapshot> cellItems))
-                {
-                    cellItems = [];
                     cells.Add(key, cellItems);
                 }
 

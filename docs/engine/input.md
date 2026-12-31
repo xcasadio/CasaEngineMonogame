@@ -1,7 +1,7 @@
 # Input
 
 > **Status:** Implemented
-> **Verified against:** `fef8d7e74`; the wheel delta at a change of target against `25fc167ba`; the mouse of an inactive window against `85f5dc890`, checked by hand by the author on 2026-12-25 (the rest of the page was not); the errors of a wrong entry against `e249e3dc2 + this change`; the UI capture in the actions of a player against `ba60bd643 + this change`
+> **Verified against:** `fef8d7e74`; the wheel delta at a change of target against `25fc167ba`; the mouse of an inactive window against `85f5dc890`, checked by hand by the author on 2026-12-25 (the rest of the page was not); the errors of a wrong entry against `e249e3dc2 + this change`; the UI capture in the actions of a player against `ba60bd643 + this change`; the removal of `Axis` and `AxisManager` and the speed of the mouse axes against `c8eb3e76f + this change`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a game reads the keyboard, the mouse and the gamepads: the per-frame window snapshot, the device managers of `InputComponent`, named actions (`InputMapping`, the `.buttonsMapping` asset), key positions on every keyboard layout, the per-view `InputRouter`, and the `PlayerInput` facade that gameplay code reads through.
 > **Code:** `CasaEngine/Engine/Input/` (`KeyboardManager`, `MouseManager`, `GamePadManager`, `GamePad`, `KeyButton`, `InputDevices`, `ButtonBehaviors`, `AnalogAxis`, `MouseButtons`, `ButtonState`, `Providers/`), `CasaEngine/Framework/Input/` (`InputComponent`, `InputMappingManager`, `InputMapping`, `ButtonsMapping`, `InputRouter`, `ViewInputContext`, `InputRoutingState`, `PlayerInput`, `KeyboardLayout`, `IWindowInputSource`, `FrameCachedWindowInputSource`, `MonoGameWindowInputSource`, `InactiveWindowMouseFilter`, `ProjectedMouseInputSource`), `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Gameplay/PlayerController.cs`
@@ -84,7 +84,7 @@ The example is `Projects/PixelUiSample/ui-input.buttonsMapping` reduced to its f
 | `game_pad_number` | The pad (`One` to `Four`, `PlayerIndex`) the mapping reads for its pad bindings and sticks. |
 | `button_behavior` | `DigitalInput` or `AnalogInput`. |
 | `analog_axis` | `MouseX`, `MouseY`, `MouseWheel`, `LeftStickX`, `LeftStickY`, `RightStickX`, `RightStickY`, `Triggers`. Read only for an analog mapping. |
-| `invert`, `dead_zone` | Analog only: the value is negated when `invert`; the mapping is pressed when the value is at least `dead_zone`. |
+| `invert`, `dead_zone` | Analog only: the value is negated when `invert`; the mapping is pressed when the value is at least `dead_zone`. On `MouseX` and `MouseY`, `dead_zone` is the movement over 1/60 s ([ADR-0589](../decisions/0589-sixty-updates-per-second-is-the-reference-of-per-update-settings.md)). |
 | `key_button`, `alternative_key_button` | A `KeyButton`: `input_device` (`NoDevice`, `Keyboard`, `GamePad`, `Mouse`, `AnyKey`) and `key`, `game_pad_button`, `mouse_button`. Only the field of the chosen device is read. |
 | `repeat_initial_delay_ms`, `repeat_interval_ms` | Optional integers. Read by the UI navigation only. A value that is not a JSON integer fails the load and names the key. |
 
@@ -181,6 +181,8 @@ The demo reads the two flags once per frame, then reads the mappings of its own 
 
 `CutsceneInputWatch` (`CasaEngine/Framework/Cutscenes/CutsceneInputWatch.cs`) is the model for a mapping set that must not collide with the game's: it owns an `InputMappingManager`, adds the mappings it watches, and updates it each frame from the managers it was given.
 
+**Moving from the earlier API.** `InputMappingManager.Update` now takes the elapsed time of the frame in seconds as its fourth argument, the unscaled time (`Update(keyboard, mouse, pads, elapsedSeconds)`), so that a mouse axis is pressed by its speed. `Axis` and `AxisManager` are removed; an analog `InputMapping` reads the same devices.
+
 ## Verified examples
 
 - The four snippets above are read from code that is built in `CasaEngine.MonoGame.sln` (`CasaEngine.Demos`, `Projects/CasaEngine.RPGDemo`). They were not run for this document: no demo was launched.
@@ -208,7 +210,7 @@ No editor guide was written for the input system; nothing was opened in the edit
 - Read gameplay input through `PlayerInput`. Reading `InputComponent.KeyboardManager` and the other managers directly skips the three gates of the facade (input enabled, routed view, UI capture).
 - Action names are matched exactly (ordinal) and the first mapping with the name wins. Keep names unique: `AddInputMapping` does not check.
 - Keyboard bindings of a mapping are key positions on a US QWERTY keyboard (ADR-0096). `PlayerInput.IsKeyPressed`, `IsKeyJustPressed` and `IsKeyReleased` read the key by letter and do not translate it, as the ADR states. The layout is read once, the first time a key is looked up; a layout changed while the game runs is not followed.
-- An analog mapping is pressed when its value is at least `DeadZone`. The mouse X and Y axes give the movement in pixels since the previous frame, `MouseWheel` gives the wheel change, the stick and trigger axes give the pad value. `Invert` negates before the test, so an inverted axis is pressed when the original value is at most `-DeadZone`.
+- An analog mapping is pressed when its value is at least `DeadZone`. A mouse X or Y axis is pressed by the speed of the hand: its movement divided by the elapsed time times 60 is what is compared, so `DeadZone` is the movement over 1/60 s, the same at every frame rate, and the axis is not pressed when no time has passed. The mouse X and Y axes give the movement in pixels since the previous frame, `MouseWheel` gives the wheel change, the stick and trigger axes give the pad value. `Invert` negates before the test, so an inverted axis is pressed when the original value is at most `-DeadZone`.
 - A mapping that reads the pad reads the pad named by its own `GamePadNumber`, not the player's pad.
 - Mapping state is computed once per frame, in `InputComponent.Update`. Read it any time within a frame; do not call `InputMapping.Update`, which is internal.
 - `ProjectSettings.UIInputMapping` and the mapping of an `ExitOnInput` action are resolved by name or id in the asset catalog; a name that is not a `buttonsmapping` asset throws `InvalidOperationException` (`GameManager.FindButtonsMappingAsset`).
@@ -222,8 +224,7 @@ No editor guide was written for the input system; nothing was opened in the edit
 - **An `AnyKey` binding is pressed for one frame only (D14).** `KeyButton.IsPressed` reads `IsAnyKeyJustPressed` for this device, so `Pressed` is not true while the key stays held. See [the review](../audits/retrodoc-review-input.md).
 - **`MouseButtons` outside the enum are treated differently (D13).** `MouseManager.ButtonJustPressed` throws `ArgumentOutOfRangeException`; `ButtonPressed` reads the X2 button. See [the review](../audits/retrodoc-review-input.md).
 - **A null `KeyButton` in a mapping throws on every update (D12).** See Common errors.
-- **Code that nothing can reach (D6, D7, D8, D9).** Do not use it; it is not part of the usable system:
-  - `Axis`, `AxisManager`, `AnalogAxis`-driven axes: `InputComponent` updates an `AxisManager` every frame, but its field is private and no `Axis` is ever created, so the manager is always empty (D6).
+- **Code that nothing can reach (D7, D8, D9).** Do not use it; it is not part of the usable system:
   - `InputConfigurations`, `ButtonConfiguration`, `ButtonMapper`, `CommandButton`: an older button configuration with no caller, whose `Update` and `Load` do nothing (D7). Its default table gives the same key to `Forward` and `Right`.
   - `KeyboardManager.KeyToString` and `IsSpecialKey`: no caller, and the quote, comma and period keys return the wrong characters (D8).
   - `Win32WindowInputSource`: a second window source with no instance, which never removes its message hook (D9).

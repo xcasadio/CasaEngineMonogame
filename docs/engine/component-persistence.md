@@ -1,7 +1,7 @@
 # Component persistence
 
 > **Status:** Implemented
-> **Verified against:** `c954f81bd`
+> **Verified against:** `c954f81bd`; the disabled state of an entity against `cc11d9b38` + this change (tests)
 > **Verification:** code, tests
 > **Summary:** How a component's data is loaded from a `.world` or `.entity` file, how `[SerializedProperty]` marks the properties of a game component, and how unresolved component types are kept.
 > **Code:** `ElementFactory.Load` / `LoadComponent`, `SerializedProperties`, `UnresolvedComponent`, `EditorEntityJsonSerializer`
@@ -21,6 +21,8 @@ When no loaded assembly declares a node's `type` (a missing, outdated or renamed
 ## Saving (editor)
 
 `EditorEntityJsonSerializer` writes each component with the writer of its engine type (the `switch` of `SaveComponentCore`), then writes its marked properties (`EditorSerializedPropertyWriter`). The runtime never writes assets (AGENTS.md §9.9).
+
+An entity that is hidden or disabled writes `is_visible: false` or `is_enabled: false`; both keys are absent otherwise. A disabled entity placed from an asset writes `is_enabled: false` in its reference in the world, next to its `name`, and a reference without the key gives an enabled instance ([ADR-0583](../decisions/0583-a-disabled-entity-is-saved-as-disabled.md)).
 
 Some engine components write nested blocks of their own: `SteeringAgentComponent` (`settings`) and `NavigationAgentComponent` (`query`), read back by their `Load` ([ADR-0491](../decisions/0491-navigation-and-steering-components-save-their-settings.md)).
 

@@ -216,16 +216,16 @@ public sealed class EntityShiftCharacterTests
     public void AJumpInProgress_LandsOnTheTranslatedTarget_WithTheTriangleOfTheCopy()
     {
         var rig = CreateRig(new Vector3(5f, 2f, 0f), 0);
-        var jump = new JumpMove(new Vector3(5f, 2f, 0f), new Vector3(2f, 6f, 0f), 1, 4, 2f);
+        var jump = JumpMove.WithDuration(new Vector3(5f, 2f, 0f), new Vector3(2f, 6f, 0f), 1, 4 * Step, 2f);
         rig.Controller.BeginExternalMove(jump);
         RunSteps(rig, 2);
-        Assert.Equal(2, jump.StepsDone);
+        Assert.Equal(2 * Step, jump.ElapsedTime);
         AssertPosition(new Vector3(3.5f, 4f, 2f), rig.Root);
 
         rig.World.ShiftEntities([rig.Pawn], Period);
 
         Assert.Same(jump, rig.Controller.ExternalMove);
-        Assert.Equal(2, jump.StepsDone);
+        Assert.Equal(2 * Step, jump.ElapsedTime);
         Assert.Equal(new Vector3(25f, 2f, 0f), jump.Start);
         Assert.Equal(new Vector3(22f, 6f, 0f), jump.Target);
         Assert.Equal(3, jump.ArrivalTriangleId);
@@ -280,7 +280,7 @@ public sealed class EntityShiftCharacterTests
     public void AMoveInProgress_IsCancelled_WhenTheTranslatedPositionHasNoTriangle()
     {
         var rig = CreateRig(new Vector3(5f, 2f, 0f), 0);
-        var jump = new JumpMove(new Vector3(5f, 2f, 0f), new Vector3(2f, 6f, 0f), 1, 4, 2f);
+        var jump = JumpMove.WithDuration(new Vector3(5f, 2f, 0f), new Vector3(2f, 6f, 0f), 1, 4 * Step, 2f);
         rig.Controller.BeginExternalMove(jump);
         RunSteps(rig, 1);
 
@@ -288,7 +288,7 @@ public sealed class EntityShiftCharacterTests
 
         Assert.Null(rig.Controller.ExternalMove);
         Assert.False(jump.IsCompleted);
-        Assert.Equal(1, jump.StepsDone);
+        Assert.Equal(1 * Step, jump.ElapsedTime);
         Assert.Equal(new Vector3(2f, 6f, 0f), jump.Target);
         Assert.Equal(1, jump.ArrivalTriangleId);
         Assert.Equal(-1, rig.Controller.CurrentTriangleId);

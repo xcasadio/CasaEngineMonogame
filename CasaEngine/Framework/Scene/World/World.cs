@@ -61,6 +61,14 @@ public sealed class World : ObjectBase
     private readonly List<Entity> _unboundedEntities = new();
     private readonly HashSet<Guid> _warnedUnboundedEntities = [];
 
+    // ADR-0584: the particle effects with an "Always Visible" emitter. Their entity stays in the spatial index, so queries
+    // still find it, and every view draws it too. The second set is the work of one view.
+    private readonly HashSet<ParticleSystemComponent> _alwaysVisibleEffects = [];
+    private readonly HashSet<Entity> _alwaysDrawnEntities = [];
+
+    // ADR-0585: the tile maps that have collision bodies, to follow the ones that move.
+    private readonly List<TileMapComponent> _tileMapsWithBodies = [];
+
     //  The root entities whose bounds were marked since their last move in the spatial index (ADR-0572).
     private readonly List<Entity> _spatialRefreshQueue = new();
 
@@ -442,6 +450,19 @@ public sealed class World : ObjectBase
         }
 
         _tileMapSurfaces.Clear();
+
+        // The controllers possess entities of the content that goes away. A callback that throws does not stop the clear.
+        while (_playerControllers.Count > 0)
+        {
+            try
+            {
+                ClearPlayerControllers();
+            }
+            catch (Exception exception)
+            {
+                Logs.WriteException(exception);
+            }
+        }
 
         ClearEntities(true);
         CollisionField = null;
@@ -967,6 +988,7 @@ public sealed class World : ObjectBase
 
         _unboundedEntities.Clear();
         _warnedUnboundedEntities.Clear();
+        _alwaysVisibleEffects.Clear();
         _observedEntities.Clear();
         _warnedPolicyEntities.Clear();
         // The world time runs on after a clear: the delays asked from now on count from it.
@@ -1414,6 +1436,9 @@ public sealed class World : ObjectBase
         // ADR-0323: a shift asked from the code that ran above lands here, after the entity loop and the proxy, so it never
         // cuts an update in two; the physics step and the render that follow see the entities at their new place.
         ApplyPendingEntityShifts();
+
+        // ADR-0585: what moved a tile map during this update is done moving; the physics steps after the world.
+        FollowMovedTileMaps();
     }
 
     /// <summary>A dynamic component updated in this frame: its pose is written again after the step (ADR-0499).</summary>
@@ -2108,12 +2133,28 @@ public sealed class World : ObjectBase
             FrameProfiler.Count(FrameCounter.IndexedEntities, SpatialServices.WorldIndex.Count);
             FrameProfiler.Count(FrameCounter.UnboundedEntities, _unboundedEntities.Count);
 
+            CollectAlwaysDrawnEntities();
+
             foreach (var entityBase in _entitiesVisible)
             {
+                if (_alwaysDrawnEntities.Count != 0)
+                {
+                    // Drawn here, so not a second time below.
+                    _alwaysDrawnEntities.Remove(entityBase);
+                }
+
                 if (entityBase.RootComponent != null)
                 {
                     entityBase.Draw(0f, drawHiddenEntities);
                 }
+            }
+
+            // What is left here is drawn on top of what the index kept (ADR-0584).
+            FrameProfiler.Count(FrameCounter.KeptForViews, _alwaysDrawnEntities.Count);
+
+            foreach (Entity entity in _alwaysDrawnEntities)
+            {
+                entity.Draw(0f, drawHiddenEntities);
             }
 
             for (var index = 0; index < _viewEntities.Count; index++)
@@ -2152,6 +2193,7 @@ public sealed class World : ObjectBase
             _entitiesVisible.Clear();
             _shadowCandidates.Clear();
             _drawnEntities.Clear();
+            _alwaysDrawnEntities.Clear();
             CurrentRenderFrame = null;
         }
     }
@@ -2207,6 +2249,12 @@ public sealed class World : ObjectBase
             _drawnEntities.Add(_entitiesVisible[i]);
         }
 
+        // They submitted their casters with their draw.
+        foreach (Entity entity in _alwaysDrawnEntities)
+        {
+            _drawnEntities.Add(entity);
+        }
+
         for (int i = 0; i < _shadowCandidates.Count; i++)
         {
             Entity entity = _shadowCandidates[i];
@@ -2214,6 +2262,49 @@ public sealed class World : ObjectBase
             {
                 FrameProfiler.Count(FrameCounter.AddedForShadows, 1);
                 entity.SubmitShadowCasters(drawHiddenEntities);
+            }
+        }
+    }
+
+    internal void RegisterTileMapBodies(TileMapComponent map)
+    {
+        if (!_tileMapsWithBodies.Contains(map))
+        {
+            _tileMapsWithBodies.Add(map);
+        }
+    }
+
+    internal void UnregisterTileMapBodies(TileMapComponent map) => _tileMapsWithBodies.Remove(map);
+
+    /// <summary>Puts the collision bodies of the tile maps that moved since they were placed where the maps are (ADR-0585).</summary>
+    internal void FollowMovedTileMaps()
+    {
+        // Backwards: a map that builds its bodies again leaves the list and joins its end.
+        for (int index = _tileMapsWithBodies.Count - 1; index >= 0; index--)
+        {
+            _tileMapsWithBodies[index].FollowMovedCollisions();
+        }
+    }
+
+    internal void RegisterAlwaysVisibleEffect(ParticleSystemComponent effect) => _alwaysVisibleEffects.Add(effect);
+
+    internal void UnregisterAlwaysVisibleEffect(ParticleSystemComponent effect) => _alwaysVisibleEffects.Remove(effect);
+
+    //  The effect may be on a child entity: the entity to draw is the one the world lists. An unbounded or view entity is
+    //  already drawn by every view.
+    private void CollectAlwaysDrawnEntities()
+    {
+        if (_alwaysVisibleEffects.Count == 0)
+        {
+            return;
+        }
+
+        foreach (ParticleSystemComponent effect in _alwaysVisibleEffects)
+        {
+            Entity owner = effect.Owner?.FindBoundsOwner();
+            if (owner?.RootComponent != null && ReferenceEquals(owner.ListingWorld, this) && owner.SpatialIndex != null)
+            {
+                _alwaysDrawnEntities.Add(owner);
             }
         }
     }
@@ -2304,8 +2395,28 @@ public sealed class World : ObjectBase
         }
     }
 
+    // A controller whose pawn is in the content that a reload replaces leaves with it. One that code added without such a
+    // pawn stays: it is connected when the world loads.
+    private void RemoveControllersOfTheContent()
+    {
+        for (var index = _playerControllers.Count - 1; index >= 0; index--)
+        {
+            var pawn = _playerControllers[index].Pawn;
+            while (pawn?.Parent != null)
+            {
+                pawn = pawn.Parent;
+            }
+
+            if (pawn != null && (pawn.ListingWorld == this || pawn.World == this))
+            {
+                RemovePlayerController(_playerControllers[index]);
+            }
+        }
+    }
+
     public override void Load(JObject element)
     {
+        RemoveControllersOfTheContent();
         ClearEntities(true);
         base.Load(element);
         EnvironmentSettings.ResetToDefaults();
@@ -2328,6 +2439,11 @@ public sealed class World : ObjectBase
         {
             CharacterMotionFixedTimeStep = Math.Max(0f, fixedStepToken.Value<float>());
         }
+
+        // Absent means absent: a reload never keeps the modes of the previous document. The fixed step of the character
+        // motion is not reset: a world without its key keeps the value set by code (ADR-0268).
+        PlayerStartupSettingsAssetId = Guid.Empty;
+        GameplayModeAssetId = Guid.Empty;
 
         if (element.ContainsKey("game_mode_asset_id"))
         {

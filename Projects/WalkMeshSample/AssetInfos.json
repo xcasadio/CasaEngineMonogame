@@ -107,6 +107,114 @@
       "name": "pillar-material",
       "file_name": "Models\\pillar.material",
       "asset_type": "material"
+    },
+    {
+      "id": "7a1f0016-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "ground-image",
+      "file_name": "Images\\ground.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "7a1f0017-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "ground-texture",
+      "file_name": "Images\\ground.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "7a1f0018-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "ground-material",
+      "file_name": "Models\\ground.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "7a1f0019-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "ramp-image",
+      "file_name": "Images\\ramp.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "7a1f001a-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "ramp-texture",
+      "file_name": "Images\\ramp.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "7a1f001b-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "ramp-material",
+      "file_name": "Models\\ramp.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "7a1f001c-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "raised-image",
+      "file_name": "Images\\raised.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "7a1f001d-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "raised-texture",
+      "file_name": "Images\\raised.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "7a1f001e-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "raised-material",
+      "file_name": "Models\\raised.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "7a1f001f-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "wall-image",
+      "file_name": "Images\\wall.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "7a1f0020-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "wall-texture",
+      "file_name": "Images\\wall.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "7a1f0021-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "wall-material",
+      "file_name": "Models\\wall.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "7a1f0022-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "pit-image",
+      "file_name": "Images\\pit.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "7a1f0023-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "pit-texture",
+      "file_name": "Images\\pit.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "7a1f0024-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "pit-material",
+      "file_name": "Models\\pit.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "7a1f0025-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "gate-image",
+      "file_name": "Images\\gate.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "7a1f0026-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "gate-texture",
+      "file_name": "Images\\gate.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "7a1f0027-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "gate-material",
+      "file_name": "Models\\gate.material",
+      "asset_type": "material"
     }
   ]
 }

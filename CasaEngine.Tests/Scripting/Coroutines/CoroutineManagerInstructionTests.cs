@@ -199,6 +199,106 @@ public sealed class CoroutineManagerInstructionTests
         }
     }
 
+    // ADR-0586: a finished wait that is yielded again waits its whole duration again.
+    [Fact]
+    public void AWaitForSecondsYieldedThreeTimesEndsAfterThreeDurations()
+    {
+        var manager = new CoroutineManager();
+        bool completed = false;
+        manager.StartCoroutine(WaitThreeTimes(new WaitForSeconds(1f), () => completed = true));
+
+        // The first update starts the coroutine; each wait then takes two updates of half a second.
+        for (int frame = 1; frame <= 6; frame++)
+        {
+            manager.Update(Context(frame, 0.5f));
+        }
+
+        Assert.False(completed);
+        manager.Update(Context(7, 0.5f));
+        Assert.True(completed);
+    }
+
+    [Fact]
+    public void AWaitForSecondsRealtimeYieldedThreeTimesEndsAfterThreeDurations()
+    {
+        var manager = new CoroutineManager();
+        bool completed = false;
+        manager.StartCoroutine(WaitThreeTimes(new WaitForSecondsRealtime(1f), () => completed = true));
+
+        // The first update starts the coroutine; each wait then takes two updates of half a second.
+        for (int frame = 1; frame <= 6; frame++)
+        {
+            manager.Update(Context(frame, 0f, 0.5f));
+        }
+
+        Assert.False(completed);
+        manager.Update(Context(7, 0f, 0.5f));
+        Assert.True(completed);
+    }
+
+    [Fact]
+    public void AWaitForFramesYieldedThreeTimesEndsAfterThreeCounts()
+    {
+        var manager = new CoroutineManager();
+        bool completed = false;
+        manager.StartCoroutine(WaitThreeTimes(new WaitForFrames(2), () => completed = true));
+
+        // The first update starts the coroutine; each wait then takes two updates.
+        for (int frame = 1; frame <= 6; frame++)
+        {
+            manager.Update(Context(frame));
+        }
+
+        Assert.False(completed);
+        manager.Update(Context(7));
+        Assert.True(completed);
+    }
+
+    [Fact]
+    public void AWaitForSecondsRealtimeOfTenMinutesEndsOnTheUpdateTheDeltasAddUp()
+    {
+        var wait = new WaitForSecondsRealtime(600f);
+        var context = Context(1, 0f, 1f / 60f);
+        int updates = 1;
+        while (!wait.IsCompleted(context) && updates < 40000)
+        {
+            updates++;
+        }
+
+        Assert.Equal(36000, updates);
+    }
+
+    [Fact]
+    public void AnAbandonedWaitForSecondsRealtimeYieldedAgainKeepsWhatWasLeft()
+    {
+        var manager = new CoroutineManager();
+        var wait = new WaitForSecondsRealtime(1f);
+        CoroutineHandle abandoned = manager.StartCoroutine(WaitThenRun(wait, () => { }));
+        manager.Update(Context(1, 0f, 0.25f));
+        manager.Update(Context(2, 0f, 0.25f));
+        manager.StopCoroutine(abandoned);
+        bool completed = false;
+        manager.StartCoroutine(WaitThenRun(wait, () => completed = true));
+
+        // The first update starts the coroutine; three quarters of a second were left.
+        for (int frame = 3; frame <= 5; frame++)
+        {
+            manager.Update(Context(frame, 0f, 0.25f));
+        }
+
+        Assert.False(completed);
+        manager.Update(Context(6, 0f, 0.25f));
+        Assert.True(completed);
+    }
+
+    private static IEnumerator WaitThreeTimes(ICoroutineInstruction instruction, Action action)
+    {
+        yield return instruction;
+        yield return instruction;
+        yield return instruction;
+        action();
+    }
+
     private static CoroutineUpdateContext Context(long frameIndex, float deltaTime = 0.1f, float unscaledDeltaTime = 0.1f, float timeScale = 1f)
     {
         return new CoroutineUpdateContext(deltaTime, unscaledDeltaTime, timeScale, frameIndex);

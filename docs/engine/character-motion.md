@@ -1,7 +1,7 @@
 # Character motion
 
 > **Status:** Implemented
-> **Verified against:** `bb78b7d43`; the change of `ApplyRotation` during a clip against `1187be3ad` + this change; the saved component settings against `221e27347` + this change
+> **Verified against:** `bb78b7d43`; the change of `ApplyRotation` during a clip against `1187be3ad` + this change; the saved component settings against `221e27347` + this change; the duration of a jump against `c8eb3e76f + this change`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a game moves a character: the `CharacterControllerComponent`, its three movement modes (footprint, triangle mover, and the heading mode on a walk mesh), steps, jumps, `MoveTo`, solids and push, ground regions and the settings that tune them. The page also names what is not covered or not verified.
 > **Code:** `CasaEngine/Framework/Scene/CharacterMotion/` (`CharacterMotionSystem`, `ICharacterMotionService`, `ICharacterMotionHandle`, `CharacterMoveToOptions`, `CharacterMotionCommand`, `CharacterMotionAuthority`, `CharacterExternalMove`, `JumpMove`, `LadderMove`), `CasaEngine/Framework/Scene/Entities/Components/CharacterController*.cs`, `CasaEngine/Framework/Scene/Entities/Components/SolidCylinderComponent.cs`, `CasaEngine/Framework/Scene/Solids/SolidRegistry.cs`, `CasaEngine/Framework/Scene/Regions/`, `CasaEngine/Framework/Scene/WalkMeshes/SegmentTriggerSystem.cs`
@@ -31,7 +31,7 @@ No OpenSpec spec covers this system (none in `openspec/specs/` is named after it
 
 ### Intent
 
-The intent is a `Vector2` of length at most 1 (a longer one is normalized). Its length is the fraction of `MaxHorizontalSpeed` the character aims at. The intent maps onto the two horizontal axes of the controller as `h1 * x - h2 * y`: with Z up, `x` goes along +X and `y` goes along **minus** Y. `SetMoveIntent(direction, source)` also records where the intent comes from (`MoveIntentSource.Player` or `Other`); only a `Player` intent is turned by `InputHeadingOffset`.
+The intent is a `Vector2` of length at most 1 (a longer one is normalized). Its length is the fraction of `MaxHorizontalSpeed` the character aims at. The intent maps onto the two horizontal axes of the controller as `h1 * x - h2 * y`: with Z up, `x` goes along +X and `y` goes along **minus** Y. The dash, the drivers, the bridges and the locomotion animation data (`CharacterControllerLocomotionAnimationData.From(controller)`) use these same axes. `SetMoveIntent(direction, source)` also records where the intent comes from (`MoveIntentSource.Player` or `Other`); only a `Player` intent is turned by `InputHeadingOffset`.
 
 ### Control mode and authority
 
@@ -72,7 +72,7 @@ The field moves the character as a circle and slides it along its walls; the gro
 
 The mode of `Projects/WalkMeshSample`. The root rests on the plane of the triangle under the centre, plus `GroundOffset`; there is no gravity, no footprint and no `CollisionComponent`. In this mode:
 
-- `RequestJump` and `RequestDash` have no effect: the step does not read them. The jump of this mode is a `JumpMove`. `RequestDash` still returns `true` for a configured dash that never starts, and the requests stay armed (D9, see [the review](../audits/retrodoc-review-character-motion.md)).
+- `RequestDash` returns `false` and keeps nothing ([ADR-0582](../decisions/0582-root-motion-stays-on-the-walk-mesh-and-a-dash-is-refused-there.md)). `RequestJump` has no effect: the step does not read it, and the request stays armed (D9, see [the review](../audits/retrodoc-review-character-motion.md)). The jump of this mode is a `JumpMove`.
 - `Teleport(position, triangleIndex)` places the character on a given triangle; `Teleport(position)` makes the controller look the triangle up.
 - `OrientToHeading` writes the orientation of the entity from the heading.
 - `LastContact.WalkMeshObstacles` lists the entities touched during the step, in the order of the first contact.
@@ -80,11 +80,11 @@ The mode of `Projects/WalkMeshSample`. The root rests on the plane of the triang
 
 ### Moves handed to a script: jump and ladder
 
-`controller.BeginExternalMove(move)` (heading mode only) hands the position to a `JumpMove` (an arc to a target triangle, in a fixed number of steps) or a `LadderMove` (a climb along a segment, driven by the intent). While it runs, the controller applies no gravity, looks up no ground, tests no wall and evaluates no segment event. `CancelExternalMove()` ends it. `ExternalMove` is the active move, or null. Rules and examples: [walk-mesh.md](walk-mesh.md#jump-and-ladder).
+`controller.BeginExternalMove(move)` (heading mode only) hands the position to a `JumpMove` (an arc to a target triangle, lasting a duration in seconds) or a `LadderMove` (a climb along a segment, driven by the intent). While it runs, the controller applies no gravity, looks up no ground, tests no wall and evaluates no segment event. `CancelExternalMove()` ends it. `ExternalMove` is the active move, or null. Rules and examples: [walk-mesh.md](walk-mesh.md#jump-and-ladder).
 
 ### MoveTo
 
-`world.CharacterMotion.MoveTo(entity, destination, options, owner)` walks an entity to a point; `MoveTo(entity, targetEntity, options, owner)` follows an entity whose position is read again at each step. Both return an `ICharacterMotionHandle` (`IsActive`, `HasCompleted`, `HasReachedDestination`, `HasTimedOut`, `Cancel()`).
+`world.CharacterMotion.MoveTo(entity, destination, options, owner)` walks an entity to a point; `MoveTo(entity, targetEntity, options, owner)` follows an entity whose position is read again at each step. When orders overlap or replace each other (requests, navigation drivers, a driver ordered again while moving), the last one to end gives the character back the control mode it had before the first of them ([ADR-0593](../decisions/0593-a-disabled-character-pauses-its-orders-and-the-last-order-gives-the-mode-back.md)). A mode the game sets during an order, with `SetControlMode`, `Possess` or `UnPossess`, takes its place: it is the one given back at the end, even by a driver that does not restore. It acts at once, but the order sets its own mode again at its next step, so a `Disabled` set during a walk holds only once the order ends. The modes the engine sets for its own time (orders, a cutscene path, the ragdoll bridge) are not such a choice; `RestoreStateSnapshot` is not one either. Both return an `ICharacterMotionHandle` (`IsActive`, `HasCompleted`, `HasReachedDestination`, `HasTimedOut`, `Cancel()`).
 
 | `CharacterMoveToOptions` member | Default (`CharacterMoveToOptions.Default`) | Effect |
 |---|---|---|
@@ -125,9 +125,9 @@ Footprint and triangle mover modes only. With `IsVerticalOwnedExternally` true, 
 ### Companion components
 
 - `CharacterControllerAnimationBridgeComponent`: each step, builds `CharacterControllerLocomotionAnimationData` from the controller (`LocomotionData`) for the animation side.
-- `CharacterControllerRootMotionBridgeComponent`: applies the root motion delta of an animated mesh through `Move`, turned by the orientation of the entity, so it goes through the collision solver; with `ApplyRotation = false` (the default) the entity does not turn: it walks the path of the clip, turned by its current orientation. Keep it false when the game or the controller turns the character; set it to true when the clip itself has to turn it, such as a turn on the spot or a walk in a curve. If it goes from true to false while a clip plays, the entity keeps the turn it has already taken, and the raw path of the clip is then turned by that orientation (ADR-0495) (see the limitation D1 below for the heading mode). `ApplyRotation` and `ForceApplyRootMotionMode` are saved with the component (`apply_rotation`, `force_apply_root_motion_mode`).
+- `CharacterControllerRootMotionBridgeComponent`: applies the root motion delta of an animated mesh through `Move`, turned by the orientation of the entity, so it goes through the collision solver (on a walk mesh, it stays on the mesh, [walk-mesh.md](walk-mesh.md#move-and-root-motion)); with `ApplyRotation = false` (the default) the entity does not turn: it walks the path of the clip, turned by its current orientation. Keep it false when the game or the controller turns the character; set it to true when the clip itself has to turn it, such as a turn on the spot or a walk in a curve. If it goes from true to false while a clip plays, the entity keeps the turn it has already taken, and the raw path of the clip is then turned by that orientation (ADR-0495). `ApplyRotation` and `ForceApplyRootMotionMode` are saved with the component (`apply_rotation`, `force_apply_root_motion_mode`).
 - `CharacterControllerRagdollBridgeComponent`: `EnterRagdoll` / exit transition; it is not driven by the system, you call it.
-- `CharacterControllerMoveToDriverComponent`: an older driver of the same job as `MoveTo`; hidden from the editor (`[Browsable(false)]`). Prefer `MoveTo`.
+- `CharacterControllerMoveToDriverComponent`: an older driver of the same job as `MoveTo`, on the horizontal axes of the world like it; hidden from the editor (`[Browsable(false)]`). Prefer `MoveTo`.
 - The navigation driver and the steering bridge (`CasaEngine/Framework/AI/Navigation/`) belong to the navigation system.
 
 ## Prerequisites
@@ -233,7 +233,7 @@ _followerWalk = _world.CharacterMotion.MoveTo(_follower, _player, followOptions,
 Start a jump and a ladder (heading mode):
 
 ```csharp
-_playerController.BeginExternalMove(new JumpMove(root, target, ground.TriangleId, JumpSteps, JumpHeight));
+_playerController.BeginExternalMove(JumpMove.WithDuration(root, target, ground.TriangleId, JumpDuration, JumpHeight));
 _playerController.BeginExternalMove(new LadderMove(bottom, bottomGround.TriangleId, top, topGround.TriangleId, LadderIntentAxis.ForwardBackward, LadderSpeed));
 ```
 
@@ -276,11 +276,12 @@ No dedicated editor tool exists for the system: a search of `CasaEngine.Editor` 
 - **Root height in heading mode.** The controller looks the triangle up at the point `root - GroundOffset` (plus a margin of 0.001 above it) and accepts a plane at or below it. A root whose plane is above that point finds no triangle. With `ground_offset` 1.4 and the root left at height 0.4 on a floor at 0, the character stays where the file puts it. Set the root height to plane plus `ground_offset` in the world file, or place the character with `Teleport(position, triangleIndex)`.
 - **Up axis.** In heading mode the controller uses the axes of the mesh. In the other modes it uses the up axis of the simulation space policy of the world (`Vector3.Up` without a world or a physics world; `Z` for the `TopDownElevation` and `identity_3d_z_up` policies), and the two other axes in X, Y, Z order as horizontal axes.
 - **Settings are validated.** A radius at or below 0, a height under twice the radius, a skin width outside `[0, Radius)`, negative speeds or timings, a slope angle outside `[0, 90)`, `max_passes` below 1 and an undefined `field_move_mode` throw an `InvalidOperationException` (at load and when `Settings` is assigned).
-- **`Move` bypasses the heading mode** (see D1 below).
 - **Minimum move.** A requested displacement of length `MinMoveDistance` (0.001) or less is dropped. In heading mode a step shorter than that is not walked. Set `min_move_distance` to 0 to apply every non-zero displacement.
 - **`LastContact.WalkMeshObstacles` is the list the controller reuses.** It is cleared at the start of the next heading step. Copy it if you keep it past the step.
 - **One field per world** (`World.CollisionField`): a world has either one walk mesh or none.
 - **Solids and segments in the other modes.** Segment events and solid blocking apply only in heading mode; ground regions apply in every mode ([ground-regions.md](ground-regions.md#limits)).
+- **`Crossed` is missing on two moves.** A segment crossed by `Move` (so by root motion), or by the last step of a `MoveTo` with `JumpToTargetWithinStep` (the jump onto the destination), raises no `Crossed` event ([walk-mesh.md](walk-mesh.md#segment-events)).
+- **An order started during a cutscene `FollowPath` or a ragdoll** (a `MoveTo` or a driver) remembers the `Disabled` mode that they set. If it ends after they have released the controller, it gives `Disabled` back, and the character does not move until the game sets a mode (`SetControlMode` or `Possess`).
 - **A `MoveTo` on a controller with `ControlMode` `Disabled`** gives the controller the request's control mode, and gives `Disabled` back at the end.
 
 ## Limitations
@@ -289,9 +290,6 @@ No dedicated editor tool exists for the system: a search of `CasaEngine.Editor` 
 - The `Player` and `Script` authority values have no producer in the repository.
 - `ICharacterMotionService` has no method to follow an entity: the overload `MoveTo(Entity, Entity, ...)` is on the concrete `CharacterMotionSystem` only (D8). See [the review](../audits/retrodoc-review-character-motion.md).
 - Defects of [the review](../audits/retrodoc-review-character-motion.md) that touch a behaviour described here:
-  - **D1 (question).** `Move` does not test the heading mode: it calls the collision resolution of the footprint path and, without collision dependencies, adds the displacement as is. After a `Move` in heading mode (for example by the root motion bridge) the root moved while `CurrentTriangleId` did not, and the next step walks from a point that may be outside that triangle.
-  - **D2 (minor).** The horizontal plane is fixed to X and Z (Y up) in `CharacterControllerMoveToDriverComponent.TryBuildMotionCommand`, in `RequestDash` (fallback from the velocity) and in `CharacterControllerLocomotionAnimationData` (`From`, `ResolveMoveDirection`). `CharacterMotionSystem.MoveTo` uses the axes of the controller and is not concerned.
-  - **D3 (minor).** Two overlapping requests on one controller (or two calls of `CharacterControllerMoveToDriverComponent.MoveTo`) make the second one remember the mode the first one set: the controller ends in that mode, not in the one it had before the first request.
   - **D4 (minor).** In the footprint mode, `AdvanceBlockedAxisToContact` can return an advance that no test validated, if the four one-ULP steps back all stay blocked (the documentation of the method says the returned amount is exactly the tested one).
   - **D5 (minor).** `FixedTimeStep` and `MaxStepsPerFrame` are not validated: `MaxStepsPerFrame <= 0` or a `NaN` `FixedTimeStep` makes no step run, without any error.
   - **D6 (minor).** `slope_mode` (and the enums of `CharacterControllerStateSnapshot.Load`) are read with `Enum.Parse`, which accepts a number: an undefined `SlopeMode` behaves like `None`, and `Validate` does not check it. `field_move_mode` does refuse a number.
@@ -313,7 +311,7 @@ No dedicated editor tool exists for the system: a search of `CasaEngine.Editor` 
 
 - **`InvalidOperationException: MoveTo target entity '<name>' has no CharacterControllerComponent.`** (or `has no root component`): `MoveTo` needs both. The followed entity needs a root too.
 - **`ArgumentOutOfRangeException`** from `CharacterMoveToOptions.Validate` (negative `StoppingDistance`, `TimeoutSeconds` or `ArrivalRadius`).
-- **`InvalidOperationException` from `BeginExternalMove`**: the controller is not in heading mode with a triangle field, has no root, already has a move, or the move was already used. An `ArgumentException` says the move names a triangle the mesh does not have; `JumpMove` and `LadderMove` constructors reject non-finite points, a `stepCount` below 1, a negative `height`, a `speed` at or below 0 and equal ends.
+- **`InvalidOperationException` from `BeginExternalMove`**: the controller is not in heading mode with a triangle field, has no root, already has a move, or the move was already used. An `ArgumentException` says the move names a triangle the mesh does not have; `JumpMove.WithDuration` and the `LadderMove` constructor reject non-finite points, a `duration` at or below 0 or not finite, a negative `height`, a `speed` at or below 0 and equal ends.
 - **`ArgumentException` from `Teleport(position, triangleId)`** when the index is not a triangle of the mesh.
 - **A heading-mode controller that does not move on a mesh**: the root is too low (see Constraints). The engine writes no message for it (D10, see [the review](../audits/retrodoc-review-character-motion.md)); in `Projects/WalkMeshSample`, the log shows no "on triangle" line.
 - **A controller in `HeadingDeflect` mode in a world without a triangle field** silently runs the footprint path. Without a `CollisionComponent` that path adds the displacement as is, and gravity applies unless `gravity` is 0.

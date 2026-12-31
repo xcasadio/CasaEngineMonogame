@@ -76,7 +76,7 @@ public sealed class CharacterControllerRagdollBridgeComponent : EntityComponent
             body.SyncTransformFromScene();
         }
 
-        controller.SetControlMode(CharacterControlMode.Disabled);
+        controller.SetControlModeFromEngine(CharacterControlMode.Disabled);
         IsRagdollActive = true;
     }
 

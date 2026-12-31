@@ -38,7 +38,8 @@ public sealed class WalkMeshSampleScript : GameplayProxy
     public const float JumpDistance = 4f;
 
     public const float JumpHeight = 1.2f;
-    public const int JumpSteps = 20;
+    /// <summary>Time a jump lasts, in seconds: 20 steps of 1/60 s.</summary>
+    public const float JumpDuration = 20f / 60f;
     public const float LadderSpeed = 1.5f;
 
     /// <summary>The player takes the ladder when one of its ends is nearer than this, in metres.</summary>
@@ -312,7 +313,7 @@ public sealed class WalkMeshSampleScript : GameplayProxy
         }
 
         target = SetUp(target, ground.GroundHeight + _playerController.Settings.GroundOffset);
-        _playerController.BeginExternalMove(new JumpMove(root, target, ground.TriangleId, JumpSteps, JumpHeight));
+        _playerController.BeginExternalMove(JumpMove.WithDuration(root, target, ground.TriangleId, JumpDuration, JumpHeight));
         Logs.WriteInfo($"WalkMeshSample: the player jumps to triangle {ground.TriangleId}.");
     }
 

@@ -182,6 +182,25 @@ public sealed class CharacterControllerWalkMeshTests
         AssertPosition(rig, 5f, 5f, 0f);
     }
 
+    // Dash
+
+    [Fact]
+    public void Dash_OnAWalkMesh_IsRefused_AndNeverStartsLater()
+    {
+        var rig = CreateRig(Rectangle(0f, 0f, 20f, 10f), new Vector3(5f, 5f, 0f), s =>
+        {
+            s.DashSpeed = 10f;
+            s.DashDurationSeconds = 1f;
+        });
+
+        Assert.False(rig.Controller.RequestDash(new Vector2(1f, 0f)));
+
+        rig.Controller.Settings.FieldMoveMode = CharacterFieldMoveMode.Footprint;
+        rig.Controller.Update(Step);
+
+        Assert.False(rig.Controller.IsDashing);
+    }
+
     // Obstacles
 
     [Fact]

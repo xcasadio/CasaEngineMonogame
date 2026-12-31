@@ -16,7 +16,6 @@ public static class EditorParticleSystemComponentService
             ParticleEffectAssetId = particleAssetId,
             Position = position,
             PlayOnStart = true,
-            Looping = true,
             SimulateInEditor = true,
         };
 

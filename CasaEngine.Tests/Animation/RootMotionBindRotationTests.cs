@@ -39,6 +39,12 @@ public sealed class RootMotionBindRotationTests
         var cases = new TheoryData<Playback, Motion, bool, bool, float>();
         foreach (Playback playback in Enum.GetValues<Playback>())
         {
+            // A fade does not follow the path of the pose: AFade_MovesTheCharacterByTheMixOfBothClips covers it.
+            if (playback is Playback.CrossFade or Playback.Inertialize)
+            {
+                continue;
+            }
+
             foreach (bool lyingBind in new[] { false, true })
             {
                 cases.Add(playback, Motion.Arc, lyingBind, false, 0f);
@@ -88,8 +94,12 @@ public sealed class RootMotionBindRotationTests
 
             BoneTransform clip = observed.OutputPose.GetTransform(0);
             BoneTransform kept = applied.OutputPose.GetTransform(0);
-            Quaternion expectedRotation = start * clip.Rotation;
-            Vector3 expectedPlace = Vector3.Transform(clip.Translation, start);
+            // Each whole turn of a looping clip carries the next one from where the clip ended (ADR-0579).
+            Quaternion expectedRotation = clip.Rotation;
+            Vector3 expectedPlace = clip.Translation;
+            CarryByWholeTurns(model, observed, playback, ref expectedPlace, ref expectedRotation);
+            expectedRotation = start * expectedRotation;
+            expectedPlace = Vector3.Transform(expectedPlace, start);
             AssertSameRotation(expectedRotation, previewOrientation * kept.Rotation);
             AssertSamePlace(expectedPlace * scale, previewPosition + Vector3.Transform(kept.Translation * scale, previewOrientation));
             AssertSameRotation(expectedRotation, bridged.RootComponent.Orientation * kept.Rotation);
@@ -117,8 +127,45 @@ public sealed class RootMotionBindRotationTests
             applied.Update(StepSeconds);
             bridge.ApplyRootMotionDelta(applied.ConsumeRootMotionDelta());
 
-            AssertSamePlace(Vector3.Transform(observed.OutputPose.GetTransform(0).Translation - origin, start), entity.RootComponent.Position);
+            Vector3 walked = observed.OutputPose.GetTransform(0).Translation - origin + Stride(model) * Turns(observed, playback);
+            AssertSamePlace(Vector3.Transform(walked, start), entity.RootComponent.Position);
             AssertSameRotation(start, entity.RootComponent.Orientation);
+        }
+    }
+
+    public static TheoryData<Playback, Motion> FadeCases()
+    {
+        var cases = new TheoryData<Playback, Motion>();
+        foreach (Motion motion in Enum.GetValues<Motion>())
+        {
+            cases.Add(Playback.CrossFade, motion);
+            cases.Add(Playback.Inertialize, motion);
+        }
+
+        return cases;
+    }
+
+    [Theory]
+    [MemberData(nameof(FadeCases))]
+    public void AFade_MovesTheCharacterByTheMixOfBothClips(Playback playback, Motion motion)
+    {
+        RiggedModel model = LoadModel(LyingBind, motion, new Vector3(0.5f, 0.9f, 0.3f));
+        AnimationController faded = CreateController(model, playback, RootMotionMode.Apply);
+        AnimationController alone = CreateController(model, Playback.Once, RootMotionMode.Apply);
+
+        for (int step = 0; step < 45; step++)
+        {
+            ChangePlayback(model, playback, faded, step);
+            faded.Update(StepSeconds);
+            alone.Update(StepSeconds);
+            RootMotionDelta delta = faded.ConsumeRootMotionDelta();
+            RootMotionDelta walk = alone.ConsumeRootMotionDelta();
+
+            // The clip faded in does not move: the mix is what is left of the move of the first clip.
+            float weight = step < 10 ? 0f : faded.CrossFadeBlendWeight;
+            AssertSamePlace(Vector3.Lerp(walk.Translation, Vector3.Zero, weight), delta.Translation);
+            AssertSamePlace(Vector3.Lerp(walk.ModelTranslation, Vector3.Zero, weight), delta.ModelTranslation);
+            AssertSameRotation(Quaternion.Slerp(walk.Rotation, Quaternion.Identity, weight), delta.Rotation);
         }
     }
 
@@ -225,12 +272,14 @@ public sealed class RootMotionBindRotationTests
 
         for (int step = 0; step < 45; step++)
         {
+            float turnsBefore = Turns(controller, Playback.Loop);
             controller.Update(StepSeconds);
             BoneTransform current = controller.OutputPose.GetTransform(0);
 
             RootMotionDelta delta = controller.ConsumeRootMotionDelta();
 
-            Assert.Equal(current.Translation - previous.Translation, delta.Translation);
+            Vector3 stride = new Vector3(0f, 0f, -3f) * (Turns(controller, Playback.Loop) - turnsBefore);
+            AssertSamePlace(current.Translation - previous.Translation + stride, delta.Translation);
             AssertSameRotation(Quaternion.Identity, delta.Rotation);
             previous = current;
         }
@@ -364,6 +413,56 @@ public sealed class RootMotionBindRotationTests
     private static Vector3 SwayingPlace(float time, float phase, float speedPart)
     {
         return new Vector3(0f, 0f, -1.5f * (time - speedPart * MathF.Cos(time % 1f * MathHelper.TwoPi + phase) / MathHelper.TwoPi));
+    }
+
+    private static float Turns(AnimationController controller, Playback playback)
+    {
+        return playback is Playback.Loop or Playback.Reverse
+            ? MathF.Floor(controller.CurrentState!.TimeSeconds / controller.CurrentState.Clip.LoopPeriodSeconds)
+            : 0f;
+    }
+
+    private static (BoneTransform Start, BoneTransform End) Ends(RiggedModel model)
+    {
+        AnimationClip clip = Assert.Single(model.AnimationClips);
+        var pose = model.SkeletonDefinition.CreateLocalBindPose();
+        new AnimationClipSampler().Sample(clip, 0f, pose, false);
+        BoneTransform start = pose.GetTransform(0);
+        new AnimationClipSampler().Sample(clip, clip.DurationSeconds, pose, false);
+        return (start, pose.GetTransform(0));
+    }
+
+    private static Vector3 Stride(RiggedModel model)
+    {
+        (BoneTransform start, BoneTransform end) = Ends(model);
+        return end.Translation - start.Translation;
+    }
+
+    /// <summary>Moves a root pose of the clip by the rigid motion that takes its start to its end, once per whole turn played.</summary>
+    private static void CarryByWholeTurns(RiggedModel model, AnimationController controller, Playback playback, ref Vector3 place, ref Quaternion rotation)
+    {
+        int turns = (int)Turns(controller, playback);
+        if (turns == 0)
+        {
+            return;
+        }
+
+        (BoneTransform start, BoneTransform end) = Ends(model);
+        Quaternion turn = Quaternion.Normalize(end.Rotation * Quaternion.Inverse(start.Rotation));
+        Vector3 shift = end.Translation - Vector3.Transform(start.Translation, turn);
+        for (int index = 0; index < Math.Abs(turns); index++)
+        {
+            if (turns > 0)
+            {
+                place = Vector3.Transform(place, turn) + shift;
+                rotation = turn * rotation;
+            }
+            else
+            {
+                place = Vector3.Transform(place - shift, Quaternion.Inverse(turn));
+                rotation = Quaternion.Inverse(turn) * rotation;
+            }
+        }
     }
 
     private static void ChangePlayback(RiggedModel model, Playback playback, AnimationController controller, int step)

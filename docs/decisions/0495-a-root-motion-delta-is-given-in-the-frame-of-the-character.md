@@ -1,6 +1,6 @@
 # ADR-0495: A root motion delta is given in the frame of the character
 
-- **Status**: Accepted
+- **Status**: Accepted (path over a loop, a cross-fade and an inertialized transition superseded in part by ADR-0579)
 - **Date**: 2026-12-25
 - **Source**: this chantier: `fix/root-motion-bind-rotation`, answers of the author on 2026-12-25 (option B, then option C for `ApplyRotation = false`); X4 of `docs/audits/retrodoc-review-skeletal-animation.md`
 

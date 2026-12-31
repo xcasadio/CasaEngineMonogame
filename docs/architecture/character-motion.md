@@ -1,7 +1,7 @@
 # Character motion architecture
 
 > **Status:** Implemented
-> **Verified against:** `bb78b7d43`
+> **Verified against:** `bb78b7d43`; the duration of a jump against `c8eb3e76f + this change`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How character motion is built: the `CharacterControllerComponent` and its partial classes, the `CharacterMotionSystem` that steps every controller of a world, the commands and the authority that arbitrate them, `MoveTo` requests, external moves, and the segment, region and solid services the step feeds or reads.
 > **Code:** `CasaEngine/Framework/Scene/CharacterMotion/` (`CharacterMotionSystem`, `CharacterMotionCommand`, `CharacterMotionAuthority`, `ICharacterMotionService`, `ICharacterMotionHandle`, `CharacterMoveToOptions`, `CharacterExternalMove`, `JumpMove`, `LadderMove`), `CasaEngine/Framework/Scene/Entities/Components/CharacterController*.cs` (`CharacterControllerComponent`, `.WalkMesh.cs`, `.Regions.cs`, `CharacterControllerSettings`, `CharacterControllerContactReport`, `CharacterControllerStateSnapshot`), `CasaEngine/Framework/Scene/Solids/SolidRegistry.cs`, `CasaEngine/Framework/Scene/Regions/GroundRegionSystem.cs`, `CasaEngine/Framework/Scene/WalkMeshes/SegmentTriggerSystem.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`
@@ -55,7 +55,7 @@ flowchart LR
 | `CharacterControllerComponent.Regions.cs` | the region membership lists the region system keeps on the controller |
 | `CharacterControllerSettings` | the serializable settings, their load and `Validate` |
 | `CharacterMotionCommand`, `CharacterMotionAuthority` | one intent a driver proposes for one controller, with its priority |
-| `CharacterMotionSystem.CharacterMoveToRequest` (private) | one `MoveTo`: remembers the previous control mode, counts the timeout, builds a command per step |
+| `CharacterMotionSystem.CharacterMoveToRequest` (private) | one `MoveTo`: holds an order on the controller, counts the timeout, builds a command per step |
 | `CharacterExternalMove`, `JumpMove`, `LadderMove` | a displacement that writes the position itself, one step at a time; the set is closed (internal constructor) |
 | `SolidRegistry`, `SolidCylinderComponent` | the solids the heading step is blocked by; the `Pushed` event; the interaction target query |
 | `SegmentTriggerSystem` | the segments and points of the world, the step-by-step evaluation, the events |
@@ -75,7 +75,7 @@ flowchart LR
 - **System.** Built with the world (`WorldRuntimeSystems` constructor). `Clear()` cancels every request, zeroes the fixed-step accumulator, empties every list and the command table. `World.Clear` calls it before the entities leave, so the components then withdraw from an empty system.
 - **Controller.** Built, loaded, added to an entity, attached. `OnEnable` registers it. Each step: `Update`. `OnDisable` withdraws it and empties its region memberships at once, without an event (`CharacterMotionSystem.UnregisterComponent`); a controller enabled again gets `Entered` again at its next evaluation. `Detach` drops the external move and disposes the sweep shape.
 - **Heading state.** The current triangle is unknown at the start (-1). The first heading `Update` acquires it (`AcquireWalkMeshTriangle`): the requested triangle of a `Teleport`, or the plane at or below the root minus `GroundOffset`. Placing the character (`Teleport`, `RestoreStateSnapshot`) forgets the triangle and cancels an external move, then acquires it again at once if a field is installed. If the field of the world changes, the triangle is reset.
-- **`MoveTo` request.** `Begin` (remembers the control mode, sets the request's mode) → one `TryBuildCommand` per step → `Complete` on arrival, timeout, cancellation, loss of the root or of the followed entity (it stops the controller and restores the mode) → removed from the list at the end of the step.
+- **`MoveTo` request.** `Begin` (counts the order on the controller, which remembers the control mode of before the first order; sets the request's mode) → one `TryBuildCommand` per step → `Complete` on arrival, timeout, cancellation, loss of the root or of the followed entity (it stops the controller; the last order in progress restores the mode) → removed from the list at the end of the step.
 - **External move.** `BeginExternalMove` validates and calls `StartMove` once → `Step` at each heading update → `IsCompleted` → the controller drops the reference. A move is used once.
 
 ## Update and render order
@@ -183,7 +183,7 @@ Not applicable: the system loads no asset of its own. The `.collisionMesh` it wa
 
 ## Errors
 
-- Programmer errors throw: `Settings.Validate` (`InvalidOperationException`), `CharacterMoveToOptions.Validate` (`ArgumentOutOfRangeException`), `MoveTo` without a controller or a root (`InvalidOperationException`), `BeginExternalMove` preconditions, `CharacterExternalMove.StartMove` twice, `Teleport` with an unknown triangle, `JumpMove` and `LadderMove` constructors, `SolidCylinderComponent.InitializeWithWorld` with an invalid shape.
+- Programmer errors throw: `Settings.Validate` (`InvalidOperationException`), `CharacterMoveToOptions.Validate` (`ArgumentOutOfRangeException`), `MoveTo` without a controller or a root (`InvalidOperationException`), `BeginExternalMove` preconditions, `CharacterExternalMove.StartMove` twice, `Teleport` with an unknown triangle, `JumpMove.WithDuration` and the `LadderMove` constructor, `SolidCylinderComponent.InitializeWithWorld` with an invalid shape.
 - Data errors: `field_move_mode` unknown → `InvalidOperationException` at load. `slope_mode` unknown → the `ArgumentException` of `Enum.Parse`; a number is accepted without a check (D6).
 - Silent behaviours: no step runs when `MaxStepsPerFrame <= 0` or `FixedTimeStep` is `NaN` (D5); a heading controller with no triangle under it stays in place with ground info `None` and state `Falling`; a `HeadingDeflect` controller with no triangle field in the world takes the footprint path; a segment or region evaluation skips a controller that ran no step (segments) or has no root (regions).
 - Nothing throws or logs per frame in the step. `Settings.Validate()` runs at each `Update`, `Move` and heading step and throws only when the settings are invalid.
@@ -214,11 +214,11 @@ Not applicable: the system loads no asset of its own. The `.collisionMesh` it wa
 - **Closed hierarchy of moves**: `CharacterExternalMove` and its two sealed subclasses.
 - **Partial class by mode**: `CharacterControllerComponent` is split into the common and footprint part, the heading part and the region part.
 - **Double buffering of memberships**: `GroundRegionSystem.EvaluateController` and `SegmentTriggerSystem.EvaluateController` keep a previous and a next list per controller, merge by order, compute every event first and raise them after. The two evaluations have the same shape (C1 of [the review](../audits/retrodoc-review-character-motion.md), a candidate duplicate of form).
-- **Two implementations of "move to a point"** (X1 of [the review](../audits/retrodoc-review-character-motion.md)): `CharacterMotionSystem.CharacterMoveToRequest` and `CharacterControllerMoveToDriverComponent` repeat the same bookkeeping (remembered control mode, elapsed time against a timeout, squared distance against `Math.Max(StoppingDistance, CompletionEpsilon)`, a `Cutscene` command, `Stop()` then restore at the end), with a constant `CompletionEpsilon = 0.0001f` in each. They differ: the request takes the axes of the controller, can follow an entity, has `ArrivalRadius` and the walk mesh final jump; the driver fixes the plane to X and Z (D2) and is called by `UpdateLegacyMoveToDrivers` only. The driver is named "legacy" by the system and is hidden from the editor.
+- **Two implementations of "move to a point"** (X1 of [the review](../audits/retrodoc-review-character-motion.md)): `CharacterMotionSystem.CharacterMoveToRequest` and `CharacterControllerMoveToDriverComponent` repeat the same bookkeeping (order counted on the controller, elapsed time against a timeout, squared distance against `Math.Max(StoppingDistance, CompletionEpsilon)`, a `Cutscene` command, `Stop()` then the end of the order at the end), with a constant `CompletionEpsilon = 0.0001f` in each. They differ: the request takes the axes of the controller, can follow an entity, has `ArrivalRadius` and the walk mesh final jump; the driver fixes the plane to X and Z (D2) and is called by `UpdateLegacyMoveToDrivers` only. The driver is named "legacy" by the system and is hidden from the editor.
 - **Duplicate of role, not of code** (answered in the review): `CharacterMotionSystem` computes no displacement; it calls `CharacterControllerComponent.Update`.
-- `Move` does not test the heading mode (D1): after a `Move` in that mode the root can leave the current triangle without `_currentTriangleId` changing. The root motion bridge is the only caller in the repository.
+- In the heading mode, `Move` runs the steps of the walk (`MoveOnWalkMesh`, ADR-0582): it shares `TryWalkStep` with `UpdateOnWalkMesh`, keeps the heading and writes no segment step data, so a segment crossed by a `Move` is not reported.
 - `FixedTimeStep` and `MaxStepsPerFrame` are plain properties with no check (D5); `Deceleration` is not read in the heading path (D7).
-- Items of the review kept on the controller side: D2 (the horizontal plane fixed to X and Z in the legacy driver, `RequestDash` and `CharacterControllerLocomotionAnimationData`), D3 (overlapping requests restore the wrong control mode), D4 (`AdvanceBlockedAxisToContact` can return an untested advance after four failed one-ULP step backs), D6 (enums read as numbers), D8 (the interface lacks the follow overload).
+- Items of the review kept on the controller side: D4 (`AdvanceBlockedAxisToContact` can return an untested advance after four failed one-ULP step backs), D6 (enums read as numbers), D8 (the interface lacks the follow overload).
 
 ## Related ADRs
 

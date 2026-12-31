@@ -10,6 +10,8 @@ public sealed class NavigationAgentComponent : EntityComponent, IWorldSystemDriv
 {
     private CharacterControllerNavigationDriverComponent _driver;
     private bool _needsPath;
+    //  The walk of this agent is in the driver: what ends it there, or takes the driver away, ends the navigation.
+    private bool _walksWithDriver;
 
     public NavigationGrid2D NavigationMap { get; set; }
 
@@ -75,8 +77,21 @@ public sealed class NavigationAgentComponent : EntityComponent, IWorldSystemDriv
         HasPath = false;
         ReachedDestination = false;
         CurrentPath = null;
+        _walksWithDriver = false;
         ResolveDriver();
         _driver?.Cancel();
+    }
+
+    // The entity leaves the world or the agent is removed: nothing drives the walk any more, so it is cancelled. A disabled
+    // agent is not detached: its walk waits and goes on when it is enabled again.
+    public override void Detach()
+    {
+        if (HasDestination)
+        {
+            Cancel();
+        }
+
+        base.Detach();
     }
 
     public bool RequestPath()
@@ -84,18 +99,16 @@ public sealed class NavigationAgentComponent : EntityComponent, IWorldSystemDriv
         _needsPath = false;
         ResolveDriver();
 
-        if (!HasDestination || NavigationMap == null || Owner?.RootComponent == null)
+        if (!HasDestination || NavigationMap == null || Owner?.RootComponent == null
+            || !NavigationMap.TryFindPath(Owner.RootComponent.Position, Destination, Query, out NavigationPath path) || path == null)
         {
-            HasPath = false;
-            CurrentPath = null;
-            return false;
-        }
+            // The character must not go on toward the destination of the order this one replaces.
+            if (_walksWithDriver)
+            {
+                _driver?.Cancel();
+            }
 
-        if (!NavigationMap.TryFindPath(Owner.RootComponent.Position, Destination, Query, out NavigationPath path) || path == null)
-        {
-            HasPath = false;
-            CurrentPath = null;
-            ReachedDestination = false;
+            EndWithoutArrival();
             return false;
         }
 
@@ -106,6 +119,7 @@ public sealed class NavigationAgentComponent : EntityComponent, IWorldSystemDriv
         if (_driver != null)
         {
             _driver.SetPath(path.Points, StoppingDistance);
+            _walksWithDriver = true;
         }
 
         return true;
@@ -121,12 +135,31 @@ public sealed class NavigationAgentComponent : EntityComponent, IWorldSystemDriv
         }
 
         ResolveDriver();
-        if (HasPath && _driver != null && !_driver.IsMoving && _driver.HasReachedDestination)
+        // An agent that never had a driver keeps its path: the game reads it and moves the entity itself.
+        if (HasPath && (_driver == null ? _walksWithDriver : !_driver.IsMoving))
         {
-            HasPath = false;
-            HasDestination = false;
-            ReachedDestination = true;
+            if (_driver is { HasReachedDestination: true })
+            {
+                HasPath = false;
+                HasDestination = false;
+                ReachedDestination = true;
+                _walksWithDriver = false;
+            }
+            else
+            {
+                EndWithoutArrival();
+            }
         }
+    }
+
+    //  The agent is not on its way any more: neither a path nor a destination, and not arrived.
+    private void EndWithoutArrival()
+    {
+        HasDestination = false;
+        HasPath = false;
+        ReachedDestination = false;
+        CurrentPath = null;
+        _walksWithDriver = false;
     }
 
     // The navigation map is not shifted with the entity (ADR-0323): the path in progress was found from a position the
@@ -176,6 +209,7 @@ public sealed class NavigationAgentComponent : EntityComponent, IWorldSystemDriv
             HasPath = HasPath,
             ReachedDestination = ReachedDestination,
             _needsPath = _needsPath,
+            _walksWithDriver = _walksWithDriver,
         };
     }
 

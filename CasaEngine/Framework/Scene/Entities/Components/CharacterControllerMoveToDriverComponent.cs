@@ -11,8 +11,8 @@ public sealed class CharacterControllerMoveToDriverComponent : EntityComponent, 
 {
     private const float CompletionEpsilon = 0.0001f;
     private CharacterControllerComponent _controller;
-    private CharacterControlMode _previousControlMode;
-    private bool _hasPreviousControlMode;
+    //  The controller the order in progress was given to, null without an order.
+    private CharacterControllerComponent _orderController;
     private float _elapsedSeconds;
     private CharacterControlMode _controlMode = CharacterControlMode.Cutscene;
 
@@ -89,10 +89,16 @@ public sealed class CharacterControllerMoveToDriverComponent : EntityComponent, 
         HasReachedDestination = false;
         HasTimedOut = false;
         IsMoving = true;
-        _previousControlMode = _controller.ControlMode;
-        _hasPreviousControlMode = true;
+        // An order that replaces one in progress is the same order for the controller.
+        if (!ReferenceEquals(_orderController, _controller))
+        {
+            EndOrder();
+            _orderController = _controller;
+            _controller.BeginMotionOrder();
+        }
+
         _controlMode = controlMode;
-        _controller.SetControlMode(controlMode);
+        _controller.SetControlModeFromEngine(controlMode);
     }
 
     public void Cancel()
@@ -138,7 +144,8 @@ public sealed class CharacterControllerMoveToDriverComponent : EntityComponent, 
 
         var position = _controller.Owner.RootComponent.Position;
         var toDestination = Destination - position;
-        var planarDelta = new Vector2(toDestination.X, -toDestination.Z);
+        _controller.GetMotionAxes(out _, out var horizontal1, out var horizontal2);
+        var planarDelta = new Vector2(Vector3.Dot(toDestination, horizontal1), -Vector3.Dot(toDestination, horizontal2));
         var stoppingDistance = Math.Max(StoppingDistance, CompletionEpsilon);
 
         if (planarDelta.LengthSquared() <= stoppingDistance * stoppingDistance)
@@ -180,17 +187,25 @@ public sealed class CharacterControllerMoveToDriverComponent : EntityComponent, 
         HasReachedDestination = reachedDestination;
         HasTimedOut = timedOut;
 
-        if (_controller != null)
-        {
-            _controller.Stop();
+        _controller?.Stop();
+        EndOrder();
+    }
 
-            if (_hasPreviousControlMode)
-            {
-                _controller.SetControlMode(_previousControlMode);
-            }
+    private void EndOrder()
+    {
+        _orderController?.EndMotionOrder(restores: true);
+        _orderController = null;
+    }
+
+    // A removed driver drives nothing any more: its order ends and the character stops.
+    public override void Detach()
+    {
+        if (IsMoving)
+        {
+            Cancel();
         }
 
-        _hasPreviousControlMode = false;
+        base.Detach();
     }
 
     private void ResolveController()

@@ -4,7 +4,7 @@ namespace CasaEngine.Framework.Animations;
 
 public readonly record struct BlendSpace2DSample(Vector2 Position, IAnimationGraphNode Node);
 
-public sealed class BlendSpace2DNode : IAnimationGraphRuntimeNode
+public sealed class BlendSpace2DNode : IAnimationGraphRuntimeNode, IAnimationGraphRootMotionNode
 {
     private readonly BlendSpace2DSample[] _samples;
     private readonly SkeletonPoseLocal _samplePoseA;
@@ -96,6 +96,68 @@ public sealed class BlendSpace2DNode : IAnimationGraphRuntimeNode
         EvaluateNearestSample(outputPose);
     }
 
+    void IAnimationGraphRootMotionNode.BeginRootMotionStep(AnimationController controller)
+    {
+        for (var sampleIndex = 0; sampleIndex < _samples.Length; sampleIndex++)
+        {
+            AnimationGraphRootMotion.BeginStep(_samples[sampleIndex].Node, controller);
+        }
+    }
+
+    // The same choice of samples as Evaluate.
+    bool IAnimationGraphRootMotionNode.TryGetRootMotion(AnimationController controller, out RootMotionDelta delta)
+    {
+        if (_samples.Length == 1)
+        {
+            return AnimationGraphRootMotion.TryGet(_samples[0].Node, controller, out delta);
+        }
+
+        if (_samples.Length == 2)
+        {
+            return TryGetSegmentRootMotion(_samples[0], _samples[1], controller, out delta);
+        }
+
+        if (TryFindContainingTriangle(Parameter, out var sampleIndexA, out var sampleIndexB, out var sampleIndexC, out var weights))
+        {
+            delta = RootMotionDelta.Identity;
+            if (!AnimationGraphRootMotion.TryGet(_samples[sampleIndexA].Node, controller, out var first)
+                || !AnimationGraphRootMotion.TryGet(_samples[sampleIndexB].Node, controller, out var second)
+                || !AnimationGraphRootMotion.TryGet(_samples[sampleIndexC].Node, controller, out var third))
+            {
+                return false;
+            }
+
+            var firstTwo = weights.X + weights.Y;
+            delta = firstTwo > 0f ? AnimationController.BlendRootMotion(first, second, weights.Y / firstTwo) : first;
+            delta = AnimationController.BlendRootMotion(delta, third, weights.Z);
+            return true;
+        }
+
+        if (TryFindClosestSegment(Parameter, out sampleIndexA, out sampleIndexB))
+        {
+            return TryGetSegmentRootMotion(_samples[sampleIndexA], _samples[sampleIndexB], controller, out delta);
+        }
+
+        return AnimationGraphRootMotion.TryGet(_samples[FindNearestSampleIndex()].Node, controller, out delta);
+    }
+
+    private bool TryGetSegmentRootMotion(
+        BlendSpace2DSample start,
+        BlendSpace2DSample end,
+        AnimationController controller,
+        out RootMotionDelta delta)
+    {
+        var segment = end.Position - start.Position;
+        var segmentLengthSquared = segment.LengthSquared();
+        if (segmentLengthSquared <= float.Epsilon)
+        {
+            return AnimationGraphRootMotion.TryGet(start.Node, controller, out delta);
+        }
+
+        var projection = Vector2.Dot(Parameter - start.Position, segment) / segmentLengthSquared;
+        return AnimationGraphRootMotion.TryBlend(start.Node, end.Node, Math.Clamp(projection, 0f, 1f), controller, out delta);
+    }
+
     private void EvaluateTriangle(int sampleIndexA, int sampleIndexB, int sampleIndexC, Vector3 weights, SkeletonPoseLocal outputPose)
     {
         _samples[sampleIndexA].Node.Evaluate(_samplePoseA);
@@ -127,6 +189,11 @@ public sealed class BlendSpace2DNode : IAnimationGraphRuntimeNode
 
     private void EvaluateNearestSample(SkeletonPoseLocal outputPose)
     {
+        _samples[FindNearestSampleIndex()].Node.Evaluate(outputPose);
+    }
+
+    private int FindNearestSampleIndex()
+    {
         var nearestSampleIndex = 0;
         var bestDistanceSquared = Vector2.DistanceSquared(Parameter, _samples[0].Position);
         for (var sampleIndex = 1; sampleIndex < _samples.Length; sampleIndex++)
@@ -139,7 +206,7 @@ public sealed class BlendSpace2DNode : IAnimationGraphRuntimeNode
             }
         }
 
-        _samples[nearestSampleIndex].Node.Evaluate(outputPose);
+        return nearestSampleIndex;
     }
 
     private bool TryFindContainingTriangle(Vector2 point, out int sampleIndexA, out int sampleIndexB, out int sampleIndexC, out Vector3 weights)
