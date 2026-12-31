@@ -210,6 +210,53 @@ public sealed class DocumentLayoutTests : IDisposable
             .Invoke(null, BindingFlags.DoNotWrapExceptions, null, [EditorPanelIds.TextureAssetDocumentPrefix + key, null], null);
     }
 
+    [Fact]
+    public void Loading_A_Layout_Removes_The_Panel_Of_A_Corrupted_Document()
+    {
+        Open();
+        string json = _dockHost.SaveLayoutToJson();
+        Close();
+        File.WriteAllText(_fullPath, "{ not json");
+
+        Load(json);
+
+        Assert.DoesNotContain(AllPanels(), panel => panel.Id == _panelId);
+    }
+
+    // Opening this image throws in this editor, which is built without the fields its routes read.
+    [Fact]
+    public void A_Document_Whose_Opening_Throws_Does_Not_Stop_The_Layout()
+    {
+        string file = Path.Combine(_directory, "broken.png");
+        File.WriteAllText(file, "not an image");
+        var key = (string)typeof(GameEditor).GetMethod("CreateAssetPreviewDocumentKey", BindingFlags.Static | BindingFlags.NonPublic)!
+            .Invoke(null, [file])!;
+        string textureId = EditorPanelIds.TextureAssetDocumentPrefix + key;
+        Open();
+        _documents.AddPanel(new DockPanelNode(textureId) { Title = "broken" }, -1);
+        string json = _dockHost.SaveLayoutToJson();
+        Close();
+        _documents.RemovePanel(_documents.Panels.Single(panel => panel.Id == textureId));
+
+        Load(json);
+
+        Assert.DoesNotContain(AllPanels(), panel => panel.Id == textureId);
+        Assert.Single(AllPanels(), panel => panel.Id == _panelId);
+    }
+
+    [Fact]
+    public void The_Documents_Of_A_Project_Do_Not_Follow_Into_The_Next_One()
+    {
+        Open();
+        _dockHost.PanelRemoved += (_, panel) => _editor.Call("ReleaseDocumentPanel", panel.Id);
+
+        _editor.Call("CloseAllDocumentsOfCurrentProject");
+        Load(_dockHost.SaveLayoutToJson());
+
+        Assert.DoesNotContain(AllPanels(), panel => panel.Id == _panelId);
+        Assert.Empty((IDictionary)_editor.Get("_audioMixerPanels")!);
+    }
+
     private EditorPanelRegistry CreateDefaultLayoutRegistry()
     {
         string[] ids =

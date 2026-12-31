@@ -3974,7 +3974,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 Logs.WriteWarning($"The saved layout names the document '{saved.Title}', but its file '{fullPath ?? saved.Id}' does not exist: its panel is removed.");
                 lostDocuments.Add(saved);
             }
-            else if (!TryOpenEditorAsset(fullPath) || FindDocumentPanelNode(saved.Id) == null)
+            else if (!TryOpenSavedDocument(fullPath) || FindDocumentPanelNode(saved.Id) == null)
             {
                 Logs.WriteWarning($"The saved layout names the document '{saved.Title}', but '{fullPath}' could not be opened: its panel is removed.");
                 lostDocuments.Add(saved);
@@ -3992,6 +3992,20 @@ public partial class GameEditor : Game, IObservableUpdate
             {
                 _dockHost.ClosePanel(panel);
             }
+        }
+    }
+
+    /// <summary>One document that cannot be opened must not cost the rest of the layout.</summary>
+    private bool TryOpenSavedDocument(string fullPath)
+    {
+        try
+        {
+            return TryOpenEditorAsset(fullPath);
+        }
+        catch (Exception ex)
+        {
+            Logs.WriteException(new Exception($"Cannot open the document '{fullPath}'", ex));
+            return false;
         }
     }
 
