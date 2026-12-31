@@ -257,7 +257,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0241](0241-backfill-tilemap-depth-settings.md) | TileMap depth settings applied at render time, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0242](0242-backfill-timeline-generic.md) | Generic timeline Track/Item base, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0243](0243-backfill-unreal-viewport-camera.md) | Unreal-style viewport camera controls, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0244](0244-backfill-viewmanager-v2.md) | ViewManager v2 multi-view evolution, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0244](0244-backfill-viewmanager-v2.md) | ViewManager v2 multi-view evolution, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0245](0245-backfill-world-message-bus-migration.md) | World-scoped message bus migration, decisions of the plan (backfill) | Proposed (superseded in part) | 2026-11-30 (backfill) |
 | [ADR-0246](0246-backfill-xaml-runtime-bridge.md) | XAML runtime bridge for MGUI screens, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0247](0247-backfill-yarn-extension-points.md) | YarnDialogueRunner generic extension points, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |

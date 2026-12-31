@@ -133,7 +133,7 @@ Initialisation (`Initialize`), in the order of the code:
 8. Unless external view management: window title, user resizing, `ClientSizeChanged` handler, fixed step, mouse visibility.
 9. `AssetLoaderRegistry.RegisterLoaders`, `AudioSystemComponent.ApplyProjectMixerAsset`, `UIInputMapping` (a copy loaded by `LoadUIInputMapping`, null under external view management), the default font bytes (`Fonts/tahoma.ttf` of the content folder), the `DebugOverlay`, and `base.Initialize()`.
 
-Disposal: `UnloadContent` clears `GameManager.CurrentWorld` once and logs a failure ([ADR-0253](../decisions/0253-the-engine-clears-the-current-world-when-the-game-closes.md)). `Dispose(bool)` disposes the render pipeline, then MonoGame disposes the components. A hosted editor game never goes through `UnloadContent` (the comment says the editor clears its worlds itself). The `UnhandledException` handler is never removed ([D13](../audits/retrodoc-review-application-and-game-loop.md)).
+Disposal: `UnloadContent` clears `GameManager.CurrentWorld` once and logs a failure ([ADR-0253](../decisions/0253-the-engine-clears-the-current-world-when-the-game-closes.md)). `Dispose(bool)` disposes the render pipeline, then the free targets of the `RenderTargetPool` (ADR-0244), then MonoGame disposes the components. A hosted editor game never goes through `UnloadContent` (the comment says the editor clears its worlds itself). The `UnhandledException` handler is never removed ([D13](../audits/retrodoc-review-application-and-game-loop.md)).
 
 ### The world change
 
