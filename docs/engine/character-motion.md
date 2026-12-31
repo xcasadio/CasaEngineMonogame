@@ -281,6 +281,7 @@ No dedicated editor tool exists for the system: a search of `CasaEngine.Editor` 
 - **One field per world** (`World.CollisionField`): a world has either one walk mesh or none.
 - **Solids and segments in the other modes.** Segment events and solid blocking apply only in heading mode; ground regions apply in every mode ([ground-regions.md](ground-regions.md#limits)).
 - **`Crossed` is missing on two moves.** A segment crossed by `Move` (so by root motion), or by the last step of a `MoveTo` with `JumpToTargetWithinStep` (the jump onto the destination), raises no `Crossed` event ([walk-mesh.md](walk-mesh.md#segment-events)).
+- **An order started during a cutscene `FollowPath` or a ragdoll** (a `MoveTo` or a driver) remembers the `Disabled` mode that they set. If it ends after they have released the controller, it gives `Disabled` back, and the character does not move until the game sets a mode (`SetControlMode` or `Possess`).
 - **A `MoveTo` on a controller with `ControlMode` `Disabled`** gives the controller the request's control mode, and gives `Disabled` back at the end.
 
 ## Limitations
