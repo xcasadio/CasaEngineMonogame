@@ -55,7 +55,7 @@ Depended on by: `World` (startup cutscene, director member), `WorldRuntimeSystem
 | `CutsceneRandomDraws` (internal) | The random draws of one play: branch and seconds, from the seed, the rank of the action and its run |
 | `CutsceneInputWatch` | The coroutine armed by `ExitOnInput` |
 | `CutsceneRoles`, `CutscenePlayParameters` | The rules for `$name` references and parameter names, and which action reads which field |
-| `ICutsceneEffectHost` | Supplies the audio and screen services; vetoes game requests |
+| `ICutsceneEffectHost` | Supplies the audio and screen services; vetoes game requests; can answer a line that waits for the player |
 | `CutsceneDebugSnapshot` | Read-only copy of the debug state |
 
 ## Entry points
@@ -214,6 +214,15 @@ Duplicates found by the review, stated as facts:
 - `RefreshHeldSounds` forgets the voices that ended, stops the ones whose entity left the world, then gives the pause of the moment. The world calls it at the end of its update (`WorldRuntimeSystems.PoseCameraShots`), and `Step` at its end on a game-driven clock.
 - The pause is a state computed again each time, never a reaction to a change: the world sleeps, or the play is on the clock of the world and the time scale of the last update was 0. `World.Sleep` has it applied at once, since a sleeping world is not updated.
 - `RaiseEnded` stops what is left. The decision is [ADR-0419](../decisions/0419-cutscenes-hold-named-sounds-and-resident-sounds-loop-a-region.md).
+
+## Dialogue boxes
+
+`CutsceneDialogueBoxes` keeps, by name, the boxes a play opened in `World.DialogueBoxes`. The world owns the boxes; the play only knows which ones are its own, by reference, so a box that the game closed and opened again is not taken for one of the play.
+
+- `ShowDialogue` waits with one instruction, checked at each coroutine update of its director: the player continued (`DialogueScreen.ContinueRequested`), the delay of the host is over, or the box no longer shows the line. It holds no reference to the interface time, so it is the same on both clocks.
+- The box stops taking keys in the handler of the press and not at the next check: a second press goes to another box or to the game.
+- `RaiseEnded` closes what is left, after everything else and before the `Ended` handlers: a handler of a box that closes may start the next play.
+- `CutsceneDialogueLines` finds and parses the line, for the play and for the editor. The decision is [ADR-0569](../decisions/0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md).
 
 ## Related ADRs
 

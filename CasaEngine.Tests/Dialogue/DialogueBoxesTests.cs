@@ -653,7 +653,7 @@ public sealed class DialogueBoxesTests : IDisposable
     }
 
     /// <summary>The interface of a view as <see cref="UIRoot"/> makes it, without a graphics device.</summary>
-    private sealed class FakeUi : IUIViewRuntime
+    internal sealed class FakeUi : IUIViewRuntime
     {
         private readonly HeadlessUiTestHarness.HeadlessRuntime _runtime;
         private int _frame;

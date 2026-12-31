@@ -49,7 +49,8 @@ The generic choice state and the font registration path are also described in th
 | Variables | Works; `VariableStorage` keeps them from one dialogue to the next when set. |
 | Markup (`[b]...[/b]`, `select`, `plural`, `ordinal`) | Parsed into `DialogueLine.Attributes`; the default box does not use the attributes. |
 | Options (`->`) | **Not supported.** When the dialogue reaches a choice, the runner writes an error that names the dialogue, then stops it and closes the box. See [Limitations](#limitations). |
-| Saving variables, several locales, asynchronous commands, a cutscene action | Not built. `CutsceneActionTypes` has no dialogue action. |
+| Saving variables, several locales, asynchronous commands | Not built |
+| A line in a cutscene | The actions [`ShowDialogue` and `CloseDialogue`](cutscene_commandes_sequentielles_async_coroutine.md#showdialogue-and-closedialogue-adr-0569) show one line of a `.dialogue`. They do not run its Yarn script: no command, choice or variable |
 
 ## Prerequisites
 
@@ -236,7 +237,7 @@ These come from the [review of the system](../audits/retrodoc-review-dialogue-an
 13. **Speaker and text go through MGUI formatting (D13, open question).** `DialogueScreen` builds `[b]speaker[/b]\n text`, so a literal bracket in a line may be read by MGUI as formatting. The behaviour of MGUI was not read.
 14. **Two owners can close the box (D14, open question).** `YarnDialogueRunner.Stop` closes the presenter even if another caller opened it, and `Start` calls `Stop`.
 15. **Duplicates (X1, C1).** `DialogueStateChangedEventArgs` and `DialoguePresentationChangedEventArgs` are the same type under two names. `TryOpen` and `ShowLine` both open a closed box.
-16. **No cutscene action, no multi-locale, no saved variables.** `CutsceneActionTypes` has no dialogue action; `LocaleCode` is one string for the markers only.
+16. **No multi-locale, no saved variables, no Yarn script in a cutscene.** The cutscene actions show single lines ([reference](cutscene_commandes_sequentielles_async_coroutine.md#showdialogue-and-closedialogue-adr-0569)); `LocaleCode` is one string for the markers only.
 17. **`DialogueScreen(presenter)` shows a Close button that does nothing (D16).** The one-argument constructor passes an empty action as `requestClose`, `ShowCloseButton` is true by default, and the button and `WindowClosed` call only `requestClose`. The click closes neither the presenter nor the dialogue. The repository has no call to that constructor; the demo uses the two-argument one. What MGUI does with the window on `WindowClosed` was not read ([D16](../audits/retrodoc-review-dialogue-and-fonts.md)).
 18. **Not verified.** The look and behaviour of the dialogue box in the running demo, and the sample `Projects/PixelUiSample` and `Projects/TimedScreenSample`. The default box does not render `DialogueLine.Attributes`.
 
