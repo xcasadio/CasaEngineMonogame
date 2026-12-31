@@ -1,7 +1,7 @@
 # Character motion
 
 > **Status:** Implemented
-> **Verified against:** `bb78b7d43`; the change of `ApplyRotation` during a clip against `1187be3ad` + this change; the saved component settings against `221e27347` + this change
+> **Verified against:** `bb78b7d43`; the change of `ApplyRotation` during a clip against `1187be3ad` + this change; the saved component settings against `221e27347` + this change; the duration of a jump against `c8eb3e76f + this change`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a game moves a character: the `CharacterControllerComponent`, its three movement modes (footprint, triangle mover, and the heading mode on a walk mesh), steps, jumps, `MoveTo`, solids and push, ground regions and the settings that tune them. The page also names what is not covered or not verified.
 > **Code:** `CasaEngine/Framework/Scene/CharacterMotion/` (`CharacterMotionSystem`, `ICharacterMotionService`, `ICharacterMotionHandle`, `CharacterMoveToOptions`, `CharacterMotionCommand`, `CharacterMotionAuthority`, `CharacterExternalMove`, `JumpMove`, `LadderMove`), `CasaEngine/Framework/Scene/Entities/Components/CharacterController*.cs`, `CasaEngine/Framework/Scene/Entities/Components/SolidCylinderComponent.cs`, `CasaEngine/Framework/Scene/Solids/SolidRegistry.cs`, `CasaEngine/Framework/Scene/Regions/`, `CasaEngine/Framework/Scene/WalkMeshes/SegmentTriggerSystem.cs`
@@ -80,7 +80,7 @@ The mode of `Projects/WalkMeshSample`. The root rests on the plane of the triang
 
 ### Moves handed to a script: jump and ladder
 
-`controller.BeginExternalMove(move)` (heading mode only) hands the position to a `JumpMove` (an arc to a target triangle, in a fixed number of steps) or a `LadderMove` (a climb along a segment, driven by the intent). While it runs, the controller applies no gravity, looks up no ground, tests no wall and evaluates no segment event. `CancelExternalMove()` ends it. `ExternalMove` is the active move, or null. Rules and examples: [walk-mesh.md](walk-mesh.md#jump-and-ladder).
+`controller.BeginExternalMove(move)` (heading mode only) hands the position to a `JumpMove` (an arc to a target triangle, lasting a duration in seconds) or a `LadderMove` (a climb along a segment, driven by the intent). While it runs, the controller applies no gravity, looks up no ground, tests no wall and evaluates no segment event. `CancelExternalMove()` ends it. `ExternalMove` is the active move, or null. Rules and examples: [walk-mesh.md](walk-mesh.md#jump-and-ladder).
 
 ### MoveTo
 
@@ -233,7 +233,7 @@ _followerWalk = _world.CharacterMotion.MoveTo(_follower, _player, followOptions,
 Start a jump and a ladder (heading mode):
 
 ```csharp
-_playerController.BeginExternalMove(new JumpMove(root, target, ground.TriangleId, JumpSteps, JumpHeight));
+_playerController.BeginExternalMove(JumpMove.WithDuration(root, target, ground.TriangleId, JumpDuration, JumpHeight));
 _playerController.BeginExternalMove(new LadderMove(bottom, bottomGround.TriangleId, top, topGround.TriangleId, LadderIntentAxis.ForwardBackward, LadderSpeed));
 ```
 
@@ -311,7 +311,7 @@ No dedicated editor tool exists for the system: a search of `CasaEngine.Editor` 
 
 - **`InvalidOperationException: MoveTo target entity '<name>' has no CharacterControllerComponent.`** (or `has no root component`): `MoveTo` needs both. The followed entity needs a root too.
 - **`ArgumentOutOfRangeException`** from `CharacterMoveToOptions.Validate` (negative `StoppingDistance`, `TimeoutSeconds` or `ArrivalRadius`).
-- **`InvalidOperationException` from `BeginExternalMove`**: the controller is not in heading mode with a triangle field, has no root, already has a move, or the move was already used. An `ArgumentException` says the move names a triangle the mesh does not have; `JumpMove` and `LadderMove` constructors reject non-finite points, a `stepCount` below 1, a negative `height`, a `speed` at or below 0 and equal ends.
+- **`InvalidOperationException` from `BeginExternalMove`**: the controller is not in heading mode with a triangle field, has no root, already has a move, or the move was already used. An `ArgumentException` says the move names a triangle the mesh does not have; `JumpMove.WithDuration` and the `LadderMove` constructor reject non-finite points, a `duration` at or below 0 or not finite, a negative `height`, a `speed` at or below 0 and equal ends.
 - **`ArgumentException` from `Teleport(position, triangleId)`** when the index is not a triangle of the mesh.
 - **A heading-mode controller that does not move on a mesh**: the root is too low (see Constraints). The engine writes no message for it (D10, see [the review](../audits/retrodoc-review-character-motion.md)); in `Projects/WalkMeshSample`, the log shows no "on triangle" line.
 - **A controller in `HeadingDeflect` mode in a world without a triangle field** silently runs the footprint path. Without a `CollisionComponent` that path adds the displacement as is, and gravity applies unless `gravity` is 0.

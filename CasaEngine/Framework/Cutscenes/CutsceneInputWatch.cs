@@ -1,6 +1,7 @@
 using System.Collections;
 using CasaEngine.Engine.Input;
 using CasaEngine.Framework.Input;
+using CasaEngine.Framework.Scripting.Coroutines;
 
 namespace CasaEngine.Framework.Cutscenes;
 
@@ -52,13 +53,17 @@ internal sealed class CutsceneInputWatch
     /// <summary>The watch itself: one step per frame, for the rest of the play.</summary>
     public IEnumerator Run()
     {
-        // First update: records the state only (InputMapping.Update copies Pressed to PressedPreviousFrame first).
-        _mappings.Update(_keyboard, _mouse, _gamePad);
-        yield return null;
+        // The next step, which also tells how long it lasted. One instruction for the whole watch.
+        var nextStep = new NextStep();
+
+        // First update: records the state only (InputMapping.Update copies Pressed to PressedPreviousFrame first). No time
+        // has passed yet, so a mouse axis is read at the reference rate of one sixtieth of a second.
+        _mappings.Update(_keyboard, _mouse, _gamePad, 1f / 60f);
+        yield return nextStep;
 
         while (true)
         {
-            _mappings.Update(_keyboard, _mouse, _gamePad);
+            _mappings.Update(_keyboard, _mouse, _gamePad, nextStep.ElapsedTime);
             for (int index = 0; index < _inputs.Length; index++)
             {
                 InputMapping input = _inputs[index];
@@ -70,7 +75,19 @@ internal sealed class CutsceneInputWatch
                 }
             }
 
-            yield return null;
+            yield return nextStep;
+        }
+    }
+
+    // Completes on the step after it is yielded, whatever the time scale: a mouse moves in real time.
+    private sealed class NextStep : ICoroutineInstruction
+    {
+        public float ElapsedTime { get; private set; }
+
+        public bool IsCompleted(CoroutineUpdateContext context)
+        {
+            ElapsedTime = context.UnscaledDeltaTime;
+            return true;
         }
     }
 }

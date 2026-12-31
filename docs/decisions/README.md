@@ -284,7 +284,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0268](0268-a-character-controller-walks-a-walk-mesh-at-the-fixed-step-of-the-world.md) | A character controller walks a walk mesh at the fixed step of the world (numbered ADR-0165 until 2026-12-04) | Superseded in part by ADR-0283 | 2026-11-30 |
 | [ADR-0269](0269-solid-cylinders-block-characters-on-a-walk-mesh-and-tell-who-to-talk-to.md) | Solid cylinders block characters on a walk mesh and tell who to talk to (numbered ADR-0166 until 2026-12-04) | Proposed, amended by ADR-0282 and ADR-0257 | 2026-11-30 |
 | [ADR-0270](0270-trigger-segments-raise-touch-cross-and-facing-events-for-walking-characters.md) | Trigger segments raise touch, cross and facing events for walking characters (numbered ADR-0167 until 2026-12-04) | Proposed, amended by ADR-0282 | 2026-11-30 |
-| [ADR-0271](0271-a-character-hands-its-position-to-a-jump-or-a-ladder-move.md) | A character hands its position to a jump or a ladder move (numbered ADR-0168 until 2026-12-04) | Proposed, amended by ADR-0283 | 2026-11-30 |
+| [ADR-0271](0271-a-character-hands-its-position-to-a-jump-or-a-ladder-move.md) | A character hands its position to a jump or a ladder move (numbered ADR-0168 until 2026-12-04) | Proposed, amended by ADR-0283 and ADR-0588 | 2026-11-30 |
 | [ADR-0272](0272-the-editor-viewport-draws-hidden-entities-without-changing-them.md) | The editor viewport draws hidden entities without changing them (numbered ADR-0169 until 2026-12-04) | Proposed | 2026-12-01 |
 | [ADR-0273](0273-the-editor-viewport-follows-the-up-axis-of-the-worlds-space-policy.md) | The editor viewport follows the up axis of the world's space policy (numbered ADR-0170 until 2026-12-04) | Proposed | 2026-12-01 |
 | [ADR-0274](0274-the-bounds-of-an-entity-count-the-extent-of-its-walk-mesh.md) | The bounds of an entity count the extent of its walk mesh (numbered ADR-0171 until 2026-12-04) | Proposed, amended by ADR-0282 and ADR-0257 | 2026-12-01 |
@@ -556,6 +556,9 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0584](0584-the-effect-decides-its-loop-and-emitter-flags-take-effect.md) | The effect decides its loop, and a disabled or always visible emitter is honoured | Accepted | 2026-12-31 |
 | [ADR-0585](0585-bodies-follow-changes-made-in-play.md) | Physics bodies follow the changes made in play | Accepted | 2026-12-31 |
 | [ADR-0586](0586-a-stopped-coroutine-releases-at-once.md) | A stopped coroutine releases what it holds at once | Accepted | 2026-12-31 |
+| [ADR-0587](0587-physics-catches-up-to-four-steps-in-a-slow-frame.md) | Physics catches up to four steps in a slow frame | Accepted | 2026-12-31 |
+| [ADR-0588](0588-a-jump-has-a-duration-in-seconds.md) | A jump has a duration in seconds | Accepted | 2026-12-31 |
+| [ADR-0589](0589-sixty-updates-per-second-is-the-reference-of-per-update-settings.md) | Sixty updates per second is the reference of the settings that were per update | Accepted | 2026-12-31 |
 | [ADR-0593](0593-a-disabled-character-pauses-its-orders-and-the-last-order-gives-the-mode-back.md) | A disabled character pauses its orders, and the last order gives the mode back | Accepted | 2026-12-31 |
 | [ADR-0594](0594-the-locomotion-animation-data-is-built-from-the-controller-only.md) | The locomotion animation data is built from the controller only | Accepted | 2026-12-31 |
 

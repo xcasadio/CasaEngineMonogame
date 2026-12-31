@@ -65,4 +65,4 @@ In the editor, `PreviewWorldDriver` does this when `PreviewWorldDriverOptions.St
 
 - A world cannot change its own policy after it is loaded.
 - The own policy is not part of any asset format.
-- The physics advances by fixed steps of `FixedTimeStep` (default 1/60 s) with at most `MaxSubSteps` steps per call (default 1, `PhysicsEngineSettings`): with the defaults, a call that holds two steps or more makes one.
+- The physics advances by fixed steps of `FixedTimeStep` (default 1/60 s) with at most `MaxSubSteps` steps per call (default 4, `PhysicsEngineSettings`): with the defaults, a call that holds more than four steps makes four and drops the rest ([ADR-0587](../decisions/0587-physics-catches-up-to-four-steps-in-a-slow-frame.md)).

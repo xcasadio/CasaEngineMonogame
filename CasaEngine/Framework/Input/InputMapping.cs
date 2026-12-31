@@ -9,6 +9,12 @@ namespace CasaEngine.Framework.Input;
 
 public class InputMapping : ObjectBase
 {
+    // The press threshold of a mouse axis is a movement over one sixtieth of a second (ADR-0589).
+    private const float ReferenceUpdatesPerSecond = 60f;
+
+    // Game elapsed times are whole ticks, so one sixtieth of a second is read as slightly longer.
+    private const float SpeedTolerance = 0.001f;
+
     public bool PressedPreviousFrame { get; private set; }
     public bool Pressed { get; private set; }
 
@@ -19,8 +25,9 @@ public class InputMapping : ObjectBase
     public KeyButton AlternativeKeyButton { get; set; }
     public bool Invert { get; set; }
     /// <summary>
-    /// The press threshold of an analog entry: <see cref="Pressed"/> is true while <see cref="Value"/> reaches it. It does
-    /// not change <see cref="Value"/>; <see cref="AxisDeadZone"/> does (ADR-0342).
+    /// The press threshold of an analog entry: <see cref="Pressed"/> is true while <see cref="Value"/> reaches it. On the
+    /// mouse X and Y axes it is the movement over one sixtieth of a second, so it is reached at the same speed of the hand
+    /// whatever the frame rate (ADR-0589). It does not change <see cref="Value"/>; <see cref="AxisDeadZone"/> does (ADR-0342).
     /// </summary>
     public float DeadZone { get; set; }
 
@@ -36,6 +43,9 @@ public class InputMapping : ObjectBase
     // The devices that held the entry on the last update and on the one before: a player ignores the ones the UI has taken.
     private InputSources _heldSources;
     private InputSources _previousHeldSources;
+
+    // Seconds covered by the last update, for the speed of a mouse axis (ADR-0589).
+    private float _elapsedTime;
 
     private readonly List<InputBinding> _additionalBindings = new();
 
@@ -61,8 +71,9 @@ public class InputMapping : ObjectBase
         _isAdditionalBindingHeld.Add(false);
     }
 
-    internal void Update(KeyboardManager keyboardManager, MouseManager mouseManager, GamePadManager gamePadManager)
+    internal void Update(KeyboardManager keyboardManager, MouseManager mouseManager, GamePadManager gamePadManager, float elapsedTime)
     {
+        _elapsedTime = elapsedTime;
         PressedPreviousFrame = Pressed;
         _previousHeldSources = _heldSources;
         ReadDevices(keyboardManager, mouseManager, gamePadManager);
@@ -112,7 +123,9 @@ public class InputMapping : ObjectBase
             }
 
             Value = valueRaw;
-            Pressed = valueRaw >= DeadZone;
+            Pressed = AnalogAxis is AnalogAxis.MouseX or AnalogAxis.MouseY
+                ? IsMouseSpeedReached(valueRaw)
+                : valueRaw >= DeadZone;
             if (Pressed)
             {
                 _heldSources |= AxisSource;
@@ -126,6 +139,10 @@ public class InputMapping : ObjectBase
             Pressed = true;
         }
     }
+
+    // A movement of the mouse grows with the duration of the update, so the speed is compared, not the distance.
+    private bool IsMouseSpeedReached(float movement)
+        => _elapsedTime > 0f && movement / (_elapsedTime * ReferenceUpdatesPerSecond) >= DeadZone - SpeedTolerance;
 
     private bool UpdateAdditionalBindings(KeyboardManager keyboardManager, MouseManager mouseManager, GamePad gamePad)
     {
