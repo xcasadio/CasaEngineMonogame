@@ -46,7 +46,8 @@ Validation du 2026-12-31. L'auteur a fait l'essai ci-dessous et l'a accepté le 
 - MGUI `cfba1a4a` : 5 699 tests sur 5 699, 23 groupes.
 - Relecture indépendante de la partie 2 : remarques corrigées, voir plus haut.
 - Étapes 1 à 7 ci-dessous jouées dans la démo compilée de `cf2c4cf0d`, au clavier et à la manette, avec des touches injectées dans le programme. L'étape 8 n'est couverte que par les tests et une capture.
-- Manque vu pendant l'essai, qui existait avant : la réponse choisie ne se voyait pas. Corrigé ensuite pour tous les boutons (MGUI ADR-0062) : un cadre jaune la montre.
+- Manque vu pendant l'essai, qui existait avant : la réponse choisie ne se voyait pas. Corrigé ensuite pour tous les boutons (MGUI ADR-0062) : un cadre jaune la montre. L'auteur a fait l'essai de ce cadre et a accepté sa poussée le 2026-12-31. MGUI ADR-0062 reste `Proposed`.
+- Ce correctif, après la fusion de `7488816f8` (tri commun des sprites et des meshes translucides), sur `95b5dd98f` : deux solutions sans erreur, 8 770 tests sur 8 770 dans les groupes `UI`, `Dialogue`, `ScreenEditor`, `Input`, `Editor.Inspector`, `EditorServices`, `Rendering` et `Scene`. MGUI `e9b29b02` : 5 750 tests sur 5 750, 23 groupes. La suite complète n'a pas été relancée par cette branche.
 
 ### Essai de l'auteur
 
