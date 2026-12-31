@@ -42,6 +42,14 @@ the frame a delta is given in and how to apply it, is unchanged.
 - When a layer writes the root joint (mask weight above zero there), the move is still measured on the output pose, loop wrap
   included: mixing the root motion of a layer is out of scope. An additive layer whose clip has no track for the root does not
   write it.
+- **Limits of the facing in a graph** (not corrected). The character turns by the rotation of each clip weighted by its blend weight,
+  so blending in and out of a clip whose root turns or sways leaves it turned: with an idle and a walk whose root sways by 5
+  degrees, eight round trips (0.2 s ramps) left the facing up to 5.7 degrees off and the heading of a walk up to 8.4 degrees off.
+  Measured on the output pose, as before this decision, both stay at 0 (the loop wrap aside). A constant difference of rotation
+  between two clips gives no drift. Holding the facing of a clip node again each time its weight leaves zero was tried and not
+  kept: the heading stayed up to 3.5 degrees off and the facing did not change.
+- A clip node that leaves a playing graph keeps its held facing: if it comes back, it takes the old value, and the values stay
+  until the next `PlayGraph`, `Play` or `Stop`.
 - Events are not made for backward playback (negative speed): they fire only on the updates that wrap the loop and can fire
   twice. The current state had this defect already; the layers have it too, with their sounds. Not corrected here.
 - `PreserveRootTranslationVelocity` acts on the pose only: the move is the mix of the moves of both states.
