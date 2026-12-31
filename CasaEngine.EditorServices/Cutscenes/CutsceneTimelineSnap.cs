@@ -93,7 +93,7 @@ public static class CutsceneTimelineSnap
     /// <summary>
     /// Fills <paramref name="candidates"/> (cleared first) with the times a dragged edge may snap to: the start and the end
     /// of the items of the layout, and the playhead when one is given. An item without duration gives its start only.
-    /// Never candidates: the dragged item and the actions that move with it (for a move, the subtree of the At that is
+    /// Never candidates: the items of a branch that the shown draws do not pick (ADR-0544), the dragged item and the actions that move with it (for a move, the subtree of the At that is
     /// changed or of the node that is wrapped in a new At; for a resize, the subtree of the action), and the end of a bar
     /// whose duration only a play can measure and that has no measure yet. For a resize
     /// (<see cref="CutsceneSnapEdge.End"/>) the items that follow the action in a Sequence, a Repeat or an At, at any
@@ -125,7 +125,7 @@ public static class CutsceneTimelineSnap
         for (int index = 0; index < items.Count; index++)
         {
             var item = items[index];
-            if (CutsceneActionTree.Contains(moving, item.Action))
+            if (!item.IsPicked || CutsceneActionTree.Contains(moving, item.Action))
             {
                 continue;
             }

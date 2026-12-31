@@ -405,6 +405,7 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
 
         Array.Copy(_current, _previous, _current.Length);
         _previousValues = _currentValues;
+        _materialSource?.HandFadeOverToRenderPose();
         RequestVisibilityCut(commit);
     }
 

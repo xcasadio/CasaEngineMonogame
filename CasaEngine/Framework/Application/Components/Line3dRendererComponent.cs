@@ -1,13 +1,14 @@
 ﻿using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Captures;
 using CasaEngine.Framework.Rendering.Shaders;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Application.Components;
 
-public class Line3dRendererComponent : DrawableGameComponent, IViewFlushableRenderer
+public class Line3dRendererComponent : DrawableGameComponent, IViewFlushableRenderer, IIsolatedSubmissions
 {
     private readonly record struct Line3d(Vector3 Start, Vector3 End, Color Color);
 
@@ -16,13 +17,18 @@ public class Line3dRendererComponent : DrawableGameComponent, IViewFlushableRend
     /// <summary>How many lines one flush draws, both lists together. The lines beyond it are dropped and counted.</summary>
     public const int MaximumLinesPerView = 50_000;
 
-    private readonly List<Line3d> _lines = new(BatchLineCount);
-    private readonly List<Line3d> _overlayLines = new();
+    private List<Line3d> _lines = new(BatchLineCount);
+    private List<Line3d> _overlayLines = new();
     private readonly VertexPositionColor[] _vertices = new VertexPositionColor[BatchLineCount * 2];
 
     private VertexBuffer _vertexBuffer;
     private Effect _effect;
     private readonly CasaEngineGame _game;
+
+    // The pending lines while an off-screen capture runs, empty lists otherwise.
+    private List<Line3d> _asideLines = new();
+    private List<Line3d> _asideOverlayLines = new();
+    private bool _submissionsIsolated;
 
     public int PendingLineCount => _lines.Count + _overlayLines.Count;
 
@@ -102,6 +108,35 @@ public class Line3dRendererComponent : DrawableGameComponent, IViewFlushableRend
         FrameFlushDurationMs += (Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / Stopwatch.Frequency;
 
         Clear();
+    }
+
+    /// <summary>The lines are a debugging aid of the views: a captured image does not hold them.</summary>
+    bool IIsolatedSubmissions.DrawsIsolatedSubmissions => false;
+
+    /// <inheritdoc/>
+    void IIsolatedSubmissions.BeginIsolatedSubmissions()
+    {
+        if (_submissionsIsolated)
+        {
+            throw new InvalidOperationException("The submissions of this renderer are already isolated.");
+        }
+
+        _submissionsIsolated = true;
+        SwapSubmissions();
+    }
+
+    /// <inheritdoc/>
+    void IIsolatedSubmissions.EndIsolatedSubmissions()
+    {
+        Clear();
+        SwapSubmissions();
+        _submissionsIsolated = false;
+    }
+
+    private void SwapSubmissions()
+    {
+        (_lines, _asideLines) = (_asideLines, _lines);
+        (_overlayLines, _asideOverlayLines) = (_asideOverlayLines, _overlayLines);
     }
 
     private void Draw(Matrix world, Matrix view, Matrix projection, RenderStats stats, int lineCount, bool linearColor)

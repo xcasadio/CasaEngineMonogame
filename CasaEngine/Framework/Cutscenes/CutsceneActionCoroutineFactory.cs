@@ -47,9 +47,14 @@ internal static class CutsceneActionCoroutineFactory
         switch (action)
         {
             case WaitCutsceneActionData waitAction:
-                if (waitAction.Seconds > 0f)
+                if (!owner.TryDrawSeconds(waitAction, waitAction.Seconds, waitAction.RandomExtraSeconds, playToken, out float waitSeconds))
                 {
-                    yield return WaitFor(owner, waitAction.Seconds);
+                    yield break;
+                }
+
+                if (waitSeconds > 0f)
+                {
+                    yield return WaitFor(owner, waitSeconds);
                 }
 
                 break;
@@ -298,6 +303,8 @@ internal static class CutsceneActionCoroutineFactory
                         yield break;
                     }
 
+                    // Attached before the change, so that it is drawn with its step (ADR-0463).
+                    owner.AttachVisibilityForRendering(hideSprite);
                     hideEntity.IsVisible = false;
                     hideSprite.StopMotionAndTint();
                     break;
@@ -407,6 +414,12 @@ internal static class CutsceneActionCoroutineFactory
                         while (cameraTrack.IsPlaying && cameraTrack.PlayGeneration == trackGeneration)
                         {
                             yield return null;
+                            if (owner.IsManualClock && owner.IsPlayAborted(playToken))
+                            {
+                                // The director no longer poses the track of a failed play: it would never reach its end, nor the
+                                // play its own. A track the world advances ends by itself.
+                                yield break;
+                            }
                         }
                     }
                     finally
@@ -473,7 +486,12 @@ internal static class CutsceneActionCoroutineFactory
 
             case PlayEffectCutsceneActionData playEffectAction:
                 {
-                    if (!TryStartPlayEffect(playEffectAction, world, owner, playToken, out VisualEffectRuntime playedEffect, out string playEffectFailure))
+                    if (!owner.TryDrawEffectSeed(playEffectAction, playToken, out uint drawnEffectSeed))
+                    {
+                        yield break;
+                    }
+
+                    if (!TryStartPlayEffect(playEffectAction, world, owner, playToken, drawnEffectSeed, out VisualEffectRuntime playedEffect, out string playEffectFailure))
                     {
                         FailPlay(owner, playEffectFailure, playToken);
                         yield break;
@@ -673,6 +691,12 @@ internal static class CutsceneActionCoroutineFactory
                     while (faceEntityAction.Seconds > 0f)
                     {
                         yield return null;
+                        if (owner.IsPlayAborted(playToken))
+                        {
+                            // The clock of a failed play no longer moves: the gesture would never end, nor the play with it.
+                            yield break;
+                        }
+
                         float faceProgress = GestureProgress(owner, faceStart, faceStartStep, faceEntityAction.Seconds, faceSteps);
                         if (faceProgress >= 1f)
                         {
@@ -705,6 +729,12 @@ internal static class CutsceneActionCoroutineFactory
                     while (moveRelativeAction.Seconds > 0f)
                     {
                         yield return null;
+                        if (owner.IsPlayAborted(playToken))
+                        {
+                            // The clock of a failed play no longer moves: the gesture would never end, nor the play with it.
+                            yield break;
+                        }
+
                         float moveProgress = GestureProgress(owner, moveStart, moveStartStep, moveRelativeAction.Seconds, moveSteps);
                         if (moveProgress >= 1f)
                         {
@@ -743,6 +773,12 @@ internal static class CutsceneActionCoroutineFactory
                     while (moveByAction.Seconds > 0f)
                     {
                         yield return null;
+                        if (owner.IsPlayAborted(playToken))
+                        {
+                            // The clock of a failed play no longer moves: the gesture would never end, nor the play with it.
+                            yield break;
+                        }
+
                         float byProgress = GestureProgress(owner, byStart, byStartStep, moveByAction.Seconds, bySteps);
                         if (byProgress >= 1f)
                         {
@@ -808,6 +844,12 @@ internal static class CutsceneActionCoroutineFactory
                         while (pathSeconds > 0f)
                         {
                             yield return null;
+                            if (owner.IsPlayAborted(playToken))
+                            {
+                                // The clock of a failed play no longer moves: the path would never end, nor the play with it.
+                                yield break;
+                            }
+
                             double pathTime;
                             if (pathSteps > 0)
                             {
@@ -951,6 +993,12 @@ internal static class CutsceneActionCoroutineFactory
                     while (restoreAction.Seconds > 0f)
                     {
                         yield return null;
+                        if (owner.IsPlayAborted(playToken))
+                        {
+                            // The clock of a failed play no longer moves: the gesture would never end, nor the play with it.
+                            yield break;
+                        }
+
                         float restoreProgress = GestureProgress(owner, restoreStart, restoreStartStep, restoreAction.Seconds, restoreSteps);
                         if (restoreProgress >= 1f)
                         {
@@ -999,6 +1047,12 @@ internal static class CutsceneActionCoroutineFactory
                     while (fadeEntityAction.Seconds > 0f)
                     {
                         yield return null;
+                        if (owner.IsPlayAborted(playToken))
+                        {
+                            // The clock of a failed play no longer moves: the gesture would never end, nor the play with it.
+                            yield break;
+                        }
+
                         float fadeProgress = GestureProgress(owner, fadeStart, fadeStartStep, fadeEntityAction.Seconds, fadeSteps);
                         if (fadeProgress >= 1f)
                         {
@@ -1104,9 +1158,14 @@ internal static class CutsceneActionCoroutineFactory
                 break;
 
             case AtCutsceneActionData atAction:
-                if (atAction.Seconds > 0f)
+                if (!owner.TryDrawSeconds(atAction, atAction.Seconds, atAction.RandomExtraSeconds, playToken, out float atSeconds))
                 {
-                    yield return WaitFor(owner, atAction.Seconds);
+                    yield break;
+                }
+
+                if (atSeconds > 0f)
+                {
+                    yield return WaitFor(owner, atSeconds);
                     if (owner.IsPlayAborted(playToken))
                     {
                         yield break;
@@ -1116,6 +1175,24 @@ internal static class CutsceneActionCoroutineFactory
                 for (int index = 0; index < atAction.Actions.Count; index++)
                 {
                     yield return ExecuteAction(atAction.Actions[index], world, owner, playToken);
+                    if (owner.IsPlayAborted(playToken))
+                    {
+                        yield break;
+                    }
+                }
+
+                break;
+
+            case RandomChoiceCutsceneActionData choiceAction:
+                // Then as a Sequence of the drawn child alone (ADR-0544): the others neither start nor are notified.
+                if (!owner.TryDrawBranch(choiceAction, playToken, out int branch))
+                {
+                    yield break;
+                }
+
+                if (branch >= 0)
+                {
+                    yield return ExecuteAction(choiceAction.Actions[branch], world, owner, playToken);
                     if (owner.IsPlayAborted(playToken))
                     {
                         yield break;
@@ -2369,8 +2446,7 @@ internal static class CutsceneActionCoroutineFactory
         private static bool SharesRenderClock(SceneComponent component, RenderInterpolationClock clock)
         {
             return (component.RenderInterpolationClock == null || ReferenceEquals(component.RenderInterpolationClock, clock))
-                && (component.Parent == null || SharesRenderClock(component.Parent, clock))
-                && (component.Owner?.Parent?.RootComponent is not { } entityParent || SharesRenderClock(entityParent, clock));
+                && (component.SpatialParent is not { } above || SharesRenderClock(above, clock));
         }
     }
 
@@ -2590,7 +2666,7 @@ internal static class CutsceneActionCoroutineFactory
     /// Starts the effect of a PlayEffect action (ADR-0351 P7): the anchor of the action is the one of the elements that have none of
     /// their own; without an entity the offset is a position of the world. The effect holds its asset until it ends.
     /// </summary>
-    private static bool TryStartPlayEffect(PlayEffectCutsceneActionData action, World world, CutsceneDirector owner, int playToken, out VisualEffectRuntime effect, out string failure)
+    private static bool TryStartPlayEffect(PlayEffectCutsceneActionData action, World world, CutsceneDirector owner, int playToken, uint drawnSeed, out VisualEffectRuntime effect, out string failure)
     {
         effect = null;
         AssetContentManager assets = world.Game?.AssetContentManager;
@@ -2623,7 +2699,7 @@ internal static class CutsceneActionCoroutineFactory
             anchor.Offset = action.Offset;
         }
 
-        effect = owner.StartPlayEffect(handle.Asset, anchor, playToken, out string reason);
+        effect = owner.StartPlayEffect(handle.Asset, anchor, playToken, drawnSeed, out string reason);
         if (effect == null)
         {
             handle.Dispose();
@@ -2932,6 +3008,8 @@ internal static class CutsceneActionCoroutineFactory
             return false;
         }
 
+        // Attached before the change, with the values of now, so that the fade is drawn from its first step (ADR-0463).
+        owner.AttachFadeForRendering(mesh);
         if (!FadeRestoreStates.TryGetValue(mesh, out _))
         {
             FadeRestoreStates.Add(mesh, new FadeRestoreState(mesh.BlendModeOverride, mesh.BlendLayering));
@@ -3344,9 +3422,16 @@ internal static class CutsceneActionCoroutineFactory
             }
         }
 
+        // Attached before the change, so that the sprite shows with its step (ADR-0463).
+        owner.AttachVisibilityForRendering(sprite);
         if (action.X is { } x && action.Y is { } y)
         {
             sprite.Position = new Vector3(x, y, sprite.Position.Z);
+            if (owner.RenderInterpolationClock != null && ReferenceEquals(sprite.RenderInterpolationClock, owner.RenderInterpolationClock))
+            {
+                // A gesture attached the sprite, which is placed here, not moved. Its drawn visibility stays by step, so the visibility is not reset with it.
+                sprite.LocalTransform.ResetRenderInterpolation();
+            }
         }
 
         if (action.Color is { } color)
@@ -3594,6 +3679,12 @@ internal static class CutsceneActionCoroutineFactory
 
         public bool IsCompleted(CoroutineUpdateContext context)
         {
+            if (_owner.IsPlayAborted(_playToken))
+            {
+                // A failed play takes no signal: the wait is cut short, or without a delay it would never end, nor the play with it.
+                return true;
+            }
+
             if (_owner.TryConsumeSignal(_name, _playToken))
             {
                 State = "Signalled";

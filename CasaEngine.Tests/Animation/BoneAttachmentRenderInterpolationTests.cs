@@ -126,6 +126,29 @@ public class BoneAttachmentRenderInterpolationTests
         }
     }
 
+    // ADR-0547: the hand grows from the scale 1 to 3 between the two steps, so it is drawn at 1.5 at alpha 0.25.
+    [Fact]
+    public void TheScaleOfWhatTheHandHolds_IsThatOfTheDrawnBoneInsideTheScope_AndOfTheLogicBoneOutside()
+    {
+        var (_, attachment, clock) = TwoStepsAtAQuarter(synchronous: true, moveRoot: false, handScale: new Vector3(3f));
+        var child = new TestSceneComponent();
+        attachment.AddChildComponent(child);
+
+        clock.OpenRenderScope();
+        try
+        {
+            AssertNear(new Vector3(1.5f), attachment.Scale);
+            AssertNear(new Vector3(1.5f), child.Scale);
+        }
+        finally
+        {
+            clock.CloseRenderScope();
+        }
+
+        AssertNear(new Vector3(3f), attachment.Scale);
+        AssertNear(new Vector3(3f), child.Scale);
+    }
+
     [Fact]
     public void InsideTheScope_AChildEntityNamingTheAttachment_IsPlacedOnTheDrawnBone()
     {
@@ -166,9 +189,9 @@ public class BoneAttachmentRenderInterpolationTests
     /// root at <see cref="MeshEnd"/> when <paramref name="moveRoot"/>), committed one step later; the clock a quarter step on.
     /// </summary>
     internal static (SkinnedMeshComponent Mesh, BoneAttachmentComponent Attachment, RenderInterpolationClock Clock) TwoStepsAtAQuarter(
-        bool synchronous, bool moveRoot)
+        bool synchronous, bool moveRoot, Vector3? handScale = null)
     {
-        var mesh = new SkinnedMeshComponent { SkinnedMesh = CreateSkinnedMesh(), LocalPosition = MeshStart };
+        var mesh = new SkinnedMeshComponent { SkinnedMesh = CreateSkinnedMesh(handScale), LocalPosition = MeshStart };
         var attachment = new BoneAttachmentComponent { BoneName = HandBone };
         mesh.AddChildComponent(attachment);
         _ = new Entity { Name = "Actor", RootComponent = mesh };

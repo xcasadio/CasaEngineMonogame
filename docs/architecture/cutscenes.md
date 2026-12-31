@@ -1,7 +1,7 @@
 # Cutscenes architecture
 
 > **Status:** Implemented
-> **Verified against:** `0d8e0c04b`; the version 2 format, the upgrade of version 1 files and the end step of a driven duration (ADR-0392) against `5a4351c74`; the reading of the action values against `099cc7688`
+> **Verified against:** `0d8e0c04b`; the version 2 format, the upgrade of version 1 files and the end step of a driven duration (ADR-0392) against `5a4351c74`; the reading of the action values against `099cc7688`; the random branches and delays (ADR-0544) against `a533e0905`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a `.cutscene` asset becomes a play: the action data and their format, the director and its states, the coroutine factory that executes each action, validation and save, role bindings, the integration with coroutines, audio and video, and the line between runtime and editor.
 > **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneActionCoroutineFactory`, `CutsceneActionData` and its subclasses, `CutsceneAsset`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `CutsceneInputWatch`, `ICutsceneEffectHost`, `CutsceneDebugSnapshot`, `Serialization/CutsceneAssetJsonSerializer`), `CasaEngine/Framework/Assets/Loaders/CutsceneAssetLoader.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine.EditorServices/Cutscenes/`, `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`
@@ -52,6 +52,7 @@ Depended on by: `World` (startup cutscene, director member), `WorldRuntimeSystem
 | `CutsceneValidator` | Static; walks the tree and returns a `CutsceneValidationResult` (messages with a severity and a path such as `root_action.actions[2]`) |
 | `CutsceneDirector` | Plays one asset: play identity (`_playToken`), state, role bindings, parameters, recorded start poses, notifications, debug state |
 | `CutsceneActionCoroutineFactory` (internal, static) | `ExecuteAction`: a coroutine per action, with one `switch` over the data types; the waiting instructions of the actions |
+| `CutsceneRandomDraws` (internal) | The random draws of one play: branch and seconds, from the seed, the rank of the action and its run |
 | `CutsceneInputWatch` | The coroutine armed by `ExitOnInput` |
 | `CutsceneRoles`, `CutscenePlayParameters` | The rules for `$name` references and parameter names, and which action reads which field |
 | `ICutsceneEffectHost` | Supplies the audio and screen services; vetoes game requests |
@@ -89,7 +90,7 @@ The state is `CutsceneRuntimeState`. Details by step:
 4. **`RunAsset`.** It yields the root action coroutine. When it returns, a stale token ends it silently; otherwise `Playing` becomes `Completed`, a `Failed` play stops what it still owns, and `RaiseEnded` runs.
 5. **`RaiseEnded`.** Once per play (`_endRaised`): stops the input watch, clears bindings, parameters and poses, then calls the `Ended` handlers inside a try. A handler exception is logged with its context and rethrown only if `CoroutineManager.ThrowCoroutineExceptionsInDebug` is set.
 6. **`Stop`.** `StopOwnedWork` stops every coroutine owned by the director, cancels the motion requests made for it and the active navigation agents; the state becomes `Stopped` unless the play had failed; `RaiseEnded`.
-7. **Failure.** An action calls `FailPlay` (logs `Cutscene action failed: <reason>`, then `MarkRuntimeFailure`); `NavigateTo` calls `MarkRuntimeFailure` directly and logs nothing (D6). `MarkRuntimeFailure` ignores a stale token.
+7. **Failure.** An action calls `FailPlay` (logs `Cutscene action failed: <reason>`, then `MarkRuntimeFailure`); `NavigateTo` calls `MarkRuntimeFailure` directly and logs nothing (D6). `MarkRuntimeFailure` ignores a stale token. The coroutines go on, so that a `Parallel` waits for its earlier branches, but the play clock stops, signals are refused and the director no longer poses the camera tracks it drives: an action that waits for one of these must check `IsPlayAborted` after each wait, or the play never raises `Ended`.
 8. **Extra directors** are created and released through `WorldRuntimeSystems`, which keeps them in a list (`_extraCutsceneDirectors`) and walks it by index up to the count read at the start of a pass; `Release` stops the director at once and removes it from the list at once when no pass is running; during a pass (`_walkDepth` above 0) the removal is left for the end of the outermost pass.
 
 ## Update and render order
@@ -121,7 +122,8 @@ flowchart LR
 
 - **Load.** `CutsceneAssetLoader.LoadAsset` parses the file with `JsonHelper.ParseObject` and calls `CutsceneAsset.Load`, which calls `CutsceneAssetJsonSerializer.Load`. Any exception is logged with the file name and the loader returns null; `AssetContentManager` turns null into an `InvalidOperationException`.
 - **Interpretation.** `ExecuteAction` raises `ActionStarted`, runs the `switch` for the action, and raises `ActionEnded` at the end of the switch (not for a failing action, nor for a stopped, failed or replaced play).
-- **Containers.** `Sequence` yields each child's `ExecuteAction` enumerator and checks `IsPlayAborted` after each. `At` is a `WaitFor` then the same loop. `Wait` is the same `WaitFor`: delays are written with `At` and `Wait` holds an end ([ADR-0542](../decisions/0542-cutscene-delays-are-written-with-at.md), [Writing delays](../engine/cutscenes.md#writing-delays)). `Parallel` starts each child as a coroutine of the director (name `Cutscene.Parallel[i]`) and waits for the handles in order. `Repeat` drives each child by hand, to see whether a frame passed, and fails an endless lap with none.
+- **Containers.** `Sequence` yields each child's `ExecuteAction` enumerator and checks `IsPlayAborted` after each. `At` is a `WaitFor` then the same loop. `Wait` is the same `WaitFor`: delays are written with `At` and `Wait` holds an end ([ADR-0542](../decisions/0542-cutscene-delays-are-written-with-at.md), [Writing delays](../engine/cutscenes.md#writing-delays)). `Parallel` starts each child as a coroutine of the director (name `Cutscene.Parallel[i]`) and waits for the handles in order. `Repeat` drives each child by hand, to see whether a frame passed, and fails an endless lap with none. `RandomChoice` draws the index of a child, then yields it like a `Sequence` of one action.
+- **Random draws ([ADR-0544](../decisions/0544-cutscenes-draw-branches-and-delays-from-the-seed-of-the-play.md)).** `PlayCore` sets `PlayRandomSeed` and builds a `CutsceneRandomDraws` when the tree holds an action that draws or a `PlayEffect`: a rank and a run counter per such action, the `PlayEffect` actions being ranked apart. `TryDrawBranch`, `TryDrawSeconds` and `TryDrawEffectSeed` ask it for the next value, computed by `SeededDraw` (`CasaEngine/Core/Randomization/`, shared with the screen transitions) without any generator state. They refuse a stale play token, so an `ActionStarted` handler that plays the cutscene again does not take a draw of the new play. The editor reads the first draws of a seed with `FirstBranch` and `FirstSeconds`, which count nothing.
 - **Roles.** `CutsceneRoles.IsRoleReference` tests the `$` prefix; the factory resolves the name through `CutsceneDirector.GetBoundEntity` when the action starts and checks, by reference, that the entity is still in the world. The ten actions that had an `entity` field, the gestures, `toward` and `PlaySound` accept a role.
 - **Events.** `Event` calls `RaiseEvent`, which builds a `CutsceneEventNotification` (name, payload, action, play clock) and calls `EventRaised` if the play is not aborted.
 
@@ -184,6 +186,7 @@ Subscribers in this repository: the demos (`CutsceneGesturesDemo`, `CutsceneManu
 ## Performance constraints
 
 - The factory runs inside the coroutine update, which is inside `World.Update`. `AGENTS.md` section 9.3 applies. Waits of the world's director allocate a `WaitForSeconds` or `WaitForFrames` instance per wait, and each action makes a new enumerator.
+- A draw allocates nothing; the counters of the draws are allocated once per play, and only for a cutscene that draws.
 - Known allocations in that path (D5): `Repeat` allocates a `Stack<IEnumerator>` for each child of each lap; `Parallel` allocates a `List<CoroutineHandle>` and a formatted name for each branch each time it starts; the sound actions create a closure in `WithSoundAsset`.
 - `Step()` of a game-driven director is documented as allocation-free; `CutsceneInputWatch.Run` is documented as non-allocating per step. Not measured.
 - `GetDebugSnapshot` allocates; it is a diagnostic call.

@@ -503,7 +503,7 @@ public sealed class ParticleHdrColorGpuTests
             && MathF.Abs(expected.Z - actual.Z) < Tolerance,
             $"{label}: expected {expected}, got {actual}");
 
-    private static ParticleEffectAsset CreateMeshAsset()
+    internal static ParticleEffectAsset CreateMeshAsset()
     {
         var asset = new ParticleEffectAsset();
         var emitter = new ParticleEmitterDefinition { Name = "Hdr mesh", MaxParticles = 1, Looping = false };
@@ -514,7 +514,7 @@ public sealed class ParticleHdrColorGpuTests
     }
 
     /// <summary>A flat white square of side 1 on the ground plane, without vertex colours, texture or light.</summary>
-    private static StaticModel CreateModel()
+    internal static StaticModel CreateModel()
     {
         var mesh = new StaticModelMesh
         {
@@ -533,7 +533,7 @@ public sealed class ParticleHdrColorGpuTests
         return model;
     }
 
-    private static void ConfigureCatalog(AssetContentManager assets, StaticModel model)
+    internal static void ConfigureCatalog(AssetContentManager assets, StaticModel model)
     {
         var info = new AssetInfo(ModelId) { Name = "Hdr square", FileName = "square.staticModel" };
         assets.RuntimeContext = new EngineRuntimeContext(null, Path.GetTempPath(), id => id == ModelId ? info : null);

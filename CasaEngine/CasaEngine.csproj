@@ -23,7 +23,7 @@
 		<PackageReference Include="MonoGame.Content.Builder.Task" />
 		<PackageReference Include="Newtonsoft.Json" />
 		<PackageReference Include="NVorbis" />
-		<!-- Streamed Ogg music (ADR-0547). A copy of NVorbis with the same type names, hence the alias. -->
+		<!-- Streamed Ogg music (ADR-0549). A copy of NVorbis with the same type names, hence the alias. -->
 		<PackageReference Include="VorbisPizza" Aliases="VorbisPizza" PrivateAssets="compile" />
 	</ItemGroup>
 

@@ -66,6 +66,9 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private MGTextBlock? _viewModeText;
     private MGTextBlock? _worldCameraText;
     private bool _previewLookThrough;
+
+    // True while a play that frames its world again is launched; a seek and a step keep the camera.
+    private bool _framesNextLaunch;
     private float _previewSpeed = CutscenePreviewTransport.NormalSpeed;
     private bool _previewLoop;
     private MGTextBlock? _noPreviewWorldText;
@@ -107,6 +110,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         _editorRuntime = editorRuntime;
         _windowInputSource = windowInputSource;
         _preview = new CutscenePreviewSession(editorRuntime);
+        _preview.PrerollStarting += ShowPreviewWorldForPreroll;
     }
 
     /// <summary>The preview session, or null when the panel has no runtime.</summary>
@@ -549,7 +553,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             _session,
             actions,
             offsetSeconds,
-            () => CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions),
+            () => BuildTimelineLayout(root),
             out string error);
         if (command == null)
         {
@@ -931,7 +935,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         var rule = CutscenePlacement.Resolve(root, action);
         if (rule.CanDrag)
         {
-            var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions);
+            var layout = BuildTimelineLayout(root);
             var item = FindPrimaryItem(layout, action);
             // A drop at the same instant (within half a frame) changes the row only: no wrap in an At(0), no placement.
             if (item != null && Math.Abs(timelineSeconds - item.StartSeconds) >= 0.5 / CutscenePlacement.FramesPerSecond)
@@ -985,7 +989,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         string error;
         var command = action is PlayClipCutsceneActionData playClip
             ? CutsceneActionDuration.TryCreateClipResize(_session!, playClip, durationSeconds, FindClipSeconds(playClip), out error)
-            : CutsceneActionDuration.TryCreateResize(_session!, action, durationSeconds, out error);
+            : CutsceneActionDuration.TryCreateResize(_session!, action, ConvertBarResize(action, durationSeconds), out error);
         if (command == null)
         {
             return error;
@@ -994,6 +998,18 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         ExecuteCommand(historyContext, command);
         SetSelection(action);
         return null;
+    }
+
+    // The bar of a Wait with a random part has the length drawn for the preview, not its declared duration (ADR-0544).
+    private double ConvertBarResize(CutsceneActionData action, double barSeconds)
+    {
+        if (action is not WaitCutsceneActionData { RandomExtraSeconds: > 0f })
+        {
+            return barSeconds;
+        }
+
+        var item = FindPrimaryItem(BuildTimelineLayout(_session!.Asset.RootAction!), action);
+        return item == null ? barSeconds : CutsceneActionDuration.ConvertResize(action, item.DurationSeconds, barSeconds);
     }
 
     // The length of the clip of a PlayClip, as the timeline reads it, or null when it is not known.
@@ -1023,7 +1039,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         var root = _session!.Asset.RootAction!;
-        var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions);
+        var layout = BuildTimelineLayout(root);
         var item = FindPrimaryItem(layout, action);
         if (item == null)
         {
@@ -1037,6 +1053,10 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         command = CutscenePlacement.TryCreatePlace(_session, action, seconds, out string error);
         return command == null ? error : null;
     }
+
+    /// <summary>The times of the actions as the timeline shows them, for the edits that convert a time of the timeline.</summary>
+    internal CutsceneTimelineLayout BuildTimelineLayout(CutsceneActionData? root)
+        => CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions, null, null, _preview?.RandomSeed ?? 0);
 
     private static CutsceneTimelineItem? FindPrimaryItem(CutsceneTimelineLayout layout, CutsceneActionData action)
     {
@@ -1137,7 +1157,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             return "Select a Parallel, or an action inside one, to add an action at a time.";
         }
 
-        var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions);
+        var layout = BuildTimelineLayout(root);
         if (!layout.TryGetContainerStart(target, out double start))
         {
             return "The Parallel is not shown in the timeline.";
@@ -1955,14 +1975,35 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         return text;
     }
 
-    private void PlayPreview(bool keepCamera = false)
+    private void PlayPreview(bool keepCamera = false) => PlayPreview(keepCamera, nextSeed: false);
+
+    // The Restart button draws the random branches and delays again (ADR-0544); every other play keeps them.
+    internal void RestartPreview() => PlayPreview(keepCamera: false, nextSeed: true);
+
+    private void PlayPreview(bool keepCamera, bool nextSeed)
     {
         if (_preview == null || _session == null)
         {
             return;
         }
 
-        _preview.Play(_session.Asset);
+        _framesNextLaunch = !keepCamera;
+        try
+        {
+            if (nextSeed)
+            {
+                _preview.Restart(_session.Asset);
+            }
+            else
+            {
+                _preview.Play(_session.Asset);
+            }
+        }
+        finally
+        {
+            _framesNextLaunch = false;
+        }
+
         ApplyPreviewWorldToViewport(keepCamera);
         RefreshPreviewStatus();
     }
@@ -2209,6 +2250,28 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
     }
 
+    // The steps made before the edited cutscene starts take their images through this view (ADR-0568): it gets the new world, with the
+    // camera ApplyPreviewWorldToViewport gives it again after the launch. A view that shows no preview world yet waits for the latter.
+    private void ShowPreviewWorldForPreroll()
+    {
+        if (_previewViewport is not { HasWorldOverride: true } || _preview?.World is not { } world)
+        {
+            return;
+        }
+
+        if (_framesNextLaunch)
+        {
+            _previewViewport.UseFront2dCamera = !IsPreview3d(world);
+            _previewViewport.SetWorldOverride(world);
+        }
+        else
+        {
+            _previewViewport.SetWorldOverrideKeepingCamera(world);
+        }
+
+        ApplyPreviewWorldCamera(world);
+    }
+
     private void ApplyPreviewWorldToViewport(bool keepCamera = false)
     {
         PreviewWorldChanged?.Invoke(this);
@@ -2293,6 +2356,12 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
     }
 
+    /// <summary>
+    /// Set by the timeline while a play is in a lap it does not show: the status line says that the play goes on although the
+    /// playhead stays (ADR-0544).
+    /// </summary>
+    internal bool IsPlayPastDrawnLap { get; set; }
+
     private readonly record struct PreviewStatusKey(
         CutsceneRuntimeState State,
         CutscenePreviewStatus Transport,
@@ -2312,7 +2381,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         int WorldCount,
         bool SoundSilentAtSpeed,
         string BindingNote,
-        string CompanionNote);
+        string CompanionNote,
+        bool PastDrawnLap);
 
     /// <summary>
     /// The resting overlay of the preview for the status line: its colour, then, when it does not cover the whole view, how it is
@@ -2362,7 +2432,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             _previewWorlds.Count,
             _preview.IsSoundOn && _previewSpeed != CutscenePreviewTransport.NormalSpeed,
             _preview.BindingNote,
-            _preview.CompanionNote);
+            _preview.CompanionNote,
+            IsPlayPastDrawnLap);
         if (key.Equals(_lastPreviewStatusKey))
         {
             return;
@@ -2435,6 +2506,11 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         if (fade.Active)
         {
             text.Append(fade.IsFading ? " Screen fade in progress." : DescribeOverlay(fade));
+        }
+
+        if (key.PastDrawnLap)
+        {
+            text.Append(" The loop goes on with other draws: the timeline shows its first lap.");
         }
 
         if (key.SoundSilentAtSpeed)

@@ -107,6 +107,9 @@ public class Entity : ObjectBase
     /// </summary>
     internal CameraOccluderComponent CameraOccluder { get; set; }
 
+    /// <summary>True for the entity of an element of a visual effect: an image an effect captures never shows one (ADR-0568).</summary>
+    internal bool IsEffectElement { get; init; }
+
     public EntityPolicyState Policies { get; private set; } = new();
 
     public new string Name

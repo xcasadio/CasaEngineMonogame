@@ -5,7 +5,7 @@ namespace CasaEngine.Framework.Audio.Streaming;
 
 /// <summary>
 /// Runs the Ogg decoder once in the background, so that the first Ogg music of a game does not pay for the compilation of
-/// the decoder on the game thread (about 40 ms, ADR-0547).
+/// the decoder on the game thread (about 40 ms, ADR-0549).
 /// </summary>
 /// <remarks>
 /// Decodes a tiny file embedded in the engine through <see cref="OggStreamReader"/>, several times: the runtime only

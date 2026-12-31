@@ -1,0 +1,109 @@
+{
+  "id": "3b6339d6-feeb-52f8-ac57-c7d72030b518",
+  "name": "effect-elements-cut-left",
+  "root_node": {
+    "name": "cut-left",
+    "mesh_index": 0,
+    "position": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "rotation": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0,
+      "w": 1.0
+    },
+    "scale": {
+      "x": 1.0,
+      "y": 1.0,
+      "z": 1.0
+    },
+    "children": []
+  },
+  "meshes": [
+    {
+      "name": "cut-left",
+      "slot_name": "cut-left",
+      "material_slot_index": 0,
+      "primitive_type": "TriangleList",
+      "material_index": -1,
+      "texture_asset_id": "077dd02d-cf05-5b04-91f1-ce593868bd3d",
+      "vertices": [
+        {
+          "position": {
+            "x": -1.2,
+            "y": 1.2,
+            "z": 0.0
+          },
+          "normal": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 1.0
+          },
+          "texture_coordinate": {
+            "x": 0.0,
+            "y": 0.0
+          }
+        },
+        {
+          "position": {
+            "x": -1.2,
+            "y": -1.2,
+            "z": 0.0
+          },
+          "normal": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 1.0
+          },
+          "texture_coordinate": {
+            "x": 0.0,
+            "y": 1.0
+          }
+        },
+        {
+          "position": {
+            "x": -0.23999999999999994,
+            "y": -1.2,
+            "z": 0.0
+          },
+          "normal": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 1.0
+          },
+          "texture_coordinate": {
+            "x": 0.4,
+            "y": 1.0
+          }
+        },
+        {
+          "position": {
+            "x": 0.23999999999999994,
+            "y": 1.2,
+            "z": 0.0
+          },
+          "normal": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 1.0
+          },
+          "texture_coordinate": {
+            "x": 0.6,
+            "y": 0.0
+          }
+        }
+      ],
+      "indices": [
+        0,
+        2,
+        1,
+        0,
+        3,
+        2
+      ]
+    }
+  ]
+}

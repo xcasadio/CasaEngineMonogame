@@ -515,7 +515,7 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
 
         MGInspector inspector = InspectorAdoptionAssert.SingleInspector(content);
         Assert.Same(panel.Inspector, inspector);
-        Assert.Equal(new[] { "effect", "elements", "problems", "preview" }, InspectorAdoptionAssert.CategoryIds(inspector));
+        Assert.Equal(new[] { "effect", "captures", "elements", "problems", "preview" }, InspectorAdoptionAssert.CategoryIds(inspector));
         Assert.Equal("impact", InspectorAdoptionAssert.Property<string>(inspector, "effect/name").GetValue());
         Assert.Equal(1.0, InspectorAdoptionAssert.Property<double>(inspector, "effect/duration").GetValue());
         Assert.Equal("flash", InspectorAdoptionAssert.Property<string>(inspector, "elements/element0/name").GetValue());

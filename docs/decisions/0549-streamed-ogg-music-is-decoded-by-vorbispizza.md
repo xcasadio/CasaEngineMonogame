@@ -1,4 +1,4 @@
-# ADR-0547: Streamed Ogg music is decoded by VorbisPizza
+# ADR-0549: Streamed Ogg music is decoded by VorbisPizza
 
 - **Status**: Accepted
 - **Date**: 2026-12-26

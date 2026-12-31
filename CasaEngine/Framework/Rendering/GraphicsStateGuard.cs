@@ -31,6 +31,16 @@ public readonly struct GraphicsStateGuard : IDisposable
     }
 
     /// <summary>
+    /// As the other constructor, without allocating when at most one target is bound: <paramref name="singleTarget"/> is an array of
+    /// one that the caller keeps and does not share with a nested guard.
+    /// </summary>
+    internal GraphicsStateGuard(GraphicsDevice graphicsDevice, RenderTargetBinding[] singleTarget)
+    {
+        _gd       = graphicsDevice;
+        _snapshot = GraphicsStateSnapshot.CaptureInto(graphicsDevice, singleTarget);
+    }
+
+    /// <summary>
     /// Restores the captured render state. Called automatically at the end of a
     /// <c>using</c> block.
     /// </summary>

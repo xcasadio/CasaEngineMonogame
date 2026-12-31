@@ -8,6 +8,7 @@ using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using World = CasaEngine.Framework.Scene.World.World;
 
 namespace CasaEngine.EditorServices.Effects;
@@ -67,6 +68,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
     private double? _replayTargetSeconds;
     private bool _paused;
     private bool _disposed;
+    private Entity? _hiddenOriginal;
 
     public VisualEffectPreviewPlayback(World world)
     {
@@ -92,6 +94,18 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
     /// <summary>The entity the roles that only an end anchor names are bound to (ADR-0411); null binds them to <see cref="Target"/>.</summary>
     public Entity? EndTarget { get; set; }
+
+    /// <summary>
+    /// The entity the roles named by the targets of an image are bound to (ADR-0568), with every anchor that names the same roles; null
+    /// binds them to <see cref="Target"/>. Takes effect at the next <see cref="Start"/>.
+    /// </summary>
+    public Entity? CapturedTarget { get; set; }
+
+    /// <summary>
+    /// True hides the captured entity from the step of the first image that shows it, as the cutscene that plays the effect would, until
+    /// the effect is stopped or started again: otherwise it stands before its own image. Takes effect at the next <see cref="Start"/>.
+    /// </summary>
+    public bool HidesCapturedTarget { get; set; }
 
     /// <summary>Why the last <see cref="Start"/> did not start the effect, or an empty string.</summary>
     public string Failure { get; private set; } = string.Empty;
@@ -171,6 +185,23 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
         return false;
     }
 
+    /// <summary>
+    /// The picture of the image <paramref name="name"/> of the effect the preview plays (ADR-0568), or null while it is not taken. It
+    /// belongs to the effect: it is read again at each frame, and never kept.
+    /// </summary>
+    public Texture2D? GetCaptureTexture(string name) => _director?.FindEffect(_effectId)?.FindCapture(name)?.Texture;
+
+    /// <summary>True when the image shows the entity that stands for the captured ones: by a role, or by the render group it is in.</summary>
+    public bool ShowsCapturedTarget(VisualEffectCapture capture)
+    {
+        ArgumentNullException.ThrowIfNull(capture);
+
+        return (CapturedTarget ?? Target) is { } entity
+            && (capture.Group == null
+                ? capture.Targets.Exists(static target => CutsceneRoles.IsRoleReference(target))
+                : string.Equals(_world.RuntimeSystems.RenderGroups.GetGroup(entity), capture.Group, StringComparison.Ordinal));
+    }
+
     internal double? ReplayTargetSeconds => _replayTargetSeconds;
 
     internal double GetReplayTarget(double seconds)
@@ -240,6 +271,15 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
             anchor = new EffectAnchorData { Position = Vector3.Zero };
         }
 
+        if (CapturedTarget is { ToBeRemoved: false } capturedTarget)
+        {
+            roles ??= new Dictionary<string, Entity>(StringComparer.Ordinal);
+            foreach (string role in VisualEffectAssetEditing.CollectCapturedRoles(asset))
+            {
+                roles[role] = capturedTarget;
+            }
+        }
+
         if (EndTarget is { ToBeRemoved: false } endTarget)
         {
             roles ??= new Dictionary<string, Entity>(StringComparer.Ordinal);
@@ -251,7 +291,10 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
         // The clip is posed for step 0 before the effect reads its anchors (ADR-0376).
         StartClip(target != null && !target.ToBeRemoved ? target : null, asset);
-        _effectId = _director!.PlayEffect(asset, anchor, roles);
+
+        // An effect that draws a new seed at each play (ADR-0416) draws it from the seed of its file here: a replay or a seek shows it again.
+        _director!.RandomSeed = unchecked((int)asset.Seed);
+        _effectId = _director.PlayEffect(asset, anchor, roles);
         if (_effectId == 0)
         {
             Failure = _director.LastEffectFailure ?? "The effect did not start.";
@@ -259,6 +302,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
             return false;
         }
 
+        HideOriginal();
         _world.Update(0f);
         NoteClipFailure();
         if (_directorRate > 0)
@@ -422,6 +466,13 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
             or ParticleSystemComponent { ViewPlacement.Camera: not null };
 
     /// <summary>
+    /// True for the entity of an element on the frame of an image (ADR-0568): its pose is in that frame, which has its place in the world
+    /// once the image is taken.
+    /// </summary>
+    public static bool IsOnImage(Entity entity)
+        => entity?.RootComponent is StaticModelComponent { EffectDraw.ViewPlacement.IsOnImage: true };
+
+    /// <summary>
     /// The box of the living segments of a trail element whose entity is <paramref name="entity"/>, in world coordinates
     /// (ADR-0380); false for another entity or a trail without a segment. The viewport frames an effect with it.
     /// </summary>
@@ -430,6 +481,22 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
         if (entity?.RootComponent is EffectTrailComponent trail)
         {
             return trail.TryGetLivingBounds(out bounds);
+        }
+
+        bounds = default;
+        return false;
+    }
+
+    /// <summary>
+    /// The box of every shape the beam element whose entity is <paramref name="entity"/> can have between its two ends, in world coordinates
+    /// (ADR-0416); false for another entity or a beam that draws nothing at this step. The viewport frames an effect with it.
+    /// </summary>
+    public static bool TryGetBeamBounds(Entity entity, out BoundingBox bounds)
+    {
+        if (entity?.RootComponent is EffectBeamComponent { VisibleLength: > 0f, Opacity: > 0f } beam)
+        {
+            bounds = beam.GetBoundingBox();
+            return true;
         }
 
         bounds = default;
@@ -464,6 +531,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
     private void AdvanceStep()
     {
+        PreviewSceneCaptures.TakeDue(_world);
         if (_clipPlaying)
         {
             // The clip of this step is posed before the effect reads it (ADR-0376).
@@ -472,6 +540,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
         _director!.Step();
         _stepIndex++;
+        HideOriginal();
         // The stand-in's pose must depend on the step, not on how host frames group steps.
         _world.Update(1f / _directorRate);
         NoteClipFailure();
@@ -479,9 +548,29 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
     private void AdvanceWorldTime(float seconds)
     {
+        PreviewSceneCaptures.TakeDue(_world);
         _elapsedSeconds += seconds;
         _world.Update(seconds);
+        HideOriginal();
         NoteClipFailure();
+    }
+
+    private void HideOriginal()
+    {
+        if (!HidesCapturedTarget || _hiddenOriginal != null || _asset == null || (CapturedTarget ?? Target) is not { IsVisible: true } entity)
+        {
+            return;
+        }
+
+        foreach (VisualEffectCapture capture in _asset.Captures)
+        {
+            if (ElapsedSeconds >= capture.StartSeconds - EffectTrack.StepSnapSeconds && ShowsCapturedTarget(capture))
+            {
+                entity.IsVisible = false;
+                _hiddenOriginal = entity;
+                return;
+            }
+        }
     }
 
     private void StartClip(Entity? target, VisualEffectAsset asset)
@@ -632,6 +721,12 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
         }
 
         _effectId = 0;
+        if (_hiddenOriginal != null)
+        {
+            _hiddenOriginal.IsVisible = true;
+            _hiddenOriginal = null;
+        }
+
         StopClip();
     }
 
@@ -664,6 +759,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
         if (_director != null)
         {
             _director.EffectHost = null;
+            _director.RandomSeed = null;
         }
 
         _director = null;

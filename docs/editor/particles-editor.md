@@ -129,7 +129,7 @@ The tables above do not list every row. The Inspector also has rows for the star
 
 ### Forces
 
-The **Forces** group of an emitter lists its [forces](../engine/particle-system-features.md#forces). **Add Force** adds an attraction; **Type** changes what it does, and the rows below show only what the type reads, with the unit of the strength. **Move up**, **Move down** and **Remove** change the list. While a force or one of its rows is selected, the preview draws its centre, its axis with an arrow at the tip and, for a vortex or an orbit, a circle with arrows in the direction of the turn. The marks keep their size on the screen and never appear in a thumbnail.
+The **Forces** group of an emitter lists its [forces](../engine/particle-system-features.md#forces). **Add Force** adds an attraction; **Type** changes what it does, and the rows below show only what the type reads, with the unit of the strength. **Move up**, **Move down** and **Remove** change the list. While a force or one of its rows is selected, the preview draws its centre, its axis with an arrow at the tip and, for a vortex or an orbit, a circle with arrows in the direction of the turn. A [Directional](../engine/particle-system-features.md#directional-force) force has **Space** and **Direction** instead of a centre, and its mark is one arrow from the emitter, the way it pushes. The marks keep their size on the screen and never appear in a thumbnail.
 
 ### Trail
 

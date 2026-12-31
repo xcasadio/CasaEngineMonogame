@@ -18,6 +18,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Input;
+using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
@@ -43,6 +44,7 @@ internal enum VisualEffectAnchorSource
     Target,
     Targets,
     Camera,
+    Capture,
 }
 
 /// <summary>Where an element with a path arrives (ADR-0411); <see cref="None"/> for an element that stays on its anchor.</summary>
@@ -74,7 +76,7 @@ internal enum VisualEffectBoneSource
 /// that made it. The effect is saved through <see cref="EditorAssetWriterService"/>, also when the validator finds problems:
 /// they are shown in the Inspector and the preview refuses to play the effect until they are fixed.
 /// </remarks>
-internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDisposable
+internal sealed partial class VisualEffectAssetInspectorPanel : ITimelineTransport, IDisposable
 {
     /// <summary>Key of the Inspector in <see cref="EditorInspectorSettings"/>: its folded groups and label column width.</summary>
     internal const string InspectorSettingsKey = "visualeffect";
@@ -105,6 +107,8 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
     private const string EntityAssetType = "entity";
 
     private readonly MGWindow _window;
+    private readonly CurveAndGradientEditors _keyEditors;
+    private string? _keyEditError;
     private readonly GraphicsDevice? _graphicsDevice;
     private readonly HostedEditorGameAdapter? _editorRuntime;
     private readonly IWindowInputSource? _windowInputSource;
@@ -156,6 +160,8 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
     private float _previewClipSpeed = 1f;
     private bool _previewClipLoop;
     private bool _previewGroupFloor = true;
+    private VisualEffectCapturedStandIn _previewCapturedStandIn;
+    private bool _previewHideOriginal = true;
     private string _shownPlaybackText = string.Empty;
 
     /// <param name="windowInputSource">The window input of the editor, needed by the standard viewport; null shows no viewport.</param>
@@ -169,6 +175,7 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
         _windowInputSource = windowInputSource;
         _history = new DocumentInspectorHistory(EditorHistoryContextKind.VisualEffect, OnDocumentChanged);
         Selection = new EffectDocumentSelection(RevealSelection);
+        _keyEditors = new CurveAndGradientEditors(window, Selection, EditKeys);
         Selection.SelectionChanged += OnSelectionChanged;
     }
 
@@ -308,6 +315,7 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
                         Row(VelocityFrameGroup, "Initial Velocity Frame"), tracks],
                 VisualEffectBoundMeshesElement => [Row(BindingGroup, "Binding"), tracks],
                 VisualEffectTrailElement => [Row(BindingGroup, "Binding"), Row(RibbonGroup, "Ribbon"), Row(AppearanceGroup, "Appearance"), tracks],
+                VisualEffectBeamElement => [Row(AnchorGroup, "Anchor"), Row(EndAnchorGroup, "End anchor"), Row(BeamGroup, "Beam"), Row(AppearanceGroup, "Appearance"), tracks],
                 VisualEffectGroupTintElement => [Row(BindingGroup, "Render group"), tracks],
                 VisualEffectScreenVeilElement => [Row(AppearanceGroup, "Appearance"), tracks],
                 _ => [tracks],
@@ -401,6 +409,8 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
             _viewport.SetEndStandIn(_previewEndEntityAssetId, _previewEndDistance);
             _viewport.SetPreviewClip(_previewClipName, _previewClipSpeed, _previewClipLoop);
             _viewport.ShowGroupFloor = _previewGroupFloor;
+            _viewport.CapturedStandIn = _previewCapturedStandIn;
+            _viewport.HideOriginal = _previewHideOriginal;
             OpenPreview();
             _inspectorRebuildPending = true;
         }
@@ -609,6 +619,7 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
             _inspector?.RefreshValues();
         }
 
+        UpdateCaptureDescriptions();
         UpdatePlaybackText();
     }
 
@@ -967,6 +978,9 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
     private const string ResourcesGroup = "resources";
     private const string BindingGroup = "binding";
     private const string RibbonGroup = "ribbon";
+    private const string BeamGroup = "beam";
+    private const string WidthOverLengthGroup = "width_over_length";
+    private const string ColorOverLengthGroup = "color_over_length";
     private const string AppearanceGroup = "appearance";
     private const string TracksGroup = "tracks";
     private const string FlipbookGroup = "flipbook";
@@ -1016,6 +1030,16 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
             {
                 Selection.Add(path + "/" + AppearanceGroup);
             }
+            else if (element is VisualEffectBeamElement beam)
+            {
+                Selection.Add(path + "/" + AnchorGroup);
+                Selection.Add(path + "/" + EndAnchorGroup);
+                Selection.Add(path + "/" + BeamGroup);
+                AddKeyPaths($"{path}/{BeamGroup}/{WidthOverLengthGroup}", "key", beam.WidthOverLength?.Keys.Count ?? 0);
+                Selection.Add(path + "/" + AppearanceGroup);
+                AddKeyPaths($"{path}/{AppearanceGroup}/{ColorOverLengthGroup}", "color", beam.ColorOverLength?.ColorKeys.Count ?? 0);
+                AddKeyPaths($"{path}/{AppearanceGroup}/{ColorOverLengthGroup}", "alpha", beam.ColorOverLength?.AlphaKeys.Count ?? 0);
+            }
 
             Selection.Add(path + "/" + TracksGroup);
             foreach (var track in element.Tracks)
@@ -1030,6 +1054,15 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
         }
 
         Selection.EndProjection();
+    }
+
+    private void AddKeyPaths(string path, string kind, int count)
+    {
+        Selection.Add(path);
+        for (int index = 0; index < count; index++)
+        {
+            Selection.Add($"{path}/{kind}{index}");
+        }
     }
 
     private EffectEditSnapshot CaptureSnapshot()
@@ -1436,6 +1469,7 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
 
         var builder = new InspectorBuilder();
         BuildEffectCategory(builder);
+        BuildCapturesCategory(builder);
         BuildElementsCategory(builder);
         BuildProblemsCategory(builder);
         BuildPreviewCategory(builder);
@@ -1463,6 +1497,11 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
             Property("Seed", () => _asset!.Seed, value => _asset!.Seed = value, VisualEffectAsset.DefaultSeed),
             "Seed",
             "The seed of the random draws; a play can replace it with the play parameter 'seed'.");
+        effect.Property(
+            "random_seed",
+            Property("Random seed", () => _asset!.RandomSeed, value => _asset!.RandomSeed = value, false),
+            "New seed at each play",
+            "On: each play that gives no 'seed' draws a new one, so it differs from the others. The preview always shows the same one, until you change the seed above.");
 
         var parameters = effect.Group("parameters", "Play parameters");
         for (int index = 0; index < _asset!.Parameters.Count; index++)
@@ -1610,6 +1649,7 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
         add.TryAddChild(CreateButton("Add particles", () => AddElement(VisualEffectElementType.Particles), preferredWidth: null));
         add.TryAddChild(CreateButton("Add bound meshes", () => AddElement(VisualEffectElementType.BoundMeshes), preferredWidth: null));
         add.TryAddChild(CreateButton("Add trail", () => AddElement(VisualEffectElementType.Trail), preferredWidth: null));
+        add.TryAddChild(CreateButton("Add beam", () => AddElement(VisualEffectElementType.Beam), preferredWidth: null));
         add.TryAddChild(CreateButton("Add group tint", () => AddElement(VisualEffectElementType.GroupTint), preferredWidth: null));
         add.TryAddChild(CreateButton("Add screen veil", () => AddElement(VisualEffectElementType.ScreenVeil), preferredWidth: null));
         elements.CustomRow("add", add, spansRow: true);
@@ -1672,6 +1712,12 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
                 BuildTrailRibbonRows(group.Group(RibbonGroup, "Ribbon"), index);
                 BuildTrailAppearanceRows(group.Group(AppearanceGroup, "Appearance"), index);
                 break;
+            case VisualEffectBeamElement:
+                BuildAnchorRows(group, index);
+                BuildBeamEndRows(group.Group(EndAnchorGroup, "End anchor"), index);
+                BuildBeamRows(group.Group(BeamGroup, "Beam"), index);
+                BuildBeamAppearanceRows(group.Group(AppearanceGroup, "Appearance"), index);
+                break;
             case VisualEffectGroupTintElement:
                 group.Group(BindingGroup, "Render group").Property(
                     "group",
@@ -1705,6 +1751,7 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
             ElementProperty<VisualEffectMeshElement, Guid>(index, "Mesh model", e => e.ModelAssetId, (e, value) => e.ModelAssetId = value, Guid.Empty, rebuild: true)
                 .WithEditorKey(ModelEditorKey),
             "Model");
+        BuildMeshCaptureRows(group, index);
         group.Property(
             "blend",
             ElementProperty<VisualEffectMeshElement, RiggedMaterialBlendMode>(index, "Mesh blend", e => e.Blend, (e, value) => e.Blend = value, RiggedMaterialBlendMode.Alpha),
@@ -2162,8 +2209,223 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
             .WithDefaultValue(defaultValue);
     }
 
-    // The anchor of an element, or the end anchor of its path (ADR-0411). An index alone is its anchor.
-    private readonly record struct AnchorRef(int Element, bool IsEnd)
+    // ADR-0416: the second end of a beam, which it cannot do without.
+    private void BuildBeamEndRows(InspectorNodeBuilder end, int index)
+    {
+        end.Property(
+            "source",
+            new InspectorProperty<VisualEffectEndAnchorSource>(
+                    () => GetEndAnchorSource(index),
+                    value => TryEdit("End anchor source", () => SetEndAnchorSource(index, value), rebuildInspector: true))
+                .WithDefaultValue(VisualEffectEndAnchorSource.Target),
+            "Ends on",
+            "Where the beam goes to, at the same instant as its anchor. A beam always has an end.");
+        var reference = new AnchorRef(index, true);
+        if (AnchorAt(reference) is { } data)
+        {
+            BuildPlaceRows(end, reference, data);
+        }
+    }
+
+    // Every row goes through VisualEffectAssetEditing.TryEditBeam, so a value the format refuses is refused here with its reason.
+    private void BuildBeamRows(InspectorNodeBuilder group, int index)
+    {
+        VisualEffectBeamElement beam = ElementAt<VisualEffectBeamElement>(index)!;
+        group.Property(
+            "segments",
+            BeamProperty(index, "Beam segments", b => b.Segments, (b, value) => b.Segments = value, VisualEffectBeamElement.DefaultSegments)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 1, Maximum = VisualEffectBeamElement.MaxSegments, Step = 1 }),
+            "Segments",
+            "How many equal parts the beam is cut into. More segments, finer bends.");
+        group.Property(
+            "width",
+            BeamProperty(index, "Beam width", b => b.Width, (b, value) => b.Width = MathF.Round(value, 6), 0.05f)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Step = 0.01 }),
+            "Width (m)");
+        group.Property(
+            "jitter",
+            BeamProperty(index, "Beam jitter", b => b.Jitter, (b, value) => b.Jitter = MathF.Round(value, 6), 0f)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Step = 0.05 }),
+            "Jitter (m)",
+            "How far a point is moved off the straight line at most. The two ends never move.");
+        group.Property(
+            "jitter_interval",
+            BeamProperty(index, "Beam jitter interval", b => b.JitterIntervalSeconds, (b, value) => b.JitterIntervalSeconds = Math.Round(value, 6), 0.0)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Maximum = 3600.0, Step = 0.05 }),
+            "Jitter interval (s)",
+            "The time between two shapes. 0: the beam keeps the same one.");
+        group.Property(
+            "jitter_smooth",
+            BeamProperty(index, "Beam smooth jitter", b => b.JitterSmooth, (b, value) => b.JitterSmooth = value, false),
+            "Smooth jitter",
+            "Off: the whole shape changes at once. On: each point eases to its next place, at its own moment.");
+        group.Property(
+            "jitter_scroll",
+            BeamProperty(index, "Beam jitter scroll", b => b.JitterScrollSpeed, (b, value) => b.JitterScrollSpeed = MathF.Round(value, 6), 0f)
+                .WithMetadata(new InspectorPropertyMetadata { Step = 0.1 }),
+            "Jitter scroll (lengths/s)",
+            "How fast the bends travel along the beam: 1 goes from the anchor to the end anchor in one second. Below 0: the other way.");
+
+        BuildBeamWidthCurveRows(group, index, beam.WidthOverLength);
+
+        group.Property(
+            "has_branches",
+            BeamProperty(index, "Beam branches", b => b.Branches != null,
+                (b, value) => b.Branches = value ? b.Branches ?? new VisualEffectBeamBranches { Count = VisualEffectAssetEditing.DefaultBeamBranchCount } : null, false, rebuild: true),
+            "Branches",
+            "On: branches leave the beam at an inner point, take its colour there and taper to nothing.");
+        if (beam.Branches == null)
+        {
+            return;
+        }
+
+        InspectorPropertyMetadata part = new() { Minimum = 0.0, Maximum = 1.0, Step = 0.05 };
+        group.Property(
+            "branch_count",
+            BranchProperty(index, "Branch count", b => b.Count, (b, value) => b.Count = value, VisualEffectAssetEditing.DefaultBeamBranchCount)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 1, Maximum = VisualEffectBeamBranches.MaxCount, Step = 1 }),
+            "Branch count");
+        group.Property(
+            "branch_length_min",
+            BranchProperty(index, "Branch shortest length", b => b.LengthMin, (b, value) => b.LengthMin = MathF.Round(value, 6), VisualEffectBeamBranches.DefaultLengthMin).WithMetadata(part),
+            "Branch shortest length",
+            "As a part of the length of the beam: 0.2 is a fifth of it.");
+        group.Property(
+            "branch_length_max",
+            BranchProperty(index, "Branch longest length", b => b.LengthMax, (b, value) => b.LengthMax = MathF.Round(value, 6), VisualEffectBeamBranches.DefaultLengthMax).WithMetadata(part),
+            "Branch longest length",
+            "As a part of the length of the beam.");
+        group.Property(
+            "branch_angle",
+            BranchProperty(index, "Branch angle", b => b.AngleDegrees, (b, value) => b.AngleDegrees = MathF.Round(value, 6), VisualEffectBeamBranches.DefaultAngleDegrees)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Maximum = 90.0, Step = 1.0 }),
+            "Branch angle (degrees)",
+            "The largest angle between a branch and the beam.");
+        group.Property(
+            "branch_segments",
+            BranchProperty(index, "Branch segments", b => b.Segments, (b, value) => b.Segments = value, VisualEffectBeamBranches.DefaultSegments)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 1, Maximum = VisualEffectBeamElement.MaxSegments, Step = 1 }),
+            "Branch segments");
+        group.Property(
+            "branch_width",
+            BranchProperty(index, "Branch width", b => b.WidthScale, (b, value) => b.WidthScale = MathF.Round(value, 6), VisualEffectBeamBranches.DefaultWidthScale).WithMetadata(part),
+            "Branch width",
+            "At the start of a branch, as a part of the width of the beam there.");
+    }
+
+    private void BuildBeamAppearanceRows(InspectorNodeBuilder group, int index)
+    {
+        VisualEffectBeamElement beam = ElementAt<VisualEffectBeamElement>(index)!;
+        group.Property(
+            "texture",
+            BeamProperty(index, "Beam texture", b => b.TextureAssetId ?? Guid.Empty, (b, value) => b.TextureAssetId = value == Guid.Empty ? null : value, Guid.Empty)
+                .WithEditorKey(TextureEditorKey),
+            "Texture",
+            "u goes along the beam. Empty: the beam is white, coloured by its gradient and its tracks.");
+        group.Property(
+            "texture_mode",
+            BeamProperty(index, "Beam texture mode", b => b.TextureMode, (b, value) =>
+            {
+                b.TextureMode = value;
+                b.TextureTileLength = value == VisualEffectBeamTextureMode.Tile ? b.TextureTileLength ?? VisualEffectAssetEditing.DefaultBeamTileLength : null;
+            }, VisualEffectBeamTextureMode.Stretch, rebuild: true),
+            "Texture mode",
+            "Stretch: once along the beam. Repeat per segment: once on each segment. Tile: repeated at a fixed length. A texture offset track makes it scroll.");
+        if (beam.TextureMode == VisualEffectBeamTextureMode.Tile)
+        {
+            group.Property(
+                "texture_tile_length",
+                BeamProperty(index, "Beam tile length", b => b.TextureTileLength ?? VisualEffectAssetEditing.DefaultBeamTileLength, (b, value) => b.TextureTileLength = MathF.Round(value, 6),
+                        VisualEffectAssetEditing.DefaultBeamTileLength)
+                    .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Step = 0.1 }),
+                "Tile length (m)",
+                "The length of the beam one texture covers.");
+        }
+
+        group.Property(
+            "blend",
+            BeamProperty(index, "Beam blend", b => b.Blend, (b, value) => b.Blend = value, RiggedMaterialBlendMode.Alpha),
+            "Blend",
+            "The blend the beam starts with; a blend track changes it.");
+
+        group.Property(
+            "has_color",
+            BeamProperty(index, "Beam colour over length", b => b.ColorOverLength != null, (b, value) => b.ColorOverLength = value ? b.ColorOverLength ?? ColorGradient.White : null, false, rebuild: true),
+            "Color over length",
+            "On: a gradient from the anchor (0) to the end anchor (1). A key above 1 gives more light.");
+        if (beam.ColorOverLength is { } gradient)
+        {
+            string path = $"{ElementPrefix}{index}/{AppearanceGroup}/{ColorOverLengthGroup}";
+            group.Group(ColorOverLengthGroup, "Color over length").CustomRow(
+                "editor",
+                _keyEditors.CreateGradientEditor(path, "Beam colour over length", gradient, value => EditBeamKeys(index, b => b.ColorOverLength = value), atBirth: false),
+                spansRow: true);
+        }
+    }
+
+    private void BuildBeamWidthCurveRows(InspectorNodeBuilder group, int index, FloatCurve? curve)
+    {
+        group.Property(
+            "has_width_curve",
+            BeamProperty(index, "Beam width over length", b => b.WidthOverLength != null, (b, value) => b.WidthOverLength = value ? b.WidthOverLength ?? FloatCurve.Constant(1f) : null, false, rebuild: true),
+            "Width over length",
+            "On: a factor of the width from the anchor (0) to the end anchor (1).");
+        if (curve != null)
+        {
+            group.Group(WidthOverLengthGroup, "Width over length").CustomRow(
+                "editor",
+                _keyEditors.CreateCurveEditor($"{ElementPrefix}{index}/{BeamGroup}/{WidthOverLengthGroup}", "Beam width over length", curve, value => EditBeamKeys(index, b => b.WidthOverLength = value)),
+                spansRow: true);
+        }
+    }
+
+    private void EditBeamKeys(int index, Action<VisualEffectBeamElement> change)
+        => _keyEditError = VisualEffectAssetEditing.TryEditBeam(_asset!, index, change, out string error) ? null : error;
+
+    // A change of the keys of a curve or of a gradient. When the format refuses it, the keys keep their identities and the rows show them again.
+    private void EditKeys(Action change, string label, bool rebuild)
+    {
+        bool accepted = TryEdit(label, () =>
+        {
+            IReadOnlyDictionary<string, Guid> ids = Selection.Capture();
+            _keyEditError = null;
+            change();
+            if (_keyEditError != null)
+            {
+                Selection.Restore(ids);
+            }
+
+            return _keyEditError;
+        }, rebuild);
+        if (!accepted)
+        {
+            _inspectorRebuildPending = true;
+        }
+    }
+
+    private InspectorProperty<T> BeamProperty<T>(int index, string label, Func<VisualEffectBeamElement, T> read, Action<VisualEffectBeamElement, T> write, T defaultValue, bool rebuild = false)
+    {
+        return new InspectorProperty<T>(
+                () => ElementAt<VisualEffectBeamElement>(index) is { } beam ? read(beam) : defaultValue,
+                value => TryEdit(
+                    label,
+                    () => VisualEffectAssetEditing.TryEditBeam(_asset!, index, beam => write(beam, value), out string error) ? null : error,
+                    rebuild))
+            .WithDefaultValue(defaultValue);
+    }
+
+    private InspectorProperty<T> BranchProperty<T>(int index, string label, Func<VisualEffectBeamBranches, T> read, Action<VisualEffectBeamBranches, T> write, T defaultValue)
+        => BeamProperty(index, label, beam => beam.Branches is { } branches ? read(branches) : defaultValue, (beam, value) =>
+        {
+            if (beam.Branches is { } branches)
+            {
+                write(branches, value);
+            }
+        }, defaultValue);
+
+    // The anchor of an element, the end anchor of its path (ADR-0411) or of its beam (ADR-0416), or the anchor of the camera of an
+    // image (ADR-0568), whose index is then the one of the image. An index alone is the anchor of an element.
+    private readonly record struct AnchorRef(int Index, bool IsEnd, bool IsCapture = false)
     {
         public static implicit operator AnchorRef(int element) => new(element, false);
     }
@@ -2329,7 +2591,7 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
                     })
                 .WithDefaultValue(VisualEffectAnchorSource.Action),
             "Place on",
-            "Action: the anchor of the action that plays the effect. Camera: a place in the image of every view.");
+            "Action: the anchor of the action that plays the effect. Camera: a place in the image of every view. Capture: the frame of an image taken by the camera of the view.");
 
         EffectAnchorData? data = AnchorAt(index);
         if (data == null)
@@ -2344,10 +2606,18 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
             return;
         }
 
+        if (data.Capture != null)
+        {
+            BuildCaptureAnchorRows(anchor, index);
+            BuildOffsetParameterRows(anchor, index);
+            return;
+        }
+
         BuildPlaceRows(anchor, index, data);
     }
 
-    // The rows of a place in the world: an anchor, or the end anchor of a path, which takes neither a rotation nor a bone walk.
+    // The rows of a place in the world: an anchor, the end anchor of a path, which takes neither a rotation nor a bone walk, or the
+    // anchor of the camera of an image, which takes no bone walk, and a rotation only when it is declared.
     private void BuildPlaceRows(InspectorNodeBuilder anchor, AnchorRef index, EffectAnchorData data)
     {
         if (data.Position.HasValue)
@@ -2380,7 +2650,7 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
                     "Case-sensitive child names separated by '/'. Empty: the target itself.");
             }
 
-            if (!index.IsEnd && !data.Position.HasValue && data.Targets.Count == 0)
+            if (index is { IsEnd: false, IsCapture: false } && !data.Position.HasValue && data.Targets.Count == 0)
             {
                 anchor.Property(
                     "bone_source",
@@ -2388,7 +2658,7 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
                             () => AnchorAt(index)?.BoneWalk != null ? VisualEffectBoneSource.Walk : VisualEffectBoneSource.Bone,
                             value =>
                             {
-                                TryEdit("Anchor bone source", () => SetBoneSource(index.Element, value), rebuildInspector: true);
+                                TryEdit("Anchor bone source", () => SetBoneSource(index.Index, value), rebuildInspector: true);
                                 return true;
                             })
                         .WithDefaultValue(VisualEffectBoneSource.Bone),
@@ -2398,7 +2668,7 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
 
             if (data.BoneWalk != null)
             {
-                BuildBoneWalkSourceRows(anchor, index.Element);
+                BuildBoneWalkSourceRows(anchor, index.Index);
             }
             else
             {
@@ -2419,7 +2689,7 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
             }
         }
 
-        if (HasBonePoseSource(data))
+        if (!index.IsCapture && HasBonePoseSource(data))
         {
             anchor.Property(
                 "bone_pose_sample",
@@ -2444,8 +2714,11 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
             AnchorProperty(index, "Anchor offset", a => a.Offset, (a, value) => a.Offset = RoundVector(value), Vector3.Zero),
             "Offset (m)",
             "In world axes unless the bone or root axes offset is on.");
-        // ADR-0396: the two options rebuild the inspector, which shows the axes row while one of them is on.
-        if (!index.IsEnd)
+        // ADR-0396: the two options rebuild the inspector, which shows the axes row while one of them is on. A beam has no orientation (ADR-0416).
+        bool hasOrientation = index.IsCapture
+            ? CaptureAt(index.Index)?.Camera.Type != VisualEffectCaptureCameraType.View
+            : ElementAt<VisualEffectBeamElement>(index.Index) == null;
+        if (!index.IsEnd && hasOrientation)
         {
             anchor.Property(
                 "inherit_bone_rotation",
@@ -2490,11 +2763,15 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
                 .WithIsEnabled(() => AnchorAt(index)?.GroundHeight.HasValue == true)
                 .WithMetadata(new InspectorPropertyMetadata { Step = 0.1 }),
             "Projection height (m)");
-        anchor.Property(
-            "follow",
-            AnchorProperty(index, "Anchor follow", a => a.Follow, (a, value) => a.Follow = value, true),
-            "Follow",
-            "On: read at every update. Off: read once when the element starts.");
+        if (!index.IsCapture || CaptureAt(index.Index)?.Update == VisualEffectCaptureUpdate.EveryFrame)
+        {
+            anchor.Property(
+                "follow",
+                AnchorProperty(index, "Anchor follow", a => a.Follow, (a, value) => a.Follow = value, true),
+                "Follow",
+                index.IsCapture ? "On: read at every update. Off: read once when the image starts." : "On: read at every update. Off: read once when the element starts.");
+        }
+
         BuildOffsetParameterRows(anchor, index);
     }
 
@@ -2661,12 +2938,16 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
             // ADR-0396: the pivot of the model, in metres from the anchor, in the axes of the offset of the anchor.
             VisualEffectProperty.Position => ("Pivot (m)", "Added to the anchor position, in world axes unless the bone or root axes offset is on. The model grows and turns about it."),
             // ADR-0414: in sizes of the texture.
+            VisualEffectProperty.UvOffset when owner.ElementAt<VisualEffectBeamElement>(elementIndex) != null
+                => ("Offset (texture sizes)", "Added to the texture coordinates, x along the beam: from 0 to -1 the texture goes one size towards the end anchor. The texture repeats."),
+            VisualEffectProperty.VisibleLength => ("Visible length (0 to 1)", "The part of the beam that is drawn, from its anchor: from 0 to 1 the beam is drawn end to end."),
             VisualEffectProperty.UvOffset => ("Offset (texture sizes)", "Added to the texture coordinates: 1 is one full turn, and a value may go past it. The texture repeats or stretches as its material says."),
             _ => null,
         };
 
         public bool IsHdrColor(VisualEffectProperty property) => property == VisualEffectProperty.Color
-            && (owner.ElementAt<VisualEffectMeshElement>(elementIndex) != null || owner.ElementAt<VisualEffectParticlesElement>(elementIndex) != null);
+            && (owner.ElementAt<VisualEffectMeshElement>(elementIndex) != null || owner.ElementAt<VisualEffectParticlesElement>(elementIndex) != null
+                || owner.ElementAt<VisualEffectBeamElement>(elementIndex) != null);
 
         public void OnRefusalChanged()
         {
@@ -2881,7 +3162,8 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
                     })
                 .WithDefaultValue(true),
             "Group floor",
-            "Shows a floor in the first render group the effect tints; the preview entity is in no group. Not saved.");
+            "Shows a floor in the first render group the effect tints; the preview entity is in no group, unless an image shows one. Not saved.");
+        BuildPreviewCaptureRows(preview);
     }
 
     /// <summary>
@@ -2980,9 +3262,12 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
 
     private CasaEngine.Framework.Scene.Entities.Entity? CurrentEndStandIn => _hasStandInForTests ? null : _viewport?.EndStandIn;
 
-    // The entity of the preview a reference is bound to: the end stand-in for a role only an end anchor names (ADR-0411).
+    // The entity of the preview a reference is bound to: the end stand-in for a role only an end anchor names (ADR-0411), the floor for a
+    // captured role it stands for (ADR-0568).
     private CasaEngine.Framework.Scene.Entities.Entity? StandInOf(string? target)
-        => _asset != null && VisualEffectPreviewViewport.IsEndRole(_asset, target) && CurrentEndStandIn is { } end ? end : CurrentStandIn;
+        => _asset != null && VisualEffectPreviewViewport.IsEndRole(_asset, target) && CurrentEndStandIn is { } end ? end
+            : _asset != null && _viewport?.IsFloorRole(_asset, target) == true ? _viewport.GroupFloor
+            : CurrentStandIn;
 
     /// <summary>The points of the path of the selected element at the step the preview shows (ADR-0411), as given to the preview view; empty without one.</summary>
     internal IReadOnlyList<Vector3> HighlightedPath => _highlightedPath;
@@ -3031,19 +3316,19 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
                 }
                 else
                 {
-                    AddHighlightedJoint(standIn, anchor.Target, anchor.ChildPath, anchor.Bone);
+                    AddHighlightedJoint(StandInOf(anchor.Target) ?? standIn, anchor.Target, anchor.ChildPath, anchor.Bone);
                 }
             }
 
 
             if (ElementAt<VisualEffectParticlesElement>(element)?.VelocityFrame is { } frame)
             {
-                AddHighlightedJoint(standIn, frame.Target, frame.ChildPath, frame.Bone);
+                AddHighlightedJoint(StandInOf(frame.Target) ?? standIn, frame.Target, frame.ChildPath, frame.Bone);
             }
 
             if (ElementAt<VisualEffectTrailElement>(element)?.Anchor is { } trailAnchor)
             {
-                AddHighlightedJoint(standIn, trailAnchor.Target, trailAnchor.ChildPath, trailAnchor.Bone);
+                AddHighlightedJoint(StandInOf(trailAnchor.Target) ?? standIn, trailAnchor.Target, trailAnchor.ChildPath, trailAnchor.Bone);
             }
         }
 
@@ -3286,7 +3571,8 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
         => _asset != null && index >= 0 && index < _asset.Elements.Count ? _asset.Elements[index] as T : null;
 
     private EffectAnchorData? AnchorAt(AnchorRef reference)
-        => ElementAt<VisualEffectElement>(reference.Element) is IVisualEffectPathElement element
+        => reference.IsCapture ? CaptureAt(reference.Index)?.Camera.Anchor
+            : ElementAt<VisualEffectElement>(reference.Index) is IVisualEffectTwoAnchorElement element
             ? reference.IsEnd ? element.EndAnchor : element.Anchor
             : null;
 
@@ -3324,6 +3610,11 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
             return VisualEffectAnchorSource.Camera;
         }
 
+        if (anchor.Capture != null)
+        {
+            return VisualEffectAnchorSource.Capture;
+        }
+
         return anchor.Target != null ? VisualEffectAnchorSource.Target : VisualEffectAnchorSource.Targets;
     }
 
@@ -3343,7 +3634,7 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
     private string? SetAnchorSource(int index, VisualEffectAnchorSource source)
     {
         VisualEffectElement? element = _asset != null && index >= 0 && index < _asset.Elements.Count ? _asset.Elements[index] : null;
-        if (element is not (VisualEffectMeshElement or VisualEffectParticlesElement))
+        if (element is not IVisualEffectTwoAnchorElement placed)
         {
             return "This element has no anchor.";
         }
@@ -3353,22 +3644,32 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
             return "A camera anchor does not go with an initial velocity frame: remove the frame first.";
         }
 
+        if (source == VisualEffectAnchorSource.Camera && element is VisualEffectBeamElement)
+        {
+            return "The frame of a camera has no place in the world, so a beam cannot start there.";
+        }
+
         if (source == VisualEffectAnchorSource.Camera && element is IVisualEffectPathElement { EndAnchor: not null })
         {
             return "The frame of a camera has no place in the world, so it cannot start a path: remove the end anchor first.";
         }
 
+        if (source == VisualEffectAnchorSource.Capture && GetCaptureAnchorRefusal(element) is { } refusal)
+        {
+            return refusal;
+        }
+
         EffectAnchorData? anchor = AnchorAt(index);
         if (source == VisualEffectAnchorSource.Action)
         {
-            SetAnchor(element, null);
+            placed.Anchor = null;
             return null;
         }
 
         if (anchor == null)
         {
             anchor = new EffectAnchorData();
-            SetAnchor(element, anchor);
+            placed.Anchor = anchor;
         }
 
         anchor.Position = null;
@@ -3380,8 +3681,12 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
         anchor.Axes = EffectAnchorAxes.Bone;
         anchor.Targets.Clear();
         anchor.Camera = null;
+        anchor.Capture = null;
         switch (source)
         {
+            case VisualEffectAnchorSource.Capture:
+                VisualEffectAssetEditing.SetCaptureAnchor((VisualEffectMeshElement)element, anchor, FindViewCapture()!);
+                break;
             case VisualEffectAnchorSource.Camera:
                 // The options the format refuses with a camera go back to their default in the same edit (ADR-0412).
                 VisualEffectAssetEditing.SetCameraAnchor(element, anchor);
@@ -3410,19 +3715,6 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
         return VisualEffectAssetEditing.TrySetAnchorAxes(anchor, axes, out string error) ? null : error;
     }
 
-    private static void SetAnchor(VisualEffectElement element, EffectAnchorData? anchor)
-    {
-        switch (element)
-        {
-            case VisualEffectMeshElement mesh:
-                mesh.Anchor = anchor;
-                break;
-            case VisualEffectParticlesElement particles:
-                particles.Anchor = anchor;
-                break;
-        }
-    }
-
     private static void SetList(List<string> list, string text)
     {
         list.Clear();
@@ -3448,6 +3740,7 @@ internal sealed class VisualEffectAssetInspectorPanel : ITimelineTransport, IDis
             VisualEffectElementType.Trail => "trail",
             VisualEffectElementType.GroupTint => "group tint",
             VisualEffectElementType.ScreenVeil => "screen veil",
+            VisualEffectElementType.Beam => "beam",
             _ => type.ToString(),
         };
     }

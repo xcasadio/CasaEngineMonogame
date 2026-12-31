@@ -17,12 +17,13 @@ public static class CutsceneActionSummary
 
         return action switch
         {
-            WaitCutsceneActionData wait => $"{action.Type}  {Number(wait.Seconds)} s",
+            WaitCutsceneActionData wait => $"{action.Type}  {Seconds(wait.Seconds, wait.RandomExtraSeconds)}",
             MoveToCutsceneActionData moveTo => $"{action.Type}  {Text(moveTo.EntityName)} → {Vector(moveTo.Destination)}",
             NavigateToCutsceneActionData navigateTo => $"{action.Type}  {Text(navigateTo.EntityName)} → {Vector(navigateTo.Destination)}",
             SequenceCutsceneActionData sequence => $"{action.Type}  {Count(sequence.Actions.Count)}",
             ParallelCutsceneActionData parallel => $"{action.Type}  {Count(parallel.Actions.Count)}",
-            AtCutsceneActionData at => $"{action.Type}  {Number(at.Seconds)} s",
+            AtCutsceneActionData at => $"{action.Type}  {Seconds(at.Seconds, at.RandomExtraSeconds)}",
+            RandomChoiceCutsceneActionData choice => $"{action.Type}  {Count(choice.Actions.Count)}",
             RepeatCutsceneActionData repeat => repeat.Count is 0 ? $"{action.Type}  forever" : $"{action.Type}  ×{Number(repeat.Count)}",
             PlaySoundCutsceneActionData playSound => $"{action.Type}  {ShortId(playSound.SoundAssetId)}  vol {Number(playSound.Volume)}{SoundNameSuffix(playSound.Name)}{SoundSourceSuffix(playSound)}{LifetimeSuffix(playSound.Lifetime)}",
             StopSoundCutsceneActionData stopSound => $"{action.Type}  {Text(stopSound.Name)}  fade out {Number(stopSound.FadeOutSeconds)} s",
@@ -146,6 +147,10 @@ public static class CutsceneActionSummary
     private static string Number(float? value) => value is { } number ? Number(number) : Unknown;
 
     private static string Number(int? value) => value is { } number ? number.ToString(CultureInfo.InvariantCulture) : Unknown;
+
+    // A time drawn between two bounds reads "1–3 s" (ADR-0544).
+    private static string Seconds(float seconds, float randomExtraSeconds)
+        => randomExtraSeconds > 0f ? $"{Number(seconds)}\u2013{Number(seconds + randomExtraSeconds)} s" : $"{Number(seconds)} s";
 
     private static string Text(string? value) => string.IsNullOrWhiteSpace(value) ? None : value;
 

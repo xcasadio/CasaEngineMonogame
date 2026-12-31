@@ -1,4 +1,5 @@
 using CasaEngine.Editor.Runtime.Overlays;
+using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -62,6 +63,23 @@ public sealed class ParticleForceOverlayTests
     {
         Assert.Equal(CrossVertices + AxisVertices, Fill(new ParticleForce { Type = ParticleForceType.Vortex, Strength = new FloatRange(-2f, 2f) }, Matrix.Identity).Length);
         Assert.Equal(CrossVertices, Fill(new ParticleForce { Type = ParticleForceType.Vortex, Axis = Vector3.Zero }, Matrix.Identity).Length);
+    }
+
+    [Theory]
+    [InlineData(ParticleSimulationSpace.Local, 4f, -1f, 0f)]
+    [InlineData(ParticleSimulationSpace.Local, -4f, 1f, 0f)]
+    [InlineData(ParticleSimulationSpace.World, 4f, 0f, 1f)]
+    public void A_Directional_Force_Is_An_Arrow_From_The_Emitter_The_Way_It_Pushes(ParticleSimulationSpace space, float strength, float x, float y)
+    {
+        // The emitter is turned from +Y to +X and mirrored along its Y, so its own up is -X of the world; the hidden centre is not read.
+        Matrix mirrored = Matrix.CreateScale(1, -5, 2) * Matrix.CreateRotationZ(-MathHelper.PiOver2) * Matrix.CreateTranslation(10, 0, 0);
+        var vertices = Fill(new ParticleForce { Type = ParticleForceType.Directional, Space = space, Center = Vector3.One, Strength = FloatRange.Constant(strength) }, mirrored);
+        Assert.Equal(6, vertices.Length);
+        Near(new Vector3(10, 0, 0), vertices[0].Position);
+        Near(new Vector3(10 + x, y, 0), vertices[1].Position);
+        Near(vertices[1].Position, vertices[2].Position);
+        Assert.Empty(Fill(new ParticleForce { Type = ParticleForceType.Directional, Space = space, Strength = new FloatRange(-2f, 2f) }, mirrored));
+        Assert.Empty(Fill(new ParticleForce { Type = ParticleForceType.Directional, Space = space, Axis = Vector3.Zero }, mirrored));
     }
 
     private static void Near(Vector3 expected, Vector3 actual)

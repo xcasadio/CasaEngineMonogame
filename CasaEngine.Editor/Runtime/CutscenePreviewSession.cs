@@ -6,6 +6,7 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.EditorServices.Cutscenes;
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Cutscenes.Serialization;
 using CasaEngine.Framework.Rendering.ScreenEffects;
@@ -98,6 +99,12 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     /// cutscene, an invalid asset included. A stop and a world that fails to load are not counted. Read by the automation.
     /// </summary>
     public int LaunchCount { get; private set; }
+
+    /// <summary>
+    /// Raised in a launch, before the steps that a companion of negative start needs: the new world is loaded and nobody shows it yet. Who
+    /// draws the preview gives its view this world, so that the images taken in those steps have a view (ADR-0568).
+    /// </summary>
+    public event Action? PrerollStarting;
 
     /// <summary>The preview world, or null when none is loaded.</summary>
     public World? World => _driver.World;
@@ -237,9 +244,15 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
     /// <summary>
     /// Changes each time a measure arrives, the measures are cleared, or the preview world is set or cleared (the clip
-    /// lengths the timeline reads come from it, <see cref="ClipDurations"/>).
+    /// lengths the timeline reads come from it, <see cref="ClipDurations"/>), or the seed of the draws the timeline shows changes.
     /// </summary>
-    public int TimingsVersion => _timings.Version + _worldChanges;
+    public int TimingsVersion => _timings.Version + _worldChanges + RandomSeed;
+
+    /// <summary>
+    /// The seed of the random draws of the preview (ADR-0544): 0 until <see cref="Restart"/>, the only action that changes it, so
+    /// that a seek, a step back, a resume or an edit plays the same branches and the same delays again.
+    /// </summary>
+    public int RandomSeed { get; private set; }
 
     /// <summary>
     /// The cutscene whose binding the preview world gives (ADR-0314, P3): the document sets it before it sets the world, so that
@@ -347,6 +360,18 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(asset);
 
+        return Launch(asset, keepTimings: false);
+    }
+
+    /// <summary>
+    /// Plays as <see cref="Play"/> does, with the next seed: other branches and other delays are drawn (ADR-0544).
+    /// </summary>
+    public bool Restart(CutsceneAsset asset)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(asset);
+
+        RandomSeed++;
         return Launch(asset, keepTimings: false);
     }
 
@@ -629,16 +654,23 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
         // ADR-0383: the companions are prepared on directors of their own; those of a negative start play their steps before
         // the edited cutscene (O2), then those of start 0 are started before it, in their order (P6).
-        _companions.Launch(_driver.World!, binding.Companions, _loadCompanion);
+        _companions.Launch(_driver.World!, binding.Companions, _loadCompanion, RandomSeed);
+        if (_companions.PrerollStepCount > 0)
+        {
+            PrerollStarting?.Invoke();
+        }
+
         _companions.RunUntilEditedStart(this);
+
+        _director!.RandomSeed = RandomSeed;
 
         if (binding.IsBound)
         {
-            _director!.Play(copy, binding.Roles, binding.Parameters);
+            _director.Play(copy, binding.Roles, binding.Parameters);
         }
         else
         {
-            _director!.Play(copy);
+            _director.Play(copy);
         }
 
         LaunchCount++;
@@ -704,6 +736,12 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
     void ICutscenePreviewStepper.Step(float seconds)
     {
+        // ADR-0568: an image of an effect is the one of its own step, although the steps of a seek are not drawn.
+        if (_driver.World != null)
+        {
+            PreviewSceneCaptures.TakeDue(_driver.World);
+        }
+
         // ADR-0383, P5: a companion starts before the first step at which the clock of the edited cutscene reached its start.
         if (_director != null && _director.IsPlaying)
         {

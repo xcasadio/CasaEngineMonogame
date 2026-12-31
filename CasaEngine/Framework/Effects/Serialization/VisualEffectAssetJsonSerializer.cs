@@ -14,7 +14,7 @@ namespace CasaEngine.Framework.Effects.Serialization;
 /// records each problem in <see cref="VisualEffectAsset.LoadErrors"/> under the path of the key, and the validator reports
 /// them.
 /// </summary>
-public static class VisualEffectAssetJsonSerializer
+public static partial class VisualEffectAssetJsonSerializer
 {
     internal const string BonePoseSampleKey = "bone_pose_sample";
     internal const string DissolveNoiseCellsKey = "dissolve_noise_cells";
@@ -43,6 +43,11 @@ public static class VisualEffectAssetJsonSerializer
         ArgumentNullException.ThrowIfNull(node);
 
         int version = node["version"]?.GetInt32() ?? VisualEffectAsset.LegacyWriteVersion;
+        if (IsVersionOfAnotherFeature(version))
+        {
+            throw new InvalidOperationException($"Visual effect asset version {version} is not supported: it belongs to a feature this engine does not have, and reading the file would lose part of it. This engine reads the versions up to {VisualEffectAsset.ElementViewVersion}, {VisualEffectAsset.CaptureVersion} and {VisualEffectAsset.BeamVersion}.");
+        }
+
         if (!CanMigrate(version))
         {
             throw new InvalidOperationException($"Visual effect asset version {version} is newer than supported version {VisualEffectAsset.CurrentVersion}.");
@@ -51,6 +56,7 @@ public static class VisualEffectAssetJsonSerializer
         asset.Version = VisualEffectAsset.CurrentVersion;
         asset.Parameters.Clear();
         asset.BoneWalks.Clear();
+        asset.Captures.Clear();
         asset.Elements.Clear();
         asset.LoadErrors.Clear();
         List<VisualEffectValidationMessage> errors = asset.LoadErrors;
@@ -58,8 +64,15 @@ public static class VisualEffectAssetJsonSerializer
         ValidateBonePoseSampleKeys(node, version, errors);
         asset.DurationSeconds = ReadNumber(node, "duration_seconds", string.Empty, errors) ?? 1.0;
         asset.Seed = ReadSeed(node, errors) ?? VisualEffectAsset.DefaultSeed;
+        asset.RandomSeed = ReadBoolean(node, "random_seed", string.Empty, errors) ?? false;
+        if (version < VisualEffectAsset.BeamVersion && node.ContainsKey("random_seed"))
+        {
+            AddError(errors, "random_seed", "requires visual effect version 15.");
+        }
+
         LoadParameters(asset, node, errors);
         LoadBoneWalks(asset, node, version, errors);
+        LoadCaptures(asset, node, version, errors);
 
         if (node["elements"] is not { } elementsToken)
         {
@@ -157,6 +170,11 @@ public static class VisualEffectAssetJsonSerializer
                 AddError(errors, Join(path, "type"), "screen_veil requires visual effect version 11.");
             }
 
+            if (element is VisualEffectBeamElement && version < VisualEffectAsset.BeamVersion)
+            {
+                AddError(errors, Join(path, "type"), "beam requires visual effect version 15.");
+            }
+
             if (element != null && version < VisualEffectAsset.KeyCurveVersion)
             {
                 foreach (VisualEffectPropertyTrack track in element.Tracks)
@@ -171,6 +189,7 @@ public static class VisualEffectAssetJsonSerializer
             if (element != null)
             {
                 ValidateElementViewKeys(element, elementNode, path, version, errors);
+                ValidateCaptureKeys(element, elementNode, path, version, errors);
                 if (version < VisualEffectAsset.ExtendedAnchorVersion && UsesExtendedPlacement(element))
                 {
                     AddError(errors, Join(path, "anchor"), "bone rotation, bone-space offsets and ground projection require visual effect version 2.");
@@ -182,7 +201,10 @@ public static class VisualEffectAssetJsonSerializer
     }
 
     public static bool CanMigrate(int version)
-        => version > 0 && version <= VisualEffectAsset.CurrentVersion;
+        => version > 0 && version <= VisualEffectAsset.CurrentVersion && !IsVersionOfAnotherFeature(version);
+
+    // 13 was given to a feature that is not in this engine yet. The change that brings it removes its number here.
+    private static bool IsVersionOfAnotherFeature(int version) => version is 13;
 
     // ADR-0397: the colour track of a particles element (a mesh and a trail have had theirs since version 1 and 5).
     internal static bool UsesParticleColor(VisualEffectElement element)
@@ -192,11 +214,17 @@ public static class VisualEffectAssetJsonSerializer
     // element that does not take it is reported instead of being ignored.
     private static void ValidateElementViewKeys(VisualEffectElement element, JObject elementNode, string path, int version, List<VisualEffectValidationMessage> errors)
     {
+        if (element is VisualEffectBeamElement)
+        {
+            // LoadBeam checks every key of a beam, which is newer than all of these.
+            return;
+        }
+
         ValidateElementViewKey(elementNode, RenderLayerKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
         ValidateElementViewKey(elementNode, BackgroundPriorityKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
         ValidateElementViewKey(elementNode, MorphKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
         ValidateElementViewKey(elementNode, FacingKey, path, version, errors, element is VisualEffectMeshElement, "mesh");
-        ValidateElementViewKey(elementNode, EndAnchorKey, path, version, errors, element is IVisualEffectPathElement, "mesh and particles");
+        ValidateElementViewKey(elementNode, EndAnchorKey, path, version, errors, element is IVisualEffectPathElement, "mesh, particles and beam");
         ValidateElementViewKey(elementNode, PathKey, path, version, errors, element is IVisualEffectPathElement, "mesh and particles");
         if (elementNode["anchor"] is JObject anchorNode)
         {
@@ -216,6 +244,10 @@ public static class VisualEffectAssetJsonSerializer
     }
 
     private static void ValidateElementViewKey(JObject node, string key, string path, int version, List<VisualEffectValidationMessage> errors, bool allowed, string allowedOn)
+        => ValidateVersionedKey(node, key, path, version, VisualEffectAsset.ElementViewVersion, errors, allowed, allowedOn);
+
+    private static void ValidateVersionedKey(
+        JObject node, string key, string path, int version, int requiredVersion, List<VisualEffectValidationMessage> errors, bool allowed, string allowedOn)
     {
         if (node[key] == null)
         {
@@ -227,9 +259,9 @@ public static class VisualEffectAssetJsonSerializer
             AddError(errors, Join(path, key), $"is only supported on {allowedOn} elements.");
         }
 
-        if (version < VisualEffectAsset.ElementViewVersion)
+        if (version < requiredVersion)
         {
-            AddError(errors, Join(path, key), "requires visual effect version 12.");
+            AddError(errors, Join(path, key), $"requires visual effect version {requiredVersion}.");
         }
     }
 
@@ -292,9 +324,9 @@ public static class VisualEffectAssetJsonSerializer
 
             if (property.Parent?.Parent is not JProperty { Name: "anchor" or EndAnchorKey, Parent: JObject element }
                 || elements is not JArray || !ReferenceEquals(element.Parent, elements)
-                || element["type"] is not JValue { Value: "mesh" or "particles" or TrailTypeName })
+                || element["type"] is not JValue { Value: "mesh" or "particles" or TrailTypeName or BeamTypeName })
             {
-                AddError(errors, property.Path, "is only supported in the anchor of mesh, particles and trail elements.");
+                AddError(errors, property.Path, "is only supported in the anchor of mesh, particles, trail and beam elements.");
             }
             else if (version < VisualEffectAsset.BonePoseSampleVersion)
             {
@@ -499,14 +531,17 @@ public static class VisualEffectAssetJsonSerializer
             case ScreenVeilTypeName:
                 element = LoadScreenVeil(node, path, errors);
                 break;
+            case BeamTypeName:
+                element = LoadBeam(node, path, errors);
+                break;
             default:
                 if (typeName != null)
                 {
-                    AddError(errors, Join(path, "type"), $"must be one of mesh, particles, bound_meshes, trail, group_tint, screen_veil, but is \"{typeName}\".");
+                    AddError(errors, Join(path, "type"), $"must be one of mesh, particles, bound_meshes, trail, group_tint, screen_veil, beam, but is \"{typeName}\".");
                 }
                 else if (node["type"] == null)
                 {
-                    AddError(errors, Join(path, "type"), "is missing: use mesh, particles, bound_meshes, trail, group_tint or screen_veil.");
+                    AddError(errors, Join(path, "type"), "is missing: use mesh, particles, bound_meshes, trail, group_tint, screen_veil or beam.");
                 }
 
                 return null;
@@ -568,6 +603,8 @@ public static class VisualEffectAssetJsonSerializer
             Flipbook = ReadMeshFlipbook(node, path, errors),
             BackgroundPriority = ReadInteger(node, BackgroundPriorityKey, path, errors) ?? 0,
             Morph = ReadMeshMorph(node, path, errors),
+            TextureCapture = ReadString(node, TextureCaptureKey, path, errors),
+            Surface = ReadSurface(node, path, errors),
         };
 
         switch (ReadString(node, FacingKey, path, errors))
@@ -612,6 +649,12 @@ public static class VisualEffectAssetJsonSerializer
             else
             {
                 AddError(errors, Join(path, "blend"), $"must be one of {VisualEffectProperties.GetEnumValueNamesText(VisualEffectProperty.Blend)}, but is \"{blendName}\".");
+            }
+
+            // The validator reports another blend mode; the same key at its default is reported here.
+            if (mesh is { Surface: VisualEffectMeshSurface.Opaque, Blend: RiggedMaterialBlendMode.Alpha })
+            {
+                AddError(errors, Join(path, "blend"), VisualEffectValidator.UnsupportedWithOpaqueSurface);
             }
         }
 
@@ -977,6 +1020,12 @@ public static class VisualEffectAssetJsonSerializer
         anchor.GroundHeight = ReadFloat(anchorNode, "ground_height", anchorPath, errors);
         ReadStringList(anchorNode, "targets", anchorPath, errors, anchor.Targets);
         anchor.Camera = ReadCameraAnchor(anchorNode, anchorPath, errors);
+        anchor.Capture = ReadString(anchorNode, CaptureKey, anchorPath, errors);
+        if (anchor.Capture != null && anchorNode["follow"] is JValue { Value: true })
+        {
+            AddError(errors, Join(anchorPath, "follow"), VisualEffectValidator.UnsupportedWithCaptureAnchor);
+        }
+
         anchor.Offset = ReadVector3(anchorNode, "offset", anchorPath, errors) ?? Vector3.Zero;
         anchor.Follow = ReadBoolean(anchorNode, "follow", anchorPath, errors) ?? true;
         ReadStringList(anchorNode, "offset_scale", anchorPath, errors, anchor.OffsetScaleParameters);

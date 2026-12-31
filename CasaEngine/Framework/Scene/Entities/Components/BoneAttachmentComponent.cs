@@ -178,6 +178,10 @@ public class BoneAttachmentComponent : SceneComponent
         }
     }
 
+    // A world rule keeps the place of the chain (ADR-0402), so a position is written through the same frame with it.
+    private protected override Matrix ParentFrameWithScale
+        => GetBoneMatrix(withScale: true) * SpatialParent.WorldMatrixWithScale;
+
     /// <summary>The world matrix without the world rule: local, times the reduced bone, times the mesh and the parent space.</summary>
     private Matrix ChainWithScale()
         => ComposeWorldMatrixWithScale(LocalTransform.LocalMatrixWithScale * GetBoneMatrix(withScale: true));
@@ -212,7 +216,7 @@ public class BoneAttachmentComponent : SceneComponent
     /// The transform of the bone in the space of the mesh, in the current pose, reduced to the followed channels; the identity
     /// when the mesh has no pose, the bone is unknown, or the parent is not a skinned mesh.
     /// </summary>
-    private Matrix GetBoneMatrix(bool withScale)
+    internal Matrix GetBoneMatrix(bool withScale)
     {
         if (Parent is not SkinnedMeshComponent mesh)
         {

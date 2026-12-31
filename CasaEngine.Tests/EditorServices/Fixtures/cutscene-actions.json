@@ -41,6 +41,23 @@
         ]
       },
       {
+        "type": "RandomChoice",
+        "actions": [
+          {
+            "type": "Wait",
+            "weight": 3.0,
+            "seconds": 0.5,
+            "random_extra_seconds": 1.5
+          },
+          {
+            "type": "At",
+            "seconds": 0.25,
+            "random_extra_seconds": 0.5,
+            "actions": []
+          }
+        ]
+      },
+      {
         "type": "Event",
         "name": "boom",
         "payload": "p"

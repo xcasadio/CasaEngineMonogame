@@ -464,7 +464,7 @@ the seam. The loop point is checked once in `Play`: at the end of the data or be
 warning (subject to the single delay of the player) and the loop returns to 0. A track is
 dropped only once its buffer queue is empty, never on a passing starvation.
 
-**Streamed Ogg (ADR-0547).** A streamed file is a 16-bit PCM WAV or an Ogg Vorbis file, told apart by its content, not
+**Streamed Ogg (ADR-0549).** A streamed file is a 16-bit PCM WAV or an Ogg Vorbis file, told apart by its content, not
 by its extension. Both play through the same code: loop, loop start, fades, crossfade, pause and position behave alike.
 The stream the clip provider gives must be seekable. The samples are decoded on the streaming thread; `Play` opens the file
 and decodes the first queue on the calling thread.
