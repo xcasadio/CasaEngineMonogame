@@ -22,7 +22,7 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 1. Base
 
-- [ ] ⏳ 1.1 Ajouter les opérations pures sur une liste d'événements (S ; D1 ; Q4). Fichiers : `CasaEngine.EditorServices/Animations/`. Test rouge : `AnimationEventListEditsTests` : tri stable au même instant, limites à 1/60 s et à la durée, clip plus court qu'une image, groupe arrêté en bloc, écarts gardés au collage, doublon refusé, événement hors limites laissé tel quel, son et surfaces gardés. Docs : aucune, rien de visible. Commit : `feat(editor): add the edits of an animation event list`
+- [x] ✅ 1.1 Ajouter les opérations pures sur une liste d'événements (S ; D1 ; Q4). Fichiers : `CasaEngine.EditorServices/Animations/`. Test rouge : `AnimationEventListEditsTests` : tri stable au même instant, limites à 1/60 s et à la durée, clip plus court qu'une image, groupe arrêté en bloc, écarts gardés au collage, doublon refusé, événement hors limites laissé tel quel, son et surfaces gardés. Docs : aucune, rien de visible. Commit : `feat(editor): add the edits of an animation event list`
 - [ ] ⏳ 1.2 Donner au contrôle commun l'insertion par double-clic et le temps affiché pendant un glisser, éteints par défaut (M ; D2). Fichiers : `TimelineControl.cs`, `TimelineViewport.cs`. Test rouge : `TimelineDoubleClickInsertTests` : dans le vide, sur un élément, sur une piste en lecture seule, option éteinte ; `TimelineDragLabelTests` : texte, bord de la vue, aucun octet alloué quand la valeur ne change pas. Docs : `timeline-generic.md`, `timeline_control_architecture.md`. Commit : `feat(editor): insert on double-click and show the time of a drag in a timeline`
 
 ## 2. Document
