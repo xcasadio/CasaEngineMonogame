@@ -3,9 +3,9 @@ namespace CasaEngine.Framework.Animations;
 /// <summary>
 /// Blends an arbitrary number of input poses according to per-input weights.
 /// The weights are normalized by their sum, so <c>result = Σ wᵢ·poseᵢ / Σ wᵢ</c>.
-/// When every weight is zero the node falls back to the bind pose.
+/// When every weight is zero the node gives the pose of its first input.
 /// </summary>
-public sealed class WeightedBlendAnimationNode : IAnimationGraphRuntimeNode
+public sealed class WeightedBlendAnimationNode : IAnimationGraphRuntimeNode, IAnimationGraphRootMotionNode
 {
     private readonly SkeletonPoseLocal[] _inputPoses;
     private readonly float[] _weights;
@@ -98,6 +98,40 @@ public sealed class WeightedBlendAnimationNode : IAnimationGraphRuntimeNode
         }
 
         AnimationPoseBlender.BlendWeighted(_inputPoses, _weights, outputPose);
+    }
+
+    void IAnimationGraphRootMotionNode.BeginRootMotionStep()
+    {
+        for (var inputIndex = 0; inputIndex < Inputs.Count; inputIndex++)
+        {
+            AnimationGraphRootMotion.BeginStep(Inputs[inputIndex]);
+        }
+    }
+
+    bool IAnimationGraphRootMotionNode.TryGetRootMotion(AnimationController controller, out RootMotionDelta delta)
+    {
+        delta = RootMotionDelta.Identity;
+        var mixedWeight = 0f;
+        for (var inputIndex = 0; inputIndex < Inputs.Count; inputIndex++)
+        {
+            var weight = _weights[inputIndex];
+            if (weight <= 0f)
+            {
+                continue;
+            }
+
+            if (!AnimationGraphRootMotion.TryGet(Inputs[inputIndex], controller, out var inputDelta))
+            {
+                return false;
+            }
+
+            // A running weighted mean: the move of each input ends up counted by its share of the total weight.
+            mixedWeight += weight;
+            delta = AnimationController.BlendRootMotion(delta, inputDelta, weight / mixedWeight);
+        }
+
+        // Without any weight the pose is the one of the first input.
+        return mixedWeight > 0f || AnimationGraphRootMotion.TryGet(Inputs[0], controller, out delta);
     }
 
     private void ValidateIndex(int index)

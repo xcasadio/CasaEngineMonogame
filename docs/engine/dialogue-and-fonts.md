@@ -1,7 +1,7 @@
 # Dialogue and bitmap fonts
 
 > **Status:** Partial
-> **Verified against:** `724ba94b7`; the choices, markup and commands the runner cannot handle against `1ab4146fb + this change`; the callers of the compiler against `a06f65a39 + this change`
+> **Verified against:** `724ba94b7`; the choices, markup and commands the runner cannot handle against `1ab4146fb + this change`; the callers of the compiler against `a06f65a39 + this change`; two fonts of one family against `91dfda85c` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the dialogue and bitmap font system: the `.dialogue` asset, `DialogueService` and the dialogue box (`DialogueScreen`), the Yarn Spinner runner and what it does and does not support, and the BMFont `.fnt` bitmap fonts a game registers for UI text. It says what a game can use today and what no code connects.
 > **Code:** `CasaEngine/Framework/Dialogue/` (`Runtime/DialogueService.cs`, `Presentation/IDialoguePresenter.cs`, `Assets/DialogueAsset.cs`, `Serialization/DialogueAssetJsonSerializer.cs`, `UI/DialogueScreen.cs`, `UI/DialogueScreen.xaml`, `Yarn/YarnDialogueRunner.cs`, `Yarn/YarnLineTextParser.cs`), `CasaEngine/Framework/Assets/Loaders/DialogueAssetLoader.cs`, `CasaEngine/Framework/Assets/Loaders/BitmapFontLoader.cs`, `CasaEngine/Framework/Assets/Fonts/` (`BitmapFont.cs`, `BitmapFontDescriptor.cs`), `CasaEngine/Framework/UI/UIFontRegistry.cs`, `CasaEngine.Compiler/Dialogue/YarnDialogueCompiler.cs`
@@ -193,7 +193,7 @@ if (asset.TryGetLineText("line:f9fb0874", out string raw))
 
 ### Hold a bitmap font for the UI
 
-`CasaEngineGame.UIFonts.Acquire(Guid)` holds a `.fnt` catalog entry and makes its family resolvable on every UI text engine; disposing the result gives the hold back (`UIFontRegistry.Acquire`). The calls are exercised by `CasaEngine.Tests/UI/UIFontRegistryTests.cs`. A data-driven screen does it for you with its `fonts` field, as `Projects/PixelUiSample/Screens/title.uiscreen` does (`"fonts": [ "pixel-block" ]`), and the XAML names the family (`FontFamily="pixel-block"` in `title.xaml`). The lifetime rules are in [asset-handles-and-bitmap-fonts.md](asset-handles-and-bitmap-fonts.md); the catalog is in [assets.md](assets.md).
+`CasaEngineGame.UIFonts.Acquire(Guid)` holds a `.fnt` catalog entry and makes its family resolvable on every UI text engine; disposing the result gives the hold back (`UIFontRegistry.Acquire`). Two `.fnt` files with the same `face` are one family: the one registered last is used, and when one is freed, another still held takes the family. The calls are exercised by `CasaEngine.Tests/UI/UIFontRegistryTests.cs`. A data-driven screen does it for you with its `fonts` field, as `Projects/PixelUiSample/Screens/title.uiscreen` does (`"fonts": [ "pixel-block" ]`), and the XAML names the family (`FontFamily="pixel-block"` in `title.xaml`). The lifetime rules are in [asset-handles-and-bitmap-fonts.md](asset-handles-and-bitmap-fonts.md); the catalog is in [assets.md](assets.md).
 
 To show the dialogue box in a bitmap font, pass its family to the third constructor argument: `new DialogueScreen(service, requestClose, "pixel-block")`. Without it the box uses the theme font. The font must be held while the box is shown.
 

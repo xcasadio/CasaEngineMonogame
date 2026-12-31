@@ -265,6 +265,78 @@ public class AnimationGraphNodeTests
         Assert.Equal(new Vector3(2.5f, 2.5f, 0f), outputPose.GetTransform(0).Translation);
     }
 
+    public static TheoryData<string> RootMotionGraphs() => new() { "clip", "linear", "weighted", "blend1d", "blend2d", "triangle" };
+
+    [Theory]
+    [MemberData(nameof(RootMotionGraphs))]
+    public void Graph_KeepsTheRootMotionGoingAcrossTheLoop(string kind)
+    {
+        var skeleton = CreateSkeleton();
+        var clip = CreateClip(skeleton, "Walk", Vector3.Zero, new Vector3(2f, 0f, 0f));
+        var controller = new AnimationController(skeleton);
+        controller.PlayGraph(CreateRootMotionGraph(kind, clip));
+        var total = 0f;
+
+        for (var index = 0; index < 90; index++)
+        {
+            controller.Update(1f / 30f);
+            total += controller.ConsumeRootMotionDelta().Translation.X;
+        }
+
+        Assert.Equal(6f, total, 3);
+    }
+
+    [Fact]
+    public void Graph_MixesTheStrideOfItsClipsByTheNodeWeight()
+    {
+        var skeleton = CreateSkeleton();
+        var walk = new AnimationClipNode(CreateClip(skeleton, "Walk", Vector3.Zero, new Vector3(2f, 0f, 0f)));
+        var run = new AnimationClipNode(CreateClip(skeleton, "Run", Vector3.Zero, new Vector3(6f, 0f, 0f)));
+        var controller = new AnimationController(skeleton);
+        controller.PlayGraph(new LinearBlendAnimationNode(walk, run, 0.25f));
+
+        controller.Update(2.5f);
+
+        Assert.Equal(7.5f, controller.ConsumeRootMotionDelta().Translation.X, 3);
+    }
+
+    [Fact]
+    public void Graph_DoesNotReadATimeSetOnANodeAsAMove()
+    {
+        var skeleton = CreateSkeleton();
+        var node = new AnimationClipNode(CreateClip(skeleton, "Walk", Vector3.Zero, new Vector3(2f, 0f, 0f)));
+        var controller = new AnimationController(skeleton);
+        controller.PlayGraph(node);
+
+        node.TimeSeconds = 0.75f;
+        controller.Update(0.125f);
+
+        Assert.Equal(0.25f, controller.ConsumeRootMotionDelta().Translation.X, 3);
+    }
+
+    private static IAnimationGraphNode CreateRootMotionGraph(string kind, AnimationClip clip)
+    {
+        AnimationClipNode Node() => new(clip);
+        return kind switch
+        {
+            "clip" => Node(),
+            "linear" => new LinearBlendAnimationNode(new IAnimationGraphNode[] { Node(), Node(), Node() }, 1.5f),
+            "weighted" => new WeightedBlendAnimationNode(new IAnimationGraphNode[] { Node(), Node() }, new[] { 1f, 3f }),
+            "blend1d" => new BlendSpace1DNode(new[] { new BlendSpace1DSample(0f, Node()), new BlendSpace1DSample(1f, Node()) }, 0.5f),
+            "blend2d" => new BlendSpace2DNode(
+                new[] { new BlendSpace2DSample(Vector2.Zero, Node()), new BlendSpace2DSample(Vector2.UnitX, Node()) },
+                new Vector2(0.5f, 0f)),
+            _ => new BlendSpace2DNode(
+                new[]
+                {
+                    new BlendSpace2DSample(Vector2.Zero, Node()),
+                    new BlendSpace2DSample(Vector2.UnitX, Node()),
+                    new BlendSpace2DSample(Vector2.UnitY, Node()),
+                },
+                new Vector2(0.25f, 0.25f)),
+        };
+    }
+
     private static SkeletonDefinition CreateSkeleton()
     {
         return new SkeletonDefinition(

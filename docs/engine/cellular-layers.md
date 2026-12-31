@@ -1,7 +1,7 @@
 # CasaEngine cellular layers (mechanism)
 
 > **Status:** Implemented
-> **Verified against:** `4696b8f74`; the loader failures of the backdrop layers against `447c438ed` with the change that catches them
+> **Verified against:** `4696b8f74`; the loader failures of the backdrop layers against `447c438ed` with the change that catches them; the submission at draw against `91dfda85c` + this change (code, tests)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** `CellularLayerService` and `CellularLayerComponent` implement cellular background layers (up to 200 independent sprite cells per layer with drift, period, parallax and wave motion); the document covers cell types, per-tick rules, depth, blending and limits.
 > **Code:** `CasaEngine/Framework/Rendering/CellularLayers/CellularLayerService.cs`, `CasaEngine/Framework/Application/Components/CellularLayerComponent.cs`
@@ -19,7 +19,7 @@ The engine mechanism behind the **cellular** mode of the backdrops: the second o
 ```text
 CellularLayerService          layer/cell definitions, WaveLut of the map, per-tick state, push contract
         ^
-CellularLayerComponent        GameComponent: resolves the sheets, advances, submits every visible cell
+CellularLayerComponent        DrawableGameComponent: resolves the sheets, advances, submits every visible cell
 ```
 
 Entry point from the game: `game.CellularLayerComponent.Service`. A complete use (one `FallRespawn` layer, a `RandomSource`, a layer switched off by id) is `Layers2dDemo` in `CasaEngine.Demos/Demos/Layers2dDemo.cs`.
@@ -121,7 +121,7 @@ Empty-body `case` in the original: draws nothing, advances no state. Transcribed
 
 ## 11. Scissor and blending
 
-Same rule as the sibling mechanism: `Submit` never reads `GraphicsDevice`; the scissor rectangle is a parameter resolved once per frame by `Update`. Each layer carries its own `SpriteBlendMode`/tint (DLL policy), read directly from `CellularLayerDefinition.Blend`/`Tint`; no extra resolution here.
+Same rule as the sibling mechanism: `Submit` never reads `GraphicsDevice`; the scissor rectangle is a parameter resolved once per drawn frame by `Draw`. Each layer carries its own `SpriteBlendMode`/tint (DLL policy), read directly from `CellularLayerDefinition.Blend`/`Tint`; no extra resolution here.
 
 A layer that carries a `PsxSemiTransparency` other than `None` (ADR-0053, which extends ADR-0051 to the background layers) ignores its `Blend`: each cell is submitted as two entries of the same key (the per-cell key of ADR-0052 is kept) on two disjoint raw-alpha windows, the opaque texels in the opaque state then the STP texels in the state of the mode; see [sprite-psx-semi-transparency.md](sprite-psx-semi-transparency.md). A mode `None` (default) keeps one entry per cell with the `Blend` of the layer.
 
@@ -135,7 +135,7 @@ A layer that carries a `PsxSemiTransparency` other than `None` (ADR-0053, which 
 
   > **Unverified:** that the 8 `Cellular` fields and 16 `Cell` fields of the converter are copied 1:1 (and "up to 8 sheets per map" in section 10) concerns the converter of the game, which is not in this repository. Question left open: confirm it against the converter.
 - **A texture id missing from the catalog** is logged once for each resolution, with the cause, and the cells that use it are skipped, like a texture that loads as null (section 10).
-- **Several updates before one draw submit the cells several times (D3, open question)** and **the scissor is the device scissor read at update time (D4, open question)**: see [the overview](backdrop-layers-and-screen-effects.md#limitations) and [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D3 and D4.
+- **The cells are submitted once per drawn frame** (`Draw`), however many updates ran before ([ADR-0581](../decisions/0581-the-backdrop-layers-and-effect-quads-are-submitted-at-draw.md)). **The scissor is the device scissor read outside any render pass (D4, open question)**: see [the overview](backdrop-layers-and-screen-effects.md#limitations) and [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D4.
 - **A public `ResolveTextures` is overwritten by the next `Update` (D6).** Only `Update` records the version, and the resolution resets the state of every layer (`ResetLayerRuntimeState`). See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D6.
 - **An empty `SetLayers` makes the wave counter run (D10, open question).** `SetLayers` sets `_hasBackdrop = true` whatever the length of the array, and the counter advances while it is set. Whether the original does the same for a map without cellular layer is not known. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D10.
 - **The source row wraps on 256, not the source height (D11, open question).** With `v + height > 256` the source rectangle goes past the bottom of the 256-row sheet. What the sampler reads there is not checked. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D11.

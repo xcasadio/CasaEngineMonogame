@@ -29,22 +29,14 @@ public enum ComponentUpdateOrder
     // ordering only needs to place this after Audio, not before it.
     ScreenEffects,
 
-    // Same reasoning as ScreenEffects: the scrolling-layers overlay is submitted from
-    // ScrollingLayerComponent.Update, after the DLL has pushed this frame's scroll/ticks to the
-    // service from GameManager.UpdateWorld. Relative order against ScreenEffects does not matter
-    // (both only queue sprites into SpriteRendererComponent's sorted list, at different render
-    // passes) - appended last purely to keep existing enum values stable.
+    // ScrollingLayerComponent advances its service here, after the DLL has pushed this frame's scroll/ticks from
+    // GameManager.UpdateWorld; it submits from Draw (ADR-0581). Appended to keep existing enum values stable.
     ScrollingLayers,
 
-    // Same reasoning as ScrollingLayers - CellularLayerComponent.Update submits after the DLL has
-    // pushed this frame's camera/ticks to its service from GameManager.UpdateWorld. Relative order
-    // against ScrollingLayers does not matter (parallel sibling mechanisms, never both active on the
-    // same layer) - appended last purely to keep existing enum values stable.
+    // Same reasoning as ScrollingLayers for CellularLayerComponent.
     CellularLayers,
 
-    // Same reasoning as CellularLayers - EffectQuadComponent.Update submits after the DLL has pushed this frame's effect quads to
-    // its service from GameManager.UpdateWorld. The component does not sort (the sprite pass does, from each quad's sort key), so
-    // its order against the other overlays does not matter - appended last purely to keep existing enum values stable.
+    // EffectQuadComponent resolves its sheets here and submits from Draw (ADR-0581). The sprite pass sorts by each quad's sort key.
     EffectQuads,
 
     // Same reasoning as EffectQuads - FrozenFrameComponent only follows the service the DLL pushes to from GameManager.UpdateWorld

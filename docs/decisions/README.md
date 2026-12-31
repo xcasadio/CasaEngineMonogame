@@ -479,7 +479,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0491](0491-navigation-and-steering-components-save-their-settings.md) | Navigation and steering components save their settings | Accepted | 2026-12-25 |
 | [ADR-0492](0492-each-model-has-its-own-skeleton-and-clips.md) | Each model has its own skeleton and clips | Accepted | 2026-12-25 |
 | [ADR-0493](0493-window-without-focus-gets-no-mouse.md) | A window without the focus gets no mouse input | Accepted | 2026-12-25 |
-| [ADR-0495](0495-a-root-motion-delta-is-given-in-the-frame-of-the-character.md) | A root motion delta is given in the frame of the character | Accepted | 2026-12-25 |
+| [ADR-0495](0495-a-root-motion-delta-is-given-in-the-frame-of-the-character.md) | A root motion delta is given in the frame of the character | Accepted (path over a loop and a transition superseded in part by ADR-0579) | 2026-12-25 |
 | [ADR-0498](0498-remove-the-unused-draw-directly.md) | Remove the unused DrawDirectly of the sprite renderer | Accepted | 2026-12-25 |
 | [ADR-0499](0499-a-dynamic-body-pose-is-written-again-after-the-step.md) | The pose of a dynamic body is written again after the physics step | Accepted | 2026-12-25 |
 | [ADR-0500](0500-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md) | A bad value in a data file is named, and refused only when the object has no meaning without it | Accepted | 2026-12-25 |
@@ -545,6 +545,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0573](0573-an-entity-without-finite-bounds-is-kept-out-of-the-index-and-drawn-in-every-view.md) | An entity without finite bounds is kept out of the spatial index and drawn in every view | Accepted | 2026-12-31 |
 | [ADR-0574](0574-the-world-sorts-its-entities-in-a-flat-array-tested-with-simd.md) | The world sorts its entities in a flat array tested with SIMD | Accepted | 2026-12-31 |
 | [ADR-0575](0575-a-root-entity-is-drawn-when-the-bounds-of-its-child-entities-are-in-view.md) | A root entity is drawn when the bounds of its child entities are in view | Accepted | 2026-12-31 |
+| [ADR-0579](0579-root-motion-of-a-looping-clip-and-events-of-the-layers.md) | Root motion goes on across the loop, and a layer raises the events of its clip | Accepted | 2026-12-31 |
+| [ADR-0581](0581-the-backdrop-layers-and-effect-quads-are-submitted-at-draw.md) | The backdrop layers and the effect quads are submitted once per drawn frame | Accepted | 2026-12-31 |
 
 | [ADR-0576](0576-the-open-documents-survive-the-layout.md) | The open documents survive the layout | Accepted | 2026-12-31 |
 | [ADR-0577](0577-a-copied-asset-gets-its-own-id.md) | A copied asset gets its own id | Accepted | 2026-12-31 |

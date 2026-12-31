@@ -1,7 +1,7 @@
 # Animation 2D
 
 > **Status:** Implemented
-> **Verified against:** `bbb01da66`; the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the report of a missing part sprite against `3103c90a1` with the change that limits it; the sort of the track keyframes at load against `d91ee5848` with the change that adds it; the end of a `Once` clip on its exact duration against `89e086104` with the change that fixes it; the saved component settings against `221e27347` + this change; the lane of a track in the asset save against `7f6b0ec3e` + this change (tests)
+> **Verified against:** `bbb01da66`; the choice of an animation by itself against `91dfda85c` + this change (code, tests); the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the report of a missing part sprite against `3103c90a1` with the change that limits it; the sort of the track keyframes at load against `d91ee5848` with the change that adds it; the end of a `Once` clip on its exact duration against `89e086104` with the change that fixes it; the saved component settings against `221e27347` + this change; the lane of a track in the asset save against `7f6b0ec3e` + this change (tests)
 > **Verification:** code, manual check missing
 > **Summary:** How to play composed 2D animations in a game: the `.anim2d` asset (parts, tracks, events, collision keyframes), the `AnimatedSpriteComponent` that plays it, `Once` and `Loop` playback, the events and notifications it raises, the collision volumes driven by the animation, the free-quad corner track and the logical clock of animation ends. The file format keys are in the linked format reference.
 > **Code:** `CasaEngine/Framework/Assets/Animations/Animation2d*.cs`, `AnimationType.cs`, `AnimationClipAsset.cs` (`AnimationEventAsset`), `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Configuration/Constants.cs` (`Animation2d`)
@@ -112,7 +112,7 @@ The example entity above adds a `DepthSortable2DComponent` (`render_pass` `YSort
 4. `Draw`: each visible part of the current pose is queued in the sprite renderer, sorted by draw order.
 5. `OnDisable` destroys the collision bodies; `OnEnable` samples them again. `Detach` destroys the bodies and gives back the sprite and animation handles.
 
-`SetCurrentAnimation` (by `Animation2d`, index or name) resets the clip, unless the new animation has the same `Name` as the current one: then it does nothing, or resets only when `forceReset` is true. `SeekCurrentAnimation(time)` moves the time without any event.
+`SetCurrentAnimation` (by `Animation2d`, index or name) resets the clip, unless the new animation is the current one: then it does nothing, or resets only when `forceReset` is true. Two animations with the same `Name` are two animations; `SetCurrentAnimation(string, bool)` takes the first of them. `SeekCurrentAnimation(time)` moves the time without any event.
 
 ## C# usage
 
@@ -165,7 +165,7 @@ The defects below come from the [review](../audits/retrodoc-review-animation2d.m
 - **D5.** A collision keyframe with a fixture without a shape throws from `Update` the first time the time reaches that keyframe. The keyframe then stays without volume while it remains the active one; when the time comes back to it (a loop, a seek, a reset), the bodies are built again and it throws again. An unknown collision profile name no longer throws: the volume is a trigger and one warning names the animation and the profile.
 - **D7.** An animation asset id that cannot be acquired makes `InitializeWithWorld` throw, whereas a missing sprite is logged and skipped.
 - **D8.** `Update` reads `World.ExecutionPolicy` without a null check, which other members of the component have.
-- **D9.** `SetCurrentAnimation(Animation2d, bool)` compares animations by `Name`: two different animations with the same name cannot replace each other, and a null argument raises a `NullReferenceException`.
+- **D9.** `SetCurrentAnimation(Animation2d, bool)` does not check its argument: a null one raises a `NullReferenceException` when an animation is current.
 - **D10.** `AnimationType.PingPong` is accepted and saved, but played as `Once`.
 - **D11.** `AnimatedSpriteComponent.Load` throws a `NullReferenceException` when `animations` or `color` is missing, and a second `Load` appends the ids again.
 - **D12.** Fixed: `lane_id` is written when it differs from the part of its track ([ADR-0529](../decisions/0529-old-keys-of-the-project-files.md)).

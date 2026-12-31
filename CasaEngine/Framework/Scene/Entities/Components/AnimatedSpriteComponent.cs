@@ -131,7 +131,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
     public void SetCurrentAnimation(Animation2d anim, bool forceReset)
     {
-        if (CurrentAnimation != null && CurrentAnimation.Animation2dData.Name == anim.Animation2dData.Name)
+        if (ReferenceEquals(CurrentAnimation, anim))
         {
             if (forceReset)
             {
@@ -197,7 +197,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         _compositionSamplerByAnimation.Clear();
         _currentCompositionSampler = null;
         //CurrentAnimation is one of the animations just dropped: keeping it would make the
-        //SetCurrentAnimation below take its same-name shortcut and leave the sampler unbound.
+        //SetCurrentAnimation below take its same-animation shortcut and leave the sampler unbound.
         CurrentAnimation = null;
         _reportedMissingSprites.Clear();
         _currentSpriteId = Guid.Empty;
