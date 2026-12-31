@@ -228,3 +228,9 @@ Peut avancer à part, sans toucher au code :
 - FF9 : à la fusion du moteur, garder `ParentSpaceComponent` des attaches d'os.
 - Passage des deux ADR de `Proposed` à `Accepted`.
 - `openspec archive fix-child-entity-world-pose` après la fusion.
+
+## Suivi du 2026-12-31 : ce qui reste avant l'archivage
+
+- Question à l'auteur, en mots simples : « Quand on tourne un personnage dont le sprite animé est la racine de l'entité, ses boîtes de collision tournent mais son image reste droite. Voulez-vous que l'image tourne avec les boîtes, ou que les boîtes restent droites comme l'image ? »
+- La tâche 1.1 de `fix-turned-animated-sprite-and-collision-component` note que l'image tournera quand la branche `dbz-engine-union-main` sera fusionnée (ADR-0467, `World` par défaut pour le sprite animé). Si l'auteur confirme que c'est sa réponse, la question est close ici et le reste se suit dans ce changement-là. ADR-0467 n'est pas dans cette branche.
+- À vérifier à l'œil, côté DBZ Legends, après la mise à jour du moteur : un personnage qui se déplace et frappe ne doit pas laisser d'images rémanentes (copies de lui qui restent à d'anciennes places).

@@ -107,3 +107,8 @@ Limite connue, seul défaut vu à l'essai : les maillages sont dessinés en reta
 ## Workflow follow-up
 
 - Archiver après la fusion et les contrôles de l'auteur, avec `openspec-archive-change`.
+
+## Suivi du 2026-12-31 : ce qui reste à mesurer avant l'archivage
+
+- Une seule vérification de 7.1 n'est pas notée : les octets alloués par une image **entière**, outils éteints, comparés à `main` sans les outils. `ToolsOff_TheHooksOfTheFrame_CostNoAllocation` ne mesure que les quatre appels ajoutés à la boucle, pas `Update` et `Draw` en entier.
+- À mesurer : sur une même scène d'une même démo, après quelques images de chauffe, les octets alloués sur le thread du jeu (`GC.GetAllocatedBytesForCurrentThread`) pendant un nombre fixe d'images complètes, sur la référence `8bda7265d^` (avant ce changement) puis sur le même commit que la fin de ce changement, outils éteints. Résultat attendu : pas d'octet de plus par image ; tout écart est à expliquer. Aucune mesure n'a été faite ici.

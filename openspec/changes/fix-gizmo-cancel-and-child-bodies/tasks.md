@@ -23,3 +23,7 @@ Un premier passage sur `fb712de37` avait un échec, `AllocationWindowGuardTests`
 - Vérification à l'œil dans l'éditeur (aucune fenêtre lancée).
 - Corps de `TileMapComponent` (TileMapComponent.cs, `CreateCollisionObject`) et d'`AnimatedSpriteComponent` sous un parent déplacé dans l'éditeur : ils restent à l'ancienne place. Défaut antérieur, non corrigé.
 - L'ordre de `GameEditor.SaveCurrentProjectCore` (annulation avant écriture) n'a pas de test : la méthode demande l'éditeur entier.
+
+## Suivi du 2026-12-31
+
+- L'archivage attend le nouveau gizmo : la vérification à l'œil dans l'éditeur, jamais faite, se fera avec lui. Le changement reste ouvert d'ici là.
