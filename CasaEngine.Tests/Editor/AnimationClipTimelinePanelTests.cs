@@ -37,6 +37,17 @@ public sealed class AnimationClipTimelinePanelTests
     }
 
     [Fact]
+    public void A_Duplicate_At_The_Playhead_Lands_On_An_Image()
+    {
+        var (timeline, document) = Open();
+        Select(timeline, 0);
+
+        Assert.True(timeline.Timeline.TryDuplicateSelectedItem(0.3427f));
+
+        Assert.Equal(21f / 60f, document.ClipEvents[1].TimeSeconds, 5);
+    }
+
+    [Fact]
     public void A_Dragged_Event_Goes_To_An_Image_Or_Sticks_Within_Eight_Pixels_Of_The_Playhead_And_The_Events()
     {
         var (timeline, _) = Open();

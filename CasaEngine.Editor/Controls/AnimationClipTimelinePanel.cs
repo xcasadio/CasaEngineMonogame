@@ -74,7 +74,7 @@ internal sealed class AnimationClipTimelinePanel : ITimelineContextMenuProvider
             }
             else
             {
-                DuplicateEvents(item, time - EditedItems(item).Min(edited => edited.StartTime));
+                DuplicateEvents(item, OnImage(time) - EditedItems(item).Min(edited => edited.StartTime));
             }
         };
         Timeline.TimeScrubbed += seconds =>
