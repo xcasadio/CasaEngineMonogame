@@ -13,7 +13,8 @@ namespace CasaEngine.Framework.Rendering;
 /// <list type="number">
 ///   <item>Enqueue world draw commands (<c>World.Draw</c>).</item>
 ///   <item>Flush renderers in order. The transparent static and skinned meshes are sorted together and drawn at the slot of the
-///   sprites, after the opaque ones and before the blended ones (ADR-0570).</item>
+///   sprites, after the opaque ones (ADR-0570), in one order with the translucent ones (ADR-0571) and with the particle effects
+///   (ADR-0590). The effects that come last in that order are drawn at the slot of the particles.</item>
 ///   <item>Compose the per-view UI phase through an <see cref="IUICompositionService"/>: the UI
 ///   itself, then any post-UI overlays registered on the view (<see cref="IPostUIOverlay"/>).</item>
 /// </list>
@@ -101,8 +102,8 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
     /// <summary>
     /// Flushes a view's renderers in their supplied order, with a shared transparent pass for its static and skinned meshes. That
     /// pass is drawn at the slot of the first sprite renderer after the last mesh renderer, after its opaque entries (ADR-0570)
-    /// and in one order with its translucent ones (ADR-0571), or right after the last mesh renderer when no sprite renderer
-    /// follows it.
+    /// and in one order with its translucent ones (ADR-0571) and with the effects of the first particle renderer that follows it
+    /// (ADR-0590), or right after the last mesh renderer when no sprite renderer follows it.
     /// The caller must enqueue the world's draw commands first.
     /// </summary>
     public static void FlushRenderers(
@@ -233,7 +234,8 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
                 }
                 else if (i == transparencySprites)
                 {
-                    DrawTransparentMeshesAmongSprites(graphicsDevice, view, in frame, (SpriteRendererComponent)renderer);
+                    DrawTransparentMeshesAmongSprites(graphicsDevice, view, in frame, (SpriteRendererComponent)renderer,
+                        FindParticles(renderers, i + 1));
                 }
                 else
                 {
@@ -267,13 +269,13 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
     }
 
     // ADR-0570: a transparent mesh writes no depth, so the opaque sprites behind it are drawn before it. ADR-0571: the translucent
-    // sprites that follow them are drawn in one order with the meshes.
+    // sprites that follow them are drawn in one order with the meshes. ADR-0590: so are the particle effects.
     private static void DrawTransparentMeshesAmongSprites(
-        GraphicsDevice device, RenderView view, in RenderFrame frame, SpriteRendererComponent sprites)
+        GraphicsDevice device, RenderView view, in RenderFrame frame, SpriteRendererComponent sprites, ParticleRendererComponent particles)
     {
         var transparentQueue = view.TransparentQueue;
 
-        if (transparentQueue.Count == 0)
+        if (transparentQueue.Count == 0 && particles is not { HasSubmissions: true })
         {
             sprites.Flush(in frame, view.RenderStats);
             return;
@@ -281,8 +283,21 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
 
         int start = sprites.FlushOpaque(in frame);
         int end = sprites.GetSharedRunEnd(start);
-        transparentQueue.Draw(device, in frame, view.RenderStats, sprites, start, end);
+        transparentQueue.Draw(device, in frame, view.RenderStats, sprites, start, end, particles);
         sprites.FlushFrom(in frame, end);
+    }
+
+    private static ParticleRendererComponent FindParticles(IReadOnlyList<IViewFlushableRenderer> renderers, int start)
+    {
+        for (int i = start; i < renderers.Count; i++)
+        {
+            if (renderers[i] is ParticleRendererComponent particles)
+            {
+                return particles;
+            }
+        }
+
+        return null;
     }
 
     private static void DrawBackgroundMeshes(
@@ -338,6 +353,9 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
                     break;
                 case ViewBackgroundRendererComponent picture:
                     picture.ClearSubmission();
+                    break;
+                case ParticleRendererComponent particles:
+                    particles.ClearSubmissions();
                     break;
             }
         }

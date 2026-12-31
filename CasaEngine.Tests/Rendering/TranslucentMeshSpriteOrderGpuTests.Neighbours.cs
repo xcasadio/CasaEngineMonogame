@@ -135,9 +135,10 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
         });
     }
 
-    // The particles and the lines come after the sprites, and a blended sprite writes no depth to hide them (a limit of ADR-0571).
+    // The particles are sorted with the blended sprites (ADR-0590). The lines come after them, and a blended sprite writes no depth
+    // to hide them (a limit of ADR-0571).
     [GpuFact]
-    public void AParticleOrALineBehindABlendedSpriteComponent_IsDrawnOverIt()
+    public void BehindABlendedSpriteComponent_AParticleIsCovered_AndALineIsDrawnOverIt()
     {
         Run(rig =>
         {
@@ -156,7 +157,7 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
                 Color[] pixels = rig.Render();
                 Color particle = rig.Center(pixels);
                 Color line = CaptureTestScene.At(pixels, 1f, -5f);
-                Assert.True(blended == (particle.R > sprite.R + 30), $"{blendMode}: particle {particle}, sprite {sprite}");
+                AssertNear(blended ? Glass(SmokeColor) : GlassColor, particle, $"{blendMode}: particle");
                 Assert.True(blended == (line.G > sprite.G + 30), $"{blendMode}: line {line}, sprite {sprite}");
             }
         });
