@@ -1331,6 +1331,56 @@ public sealed class FileOperationServiceTests : IDisposable
         });
     }
 
+    // A catalog may write its file names with '/', whatever the separator of the machine.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnEntryWrittenWithSlashes_FollowsItsFolder(bool move)
+    {
+        WithProject(() =>
+        {
+            string folder = Path.Combine(_rootPath, "Meshes");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "field.collisionMesh"), "{}");
+            var id = Guid.NewGuid();
+            EditorAssetCatalogService.Add(id, "field", "Meshes/field.collisionMesh");
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+
+            if (move)
+            {
+                string target = Path.Combine(_rootPath, "Other");
+                Directory.CreateDirectory(target);
+                Assert.True(_service.TryMoveOperation(new[] { folder }, target, out var operation));
+                Assert.Equal(
+                    Path.Combine("Other", "Meshes", "field.collisionMesh"),
+                    AssetCatalog.Get(id).FileName);
+            }
+            else
+            {
+                DeleteWithHistory(folder);
+                Assert.Null(AssetCatalog.Get(id));
+            }
+        });
+    }
+
+    [Fact]
+    public void ARenameOfAFileWrittenWithSlashes_RenamesItsEntry()
+    {
+        WithProject(() =>
+        {
+            Directory.CreateDirectory(Path.Combine(_rootPath, "Meshes"));
+            string file = Path.Combine(_rootPath, "Meshes", "field.collisionMesh");
+            File.WriteAllText(file, "{}");
+            var id = Guid.NewGuid();
+            EditorAssetCatalogService.Add(id, "field", "Meshes/field.collisionMesh");
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+
+            Assert.True(_service.TryRenameOperation(file, "ground.collisionMesh", out _));
+
+            Assert.Equal("ground", AssetCatalog.Get(id).Name);
+        });
+    }
+
     private EditorHistoryStack DeleteWithHistory(params string[] paths)
     {
         Assert.True(_service.TryDeleteOperation(paths, out var operation));

@@ -1086,7 +1086,7 @@ public sealed class FileOperationService : IDisposable
                     ? pathMove.DestinationPath
                     : Path.Combine(pathMove.DestinationPath, relativeSuffix);
                 movedAssetEntry.FileName = GetRelativeProjectPath(newFullPath);
-                if (renameTopLevelFile && !pathMove.IsDirectory && string.Equals(assetFullPath, pathMove.SourcePath, StringComparison.OrdinalIgnoreCase))
+                if (renameTopLevelFile && !pathMove.IsDirectory && relativeSuffix.Length == 0)
                 {
                     movedAssetEntry.Name = Path.GetFileNameWithoutExtension(newFullPath);
                 }
@@ -1514,6 +1514,10 @@ public sealed class FileOperationService : IDisposable
 
     private static bool IsSamePathOrDescendant(string path, string rootPath)
     {
+        // A catalog may write '/' where the disk says '\'. The lengths stay the same, so callers can still cut by them.
+        path = path.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+        rootPath = rootPath.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+
         if (string.Equals(path, rootPath, StringComparison.OrdinalIgnoreCase))
         {
             return true;
