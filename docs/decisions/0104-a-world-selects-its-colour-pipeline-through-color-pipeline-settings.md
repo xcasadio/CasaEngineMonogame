@@ -1,6 +1,6 @@
 # ADR-0104: A world selects its colour pipeline through colour pipeline settings
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-15
 - **Source**: this chantier: `docs/tasks/pbr-rendering-tasks.md` (decision D6, task T1.1)
 - Renumbered from ADR-0095 on 2026-11-15 when origin/main was merged (the renumbered lighting decisions are ADR-0098 to ADR-0102 today)

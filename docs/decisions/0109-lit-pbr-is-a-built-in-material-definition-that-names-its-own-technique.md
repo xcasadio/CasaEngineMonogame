@@ -1,6 +1,6 @@
 # ADR-0109: lit-pbr is a built-in material definition that names its own technique
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-15
 - **Source**: this chantier: `docs/tasks/pbr-rendering-tasks.md` (decisions D1 and D2, arbitration P8, tasks T3.1, T3.3, T4.1 and T4.2)
 

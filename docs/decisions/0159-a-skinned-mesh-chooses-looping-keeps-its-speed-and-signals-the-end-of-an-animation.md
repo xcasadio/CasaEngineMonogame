@@ -1,6 +1,6 @@
 # ADR-0159: A skinned mesh component chooses looping, keeps its playback speed and signals the end of an animation
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-23
 - **Source**: this chantier: `docs/tasks/skinned-vertex-colour-step-animation-tasks.md` (arbitrations P8, P9 and P10, tasks T2.4 and T2.5)
 

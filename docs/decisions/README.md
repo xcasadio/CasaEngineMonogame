@@ -117,20 +117,20 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0101](0101-the-texture-loader-can-build-a-mipmap-chain.md) | The texture loader can build a mipmap chain (numbered ADR-0092 until 2026-11-15) | Accepted | 2026-11-14 |
 | [ADR-0102](0102-shadow-settings-mode-colour-filter-fade-and-depth-range.md) | Shadow settings: application mode and colour, filter radius, fade distance and depth range (numbered ADR-0093 until 2026-11-15) | Accepted | 2026-11-14 |
 | [ADR-0103](0103-pbr-scope-extends-to-bloom-transparency-skinning-and-local-probes.md) | PBR scope extends to bloom, transparency, skinning and local probes (numbered ADR-0094 until 2026-11-15) | Accepted, amended by ADR-0113 | 2026-11-14 |
-| [ADR-0104](0104-a-world-selects-its-colour-pipeline-through-color-pipeline-settings.md) | A world selects its colour pipeline through colour pipeline settings (numbered ADR-0095 until 2026-11-15) | Proposed | 2026-11-15 |
-| [ADR-0105](0105-the-linear-hdr-pipeline-renders-the-scene-into-a-pooled-hdr-target-and-tonemaps-before-the-ui.md) | The linear HDR pipeline renders the scene into a pooled HDR target and tonemaps before the interface (numbered ADR-0096 until 2026-11-15) | Proposed | 2026-11-15 |
-| [ADR-0106](0106-display-colours-are-decoded-to-linear-light-for-a-view-that-really-renders-through-the-hdr-target.md) | Display colours are decoded to linear light for a view that really renders through the HDR target (numbered ADR-0097 until 2026-11-15) | Proposed | 2026-11-15 |
-| [ADR-0107](0107-screen-sprites-and-text-are-flushed-after-the-tonemapping-in-the-linear-pipeline.md) | Screen sprites and text are flushed after the tonemapping in the linear pipeline (numbered ADR-0098 until 2026-11-15) | Proposed | 2026-11-15 |
-| [ADR-0108](0108-bloom-is-a-threshold-and-blur-chain-added-to-the-hdr-scene-before-the-tonemapping.md) | Bloom is a threshold and blur chain added to the HDR scene before the tonemapping (numbered ADR-0099 until 2026-11-15) | Proposed | 2026-11-15 |
-| [ADR-0109](0109-lit-pbr-is-a-built-in-material-definition-that-names-its-own-technique.md) | lit-pbr is a built-in material definition that names its own technique | Proposed | 2026-11-15 |
-| [ADR-0110](0110-image-based-lighting-is-generated-on-the-gpu-and-the-specular-part-is-a-roughness-atlas.md) | Image-based lighting is generated on the GPU and its specular part is stored as a roughness atlas | Proposed | 2026-11-15 |
-| [ADR-0111](0111-a-skinned-mesh-may-carry-a-lit-pbr-material.md) | A skinned mesh may carry a lit-pbr material | Proposed | 2026-11-15 |
+| [ADR-0104](0104-a-world-selects-its-colour-pipeline-through-color-pipeline-settings.md) | A world selects its colour pipeline through colour pipeline settings (numbered ADR-0095 until 2026-11-15) | Accepted | 2026-11-15 |
+| [ADR-0105](0105-the-linear-hdr-pipeline-renders-the-scene-into-a-pooled-hdr-target-and-tonemaps-before-the-ui.md) | The linear HDR pipeline renders the scene into a pooled HDR target and tonemaps before the interface (numbered ADR-0096 until 2026-11-15) | Accepted | 2026-11-15 |
+| [ADR-0106](0106-display-colours-are-decoded-to-linear-light-for-a-view-that-really-renders-through-the-hdr-target.md) | Display colours are decoded to linear light for a view that really renders through the HDR target (numbered ADR-0097 until 2026-11-15) | Accepted | 2026-11-15 |
+| [ADR-0107](0107-screen-sprites-and-text-are-flushed-after-the-tonemapping-in-the-linear-pipeline.md) | Screen sprites and text are flushed after the tonemapping in the linear pipeline (numbered ADR-0098 until 2026-11-15) | Accepted | 2026-11-15 |
+| [ADR-0108](0108-bloom-is-a-threshold-and-blur-chain-added-to-the-hdr-scene-before-the-tonemapping.md) | Bloom is a threshold and blur chain added to the HDR scene before the tonemapping (numbered ADR-0099 until 2026-11-15) | Accepted | 2026-11-15 |
+| [ADR-0109](0109-lit-pbr-is-a-built-in-material-definition-that-names-its-own-technique.md) | lit-pbr is a built-in material definition that names its own technique | Accepted | 2026-11-15 |
+| [ADR-0110](0110-image-based-lighting-is-generated-on-the-gpu-and-the-specular-part-is-a-roughness-atlas.md) | Image-based lighting is generated on the GPU and its specular part is stored as a roughness atlas | Accepted | 2026-11-15 |
+| [ADR-0111](0111-a-skinned-mesh-may-carry-a-lit-pbr-material.md) | A skinned mesh may carry a lit-pbr material | Accepted | 2026-11-15 |
 | [ADR-0112](0112-the-gltf-static-model-reader-keeps-the-gltf-pbr-material-channels.md) | The glTF static model reader keeps the glTF PBR material channels | Proposed | 2026-11-15 |
-| [ADR-0113](0113-pbr-scope-extends-to-clear-coat-screen-space-ambient-occlusion-and-fxaa.md) | PBR scope extends to clear coat, screen-space ambient occlusion and FXAA | Proposed | 2026-11-15 |
-| [ADR-0114](0114-fxaa-filters-the-tonemapped-scene-before-the-post-tonemap-renderers-and-the-interface.md) | FXAA filters the tonemapped scene before the post-tonemap renderers and the interface | Proposed | 2026-11-15 |
-| [ADR-0115](0115-lit-pbr-carries-a-clear-coat-layer-evaluated-as-a-second-lobe.md) | lit-pbr carries a clear coat layer evaluated as a second lobe | Proposed | 2026-11-15 |
-| [ADR-0116](0116-a-scene-depth-pre-pass-feeds-screen-space-ambient-occlusion.md) | A scene depth pre-pass feeds screen-space ambient occlusion | Proposed | 2026-11-15 |
-| [ADR-0117](0117-lit-pbr-may-carry-a-detail-texture.md) | lit-pbr may carry a detail texture | Proposed | 2026-11-16 |
+| [ADR-0113](0113-pbr-scope-extends-to-clear-coat-screen-space-ambient-occlusion-and-fxaa.md) | PBR scope extends to clear coat, screen-space ambient occlusion and FXAA | Accepted | 2026-11-15 |
+| [ADR-0114](0114-fxaa-filters-the-tonemapped-scene-before-the-post-tonemap-renderers-and-the-interface.md) | FXAA filters the tonemapped scene before the post-tonemap renderers and the interface | Accepted | 2026-11-15 |
+| [ADR-0115](0115-lit-pbr-carries-a-clear-coat-layer-evaluated-as-a-second-lobe.md) | lit-pbr carries a clear coat layer evaluated as a second lobe | Accepted | 2026-11-15 |
+| [ADR-0116](0116-a-scene-depth-pre-pass-feeds-screen-space-ambient-occlusion.md) | A scene depth pre-pass feeds screen-space ambient occlusion | Accepted | 2026-11-15 |
+| [ADR-0117](0117-lit-pbr-may-carry-a-detail-texture.md) | lit-pbr may carry a detail texture | Accepted | 2026-11-16 |
 | [ADR-0118](0118-serialized-properties-of-game-components.md) | Game components persist the properties they mark with [SerializedProperty] (numbered ADR-0071 until 2026-11-16) | Accepted | 2026-10-08 |
 | [ADR-0119](0119-unresolved-components-are-kept.md) | A component of unknown type is kept as an unresolved component (numbered ADR-0072 until 2026-11-16) | Accepted | 2026-10-08 |
 | [ADR-0120](0120-preview-and-edit-documents-for-assets-without-one.md) | Assets without a document open in a read-only preview, and textures and static models get edit documents (numbered ADR-0073 until 2026-11-16) | Accepted | 2026-10-08 |
@@ -159,7 +159,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0143](0143-every-modified-document-asks-before-its-changes-are-lost.md) | Every modified document asks before its changes are lost (numbered ADR-0104 until 2026-11-19) | Accepted | 2026-11-19 |
 | [ADR-0144](0144-a-world-file-can-be-written-from-entities-that-are-not-initialized.md) | A world file can be written from entities that are not initialized (numbered ADR-0128 until 2026-11-19) | Accepted | 2026-11-18 |
 | [ADR-0145](0145-editor-remote-control-edits-entity-assets.md) | Editor remote control edits entity assets through their panel (numbered ADR-0129 until 2026-11-19) | Accepted | 2026-11-19 |
-| [ADR-0146](0146-a-world-can-run-under-its-own-execution-policy.md) | A world can run under its own execution policy, and the cutscene preview runs sprite animations, particles and physics | Proposed | 2026-11-19 |
+| [ADR-0146](0146-a-world-can-run-under-its-own-execution-policy.md) | A world can run under its own execution policy, and the cutscene preview runs sprite animations, particles and physics | Accepted | 2026-11-19 |
 | [ADR-0147](0147-simple-cameras-and-behaviour-components.md) | Cameras become simple, their behaviours become components (numbered ADR-0144 until 2026-11-20) | Accepted | 2026-11-19 |
 | [ADR-0148](0148-camera-behaviours-are-components-that-pose-a-simple-camera.md) | Camera behaviours are components that pose a simple camera (numbered ADR-0145 until 2026-11-20) | Accepted | 2026-11-19 |
 | [ADR-0149](0149-the-old-camera-classes-are-removed-and-their-data-is-migrated-once.md) | The old camera classes are removed and their data is migrated once | Accepted | 2026-11-19 |
@@ -167,17 +167,17 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0151](0151-a-sprite-is-drawn-with-the-world-transform-of-its-component.md) | A sprite is drawn with the world transform of its component | Accepted | 2026-11-21 |
 | [ADR-0152](0152-the-bounds-of-an-entity-include-its-children.md) | The bounds of an entity include its child components, and the bounds of a camera stand on the camera | Accepted | 2026-11-21 |
 | [ADR-0153](0153-a-camera-keeps-its-depth-range-when-it-joins-a-world.md) | A camera keeps its depth range when it joins a world | Accepted | 2026-11-22 |
-| [ADR-0154](0154-a-lit-pbr-material-can-carry-its-own-flat-ambient-colour.md) | A lit-pbr material can carry its own flat ambient colour (numbered ADR-0146 until 2026-11-22) | Proposed | 2026-11-21 |
-| [ADR-0155](0155-the-directional-shadow-can-be-projected-in-perspective-from-a-virtual-light.md) | The directional shadow can be projected in perspective from a virtual light (numbered ADR-0147 until 2026-11-22) | Proposed | 2026-11-22 |
-| [ADR-0156](0156-the-colour-pipeline-gains-brightness-contrast-and-colour-offset-settings.md) | The colour pipeline gains brightness, contrast and colour offset settings (numbered ADR-0148 until 2026-11-22) | Proposed | 2026-11-22 |
-| [ADR-0157](0157-skinned-meshes-multiply-their-vertex-colour-and-draw-without-a-texture.md) | Skinned meshes multiply their vertex colour into the base colour and are drawn without a texture | Proposed | 2026-11-23 |
-| [ADR-0158](0158-an-animation-track-can-hold-its-values-between-keyframes.md) | An animation track can hold its values between keyframes, and the mode is kept from glTF to `.skeletonAnim` | Proposed | 2026-11-23 |
-| [ADR-0159](0159-a-skinned-mesh-chooses-looping-keeps-its-speed-and-signals-the-end-of-an-animation.md) | A skinned mesh component chooses looping, keeps its playback speed and signals the end of an animation | Proposed | 2026-11-23 |
+| [ADR-0154](0154-a-lit-pbr-material-can-carry-its-own-flat-ambient-colour.md) | A lit-pbr material can carry its own flat ambient colour (numbered ADR-0146 until 2026-11-22) | Accepted | 2026-11-21 |
+| [ADR-0155](0155-the-directional-shadow-can-be-projected-in-perspective-from-a-virtual-light.md) | The directional shadow can be projected in perspective from a virtual light (numbered ADR-0147 until 2026-11-22) | Accepted | 2026-11-22 |
+| [ADR-0156](0156-the-colour-pipeline-gains-brightness-contrast-and-colour-offset-settings.md) | The colour pipeline gains brightness, contrast and colour offset settings (numbered ADR-0148 until 2026-11-22) | Accepted | 2026-11-22 |
+| [ADR-0157](0157-skinned-meshes-multiply-their-vertex-colour-and-draw-without-a-texture.md) | Skinned meshes multiply their vertex colour into the base colour and are drawn without a texture | Accepted | 2026-11-23 |
+| [ADR-0158](0158-an-animation-track-can-hold-its-values-between-keyframes.md) | An animation track can hold its values between keyframes, and the mode is kept from glTF to `.skeletonAnim` | Accepted | 2026-11-23 |
+| [ADR-0159](0159-a-skinned-mesh-chooses-looping-keeps-its-speed-and-signals-the-end-of-an-animation.md) | A skinned mesh component chooses looping, keeps its playback speed and signals the end of an animation | Accepted | 2026-11-23 |
 | [ADR-0160](0160-skinned-pbr-materials-and-shared-transparency.md) | Skinned PBR materials and shared transparency (PBR extensions retained on `feature/skinned-pbr`) | Proposed | 2026-11-25 |
-| [ADR-0161](0161-a-cutscene-sound-or-music-can-outlive-its-world.md) | A cutscene sound or music action can outlive its world | Proposed | 2026-11-26 |
+| [ADR-0161](0161-a-cutscene-sound-or-music-can-outlive-its-world.md) | A cutscene sound or music action can outlive its world | Accepted | 2026-11-26 |
 | [ADR-0162](0162-a-video-plays-its-wav-audio-section-and-paces-its-frames-on-the-played-position.md) | A video plays its WAV audio section and paces its frames on the played position of its voice | Superseded by ADR-0281 | 2026-11-26 |
-| [ADR-0163](0163-global-transparency-across-renderer-boundaries.md) | Global transparency across renderer boundaries | Proposed | 2026-11-26 |
-| [ADR-0164](0164-unambiguous-converted-material-alpha.md) | Unambiguous converted material alpha | Proposed | 2026-11-26 |
+| [ADR-0163](0163-global-transparency-across-renderer-boundaries.md) | Global transparency across renderer boundaries | Accepted | 2026-11-26 |
+| [ADR-0164](0164-unambiguous-converted-material-alpha.md) | Unambiguous converted material alpha | Accepted | 2026-11-26 |
 | [ADR-0165](0165-a-triangle-mesh-collision-field-is-an-analytic-field-with-neighbours.md) | A triangle mesh collision field is an analytic field with neighbours and a stateful move query | Accepted, amended by ADR-0282 | 2026-11-26 |
 | [ADR-0166](0166-a-collision-triangle-mesh-is-a-versioned-binary-asset.md) | A collision triangle mesh is a versioned binary asset shared by the fields that use it | Accepted, amended by ADR-0282 | 2026-11-26 |
 | [ADR-0167](0167-the-state-of-a-triangle-field-lives-in-the-field.md) | The dynamic state of a triangle field lives in the field, is filtered by actor mask, and is restored by snapshot | Accepted | 2026-11-26 |
@@ -186,32 +186,32 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0170](0170-translucent-sprites-are-drawn-after-the-others-farthest-first.md) | Translucent sprites are drawn after the others, farthest first, without writing depth | Accepted | 2026-11-28 |
 | [ADR-0171](0171-a-static-sprite-scales-its-colour-up-to-twice.md) | A static sprite scales its colour up to twice | Accepted | 2026-11-27 |
 | [ADR-0172](0172-a-frame-fade-can-sweep-the-screen-from-an-edge.md) | A frame fade can sweep the screen from an edge | Accepted, amended by ADR-0392 | 2026-11-27 |
-| [ADR-0173](0173-documentation-layout.md) | Documentation layout, one index per folder, finished plans kept as summaries | Proposed, amended by ADR-0389 | 2026-11-30 |
+| [ADR-0173](0173-documentation-layout.md) | Documentation layout, one index per folder, finished plans kept as summaries | Accepted, amended by ADR-0389 | 2026-11-30 |
 | [ADR-0174](0174-backfill-casaengine-architecture-audit.md) | CasaEngine architecture audit for hosting a UI framework, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0175](0175-backfill-casaengine-architecture-refactor.md) | CasaEngine UI architecture refactor tasks, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0175](0175-backfill-casaengine-architecture-refactor.md) | CasaEngine UI architecture refactor tasks, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0176](0176-backfill-screen-editor-implementation.md) | MGUI screen editor implementation, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0177](0177-backfill-ai-guidelines.md) | AI agent guidance files, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0178](0178-backfill-architecture-editor-refacto.md) | Runtime and editor authoring separation refactor, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0179](0179-backfill-asset-handles.md) | Reference-counted resources and bitmap fonts, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0180](0180-backfill-audio-stereo-voices-mute.md) | Software stereo voices and project audio mute, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0181](0181-backfill-audit-verify-editor-ingame-separation.md) | Editor and runtime separation audit, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0182](0182-backfill-casaengine-folder-hierarchy-refactor.md) | CasaEngine folder hierarchy refactor, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0183](0183-backfill-casaengine-material-architecture-refactor.md) | CasaEngine material architecture refactor, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0179](0179-backfill-asset-handles.md) | Reference-counted resources and bitmap fonts, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0180](0180-backfill-audio-stereo-voices-mute.md) | Software stereo voices and project audio mute, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0181](0181-backfill-audit-verify-editor-ingame-separation.md) | Editor and runtime separation audit, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0182](0182-backfill-casaengine-folder-hierarchy-refactor.md) | CasaEngine folder hierarchy refactor, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0183](0183-backfill-casaengine-material-architecture-refactor.md) | CasaEngine material architecture refactor, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0184](0184-backfill-content-browser.md) | Content Browser in the engine, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0185](0185-backfill-coroutines-v1.md) | Coroutines V1 implementation, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0186](0186-backfill-cutscene-editor-fidelity.md) | Cutscene editor preview fidelity (fades, input, sound), decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0187](0187-backfill-cutscene-editor-outliner-details.md) | Cutscene editor action tree and typed details, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0188](0188-backfill-cutscene-editor-placement.md) | Cutscene editor free placement in time, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0189](0189-backfill-cutscene-editor-preview.md) | Cutscene editor isolated world preview, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0190](0190-backfill-cutscene-editor-structure.md) | Cutscene editor structure editing by mouse, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0191](0191-backfill-cutscene-editor-timeline.md) | Cutscene editor read-only timeline, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0192](0192-backfill-cutscene-editor-transport.md) | Cutscene editor pause, step and playhead seek, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0193](0193-backfill-cutscene-property-editing.md) | Cutscene property editing in the editor, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0194](0194-backfill-data-driven-screen-flow.md) | Data-driven UI screen flow, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0195](0195-backfill-demos-onboarding.md) | Demos readable by a new user, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0185](0185-backfill-coroutines-v1.md) | Coroutines V1 implementation, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0186](0186-backfill-cutscene-editor-fidelity.md) | Cutscene editor preview fidelity (fades, input, sound), decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0187](0187-backfill-cutscene-editor-outliner-details.md) | Cutscene editor action tree and typed details, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0188](0188-backfill-cutscene-editor-placement.md) | Cutscene editor free placement in time, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0189](0189-backfill-cutscene-editor-preview.md) | Cutscene editor isolated world preview, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0190](0190-backfill-cutscene-editor-structure.md) | Cutscene editor structure editing by mouse, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0191](0191-backfill-cutscene-editor-timeline.md) | Cutscene editor read-only timeline, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0192](0192-backfill-cutscene-editor-transport.md) | Cutscene editor pause, step and playhead seek, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0193](0193-backfill-cutscene-property-editing.md) | Cutscene property editing in the editor, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0194](0194-backfill-data-driven-screen-flow.md) | Data-driven UI screen flow, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0195](0195-backfill-demos-onboarding.md) | Demos readable by a new user, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0196](0196-backfill-drag-n-drop.md) | Extensible asset drag and drop architecture, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0197](0197-backfill-editor-contextual-panels.md) | Contextual editor panels and global selection, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0198](0198-backfill-editor-contextual-tool-panels.md) | Contextual tool panels per asset type, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0197](0197-backfill-editor-contextual-panels.md) | Contextual editor panels and global selection, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0198](0198-backfill-editor-contextual-tool-panels.md) | Contextual tool panels per asset type, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0199](0199-backfill-editor-infinite-view-distance.md) | Infinite view distance for editor cameras, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0200](0200-backfill-editor-material.md) | Material property editing in the editor, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0201](0201-backfill-editor-mouse-preferences.md) | Editor mouse and camera preferences, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |

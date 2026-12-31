@@ -1,6 +1,6 @@
 # ADR-0181: Editor and runtime separation audit, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated undated)
 - **Source**: `docs/tasks/archive/audit-verify-editor-ingame-separation.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/audit-verify-editor-ingame-separation.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-01.md`
 

@@ -1,6 +1,6 @@
 # ADR-0115: lit-pbr carries a clear coat layer evaluated as a second lobe
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-15
 - **Source**: this chantier: `docs/tasks/pbr-clearcoat-ssao-fxaa-tasks.md` (decision D2, arbitrations P1, P2, P4, P5, task T2.1 and its closing review)
 

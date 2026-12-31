@@ -1,6 +1,6 @@
 # ADR-0194: Data-driven UI screen flow, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated 2026-10-31)
 - **Source**: `docs/tasks/archive/data-driven-screen-flow-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/data-driven-screen-flow-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-03.md`
 

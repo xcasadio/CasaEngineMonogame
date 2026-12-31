@@ -1,6 +1,6 @@
 # ADR-0193: Cutscene property editing in the editor, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated 2026-11-17, acceptance test refused 2026-11-18, closed 2026-11-19)
 - **Source**: `docs/tasks/archive/cutscene-property-editing-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/cutscene-property-editing-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-03.md`
 

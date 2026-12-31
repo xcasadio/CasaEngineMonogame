@@ -1,6 +1,6 @@
 # ADR-0107: Screen sprites and text are flushed after the tonemapping in the linear pipeline
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-15
 - **Source**: this chantier: `docs/tasks/pbr-rendering-tasks.md` (arbitration P5, task T1.6)
 - Renumbered from ADR-0098 on 2026-11-15 when origin/main was merged (the renumbered lighting decisions are ADR-0098 to ADR-0102 today)

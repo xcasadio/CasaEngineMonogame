@@ -1,6 +1,6 @@
 # ADR-0157: Skinned meshes multiply their vertex colour into the base colour and are drawn without a texture
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-23
 - **Source**: this chantier: `docs/tasks/skinned-vertex-colour-step-animation-tasks.md` (decisions D1 and D2, arbitrations P2, P3 and P4, tasks T0.1, T1.1 and T1.2)
 

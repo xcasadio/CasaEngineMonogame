@@ -1,6 +1,6 @@
 # ADR-0105: The linear HDR pipeline renders the scene into a pooled HDR target and tonemaps before the interface
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-15
 - **Source**: this chantier: `docs/tasks/pbr-rendering-tasks.md` (arbitrations P1, P2 and P6, tasks T1.3 and T1.4)
 - Renumbered from ADR-0096 on 2026-11-15 when origin/main was merged (the renumbered lighting decisions are ADR-0098 to ADR-0102 today)
