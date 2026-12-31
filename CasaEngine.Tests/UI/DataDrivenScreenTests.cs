@@ -1740,8 +1740,14 @@ public sealed class DataDrivenScreenTests : IDisposable
 
         Step(Point.Zero, screen, _desktop, _runtime, ButtonState.Released, new KeyboardState(Keys.Down));
 
-        // MGUI gives the first button the focus, and the same key moves it on.
+        // MGUI gives the first button the focus, and the next press moves it on (MGUI ADR-0062).
         Assert.Equal(UIInputMode.Navigation, _desktop.ActiveInputMode);
+        Assert.Equal("btnPlain", FocusedName());
+        Assert.Equal(Visibility.Visible, VisibilityOf(window, "lblFirst"));
+
+        Step(Point.Zero, screen);
+        Step(Point.Zero, screen, _desktop, _runtime, ButtonState.Released, new KeyboardState(Keys.Down));
+
         Assert.Equal("btnPlay", FocusedName());
         Assert.Equal(Visibility.Visible, VisibilityOf(window, "lblSecond"));
     }

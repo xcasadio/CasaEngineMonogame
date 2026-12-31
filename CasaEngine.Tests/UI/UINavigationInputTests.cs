@@ -86,6 +86,57 @@ public sealed class UINavigationInputTests
         Assert.Equal("btnB", Focused());
     }
 
+    /// <summary>The press that gives the focus does not move it (MGUI ADR-0062), whatever the key bound to the direction.</summary>
+    [Theory]
+    [InlineData(Keys.Down)]
+    [InlineData(Keys.J)]
+    [InlineData(Keys.F8)]
+    public void ADirection_WithNothingFocused_GivesTheFocusToTheFirstElement_AndTheNextPressMovesIt(Keys key)
+    {
+        var mapping = Mapping();
+        mapping.Buttons.Single(entry => entry.Name == "NavigateDown").KeyButton = new KeyButton(key);
+        var navigation = new UINavigationInput(_desktop, mapping);
+        Settle(navigation);
+        Assert.Null(Focused());
+
+        _keys.Add(key);
+        Step(navigation);
+        _keys.Clear();
+        Step(navigation);
+        Assert.Equal("btnA", Focused());
+
+        _keys.Add(key);
+        Step(navigation);
+        Assert.Equal("btnB", Focused());
+    }
+
+    /// <summary>With no button marked, a confirm only marks the first one, and the next press runs it: decision of the author,
+    /// 2026-12-31 (MGUI ADR-0062).</summary>
+    [Theory]
+    [InlineData(Keys.Enter)]
+    [InlineData(Keys.Z)]
+    [InlineData(Keys.F8)]
+    public void AConfirm_WithNothingFocused_OnlyMarksTheFirstButton_AndTheNextPressRunsIt(Keys key)
+    {
+        var mapping = Mapping();
+        mapping.Buttons.Single(entry => entry.Name == "Submit").KeyButton = new KeyButton(key);
+        var navigation = new UINavigationInput(_desktop, mapping);
+        Settle(navigation);
+        Assert.Null(Focused());
+
+        _keys.Add(key);
+        Step(navigation);
+        _keys.Clear();
+        Step(navigation);
+        Assert.Equal("btnA", Focused());
+        Assert.True(_desktop.IsFocusShown);
+        Assert.Equal(0, _commandCount);
+
+        _keys.Add(key);
+        Step(navigation);
+        Assert.Equal(1, _commandCount);
+    }
+
     [Fact]
     public void AHeldDirection_RepeatsAfterTheDelay_ThenAtTheInterval()
     {

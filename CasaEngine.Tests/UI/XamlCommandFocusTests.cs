@@ -65,8 +65,9 @@ public class XamlCommandFocusTests
         Assert.Equal(1, _commandCount);
     }
 
+    /// <summary>The first Enter used to run the command as well. The author decided on 2026-12-31 that it only marks the button.</summary>
     [Fact]
-    public void TheFirstEnter_WithNothingFocusedOrHovered_AutoFocusesTheFirstButton_AndRunsItsCommand()
+    public void TheFirstEnter_WithNothingFocusedOrHovered_OnlyMarksTheFirstButton_AndTheSecondRunsItsCommand()
     {
         _desktop.Windows.Add(_window);
         Settle();
@@ -75,6 +76,11 @@ public class XamlCommandFocusTests
         PressEnter(Away);
 
         Assert.Same(_button, _desktop.FocusedKeyboardHandler);
+        Assert.True(_desktop.IsFocusShown);
+        Assert.Equal(0, _commandCount);
+
+        PressEnter(Away);
+
         Assert.Equal(1, _commandCount);
     }
 
