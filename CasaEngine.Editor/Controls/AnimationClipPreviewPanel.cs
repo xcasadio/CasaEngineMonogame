@@ -12,6 +12,7 @@ using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Runtime.Rendering.Environment;
 using CasaEngine.Editor.Styling;
+using CasaEngine.EditorServices.Animations;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Animations;
@@ -99,8 +100,13 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
     private float _lastRootMotionMagnitude;
     private string _lastEventName = string.Empty;
 
-    // ADR-0444: the events of the clip, listed read-only in the Inspector (the file is the place to edit them).
+    // ADR-0557: the document owns the working list of the events of the clip and the selected ones. What the timeline, the
+    // Inspector and the playback read is derived from that list when it changes, never per frame.
+    private IReadOnlyList<EditableAnimationEvent> _events = Array.Empty<EditableAnimationEvent>();
+    private IReadOnlyList<EditableAnimationEvent> _derivedEvents;
+    private IReadOnlyList<int> _selectedEventIds = Array.Empty<int>();
     private IReadOnlyList<AnimationEventAsset> _clipEvents = Array.Empty<AnimationEventAsset>();
+    private AnimationEventTrack _playbackEvents = new(Array.Empty<AnimationEventKeyframe>());
     private int _shownRootMotionThousandths = int.MinValue;
     private string _shownEventName;
     private string _statusMessage = "Open a .skeletonAnim asset from the Content Browser.";
@@ -301,12 +307,74 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
     }
 
     /// <summary>
-    /// Shows <paramref name="events"/> in the Events category of the Inspector, read-only: one row per event, its time and
-    /// name as the label, its sound (asset, bone, follow, group) as the value, then one row per surface under it. Called by <see cref="LoadAsset"/>.
+    /// Takes <paramref name="events"/> as the working list of the document, with nothing selected. Called by <see cref="LoadAsset"/>.
     /// </summary>
     internal void ShowClipEvents(IReadOnlyList<AnimationEventAsset> events)
     {
-        _clipEvents = events ?? Array.Empty<AnimationEventAsset>();
+        _events = AnimationEventListEdits.FromAssets(events ?? Array.Empty<AnimationEventAsset>());
+        _selectedEventIds = Array.Empty<int>();
+        _derivedEvents = null;
+        RefreshEvents();
+    }
+
+    /// <summary>The working list of the events, sorted by time.</summary>
+    internal IReadOnlyList<EditableAnimationEvent> EditableEvents => _events;
+
+    internal IReadOnlyList<int> SelectedEventIds => _selectedEventIds;
+
+    /// <summary>The events the playback of the preview crosses: those of the working list that have a name.</summary>
+    internal AnimationEventTrack PlaybackEvents => _playbackEvents;
+
+    /// <summary>Selects events; a selection is not an entry of the history. Identifiers that are not in the list are ignored.</summary>
+    internal void SelectEvents(IReadOnlyCollection<int> ids)
+    {
+        _selectedEventIds = _events.Where(item => ids.Contains(item.Id)).Select(item => item.Id).ToArray();
+    }
+
+    /// <summary>
+    /// Takes the list and the selection of one edit as one entry of the editor history, which puts both back on undo. An edit
+    /// that leaves the list as it was adds no entry; its selection and its message still apply.
+    /// </summary>
+    internal DocumentChangeOutcome ApplyEventEdit(string label, AnimationEventListEdit edit)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+
+        DocumentChangeOutcome outcome = _history.ApplySnapshot(
+            label,
+            () => RestoreEvents(new EventsSnapshot(edit.Events, edit.SelectedIds)),
+            () => new EventsSnapshot(_events, _selectedEventIds),
+            RestoreEvents,
+            EventsSnapshotComparer.Instance,
+            false);
+        if (edit.Message != null)
+        {
+            SetStatusMessage(edit.Message);
+        }
+
+        RefreshEvents();
+        return outcome;
+    }
+
+    private void RestoreEvents(EventsSnapshot snapshot)
+    {
+        _events = snapshot.Events;
+        _selectedEventIds = snapshot.SelectedIds;
+    }
+
+    private void RefreshEvents()
+    {
+        if (ReferenceEquals(_derivedEvents, _events))
+        {
+            return;
+        }
+
+        _derivedEvents = _events;
+        _clipEvents = _events.Select(item => item.Event).ToArray();
+        _playbackEvents = new AnimationEventTrack(_clipEvents
+            .Where(item => !string.IsNullOrWhiteSpace(item.EventName) && item.TimeSeconds >= 0f)
+            .OrderBy(item => item.TimeSeconds)
+            .Select(item => new AnimationEventKeyframe(item.TimeSeconds, item.EventName))
+            .ToArray());
         if (_inspector != null)
         {
             BuildInspectorTree();
@@ -477,6 +545,7 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
     /// <summary>After a change of the document, an undo or a redo: the rows show the state again.</summary>
     private void OnHistoryApplied(bool rebuildInspector)
     {
+        RefreshEvents();
         _inspector?.RefreshValues();
     }
 
@@ -730,7 +799,7 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
             return;
         }
 
-        string eventName = FindLastCrossedEvent(_selectedClip?.EventTrack, previousTimeSeconds, _selectedClipNode.TimeSeconds);
+        string eventName = FindLastCrossedEvent(_playbackEvents, previousTimeSeconds, _selectedClipNode.TimeSeconds);
         if (eventName != null)
         {
             _lastEventName = eventName;
@@ -918,7 +987,7 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
     /// <summary>The clip the preview plays, or null.</summary>
     internal AnimationClip PreviewClip => _selectedClip;
 
-    /// <summary>The events of the clip asset, as the Inspector and the timeline list them.</summary>
+    /// <summary>The events of the working list, as the Inspector and the timeline list them.</summary>
     internal IReadOnlyList<AnimationEventAsset> ClipEvents => _clipEvents;
 
     string ITimelineTransport.UnavailableReason
@@ -1227,5 +1296,17 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
             Logs.WriteWarning($"Animation clip preview: the model '{fullPath}' cannot be read and is skipped. {exception.Message}");
             return false;
         }
+    }
+
+    private readonly record struct EventsSnapshot(IReadOnlyList<EditableAnimationEvent> Events, IReadOnlyList<int> SelectedIds);
+
+    // Only the list says whether something changed: a new selection alone is not an entry of the history.
+    private sealed class EventsSnapshotComparer : IEqualityComparer<EventsSnapshot>
+    {
+        public static readonly EventsSnapshotComparer Instance = new();
+
+        public bool Equals(EventsSnapshot x, EventsSnapshot y) => x.Events.SequenceEqual(y.Events);
+
+        public int GetHashCode(EventsSnapshot snapshot) => snapshot.Events.Count;
     }
 }
