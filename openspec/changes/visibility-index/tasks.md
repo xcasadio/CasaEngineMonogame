@@ -92,10 +92,11 @@ Validation commune, non répétée :
   - Tests : un enfant déplacé, ajouté ou retiré fait réindexer la racine une fois ; rien ne bouge, rien n'est réindexé. Refaire la mesure de 1.2 avec des enfants, même seuil.
   - Documentation impact: None, aucun effet visible.
   - **Résultat** : un enfant ou un petit-enfant déplacé, ajouté ou retiré fait réindexer la racine une fois, l'enfant jamais, rien quand rien ne bouge. Mesure refaite (10 000 entités immobiles, trois composants et un enfant chacune, coût du test complet en Release, 31 passes, trois séries) : médiane 8,6 ms à cache chaud et de 2,8 à 3,1 ms à cache vidé, minima de 1,5 à 7,5 ms. La machine est partagée et la mesure trop bruitée pour être comparée à celle de 1.2 (le cache chaud sort plus lent que le cache vidé), mais tous les chiffres restent très au-dessus du seuil de 0,1 ms : **la liste** reste le bon chemin, et elle ne visite pas une entité immobile. Programme jetable supprimé.
-- [ ] ⏳ 4.2 Compter les enfants pour la visibilité, avec ADR-0575. Commit : `fix(world): draw a child entity when only the child is in view`.
+- [x] ✅ 4.2 Compter les enfants pour la visibilité, avec ADR-0575. Commit : `fix(world): draw a child entity when only the child is in view`.
   - Tests rouges avant, nouveau `Scene/ChildEntityVisibilityTests.cs` : enfant à 300 unités, petit-enfant, enfant déplacé seul, enfant physique, enfant vide sans effet, enfant accroché à un os, enfant seul dans `ShiftEntities`, enfant sans place utilisable, ombre d'un enfant hors champ.
   - Tests : `Entity.GetBoundingBox`, `EntityPicker` et la sélection de l'éditeur inchangés.
   - Docs : `docs/engine/world-and-entities.md:272`, `docs/engine/entity-shift.md`, `docs/architecture/world-and-entities.md` ; ADR-0152 renvoie vers ADR-0575.
+  - 2026-12-31 : 9 tests rouges sans le correctif, 2 gardes déjà vertes (enfant vide, `Entity.GetBoundingBox`). Le test de l'os passait d'abord sans le correctif (la boîte du maillage couvrait le point cherché) : l'enfant est désormais tenu au-dessus de la main.
 
 ## 5. Fin
 

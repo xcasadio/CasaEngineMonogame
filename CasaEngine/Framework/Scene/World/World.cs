@@ -573,12 +573,12 @@ public sealed class World : ObjectBase
 
     private void RefreshSpatialBoundsFromEntity(Entity entity)
     {
-        BoundingBox bounds = entity.GetBoundingBox(out bool isUnusable);
-        SetSpatialBounds(entity, bounds, isUnusable);
+        BoundingBox bounds = entity.GetVisibilityBounds(out bool isUnusable, out Entity unusableChild);
+        SetSpatialBounds(entity, bounds, isUnusable, unusableChild);
     }
 
     //  The index only ever receives boxes it can place; an entity without one waits in _unboundedEntities (ADR-0573).
-    private void SetSpatialBounds(Entity entity, in BoundingBox bounds, bool isUnusable)
+    private void SetSpatialBounds(Entity entity, in BoundingBox bounds, bool isUnusable, Entity unusableChild = null)
     {
         BoundingBox placed = Placeable(in bounds);
         if (!entity.IsSpatiallyUnbounded)
@@ -590,7 +590,7 @@ public sealed class World : ObjectBase
             }
             else if (SpatialServices.WorldIndex.Remove(entity))
             {
-                AddUnbounded(entity);
+                AddUnbounded(entity, unusableChild);
             }
         }
         else if (!isUnusable)
@@ -607,7 +607,7 @@ public sealed class World : ObjectBase
     private static BoundingBox Placeable(in BoundingBox bounds)
         => bounds.Min.X <= bounds.Max.X && bounds.Min.Y <= bounds.Max.Y && bounds.Min.Z <= bounds.Max.Z ? bounds : new BoundingBox();
 
-    private void AddUnbounded(Entity entity)
+    private void AddUnbounded(Entity entity, Entity unusableChild)
     {
         entity.IsSpatiallyUnbounded = true;
         _unboundedEntities.Add(entity);
@@ -616,7 +616,8 @@ public sealed class World : ObjectBase
         if (_warnedUnboundedEntities.Add(entity.Id))
         {
             Logs.WriteWarning(
-                $"Entity '{entity.Name}' has bounds that are not finite (NaN or infinite position, scale or size). "
+                $"Entity '{entity.Name}' has bounds that are not finite (NaN or infinite position, scale or size)"
+                + (unusableChild == null ? ". " : $", from its child entity '{unusableChild.Name}'. ")
                 + "It stays out of the spatial index and is drawn in every view until its bounds are finite again.");
         }
     }
@@ -726,11 +727,18 @@ public sealed class World : ObjectBase
             translated ??= new HashSet<Entity>();
             CollectWithDescendants(entity, translated);
 
-            // Only the entities of the world's list are in the index; a child entity is covered by its root entity. Bounds held by an
-            // owner stay: a render clock draws the entity where it was until its next step.
-            if (entity.Parent == null && !entity.AreSpatialBoundsHeld)
+            // Only the entities of the world's list are in the index; a child entity is covered by its root entity, which is
+            // updated when a child is shifted alone too. Bounds held by an owner stay: a render clock draws the entity where it
+            // was until its next step.
+            Entity root = entity;
+            while (root.Parent != null)
             {
-                RefreshSpatialBoundsFromEntity(entity);
+                root = root.Parent;
+            }
+
+            if (!root.AreSpatialBoundsHeld && !IsViewEntity(root))
+            {
+                RefreshSpatialBoundsFromEntity(root);
             }
         }
 
@@ -1950,10 +1958,10 @@ public sealed class World : ObjectBase
         }
 
         actor.AreSpatialBoundsHeld = false;
-        BoundingBox bounds = actor.GetBoundingBox(out bool isUnusable);
+        BoundingBox bounds = actor.GetVisibilityBounds(out bool isUnusable, out Entity unusableChild);
         if (isUnusable)
         {
-            AddUnbounded(actor);
+            AddUnbounded(actor, unusableChild);
         }
         else
         {

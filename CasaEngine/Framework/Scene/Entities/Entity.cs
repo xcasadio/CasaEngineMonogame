@@ -1215,6 +1215,77 @@ public class Entity : ObjectBase
     }
 
     /// <summary>
+    /// The bounds that decide whether this root entity is drawn: <see cref="GetBoundingBox()"/> and the bounds of its child
+    /// entities at any depth (ADR-0575). A child that draws nothing and has no extent is not counted: the small box that marks
+    /// its place would stretch the bounds to a point where it has nothing.
+    /// </summary>
+    /// <param name="hasUnusableBounds">Set when a box counted has no usable place (<see cref="IsUnusableBounds"/>).</param>
+    /// <param name="unusableChild">The first child entity such a box belongs to, or null when it is this entity's own.</param>
+    internal BoundingBox GetVisibilityBounds(out bool hasUnusableBounds, out Entity unusableChild)
+    {
+        unusableChild = null;
+        if (_children.Count == 0)
+        {
+            return GetBoundingBox(out hasUnusableBounds);
+        }
+
+        hasUnusableBounds = false;
+        var boundingBox = BoundingBoxHelper.Create();
+
+        // An entity with nothing of its own has an empty box at the origin, which must not be joined to its children.
+        if (HasOwnBounds())
+        {
+            boundingBox = GetBoundingBox(out hasUnusableBounds);
+        }
+
+        ExpandByChildEntities(ref boundingBox, ref hasUnusableBounds, ref unusableChild);
+        return boundingBox.Valid() ? boundingBox : new BoundingBox();
+    }
+
+    private bool HasOwnBounds()
+    {
+        if (RootComponent != null)
+        {
+            return true;
+        }
+
+        for (int i = 0; i < _components.Count; i++)
+        {
+            if (_components[i] is SceneComponent || _components[i] is IEntityExtentSource)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void ExpandByChildEntities(ref BoundingBox boundingBox, ref bool hasUnusableBounds, ref Entity unusableChild)
+    {
+        for (int i = 0; i < _children.Count; i++)
+        {
+            Entity child = _children[i];
+            bool isUnusable = false;
+            if (child.HasDrawnContent())
+            {
+                boundingBox.ExpandBy(child.GetBoundingBox(out isUnusable));
+            }
+            else if (child.TryGetEntityExtent(out BoundingBox extent, ref isUnusable))
+            {
+                boundingBox.ExpandBy(extent);
+            }
+
+            if (isUnusable)
+            {
+                hasUnusableBounds = true;
+                unusableChild ??= child;
+            }
+
+            child.ExpandByChildEntities(ref boundingBox, ref hasUnusableBounds, ref unusableChild);
+        }
+    }
+
+    /// <summary>
     /// True for a box the spatial index cannot place: a component that is not a number, or an infinite component in a box
     /// that is not inverted. An inverted box means "empty" (<see cref="BoundingBoxHelper.Create"/>) and is no defect.
     /// </summary>

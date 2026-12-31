@@ -31,5 +31,5 @@ In other engines the visibility is tested per drawn object, with its own bounds;
 - A root that already counts its descendants (`TransformComponent`, `StaticModelComponent` with its sub-meshes) has them counted a second time, for the same result; the cost of that second pass was not measured.
 - **The box of every camera entity moves** from the origin of the world to the camera.
 - **Limit kept**: an entity draws its root component, which goes down into its children, and among its other components only the primitive ones. A camera must be the root component of its entity for its children to be drawn.
-- **Not treated**: a child entity is drawn by its parent and is not in the index; its bounds still do not count for the visibility of its parent. The visibility stays tested per entity, not per drawn object.
+- **Not treated**: a child entity is drawn by its parent and is not in the index; its bounds still do not count for the visibility of its parent. The visibility stays tested per entity, not per drawn object. Treated since by [ADR-0575](0575-a-root-entity-is-drawn-when-the-bounds-of-its-child-entities-are-in-view.md): the world counts them; `Entity.GetBoundingBox` still does not.
 - Tests: `EntityBoundsWithChildrenTests`.
