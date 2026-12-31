@@ -50,12 +50,17 @@ public sealed class EntitiesPanel
     private string _filterText = string.Empty;
     private bool _suppressSelectionChanged;
     private bool _isRebuildingTree;
+    // Set by what changes the tree (an entity added, removed or renamed); the next Update builds it again, once.
+    private bool _isTreeDirty;
 
     public EntitiesPanel(MGWindow window, Func<World> getCurrentWorld)
     {
         _window = window;
         _getCurrentWorld = getCurrentWorld;
     }
+
+    /// <summary>How many times the tree was built again, read by the tests.</summary>
+    internal int TreeRebuildCount { get; private set; }
 
     public event Action<Entity> SelectedEntityChanged;
 
@@ -100,17 +105,32 @@ public sealed class EntitiesPanel
         return _root;
     }
 
+    /// <summary>The frame update: follows the current world and builds the tree again when it changed since the last frame.</summary>
     public void Update()
+    {
+        AttachCurrentWorld();
+
+        if (_isTreeDirty || (_root != null && _treeView != null && _treeView.Items.Count == 0 && _currentWorld != null))
+        {
+            RebuildTree();
+        }
+    }
+
+    /// <summary>Shows the current world at once when it is another one; changes within the same world wait for <see cref="Update"/>.</summary>
+    internal void AttachCurrentWorld()
     {
         var world = _getCurrentWorld();
         if (!ReferenceEquals(_currentWorld, world))
         {
             AttachWorld(world);
             RebuildTree();
-            return;
         }
+    }
 
-        if (_root != null && _treeView != null && _treeView.Items.Count == 0 && _currentWorld != null)
+    /// <summary>Builds the tree again now when it is behind the world, for code that reads it before the next <see cref="Update"/>.</summary>
+    internal void EnsureTreeUpToDate()
+    {
+        if (_isTreeDirty)
         {
             RebuildTree();
         }
@@ -137,6 +157,14 @@ public sealed class EntitiesPanel
         _selectedWorld = world;
         _selectedEntity = entity;
         _selectedEntityCount = selectedEntityCount;
+
+        // The tree is behind the world: the next rebuild applies this selection, reveals it and writes the summary. Building
+        // here would do it once per change of a gesture that selects what it adds.
+        if (_isTreeDirty)
+        {
+            return;
+        }
+
         UpdateSummary();
 
         if (_treeView == null)
@@ -309,6 +337,7 @@ public sealed class EntitiesPanel
 
     private void OnTreeRightClick(object sender, BaseMouseReleasedEventArgs e)
     {
+        EnsureTreeUpToDate();
         var menu = new MGContextMenu(_window, null);
         var selectedEntity = _treeView?.SelectedItem != null && _itemToEntity.TryGetValue(_treeView.SelectedItem, out var entity)
             ? entity
@@ -376,19 +405,18 @@ public sealed class EntitiesPanel
     private void OnWorldEntityAdded(object sender, Entity entity)
     {
         SubscribeEntityTree(entity);
-        RebuildTree();
+        _isTreeDirty = true;
     }
 
     private void OnWorldEntityRemoved(object sender, Entity entity)
     {
         UnsubscribeEntityTree(entity);
+        _isTreeDirty = true;
         if (ReferenceEquals(_selectedEntity, entity))
         {
             _selectedEntity = null;
             SelectedEntityChanged?.Invoke(null);
         }
-
-        RebuildTree();
     }
 
     private void OnWorldEntitiesCleared(object sender, EventArgs e)
@@ -398,9 +426,9 @@ public sealed class EntitiesPanel
             UnsubscribeEntityTree(entity);
         }
 
+        _isTreeDirty = true;
         _selectedEntity = null;
         SelectedEntityChanged?.Invoke(null);
-        RebuildTree();
     }
 
     private void SubscribeEntityTree(Entity entity)
@@ -435,16 +463,19 @@ public sealed class EntitiesPanel
 
     private void OnEntityNameChanged(object sender, EntityNameChangedEventArgs e)
     {
-        RebuildTree();
+        _isTreeDirty = true;
     }
 
     private void RebuildTree()
     {
+        _isTreeDirty = false;
+
         if (_treeView == null)
         {
             return;
         }
 
+        TreeRebuildCount++;
         _itemToEntity.Clear();
         _entityToItem.Clear();
         _treeView.ClearItems();
@@ -877,8 +908,8 @@ public sealed class EntitiesPanel
         _selectedWorld = null;
         _selectedEntity = entity;
         _selectedEntityCount = entity != null ? 1 : 0;
+        _isTreeDirty = true;
         SelectedEntityChanged?.Invoke(entity);
-        RebuildTree();
         SetSelectedEntity(entity);
     }
 
