@@ -180,6 +180,7 @@ public sealed class ExternalMoveTests
     }
 
     [Theory]
+    [InlineData(15)]
     [InlineData(30)]
     [InlineData(60)]
     [InlineData(144)]
@@ -197,7 +198,8 @@ public sealed class ExternalMoveTests
             rig.World.Update(FrameTime.FromElapsedTime(1f / updatesPerSecond, updates));
         }
 
-        Assert.Equal(updatesPerSecond / 2, updates);
+        // The first update that reaches the duration: at 15 per second, half a second falls between the seventh and the eighth.
+        Assert.Equal((updatesPerSecond + 1) / 2, updates);
         Assert.Equal(target, rig.Root);
     }
 

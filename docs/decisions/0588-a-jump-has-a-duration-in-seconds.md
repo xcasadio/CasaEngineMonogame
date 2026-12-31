@@ -16,4 +16,4 @@
 
 ## Consequences
 
-Code that builds a jump no longer compiles and must be adapted: `duration = steps x duration of a step`. With a fixed step the positions are then the ones it had; with a variable step the duration is constant at every frame rate. This amends ADR-0271 on how the length of a jump is given.
+Code that builds a jump no longer compiles and must be adapted: `duration = steps x duration of a step`. With a fixed step the positions are then the ones it had; with a variable step the duration is constant at every frame rate. This amends [ADR-0271](0271-a-character-hands-its-position-to-a-jump-or-a-ladder-move.md) on how the length of a jump is given.

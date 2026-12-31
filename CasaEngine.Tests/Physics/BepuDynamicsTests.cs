@@ -507,6 +507,7 @@ public class BepuDynamicsTests
     }
 
     [Theory]
+    [InlineData(15)]
     [InlineData(30)]
     [InlineData(60)]
     [InlineData(144)]

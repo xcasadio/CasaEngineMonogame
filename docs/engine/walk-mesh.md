@@ -147,7 +147,9 @@ controller.BeginExternalMove(new LadderMove(bottom, 0, top, 1, LadderIntentAxis.
 
 A jump lasts its `duration` in seconds at every update rate ([ADR-0588](../decisions/0588-a-jump-has-a-duration-in-seconds.md)); `Duration` and `ElapsedTime` say where it is. At the end the position is exactly the target and the triangle the one given.
 
-**Moving from a number of steps.** The constructor `new JumpMove(start, target, triangle, stepCount, height)` and `StepCount`/`StepsDone` no longer exist. Replace it with `JumpMove.WithDuration(start, target, triangle, stepCount * stepSeconds, height)`, where `stepSeconds` is the fixed step of the world (`character_motion_fixed_step`); without a fixed step use `1f / 60f`, the duration the steps had at 60 updates per second. Code that read `StepsDone` reads `ElapsedTime`, and progress is `ElapsedTime / Duration`. A ladder starts from the projection of the character on the segment, advances by `intent * speed * dt`, stands still without intent and, when the intent takes it to an end, puts the character exactly on that end and on its triangle (`ReachedEnd`). `Teleport` and `RestoreStateSnapshot` cancel a move.
+**Moving from a number of steps.** The constructor `new JumpMove(start, target, triangle, stepCount, height)` and `StepCount`/`StepsDone` no longer exist. Replace it with `JumpMove.WithDuration(start, target, triangle, stepCount * stepSeconds, height)`, where `stepSeconds` is the fixed step of the world (`character_motion_fixed_step`); without a fixed step use `1f / 60f`, the duration the steps had at 60 updates per second. Code that read `StepsDone` reads `ElapsedTime`, and progress is `ElapsedTime / Duration`.
+
+A ladder starts from the projection of the character on the segment, advances by `intent * speed * dt`, stands still without intent and, when the intent takes it to an end, puts the character exactly on that end and on its triangle (`ReachedEnd`). `Teleport` and `RestoreStateSnapshot` cancel a move.
 
 ## Debug draw
 
