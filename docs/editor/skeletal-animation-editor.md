@@ -191,10 +191,10 @@ An edit of the events is one entry of the editor history, in the context of the 
 
 Both captures were taken on a copy of `Projects/SkinnedAnimationSample`, with `--screenshot-out` (see [../images/README.md](../images/README.md)).
 
-- `skeletal-animation-clip-preview.png` (shown above): the `Soldier_Walk` tab opened by `--open-asset`, 1600x900. The soldier is in the viewport under the **Mode: Clip** button, the Inspector shows the title, `Models\Soldier_Walk.skeletonAnim`, `Preview mesh: Soldier`, the blend partner, and the metrics line, and the Clip Timeline shows its playback bar and the `Duration` row.
+- `skeletal-animation-clip-preview.png` (shown above): the `Soldier_Walk` tab opened by `--open-asset`, 1600x900. The soldier is in the viewport under the toolbar, the Inspector shows the **Clip** rows, and the Clip Timeline shows its playback bar (with the speaker button and **+ Event**), the `Duration` row and the two events.
 - `skeletal-animation-blend-mode.png`: the same tab with `--animation-clip-blend`: the button reads **Mode: Blend** and **Blend Weight** is shown in the toolbar.
 
-Not taken: a capture after a click on the bar or in the toolbar. It is manual captures to take.
+Not taken: a capture with an event selected, or after a click on the bar or in the toolbar (no start-up option or remote command selects an event). They are manual captures to take.
 
 ## Links
 
