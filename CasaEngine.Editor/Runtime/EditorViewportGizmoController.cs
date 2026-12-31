@@ -101,44 +101,14 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
     public bool AllowSelectionPicking { get; set; } = true;
 
-    private bool _picksHiddenEntities = true;
+    // The candidate lists read in the world, one per click: the tests count the walks.
+    private int _candidateListsBuilt;
 
     /// <summary>
     /// True (the default) when a click can pick an entity whose <c>IsVisible</c> is false, or one under such an entity.
-    /// False leaves them out of the picking pool; the hierarchy still selects them. Changing it rebuilds the pool.
+    /// False leaves them out of what a click can take; the hierarchy still selects them.
     /// </summary>
-    public bool PicksHiddenEntities
-    {
-        get => _picksHiddenEntities;
-        set
-        {
-            if (_picksHiddenEntities == value)
-            {
-                return;
-            }
-
-            _picksHiddenEntities = value;
-            RefreshSelectionPool();
-        }
-    }
-
-    /// <summary>Rebuilds the picking pool, for when an entity was hidden or shown outside this controller.</summary>
-    public void RefreshPickingPool() => RefreshSelectionPool();
-
-    private void RefreshSelectionPool()
-    {
-        if (_gizmo?.SelectionWorld == null)
-        {
-            return;
-        }
-
-        // The pool is the only thing that changes: the selection stays as it is (an explicit selection joins the pool).
-        var selection = _gizmo.CurrentSelection;
-        ITransformableObject explicitSelection = _isHandleInGizmo
-            ? _selectedTransformable
-            : selection.Count > 0 ? selection[0] : null;
-        _gizmo.SetSelectionPool(GetViewportSelectableObjects(_gizmo.SelectionWorld, _picksHiddenEntities, explicitSelection));
-    }
+    public bool PicksHiddenEntities { get; set; } = true;
 
     /// <summary>
     /// The pointer hovers a handle of the visible gizmo, as of the last <see cref="Update"/> (the gizmo refreshes its
@@ -281,7 +251,6 @@ internal sealed class EditorViewportGizmoController : IDisposable
         _gizmo.Gizmo.ActiveMode = EffectiveMode;
         _gizmo.Gizmo.ActiveSpace = _activeSpace;
         _gizmo.Gizmo.ConstrainToXYPlane = _constrainToXYPlane;
-        _gizmo.SetSelectionPool(GetViewportSelectableObjects(world, _picksHiddenEntities));
 
         var overlayPipeline = renderView.Pipeline as OverlayViewPipeline ?? new OverlayViewPipeline();
         overlayPipeline.RenderGizmosAction = (_, _, frame) =>
@@ -319,32 +288,13 @@ internal sealed class EditorViewportGizmoController : IDisposable
         _handles?.Selection.Clear();
         _selectedTransformable = null;
         _gizmo.SelectionWorld = world;
-        ApplySelectionUpdate(() =>
-        {
-            _gizmo.ClearSelection();
-            _gizmo.SetSelectionPool(GetViewportSelectableObjects(world, _picksHiddenEntities));
-        });
+        ApplySelectionUpdate(() => _gizmo.ClearSelection());
         RefreshPresentation();
     }
 
     public void RefreshWorldSelection(World world, Entity selectedEntity)
     {
         SetSelectedTransformable(selectedEntity?.RootComponent, world);
-    }
-
-    /// <summary>
-    /// An entity entered the world. The selection, a selected handle and a move in progress stay as they are (docs/architecture/world-editing.md);
-    /// only the picking pool follows.
-    /// </summary>
-    public void OnEntityEnteredWorld(World world)
-    {
-        if (_gizmo == null)
-        {
-            return;
-        }
-
-        _gizmo.SelectionWorld = world;
-        RefreshSelectionPool();
     }
 
     /// <summary>
@@ -379,7 +329,6 @@ internal sealed class EditorViewportGizmoController : IDisposable
             ApplySelectionUpdate(() => _gizmo.RemoveFromSelection(component));
         }
 
-        RefreshSelectionPool();
         if (deselected)
         {
             RefreshPresentation();
@@ -428,20 +377,18 @@ internal sealed class EditorViewportGizmoController : IDisposable
         if (_isHandleInGizmo && IsOwnerOfSelectedHandle(transformable))
         {
             // A refresh of the same entity, as after an undo or when an entity joins the world: the handle stays in the gizmo and
-            // its drag goes on. Only the pool follows.
+            // its drag goes on.
             if (world != null)
             {
                 _gizmo.SelectionWorld = world;
             }
 
-            RefreshSelectionPool();
             RefreshPresentation();
             return;
         }
 
         if (IsAlreadyPrimary(transformable, world))
         {
-            RefreshSelectionPool();
             SynchronizeHandle();
             RefreshPresentation();
             return;
@@ -456,11 +403,6 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
         ApplySelectionUpdate(() =>
         {
-            if (_gizmo.SelectionWorld != null)
-            {
-                _gizmo.SetSelectionPool(GetViewportSelectableObjects(_gizmo.SelectionWorld, _picksHiddenEntities, transformable));
-            }
-
             _gizmo.ClearSelection();
 
             if (transformable != null)
@@ -712,7 +654,10 @@ internal sealed class EditorViewportGizmoController : IDisposable
             }
         }
 
-        _gizmo.Gizmo.SelectEntities(pointer, selection.AddToSelection, selection.RemoveFromSelection);
+        if (_gizmo.Gizmo.ActiveAxis == GizmoAxis.None)
+        {
+            _gizmo.SelectEntities(pointer, ReadSelectableObjects(), selection.AddToSelection, selection.RemoveFromSelection);
+        }
     }
 
     private bool TrySelectHandle(in KeyboardState keyboardState, Vector2 pointer, CameraComponent camera, RenderTargetSurface surface)
@@ -1287,18 +1232,34 @@ internal sealed class EditorViewportGizmoController : IDisposable
         return false;
     }
 
-    private static IEnumerable<ITransformableObject> GetViewportSelectableObjects(World world, bool includeHiddenEntities, ITransformableObject explicitSelection = null)
+    // What a click can take, read in the world at the click and kept no longer (ADR-0591): the root of each entity and of
+    // its descendants, then what is already selected.
+    private List<ITransformableObject> ReadSelectableObjects()
     {
+        _candidateListsBuilt++;
         var selectables = new List<ITransformableObject>();
+        if (_gizmo.SelectionWorld is not { } world)
+        {
+            return selectables;
+        }
 
         foreach (var entity in world.Entities)
         {
-            AddSelectableRoots(entity, selectables, includeHiddenEntities);
+            AddSelectableRoots(entity, selectables, PicksHiddenEntities);
         }
 
-        if (explicitSelection != null && !selectables.Contains(explicitSelection))
+        if (_selectedTransformable != null && !selectables.Contains(_selectedTransformable))
         {
-            selectables.Add(explicitSelection);
+            selectables.Add(_selectedTransformable);
+        }
+
+        var selection = _gizmo.CurrentSelection;
+        for (int index = 0; index < selection.Count; index++)
+        {
+            if (!selectables.Contains(selection[index]))
+            {
+                selectables.Add(selection[index]);
+            }
         }
 
         return selectables;

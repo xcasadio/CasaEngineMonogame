@@ -444,9 +444,6 @@ public class WorldViewportPanel : IDisposable
         _gizmoController.PicksHiddenEntities = !AllowsHiddenEntities || drawsHiddenEntities;
     }
 
-    /// <summary>An entity was hidden or shown in game outside the viewport: a click must follow the new state.</summary>
-    public void OnEntityVisibilityChanged() => _gizmoController.RefreshPickingPool();
-
     private void SetShowHiddenEntities(bool value)
     {
         if (_preferences == null)
@@ -3118,7 +3115,6 @@ public class WorldViewportPanel : IDisposable
 
         DetachWorld();
         _observedWorld = world;
-        _observedWorld.EntityAdded += OnWorldEntityAdded;
         _observedWorld.EntityRemoved += OnWorldEntityRemoved;
         _observedWorld.EntitiesCleared += OnWorldEntitiesCleared;
     }
@@ -3130,18 +3126,9 @@ public class WorldViewportPanel : IDisposable
             return;
         }
 
-        _observedWorld.EntityAdded -= OnWorldEntityAdded;
         _observedWorld.EntityRemoved -= OnWorldEntityRemoved;
         _observedWorld.EntitiesCleared -= OnWorldEntitiesCleared;
         _observedWorld = null;
-    }
-
-    private void OnWorldEntityAdded(object sender, Entity entity)
-    {
-        if (sender is World world)
-        {
-            _gizmoController.OnEntityEnteredWorld(world);
-        }
     }
 
     // The world raises this for each entity of a removed tree, parent first.

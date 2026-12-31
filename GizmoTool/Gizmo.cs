@@ -165,7 +165,6 @@ public class Gizmo : IDisposable
     // -- Selection -- //
     private readonly List<ITransformable> _selection = new();
     public IReadOnlyList<ITransformable> Selection => _selection;
-    private IEnumerable<ITransformable> _selectionPool = null;
 
     private Vector3 _translationDelta = Vector3.Zero;
     private Matrix _rotationDelta = Matrix.Identity;
@@ -318,27 +317,19 @@ public class Gizmo : IDisposable
         #endregion
     }
 
-    /// <summary>
-    /// Sets a pool of ITransformable-objects for the gizmo.
-    /// </summary>
-    /// <param name="selectables"></param>
-    public void SetSelectionPool(IEnumerable<ITransformable> selectables)
-    {
-        _selectionPool = selectables;
-    }
-
-    public IEnumerable<ITransformable> GetSelectionPool()
-    {
-        return _selectionPool;
-    }
-
     public void NextPivotType()
     {
         ActivePivot = (PivotType)(((int)ActivePivot + 1) % Enum.GetValues<PivotType>().Length);
     }
 
-    public void SelectEntities(Vector2 mouseloc, bool addToSelection, bool removeFromSelection)
+    /// <summary>
+    /// Selects with the pointer among <paramref name="candidates"/>, the objects that can be taken at this moment. The gizmo
+    /// does not keep them.
+    /// </summary>
+    public void SelectEntities(Vector2 mouseloc, IEnumerable<ITransformable> candidates, bool addToSelection, bool removeFromSelection)
     {
+        ArgumentNullException.ThrowIfNull(candidates);
+
         bool selectionChanged = false;
 
         if (ActiveAxis == GizmoAxis.None)
@@ -349,7 +340,7 @@ public class Gizmo : IDisposable
                 selectionChanged = true;
             }
 
-            selectionChanged |= PickObject(mouseloc, removeFromSelection);
+            selectionChanged |= PickObject(mouseloc, candidates, removeFromSelection);
 
             // Only without an axis: the 2D views pick on the press, right after the start of a drag.
             ResetDeltas();
@@ -1004,18 +995,13 @@ public class Gizmo : IDisposable
     /// <summary>
     /// Select objects inside the scene.
     /// </summary>
-    protected bool PickObject(Vector2 mousePosition, bool removeFromSelection)
+    protected bool PickObject(Vector2 mousePosition, IEnumerable<ITransformable> candidates, bool removeFromSelection)
     {
-        if (_selectionPool == null)
-        {
-            throw new InvalidOperationException("SelectionPool is null, please set the pool by calling .SetSelectionPool()");
-        }
-
         var selectionChanged = false;
         var ray = ConvertMouseToRay(mousePosition);
         var closest = float.MaxValue;
         ITransformable obj = null;
-        foreach (var entity in _selectionPool)
+        foreach (var entity in candidates)
         {
             var intersection = ray.Intersects(entity.BoundingBox);
 

@@ -559,6 +559,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0588](0588-a-jump-has-a-duration-in-seconds.md) | A jump has a duration in seconds | Accepted | 2026-12-31 |
 | [ADR-0589](0589-sixty-updates-per-second-is-the-reference-of-per-update-settings.md) | Sixty updates per second is the reference of the settings that were per update | Accepted | 2026-12-31 |
 | [ADR-0590](0590-a-particle-effect-is-sorted-as-one-object-among-translucent-ones.md) | A particle effect is sorted as one object among the translucent ones | Proposed | 2026-12-31 |
+| [ADR-0591](0591-the-viewport-reads-the-world-at-the-click.md) | The viewport reads the objects a click can take in the world, at the click | Accepted | 2026-12-31 |
 | [ADR-0593](0593-a-disabled-character-pauses-its-orders-and-the-last-order-gives-the-mode-back.md) | A disabled character pauses its orders, and the last order gives the mode back | Accepted | 2026-12-31 |
 | [ADR-0594](0594-the-locomotion-animation-data-is-built-from-the-controller-only.md) | The locomotion animation data is built from the controller only | Accepted | 2026-12-31 |
 | [ADR-0595](0595-the-world-hierarchy-compares-state-and-changes-only-the-rows-of-entered-and-left-entities.md) | The world hierarchy changes only the rows of the entities that entered or left | Accepted | 2026-12-31 |

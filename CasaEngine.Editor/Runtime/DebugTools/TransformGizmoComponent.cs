@@ -74,18 +74,6 @@ public class TransformGizmoComponent : DrawableGameComponent
 
     public override void Update(GameTime gameTime)
     {
-        var selectionWorld = SelectionWorld ?? _game?.GameManager.CurrentWorld;
-
-        if (Gizmo.GetSelectionPool() == null && selectionWorld != null)
-        {
-            SetSelectionPool(EditorWorldEditingService.GetSelectableComponents(selectionWorld));
-        }
-
-        if (Gizmo.GetSelectionPool() == null)
-        {
-            return;
-        }
-
         var camera = ActiveCamera ?? _game?.GameManager.ViewManager.ActiveView?.Camera;
         if (camera != null)
         {
@@ -122,19 +110,20 @@ public class TransformGizmoComponent : DrawableGameComponent
 
     public IReadOnlyList<ITransformableObject> CurrentSelection => UnwrapSelection(Gizmo.Selection);
 
-    public void SetSelectionPool(IEnumerable<ITransformableObject> selectables)
+    /// <summary>
+    /// Selects with the pointer among <paramref name="candidates"/>. An adapter is kept for the selected objects only: those
+    /// of the other candidates live for the time of the call.
+    /// </summary>
+    public void SelectEntities(Vector2 pointer, IReadOnlyList<ITransformableObject> candidates, bool addToSelection, bool removeFromSelection)
     {
-        var runtimeSelection = selectables.ToList();
-        var adapterSelection = runtimeSelection.Select(GetOrCreateAdapter).Cast<ITransformable>().ToList();
-        var liveKeys = runtimeSelection.ToHashSet();
-        liveKeys.UnionWith(CurrentSelection);
-
-        foreach (var staleKey in _selectionAdapters.Keys.Where(key => !liveKeys.Contains(key)).ToList())
+        var adapters = new List<ITransformable>(candidates.Count);
+        for (int index = 0; index < candidates.Count; index++)
         {
-            _selectionAdapters.Remove(staleKey);
+            var candidate = candidates[index];
+            adapters.Add(_selectionAdapters.TryGetValue(candidate, out var adapter) ? adapter : new GizmoTransformableAdapter(candidate));
         }
 
-        Gizmo.SetSelectionPool(adapterSelection);
+        Gizmo.SelectEntities(pointer, adapters, addToSelection, removeFromSelection);
     }
 
     public void ClearSelection()
@@ -177,6 +166,16 @@ public class TransformGizmoComponent : DrawableGameComponent
 
     private void OnGizmoSelectionChanged(object sender, List<ITransformable> selection)
     {
+        // Every change of the selection passes here.
+        _selectionAdapters.Clear();
+        for (int index = 0; index < selection.Count; index++)
+        {
+            if (selection[index] is GizmoTransformableAdapter adapter)
+            {
+                _selectionAdapters[adapter.Transformable] = adapter;
+            }
+        }
+
         SelectionChanged?.Invoke(this, UnwrapSelection(selection));
     }
 

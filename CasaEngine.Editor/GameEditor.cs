@@ -2942,11 +2942,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 MessageBoxes = _messageBoxes,
             };
             _entityDetailsPanel.SelectedComponentChanged += OnEntityDetailsSelectedComponentChanged;
-            _entityDetailsPanel.EntityVisibilityChanged += _ =>
-            {
-                _entitiesPanel?.RefreshRowOpacities();
-                _worldViewportPanel?.OnEntityVisibilityChanged();
-            };
+            _entityDetailsPanel.EntityVisibilityChanged += _ => _entitiesPanel?.RefreshRowOpacities();
         }
 
         _entityDetailsContent ??= _entityDetailsPanel.CreateContent();
