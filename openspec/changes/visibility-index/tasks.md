@@ -66,10 +66,11 @@ Validation commune, non répétée :
   - **Résultat** : avant le branchement, la chute lointaine cachait les 200 objets fixes et les 65 boîtes nulles faisaient un `Stack overflow` (chacun lancé seul) ; après, verts. Groupes Scene, Effects, DebugTools, AI, Rendering (tests graphiques compris) et Editor verts. Une boîte « vide » (inversée) est rangée comme un point, puisque l'index ne prend que des boîtes finies. L'octree reçoit `Count` jusqu'à sa suppression.
   - **Démos** : `SceneManagementDemo` dessine une boîte par objet au lieu des cellules de l'octree (dont une boîte au centre, autour d'une entité qui ne dessine rien) ; les cubes sont les mêmes. Démo des couches 2D : même image au décalage du défilement près (capture prise à un instant un peu différent). Démo des occulteurs de caméra, avec ombres : même image.
   - Docs : aussi `docs/engine/static-sprite-component.md` (ordre à profondeur égale) et `docs/architecture/render-pipeline.md`. Suivi de couverture inchangé : même système, mêmes vérifications.
-- [ ] ⏳ 2.3 Supprimer l'octree. Commit : `refactor(world)!: remove the octree`.
+- [x] ✅ 2.3 Supprimer l'octree. Commit : `refactor(world)!: remove the octree`.
   - Dossier `Scene/Spatial/Octree`, `OctreeWorldSpatialIndex.cs`, `OctreeVisualizer.cs`, `OctreeSplitPlaneTests.cs`, `ApplyPendingMoves` et ses appels, y compris dans `VisualEffectCullingTests`.
   - Refaire avant la recherche dans les dépôts de jeux, en lecture seule. Un usage trouvé : ⚠️ et arrêt.
   - Docs : `docs/architecture/world-and-entities.md`. Les audits et les plans terminés ne changent pas ; le plan `octree-split-plane-boxes-tasks.md`, encore « actif », est résumé et archivé s'il ne lui reste aucun travail.
+  - **Résultat** : recherche en lecture seule du 2026-12-31 dans quinze dépôts de jeux et d'outils voisins (hors leurs copies du moteur) : aucun usage des types supprimés. `ApplyPendingMoves` retiré de l'interface ; le dossier `Scene/Spatial/Octree` (avec `RayCastHit` et `RayCastFilter`, sans autre usage) supprimé. Le plan `octree-split-plane-boxes-tasks.md`, terminé, est résumé et archivé. Solutions compilées, groupes Scene, Effects, DebugTools, AI, Rendering et Editor verts.
 
 ## 3. Outils de mesure
 

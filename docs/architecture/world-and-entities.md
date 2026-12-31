@@ -1,7 +1,7 @@
 # World, entities and components architecture
 
 > **Status:** Implemented
-> **Verified against:** `81ab6c5be`; the shadow caster query of the draw against `6f76fd28f`; the named reads of world files against `19c4742bc` + this change; the view frustum against `ace2470cd` + this change; the writers reading private state through `internal` members against `161dcbefc` + this change (tests); the warning of the old `updates_enabled` key against `e0e2d1ec8` + this change (tests); the text of the `updates_enabled` warning against `5d37d7f79` + this change (tests); position and scale under a bone attachment against `551a0447a` + this change (tests); the re-indexing of moved entities against `05d9ed2a9` + this change (tests, editor); the entities without finite bounds against `d66ecb7d7` + this change (tests); the flat spatial index against `911b1e7cf` + this change (tests)
+> **Verified against:** `81ab6c5be`; the shadow caster query of the draw against `6f76fd28f`; the named reads of world files against `19c4742bc` + this change; the view frustum against `ace2470cd` + this change; the writers reading private state through `internal` members against `161dcbefc` + this change (tests); the warning of the old `updates_enabled` key against `e0e2d1ec8` + this change (tests); the text of the `updates_enabled` warning against `5d37d7f79` + this change (tests); position and scale under a bone attachment against `551a0447a` + this change (tests); the re-indexing of moved entities against `05d9ed2a9` + this change (tests, editor); the entities without finite bounds against `d66ecb7d7` + this change (tests); the flat spatial index against `911b1e7cf` + this change (tests); the removal of the octree against `b37ef66b1` + this change (build, tests)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a `World` holds, enters, updates, draws and releases its entities: the types and their duties, the entry and exit paths, the update and draw order, the spatial index, the transform computation, the state machine of an entity and its components, ownership, the serialization of `.world` and `.entity`, and the defects and duplicates the review found.
 > **Code:** `CasaEngine/Framework/Scene/World/` (`World.cs`, `WorldSpatialServices.cs`, `IWorldSpatialIndex3D.cs`, `FlatWorldSpatialIndex.cs`, `WorldRuntimeSystems.cs`, `IWorldSystem.cs`, `DemoWorldFlag.cs`, `WorldVirtualResolutionReader.cs`), `CasaEngine/Framework/Scene/Entities/` (`Entity.cs`, `EntityPolicies.cs`, `EntityPolicyResolver.cs`, `EntityPolicyState.cs`, `EntityReference.cs`), `CasaEngine/Framework/Scene/Entities/Components/` (`EntityComponent.cs`, `SceneComponent.cs`, `TransformComponent.cs`, `UnresolvedComponent.cs`, `PlayerStartComponent.cs`, `ChildActorComponent.cs`, `IComponentDrawable.cs`, `IEntityExtentSource.cs`), `CasaEngine/Framework/Scene/Transform/ITransformableObject.cs`, `CasaEngine/Core/Math/LocalTransform.cs`, `CasaEngine/Framework/Gameplay/`, `CasaEngine/Framework/Assets/ElementFactory.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
@@ -61,7 +61,6 @@ What uses the system, found with `rg`; the absence of a caller in a search is no
 | `World` | `CasaEngine/Framework/Scene/World/World.cs` | Entity list and queue, entry and exit paths, update and draw, load and clear, begin play, sleep, player controllers, execution policy, gameplay mode and world script. |
 | `WorldSpatialServices` | `Scene/World/WorldSpatialServices.cs` | Holds `WorldIndex` (`IWorldSpatialIndex3D`), `SteeringIndex`, `NeighborhoodService`; `CreateDefault` builds a `FlatWorldSpatialIndex`. |
 | `FlatWorldSpatialIndex` | `Scene/World/FlatWorldSpatialIndex.cs` | Flat arrays of box centres and half sizes, tested eight at a time; each entity keeps its place, so nothing is searched and entities that stay never change order. Takes finite boxes only ([ADR-0574](../decisions/0574-the-world-sorts-its-entities-in-a-flat-array-tested-with-simd.md)). |
-| `OctreeWorldSpatialIndex`, `Octree<T>` | `Scene/World/OctreeWorldSpatialIndex.cs`, `Scene/Spatial/Octree/` | The former index. No world builds it any more. |
 | `WorldRuntimeSystems` | `Scene/World/WorldRuntimeSystems.cs` | Owns `CoroutineManager`, `CharacterMotionSystem`, the world `CutsceneDirector` and the extra directors; `Update` and `Clear` them in a fixed order. |
 | `Entity` | `Scene/Entities/Entity.cs` | Component and child lists, the state machine (phase, inherited flags, active, begun play), update and draw of its tree, bounds, clone, load. |
 | `EntityPolicyState`, `EntityPolicyResolver`, `EntityPolicySet` | `Scene/Entities/EntityPolicy*.cs`, `EntityPolicies.cs` | The four policies of an entity, their defaults per component, the per-frame resolution. |
@@ -260,7 +259,7 @@ See [the review](../audits/retrodoc-review-world-and-entities.md), D5, D7, D8, D
 
 ## Extension points
 
-- Spatial index: `new World(Func<World, WorldSpatialServices>)` accepts another `WorldSpatialServices`, built on any `IWorldSpatialIndex3D`; the repository has `FlatWorldSpatialIndex`, which the default services build, and the former `OctreeWorldSpatialIndex`.
+- Spatial index: `new World(Func<World, WorldSpatialServices>)` accepts another `WorldSpatialServices`, built on any `IWorldSpatialIndex3D`; the repository has `FlatWorldSpatialIndex`, which the default services build.
 - Runtime systems: `IWorldSystem` (`Update(FrameTime)`, `Clear()`); `CharacterMotionSystem` is the only implementation found. `WorldRuntimeSystems` creates its systems in its constructor; there is no registration call.
 - A new component: derive from `EntityComponent` or `SceneComponent`, give it a public parameterless constructor, a `Clone`, and `[SerializedProperty]` properties ([component-persistence.md](../engine/component-persistence.md)); register with a system in `OnEnable`. Override `Draw` and `Update` and call `base` to keep children working.
 - Entity policy: implement `IEntityPolicyDefaultsProvider` on a component to set the defaults of its entity, `IConditionalEntityUpdateSource` on a component or the script to request conditional updates, `IEntityExtentSource` to add an extent to the bounds, `IWorldSystemDrivenComponent` to have a system drive the update instead of `Entity.Update`.
@@ -280,7 +279,7 @@ Rules of `AGENTS.md` section 9.3 and where this system follows or breaks them:
 - The spatial index allocates only when its arrays grow.
 - `ResolveRuntimePolicies` is called for every entity and every active child each frame; it allocates nothing.
 
-See [the review](../audits/retrodoc-review-world-and-entities.md), D4 and D9.
+See [the review](../audits/retrodoc-review-world-and-entities.md), D4 (D9 is gone with the octree).
 
 ## Patterns in use
 

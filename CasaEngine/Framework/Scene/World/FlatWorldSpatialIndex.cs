@@ -114,11 +114,6 @@ public sealed class FlatWorldSpatialIndex : IWorldSpatialIndex3D
         return true;
     }
 
-    /// <summary>Nothing waits: every change is applied by <see cref="Move"/>.</summary>
-    public void ApplyPendingMoves()
-    {
-    }
-
     public void Query(BoundingFrustum frustum, List<Entity> results, Func<Entity, bool> filter = null)
     {
         ArgumentNullException.ThrowIfNull(frustum);

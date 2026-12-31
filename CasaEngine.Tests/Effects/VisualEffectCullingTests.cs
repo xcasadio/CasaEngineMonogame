@@ -1079,8 +1079,6 @@ public sealed class VisualEffectCullingRenderClockTests
             return index.Move(entity, newBounds);
         }
 
-        public void ApplyPendingMoves() => index.ApplyPendingMoves();
-
         public void Query(BoundingFrustum frustum, List<Entity> results, Func<Entity, bool>? filter = null) => index.Query(frustum, results, filter);
 
         public void Query(BoundingBox bounds, List<Entity> results, Func<Entity, bool>? filter = null) => index.Query(bounds, results, filter);

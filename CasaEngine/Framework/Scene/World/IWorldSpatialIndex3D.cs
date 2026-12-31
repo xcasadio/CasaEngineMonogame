@@ -17,8 +17,6 @@ public interface IWorldSpatialIndex3D
 
     bool Move(Entity entity, BoundingBox newBounds);
 
-    void ApplyPendingMoves();
-
     void Query(BoundingFrustum frustum, List<Entity> results, Func<Entity, bool> filter = null);
 
     void Query(BoundingBox bounds, List<Entity> results, Func<Entity, bool> filter = null);

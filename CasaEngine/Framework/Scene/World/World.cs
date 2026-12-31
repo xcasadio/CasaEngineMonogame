@@ -738,8 +738,6 @@ public sealed class World : ObjectBase
             return;
         }
 
-        SpatialServices.WorldIndex.ApplyPendingMoves();
-
         // Every transform is translated before any component is told: a component that looks the world up again at its new
         // place (the character controller) reads the final positions of the whole group (ADR-0323).
         foreach (var entity in translated)
@@ -1416,7 +1414,6 @@ public sealed class World : ObjectBase
 
         if (moved)
         {
-            SpatialServices.WorldIndex.ApplyPendingMoves();
             for (int i = 0; i < _poseFollowers.Count; i++)
             {
                 _poseFollowers[i].FollowPhysicsPose();
@@ -1600,7 +1597,6 @@ public sealed class World : ObjectBase
         RemoveDestroyedChildEntities();
 
         RefreshQueuedSpatialBounds();
-        SpatialServices.WorldIndex.ApplyPendingMoves();
         PolicyDiagnostics = diagnosticsBuilder.Build();
         FrameProfiler.End();
 
