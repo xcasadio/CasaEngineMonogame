@@ -15,7 +15,8 @@ internal static class ViewportClickRig
         Matrix.CreatePerspectiveFieldOfView(1f, 800f / 600f, 0.1f, 10000f),
         new Vector3(0, 0, 50));
 
-    public static void Click(this ViewportSelectionRig rig, bool add = false, bool remove = false, Vector2? at = null)
+    public static void Click(this ViewportSelectionRig rig, bool add = false, bool remove = false, Vector2? at = null,
+        ViewportPickView? view = null)
     {
         var pointer = at ?? ViewportSelectionRig.Middle;
         var mouse = new MouseState(
@@ -23,7 +24,7 @@ internal static class ViewportClickRig
             ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released);
         ViewportSelectionRig.Call(
             rig.Controller, "PickSelection",
-            default(KeyboardState), mouse, new ViewportSelectionRequest(ViewportSelectionPick.OnPress, add, remove), PickView);
+            default(KeyboardState), mouse, new ViewportSelectionRequest(ViewportSelectionPick.OnPress, add, remove), view ?? PickView);
     }
 
     public static void AssertSelection(this ViewportSelectionRig rig, params Entity[] expected)

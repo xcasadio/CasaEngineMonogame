@@ -405,6 +405,7 @@ public class WorldViewportPanel : IDisposable
     private void ApplyPreferences(EditorPreferences preferences)
     {
         _cameraController.ApplyPreferences(preferences.Camera3d);
+        _gizmoController.ClickThresholdPixels = preferences.Camera3d.DragThresholdPixels;
         if (_camera != null)
         {
             EditorCameraFactory.ApplySettings(_camera, _cameraController.NearPlane);

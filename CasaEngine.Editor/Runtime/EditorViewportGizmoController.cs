@@ -103,6 +103,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
     // The lists of what is under the pointer, one per click: the tests count the walks.
     private int _candidateListsBuilt;
+    private ViewportClickCycle _clickCycle;
 
     /// <summary>
     /// True (the default) when a click can pick an entity whose <c>IsVisible</c> is false, or one under such an entity.
@@ -277,8 +278,12 @@ internal sealed class EditorViewportGizmoController : IDisposable
         RefreshPresentation();
     }
 
+    /// <summary>The pointer movement from which a click is at another place: the drag threshold of the preferences.</summary>
+    public float ClickThresholdPixels { get; set; } = new Camera3dPreferences().DragThresholdPixels;
+
     public void ResetWorld(World world)
     {
+        _clickCycle.Reset();
         if (_gizmo == null)
         {
             return;
@@ -303,6 +308,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
     /// </summary>
     public void OnEntityLeftWorld(World world, Entity entity)
     {
+        _clickCycle.Reset();
         if (_gizmo == null)
         {
             return;
@@ -346,6 +352,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
             return;
         }
 
+        _clickCycle.Reset();
         ApplySelectionUpdate(() =>
         {
             _gizmo.ClearSelection();
@@ -394,6 +401,8 @@ internal sealed class EditorViewportGizmoController : IDisposable
             return;
         }
 
+        // A choice made elsewhere, as in the hierarchy.
+        _clickCycle.Reset();
         _isHandleInGizmo = false;
         CancelManipulation();
         if (world != null)
@@ -479,6 +488,11 @@ internal sealed class EditorViewportGizmoController : IDisposable
         ViewportEscapeStep escape = EditorViewportGizmoInput.ReadEscape(
             keyboardState, _previousKeyboardState, isKeyboardFocused, _isDraggingHandle || _activeManipulation != null, isHandleSelected,
             AllowSelectionPicking);
+        if (escape != ViewportEscapeStep.None)
+        {
+            _clickCycle.Reset();
+        }
+
         if (escape == ViewportEscapeStep.CancelGesture)
         {
             CancelManipulation();
@@ -544,6 +558,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
                 CommitManipulationIfNeeded();
             }
 
+            _clickCycle.Reset();
             _gizmo.Gizmo.RequestDeleteSelection();
         }
 
@@ -645,13 +660,29 @@ internal sealed class EditorViewportGizmoController : IDisposable
             return;
         }
 
+        var under = ReadObjectsUnderPointer(pointer, in pickView, out int iconCount);
+        int clicked = 0;
+        if (selection.AddToSelection || selection.RemoveFromSelection)
+        {
+            _clickCycle.Reset();
+        }
+        else
+        {
+            clicked = _clickCycle.Next(under, pointer, in pickView, ClickThresholdPixels, SelectedAlone(), out bool again);
+            if (again)
+            {
+                // A single object under the pointer: nothing moves, and its selected handle stays.
+                _gizmo.Gizmo.ForgetDragDeltas();
+                return;
+            }
+        }
+
         // The click is for the entities: the selected object takes the place of the handle in the gizmo first, so that the
         // click changes the selection it always changed.
         _handles?.Selection.Clear();
 
-        var under = ReadObjectsUnderPointer(pointer, in pickView, out int iconCount);
         bool changed = false;
-        ApplySelectionUpdate(() => changed = ApplyClick(under, iconCount, selection));
+        ApplySelectionUpdate(() => changed = ApplyClick(under, iconCount, selection, clicked));
 
         // Only without an axis: the 2D views pick on the press, right after the start of a drag.
         _gizmo.Gizmo.ForgetDragDeltas();
@@ -664,7 +695,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
     }
 
     // What is under the pointer, the objects of the icons first. True when the selection changed, and after a plain click.
-    private bool ApplyClick(List<ITransformableObject> under, int iconCount, ViewportSelectionRequest selection)
+    private bool ApplyClick(List<ITransformableObject> under, int iconCount, ViewportSelectionRequest selection, int clicked)
     {
         // Alt wins over Ctrl: the nearest selected object leaves, and nothing enters.
         if (selection.RemoveFromSelection)
@@ -686,7 +717,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
             _gizmo.ClearSelection();
             if (under.Count > 0)
             {
-                _gizmo.AddToSelection(under[0]);
+                _gizmo.AddToSelection(under[clicked]);
             }
 
             return true;
@@ -704,6 +735,18 @@ internal sealed class EditorViewportGizmoController : IDisposable
         }
 
         return false;
+    }
+
+    // The object selected alone, or null. A selected handle stands in the gizmo for the object that owns it.
+    private ITransformableObject SelectedAlone()
+    {
+        if (_isHandleInGizmo)
+        {
+            return _selectedTransformable;
+        }
+
+        var selected = _gizmo.CurrentSelection;
+        return selected.Count == 1 ? selected[0] : null;
     }
 
     private bool IsSelected(ITransformableObject transformable)
@@ -880,6 +923,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
             return;
         }
 
+        _clickCycle.Reset();
         _gizmo.Gizmo.StartDrag(pointer);
         _activeManipulation = session;
     }
@@ -1024,6 +1068,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
             return true;
         }
 
+        _clickCycle.Reset();
         _gizmo.Gizmo.StartDrag(new Vector2(mouseState.X, mouseState.Y));
         if (_handles.TryGetSelectedHandle(out IViewportHandleTarget target, out ViewportHandle handle)
             && _handles.Session.Arm(target, handle.Id))

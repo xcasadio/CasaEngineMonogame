@@ -73,7 +73,7 @@ The 3D grid of the main view and of the previews scales and follows the camera (
 
 ## Selection in the editor's perspective view
 
-- A left click (press and release without dragging) selects the entity drawn under the cursor and replaces the selection; on nothing, it empties it. Ctrl or Shift + click adds to it, and never removes. What "drawn under the cursor" covers is in [world-editing.md](world-editing.md#selection).
+- A left click (press and release without dragging) selects the entity drawn under the cursor and replaces the selection; on nothing, it empties it. Clicking again at the same place takes the object behind. Ctrl or Shift + click adds to it, and never removes. What "drawn under the cursor" covers is in [world-editing.md](world-editing.md#selection).
 - Selection happens on release, so a left drag never changes the selection.
 - A left press on a gizmo handle manipulates the gizmo; the camera does not move.
 

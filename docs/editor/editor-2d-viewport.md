@@ -51,7 +51,7 @@ In 2D mode, `GridComponent.DrawForView2d` replaces the 3D grid (`DrawForView`, u
 In 2D mode, `Gizmo.ConstrainToXYPlane` is on. It is an opt-in property whose default is `false`, so the 3D behaviour is unchanged; `EditorViewportGizmoController.ConstrainToXYPlane` sets it, and `WorldViewportPanel` feeds it from `UsesCamera2d`. `Gizmo.SelectAxis` then skips the Z axis box, the Z sphere and the ZX and YZ planes: only the X, Y and XY handles can be selected. Translation and scale stay in the XY plane.
 
 - In rotate mode, only the X and Y handles remain (the XY plane box is used by translate and scale only), so no handle rotates around Z, and the X and Y handles rotate around the X and Y axes, which tilts the object out of the XY plane ([D21 of the review](../audits/retrodoc-review-world-editing.md)).
-- 2D views pick on the left press, not on a released click: Ctrl adds to the selection and Alt removes the nearest selected object under the pointer, without adding any (`EditorViewportGizmoInput.ReadSelection`).
+- 2D views pick on the left press, not on a released click: Ctrl adds to the selection and Alt removes the nearest selected object under the pointer, without adding any (`EditorViewportGizmoInput.ReadSelection`). Pressing again at the same place, on an already selected object and away from a gizmo handle, takes the object behind ([world-editing.md](world-editing.md#selection)).
 
 ## Persisting the view state
 
