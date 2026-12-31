@@ -162,7 +162,7 @@ public sealed class EntityDetailsPanel
         // The selected component: one inspector, kept for the panel's lifetime, with its own scrolling, search and label column.
         _componentHeaderText = new MGTextBlock(_window, string.Empty)
         {
-            WrapText = false,
+            WrapText = true,
             Margin = new Thickness(6, 6, 6, 4),
         };
         _componentInspector = new MGInspector(_window)
@@ -392,14 +392,14 @@ public sealed class EntityDetailsPanel
             ColumnSpacing = 6,
         };
         toolbar.AddRow(GridLength.Auto);
-        toolbar.AddColumn(GridLength.CreatePixelLength(44));
+        // The label takes the width of its text, so the font of the editor never cuts it.
+        toolbar.AddColumn(GridLength.Auto);
         toolbar.AddColumn(GridLength.CreateWeightedLength(1));
         toolbar.AddColumn(GridLength.CreatePixelLength(34));
 
         toolbar.TryAddChild(0, 0, new MGTextBlock(_window, "Entity")
         {
             VerticalAlignment = VerticalAlignment.Center,
-            PreferredWidth = 44,
         });
 
         _entityNameTextBox = new MGTextBox(_window)

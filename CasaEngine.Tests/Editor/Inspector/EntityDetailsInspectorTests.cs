@@ -5,6 +5,7 @@ using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.ContentBrowser;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
@@ -57,6 +58,27 @@ public sealed class EntityDetailsInspectorTests : IDisposable
         };
         panel.CreateContent();
         return panel;
+    }
+
+    // Without a selection, at the width the Inspector panel has in the default editor layout: the two texts must be whole.
+    [Fact]
+    public void Without_A_Selection_Its_Texts_Are_Not_Cut()
+    {
+        var harness = ContentBrowserViewTestHarness.Create(320, 350);
+        var panel = new EntityDetailsPanel(harness.Window, includeComponentTree: false) { HistoryContext = Context };
+        MGElement content = panel.CreateContent();
+        harness.Window.SetContent(content);
+        MGTextBlock label = content.TraverseVisualTree().OfType<MGTextBlock>().Single(text => text.Text == "Entity");
+        MGTextBlock prompt = content.TraverseVisualTree().OfType<MGTextBlock>().Single(text => text.Text?.StartsWith("Select an entity", StringComparison.Ordinal) == true);
+        // The measuring engine gives a character half the font size: this one is as wide as the editor's font draws it.
+        label.FontSize = 16;
+        prompt.FontSize = 16;
+
+        harness.AdvanceFrame(0);
+        harness.AdvanceFrame(16);
+
+        Assert.True(label.ActualLayoutBounds.Width >= "Entity".Length * 8, $"The label is {label.ActualLayoutBounds}.");
+        Assert.True(prompt.ActualLayoutBounds.Height >= 2 * 16, $"The prompt is on one cut line: {prompt.ActualLayoutBounds}.");
     }
 
     private static (Entity Entity, LightComponent Light, CameraComponent Camera) NewEntity()
