@@ -172,7 +172,7 @@ flowchart LR
 - `BepuShapeCache` shares one Bepu shape between all bodies with the same type and cooked dimensions, with a reference count; the last release removes the shape. A compound is removed with `Shapes.RemoveAndDispose` and its children are released one by one.
 - A `PhysicsQueryShape` is owned by its creator, who disposes it; the `Shape3d` overloads of `ShapeSweep` create and dispose one per call.
 - Pooling: the contact-point sets (`_contactsPool`) and the pending removal lists (`_pendingRemovalPool`) are reused; the two sweep handlers are `[ThreadStatic]` struct instances reused between calls. The creation of a body allocates arrays (tags, local transforms, compound children) and the creation of a dynamic compound allocates the mass array; these happen at load time, not per frame.
-- `AddStaticObject` writes `Mass = 0` into the `PhysicsDefinition` it receives, which is the component's own object, and `Planar2d` writes the component's factors; the editor serializer writes the same object (D4).
+- `AddStaticObject` builds the body from a massless copy of the `PhysicsDefinition` it receives, so the component keeps its authored mass; `Planar2d` writes the component's factors; the editor serializer writes the same object (D4).
 
 ## Threading
 

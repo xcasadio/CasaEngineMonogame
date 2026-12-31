@@ -1,7 +1,7 @@
 # Specification — Coroutine system for CasaEngine
 
 > **Status:** Partial
-> **Verified against:** `82f80707d`
+> **Verified against:** `82f80707d`; the stop of a coroutine and the reuse of a wait against `984095ee5` (code)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** World-scoped coroutine system (IEnumerator based, Unity-like) with wait instructions, nesting, handles, ownership, debug API and per-coroutine exception isolation. Planned extensions are in the design notes.
 > **Code:** `CasaEngine/Framework/Scripting/Coroutines/` (`CoroutineManager`, `CoroutineHandle`, `ICoroutineInstruction`), `WorldRuntimeSystems`, `Entity`, `EntityComponent`
@@ -90,11 +90,11 @@ Instructions provided, all `sealed` in `CasaEngine.Framework.Scripting.Coroutine
 
 `WaitForFrames` counts world updates, not elapsed time: it decrements once per call to `IsCompleted`, which the manager makes once per `Update`, whatever the frame duration or the time scale.
 
-The instructions hold their own state (the remaining time or count), and nothing resets it: an instance cannot be used for a second wait, not even one after the other. A kept instance, yielded again after its first wait ended, completes at its first check (D5). Create a new instruction for each wait. See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
+The instructions hold their own state (the remaining time or count). A `WaitForSeconds` that has ended and is yielded again waits its whole duration again ([ADR-0586](../decisions/0586-a-stopped-coroutine-releases-at-once.md)); two coroutines that wait on one instance at the same time count it down together, and a wait left before its end keeps what was left. `WaitForSecondsRealtime` and `WaitForFrames` cannot be used twice: a kept instance, yielded again after its first wait ended, completes at its first check (D5). See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
 
 `yield return CoroutineHandle`: a finished or stopped handle resumes immediately; an invalid handle, or one of another `CoroutineManager`, produces a warning (`Logs.WriteWarning`) and the coroutine resumes, or an `InvalidOperationException` if `ThrowCoroutineExceptionsInDebug` is true; a handle that names the current coroutine always throws `InvalidOperationException`.
 
-A coroutine ends when its enumerator stack is empty. Each finished enumerator is disposed when it ends; the enumerators that remain (those of a stopped coroutine) are disposed when its slot is released: that happens during an `Update` of the manager (the one that sees the coroutine completed or stopped, or the one that takes a queued coroutine that was stopped before it started), not at the moment of `StopCoroutine` or `StopAllCoroutines`. A coroutine stopped when no `Update` of that manager follows is never disposed, so the `finally` blocks of its iterators do not run (D1). This is the case of the coroutines of a world that the editor clears to reload the scripts. The previous text of this page said the enumerators were disposed "at the stop"; the code does not do that. See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
+A coroutine ends when its enumerator stack is empty. Each finished enumerator is disposed when it ends. `StopCoroutine` and `StopAllCoroutines` dispose the enumerators that remain during the call, the nested one first, so their `finally` blocks run even when no `Update` of the manager follows ([ADR-0586](../decisions/0586-a-stopped-coroutine-releases-at-once.md)). A coroutine that stops itself is disposed when it next gives the manager back, in the same update, and goes no further. A `finally` block that throws is logged and does not keep the others from running. The slot of a stopped coroutine is released at a later `Update`.
 
 ## Owner
 
@@ -138,8 +138,7 @@ The internal state of the coroutines is not serialized: a runtime coroutine is n
 
 ## Limitations
 
-- Disposal of the enumerators of a stopped coroutine is delayed to the next `Update` and may never happen (D1, above).
-- A wait instruction instance is single use (D5, above).
+- A `WaitForSecondsRealtime` or `WaitForFrames` instance is single use (D5, above).
 - Only the `Update` phase exists; the other phases are in the design notes.
 - Coroutines are not saved and no editor window lists them.
 - Not verified: the yellow, green and grey states of `CoroutineDemo` (only the blue, moving state was seen in a capture).
