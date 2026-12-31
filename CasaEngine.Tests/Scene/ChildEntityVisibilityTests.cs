@@ -201,22 +201,6 @@ public sealed class ChildEntityVisibilityTests : IDisposable
     }
 
     [Fact]
-    public void TheShadowOfAChildOutOfView_IsAskedFor()
-    {
-        var (parent, _) = CreateEntity(Spot + new Vector3(300f, 0f, 0f));
-        var (child, _) = CreateEntity(new Vector3(-300f, 8f, 8f));
-        parent.AddChild(child);
-        _world.AddEntity(parent);
-        _world.Update(Step);
-
-        var found = new List<Entity>();
-        var around = Spot + new Vector3(0f, 8f, 8f);
-        _world.QueryEntities(new BoundingBox(around - Vector3.One, around + Vector3.One), found);
-
-        Assert.Contains(parent, found);
-    }
-
-    [Fact]
     public void GetBoundingBox_StillLeavesTheChildEntitiesOut()
     {
         var (parent, _) = CreateEntity(Spot);

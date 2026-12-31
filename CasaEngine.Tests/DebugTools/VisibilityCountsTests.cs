@@ -99,6 +99,23 @@ public sealed class VisibilityCountsTests : IDisposable
     }
 
     [Fact]
+    public void AnEntityThatComesBackFromWithoutAPlace_IsCountedAsReindexed()
+    {
+        var moved = Add(Spot);
+        _world.Update(Step);
+        moved.RootComponent.LocalPosition = new Vector3(float.NaN, 0f, 0f);
+        _world.Update(Step);
+
+        Measure(() =>
+        {
+            moved.RootComponent.LocalPosition = Spot;
+            _world.Update(Step);
+        });
+
+        Assert.Equal(1, _recorder.GetCount(0, FrameCounter.ReindexedEntities));
+    }
+
+    [Fact]
     public void Counting_AllocatesNothing()
     {
         var moved = Add(Spot);

@@ -341,6 +341,30 @@ public sealed partial class ShadowCasterSubmissionTests
         Assert.Empty(harness.DrawnMeshes);
     }
 
+    // The parent stands far outside the volume of the light: only the box of its child makes the world ask it (ADR-0575).
+    [Fact]
+    public void AChildBehindTheCamera_OfAParentOutOfReach_IsACaster()
+    {
+        var harness = new Harness();
+        // Behind the camera too, so that the box of the two never meets the view.
+        var far = new Vector3(0f, 0f, 1000f);
+        var root = CreateSubMesh();
+        root.ModelMesh.SetData(BoxCorners(), new uint[] { 0, 1, 2 });
+        root.LocalPosition = far;
+        var childRoot = CreateSubMesh();
+        childRoot.ModelMesh.SetData(BoxCorners(), new uint[] { 0, 1, 2 });
+        childRoot.LocalPosition = Behind - far;
+        var parent = new Entity { Name = "parent", RootComponent = root };
+        parent.AddChild(new Entity { Name = "child", RootComponent = childRoot });
+        EditorWorldEditingService.AddEntity(harness.Video.World, parent);
+        var frame = CreateFrame(Shadows(), Sun());
+
+        harness.Video.World.Draw(in frame);
+
+        Assert.Equal(2, harness.Static.PendingShadowCasterCount);
+        Assert.Empty(harness.DrawnMeshes);
+    }
+
     [Fact]
     public void AVisibleMesh_IsNotAlsoACaster()
     {

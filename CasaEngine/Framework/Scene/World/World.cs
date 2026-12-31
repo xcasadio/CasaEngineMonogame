@@ -627,8 +627,10 @@ public sealed class World : ObjectBase
         {
             if (!isUnusable)
             {
-                SpatialServices.WorldIndex.Move(entity, placed);
-                FrameProfiler.Count(FrameCounter.ReindexedEntities, 1);
+                if (SpatialServices.WorldIndex.Move(entity, placed))
+                {
+                    FrameProfiler.Count(FrameCounter.ReindexedEntities, 1);
+                }
             }
             else if (SpatialServices.WorldIndex.Remove(entity))
             {
@@ -640,6 +642,7 @@ public sealed class World : ObjectBase
             entity.IsSpatiallyUnbounded = false;
             _unboundedEntities.Remove(entity);
             SpatialServices.WorldIndex.Add(entity, placed);
+            FrameProfiler.Count(FrameCounter.ReindexedEntities, 1);
         }
 
         entity.ClearBoundingBoxDirty();
