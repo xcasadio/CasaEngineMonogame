@@ -17,6 +17,8 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 ## 2. Fin
 
 - [ ] ⏳ 2.1 Refaire la mesure « cost » de l'audit et l'écrire ici ; relecture par un agent indépendant ; suite complète par groupes sous le chien de garde ; `openspec validate --all` ; `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the viewport selection`
+  - **Mesure « cost » faite (2026-12-31, à `1c0dd9d7c`)**, banc de l'audit repointé (hors dépôt, `E:\temp-ai\CasaEngineMonogame\viewport-pick-20261231\bench`, Debug, deux passes, charge processeur lue à 17 % après). Une entité qui entre : 0,001 à 0,002 ms et 0 Ko avec 0, 1 ou 3 vues, de 100 à 10 000 entités. 160 retraits puis 160 ajouts : 1 000 entités, 0,3 à 0,6 ms et 0,1 à 0,2 Mo (avant : 41 à 96 ms et 19 à 57 Mo) ; 10 000 entités, 0,3 à 1,0 ms et 0,1 à 0,2 Mo (avant : 305 à 1 171 ms et 247 à 739 Mo). Ce sont les valeurs « 0 vue » de la section 3 de l'audit.
+  - **Restent** : la relecture indépendante, la suite complète et la ligne de commit de la tâche (lancées par le coordinateur). `openspec validate --all` : 95 réussis ; `check_docs.py --strict` : 0 violation.
 - [ ] ⏳ 2.2 🧪 Essai de l'auteur (trois minutes, sur une copie de projet). Commit : `docs(openspec): record the author trial of the viewport selection`
   - **E1** Choisir deux objets avec Ctrl, les déplacer, annuler, refaire : les deux restent choisis.
   - **E2** Choisir un sous-composant dans l'Inspector, ajouter une entité par la commande distante ou en déposant un asset, revenir : pas d'objet perdu ni de gizmo au mauvais endroit.
