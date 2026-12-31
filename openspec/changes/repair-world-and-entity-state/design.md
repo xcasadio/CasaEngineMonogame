@@ -23,7 +23,7 @@ Voir `proposal.md`. Les numéros de ligne changeront avec `feat/visibility-index
 - **D11. Physique cochée en jeu (ADR-0585).** Le changement de `SimulatePhysics` crée ou retire le corps, hors du pas de physique ; pendant un pas, il est appliqué à sa fin. Un corps créé reprend la vitesse demandée.
 - **D12. Carte déplacée (ADR-0585).** Quand la position, la rotation ou l'échelle de la carte ou d'un parent change, les corps de tuiles sont replacés avant le pas de physique suivant, une fois par mise à jour. Ils restent statiques : un corps posé dessus n'est pas emporté. Un changement d'échelle refait les corps.
 - **D13. Arrêt d'une coroutine (ADR-0586).** `finally` s'exécute pendant l'appel à l'arrêt. Une coroutine qui s'arrête elle-même le fait à son prochain retour au gestionnaire, dans la même mise à jour. Une erreur dans `finally` est journalisée et n'empêche pas les autres arrêts. L'emplacement n'est rendu qu'après le parcours en cours.
-- **D14. `WaitForSeconds` (accepté par l'auteur le 2026-12-31).** Une fois finie, l'attente reprend sa durée. Partagée par deux coroutines au même moment, elle reste fausse : c'est écrit dans le guide.
+- **D14. Attentes réutilisées (acceptées par l'auteur le 2026-12-31).** Une fois finie, une `WaitForSeconds`, `WaitForSecondsRealtime` ou `WaitForFrames` reprend sa durée ou son compte ; abandonnée en route, elle garde ce qui restait. Partagée par deux coroutines au même moment, elle reste fausse : c'est écrit dans le guide. `WaitUntil` et `WaitWhile` n'ont pas d'état.
 
 ## Risks / Trade-offs
 

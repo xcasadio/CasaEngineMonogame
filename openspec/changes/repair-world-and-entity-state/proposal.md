@@ -16,7 +16,7 @@ Faits relus au `c8050e70e` :
 - **Physique cochée en jeu** : `SimulatePhysics` ne crée ni ne retire le corps ; un ragdoll préparé éteint ne tombe pas (S05-D11, `PhysicsBaseComponent.cs:64`).
 - **Carte de tuiles** : déplacée en jeu, elle laisse ses murs à l'ancienne place (S17-D9, `TileMapComponent.cs:1448`). Décision de l'auteur : elle emmène ses collisions.
 - **Coroutines** : le bloc `finally` d'une coroutine arrêtée attend la mise à jour suivante, qui peut ne jamais venir (S07-D1, `CoroutineManager.cs:81`).
-- **`WaitForSeconds` rendu deux fois** : il n'attend plus la seconde fois (S07-D5, `WaitForSeconds.cs:26`). Décision de l'auteur du 2026-12-31 : il attend de nouveau.
+- **`WaitForSeconds` rendu deux fois** : il n'attend plus la seconde fois (S07-D5, `WaitForSeconds.cs:26`). Décision de l'auteur du 2026-12-31 : il attend de nouveau ; il a étendu la règle à `WaitForSecondsRealtime` et `WaitForFrames` après la relecture.
 
 **Ce changement attend la fusion de `feat/visibility-index`**, qui modifie `World.cs`, `Entity.cs`, `SceneComponent.cs`, `EntityPolicies.cs` et `PhysicsBaseComponent.cs`. Cette branche ne corrige aucun des points ci-dessus. `xcasadio/editor-script-unload` touche aussi `World.cs`, sans les traiter.
 

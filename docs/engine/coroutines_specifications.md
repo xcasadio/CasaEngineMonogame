@@ -90,7 +90,7 @@ Instructions provided, all `sealed` in `CasaEngine.Framework.Scripting.Coroutine
 
 `WaitForFrames` counts world updates, not elapsed time: it decrements once per call to `IsCompleted`, which the manager makes once per `Update`, whatever the frame duration or the time scale.
 
-The instructions hold their own state (the remaining time or count). A `WaitForSeconds` that has ended and is yielded again waits its whole duration again ([ADR-0586](../decisions/0586-a-stopped-coroutine-releases-at-once.md)); two coroutines that wait on one instance at the same time count it down together, and a wait left before its end keeps what was left. `WaitForSecondsRealtime` and `WaitForFrames` cannot be used twice: a kept instance, yielded again after its first wait ended, completes at its first check (D5). See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
+The instructions hold their own state (the remaining time or count). A `WaitForSeconds`, `WaitForSecondsRealtime` or `WaitForFrames` that has ended and is yielded again waits its whole duration or count again ([ADR-0586](../decisions/0586-a-stopped-coroutine-releases-at-once.md)); two coroutines that wait on one instance at the same time count it down together, and a wait left before its end keeps what was left.
 
 `yield return CoroutineHandle`: a finished or stopped handle resumes immediately; an invalid handle, or one of another `CoroutineManager`, produces a warning (`Logs.WriteWarning`) and the coroutine resumes, or an `InvalidOperationException` if `ThrowCoroutineExceptionsInDebug` is true; a handle that names the current coroutine always throws `InvalidOperationException`.
 
@@ -138,7 +138,6 @@ The internal state of the coroutines is not serialized: a runtime coroutine is n
 
 ## Limitations
 
-- A `WaitForSecondsRealtime` or `WaitForFrames` instance is single use (D5, above).
 - Only the `Update` phase exists; the other phases are in the design notes.
 - Coroutines are not saved and no editor window lists them.
 - Not verified: the yellow, green and grey states of `CoroutineDemo` (only the blue, moving state was seen in a capture).

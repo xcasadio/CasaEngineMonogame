@@ -6,7 +6,7 @@
 
 ## Context
 
-`StopCoroutine` only marked a coroutine. Its `finally` blocks waited for the next update of the manager, which never comes when a cleared world is dropped, for the editor's script reload for instance. A `WaitForSeconds` kept and yielded again did not wait.
+`StopCoroutine` only marked a coroutine. Its `finally` blocks waited for the next update of the manager, which never comes when a cleared world is dropped, for the editor's script reload for instance. A `WaitForSeconds`, `WaitForSecondsRealtime` or `WaitForFrames` kept and yielded again did not wait.
 
 ## Decision
 
@@ -14,7 +14,7 @@
 - A coroutine that stops itself runs them at its next return to the manager, in the same update.
 - An error thrown by a `finally` block is logged and does not keep the other blocks or coroutines from being released.
 - The slot is released after the traversal in progress, as before.
-- A `WaitForSeconds` that has ended takes its whole duration again when it is yielded again. Shared by two coroutines at the same time, it stays wrong; `WaitForSecondsRealtime` and `WaitForFrames` are not changed.
+- A `WaitForSeconds`, `WaitForSecondsRealtime` or `WaitForFrames` that has ended takes its whole duration or count again when it is yielded again. One left before its end keeps what was left. Shared by two coroutines at the same time, it stays wrong. The first of the three was approved with the plan; the other two by the author on 2026-12-31, after the review.
 
 ## Consequences
 

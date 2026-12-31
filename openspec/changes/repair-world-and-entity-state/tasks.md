@@ -46,12 +46,28 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
 - [x] ✅ 4.4 Attendre de nouveau avec un `WaitForSeconds` réutilisé (S07-D5, D14).
   Fichiers : `WaitForSeconds.cs`. Test rouge : `CoroutineManagerInstructionTests`. Docs : même page. Commit : `fix(coroutines): wait again when a WaitForSeconds is reused`.
 
+- [x] ✅ 4.5 Attendre de nouveau avec un `WaitForSecondsRealtime` ou un `WaitForFrames` réutilisé (S07-D5, D14 ; accord de l'auteur après la relecture).
+  Fichiers : `WaitForSecondsRealtime.cs`, `WaitForFrames.cs`. Test rouge : `CoroutineManagerInstructionTests`. Docs : `docs/engine/scripting-and-coroutines.md`, `coroutines_specifications.md`, ADR-0586. Commit : `fix(coroutines): wait again when a timed or frame wait is reused`.
+
 ## 5. Fin
 
 - [ ] ⏳ 5.1 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the world and entity state`.
 - [ ] ⏳ 5.2 🧪 Essai de l'auteur, quinze minutes au plus, sur une copie d'un projet : enregistrer un monde sans rien changer et regarder le diff git ; passer un corps en statique, enregistrer, revenir en dynamique ; placer une explosion sans boucle ; désactiver un émetteur ; en Play, déplacer une carte de tuiles et marcher contre un mur.
 
+## Fichiers hors de la liste des tâches
+
+Relevés à la relecture du 2026-12-31.
+
+- 2.3 : `GameplayModeRunner.cs`, seul chemin d'une annulation vers le mode.
+- 3.1 : `BackgroundLayerDemo.cs`, `ParticleModulesDemo.cs`, `EntityShiftDemo.cs`, `ScreenEffectCoverageDemo.cs` et `EditorParticleSystemComponentService.cs` ne compilaient plus sans `ParticleSystemComponent.Looping`.
+- 3.1 : `VisualEffectRuntime.cs`, dont le contournement ne servait plus.
+- 3.1 : `LoopOverrideValueEditor.cs` et `EditorInspectorOptions.cs`, pour les libellés du réglage (D5 : From effect, Loop, Once).
+- 4.2 : `World.cs`, qui appelle `FollowMovedTileMaps` à la fin de sa mise à jour.
+- 4.3 : `CutsceneDirector.cs` termine ses fondus et annule sa navigation avant d'arrêter ses coroutines, dont les `finally` les oublient.
+
 ## Points ouverts
+
+- 4.5 (réglée le 2026-12-31) : l'auteur accepte d'aligner `WaitForSecondsRealtime` et `WaitForFrames` sur `WaitForSeconds`. Aucune autre attente publique n'est à usage unique : `WaitUntil` et `WaitWhile` n'ont pas d'état. Les attentes privées des cutscenes (fondu de bus, fondu d'écran, navigation) gardent le leur et sont créées à chaque usage.
 
 - 3.3 (réglée le 2026-12-31, choix A du coordinateur) : l'entité reste dans l'index spatial et est dessinée aussi dans chaque vue ; D7, la spec et l'ADR-0584 sont corrigés.
 
