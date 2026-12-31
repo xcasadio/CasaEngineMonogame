@@ -402,7 +402,7 @@ public sealed class BepuPhysicsEngine
         var pose = from.ToRigidPose();
         var velocity = new BodyVelocity((to.Translation - from.Translation).ToNumerics());
 
-        _allHitsSweepHandlerStatic.Reset(this, channelMask, hitTriggers, ignoredComponent, resultsOutput);
+        _allHitsSweepHandlerStatic.Reset(this, channelMask, hitTriggers, ignoredComponent, from.Translation, resultsOutput);
         RunSweep(backend, pose, velocity, ref _allHitsSweepHandlerStatic);
     }
 
@@ -527,14 +527,16 @@ public sealed class BepuPhysicsEngine
         private uint _channelMask;
         private bool _hitTriggers;
         private ICollideableComponent _ignoredComponent;
+        private Vector3 _from;
         private ICollection<HitResult> _output;
 
-        public void Reset(BepuPhysicsEngine engine, uint channelMask, bool hitTriggers, ICollideableComponent ignoredComponent, ICollection<HitResult> output)
+        public void Reset(BepuPhysicsEngine engine, uint channelMask, bool hitTriggers, ICollideableComponent ignoredComponent, Vector3 from, ICollection<HitResult> output)
         {
             _engine = engine;
             _channelMask = channelMask;
             _hitTriggers = hitTriggers;
             _ignoredComponent = ignoredComponent;
+            _from = from;
             _output = output;
         }
 
@@ -562,7 +564,7 @@ public sealed class BepuPhysicsEngine
             _output.Add(new HitResult
             {
                 Succeeded = true,
-                Point = Vector3.Zero,
+                Point = _from,
                 Normal = Vector3.Zero,
                 HitFraction = 0f,
                 Collider = backend?.UserObject as PhysicsBaseComponent,

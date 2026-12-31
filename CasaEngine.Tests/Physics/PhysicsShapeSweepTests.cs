@@ -108,6 +108,33 @@ public class PhysicsShapeSweepTests
         Assert.False(result.Succeeded);
     }
 
+    [Fact]
+    public void ASweepThatStartsInContact_ReturnsItsStartPosition()
+    {
+        using var physicsWorldContext = new PhysicsWorld(useExternalViewManagement: true);
+        Matrix wallTransform = Matrix.CreateTranslation(20f, 0f, 0f);
+        using PhysicsBody wall = physicsWorldContext.AddStaticObject(
+            new Box { Size = new Vector3(4f, 4f, 4f) },
+            Vector3.One,
+            ref wallTransform,
+            new object(),
+            CreateStaticPhysicsDefinition(),
+            CollisionProfileIds.WorldStatic);
+        using var sweepShape = physicsWorldContext.CreateQueryShape(new Sphere { Radius = 0.25f }, Vector3.One);
+        Matrix from = Matrix.CreateTranslation(20f, 1f, 0f);
+        Matrix to = Matrix.CreateTranslation(30f, 1f, 0f);
+
+        Assert.True(physicsWorldContext.ShapeSweep(sweepShape, from, to, out HitResult closest));
+        var all = new List<HitResult>();
+        physicsWorldContext.ShapeSweepPenetrating(sweepShape, from, to, all);
+
+        Assert.Equal(0f, closest.HitFraction);
+        Assert.Equal(from.Translation, closest.Point);
+        HitResult hit = Assert.Single(all);
+        Assert.Equal(0f, hit.HitFraction);
+        Assert.Equal(from.Translation, hit.Point);
+    }
+
     private static PhysicsDefinition CreateStaticPhysicsDefinition()
     {
         return new PhysicsDefinition
