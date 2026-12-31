@@ -18,7 +18,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Edi
 
 ## 2. Démo
 
-- [ ] ⏳ 2.1 (petite) Ajouter une fumée à `TranslucentDrawOrderDemo`, derrière puis devant le sprite mélangé. Validation : captures aux deux instants ; captures avant et après des contenus du § 7, les neuf effets composés compris. Reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] 🧪 2.1 (petite) Ajouter une fumée à `TranslucentDrawOrderDemo`, derrière puis devant le sprite mélangé. Validation : captures aux deux instants ; captures avant et après des contenus du § 7, les neuf effets composés compris. Reste 🧪 jusqu'à la recette de l'auteur. **Résultat :** une fumée croise un sprite mélangé et une plaque translucide. Devant, l'image est la même au pixel près qu'avec l'ancien moteur ; derrière, le sprite et la plaque la couvrent. Effets d'exemple, image par image : 31 systèmes seuls identiques ; 24 effets composés comparés, dont 18 identiques. `CameraFrame` et `MeshMotion` changent parce qu'un voile ou une carte plus proche couvre les particules (`draw_order` 1 y rend l'image d'avant, au pixel près) ; `RenderClockImpact`, `ParticleContacts`, `SkinWalkSparks` et `ParticleSpawnFrames` parce que des systèmes qui se pénètrent ne s'entrelacent plus (au plus 5 pixels et 2/255 pour les deux derniers). `AttachPointSpark` n'a pas pu être joué hors de sa démo. Attend la recette de l'auteur.
 
 ## 3. Documentation
 
