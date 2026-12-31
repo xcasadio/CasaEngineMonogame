@@ -336,7 +336,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0320](0320-tooling-reads-a-static-model-through-the-import-read.md) | Tooling reads a static model through the import read | Accepted | 2026-12-14 |
 | [ADR-0321](0321-fog-settings-are-a-world-environment-block.md) | Fog settings are a world environment block resolved per view (numbered ADR-0288 until 2026-12-21) | Accepted | 2026-12-07 |
 | [ADR-0322](0322-render-only-depth-based-height-warp.md) | The depth-based height warp is render-only, resolved per view and applied identically in every pass (numbered ADR-0289 until 2026-12-21) | Accepted | 2026-12-08 |
-| [ADR-0323](0323-shifting-a-group-of-entities-is-an-origin-change.md) | Shifting a group of entities is an origin change applied by the world (numbered ADR-0290 until 2026-12-21) | Accepted | 2026-12-08 |
+| [ADR-0323](0323-shifting-a-group-of-entities-is-an-origin-change.md) | Shifting a group of entities is an origin change applied by the world (numbered ADR-0290 until 2026-12-21) | Proposed | 2026-12-08 |
 | [ADR-0324](0324-animated-uv-transform-per-material.md) | A static model material carries one animated UV transform, driven by the time of its world | Accepted | 2026-12-21 |
 | [ADR-0325](0325-uv-scroll-wrapped-in-a-texture-sub-rectangle.md) | The UV scroll of a material can wrap inside a sub-rectangle of its textures | Accepted | 2026-12-21 |
 | [ADR-0326](0326-nearest-floor-query-of-the-triangle-field.md) | The triangle field answers the nearest floor above or below a height | Accepted | 2026-12-21 |
