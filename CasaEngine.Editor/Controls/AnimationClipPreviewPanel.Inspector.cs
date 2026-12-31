@@ -209,6 +209,7 @@ internal sealed partial class AnimationClipPreviewPanel
                 .WithDefaultValue(string.Empty)
                 .WithErrorMessage(() => ErrorOf(GroupRow)),
             "Group");
+        category.CustomRow("play", CreateButton("Play sound", PlaySelectedSound), spansRow: true);
     }
 
     private void AddSurfacesCategory(InspectorBuilder builder, int id, int count)

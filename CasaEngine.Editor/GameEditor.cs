@@ -9025,6 +9025,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         foreach (var animationClipPreviewPanel in _animationClipPreviewPanels.Values)
         {
+            animationClipPreviewPanel.IsActiveDocument = ReferenceEquals(_editorContext.ActiveDocument?.Payload, animationClipPreviewPanel);
             animationClipPreviewPanel.Update(gameTime);
         }
 

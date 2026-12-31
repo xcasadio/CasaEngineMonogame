@@ -30,6 +30,8 @@ internal sealed class AnimationClipTimelinePanel : ITimelineContextMenuProvider
     private readonly TimelineTransportBar _bar;
     private readonly MGWindow _window;
     private readonly MGButton _addButton;
+    private readonly TimelineSoundButton _soundButton;
+    private bool _shownSoundOn;
     private IReadOnlyList<AnimationEventAsset> _clipboard = Array.Empty<AnimationEventAsset>();
     private AnimationClip? _shownClip;
     private IReadOnlyList<AnimationEventAsset>? _shownEvents;
@@ -86,6 +88,15 @@ internal sealed class AnimationClipTimelinePanel : ITimelineContextMenuProvider
         _root.TryAddChild(Timeline, Dock.Left);
         _bar.Timeline = Timeline;
 
+        _soundButton = new TimelineSoundButton(window, () =>
+        {
+            Document?.SetSoundOn(!Document.IsSoundOn);
+            Timeline.Focus();
+            Update();
+        });
+        _soundButton.Element.IsEnabled = false;
+        _bar.AddExtra(_soundButton.Element);
+
         _addButton = new MGButton(window, _ => AddEvent(Timeline.CurrentTimeSeconds)) { IsEnabled = false };
         _addButton.SetContent(new MGTextBlock(window, "+ Event"));
         _bar.AddExtra(_addButton);
@@ -99,6 +110,8 @@ internal sealed class AnimationClipTimelinePanel : ITimelineContextMenuProvider
 
     internal MGButton AddButton => _addButton;
 
+    internal TimelineSoundButton SoundButton => _soundButton;
+
     internal MGElement CreateContent() => _root;
 
     internal void SetDocument(AnimationClipPreviewPanel? document)
@@ -109,6 +122,11 @@ internal sealed class AnimationClipTimelinePanel : ITimelineContextMenuProvider
         }
 
         Timeline.Ruler.CancelScrub();
+        if (Document != null)
+        {
+            Document.IsEventDragged = false;
+        }
+
         Document = document;
         Timeline.Transport = document;
         _bar.Transport = document;
@@ -133,6 +151,18 @@ internal sealed class AnimationClipTimelinePanel : ITimelineContextMenuProvider
             ShowSelection();
         }
 
+        bool soundOn = Document?.IsSoundOn ?? false;
+        if (soundOn != _shownSoundOn)
+        {
+            _shownSoundOn = soundOn;
+            _soundButton.Show(soundOn);
+        }
+
+        if (Document != null)
+        {
+            Document.IsEventDragged = Timeline.IsDraggingItem;
+        }
+
         _bar.Update();
         if (Document == null || Timeline.Model == null)
         {
@@ -154,6 +184,7 @@ internal sealed class AnimationClipTimelinePanel : ITimelineContextMenuProvider
         {
             Timeline.SetModel(null);
             _addButton.IsEnabled = false;
+            _soundButton.Element.IsEnabled = false;
             return;
         }
 
@@ -193,6 +224,7 @@ internal sealed class AnimationClipTimelinePanel : ITimelineContextMenuProvider
         // Insert and Ctrl+V act on the selected track.
         Timeline.SetSelectedTrackId(EventsTrackId, false);
         _addButton.IsEnabled = true;
+        _soundButton.Element.IsEnabled = true;
         ShowSelection();
     }
 

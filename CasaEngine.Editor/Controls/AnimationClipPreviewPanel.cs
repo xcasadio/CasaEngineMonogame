@@ -469,6 +469,7 @@ internal sealed partial class AnimationClipPreviewPanel : ITimelineTransport, ID
                 .OrderBy(item => item.TimeSeconds)
                 .Select(item => new AnimationEventKeyframe(item.TimeSeconds, item.EventName))
                 .ToArray());
+            RefreshSoundTrack();
         }
 
         RefreshInspector();
@@ -646,6 +647,8 @@ internal sealed partial class AnimationClipPreviewPanel : ITimelineTransport, ID
 
         // A value typed but not validated belongs to the clip being replaced.
         _inspector?.CommitPendingEdit();
+        ReleaseEventSounds();
+        _isSoundOn = false;
         _animationClipAsset = animationClipAsset;
         _hasUnrecordedChanges = false;
         ShowClipEvents(animationClipAsset.Events);
@@ -804,30 +807,36 @@ internal sealed partial class AnimationClipPreviewPanel : ITimelineTransport, ID
 
     internal static string FindLastCrossedEvent(AnimationEventTrack events, float previousTimeSeconds, float currentTimeSeconds)
     {
+        int index = FindLastCrossedIndex(events, previousTimeSeconds, currentTimeSeconds);
+        return index < 0 ? null : events.GetKeyframe(index).EventName;
+    }
+
+    private static int FindLastCrossedIndex(AnimationEventTrack events, float previousTimeSeconds, float currentTimeSeconds)
+    {
         if (events == null)
         {
-            return null;
+            return -1;
         }
 
         // Same interval as the controller: open at the previous time, closed at the current one. A current time lower
         // than the previous one means the loop started again. The keyframes are sorted by time.
         bool wrapped = currentTimeSeconds < previousTimeSeconds;
-        string beforeWrap = null;
-        string afterWrap = null;
+        int beforeWrap = -1;
+        int afterWrap = -1;
         for (int index = 0; index < events.Count; index++)
         {
             AnimationEventKeyframe keyframe = events.GetKeyframe(index);
             if (wrapped && keyframe.TimeSeconds > 0f && keyframe.TimeSeconds <= currentTimeSeconds)
             {
-                afterWrap = keyframe.EventName;
+                afterWrap = index;
             }
             else if (keyframe.TimeSeconds > previousTimeSeconds && (wrapped || keyframe.TimeSeconds <= currentTimeSeconds))
             {
-                beforeWrap = keyframe.EventName;
+                beforeWrap = index;
             }
         }
 
-        return afterWrap ?? beforeWrap;
+        return afterWrap >= 0 ? afterWrap : beforeWrap;
     }
 
     /// <summary>The last event the step of the clip node crossed. A graph raises no event (ADR-0444), so the preview finds it itself.</summary>
@@ -843,6 +852,8 @@ internal sealed partial class AnimationClipPreviewPanel : ITimelineTransport, ID
         {
             _lastEventName = eventName;
         }
+
+        PlayCrossedSound(previousTimeSeconds, _selectedClipNode.TimeSeconds);
     }
 
     public void Dispose()
@@ -858,6 +869,7 @@ internal sealed partial class AnimationClipPreviewPanel : ITimelineTransport, ID
         _viewportPanel?.Dispose();
         _viewportPanel = null;
 
+        ReleaseEventSounds();
         ReleaseSkinnedMeshHandle();
         ReleaseClipHandles();
         _previewWorldDriver.Dispose();
@@ -1116,6 +1128,7 @@ internal sealed partial class AnimationClipPreviewPanel : ITimelineTransport, ID
         else
         {
             _skinnedMeshComponent.PauseAnimation();
+            StopSound();
         }
     }
 

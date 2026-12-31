@@ -46,7 +46,7 @@ The clip opens as a document tab in the central dock group, next to the **World 
 | Panel | What it shows for a clip | Code |
 |---|---|---|
 | Document tab (clip name) | The toolbar (Mode, Root Motion, Blend Weight) and the viewport with the character. | `AnimationClipPreviewPanel.CreateContent` |
-| Clip Timeline | The playback bar with **+ Event**, the duration (read only) and the events of the clip. | `AnimationClipTimelinePanel` |
+| Clip Timeline | The playback bar with the speaker button and **+ Event**, the duration (read only) and the events of the clip. | `AnimationClipTimelinePanel` |
 | Inspector | Title, commands, status and the selected event, or the clip. | `AnimationClipPreviewPanel.CreateInspectorContent`, `GameEditor.RefreshAnimationClipViews` |
 | Hierarchy | The fallback text above. | `GameEditor.GetOrCreateHierarchyContent` |
 | Toolbox | The fallback text above. | `GameEditor.GetOrCreateToolboxContent` |
@@ -122,6 +122,18 @@ Each written field is one entry of the history. A value the game would refuse (a
 **Root Motion Δ** is the length of the root translation of the last frame, with three decimals; it is shown whether or not **Root Motion** is ticked. **Last event** is `<none>` until the playback passes the time of an event, a new loop turn included; it then keeps that name until another event is passed or another asset is loaded. The tool finds it from the time of the clip, because a graph raises no event (ADR-0444): a game that plays the clip as a graph receives none. As at run time, an event at time 0 is never passed, and one step longer than a whole loop can miss an event. In **Mode: Blend**, the events are those of the clip of the tab.
 
 The rows are covered by `AnimationClipEventInspectorTests`; they were not driven on screen.
+
+## Event sounds
+
+The speaker button of the bar turns the sounds of the events on; it is off each time a clip is loaded, and its icon and tool tip say its state. While it is on and the clip plays, the sound of each event the playback passes is heard, at each loop turn:
+
+- on the Editor bus of the mixer, at the volume of the `.sound` times the volume of the event;
+- one sound at a time: a new one stops the one playing, and when one step passes several events the last one with a sound plays;
+- nothing while the preview is paused or the playhead moved, while an event is dragged, or while another document is the active one.
+
+An event added or changed counts at once, without saving. **Play sound**, in the **Sound** rows of the Inspector, plays the default sound of the selected event, whether the speaker is on or not. The bone, **Follow**, the group and the surfaces have no effect on this preview. A `.sound` marked as streaming is not played. The sounds are given back when the clip is closed or loaded again.
+
+Covered by `AnimationClipEventSoundPreviewTests` with a test audio backend; nothing was listened to.
 
 ## Preview settings
 
