@@ -1042,8 +1042,9 @@ public class ContentBrowserPanel
             () => NavigateTo(folder),
             () => CreateNewFolder(folder),
             () => OnRenameItemRequested(folder),
-            () => OnCopyRequested(folder),
-            () => OnCutRequested(folder),
+            // The clicked folder alone: the selection of the grid belongs to the grid.
+            () => SetClipboardItems(new[] { folder }, false),
+            () => SetClipboardItems(new[] { folder }, true),
             () => OnCopyPathRequested(folder),
             () => PasteIntoFolder(folder),
             () => OnDeleteItemRequested(folder));

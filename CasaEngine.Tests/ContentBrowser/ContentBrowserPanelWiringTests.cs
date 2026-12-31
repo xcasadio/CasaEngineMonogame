@@ -99,7 +99,22 @@ public sealed class ContentBrowserPanelWiringTests : IDisposable
         var panel = NewPanelWithContent(harness, messageBoxes);
         try
         {
+            // Copy and Cut: the clicked folder is one of two folders selected in the grid.
+            bool copies = command is "Copy" or "Cut";
+            if (copies)
+            {
+                opened = _rootPath;
+            }
+
             Assert.True(panel.TryNavigateToFolderPath(opened));
+            if (copies)
+            {
+                var root = (ContentItem)Field("_currentFolder").GetValue(panel)!;
+                var view = (IContentView)Field("_activeContentView").GetValue(panel)!;
+                view.RestoreSelection(root.Children.Where(child => child.IsDirectory).ToList());
+                Assert.Equal(2, view.SelectedItems.Count);
+            }
+
             var clipboard = (List<string>)Field("_clipboardPaths").GetValue(panel)!;
             if (command == "Paste")
             {
