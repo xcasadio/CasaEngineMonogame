@@ -16,6 +16,7 @@ public sealed class AnimationController
     private readonly List<AnimationLayer> _layers = new();
     private BoneTransform _previousSampledRootTransform = BoneTransform.Identity;
     private bool _hasPreviousSampledRootTransform;
+    private bool _rootMotionTrackingReset;
     private Quaternion _rootMotionStartRotation = Quaternion.Identity;
     private float _lastFrameDeltaSeconds;
     private bool _isPaused;
@@ -311,7 +312,9 @@ public sealed class AnimationController
 
         var state = _currentState;
         var previousTimeSeconds = state.TimeSeconds;
+        _rootMotionTrackingReset = false;
         state.DriveTo(timeSeconds);
+        var drivenTimeSeconds = state.TimeSeconds;
         _sampler.Sample(state.Clip, state.TimeSeconds, OutputPose, state.Loop);
         ApplyLayers();
         DispatchAnimationEvents(state, previousTimeSeconds, state.TimeSeconds);
@@ -322,7 +325,9 @@ public sealed class AnimationController
             CollectCurrentStateSignals(state, previousTimeSeconds);
         }
 
-        UpdateRootMotionDelta();
+        UpdateRootMotionDelta(CanReadRootMotionFromClips(state, null)
+            ? ComputeClipRootMotion(state.Clip, state.Loop, previousTimeSeconds, drivenTimeSeconds)
+            : null);
         CaptureOutputPoseHistory(elapsedSeconds);
         RaisePendingSignals();
     }
@@ -388,7 +393,7 @@ public sealed class AnimationController
             AdvanceLayers(elapsedSeconds, forced: false);
             _graphRoot.Evaluate(OutputPose);
             ApplyLayers();
-            UpdateRootMotionDelta();
+            UpdateRootMotionDelta(null);
             CaptureOutputPoseHistory(elapsedSeconds);
             return;
         }
@@ -431,7 +436,7 @@ public sealed class AnimationController
             AdvanceLayers(elapsedSeconds, forced: true);
             _graphRoot.Evaluate(OutputPose);
             ApplyLayers();
-            UpdateRootMotionDelta();
+            UpdateRootMotionDelta(null);
             CaptureOutputPoseHistory(elapsedSeconds);
             return;
         }
@@ -457,6 +462,7 @@ public sealed class AnimationController
     {
         var currentState = _currentState;
         var previousCurrentTime = currentState.TimeSeconds;
+        _rootMotionTrackingReset = false;
         if (forced)
         {
             currentState.AdvanceForced(elapsedSeconds);
@@ -468,9 +474,10 @@ public sealed class AnimationController
 
         if (_targetState == null)
         {
-            _sampler.Sample(currentState.Clip, currentState.TimeSeconds, OutputPose, currentState.Loop);
+            var steppedTimeSeconds = currentState.TimeSeconds;
+            _sampler.Sample(currentState.Clip, steppedTimeSeconds, OutputPose, currentState.Loop);
             ApplyLayers();
-            DispatchAnimationEvents(currentState, previousCurrentTime, currentState.TimeSeconds);
+            DispatchAnimationEvents(currentState, previousCurrentTime, steppedTimeSeconds);
 
             // An event handler may have stopped or replaced the state: it owes no signal then.
             if (ReferenceEquals(_currentState, currentState))
@@ -478,11 +485,14 @@ public sealed class AnimationController
                 CollectCurrentStateSignals(currentState, previousCurrentTime);
             }
 
-            UpdateRootMotionDelta();
+            UpdateRootMotionDelta(CanReadRootMotionFromClips(currentState, null)
+                ? ComputeClipRootMotion(currentState.Clip, currentState.Loop, previousCurrentTime, steppedTimeSeconds)
+                : null);
             return;
         }
 
         var targetState = _targetState;
+        var previousTargetTime = targetState.TimeSeconds;
 
         if (forced)
         {
@@ -532,7 +542,13 @@ public sealed class AnimationController
             CollectCurrentStateSignals(currentState, previousCurrentTime);
         }
 
-        UpdateRootMotionDelta();
+        // Each state gives its own move and the fade mixes them: the gap between the two clips is not a move.
+        UpdateRootMotionDelta(CanReadRootMotionFromClips(currentState, targetState)
+            ? BlendRootMotion(
+                ComputeClipRootMotion(currentState.Clip, currentState.Loop, previousCurrentTime, currentState.TimeSeconds),
+                ComputeClipRootMotion(targetState.Clip, targetState.Loop, previousTargetTime, targetState.TimeSeconds),
+                CrossFadeBlendWeight)
+            : null);
 
         if (transitionComplete && currentStateKept && ReferenceEquals(_targetState, targetState))
         {
@@ -657,9 +673,101 @@ public sealed class AnimationController
     {
         _previousSampledRootTransform = GetCurrentRootTransform();
         _hasPreviousSampledRootTransform = true;
+        _rootMotionTrackingReset = true;
     }
 
-    private void UpdateRootMotionDelta()
+    /// <summary>
+    /// False when the move cannot be read from the clips of the states alone, and is measured on the output pose: a handler restarted
+    /// or sought the playback during this step, or a layer writes the root joint.
+    /// </summary>
+    private bool CanReadRootMotionFromClips(AnimationState currentState, AnimationState targetState)
+    {
+        if (_rootMotionTrackingReset
+            || !ReferenceEquals(_currentState, currentState)
+            || !ReferenceEquals(_targetState, targetState)
+            || RootJointIndex < 0
+            || RootJointIndex >= Skeleton.Count)
+        {
+            return false;
+        }
+
+        for (var layerIndex = 0; layerIndex < _layers.Count; layerIndex++)
+        {
+            var layer = _layers[layerIndex];
+            if (layer.Enabled && layer.State != null && layer.Weight > 0f && layer.Mask.GetWeight(RootJointIndex) > 0f)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// The move of the character while a clip goes from one time to another (ADR-0579). Looped, a step that leaves a turn is the move to
+    /// the end of the clip, the whole turns, then the move from the start of the clip, so it never goes back to where the clip began.
+    /// </summary>
+    private RootMotionDelta ComputeClipRootMotion(AnimationClip clip, bool loop, float previousTimeSeconds, float currentTimeSeconds)
+    {
+        var periodSeconds = clip.LoopPeriodSeconds;
+        if (!loop || periodSeconds <= 0f)
+        {
+            return ComputeRootMotionDelta(SampleRoot(clip, previousTimeSeconds), SampleRoot(clip, currentTimeSeconds));
+        }
+
+        var previousTurn = (int)MathF.Floor(previousTimeSeconds / periodSeconds);
+        var currentTurn = (int)MathF.Floor(currentTimeSeconds / periodSeconds);
+        var previousRoot = SampleRoot(clip, previousTimeSeconds - previousTurn * periodSeconds);
+        var currentRoot = SampleRoot(clip, currentTimeSeconds - currentTurn * periodSeconds);
+        if (previousTurn == currentTurn)
+        {
+            return ComputeRootMotionDelta(previousRoot, currentRoot);
+        }
+
+        var start = SampleRoot(clip, 0f);
+        var end = SampleRoot(clip, clip.DurationSeconds);
+        var forward = currentTurn > previousTurn;
+        var leaving = forward ? end : start;
+        var entering = forward ? start : end;
+
+        var delta = ComputeRootMotionDelta(previousRoot, leaving);
+        var wholeTurn = ComputeRootMotionDelta(entering, leaving);
+        for (var turn = 1; turn < Math.Abs(currentTurn - previousTurn); turn++)
+        {
+            delta = ComposeRootMotion(delta, wholeTurn);
+        }
+
+        return ComposeRootMotion(delta, ComputeRootMotionDelta(entering, currentRoot));
+    }
+
+    /// <summary>The root of the clip at a time held inside it: past the last key it stays there instead of going back to the first.</summary>
+    private BoneTransform SampleRoot(AnimationClip clip, float timeSeconds)
+    {
+        return AnimationClipSampler.SampleJointClamped(clip, RootJointIndex, timeSeconds);
+    }
+
+    /// <summary>The move <paramref name="first"/> followed by the move <paramref name="second"/>, which starts turned by the first one.</summary>
+    private static RootMotionDelta ComposeRootMotion(in RootMotionDelta first, in RootMotionDelta second)
+    {
+        return new RootMotionDelta(
+            first.Translation + Vector3.Transform(second.Translation, first.Rotation),
+            Quaternion.Normalize(first.Rotation * second.Rotation))
+        {
+            ModelTranslation = first.ModelTranslation + second.ModelTranslation,
+        };
+    }
+
+    private static RootMotionDelta BlendRootMotion(in RootMotionDelta source, in RootMotionDelta target, float weight)
+    {
+        return new RootMotionDelta(
+            Vector3.Lerp(source.Translation, target.Translation, weight),
+            Quaternion.Slerp(source.Rotation, target.Rotation, weight))
+        {
+            ModelTranslation = Vector3.Lerp(source.ModelTranslation, target.ModelTranslation, weight),
+        };
+    }
+
+    private void UpdateRootMotionDelta(RootMotionDelta? clipDelta)
     {
         var currentRootTransform = GetCurrentRootTransform();
         if (!_hasPreviousSampledRootTransform)
@@ -675,7 +783,7 @@ public sealed class AnimationController
             return;
         }
 
-        CurrentRootMotionDelta = ComputeRootMotionDelta(_previousSampledRootTransform, currentRootTransform);
+        CurrentRootMotionDelta = clipDelta ?? ComputeRootMotionDelta(_previousSampledRootTransform, currentRootTransform);
         _previousSampledRootTransform = currentRootTransform;
 
         if (RootMotionMode == RootMotionMode.Apply)
