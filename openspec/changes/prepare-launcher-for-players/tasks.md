@@ -26,7 +26,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
   - Fichiers : `CasaEngine.Launcher/`, `docs/engine/launch-arguments.md`, `docs/architecture/application-and-game-loop.md`.
   - Validation : tests ciblés ; VideoSample copié dans `Game` à côté d'un launcher publié, puis ouvert sans argument ; lancement habituel d'un sample inchangé.
   - Commit : `feat(launcher): start the project placed beside the executable`
-- [ ] ⏳ 2.2 Lire le nom et l'icône du jeu dans deux propriétés MSBuild du launcher. Contrôle rouge d'abord dans `Tools/publish-launcher.sh` : publier avec un nom qui contient une espace.
+- [x] ✅ 2.2 Lire le nom et l'icône du jeu dans deux propriétés MSBuild du launcher. Contrôle rouge d'abord dans `Tools/publish-launcher.sh` : publier avec un nom qui contient une espace.
   - Dépend de : 2.1.
   - Fichiers : `CasaEngine.Launcher/CasaEngine.Launcher.csproj`, `Tools/publish-launcher.sh`.
   - Validation : la publication contient `Mon Jeu.exe` avec l'icône donnée, `CasaEngine.dll` garde son nom, le jeu démarre ; publication sans les propriétés inchangée.

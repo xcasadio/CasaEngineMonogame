@@ -168,6 +168,8 @@ Tools/publish-launcher.sh <output-folder>
 
 The script publishes `CasaEngine.Launcher` in Release without the debug tools into the folder, which must not exist or be empty, then proves it: the publication holds neither `CasaEngine.Remote.dll` nor `CasaEngine.Editor.Remote.Protocol.dll`, `FreeCamera`, `DebugToolsMenu`, `BuiltInDebugTools`, `UIInspector`, `ErrorPause`, `MeasurementTools` and `FrameRecorder` are types of an ordinary `CasaEngine.dll` and not of the published one, and the published launcher, started on a copy of `Projects/VideoSample` with `CASAENGINE_DEBUG_TOOLS=1` and `CASAENGINE_DEBUG_REMOTE=1`, logs the warning about the missing tools and opens no pipe. The game opens a window for about 30 seconds. It needs `bash` and `pwsh`.
 
+A game gets its own name and icon with two more arguments, `-p:CasaEngineGameName=<name>` and `-p:CasaEngineGameIcon=<absolute path to an .ico>` ([ADR-0601](../decisions/0601-the-launcher-takes-the-project-beside-it-and-logs-in-the-users-folder.md)): the executable is `<name>.exe`, which the script checks and starts, the other libraries keep their names, and the window shows the icon. A project placed in `Game/project.json` beside it starts with a double click ([launch-arguments.md](launch-arguments.md)).
+
 - `Tools/publish-launcher.sh --check <published-folder>` runs the proofs on the files of a publication made another way.
 - Arguments after the folder go to `dotnet publish`.
 - `dotnet publish` of the launcher without `-p:CasaEngineDebugTools=false` warns that the publication keeps the tools. A game with its own executable passes the property itself and gets no such warning.

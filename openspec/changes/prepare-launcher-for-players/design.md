@@ -39,6 +39,8 @@ Dossier : `LocalApplicationData/<ProjectName>/Logs/`. Un joueur trouve tout au m
 
 Le `.csproj` du launcher lit `CasaEngineGameName` et `CasaEngineGameIcon`, et n'en tire `AssemblyName` et `ApplicationIcon` que chez lui. Passer `AssemblyName` en ligne de commande renommerait toutes les bibliothèques. L'outil de publication, au changement suivant, fournira ces deux valeurs.
 
+Constaté à l'essai : l'icône de l'exécutable ne suffit pas, la fenêtre et la barre des tâches gardaient le logo MonoGame. MonoGame prend l'icône de fenêtre dans la ressource `Icon.bmp` de l'assembly de l'exécutable ; le `.ico` du jeu est donc aussi embarqué sous ce nom. SDL lit les images PNG comme DIB d'un `.ico`.
+
 ### 5. Niveau du journal
 
 `CASAENGINE_DEBUG_TOOLS` existe déjà à la compilation du launcher. Elle choisit `Trace` ou `Info`.

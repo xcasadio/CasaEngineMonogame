@@ -11,6 +11,16 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Icon.ico</ApplicationIcon>
   </PropertyGroup>
+  <!-- A publication gives the game its name and its icon (ADR-0601). The names are read here only: AssemblyName on the
+       command line would rename every library. CasaEngineGameIcon is an absolute path to an .ico file. -->
+  <PropertyGroup>
+    <AssemblyName Condition="'$(CasaEngineGameName)' != ''">$(CasaEngineGameName)</AssemblyName>
+    <ApplicationIcon Condition="'$(CasaEngineGameIcon)' != ''">$(CasaEngineGameIcon)</ApplicationIcon>
+  </PropertyGroup>
+  <!-- MonoGame takes the icon of its window from the embedded resource Icon.bmp of the executable's assembly. -->
+  <ItemGroup Condition="'$(CasaEngineGameIcon)' != ''">
+    <EmbeddedResource Include="$(CasaEngineGameIcon)" LogicalName="Icon.bmp" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="FontStashSharp.MonoGame" />
   <PackageReference Include="MonoGame.Framework.DesktopGL" />

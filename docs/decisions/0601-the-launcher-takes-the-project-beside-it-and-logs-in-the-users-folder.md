@@ -14,6 +14,7 @@
 - The log of the launcher is `LocalApplicationData/<ProjectName>/Logs/log.txt`, beside the save games. A project without a usable name (the rule of the save-game folder) logs under `CasaEngine`. The environment variable `CASAENGINE_LOG_FILE` chooses another file.
 - A log that cannot be created or written never stops the game.
 - A launcher built without the debug tools (ADR-0485) logs from the `Info` level; with them, every message.
+- A publication gives the game its name and icon through the MSBuild properties `CasaEngineGameName` and `CasaEngineGameIcon` (absolute path to an `.ico`), read by the launcher project only, since `AssemblyName` on the command line would rename every library. The icon is set on the executable and embedded as `Icon.bmp`, the resource MonoGame takes the window icon from.
 
 ## Consequences
 

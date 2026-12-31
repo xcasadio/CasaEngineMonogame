@@ -6,6 +6,8 @@
 #      that it has no tools and opens no pipe.
 # Usage: Tools/publish-launcher.sh <output-folder> [dotnet publish arguments...]
 #        Tools/publish-launcher.sh --check <published-folder>      (only proofs 1 and 2, on an existing publication)
+# A game gets its name and its icon with -p:CasaEngineGameName=<name> -p:CasaEngineGameIcon=<file.ico, absolute>: the
+# executable is then <name>.exe, which is checked and is the one started.
 # The output folder must not exist or be empty. Everything else goes to <folder>.work, removed on exit: a build without the
 # tools must not leave its CasaEngine.dll in the bin folders of the repository.
 # The launched game opens a window for about 30 seconds. PROJECT=<folder of Projects/> changes the sample (VideoSample).
@@ -33,6 +35,13 @@ shift
 if [ "$check_only" = 0 ] && [ -n "$(ls -A "$OUT")" ]; then
   fail "$OUT is not empty"
 fi
+
+NAME="CasaEngine.Launcher"
+for argument in "$@"; do
+  case "$argument" in
+    -p:CasaEngineGameName=*) NAME="${argument#*=}" ;;
+  esac
+done
 
 WORK="$OUT.work"
 [ ! -e "$WORK" ] || fail "$WORK already exists"
@@ -67,6 +76,10 @@ if [ "$check_only" = 0 ]; then
   # The property is global (command line): CasaEngine.csproj is built through a reference.
   dotnet publish "$(win "$REPO/CasaEngine.Launcher/CasaEngine.Launcher.csproj")" $BUILD_OPTIONS \
     -p:CasaEngineDebugTools=false --artifacts-path "$(win "$WORK/without")" -o "$(win "$OUT")" "$@" || fail "publish"
+  [ -f "$OUT/$NAME.exe" ] || fail "no $NAME.exe in $OUT"
+  if [ "$NAME" != "CasaEngine.Launcher" ] && [ -e "$OUT/CasaEngine.Launcher.dll" ]; then
+    fail "the publication still holds CasaEngine.Launcher.dll"
+  fi
 fi
 
 echo "publish-launcher: building an ordinary CasaEngine.dll as the positive control"
@@ -89,7 +102,7 @@ echo "publish-launcher: the publication holds no remote access DLL"
 # The game runs on a copy of the sample, from a folder of its own; CASAENGINE_LOG_FILE puts its log there (ADR-0601).
 cp -r "$REPO/Projects/$PROJECT" "$WORK/sample" || fail "cannot copy Projects/$PROJECT"
 mkdir -p "$WORK/run"
-(cd "$WORK/run" && CASAENGINE_LOG_FILE="$(win "$WORK/run/log.txt")" CASAENGINE_DEBUG_TOOLS=1 CASAENGINE_DEBUG_REMOTE=1 timeout 30 "$OUT/CasaEngine.Launcher.exe" "$(win "$WORK/sample/$PROJECT.json")")
+(cd "$WORK/run" && CASAENGINE_LOG_FILE="$(win "$WORK/run/log.txt")" CASAENGINE_DEBUG_TOOLS=1 CASAENGINE_DEBUG_REMOTE=1 timeout 30 "$OUT/$NAME.exe" "$(win "$WORK/sample/$PROJECT.json")")
 code=$?
 # 124: the game was still running when the time was up. 0: it left by itself.
 [ "$code" = 124 ] || [ "$code" = 0 ] || fail "the published game exited with code $code"
