@@ -112,7 +112,7 @@ On a **folder**, the menu ends with seven more entries, after a separator (`Game
 
 **On the background of the list** (nothing selected): **New Folder**, **Import File...**, a separator, **Refresh**, and **Paste** when the clipboard holds items.
 
-**On the tree:** **Open** (the folder is already shown, nothing more happens), **New Folder**, then for any folder but the root **Rename**, **Copy**, **Cut**, a separator, **Copy Path**, **Paste** when the clipboard holds items, and for any folder but the root a separator and **Delete**. See "Limitations" for what these entries act on.
+**On the tree:** **Open** (shows that folder), **New Folder**, then for any folder but the root **Rename**, **Copy**, **Cut**, a separator, **Copy Path**, **Paste** when the clipboard holds items, and for any folder but the root a separator and **Delete**. These entries act on the right-clicked folder.
 
 ### File operations
 
@@ -262,7 +262,7 @@ These are defects of the code as read, described in the review [retrodoc-review-
 ### Menus, selection and keys
 
 - The four toolbar buttons have no label and no tooltip on screen; the names Back, Forward, Parent folder and Refresh appear only when an icon is missing ([D20](../audits/retrodoc-review-content-browser.md)). The captures show the icons without text.
-- The tree menu acts on two different targets: **Copy** and **Cut** take the current folder, **Rename** and **Delete** take the selected tree node, and the panel's code does not select the node on a right-click. **Open** does nothing more than the selection did. The six **Create ...** entries are in the menu of the list only, never in the tree menu ([D15](../audits/retrodoc-review-content-browser.md)).
+- Every command of the tree menu (**Open**, **New Folder**, **Rename**, **Copy**, **Cut**, **Copy Path**, **Paste**, **Delete** and the **Create ...** entries of plugins) acts on the folder that was right-clicked; the right-click does not select it, and the panel keeps showing the current folder, except for **Open**. A right-click beside the folders acts on the current folder.
 - Enter on a file raises the panel's `FileOpened` event but not the event of `ContentBrowserEvents` that a double-click and **Open** raise ([D10](../audits/retrodoc-review-content-browser.md)).
 - In Details view, once a row is selected, no click clears the selection; a right-click outside any row still opens the menu of the folder (**New Folder**, **Import File...**, **Paste**). Grid view clears the selection on a background click. Nothing was tried in the editor (`DetailView.SelectRowAt`, `ContentBrowserPanel.OnAssetListRightClick`).
 - Ctrl for the multiple selection and for the copy drop is read from the keyboard state of the operating system, not from the input MGUI routes. Details view holds one selection only, so **Delete Items**, multi-copy and multi-cut exist in Grid view only; there is no Shift range and no Ctrl + A ([D13](../audits/retrodoc-review-content-browser.md)).

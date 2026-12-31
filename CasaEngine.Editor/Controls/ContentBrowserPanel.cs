@@ -303,6 +303,9 @@ public class ContentBrowserPanel
     /// <summary>Maps each tree-view item → ContentItem (folder).</summary>
     private readonly Dictionary<MGTreeViewItem, ContentItem> _itemToFolder = new();
 
+    // The row under the last right click in the tree, until the menu of the tree has opened.
+    private MGTreeViewItem _rightClickedTreeItem;
+
     // Navigation history
     private readonly Stack<ContentItem> _backHistory = new();
     private readonly Stack<ContentItem> _forwardHistory = new();
@@ -383,6 +386,7 @@ public class ContentBrowserPanel
         };
         _treeView.SelectionChanged += OnFolderSelectionChanged;
         _treeView.KeyboardHandler.Pressed += OnTreeViewKeyPressed;
+        _treeView.ItemRightClicked += (_, item) => _rightClickedTreeItem = item;
         _treeView.MouseHandler.RMBReleasedInside += OnTreeViewRightClick;
 
         var treePane = WrapPanelSurface(_treeView, TreeBackgroundColor);
@@ -1025,18 +1029,25 @@ public class ContentBrowserPanel
     
     private void OnTreeViewRightClick(object sender, BaseMouseReleasedEventArgs e)
     {
+        // The row raises its own event first: every command of the menu then aims at that folder. A click beside the rows
+        // aims at the current folder.
+        var folder = _rightClickedTreeItem != null && _itemToFolder.TryGetValue(_rightClickedTreeItem, out var clicked)
+            ? clicked
+            : _currentFolder;
+        _rightClickedTreeItem = null;
+
         var menu = _contextMenu.CreateTreeMenu(
-            _currentFolder,
+            folder,
             HasClipboardItems,
-            OnOpenFolderRequested,
-            OnNewFolderRequested,
-            OnRenameFolderRequested,
-            () => OnCopyRequested(_currentFolder),
-            () => OnCutRequested(_currentFolder),
-            () => OnCopyPathRequested(_currentFolder),
-            OnPasteRequested,
-            OnDeleteFolderRequested);
-        AppendPluginAssetCreation(menu, _currentFolder);
+            () => NavigateTo(folder),
+            () => CreateNewFolder(folder),
+            () => OnRenameItemRequested(folder),
+            () => OnCopyRequested(folder),
+            () => OnCutRequested(folder),
+            () => OnCopyPathRequested(folder),
+            () => PasteIntoFolder(folder),
+            () => OnDeleteItemRequested(folder));
+        AppendPluginAssetCreation(menu, folder);
         _treeView.GetDesktop().TryOpenContextMenu(menu, e.Position);
     }
 
@@ -1082,15 +1093,6 @@ public class ContentBrowserPanel
         target.GetDesktop().TryOpenContextMenu(menu, e.Position);
     }
     
-    private void OnOpenFolderRequested()
-    {
-        if (_currentFolder == null)
-        {
-            return;
-        }
-        // Already navigated via tree selection — nothing extra to do
-    }
-
     private void OnOpenItemRequested(ContentItem item)
     {
         if (item.IsDirectory)
@@ -1103,46 +1105,30 @@ public class ContentBrowserPanel
         Events.RaiseFileOpened(item);
     }
 
-    private void OnNewFolderRequested()
+    private void OnNewFolderRequested() => CreateNewFolder(_currentFolder);
+
+    // Creates a folder in parent; the view stays on the current folder.
+    private void CreateNewFolder(ContentItem parent)
     {
-        if (_currentFolder == null)
+        if (parent == null)
         {
             return;
         }
 
         string folderName = "New Folder";
-        string candidatePath = Path.Combine(_currentFolder.FullPath, folderName);
+        string candidatePath = Path.Combine(parent.FullPath, folderName);
         int suffix = 1;
         while (Directory.Exists(candidatePath))
         {
             folderName = $"New Folder ({suffix++})";
-            candidatePath = Path.Combine(_currentFolder.FullPath, folderName);
+            candidatePath = Path.Combine(parent.FullPath, folderName);
         }
 
         var undoViewState = CaptureViewState();
-        if (_fileOperationService.TryCreateDirectoryOperation(_currentFolder.FullPath, folderName, out var operation))
+        if (_fileOperationService.TryCreateDirectoryOperation(parent.FullPath, folderName, out var operation))
         {
             var executeViewState = CreateViewState(_currentFolder.FullPath, operation.SelectionAfterExecute);
             ExecuteHistoryOperation("Create Folder", operation, executeViewState, undoViewState);
-        }
-    }
-
-    private void OnRenameFolderRequested()
-    {
-        // Rename the currently-selected folder (tree selection)
-        var selectedItem = _treeView?.SelectedItem;
-        if (selectedItem != null && _itemToFolder.TryGetValue(selectedItem, out var folder))
-        {
-            OnRenameItemRequested(folder);
-        }
-    }
-
-    private void OnDeleteFolderRequested()
-    {
-        var selectedItem = _treeView?.SelectedItem;
-        if (selectedItem != null && _itemToFolder.TryGetValue(selectedItem, out var folder))
-        {
-            OnDeleteItemRequested(folder);
         }
     }
 
@@ -1217,20 +1203,22 @@ public class ContentBrowserPanel
         SetClipboardItems(GetContextItems(item), true);
     }
 
-    private void OnPasteRequested()
+    private void OnPasteRequested() => PasteIntoFolder(_currentFolder);
+
+    private void PasteIntoFolder(ContentItem folder)
     {
-        if (_currentFolder == null)
+        if (folder == null)
         {
             return;
         }
 
         var clipboardItems = ResolveClipboardItems();
-        if (!CanPasteIntoFolder(_currentFolder, clipboardItems, _clipboardMoveOperation))
+        if (!CanPasteIntoFolder(folder, clipboardItems, _clipboardMoveOperation))
         {
             return;
         }
 
-        if (TransferItems(_currentFolder, clipboardItems, !_clipboardMoveOperation))
+        if (TransferItems(folder, clipboardItems, !_clipboardMoveOperation))
         {
             if (_clipboardMoveOperation)
             {
@@ -2646,11 +2634,14 @@ public class ContentBrowserPanel
             return true;
         }
 
-        if (_treeView.SelectedItem != null
-            && _itemToFolder.TryGetValue(_treeView.SelectedItem, out var selectedFolder)
-            && string.Equals(selectedFolder.FullPath, item.FullPath, StringComparison.OrdinalIgnoreCase))
+        foreach (var (treeItem, folder) in _itemToFolder)
         {
-            var headerBounds = _treeView.SelectedItem.HeaderContent?.ActualLayoutBounds ?? Rectangle.Empty;
+            if (!string.Equals(folder.FullPath, item.FullPath, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var headerBounds = treeItem.HeaderContent?.ActualLayoutBounds ?? Rectangle.Empty;
             if (!headerBounds.IsEmpty)
             {
                 anchorBounds = headerBounds;
