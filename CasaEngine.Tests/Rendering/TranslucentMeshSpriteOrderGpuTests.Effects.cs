@@ -437,6 +437,97 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
         });
     }
 
+    [GpuFact]
+    public void ALinearHdrView_SortsTheEffectsWithTheRest()
+    {
+        Run(rig =>
+        {
+            GraphicsDevice device = rig.Scene.Device;
+            RenderTargetPool previous = RenderTargetPool.Shared;
+            using var pool = new RenderTargetPool(device);
+            RenderTargetPool.Shared = pool;
+            try
+            {
+                using var batch = new SpriteBatch(device);
+                using var surface = new RenderTargetSurface(device, CaptureTestScene.Size, CaptureTestScene.Size, depthFormat: DepthFormat.Depth24Stencil8);
+                using var pipeline = new RenderPipeline(device, rig.Renderers, batch);
+                pipeline.SetTonemapEffect(GpuDeviceHost.Instance.Game.Content.Load<Effect>(BuiltInShaderCatalog.TonemapContentName));
+                var environment = new WorldEnvironmentSettings();
+                environment.ColorPipeline.Mode = ColorPipelineMode.LinearHdr;
+                var view = new RenderView(rig.Scene.World, CreateCamera(), surface) { EnvironmentOverride = environment };
+
+                Color smoke = Draw(false, null);
+                foreach (bool mesh in new[] { false, true })
+                {
+                    AssertNear(smoke, Draw(mesh, InFront), $"system in front, mesh: {mesh}");
+                    Color behind = Draw(mesh, Behind);
+                    Assert.True(behind.R < smoke.R - 20, $"mesh: {mesh}, alone {smoke}, behind {behind}");
+                }
+
+                Color Draw(bool mesh, float? z)
+                {
+                    pipeline.BeforeViewRender = _ =>
+                    {
+                        Submit(rig, 0, Quad(SmokeColor, z ?? 0f));
+                        if (z == null)
+                        {
+                            return;
+                        }
+
+                        if (mesh)
+                        {
+                            rig.Mesh(Mesh.StaticAlpha, 0f);
+                        }
+                        else
+                        {
+                            Glass(rig, 0f);
+                        }
+                    };
+                    pipeline.Render([view]);
+                    return rig.Center(rig.Scene.Read(surface.RenderTarget));
+                }
+            }
+            finally
+            {
+                RenderTargetPool.Shared = previous;
+            }
+        });
+    }
+
+    // The image of an effect sorts its own particles, and leaves those of the view for the view.
+    [GpuFact]
+    public void AnImageTakenByAnEffect_SortsTheEffectsItShows_AndLeavesThoseOfTheView()
+    {
+        Run(rig =>
+        {
+            const int size = CaptureTestScene.Size;
+            using var batch = new SpriteBatch(rig.Scene.Device);
+            var pass = new SceneCapturePass(rig.Scene.Device, rig.Renderers, batch, rig.Solid(Color.White));
+            var submitter = new SubmittingComponent
+            {
+                OnDraw = () =>
+                {
+                    Glass(rig, 0f);
+                    Submit(rig, 0, Quad(SmokeColor, Behind));
+                    rig.Mesh(Mesh.StaticAlpha, InFront);
+                },
+            };
+            var entity = new Entity { Name = "Set", RootComponent = submitter };
+            rig.Scene.Harness.AddToWorld(entity);
+            var camera = new SceneCaptureCamera(new Vector3(0f, 0f, 10f), Quaternion.Identity, size, size, 0.1f, 50f);
+            var description = new SceneCaptureDescription("Capture", rig.Scene.World, [entity], in camera, size, size, Background);
+            using var target = new RenderTarget2D(rig.Scene.Device, size, size, false, SurfaceFormat.Color, DepthFormat.Depth24, 0, RenderTargetUsage.PreserveContents);
+            Assert.True(description.Camera.TryCreateShot(default, out SceneCaptureShot shot));
+
+            Submit(rig, 0, Quad(SparkColor, 1f));
+            Submit(rig, 0, Quad(SmokeColor, 0f, queue: 3100));
+            pass.Render(description, in shot, EnvironmentResolver.Resolve(rig.View), target, linear: false, null);
+
+            AssertNear(Over(Mesh.StaticAlpha, Glass(SmokeColor)), rig.Center(rig.Scene.Read(target)), "image of the effect");
+            AssertNear(SparkColor, rig.Center(rig.Render()), "the view");
+        });
+    }
+
     // A failed view leaves nothing to the next one.
     [GpuFact]
     public void AViewThatFails_LeavesNoEffectToTheNextOne()

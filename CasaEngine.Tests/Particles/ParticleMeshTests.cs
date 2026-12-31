@@ -294,6 +294,101 @@ public sealed class ParticleMeshTests
         }
     }
 
+    // Objects drawn in turn, with other vertices, indices and states bound in between, as among the meshes and sprites of a view.
+    [GpuFact]
+    public void ObjectsOfQuadsAndMeshesDrawnInTurn_GiveTheImageOfOneFlush()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var host = GpuDeviceHost.Instance;
+            var device = host.GraphicsDevice;
+            var assets = new AssetContentManager();
+            assets.Initialize(device);
+            using var texture = CreateTexture(device);
+            using var renderer = new ParticleRendererComponent(host.Game);
+            renderer.Initialize();
+            var model = CreateModel(texture);
+            ConfigureCatalog(assets, new ModelLoader(model));
+            using var resources = new ParticleMeshResources(CreateParticleAsset().Emitters[0], assets);
+            using var target = new RenderTarget2D(device, 32, 32, false, SurfaceFormat.Color, DepthFormat.Depth24,
+                0, RenderTargetUsage.PreserveContents);
+            using var indexSentinel = new IndexBuffer(device, IndexElementSize.SixteenBits, 3, BufferUsage.WriteOnly);
+            using var vertexSentinel = new VertexBuffer(device, VertexPosition.VertexDeclaration, 3, BufferUsage.WriteOnly);
+            var frame = new RenderFrame(Matrix.CreateLookAt(new Vector3(0f, 3f, 0f), Vector3.Zero, Vector3.Forward),
+                Matrix.CreateOrthographic(2f, 2f, 0.1f, 10), new Vector3(0f, 3f, 0f), new Rectangle(0, 0, 32, 32));
+            var previousTargets = device.GetRenderTargets();
+            try
+            {
+                Color[] flushed = Draw(inTurn: false);
+                Assert.True(flushed.Distinct().Count() > 4, "the objects are seen");
+                Assert.Equal(flushed, Draw(inTurn: true));
+            }
+            finally
+            {
+                device.SetRenderTargets(previousTargets);
+                device.SetVertexBuffer(null);
+                device.Indices = null;
+                DisposeGeometry(model);
+            }
+
+            Color[] Draw(bool inTurn)
+            {
+                device.SetRenderTarget(target);
+                device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, new Color(10, 20, 30), 1f, 0);
+                Submit(-0.4f, At(Quad(new Color(0, 0, 127, 127), 0), 0.3f), Mesh(-0.3f), At(Quad(new Color(60, 0, 0, 60), 2), 0.1f));
+                Submit(-0.2f, Mesh(0.2f));
+                Submit(0f, At(Quad(new Color(0, 90, 0, 90), 0), -0.5f), At(Quad(new Color(90, 90, 0, 90), 0), 0.6f));
+                if (inTurn)
+                {
+                    int count = renderer.PrepareGroups(in frame, null);
+                    Assert.Equal(3, count);
+                    for (int end = 1; end < count; end++)
+                    {
+                        renderer.DrawGroups(in frame, null, end);
+                        device.SetVertexBuffer(vertexSentinel);
+                        device.Indices = indexSentinel;
+                        device.BlendState = BlendState.Opaque;
+                        device.DepthStencilState = DepthStencilState.Default;
+                        device.RasterizerState = RasterizerState.CullClockwise;
+                        device.SamplerStates[0] = SamplerState.PointWrap;
+                    }
+                }
+
+                renderer.Flush(in frame);
+                device.SetRenderTarget(null);
+                var pixels = new Color[32 * 32];
+                target.GetData(pixels);
+                return pixels;
+            }
+
+            void Submit(float height, params ParticleRenderPacket[] packets)
+            {
+                using (renderer.OpenGroup(0))
+                {
+                    foreach (ParticleRenderPacket packet in packets)
+                    {
+                        ParticleRenderPacket placed = packet;
+                        placed.Position.Y = height;
+                        renderer.Submit(in placed);
+                    }
+                }
+            }
+
+            ParticleRenderPacket Mesh(float x) => new()
+            {
+                RenderMode = ParticleRenderMode.Mesh, MeshResources = resources, MeshOrientation = Quaternion.Identity, Layer = 1,
+                Position = new Vector3(x, 0f, 0f), Color = Color.White, Alpha = 1f, Size = Vector2.One, DepthTest = true,
+            };
+
+            static ParticleRenderPacket At(ParticleRenderPacket packet, float x)
+            {
+                packet.Position = new Vector3(x, 0f, 0f);
+                packet.Size = new Vector2(0.7f);
+                return packet;
+            }
+        });
+    }
+
     [GpuFact]
     public void MixedQueueDrawsInOrderWithColorTextureDepthAndNoSteadyAllocations()
     {
