@@ -1359,6 +1359,13 @@ public class WorldViewportPanel : IDisposable
             or InputRoutingReason.Modal;
     }
 
+    /// <summary>True when <paramref name="component"/> is the first object the view holds selected.</summary>
+    internal bool IsFirstSelected(EntityComponent component)
+    {
+        var selection = _gizmoController.Selection;
+        return selection.Count > 0 && ReferenceEquals(selection[0], component);
+    }
+
     public void SetSelectedEntity(Entity entity)
     {
         _selectedEntity = entity;

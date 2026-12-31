@@ -19,6 +19,14 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 - [x] ✅ 2.2 Retirer un seul objet avec Alt+clic, sans rien ajouter (D3). Fichiers : `EditorViewportGizmoController.cs`. Test rouge : `ViewportClickSelectionTests`, `a,b` choisis et `c` derrière ; objet principal retiré, les autres restent ; rien de choisi dessous ; icône ; Ctrl et Alt ensemble ; vue 3D sans effet. Docs : `docs/editor/editor-2d-viewport.md`, `docs/editor/viewport-camera-controls.md`, `docs/editor/world-editing.md`, `docs/architecture/world-editing.md` (limite D11 retirée). Commit : `fix(editor): remove only the nearest selected object with Alt and click`
 - [x] ✅ 2.3 Passer à l'objet derrière quand on reclique au même endroit (D4). Fichiers : `ViewportClickCycle.cs`, `EditorViewportGizmoController.cs`. Test rouge : `Editor/ViewportClickCycleTests`, trois objets et retour au premier, seuil juste dessous et juste dessus, dérive de plusieurs petits pas, caméra bougée, zoom 2D, chaque remise à zéro de D4, objet supprimé entre deux clics, un seul objet avec un sous-composant tenu, poignée du gizmo sous le pointeur, vue 2D à l'appui. Docs : `docs/editor/world-editing.md`, `docs/editor/viewport-camera-controls.md`, `docs/editor/editor-2d-viewport.md`. Commit : `feat(editor): select the object behind when the same place is clicked again`
 
+## 2 bis. Corrections de relecture (revue-selection-2026-12-31)
+
+- [x] ✅ R2 (S2) Le composant gardé par l'Inspector est effacé quand la vue annonce une entité, sauf s'il reste le premier objet de la vue. Test : `Editor/ViewportInspectorPartTests`, par les vrais gestionnaires de `GameEditor` et `EditorSelection`.
+- [ ] ⏳ R1 (S1) À distance égale, l'ordre du rendu ; sprite testé sur son plan.
+- [ ] ⏳ R4 (S4) La couche `Background` vient après tout, dans les deux choix.
+- [ ] ⏳ Rm (m1 à m5) Modèle aplati, ensemble au lieu d'une liste, plan lointain, sprite face à la caméra, commentaires.
+- [ ] ⏳ Rt Tests d'Échap et du clic par `Update`, limite du feuillage, question S3.
+
 ## 3. Fin
 
 - [ ] ⏳ 3.1 Relecture par un agent indépendant ; suite complète par groupes sous le chien de garde ; `openspec validate --all` ; `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the precise pick`

@@ -9027,6 +9027,13 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        // A choice made in the view drops the part of the entity chosen in the Inspector, unless the view still holds it first.
+        if (_editorSelection.SelectedComponent is { } part && !_worldViewportPanel.IsFirstSelected(part))
+        {
+            _editorSelection.SetSelectedEntityAlone(entity);
+            return;
+        }
+
         _editorSelection.SetSelectedEntity(entity);
     }
 
