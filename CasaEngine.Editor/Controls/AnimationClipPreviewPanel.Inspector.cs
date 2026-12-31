@@ -163,7 +163,7 @@ internal sealed partial class AnimationClipPreviewPanel
             "name",
             new InspectorProperty<string>(
                     () => EventOf(id).EventName,
-                    value => TryEditEvent(NameRow, "Rename event", id, item => item with { EventName = value ?? string.Empty }))
+                    value => TryEditEvent(NameRow, "Set event name", id, item => item with { EventName = value ?? string.Empty }))
                 .WithErrorMessage(() => ErrorOf(NameRow)),
             "Name");
     }

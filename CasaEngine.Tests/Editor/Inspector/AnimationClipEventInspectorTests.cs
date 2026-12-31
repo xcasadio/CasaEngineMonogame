@@ -278,6 +278,17 @@ public sealed class AnimationClipEventInspectorTests : IDisposable
         Assert.Equal("Stomp", rig.Document.ClipEvents[0].EventName);
     }
 
+    [Fact]
+    public void TheUndoOfARenameSaysWhatItUndoes()
+    {
+        var rig = Open();
+        Select(rig, 0);
+
+        Property<string>(rig, "event/name").TrySetValue("Stomp");
+
+        Assert.Equal("Set event name", EditorHistoryService.Current.UndoDescription);
+    }
+
     private sealed record Rig(AnimationClipPreviewPanel Document, MGWindow Window, HeadlessUiTestHarness.HeadlessRuntime Runtime)
     {
         public MGInspector Inspector => Document.Inspector;
