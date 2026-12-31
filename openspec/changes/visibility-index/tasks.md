@@ -14,10 +14,15 @@ Validation commune, non répétée :
 
 ## 1. Corrections
 
-- [ ] ⏳ 1.1 Reproduire dans l'éditeur le modèle statique déplacé. Commit : `docs(openspec): record the moved static model in the editor`.
+- [x] ✅ 1.1 Reproduire dans l'éditeur le modèle statique déplacé. Commit : `docs(openspec): record the moved static model in the editor`.
   - Copie d'un projet d'exemple sous `E:\temp-ai\CasaEngineMonogame\`, éditeur lancé avec `--remote`. Déplacer un modèle statique loin de sa place, cadrer la nouvelle, capturer. Refaire après rechargement du monde.
   - Noter ici ce que l'on voit. Si le modèle ne disparaît pas, chercher pourquoi avant 1.3 et corriger le plan.
   - Aucun code. Documentation impact: None, c'est un constat.
+  - **Constat (2026-12-31, commit `974d1324a`)**, copie de `Projects/PerspectiveCameraSample`, modèle statique `box`, pilotage `--remote` seul (`property.set`, `capture.viewport`), vue par défaut de l'éditeur, qui ne se recadre pas à distance :
+    - modèle enregistré en (-5000, 0, 0), éditeur relancé, puis modèle ramené devant la caméra en (-2, 1.7, 2.1) : **il n'est pas dessiné**, seuls le cadre de sélection et le gizmo apparaissent ;
+    - après `project.save` puis `world.open` du monde déjà ouvert : toujours pas dessiné ;
+    - après `project.save` et redémarrage de l'éditeur : dessiné.
+    Le défaut O4 de l'audit est donc confirmé dans l'éditeur.
 - [ ] ⏳ 1.2 Mesurer le coût du test par entité et choisir le chemin (design D1). Commit : `docs(openspec): record the cost of checking the bounds of every entity`.
   - Programme jetable hors du dépôt, supprimé ensuite ; ses chiffres et son cœur sont gardés dans `design.md`. Machine calme, sinon le dire.
   - Seuil : 0,1 ms pour 10 000 entités immobiles. Aucun code du dépôt.
