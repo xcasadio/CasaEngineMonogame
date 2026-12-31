@@ -112,7 +112,7 @@ The reader is `ProjectSettingsHelper.Load`. The writer is `ProjectSettingsJsonWr
 | `DebugIsFullScreen` | bool | false | Full screen. |
 | `VSyncEnabled` | bool | true | Vertical sync. |
 
-A key that is optional and absent keeps the value the `ProjectSettings` object already holds for `AllowUserResizing`, `IsFixedTimeStep`, `IsMouseVisible`, `ExternalToolsDirectory` and the four display keys. For `GameplayCsprojName`, `GameInstanceClass`, `Plugins`, `DialogueScreenAsset`, `UIInputMapping`, the audio keys and `VirtualResolution`, absent resets the value (the loader says so in its comments for the audio keys and `VirtualResolution`). A required key that is missing throws an exception that does not name the key (D9). `Save` writes `GameplayCsprojName`, `GameInstanceClass`, `Plugins`, `DialogueScreenAsset`, `UIInputMapping`, the audio keys and `VirtualResolution` only when they are set.
+A key that is optional and absent takes the default of the table, never the value the previous project left. The player settings file (`CasaEngineGame.LoadDisplaySettings`) is applied after the project file, so its values still win. A required key that is missing throws an exception that does not name the key (D9). `Save` writes `GameplayCsprojName`, `GameInstanceClass`, `Plugins`, `DialogueScreenAsset`, `UIInputMapping`, the audio keys and `VirtualResolution` only when they are set.
 
 The `Debug*` and `VSyncEnabled` keys exist only when the `FINAL` symbol is not defined. No project file of the repository defines `FINAL` (D10, see Limitations).
 
@@ -341,7 +341,7 @@ The editor hosts a game of its own: `HostedEditorGameAdapter` (a `CasaEngineGame
 - `ProjectSettingsHelper.ReadVirtualResolution` does not reject a numeric `VirtualResolution.Mode`, unlike `ReadAudioBackend`; whether such a value loads without error was not verified. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D23.
 - `SandBoxGame` depends on D2: it installs its first world with `SetWorldToLoad(World)` before `base.LoadContent()`, and fixing D2 would break it. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D24.
 - `SandBoxGame` loads its world twice: it calls `world.LoadContent(this)` after `base.LoadContent()`, and `GameManager.UpdateWorld` calls `World.LoadContent` again, which has no guard. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D25.
-- A project loaded after another one in the same process keeps values of the previous project: an absent optional key among `AllowUserResizing`, `IsFixedTimeStep`, `IsMouseVisible`, `ExternalToolsDirectory` and, outside a `FINAL` build, `DebugIsFullScreen`, `DebugHeight`, `DebugWidth` and `VSyncEnabled` keeps the previous value, and a project without `AssetInfos.json` keeps the previous asset catalog (`ProjectSettingsHelper.Load`). A game loads its project once; the editor loads one at each project opening. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D26.
+- A project loaded after another one in the same process keeps the previous asset catalog when it has no `AssetInfos.json` (`ProjectSettingsHelper.Load`). A game loads its project once; the editor loads one at each project opening. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D26.
 - `AssemblyManager.Load` does not throw when the DLL is missing: it logs an error and returns, and the game starts without scripts.
 
 ### Not verified
