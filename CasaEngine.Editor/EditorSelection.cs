@@ -40,6 +40,12 @@ public sealed class EditorSelection
         UpdateSelection(entity?.World, entity, component);
     }
 
+    /// <summary>Selects <paramref name="entity"/> with no component of it, even when it was already selected with one.</summary>
+    internal void SetSelectedEntityAlone(Entity entity)
+    {
+        UpdateSelection(entity?.World, entity, null);
+    }
+
     public void SetSelectedComponent(EntityComponent component)
     {
         if (component == null)

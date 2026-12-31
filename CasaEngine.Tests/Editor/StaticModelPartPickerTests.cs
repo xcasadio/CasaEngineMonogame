@@ -74,6 +74,36 @@ public sealed class StaticModelPartPickerTests
         return hit;
     }
 
+    // ADR-0592: a background model is behind everything, wherever it is.
+    [Fact]
+    public void ABackgroundModel_GivesWayToAModelBehindIt()
+    {
+        var sky = AddModel(new Vector3(0, 0, 5), Quads(0f));
+        sky.Model.RenderLayer = MeshRenderLayer.Background;
+        var subject = AddModel(Vector3.Zero, Quads(0f));
+
+        Assert.Same(subject.Model, Pick(Down(0f)).Model);
+        _world.Entities.Remove(subject.Entity);
+        Assert.Same(sky.Model, Pick(Down(0f)).Model);
+    }
+
+    [Fact]
+    public void AnObjectSeenInFrontOfABackgroundModel_TakesTheMaterialPointer()
+    {
+        var sky = AddModel(new Vector3(0, 0, 5), Quads(0f));
+        sky.Model.RenderLayer = MeshRenderLayer.Background;
+        var sprite = new StaticSpriteComponent();
+        ViewportSelectionRig.Set(sprite, "_spriteData",
+            new CasaEngine.Framework.Assets.Sprites.SpriteData { PositionInTexture = new Rectangle(0, 0, 8, 8) });
+        _world.Entities.Add(new Entity { Name = "subject", RootComponent = sprite });
+        var drop = new ViewportMaterialDrop();
+
+        drop.Update(_world, Down(0.1f, -0.1f), true, 1);
+
+        Assert.False(drop.IsAccepted);
+        Assert.Contains("subject", drop.Text);
+    }
+
     [Fact]
     public void TwoPartsOfOneMesh_AreToldApart_AndGiveTheirSlot()
     {

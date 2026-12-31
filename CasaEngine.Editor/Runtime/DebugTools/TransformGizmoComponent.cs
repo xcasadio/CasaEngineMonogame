@@ -74,18 +74,6 @@ public class TransformGizmoComponent : DrawableGameComponent
 
     public override void Update(GameTime gameTime)
     {
-        var selectionWorld = SelectionWorld ?? _game?.GameManager.CurrentWorld;
-
-        if (Gizmo.GetSelectionPool() == null && selectionWorld != null)
-        {
-            SetSelectionPool(EditorWorldEditingService.GetSelectableComponents(selectionWorld));
-        }
-
-        if (Gizmo.GetSelectionPool() == null)
-        {
-            return;
-        }
-
         var camera = ActiveCamera ?? _game?.GameManager.ViewManager.ActiveView?.Camera;
         if (camera != null)
         {
@@ -121,20 +109,6 @@ public class TransformGizmoComponent : DrawableGameComponent
     }
 
     public IReadOnlyList<ITransformableObject> CurrentSelection => UnwrapSelection(Gizmo.Selection);
-
-    public void SetSelectionPool(IEnumerable<ITransformableObject> selectables)
-    {
-        var runtimeSelection = selectables.ToList();
-        var adapterSelection = runtimeSelection.Select(GetOrCreateAdapter).Cast<ITransformable>().ToList();
-        var liveKeys = runtimeSelection.ToHashSet();
-
-        foreach (var staleKey in _selectionAdapters.Keys.Where(key => !liveKeys.Contains(key)).ToList())
-        {
-            _selectionAdapters.Remove(staleKey);
-        }
-
-        Gizmo.SetSelectionPool(adapterSelection);
-    }
 
     public void ClearSelection()
     {
@@ -176,6 +150,16 @@ public class TransformGizmoComponent : DrawableGameComponent
 
     private void OnGizmoSelectionChanged(object sender, List<ITransformable> selection)
     {
+        // Every change of the selection passes here.
+        _selectionAdapters.Clear();
+        for (int index = 0; index < selection.Count; index++)
+        {
+            if (selection[index] is GizmoTransformableAdapter adapter)
+            {
+                _selectionAdapters[adapter.Transformable] = adapter;
+            }
+        }
+
         SelectionChanged?.Invoke(this, UnwrapSelection(selection));
     }
 

@@ -7,6 +7,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
+using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Editor.Runtime;
@@ -72,8 +73,10 @@ public sealed class ViewportMaterialDrop
         bool found = StaticModelPartPicker.TryPick(world, in ray, includeHiddenEntities, out StaticModelPartHit hit);
 
         // What draws in front of the part, or where no part is, takes the pointer.
+        // A part of the background layer is behind everything, however near.
+        bool inFront = found && hit.Model.RenderLayer != MeshRenderLayer.Background;
         Entity blocker = StaticModelPartPicker.FindBlocker(world, in ray, includeHiddenEntities,
-            found ? hit.Distance : float.MaxValue);
+            inFront ? hit.Distance : float.MaxValue, includeBackground: !inFront);
         if (blocker != null)
         {
             // Its text is kept while the pointer stays on it.

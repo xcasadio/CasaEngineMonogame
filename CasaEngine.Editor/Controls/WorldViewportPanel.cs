@@ -405,6 +405,7 @@ public class WorldViewportPanel : IDisposable
     private void ApplyPreferences(EditorPreferences preferences)
     {
         _cameraController.ApplyPreferences(preferences.Camera3d);
+        _gizmoController.ClickThresholdPixels = preferences.Camera3d.DragThresholdPixels;
         if (_camera != null)
         {
             EditorCameraFactory.ApplySettings(_camera, _cameraController.NearPlane);
@@ -443,9 +444,6 @@ public class WorldViewportPanel : IDisposable
 
         _gizmoController.PicksHiddenEntities = !AllowsHiddenEntities || drawsHiddenEntities;
     }
-
-    /// <summary>An entity was hidden or shown in game outside the viewport: a click must follow the new state.</summary>
-    public void OnEntityVisibilityChanged() => _gizmoController.RefreshPickingPool();
 
     private void SetShowHiddenEntities(bool value)
     {
@@ -1359,6 +1357,13 @@ public class WorldViewportPanel : IDisposable
             or InputRoutingReason.Capture
             or InputRoutingReason.UIPointerCapture
             or InputRoutingReason.Modal;
+    }
+
+    /// <summary>True when <paramref name="component"/> is the first object the view holds selected.</summary>
+    internal bool IsFirstSelected(EntityComponent component)
+    {
+        var selection = _gizmoController.Selection;
+        return selection.Count > 0 && ReferenceEquals(selection[0], component);
     }
 
     public void SetSelectedEntity(Entity entity)
@@ -3118,7 +3123,6 @@ public class WorldViewportPanel : IDisposable
 
         DetachWorld();
         _observedWorld = world;
-        _observedWorld.EntityAdded += OnWorldEntityAdded;
         _observedWorld.EntityRemoved += OnWorldEntityRemoved;
         _observedWorld.EntitiesCleared += OnWorldEntitiesCleared;
     }
@@ -3130,23 +3134,16 @@ public class WorldViewportPanel : IDisposable
             return;
         }
 
-        _observedWorld.EntityAdded -= OnWorldEntityAdded;
         _observedWorld.EntityRemoved -= OnWorldEntityRemoved;
         _observedWorld.EntitiesCleared -= OnWorldEntitiesCleared;
         _observedWorld = null;
     }
 
-    private void OnWorldEntityAdded(object sender, Entity entity)
-    {
-        if (sender is World world)
-        {
-            _gizmoController.RefreshWorldSelection(world, _selectedEntity);
-        }
-    }
-
+    // The world raises this for each entity of a removed tree, parent first.
     private void OnWorldEntityRemoved(object sender, Entity entity)
     {
-        if (ReferenceEquals(_selectedEntity, entity))
+        bool isPrimary = ReferenceEquals(_selectedEntity, entity);
+        if (isPrimary)
         {
             _selectedEntity = null;
             _selectedComponent = null;
@@ -3155,9 +3152,18 @@ public class WorldViewportPanel : IDisposable
             SelectedEntityChanged?.Invoke(null);
         }
 
-        if (sender is World world)
+        if (sender is not World world)
         {
-            _gizmoController.RefreshWorldSelection(world, _selectedEntity);
+            return;
+        }
+
+        if (isPrimary)
+        {
+            _gizmoController.RefreshWorldSelection(world, null);
+        }
+        else
+        {
+            _gizmoController.OnEntityLeftWorld(world, entity);
         }
     }
 
