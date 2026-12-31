@@ -383,6 +383,14 @@ public static class CutsceneAssetJsonWriter
 
                 break;
 
+            case ShowDialogueCutsceneActionData showDialogueAction:
+                SaveShowDialogue(showDialogueAction, node);
+                break;
+
+            case CloseDialogueCutsceneActionData closeDialogueAction:
+                SaveText("box", closeDialogueAction.Box, node);
+                break;
+
             case EventCutsceneActionData eventAction:
                 if (eventAction.Name != null)
                 {
@@ -910,6 +918,49 @@ public static class CutsceneAssetJsonWriter
         if (action.YawOffsetDegrees is { } yawOffsetDegrees)
         {
             node["yaw_offset_degrees"] = yawOffsetDegrees;
+        }
+    }
+
+    // A value at its default is not written, nor an empty text.
+    private static void SaveShowDialogue(ShowDialogueCutsceneActionData action, JObject node)
+    {
+        SaveText("box", action.Box, node);
+        SaveText("text", action.Text, node);
+        SaveText("dialogue", action.Dialogue, node);
+        SaveText("line", action.Line, node);
+        SaveInteger("x", action.X, node);
+        SaveInteger("y", action.Y, node);
+        SaveInteger("width", action.Width, node);
+        SaveInteger("height", action.Height, node);
+        if (!action.AcceptsInput)
+        {
+            node["accepts_input"] = false;
+        }
+
+        if (!action.BlocksPlayer)
+        {
+            node["blocks_player"] = false;
+        }
+
+        if (action.CharactersPerSecond is { } charactersPerSecond)
+        {
+            node["characters_per_second"] = charactersPerSecond;
+        }
+    }
+
+    private static void SaveText(string key, string? text, JObject node)
+    {
+        if (!string.IsNullOrEmpty(text))
+        {
+            node[key] = text;
+        }
+    }
+
+    private static void SaveInteger(string key, int? value, JObject node)
+    {
+        if (value is { } integer)
+        {
+            node[key] = integer;
         }
     }
 

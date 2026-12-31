@@ -163,6 +163,8 @@ public sealed class CutsceneActionCatalogTests
             ["TintGroup"] = "TintGroup  (none) over 0 s",
             ["AnimateTransform"] = "AnimateTransform  (none)  no track over 0 s",
             ["CameraShake"] = "CameraShake  (none)  0 Hz over 0 s",
+            ["ShowDialogue"] = "ShowDialogue  (none): (none)",
+            ["CloseDialogue"] = "CloseDialogue  (none)",
         };
 
         foreach (string type in AllTypes)

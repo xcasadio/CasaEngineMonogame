@@ -24,6 +24,7 @@ public static class CutsceneActionCatalog
     public const string SpritesCategory = "Sprites";
     public const string CameraCategory = "Camera";
     public const string AudioCategory = "Audio";
+    public const string DialogueCategory = "Dialogue";
     public const string ScreenCategory = "Screen";
     public const string WorldAndInputCategory = "World and input";
 
@@ -65,6 +66,8 @@ public static class CutsceneActionCatalog
         new(CutsceneActionTypes.PlayMusic, AudioCategory),
         new(CutsceneActionTypes.StopMusic, AudioCategory),
         new(CutsceneActionTypes.FadeMusic, AudioCategory),
+        new(CutsceneActionTypes.ShowDialogue, DialogueCategory),
+        new(CutsceneActionTypes.CloseDialogue, DialogueCategory),
         new(CutsceneActionTypes.FadeScreen, ScreenCategory),
         new(CutsceneActionTypes.OpenScreen, WorldAndInputCategory),
         new(CutsceneActionTypes.PlayVideo, WorldAndInputCategory),
@@ -125,6 +128,8 @@ public static class CutsceneActionCatalog
             CutsceneActionTypes.TintGroup => new TintGroupCutsceneActionData(),
             CutsceneActionTypes.AnimateTransform => new AnimateTransformCutsceneActionData(),
             CutsceneActionTypes.CameraShake => new CameraShakeCutsceneActionData(),
+            CutsceneActionTypes.ShowDialogue => new ShowDialogueCutsceneActionData(),
+            CutsceneActionTypes.CloseDialogue => new CloseDialogueCutsceneActionData(),
             CutsceneActionTypes.ExitOnInput => new ExitOnInputCutsceneActionData(),
             _ => throw new ArgumentException($"'{type}' is not an action type of the catalogue.", nameof(type)),
         };

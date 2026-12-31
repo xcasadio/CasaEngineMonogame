@@ -92,6 +92,10 @@ public static class CutsceneTimelineProjection
     /// The seed whose draws are shown (ADR-0544), the one of the preview: a RandomChoice shows the branch its first run picks, a Wait
     /// or an At with extra seconds lasts what its first run draws.
     /// </param>
+    /// <param name="dialogues">
+    /// What gives the length of a ShowDialogue that waits for the player (ADR-0569): its line typed, then one second. Null knows the
+    /// lines written in the actions only, and shows a line without a speed at once.
+    /// </param>
     public static CutsceneTimelineLayout Build(
         CutsceneActionData? root,
         IReadOnlyDictionary<CutsceneActionData, double>? timings,
@@ -99,14 +103,15 @@ public static class CutsceneTimelineProjection
         CutsceneSpritePositionLookup? spritePositions,
         IReadOnlyList<string>? roles,
         IReadOnlyDictionary<string, string>? boundEntities = null,
-        int randomSeed = 0)
+        int randomSeed = 0,
+        CutsceneDialogueTiming? dialogues = null)
     {
         if (root == null)
         {
             return CutsceneTimelineLayout.Empty;
         }
 
-        var builder = new Builder(timings, clipDurations, spritePositions, roles, boundEntities, CutsceneRandomDraws.Create(root, randomSeed));
+        var builder = new Builder(timings, clipDurations, spritePositions, roles, boundEntities, CutsceneRandomDraws.Create(root, randomSeed), dialogues ?? CutsceneDialogueTiming.None);
         double advance = builder.Place(root, 0, true);
         return builder.Finish(advance);
     }
@@ -116,6 +121,7 @@ public static class CutsceneTimelineProjection
         private readonly IReadOnlyDictionary<CutsceneActionData, double>? _timings;
         private readonly CutsceneClipDurationLookup? _clipDurations;
         private readonly CutsceneSpritePositionLookup? _spritePositions;
+        private readonly CutsceneDialogueTiming _dialogues;
         private readonly IReadOnlyList<string>? _roles;
         private readonly IReadOnlyDictionary<string, string>? _boundEntities;
 
@@ -141,8 +147,9 @@ public static class CutsceneTimelineProjection
         private double? _loopEnd;
         private bool _loopVaries;
 
-        public Builder(IReadOnlyDictionary<CutsceneActionData, double>? timings, CutsceneClipDurationLookup? clipDurations, CutsceneSpritePositionLookup? spritePositions, IReadOnlyList<string>? roles, IReadOnlyDictionary<string, string>? boundEntities, CutsceneRandomDraws? draws)
+        public Builder(IReadOnlyDictionary<CutsceneActionData, double>? timings, CutsceneClipDurationLookup? clipDurations, CutsceneSpritePositionLookup? spritePositions, IReadOnlyList<string>? roles, IReadOnlyDictionary<string, string>? boundEntities, CutsceneRandomDraws? draws, CutsceneDialogueTiming dialogues)
         {
+            _dialogues = dialogues;
             _draws = draws;
             _roles = roles;
             _boundEntities = boundEntities;
@@ -277,6 +284,20 @@ public static class CutsceneTimelineProjection
 
                 case StopSoundCutsceneActionData stopSound:
                     AddBar(action, CutsceneTimelineRowKind.Audio, null, start, Clamp(stopSound.FadeOutSeconds), false, false);
+                    return 0;
+
+                case ShowDialogueCutsceneActionData { AcceptsInput: true } showDialogue:
+                {
+                    // Without its line the length is not known: estimated, as for an action that only a play measures.
+                    double? known = _dialogues.GetBarSeconds(showDialogue);
+                    double seconds = Clamp(known ?? UnknownDurationSeconds);
+                    AddBar(action, CutsceneTimelineRowKind.Screen, null, start, seconds, known == null, false);
+                    return seconds;
+                }
+
+                case ShowDialogueCutsceneActionData:
+                case CloseDialogueCutsceneActionData:
+                    AddMarker(action, CutsceneTimelineRowKind.Screen, null, start);
                     return 0;
 
                 case EventCutsceneActionData:

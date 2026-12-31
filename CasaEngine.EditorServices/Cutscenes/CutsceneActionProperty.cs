@@ -81,6 +81,12 @@ public enum CutsceneActionPropertySemantic
     Joint,
     /// <summary>A texture asset, written as its catalogue name or its GUID.</summary>
     Texture,
+
+    /// <summary>A dialogue asset (ADR-0569), written as its catalogue name; the runtime also reads its GUID.</summary>
+    Dialogue,
+
+    /// <summary>The id of a line of the dialogue asset that the <c>dialogue</c> property of the same action names (ADR-0569).</summary>
+    DialogueLine,
 }
 
 /// <summary>

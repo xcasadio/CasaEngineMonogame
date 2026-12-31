@@ -65,10 +65,18 @@ public static class CutsceneActionSummary
             TintGroupCutsceneActionData tintGroup => $"{action.Type}  {Text(tintGroup.Group)}{(tintGroup.Color is { } color ? $" → {Vector(color)}" : string.Empty)}{(tintGroup.Amount is { } amount ? $"  amount {Number(amount)}" : string.Empty)} over {Number(tintGroup.Seconds)} s",
             CameraShakeCutsceneActionData shake => $"{action.Type}  {Text(shake.EntityName)}  {Number(shake.Frequency)} Hz over {Number(shake.Seconds)} s{(shake.Wait ? string.Empty : ", no wait")}",
             AnimateTransformCutsceneActionData animate => $"{action.Type}  {Text(animate.EntityName)}  {TrackNames(animate)} over {Number((float)animate.DurationSeconds)} s{(animate.AtEnd == AnimateTransformEnd.Restore ? ", then back" : string.Empty)}",
+            ShowDialogueCutsceneActionData show => $"{action.Type}  {Text(show.Box)}: {DialogueText(show)}{(show.AcceptsInput ? string.Empty : ", no wait")}",
+            CloseDialogueCutsceneActionData close => $"{action.Type}  {Text(close.Box)}",
             UnknownCutsceneActionData => $"{action.Type}  (unknown type)",
             _ => action.Type,
         };
     }
+
+    /// <summary>The line of a ShowDialogue (ADR-0569): its text on one line, or "dialogue / line" when it comes from an asset.</summary>
+    private static string DialogueText(ShowDialogueCutsceneActionData show)
+        => string.IsNullOrWhiteSpace(show.Text) && (!string.IsNullOrWhiteSpace(show.Dialogue) || !string.IsNullOrWhiteSpace(show.Line))
+            ? $"{Text(show.Dialogue)} / {Text(show.Line)}"
+            : Text(show.Text).ReplaceLineEndings(" ");
 
     private static string EntitySuffix(string entity) => string.IsNullOrEmpty(entity) ? string.Empty : $"  at {entity}";
 

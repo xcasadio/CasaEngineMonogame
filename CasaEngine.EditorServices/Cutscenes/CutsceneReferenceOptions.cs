@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Cutscenes;
 
 namespace CasaEngine.EditorServices.Cutscenes;
 
@@ -30,6 +31,7 @@ public static class CutsceneReferenceOptions
         CutsceneActionPropertySemantic.CameraTrack => "cameratrack",
         CutsceneActionPropertySemantic.VisualEffect => "vfx",
         CutsceneActionPropertySemantic.Texture => "texture",
+        CutsceneActionPropertySemantic.Dialogue => CutsceneDialogueLines.AssetType,
         _ => null,
     };
 
@@ -81,7 +83,7 @@ public static class CutsceneReferenceOptions
 
     /// <summary>
     /// The choice a stored value designates, or null when the value is empty or names no listed asset. A sense that the
-    /// runtime reads as a name or a GUID (screen, cutscene, buttons mapping, camera track, texture) also finds an asset by its GUID;
+    /// runtime reads as a name or a GUID (screen, cutscene, buttons mapping, camera track, texture, dialogue) also finds an asset by its GUID;
     /// a sound or a visual effect is found by its GUID in any case; a world by its file name; a sprite by its name.
     /// </summary>
     public static CutsceneReferenceOption? Find(CutsceneActionPropertySemantic semantic, IReadOnlyList<CutsceneReferenceOption> options, string? value)
@@ -98,7 +100,8 @@ public static class CutsceneReferenceOptions
             or CutsceneActionPropertySemantic.Cutscene
             or CutsceneActionPropertySemantic.ButtonsMapping
             or CutsceneActionPropertySemantic.CameraTrack
-            or CutsceneActionPropertySemantic.Texture;
+            or CutsceneActionPropertySemantic.Texture
+            or CutsceneActionPropertySemantic.Dialogue;
         bool byValue = semantic is not (CutsceneActionPropertySemantic.Sound or CutsceneActionPropertySemantic.VisualEffect);
 
         if (byValue)
