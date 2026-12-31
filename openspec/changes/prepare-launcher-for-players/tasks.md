@@ -8,7 +8,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
 
 ## 1. Journal
 
-- [ ] ⏳ 1.1 Protéger `FileLogger` : création, écriture et lignes simultanées. Tests rouges d'abord : dossier absent, fichier déjà pris, écriture après échec, deux fils d'exécution.
+- [x] ✅ 1.1 Protéger `FileLogger` : création, écriture et lignes simultanées. Tests rouges d'abord : dossier absent, fichier déjà pris, écriture après échec, deux fils d'exécution.
   - Dépend de : rien.
   - Fichiers : `CasaEngine/Core/Logging/FileLogger.cs`, tests dans `CasaEngine.Tests/Log/`.
   - Validation : tests ciblés `Log` et `Architecture.RuntimeWriteRuleTests` ; build jeu.

@@ -72,6 +72,7 @@ public sealed class RuntimeWriteRuleTests
         ],
         ["The log"] =
         [
+            "write CasaEngine.Core.Logging.FileLogger..ctor(String) -> Directory.CreateDirectory",
             "write CasaEngine.Core.Logging.FileLogger..ctor(String) -> new StreamWriter",
         ],
         ["The player's display settings"] =

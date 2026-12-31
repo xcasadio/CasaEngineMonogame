@@ -288,7 +288,7 @@ A project with an enabled entry in `Plugins` goes through `PluginManager` instea
 
 ### The journal
 
-`Logs` writes through the loggers you add (`Logs.AddLogger`). `DebugLogger` writes to the debug output, `FileLogger(fileName)` creates the file (an existing file is overwritten) and flushes at each line. The verbosity is `Logs.Verbosity`, from `Trace` to `Error`, and `None` silences everything; the default is `Debug`. Methods: `WriteTrace`, `WriteDebug`, `WriteInfo`, `WriteWarning`, `WriteError`, `WriteException`. `Logs.Close()` closes every logger (so the file of `FileLogger`) and empties the list of loggers. A game that adds no logger writes nothing.
+`Logs` writes through the loggers you add (`Logs.AddLogger`). `DebugLogger` writes to the debug output, `FileLogger(fileName)` creates the file and its folder (an existing file is overwritten) and flushes at each line. It never stops the game: a file that cannot be created or written leaves the logger silent, with one message in the debug output. The verbosity is `Logs.Verbosity`, from `Trace` to `Error`, and `None` silences everything; the default is `Debug`. Methods: `WriteTrace`, `WriteDebug`, `WriteInfo`, `WriteWarning`, `WriteError`, `WriteException`. `Logs.Close()` closes every logger (so the file of `FileLogger`) and empties the list of loggers. A game that adds no logger writes nothing.
 
 ## Verified examples
 
@@ -335,7 +335,7 @@ The editor hosts a game of its own: `HostedEditorGameAdapter` (a `CasaEngineGame
 - The default view bootstrapper takes the first camera it finds on the entities of the world without testing that it is active, and does not search child entities. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D22.
 - `LoadTimeDiscard` is not applied when a world is resumed with `ResumeWorld`; the time of the resume is played by the loop. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D21.
 - The physics debug display is off by default (`PhysicsDebugViewRendererComponent.DisplayPhysics` is false). Turned on, it is prepared before every view.
-- `Logs` and `FileLogger` take no lock. A thread other than the game thread that writes to the journal can interleave lines or fail while the list of loggers is changed. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D20.
+- `Logs` replaces its list of loggers under a lock and `FileLogger` writes each line under a lock, so threads do not mix their lines in the file. `DebugLogger` and the loggers you write guard themselves.
 - A project file name given without a folder: the project folder may come out empty. The review did not check what `Path.GetDirectoryName` returns for such a name, and this document did not either. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D18.
 - The hot reload of a material looks at the current world only and at the first `StaticModelComponent` of each entity, where the sprite and particle hot reload cover every world shown by a view. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D7.
 - `ProjectSettingsHelper.ReadVirtualResolution` does not reject a numeric `VirtualResolution.Mode`, unlike `ReadAudioBackend`; whether such a value loads without error was not verified. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D23.
