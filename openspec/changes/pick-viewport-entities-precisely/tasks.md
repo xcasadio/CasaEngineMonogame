@@ -36,7 +36,9 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 3. Fin
 
-- [ ] ⏳ 3.1 Relecture par un agent indépendant ; suite complète par groupes sous le chien de garde ; `openspec validate --all` ; `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the precise pick`
+- [x] ✅ 3.1 Relecture par un agent indépendant ; suite complète par groupes sous le chien de garde ; `openspec validate --all` ; `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the precise pick`
+  - Relecture indépendante : `revue-selection-2026-12-31.md` (les deux changements, `c5570e411..865ea6e12`) puis `revue-corrections-2026-12-31.md` (`865ea6e12..9a32dbf57`), hors dépôt dans `E:\temp-ai\CasaEngineMonogame\`.
+  - Suite moteur complète à `e0f6d9ba3` (branche `integration/viewport-selection`), 42 groupes sous le chien de garde : 23 654 réussis, 0 échec, 1 ignoré ; les deux solutions compilent sans erreur. MGUI non relancé : son pointeur (`04ab87fa`) est celui d'`origin/main`. `openspec validate --all` sans échec, `check_docs.py --strict` sans violation.
 - [ ] ⏳ 3.2 🧪 Essai de l'auteur (cinq minutes, sur une copie de projet). Commit : `docs(openspec): record the author trial of the precise pick`
   - **E1** Vue 3D, dans une pièce : cliquer un meuble, puis à côté d'un objet tourné.
   - **E2** Trois objets empilés : quatre clics au même endroit, hors du gizmo ; puis bouger la caméra et recliquer.
