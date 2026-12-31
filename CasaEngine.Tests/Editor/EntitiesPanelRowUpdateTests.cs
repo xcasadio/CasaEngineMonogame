@@ -347,6 +347,33 @@ public sealed class EntitiesPanelRowUpdateTests
     }
 
     [Fact]
+    public void AddingEntities_AndSelectingTheSameRowAgain_KeepsTheView_AndARowAboveComesIntoView()
+    {
+        var entities = Enumerable.Range(0, 200).Select(i => Add($"entity {i}")).ToList();
+        Show();
+        _panel.SetSelectedEntity(entities[60]);
+        Frame();
+        float offset = Tree.ScrollViewer.VerticalOffset;
+
+        for (int i = 0; i < 4; i++)
+        {
+            Add($"new {i}");
+            _panel.SetSelectedEntity(entities[60]);
+            Frame();
+        }
+
+        Assert.Equal(offset, Tree.ScrollViewer.VerticalOffset);
+
+        EditorWorldEditingService.RemoveEntity(_world, entities[150]);
+        _panel.SetSelectedEntity(entities[5]);
+        Frame();
+
+        var row = ItemOf(entities[5]);
+        float top = row.LayoutBounds.Top - Tree.ScrollViewer.Content!.LayoutBounds.Top;
+        Assert.InRange(top, Tree.ScrollViewer.VerticalOffset, Tree.ScrollViewer.VerticalOffset + Tree.ScrollViewer.ContentViewport.Height - row.LayoutBounds.Height);
+    }
+
+    [Fact]
     public void TheSummary_CountsTheEntities()
     {
         Add("a");
