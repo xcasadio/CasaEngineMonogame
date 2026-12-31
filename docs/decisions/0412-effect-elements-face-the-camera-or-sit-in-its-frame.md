@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-24
-- **Source**: this chantier: [OpenSpec change `add-effect-view-placement`](../../openspec/changes/add-effect-view-placement/design.md)
+- **Source**: this chantier: [OpenSpec change `add-effect-view-placement`](../../openspec/changes/archive/2026-12-31-add-effect-view-placement/design.md)
 
 ## Context
 

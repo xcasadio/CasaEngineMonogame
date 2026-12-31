@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-25
-- **Source**: this chantier: `openspec/changes/add-cutscene-group-visibility/design.md` (decisions 1 to 8)
+- **Source**: this chantier: `openspec/changes/archive/2026-12-31-add-cutscene-group-visibility/design.md` (decisions 1 to 8)
 
 ## Context
 

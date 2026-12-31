@@ -2,7 +2,7 @@
 
 - **Status**: Accepted, amended by [ADR-0568](0568-an-effect-captures-the-scene-and-the-view-as-named-images.md)
 - **Date**: 2026-12-24
-- **Source**: this chantier: [OpenSpec change `add-effect-mesh-texture-inputs`](../../openspec/changes/add-effect-mesh-texture-inputs/design.md)
+- **Source**: this chantier: [OpenSpec change `add-effect-mesh-texture-inputs`](../../openspec/changes/archive/2026-12-31-add-effect-mesh-texture-inputs/design.md)
 
 ## Context
 

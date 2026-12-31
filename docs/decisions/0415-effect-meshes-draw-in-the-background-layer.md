@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-24
-- **Source**: this chantier: [OpenSpec change `add-effect-mesh-background-layer`](../../openspec/changes/add-effect-mesh-background-layer/design.md)
+- **Source**: this chantier: [OpenSpec change `add-effect-mesh-background-layer`](../../openspec/changes/archive/2026-12-31-add-effect-mesh-background-layer/design.md)
 
 ## Context
 
