@@ -81,6 +81,27 @@ public class EditorScriptBuildServiceTests
     }
 
     [Fact]
+    public void Build_CompilerThatCannotBeStarted_FailsWithAMessage()
+    {
+        string directory = CreateFixtureProject("namespace Fixture; public class Script { }");
+        try
+        {
+            var result = EditorScriptBuildService.BuildWithCompiler(
+                Path.Combine(directory, "no-such-compiler.exe"),
+                Path.Combine(directory, "FixtureScripts.csproj"),
+                Path.Combine(directory, "build-output"));
+
+            Assert.False(result.Success);
+            Assert.Null(result.OutputAssemblyPath);
+            Assert.Contains("dotnet could not be started", Assert.Single(result.Errors));
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
     public void Build_MissingCsproj_FailsCleanly()
     {
         string directory = Path.Combine(Path.GetTempPath(), "casa-script-build-" + Guid.NewGuid().ToString("N"));

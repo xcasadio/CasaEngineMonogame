@@ -6,7 +6,7 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.Editor.MonoGame.sln` compi
 
 ## 1. Compiler
 
-- [ ] ⏳ 1.1 Rendre un échec quand `dotnet` ne démarre pas (S07-D3, D1).
+- [x] ✅ 1.1 Rendre un échec quand `dotnet` ne démarre pas (S07-D3, D1).
   Fichiers : `EditorScriptBuildService.cs`. Test rouge : `EditorScriptBuildServiceTests`, exécutable introuvable. Docs : `docs/editor/scripting-and-coroutines-editor.md`. Commit : `fix(scripting): report a compiler that cannot be started`.
 - [ ] ⏳ 1.2 Supprimer les anciennes compilations et copies (S07-D4, D2).
   Fichiers : `EditorScriptReloadCoordinator.cs`, `EditorScriptAssemblyService.cs`. Test rouge : `EditorScriptReloadCoordinatorTests`, `EditorScriptAssemblyServiceTests` (dossier étranger, fichier verrouillé, autre processus). Docs : même page, `docs/architecture/scripting-and-coroutines.md`, ADR-0578 et index. Commit : `fix(scripting): remove the old script builds and shadow copies`.

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 using CasaEngine.Core.Logging;
@@ -12,6 +13,15 @@ namespace CasaEngine.EditorServices.Scripting;
 public static class EditorScriptBuildService
 {
     public static ScriptBuildResult Build(
+        string csprojPath,
+        string outputRootDirectory,
+        string? expectedAssemblyFileName = null,
+        int timeoutMilliseconds = 180000)
+        => BuildWithCompiler("dotnet", csprojPath, outputRootDirectory, expectedAssemblyFileName, timeoutMilliseconds);
+
+    /// <summary><see cref="Build"/> with the executable to start, so that the tests can name one that does not exist.</summary>
+    internal static ScriptBuildResult BuildWithCompiler(
+        string compiler,
         string csprojPath,
         string outputRootDirectory,
         string? expectedAssemblyFileName = null,
@@ -37,7 +47,7 @@ public static class EditorScriptBuildService
 
         var startInfo = new ProcessStartInfo
         {
-            FileName = "dotnet",
+            FileName = compiler,
             Arguments = $"build \"{fullCsprojPath}\" -c Debug -o \"{buildDirectory}\" --nologo -v q",
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -51,7 +61,17 @@ public static class EditorScriptBuildService
         process.OutputDataReceived += (_, e) => { if (e.Data != null) { output.AppendLine(e.Data); } };
         process.ErrorDataReceived += (_, e) => { if (e.Data != null) { output.AppendLine(e.Data); } };
 
-        process.Start();
+        try
+        {
+            process.Start();
+        }
+        catch (Win32Exception ex)
+        {
+            string error = $"dotnet could not be started: {ex.Message}";
+            Logs.WriteError(error);
+            return new ScriptBuildResult { Success = false, BuildDirectory = buildDirectory, Errors = new[] { error } };
+        }
+
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
 
