@@ -51,6 +51,15 @@ internal class TimelineControl : MGGrid
 
     internal bool CancelDragWithEscape { get; init; }
 
+    /// <summary>True when a double-click on the empty part of an editable track asks to insert an item there; off by default.</summary>
+    internal bool InsertOnDoubleClick { get; init; }
+
+    /// <summary>True when the time and image number of a dragged item are shown near the cursor; off by default.</summary>
+    internal bool DragTimeLabelEnabled { get; init; }
+
+    /// <summary>The text shown near the cursor during a drag, or null when none is shown.</summary>
+    internal string? DragTimeLabelText => _viewport.DragTimeLabelText;
+
     internal void CancelPointerEdit() => _viewport.CancelPointerEdit();
 
     /// <summary>True when holding the left button down in the ruler and moving the mouse scrubs the playhead continuously; otherwise only a click does.</summary>
