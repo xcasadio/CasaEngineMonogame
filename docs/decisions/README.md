@@ -328,7 +328,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0312](0312-the-ui-is-laid-out-just-before-it-is-drawn.md) | The UI is laid out just before it is drawn | Proposed | 2026-12-12 |
 | [ADR-0313](0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md) | Cutscenes are previewed in demo worlds that bind their roles | Proposed | 2026-12-12 |
 | [ADR-0314](0314-the-cutscene-timeline-has-a-row-per-role.md) | The cutscene timeline has a row per role | Proposed | 2026-12-13 |
-| [ADR-0315](0315-every-inspector-view-uses-the-inspector-control-and-the-editor-history.md) | Every inspector view uses the inspector control and the editor history | Accepted | 2026-12-13 |
+| [ADR-0315](0315-every-inspector-view-uses-the-inspector-control-and-the-editor-history.md) | Every inspector view uses the inspector control and the editor history | Accepted, amended by ADR-0558 | 2026-12-13 |
 | [ADR-0316](0316-skinned-meshes-can-blend-their-nearest-layer-only.md) | Skinned meshes can blend their nearest layer only | Proposed | 2026-12-13 |
 | [ADR-0317](0317-a-cutscene-sound-may-be-placed-on-a-bone-and-follow-it.md) | A cutscene sound may be placed on a bone of its entity, and may follow it | Proposed | 2026-12-13 |
 | [ADR-0318](0318-inspector-open-points-of-the-adoption.md) | The open points of the inspector adoption | Accepted | 2026-12-13 |
@@ -535,6 +535,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0550](0550-one-playback-bar-and-one-set-of-keys-for-every-timeline.md) | One playback bar and one set of keys for every timeline | Accepted | 2026-12-26 |
 | [ADR-0551](0551-a-document-shows-its-timeline-and-leaves-a-detached-one-alone.md) | A document shows its timeline when it opens, and a detached timeline stays where the user put it | Accepted | 2026-12-26 |
 | [ADR-0552](0552-a-preview-document-does-not-repeat-what-its-playback-bar-shows.md) | A preview document does not repeat what its playback bar shows | Accepted | 2026-12-27 |
+| [ADR-0558](0558-the-clip-preview-settings-are-view-settings-above-the-viewport.md) | The clip preview settings are view settings above the viewport | Accepted | 2026-12-31 |
 | [ADR-0568](0568-an-effect-captures-the-scene-and-the-view-as-named-images.md) | An effect captures the scene and the view as named images | Proposed | 2026-12-24 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).

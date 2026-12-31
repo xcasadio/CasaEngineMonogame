@@ -37,8 +37,8 @@ namespace CasaEngine.Editor.Controls;
 
 /// <summary>
 /// Document for a <c>.skeletonAnim</c> asset: the animated character in the standard viewport (ADR-0307), on the preview world
-/// this panel builds, with the Mode command in a toolbar above the view. The source, status, metrics and playback options
-/// are in the Inspector (<see cref="CreateInspectorContent"/>) while the tab is the active document. Playback itself is driven
+/// this panel builds, with the Mode command and the preview settings (Root Motion, Blend Weight, ADR-0558) in a toolbar
+/// above the view. The source, status, metrics and events of the clip are in the Inspector (<see cref="CreateInspectorContent"/>) while the tab is the active document. Playback itself is driven
 /// by the shared bar of its timeline (<see cref="AnimationClipTimelinePanel"/>, ADR-0550).
 /// </summary>
 internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposable
@@ -67,6 +67,11 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
     private MGTextBlock _statusText;
     private MGTextBlock _metricsText;
     private MGButton _modeButton;
+    private MGCheckBox _rootMotionCheckBox;
+    private MGElement _blendGroup;
+    private MGSlider _blendSlider;
+    private MGTextBlock _blendValueText;
+    private int _shownBlendHundredths = int.MinValue;
     private MGInspector _inspector;
     private readonly DocumentInspectorHistory _history;
 
@@ -108,7 +113,7 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
         _graphicsDevice = graphicsDevice;
         _editorRuntime = editorRuntime;
         _windowInputSource = windowInputSource;
-        _history = new DocumentInspectorHistory(EditorHistoryContextKind.AnimationClip, OnPlaybackSettingsChanged);
+        _history = new DocumentInspectorHistory(EditorHistoryContextKind.AnimationClip, OnHistoryApplied);
         _previewWorldDriver = new PreviewWorldDriver(editorRuntime, new PreviewWorldDriverOptions
         {
             WorldName = "AnimationClipPreviewWorld",
@@ -124,9 +129,8 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
     internal MGInspector Inspector => _inspector;
 
     /// <summary>
-    /// Gives the panel the id of its history context (the id of its tab). From then on a playback setting validated in the
-    /// Inspector (Apply Root Motion, Blend Weight) is an entry of the editor history (ADR-0315, D7): Ctrl+Z puts the
-    /// previous value back and the preview follows. The settings are not data of the asset: nothing is saved.
+    /// Gives the panel the id of its history context (the id of its tab). The preview settings (Root Motion, Blend Weight)
+    /// are view settings and never enter that history (ADR-0558).
     /// </summary>
     public void SetHistoryContextId(string historyContextId)
     {
@@ -134,9 +138,17 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
         _history.ContextId = historyContextId;
     }
 
+    /// <summary>The Root Motion check box of the toolbar, created by <see cref="CreateContent"/>. For tests.</summary>
+    internal MGCheckBox RootMotionCheckBox => _rootMotionCheckBox;
+
+    /// <summary>The Blend Weight label, slider and value of the toolbar, shown in the blend mode only. For tests.</summary>
+    internal MGElement BlendWeightGroup => _blendGroup;
+
+    internal MGSlider BlendWeightSlider => _blendSlider;
+
     /// <summary>
-    /// Builds the content of the tab on first call; returns the same element afterwards: the Mode toolbar above the
-    /// standard viewport.
+    /// Builds the content of the tab on first call; returns the same element afterwards: the toolbar (Mode, Root Motion,
+    /// Blend Weight) above the standard viewport. The toolbar wraps when it lacks room.
     /// </summary>
     public MGElement CreateContent()
     {
@@ -145,13 +157,15 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
             return _documentRoot;
         }
 
-        var toolbar = new MGStackPanel(_window, Orientation.Horizontal)
+        var toolbar = new MGWrapPanel(_window, Orientation.Horizontal)
         {
-            Spacing = 4,
+            Spacing = 8,
             Margin = new Thickness(4, 4, 4, 4),
         };
         _modeButton = CreateButton("Mode: Clip", TogglePreviewMode);
         toolbar.TryAddChild(_modeButton);
+        toolbar.TryAddChild(CreateRootMotionCheckBox());
+        toolbar.TryAddChild(CreateBlendWeightGroup());
 
         var root = new MGDockPanel(_window);
         root.TryAddChild(toolbar, Dock.Top);
@@ -182,12 +196,13 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
 
         _documentRoot = root;
         UpdateModeButton();
+        RefreshPreviewSettings();
         return _documentRoot;
     }
 
     /// <summary>
-    /// The Inspector content of the tab: title, source, status, the metrics of the playback and its options (root
-    /// motion, blend weight). Shown by the editor's Inspector while the tab is the active document; built on first call.
+    /// The Inspector content of the tab: title, source, status, the metrics of the playback and the events of the clip.
+    /// Shown by the editor's Inspector while the tab is the active document; built on first call.
     /// </summary>
     public MGElement CreateInspectorContent()
     {
@@ -228,7 +243,7 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
             HasStableTextFootprint = true,
         };
 
-        // The playback settings: one inspector, kept for the panel's lifetime, with its own scrolling and search.
+        // The events of the clip: one inspector, kept for the panel's lifetime, with its own scrolling and search.
         _inspector = new MGInspector(_window)
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -253,7 +268,6 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
         _inspectorRoot = root;
 
         RefreshHeaderText();
-        UpdateBlendControlsEnabledState();
         _shownRootMotionThousandths = int.MinValue;
         RefreshMetricsText();
         return _inspectorRoot;
@@ -277,28 +291,9 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
         _viewportPanel?.DrawViewport(gameTime);
     }
 
-    /// <summary>The Playback category: Apply Root Motion and the Blend Weight slider. The values are read from
-    /// the panel state; a write is an entry of the editor history. Blend Weight is enabled in the blend mode only.</summary>
     private void BuildInspectorTree()
     {
-        var weightRange = new InspectorPropertyMetadata { Minimum = 0d, Maximum = 1d, Step = 0.05 };
-
         var builder = new InspectorBuilder();
-        var playback = builder.Category("playback", "Playback");
-        playback.Property(
-            "rootmotion",
-            new InspectorProperty<bool>(() => _applyRootMotion, value => SetPlaybackSetting("Apply Root Motion", _applyRootMotion, value, SetApplyRootMotion))
-                .WithDefaultValue(false),
-            "Apply Root Motion");
-        playback.Property(
-            "blendweight",
-            new InspectorProperty<float>(() => _blendWeight, value => SetPlaybackSetting("Blend Weight", _blendWeight, value, SetBlendWeight))
-                .WithEditorKey(EditorInspectorOptions.SliderEditorKey)
-                .WithMetadata(weightRange)
-                .WithDefaultValue(0.5f)
-                .WithIsEnabled(() => _previewMode == PreviewMode.Blend && _blendReferenceClip != null),
-            "Blend Weight");
-
         AddEventsCategory(builder);
 
         DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);
@@ -385,15 +380,84 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
         return text;
     }
 
-    /// <summary>Writes a playback setting as one entry of the editor history; the same value adds nothing.</summary>
-    private bool SetPlaybackSetting<T>(string label, T before, T after, Action<T> set)
+    private MGElement CreateRootMotionCheckBox()
     {
-        _history.Apply(label, before, after, set);
-        return true;
+        _rootMotionCheckBox = new MGCheckBox(_window)
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        _rootMotionCheckBox.SetContent(new MGTextBlock(_window, "Root Motion")
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        _rootMotionCheckBox.OnCheckStateChanged += (_, args) => SetApplyRootMotion(args.NewValue == true);
+        return _rootMotionCheckBox;
+    }
+
+    private MGElement CreateBlendWeightGroup()
+    {
+        var group = new MGStackPanel(_window, Orientation.Horizontal)
+        {
+            Spacing = 4,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        group.TryAddChild(new MGTextBlock(_window, "Blend Weight") { VerticalAlignment = VerticalAlignment.Center });
+        _blendSlider = new MGSlider(_window, 0f, 1f, _blendWeight)
+        {
+            PreferredWidth = 120,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        _blendSlider.ValueChangedNonAlloc += (_, args) => SetBlendWeight(args.NewValue);
+        group.TryAddChild(_blendSlider);
+        _blendValueText = new MGTextBlock(_window, string.Empty)
+        {
+            MinWidth = 30,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        group.TryAddChild(_blendValueText);
+
+        var toolTip = new MGToolTip(_window, group, 0, 0);
+        toolTip.SetContent(new MGTextBlock(toolTip, "0 shows the blend clip, 1 shows the open clip."));
+        group.ToolTip = toolTip;
+        _blendGroup = group;
+        return group;
+    }
+
+    /// <summary>Puts the toolbar controls on the state of the preview: Blend Weight is shown in the blend mode only.</summary>
+    private void RefreshPreviewSettings()
+    {
+        if (_blendGroup == null)
+        {
+            return;
+        }
+
+        _rootMotionCheckBox.IsChecked = _applyRootMotion;
+        _blendSlider.Value = _blendWeight;
+        _blendGroup.Visibility = _previewMode == PreviewMode.Blend && _blendReferenceClip != null
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        RefreshBlendValueText();
+    }
+
+    private void RefreshBlendValueText()
+    {
+        int hundredths = (int)MathF.Round(_blendWeight * 100f);
+        if (_blendValueText == null || hundredths == _shownBlendHundredths)
+        {
+            return;
+        }
+
+        _shownBlendHundredths = hundredths;
+        _blendValueText.Text = (hundredths / 100f).ToString("0.00", CultureInfo.InvariantCulture);
     }
 
     private void SetApplyRootMotion(bool value)
     {
+        if (value == _applyRootMotion)
+        {
+            return;
+        }
+
         _applyRootMotion = value;
         ApplyPreviewPlaybackConfiguration(resetTime: true);
         ResetPreviewTransform();
@@ -406,11 +470,12 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
         {
             _linearBlendNode.Weight = value;
         }
+
+        RefreshBlendValueText();
     }
 
-    /// <summary>After a setting changed, an undo or a redo: the rows show the state again (the preview was brought up to date by the
-    /// setter itself).</summary>
-    private void OnPlaybackSettingsChanged(bool rebuildInspector)
+    /// <summary>After a change of the document, an undo or a redo: the rows show the state again.</summary>
+    private void OnHistoryApplied(bool rebuildInspector)
     {
         _inspector?.RefreshValues();
     }
@@ -539,6 +604,7 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
         ResetPreviewTransform();
         RefreshHeaderText();
         _inspector?.RefreshValues();
+        RefreshPreviewSettings();
         RefreshMetricsText();
         FrameCharacter();
     }
@@ -1000,7 +1066,7 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
         ApplyPreviewPlaybackConfiguration(resetTime: true);
         ResetPreviewTransform();
         UpdateModeButton();
-        UpdateBlendControlsEnabledState();
+        RefreshPreviewSettings();
     }
 
     private void ApplyPreviewPlaybackConfiguration(bool resetTime)
@@ -1008,7 +1074,7 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
         if (_skinnedMeshComponent?.SkinnedMesh?.RiggedModel == null || _selectedClip == null)
         {
             UpdateModeButton();
-            UpdateBlendControlsEnabledState();
+            RefreshPreviewSettings();
             return;
         }
 
@@ -1057,7 +1123,7 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
         }
 
         UpdateModeButton();
-        UpdateBlendControlsEnabledState();
+        RefreshPreviewSettings();
     }
 
     private void ResetPreviewTransform()
@@ -1130,11 +1196,6 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
             VerticalAlignment = VerticalAlignment.Center,
         });
         _modeButton.IsEnabled = _selectedClip != null && (_blendReferenceClip != null || _previewMode == PreviewMode.Blend);
-    }
-
-    private void UpdateBlendControlsEnabledState()
-    {
-        _inspector?.RefreshValues();
     }
 
     private void SetStatusMessage(string message)

@@ -1,8 +1,6 @@
-using System.Runtime.CompilerServices;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
-using CasaEngine.Editor.Runtime;
 using CasaEngine.Engine.Environment;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Materials.Runtime;
@@ -16,13 +14,12 @@ namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
 /// A slider drag is one gesture of the editor history, so the whole drag is one undo entry (ADR-0318, D1). The gesture and the slider
-/// editor are tested on a history of their own; the material and the animation clip use the editor's, hence the serialized collection.
+/// editor are tested on a history of their own; the material uses the editor's, hence the serialized collection.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class SliderGestureTests : IDisposable
 {
     private static readonly EditorHistoryContext MaterialContext = new(EditorHistoryContextKind.Material, "slider-gesture-material");
-    private static readonly EditorHistoryContext ClipContext = new(EditorHistoryContextKind.AnimationClip, "slider-gesture-clip");
 
     private readonly EditorHistoryService _history = new();
     private readonly EditorHistoryContext _context = new(EditorHistoryContextKind.Material, "slider-gesture");
@@ -35,14 +32,12 @@ public sealed class SliderGestureTests : IDisposable
         Directory.CreateDirectory(_projectDirectory);
         EngineEnvironment.ProjectPath = _projectDirectory;
         EditorHistoryService.Current.Remove(MaterialContext);
-        EditorHistoryService.Current.Remove(ClipContext);
     }
 
     public void Dispose()
     {
         EditorHistoryService.Current.EndGesture();
         EditorHistoryService.Current.Remove(MaterialContext);
-        EditorHistoryService.Current.Remove(ClipContext);
         EditorHistoryService.Current.Deactivate();
         EngineEnvironment.ProjectPath = _previousProjectPath;
         if (Directory.Exists(_projectDirectory))
@@ -180,31 +175,6 @@ public sealed class SliderGestureTests : IDisposable
         Assert.Equal(1, UndoCount(stack));
         stack.Undo();
         Assert.Equal(0.25f, property.GetValue(), 3);
-    }
-
-    [Fact]
-    public void A_Drag_Of_The_Clip_Blend_Weight_Is_One_Entry_Of_The_Clip_History()
-    {
-        var window = NewWindow();
-        var runtime = (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter));
-        var panel = new AnimationClipPreviewPanel(window, null, runtime);
-        panel.SetHistoryContextId(ClipContext.Id);
-        panel.CreateInspectorContent();
-
-        var property = InspectorAdoptionAssert.Property<float>(panel.Inspector, "playback/blendweight");
-        var editor = Assert.IsType<EditorSliderValueEditor<float>>(panel.Inspector.EditorRegistry.Resolve(property)(window));
-        editor.Bind(property);
-        editor.Refresh(true);
-
-        editor.BeginDrag();
-        editor.Slider.Value = 0.7f;
-        editor.Slider.Value = 0.8f;
-        editor.EndDrag();
-
-        Assert.True(EditorHistoryService.Current.TryGet(ClipContext, out var stack));
-        Assert.Equal(1, UndoCount(stack));
-        stack.Undo();
-        Assert.Equal(0.5f, property.GetValue(), 3);
     }
 
     private static string FindId(MGInspector inspector, string name)

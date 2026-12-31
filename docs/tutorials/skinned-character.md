@@ -70,11 +70,11 @@ cp -r Projects/SkinnedAnimationSample <copy>/
 7. In the [playback bar](../editor/timeline-playback.md) of the Clip Timeline, click **Play or Pause**: the soldier freezes. Click it again to resume. Choose the speed x0.5 and turn **Loop** off to see the clip play once and hold its last pose.
 
    Not replayed: the clicks of this step; they are described from the code in [skeletal-animation-editor.md](../editor/skeletal-animation-editor.md).
-8. Click **Mode: Clip**. The button reads **Mode: Blend** and the **Blend Weight** row, greyed out until now, becomes active. At 0 you see the partner clip, `Soldier_Idle`; at 1 the opened clip; 0.5 is the default.
+8. Click **Mode: Clip**. The button reads **Mode: Blend** and **Blend Weight** appears in the toolbar. At 0 you see the partner clip, `Soldier_Idle`; at 1 the opened clip; 0.5 is the default.
 
-   Not replayed: the click. The replay switched the mode by the start-up option `--animation-clip-blend`, with the command of step 5 plus `--keep-open --animation-clip-blend`; the log read `[Automation] Animation clip blend: done`, the button read **Mode: Blend**, and **Blend Weight** was active. Moving the weight was not replayed.
+   Not replayed: the click. The replay switched the mode by the start-up option `--animation-clip-blend`, with the command of step 5 plus `--keep-open --animation-clip-blend`; the log read `[Automation] Animation clip blend: done`, the button read **Mode: Blend**, and **Blend Weight** was shown. Moving the weight was not replayed.
 
-   ![The same tab in the blend mode: the button reads Mode: Blend and Blend Weight is active](../images/editor/skeletal-animation-blend-mode.png)
+   ![The same tab in the blend mode: the button reads Mode: Blend and Blend Weight is shown](../images/editor/skeletal-animation-blend-mode.png)
 
 9. Close the editor. The clip tab saves nothing and asks nothing: the preview never changes the `.skeletonAnim`. Closing was not replayed with the window: the replay ended each editor by its process id.
 10. Run the sample in the Launcher, on the same copy:
@@ -92,9 +92,9 @@ cp -r Projects/SkinnedAnimationSample <copy>/
 The operations of the editor used here, by their labels:
 
 - Content Browser: the folder `Models`, a double-click on a `.skeletonAnim` file (replayed by `--open-asset`).
-- Clip tab: **Mode: Clip** and **Mode: Blend**; Clip Timeline: **Play or Pause**, **Loop** and the speed; Inspector category **Playback** with **Apply Root Motion** and **Blend Weight**.
+- Clip tab: **Mode: Clip** and **Mode: Blend**, **Root Motion** and **Blend Weight**; Clip Timeline: **Play or Pause**, **Loop** and the speed.
 
-The tool, its settings, its limits and its undo are in [skeletal-animation-editor.md](../editor/skeletal-animation-editor.md). Two limits matter for this tutorial: **Last Event** stays `<none>` for every clip (review D3), and **Apply Root Motion** was not tried (review D4).
+The tool, its settings, its limits and its undo are in [skeletal-animation-editor.md](../editor/skeletal-animation-editor.md). Two limits matter for this tutorial: **Last Event** stays `<none>` for every clip (review D3), and **Root Motion** was not tried (review D4).
 
 To bring a changed source into the project, right-click `Soldier.model` or `Soldier.glb` in the Content Browser and choose **Reimport** (or **Reimport From...**): the model and its clips keep their ids ([assets-editor.md](../editor/assets-editor.md)). Not replayed in this tutorial.
 
@@ -125,7 +125,7 @@ Files the replay changed in the copy: the editor wrote `editor-diagnostics.txt` 
 - `skinned-character-launcher.png`: the Launcher window, 1040x807, copied 8 seconds after the start by a PowerShell script kept outside the repository (it starts the exe on the copy, copies the window with the Win32 call `PrintWindow`, and stops the process by its id). The Launcher has no capture option of its own; the script is not in the repository, so the row of [../images/README.md](../images/README.md) describes the scenario without a file that replays it.
 - The two captures of the clip tab are in [the editor guide](../editor/skeletal-animation-editor.md#screenshots), which describes what each shows.
 
-Not taken, to do by hand: the clip tab after a click on **Play or Pause**, after **Apply Root Motion** and after a move of a slider; the Edit menu showing `Undo Set Blend Weight`.
+Not taken, to do by hand: the clip tab after a click on **Play or Pause**, after **Root Motion** and after a move of **Blend Weight**.
 
 ## Links
 
