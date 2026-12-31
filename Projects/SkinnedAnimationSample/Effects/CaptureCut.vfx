@@ -1,0 +1,146 @@
+{
+  "id": "a22e5977-f969-5835-8e39-da2dc643ea92",
+  "name": "CaptureCut",
+  "type": "VisualEffectAsset",
+  "version": 14,
+  "schema_version": 14,
+  "duration_seconds": 0.8,
+  "captures": {
+    "body": {
+      "source": "entities",
+      "targets": [
+        "$target"
+      ],
+      "camera": {
+        "type": "view",
+        "anchor": {
+          "target": "$target",
+          "offset": {
+            "x": 0.0,
+            "y": 1.0,
+            "z": 0.0
+          }
+        },
+        "width": 2.4,
+        "height": 2.4
+      },
+      "transparent": true,
+      "pixel_width": 512,
+      "pixel_height": 512
+    }
+  },
+  "elements": [
+    {
+      "type": "mesh",
+      "name": "Left part",
+      "model": "3b6339d6-feeb-52f8-ac57-c7d72030b518",
+      "double_sided": true,
+      "anchor": {
+        "capture": "body"
+      },
+      "texture_capture": "body",
+      "tracks": {
+        "position": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              }
+            },
+            {
+              "t": 0.133333,
+              "v": {
+                "x": -0.22,
+                "y": 0.0,
+                "z": 0.0
+              }
+            },
+            {
+              "t": 0.266667,
+              "v": {
+                "x": -0.38,
+                "y": 0.0,
+                "z": 0.0
+              }
+            },
+            {
+              "t": 0.4,
+              "v": {
+                "x": -0.47,
+                "y": 0.0,
+                "z": 0.0
+              }
+            },
+            {
+              "t": 0.533333,
+              "v": {
+                "x": -0.5,
+                "y": 0.0,
+                "z": 0.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "mesh",
+      "name": "Right part",
+      "model": "46f11a85-bcbf-5a3b-a8a3-e23b215469c6",
+      "double_sided": true,
+      "anchor": {
+        "capture": "body"
+      },
+      "texture_capture": "body",
+      "tracks": {
+        "position": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              }
+            },
+            {
+              "t": 0.133333,
+              "v": {
+                "x": 0.22,
+                "y": 0.0,
+                "z": 0.0
+              }
+            },
+            {
+              "t": 0.266667,
+              "v": {
+                "x": 0.38,
+                "y": 0.0,
+                "z": 0.0
+              }
+            },
+            {
+              "t": 0.4,
+              "v": {
+                "x": 0.47,
+                "y": 0.0,
+                "z": 0.0
+              }
+            },
+            {
+              "t": 0.533333,
+              "v": {
+                "x": 0.5,
+                "y": 0.0,
+                "z": 0.0
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

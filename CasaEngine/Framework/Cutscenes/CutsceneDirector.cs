@@ -126,6 +126,7 @@ public sealed class CutsceneDirector
     private RenderInterpolationClock _renderInterpolationClock;
     private readonly List<SceneComponent> _renderAttachedRoots = [];
     private readonly List<SceneComponent> _visibilityAttachedRoots = [];
+    private readonly List<SkinnedMeshComponent> _fadeAttachedMeshes = [];
     private readonly HashSet<SceneComponent> _renderRefusedRoots = [];
     private bool _renderDetachPending;
 
@@ -133,7 +134,8 @@ public sealed class CutsceneDirector
     /// The clock on which the entities this director poses are drawn interpolated (ADR-0350), or null (the default) to draw
     /// them at their steps. The root of an entity is attached to it before the director first writes its transform or poses its
     /// clip, unless it is already attached to a clock or cannot be drawn interpolated (a warning is logged once per play then).
-    /// An entity the director only shows or hides has its visibility attached, and nothing else (ADR-0463). The roots the director attached are detached at the first <see cref="Step"/> after the end of a play
+    /// An entity the director only shows, hides or fades has its visibility, or its opacity and blending, attached and nothing
+    /// else (ADR-0463). The roots the director attached are detached at the first <see cref="Step"/> after the end of a play
     /// that no other play follows, so that the last step of the play is still drawn between its steps; at once when the
     /// clock is changed and when the world releases the director. A play that starts before that step keeps them attached
     /// until its own end. Once detached they are drawn at their logic state. A clip driven on the
@@ -182,8 +184,14 @@ public sealed class CutsceneDirector
             _visibilityAttachedRoots[index].DetachVisibilityRendering(_renderInterpolationClock);
         }
 
+        for (int index = 0; index < _fadeAttachedMeshes.Count; index++)
+        {
+            _fadeAttachedMeshes[index].DetachFadeRendering();
+        }
+
         _renderAttachedRoots.Clear();
         _visibilityAttachedRoots.Clear();
+        _fadeAttachedMeshes.Clear();
         _renderRefusedRoots.Clear();
         _renderDetachPending = false;
     }
@@ -216,6 +224,22 @@ public sealed class CutsceneDirector
         if (_renderInterpolationClock != null && root != null && root.TryAttachVisibilityRendering(_renderInterpolationClock))
         {
             _visibilityAttachedRoots.Add(root);
+        }
+    }
+
+    /// <summary>
+    /// Draws the opacity and the blending of a mesh this director is about to fade with the steps of its render interpolation
+    /// clock, if any, and leaves the rest as it is (ADR-0463). An entity already on a clock draws them with its render pose.
+    /// </summary>
+    internal void AttachFadeForRendering(SkinnedMeshComponent mesh)
+    {
+        if (mesh.Owner?.RootComponent?.RenderInterpolationClock != null)
+        {
+            mesh.StartRenderPose();
+        }
+        else if (_renderInterpolationClock != null && mesh.TryAttachFadeRendering(_renderInterpolationClock))
+        {
+            _fadeAttachedMeshes.Add(mesh);
         }
     }
 

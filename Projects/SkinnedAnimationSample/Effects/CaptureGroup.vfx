@@ -1,0 +1,90 @@
+{
+  "id": "2207163f-de37-5018-bddd-b2789e737c26",
+  "name": "CaptureGroup",
+  "type": "VisualEffectAsset",
+  "version": 14,
+  "schema_version": 14,
+  "duration_seconds": 2.4,
+  "captures": {
+    "party": {
+      "source": "entities",
+      "group": "party",
+      "camera": {
+        "type": "view",
+        "anchor": {
+          "target": "$centre",
+          "offset": {
+            "x": 0.0,
+            "y": 1.0,
+            "z": 0.0
+          }
+        },
+        "width": 3.2,
+        "height": 2.4
+      },
+      "transparent": true,
+      "update": "every_frame",
+      "pixel_width": 768,
+      "pixel_height": 576
+    }
+  },
+  "elements": [
+    {
+      "type": "mesh",
+      "name": "Waving party",
+      "model": "c9eabaa9-714d-5986-b69e-23097e73dcf3",
+      "double_sided": true,
+      "rotation_degrees": {
+        "x": 90.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "anchor": {
+        "capture": "party"
+      },
+      "morph": {
+        "clip": "wave",
+        "loop": true
+      },
+      "texture_capture": "party",
+      "tracks": {
+        "scale": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 3.2,
+                "y": 0.01,
+                "z": 2.4
+              }
+            },
+            {
+              "t": 0.6,
+              "v": {
+                "x": 3.2,
+                "y": 4.0,
+                "z": 2.4
+              }
+            },
+            {
+              "t": 1.8,
+              "v": {
+                "x": 3.2,
+                "y": 4.0,
+                "z": 2.4
+              }
+            },
+            {
+              "t": 2.4,
+              "v": {
+                "x": 3.2,
+                "y": 0.01,
+                "z": 2.4
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

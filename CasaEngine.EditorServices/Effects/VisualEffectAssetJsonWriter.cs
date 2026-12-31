@@ -17,7 +17,7 @@ namespace CasaEngine.EditorServices.Effects;
 /// Writes a <see cref="VisualEffectAsset"/> as JSON (ADR-0351, ADR-0527). Each key is written only when it differs from its
 /// default, so a file is written back as it was read.
 /// </summary>
-public static class VisualEffectAssetJsonWriter
+public static partial class VisualEffectAssetJsonWriter
 {
     public static void Save(VisualEffectAsset asset, JObject node)
     {
@@ -89,6 +89,11 @@ public static class VisualEffectAssetJsonWriter
             version = VisualEffectAsset.ElementViewVersion;
         }
 
+        if (asset.Captures.Count > 0 || asset.Elements.Exists(UsesCapture))
+        {
+            version = VisualEffectAsset.CaptureVersion;
+        }
+
         // The last condition met gives the version: a newer version goes below.
         if (asset.RandomSeed || asset.Elements.Exists(static element => element is VisualEffectBeamElement))
         {
@@ -129,6 +134,11 @@ public static class VisualEffectAssetJsonWriter
             }
 
             node["bone_walks"] = walks;
+        }
+
+        if (asset.Captures.Count > 0)
+        {
+            node[CapturesKey] = SaveCaptures(asset.Captures);
         }
 
         if (asset.Elements.Count > 0)
@@ -241,6 +251,16 @@ public static class VisualEffectAssetJsonWriter
                 if (mesh.Facing != CameraFacingMode.None)
                 {
                     node[FacingKey] = GetFacingName(mesh.Facing);
+                }
+
+                if (mesh.TextureCapture != null)
+                {
+                    node[TextureCaptureKey] = mesh.TextureCapture;
+                }
+
+                if (mesh.Surface != VisualEffectMeshSurface.Transparent)
+                {
+                    node[SurfaceKey] = GetSurfaceName(mesh.Surface);
                 }
 
                 break;
@@ -705,6 +725,11 @@ public static class VisualEffectAssetJsonWriter
         if (anchor.Camera is { } camera)
         {
             node[CameraKey] = SaveCameraAnchor(camera);
+        }
+
+        if (anchor.Capture != null)
+        {
+            node[CaptureKey] = anchor.Capture;
         }
 
         if (anchor.Bone != null)

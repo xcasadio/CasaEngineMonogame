@@ -3,6 +3,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Rendering;
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Captures;
 using CasaEngine.Framework.Rendering.Shaders;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -11,7 +12,7 @@ using TextureAsset = CasaEngine.Framework.Assets.Textures.Texture;
 
 namespace CasaEngine.Framework.Application.Components;
 
-public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlushableRenderer
+public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlushableRenderer, IIsolatedSubmissions
 {
     private const int InitialPacketCapacity = 1024;
     private const int FallbackTextureSize = 2;
@@ -38,7 +39,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         AlphaDestinationBlend = Blend.One,
     };
 
-    private readonly List<ParticleRenderPacket> _packets = new(InitialPacketCapacity);
+    private List<ParticleRenderPacket> _packets = new(InitialPacketCapacity);
     private ParticleRenderPacketSorter.SortKey[] _sortKeys = new ParticleRenderPacketSorter.SortKey[InitialPacketCapacity];
     private readonly Dictionary<Guid, AssetHandle<TextureAsset>> _textureHandles = new();
     private readonly CasaEngineGame _casaEngineGame;
@@ -53,6 +54,12 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     private ShaderWrapper _meshShader;
     private Texture2D _fallbackTexture;
     private Texture2D _whiteTexture;
+
+    // The pending submissions while an off-screen capture draws (ADR-0568); empty otherwise.
+    private List<ParticleRenderPacket> _asidePackets = new();
+    private ParticleExplicitQuadBuffer _asideExplicitQuads = new();
+    private bool _submissionsIsolated;
+
     private int _reservedPackets;
     private int _reservedQuads;
     private int _reservedExplicitQuads;
@@ -69,7 +76,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     public int PendingPacketCount => _packets.Count;
 
     /// <summary>The explicit quads of the packets waiting to be drawn (ADR-0380, ADR-0409): written by those who submit the packets.</summary>
-    internal ParticleExplicitQuadBuffer ExplicitQuads { get; } = new();
+    internal ParticleExplicitQuadBuffer ExplicitQuads { get; private set; } = new();
 
     public int FrameFlushedParticleCount { get; private set; }
 
@@ -176,6 +183,33 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         vertices[3] = new VertexPositionColorTexture(quad.Position3, quad.Color3, quad.TextureCoordinate3);
     }
 
+    /// <inheritdoc/>
+    void IIsolatedSubmissions.BeginIsolatedSubmissions()
+    {
+        if (_submissionsIsolated)
+        {
+            throw new InvalidOperationException("The submissions of this renderer are already isolated.");
+        }
+
+        _submissionsIsolated = true;
+        SwapAsideSubmissions();
+    }
+
+    /// <inheritdoc/>
+    void IIsolatedSubmissions.EndIsolatedSubmissions()
+    {
+        _packets.Clear();
+        ExplicitQuads.Clear();
+        SwapAsideSubmissions();
+        _submissionsIsolated = false;
+    }
+
+    private void SwapAsideSubmissions()
+    {
+        (_packets, _asidePackets) = (_asidePackets, _packets);
+        (ExplicitQuads, _asideExplicitQuads) = (_asideExplicitQuads, ExplicitQuads);
+    }
+
     /// <summary>Draws the sorted packets. This pass owns vertex bindings and leaves them empty.</summary>
     public void Flush(in RenderFrame frame, RenderStats stats = null)
     {
@@ -244,9 +278,11 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
 
     private void EnsurePacketCapacity(int packetCount)
     {
+        // The two grow apart: the sort keys serve the queue and the one set aside by an isolated pass (ADR-0568).
+        int capacity = _packets.EnsureCapacity(packetCount);
         if (_sortKeys.Length < packetCount)
         {
-            _sortKeys = new ParticleRenderPacketSorter.SortKey[_packets.EnsureCapacity(packetCount)];
+            _sortKeys = new ParticleRenderPacketSorter.SortKey[capacity];
         }
     }
 

@@ -303,6 +303,8 @@ internal static class CutsceneActionCoroutineFactory
                         yield break;
                     }
 
+                    // Attached before the change, so that it is drawn with its step (ADR-0463).
+                    owner.AttachVisibilityForRendering(hideSprite);
                     hideEntity.IsVisible = false;
                     hideSprite.StopMotionAndTint();
                     break;
@@ -3006,6 +3008,8 @@ internal static class CutsceneActionCoroutineFactory
             return false;
         }
 
+        // Attached before the change, with the values of now, so that the fade is drawn from its first step (ADR-0463).
+        owner.AttachFadeForRendering(mesh);
         if (!FadeRestoreStates.TryGetValue(mesh, out _))
         {
             FadeRestoreStates.Add(mesh, new FadeRestoreState(mesh.BlendModeOverride, mesh.BlendLayering));
@@ -3418,9 +3422,16 @@ internal static class CutsceneActionCoroutineFactory
             }
         }
 
+        // Attached before the change, so that the sprite shows with its step (ADR-0463).
+        owner.AttachVisibilityForRendering(sprite);
         if (action.X is { } x && action.Y is { } y)
         {
             sprite.Position = new Vector3(x, y, sprite.Position.Z);
+            if (owner.RenderInterpolationClock != null && ReferenceEquals(sprite.RenderInterpolationClock, owner.RenderInterpolationClock))
+            {
+                // A gesture attached the sprite, which is placed here, not moved. Its drawn visibility stays by step, so the visibility is not reset with it.
+                sprite.LocalTransform.ResetRenderInterpolation();
+            }
         }
 
         if (action.Color is { } color)

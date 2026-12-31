@@ -91,6 +91,7 @@ public static partial class VisualEffectValidator
     internal static (string Key, string Problem)? GetBeamAnchorError(EffectAnchorData? anchor)
         => anchor?.Camera != null ? ("camera", "is not supported at an end of a beam: the frame of a camera has no place in the world.")
             : anchor is { InheritBoneRotation: true } ? ("inherit_bone_rotation", "is not supported at an end of a beam: a beam has no orientation of its own.")
+            : anchor?.Capture != null ? ("capture", "is only supported on mesh elements.")
             : null;
 
     private static void ValidateBeamTexture(VisualEffectBeamElement beam, string path, VisualEffectValidationResult result)

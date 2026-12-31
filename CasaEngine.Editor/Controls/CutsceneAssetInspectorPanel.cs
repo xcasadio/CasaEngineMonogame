@@ -69,6 +69,9 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private MGTextBlock? _viewModeText;
     private MGTextBlock? _worldCameraText;
     private bool _previewLookThrough;
+
+    // True while a play that frames its world again is launched; a seek and a step keep the camera.
+    private bool _framesNextLaunch;
     private MGComboBox<string>? _speedCombo;
     private float _previewSpeed = CutscenePreviewTransport.NormalSpeed;
     private MGStackPanel? _inputRow;
@@ -116,6 +119,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         _editorRuntime = editorRuntime;
         _windowInputSource = windowInputSource;
         _preview = new CutscenePreviewSession(editorRuntime);
+        _preview.PrerollStarting += ShowPreviewWorldForPreroll;
     }
 
     /// <summary>The preview session, or null when the panel has no runtime.</summary>
@@ -2175,13 +2179,21 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             return;
         }
 
-        if (nextSeed)
+        _framesNextLaunch = true;
+        try
         {
-            _preview.Restart(_session.Asset);
+            if (nextSeed)
+            {
+                _preview.Restart(_session.Asset);
+            }
+            else
+            {
+                _preview.Play(_session.Asset);
+            }
         }
-        else
+        finally
         {
-            _preview.Play(_session.Asset);
+            _framesNextLaunch = false;
         }
 
         ApplyPreviewWorldToViewport();
@@ -2396,6 +2408,28 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
                     ? "World camera: none"
                     : $"World camera: {camera.Owner?.Name}";
         }
+    }
+
+    // The steps made before the edited cutscene starts take their images through this view (ADR-0568): it gets the new world, with the
+    // camera ApplyPreviewWorldToViewport gives it again after the launch. A view that shows no preview world yet waits for the latter.
+    private void ShowPreviewWorldForPreroll()
+    {
+        if (_previewViewport is not { HasWorldOverride: true } || _preview?.World is not { } world)
+        {
+            return;
+        }
+
+        if (_framesNextLaunch)
+        {
+            _previewViewport.UseFront2dCamera = !IsPreview3d(world);
+            _previewViewport.SetWorldOverride(world);
+        }
+        else
+        {
+            _previewViewport.SetWorldOverrideKeepingCamera(world);
+        }
+
+        ApplyPreviewWorldCamera(world);
     }
 
     private void ApplyPreviewWorldToViewport(bool keepCamera = false)

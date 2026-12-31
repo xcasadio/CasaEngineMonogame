@@ -45,7 +45,7 @@ public static partial class VisualEffectAssetJsonSerializer
         int version = node["version"]?.GetInt32() ?? VisualEffectAsset.LegacyWriteVersion;
         if (IsVersionOfAnotherFeature(version))
         {
-            throw new InvalidOperationException($"Visual effect asset version {version} is not supported: it belongs to a feature this engine does not have, and reading the file would lose part of it. This engine reads the versions up to {VisualEffectAsset.ElementViewVersion}, and {VisualEffectAsset.BeamVersion}.");
+            throw new InvalidOperationException($"Visual effect asset version {version} is not supported: it belongs to a feature this engine does not have, and reading the file would lose part of it. This engine reads the versions up to {VisualEffectAsset.ElementViewVersion}, {VisualEffectAsset.CaptureVersion} and {VisualEffectAsset.BeamVersion}.");
         }
 
         if (!CanMigrate(version))
@@ -56,6 +56,7 @@ public static partial class VisualEffectAssetJsonSerializer
         asset.Version = VisualEffectAsset.CurrentVersion;
         asset.Parameters.Clear();
         asset.BoneWalks.Clear();
+        asset.Captures.Clear();
         asset.Elements.Clear();
         asset.LoadErrors.Clear();
         List<VisualEffectValidationMessage> errors = asset.LoadErrors;
@@ -71,6 +72,7 @@ public static partial class VisualEffectAssetJsonSerializer
 
         LoadParameters(asset, node, errors);
         LoadBoneWalks(asset, node, version, errors);
+        LoadCaptures(asset, node, version, errors);
 
         if (node["elements"] is not { } elementsToken)
         {
@@ -187,6 +189,7 @@ public static partial class VisualEffectAssetJsonSerializer
             if (element != null)
             {
                 ValidateElementViewKeys(element, elementNode, path, version, errors);
+                ValidateCaptureKeys(element, elementNode, path, version, errors);
                 if (version < VisualEffectAsset.ExtendedAnchorVersion && UsesExtendedPlacement(element))
                 {
                     AddError(errors, Join(path, "anchor"), "bone rotation, bone-space offsets and ground projection require visual effect version 2.");
@@ -200,8 +203,8 @@ public static partial class VisualEffectAssetJsonSerializer
     public static bool CanMigrate(int version)
         => version > 0 && version <= VisualEffectAsset.CurrentVersion && !IsVersionOfAnotherFeature(version);
 
-    // 13 and 14 were given to features that are not in this engine yet. The change that brings one of them removes its number here.
-    private static bool IsVersionOfAnotherFeature(int version) => version is 13 or 14;
+    // 13 was given to a feature that is not in this engine yet. The change that brings it removes its number here.
+    private static bool IsVersionOfAnotherFeature(int version) => version is 13;
 
     // ADR-0397: the colour track of a particles element (a mesh and a trail have had theirs since version 1 and 5).
     internal static bool UsesParticleColor(VisualEffectElement element)
@@ -241,6 +244,10 @@ public static partial class VisualEffectAssetJsonSerializer
     }
 
     private static void ValidateElementViewKey(JObject node, string key, string path, int version, List<VisualEffectValidationMessage> errors, bool allowed, string allowedOn)
+        => ValidateVersionedKey(node, key, path, version, VisualEffectAsset.ElementViewVersion, errors, allowed, allowedOn);
+
+    private static void ValidateVersionedKey(
+        JObject node, string key, string path, int version, int requiredVersion, List<VisualEffectValidationMessage> errors, bool allowed, string allowedOn)
     {
         if (node[key] == null)
         {
@@ -252,9 +259,9 @@ public static partial class VisualEffectAssetJsonSerializer
             AddError(errors, Join(path, key), $"is only supported on {allowedOn} elements.");
         }
 
-        if (version < VisualEffectAsset.ElementViewVersion)
+        if (version < requiredVersion)
         {
-            AddError(errors, Join(path, key), "requires visual effect version 12.");
+            AddError(errors, Join(path, key), $"requires visual effect version {requiredVersion}.");
         }
     }
 
@@ -596,6 +603,8 @@ public static partial class VisualEffectAssetJsonSerializer
             Flipbook = ReadMeshFlipbook(node, path, errors),
             BackgroundPriority = ReadInteger(node, BackgroundPriorityKey, path, errors) ?? 0,
             Morph = ReadMeshMorph(node, path, errors),
+            TextureCapture = ReadString(node, TextureCaptureKey, path, errors),
+            Surface = ReadSurface(node, path, errors),
         };
 
         switch (ReadString(node, FacingKey, path, errors))
@@ -640,6 +649,12 @@ public static partial class VisualEffectAssetJsonSerializer
             else
             {
                 AddError(errors, Join(path, "blend"), $"must be one of {VisualEffectProperties.GetEnumValueNamesText(VisualEffectProperty.Blend)}, but is \"{blendName}\".");
+            }
+
+            // The validator reports another blend mode; the same key at its default is reported here.
+            if (mesh is { Surface: VisualEffectMeshSurface.Opaque, Blend: RiggedMaterialBlendMode.Alpha })
+            {
+                AddError(errors, Join(path, "blend"), VisualEffectValidator.UnsupportedWithOpaqueSurface);
             }
         }
 
@@ -1005,6 +1020,12 @@ public static partial class VisualEffectAssetJsonSerializer
         anchor.GroundHeight = ReadFloat(anchorNode, "ground_height", anchorPath, errors);
         ReadStringList(anchorNode, "targets", anchorPath, errors, anchor.Targets);
         anchor.Camera = ReadCameraAnchor(anchorNode, anchorPath, errors);
+        anchor.Capture = ReadString(anchorNode, CaptureKey, anchorPath, errors);
+        if (anchor.Capture != null && anchorNode["follow"] is JValue { Value: true })
+        {
+            AddError(errors, Join(anchorPath, "follow"), VisualEffectValidator.UnsupportedWithCaptureAnchor);
+        }
+
         anchor.Offset = ReadVector3(anchorNode, "offset", anchorPath, errors) ?? Vector3.Zero;
         anchor.Follow = ReadBoolean(anchorNode, "follow", anchorPath, errors) ?? true;
         ReadStringList(anchorNode, "offset_scale", anchorPath, errors, anchor.OffsetScaleParameters);

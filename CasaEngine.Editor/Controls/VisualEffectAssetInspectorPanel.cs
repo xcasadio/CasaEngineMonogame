@@ -43,6 +43,7 @@ internal enum VisualEffectAnchorSource
     Target,
     Targets,
     Camera,
+    Capture,
 }
 
 /// <summary>Where an element with a path arrives (ADR-0411); <see cref="None"/> for an element that stays on its anchor.</summary>
@@ -74,7 +75,7 @@ internal enum VisualEffectBoneSource
 /// that made it. The effect is saved through <see cref="EditorAssetWriterService"/>, also when the validator finds problems:
 /// they are shown in the Inspector and the preview refuses to play the effect until they are fixed.
 /// </remarks>
-internal sealed class VisualEffectAssetInspectorPanel : IDisposable
+internal sealed partial class VisualEffectAssetInspectorPanel : IDisposable
 {
     /// <summary>Key of the Inspector in <see cref="EditorInspectorSettings"/>: its folded groups and label column width.</summary>
     internal const string InspectorSettingsKey = "visualeffect";
@@ -159,6 +160,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private float _previewClipSpeed = 1f;
     private bool _previewClipLoop;
     private bool _previewGroupFloor = true;
+    private VisualEffectCapturedStandIn _previewCapturedStandIn;
+    private bool _previewHideOriginal = true;
     private string _shownPlaybackText = string.Empty;
     private string _previewClockText = FormatPreviewClock(VisualEffectPreviewPlayback.DefaultStepsPerSecond);
 
@@ -413,6 +416,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             _viewport.SetEndStandIn(_previewEndEntityAssetId, _previewEndDistance);
             _viewport.SetPreviewClip(_previewClipName, _previewClipSpeed, _previewClipLoop);
             _viewport.ShowGroupFloor = _previewGroupFloor;
+            _viewport.CapturedStandIn = _previewCapturedStandIn;
+            _viewport.HideOriginal = _previewHideOriginal;
             OpenPreview();
             _inspectorRebuildPending = true;
         }
@@ -621,6 +626,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             _inspector?.RefreshValues();
         }
 
+        UpdateCaptureDescriptions();
         UpdatePlaybackText();
     }
 
@@ -1391,6 +1397,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
         var builder = new InspectorBuilder();
         BuildEffectCategory(builder);
+        BuildCapturesCategory(builder);
         BuildElementsCategory(builder);
         BuildProblemsCategory(builder);
         BuildPreviewCategory(builder);
@@ -1672,6 +1679,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             ElementProperty<VisualEffectMeshElement, Guid>(index, "Mesh model", e => e.ModelAssetId, (e, value) => e.ModelAssetId = value, Guid.Empty, rebuild: true)
                 .WithEditorKey(ModelEditorKey),
             "Model");
+        BuildMeshCaptureRows(group, index);
         group.Property(
             "blend",
             ElementProperty<VisualEffectMeshElement, RiggedMaterialBlendMode>(index, "Mesh blend", e => e.Blend, (e, value) => e.Blend = value, RiggedMaterialBlendMode.Alpha),
@@ -2343,8 +2351,9 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             }
         }, defaultValue);
 
-    // The anchor of an element, or the end anchor of its path (ADR-0411) or of its beam (ADR-0416). An index alone is its anchor.
-    private readonly record struct AnchorRef(int Element, bool IsEnd)
+    // The anchor of an element, the end anchor of its path (ADR-0411) or of its beam (ADR-0416), or the anchor of the camera of an
+    // image (ADR-0568), whose index is then the one of the image. An index alone is the anchor of an element.
+    private readonly record struct AnchorRef(int Index, bool IsEnd, bool IsCapture = false)
     {
         public static implicit operator AnchorRef(int element) => new(element, false);
     }
@@ -2510,7 +2519,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                     })
                 .WithDefaultValue(VisualEffectAnchorSource.Action),
             "Place on",
-            "Action: the anchor of the action that plays the effect. Camera: a place in the image of every view.");
+            "Action: the anchor of the action that plays the effect. Camera: a place in the image of every view. Capture: the frame of an image taken by the camera of the view.");
 
         EffectAnchorData? data = AnchorAt(index);
         if (data == null)
@@ -2525,10 +2534,18 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             return;
         }
 
+        if (data.Capture != null)
+        {
+            BuildCaptureAnchorRows(anchor, index);
+            BuildOffsetParameterRows(anchor, index);
+            return;
+        }
+
         BuildPlaceRows(anchor, index, data);
     }
 
-    // The rows of a place in the world: an anchor, or the end anchor of a path, which takes neither a rotation nor a bone walk.
+    // The rows of a place in the world: an anchor, the end anchor of a path, which takes neither a rotation nor a bone walk, or the
+    // anchor of the camera of an image, which takes no bone walk, and a rotation only when it is declared.
     private void BuildPlaceRows(InspectorNodeBuilder anchor, AnchorRef index, EffectAnchorData data)
     {
         if (data.Position.HasValue)
@@ -2561,7 +2578,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                     "Case-sensitive child names separated by '/'. Empty: the target itself.");
             }
 
-            if (!index.IsEnd && !data.Position.HasValue && data.Targets.Count == 0)
+            if (index is { IsEnd: false, IsCapture: false } && !data.Position.HasValue && data.Targets.Count == 0)
             {
                 anchor.Property(
                     "bone_source",
@@ -2569,7 +2586,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                             () => AnchorAt(index)?.BoneWalk != null ? VisualEffectBoneSource.Walk : VisualEffectBoneSource.Bone,
                             value =>
                             {
-                                TryEdit("Anchor bone source", () => SetBoneSource(index.Element, value), rebuildInspector: true);
+                                TryEdit("Anchor bone source", () => SetBoneSource(index.Index, value), rebuildInspector: true);
                                 return true;
                             })
                         .WithDefaultValue(VisualEffectBoneSource.Bone),
@@ -2579,7 +2596,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
             if (data.BoneWalk != null)
             {
-                BuildBoneWalkSourceRows(anchor, index.Element);
+                BuildBoneWalkSourceRows(anchor, index.Index);
             }
             else
             {
@@ -2600,7 +2617,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             }
         }
 
-        if (HasBonePoseSource(data))
+        if (!index.IsCapture && HasBonePoseSource(data))
         {
             anchor.Property(
                 "bone_pose_sample",
@@ -2626,7 +2643,10 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             "Offset (m)",
             "In world axes unless the bone or root axes offset is on.");
         // ADR-0396: the two options rebuild the inspector, which shows the axes row while one of them is on. A beam has no orientation (ADR-0416).
-        if (!index.IsEnd && ElementAt<VisualEffectBeamElement>(index.Element) == null)
+        bool hasOrientation = index.IsCapture
+            ? CaptureAt(index.Index)?.Camera.Type != VisualEffectCaptureCameraType.View
+            : ElementAt<VisualEffectBeamElement>(index.Index) == null;
+        if (!index.IsEnd && hasOrientation)
         {
             anchor.Property(
                 "inherit_bone_rotation",
@@ -2671,11 +2691,15 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 .WithIsEnabled(() => AnchorAt(index)?.GroundHeight.HasValue == true)
                 .WithMetadata(new InspectorPropertyMetadata { Step = 0.1 }),
             "Projection height (m)");
-        anchor.Property(
-            "follow",
-            AnchorProperty(index, "Anchor follow", a => a.Follow, (a, value) => a.Follow = value, true),
-            "Follow",
-            "On: read at every update. Off: read once when the element starts.");
+        if (!index.IsCapture || CaptureAt(index.Index)?.Update == VisualEffectCaptureUpdate.EveryFrame)
+        {
+            anchor.Property(
+                "follow",
+                AnchorProperty(index, "Anchor follow", a => a.Follow, (a, value) => a.Follow = value, true),
+                "Follow",
+                index.IsCapture ? "On: read at every update. Off: read once when the image starts." : "On: read at every update. Off: read once when the element starts.");
+        }
+
         BuildOffsetParameterRows(anchor, index);
     }
 
@@ -3073,7 +3097,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                     })
                 .WithDefaultValue(true),
             "Group floor",
-            "Shows a floor in the first render group the effect tints; the preview entity is in no group. Not saved.");
+            "Shows a floor in the first render group the effect tints; the preview entity is in no group, unless an image shows one. Not saved.");
+        BuildPreviewCaptureRows(preview);
     }
 
     /// <summary>
@@ -3172,9 +3197,12 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
     private CasaEngine.Framework.Scene.Entities.Entity? CurrentEndStandIn => _hasStandInForTests ? null : _viewport?.EndStandIn;
 
-    // The entity of the preview a reference is bound to: the end stand-in for a role only an end anchor names (ADR-0411).
+    // The entity of the preview a reference is bound to: the end stand-in for a role only an end anchor names (ADR-0411), the floor for a
+    // captured role it stands for (ADR-0568).
     private CasaEngine.Framework.Scene.Entities.Entity? StandInOf(string? target)
-        => _asset != null && VisualEffectPreviewViewport.IsEndRole(_asset, target) && CurrentEndStandIn is { } end ? end : CurrentStandIn;
+        => _asset != null && VisualEffectPreviewViewport.IsEndRole(_asset, target) && CurrentEndStandIn is { } end ? end
+            : _asset != null && _viewport?.IsFloorRole(_asset, target) == true ? _viewport.GroupFloor
+            : CurrentStandIn;
 
     /// <summary>The points of the path of the selected element at the step the preview shows (ADR-0411), as given to the preview view; empty without one.</summary>
     internal IReadOnlyList<Vector3> HighlightedPath => _highlightedPath;
@@ -3223,19 +3251,19 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 }
                 else
                 {
-                    AddHighlightedJoint(standIn, anchor.Target, anchor.ChildPath, anchor.Bone);
+                    AddHighlightedJoint(StandInOf(anchor.Target) ?? standIn, anchor.Target, anchor.ChildPath, anchor.Bone);
                 }
             }
 
 
             if (ElementAt<VisualEffectParticlesElement>(element)?.VelocityFrame is { } frame)
             {
-                AddHighlightedJoint(standIn, frame.Target, frame.ChildPath, frame.Bone);
+                AddHighlightedJoint(StandInOf(frame.Target) ?? standIn, frame.Target, frame.ChildPath, frame.Bone);
             }
 
             if (ElementAt<VisualEffectTrailElement>(element)?.Anchor is { } trailAnchor)
             {
-                AddHighlightedJoint(standIn, trailAnchor.Target, trailAnchor.ChildPath, trailAnchor.Bone);
+                AddHighlightedJoint(StandInOf(trailAnchor.Target) ?? standIn, trailAnchor.Target, trailAnchor.ChildPath, trailAnchor.Bone);
             }
         }
 
@@ -3478,7 +3506,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         => _asset != null && index >= 0 && index < _asset.Elements.Count ? _asset.Elements[index] as T : null;
 
     private EffectAnchorData? AnchorAt(AnchorRef reference)
-        => ElementAt<VisualEffectElement>(reference.Element) is IVisualEffectTwoAnchorElement element
+        => reference.IsCapture ? CaptureAt(reference.Index)?.Camera.Anchor
+            : ElementAt<VisualEffectElement>(reference.Index) is IVisualEffectTwoAnchorElement element
             ? reference.IsEnd ? element.EndAnchor : element.Anchor
             : null;
 
@@ -3514,6 +3543,11 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         if (anchor.Camera != null)
         {
             return VisualEffectAnchorSource.Camera;
+        }
+
+        if (anchor.Capture != null)
+        {
+            return VisualEffectAnchorSource.Capture;
         }
 
         return anchor.Target != null ? VisualEffectAnchorSource.Target : VisualEffectAnchorSource.Targets;
@@ -3555,6 +3589,11 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             return "The frame of a camera has no place in the world, so it cannot start a path: remove the end anchor first.";
         }
 
+        if (source == VisualEffectAnchorSource.Capture && GetCaptureAnchorRefusal(element) is { } refusal)
+        {
+            return refusal;
+        }
+
         EffectAnchorData? anchor = AnchorAt(index);
         if (source == VisualEffectAnchorSource.Action)
         {
@@ -3577,8 +3616,12 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         anchor.Axes = EffectAnchorAxes.Bone;
         anchor.Targets.Clear();
         anchor.Camera = null;
+        anchor.Capture = null;
         switch (source)
         {
+            case VisualEffectAnchorSource.Capture:
+                VisualEffectAssetEditing.SetCaptureAnchor((VisualEffectMeshElement)element, anchor, FindViewCapture()!);
+                break;
             case VisualEffectAnchorSource.Camera:
                 // The options the format refuses with a camera go back to their default in the same edit (ADR-0412).
                 VisualEffectAssetEditing.SetCameraAnchor(element, anchor);

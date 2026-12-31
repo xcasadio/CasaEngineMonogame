@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Rendering.Captures;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Rendering;
@@ -22,13 +23,30 @@ internal sealed class ViewPlacement
     /// </summary>
     public EffectCameraAnchorData Camera { get; init; }
 
+    /// <summary>True for an element whose pose is in the frame of <see cref="Image"/> (ADR-0568).</summary>
+    public bool IsOnImage { get; init; }
+
+    /// <summary>
+    /// The captured image whose frame the pose of the element is in: x to the right, y to the top, z towards the eye that took it, from the
+    /// centre of its rectangle. The frame stays in the world where the image was last taken, the same for every view.
+    /// </summary>
+    public SceneCapture Image { get; set; }
+
+    /// <summary>False while the element has no place: the image it is on was not taken, or is not shown.</summary>
+    public bool IsPlaced => !IsOnImage || Image?.Texture != null;
+
     /// <summary>
     /// The matrix to draw in <paramref name="frame"/>: <paramref name="world"/>, that holds the scale and the own rotation of the
     /// element, turned with the camera about <paramref name="origin"/>, the origin of the element in the world; or brought from the
-    /// frame of the camera to the world.
+    /// frame of the camera, or of the image, to the world.
     /// </summary>
     public Matrix Apply(in Matrix world, Vector3 origin, in RenderFrame frame)
     {
+        if (IsOnImage)
+        {
+            return Image?.Shot is { } shot ? world * shot.Frame : world;
+        }
+
         if (Camera != null)
         {
             return FromCameraFrame(world, Camera, frame);

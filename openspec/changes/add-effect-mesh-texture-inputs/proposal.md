@@ -26,7 +26,7 @@ Deux besoins portent sur la texture d'un `mesh` d'effet.
 
 ### Hors périmètre
 
-- **La capture et ses clés** `captures`, `texture_capture` et `surface` : le chantier des captures (ADR-0413) les possède et les définit. Ce changement donne seulement l'entrée qui reçoit l'image.
+- **La capture et ses clés** `captures`, `texture_capture` et `surface` : le chantier des captures (ADR-0568) les possède et les définit. Ce changement donne seulement l'entrée qui reçoit l'image.
 - La rotation et l'échelle animées des coordonnées, une transformation par texture.
 - `uv_offset` sur `bound_meshes`, `particles` et `trail`.
 

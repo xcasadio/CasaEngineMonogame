@@ -93,7 +93,7 @@ public sealed class VisualEffectCameraAnchorFormatTests
     [InlineData("\"target\": \"Hero\"")]
     [InlineData("\"targets\": [ \"Hero\", \"Foe\" ]")]
     public void AnotherSource_IsExclusiveWithTheCamera(string source)
-        => AssertError(Effect($"{Mesh}, \"anchor\": {{ \"camera\": {{ \"distance\": 1.0 }}, {source} }}"), "elements[0].anchor", "exactly one of position, target, targets and camera");
+        => AssertError(Effect($"{Mesh}, \"anchor\": {{ \"camera\": {{ \"distance\": 1.0 }}, {source} }}"), "elements[0].anchor", "exactly one of position, target, targets, camera and capture");
 
     [Fact]
     public void AFacing_IsExclusiveWithTheCamera()
