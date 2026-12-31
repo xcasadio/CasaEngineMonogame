@@ -2141,6 +2141,9 @@ public sealed class World : ObjectBase
                 }
             }
 
+            // What is left here is drawn on top of what the index kept (ADR-0584).
+            FrameProfiler.Count(FrameCounter.KeptForViews, _alwaysDrawnEntities.Count);
+
             foreach (Entity entity in _alwaysDrawnEntities)
             {
                 entity.Draw(0f, drawHiddenEntities);
