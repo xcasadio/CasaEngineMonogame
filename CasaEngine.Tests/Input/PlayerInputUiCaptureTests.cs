@@ -182,7 +182,7 @@ public sealed class PlayerInputUiCaptureTests
         _keyboard.Update(new KeyboardState(keys ?? []));
         var left = leftDown ? XnaButtonState.Pressed : XnaButtonState.Released;
         _mouse.Update(new MouseState(5, 5, wheel, left, XnaButtonState.Released, XnaButtonState.Released, XnaButtonState.Released, XnaButtonState.Released));
-        _mappings.Update(_keyboard, _mouse, _pads);
+        _mappings.Update(_keyboard, _mouse, _pads, 1f / 60f);
     }
 
     private sealed class PadProvider : IGamePadStateProvider

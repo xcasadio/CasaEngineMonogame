@@ -103,7 +103,7 @@ public class InputComponent : GameComponent
         (Game as CasaEngineGame)?.UpdateDebugTools(keyboardState, mouseState);
         UpdateManagers(keyboardState, mouseState, elapsedTime);
 
-        InputMappingManager.Update(KeyboardManager, MouseManager, GamePadManager);
+        InputMappingManager.Update(KeyboardManager, MouseManager, GamePadManager, elapsedTime);
 
         base.Update(gameTime);
     }
