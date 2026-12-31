@@ -23,8 +23,8 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
   Fichiers : `World.cs`. Test rouge : `Gameplay/WorldPlayerControllerTests`. Docs : même page. Commit : `fix(world): remove the player controllers of a cleared world`.
 - [x] ✅ 2.3 Relancer et annuler un mode de jeu (S02-D15, D9).
   Fichiers : `ObjectiveGameplayMode.cs`, `GameplayObjective.cs`, `CollectItemsObjective.cs`, `SurviveTimerObjective.cs`, `GameplayModeRunner.cs` (ajouté à l'exécution : une annulation n'atteint le mode que par lui). Test rouge : `Gameplay/GameplayModeRunnerTests`. Docs : `docs/engine/gameplay-mode.md`. Commit : `fix(gameplay): reset the objectives of a restarted mode`.
-- [ ] ⏳ 2.4 Recalculer les politiques pour un composant enfant (S02-D23, D10).
-  Fichiers : `SceneComponent.cs`. Test rouge : `Scene/EntityPolicyResolverTests`. Docs : `docs/architecture/world-and-entities.md`. Commit : `fix(world): follow child components in the entity policies`.
+- [x] ✅ 2.4 Recalculer les politiques pour un composant enfant (S02-D23, D10).
+  Fichiers : `SceneComponent.cs`. Test rouge : `Scene/EntityPolicyResolverTests`. Docs : `docs/architecture/world-and-entities.md`, `docs/engine/world-and-entities.md`. Commit : `fix(world): follow child components in the entity policies`.
 
 ## 3. Particules
 

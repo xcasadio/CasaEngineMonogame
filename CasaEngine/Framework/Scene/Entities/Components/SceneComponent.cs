@@ -1261,6 +1261,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         component.Parent = this;
         Children.Add(component);
         component.Attach(Owner);
+        Owner?.Policies.InvalidateConfiguredPolicySet();
     }
 
     public void RemoveChildComponent(SceneComponent component)
@@ -1270,6 +1271,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         // OnDisable before Detach (ADR-0255); a callback that throws is logged, the removal goes to its end (ADR-0257).
         component.SetActiveTree(false, true);
         component.Detach();
+        Owner?.Policies.InvalidateConfiguredPolicySet();
     }
 
     public void CopyLocalTransformFrom(LocalTransform otherLocalTransform)
