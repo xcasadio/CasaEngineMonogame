@@ -23,10 +23,11 @@ Validation commune, non répétée :
     - après `project.save` puis `world.open` du monde déjà ouvert : toujours pas dessiné ;
     - après `project.save` et redémarrage de l'éditeur : dessiné.
     Le défaut O4 de l'audit est donc confirmé dans l'éditeur.
-- [ ] ⏳ 1.2 Mesurer le coût du test par entité et choisir le chemin (design D1). Commit : `docs(openspec): record the cost of checking the bounds of every entity`.
+- [x] ✅ 1.2 Mesurer le coût du test par entité et choisir le chemin (design D1). Commit : `docs(openspec): record the cost of checking the bounds of every entity`.
   - Programme jetable hors du dépôt, supprimé ensuite ; ses chiffres et son cœur sont gardés dans `design.md`. Machine calme, sinon le dire.
   - Seuil : 0,1 ms pour 10 000 entités immobiles. Aucun code du dépôt.
   - Documentation impact: None.
+  - **Résultat** : surcoût médian de 0,15 ms à cache chaud et de 1,7 ms à cache vidé, PC partagé et bruité ; au-dessus du seuil dans tous les cas, donc **la liste** (design D1).
 - [ ] ⏳ 1.3 Réindexer tout objet déplacé, par le chemin choisi, avec ADR-0572. Commit : `fix(world): follow every entity that moves in the spatial index`.
   - Fichiers : `World.cs`, `EntityPolicies.cs` (doc XML), `EntityDetailsPanel.cs`, et `SceneComponent.cs` si la liste est choisie.
   - Décision du 2026-12-31 : la ligne « Spatial Policy » quitte l'Inspector et le texte de « Effective runtime policy » ; aucune aide n'est ajoutée, pas d'`[Obsolete]`. La clé `spatial_policy` et l'API du runtime ne changent pas.

@@ -33,6 +33,32 @@ Le réglage garde des lecteurs hors de l'index, inchangés : les comptes « Spat
 - surcoût médian **d'au plus 0,1 ms** par mise à jour : on garde le test dans la boucle existante ;
 - au-dessus : une liste des entités à réindexer. Le passage du drapeau de faux à vrai y inscrit l'entité racine une seule fois, et le monde vide la liste après la boucle. Aucune entité immobile n'est alors visitée.
 
+**Résultat de 1.2 (2026-12-31) : au-dessus du seuil, la liste est choisie.** .NET 9, Release, 24 processeurs logiques, PC partagé avec d'autres sessions (42 processus `dotnet`, `MSBuild` ou `CasaEngine` ouverts), 301 passes par cas après chauffe, trois lancements. Surcoût du test sur 10 000 entités immobiles, en ms :
+
+| Cache avant la passe | Médiane des écarts, par lancement | Minimum avec moins minimum sans |
+|---|---|---|
+| chaud (passes enchaînées) | 0,157 ; 0,149 ; 0,313 | 0,141 ; 0,138 ; 0,168 |
+| vidé (96 Mo parcourus) | 1,657 ; 1,842 ; 1,821 | 1,177 ; 1,252 ; 1,138 |
+
+Le bruit est fort (le troisième lancement à chaud double la médiane), mais le plus petit chiffre dépasse déjà le seuil : la conclusion n'en dépend pas.
+
+Cœur du programme, qui appelle le test privé réel de `World` (chaque entité : un `StaticModelComponent` racine et deux `TransformComponent` enfants) :
+
+```csharp
+var check = typeof(World).GetMethod("IsBoundingBoxDirty", BindingFlags.Instance | BindingFlags.NonPublic)
+    .CreateDelegate<Func<World, Entity, bool>>();
+
+// sans : la résolution des politiques, que la boucle de World fait déjà
+foreach (var e in entities) sink += EntityPolicyResolver.ResolveRuntimePolicies(e).UsesDynamicSpatialMaintenance ? 2 : 1;
+
+// avec : la même, plus le test
+foreach (var e in entities)
+{
+    sink += EntityPolicyResolver.ResolveRuntimePolicies(e).UsesDynamicSpatialMaintenance ? 2 : 1;
+    if (check(world, e)) sink++;
+}
+```
+
 ### D2. Un drapeau, un seul sens
 
 La boîte gardée par `PhysicsBaseComponent` est valide tant que la matrice qui l'a produite et la forme n'ont pas changé. Lire la boîte n'efface plus `IsBoundingBoxDirty`. Deux pièges à couvrir :
