@@ -435,6 +435,19 @@ public sealed class World : ObjectBase
 
         _tileMapSurfaces.Clear();
 
+        // The controllers possess entities of the content that goes away. A callback that throws does not stop the clear.
+        while (_playerControllers.Count > 0)
+        {
+            try
+            {
+                ClearPlayerControllers();
+            }
+            catch (Exception exception)
+            {
+                Logs.WriteException(exception);
+            }
+        }
+
         ClearEntities(true);
         CollisionField = null;
         MovementObstacleProbe = null;
@@ -2296,8 +2309,28 @@ public sealed class World : ObjectBase
         }
     }
 
+    // A controller whose pawn is in the content that a reload replaces leaves with it. One that code added without such a
+    // pawn stays: it is connected when the world loads.
+    private void RemoveControllersOfTheContent()
+    {
+        for (var index = _playerControllers.Count - 1; index >= 0; index--)
+        {
+            var pawn = _playerControllers[index].Pawn;
+            while (pawn?.Parent != null)
+            {
+                pawn = pawn.Parent;
+            }
+
+            if (pawn != null && (pawn.ListingWorld == this || pawn.World == this))
+            {
+                RemovePlayerController(_playerControllers[index]);
+            }
+        }
+    }
+
     public override void Load(JObject element)
     {
+        RemoveControllersOfTheContent();
         ClearEntities(true);
         base.Load(element);
         EnvironmentSettings.ResetToDefaults();

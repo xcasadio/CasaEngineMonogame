@@ -1,7 +1,7 @@
 # Possession in CasaEngine
 
 > **Status:** Implemented
-> **Verified against:** `81ab6c5be`
+> **Verified against:** `81ab6c5be`; the controllers of a cleared world against `942d3bf26` + this change (tests)
 > **Verification:** code, tests
 > **Summary:** Explicit `Controller` to `Entity` possession that drives movement authority (`CharacterControlMode`), and the local multi-player spawn loop of `World` built on it.
 > **Code:** `CasaEngine/Framework/Gameplay/Controller.cs`, `PlayerController`, `AIController`, `World.InitializePlayerControllers`, `PlayerStartComponent`
@@ -72,7 +72,7 @@ world.AddPlayerController(_controller);
 - No device to player pairing: `PlayerIndex` is set by `PlayerStartComponent`/`LocalPlayer`, and nothing dynamically links a detected gamepad or keyboard to a player index.
 - No `ControlRotation`: unlike the original Unreal model, nothing separates the aim from the orientation of the possessed body.
 - `AIController` stays minimal: it applies `CharacterControlMode.AI` on possession but still has no decision logic (no AI brain); navigation and steering stay in dedicated components (`CharacterControllerNavigationDriverComponent`, `CharacterControllerSteeringBridgeComponent`).
-- **Player controllers are not emptied (D13).** `World.Clear` does not empty `World.PlayerControllers` and does not call `UnPossess`; `World.ClearPlayerControllers` does both, and the game calls it. After a `Clear`, the list keeps controllers whose pawn is destroyed, and a second `LoadContent` on the same object adds new ones. `GameManager` loads a new copy of each world, so the case arises only when a world is reused after `Clear`. See [the review](../audits/retrodoc-review-world-and-entities.md), D13.
+- **Player controllers leave with the world.** `World.Clear` removes every controller, as `ClearPlayerControllers` does: the pawn is released and the input and view are given back. A `World.Load` over a loaded world removes the controllers whose pawn is in the replaced content; a controller added by code without such a pawn stays. A game that keeps its controller object adds it again to the next world.
 - **Unchecked `player_index` (D5).** `PlayerStartComponent.Load` casts the integer to `PlayerIndex` without a range check, so a corrupted value gives an index that is not a member of the enum. See [the review](../audits/retrodoc-review-world-and-entities.md), D5.
 
 Origin: [docs/audits/analysis-possession-gameplay-framework.md](../audits/analysis-possession-gameplay-framework.md), points 2, 4, 5 and 6 of the recommendations.

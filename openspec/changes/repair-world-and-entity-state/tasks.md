@@ -19,7 +19,7 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
 
 - [x] ✅ 2.1 Remettre le mode de jeu et le joueur de départ absents à leur défaut (S02-D12, D8 ; pas de déplacement exclu, ADR-0268).
   Fichiers : `World.cs`. Test rouge : nouveau `Scene/WorldReloadTests.cs`. Docs : `docs/engine/world-and-entities.md`. Commit : `fix(world): reset the settings a reloaded file does not write`.
-- [ ] ⏳ 2.2 Retirer les contrôleurs d'un monde vidé (S02-D13, D8).
+- [x] ✅ 2.2 Retirer les contrôleurs d'un monde vidé (S02-D13, D8).
   Fichiers : `World.cs`. Test rouge : `Gameplay/WorldPlayerControllerTests`. Docs : même page. Commit : `fix(world): remove the player controllers of a cleared world`.
 - [ ] ⏳ 2.3 Relancer et annuler un mode de jeu (S02-D15, D9).
   Fichiers : `ObjectiveGameplayMode.cs`, `GameplayObjective.cs`, `CollectItemsObjective.cs`, `SurviveTimerObjective.cs`. Test rouge : `Gameplay/GameplayModeRunnerTests`. Docs : `docs/engine/gameplay-mode.md`. Commit : `fix(gameplay): reset the objectives of a restarted mode`.
