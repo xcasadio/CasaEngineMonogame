@@ -76,6 +76,10 @@ on the `SelectChoice` side; independent buttons keep Submit as the only explicit
 **The chosen answer shows it.** The button that has the focus draws a frame inside its border, from the theme (MGUI ADR-0062).
 The first answer of a box that is not modal has it as soon as the list opens. The mouse moving does not hide it. The mouse over an answer lightens it,
 which is another mark: hovering chooses nothing until the click. A click on an answer gives no frame, since it validates.
+The answers have a vertical padding of 3 pixels, so the frame does not touch their text: each one is up to 4 pixels higher than a button with the
+default padding (19 pixels instead of 16 with the font of the demo). A `Placement` with room to spare keeps its size; one that just held its answers
+grows downwards by as much, with the warning of §12: give it a higher rectangle.
+When the list closes, the element that had the focus before gets it back, with its frame only if it showed it or if the keyboard or the gamepad closed the list.
 The engine makes these buttons with the look of the theme: a style or a `Background` of the box markup does not reach them. Another frame comes from
 the theme of the game. The buttons of a screen of the project choose theirs with `FocusedBackground`: see
 [Screen authoring conventions](../editor/ui-screen-editor/screen-authoring-conventions.md#the-look-of-the-element-that-has-the-focus).

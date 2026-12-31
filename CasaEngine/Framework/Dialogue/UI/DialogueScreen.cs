@@ -44,6 +44,9 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     private const string TailLeftName = "imgTailLeft";
     private const string TailRightName = "imgTailRight";
 
+    /// <summary>The frame of the chosen answer is 2 pixels thick (MGUI ADR-0062): one more keeps it off the text.</summary>
+    private const int ChoiceVerticalPadding = 3;
+
     private readonly IDialoguePresenter _presenter;
     private readonly Action _requestClose;
     private readonly string _fontFamily;
@@ -1630,6 +1633,8 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
             {
                 HorizontalAlignment = HorizontalAlignment.Left,
             };
+            button.Padding = new(button.Padding.Left, Math.Max(ChoiceVerticalPadding, button.Padding.Top),
+                button.Padding.Right, Math.Max(ChoiceVerticalPadding, button.Padding.Bottom));
             MGTextBlock buttonText = button.SetContent(labels[i]);
             ApplyFontFamily(buttonText);
             _choiceButtons.Add(button);

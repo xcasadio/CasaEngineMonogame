@@ -251,6 +251,30 @@ public sealed class DialogueBoxesTests : IDisposable
         Assert.Equal(isShown, button.VisualState.IsFocused);
     }
 
+    [Fact]
+    public void TheMarkOfAnAnswer_DoesNotTouchItsText()
+    {
+        var world = Install("First");
+        var placement = new Rectangle(70, 57, 300, 180);
+        var box = world.DialogueBoxes.Show("question", "Go on?", new DialogueBoxOptions { Placement = placement });
+        box.Presenter.ShowChoices(["Yes", "No"]);
+        Ui.Frames(3);
+
+        foreach (var button in box.ChoiceButtonsForTests)
+        {
+            int frame = (int)((MGBorderedFillBrush)button.BackgroundBrush.FocusedValue).BorderThickness.Top;
+            var text = Assert.IsType<MGTextBlock>(button.Content);
+            Assert.True(text.LayoutBounds.Top > button.LayoutBounds.Top + button.BorderThickness.Top + frame, $"top {text.LayoutBounds} in {button.LayoutBounds}");
+            Assert.True(text.LayoutBounds.Bottom < button.LayoutBounds.Bottom - button.BorderThickness.Bottom - frame, $"bottom {text.LayoutBounds} in {button.LayoutBounds}");
+        }
+
+        // The answers only are higher: neither the box, nor another button.
+        var window = box.WindowForTests;
+        Assert.Equal(placement, new Rectangle(window.Left, window.Top, window.WindowWidth, window.WindowHeight));
+        Assert.Equal(1, new MGButton(window).Padding.Top);
+        Assert.Empty(_log.Warnings);
+    }
+
     private static void AssertMarked(DialogueScreen box, int choice)
     {
         for (int i = 0; i < box.ChoiceButtonsForTests.Count; i++)
