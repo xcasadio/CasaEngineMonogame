@@ -8,4 +8,8 @@
 		<PackageReference Include="FontStashSharp.MonoGame" />
 		<PackageReference Include="MonoGame.Framework.DesktopGL" />
 	</ItemGroup>
+	<ItemGroup>
+		<!-- The new gizmo of the editor measures its drags on GizmoDragPlane; this goes with the project. -->
+		<InternalsVisibleTo Include="CasaEngine.Editor" />
+	</ItemGroup>
 </Project>

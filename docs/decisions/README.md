@@ -562,6 +562,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0593](0593-a-disabled-character-pauses-its-orders-and-the-last-order-gives-the-mode-back.md) | A disabled character pauses its orders, and the last order gives the mode back | Accepted | 2026-12-31 |
 | [ADR-0594](0594-the-locomotion-animation-data-is-built-from-the-controller-only.md) | The locomotion animation data is built from the controller only | Accepted | 2026-12-31 |
 | [ADR-0595](0595-the-world-hierarchy-compares-state-and-changes-only-the-rows-of-entered-and-left-entities.md) | The world hierarchy changes only the rows of the entities that entered or left | Accepted | 2026-12-31 |
+| [ADR-0596](0596-a-gizmo-gesture-is-computed-from-the-press.md) | A gizmo gesture is computed from the press | Accepted | 2026-12-31 |
 
 Renumbering of 2026-12-31: the hierarchy rows record was numbered ADR-0590 until origin/main, which had published the particle effect decision under that number, was merged. It is now ADR-0595.
 
