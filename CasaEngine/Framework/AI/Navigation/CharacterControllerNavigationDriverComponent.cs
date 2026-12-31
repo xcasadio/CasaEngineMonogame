@@ -233,8 +233,12 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
         LastMoveIntent = Vector2.Zero;
         HasReachedDestination = false;
         IsMoving = true;
-        _previousControlMode = _controller.ControlMode;
-        _hasPreviousControlMode = true;
+        // An order that replaces one in progress keeps the mode of before the first one.
+        if (!_hasPreviousControlMode)
+        {
+            _previousControlMode = _controller.ControlMode;
+            _hasPreviousControlMode = true;
+        }
 
         if (AutoSetControlMode)
         {

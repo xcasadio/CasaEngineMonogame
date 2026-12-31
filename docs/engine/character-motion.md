@@ -84,7 +84,7 @@ The mode of `Projects/WalkMeshSample`. The root rests on the plane of the triang
 
 ### MoveTo
 
-`world.CharacterMotion.MoveTo(entity, destination, options, owner)` walks an entity to a point; `MoveTo(entity, targetEntity, options, owner)` follows an entity whose position is read again at each step. Both return an `ICharacterMotionHandle` (`IsActive`, `HasCompleted`, `HasReachedDestination`, `HasTimedOut`, `Cancel()`).
+`world.CharacterMotion.MoveTo(entity, destination, options, owner)` walks an entity to a point; `MoveTo(entity, targetEntity, options, owner)` follows an entity whose position is read again at each step. When orders overlap or replace each other (requests on one controller, or a driver ordered again while moving), the character gets back the control mode it had before the first of them; a navigation driver and a `MoveTo` running together are not one series and each restores what it found. Both return an `ICharacterMotionHandle` (`IsActive`, `HasCompleted`, `HasReachedDestination`, `HasTimedOut`, `Cancel()`).
 
 | `CharacterMoveToOptions` member | Default (`CharacterMoveToOptions.Default`) | Effect |
 |---|---|---|
@@ -288,7 +288,6 @@ No dedicated editor tool exists for the system: a search of `CasaEngine.Editor` 
 - The `Player` and `Script` authority values have no producer in the repository.
 - `ICharacterMotionService` has no method to follow an entity: the overload `MoveTo(Entity, Entity, ...)` is on the concrete `CharacterMotionSystem` only (D8). See [the review](../audits/retrodoc-review-character-motion.md).
 - Defects of [the review](../audits/retrodoc-review-character-motion.md) that touch a behaviour described here:
-  - **D3 (minor).** Two overlapping requests on one controller (or two calls of `CharacterControllerMoveToDriverComponent.MoveTo`) make the second one remember the mode the first one set: the controller ends in that mode, not in the one it had before the first request.
   - **D4 (minor).** In the footprint mode, `AdvanceBlockedAxisToContact` can return an advance that no test validated, if the four one-ULP steps back all stay blocked (the documentation of the method says the returned amount is exactly the tested one).
   - **D5 (minor).** `FixedTimeStep` and `MaxStepsPerFrame` are not validated: `MaxStepsPerFrame <= 0` or a `NaN` `FixedTimeStep` makes no step run, without any error.
   - **D6 (minor).** `slope_mode` (and the enums of `CharacterControllerStateSnapshot.Load`) are read with `Enum.Parse`, which accepts a number: an undefined `SlopeMode` behaves like `None`, and `Validate` does not check it. `field_move_mode` does refuse a number.

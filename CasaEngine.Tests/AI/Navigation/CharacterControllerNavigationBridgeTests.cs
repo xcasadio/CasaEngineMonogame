@@ -57,6 +57,18 @@ public sealed class CharacterControllerNavigationBridgeTests
     }
 
     [Fact]
+    public void NavigationDriver_OrderedTwice_GivesBackTheModeOfThePlayer()
+    {
+        CreateControlledEntity(out CharacterControllerComponent controller, out CharacterControllerNavigationDriverComponent driver);
+
+        driver.MoveTo(new Vector3(5f, 0f, 0f));
+        driver.SetPath([new Vector3(0f, 0f, 5f)]);
+        driver.Cancel();
+
+        Assert.Equal(CharacterControlMode.Player, controller.ControlMode);
+    }
+
+    [Fact]
     public void NavigationDriver_SetPathAdvancesWaypoints()
     {
         Entity entity = CreateControlledEntity(out CharacterControllerComponent controller);

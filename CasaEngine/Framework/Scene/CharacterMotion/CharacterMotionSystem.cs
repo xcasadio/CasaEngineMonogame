@@ -446,6 +446,21 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
         }
     }
 
+    //  The mode to give back that a request in progress on this controller holds: that of before the first of them.
+    private bool TryGetModeBeforeActiveRequest(CharacterControllerComponent controller, out CharacterControlMode mode)
+    {
+        for (int index = 0; index < _moveToRequests.Count; index++)
+        {
+            if (_moveToRequests[index].TryGetPreviousMode(controller, out mode))
+            {
+                return true;
+            }
+        }
+
+        mode = default;
+        return false;
+    }
+
     private void RemoveCompletedMoveToRequests()
     {
         for (int index = _moveToRequests.Count - 1; index >= 0; index--)
@@ -612,15 +627,25 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
 
         public bool HasTimedOut { get; private set; }
 
+        public bool TryGetPreviousMode(CharacterControllerComponent controller, out CharacterControlMode mode)
+        {
+            mode = _previousControlMode;
+            return IsActive && ReferenceEquals(_controller, controller);
+        }
+
         public void Begin()
         {
             _elapsedSeconds = 0f;
             HasCompleted = false;
             HasReachedDestination = false;
             HasTimedOut = false;
-            IsActive = true;
-            _previousControlMode = _controller.ControlMode;
+            // A request that joins another one on the same controller gives back the mode of before the first one, not the
+            // mode that one set.
+            _previousControlMode = _system.TryGetModeBeforeActiveRequest(_controller, out CharacterControlMode modeBefore)
+                ? modeBefore
+                : _controller.ControlMode;
             _hasPreviousControlMode = true;
+            IsActive = true;
             _controller.SetControlMode(_options.ControlMode);
         }
 

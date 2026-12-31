@@ -94,7 +94,7 @@ The three are looked up on the owner entity by type, so they must be on the same
 4. When the driver reaches the last point, it stops the controller and, with `RestoreControlModeOnComplete`, puts the previous control mode back. The agent then sets `ReachedDestination` to true and clears `HasDestination` and `HasPath`.
 5. `Cancel()` drops the request and the path, and cancels the driver.
 
-Several paths can follow one another on the same entity; see D17 in [Limitations](#limitations) for what that does to the control mode.
+Several paths can follow one another on the same entity: a path ordered while another is being walked keeps the control mode of before the first one, which is the one restored at the end.
 
 ## C# usage
 
@@ -172,7 +172,6 @@ The defects below come from [the review](../audits/retrodoc-review-ai-navigation
 - **Settings are saved, the map and behaviours are not.** `NavigationAgentComponent`, `CharacterControllerNavigationDriverComponent` and the steering components write their settings ([ADR-0491](../decisions/0491-navigation-and-steering-components-save-their-settings.md)), but not `NavigationMap`, the steering behaviours or the destination of an agent. A navigation agent still gets its map from code, so a `NavigateTo` action needs an agent that code has configured.
 - **The path starts at the centre of the first cell and ends at the centre of the last (D20, open question).** The agent first walks to the centre of its own cell, possibly backwards, then stops at the centre of the arrival cell, not on the requested destination: `ReachedDestination` becomes true within half a cell of it. The test `GridPathfinder2D_PrefersLowerTotalCostOverShortestCellCount` expects the centre of the start cell as the first point. Whether the agent should replace the first and last points is not decided.
 - **A stopped driver leaves the agent "on its way" (D19).** If the character controller or its root disappears while the driver walks, or a followed entity loses its root, the driver stops without reaching the destination, and the agent keeps `HasPath` true and `ReachedDestination` false. A `NavigateTo` with `TimeoutSeconds` 0 (the default, which disables the delay) then waits for ever. The same happens when other code calls `MoveTo` on the driver while the agent has a path: the agent takes the driver's arrival for its own.
-- **Two overlapping walks leave the controller in `AI` mode (D17).** A second `MoveTo`, `SetPath` or `FollowTarget` while the driver is moving stores `AI`, set by the first, as the mode to restore.
 - **A cost below 1 can give a non-optimal path (D21).** The estimate assumes a minimum cell cost of 1, but a cell may have any positive cost (`navigation.cost` of 0.5, for example).
 - **The query's `AgentSettings` is not read (D22).** `Radius`, `Height`, `MaxSpeed` and the second `LayerMask` have no effect on a search: the agent keeps no margin from walls, and only `NavigationQuery.LayerMask` is used.
 - **A `NavigateTo` failure is not logged (D6 of [the cutscene review](../audits/retrodoc-review-cutscenes.md)).** See [cutscenes.md](cutscenes.md).
