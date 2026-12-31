@@ -565,6 +565,12 @@ public sealed class AnimationController
                 _pendingPromotedFinishedClip = targetState.Clip;
             }
 
+            // Read from the clips, the character faces as the clip faded in tells: a later move measured on the pose does too.
+            if (CanReadRootMotionFromClips(currentState, targetState))
+            {
+                _rootMotionStartRotation = ClipStartRotation(targetState.Clip);
+            }
+
             _currentState = targetState;
             _targetState = null;
             _crossFadeDurationSeconds = 0f;
@@ -736,10 +742,11 @@ public sealed class AnimationController
     /// </summary>
     internal RootMotionDelta ComputeClipRootMotion(AnimationClip clip, bool loop, float previousTimeSeconds, float currentTimeSeconds)
     {
+        var startRotation = ClipStartRotation(clip);
         var periodSeconds = clip.LoopPeriodSeconds;
         if (!loop || periodSeconds <= 0f)
         {
-            return ComputeRootMotionDelta(SampleRoot(clip, previousTimeSeconds), SampleRoot(clip, currentTimeSeconds));
+            return ComputeRootMotionDelta(SampleRoot(clip, previousTimeSeconds), SampleRoot(clip, currentTimeSeconds), startRotation);
         }
 
         var previousTurn = (int)MathF.Floor(previousTimeSeconds / periodSeconds);
@@ -748,7 +755,7 @@ public sealed class AnimationController
         var currentRoot = SampleRoot(clip, currentTimeSeconds - currentTurn * periodSeconds);
         if (previousTurn == currentTurn)
         {
-            return ComputeRootMotionDelta(previousRoot, currentRoot);
+            return ComputeRootMotionDelta(previousRoot, currentRoot, startRotation);
         }
 
         var start = SampleRoot(clip, 0f);
@@ -757,14 +764,20 @@ public sealed class AnimationController
         var leaving = forward ? end : start;
         var entering = forward ? start : end;
 
-        var delta = ComputeRootMotionDelta(previousRoot, leaving);
-        var wholeTurn = ComputeRootMotionDelta(entering, leaving);
+        var delta = ComputeRootMotionDelta(previousRoot, leaving, startRotation);
+        var wholeTurn = ComputeRootMotionDelta(entering, leaving, startRotation);
         for (var turn = 1; turn < Math.Abs(currentTurn - previousTurn); turn++)
         {
             delta = ComposeRootMotion(delta, wholeTurn);
         }
 
-        return ComposeRootMotion(delta, ComputeRootMotionDelta(entering, currentRoot));
+        return ComposeRootMotion(delta, ComputeRootMotionDelta(entering, currentRoot, startRotation));
+    }
+
+    /// <summary>The rotation the root of the clip starts with: the clip played alone takes it as facing forward.</summary>
+    private Quaternion ClipStartRotation(AnimationClip clip)
+    {
+        return RotationOrIdentity(SampleRoot(clip, 0f).Rotation);
     }
 
     /// <summary>The root of the clip at a time held inside it: past the last key it stays there instead of going back to the first.</summary>
@@ -810,7 +823,8 @@ public sealed class AnimationController
             return;
         }
 
-        CurrentRootMotionDelta = clipDelta ?? ComputeRootMotionDelta(_previousSampledRootTransform, currentRootTransform);
+        CurrentRootMotionDelta = clipDelta
+            ?? ComputeRootMotionDelta(_previousSampledRootTransform, currentRootTransform, _rootMotionStartRotation);
         _previousSampledRootTransform = currentRootTransform;
 
         if (RootMotionMode == RootMotionMode.Apply)
@@ -822,10 +836,10 @@ public sealed class AnimationController
     /// <summary>
     /// The step of the character that shows the root at its bind transform, in the frame this character had at the previous step
     /// (ADR-0495): a consumer turns the translation by the orientation of its component, then composes the rotation with it. That
-    /// frame is the frame of the model when the playback starts, so a clip that does not turn gives the plain difference of the
-    /// two root positions.
+    /// frame is the frame of the model at <paramref name="startRotation"/>, the rotation the root starts with, so a clip that does
+    /// not turn gives the plain difference of the two root positions.
     /// </summary>
-    private RootMotionDelta ComputeRootMotionDelta(in BoneTransform previous, in BoneTransform current)
+    private RootMotionDelta ComputeRootMotionDelta(in BoneTransform previous, in BoneTransform current, Quaternion startRotation)
     {
         var bind = RootJointIndex >= 0 && RootJointIndex < Skeleton.Count
             ? Skeleton.GetBindLocalTransform(RootJointIndex)
@@ -844,9 +858,9 @@ public sealed class AnimationController
         rotation = Quaternion.Normalize(rotation);
 
         var translation = current.Translation - previous.Translation;
-        if (previousRotation != _rootMotionStartRotation)
+        if (previousRotation != startRotation)
         {
-            var modelToCharacter = bindRotation * inversePreviousRotation * _rootMotionStartRotation * inverseBindRotation;
+            var modelToCharacter = bindRotation * inversePreviousRotation * startRotation * inverseBindRotation;
             translation = Vector3.Transform(translation, Quaternion.Normalize(modelToCharacter));
         }
 
