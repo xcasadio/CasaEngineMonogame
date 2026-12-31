@@ -40,11 +40,11 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 4. Validation
 
-- [ ] 🧪 4.1 Validation finale : builds des deux solutions ; suite complète par groupes sous le chien de garde, aucun autre `testhost` ; `openspec validate --all` ; `python -I Tools/check_docs.py --strict` ; relecture du code par un agent indépendant et des documents par `doc-verifier`. Commit : `docs(openspec): record the validation of the timeline playback bar`
+- [x] ✅ 4.1 Validation finale : builds des deux solutions ; suite complète par groupes sous le chien de garde, aucun autre `testhost` ; `openspec validate --all` ; `python -I Tools/check_docs.py --strict` ; relecture du code par un agent indépendant et des documents par `doc-verifier`. Commit : `docs(openspec): record the validation of the timeline playback bar`
   - Fait le 2026-12-26 : builds des deux solutions (0 erreur), 4206 tests ciblés, `openspec validate --all`, `check_docs.py --strict`, relecture indépendante par un sous-agent opus (code et documents, 14 constats, corrigés en `772175c25` sauf la relance d'un aperçu bloqué, notée dans ADR-0550).
   - Suite complète non lancée ici, sur consigne : l'intégrateur la fera.
   - Essai à l'écran : l'auteur a validé la barre de lecture le 2026-12-31 et autorisé son push.
-  - Reste : la suite complète.
+  - Validation finale : suite complète par groupes sur `78bf22835` le 2026-12-31 : 22486 réussis, 5 échecs, 0 ignoré (`Diagnostics` vide, connu). Les 5 échecs, dans `CutsceneRandomPreviewPanelTests`, venaient du test, qui cherchait les boutons dans le document ; corrigés par `e86695858`. Ensuite, groupe `Editor` relancé sans les tests graphiques (`Category!=Graphics`) sur `e86695858` : 3281 réussis, 0 échec ; les tests graphiques n'ont pas été relancés, le correctif ne touchant qu'un fichier de test. Les deux solutions et le build sans outils réussis ; `check_docs.py --strict` sans violation ; `openspec validate --all` 80/80.
 
 ## Essai à l'écran de l'auteur, en une fois
 

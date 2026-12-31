@@ -45,6 +45,7 @@ Reporté par l'auteur le 2026-12-26. Rien dans les groupes 1 et 3 n'en dépend.
   Fait : relecture indépendante (défauts corrigés), S20 de documentation-coverage, 3 349 tests Audio, Cutscenes et Architecture verts, deux solutions compilées, check_docs sans violation. Restent : la suite complète par groupes (à l'intégrateur) et l'écoute de l'auteur.
   Intégration du 2026-12-26 (branche `integration/ogg-music`, `725c53f91`) : les deux solutions et le build sans outils réussis ; suite moteur par groupes 21638 réussis, 0 échec (`Diagnostics` vide, connu) ; MGUI inchangé, sa suite n'est pas relancée ; `check_docs.py --strict` sans violation ; `openspec validate --all` 73/73. Reste : l'écoute de l'auteur.
   Écoute de l'auteur le 2026-12-27 : « Musique Ogg recette OK ».
+  Intégration avec la timeline (branche `integration/timeline`, sur `origin/main` `9e2c23d7`) : suite complète par groupes sur `78bf22835` le 2026-12-31 : 22486 réussis, 5 échecs, 0 ignoré (`Diagnostics` vide, connu). Les 5 échecs, dans `CutsceneRandomPreviewPanelTests`, venaient du test, qui cherchait les boutons dans le document ; corrigés par `e86695858`. Ensuite, groupe `Editor` relancé sans les tests graphiques (`Category!=Graphics`) sur `e86695858` : 3281 réussis, 0 échec ; les tests graphiques n'ont pas été relancés, le correctif ne touchant qu'un fichier de test.
 
 ## Suites possibles
 
