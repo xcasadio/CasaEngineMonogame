@@ -6,7 +6,7 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile ; te
 
 ## 1. Personnage
 
-- [ ] ⏳ 1.1 Root motion sur walk mesh (S06-D1, D1).
+- [x] ✅ 1.1 Root motion sur walk mesh (S06-D1, D1).
   Fichiers : `CharacterControllerComponent.cs`, `CharacterControllerComponent.WalkMesh.cs`. Test rouge : `Physics/CharacterControllerRootMotionBridgeTests` (mur, triangle verrouillé, grand pas). Docs : `docs/engine/walk-mesh.md`, `character-motion.md`, ADR-0582 et index. Commit : `fix(character-motion): keep root motion on the walk mesh`.
 - [ ] ⏳ 1.2 Refuser le dash sur walk mesh (S06-D9, D4).
   Fichiers : `CharacterControllerComponent.cs`. Test rouge : `Physics/CharacterControllerWalkMeshTests`. Docs : `docs/engine/character-controller-features.md`. Commit : `fix(character-motion): refuse a dash on a walk mesh`.

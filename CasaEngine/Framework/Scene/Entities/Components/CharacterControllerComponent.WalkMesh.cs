@@ -238,6 +238,80 @@ public partial class CharacterControllerComponent
     /// <see cref="CharacterControllerSettings.GroundOffset"/>). Refused, with nothing changed, when there is no current
     /// triangle or when the walk reaches a wall or a locked triangle.
     /// </summary>
+    /// <summary>
+    /// <see cref="Move"/> in the heading mode: the horizontal part of <paramref name="requestedDisplacement"/> is walked by
+    /// the steps of the walk (walls, locked triangles, obstacles, deflection), its up part is ignored and the root stays on the
+    /// plane of the triangle under it (ADR-0582). A displacement longer than the radius of the character is cut in steps of
+    /// at most that length, so no obstacle is jumped over. <see cref="CurrentHeading"/>, the orientation, the velocity, the
+    /// ground information and the segment step data are left as they are.
+    /// </summary>
+    private Vector3 MoveOnWalkMesh(SceneComponent rootComponent, TriangleMeshCollisionField walkMesh, Vector3 requestedDisplacement)
+    {
+        _walkMeshObstacles.Clear();
+
+        if (!ReferenceEquals(_walkMeshField, walkMesh))
+        {
+            _currentTriangleId = GroundSample.NoTriangle;
+        }
+
+        var up = walkMesh.Up;
+        var start = rootComponent.Position;
+        var horizontal = requestedDisplacement - up * Vector3.Dot(requestedDisplacement, up);
+        var length = horizontal.Length();
+        var walked = Vector3.Zero;
+        var accepted = true;
+
+        // An external move owns the position of the character, and without a triangle there is no surface to stay on.
+        if (_externalMove != null || (_currentTriangleId < 0 && !AcquireWalkMeshTriangle(rootComponent, walkMesh)))
+        {
+            accepted = false;
+        }
+        else if (length > 0f)
+        {
+            var axisA = AxisVector(walkMesh.HeadingAxisA);
+            var axisB = AxisVector(walkMesh.HeadingAxisB);
+            var heading = walkMesh.GetHeadingOfDirection(Vector3.Dot(horizontal, axisA) / length, Vector3.Dot(horizontal, axisB) / length);
+            var stepCount = Math.Max(1, (int)MathF.Ceiling(length / _settings.Radius));
+            var stepLength = length / stepCount;
+            var currentHeading = CurrentHeading;
+            var segmentCandidate = _segmentStepCandidate;
+            _stepMaxPasses = _limitNextStepPasses ? Math.Min(NoSlideMaxPasses, _settings.MaxPasses) : _settings.MaxPasses;
+
+            for (var step = 0; step < stepCount && accepted; step++)
+            {
+                var position = rootComponent.Position;
+                accepted = TryWalkStep(walkMesh, up, axisA, axisB, position, stepLength, heading, out var target, out var triangleId, out var height, out var stepRequested);
+                walked += stepRequested;
+                if (accepted)
+                {
+                    _currentTriangleId = triangleId;
+                    rootComponent.Position = target + up * (height + _settings.GroundOffset - Vector3.Dot(target, up));
+                }
+            }
+
+            CurrentHeading = currentHeading;
+            _segmentStepCandidate = segmentCandidate;
+        }
+
+        var actual = rootComponent.Position - start;
+        var (h1, h2) = ResolveHorizontalAxes(up);
+        _lastRequestedDisplacement = requestedDisplacement;
+        _lastActualDisplacement = actual;
+        _lastContact = _lastContact.WithDisplacement(
+            Vector3.Dot(requestedDisplacement, up), Vector3.Dot(requestedDisplacement, h1), Vector3.Dot(requestedDisplacement, h2),
+            Vector3.Dot(actual, up), Vector3.Dot(actual, h1), Vector3.Dot(actual, h2),
+            !accepted || Math.Abs(Vector3.Dot(walked - actual, h1)) > 1e-4f,
+            !accepted || Math.Abs(Vector3.Dot(walked - actual, h2)) > 1e-4f,
+            false, null, null, _walkMeshObstacles);
+
+        if (_settings.RaisesPushOnContact)
+        {
+            RaisePushedOnTouchedSolids();
+        }
+
+        return actual;
+    }
+
     internal bool TryJumpOnWalkMesh(Vector3 target)
     {
         var rootComponent = Owner?.RootComponent;

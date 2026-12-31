@@ -74,7 +74,7 @@ There is no `LayerMask`: filtering goes through the channels of the collision pr
 | `RequestJump()` | Requests a jump for the next possible resolution (remembered for `JumpBufferSeconds`). |
 | `RequestDash(Vector2 direction)` | Requests a horizontal dash and returns `true` if it is accepted; falls back to the current intent, then to the velocity, if the direction is zero. Refused if the dash is disabled (`DashSpeed` or `DashDurationSeconds` is zero), running, cooling down, in `Disabled` mode or without a direction. |
 | `Stop()` | Cancels intent, jump, dash, timers, velocity, last displacements and contact report. |
-| `Move(Vector3 requestedDisplacement)` | Moves the character through the collision solver and returns the displacement actually applied; used by the root motion bridge. |
+| `Move(Vector3 requestedDisplacement)` | Moves the character through the collision solver and returns the displacement actually applied; used by the root motion bridge. In the heading mode it walks the mesh ([walk-mesh.md](walk-mesh.md#move-and-root-motion)). |
 | `Teleport(Vector3 position)` | Places the root without a sweep, then calls `Stop()`. An overload takes a triangle index (heading mode). |
 | `SetControlMode(CharacterControlMode mode)` | Changes the source allowed to command the character; `Disabled` calls `Stop()` and sets the state to `Disabled`. |
 | `SetVerticalVelocity(float)` | Replaces the vertical component (along up) of the velocity without touching the horizontal ones; no effect in `Disabled` mode. |
@@ -133,4 +133,4 @@ All under `CasaEngine/Framework/Scene/Entities/Components/` unless noted. The an
 - No debug draw specific to the controller: the data is exposed (`DebugSnapshot`, `LastContact`) for the inspector, the tests or a future overlay. `PhysicsDebugViewRendererComponent` draws the physics of the Bepu backend and the obstacle probe, not the controller.
 - The solver tests use a controlled `IPhysicsWorld` to check the ground, wall and slope cases (`CasaEngine.Tests/Physics/CharacterController*Tests.cs`); the native physics tests cover the public convex sweeps separately.
 - Engine constraint: no LINQ, no closures and no avoidable allocation in `Update` or in the motion resolution.
-- Defects of the review that touch this page: `Move` ignores the heading mode, and `AdvanceBlockedAxisToContact` can return an advance that was not tested (D1, D4); see [the review](../audits/retrodoc-review-character-motion.md) and the list in [character-motion.md](character-motion.md#limitations).
+- Defects of the review that touch this page: `AdvanceBlockedAxisToContact` can return an advance that was not tested (D4); see [the review](../audits/retrodoc-review-character-motion.md) and the list in [character-motion.md](character-motion.md#limitations).

@@ -85,6 +85,10 @@ controller.Teleport(new Vector3(1f, 1f, 0f), triangleId: 0);
 controller.SetMoveIntent(new Vector2(0f, 1f), MoveIntentSource.Player);
 ```
 
+### `Move` and root motion
+
+`Move(displacement)`, which the root motion bridge calls, stays on the mesh ([ADR-0582](../decisions/0582-root-motion-stays-on-the-walk-mesh-and-a-dash-is-refused-there.md)): the horizontal part is walked with the walls, locked triangles, obstacles, solids, push events and deflection of the walk, the part along the up axis is ignored, and the root stays on the plane of the triangle under it. A displacement longer than the radius of the character is cut in steps of at most that length. The heading, the orientation, the velocity and the ground information are not changed, and `InputHeadingOffset` does not apply. It returns the displacement really made, which is zero during an external move or without a triangle under the character. A segment crossed by a `Move` is not reported as `Crossed`.
+
 ## The fixed step, the hooks and the up axis
 
 - `World.CharacterMotionFixedTimeStep` (saved as `character_motion_fixed_step` when above 0) sets `CharacterMotionSystem.FixedTimeStep`. With 0 a step is the whole frame.

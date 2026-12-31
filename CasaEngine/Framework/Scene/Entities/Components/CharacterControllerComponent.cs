@@ -508,6 +508,11 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         }
 
         _settings.Validate();
+        if (ResolveHeadingField() is { } walkMesh)
+        {
+            return MoveOnWalkMesh(rootComponent, walkMesh, requestedDisplacement);
+        }
+
         var up = ResolveUp();
         var (h1, h2) = ResolveHorizontalAxes(up);
         var actualDisplacement = MoveWithCollisions(rootComponent, requestedDisplacement, up, h1, h2, out var h1Curtailed, out var h2Curtailed, out var sweepHit, out var h1Obstacle, out var h2Obstacle);
