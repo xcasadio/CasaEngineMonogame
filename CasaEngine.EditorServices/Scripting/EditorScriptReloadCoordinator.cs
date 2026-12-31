@@ -17,6 +17,18 @@ public static class EditorScriptReloadCoordinator
         !string.IsNullOrWhiteSpace(GameSettings.ProjectSettings.GameplayCsprojName);
 
     /// <summary>
+    /// True while the gameplay scripts of the project were never built here: it has a csproj to build and no build folder of the
+    /// editor, which any build creates, a failed one included.
+    /// </summary>
+    public static bool IsAwaitingFirstBuild(string assemblyPath)
+        => IsRebuildConfigured
+           && File.Exists(ResolveCsprojPath())
+           && !Directory.Exists(GetBuildOutputRoot());
+
+    private static string GetBuildOutputRoot()
+        => Path.Combine(EngineEnvironment.ProjectPath, ".casaeditor", "script-build");
+
+    /// <summary>
     /// True when a source of the configured csproj was changed, added, renamed or removed since the loaded gameplay dll was built
     /// (or when nothing is loaded yet while a csproj is configured).
     /// </summary>
@@ -272,7 +284,7 @@ public static class EditorScriptReloadCoordinator
         }
 
         string csprojPath = ResolveCsprojPath();
-        string outputRoot = Path.Combine(EngineEnvironment.ProjectPath, ".casaeditor", "script-build");
+        string outputRoot = GetBuildOutputRoot();
         string? expectedAssemblyFileName = string.IsNullOrWhiteSpace(GameSettings.ProjectSettings.GameplayDllName)
             ? null
             : Path.GetFileName(GameSettings.ProjectSettings.GameplayDllName);

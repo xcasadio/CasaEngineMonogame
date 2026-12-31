@@ -119,6 +119,8 @@ At the end of `CreateProject`, after the scaffolding:
 - if `GameSettings.ProjectSettings` is not the instance passed through `runtimeContext`, the two values are also copied into `GameSettings.ProjectSettings`, then `SaveProject` and the catalog are saved;
 - **first build** (parameter `buildGameplayProject`, `true` by default) through `EditorScriptReloadCoordinator.TryBuildCanonicalDll`: build and refresh of the canonical DLL **without** loading an assembly, so as not to lock the file through the default loader. Fail-soft: a failure (no .NET SDK, and so on) or an exception is logged as a warning, the project stays usable and the next Play tries again.
 
+A project that has a gameplay csproj and was never built here (no `.casaeditor/script-build` folder) opens without error: the Logs panel says `Gameplay scripts not built yet, Play builds them`. Once a build has run, a failed one included, a missing DLL is logged as the error `Gameplay assembly not found`. A project with enabled plugins still logs that error.
+
 `RefreshCanonicalGameplayDll` copies only `dll` + `pdb`; the NuGet dependencies of the gameplay stay in `.casaeditor/script-build/<timestamp>/`.
 
 ## Impact on the existing code

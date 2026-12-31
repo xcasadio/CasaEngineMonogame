@@ -419,6 +419,8 @@ public partial class GameEditor : Game, IObservableUpdate
         // The editor must never lock the gameplay dll on disk: load it through a
         // shadow copy in a collectible context so it can be rebuilt and reloaded.
         GameSettings.AssemblyManager.AssemblyLoader = EditorScriptAssemblyService.LoadShadowCopy;
+        // A project whose scripts were never built has no dll yet: Play builds it, so opening it reports no error.
+        GameSettings.AssemblyManager.IsAwaitingFirstBuild = EditorScriptReloadCoordinator.IsAwaitingFirstBuild;
         InitializePluginSupport();
         // Before any project: a game played here never writes the saves of the real one (ADR-0454).
         EditorGameSessionService.SeparateSaveGames(GameSettings.SaveGames);
