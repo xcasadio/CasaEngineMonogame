@@ -21,7 +21,7 @@ Ordre : 1.1 à 1.7, puis 2.1, 2.2, 3.1, 4.1 et 4.2. La partie 1 ne dépend d'auc
 
 Corrections après la relecture indépendante du 2026-12-29 : un seul receveur pour Submit et les autres touches (D3), pression sans effet laissée au jeu et boîte qui se ferme (D4), dialogue Yarn arrêté avec sa boîte (D6), boîte retirée quand son ouverture échoue, test de l'égalité des valeurs affichées.
 
-Corrections après la seconde relecture : suspension de Submit selon l'écran qui le reçoit (D3), dialogue relancé à la fin du précédent et plusieurs boîtes liées au même lecteur (D6), tests manquants. `UIRoot.Dispose` n'a pas de test : `UIRoot` ne se crée pas sans carte graphique.
+Corrections après la seconde relecture : suspension de Submit selon l'écran qui le reçoit (D3), dialogue relancé à la fin du précédent et plusieurs boîtes liées au même lecteur (D6), tests manquants. `UIRoot.Dispose` est testé depuis la tâche 3.1, avec une carte graphique (`CutscenePreviewDialogueGpuTests`).
 
 ## 2. Cutscenes
 
@@ -30,7 +30,7 @@ Corrections après la seconde relecture : suspension de Submit selon l'écran qu
 
 ## 3. Éditeur
 
-- [ ] ⏳ 3.1 Montrer les boîtes dans l'aperçu (M ; D8, R9). Vérifier d'abord que l'UI de la vue d'aperçu est dessinée ; sinon ⚠️. Tests : l'aperçu continue seul à la fin de la barre, en lecture et après un déplacement de la tête, au même instant ; frappe arrêtée en pause et suivant la vitesse ; résolution du projet gardée d'une image à l'autre ; boîte dans la vue de l'aperçu et dans aucune autre ; `RandomChoice` dont les branches ouvrent des boîtes différentes, même boîte après un déplacement ; aucune touche de l'éditeur prise ; boîtes fermées à `Stop` et à la fermeture du document ; projet sans `UIInputMapping`. Docs : guide de l'éditeur, une capture. Commit : `feat(editor): preview the dialogue boxes of a cutscene`
+- [x] ✅ 3.1 Montrer les boîtes dans l'aperçu (M ; D8, R9). Vérifier d'abord que l'UI de la vue d'aperçu est dessinée ; sinon ⚠️. Tests : l'aperçu continue seul à la fin de la barre, en lecture et après un déplacement de la tête, au même instant ; frappe arrêtée en pause et suivant la vitesse ; résolution du projet gardée d'une image à l'autre ; boîte dans la vue de l'aperçu et dans aucune autre ; `RandomChoice` dont les branches ouvrent des boîtes différentes, même boîte après un déplacement ; aucune touche de l'éditeur prise ; boîtes fermées à `Stop` et à la fermeture du document ; projet sans `UIInputMapping`. Docs : guide de l'éditeur, une capture. Commit : `feat(editor): preview the dialogue boxes of a cutscene`
 
 ## 4. Exemple et fin
 

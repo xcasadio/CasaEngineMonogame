@@ -29,6 +29,10 @@ public sealed class DialogueBoxes
         _world = world;
     }
 
+    /// <summary>Gives the interface the boxes open on, in place of the active view of the game: a preview of the editor sets it. When it
+    /// gives null, no box opens, without a warning.</summary>
+    internal Func<IUIViewRuntime> ViewSource { get; set; }
+
     /// <summary>The values the lines of these boxes show with <c>[value=name/]</c>.</summary>
     public DialogueValues Values { get; } = new();
 
@@ -100,6 +104,20 @@ public sealed class DialogueBoxes
         return screen != null;
     }
 
+    /// <summary>Ends at once what every box is doing (<see cref="DialogueScreen.Settle"/>).</summary>
+    internal void Settle()
+    {
+        if (_boxes.Count == 0)
+        {
+            return;
+        }
+
+        foreach (Box box in _boxes.Values.ToArray())
+        {
+            box.Screen.Settle();
+        }
+    }
+
     /// <summary>Takes every box off at once and forgets the values: the world is cleared.</summary>
     internal void Clear()
     {
@@ -117,7 +135,12 @@ public sealed class DialogueBoxes
     {
         CasaEngineGame game = _world.Game;
         bool isCleared = _world.IsBeingCleared || _world.IsCleared;
-        IUIViewRuntime view = isCleared ? null : game?.GameManager?.GetActiveGameView(_world)?.UIView;
+        IUIViewRuntime view = isCleared ? null : ViewSource != null ? ViewSource() : game?.GameManager?.GetActiveGameView(_world)?.UIView;
+        if (view == null && ViewSource != null && !isCleared)
+        {
+            return null;
+        }
+
         if (view == null)
         {
             Logs.WriteWarning(isCleared

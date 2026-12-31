@@ -1355,6 +1355,20 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         return true;
     }
 
+    /// <summary>
+    /// Ends at once what the box is doing: a box that opens is open and its line is whole; one that closes asks to close. For a preview
+    /// that jumps to another time.
+    /// </summary>
+    internal void Settle()
+    {
+        if (_phase != AnimationPhase.None && EndPhase())
+        {
+            return;
+        }
+
+        CompleteReveal();
+    }
+
     private void RequestClose()
     {
         _requestClose();

@@ -391,11 +391,25 @@ The document shows a transport bar (a world choice, `Play` / `Pause`, `Stop`, `R
 - **Roles.** In a demo world that binds the cutscene (a `CutsceneBindingComponent` whose cutscene is this one, ADR-0313), the preview plays the copy with the roles and play parameters of the first such binding, found entities first then their children in the order of the world; each entity name is resolved to the first entity of that name. The status line adds `Bindings: '<entity>'.`, the entity that holds the binding, and says how many bindings of the cutscene the world holds when there are several (the first is used). An entity name the world lacks starts nothing: the state is `Invalid` and the line names the role and the entity. A role or a parameter the binding does not give leaves the play `Invalid`, with the message that names it followed by `The Cutscene Binding of the preview world does not bind this role.` (or `does not give this play parameter.`). Without a binding, the copy is played without roles, as before: a cutscene that declares a role is `Invalid`, and the line ends with `The preview does not bind roles to entities.`; nothing is raised as an error. A cutscene without a role is played as before.
 - **View.** The `View` button switches the preview between the front 2D camera and the orbit camera in 3D. The choice is remembered per cutscene in `<project>/.casaeditor/cutscene-preview.editor.json` (key `views`, written only once a choice exists); without one, the preview opens in 3D when its world binds the cutscene and in 2D otherwise. Entering a world frames the entities bound to the roles when there is a binding, every entity with a root component otherwise.
 - **World camera.** The `World camera` button shows the preview through the first camera of the entities of the preview world, the one the game takes in play mode; the button reads `World camera: <entity>`, or `World camera: none` when the world has no camera. The camera is only looked through: the editor neither moves nor resizes it, and the image keeps the aspect of its viewport inside the panel, with bands. A cutscene that moves the camera (a camera track) is seen as the game would show it. A rebuilt world looks through its own camera again.
+- **Dialogue boxes.** `ShowDialogue` draws the real box over the preview, in the design resolution the project or the world gives the game (see "Dialogue boxes in the preview").
 - **Play parameters.** Without a `Cutscene Binding` that gives it, the preview supplies no play parameter either. An asset whose `MoveRelative` names one (`stop_distance_add`) is refused by the director as `Invalid`, and the preview status line reads `Preview: Invalid.` followed by the message `Play parameter 'reach' of cutscene '<name>' is not supplied, and MoveRelative reads it.` and `The preview does not supply play parameters.` Roles and parameters can both be reported, the roles first. Nothing is raised as an error.
 - **Rebuilt when needed.** `Play` from the start, `Restart`, `Stop` and every move backwards rebuild the preview world from its asset (see "Transport"). The world a play leaves behind is kept until one of these.
 - **Preview world choice.** A remembered world still in the catalogue takes priority. Otherwise **Automatic** uses a demo that binds the cutscene (ADR-0313), then a world that starts with it, then an empty neutral preview world (ADR-0364). The neutral world is rebuilt for playback and seeking, even in a project without any world assets. The game's first loaded world is not used as a fallback. The list still offers every catalogued world, and an unreadable selection reports an error. A manual selection is remembered per cutscene in `<project>/.casaeditor/cutscene-preview.editor.json`; choosing **Automatic** forgets that association without changing the cutscene or any world.
 - **Camera.** In the 2D view, the preview uses the editor's front 2D camera, framed on all entities of the world. It does not use the camera of the world itself. `Play` from the start and `Restart` frame the entities again; going to a time, `-1 frame`, `Stop`, and a `Play` or `+1 frame` that leaves the first instant (see "Time 0") rebuild the world but keep the camera as you left it.
 - **Status line.** While a play runs, the preview status line starts with the word of the transport bar (`Preview: Playing.`, `Preview: Paused.` or `Preview: Seeking.`); when no play runs it starts with the state of the last play (`Completed`, `Failed`, `Stopped`...). It is rewritten only when what it shows changes.
+
+#### Dialogue boxes in the preview
+
+![The preview of a cutscene with two dialogue boxes at their places](../images/editor/cutscenes-editor-dialogue.png)
+
+A `ShowDialogue` opens the box of the game in the view of the preview, and in no other view of the editor ([ADR-0569](../decisions/0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md)).
+
+- **Waiting.** Nobody presses a key: the preview goes on by itself at the end of the bar, once the line is typed and one more second has passed. A play and a move of the playhead do the same, so a given time always shows the same boxes. The project needs no `UIInputMapping` here, although the game does.
+- **Time.** The typing follows the preview: it stops in pause, follows `Speed` and advances with `+1 frame`. After a move of the playhead the open lines are shown whole.
+- **Keys.** A box of the preview never takes a key of the editor.
+- **Place.** The interface of the preview has the design resolution of the game: the one of the project when its `ScaleUI` is on, or of the world. It is laid out in the area of the preview, whose shape may differ from the window of the game.
+- **Values.** Gameplay scripts do not run: a `[value=name/]` that nothing sets shows its name, and default options set by the code of the game are not known.
+- **End.** The boxes close at the end of the play, at `Stop` and with the document.
 
 #### A live preview world
 
@@ -525,7 +539,7 @@ Limits of the companions:
 - An effect that outlives the last action (a sprite move still running) goes on after the end in the preview whatever the way the end was reached, since the world is live again.
 - The cutscene that an `ExitOnInput` or a `ChangeWorld` leads to is announced, never played.
 - Pausing the sound and resuming it is not offered: a pause stops it (see "Sound").
-- The preview does not use the camera of the world nor its virtual resolution, so the framing can differ from the game.
+- The preview does not use the camera of the world, unless `World camera` is on, nor its virtual resolution, except for the dialogue boxes, so the framing can differ from the game.
 - Editing the cutscene is disabled while a play session of the editor is running.
 - The state of the editor's own world in play mode is shown in the Inspector cutscene view under "Editor play mode"; it is not the state of the preview.
 
@@ -803,6 +817,7 @@ All captures were taken with the editor on a temporary copy of `Projects/SpriteC
 | [cutscenes-editor-menu.png](../images/editor/cutscenes-editor-menu.png) | The context menu of the `At 0.4 s` row: `Add`, `Wrap in`, `Ungroup`, `Move up`, `Move down`, `Cut`, `Copy`, `Duplicate`, `Delete` |
 | [cutscenes-editor-drag.png](../images/editor/cutscenes-editor-drag.png) | The tree in the state of a drag of `Wait` over the `Parallel` row: the row is marked as a destination inside it (set without the mouse) |
 | [cutscenes-editor-random.png](../images/editor/cutscenes-editor-random.png) | `Cutscenes/random.cutscene` open: a picked and a dimmed branch in the timeline, and the `Weight` of a branch in the Inspector |
+| [cutscenes-editor-dialogue.png](../images/editor/cutscenes-editor-dialogue.png) | The preview paused on two dialogue boxes placed in a 320x180 design resolution, one with a live value that nothing sets, and their bars in the timeline |
 | [cutscenes-editor-preview.png](../images/editor/cutscenes-editor-preview.png) | The preview paused at 1.50 s (`Paused   1.50 s  ·  90 frames`): the playhead in the timeline, two orbs and two rings drawn in the preview, and the Inspector cutscene view (`Roles`, `Validation`, `Editor play mode`) |
 
 Not captured: the real mouse drag, the typing in a field, the `Sound: on` state and the 3D view (manual captures to take).
@@ -825,6 +840,7 @@ Not captured: the real mouse drag, the typing in a field, the `Sound: on` state 
 - `CasaEngine/Framework/Cutscenes/ICutsceneEffectHost.cs`: the runtime injection point, set through `CutsceneDirector.EffectHost`.
 - `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`: loads the world copy and plays the cutscene in it; it implements `ICutscenePreviewStepper` and exposes `Pause`, `Resume`, `StepFrames`, `Seek` and `Rewind`.
 - `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs`: the document panel. It owns the selection, the edit operations (`SetProperty`, `SetProperties`, `AddAction`, `DuplicateSelectedAction`, `RemoveSelectedAction`) and the `SelectionChanged` and `DocumentChanged` events.
+- `CasaEngine.EditorServices/Cutscenes/CutscenePreviewDialogues.cs`: gives the boxes of the preview world the view of the preview, its time and the design resolution of the game.
 - `CasaEngine.EditorServices/Cutscenes/`: also `CutscenePreviewTransport`, with `ICutscenePreviewStepper`, `CutscenePreviewTransportMode` and `CutscenePreviewStatus` (the pause, step and seek logic, testable without the editor, and `GetStatus`, which gives the state word), and `CutscenePlayTimings.Continue` (keeps the measured durations across replays).
 - `CasaEngine.EditorServices/Cutscenes/`: also `CutsceneTimelineProjection` and `CutsceneTimelineLayout` (the pure projection of the tree on rows and times, and the playhead mapping `MapPlayTime`), `CutscenePlayTimings` (measured durations, mapped from the played copy back to the edited actions by `CutsceneActionTree.MapByShape`).
 - `CasaEngine/Framework/Cutscenes/CutsceneDirector.cs`: `PlayElapsedSeconds`, `PlayElapsedFrames`, and the events `ActionStarted` and `ActionEnded` (`CutsceneActionNotification`); without a subscriber they do nothing.

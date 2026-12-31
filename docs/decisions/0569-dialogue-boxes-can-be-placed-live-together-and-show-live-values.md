@@ -24,7 +24,7 @@
 - **The world owns the named boxes of a scene**: `World.DialogueBoxes` opens, finds and closes them, and holds the values. They have no close button. They close when the world is cleared or when their view goes away; a sleeping world keeps its values, and the game opens its boxes again on `WorldResumed` ([ADR-0293](0293-a-world-can-sleep-while-another-plays-and-resume.md)).
 - **A Yarn dialogue that a box continues stops with it**: when the box closes or its view goes away. Its end is told once and none of its commands runs afterwards. Another line in the box, or a box taken off and shown again, does not stop it. Of the boxes given to a runner, the last one whose box is open counts. A dialogue that a handler of the end starts goes on.
 - **Two cutscene actions, `ShowDialogue` and `CloseDialogue`**, use these boxes. The end of a play, however it comes, closes the boxes it opened. A play never takes the box of a script or of another play: both actions fail it. An action that waits for the player fails in a project without a `UIInputMapping`; it ends when its line is no longer shown, whoever closed the box or gave it another line.
-- **The editor preview goes on by itself** after the typing time of the line plus one second, when it plays and when it seeks.
+- **The editor preview goes on by itself** after the typing time of the line plus one second, when it plays and when it seeks. It opens the real boxes in its own view, with the design resolution the game would have and the clock of the preview, through an internal setting of `UIRoot`. After a seek the open lines are whole.
 - **The `.cutscene` format stays version 2.** The defaults are not written.
 
 Rejected:

@@ -121,7 +121,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         _graphicsDevice = graphicsDevice;
         _editorRuntime = editorRuntime;
         _windowInputSource = windowInputSource;
-        _preview = new CutscenePreviewSession(editorRuntime);
+        _preview = new CutscenePreviewSession(editorRuntime) { InterfaceView = () => _previewViewport?.MainView?.UIView };
         _preview.PrerollStarting += ShowPreviewWorldForPreroll;
     }
 

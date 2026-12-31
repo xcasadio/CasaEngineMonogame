@@ -38,6 +38,25 @@ public sealed class UIRoot : IUIViewRuntime
     // Null when the project names no UI input mapping: MGUI then reads the keyboard and the gamepad itself.
     private readonly UINavigationInput _navigationInput;
 
+    // The time given to the screens under a driver, kept so that a frame allocates nothing.
+    private readonly GameTime _driverTime = new();
+    private IUIRootDriver _driver;
+
+    /// <summary>What gives the design resolution and the time of the screens in place of the game, or null, the default: a preview of
+    /// the editor sets it (ADR-0569). The design resolution applies at once, for a screen pushed before the next update.</summary>
+    internal IUIRootDriver Driver
+    {
+        get => _driver;
+        set
+        {
+            _driver = value;
+            if (value != null)
+            {
+                ScreenStack.DesignResolution = value.DesignResolution;
+            }
+        }
+    }
+
     /// <summary>The backend runtime that powers this MGUI desktop.</summary>
     public IUIDesktopRuntime Runtime { get; }
 
@@ -265,7 +284,18 @@ public sealed class UIRoot : IUIViewRuntime
             return;
         }
 
-        ScreenStack.DesignResolution = GameManager.DesignResolutionOf(_game.ActiveVirtualResolution);
+        if (_driver is { } driver)
+        {
+            ScreenStack.DesignResolution = driver.DesignResolution;
+            _driverTime.TotalGameTime = gameTime.TotalGameTime;
+            _driverTime.ElapsedGameTime = driver.TakeElapsedTime();
+            gameTime = _driverTime;
+        }
+        else
+        {
+            ScreenStack.DesignResolution = GameManager.DesignResolutionOf(_game.ActiveVirtualResolution);
+        }
+
         RunFrame(Desktop, _navigationInput, ScreenStack, gameTime);
     }
 
