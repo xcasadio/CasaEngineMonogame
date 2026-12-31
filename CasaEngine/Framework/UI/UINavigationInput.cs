@@ -149,7 +149,8 @@ public sealed class UINavigationInput
 
     /// <summary>
     /// While true, nothing goes from here to the desktop, so a focus that exists stays where it is (ADR-0081). The
-    /// desktop's own auto-focus does not stop: with nothing focused, a key or a button gives the focus. The devices are
+    /// desktop's own auto-focus does not stop: with nothing focused, a key for the interface or a button gives the focus
+    /// (MGUI ADR-0062). The devices are
     /// still read: an input held here counts as one held when this object was built, so it fires nothing once this
     /// turns false, until it is released.
     /// </summary>

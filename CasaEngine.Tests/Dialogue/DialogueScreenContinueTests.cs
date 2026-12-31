@@ -196,8 +196,14 @@ public sealed class DialogueScreenContinueTests
 
         Press();
 
-        // The box did not act on it: the line is still typed. The press went on to the desktop, whose navigation pressed the
-        // focused element, the box's close button.
+        // The box did not act on it: the line is still typed. The press went on to the desktop, whose navigation gave the focus to
+        // the box's close button. It used to run it as well: the author decided on 2026-12-31 that the next press does.
+        Assert.True(screen.IsRevealing);
+        Assert.NotNull(_desktop.FocusedKeyboardHandler);
+        Assert.Equal(0, _closeRequests);
+
+        Press();
+
         Assert.True(screen.IsRevealing);
         Assert.Equal(1, _closeRequests);
     }
