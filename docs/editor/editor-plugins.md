@@ -99,7 +99,7 @@ An `AssetTypeContribution` gives an extension a name in the content browser and,
 | Play | Does the same first, when a source is newer than the loaded module, was added, renamed or removed, or when an IDE rebuilt it |
 
 1. A modified document of a plugin, or a shared asset edited in the viewport and not saved, refuses the reload, with a message that names it: save or undo first.
-2. All the modules are built, in `.casaeditor/plugin-build/`. If one does not build, nothing changes: the old code stays in use.
+2. All the modules are built, in `.casaeditor/plugin-build/`. If one does not build, nothing changes: the old code stays in use. When `dotnet` cannot be started, the reload is refused with a message.
 3. The world is kept in memory, the plugins are stopped, the new modules are copied to `Binaries` and loaded, and the world is created again with the new types. The contents of the panels are created after the world, here and when a project opens.
 
 Each successful build writes the list of the sources of a module beside its assembly (`<name>.sources.txt`), and the installation copies it to `Binaries`. A module without that list, delivered with its sources or built by an older editor, is built once at the next Play.

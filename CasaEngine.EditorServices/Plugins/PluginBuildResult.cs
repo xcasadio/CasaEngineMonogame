@@ -23,6 +23,9 @@ public sealed class PluginBuildResult
     /// <summary>The module whose build failed, or null.</summary>
     public PluginBuildModule? FailedModule { get; init; }
 
+    /// <summary>True when the build did not run at all: <c>dotnet</c> could not be started.</summary>
+    internal bool CompilerNotStarted { get; init; }
+
     public IReadOnlyList<string> Errors { get; init; } = Array.Empty<string>();
 
     /// <summary>The built assembly of each module, in build order.</summary>

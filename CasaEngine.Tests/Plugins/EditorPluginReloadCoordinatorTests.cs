@@ -87,7 +87,6 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
     [InlineData(typeof(IOException))]
     [InlineData(typeof(UnauthorizedAccessException))]
     [InlineData(typeof(InvalidOperationException))]
-    [InlineData(typeof(System.ComponentModel.Win32Exception))]
     public void ABuildThatCannotRun_IsReported_AndNothingIsReleased(Type exceptionType)
     {
         Reload();
@@ -103,6 +102,23 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
 
         _buildError = null;
         Assert.True(Reload());
+    }
+
+    [Fact]
+    public void ACompilerThatCannotBeStarted_IsReported_AndNothingIsReleased()
+    {
+        Reload();
+        _project.Events.Clear();
+        var coordinator = new EditorPluginReloadCoordinator(_manager, new EditorPluginModuleLoader(_manager), new EditorPluginBuildService(
+            (csproj, folder, file) => EditorScriptBuildService.BuildWithCompiler(Path.Combine(_project.Path, "no-such-compiler.exe"), csproj, folder, file)));
+        string refusal = null;
+
+        Assert.False(coordinator.TryReload(_project.Settings, _project.Path,
+            () => _project.Events.Add("release"), () => _project.Events.Add("restore"), message => refusal = message));
+
+        Assert.Contains("dotnet could not be started", refusal);
+        Assert.Empty(_project.Events);
+        Assert.Equal(LoadedPluginState.Loaded, Assert.Single(_manager.Plugins).State);
     }
 
     [Fact]

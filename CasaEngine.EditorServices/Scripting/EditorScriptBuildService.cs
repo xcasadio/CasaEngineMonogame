@@ -72,7 +72,7 @@ public static class EditorScriptBuildService
         {
             string error = $"dotnet could not be started: {ex.Message}";
             Logs.WriteError(error);
-            return new ScriptBuildResult { Success = false, BuildDirectory = buildDirectory, Errors = new[] { error } };
+            return new ScriptBuildResult { Success = false, BuildDirectory = buildDirectory, Errors = new[] { error }, CompilerNotStarted = true };
         }
 
         process.BeginOutputReadLine();

@@ -152,7 +152,10 @@ public sealed class EditorPluginBuildService
                 Logs.WriteError($"The {module.Kind} module of '{module.OwnerId}' does not build: nothing was replaced.");
                 _currentBuild.Dispose();
                 _currentBuild = null;
-                return new PluginBuildResult { Success = false, FailedModule = module, Errors = result.Errors };
+                return new PluginBuildResult
+                {
+                    Success = false, FailedModule = module, Errors = result.Errors, CompilerNotStarted = result.CompilerNotStarted,
+                };
             }
 
             EditorScriptReloadCoordinator.WriteSourceList(result.OutputAssemblyPath!, sources);
