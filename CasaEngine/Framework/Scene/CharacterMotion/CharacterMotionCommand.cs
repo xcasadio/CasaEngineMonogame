@@ -33,7 +33,7 @@ public readonly struct CharacterMotionCommand
     {
         if (SetControlMode)
         {
-            Controller.SetControlMode(ControlMode);
+            Controller.SetControlModeFromEngine(ControlMode);
         }
 
         Controller.SetMoveIntent(MoveIntent, MoveIntentSource.Other);

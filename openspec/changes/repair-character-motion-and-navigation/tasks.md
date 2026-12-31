@@ -34,6 +34,8 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile ; te
 
 - [x] ✅ R.4 Surcharge publique `From(snapshot, maxHorizontalSpeed)` supprimée (accord de l'auteur du 2026-12-31). Rupture d'API, ADR-0594. Aucun jeu ne l'appelle. Commit : `refactor(character-motion)!: build the locomotion animation data from the controller`.
 
+- [x] ✅ R.5 Seconde lecture : un mode posé par le jeu pendant un ordre est celui rendu à la fin ; tests des combinaisons citées ; BOM retiré. ADR-0593. Commit : `fix(character-motion): keep the mode the game sets during an order`.
+
 ## 3. Fin
 
 - [ ] ⏳ 3.1 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the character motion`.

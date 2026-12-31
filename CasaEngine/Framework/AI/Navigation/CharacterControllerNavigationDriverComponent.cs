@@ -254,7 +254,7 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
 
         if (AutoSetControlMode)
         {
-            _controller.SetControlMode(ControlMode);
+            _controller.SetControlModeFromEngine(ControlMode);
         }
     }
 
@@ -270,11 +270,7 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
 
     private void EndOrder()
     {
-        if (_orderController != null && _orderController.EndMotionOrder(out CharacterControlMode mode) && RestoreControlModeOnComplete)
-        {
-            _orderController.SetControlMode(mode);
-        }
-
+        _orderController?.EndMotionOrder(RestoreControlModeOnComplete);
         _orderController = null;
     }
 

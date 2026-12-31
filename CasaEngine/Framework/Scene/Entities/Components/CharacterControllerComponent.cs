@@ -205,25 +205,36 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         base.OnDisable();
     }
 
-    //  Orders in progress on this controller (move-to requests and drivers), and the control mode from before the first.
+    //  Orders in progress on this controller (move-to requests and drivers), and the control mode to give back after the
+    //  last of them: that of before the first one, or the last one the game set meanwhile.
     private int _motionOrderCount;
-    private CharacterControlMode _modeBeforeMotionOrders;
+    private CharacterControlMode _modeAfterMotionOrders;
+    private bool _gameSetModeDuringOrders;
 
     /// <summary>An order starts on this controller, before it sets its own control mode. Each call is matched by one of <see cref="EndMotionOrder"/>.</summary>
     internal void BeginMotionOrder()
     {
         if (_motionOrderCount++ == 0)
         {
-            _modeBeforeMotionOrders = ControlMode;
+            _modeAfterMotionOrders = ControlMode;
+            _gameSetModeDuringOrders = false;
         }
     }
 
-    /// <summary>An order ends. True for the last one in progress, which gives <paramref name="modeToRestore"/> back.</summary>
-    internal bool EndMotionOrder(out CharacterControlMode modeToRestore)
+    /// <summary>
+    /// An order ends. The last one in progress gives the mode back when it <paramref name="restores"/> it, or when the game
+    /// set one during the orders.
+    /// </summary>
+    internal void EndMotionOrder(bool restores)
     {
-        modeToRestore = _modeBeforeMotionOrders;
-        return --_motionOrderCount == 0;
+        if (--_motionOrderCount == 0 && (restores || _gameSetModeDuringOrders))
+        {
+            SetControlModeFromEngine(_modeAfterMotionOrders);
+        }
     }
+
+    /// <summary>The control mode the game chose: during an order, the one that will be given back after the last one.</summary>
+    internal CharacterControlMode ControlModeChosenByTheGame => _motionOrderCount > 0 ? _modeAfterMotionOrders : ControlMode;
 
     public override void Detach()
     {
@@ -704,7 +715,23 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
     /// </summary>
     public int FieldTriangle => _fieldTriangle;
 
+    /// <summary>
+    /// Sets the control mode at once. While an order (a move-to request or a driver) is in progress, this mode also becomes the
+    /// one given back when the last order ends; the order keeps setting its own mode at each step.
+    /// </summary>
     public void SetControlMode(CharacterControlMode mode)
+    {
+        if (_motionOrderCount > 0)
+        {
+            _modeAfterMotionOrders = mode;
+            _gameSetModeDuringOrders = true;
+        }
+
+        SetControlModeFromEngine(mode);
+    }
+
+    //  The mode an order, a cutscene or the ragdoll sets for its own time: it is not a choice of the game.
+    internal void SetControlModeFromEngine(CharacterControlMode mode)
     {
         ControlMode = mode;
 

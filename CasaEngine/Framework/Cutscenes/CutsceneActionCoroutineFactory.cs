@@ -1530,7 +1530,7 @@ internal static class CutsceneActionCoroutineFactory
 
             suspension.Count++;
             _controllerSuspended = true;
-            _controller.SetControlMode(CharacterControlMode.Disabled);
+            _controller.SetControlModeFromEngine(CharacterControlMode.Disabled);
         }
 
         /// <summary>
@@ -1552,7 +1552,7 @@ internal static class CutsceneActionCoroutineFactory
 
             if (_controller.ControlMode == CharacterControlMode.Disabled)
             {
-                _controller.SetControlMode(suspension.Mode);
+                _controller.SetControlModeFromEngine(suspension.Mode);
             }
         }
 

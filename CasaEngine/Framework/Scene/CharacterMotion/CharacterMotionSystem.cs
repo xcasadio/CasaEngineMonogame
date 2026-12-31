@@ -615,7 +615,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
             HasTimedOut = false;
             _controller.BeginMotionOrder();
             IsActive = true;
-            _controller.SetControlMode(_options.ControlMode);
+            _controller.SetControlModeFromEngine(_options.ControlMode);
         }
 
         public void Cancel()
@@ -718,10 +718,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
             HasTimedOut = timedOut;
             _controller.Stop();
 
-            if (_controller.EndMotionOrder(out CharacterControlMode mode))
-            {
-                _controller.SetControlMode(mode);
-            }
+            _controller.EndMotionOrder(restores: true);
         }
     }
 }

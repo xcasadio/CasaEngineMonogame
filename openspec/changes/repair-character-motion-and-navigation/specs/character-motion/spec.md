@@ -23,7 +23,7 @@ Le dash, les déplacements pilotés, le steering et la vitesse d'animation SHALL
 - **THEN** il l'atteint, et sa hauteur n'entre pas dans la direction
 
 ### Requirement: Le mode du personnage est rendu
-À la fin d'un déplacement, d'une navigation ou d'une suite d'ordres qui se remplacent, le personnage SHALL retrouver le mode qu'il avait avant le premier.
+À la fin d'un déplacement, d'une navigation ou d'une suite d'ordres qui se remplacent, le personnage SHALL retrouver le mode qu'il avait avant le premier, sauf si le jeu en a posé un pendant un ordre (`SetControlMode`, `Possess`, `UnPossess`) : ce mode SHALL alors être rendu, et un ordre du moteur MUST NOT l'écraser à sa fin.
 
 #### Scenario: Deux ordres de suite
 - **WHEN** le joueur contrôle le personnage, qu'un ordre démarre, puis qu'un second le remplace et se termine
@@ -32,6 +32,10 @@ Le dash, les déplacements pilotés, le steering et la vitesse d'animation SHALL
 #### Scenario: Navigation et `MoveTo` ensemble
 - **WHEN** le joueur contrôle le personnage, qu'une navigation puis un `MoveTo` démarrent, et qu'ils finissent dans un ordre quelconque
 - **THEN** le dernier rend la main au joueur
+
+#### Scenario: Mode posé par le jeu pendant un ordre
+- **WHEN** le jeu pose `Disabled` ou `AI`, ou prend ou rend la possession, pendant un `MoveTo` ou une navigation
+- **THEN** c'est ce mode qui reste à la fin du dernier ordre
 
 ### Requirement: Un dash impossible est refusé
 Sur un walk mesh, une demande de dash SHALL être refusée et MUST NOT être gardée pour plus tard.

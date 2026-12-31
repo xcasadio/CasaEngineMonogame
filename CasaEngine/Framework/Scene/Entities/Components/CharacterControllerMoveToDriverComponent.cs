@@ -98,7 +98,7 @@ public sealed class CharacterControllerMoveToDriverComponent : EntityComponent, 
         }
 
         _controlMode = controlMode;
-        _controller.SetControlMode(controlMode);
+        _controller.SetControlModeFromEngine(controlMode);
     }
 
     public void Cancel()
@@ -193,11 +193,7 @@ public sealed class CharacterControllerMoveToDriverComponent : EntityComponent, 
 
     private void EndOrder()
     {
-        if (_orderController != null && _orderController.EndMotionOrder(out var mode))
-        {
-            _orderController.SetControlMode(mode);
-        }
-
+        _orderController?.EndMotionOrder(restores: true);
         _orderController = null;
     }
 

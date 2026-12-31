@@ -151,6 +151,23 @@ public sealed class NavigationAgentEndTests
     }
 
     [Fact]
+    public void ACutsceneWithoutTimeout_GoesOn_WhenTheAgentAloneIsRemoved_AndTheCharacterStops()
+    {
+        var (world, agent, driver) = CreateNavigator(blockedCell: false);
+        var entity = agent.Owner;
+        PlayNavigation(world);
+
+        entity.RemoveComponent(agent);
+        TickUntilTheCutsceneEnds(world, 2);
+        var position = entity.RootComponent.Position;
+        Tick(world, 8);
+
+        Assert.False(world.CutsceneDirector.IsPlaying);
+        Assert.False(driver.IsMoving);
+        Assert.Equal(position, entity.RootComponent.Position);
+    }
+
+    [Fact]
     public void AnAgentWithoutDriver_KeepsItsPath()
     {
         var (world, agent, driver) = CreateNavigator(blockedCell: false);
