@@ -1,7 +1,7 @@
 # Editor shell
 
 > **Status:** Implemented
-> **Verified against:** `354bcf49c`; the history of a closed Animation2D document against `93f59cb71` with the change that drops it; the recent projects list, the start-up options and the clipboard warnings against `e249e3dc2 + this change`
+> **Verified against:** `354bcf49c`; the history of a closed Animation2D document against `93f59cb71` with the change that drops it; the recent projects list, the start-up options and the clipboard warnings against `e249e3dc2 + this change`; floating and hidden documents against the change that finds them again; layout loading and reset against the change that keeps the open documents
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The main window of the editor: the project launcher, the default panel layout, the File, Edit, Windows, Tools and Help menus, the global shortcuts, undo and redo, saving, saved layouts, the Logs panel, the Editor Preferences panel and the start-up options a user needs.
 > **Code:** `CasaEngine.Editor/GameEditor.cs` (`GameEditor`), `CasaEngine.Editor/Program.cs`, `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/ProjectLauncher/ProjectLauncherWindow.cs`, `CasaEngine.Editor/Docking/EditorShellLayoutBuilder.cs`, `CasaEngine.Editor/Workspaces/`, `CasaEngine.Editor/History/EditorHistoryService.cs`, `CasaEngine.EditorServices/History/EditorHistoryStack.cs`, `CasaEngine.Editor/Controls/LogsPanel.cs`, `CasaEngine.Editor/Log/LoggerEditor.cs`, `CasaEngine.Editor/Controls/EditorPreferencesPanel.cs`, `CasaEngine.Editor/Runtime/EditorPreferencesStore.cs`
@@ -203,7 +203,7 @@ Ctrl+S and File > Save run the same code (`GameEditor.RequestSaveProject`, which
 
 What the user must know about failures:
 
-- A write error on the world or the project file, or a world that has no file name, shows a message with the error and leaves the editor open; the world stays modified (`GameEditor.TryPersistWorld`). Not tried in the running editor.
+- Any error raised while the world or the project file is written, or a world that has no file name, shows a message with the error and leaves the editor open; the world stays modified (`GameEditor.TryPersistWorld`). Only an out-of-memory or stack-overflow error is not caught. The stack trace of an error that is not a file or operation error is in the log. Not tried in the running editor.
 - When a document could not be saved, the line "Project saved" is not written: the warning "Project only partly saved, still modified: <Kind: title, …> (<project file>)" names what is left (`ModifiedDocuments.DescribeProjectSave`). Not tried in the running editor.
 
 ### Unsaved changes and the questions
@@ -211,7 +211,7 @@ What the user must know about failures:
 A document with unsaved changes shows " *" at the end of its tab title. Closing it, quitting, opening another project and opening another world ask "Save / Don't Save / Cancel". The questions, their texts and the documents that ask are in [editor-message-boxes.md](editor-message-boxes.md).
 
 - Closing a document drops its undo history, Animation2D included: a document opened again starts with an empty one.
-- A document shown in a floating window or an auto-hide drawer does not get its " *" updated, and reopening it docks a second tab (D6).
+- A document shown in a floating window or an auto-hide drawer keeps its one tab: opening its asset again creates no second tab (a floating window comes to the front), and its title shows " *" while it is modified.
 
 ## Undo and redo
 
@@ -234,23 +234,23 @@ Three entries of the Windows menu manage the layout of the panels. The file is `
 | Reset Layout | Puts back the default layout. |
 
 - When a project opens, its saved layout is read without an "Editor layout loaded" line; without a file the default layout is used. A file that cannot be read is not silent: the Logs panel gets the warning "Failed to load persisted editor layout '<path>': <reason>".
-- Reset Layout replaces only the docked tree: the review found no code that resets floating windows or hidden panels. The documents that were open lose their tab but stay open in the editor: they are still saved by Save and listed when quitting, and opening the asset again from the Content Browser docks its tab again (D8).
-- A reloaded layout shows "Panel unavailable: <id>" with the text "The saved layout references a panel that is not registered in this editor build." in place of the tab of a sprite, particle, Animation2D, sound, texture, static model or asset preview document, even when that document is open. This also happens when a project opens: the tabs of the documents of the previous session come back as that text (D7).
+- Reset Layout docks every open document as a tab of the document area, with its content and its changes, whether it was docked, floating or auto-hidden. A tool panel that was floating or auto-hidden is not reset (D8).
+- A loaded layout, at project open or through Load Layout, keeps the documents: each document tab of the layout is filled, by the open document or by opening its file again; a document whose file is gone is removed with a warning; an open document that the layout does not name keeps a tab in the document area (D7).
 - Without a project the layout and the viewport state would be written in the working folder of the editor (D11). The menu is only reachable once a project is open, so this concerns the closing of the editor only: on every close the editor writes the viewport state when one exists (`GameEditor.Dispose` calls `SavePersistedViewportViewState`, which returns without writing when no world viewport was shown and no saved state was read) and never the layout, so `viewport.editor.json` is rewritten at each such close.
 - The window layout and the Hierarchy, Inspector and Toolbox panels are described in [editor-workspace-layouts.md](editor-workspace-layouts.md).
 
 ## Preferences file
 
-The per-user preferences are written by the shell, not by the project: `%APPDATA%/CasaEngine/editor.preferences.json`, one second after the last change and when the editor closes. An unreadable file or a file of another version is reported in the Logs panel with its path. See [editor-preferences.md](editor-preferences.md), which also states that the first change rewrites a file that could not be read (D18).
+The per-user preferences are written by the shell, not by the project: `%APPDATA%/CasaEngine/editor.preferences.json`, one second after the last change and when the editor closes. An unreadable file or a file of another version is reported in the Logs panel with its path. See [editor-preferences.md](editor-preferences.md), which also states that a file that cannot be read is copied to `<name>.invalid` before anything replaces it.
 
 ## Limitations
 
 Defects of [the review](../audits/retrodoc-review-editor-shell.md) that touch the gestures above:
 
 - **D1** (fixed) "Project saved" was written even when a document failed. A write error during Save or Save Layout shows a message naming the file and leaves the editor open (the world stays modified after Save). Not tried here.
-- **D6** The shell finds its panels only in the docked tree: the titles of floating and hidden documents are not updated and a second tab can be docked.
-- **D7** A reloaded layout shows "Panel unavailable" for seven kinds of documents.
-- **D8** Reset Layout replaces the docked tree only and removes the tabs of the open documents without closing them.
+- **D6** (fixed) A floating or hidden document is found again: one tab per asset, and its title is updated.
+- **D7** (fixed) A loaded layout gives every kind of document its content back.
+- **D8** (fixed for documents) Reset Layout keeps the open documents. A floating or auto-hidden tool panel is still left where it is.
 - **D9** Closing the launcher at start-up leaves the editor unusable until restarted.
 - **D10** A new project is listed before it is created; the name is not validated; the path is inserted without escaping in the formatted text of the list.
 - **D11** Without a project, layout and viewport state are written in the working folder.
@@ -258,7 +258,7 @@ Defects of [the review](../audits/retrodoc-review-editor-shell.md) that touch th
 - **D23** Edit > Cut and Ctrl+X outside a screen or cutscene document call the copy first (`GameEditor.ExecuteCut` calls `ExecuteCopy` before the check of the active screen), so they replace the node clipboard with the selected node of the last screen opened and cut nothing. D12 states that Duplicate, Cut and Paste do nothing outside a screen; for Cut, D23 shows the clipboard is overwritten.
 - **D13** Undo reports success during a text transaction without undoing; Ctrl+Z during Play does nothing and says nothing; Clear on a history undoes an open transaction.
 - **D14** The global shortcuts read the raw keyboard, also when the window is inactive (a question of the review, not a confirmed defect).
-- **D18** A preferences file that cannot be read, or that has the keys of a newer version, is overwritten by the first change, without a copy.
+- **D18** (fixed for an unreadable file) A preferences file that cannot be read is copied to `<name>.invalid`; the keys of a newer version are still dropped by the first change, without a copy.
 - **D21** The Logs filter shows one exact level, the list scrolls to the bottom on every line, and the view is rebuilt on every cut of the log.
 
 Other limits:

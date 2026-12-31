@@ -287,6 +287,26 @@ public class AssetCatalogTests
         }
     }
 
+    [Fact]
+    public void Load_TextThatIsNotUtf8_NamesTheFile()
+    {
+        string path = WriteCatalogFile("{}");
+        try
+        {
+            // Latin-1: the single byte E9 is not UTF-8.
+            File.WriteAllBytes(path, System.Text.Encoding.Latin1.GetBytes(
+                "{ \"asset_infos\": [ { \"id\": \"11111111-2222-3333-4444-555555555555\", \"name\": \"h\u00e9\", \"file_name\": \"h.entity\" } ] }"));
+
+            var exception = Assert.Throws<InvalidDataException>(() => AssetCatalog.Load(path));
+
+            Assert.Contains(path, exception.Message);
+        }
+        finally
+        {
+            CleanUp(path);
+        }
+    }
+
     private const string DuplicatedId = "11111111-2222-3333-4444-555555555555";
 
     [Fact]
@@ -345,6 +365,73 @@ public class AssetCatalogTests
         finally
         {
             CleanUp(path);
+        }
+    }
+
+    [Theory]
+    [InlineData("\"not-a-guid\"", "\"third\"", "not-a-guid")]
+    [InlineData("\"30000000-0000-0000-0000-000000000000\"", "12", "12")]
+    public void Load_AnUnreadableEntry_NamesItAndKeepsThePreviousCatalog(string id, string name, string value)
+    {
+        string path = WriteCatalogFile($$"""
+            { "asset_infos": [
+                { "id": "11111111-0000-0000-0000-000000000000", "name": "first", "file_name": "first.texture" },
+                { "id": "22222222-0000-0000-0000-000000000000", "name": "second", "file_name": "second.texture" },
+                { "id": {{id}}, "name": {{name}}, "file_name": "third.texture" } ] }
+            """);
+        try
+        {
+            AssetCatalog.ClearInternal();
+            AssetCatalog.AddInternal(FirstHomonym, "previous", "previous.texture");
+
+            var exception = Assert.Throws<InvalidDataException>(() => AssetCatalog.Load(path));
+
+            Assert.Contains(path, exception.Message);
+            Assert.Contains("entry 3", exception.Message);
+            Assert.Contains(value, exception.Message);
+            Assert.Equal("previous", Assert.Single(AssetCatalog.AssetInfos).Name);
+        }
+        finally
+        {
+            CleanUp(path);
+        }
+    }
+
+    [Fact]
+    public void Load_AFileThatIsNotJson_IsRefusedWithTheFile()
+    {
+        string path = WriteCatalogFile("""{ "asset_infos": [ { """);
+        try
+        {
+            var exception = Assert.Throws<InvalidDataException>(() => AssetCatalog.Load(path));
+
+            Assert.Contains(path, exception.Message);
+        }
+        finally
+        {
+            CleanUp(path);
+        }
+    }
+
+    [Fact]
+    public void Remove_OneOfTwoEntriesOfAFile_LeavesTheOtherFindableByItsFileName()
+    {
+        AssetCatalog.ClearInternal();
+        try
+        {
+            AssetCatalog.AddInternal(FirstHomonym, "first", "shared.texture");
+            AssetCatalog.AddInternal(SecondHomonym, "second", "shared.texture");
+
+            AssetCatalog.RemoveInternal(SecondHomonym, out _);
+            Assert.Equal(FirstHomonym, AssetCatalog.GetByFileName("shared.texture")?.Id);
+
+            AssetCatalog.AddInternal(SecondHomonym, "second", "shared.texture");
+            AssetCatalog.RemoveInternal(FirstHomonym, out _);
+            Assert.Equal(SecondHomonym, AssetCatalog.GetByFileName("shared.texture")?.Id);
+        }
+        finally
+        {
+            AssetCatalog.ClearInternal();
         }
     }
 

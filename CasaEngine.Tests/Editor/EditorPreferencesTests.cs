@@ -337,4 +337,59 @@ public sealed class EditorPreferencesTests : IDisposable
         Assert.Equal(1, store.WriteCount);
         Assert.True(File.Exists(FilePath));
     }
+
+    [Theory]
+    [InlineData("{ not json")]
+    [InlineData("[1, 2]")]
+    public void Store_UnreadableFile_IsCopiedAside_AndTheWarningNamesBothFiles(string content)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, content);
+        File.WriteAllText(FilePath + ".invalid", "an older copy");
+        var warnings = new List<string>();
+        var store = CreateStore(warnings);
+
+        store.Load();
+
+        Assert.Equal(content, File.ReadAllText(FilePath + ".invalid"));
+        Assert.Equal(content, File.ReadAllText(FilePath));
+        Assert.Contains(warnings, warning => warning.Contains($"'{FilePath}'") && warning.Contains($"'{FilePath}.invalid'"));
+    }
+
+    [Fact]
+    public void Store_FileOfANewerVersion_IsCopiedAside_AndTheWarningNamesBothFiles()
+    {
+        const string content = "{ \"version\": 99, \"added_later\": true }";
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, content);
+        var warnings = new List<string>();
+        var store = CreateStore(warnings);
+
+        store.Load();
+
+        Assert.Equal(content, File.ReadAllText(FilePath + ".invalid"));
+        Assert.Contains(warnings, warning => warning.Contains($"'{FilePath}'") && warning.Contains($"'{FilePath}.invalid'"));
+    }
+
+    /// <summary>A write that cannot complete (here: another program holds the file) leaves the old content whole: the new
+    /// content is staged beside it and exchanged, never written over it.</summary>
+    [Fact]
+    public void Store_Flush_ThatCannotComplete_LeavesTheOldContentWhole()
+    {
+        var warnings = new List<string>();
+        var store = CreateStore(warnings);
+        store.Update(Sample());
+        store.Flush();
+        string before = File.ReadAllText(FilePath);
+
+        using (new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            store.Update(Sample() with { Camera2d = new Camera2dPreferences { PanSpeed = 3f } });
+            Assert.False(store.Flush());
+        }
+
+        Assert.Equal(before, File.ReadAllText(FilePath));
+        Assert.Contains(warnings, warning => warning.Contains("cannot be saved"));
+        Assert.Equal(new[] { FilePath }, Directory.GetFiles(Path.GetDirectoryName(FilePath)!));
+    }
 }

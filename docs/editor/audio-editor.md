@@ -157,7 +157,7 @@ No shortcut is specific to the audio tools.
 - **Save** in the mixer writes the `.audioMixer` file; **Apply to live mixer** only applies the asset to the running mixer.
 - **File > Save** and Ctrl+S save the project and every modified document, sounds and mixers included (`SaveCurrentProject` calls `SaveDirtySoundInspectors` and `SaveDirtyAudioMixers`). During a play session they refuse and log a warning.
 - Closing a modified tab, quitting, or opening another project asks "Save changes to '<title>' before closing?" (title "Close Sound" or "Close Audio Mixer"), see [editor-message-boxes.md](editor-message-boxes.md).
-- **Reload** of a sound re-reads the file and replaces the document **without asking**: the unsaved changes and the history of the tab are dropped (D17 of [the review](../audits/retrodoc-review-audio.md): the mixer and the particle panel refuse instead). **Reload** of a mixer is disabled while the document has unsaved changes.
+- **Reload** of a sound re-reads the file and replaces the document. With unsaved changes it first asks (**Discard changes** or **Cancel**); accepting drops the changes and the history of the tab. **Reload** of a mixer is disabled while the document has unsaved changes.
 - The "Audio" panel saves nothing.
 
 ## Undo and redo

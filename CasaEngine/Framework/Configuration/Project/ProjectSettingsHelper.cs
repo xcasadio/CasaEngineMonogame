@@ -23,12 +23,15 @@ public static class ProjectSettingsHelper
 
         var rootElement = JsonHelper.ParseObject(File.ReadAllText(fileName));
 
+        // An absent optional setting takes its default, never the value the previous project left.
+        var defaults = new ProjectSettings();
+
         projectSettings.WindowTitle = rootElement["WindowTitle"].GetString();
         projectSettings.ProjectName = rootElement["ProjectName"].GetString();
         projectSettings.FirstScreenName = rootElement["FirstScreenName"].GetString();
-        projectSettings.AllowUserResizing = rootElement["AllowUserResizing"]?.GetBoolean() ?? projectSettings.AllowUserResizing;
-        projectSettings.IsFixedTimeStep = rootElement["IsFixedTimeStep"]?.GetBoolean() ?? projectSettings.IsFixedTimeStep;
-        projectSettings.IsMouseVisible = rootElement["IsMouseVisible"]?.GetBoolean() ?? projectSettings.IsMouseVisible;
+        projectSettings.AllowUserResizing = rootElement["AllowUserResizing"]?.GetBoolean() ?? defaults.AllowUserResizing;
+        projectSettings.IsFixedTimeStep = rootElement["IsFixedTimeStep"]?.GetBoolean() ?? defaults.IsFixedTimeStep;
+        projectSettings.IsMouseVisible = rootElement["IsMouseVisible"]?.GetBoolean() ?? defaults.IsMouseVisible;
 
         // Absent means the default rate (60 steps, no cap), never the previous project's (ADR-0349).
         projectSettings.FixedStepsPerSecond = rootElement["FixedStepsPerSecond"]?.Value<double>() ?? DisplayRateSettings.DefaultFixedStepsPerSecond;
@@ -46,7 +49,7 @@ public static class ProjectSettingsHelper
 
         projectSettings.DialogueScreenAsset = rootElement["DialogueScreenAsset"]?.GetString() ?? string.Empty;
         projectSettings.UIInputMapping = rootElement["UIInputMapping"]?.GetString() ?? string.Empty;
-        projectSettings.ExternalToolsDirectory = rootElement["ExternalToolsDirectory"]?.GetString() ?? projectSettings.ExternalToolsDirectory;
+        projectSettings.ExternalToolsDirectory = rootElement["ExternalToolsDirectory"]?.GetString() ?? defaults.ExternalToolsDirectory;
 
         // Absent means false, not "keep the previous value": otherwise opening an unmuted
         // project right after a muted one would leave the mute on.
@@ -65,10 +68,10 @@ public static class ProjectSettingsHelper
         projectSettings.VirtualResolution = ReadVirtualResolution(rootElement["VirtualResolution"]);
 
 #if !FINAL
-        projectSettings.DebugIsFullScreen = rootElement["DebugIsFullScreen"]?.GetBoolean() ?? projectSettings.DebugIsFullScreen;
-        projectSettings.DebugHeight = rootElement["DebugHeight"]?.GetInt32() ?? projectSettings.DebugHeight;
-        projectSettings.DebugWidth = rootElement["DebugWidth"]?.GetInt32() ?? projectSettings.DebugWidth;
-        projectSettings.VSyncEnabled = rootElement["VSyncEnabled"]?.GetBoolean() ?? projectSettings.VSyncEnabled;
+        projectSettings.DebugIsFullScreen = rootElement["DebugIsFullScreen"]?.GetBoolean() ?? defaults.DebugIsFullScreen;
+        projectSettings.DebugHeight = rootElement["DebugHeight"]?.GetInt32() ?? defaults.DebugHeight;
+        projectSettings.DebugWidth = rootElement["DebugWidth"]?.GetInt32() ?? defaults.DebugWidth;
+        projectSettings.VSyncEnabled = rootElement["VSyncEnabled"]?.GetBoolean() ?? defaults.VSyncEnabled;
 #endif
 
         if (PluginManager.HasEnabledPlugin(projectSettings))
