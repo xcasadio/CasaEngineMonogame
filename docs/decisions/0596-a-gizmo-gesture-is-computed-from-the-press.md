@@ -15,7 +15,7 @@
 
 A gesture keeps what was there at the press (poses of the objects, pivot, axes, camera, pointer) and computes the new poses at each frame from that and the current pointer. Neither the time, nor the number of frames, nor the path of the pointer counts. It applies to the move, the rotation and the scale.
 
-Two things keep a trace of the path: the number of turns of a rotation, and Shift. Pressing or releasing Shift takes a new start point, so that the object does not jump, then the hand is ten times slower.
+Two things keep a trace of the path: the number of turns of a rotation, and Shift. Pressing or releasing Shift takes a new start point, for the pointer and for the applied value, snap included, so that the object does not jump; then the hand is ten times slower and the steps are counted from that value. With the grid, the object never moves against the hand to reach a line.
 
 A change of space, pivot or snap during a gesture applies to the next one.
 

@@ -31,7 +31,7 @@ Voir `proposal.md` pour les faits, le tri « première version » ou « plus tar
 
 `GizmoGesture` garde à l'appui : les poses, le pivot, les axes, la caméra et le rayon. À chaque image, il recalcule les poses depuis cet état. Pas de temps, pas de somme. Changer d'espace, de pivot ou d'accrochage pendant un geste vaut pour le suivant ; les touches de mode sont ignorées (G10).
 
-**Précision (Maj).** Appuyer ou relâcher Maj pendant un geste pose un nouveau point de départ pour le pointeur, sans saut ; la suite avance dix fois moins vite. C'est le seul état ajouté.
+**Précision (Maj).** Appuyer ou relâcher Maj pendant un geste pose un nouveau point de départ, pour le pointeur et pour la valeur appliquée, accrochage compris : sans saut. La suite avance dix fois moins vite, et les pas se comptent depuis cette valeur. Avec la grille, l'objet ne recule jamais contre la main pour rejoindre une ligne. C'est le seul état ajouté.
 
 **Déplacer.** `GizmoDragPlane` sert tel quel, limites de 10, 20 et 5 degrés comprises (ADR-0433). La poignée centrale utilise le plan perpendiculaire au regard, passant par le gizmo.
 
@@ -52,7 +52,8 @@ Voir `proposal.md` pour les faits, le tri « première version » ou « plus tar
 
 - Toujours sur les axes du premier objet, quel que soit l'espace ; les boutons World et Local sont grisés.
 - Facteur = 1 + distance parcourue sur l'axe ÷ longueur de l'axe à l'appui. Même geste à l'écran, même facteur, à toute distance.
-- Poignée centrale et mode de la touche 4 : même facteur partout ; vers le haut et la droite, l'objet grandit. En 2D, X et Y seulement.
+- Poignée centrale et mode de la touche 4 : même facteur partout ; en 2D, X et Y seulement.
+- Le sens suit la poignée tirée. Poignée centrale : vers le haut et la droite, l'objet grandit. Axe, aussi dans le mode de la touche 4 : l'objet grandit quand la main s'éloigne le long de cet axe, quelle que soit sa direction à l'écran. Carré dans ce mode : la moyenne de ses deux axes.
 - Le facteur ne descend pas sous 0,01 : ni zéro ni changement de signe. Une échelle de départ négative garde donc son signe (G4).
 - Une échelle de départ nulle, laissée par l'ancien outil par exemple, prend la valeur « facteur − 1 », jamais négative : l'objet se rouvre.
 - Plusieurs objets : chacun change selon ses propres axes, et sa place s'écarte du pivot du même facteur, sur les axes du gizmo.

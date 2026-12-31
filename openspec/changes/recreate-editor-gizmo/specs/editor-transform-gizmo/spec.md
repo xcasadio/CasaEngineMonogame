@@ -65,7 +65,7 @@ Un anneau SHALL entourer le gizmo pour chaque axe, et un anneau extérieur SHALL
 
 ### Requirement: L'échelle est un facteur
 
-L'échelle SHALL multiplier la taille de départ par un facteur, sur les axes de l'objet, quel que soit l'espace. Le facteur MUST NOT atteindre zéro ni changer de signe. La poignée centrale et le mode uniforme SHALL appliquer le même facteur à tous les axes, à X et Y seulement en vue 2D.
+L'échelle SHALL multiplier la taille de départ par un facteur, sur les axes de l'objet, quel que soit l'espace. Le facteur MUST NOT atteindre zéro ni changer de signe. La poignée centrale et le mode uniforme SHALL appliquer le même facteur à tous les axes, à X et Y seulement en vue 2D. L'objet SHALL grandir quand la main va vers le haut et la droite avec la poignée centrale, et quand elle s'éloigne le long de l'axe avec une poignée d'axe, mode uniforme compris.
 
 #### Scenario: Distance de la caméra
 
@@ -81,6 +81,11 @@ L'échelle SHALL multiplier la taille de départ par un facteur, sur les axes de
 
 - **WHEN** l'utilisateur tire très loin sous zéro puis revient dans le même geste
 - **THEN** l'objet reprend sa taille
+
+#### Scenario: Axe en mode uniforme
+
+- **WHEN** en mode uniforme, l'utilisateur tire un axe vu de sorte qu'il pointe vers la gauche, dans son sens
+- **THEN** l'objet grandit
 
 #### Scenario: Échelle nulle
 
