@@ -45,6 +45,10 @@ La vitesse d'un agent et la direction d'une errance SHALL évoluer de la même f
 - **WHEN** un agent pilote un contrôleur de personnage à toute cadence
 - **THEN** son personnage va à la même vitesse
 
+#### Scenario: Recul donné par le jeu
+- **WHEN** le jeu donne une vitesse au corps d'un agent entre deux mises à jour, à 30, 60, 144, 240 ou à cadence irrégulière
+- **THEN** le corps parcourt la même distance qu'à 60
+
 #### Scenario: Freinage à l'arrêt
 - **WHEN** la commande est nulle et `IdleBrakingFactor` est inférieur à 1
 - **THEN** la vitesse restante après une demi-seconde est la même à 30, 60 et 144

@@ -113,6 +113,9 @@ public sealed class SteeringAgentComponent : EntityComponent, IWorldSystemDriven
 
     public int EvaluationFrameId => _evaluationFrameId;
 
+    // True while the last update held no step: CurrentCommand is the one of an earlier update.
+    internal bool KeptItsCommand { get; private set; }
+
     public override void Attach(Entity actor)
     {
         base.Attach(actor);
@@ -136,12 +139,14 @@ public sealed class SteeringAgentComponent : EntityComponent, IWorldSystemDriven
     {
         base.OnEnable();
         _hasStepped = false;
+        KeptItsCommand = false;
         Owner?.World?.CharacterMotion.Register(this);
         NotifyNeighborServicesOfActivityChange();
     }
 
     protected override void OnDisable()
     {
+        KeptItsCommand = false;
         Owner?.World?.CharacterMotion.Unregister(this);
         NotifyNeighborServicesOfActivityChange();
         base.OnDisable();
@@ -164,7 +169,9 @@ public sealed class SteeringAgentComponent : EntityComponent, IWorldSystemDriven
             InvalidateNeighborCache();
             RefreshKinematics();
             _evaluationFrameId++;
-            RunSteps(TakeSteps(elapsedTime));
+            int steps = TakeSteps(elapsedTime);
+            KeptItsCommand = steps == 0;
+            RunSteps(steps);
             _updateCount++;
         }
         finally

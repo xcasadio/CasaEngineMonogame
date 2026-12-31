@@ -67,7 +67,13 @@ public sealed class SteeringPhysicsBridgeComponent : EntityComponent, IWorldSyst
         };
 
         desiredVelocity.Z = 0.0f;
-        _physicsComponent.Velocity = desiredVelocity;
+
+        // A kept command was already given to the body: writing it again would erase a velocity the game gave the body
+        // since (a recoil, a hit). In the force mode the velocity is computed from the one of the body, at every update.
+        if (command.OutputMode != SteeringOutputMode.DesiredVelocity || !_agentComponent.KeptItsCommand)
+        {
+            _physicsComponent.Velocity = desiredVelocity;
+        }
 
         if (AutoOrient)
         {

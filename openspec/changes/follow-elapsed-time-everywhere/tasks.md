@@ -41,6 +41,8 @@ Pour chaque tâche : test rouge d'abord, qui compare 30, 60 et 144 mises à jour
   Fichiers : `Layers2dTickClock.cs`. Test rouge : `Layers2dTickClockTests`. Docs : `docs/engine/scrolling-layers.md`. Commit : `fix(demos): limit the ticks of one update to four`.
 - [x] ✅ R.3 Tester la physique et le saut à 15 images par seconde et corriger les documents (mineurs 2, 3, 4, 7).
   Fichiers : `BepuDynamicsTests.cs`, `ExternalMoveTests.cs`, `world-execution-policy.md`, `walk-mesh.md`, ADR-0271, ADR-0588. Commit : `test(physics): cover fifteen frames per second`.
+- [x] ✅ R.4 Garder une vitesse donnée au corps par le jeu entre deux pas de steering (seconde relecture).
+  Fichiers : `SteeringAgentComponent.cs`, `SteeringPhysicsBridgeComponent.cs`. Test rouge : `SteeringFrameRateTests.AVelocityGivenByTheGame_IsNotErased`. Docs : mêmes pages, ADR-0589, spec, design. Commit : `fix(ai): keep a velocity the game gave the body between two steering steps`.
 
 ## 5. Fin
 

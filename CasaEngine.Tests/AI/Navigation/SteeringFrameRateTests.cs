@@ -277,6 +277,110 @@ public sealed class SteeringFrameRateTests
         Assert.True(fastest < 0.1f, $"speed {fastest} during the sixth second");
     }
 
+    public enum Knocked
+    {
+        // Arrive at its own place: it brings itself to rest.
+        StoppingAgent,
+        // No target: nothing changes its velocity.
+        IdleAgent,
+        // No target, force mode, with the braking factor of the physics bridge.
+        BrakingAgent,
+    }
+
+    // A velocity the game gives to the body (a recoil, a hit) is kept at every frame rate, whichever frame it comes in.
+    [Theory]
+    [InlineData(Knocked.StoppingAgent, SteeringOutputMode.DesiredVelocity)]
+    [InlineData(Knocked.StoppingAgent, SteeringOutputMode.Force)]
+    [InlineData(Knocked.IdleAgent, SteeringOutputMode.DesiredVelocity)]
+    [InlineData(Knocked.IdleAgent, SteeringOutputMode.Force)]
+    [InlineData(Knocked.BrakingAgent, SteeringOutputMode.Force)]
+    public void AVelocityGivenByTheGame_IsNotErased(Knocked agentKind, SteeringOutputMode mode)
+    {
+        float reference = Knock(agentKind, mode, 60, 0, afterTheUpdate: false);
+
+        foreach (int rate in new[] { 30, 60, 144, 240, 0 })
+        {
+            foreach (bool afterTheUpdate in new[] { false, true })
+            {
+                var distances = new float[4];
+                for (int offset = 0; offset < distances.Length; offset++)
+                {
+                    distances[offset] = Knock(agentKind, mode, rate, offset, afterTheUpdate);
+                }
+
+                _output.WriteLine($"KNOCK;{agentKind};{mode};{rate};{(afterTheUpdate ? "after" : "before")};{string.Join(" / ", distances.Select(x => x.ToString("F2")))}");
+                foreach (float distance in distances)
+                {
+                    AssertClose(reference, distance, $"recoil at {rate}, {(afterTheUpdate ? "after" : "before")} the update");
+                }
+            }
+        }
+    }
+
+    // How far a recoil of 8 takes the agent in 2 seconds. It is given after about a second, `offset` updates later, either
+    // before an update of the world or right after one.
+    private static float Knock(Knocked agentKind, SteeringOutputMode mode, int rate, int offset, bool afterTheUpdate)
+    {
+        using var physicsWorld = new PhysicsWorld(useExternalViewManagement: false);
+        var world = CreateWorld(physicsWorld);
+        var root = new TestSceneComponent();
+        var entity = new Entity { Name = "agent", RootComponent = root };
+        var body = new CollisionComponent();
+        body.PhysicsDefinition.PhysicsType = PhysicsType.Kinetic;
+        root.AddChildComponent(body);
+        var agent = new SteeringAgentComponent { TargetPosition = agentKind == Knocked.StoppingAgent ? Vector3.Zero : null };
+        agent.Settings.Mass = 20f;
+        agent.Settings.MaxForce = 100f;
+        agent.Settings.MaxSpeed = 10f;
+        agent.Settings.OutputMode = mode;
+        agent.RegisterBehavior(new ArriveSteeringBehaviorRuntime());
+        entity.AddComponent(agent);
+        entity.AddComponent(new SteeringPhysicsBridgeComponent
+        {
+            AutoOrient = false,
+            IdleBrakingFactor = agentKind == Knocked.BrakingAgent ? 0.9f : 1f,
+        });
+        world.AddEntity(entity);
+        world.Update(FrameTime.FromElapsedTime(0f));
+
+        var random = new Random(7);
+        float time = 0f;
+        int frame = 0;
+        int waited = 0;
+        bool given = false;
+        float start = 0f;
+        float sinceGiven = 0f;
+        while (sinceGiven < 2f - 0.0001f)
+        {
+            float elapsed = rate > 0 ? 1f / rate : 0.002f + (float)random.NextDouble() * 0.04f;
+            bool due = !given && time >= 1f && waited++ >= offset;
+            if (due && !afterTheUpdate)
+            {
+                body.Velocity = new Vector3(8f, 0f, 0f);
+                start = root.Position.X;
+                given = true;
+            }
+
+            if (given)
+            {
+                elapsed = MathF.Min(elapsed, 2f - sinceGiven);
+                sinceGiven += elapsed;
+            }
+
+            world.Update(FrameTime.FromElapsedTime(elapsed, ++frame));
+            time += elapsed;
+
+            if (due && afterTheUpdate)
+            {
+                body.Velocity = new Vector3(8f, 0f, 0f);
+                start = root.Position.X;
+                given = true;
+            }
+        }
+
+        return root.Position.X - start;
+    }
+
     [Fact]
     public void AnUpdateOfFourSteps_AllocatesNothing()
     {
