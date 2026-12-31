@@ -299,6 +299,40 @@ public sealed class DataDrivenScreenTests : IDisposable
         Assert.True(_desktop.IsFocusShown);
     }
 
+    /// <summary>Two screens opened on the same frame both ask for the focus: the last one keeps it.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void ADefaultFocus_IsNotTakenBackFromAScreenOpenedOnTheSameFrame(bool isFirstScrolled, bool isSecondScrolled)
+    {
+        var first = Open(isFirstScrolled);
+        var second = Open(isSecondScrolled);
+        var stack = new ScreenStack(null);
+        stack.PushBuilt(first);
+        stack.PushBuilt(second);
+
+        for (int i = 0; i < 12; i++)
+        {
+            RootStep(stack);
+        }
+
+        Assert.Equal("btnTwo", FocusedName());
+        Assert.Same(Assert.Single(second.GetWindows()), _desktop.FocusedKeyboardHandler?.SelfOrParentWindow);
+
+        DataDrivenScreen Open(bool isScrolled)
+        {
+            string buttons = """<StackPanel Orientation="Vertical"><Button Name="btnOne" Content="One" /><Button Name="btnTwo" Content="Two" /></StackPanel>""";
+            File.WriteAllText(Path.Combine(_root, "menu.xaml"), $"""
+                <Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core" Left="0" Top="0" Width="320" Height="150">
+                  {(isScrolled ? $"<ScrollViewer>{buttons}</ScrollViewer>" : buttons)}
+                </Window>
+                """);
+            return Build(new UIScreenAsset { DefaultFocus = "btnTwo" });
+        }
+    }
+
     [Fact]
     public void AHorizontalWrap_JoinsBothEnds_AndLeavesUpAndDownAlone()
     {
