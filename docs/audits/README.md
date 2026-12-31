@@ -68,6 +68,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 
 - [analysis-example-project.md](analysis-example-project.md) — qualité des démos (`CasaEngine.Demos`, `Projects`).
 - [analysis-LoadDirectly.md](analysis-LoadDirectly.md) — chargement d'assets dans les démos (`LoadDirectly`).
+- [assets-and-packaging-audit.md](assets-and-packaging-audit.md) — audit du 2026-12-31 à `533b96177` des assets pour l'éditeur, le jeu et une future version publiée : état par type, blocages de l'empaquetage, comparaison avec Unreal, Unity et Godot, mesures, avis format par format, trois options et neuf étapes. Aucun code ; choix de l'auteur attendus.
 
 ## Validations et checklists
 

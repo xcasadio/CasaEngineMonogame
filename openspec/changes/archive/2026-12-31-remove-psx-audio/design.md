@@ -2,9 +2,9 @@
 
 ## Context
 
-Voir [proposal.md](proposal.md) pour la raison, et l'[audit](../../../docs/audits/psx-audio-audit.md) pour le détail des fichiers.
+Voir [proposal.md](proposal.md) pour la raison, et l'[audit](../../../../docs/audits/psx-audio-audit.md) pour le détail des fichiers.
 
-Ce document ne nomme pas les projets qui utilisent le moteur (ADR-0448). « Convertisseur A » et « convertisseur B » sont nommés dans l'[inventaire](../../../docs/audits/psx-audio-removal-inventory.md), avec leurs branches, leurs copies de travail et les sessions à prévenir.
+Ce document ne nomme pas les projets qui utilisent le moteur (ADR-0448). « Convertisseur A » et « convertisseur B » sont nommés dans l'[inventaire](../../../../docs/audits/psx-audio-removal-inventory.md), avec leurs branches, leurs copies de travail et les sessions à prévenir.
 
 Faits vérifiés le 2026-12-26 :
 

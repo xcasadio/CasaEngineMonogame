@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-31
-- **Source**: review of the change `openspec/changes/repair-character-motion-and-navigation`, and the answer of the change coordinator of 2026-12-31 on the disabled case
+- **Source**: review of the change `openspec/changes/archive/2026-12-31-repair-character-motion-and-navigation`, and the answer of the change coordinator of 2026-12-31 on the disabled case
 
 ## Context
 

@@ -51,10 +51,11 @@ public static class StaticModelPartPicker
         ArgumentNullException.ThrowIfNull(world);
 
         hit = new StaticModelPartHit(null, null, -1, float.MaxValue);
+        long layer = long.MinValue;
         var entities = world.Entities;
         for (int i = 0; i < entities.Count; i++)
         {
-            PickEntity(entities[i], in ray, includeHiddenEntities, ref hit);
+            PickEntity(entities[i], in ray, includeHiddenEntities, ref hit, ref layer);
         }
 
         return hit.Model != null;
@@ -62,9 +63,11 @@ public static class StaticModelPartPicker
 
     /// <summary>
     /// The entity of the nearest component that draws something else than a static model and whose box
-    /// <paramref name="ray"/> meets before <paramref name="maxDistance"/> (<see cref="EditorDrawnBounds"/>); else null.
+    /// <paramref name="ray"/> meets before <paramref name="maxDistance"/> (<see cref="EditorDrawnBounds"/>); else null. With
+    /// <paramref name="includeBackground"/> false, a skinned mesh of the background layer is left out: it is behind.
     /// </summary>
-    public static Entity FindBlocker(World world, in Ray ray, bool includeHiddenEntities, float maxDistance)
+    public static Entity FindBlocker(
+        World world, in Ray ray, bool includeHiddenEntities, float maxDistance, bool includeBackground = true)
     {
         ArgumentNullException.ThrowIfNull(world);
 
@@ -72,13 +75,14 @@ public static class StaticModelPartPicker
         var entities = world.Entities;
         for (int i = 0; i < entities.Count; i++)
         {
-            FindBlocker(entities[i], in ray, includeHiddenEntities, ref maxDistance, ref blocker);
+            FindBlocker(entities[i], in ray, includeHiddenEntities, includeBackground, ref maxDistance, ref blocker);
         }
 
         return blocker;
     }
 
-    private static void FindBlocker(Entity entity, in Ray ray, bool includeHiddenEntities, ref float nearest, ref Entity blocker)
+    private static void FindBlocker(
+        Entity entity, in Ray ray, bool includeHiddenEntities, bool includeBackground, ref float nearest, ref Entity blocker)
     {
         if (!includeHiddenEntities && !entity.IsVisible)
         {
@@ -87,24 +91,26 @@ public static class StaticModelPartPicker
 
         if (entity.RootComponent != null)
         {
-            FindBlocker(entity.RootComponent, false, in ray, ref nearest, ref blocker);
+            FindBlocker(entity.RootComponent, false, in ray, includeBackground, ref nearest, ref blocker);
         }
 
         if (entity.Children is IReadOnlyList<Entity> children)
         {
             for (int i = 0; i < children.Count; i++)
             {
-                FindBlocker(children[i], in ray, includeHiddenEntities, ref nearest, ref blocker);
+                FindBlocker(children[i], in ray, includeHiddenEntities, includeBackground, ref nearest, ref blocker);
             }
         }
     }
 
-    private static void FindBlocker(SceneComponent component, bool underModel, in Ray ray, ref float nearest, ref Entity blocker)
+    private static void FindBlocker(
+        SceneComponent component, bool underModel, in Ray ray, bool includeBackground, ref float nearest, ref Entity blocker)
     {
         underModel |= component is StaticModelComponent;
 
         // The meshes of a model are met by their triangles.
         if (!(underModel && component is StaticModelSubMeshComponent)
+            && (includeBackground || component is not SkinnedMeshComponent { RenderLayer: MeshRenderLayer.Background })
             && EditorDrawnBounds.Intersect(component, in ray) is { } distance && distance < nearest)
         {
             nearest = distance;
@@ -114,11 +120,12 @@ public static class StaticModelPartPicker
         var children = component.Children;
         for (int i = 0; i < children.Count; i++)
         {
-            FindBlocker(children[i], underModel, in ray, ref nearest, ref blocker);
+            FindBlocker(children[i], underModel, in ray, includeBackground, ref nearest, ref blocker);
         }
     }
 
-    private static void PickEntity(Entity entity, in Ray ray, bool includeHiddenEntities, ref StaticModelPartHit hit)
+    private static void PickEntity(
+        Entity entity, in Ray ray, bool includeHiddenEntities, ref StaticModelPartHit hit, ref long layer)
     {
         if (!includeHiddenEntities && !entity.IsVisible)
         {
@@ -127,7 +134,7 @@ public static class StaticModelPartPicker
 
         if (entity.RootComponent != null)
         {
-            PickComponent(entity.RootComponent, null, in ray, ref hit);
+            PickComponent(entity.RootComponent, null, in ray, ref hit, ref layer);
         }
 
         // The list behind the enumerable, walked by index: enumerating it would allocate.
@@ -135,12 +142,17 @@ public static class StaticModelPartPicker
         {
             for (int i = 0; i < children.Count; i++)
             {
-                PickEntity(children[i], in ray, includeHiddenEntities, ref hit);
+                PickEntity(children[i], in ray, includeHiddenEntities, ref hit, ref layer);
             }
         }
     }
 
-    private static void PickComponent(SceneComponent component, StaticModelComponent owningModel, in Ray ray, ref StaticModelPartHit hit)
+    // The layer of a part: a background part gives way to any other, and among them the higher priority is drawn later.
+    private static long LayerOf(StaticModelComponent model)
+        => model.RenderLayer == MeshRenderLayer.Background ? model.BackgroundPriority : long.MaxValue;
+
+    private static void PickComponent(
+        SceneComponent component, StaticModelComponent owningModel, in Ray ray, ref StaticModelPartHit hit, ref long layer)
     {
         if (component is StaticModelComponent model)
         {
@@ -148,28 +160,72 @@ public static class StaticModelPartPicker
         }
         else if (owningModel != null && component is StaticModelSubMeshComponent { ModelMesh: { } mesh } subMeshComponent)
         {
-            PickMesh(owningModel, subMeshComponent, mesh, in ray, ref hit);
+            long partLayer = LayerOf(owningModel);
+            if (partLayer == layer)
+            {
+                PickMesh(owningModel, subMeshComponent, mesh, in ray, ref hit);
+            }
+            else if (partLayer > layer)
+            {
+                // Whatever its distance, a part met in this layer is in front of what was found behind it.
+                var front = new StaticModelPartHit(null, null, -1, float.MaxValue);
+                PickMesh(owningModel, subMeshComponent, mesh, in ray, ref front);
+                if (front.Model != null)
+                {
+                    hit = front;
+                    layer = partLayer;
+                }
+            }
         }
 
         var children = component.Children;
         for (int i = 0; i < children.Count; i++)
         {
-            PickComponent(children[i], owningModel, in ray, ref hit);
+            PickComponent(children[i], owningModel, in ray, ref hit, ref layer);
         }
+    }
+
+    /// <summary>
+    /// The distance at which <paramref name="ray"/> meets a triangle of one part of a model, else
+    /// <paramref name="nearest"/> when it meets none closer.
+    /// </summary>
+    internal static float IntersectPart(StaticModelComponent model, StaticModelSubMeshComponent part, in Ray ray, float nearest)
+    {
+        if (part.ModelMesh is not { } mesh)
+        {
+            return nearest;
+        }
+
+        var hit = new StaticModelPartHit(null, null, -1, nearest);
+        PickMesh(model, part, mesh, in ray, ref hit);
+        return hit.Distance;
     }
 
     private static void PickMesh(StaticModelComponent model, StaticModelSubMeshComponent component, StaticModelMesh mesh,
         in Ray ray, ref StaticModelPartHit hit)
     {
         // The ray goes to the space of the mesh, its direction not normalised: a distance along it stays a distance along
-        // the ray of the world, so meshes of any scale compare.
-        Matrix inverseWorld = Matrix.Invert(component.WorldMatrixWithScale);
-        var local = new Ray(Vector3.Transform(ray.Position, inverseWorld), Vector3.TransformNormal(ray.Direction, inverseWorld));
-
-        float? box = local.Intersects(new BoundingBox(mesh.Min, mesh.Max));
-        if (box == null || box.Value >= hit.Distance)
+        // the ray of the world, so meshes of any scale compare. A flattened mesh has no inverse: its vertices go to the world
+        // instead.
+        Matrix world = component.WorldMatrixWithScale;
+        float determinant = world.Determinant();
+        // Under a flattened parent a turned mesh is singular up to rounding: its determinant is compared with the volume its
+        // axes would span at right angles.
+        float volume = new Vector3(world.M11, world.M12, world.M13).Length()
+            * new Vector3(world.M21, world.M22, world.M23).Length()
+            * new Vector3(world.M31, world.M32, world.M33).Length();
+        bool flattened = MathF.Abs(determinant) <= 1e-5f * volume;
+        var local = ray;
+        if (!flattened)
         {
-            return;
+            Matrix inverseWorld = Matrix.Invert(world);
+            local = new Ray(Vector3.Transform(ray.Position, inverseWorld), Vector3.TransformNormal(ray.Direction, inverseWorld));
+
+            float? box = local.Intersects(new BoundingBox(mesh.Min, mesh.Max));
+            if (box == null || box.Value >= hit.Distance)
+            {
+                return;
+            }
         }
 
         var vertices = mesh.GetVertices();
@@ -180,15 +236,16 @@ public static class StaticModelPartPicker
             return;
         }
 
-        // A mirroring scale reverses the faces on screen.
-        float mirrored = component.WorldMatrixWithScale.Determinant() < 0f ? -1f : 1f;
+        // A mirroring scale reverses the faces on screen. The vertices of a flattened mesh are already mirrored.
+        float mirrored = !flattened && determinant < 0f ? -1f : 1f;
+        Matrix? toWorld = flattened ? world : null;
 
         var subMeshes = mesh.SubMeshes;
         if (subMeshes.Count == 0)
         {
             int count = isStrip ? indices.Count - 2 : indices.Count / 3;
             float facing = GetKeptFacing(component, mesh.MaterialSlotIndex, mesh.Material) * mirrored;
-            float distance = PickRange(vertices, indices, 0, count, 0, isStrip, facing, in local, hit.Distance);
+            float distance = PickRange(vertices, indices, 0, count, 0, isStrip, facing, toWorld, in local, hit.Distance);
             if (distance < hit.Distance)
             {
                 hit = new StaticModelPartHit(model, component, -1, distance);
@@ -202,7 +259,7 @@ public static class StaticModelPartPicker
             SubMesh subMesh = subMeshes[i];
             float facing = GetKeptFacing(component, subMesh.MaterialSlotIndex, subMesh.Material ?? mesh.Material) * mirrored;
             float distance = PickRange(vertices, indices, subMesh.IndexStart, subMesh.PrimitiveCount, subMesh.VertexOffset,
-                isStrip, facing, in local, hit.Distance);
+                isStrip, facing, toWorld, in local, hit.Distance);
             if (distance < hit.Distance)
             {
                 hit = new StaticModelPartHit(model, component, i, distance);
@@ -229,7 +286,8 @@ public static class StaticModelPartPicker
 
     // The distance of the nearest triangle of the range closer than <paramref name="nearest"/>, else nearest.
     private static float PickRange(IReadOnlyList<VertexPositionNormalTexture> vertices, IReadOnlyList<uint> indices,
-        int indexStart, int primitiveCount, int vertexOffset, bool isStrip, float facing, in Ray ray, float nearest)
+        int indexStart, int primitiveCount, int vertexOffset, bool isStrip, float facing, Matrix? toWorld, in Ray ray,
+        float nearest)
     {
         int step = isStrip ? 1 : 3;
         for (int primitive = 0; primitive < primitiveCount; primitive++)
@@ -250,7 +308,17 @@ public static class StaticModelPartPicker
 
             // Every other triangle of a strip is wound the other way round.
             float kept = isStrip && (primitive & 1) != 0 ? -facing : facing;
-            float distance = Intersect(in ray, vertices[a].Position, vertices[b].Position, vertices[c].Position, kept);
+            var cornerA = vertices[a].Position;
+            var cornerB = vertices[b].Position;
+            var cornerC = vertices[c].Position;
+            if (toWorld is { } world)
+            {
+                cornerA = Vector3.Transform(cornerA, world);
+                cornerB = Vector3.Transform(cornerB, world);
+                cornerC = Vector3.Transform(cornerC, world);
+            }
+
+            float distance = Intersect(in ray, cornerA, cornerB, cornerC, kept);
             if (distance < nearest)
             {
                 nearest = distance;

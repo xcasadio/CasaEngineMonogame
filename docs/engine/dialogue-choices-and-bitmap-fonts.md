@@ -74,7 +74,7 @@ already selects the item), which would have made the moment when "selection = va
 on the `SelectChoice` side; independent buttons keep Submit as the only explicit trigger.
 
 **The chosen answer shows it.** The button that has the focus draws a frame inside its border, from the theme (MGUI ADR-0062).
-The first answer of a box that is not modal has it as soon as the list opens. The mouse moving does not hide it. The mouse over an answer lightens it,
+The first answer has it as soon as the list opens, in a modal box or not and whatever the player used before, so one press validates it. The mouse moving does not hide it. The mouse over an answer lightens it,
 which is another mark: hovering chooses nothing until the click. A click on an answer gives no frame, since it validates.
 The answers have a vertical padding of 3 pixels, so the frame does not touch their text: each one is up to 4 pixels higher than a button with the
 default padding (19 pixels instead of 16 with the font of the demo). A `Placement` with room to spare keeps its size; one that just held its answers
@@ -478,7 +478,7 @@ var caption = new DialogueScreen(captionService, CloseCaption)
   box does with `Submit` once it has them. A non-modal box that takes the keys with `ContinueOnSubmit` false stops the press
   without going on: it never reaches the choices of another box, but the game reads it. To leave the keys to the box under it, set
   `AcceptsInput` to false.
-- **Choices.** In a non-modal box that takes the keys, the first choice gets the focus. The focus goes back to what had it
+- **Choices.** In a box that takes the keys, modal or not, the first choice gets the focus. The focus goes back to what had it
   when the choices leave; after a pause menu, the same choice is selected again.
 - **Mouse.** A click goes to the box under the cursor, whichever takes the keys.
 - **`BlocksPlayer`** (true by default, for a non-modal box). While the box is open, `PlayerInput` gives the player of the

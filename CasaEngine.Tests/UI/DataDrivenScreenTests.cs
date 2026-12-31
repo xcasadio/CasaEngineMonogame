@@ -281,6 +281,58 @@ public sealed class DataDrivenScreenTests : IDisposable
         Assert.Equal("btn7", FocusedName());
     }
 
+    /// <summary>MGUI says that an element of a list that scrolls can take the focus one update before it accepts it.</summary>
+    [Fact]
+    public void ADefaultFocus_InAListThatScrolls_IsMarkedBeforeAnyKey()
+    {
+        File.WriteAllText(Path.Combine(_root, "menu.xaml"), """
+            <Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core" Left="0" Top="0" Width="320" Height="150">
+              <ScrollViewer><StackPanel Orientation="Vertical"><Button Name="btn0" Content="0" /><Button Name="btn1" Content="1" /></StackPanel></ScrollViewer>
+            </Window>
+            """);
+        var screen = Build(new UIScreenAsset { DefaultFocus = "btn1" });
+
+        Settle(screen);
+        Settle(screen);
+
+        Assert.Equal("btn1", FocusedName());
+        Assert.True(_desktop.IsFocusShown);
+    }
+
+    /// <summary>Two screens opened on the same frame both ask for the focus: the last one keeps it.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void ADefaultFocus_IsNotTakenBackFromAScreenOpenedOnTheSameFrame(bool isFirstScrolled, bool isSecondScrolled)
+    {
+        var first = Open(isFirstScrolled);
+        var second = Open(isSecondScrolled);
+        var stack = new ScreenStack(null);
+        stack.PushBuilt(first);
+        stack.PushBuilt(second);
+
+        for (int i = 0; i < 12; i++)
+        {
+            RootStep(stack);
+        }
+
+        Assert.Equal("btnTwo", FocusedName());
+        Assert.Same(Assert.Single(second.GetWindows()), _desktop.FocusedKeyboardHandler?.SelfOrParentWindow);
+
+        DataDrivenScreen Open(bool isScrolled)
+        {
+            string buttons = """<StackPanel Orientation="Vertical"><Button Name="btnOne" Content="One" /><Button Name="btnTwo" Content="Two" /></StackPanel>""";
+            File.WriteAllText(Path.Combine(_root, "menu.xaml"), $"""
+                <Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core" Left="0" Top="0" Width="320" Height="150">
+                  {(isScrolled ? $"<ScrollViewer>{buttons}</ScrollViewer>" : buttons)}
+                </Window>
+                """);
+            return Build(new UIScreenAsset { DefaultFocus = "btnTwo" });
+        }
+    }
+
     [Fact]
     public void AHorizontalWrap_JoinsBothEnds_AndLeavesUpAndDownAlone()
     {
@@ -1722,8 +1774,14 @@ public sealed class DataDrivenScreenTests : IDisposable
 
         Step(Point.Zero, screen, _desktop, _runtime, ButtonState.Released, new KeyboardState(Keys.Down));
 
-        // MGUI gives the first button the focus, and the same key moves it on.
+        // MGUI gives the first button the focus, and the next press moves it on (MGUI ADR-0062).
         Assert.Equal(UIInputMode.Navigation, _desktop.ActiveInputMode);
+        Assert.Equal("btnPlain", FocusedName());
+        Assert.Equal(Visibility.Visible, VisibilityOf(window, "lblFirst"));
+
+        Step(Point.Zero, screen);
+        Step(Point.Zero, screen, _desktop, _runtime, ButtonState.Released, new KeyboardState(Keys.Down));
+
         Assert.Equal("btnPlay", FocusedName());
         Assert.Equal(Visibility.Visible, VisibilityOf(window, "lblSecond"));
     }

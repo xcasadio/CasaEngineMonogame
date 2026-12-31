@@ -4,6 +4,7 @@ using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Transform;
+using Microsoft.Xna.Framework;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -73,25 +74,27 @@ public sealed class HiddenEntitiesViewTests
         Assert.True(HiddenEntitiesViewRules.IsHiddenInGame(child));
     }
 
-    // ---- The picking pool ----
+    // ---- What a click can take ----
 
     [Fact]
-    public void ThePickingPool_KeepsTheHiddenEntities_WhenAskedTo()
+    public void TheClick_KeepsTheHiddenEntities_WhenAskedTo()
     {
+        var world = new World();
         Entity visible = CreateEntity("visible", visible: true);
         Entity hidden = CreateEntity("hidden", visible: false);
-        var pool = new List<ITransformableObject>();
+        world.Entities.Add(visible);
+        world.Entities.Add(hidden);
 
-        EditorViewportGizmoController.AddSelectableRoots(visible, pool, includeHiddenEntities: true);
-        EditorViewportGizmoController.AddSelectableRoots(hidden, pool, includeHiddenEntities: true);
+        var taken = Take(world, includeHiddenEntities: true);
 
-        Assert.Equal(2, pool.Count);
+        Assert.Equal(2, taken.Count);
         Assert.False(hidden.IsVisible);
     }
 
     [Fact]
-    public void ThePickingPool_LeavesOutAHiddenEntityAndItsSubtree_WhenTheButtonIsOff()
+    public void TheClick_LeavesOutAHiddenEntityAndItsSubtree_WhenTheButtonIsOff()
     {
+        var world = new World();
         Entity visible = CreateEntity("visible", visible: true);
         Entity visibleChild = CreateEntity("visible child", visible: true);
         Entity hiddenChild = CreateEntity("hidden child", visible: false);
@@ -100,19 +103,24 @@ public sealed class HiddenEntitiesViewTests
         Entity hiddenParent = CreateEntity("hidden parent", visible: false);
         Entity childOfHidden = CreateEntity("child of hidden", visible: true);
         hiddenParent.AddChild(childOfHidden);
-        var pool = new List<ITransformableObject>();
+        world.Entities.Add(visible);
+        world.Entities.Add(hiddenParent);
 
-        EditorViewportGizmoController.AddSelectableRoots(visible, pool, includeHiddenEntities: false);
-        EditorViewportGizmoController.AddSelectableRoots(hiddenParent, pool, includeHiddenEntities: false);
+        var taken = Take(world, includeHiddenEntities: false);
 
-        Assert.Equal(2, pool.Count);
-        Assert.Contains(visible.RootComponent, pool);
-        Assert.Contains(visibleChild.RootComponent, pool);
-        Assert.DoesNotContain(hiddenChild.RootComponent, pool);
-        Assert.DoesNotContain(childOfHidden.RootComponent, pool);
+        Assert.Equal([visibleChild, visible], taken);
         Assert.False(hiddenParent.IsVisible);
         Assert.False(hiddenChild.IsVisible);
         Assert.True(childOfHidden.IsVisible);
+    }
+
+    // Every entity here has a marker at the origin, on the line of this ray.
+    private static List<Entity> Take(World world, bool includeHiddenEntities)
+    {
+        var ray = new Ray(new Vector3(0f, 0f, 10f), -Vector3.UnitZ);
+        var taken = new List<Entity>();
+        ViewportEntityPicker.Pick(world, in ray, includeHiddenEntities, taken);
+        return taken;
     }
 
     // ---- The marks ----

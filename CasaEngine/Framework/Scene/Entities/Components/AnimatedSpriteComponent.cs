@@ -1169,16 +1169,18 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
     public override BoundingBox GetBoundingBox()
     {
-        var min = Vector3.One * int.MaxValue;
-        var max = Vector3.One * int.MinValue;
+        return TryGetComposedLocalBounds(out var composedBounds)
+            ? composedBounds.Transform(WorldMatrixWithScale)
+            : GetDefaultBoundingBox();
+    }
 
-        if (_currentCompositionSampler != null
+    /// <summary>The bounds of the parts of the current pose, in the space of this component.</summary>
+    internal bool TryGetComposedLocalBounds(out BoundingBox bounds)
+    {
+        bounds = default;
+        return _currentCompositionSampler != null
             && _currentCompositionSampler.RuntimeState.PartCount > 0
-            && Animation2dBoundsCalculator.TryCalculateLocalBounds(_currentCompositionSampler.RuntimeState, _spriteDataById, out var composedBounds))
-        {
-            return composedBounds.Transform(WorldMatrixWithScale);
-        }
-        return GetDefaultBoundingBox();
+            && Animation2dBoundsCalculator.TryCalculateLocalBounds(_currentCompositionSampler.RuntimeState, _spriteDataById, out bounds);
     }
 
     private BoundingBox GetDefaultBoundingBox()

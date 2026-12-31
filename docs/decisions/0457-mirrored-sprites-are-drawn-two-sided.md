@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-24
-- **Source**: this chantier: `openspec/changes/fix-static-sprite-mirror-and-zero-size`, author's agreement of 2026-12-24
+- **Source**: this chantier: `openspec/changes/archive/2026-12-31-fix-static-sprite-mirror-and-zero-size`, author's agreement of 2026-12-24
 
 ## Context
 

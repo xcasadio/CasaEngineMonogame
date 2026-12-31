@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-23
-- **Source**: this chantier: [openspec/changes/add-code-screen-cancel-handler](../../openspec/changes/add-code-screen-cancel-handler/design.md), branch `chantier/code-screen-cancel` (O1 to O9 of `design.md` approved by the author with their recommendations on 2026-12-23), design decisions 1 to 9.
+- **Source**: this chantier: [openspec/changes/archive/2026-12-31-add-code-screen-cancel-handler](../../openspec/changes/archive/2026-12-31-add-code-screen-cancel-handler/design.md), branch `chantier/code-screen-cancel` (O1 to O9 of `design.md` approved by the author with their recommendations on 2026-12-23), design decisions 1 to 9.
 
 ## Context
 

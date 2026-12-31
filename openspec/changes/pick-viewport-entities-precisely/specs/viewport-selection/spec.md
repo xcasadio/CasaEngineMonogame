@@ -6,6 +6,21 @@
 
 Un clic simple dans la vue d'un monde SHALL choisir l'entité dont le dessin est le plus proche sous le pointeur : par les triangles visibles d'un modèle statique, par les boîtes des os d'un maillage animé, par la boîte des autres dessins. Un clic qui ne touche rien SHALL vider la sélection.
 
+#### Scenario: Sprites de même profondeur
+
+- **WHEN** des sprites de même Z se recouvrent et l'utilisateur clique sur eux
+- **THEN** celui que le rendu dessine par-dessus est choisi
+
+#### Scenario: Sprites translucides de profondeurs différentes
+
+- **WHEN** deux sprites translucides se recouvrent et le plus lointain a le plus grand `DrawOrder`
+- **THEN** il est choisi, comme il est dessiné par-dessus
+
+#### Scenario: Décor en couche d'arrière-plan
+
+- **WHEN** un modèle de la couche `Background` est plus près de la caméra qu'un objet que l'écran montre devant lui
+- **THEN** l'objet est choisi
+
 #### Scenario: À côté d'une barre tournée
 
 - **WHEN** l'utilisateur clique dans la boîte d'un modèle statique tourné, à côté de ses triangles
@@ -15,6 +30,20 @@ Un clic simple dans la vue d'un monde SHALL choisir l'entité dont le dessin est
 
 - **WHEN** l'utilisateur clique sur un maillage placé loin de la racine de son entité, ou sous un corps physique
 - **THEN** cette entité est choisie
+
+### Requirement: Une entité désactivée ne se choisit pas dans la vue
+
+Un clic dans la vue SHALL ignorer une entité désactivée et tout ce qui est sous elle, dessin, repère et icône compris. Elle SHALL rester choisissable dans la Hierarchy, et une entité cachée SHALL rester cliquable quand la vue la montre.
+
+#### Scenario: Désactivée devant une visible
+
+- **WHEN** une entité désactivée est devant une entité activée et l'utilisateur clique sur elles
+- **THEN** l'entité activée est choisie
+
+#### Scenario: Parent désactivé
+
+- **WHEN** l'utilisateur clique sur l'enfant d'une entité désactivée
+- **THEN** il n'est pas choisi
 
 ### Requirement: Les entités sans dessin restent cliquables
 

@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-26
-- **Source**: this chantier: `openspec/changes/unify-timeline-transport/design.md` (D6), approved by the author on 2026-12-26 (question Q1). Extends the hosting of ADR-0137 to every timeline.
+- **Source**: this chantier: `openspec/changes/archive/2026-12-31-unify-timeline-transport/design.md` (D6), approved by the author on 2026-12-26 (question Q1). Extends the hosting of ADR-0137 to every timeline.
 
 ## Context
 

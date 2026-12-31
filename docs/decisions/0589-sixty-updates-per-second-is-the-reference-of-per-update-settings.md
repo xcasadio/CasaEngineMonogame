@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-31
-- **Source**: this chantier: `openspec/changes/follow-elapsed-time-everywhere/design.md` (D2, D5, D6), approved by the author
+- **Source**: this chantier: `openspec/changes/archive/2026-12-31-follow-elapsed-time-everywhere/design.md` (D2, D5, D6), approved by the author
 
 ## Context
 
