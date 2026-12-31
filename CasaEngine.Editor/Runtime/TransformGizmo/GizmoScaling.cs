@@ -81,6 +81,7 @@ public sealed class GizmoScaling : GizmoGesture
     {
         ReadPointer(camera, pointer);
         Vector3 change = _precision.Apply(_raw, precise);
+        _precision.KeepAbove(MinFactor - 1f);
         Vector3 factors = Vector3.Max(Vector3.One + change, new Vector3(MinFactor));
         Factors = new Vector3(_snap.Factor(factors.X, precise), _snap.Factor(factors.Y, precise), _snap.Factor(factors.Z, precise));
         Apply(Factors);

@@ -131,6 +131,9 @@ internal struct GizmoPrecision
         _lastValue = _base + (raw - _anchor) * (precise ? Factor : 1f);
         return _lastValue;
     }
+
+    /// <summary>The value reached is never below this: what Shift starts again from is what the gesture applied.</summary>
+    public void KeepAbove(float minimum) => _lastValue = Vector3.Max(_lastValue, new Vector3(minimum));
 }
 
 /// <summary>

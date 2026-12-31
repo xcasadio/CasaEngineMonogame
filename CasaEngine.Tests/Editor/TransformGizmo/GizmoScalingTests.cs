@@ -231,4 +231,20 @@ public sealed class GizmoScalingTests
 
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
+
+    [Fact]
+    public void ShiftFarBelowTheSmallestFactor_StartsAgainFromThatFactor()
+    {
+        GizmoCamera camera = LookFrom(Vector3.UnitZ);
+        Vector2 press = Pixel(camera, Vector3.UnitX * AxisLength(10f));
+        GizmoScaling gesture = Press(GizmoHandle.X, camera, press);
+        var below = press + new Vector2(-900f, 0f);
+        gesture.Update(camera, below, false);
+        gesture.Update(camera, below, true);
+
+        // 500 pixels back, ten times slower: half a factor more.
+        gesture.Update(camera, below + new Vector2(500f, 0f), true);
+
+        Assert.InRange(gesture.Factors.X, 0.509f, 0.511f);
+    }
 }
