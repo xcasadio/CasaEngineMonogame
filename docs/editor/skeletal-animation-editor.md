@@ -3,8 +3,8 @@
 > **Status:** Implemented
 > **Verified against:** `cc50101d0`; the direction of the root motion and the last event against `93f59cb71` with the changes that fix them; the warnings for missing asset values against `dadaad7cc` with the change that adds them; the warning for an unreadable model against `7ad7b1181` with the change that adds it; the warning for a clip that does not open (D23) against `b16bd4010` + this change
 > **Verification:** code, build, tests, editor, manual check missing
-> **Summary:** The document of a `.skeletonAnim` asset: the clip plays on a skinned character in the standard viewport, with Mode (clip or blend with a second clip), Root Motion and Blend Weight above the view, the playback controls in the read-only Clip Timeline and the information of the clip in the Inspector. Of the asset, only the events can change and be saved: they are edited in the Clip Timeline.
-> **Code:** `CasaEngine.Editor/Controls/AnimationClipPreviewPanel.cs`, `CasaEngine.Editor/Inspector/DocumentInspectorHistory.cs`, `CasaEngine.Editor/EditorAutomationOptions.cs` (`AnimationClipBlend`), `CasaEngine.Editor/GameEditor.cs` (`TryOpenAnimationClipAsset`, `TryLoadAnimationClipAsset`, `ActivateAnimationClipDocument`, `TryApplyAutomationAnimationClipBlend`)
+> **Summary:** The document of a `.skeletonAnim` asset: the clip plays on a skinned character in the standard viewport, with Mode (clip or blend with a second clip), Root Motion and Blend Weight above the view, the playback controls in the Clip Timeline and, in the Inspector, the selected event or the clip. Of the asset, only the events can change and be saved: they are edited in the Clip Timeline.
+> **Code:** `CasaEngine.Editor/Controls/AnimationClipPreviewPanel.cs` (and `.Inspector.cs`), `CasaEngine.Editor/Inspector/PreviewJointProperty.cs`, `CasaEngine.Editor/Inspector/DocumentInspectorHistory.cs`, `CasaEngine.Editor/EditorAutomationOptions.cs` (`AnimationClipBlend`), `CasaEngine.Editor/GameEditor.cs` (`TryOpenAnimationClipAsset`, `TryLoadAnimationClipAsset`, `ActivateAnimationClipDocument`, `TryApplyAutomationAnimationClipBlend`)
 
 ## Objective
 
@@ -33,11 +33,9 @@ The clip opens as a document tab in the central dock group, next to the **World 
 - The viewport is the standard one of the editor (ADR-0307): the editor camera, the grid, and the preview world of the tool with default lights, which have no icon and no helper. The character is framed when the tab opens, on the posed joints widened by a margin. The character cannot be moved with a gizmo. The code comment says a click selects it so that `F` frames it again; this was not driven here.
 - Right side, **Inspector** tab, while the clip tab is the active document:
   - the title line, **Animation Clip Preview**, followed by the name of the clip;
-  - the **Save** and **Reload** buttons;
-  - the source line: the project-relative path of the file, then `Preview mesh: <name>` (or `<no compatible mesh>`);
+  - the **Back to the clip** button while an event is selected, then **Save** and **Reload**;
   - the status line;
-  - the metrics line, which shows only what the playback bar does not;
-  - a search box and, when the clip has events, an **Events** category that lists them read only.
+  - a search box and the rows of the selected event, or of the clip (see "The Inspector").
 - Left side: the **Hierarchy** tab reads "No hierarchy is available for the active editor." and the **Toolbox** tab reads "No contextual tools are available for the active editor.", because no view is registered for this document kind (`GameEditor.GetOrCreateHierarchyContent`, `GetOrCreateToolboxContent`).
 - Bottom, **Clip Timeline**, shown when the clip opens ([ADR-0551](../decisions/0551-a-document-shows-its-timeline-and-leaves-a-detached-one-alone.md)): the [playback bar](timeline-playback.md), then a `Duration` row and an `Events` row with one diamond per event (see "Events"). Press or drag in the ruler to go to a time.
 
@@ -49,7 +47,7 @@ The clip opens as a document tab in the central dock group, next to the **World 
 |---|---|---|
 | Document tab (clip name) | The toolbar (Mode, Root Motion, Blend Weight) and the viewport with the character. | `AnimationClipPreviewPanel.CreateContent` |
 | Clip Timeline | The playback bar with **+ Event**, the duration (read only) and the events of the clip. | `AnimationClipTimelinePanel` |
-| Inspector | Title, source, status, metrics and the events of the clip. | `AnimationClipPreviewPanel.CreateInspectorContent`, `GameEditor.RefreshAnimationClipViews` |
+| Inspector | Title, commands, status and the selected event, or the clip. | `AnimationClipPreviewPanel.CreateInspectorContent`, `GameEditor.RefreshAnimationClipViews` |
 | Hierarchy | The fallback text above. | `GameEditor.GetOrCreateHierarchyContent` |
 | Toolbox | The fallback text above. | `GameEditor.GetOrCreateToolboxContent` |
 
@@ -64,8 +62,6 @@ The status line says one of the following:
 | `Blend preview unavailable because no second clip was found on the compatible mesh.` | The blend mode was asked and there is no second clip. |
 | `The 3D preview needs the editor window input, which is not available.` | The tool was built without the window input of the editor. |
 | `Open a .skeletonAnim asset from the Content Browser.` | The panel exists and no clip has been loaded. |
-
-The metrics line reads `Root Motion Δ: <value>  Last Event: <name>`; the time and the duration of the clip are in the playback bar. The root motion has three decimals and is formatted with the culture of the machine (a decimal comma in the capture). **Root Motion Δ** is the length of the root translation of the last frame; it is shown whether or not **Root Motion** is ticked. **Last Event** is `<none>` until the playback passes the time of an event of the clip, a new loop turn included; it then keeps that name until another event is passed or another asset is loaded. The tool finds it from the time of the clip, because a graph raises no event (ADR-0444): a game that plays the clip as a graph receives none. As at run time, an event at time 0 is never passed, and one step longer than a whole loop can miss an event. In **Mode: Blend**, the events are those of the clip of the tab.
 
 The partner of the blend mode is the default clip of the mesh when it differs from the opened clip, otherwise the first other clip in the clip list of the mesh (`AnimationClipPreviewPanel.ResolveBlendReferenceClip`).
 
@@ -101,6 +97,32 @@ The playback bar and the mode switch are covered by tests (`AnimationClipTimelin
 
 A start-up option exists for automation: `--animation-clip-blend` switches the opened clip to **Mode: Blend** once and logs `[Automation] Animation clip blend: done`, or `refused` when the mesh has no second clip. It saves nothing. Like any automation option, it makes the launch an automated one: without `--keep-open` the editor closes by itself once the launch is done (`EditorAutomationOptions.ExitAfterCapture` is true by default, `--keep-open` sets it to false) and it writes `editor-diagnostics.txt` in the project folder. The option is listed with the others in [asset-documents.md](asset-documents.md).
 
+## The Inspector
+
+The Inspector follows the selection of the timeline ([ADR-0557](../decisions/0557-the-events-of-a-skeletal-clip-are-edited-in-its-timeline.md)). A value being typed is written before the selection changes.
+
+| Selection | Rows |
+|---|---|
+| Nothing | **Clip**, read only: File, Skeleton, Preview model, Blend clip, Loop period (only when it is longer than the duration), Root Motion Δ, Last event, and a sentence on how to add an event |
+| One event | **Event** (Time, Name), **Sound** and, with a sound, **Surfaces** |
+| Several events | Their number and what can be done with them |
+
+**Back to the clip**, `Escape` in the timeline, or a click on an empty part of the timeline go back to the clip. The button and `Escape` leave the playhead where it is.
+
+| Field | Note |
+|---|---|
+| Time | In seconds, between 0 and the end of the clip. At 0 the row warns that the game never fires the event. |
+| Sound | A `.sound` asset. Without one, this is the only row of the category; emptying it removes the whole sound, surfaces included. |
+| Volume, Follow, Group | As in the file format. |
+| Bone | A list of the joints of the skeleton of the clip; `(none)` plays at the root. A stored name the skeleton lacks is shown marked `(missing)`. |
+| Surfaces | **Add surface** adds an entry with a free tag (`surface`, `surface2`, ...) and the sound of the event; **Remove** removes it. |
+
+Each written field is one entry of the history. A value the game would refuse (an empty name, two surfaces with one tag) is not written, and the reason is shown under the row.
+
+**Root Motion Δ** is the length of the root translation of the last frame, with three decimals; it is shown whether or not **Root Motion** is ticked. **Last event** is `<none>` until the playback passes the time of an event, a new loop turn included; it then keeps that name until another event is passed or another asset is loaded. The tool finds it from the time of the clip, because a graph raises no event (ADR-0444): a game that plays the clip as a graph receives none. As at run time, an event at time 0 is never passed, and one step longer than a whole loop can miss an event. In **Mode: Blend**, the events are those of the clip of the tab.
+
+The rows are covered by `AnimationClipEventInspectorTests`; they were not driven on screen.
+
 ## Preview settings
 
 > **PSX imitation:** the loop of a clip runs on its loop period, which can be longer than the last keyframe (the case of clips made of PSX frames, such as 18 frames keyed 0..17/30 s). Entry S14-P2 establishes the PSX origin of that data, not an imitation of the console hardware. See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), entry S14-P2.
@@ -115,7 +137,7 @@ A start-up option exists for automation: `--animation-clip-blend` switches the o
 ## Workflow
 
 1. Open the `.skeletonAnim` from the Content Browser. The tab and the Inspector appear and the character plays the clip in a loop.
-2. Read the source and status lines to check which mesh was found and which clip is the blend partner.
+2. Read the **Clip** rows of the Inspector to check which mesh was found and which clip is the blend partner.
 3. In the bar of the Clip Timeline, click **Play or Pause**, then move through the clip with **Previous image**, **Next image** or the ruler.
 4. Change the speed to watch the clip slower. Turn **Loop** off to see it play once.
 5. Tick **Root Motion** to see the clip move the character; click **Start** to bring it back.

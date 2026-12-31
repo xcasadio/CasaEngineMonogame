@@ -66,6 +66,8 @@ int current = mesh.CurrentAnimationIndex; // -1 when no clip is current
 
 ## Animation event sounds
 
+The events and their sounds are written in the editor, in the clip document ([skeletal-animation-editor.md](../editor/skeletal-animation-editor.md)), or by hand in the file.
+
 An event of a `.skeletonAnim` can carry a `sound` the engine plays itself, with no game code (ADR-0444):
 
 ```json

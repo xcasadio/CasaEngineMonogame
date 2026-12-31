@@ -46,7 +46,7 @@ Every panel of the table creates an `MGInspector` (the World, Entity and Compone
 | AssetPreview | `AssetPreviewPanel` | `assetpreview` | none: read-only properties |
 | Texture | `TextureAssetDocumentPanel` | `texture` | `DocumentInspectorHistory`, value form |
 | StaticModel | `StaticModelAssetDocumentPanel` | `staticmodel` | `DocumentInspectorHistory`, value form |
-| AnimationClip | `AnimationClipPreviewPanel` | `animationclip` | `DocumentInspectorHistory` (no entry: the events are read only) |
+| AnimationClip | `AnimationClipPreviewPanel` | `animationclip` | `DocumentInspectorHistory` (one entry per written field of an event, [ADR-0557](../decisions/0557-the-events-of-a-skeletal-clip-are-edited-in-its-timeline.md)) |
 | Sound | `SoundAssetInspectorPanel` | `sound` | `DocumentInspectorHistory`, snapshot form |
 | Sprite | `SpriteAssetInspectorPanel` | `sprite` | `DocumentInspectorHistory`, snapshot form |
 | Particle | `ParticleAssetInspectorPanel` | `particle` | `ApplyChange`: serialized snapshots before and after |

@@ -114,8 +114,8 @@ Files the replay changed in the copy: the editor wrote `editor-diagnostics.txt` 
 
 ## Verification method
 
-- In the editor, compare the Inspector of the clip tab with the lines of step 6: the path, the preview mesh, the blend partner and a duration of about 1 second for `Soldier_Walk`.
-- Open another clip, for example `Soldier_Idle`, and read its `Blend partner`: for the default clip of the model itself, the tool takes the first other clip of the model (code: `AnimationClipPreviewPanel.ResolveBlendReferenceClip`; not replayed).
+- In the editor, compare the **Clip** rows of the Inspector of the clip tab with the lines of step 6: the path, the preview mesh and the blend partner. The playback bar shows a duration of about 1 second for `Soldier_Walk`.
+- Open another clip, for example `Soldier_Idle`, and read its **Blend clip**: for the default clip of the model itself, the tool takes the first other clip of the model (code: `AnimationClipPreviewPanel.ResolveBlendReferenceClip`; not replayed).
 - Optional, on a running editor started with `--remote`: `casa-editor call panel.list --pid <pid>` lists the clip tab with the id `panel_animation_clip_<asset id>` and the title `Soldier_Walk`, `modified` false. `casa-editor call asset.open` refuses a `.skeletonAnim`. The syntax of the calls is in [editor-remote-control.md](../editor/editor-remote-control.md).
 - For the Launcher, the title of the window and the picture of step 10.
 

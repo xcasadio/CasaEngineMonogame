@@ -39,10 +39,10 @@ namespace CasaEngine.Editor.Controls;
 /// <summary>
 /// Document for a <c>.skeletonAnim</c> asset: the animated character in the standard viewport (ADR-0307), on the preview world
 /// this panel builds, with the Mode command and the preview settings (Root Motion, Blend Weight, ADR-0558) in a toolbar
-/// above the view. The source, status, metrics and events of the clip are in the Inspector (<see cref="CreateInspectorContent"/>) while the tab is the active document. Playback itself is driven
+/// above the view. The selected event, or the clip, is in the Inspector (<see cref="CreateInspectorContent"/>) while the tab is the active document. Playback itself is driven
 /// by the shared bar of its timeline (<see cref="AnimationClipTimelinePanel"/>, ADR-0550).
 /// </summary>
-internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposable
+internal sealed partial class AnimationClipPreviewPanel : ITimelineTransport, IDisposable
 {
     private enum PreviewMode
     {
@@ -64,9 +64,7 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
     private MGElement _inspectorRoot;
     private WorldViewportPanel _viewportPanel;
     private MGTextBlock _titleText;
-    private MGTextBlock _sourceText;
     private MGTextBlock _statusText;
-    private MGTextBlock _metricsText;
     private MGButton _modeButton;
     private MGCheckBox _rootMotionCheckBox;
     private MGElement _blendGroup;
@@ -305,7 +303,7 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
     }
 
     /// <summary>
-    /// The Inspector content of the tab: title, source, status, the metrics of the playback and the events of the clip.
+    /// The Inspector content of the tab: title, commands, status and the selected event, or the clip.
     /// Shown by the editor's Inspector while the tab is the active document; built on first call.
     /// </summary>
     public MGElement CreateInspectorContent()
@@ -322,13 +320,6 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
             WrapText = true,
         };
 
-        _sourceText = new MGTextBlock(_window, "No animation clip loaded.")
-        {
-            Margin = new Thickness(4, 0, 4, 0),
-            Opacity = EditorThemePalette.SecondaryHeadingOpacity,
-            WrapText = true,
-        };
-
         _statusText = new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(_statusMessage))
         {
             Margin = new Thickness(4, 0, 4, 0),
@@ -337,27 +328,18 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
             WrapText = true,
         };
 
-        _metricsText = new MGTextBlock(_window, "Root Motion Δ: --")
-        {
-            Margin = new Thickness(4, 0, 4, 0),
-            Opacity = EditorThemePalette.SecondaryTextOpacity,
-            FontSize = 10,
-            WrapText = true,
-            MinLines = 1,
-            HasStableTextFootprint = true,
-        };
-
-        // The events of the clip: one inspector, kept for the panel's lifetime, with its own scrolling and search.
+        // The selected event or the clip (ADR-0557): one inspector, kept for the panel's lifetime, with its own scrolling and search.
         _inspector = new MGInspector(_window)
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
             IsSearchBoxVisible = true,
-            EditorRegistry = EditorInspectorOptions.CreateEditorRegistry(),
+            EditorRegistry = CreateInspectorRegistry(),
             Margin = new Thickness(4, 4, 4, 4),
         };
         DocumentInspectorSettings.RememberLabelColumnWidth(_inspector, InspectorSettingsKey);
-        BuildInspectorTree();
+        _shownShape = null;
+        RefreshInspector();
 
         var root = new MGDockPanel(_window)
         {
@@ -370,16 +352,18 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
             Spacing = 4,
             Margin = new Thickness(4, 4, 4, 4),
         };
+        _backButton = CreateButton("Back to the clip", () => SelectEvents(Array.Empty<int>()));
+        _backButton.PreferredWidth = 140;
+        documentBar.TryAddChild(_backButton);
         documentBar.TryAddChild(CreateButton("Save", () => SaveRequested?.Invoke(this)));
         documentBar.TryAddChild(CreateButton("Reload", () => ReloadFromDisk()));
         root.TryAddChild(documentBar, Dock.Top);
-        root.TryAddChild(_sourceText, Dock.Top);
         root.TryAddChild(_statusText, Dock.Top);
-        root.TryAddChild(_metricsText, Dock.Top);
         root.TryAddChild(_inspector, Dock.Top);
         _inspectorRoot = root;
 
         RefreshHeaderText();
+        RefreshBackButton();
         _shownRootMotionThousandths = int.MinValue;
         RefreshMetricsText();
         return _inspectorRoot;
@@ -403,15 +387,6 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
         _viewportPanel?.DrawViewport(gameTime);
     }
 
-    private void BuildInspectorTree()
-    {
-        var builder = new InspectorBuilder();
-        AddEventsCategory(builder);
-
-        DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);
-        _inspector.Tree = builder.Build();
-    }
-
     /// <summary>
     /// Takes <paramref name="events"/> as the working list of the document, with nothing selected. Called by <see cref="LoadAsset"/>.
     /// </summary>
@@ -420,6 +395,7 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
         _events = AnimationEventListEdits.FromAssets(events ?? Array.Empty<AnimationEventAsset>());
         _selectedEventIds = Array.Empty<int>();
         _derivedEvents = null;
+        _shownShape = null;
         RefreshEvents();
     }
 
@@ -434,7 +410,17 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
     /// <summary>Selects events; a selection is not an entry of the history. Identifiers that are not in the list are ignored.</summary>
     internal void SelectEvents(IReadOnlyCollection<int> ids)
     {
+        int[] selected = _events.Where(item => ids.Contains(item.Id)).Select(item => item.Id).ToArray();
+        if (selected.SequenceEqual(_selectedEventIds))
+        {
+            return;
+        }
+
+        // A value typed but not validated belongs to the event that is left.
+        CommitPendingEdit();
         _selectedEventIds = _events.Where(item => ids.Contains(item.Id)).Select(item => item.Id).ToArray();
+        _refusedRow = null;
+        RefreshInspector();
     }
 
     /// <summary>
@@ -474,89 +460,18 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
 
     private void RefreshEvents()
     {
-        if (ReferenceEquals(_derivedEvents, _events))
+        if (!ReferenceEquals(_derivedEvents, _events))
         {
-            return;
+            _derivedEvents = _events;
+            _clipEvents = _events.Select(item => item.Event).ToArray();
+            _playbackEvents = new AnimationEventTrack(_clipEvents
+                .Where(item => !string.IsNullOrWhiteSpace(item.EventName) && item.TimeSeconds >= 0f)
+                .OrderBy(item => item.TimeSeconds)
+                .Select(item => new AnimationEventKeyframe(item.TimeSeconds, item.EventName))
+                .ToArray());
         }
 
-        _derivedEvents = _events;
-        _clipEvents = _events.Select(item => item.Event).ToArray();
-        _playbackEvents = new AnimationEventTrack(_clipEvents
-            .Where(item => !string.IsNullOrWhiteSpace(item.EventName) && item.TimeSeconds >= 0f)
-            .OrderBy(item => item.TimeSeconds)
-            .Select(item => new AnimationEventKeyframe(item.TimeSeconds, item.EventName))
-            .ToArray());
-        if (_inspector != null)
-        {
-            BuildInspectorTree();
-        }
-    }
-
-    /// <summary>The Events category, present when the clip has events (ADR-0444, D12).</summary>
-    private void AddEventsCategory(InspectorBuilder builder)
-    {
-        if (_clipEvents.Count == 0)
-        {
-            return;
-        }
-
-        var events = builder.Category("events", "Events");
-        for (int index = 0; index < _clipEvents.Count; index++)
-        {
-            AnimationEventAsset animationEvent = _clipEvents[index];
-            string label = string.Create(CultureInfo.InvariantCulture, $"{animationEvent.TimeSeconds:F2} s  {animationEvent.EventName}");
-            string value = DescribeEventSound(animationEvent.Sound);
-            InspectorNodeBuilder eventRow = events.Property($"event{index}", new InspectorProperty<string>(() => value), label);
-            AddSurfaceRows(eventRow, animationEvent.Sound?.Surfaces);
-        }
-    }
-
-    /// <summary>One row per surface under the event (ADR-0545), in the order of the file: "on &lt;surface&gt;" and its sound.</summary>
-    private static void AddSurfaceRows(InspectorNodeBuilder eventRow, IReadOnlyList<AnimationEventSurfaceSoundAsset> surfaces)
-    {
-        for (int index = 0; index < (surfaces?.Count ?? 0); index++)
-        {
-            string soundName = DescribeSoundAsset(surfaces[index].SoundAssetId);
-            eventRow.Property($"surface{index}", new InspectorProperty<string>(() => soundName), $"on {surfaces[index].Surface}");
-        }
-    }
-
-    /// <summary>The name of a <c>.sound</c> in the catalog, or its id when the catalog does not have it.</summary>
-    private static string DescribeSoundAsset(Guid soundAssetId)
-    {
-        string name = AssetCatalog.Get(soundAssetId)?.Name;
-        return string.IsNullOrWhiteSpace(name) ? soundAssetId.ToString("D") : name;
-    }
-
-    /// <summary>
-    /// The sound of an event as the Inspector shows it: "No sound", or its asset, then bone, follow and group when set. Its
-    /// surfaces have their own rows.
-    /// </summary>
-    internal static string DescribeEventSound(AnimationEventSoundAsset sound)
-    {
-        if (sound == null)
-        {
-            return "No sound";
-        }
-
-        string text = DescribeSoundAsset(sound.SoundAssetId);
-        if (sound.Volume != 1f)
-        {
-            text += string.Create(CultureInfo.InvariantCulture, $", volume {sound.Volume:0.##}");
-        }
-
-        text += string.IsNullOrEmpty(sound.BoneName) ? ", at the root" : $", bone {sound.BoneName}";
-        if (sound.Follow)
-        {
-            text += ", follow";
-        }
-
-        if (!string.IsNullOrEmpty(sound.Group))
-        {
-            text += $", group {sound.Group}";
-        }
-
-        return text;
+        RefreshInspector();
     }
 
     private MGElement CreateRootMotionCheckBox()
@@ -657,7 +572,6 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
     private void OnHistoryApplied(bool rebuildInspector)
     {
         RefreshEvents();
-        _inspector?.RefreshValues();
     }
 
     private void FrameCharacter()
@@ -784,7 +698,8 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
         ApplyPreviewPlaybackConfiguration(resetTime: true);
         ResetPreviewTransform();
         RefreshHeaderText();
-        _inspector?.RefreshValues();
+        _shownShape = null;
+        RefreshInspector();
         RefreshPreviewSettings();
         RefreshMetricsText();
         FrameCharacter();
@@ -828,6 +743,8 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
         // The preview keeps its time, its playback and its mode over the reload.
         ApplyPreviewPlaybackConfiguration(resetTime: true);
         SetClipTime(time);
+        _shownShape = null;
+        RefreshInspector();
 
         // A document without changes follows its file; a saved one finds there what it already shows and keeps its history.
         if (!_hasUnrecordedChanges && !_history.IsModified && TryReadFileEvents(out IReadOnlyList<AnimationEventAsset> events)
@@ -1338,40 +1255,26 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
                 ? "[b]Animation Clip Preview[/b]"
                 : $"[b]Animation Clip Preview[/b]  [opacity=0.7]{FTTokenizer.EscapeMarkdown(title)}";
         }
-
-        if (_sourceText != null)
-        {
-            string meshLabel = _resolvedPreviewMeshAssetInfo?.Name ?? "<no compatible mesh>";
-            string clipSource = string.IsNullOrWhiteSpace(_loadedRelativePath) ? "No asset loaded." : FTTokenizer.EscapeMarkdown(_loadedRelativePath);
-            _sourceText.Text = $"{clipSource}\nPreview mesh: {FTTokenizer.EscapeMarkdown(meshLabel)}";
-        }
     }
 
     /// <summary>
-    /// Updates the metrics line: what the playback bar does not show. It runs every frame while the clip plays, so the text is
-    /// rebuilt only when a displayed value (the rounded root motion or the last event) changes.
+    /// Updates the texts of the Root Motion and Last Event rows. It runs every frame while the clip plays, so a text is
+    /// rebuilt only when its displayed value (the rounded root motion or the last event) changes.
     /// </summary>
     private void RefreshMetricsText()
     {
-        if (_metricsText == null)
-        {
-            return;
-        }
-
         int rootMotionThousandths = (int)MathF.Round(_lastRootMotionMagnitude * 1000f);
-        if (rootMotionThousandths == _shownRootMotionThousandths
-            && string.Equals(_lastEventName, _shownEventName, StringComparison.Ordinal))
+        if (rootMotionThousandths != _shownRootMotionThousandths)
         {
-            return;
+            _shownRootMotionThousandths = rootMotionThousandths;
+            _rootMotionText = _lastRootMotionMagnitude.ToString("F3", CultureInfo.InvariantCulture);
         }
 
-        _shownRootMotionThousandths = rootMotionThousandths;
-        _shownEventName = _lastEventName;
-
-        string lastEvent = string.IsNullOrWhiteSpace(_lastEventName) ? "<none>" : _lastEventName;
-        string metricsText =
-            $"Root Motion Δ: {_lastRootMotionMagnitude:F3}  Last Event: {FTTokenizer.EscapeMarkdown(lastEvent)}";
-        _metricsText.SetText(metricsText, MGTextInvalidationMode.ReflowLocal);
+        if (!string.Equals(_lastEventName, _shownEventName, StringComparison.Ordinal))
+        {
+            _shownEventName = _lastEventName;
+            _lastEventText = string.IsNullOrWhiteSpace(_lastEventName) ? "<none>" : _lastEventName;
+        }
     }
 
     private void UpdateModeButton()

@@ -19,8 +19,8 @@ using Xunit;
 namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
-/// The Inspector of an animation clip lists the events of the clip in one <see cref="MGInspector"/> (ADR-0315); the preview
-/// settings are in the toolbar of the document (ADR-0558). The panel is built without a clip and without a runtime.
+/// The Inspector of an animation clip is one <see cref="MGInspector"/> (ADR-0315); the preview settings are in the toolbar
+/// of the document (ADR-0558). The panel is built without a clip and without a runtime.
 /// The editor history is global state, hence the serialized collection.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
@@ -61,7 +61,7 @@ public sealed class AnimationClipPreviewPanelTests : IDisposable
         Assert.Same(panel.Inspector, inspector);
         InspectorAdoptionAssert.NoHandMadeRowsOutsideTheInspector(content);
         Assert.True(inspector.IsSearchBoxVisible);
-        Assert.Empty(InspectorAdoptionAssert.CategoryIds(inspector));
+        Assert.Equal(new[] { "clip" }, InspectorAdoptionAssert.CategoryIds(inspector));
     }
 
     [Theory]
@@ -95,63 +95,6 @@ public sealed class AnimationClipPreviewPanelTests : IDisposable
         });
 
         Assert.Equal(expected, AnimationClipPreviewPanel.FindLastCrossedEvent(events, previousTime, currentTime));
-    }
-
-    [Fact]
-    public void The_Events_Of_The_Clip_Are_Listed_Read_Only_With_Their_Sound()
-    {
-        var (panel, _) = OpenPanel();
-        Guid soundId = Guid.NewGuid();
-
-        panel.ShowClipEvents(new[]
-        {
-            new AnimationEventAsset(0.25f, "Mark"),
-            new AnimationEventAsset(0.42f, "Footstep") { Sound = new AnimationEventSoundAsset(soundId, BoneName: "LeftFoot", Follow: true, Group: "feet") },
-        });
-
-        Assert.Equal(new[] { "events" }, InspectorAdoptionAssert.CategoryIds(panel.Inspector));
-        var mark = InspectorAdoptionAssert.Property<string>(panel.Inspector, "events/event0");
-        var footstep = InspectorAdoptionAssert.Property<string>(panel.Inspector, "events/event1");
-        Assert.True(mark.IsReadOnly);
-        Assert.True(footstep.IsReadOnly);
-        Assert.Equal("No sound", mark.GetValue());
-        Assert.Equal($"{soundId:D}, bone LeftFoot, follow, group feet", footstep.GetValue());
-
-        panel.ShowClipEvents(Array.Empty<AnimationEventAsset>());
-        Assert.Empty(InspectorAdoptionAssert.CategoryIds(panel.Inspector));
-    }
-
-    [Fact]
-    public void Each_Surface_Of_An_Event_Has_Its_Own_Read_Only_Line_Under_The_Event_In_The_Order_Of_The_File()
-    {
-        var (panel, _) = OpenPanel();
-        Guid defaultId = Guid.NewGuid();
-        Guid woodId = Guid.NewGuid();
-        Guid grassId = Guid.NewGuid();
-
-        panel.ShowClipEvents(new[]
-        {
-            new AnimationEventAsset(0.42f, "Footstep")
-            {
-                Sound = new AnimationEventSoundAsset(defaultId, BoneName: "LeftFoot", Group: "feet")
-                {
-                    Surfaces = new[] { new AnimationEventSurfaceSoundAsset("wood", woodId), new AnimationEventSurfaceSoundAsset("grass", grassId) },
-                },
-            },
-        });
-
-        var footstep = InspectorAdoptionAssert.Property<string>(panel.Inspector, "events/event0");
-        Assert.True(footstep.IsReadOnly);
-        Assert.Equal($"{defaultId:D}, bone LeftFoot, group feet", footstep.GetValue());
-
-        Assert.True(panel.Inspector.Tree.TryFind("events/event0", out InspectorNode footstepNode));
-        Assert.Equal(new[] { "on wood", "on grass" }, footstepNode.Children.Select(node => node.DisplayName));
-        var wood = InspectorAdoptionAssert.Property<string>(panel.Inspector, "events/event0/surface0");
-        var grass = InspectorAdoptionAssert.Property<string>(panel.Inspector, "events/event0/surface1");
-        Assert.True(wood.IsReadOnly);
-        Assert.True(grass.IsReadOnly);
-        Assert.Equal(woodId.ToString("D"), wood.GetValue());
-        Assert.Equal(grassId.ToString("D"), grass.GetValue());
     }
 
     [Fact]

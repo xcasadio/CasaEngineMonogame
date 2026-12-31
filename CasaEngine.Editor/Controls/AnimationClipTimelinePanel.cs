@@ -260,6 +260,8 @@ internal sealed class AnimationClipTimelinePanel : ITimelineContextMenuProvider
             return;
         }
 
+        // A value typed in the Inspector is validated first, so the edit is made on the list that holds it.
+        Document.CommitPendingEdit();
         Document.ApplyEventEdit(label, edit(Document.EditableEvents, _shownClip.DurationSeconds));
         Update();
     }
