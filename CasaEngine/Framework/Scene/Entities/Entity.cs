@@ -1402,17 +1402,28 @@ public class Entity : ObjectBase
     /// <summary>The world that queued this entity to move it in its spatial index, or null (ADR-0572).</summary>
     internal CasaEngine.Framework.Scene.World.World SpatialRefreshWorld { get; set; }
 
-    /// <summary>Queues the root entity above this one (itself without a parent), when it is in a world, to be moved in the
-    /// spatial index at the next update.</summary>
-    internal void MarkSpatialBoundsChanged()
+    /// <summary>
+    /// The entity whose box in the index covers this one: the first, from this entity up its parents, that a world lists
+    /// (<see cref="ListingWorld"/>), or the top one when none is listed. A copy of a child entity keeps the parent of its
+    /// original without being one of its children, so a world that lists it stops there (ADR-0572).
+    /// </summary>
+    internal Entity FindBoundsOwner()
     {
-        Entity root = this;
-        while (root.Parent != null)
+        Entity owner = this;
+        while (owner.ListingWorld == null && owner.Parent != null)
         {
-            root = root.Parent;
+            owner = owner.Parent;
         }
 
-        root.World?.QueueSpatialRefresh(root);
+        return owner;
+    }
+
+    /// <summary>Queues the entity whose box covers this one, when a world lists it, to be moved in the spatial index at the
+    /// next update. An entity that no world lists is never queued.</summary>
+    internal void MarkSpatialBoundsChanged()
+    {
+        Entity owner = FindBoundsOwner();
+        owner.ListingWorld?.QueueSpatialRefresh(owner);
     }
 
     /// <summary>True when a child entity was added or removed under this entity since its bounds were indexed.</summary>
@@ -1421,13 +1432,7 @@ public class Entity : ObjectBase
     //  A child that comes or goes marks no component: the entity remembers it, and its root is queued.
     private void MarkChildEntitiesChanged()
     {
-        Entity root = this;
-        while (root.Parent != null)
-        {
-            root = root.Parent;
-        }
-
-        root.AreChildEntitiesChanged = true;
+        FindBoundsOwner().AreChildEntitiesChanged = true;
         MarkSpatialBoundsChanged();
     }
 

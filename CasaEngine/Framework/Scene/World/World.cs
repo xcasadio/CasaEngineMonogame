@@ -561,8 +561,19 @@ public sealed class World : ObjectBase
             }
 
             entity.SpatialRefreshWorld = null;
-            if (ReferenceEquals(entity.World, this) && !entity.ToBeRemoved && entity.Parent == null
-                && !entity.AreSpatialBoundsHeld && !IsViewEntity(entity) && IsBoundingBoxDirty(entity))
+            if (!ReferenceEquals(entity.ListingWorld, this))
+            {
+                continue;
+            }
+
+            // An entity is queued again only when one of its boxes goes from read to changed: one that is not read here has
+            // its marks cleared, or it would never be queued again. A destroyed entity is read like another one, as it can be
+            // reactivated before the world removes it; one not entered yet has no box to read.
+            if (!IsIndexed(entity) || entity.AreSpatialBoundsHeld || IsViewEntity(entity))
+            {
+                entity.ClearBoundingBoxDirty();
+            }
+            else if (IsBoundingBoxDirty(entity))
             {
                 RefreshSpatialBoundsFromEntity(entity);
             }
@@ -570,6 +581,8 @@ public sealed class World : ObjectBase
 
         _spatialRefreshQueue.RemoveRange(0, count);
     }
+
+    private static bool IsIndexed(Entity entity) => entity.SpatialIndex != null || entity.IsSpatiallyUnbounded;
 
     private void RefreshSpatialBoundsFromEntity(Entity entity)
     {
@@ -730,13 +743,8 @@ public sealed class World : ObjectBase
             // Only the entities of the world's list are in the index; a child entity is covered by its root entity, which is
             // updated when a child is shifted alone too. Bounds held by an owner stay: a render clock draws the entity where it
             // was until its next step.
-            Entity root = entity;
-            while (root.Parent != null)
-            {
-                root = root.Parent;
-            }
-
-            if (!root.AreSpatialBoundsHeld && !IsViewEntity(root))
+            Entity root = entity.FindBoundsOwner();
+            if (IsIndexed(root) && !root.AreSpatialBoundsHeld && !IsViewEntity(root))
             {
                 RefreshSpatialBoundsFromEntity(root);
             }
@@ -1408,12 +1416,8 @@ public sealed class World : ObjectBase
             var entity = component.Owner;
             MoveSubtree(component.Parent);
             MoveChildEntitiesUnder(entity, component.Parent);
-            while (entity.Parent != null)
-            {
-                entity = entity.Parent;
-            }
-
-            if (!entity.AreSpatialBoundsHeld && IsBoundingBoxDirty(entity) && !IsViewEntity(entity))
+            entity = entity.FindBoundsOwner();
+            if (IsIndexed(entity) && !entity.AreSpatialBoundsHeld && IsBoundingBoxDirty(entity) && !IsViewEntity(entity))
             {
                 RefreshSpatialBoundsFromEntity(entity);
             }

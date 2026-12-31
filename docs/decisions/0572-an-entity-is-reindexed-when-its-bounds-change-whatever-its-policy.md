@@ -14,6 +14,7 @@ Testing the bounds of every entity at every update was measured before the chang
 
 - **The world moves every entity whose bounds change, whatever its `SpatialPolicy`**, in the game and in the editor. Held bounds (ADR-0378) and entities posed in a view (ADR-0412) stay as they are.
 - **A list, not a scan.** A scene component whose bounding box becomes marked queues its root entity for its world, once; the world empties the list after the entities are updated. A motionless entity is not visited.
+- **Only an entity that a world lists is queued**, for that world: a mark climbs the parents until it meets a listed entity, so a copy of a child entity added to the world is followed on its own, and a copy that no world lists is queued nowhere. A queued entity whose box is not read (not entered yet, held, posed in a view) has its marks cleared, so that a later change queues it again.
 - **`SpatialPolicy` stays** in the entity files (`spatial_policy`, both values) and in the runtime API, without `[Obsolete]`, for existing games. It no longer decides anything about the index.
 - **The editor does not offer the setting any more**: the `Spatial Policy` row and its value in `Effective runtime policy` are removed. Removing the policy altogether is left for later.
 
