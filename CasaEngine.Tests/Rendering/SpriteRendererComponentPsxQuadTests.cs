@@ -294,7 +294,7 @@ public class SpriteRendererComponentPsxQuadTests
 
     private static VertexPositionTexture[] FillAndGetVertices(SpriteRendererComponent component, int entryCount)
     {
-        var count = component.FillVertices();
+        var count = component.FillVertices(Matrix.Identity);
         Assert.Equal(entryCount * 4, count);
         var field = typeof(SpriteRendererComponent).GetField("_vertices", BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.NotNull(field);

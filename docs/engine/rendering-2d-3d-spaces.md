@@ -1,7 +1,7 @@
 # 2D / 3D render spaces
 
 > **Status:** Implemented
-> **Verified against:** `cdb36a13e`; the texel grid under a bone attachment against `551a0447a` + this change (tests)
+> **Verified against:** `cdb36a13e`; the texel grid under a bone attachment against `551a0447a` + this change (tests); the shared order of the translucent sprites and meshes (ADR-0571) against `866f948c3`
 > **Verification:** manual check missing
 > **Summary:** How 2D data (tilemaps, sprites) reaches the screen: screen-space UI, orthographic `Camera2dComponent`, rotated 3D tilemaps, render-to-texture surfaces, pixel-perfect checks and virtual resolutions.
 > **Code:** `Camera2dComponent`, `TileMapComponent`, `TileMapSurfaceComponent`, `PixelPerfectDiagnostics`, `VirtualResolutionLayout`, `VirtualResolutionPresenter`, `LayeredViewPipeline`, `LayeredViewTargets`
@@ -427,9 +427,9 @@ One view, one `World.Draw`, two resolutions (`LayeredViewPipeline`, plugged in b
    depth from the pixel shader (`DEPTH0`), both enlarged by the whole factor `k` with point sampling: the depth
    edges are those of the colour, in virtual pixels;
 4. the other renderers are flushed into the native target with the native frame and the same projection (a perspective
-   projection depends only on the width/height ratio, which the whole factor keeps): meshes and their transparent
-   queue, then, in place of the sprites, their translucent (ADR-0170) and `IgnoresDepth` (ADR-0034) entries, at the
-   native resolution, then particles, 3D lines, halos and any renderer added by a project;
+   projection depends only on the width/height ratio, which the whole factor keeps): meshes, then, in place of the
+   sprites, their translucent entries in one order with the transparent meshes (ADR-0571) and their `IgnoresDepth`
+   (ADR-0034) entries, at the native resolution, then particles, 3D lines, halos and any renderer added by a project;
 5. the interface is composed into the native target, above the 3D, with the screen-space layers of the view in their order, the 2D layer of `Renderer2DComponent` among them (ADR-0391); the full-screen pass (`View` and `Window` scopes) and
    the presentation are those of `NativeFit`.
 
@@ -448,7 +448,7 @@ native size that writes the depth from the pixel shader; the native target is re
 resize, as in `NativeFit`.
 
 Limits: whole factor and perspective camera only; no HDR colour pipeline, no SSAO, no FXAA; the translucent
-and `IgnoresDepth` entries are rasterised at the native resolution and drawn after all the 3D, even an
+and `IgnoresDepth` entries are rasterised at the native resolution and drawn after the opaque 3D, even an
 `IgnoresDepth` entry whose sort key would place it before other sprites; the static batches of the tilemaps
 (`TileMapComponent`), drawn during `World.Draw`, go into the virtual colour but not into the carried-over depth,
 so they do not hide the 3D; a sprite effect of a project with no `Depth` technique is reported once and its entries do not

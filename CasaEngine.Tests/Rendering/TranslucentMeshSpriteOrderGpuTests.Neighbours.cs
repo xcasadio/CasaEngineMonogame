@@ -1,6 +1,8 @@
 using System.Reflection;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Configuration.Project;
+using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Rendering;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Captures;
 using CasaEngine.Framework.Rendering.Depth;
@@ -106,29 +108,88 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
         });
     }
 
+    // The same scene with a sprite component: its blend mode is enough to make it translucent.
     [GpuFact]
-    public void TheFlagOfASpriteWithASortKey_HasNoEffect_SoItHidesTheMeshBehindIt()
+    public void ABlendedSpriteComponent_DoesNotHideTheMeshBehindIt_WhenAnOpaqueSpriteFollowsIt()
     {
         Run(rig =>
         {
-            var sprite = new StaticSpriteComponent { BlendMode = SpriteBlendMode.AlphaBlend, Translucent = true };
-            var entity = new Entity { Name = "Glass", RootComponent = sprite };
-            sprite.LocalPosition = new Vector3(0f, 0f, 4f);
-            rig.Scene.Harness.AddToWorld(entity);
-            var picture = CreateSprite(rig.Solid(GlassColor));
-            SetField(sprite, "_sprite", picture);
-            SetField(sprite, "_spriteData", picture.SpriteData);
-            SetField(sprite, "_spriteRendererComponent", rig.Scene.Sprites);
+            rig.Component(rig.Solid(GlassColor), 4f, SpriteBlendMode.AlphaBlend, translucent: false, keyed: false);
+            rig.Mesh(Mesh.StaticAlpha, InFront);
+            rig.Sprite(rig.Solid(SpriteColor), z: Behind);
+            AssertNear(Glass(Over(Mesh.StaticAlpha, SpriteColor)), rig.Center(rig.Render()), "blended component before an opaque sprite");
+        });
+    }
 
-            // Without a key the flag keeps the sprite after the mesh; with one the sprite is drawn before, and writes depth.
-            foreach (bool keyed in new[] { false, true })
+    [GpuFact]
+    public void ABlendedSpriteComponent_IsDrawnOverAFilm_BehindItOrNearerThanIt()
+    {
+        Run(rig =>
+        {
+            foreach (float z in new[] { Behind, 6f })
             {
-                SetField(sprite, "_depthSortable2DComponent", keyed ? new DepthSortable2DComponent() : null);
-                sprite.Submit(rig.Scene.Device.Viewport.Bounds);
+                rig.Component(rig.Solid(GlassColor), 4f, SpriteBlendMode.AlphaBlend, translucent: false, keyed: false);
+                rig.WithoutDepth(rig.Solid(FilmColor), z, key: null);
+                AssertNear(Glass(FilmColor), rig.Center(rig.Render()), $"film at z = {z}");
+            }
+        });
+    }
+
+    // The particles and the lines come after the sprites, and a blended sprite writes no depth to hide them (a limit of ADR-0571).
+    [GpuFact]
+    public void AParticleOrALineBehindABlendedSpriteComponent_IsDrawnOverIt()
+    {
+        Run(rig =>
+        {
+            foreach (SpriteBlendMode blendMode in new[] { SpriteBlendMode.Opaque, SpriteBlendMode.AlphaBlend })
+            {
+                bool blended = blendMode != SpriteBlendMode.Opaque;
+                Color sprite = blended ? Glass(Background) : GlassColor;
+                rig.Component(rig.Solid(GlassColor), 4f, blendMode, translucent: false, keyed: false);
+                var packet = new ParticleRenderPacket
+                {
+                    Position = new Vector3(1f, 1f, InFront), Size = new Vector2(3f), Color = ProbeColor, BlendMode = ParticleBlendMode.Alpha,
+                    FlipbookColumns = 1, FlipbookRows = 1, DepthTest = true, Alpha = 1f,
+                };
+                rig.Scene.Particles.Submit(in packet);
+                rig.Scene.Lines.AddLine(new Vector3(-5f, -4.5f, InFront), new Vector3(5f, -4.5f, InFront), Color.Lime);
+                Color[] pixels = rig.Render();
+                Color particle = rig.Center(pixels);
+                Color line = CaptureTestScene.At(pixels, 1f, -5f);
+                Assert.True(blended == (particle.R > sprite.R + 30), $"{blendMode}: particle {particle}, sprite {sprite}");
+                Assert.True(blended == (line.G > sprite.G + 30), $"{blendMode}: line {line}, sprite {sprite}");
+            }
+        });
+    }
+
+    [GpuFact]
+    public void ASpriteWithASortKey_WritesDepth_UnlessItHasTheFlag()
+    {
+        Run(rig =>
+        {
+            foreach (bool translucent in new[] { false, true })
+            {
+                // A sprite of a larger key, behind the first one, is drawn after it.
+                rig.Component(rig.Solid(GlassColor), 4f, SpriteBlendMode.AlphaBlend, translucent, keyed: true);
+                rig.Sprite(rig.Solid(SpriteColor), z: 1f, key: Key(RenderPass2D.Foreground));
+                AssertNear(translucent ? SpriteColor : Glass(Background), rig.Center(rig.Render()), $"translucent: {translucent}");
+            }
+        });
+    }
+
+    // With the flag, a keyed sprite drawn before an opaque one no longer hides the mesh behind it.
+    [GpuFact]
+    public void AKeyedSpriteWithTheFlag_DoesNotHideTheMeshBehindIt()
+    {
+        Run(rig =>
+        {
+            foreach (bool translucent in new[] { false, true })
+            {
+                rig.Component(rig.Solid(GlassColor), 4f, SpriteBlendMode.AlphaBlend, translucent, keyed: true);
                 rig.Mesh(Mesh.StaticAlpha, InFront);
-                rig.Sprite(rig.Solid(SpriteColor), z: Behind, key: keyed ? Key(RenderPass2D.Foreground) : null);
-                Color expected = keyed ? Glass(Background) : Glass(Over(Mesh.StaticAlpha, SpriteColor));
-                AssertNear(expected, rig.Center(rig.Render()), $"keyed: {keyed}");
+                rig.Sprite(rig.HalfCut(SpriteColor), z: Behind, key: Key(RenderPass2D.Foreground));
+                Color expected = translucent ? Over(Mesh.StaticAlpha, Glass(Background)) : Glass(Background);
+                AssertNear(expected, CaptureTestScene.At(rig.Render(), -2f, 0f), $"translucent: {translucent}");
             }
         });
     }
@@ -178,8 +239,10 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
 
     // ---- The other views ----
 
-    [GpuFact]
-    public void ALinearHdrView_WithSsaoAndBloom_ShowsTheMeshInFrontOfTheSprite()
+    [GpuTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALinearHdrView_WithSsaoAndBloom_ShowsTheMeshInFrontOfTheSprite(bool translucent)
     {
         Run(rig =>
         {
@@ -205,6 +268,13 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
                 Color behind = Draw(Behind);
                 Color front = Draw(InFront);
 
+                if (translucent)
+                {
+                    // The mesh has less red than what is behind it, and is bluer than the sprite: the nearer of the two weighs more.
+                    Assert.True(behind.R < sprite.R - 10 && front.B > behind.B + 10, $"Alone {sprite}, mesh behind {behind}, mesh in front {front}.");
+                    return;
+                }
+
                 AssertNear(sprite, behind, "mesh behind the sprite");
                 Assert.True(front.B > sprite.B + 30 && front.G > sprite.G + 30, $"The mesh in front is not seen: {front}, sprite alone {sprite}.");
 
@@ -212,7 +282,7 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
                 {
                     pipeline.BeforeViewRender = _ =>
                     {
-                        rig.Sprite(rig.Solid(SpriteColor));
+                        rig.Sprite(rig.Solid(translucent ? GlassColor : SpriteColor), blendMode: translucent ? SpriteBlendMode.AlphaBlend : SpriteBlendMode.Opaque, translucent: translucent);
                         if (meshZ is { } z)
                         {
                             rig.Mesh(Mesh.StaticAlpha, z);
@@ -229,9 +299,9 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
         });
     }
 
-    // That view already draws its opaque sprites before the 3D (ADR-0333): nothing is cut.
+    // That view already draws its opaque sprites before the 3D (ADR-0333): only the translucent ones are sorted with the meshes.
     [GpuFact]
-    public void AViewInTwoResolutions_KeepsItsOrder()
+    public void AViewInTwoResolutions_FollowsTheSameOrder()
     {
         Run(rig =>
         {
@@ -258,6 +328,17 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
             rig.Mesh(Mesh.StaticAlpha, InFront);
             AssertNear(Glass(Over(Mesh.StaticAlpha, Background)), Draw(), "glass over the mesh");
 
+            rig.Sprite(rig.Solid(SpriteColor));
+            rig.Sprite(rig.Solid(GlassColor), z: 1f, blendMode: SpriteBlendMode.AlphaBlend, translucent: true);
+            rig.Mesh(Mesh.StaticAlpha, InFront);
+            AssertNear(Over(Mesh.StaticAlpha, Glass(SpriteColor)), Draw(), "mesh over the glass, over the opaque sprite");
+
+            // The opaque sprite is in the other resolution: it no longer separates the glass from the mesh.
+            rig.Sprite(rig.Solid(GlassColor), z: 4f, blendMode: SpriteBlendMode.AlphaBlend, translucent: true);
+            rig.Mesh(Mesh.StaticAlpha, InFront);
+            rig.Sprite(rig.Solid(SpriteColor), z: Behind, key: Key(RenderPass2D.Foreground));
+            AssertNear(Glass(Over(Mesh.StaticAlpha, SpriteColor)), Draw(), "an opaque sprite of a larger key");
+
             Color Draw()
             {
                 native.Apply(device);
@@ -269,8 +350,10 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
         });
     }
 
-    [GpuFact]
-    public void AnEditorView_DrawsItsGroundGridBeforeTheSprites_AndFollowsTheSameOrder()
+    [GpuTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnEditorView_DrawsItsGroundGridBeforeTheSprites_AndFollowsTheSameOrder(bool translucent)
     {
         Run(rig =>
         {
@@ -284,7 +367,7 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
                     pendingMeshes = view.TransparentQueue.Count;
                 },
             };
-            rig.Sprite(rig.Solid(SpriteColor));
+            rig.Sprite(rig.Solid(translucent ? GlassColor : SpriteColor), blendMode: translucent ? SpriteBlendMode.AlphaBlend : SpriteBlendMode.Opaque, translucent: translucent);
             rig.Mesh(Mesh.StaticAlpha, InFront);
 
             Color[] pixels = rig.Render(() =>
@@ -293,14 +376,16 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
                 pipeline.RenderView(rig.Scene.Device, rig.View, in frame, rig.Renderers);
             });
 
-            AssertNear(Over(Mesh.StaticAlpha, SpriteColor), rig.Center(pixels), "mesh in front of the sprite");
+            AssertNear(Over(Mesh.StaticAlpha, translucent ? Glass(Background) : SpriteColor), rig.Center(pixels), "mesh in front of the sprite");
             Assert.Equal(1, pendingSprites);
             Assert.Equal(1, pendingMeshes);
         });
     }
 
-    [GpuFact]
-    public void AnImageTakenByAnEffect_ShowsTheMeshInFrontOfTheSprite()
+    [GpuTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnImageTakenByAnEffect_ShowsTheMeshInFrontOfTheSprite(bool translucent)
     {
         Run(rig =>
         {
@@ -311,7 +396,7 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
             {
                 OnDraw = () =>
                 {
-                    rig.Sprite(rig.Solid(SpriteColor));
+                    rig.Sprite(rig.Solid(translucent ? GlassColor : SpriteColor), blendMode: translucent ? SpriteBlendMode.AlphaBlend : SpriteBlendMode.Opaque, translucent: translucent);
                     rig.Mesh(Mesh.StaticAlpha, InFront);
                 },
             };
@@ -324,7 +409,7 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
 
             pass.Render(description, in shot, EnvironmentResolver.Resolve(rig.View), target, linear: false, null);
 
-            AssertNear(Over(Mesh.StaticAlpha, SpriteColor), rig.Center(rig.Scene.Read(target)), "image of the effect");
+            AssertNear(Over(Mesh.StaticAlpha, translucent ? Glass(Background) : SpriteColor), rig.Center(rig.Scene.Read(target)), "image of the effect");
         });
     }
 

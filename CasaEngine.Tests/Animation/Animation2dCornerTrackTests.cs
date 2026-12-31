@@ -469,7 +469,7 @@ public class Animation2dCornerTrackTests
 
     private static VertexPositionTexture[] FillVertices(SpriteRendererComponent renderer, int entryCount)
     {
-        var count = renderer.FillVertices();
+        var count = renderer.FillVertices(Matrix.Identity);
         Assert.Equal(entryCount * 4, count);
         var field = typeof(SpriteRendererComponent).GetField("_vertices", BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.NotNull(field);

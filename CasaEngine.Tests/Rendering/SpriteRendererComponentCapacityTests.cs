@@ -35,7 +35,7 @@ public class SpriteRendererComponentCapacityTests
                 in key, SpriteEffects.None, Rectangle.Empty);
         }
 
-        var written = component.FillVertices();
+        var written = component.FillVertices(Matrix.Identity);
 
         Assert.Equal(40004, written);
         var vertices = GetVertices(component);
@@ -61,7 +61,7 @@ public class SpriteRendererComponentCapacityTests
                 in key, SpriteEffects.None, Rectangle.Empty);
         }
 
-        Assert.Equal(40, component.FillVertices());
+        Assert.Equal(40, component.FillVertices(Matrix.Identity));
         Assert.Same(before, GetVertices(component));
     }
 

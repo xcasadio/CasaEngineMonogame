@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-31
-- **Source**: this chantier: `openspec/changes/sort-blended-sprites-with-translucent-meshes/` (decisions 2 to 6 of `design.md`; questions Q1 to Q3 are open). Would amend [ADR-0131](0131-sprites-of-equal-depth-follow-a-draw-order.md), [ADR-0163](0163-global-transparency-across-renderer-boundaries.md), [ADR-0170](0170-translucent-sprites-are-drawn-after-the-others-farthest-first.md) and [ADR-0570](0570-opaque-sprites-are-drawn-before-translucent-meshes.md).
+- **Source**: this chantier: `openspec/changes/sort-blended-sprites-with-translucent-meshes/` (decisions 2 to 6 of `design.md`; the author answered yes to questions Q1 to Q3 on 2026-12-31). Would amend [ADR-0131](0131-sprites-of-equal-depth-follow-a-draw-order.md), [ADR-0163](0163-global-transparency-across-renderer-boundaries.md), [ADR-0170](0170-translucent-sprites-are-drawn-after-the-others-farthest-first.md) and [ADR-0570](0570-opaque-sprites-are-drawn-before-translucent-meshes.md).
 
 ## Context
 
@@ -31,9 +31,9 @@ Rejected:
 ## Consequences
 
 - A translucent mesh in front of a blended sprite is seen over it, for any camera.
-- No new key, format, public API or setting, no extra draw call and no allocation. Alternating sprites and meshes costs state changes: at most `2 × min(sprites, meshes) + 1` runs.
+- No new key, format, public API or setting, no extra draw call and no allocation. Alternating sprites and meshes costs state changes: at most `2 × min(sprites, meshes) + 1` runs. Measured on the processor: no change without alternation, and 0.44 ms to 1.03 ms for 200 sprites and 200 meshes alternating one by one, 3 to 4 µs for each mesh between two sprites.
 - **A particle, a beam, a trail or a 3D line behind a blended sprite is now drawn over it**: they come after, and the sprite no longer writes the depth that hid them. This makes the separate change for the particles necessary.
-- Data that changes: a blended sprite without the flag (it no longer hides what is behind it, it is drawn over a film, and at the native size in a view of two resolutions); a keyed sprite that already carries the flag; translucent sprites with different `draw_order` and different distances. Six worlds of the sample projects have blended sprites without the flag; none has a translucent mesh. One picture may change: in `SpriteCutsceneSample/LiveWorld` a blended sprite crosses an opaque one at the same Z, and is now always over it instead of following the submission.
+- Data that changes: a blended sprite without the flag (it no longer hides what is behind it, it is drawn over a film, and at the native size in a view of two resolutions); a keyed sprite that already carries the flag; translucent sprites with different `draw_order` and different distances. Six worlds of the sample projects have blended sprites without the flag; none has a translucent mesh. No picture of these worlds changed at the moments compared. A blended sprite that overlaps an opaque one at the same Z is now always over it instead of following the submission.
 - A keyed sprite with the default `sorting_layer` is over every translucent mesh, as with a sorting layer above the default one.
-- The order is fixed within a frame, not from one frame to the next: at equal values the submission decides and can change when an entity moves, and two sprites of one plane can differ by a rounding when the camera turns. Overlapping blended sprites that must keep their order need different `draw_order` values.
+- The order is fixed within a frame, not from one frame to the next: at equal values the submission decides, which follows the places of the entities in the spatial index (ADR-0574) and can change when entities are added or removed, and two sprites of one plane can differ by a rounding when the camera turns. Overlapping blended sprites that must keep their order need different `draw_order` values.
 - Limits that stay: a translucent sprite sorted before an opaque sprite of a larger key is drawn before the meshes; opaque sprites sorted after a film are drawn after the meshes; objects that cross each other are not split.

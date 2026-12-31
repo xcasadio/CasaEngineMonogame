@@ -79,10 +79,20 @@ internal sealed class ViewTransparentQueue
     internal int Count => _entries.Count;
 
     internal void Draw(GraphicsDevice device, in RenderFrame frame, RenderStats stats)
+        => Draw(device, in frame, stats, null, 0, 0);
+
+    /// <summary>
+    /// Draws the meshes, merged with the entries of <paramref name="sprites"/> from <paramref name="spriteStart"/> to
+    /// <paramref name="spriteEnd"/>, excluded, in one order (ADR-0571): both are sorted by it. A mesh of the overlay queue comes
+    /// after every sprite.
+    /// </summary>
+    internal void Draw(
+        GraphicsDevice device, in RenderFrame frame, RenderStats stats, SpriteRendererComponent sprites, int spriteStart, int spriteEnd)
     {
         if (_entries.Count == 0 || frame.DebugState is { HideTransparent: true })
         {
             Clear();
+            sprites?.FlushRun(in frame, spriteStart, spriteEnd);
             return;
         }
 
@@ -95,9 +105,22 @@ internal sealed class ViewTransparentQueue
         {
             _entries.Sort(EntryComparison);
             object previousSource = null;
+            int sprite = spriteStart;
             for (int i = 0; i < _entries.Count; i++)
             {
                 var entry = _entries[i];
+                int runStart = sprite;
+                while (sprite < spriteEnd && (entry.Overlay || sprites.IsDrawnBeforeMesh(sprite, entry.Depth)))
+                {
+                    sprite++;
+                }
+
+                // The sprites leave their effect and their buffers bound: the next mesh binds its own again.
+                if (sprite > runStart && sprites.FlushRun(in frame, runStart, sprite))
+                {
+                    previousSource = null;
+                }
+
                 object source = (object)entry.StaticSource ?? entry.SkinnedSource;
                 if (!ReferenceEquals(previousSource, source))
                 {
@@ -124,6 +147,8 @@ internal sealed class ViewTransparentQueue
                     entry.SkinnedSource.DrawTransparent(in item, in frame, stats);
                 }
             }
+
+            sprites?.FlushRun(in frame, sprite, spriteEnd);
         }
         finally
         {

@@ -128,7 +128,7 @@ Pour les films, le remède moderne n'est pas dans le tri. Un film est une image 
 | `SpriteDrawOrderSample/DrawOrderWorld` : trois disques `AlphaBlend`, même Z, `draw_order` 0, 1, 2 | `draw_order` décide avant et après |
 | `PerspectiveCameraSample/CameraWorld` : un fond `AlphaBlend` au Z 0, une boîte opaque au Z 15 | un seul sprite, dessiné après la boîte opaque dans les deux cas ; il n'écrit plus la profondeur, et rien n'est dessiné après lui qui en dépende |
 | `SpriteCutsceneSample/SpriteWorld` et `RandomWorld` : lueurs additives et soustractives | tous les sprites sont au Z 0 et mélangés : même ordre entre eux |
-| `SpriteCutsceneSample/LiveWorld` : `Marker`, soustractif, avec deux sprites opaques au même Z | **peut changer** : `Marker` se déplace et croise la boîte tombée. Au même Z, leur ordre suit aujourd'hui la soumission, qui n'est pas fixe d'une image à l'autre ; `Marker` sera toujours par-dessus. Ce monde a aussi des particules au même Z : la capture vérifie leur ordre avec `Marker` |
+| `SpriteCutsceneSample/LiveWorld` : `Marker`, soustractif, avec deux sprites opaques au même Z | identique : 24 instants des 480 premières images comparés, 0 pixel différent. `Marker` passe sous la boîte avant sa chute et s'arrête à côté d'elle : ils ne se croisent pas. S'ils se croisaient au même Z, `Marker` serait toujours par-dessus, au lieu de suivre la soumission |
 | `VideoSpriteSample` : une lueur additive au Z 0 devant un film au Z 1 | elle est après le film dans les deux cas |
 | `BufferedResolutionSample`, `OrientedSpriteSample` | sprites `Opaque` ou sans `blend_mode` |
 | `VideoSpriteExitSample`, `VideoCameraTrackSample` | un film, aucun sprite |
@@ -136,7 +136,7 @@ Pour les films, le remède moderne n'est pas dans le tri. Un film est une image 
 | `ColorPipelineDemo` | sprite opaque, deux sphères de verre |
 | Voiles et fondus des écrans et des cinématiques | sans profondeur, à clé `ScreenEffects` |
 
-Les mondes des cinq premières lignes sont comparés par capture (tâche 2.1). À part `LiveWorld`, seule la démo `TranslucentDrawOrderDemo` change, et c'est le but.
+Les mondes des cinq premières lignes sont comparés par capture (tâche 2.1). Seule la démo `TranslucentDrawOrderDemo` change, et c'est le but.
 
 **Dans un jeu**, l'image change quand :
 
@@ -149,12 +149,26 @@ Les mondes des cinq premières lignes sont comparés par capture (tâche 2.1). �
 
 ### 8. Le coût
 
-Lu dans le code, à mesurer en tâche 1.5.
+Lu dans le code, puis mesuré le 2026-12-31.
 
 - **Appels de dessin** : les mêmes, un par sprite et un par sous-maillage.
 - **Tri** : le tri des sprites existe déjà ; il s'y ajoute une transformation de point par entrée T. La fusion est linéaire.
 - **Changements d'état** : une série de sprites repose les états et les constantes de `DrawEntries` et `DrawPass` (quatre états sauvés, posés puis rendus, deux tampons, la matrice de vue et projection). Une série de maillages repart d'un cache d'états vide (`ResetTransparentState`). Il y a au plus `2 × min(S, M) + 1` séries pour S sprites et M maillages : le pire cas est une alternance parfaite. Sans maillage translucide, rien ne change.
 - **Mémoire** : un nombre de plus par entrée de sprite. Aucune allocation par image.
+
+**Mesure du temps processeur** de `DefaultViewPipeline.FlushRenderers` (tri, sommets, appels de dessin), avant (`b95e86bec`) et après (`325f32769`) :
+
+| Scène | Avant | Après | Écart |
+|---|---|---|---|
+| 2 000 sprites opaques | 2,29 ms | 2,38 ms | +4 % |
+| 2 000 opaques et 2 000 mélangés | 4,65 ms | 4,72 ms | +2 % |
+| 200 mélangés et 200 maillages translucides, séparés en profondeur | 0,69 ms | 0,70 ms | +2 % |
+| 200 mélangés et 200 maillages translucides, alternés un à un | 0,44 ms | 1,03 ms | **+133 %** |
+| 2 000 opaques, 2 000 mélangés et 200 maillages alternés | 4,84 ms | 5,71 ms | **+18 %** |
+
+- **Lecture.** Les trois premières lignes sont dans le bruit : le premier décile y varie de −2 à 0 %. Les deux dernières sont un vrai surcoût, celui des changements d'état : environ 3 à 4 µs par maillage placé entre deux sprites. Il ne se paie que là où des sprites et des maillages translucides s'intercalent.
+- **Méthode.** Même test jetable compilé en Release avec les deux moteurs, cible de rendu du banc de tests, profondeurs mélangées avec la même graine. Six tours, un processus par moteur, ordre inversé à chaque tour, aucun autre test ni replay pendant la mesure. Par processus : 60 images écartées, puis la médiane de 200 ; le tableau donne la médiane des six tours. La soumission et l'attente de la carte graphique sont hors mesure.
+- **Suite possible, non faite** : ne poser qu'une fois par vue les constantes que chaque série de sprites repose.
 
 ## Tests prévus
 
@@ -176,7 +190,7 @@ Les tests de l'ADR-0570 qui fixent « le sprite mélangé passe par-dessus » so
 ## Risks / Trade-offs
 
 - [Un grand sprite et un maillage qui se traversent restent faux] → limite des trois moteurs ; `draw_order` permet de choisir.
-- [L'ordre est fixe dans une image, pas d'une image à l'autre : deux sprites mélangés superposés au même endroit peuvent s'échanger. À égalité, le rang de soumission décide, et il peut changer quand une entité bouge ; deux sprites du même plan ont maintenant deux profondeurs calculées, qui peuvent différer d'un arrondi quand la caméra tourne] → leur donner des `draw_order` différents ; écrit dans la page des sprites. Pas de seuil de tolérance : il casserait l'ordre total.
+- [L'ordre est fixe dans une image, pas d'une image à l'autre : deux sprites mélangés superposés au même endroit peuvent s'échanger. À égalité, le rang de soumission décide, et il peut changer quand une entité est ajoutée ou retirée (ADR-0574) ; deux sprites du même plan ont maintenant deux profondeurs calculées, qui peuvent différer d'un arrondi quand la caméra tourne] → leur donner des `draw_order` différents ; écrit dans la page des sprites. Pas de seuil de tolérance : il casserait l'ordre total.
 - [Un sprite et un maillage presque à la même distance peuvent s'échanger de la même façon] → les écarter, ou donner un `draw_order` au sprite. Le maillage n'a pas encore de priorité à lui ; c'est une suite.
 - [Un appel direct à `DrawSprite` mélangé sans le drapeau, ou un quad libre, coupe la plage et rend l'ordre de l'ADR-0570] → documenté ; un test fixe le repli.
 - [Beaucoup d'alternances coûtent des états] → mesuré en 1.5 avec 200 sprites et 200 maillages alternés. Si le coût dépasse l'attendu, la tâche s'arrête et le dit.
@@ -186,6 +200,8 @@ Les tests de l'ADR-0570 qui fixent « le sprite mélangé passe par-dessus » so
 Aucun fichier à migrer. Retour arrière : annuler les commits 1.1 à 1.4, du dernier au premier. 1.2 et 1.3 s'annulent séparément.
 
 ## Open Questions
+
+Aucune. L'auteur a répondu « oui » aux trois questions le 2026-12-31, après avoir lu qu'une fumée derrière un sprite mélangé s'affichera devant lui jusqu'à la suite de Q3.
 
 - **Q1.** Un sprite sans clé dont `blend_mode` est `AlphaBlend`, `Additive` ou `Subtractive` doit-il entrer tout seul dans l'ordre commun, sans qu'il faille ajouter `translucent` ? Unity et Godot n'ont pas de deuxième case à cocher. Alors : ce qui est derrière lui se voit à travers lui au lieu de disparaître ; il passe devant un film, même plus proche que lui ; une fumée, un faisceau, une traînée ou une ligne 3D derrière lui s'affiche devant lui, jusqu'à la suite de Q3 pour les trois premiers ; en deux résolutions, il est dessiné à la taille native. *Recommandé : oui.* Sinon, il faut cocher `translucent` sur chacun.
 - **Q2.** Pour les sprites translucides, `draw_order` doit-il passer avant la distance ? Alors un sprite de `draw_order` 1 ou plus est devant **tous** les maillages translucides, même les plus proches de la caméra ; un `draw_order` négatif le met derrière tous. *Recommandé : oui*, comme dans les trois moteurs. Sinon, `draw_order` n'ordonne plus deux sprites du même plan dès que la caméra est de biais.

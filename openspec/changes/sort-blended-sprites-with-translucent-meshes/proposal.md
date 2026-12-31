@@ -49,7 +49,7 @@ Aucune.
 
 - **Runtime** : `SpriteRendererComponent.cs`, `StaticSpriteComponent.cs`, `CasaEngine/Framework/Rendering/Draw/ViewTransparentQueue.cs`, `DefaultViewPipeline.cs`.
 - **Éditeur** : aucun fichier. Ses vues passent par `DefaultViewPipeline.FlushRenderers`.
-- **Images existantes** : six mondes des projets ont des sprites mélangés ; un seul peut changer d'image, `SpriteCutsceneSample/LiveWorld` (relevé dans `design.md`, § 7). Un jeu change dans les cas du § 7.
+- **Images existantes** : six mondes des projets ont des sprites mélangés ; aucun n'a changé d'image aux instants comparés (relevé dans `design.md`, § 7). Un jeu change dans les cas du § 7.
 
 ## Documentation Impact
 
