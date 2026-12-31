@@ -138,7 +138,8 @@ public sealed class GizmoLayout
             worldPerPixel *= depth;
         }
 
-        if ((!camera.IsOrthographic && depth <= 1e-4f) || !camera.TryProject(pivot, out Vector2 centre))
+        // In orthographic a point behind the camera still has a pixel: the depth says it is behind.
+        if (depth <= 1e-4f || !camera.TryProject(pivot, out Vector2 centre))
         {
             return;
         }

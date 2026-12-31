@@ -327,6 +327,16 @@ public sealed class GizmoLayoutTests
     }
 
     [Fact]
+    public void BehindAnOrthographicCamera_ThereIsNoGizmoEither()
+    {
+        GizmoCamera camera = Flat(20f);
+        GizmoLayout layout = Build(camera, pivot: new Vector3(0f, 0f, 525f));
+
+        Assert.False(layout.IsVisible);
+        Assert.Equal(GizmoHandle.None, layout.Pick(new Vector2(960f, 540f)));
+    }
+
+    [Fact]
     public void ACameraWithAnIdentityView_IsValid()
     {
         var camera = new GizmoCamera(
