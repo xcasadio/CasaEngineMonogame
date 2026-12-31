@@ -17,3 +17,4 @@ A copy made by the Content Browser gets the id of its own catalog entry in its c
 - Saving a copy, or an entity that uses it, no longer touches the original.
 - References inside a copied folder to other assets of that folder still name the originals.
 - A file whose id cannot be written is reported and the whole copy is taken back.
+- A file that is not UTF-8 is not rewritten, because writing it back would replace the bytes that could not be read: the copy keeps the id of the original, with a warning.
