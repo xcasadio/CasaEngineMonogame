@@ -181,6 +181,8 @@ The demo reads the two flags once per frame, then reads the mappings of its own 
 
 `CutsceneInputWatch` (`CasaEngine/Framework/Cutscenes/CutsceneInputWatch.cs`) is the model for a mapping set that must not collide with the game's: it owns an `InputMappingManager`, adds the mappings it watches, and updates it each frame from the managers it was given.
 
+**Moving from the earlier API.** `InputMappingManager.Update` now takes the elapsed time of the frame in seconds as its fourth argument, the unscaled time (`Update(keyboard, mouse, pads, elapsedSeconds)`), so that a mouse axis is pressed by its speed. `Axis` and `AxisManager` are removed; an analog `InputMapping` reads the same devices.
+
 ## Verified examples
 
 - The four snippets above are read from code that is built in `CasaEngine.MonoGame.sln` (`CasaEngine.Demos`, `Projects/CasaEngine.RPGDemo`). They were not run for this document: no demo was launched.
