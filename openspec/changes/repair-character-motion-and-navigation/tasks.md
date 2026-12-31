@@ -32,6 +32,8 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile ; te
 
 - [x] ✅ R.3 Mineurs de la relecture : commentaire de doc replacé, renvoi mort retiré, limite « Crossed » écrite, tests du glissement, de l'absence d'allocation de `Move` et de la direction du dash. Commit : `test(character-motion): prove the slide of root motion and the direction of a dash`.
 
+- [x] ✅ R.4 Surcharge publique `From(snapshot, maxHorizontalSpeed)` supprimée (accord de l'auteur du 2026-12-31). Rupture d'API, ADR-0584. Aucun jeu ne l'appelle. Commit : `refactor(character-motion)!: build the locomotion animation data from the controller`.
+
 ## 3. Fin
 
 - [ ] ⏳ 3.1 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the character motion`.

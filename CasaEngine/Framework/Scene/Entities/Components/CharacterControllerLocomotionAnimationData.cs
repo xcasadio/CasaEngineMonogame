@@ -85,15 +85,11 @@ public readonly struct CharacterControllerLocomotionAnimationData
         return From(controller.DebugSnapshot, controller.Settings.MaxHorizontalSpeed, horizontal1, horizontal2);
     }
 
-    /// <summary>The data of a snapshot in a world whose up axis is Y.</summary>
-    public static CharacterControllerLocomotionAnimationData From(CharacterControllerDebugSnapshot snapshot, float maxHorizontalSpeed)
-        => From(snapshot, maxHorizontalSpeed, Vector3.UnitX, Vector3.UnitZ);
-
     /// <summary>
     /// The data of a snapshot whose horizontal plane is spanned by <paramref name="horizontal1"/> and
     /// <paramref name="horizontal2"/>, the axes the move intent maps onto (x on the first, -y on the second).
     /// </summary>
-    public static CharacterControllerLocomotionAnimationData From(
+    internal static CharacterControllerLocomotionAnimationData From(
         CharacterControllerDebugSnapshot snapshot, float maxHorizontalSpeed, Vector3 horizontal1, Vector3 horizontal2)
     {
         var horizontalVelocity = horizontal1 * Vector3.Dot(snapshot.Velocity, horizontal1) + horizontal2 * Vector3.Dot(snapshot.Velocity, horizontal2);

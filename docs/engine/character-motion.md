@@ -31,7 +31,7 @@ No OpenSpec spec covers this system (none in `openspec/specs/` is named after it
 
 ### Intent
 
-The intent is a `Vector2` of length at most 1 (a longer one is normalized). Its length is the fraction of `MaxHorizontalSpeed` the character aims at. The intent maps onto the two horizontal axes of the controller as `h1 * x - h2 * y`: with Z up, `x` goes along +X and `y` goes along **minus** Y. The dash, the drivers, the bridges and the locomotion animation data (`CharacterControllerLocomotionAnimationData.From(controller)`) use these same axes; the overload that takes a snapshot alone assumes Y is up. `SetMoveIntent(direction, source)` also records where the intent comes from (`MoveIntentSource.Player` or `Other`); only a `Player` intent is turned by `InputHeadingOffset`.
+The intent is a `Vector2` of length at most 1 (a longer one is normalized). Its length is the fraction of `MaxHorizontalSpeed` the character aims at. The intent maps onto the two horizontal axes of the controller as `h1 * x - h2 * y`: with Z up, `x` goes along +X and `y` goes along **minus** Y. The dash, the drivers, the bridges and the locomotion animation data (`CharacterControllerLocomotionAnimationData.From(controller)`) use these same axes. `SetMoveIntent(direction, source)` also records where the intent comes from (`MoveIntentSource.Player` or `Other`); only a `Player` intent is turned by `InputHeadingOffset`.
 
 ### Control mode and authority
 

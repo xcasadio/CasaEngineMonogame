@@ -22,7 +22,7 @@ public class CharacterControllerAnimationBridgeTests
             Vector2.Zero,
             isGrounded: true);
 
-        var data = CharacterControllerLocomotionAnimationData.From(snapshot, maxHorizontalSpeed: 5f);
+        var data = CharacterControllerLocomotionAnimationData.From(snapshot, maxHorizontalSpeed: 5f, Vector3.UnitX, Vector3.UnitZ);
 
         Assert.Equal(5f, data.HorizontalSpeed, precision: 5);
         Assert.Equal(1f, data.NormalizedSpeed, precision: 5);
@@ -41,7 +41,7 @@ public class CharacterControllerAnimationBridgeTests
             new Vector2(0f, 1f),
             isGrounded: true);
 
-        var data = CharacterControllerLocomotionAnimationData.From(snapshot, maxHorizontalSpeed: 5f);
+        var data = CharacterControllerLocomotionAnimationData.From(snapshot, maxHorizontalSpeed: 5f, Vector3.UnitX, Vector3.UnitZ);
 
         Assert.Equal(0f, data.HorizontalSpeed, precision: 5);
         Assert.Equal(0f, data.NormalizedSpeed, precision: 5);
@@ -60,7 +60,7 @@ public class CharacterControllerAnimationBridgeTests
             isGrounded: false,
             groundVelocity: new Vector3(2f, 0f, 0f));
 
-        var data = CharacterControllerLocomotionAnimationData.From(snapshot, maxHorizontalSpeed: 5f);
+        var data = CharacterControllerLocomotionAnimationData.From(snapshot, maxHorizontalSpeed: 5f, Vector3.UnitX, Vector3.UnitZ);
 
         Assert.True(data.IsJumping);
         Assert.False(data.IsFalling);
