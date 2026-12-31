@@ -16,7 +16,9 @@ public static class Program
     static int Main(string[] args)
     {
         Logs.AddLogger(new DebugLogger());
-        AddLogFile(args.Length > 0 ? args[0] : null);
+        var commandLine = LauncherCommandLine.Resolve(AppContext.BaseDirectory, args, File.Exists);
+        var projectFileName = commandLine.ProjectFile;
+        AddLogFile(projectFileName);
         // A game published without the debug tools keeps its log short.
 #if CASAENGINE_DEBUG_TOOLS
         Logs.Verbosity = LogVerbosity.Trace;
@@ -24,7 +26,7 @@ public static class Program
         Logs.Verbosity = LogVerbosity.Info;
 #endif
 
-        if (args.Length == 0)
+        if (projectFileName == null)
         {
             const string usage = "No project file given. Usage: CasaEngine.Launcher <project.json> [game arguments...]";
             Logs.WriteError(usage);
@@ -32,13 +34,11 @@ public static class Program
             return 1;
         }
 
-        var projectFileName = args[0];
-
         EngineEnvironment.ProjectPath = Path.GetFullPath(Path.GetDirectoryName(projectFileName));
         var runtimeContext = GameSettings.CreateRuntimeContext();
         runtimeContext.UIViewRuntimeFactory = new MguiViewRuntimeFactory();
-        // ADR-0330: everything after the project file goes to the gameplay code, as is and in order.
-        runtimeContext.LaunchArguments = args[1..];
+        // ADR-0330, ADR-0601: the gameplay code receives the other arguments, as is and in order.
+        runtimeContext.LaunchArguments = commandLine.GameArguments;
 
         using var game = new CasaEngineGame(projectFileName, runtimeContext: runtimeContext);
         // The debug tools are off unless the environment asks for them; a build without them writes a warning.

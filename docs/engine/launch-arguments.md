@@ -4,7 +4,7 @@
 > **Verified against:** `fba57e09d`
 > **Verification:** manual check missing
 > **Summary:** The arguments that follow the project file on the command line of the launcher reach the gameplay code, uninterpreted, through `EngineRuntimeContext.LaunchArguments` and the optional `IPluginWithContext` interface.
-> **Code:** `CasaEngine.Launcher/Program.cs`, `EngineRuntimeContext`, `GameInstanceContext`, `PluginContext`, `IPluginWithContext`, `AssemblyManager`, `ProjectSettingsHelper`, `CasaEngineGame.ResolveContentPath`
+> **Code:** `CasaEngine.Launcher/Program.cs`, `CasaEngine.Launcher/LauncherCommandLine.cs`, `EngineRuntimeContext`, `GameInstanceContext`, `PluginContext`, `IPluginWithContext`, `AssemblyManager`, `ProjectSettingsHelper`, `CasaEngineGame.ResolveContentPath`
 
 The launcher passes everything after the project file to the gameplay code of the project, as is and in order ([ADR-0330](../decisions/0330-launch-arguments-reach-the-gameplay-code.md)). The engine reads none of these arguments: a game decides what they mean, for example a start scene or a debug switch.
 
@@ -13,6 +13,8 @@ The launcher passes everything after the project file to the gameplay code of th
 ```text
 CasaEngine.Launcher <project.json> [game arguments...]
 ```
+
+A published game holds its project in the folder `Game` beside the executable ([ADR-0601](../decisions/0601-the-launcher-takes-the-project-beside-it-and-logs-in-the-users-folder.md)). When `Game/project.json` exists there (`AppContext.BaseDirectory`, not the current folder), the launcher opens it, so a double click starts the game, and **every** argument, the first included, goes to the game. Without that file:
 
 - The first argument is the project file. Without it, the launcher writes `No project file given. Usage: ...` to the log and to the error output, and exits with code 1.
 - Every following argument goes to `EngineRuntimeContext.LaunchArguments` before the game is created. `--` has no meaning for the engine: it is passed on like the others.

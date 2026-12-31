@@ -21,7 +21,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
 
 ## 2. Démarrage
 
-- [ ] ⏳ 2.1 Trouver `Game/project.json` à côté de l'exécutable et transmettre tous les arguments au jeu. Tests rouges d'abord sur la fonction pure : avec et sans dossier `Game`, avec et sans argument, dossier courant différent.
+- [x] ✅ 2.1 Trouver `Game/project.json` à côté de l'exécutable et transmettre tous les arguments au jeu. Tests rouges d'abord sur la fonction pure : avec et sans dossier `Game`, avec et sans argument, dossier courant différent.
   - Dépend de : 1.2 (même fichier `Program.cs`).
   - Fichiers : `CasaEngine.Launcher/`, `docs/engine/launch-arguments.md`, `docs/architecture/application-and-game-loop.md`.
   - Validation : tests ciblés ; VideoSample copié dans `Game` à côté d'un launcher publié, puis ouvert sans argument ; lancement habituel d'un sample inchangé.

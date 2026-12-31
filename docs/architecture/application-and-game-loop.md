@@ -84,7 +84,7 @@ What the system depends on: MonoGame (`Game`, `GameComponent`, `GraphicsDeviceMa
 
 ## Entry points
 
-- `CasaEngine.Launcher/Program.cs`, `Program.Main`: `Logs.AddLogger` for `DebugLogger` and for a `FileLogger` on the file `LauncherLogFile.Resolve` gives (the user's folder of the game, or `CASAENGINE_LOG_FILE`; `ProjectSettingsHelper.ReadProjectName` reads the name before anything is loaded, ADR-0601), `Logs.Verbosity = Trace` (`Info` without the debug tools), `EngineEnvironment.ProjectPath`, `GameSettings.CreateRuntimeContext()`, `new CasaEngineGame(projectFileName, runtimeContext: ...)`, `Run()`.
+- `CasaEngine.Launcher/Program.cs`, `Program.Main`: `LauncherCommandLine.Resolve` (`Game/project.json` beside the executable, else the first argument, ADR-0601), `Logs.AddLogger` for `DebugLogger` and for a `FileLogger` on the file `LauncherLogFile.Resolve` gives (the user's folder of the game, or `CASAENGINE_LOG_FILE`; `ProjectSettingsHelper.ReadProjectName` reads the name before anything is loaded, ADR-0601), `Logs.Verbosity = Trace` (`Info` without the debug tools), `EngineEnvironment.ProjectPath`, `GameSettings.CreateRuntimeContext()`, `new CasaEngineGame(projectFileName, runtimeContext: ...)`, `Run()`.
 - `CasaEngineGame(string projectFileName, IGraphicsDeviceService graphicsDeviceService, EngineRuntimeContext runtimeContext)`: creates its own `GraphicsDeviceManager` unless a device service is given (the hosted case).
 - `Initialize()` loads the project file when the name is not blank (`ProjectSettingsHelper.Load`).
 - `LoadContent()` ends with `GameManager.EndLoadContent()`, which requests `FirstWorldLoaded`.

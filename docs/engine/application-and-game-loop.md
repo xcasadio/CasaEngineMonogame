@@ -219,7 +219,7 @@ using var game = new CasaEngineGame(projectFileName, runtimeContext: runtimeCont
 game.Run();
 ```
 
-Run it with the project file as first argument, and the content folder as an optional second one (the arguments are read from `Environment.GetCommandLineArgs()` in `Initialize`, where index 0 is the executable).
+With a `Game/project.json` beside the executable, the launcher opens it instead and gives every argument to the game ([launch-arguments.md](launch-arguments.md)). Otherwise run it with the project file as first argument, and the content folder as an optional second one (the arguments are read from `Environment.GetCommandLineArgs()` in `Initialize`, where index 0 is the executable).
 
 ### The log of the launcher
 
