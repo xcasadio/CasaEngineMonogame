@@ -964,10 +964,6 @@ public sealed class EntityDetailsPanel
             CreateEntityPolicyProperty("Change Entity Tick Policy", static e => e.Policies.TickPolicy, static (e, value) => e.Policies.TickPolicy = value, requiresExplicit: true),
             "Tick Policy");
         category.Property(
-            "spatialPolicy",
-            CreateEntityPolicyProperty("Change Entity Spatial Policy", static e => e.Policies.SpatialPolicy, static (e, value) => e.Policies.SpatialPolicy = value, requiresExplicit: true),
-            "Spatial Policy");
-        category.Property(
             "renderPolicy",
             CreateEntityPolicyProperty("Change Entity Render Policy", static e => e.Policies.RenderDynamicPolicy, static (e, value) => e.Policies.RenderDynamicPolicy = value, requiresExplicit: true),
             "Render Policy");
@@ -998,7 +994,7 @@ public sealed class EntityDetailsPanel
                 || resolved.SourceMode != _shown.SourceMode)
             {
                 _shown = resolved;
-                _text = $"{resolved.PolicySet.Mobility} / {resolved.PolicySet.TickPolicy} / {resolved.PolicySet.SpatialPolicy} / {resolved.PolicySet.RenderDynamicPolicy} ({resolved.SourceMode})";
+                _text = $"{resolved.PolicySet.Mobility} / {resolved.PolicySet.TickPolicy} / {resolved.PolicySet.RenderDynamicPolicy} ({resolved.SourceMode})";
             }
 
             return _text;

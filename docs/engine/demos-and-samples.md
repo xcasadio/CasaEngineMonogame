@@ -1,7 +1,7 @@
 # Demos and sample projects
 
 > **Status:** Implemented
-> **Verified against:** `f041715a5`; `SandBoxGame` against `ec1ebf184 + this change`
+> **Verified against:** `f041715a5`; `SandBoxGame` against `ec1ebf184 + this change`; the scene management demo against `911b1e7cf` + this change (demo)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Catalogue of what `CasaEngine.Demos` (74 demos, in 11 themes) and the 27 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
 > **Code:** `CasaEngine.Demos/Program.cs`, `CasaEngine.Demos/DemosGame.cs` (`LoadContentPrivate`, `AddDemo`, `ResolveStartupDemoIndex`), `CasaEngine.Demos/Demo.cs`, `CasaEngine.Demos/DemoCycleAutomation.cs`, `CasaEngine.Demos/DemoFrameStats.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `CasaEngine.Launcher/Program.cs`, `Projects/`
@@ -81,7 +81,7 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 
 | Title | Class | What it shows | Guide |
 | --- | --- | --- | --- |
-| Scene management demo | `SceneManagementDemo` | A world of several hundred entities with its space partitioning drawn over them. | [world-and-entities.md](world-and-entities.md) |
+| Scene management demo | `SceneManagementDemo` | A world of several hundred entities with the boxes of its spatial index drawn over them. | [world-and-entities.md](world-and-entities.md) |
 | Split-screen demo (2 views) | `SplitScreenDemo` | Two views of one world, each with its camera and its render statistics. | [render-stats-demo-workflow.md](render-stats-demo-workflow.md), [cameras-and-views.md](cameras-and-views.md) |
 | Render-to-texture demo | `RenderToTextureDemo` | A second camera renders into a texture shown as a thumbnail (see D18 in the limitations). | [cameras-and-views.md](cameras-and-views.md) |
 | World resume demo | `WorldResumeDemo` | A game leaves world A for world B and resumes A as it was, with its resolution and camera back. | [entity-component-lifecycle.md](entity-component-lifecycle.md) |

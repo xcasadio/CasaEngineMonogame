@@ -171,7 +171,6 @@ public sealed class EntityBoundsWithChildrenTests
         world.AddEntity(entity);
         world.Update(1f / 50f);
 
-        Assert.True(EntityPolicyResolver.ResolveRuntimePolicies(entity).UsesDynamicSpatialMaintenance);
         AssertReturnedAround(world, entity, new Vector3(500f, 0f, 250f));
 
         //  The camera moves: its child follows, and the index with it.

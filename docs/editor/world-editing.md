@@ -1,7 +1,7 @@
 # World editing
 
 > **Status:** Implemented
-> **Verified against:** `93c158860`; the gameplay mode and its class against `c981ecd8a` + this change; the Add Component dialog against `fdb89c8ca` + this change; the refusal of a component under a generated Sub Mesh against `96cb93a06` + this change (tests, not tried in the editor)
+> **Verified against:** `93c158860`; the gameplay mode and its class against `c981ecd8a` + this change; the Add Component dialog against `fdb89c8ca` + this change; the refusal of a component under a generated Sub Mesh against `96cb93a06` + this change (tests, not tried in the editor); the removed Spatial Policy row against `05d9ed2a9` + this change (code, tests)
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How to edit the world that is open in the editor: the World Viewport with its toolbar and gizmo, the Hierarchy, the Inspector of the world, of an entity and of a component, undo and redo, dropping assets, saving, and the remote commands that do the same edits.
 > **Code:** `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine.Editor/Controls/EntitiesPanel.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/Controls/ComponentEditors/`, `CasaEngine.Editor/Runtime/EditorViewportGizmoController.cs`, `CasaEngine.Editor/Runtime/EditorViewportGizmoInput.cs`, `CasaEngine.Editor/Runtime/EditorWorldOperations.cs`, `CasaEngine.Editor/GameEditor.cs` (`SaveCurrentProject`, `ExecuteUndo`), `GizmoTool/Gizmo.cs`
@@ -151,9 +151,9 @@ The class belongs to the mode asset, shared by every world that uses it. Like `D
 | Category | Rows |
 |---|---|
 | `Script` | `Script` (history `Change Entity Script`) |
-| `Entity` | `Visible in game`, `Policy Source`, `Mobility`, `Tick Policy`, `Spatial Policy`, `Render Policy`, and the read-only `Effective runtime policy` |
+| `Entity` | `Visible in game`, `Policy Source`, `Mobility`, `Tick Policy`, `Render Policy`, and the read-only `Effective runtime policy` |
 
-`Policy Source` is `EngineDefault` for a new entity; the four policy rows are enabled only when it is `Explicit`. `Visible in game` is the entity's own `is_visible`; turning it off dims the name in the Hierarchy (history `Change Entity Visibility`).
+`Policy Source` is `EngineDefault` for a new entity; the three policy rows are enabled only when it is `Explicit`. `Visible in game` is the entity's own `is_visible`; turning it off dims the name in the Hierarchy (history `Change Entity Visibility`).
 
 ### Component
 

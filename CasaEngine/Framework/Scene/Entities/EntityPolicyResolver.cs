@@ -45,7 +45,6 @@ public static class EntityPolicyResolver
             policySet,
             policies.PolicySourceMode,
             shouldUpdateThisFrame,
-            policySet.SpatialPolicy == SpatialPolicy.DynamicIndex,
             policySet.RenderDynamicPolicy != RenderDynamicPolicy.Static);
     }
 

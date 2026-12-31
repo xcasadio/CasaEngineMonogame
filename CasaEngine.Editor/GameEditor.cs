@@ -8763,7 +8763,8 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void RefreshWorldHierarchyView()
     {
-        _entitiesPanel?.Update();
+        // Not Update: the panel builds a changed tree once per frame, whatever the number of history commands in it.
+        _entitiesPanel?.AttachCurrentWorld();
         _entitiesPanel?.SetSelectionState(_editorSelection.SelectedWorld, GetSelectedWorldEntity(), GetWorldSelectionCount());
     }
 

@@ -6,6 +6,9 @@ namespace CasaEngine.Framework.Scene.World;
 
 public interface IWorldSpatialIndex3D
 {
+    /// <summary>The number of entities in the index.</summary>
+    int Count { get; }
+
     void Clear();
 
     void Add(Entity entity, BoundingBox bounds);
@@ -13,8 +16,6 @@ public interface IWorldSpatialIndex3D
     bool Remove(Entity entity);
 
     bool Move(Entity entity, BoundingBox newBounds);
-
-    void ApplyPendingMoves();
 
     void Query(BoundingFrustum frustum, List<Entity> results, Func<Entity, bool> filter = null);
 

@@ -1006,6 +1006,7 @@ public class Entity : ObjectBase
         // handles ChildAdded, so this notifies nothing: the entry of the child does (ADR-0255, K3).
         actor.RefreshState();
         ChildAdded?.Invoke(this, actor);
+        MarkChildEntitiesChanged();
     }
 
     public void RemoveChild(Entity actor)
@@ -1023,6 +1024,7 @@ public class Entity : ObjectBase
             // Only then do the inherited flags follow the loss of the parent: once the exit has begun, the change
             // notifies nothing, so a child of a disabled parent gets no OnEnable / OnDisable pair (ADR-0255, K3).
             actor.RefreshState();
+            MarkChildEntitiesChanged();
         }
     }
 
@@ -1036,6 +1038,7 @@ public class Entity : ObjectBase
         _children.Remove(actor);
         actor.Parent = null;
         actor.RefreshState();
+        MarkChildEntitiesChanged();
     }
 
     public void AddComponent(EntityComponent component)
@@ -1168,9 +1171,17 @@ public class Entity : ObjectBase
     /// where the entity has nothing. An entity with no extent keeps the small box of its components, each centered on its own
     /// position, and an entity with no component at all has an empty box at the origin.
     /// </summary>
-    public BoundingBox GetBoundingBox()
+    public BoundingBox GetBoundingBox() => GetBoundingBox(out _);
+
+    /// <summary>
+    /// <see cref="GetBoundingBox()"/>, with <paramref name="hasUnusableBounds"/> set when one of the boxes it counts has no
+    /// usable place (<see cref="IsUnusableBounds"/>): the world then keeps the entity out of its spatial index and draws it in
+    /// every view (ADR-0573). Each box is checked, since the union drops a box it cannot compare.
+    /// </summary>
+    internal BoundingBox GetBoundingBox(out bool hasUnusableBounds)
     {
-        bool hasExtent = TryGetEntityExtent(out BoundingBox extent);
+        hasUnusableBounds = false;
+        bool hasExtent = TryGetEntityExtent(out BoundingBox extent, ref hasUnusableBounds);
         if (hasExtent && !HasDrawnContent())
         {
             return extent;
@@ -1180,15 +1191,18 @@ public class Entity : ObjectBase
         if (RootComponent != null)
         {
             boundingBox = RootComponent.BoundingBox;
-            RootComponent.ExpandByDrawableDescendants(ref boundingBox);
+            hasUnusableBounds |= IsUnusableBounds(boundingBox);
+            RootComponent.ExpandByDrawableDescendants(ref boundingBox, ref hasUnusableBounds);
         }
 
         for (int i = 0; i < _components.Count; i++)
         {
             if (_components[i] is SceneComponent sceneComponent)
             {
-                boundingBox.ExpandBy(sceneComponent.BoundingBox);
-                sceneComponent.ExpandByDrawableDescendants(ref boundingBox);
+                BoundingBox componentBounds = sceneComponent.BoundingBox;
+                hasUnusableBounds |= IsUnusableBounds(componentBounds);
+                boundingBox.ExpandBy(componentBounds);
+                sceneComponent.ExpandByDrawableDescendants(ref boundingBox, ref hasUnusableBounds);
             }
         }
 
@@ -1200,8 +1214,102 @@ public class Entity : ObjectBase
         return boundingBox.Valid() ? boundingBox : new BoundingBox();
     }
 
+    /// <summary>
+    /// The bounds that decide whether this root entity is drawn: <see cref="GetBoundingBox()"/> and the bounds of its child
+    /// entities at any depth (ADR-0575). A child that draws nothing and has no extent is not counted: the small box that marks
+    /// its place would stretch the bounds to a point where it has nothing.
+    /// </summary>
+    /// <param name="hasUnusableBounds">Set when a box counted has no usable place (<see cref="IsUnusableBounds"/>).</param>
+    /// <param name="unusableChild">The first child entity such a box belongs to, or null when it is this entity's own.</param>
+    internal BoundingBox GetVisibilityBounds(out bool hasUnusableBounds, out Entity unusableChild)
+    {
+        unusableChild = null;
+        if (_children.Count == 0)
+        {
+            return GetBoundingBox(out hasUnusableBounds);
+        }
+
+        hasUnusableBounds = false;
+        var boundingBox = BoundingBoxHelper.Create();
+
+        // An entity with nothing of its own has an empty box at the origin, which must not be joined to its children.
+        if (HasOwnBounds())
+        {
+            boundingBox = GetBoundingBox(out hasUnusableBounds);
+        }
+
+        ExpandByChildEntities(ref boundingBox, ref hasUnusableBounds, ref unusableChild);
+        return boundingBox.Valid() ? boundingBox : new BoundingBox();
+    }
+
+    private bool HasOwnBounds()
+    {
+        if (RootComponent != null)
+        {
+            return true;
+        }
+
+        for (int i = 0; i < _components.Count; i++)
+        {
+            if (_components[i] is SceneComponent || _components[i] is IEntityExtentSource)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void ExpandByChildEntities(ref BoundingBox boundingBox, ref bool hasUnusableBounds, ref Entity unusableChild)
+    {
+        for (int i = 0; i < _children.Count; i++)
+        {
+            Entity child = _children[i];
+            bool isUnusable = false;
+            if (child.HasDrawnContent())
+            {
+                boundingBox.ExpandBy(child.GetBoundingBox(out isUnusable));
+            }
+            else if (child.TryGetEntityExtent(out BoundingBox extent, ref isUnusable))
+            {
+                boundingBox.ExpandBy(extent);
+            }
+
+            if (isUnusable)
+            {
+                hasUnusableBounds = true;
+                unusableChild ??= child;
+            }
+
+            child.ExpandByChildEntities(ref boundingBox, ref hasUnusableBounds, ref unusableChild);
+        }
+    }
+
+    /// <summary>
+    /// True for a box the spatial index cannot place: a component that is not a number, or an infinite component in a box
+    /// that is not inverted. An inverted box means "empty" (<see cref="BoundingBoxHelper.Create"/>) and is no defect.
+    /// </summary>
+    internal static bool IsUnusableBounds(in BoundingBox bounds)
+    {
+        Vector3 min = bounds.Min;
+        Vector3 max = bounds.Max;
+        if (float.IsNaN(min.X) || float.IsNaN(min.Y) || float.IsNaN(min.Z)
+            || float.IsNaN(max.X) || float.IsNaN(max.Y) || float.IsNaN(max.Z))
+        {
+            return true;
+        }
+
+        if (min.X > max.X || min.Y > max.Y || min.Z > max.Z)
+        {
+            return false;
+        }
+
+        return float.IsInfinity(min.X) || float.IsInfinity(min.Y) || float.IsInfinity(min.Z)
+            || float.IsInfinity(max.X) || float.IsInfinity(max.Y) || float.IsInfinity(max.Z);
+    }
+
     /// <summary>The union of the extents of the entity components that have one (<see cref="IEntityExtentSource"/>).</summary>
-    private bool TryGetEntityExtent(out BoundingBox extent)
+    private bool TryGetEntityExtent(out BoundingBox extent, ref bool hasUnusableBounds)
     {
         extent = BoundingBoxHelper.Create();
         bool hasExtent = false;
@@ -1210,6 +1318,7 @@ public class Entity : ObjectBase
         {
             if (_components[i] is IEntityExtentSource source && source.TryGetRenderExtent(out BoundingBox componentExtent))
             {
+                hasUnusableBounds |= IsUnusableBounds(componentExtent);
                 extent.ExpandBy(componentExtent);
                 hasExtent = true;
             }
@@ -1281,6 +1390,52 @@ public class Entity : ObjectBase
     /// </summary>
     internal bool AreSpatialBoundsHeld { get; set; }
 
+    /// <summary>True while the world draws this entity in every view because its bounds have no usable place (ADR-0573).</summary>
+    internal bool IsSpatiallyUnbounded { get; set; }
+
+    /// <summary>The flat index that holds this entity, or null (ADR-0574).</summary>
+    internal CasaEngine.Framework.Scene.World.FlatWorldSpatialIndex SpatialIndex { get; set; }
+
+    /// <summary>The place of this entity in <see cref="SpatialIndex"/>.</summary>
+    internal int SpatialSlot { get; set; }
+
+    /// <summary>The world that queued this entity to move it in its spatial index, or null (ADR-0572).</summary>
+    internal CasaEngine.Framework.Scene.World.World SpatialRefreshWorld { get; set; }
+
+    /// <summary>
+    /// The entity whose box in the index covers this one: the first, from this entity up its parents, that a world lists
+    /// (<see cref="ListingWorld"/>), or the top one when none is listed. A copy of a child entity keeps the parent of its
+    /// original without being one of its children, so a world that lists it stops there (ADR-0572).
+    /// </summary>
+    internal Entity FindBoundsOwner()
+    {
+        Entity owner = this;
+        while (owner.ListingWorld == null && owner.Parent != null)
+        {
+            owner = owner.Parent;
+        }
+
+        return owner;
+    }
+
+    /// <summary>Queues the entity whose box covers this one, when a world lists it, to be moved in the spatial index at the
+    /// next update. An entity that no world lists is never queued.</summary>
+    internal void MarkSpatialBoundsChanged()
+    {
+        Entity owner = FindBoundsOwner();
+        owner.ListingWorld?.QueueSpatialRefresh(owner);
+    }
+
+    /// <summary>True when a child entity was added or removed under this entity since its bounds were indexed.</summary>
+    internal bool AreChildEntitiesChanged { get; private set; }
+
+    //  A child that comes or goes marks no component: the entity remembers it, and its root is queued.
+    private void MarkChildEntitiesChanged()
+    {
+        FindBoundsOwner().AreChildEntitiesChanged = true;
+        MarkSpatialBoundsChanged();
+    }
+
     public void ClearBoundingBoxDirty()
     {
         RootComponent?.ClearBoundingBoxDirtyRecursive();
@@ -1292,6 +1447,12 @@ public class Entity : ObjectBase
             {
                 sceneComponent.ClearBoundingBoxDirtyRecursive();
             }
+        }
+
+        AreChildEntitiesChanged = false;
+        for (var i = 0; i < _children.Count; i++)
+        {
+            _children[i].ClearBoundingBoxDirty();
         }
     }
 

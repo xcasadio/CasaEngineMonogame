@@ -38,7 +38,7 @@ internal readonly struct EditorViewportCameraState
 internal sealed class EditorViewportCameraController
 {
     private const float MinDistance = 0.5f;
-    // Far enough to frame a world that fills the octree root (+/-100000), the editor camera having no far plane.
+    // Far enough to frame a world 200 000 units wide, the editor camera having no far plane.
     private const float MaxDistance = 100000f;
     private const float DefaultDistance = 10f;
 

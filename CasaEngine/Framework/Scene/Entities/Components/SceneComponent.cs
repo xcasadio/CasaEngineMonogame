@@ -360,7 +360,33 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     public Vector3 Forward => Vector3.Transform(Vector3.Forward, Orientation);
     public Vector3 Up => Vector3.Transform(Vector3.Up, Orientation);
 
-    public bool IsBoundingBoxDirty { get; protected set; }
+    private bool _isBoundingBoxDirty;
+
+    //  Counts the times the bounds were marked, for a component that keeps a box and must know whether it is older than the mark.
+    private protected int BoundsMarkCount { get; private set; }
+
+    /// <summary>
+    /// True while the bounds of this component may differ from those its world indexed. Becoming true queues the owner for
+    /// its world, which moves it in the spatial index at its next update (ADR-0572).
+    /// </summary>
+    public bool IsBoundingBoxDirty
+    {
+        get => _isBoundingBoxDirty;
+        protected set
+        {
+            bool marked = value && !_isBoundingBoxDirty;
+            _isBoundingBoxDirty = value;
+            if (value)
+            {
+                BoundsMarkCount++;
+            }
+
+            if (marked)
+            {
+                Owner?.MarkSpatialBoundsChanged();
+            }
+        }
+    }
 
     public BoundingBox BoundingBox => GetBoundingBox();
 
@@ -420,6 +446,14 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     /// </summary>
     internal void ExpandByDrawableDescendants(ref BoundingBox boundingBox)
     {
+        bool hasUnusableBounds = false;
+        ExpandByDrawableDescendants(ref boundingBox, ref hasUnusableBounds);
+    }
+
+    /// <summary>Same, and sets <paramref name="hasUnusableBounds"/> when a box counted here has no usable place
+    /// (<see cref="Entity.IsUnusableBounds"/>), which the union would silently drop.</summary>
+    internal void ExpandByDrawableDescendants(ref BoundingBox boundingBox, ref bool hasUnusableBounds)
+    {
         for (int i = 0; i < Children.Count; i++)
         {
             SceneComponent child = Children[i];
@@ -430,10 +464,12 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
             if (child is IComponentDrawable drawable)
             {
-                boundingBox.ExpandBy(drawable.GetBoundingBox());
+                BoundingBox drawn = drawable.GetBoundingBox();
+                hasUnusableBounds |= Entity.IsUnusableBounds(drawn);
+                boundingBox.ExpandBy(drawn);
             }
 
-            child.ExpandByDrawableDescendants(ref boundingBox);
+            child.ExpandByDrawableDescendants(ref boundingBox, ref hasUnusableBounds);
         }
     }
 
@@ -1035,6 +1071,8 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     {
         base.Attach(actor);
         IsBoundingBoxDirty = true;
+        // A component that was marked before it had an owner did not queue it.
+        actor?.MarkSpatialBoundsChanged();
 
         for (int i = 0; i < Children.Count; i++)
         {
