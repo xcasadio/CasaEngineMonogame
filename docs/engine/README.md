@@ -147,8 +147,8 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 <!-- docs-restructure: T4.7 -->
 
-- [audio-system.md](audio-system.md) — Partial. The engine audio runtime: sound assets, voices, streamed music, mixing buses with effects, spatial sound, the software mixer backend and the audio demo. What is not built (Ogg streaming, persisted player volumes, a PSX …
-- [audio-system-design-notes.md](audio-system-design-notes.md) — Design only. Audio features described as planned and not built: Ogg Vorbis streaming, persistence of the player's bus volumes, and a PSX sequencer (SEQ/VAB) with XA audio. The built system is in audio-system.md.
+- [audio-system.md](audio-system.md) — Partial. The engine audio runtime: sound assets, voices, streamed music, mixing buses with effects, spatial sound, the software mixer backend and the audio demo. What is not built (persisted player volumes, a PSX …
+- [audio-system-design-notes.md](audio-system-design-notes.md) — Design only. Audio features described as planned and not built: persistence of the player's bus volumes, and a PSX sequencer (SEQ/VAB) with XA audio. The built system is in audio-system.md.
 - [audio.md](audio.md) — Implemented. The guide to playing sounds and music: `.sound` assets, voices, streamed music, buses with effects, spatial sound, listeners, project settings and the code to call.
 
 ## Resources, save games, persistence, demos, runtime UI

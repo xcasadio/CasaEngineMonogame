@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using CasaEngine.Core.Logging;
+using CasaEngine.Editor.Controls.Timeline.Playback;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
@@ -227,6 +228,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             {
                 EnablePreviewSelection = true,
                 EnablePreviewGizmo = false,
+                PlayPauseKey = () => TimelineTransportCommands.PlayPauseFromKey(_particlePreview),
                 PreviewSubject = () => _particlePreview.PreviewEntity,
                 PreviewParticleForce = () => SelectedForce is { } force && _particlePreview.PreviewEntity?.RootComponent is { } root
                     ? (force, root.WorldMatrixWithScale)
@@ -234,7 +236,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             };
 
             var documentRoot = new MGDockPanel(_window);
-            documentRoot.TryAddChild(_particlePreview.CreatePlaybackToolbar(FrameParticlePreview), Dock.Top);
+            documentRoot.TryAddChild(_particlePreview.CreateViewportToolbar(FrameParticlePreview), Dock.Top);
             documentRoot.TryAddChild(_viewportPanel.CreateContent(), Dock.Top);
             _viewportPanel.SetWorldOverride(_particlePreview.GetOrCreatePreviewWorld());
             _viewportPanel.SetEnvironmentOverride(_particlePreview.EnvironmentOverride);
@@ -1759,7 +1761,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
         _statusText.Text = string.IsNullOrWhiteSpace(_loadedRelativePath)
             ? string.Empty
-            : IsDirty ? $"Modified {FTTokenizer.EscapeMarkdown(_loadedRelativePath)}" : $"Asset: {FTTokenizer.EscapeMarkdown(_loadedRelativePath)}";
+            : IsDirty ? "Modified" : string.Empty;
     }
 
     private void SetStatus(string message)

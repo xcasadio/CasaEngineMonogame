@@ -1,3 +1,5 @@
+using CasaEngine.Core.Logging;
+
 namespace CasaEngine.Framework.Audio.Streaming;
 
 /// <summary>
@@ -78,6 +80,12 @@ public sealed class MusicPlayer : IDisposable
     public int ActiveTrackCount { get; private set; }
 
     /// <summary>
+    /// How many times a track has fallen silent because its file was not read fast enough, since the player exists. The
+    /// music then resumes where it stopped. Only with the background reading of a real backend.
+    /// </summary>
+    public int UnderrunCount { get; private set; }
+
+    /// <summary>
     /// Starts a streaming <see cref="SoundAsset"/>. Returns <see cref="MusicTrackHandle.None"/>
     /// when the asset is not streamable, its file cannot be opened, or no voice is available.
     /// </summary>
@@ -109,8 +117,8 @@ public sealed class MusicPlayer : IDisposable
             : targetParameters;
 
         var voice = _service.PlayStream(
-            reader.Format.SampleRate,
-            reader.Format.ChannelCount,
+            reader.SampleRate,
+            reader.ChannelCount,
             asset.BusName,
             startParameters,
             owner);
@@ -406,12 +414,17 @@ public sealed class MusicPlayer : IDisposable
                 {
                     track.IsFinishing = true;
                 }
+                else if (track.IsStarted && !track.IsStarved && _service.GetPendingBufferCount(track.Voice) == 0)
+                {
+                    ReportUnderrun(track);
+                }
 
                 break;
             }
 
             _service.SubmitStreamBuffer(track.Voice, buffer, offset, length);
             track.HandedPosition = endPosition;
+            track.IsStarved = false;
             channel.Pop();
             submitted++;
         }
@@ -419,6 +432,20 @@ public sealed class MusicPlayer : IDisposable
         if (submitted > 0)
         {
             _worker.NotifySpaceFreed();
+        }
+    }
+
+    /// <summary>Counts one silence per episode, and warns once per track.</summary>
+    private void ReportUnderrun(Track track)
+    {
+        track.IsStarved = true;
+        UnderrunCount++;
+
+        if (!track.HasWarnedUnderrun)
+        {
+            track.HasWarnedUnderrun = true;
+            Logs.WriteWarning(
+                $"Audio: music '{track.Name}' ran out of data, its file is read too slowly. It goes silent, then resumes where it stopped.");
         }
     }
 
@@ -430,25 +457,30 @@ public sealed class MusicPlayer : IDisposable
              submitted < _queuedBufferTarget && !track.IsFinishing && _service.GetPendingBufferCount(track.Voice) < _queuedBufferTarget;
              submitted++)
         {
-            var read = track.Reader.Read(_scratchBuffer, 0, _scratchBuffer.Length);
+            int read;
+            try
+            {
+                read = track.Reader.Read(_scratchBuffer, 0, _scratchBuffer.Length);
+
+                if (read == 0 && track.IsLooped)
+                {
+                    // Loop: go back to the loop start and keep feeding, without submitting a partial buffer first.
+                    track.Reader.SeekToSample(track.LoopStartSample);
+                    read = track.Reader.Read(_scratchBuffer, 0, _scratchBuffer.Length);
+                }
+            }
+            catch (Exception exception)
+            {
+                // As on the streaming thread: a bad file stops its music, never the game.
+                Logs.WriteError($"Audio: reading the streamed music '{track.Name}' failed, the track is stopped. {exception.GetType().Name}: {exception.Message}");
+                track.IsFinishing = true;
+                return;
+            }
 
             if (read == 0)
             {
-                if (!track.IsLooped)
-                {
-                    track.IsFinishing = true;
-                    return;
-                }
-
-                // Loop: go back to the loop start and keep feeding, without submitting a partial buffer first.
-                track.Reader.SeekToSample(track.LoopStartSample);
-                read = track.Reader.Read(_scratchBuffer, 0, _scratchBuffer.Length);
-
-                if (read == 0)
-                {
-                    track.IsFinishing = true;
-                    return;
-                }
+                track.IsFinishing = true;
+                return;
             }
 
             _service.SubmitStreamBuffer(track.Voice, _scratchBuffer, 0, read);
@@ -461,7 +493,7 @@ public sealed class MusicPlayer : IDisposable
     /// cannot starve, hands the reader to the worker when there is one, and starts the voice unless told not to.
     /// </summary>
     private MusicTrackHandle AttachTrack(
-        WavStreamReader reader,
+        IMusicStreamReader reader,
         AudioVoiceHandle voice,
         bool isLooped,
         long loopStartSample,
@@ -471,7 +503,10 @@ public sealed class MusicPlayer : IDisposable
         var index = TakeTrackSlot();
         var track = _tracks[index];
         track.Reader = reader;
-        track.BytesPerSecond = reader.Format.BytesPerSecond;
+        track.Name = name;
+        track.IsStarved = false;
+        track.HasWarnedUnderrun = false;
+        track.BytesPerSecond = reader.SampleRate * reader.ChannelCount * sizeof(short);
         track.HandedPosition = 0;
         track.Voice = voice;
         track.IsLooped = isLooped;
@@ -505,14 +540,14 @@ public sealed class MusicPlayer : IDisposable
     /// The frame a looped track goes back to, checked once here (never in <see cref="Update"/>): the loop start of the
     /// asset, or 0 with a warning when it is at or past the end of the data. Not looped: 0, the field is not read.
     /// </summary>
-    private long ResolveLoopStart(SoundAsset asset, WavStreamReader reader)
+    private long ResolveLoopStart(SoundAsset asset, IMusicStreamReader reader)
     {
         if (!asset.IsLooped || asset.LoopStartSample == 0)
         {
             return 0;
         }
 
-        var frameCount = reader.Format.SampleFrameCount;
+        var frameCount = reader.SampleFrameCount;
         if (asset.LoopStartSample < frameCount)
         {
             return asset.LoopStartSample;
@@ -523,7 +558,7 @@ public sealed class MusicPlayer : IDisposable
         return 0;
     }
 
-    private WavStreamReader OpenReader(SoundAsset asset)
+    private IMusicStreamReader OpenReader(SoundAsset asset)
     {
         var provider = _service.ClipProvider;
         if (provider == null)
@@ -541,16 +576,8 @@ public sealed class MusicPlayer : IDisposable
 
         try
         {
-            if (StartsWithOggMagic(stream))
-            {
-                stream.Dispose();
-                _log.WriteError(
-                    $"Audio: music '{asset.Name}' is an Ogg file and Ogg streaming is not supported yet (open question O11). "
-                    + "Do not mark this sound as streaming: it will be loaded fully instead.");
-                return null;
-            }
-
-            return new WavStreamReader(stream);
+            // The content decides, not the extension.
+            return StartsWithOggMagic(stream) ? new OggStreamReader(stream, asset.Name) : new WavStreamReader(stream);
         }
         catch (Exception exception)
         {
@@ -636,7 +663,7 @@ public sealed class MusicPlayer : IDisposable
 
     private sealed class Track
     {
-        public WavStreamReader Reader;
+        public IMusicStreamReader Reader;
         public StreamingWorker.Channel Channel;
         public int BytesPerSecond;
         public long HandedPosition;
@@ -647,5 +674,8 @@ public sealed class MusicPlayer : IDisposable
         public bool IsStarted;
         public bool InUse;
         public int Generation;
+        public string Name;
+        public bool IsStarved;
+        public bool HasWarnedUnderrun;
     }
 }

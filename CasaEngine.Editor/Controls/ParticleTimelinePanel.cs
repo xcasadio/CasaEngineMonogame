@@ -3,6 +3,7 @@
 using System;
 using CasaEngine.Editor.Controls.Timeline;
 using CasaEngine.Editor.Controls.Timeline.Menu;
+using CasaEngine.Editor.Controls.Timeline.Playback;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Text;
@@ -14,12 +15,7 @@ internal sealed class ParticleTimelinePanel : ITimelineContextMenuProvider
 {
     private const string Instructions = "Scrub the ruler to seek. Drag bursts or the end of a cycle; right-click for more actions. Lifetime keys stay in the Inspector (0–1).";
     private readonly MGDockPanel _root;
-    private readonly MGTextBlock _message;
-    private readonly MGTextBlock _transport;
-    private readonly MGTextBlock _playLabel;
-    private readonly MGButton _play;
-    private readonly MGButton _step;
-    private readonly MGButton _cancel;
+    private readonly TimelineTransportBar _bar;
     private float _projectedEnd;
 
     internal TimelineControl Timeline { get; }
@@ -28,16 +24,11 @@ internal sealed class ParticleTimelinePanel : ITimelineContextMenuProvider
     internal ParticleTimelinePanel(MGWindow window)
     {
         _root = new MGDockPanel(window);
-        var toolbar = new MGStackPanel(window, Orientation.Horizontal) { Spacing = 4, Margin = new Thickness(4) };
-        _playLabel = new MGTextBlock(window, "Play");
-        _play = AddButton(_playLabel, TogglePlayback, 60);
-        _step = AddButton(new MGTextBlock(window, "Step"), () => Document?.Preview?.StepPreview(), 52);
-        _cancel = AddButton(new MGTextBlock(window, "Cancel seek"), () => Document?.Preview?.CancelSeek(), 94);
-        _root.TryAddChild(toolbar, Dock.Top);
-        _transport = new MGTextBlock(window, string.Empty) { Margin = new Thickness(8, 0), WrapText = true };
-        _root.TryAddChild(_transport, Dock.Top);
-        _message = new MGTextBlock(window, Instructions) { Margin = new Thickness(8, 4), WrapText = true };
-        _root.TryAddChild(_message, Dock.Top);
+        _bar = new TimelineTransportBar(window);
+        var help = new MGToolTip(window, _bar.Element, 0, 0);
+        help.SetContent(new MGTextBlock(help, Instructions) { WrapText = true, MaxWidth = 360 });
+        _bar.Element.ToolTip = help;
+        _root.TryAddChild(_bar.Element, Dock.Top);
 
         Timeline = new TimelineControl(window, verticalScroll: true, preciseHitTest: true, trackRowHeight: 25, rulerDragScrub: true)
         {
@@ -58,17 +49,11 @@ internal sealed class ParticleTimelinePanel : ITimelineContextMenuProvider
             SyncTransport();
         };
         _root.TryAddChild(Timeline, Dock.Left);
+        _bar.Timeline = Timeline;
         Rebuild();
-
-        MGButton AddButton(MGTextBlock label, Action click, int width)
-        {
-            var button = new MGButton(window, _ => click()) { PreferredWidth = width };
-            label.HorizontalAlignment = HorizontalAlignment.Center;
-            button.SetContent(label);
-            toolbar.TryAddChild(button);
-            return button;
-        }
     }
+
+    internal TimelineTransportBar Bar => _bar;
 
     internal MGElement CreateContent() => _root;
 
@@ -89,6 +74,9 @@ internal sealed class ParticleTimelinePanel : ITimelineContextMenuProvider
             }
         }
         Document = document;
+        Timeline.Transport = document?.Preview;
+        _bar.Transport = document?.Preview;
+        _bar.Message = string.Empty;
         if (document != null)
         {
             document.TimelineDataChanged += Rebuild;
@@ -112,38 +100,15 @@ internal sealed class ParticleTimelinePanel : ITimelineContextMenuProvider
         SyncTransport();
     }
 
-    private void TogglePlayback()
-    {
-        if (Document?.Preview is { } preview)
-        {
-            if (preview.IsPlaying && !preview.IsSeeking)
-            {
-                preview.PausePreview();
-            }
-            else
-            {
-                preview.PlayPreview();
-            }
-        }
-    }
-
     private void SyncTransport()
     {
-        var preview = Document?.Preview;
-        bool seeking = preview?.IsSeeking == true;
-        bool available = preview?.CanPlay == true;
-        _play.IsEnabled = available && !seeking;
-        _step.IsEnabled = available && !seeking;
-        _cancel.IsEnabled = seeking;
-        _playLabel.Text = preview?.IsPlaying == true && !seeking ? "Pause" : "Play";
-        _transport.SetText(available ? preview!.TransportText : string.Empty, MGTextInvalidationMode.ReflowLocal);
-
-        float current = preview?.PreviewSeconds ?? 0f;
+        float current = Document?.Preview?.PreviewSeconds ?? 0f;
         if (Timeline.Model is { } model)
         {
             model.DurationSeconds = Math.Max(_projectedEnd, current);
         }
         Timeline.SetCurrentTimeSeconds(current);
+        _bar.Update();
     }
 
     private void SyncSelection()
@@ -241,5 +206,5 @@ internal sealed class ParticleTimelinePanel : ITimelineContextMenuProvider
         }
     }
 
-    private void Report(string? message) => _message.Text = message ?? Instructions;
+    private void Report(string? message) => _bar.Message = message ?? string.Empty;
 }

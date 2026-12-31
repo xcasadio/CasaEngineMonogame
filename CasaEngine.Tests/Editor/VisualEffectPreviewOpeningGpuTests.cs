@@ -871,7 +871,10 @@ public sealed class VisualEffectPreviewOpeningGpuTests
         });
     }
 
-    private static void WithSample(Action<VisualEffectPreviewViewport, string, Guid> test)
+    internal static void WithSample(Action<VisualEffectPreviewViewport, string, Guid> test)
+        => WithSample((_, viewport, sample, soldier) => test(viewport, sample, soldier));
+
+    internal static void WithSample(Action<HostedEditorGameAdapter, VisualEffectPreviewViewport, string, Guid> test)
     {
         GpuDeviceHost.Instance.Invoke(() =>
         {
@@ -906,7 +909,7 @@ public sealed class VisualEffectPreviewOpeningGpuTests
             SetGameField(nameof(CasaEngineGame.GameManager), new GameManager(null));
 
             using var viewport = new VisualEffectPreviewViewport(runtime);
-            test(viewport, sample, infos.Values.Single(info => info.Name == "SoldierHierarchy").Id);
+            test(runtime, viewport, sample, infos.Values.Single(info => info.Name == "SoldierHierarchy").Id);
 
             void SetGameField(string property, object value)
                 => typeof(CasaEngineGame).GetField($"<{property}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!

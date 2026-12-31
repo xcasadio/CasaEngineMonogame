@@ -46,7 +46,7 @@ public partial class AudioDemo
 
         var spriteBatch = game.SpriteBatch;
         spriteBatch.Begin();
-        spriteBatch.Draw(_panelBackground, new Rectangle(10, 10, 520, 614), Color.White);
+        spriteBatch.Draw(_panelBackground, new Rectangle(10, 10, 520, 658), Color.White);
 
         var y = 16f;
         DrawLine(spriteBatch, ref y, audio.IsAudioAvailable
@@ -78,6 +78,7 @@ public partial class AudioDemo
             ? $"Reverb ({keys.Reverb}) {(_demoReverbOn ? "ON" : "off")}   Filter ({keys.LowPass}) {(_demoFilter != null ? "ON" : "off")}"
               + $"   Ducking ({keys.Ducking}) {(_demoDucking != null ? "ON" : "off")}"
             : $"Effects ({keys.Reverb}, {keys.LowPass}, {keys.Ducking}) absent on this backend (software backend only)");
+        DrawLine(spriteBatch, ref y, _useOgg ? "Files: Ogg Vorbis" : "Files: WAV");
         DrawLine(spriteBatch, ref y, SpatialModeText);
         DrawLine(spriteBatch, ref y, service.IsAlive(_orbitVoice)
             ? $"Orbit ({keys.Orbit}) ON   distance {NumericsVector3.Distance(_orbitPosition, ListenerPosition):0.0}"

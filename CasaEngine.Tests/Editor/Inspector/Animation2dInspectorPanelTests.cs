@@ -74,6 +74,20 @@ public sealed class Animation2dInspectorPanelTests : IDisposable
         Assert.Contains("line 1", warning);
     }
 
+    [Fact]
+    public void Looping_AndSlowing_ThePreview_DoNotTouchTheAsset()
+    {
+        Rig rig = Open();
+        AnimationType type = rig.Animation.AnimationType;
+
+        rig.Panel.Transport.SetLoop(!rig.Panel.Transport.Loop);
+        rig.Panel.Transport.SetSpeed(0.25f);
+
+        Assert.Equal(type, rig.Animation.AnimationType);
+        Assert.False(rig.Panel.IsModified);
+        Assert.False(EditorHistoryService.Current.CanUndo);
+    }
+
     private sealed class WarningLogger : ILogger
     {
         public List<string> Warnings { get; } = new();

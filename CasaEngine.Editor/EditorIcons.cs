@@ -31,6 +31,11 @@ public static class EditorIcons
     // ── playback ──────────────────────────────────────────────────────────
     public static Texture2D Play       { get; private set; }
     public static Texture2D Pause      { get; private set; }
+    public static Texture2D SkipBack   { get; private set; }
+    public static Texture2D StepBack   { get; private set; }
+    public static Texture2D StepForward { get; private set; }
+    public static Texture2D SkipForward { get; private set; }
+    public static Texture2D Repeat     { get; private set; }
     public static Texture2D Redo       { get; private set; }
     public static Texture2D Undo       { get; private set; }
     public static Texture2D RefreshCw  { get; private set; }
@@ -77,6 +82,7 @@ public static class EditorIcons
     public static Texture2D Camera     { get; private set; }
     public static Texture2D Cone       { get; private set; }
     public static Texture2D Volume     { get; private set; }
+    public static Texture2D VolumeOff  { get; private set; }
     public static Texture2D Lightbulb  { get; private set; }
     public static Texture2D Sun        { get; private set; }
     public static Texture2D Terminal   { get; private set; }
@@ -112,6 +118,11 @@ public static class EditorIcons
 
         Play         = Try(content, Prefix + "play");
         Pause        = Try(content, Prefix + "pause");
+        SkipBack     = Try(content, Prefix + "skip-back");
+        StepBack     = Try(content, Prefix + "step-back");
+        StepForward  = Try(content, Prefix + "step-forward");
+        SkipForward  = Try(content, Prefix + "skip-forward");
+        Repeat       = Try(content, Prefix + "repeat");
         Redo         = Try(content, Prefix + "redo-2");
         Undo         = Try(content, Prefix + "undo-2");
         RefreshCw    = Try(content, Prefix + "refresh-cw");
@@ -155,6 +166,7 @@ public static class EditorIcons
         Camera       = Try(content, Prefix + "camera");
         Cone         = Try(content, Prefix + "cone");
         Volume       = Try(content, Prefix + "volume-2");
+        VolumeOff    = Try(content, Prefix + "volume-off");
         Lightbulb    = Try(content, Prefix + "lightbulb");
         Sun          = Try(content, Prefix + "sun");
         Terminal     = Try(content, Prefix + "terminal");

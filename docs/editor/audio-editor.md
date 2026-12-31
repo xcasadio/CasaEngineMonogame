@@ -74,7 +74,7 @@ Panel ids come from `EditorPanelIds`; a remote `panel.list` of the replay return
 
 Sound document:
 
-- **Play**: previews the sound on the Editor bus with priority 0, so a game voice is never stolen; a streaming sound plays through the music player instead. The status line says "Previewing", "Previewing (streamed)", or why it failed ("The sound could not be played.", "The stream could not be started."). A looped sound plays until **Stop**.
+- **Play**: previews the sound on the Editor bus with priority 0, so a game voice is never stolen; a streaming sound, WAV or Ogg Vorbis, plays through the music player instead. The status line says "Previewing", "Previewing (streamed)", or why it failed ("The sound could not be played.", "The stream could not be started."). A looped sound plays until **Stop**.
 - **Stop**: stops the preview of this tab only.
 - **Save**, **Reload**: see Saving.
 - **Search**: filters the Inspector rows.

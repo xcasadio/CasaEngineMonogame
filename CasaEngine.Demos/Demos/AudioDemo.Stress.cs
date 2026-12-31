@@ -97,9 +97,9 @@ public partial class AudioDemo
                     _game.GameManager.CurrentWorld);
             }
 
-            if (!service.Music.IsAlive(_musicTrack) && _music != null)
+            if (!service.Music.IsAlive(_musicTrack) && CurrentMusic != null)
             {
-                _musicTrack = service.Music.Play(_music, MusicFadeInSeconds, _game.GameManager.CurrentWorld);
+                _musicTrack = service.Music.Play(CurrentMusic, MusicFadeInSeconds, _game.GameManager.CurrentWorld);
                 _pitchedMusicPlaying = false;
             }
 
