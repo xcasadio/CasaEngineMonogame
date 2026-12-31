@@ -171,6 +171,7 @@ public partial class GameEditor : Game, IObservableUpdate
     private readonly EditorDirtyStateService _editorDirtyState = EditorDirtyStateService.Current;
     private HostedEditorGameAdapter _editorRuntime;
     private EditorPlayModeService _playModeService;
+    private readonly PlaySelectionKeeper _playSelection = new();
 
     // The choice of the author for the open project. F5 and the toolbar follow it, a script or a remote client does not.
     private EditorPlayOptions _playOptions = EditorPlayOptions.Default;
@@ -1469,6 +1470,8 @@ public partial class GameEditor : Game, IObservableUpdate
         // First: a look-through in progress records its gesture, which the suspended history would refuse.
         _worldViewportPanel?.StopCameraPilot();
         _editorHistory.IsSuspended = true;
+        // Before the view leaves the edited world, which empties the selection.
+        _playSelection.Capture(_editorSelection, _worldViewportPanel?.ViewSelection ?? []);
         _worldViewportPanel?.EnterPlayMode();
     }
 
@@ -1476,6 +1479,8 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         _editorHistory.IsSuspended = false;
         _worldViewportPanel?.ExitPlayMode();
+        _playSelection.Restore(_editorSelection, _editorRuntime?.GameManager.CurrentWorld,
+            items => _worldViewportPanel?.RestoreViewSelection(items));
         if (_clipsToReloadAfterPlay.Count > 0)
         {
             ReloadModelAssets(_clipsToReloadAfterPlay.ToArray());

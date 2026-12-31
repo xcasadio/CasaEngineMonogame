@@ -1366,6 +1366,12 @@ public class WorldViewportPanel : IDisposable
         return selection.Count > 0 && ReferenceEquals(selection[0], component);
     }
 
+    /// <summary>A copy of the objects the view holds selected, the edited one first.</summary>
+    internal IReadOnlyList<ITransformableObject> ViewSelection => [.. _gizmoController.Selection];
+
+    /// <summary>Selects <paramref name="items"/> in the view again, without telling the editor selection.</summary>
+    internal void RestoreViewSelection(IReadOnlyList<ITransformableObject> items) => _gizmoController.RestoreSelection(items);
+
     /// <summary>Adds to <paramref name="target"/> the entities of the objects the view holds selected.</summary>
     internal void FillSelectedEntities(HashSet<Entity> target) => _gizmoController.FillSelectedEntities(target);
 

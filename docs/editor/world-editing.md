@@ -111,6 +111,7 @@ The three mode buttons and the two space buttons behave as radio buttons: clicki
 
 ### Selection
 
+- The selection survives Play: Stop selects again, in the viewport and the Hierarchy, what was selected when Play started (`PlaySelectionKeeper`).
 - A click selects on release, so a drag never changes the selection. In the 3D view a click replaces the selection; Ctrl or Shift adds to it (`EditorViewportGizmoInput.ReadSelection`).
 - In the 2D views the press selects: Ctrl adds, and Alt removes. Alt+click removes one object only, the nearest selected one under the pointer, an icon included, and never adds; with nothing selected under the pointer it does nothing. With Ctrl and Alt together, Alt wins.
 - A move, rotate or scale of several entities, its undo and its redo keep them all selected. Choosing another entity in the Hierarchy replaces the selection, even with one that was part of it. A selection whose first object is a sub-component is still reduced to that component after a command. Selecting an entity in the view drops the component chosen in the Inspector, unless that component is still the first object of the view selection (as after a Ctrl+click that adds to it).
