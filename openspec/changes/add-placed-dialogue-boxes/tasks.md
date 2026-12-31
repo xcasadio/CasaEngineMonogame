@@ -37,16 +37,16 @@ Corrections après la relecture de la partie 2 : boîtes du monde sans barre de 
 ## 4. Exemple et fin
 
 - [x] ✅ 4.1 Ajouter la démo (M). `CasaEngine.Demos`, catégorie UI : un personnage marche ; une cutscene ouvre deux boîtes placées, l'une avec un décompte ; un script ouvre une troisième boîte avec un choix ; une touche bloque ou libère le joueur ; une autre passe la cutscene. Clavier et manette. Docs : pages des démos, une capture. Commit : `feat(demos): add placed dialogue boxes with a running clock`
-- [ ] 🧪 4.2 Valider l'ensemble (S). Deux solutions, suite complète par groupes sous le chien de garde, tests de MGUI, `openspec validate add-placed-dialogue-boxes --strict`, `python -I Tools/check_docs.py --strict`, lignes S22 à S24 de la couverture, relecture indépendante. 🧪 tant que l'essai de l'auteur manque. Commit : `docs(openspec): record the validation of the dialogue boxes`
+- [x] ✅ 4.2 Valider l'ensemble (S). Deux solutions, suite complète par groupes sous le chien de garde, tests de MGUI, `openspec validate add-placed-dialogue-boxes --strict`, `python -I Tools/check_docs.py --strict`, lignes S22 à S24 de la couverture, relecture indépendante. Commit : `docs(openspec): record the validation of the dialogue boxes`
 
-Validation du 2026-12-31. L'essai de l'auteur manque encore.
+Validation du 2026-12-31. L'auteur a fait l'essai ci-dessous et l'a accepté le 2026-12-31. L'ADR-0569 reste `Proposed` : il a accepté l'essai, pas l'ADR.
 
 - Suite complète par groupes sous le chien de garde, sur `15bcf64f3` : 22 958 tests sur 22 958, 42 groupes. Le groupe `Diagnostics` ne contient aucun test.
 - Après la fusion de `d49afe9d4` (index de visibilité), sur `cf2c4cf0d` : deux solutions sans erreur, 7 812 tests ciblés sur 7 812, puis 12 208 sur 12 208 dans les groupes `Scene`, `Physics`, `Rendering`, `DebugTools`, `Effects`, `Application`, `Graphics`, `Gameplay`, `CharacterMotion`, `Particles`, `TileMap` et `Editor`. La suite complète n'a pas été relancée.
 - MGUI `cfba1a4a` : 5 699 tests sur 5 699, 23 groupes.
 - Relecture indépendante de la partie 2 : remarques corrigées, voir plus haut.
 - Étapes 1 à 7 ci-dessous jouées dans la démo compilée de `cf2c4cf0d`, au clavier et à la manette, avec des touches injectées dans le programme. L'étape 8 n'est couverte que par les tests et une capture.
-- Manque vu pendant l'essai, qui existait avant : les boutons de réponse ont le même aspect avec et sans le focus.
+- Manque vu pendant l'essai, qui existait avant : la réponse choisie ne se voyait pas. Corrigé ensuite pour tous les boutons (MGUI ADR-0062) : un cadre jaune la montre.
 
 ### Essai de l'auteur
 
@@ -70,6 +70,6 @@ dotnet CasaEngine.Demos.dll
 3. Appuyer sur B (Y), puis marcher : le personnage ne bouge pas. Appuyer encore sur B (Y) : il marche de nouveau.
 4. Appuyer sur Entrée (A) : la phrase du bas s'affiche en entier si elle s'écrivait encore. Appuyer de nouveau : elle seule est remplacée par la seconde phrase. Le compteur continue et ne se réécrit pas. Dans la seconde phrase, le texte placé après l'heure ne bouge pas quand les chiffres changent.
 5. Pendant la seconde phrase, bloquer le joueur avec B (Y), puis appuyer sur Tab (X) : les deux boîtes se ferment et la question s'ouvre au milieu.
-6. Appuyer sur bas, puis sur haut : le personnage ne marche pas. Rien à l'écran ne montre encore quelle réponse est choisie ; au départ, c'est la première. Valider « Add 30 seconds » avec Entrée (A) : une nouvelle phrase s'affiche. Entrée (A) la ferme.
+6. Appuyer sur bas, puis sur haut : le personnage ne marche pas. Un cadre jaune montre la réponse choisie ; au départ, c'est la première. Il reste quand la souris bouge. Valider « Add 30 seconds » avec Entrée (A) : une nouvelle phrase s'affiche. Entrée (A) la ferme.
 7. Appuyer sur Tab (X) : la scène recommence. Agrandir la fenêtre : les boîtes gardent leur place dans l'image.
 8. Dans l'éditeur, ouvrir la cutscene de la démo et lancer `Play` : les répliques passent seules. Mettre en pause : la frappe s'arrête. Déplacer la tête de lecture après la dernière réplique : la scène de cet instant est montrée.
