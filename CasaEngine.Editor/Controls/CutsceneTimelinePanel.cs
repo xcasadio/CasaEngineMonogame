@@ -934,11 +934,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
             _shownSoundOn = soundOn;
             _soundButton = AddSoundButton(() => document.SetPreviewSound(!document.IsPreviewSoundOn));
             _soundButton.Show(soundOn);
-            AddExtraButton("Restart", () =>
-            {
-                document.RestartPreview();
-                return true;
-            });
+            AddRestartButton(document.RestartPreview);
             var names = preview.ArmedInputNames;
             for (int index = 0; index < names.Count; index++)
             {
@@ -970,6 +966,19 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
         });
         _bar!.AddExtra(button.Element);
         return button;
+    }
+
+    // Unlike Start, which goes back to time 0 with the same draws, Restart draws the random branches and delays again (ADR-0544).
+    private void AddRestartButton(Action restart)
+    {
+        var button = (MGButton)AddExtraButton("Restart", () =>
+        {
+            restart();
+            return true;
+        }).Parent;
+        var toolTip = new MGToolTip(_window, button, 0, 0);
+        toolTip.SetContent(new MGTextBlock(_window, "Restart: play from the start with new random draws"));
+        button.ToolTip = toolTip;
     }
 
     private MGTextBlock AddExtraButton(string label, Func<bool> onClick)
