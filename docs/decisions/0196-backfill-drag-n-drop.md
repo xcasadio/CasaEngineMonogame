@@ -1,6 +1,6 @@
 # ADR-0196: Extensible asset drag and drop architecture, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Superseded by [ADR-0224](0224-backfill-new-editor.md)
 - **Date**: 2026-11-30 (backfill; plan undated)
 - **Source**: `docs/tasks/archive/drag-n-drop-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/drag-n-drop-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-04.md`
 

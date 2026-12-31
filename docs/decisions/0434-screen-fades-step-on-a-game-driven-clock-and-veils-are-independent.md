@@ -1,6 +1,6 @@
 # ADR-0434: Screen fades step on a game-driven clock, and screen veils are independent
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
 - **Source**: this chantier: `openspec/changes/add-screen-veils-and-stepped-fades/design.md` (decisions 1 to 6). Completes [ADR-0304](0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md) P4.
 

@@ -1,6 +1,6 @@
 # ADR-0366: Composite the editor ground grid before mesh transparency
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-17
 - **Source**: [VFX editor plan, T1.6b](../tasks/vfx-editor-tasks.md), author preview feedback of 2026-12-17.
 

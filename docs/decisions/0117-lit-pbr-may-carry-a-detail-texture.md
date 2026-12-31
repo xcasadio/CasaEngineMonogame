@@ -1,6 +1,6 @@
 # ADR-0117: lit-pbr may carry a detail texture
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-16
 - **Source**: this chantier: a plan of the consuming project's repository (arbitration P1, task E1), approved by the author on 2026-11-16
 

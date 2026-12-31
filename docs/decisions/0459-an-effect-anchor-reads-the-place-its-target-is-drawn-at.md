@@ -1,6 +1,6 @@
 # ADR-0459: An effect anchor reads the place its target is drawn at
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
 - **Source**: this chantier: the limit found while fixing the culling of the effect elements (branch `fix/effect-mesh-culling`); fix requested by the author on 2026-12-24. Amends [ADR-0351](0351-visual-effect-assets.md), P6.
 

@@ -1,6 +1,6 @@
 # ADR-0224: New pure MonoGame editor on MGUI, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan undated, only the regression fix of T2.5 is dated 2026-03-13)
 - **Source**: `docs/tasks/archive/new-editor-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/new-editor-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-08.md`
 
@@ -34,3 +34,11 @@ The plan replaces the WPF editor (`CasaEngine.EditorUI`) with a pure MonoGame ed
 - The editor layout is persisted in `.casaeditor/layout.json` in the project folder (E19), while `docs/editor/editor-workspace-layouts.md` cites `.casaeditor/layout.editor.json` (a discrepancy the plan summary notes).
 - Selection goes through the `EditorSelection` singleton rather than direct synchronization between panels (E16).
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/new-editor-tasks.md`.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **E13, the catalogue events.** `AssetAdded`, `AssetRemoved`, `AssetRenamed` and `AssetCleared` are on `EditorAssetCatalogService`, not on `AssetCatalog`.
+- **E19, the layout file.** The layout is saved as `.casaeditor/layout.editor.json` in the project folder.
+- **E10 and E15** were changed by later records: the inspector by [ADR-0308](0308-the-editor-inspector-uses-the-mgui-inspector-control.md) and [ADR-0315](0315-every-inspector-view-uses-the-inspector-control-and-the-editor-history.md), the layout by [ADR-0197](0197-backfill-editor-contextual-panels.md).

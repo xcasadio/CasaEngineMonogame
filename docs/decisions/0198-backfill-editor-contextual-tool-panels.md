@@ -1,6 +1,6 @@
 # ADR-0198: Contextual tool panels per asset type, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan undated)
 - **Source**: `docs/tasks/archive/editor-contextual-tool-panels-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/editor-contextual-tool-panels-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-04.md`
 

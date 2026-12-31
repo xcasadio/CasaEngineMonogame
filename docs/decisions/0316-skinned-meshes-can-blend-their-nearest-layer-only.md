@@ -1,6 +1,6 @@
 # ADR-0316: Skinned meshes can blend their nearest layer only
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-13
 - **Source**: this chantier: [skinned-nearest-layer-tasks.md](../tasks/skinned-nearest-layer-tasks.md); the author approved the plan on 2026-12-13 with options (a) for P1 to P4.
 

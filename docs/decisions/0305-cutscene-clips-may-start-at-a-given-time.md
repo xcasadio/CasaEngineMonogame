@@ -1,6 +1,6 @@
 # ADR-0305: Cutscene clips may start at a given time
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-11
 - **Source**: this chantier: `docs/tasks/sequence-clip-start-tasks.md` (decisions D1 to D3, choices P1 to P4 approved by the author on 2026-12-11)
 

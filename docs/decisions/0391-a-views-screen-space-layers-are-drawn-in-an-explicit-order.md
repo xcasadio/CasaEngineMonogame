@@ -1,6 +1,6 @@
 # ADR-0391: A view's screen-space layers are drawn in an explicit order
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-23
 - **Source**: this chantier: [screen-effect-belowui-coverage-tasks.md](../tasks/screen-effect-belowui-coverage-tasks.md), branch `chantier/screen-effect-belowui-coverage`: the author's decision of 2026-12-23 on an explicit order of screen-space layers, quoted in the plan, the two plan verifications (reserves R1 to R7 and P1 to P8), and the answers to the open points O1 to O10.
 

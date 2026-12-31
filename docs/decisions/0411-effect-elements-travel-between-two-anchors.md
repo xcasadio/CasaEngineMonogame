@@ -1,6 +1,6 @@
 # ADR-0411: Effect elements travel between two anchors
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
 - **Source**: this chantier: [OpenSpec change `add-effect-element-path`](../../openspec/changes/add-effect-element-path/design.md)
 

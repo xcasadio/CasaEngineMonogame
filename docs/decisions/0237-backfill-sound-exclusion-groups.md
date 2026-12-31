@@ -1,6 +1,6 @@
 # ADR-0237: Sound exclusion groups, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated 2026-11-01, author acceptance tests on 2026-11-17)
 - **Source**: `docs/tasks/archive/sound-exclusion-groups-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/sound-exclusion-groups-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-10.md`
 

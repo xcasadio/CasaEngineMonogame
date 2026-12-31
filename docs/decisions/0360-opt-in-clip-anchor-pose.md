@@ -1,6 +1,6 @@
 # ADR-0360: Opt-in clip anchor poses at logic steps
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-16
 - **Source**: [Anchor pose task plan](../tasks/anchor-pose-tasks.md), D1–D3 and O1–O3.
 

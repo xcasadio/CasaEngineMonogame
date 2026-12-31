@@ -1,6 +1,6 @@
 # ADR-0371: Particle meshes and contact events
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-18
 - **Source**: [particle mesh and event execution plan](../tasks/particle-events-tasks.md), mandate D1–D3, O1–O7, the author's “Frontière de passe” decision, and the coordination clarifications of O6 after V3.1 and V3.1b on 2026-12-18.
 

@@ -1,6 +1,6 @@
 # ADR-0322: The depth-based height warp is render-only, resolved per view and applied identically in every pass
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-08
 - **Source**: this chantier: `docs/tasks/fog-depth-warp-entity-shift-tasks.md` (decisions D4, D8 and D9, arbitrated by the author on 2026-12-07), branch `chantier/fog-depth-warp-entity-shift`.
 - Renumbered from ADR-0289 on 2026-12-21 when origin/main was merged (its ADR-0289 is another decision)

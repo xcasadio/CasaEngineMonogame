@@ -1,6 +1,6 @@
 # ADR-0163: Global transparency across renderer boundaries
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-26
 - **Source**: this chantier: `docs/tasks/skinned-pbr-transparency-tasks.md` on `feature/skinned-pbr`, decision D9; author choice in the discussion. Delivery: [integration plan](../tasks/archive/iris-fix-integration-tasks.md).
 

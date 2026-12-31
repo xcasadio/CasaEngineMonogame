@@ -1,6 +1,6 @@
 # ADR-0321: Fog settings are a world environment block resolved per view
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-07
 - **Source**: this chantier: `docs/tasks/fog-depth-warp-entity-shift-tasks.md` (decisions D3 and D5 to D7, arbitrated by the author on 2026-12-07), branch `chantier/fog-depth-warp-entity-shift`. Replaces in part ADR-0236 E14.
 - Renumbered from ADR-0288 on 2026-12-21 when origin/main was merged (its ADR-0288 is another decision)

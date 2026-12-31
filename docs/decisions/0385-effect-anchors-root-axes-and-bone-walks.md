@@ -1,6 +1,6 @@
 # ADR-0385: Effect anchors take the axes of the target root, and draw their bone from bone walks
 
-- **Status**: Proposed. Amended by [ADR-0395](0395-declared-attach-points-are-not-skeleton-bones.md) (`bones: "skin"` takes the skeleton bones: a joint of the skin palette that is a declared attach point is not a candidate)
+- **Status**: Accepted. Amended by [ADR-0395](0395-declared-attach-points-are-not-skeleton-bones.md) (`bones: "skin"` takes the skeleton bones: a joint of the skin palette that is a declared attach point is not a candidate)
 - **Date**: 2026-12-22
 - **Source**: this chantier: [plan](../tasks/effect-mesh-motion-tasks.md), phase 2, O10 to O14, O17, O18 and the reserve R1 of the plan review
 

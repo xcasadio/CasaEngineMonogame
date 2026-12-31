@@ -1,6 +1,6 @@
 # ADR-0200: Material property editing in the editor, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Superseded by [ADR-0213](0213-backfill-material-system-modernization.md) and [ADR-0224](0224-backfill-new-editor.md)
 - **Date**: 2026-11-30 (backfill; plan undated)
 - **Source**: `docs/tasks/archive/editor-material-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/editor-material-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-04.md`
 

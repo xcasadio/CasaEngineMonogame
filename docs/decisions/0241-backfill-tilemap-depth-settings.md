@@ -1,6 +1,6 @@
 # ADR-0241: TileMap depth settings applied at render time, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated 2026-09-07, opened and finished the same day, revisions 2 and 3)
 - **Source**: `docs/tasks/archive/tilemap-depth-settings-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/tilemap-depth-settings-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-10.md`
 

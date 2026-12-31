@@ -1,6 +1,6 @@
 # ADR-0189: Cutscene editor isolated world preview, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated 2026-11-18, closed 2026-11-19)
 - **Source**: `docs/tasks/archive/cutscene-editor-preview-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/cutscene-editor-preview-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-02.md`
 

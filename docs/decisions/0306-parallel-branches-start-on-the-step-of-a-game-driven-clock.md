@@ -1,6 +1,6 @@
 # ADR-0306: Parallel branches start on the step of a game-driven clock
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-11
 - **Source**: this chantier: `docs/tasks/sequence-parallel-steps-tasks.md` (decisions D1 to D4, choices P1 to P4 approved by the author on 2026-12-11)
 

@@ -1,6 +1,6 @@
 # ADR-0365: Bound mesh opacity defaults to alpha blending
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-17
 - **Source**: [VFX editor plan, D3 / T1.6 and T1.6a](../tasks/vfx-editor-tasks.md#décisions-verrouillées), the author's decision and preview feedback of 2026-12-17.
 

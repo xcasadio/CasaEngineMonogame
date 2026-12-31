@@ -1,6 +1,6 @@
 # ADR-0570: Opaque sprites are drawn before translucent meshes
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-29
 - **Source**: this chantier: `openspec/changes/draw-translucent-meshes-after-opaque-sprites/` (decisions 1 to 4 of `design.md`). Completes [ADR-0163](0163-global-transparency-across-renderer-boundaries.md): its shared order of the translucent meshes stays, the moment they are drawn changes.
 

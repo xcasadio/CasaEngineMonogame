@@ -1,6 +1,6 @@
 # ADR-0202: Editor remote control for assets and panels, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated 2026-11-14, advice A3 closed 2026-11-15)
 - **Source**: `docs/tasks/archive/editor-remote-control-2-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/editor-remote-control-2-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-04.md`
 

@@ -1,6 +1,6 @@
 # ADR-0381: Editor shows and lists the joints of a model
 
-- **Status**: Proposed. Amended by [ADR-0395](0395-declared-attach-points-are-not-skeleton-bones.md) (D1 and D5: a joint of the skin palette may be declared an attach point by a key of the asset, and is then a point; the author lifted the refusal of a new key for it)
+- **Status**: Accepted. Amended by [ADR-0395](0395-declared-attach-points-are-not-skeleton-bones.md) (D1 and D5: a joint of the skin palette may be declared an attach point by a key of the asset, and is then a point; the author lifted the refusal of a new key for it)
 - **Date**: 2026-12-21
 - **Source**: [Editor joint picker plan](../tasks/editor-joint-picker-tasks.md), D1–D9 and O1–O10
 

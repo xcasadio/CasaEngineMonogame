@@ -1,6 +1,6 @@
 # ADR-0328: Fallback triangles lose the nearest floor query on their edge
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-21
 - **Source**: this chantier: `docs/tasks/animated-uv-nearest-floor-depth-offset-launch-args-tasks.md` (decisions D24 and D25, addition A3 of the author, choice of the format delegated to the agent), branch `chantier/animated-uv-nearest-floor-depth-offset-launch-args`. Complements ADR-0326.
 

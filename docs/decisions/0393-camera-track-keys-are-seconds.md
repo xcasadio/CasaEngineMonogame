@@ -1,6 +1,6 @@
 # ADR-0393: Camera track keys are seconds
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-23
 - **Source**: this chantier: [cutscene-seconds-tasks.md](../tasks/cutscene-seconds-tasks.md), branch `chantier/cutscene-seconds` (decision D4 from the author's answer of 2026-12-23; D20, D21 and D23 to D28 approved by the coordinator after the verifications CUTSCENE-SECONDS-PV and PV2 on 2026-12-23; started by the author on 2026-12-23). Replaces, on the unit of a key and of a track position, ADR-0266 (keys sampled by frame index), ADR-0348 (tangents per frame), ADR-0350 D7 and ADR-0369 (sampling at a fractional frame position), ADR-0370 (positions captured at commits) and ADR-0352 P2 and P3 (the position of a step in frames). Cutscene durations are recorded in ADR-0392.
 

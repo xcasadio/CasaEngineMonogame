@@ -1,6 +1,6 @@
 # ADR-0246: XAML runtime bridge for MGUI screens, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated 2026-09-20)
 - **Source**: `docs/tasks/archive/xaml-runtime-bridge-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/xaml-runtime-bridge-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-10.md`
 
@@ -21,3 +21,10 @@ The plan loaded an MGUI screen at runtime from a pair "JSON envelope + `.xaml`" 
 - The `.screen` route and the constant `FileNameExtensions.Screen` are kept as public API, and a legacy `.screen` remains refused by `TryLoadUIScreenAsset` because it requires `source_xaml_file`.
 - The XAML of `DialogueScreen` is an embedded resource of `CasaEngine`, and no per-project override mechanism is built.
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/xaml-runtime-bridge-tasks.md`.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **E16, the dialogue window.** `DialogueScreen.xaml` declares `Height="150"` and no `MinHeight`: the workaround was removed once MGUI closed the gap (commit `de5233517`).
+- **Project override.** The absence of an override mechanism was changed by [ADR-0038](0038-game-screens-are-assets-bound-to-view-models.md).

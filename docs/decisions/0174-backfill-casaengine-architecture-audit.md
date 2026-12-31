@@ -1,6 +1,6 @@
 # ADR-0174: CasaEngine architecture audit for hosting a UI framework, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated undated)
 - **Source**: `docs/tasks/archive/CasaEngine_architecture_audit_tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/CasaEngine_architecture_audit_tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-01.md`
 
@@ -16,3 +16,9 @@ The plan is an audit instruction (without refactor) on the ability of CasaEngine
 
 - The Screen / View / Surface split and the named types of the targeted model frame the audit and the refactor tasks derived from it.
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/CasaEngine_architecture_audit_tasks.md`.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **Names of the types.** No type is named `UIViewHost` or `UIInputRouter`. The roles of the targeted model are held by `RenderView.Host` (`IViewHost`, `IViewScreenBoundsHost`) and by `InputRouter` (`CasaEngine/Framework/Input/InputRouter.cs`).

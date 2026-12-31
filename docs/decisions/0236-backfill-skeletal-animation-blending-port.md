@@ -1,6 +1,6 @@
 # ADR-0236: Skeletal animation blending demo port, decisions of the plan (backfill)
 
-- **Status**: Proposed (E14 superseded by ADR-0321)
+- **Status**: Accepted (E14 superseded by ADR-0321)
 - **Date**: 2026-11-30 (backfill; plan undated)
 - **Source**: `docs/tasks/archive/skeletal-animation-blending-port-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/skeletal-animation-blending-port-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-10.md`
 
@@ -24,3 +24,10 @@ The plan recreated in CasaEngine, as a demo, the three.js example `webgl_animati
 - `AdvanceAnimation(delta)` and `WeightedBlendAnimationNode` are additive: `Update` and `LinearBlendAnimationNode` are not modified.
 - Linear fog was not implemented; the fog block of E14 is described only for a future realization.
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/skeletal-animation-blending-port-tasks.md`.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **E6, weights that sum to zero.** `WeightedBlendAnimationNode` gives the pose of its first input, not the bind pose, and blends with `AnimationPoseBlender.BlendWeighted`.
+- **E7, the demo factory.** The factory is `SoldierLocomotionModelFactory`, which loads `Soldier.glb` ([ADR-0019](0019-gltf-import-migration.md)); `KidLocomotionModelFactory` no longer exists.

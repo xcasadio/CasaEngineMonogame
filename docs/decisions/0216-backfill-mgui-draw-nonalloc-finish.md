@@ -1,6 +1,6 @@
 # ADR-0216: Finishing allocation-free MGUI drawing, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated 2026-11-17)
 - **Source**: `docs/tasks/archive/mgui-draw-nonalloc-finish-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/mgui-draw-nonalloc-finish-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-06.md`
 

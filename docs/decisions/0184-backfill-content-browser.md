@@ -1,6 +1,6 @@
 # ADR-0184: Content Browser in the engine, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated undated)
 - **Source**: `docs/tasks/archive/content-browser.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/content-browser.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-01.md`
 
@@ -24,3 +24,11 @@ The plan covers a content browser in the style of Unity or Unreal, implemented i
 - The Content Browser lives in the engine and depends on existing MGUI controls only; MGUI itself is not changed by this plan.
 - File operations, thumbnails and external change detection are centralized in `FileOperationService`, `ThumbnailCache` and `FileSystemWatcher`.
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/content-browser.md`.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **E2 and E4, the grid.** The grid view is a `VirtualizingWrapPanel` (`ContentBrowser/Views/GridView.cs`), not an `MGUniformGrid`.
+- **E5, no `DragDrop` folder.** The drag and drop code is in `CasaEngine.Editor/Controls/ContentBrowserPanel.cs`.
+- **E8, thumbnail size.** The default thumbnail size is 96 pixels (`ContentBrowserConfig.ThumbnailSize`), not 128.

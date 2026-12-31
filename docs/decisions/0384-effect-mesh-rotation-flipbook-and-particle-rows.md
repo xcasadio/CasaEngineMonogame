@@ -1,6 +1,6 @@
 # ADR-0384: Effect mesh rotation tracks, mesh flipbooks and particle rows
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-22
 - **Source**: this chantier: [plan](../tasks/effect-mesh-motion-tasks.md), phase 1, O1 to O9, O15 and O16
 

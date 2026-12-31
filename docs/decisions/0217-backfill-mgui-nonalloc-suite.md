@@ -1,6 +1,6 @@
 # ADR-0217: Continuing allocation-free MGUI drawing, controls and text, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated 2026-11-15 (request, decisions D1 to D12) to 2026-11-17 (closing); phase 5 decided on 2026-11-16)
 - **Source**: `docs/tasks/archive/mgui-nonalloc-suite-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/mgui-nonalloc-suite-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-07.md`
 
@@ -29,3 +29,9 @@ The plan covers removing the per-frame allocations that remain in an MGUI interf
 - MonoGame.Extended `PrimitiveDrawing.DrawSolidPolygon` is not replaced in this plan; the plan states that zero allocation is not reached for it (D17, E35).
 - Several contracts change as stated in E20, with no effect found in the two repositories (arguments of `VisualStateChanged` and `OnLayoutBoundsChanged` possibly the same instance from one raise to the next).
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/mgui-nonalloc-suite-tasks.md`.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **E17 covers the drawing and the measure, not every call.** `MGGrid.CheckIfOuterPaddingChanged` still calls `Enum.HasFlag` four times; it runs when a property of the grid lines changes (MGUI commit `04ab87fa`).

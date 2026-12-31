@@ -1,6 +1,6 @@
 # ADR-0356: Particle shape arc and orientation, per-axis start velocity and damping, uniform start size
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-15
 - **Source**: this chantier: `docs/tasks/particle-shape-velocity-tasks.md` (choices P1 to P6 approved by the author on 2026-12-15: P1 and P3 to P6 = (a), P2 = (b)). Builds on [ADR-0228](0228-backfill-particle-system-implementation.md) and [ADR-0351](0351-visual-effect-assets.md) (P9(4), emitters advanced by their owner).
 

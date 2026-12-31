@@ -1,6 +1,6 @@
 # ADR-0312: The UI is laid out just before it is drawn
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-12
 - **Source**: this chantier: `docs/tasks/ui-hover-and-layout-at-draw-tasks.md` (decisions D1 and D2, task T1.2). Replaces the place of the layout pass decided by ADR-0309.
 

@@ -1,6 +1,6 @@
 # ADR-0462: The mask of a flipbook region follows the frame when it is in the same texture
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-25
 - **Source**: this chantier: branch `fix/flipbook-region-mask`; fix approved by the author on 2026-12-25. Amends [ADR-0450](0450-a-skinned-mesh-texture-region-shows-flipbook-frames-by-uv-redirection.md)
 

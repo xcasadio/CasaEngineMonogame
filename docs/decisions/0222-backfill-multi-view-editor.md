@@ -1,6 +1,6 @@
 # ADR-0222: Editor migration to one runtime and N viewports, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Superseded by [ADR-0224](0224-backfill-new-editor.md)
 - **Date**: 2026-11-30 (backfill; plan undated)
 - **Source**: `docs/tasks/archive/multi-view-editor-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/multi-view-editor-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-08.md`
 

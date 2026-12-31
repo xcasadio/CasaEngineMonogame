@@ -1,6 +1,6 @@
 # ADR-0374: Configurable particle ground rest speed
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-19
 - **Source**: [Particle ground rest speed plan, D1 and T1.1](../tasks/particle-rest-speed-tasks.md)
 

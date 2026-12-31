@@ -1,6 +1,6 @@
 # ADR-0363: Entity assets persist child entities
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-16
 - **Source**: this chantier: [Entity hierarchy plan](../tasks/entity-children-tasks.md), D1–D3 and P1–P4, approved and launched by the author on 2026-12-16; includes the author's follow-up choice « Comparer à l'état chargé ». Builds on [ADR-0361](0361-visual-effects-target-child-entities.md).
 

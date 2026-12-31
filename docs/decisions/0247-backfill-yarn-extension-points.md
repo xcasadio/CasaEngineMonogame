@@ -1,6 +1,6 @@
 # ADR-0247: YarnDialogueRunner generic extension points, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated 2026-09-27)
 - **Source**: `docs/tasks/archive/yarn-extension-points-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/yarn-extension-points-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-10.md`
 
@@ -17,3 +17,9 @@ The plan gave `YarnDialogueRunner` generic extension points (injectable variable
 
 - The synchronous resume after a handled command goes through `Dialogue.SignalContentComplete()`, because `Yarn.Dialogue.Continue()` does nothing when called from the command handler that triggered it.
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/yarn-extension-points-tasks.md`.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **E12, one parser per thread.** The runner holds no `LineParser`: the static `YarnLineTextParser` keeps one per thread, made on first use, shared by every runner (commit `cf8cca874`). A parser shared by threads that parse at once mixed their lines.

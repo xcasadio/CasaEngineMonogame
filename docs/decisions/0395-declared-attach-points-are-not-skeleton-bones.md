@@ -1,6 +1,6 @@
 # ADR-0395: Declared attach points are not skeleton bones
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-23
 - **Source**: this chantier: [plan](../tasks/skin-walk-bones-tasks.md), D0 to D9 and O1 to O10
 - Amends [ADR-0381](0381-editor-shows-and-lists-model-joints.md) (D1 and D5) and [ADR-0385](0385-effect-anchors-root-axes-and-bone-walks.md) (the candidates of `bones: "skin"`)

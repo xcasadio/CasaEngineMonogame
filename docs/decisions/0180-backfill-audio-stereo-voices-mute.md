@@ -1,6 +1,6 @@
 # ADR-0180: Software stereo voices and project audio mute, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated approved on 2026-09-25 in AUTO mode, finished on 2026-09-26)
 - **Source**: `docs/tasks/archive/audio-stereo-voices-mute-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/audio-stereo-voices-mute-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-01.md`
 

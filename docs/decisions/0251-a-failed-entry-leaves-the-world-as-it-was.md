@@ -1,6 +1,6 @@
 # ADR-0251: A failed entry leaves the world as it was
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-23
 - **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (task A6) and the audit
   `ai-agent/audits/analysis-component-lifecycle.md` (L19, L20, L43). It completes

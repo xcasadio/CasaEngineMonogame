@@ -1,6 +1,6 @@
 # ADR-0319: The engine enables seamless cube map filtering under OpenGL
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-23
 - **Source**: this chantier: the author's request of 2026-11-23 in a consuming project's repository (lines of pixels along the edges of the race sky cube in the game captures), first fixed in the game, then moved into the engine on the author's answer
 - Renumbered from ADR-0157 on 2026-12-14 when origin/main was merged (its ADR-0157 is another decision)

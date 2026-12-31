@@ -1,6 +1,6 @@
 # ADR-0286: Ground regions raise enter, inside and exit events for characters
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-02
 - **Source**: this chantier: `docs/tasks/ground-regions-and-interaction-facing-tasks.md` (decision D4, taken by the agent under the author's autonomous-mode approval of 2026-12-02), branch `chantier/field-regions-interaction`. Follows ADR-0285 (the regions) and ADR-0270 (the model of the evaluation and of the events).
 

@@ -1,6 +1,6 @@
 # ADR-0110: Image-based lighting is generated on the GPU and its specular part is stored as a roughness atlas
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-15
 - **Source**: this chantier: `docs/tasks/pbr-rendering-tasks.md` (arbitration P9, tasks T6.1 steps 1b and 5, T6.2, T6.3 and T7.1)
 

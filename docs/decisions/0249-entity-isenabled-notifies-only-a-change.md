@@ -1,6 +1,6 @@
 # ADR-0249: Entity.IsEnabled notifies only a change
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-23
 - **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (task A2) and the audit
   `ai-agent/audits/analysis-component-lifecycle.md` (L37, with L5).

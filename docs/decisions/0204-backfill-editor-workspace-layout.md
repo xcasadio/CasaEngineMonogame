@@ -1,6 +1,6 @@
 # ADR-0204: Editor workspaces with per-mode layouts, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Superseded by [ADR-0197](0197-backfill-editor-contextual-panels.md)
 - **Date**: 2026-11-30 (backfill; plan undated)
 - **Source**: `docs/tasks/archive/editor-workspace-layout-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/editor-workspace-layout-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-04.md`
 

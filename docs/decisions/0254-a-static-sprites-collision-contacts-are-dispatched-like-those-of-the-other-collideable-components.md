@@ -1,6 +1,6 @@
 # ADR-0254: A static sprite's collision contacts are dispatched like those of the other collideable components
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-23
 - **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (task A10, open point O3, decided by the
   author on 2026-11-23). It follows [ADR-0250](0250-a-components-re-entry-into-a-world-is-safe-and-the-engine-enters-a-component-once.md)

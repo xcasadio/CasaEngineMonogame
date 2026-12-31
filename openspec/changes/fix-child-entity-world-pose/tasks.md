@@ -228,3 +228,10 @@ Peut avancer à part, sans toucher au code :
 - FF9 : à la fusion du moteur, garder `ParentSpaceComponent` des attaches d'os.
 - Passage des deux ADR de `Proposed` à `Accepted`.
 - `openspec archive fix-child-entity-world-pose` après la fusion.
+
+## Suivi du 2026-12-31 : ce qui reste avant l'archivage
+
+- Question à l'auteur, en mots simples : « Quand on tourne un personnage dont le sprite animé est la racine de l'entité, ses boîtes de collision tournent mais son image reste droite. Voulez-vous que l'image tourne avec les boîtes, ou que les boîtes restent droites comme l'image ? »
+- La tâche 1.1 de `fix-turned-animated-sprite-and-collision-component` porte la suite : ADR-0467 n'est pas dans cette branche.
+- À vérifier à l'œil, côté projet consommateur, après la mise à jour du moteur : un personnage qui se déplace et frappe ne doit pas laisser d'images rémanentes (copies de lui qui restent à d'anciennes places).
+- **Réponse de l'auteur (2026-12-25), consignée le 2026-12-31** : la question ci-dessus est tranchée. Réponse (b) à O1 de `fix-turned-animated-sprite-and-collision-component` : `World` devient le défaut du sprite animé à l'intégration d'ADR-0467, son image tourne donc avec le composant. Rien à faire dans ce changement ; la suite se suit dans la tâche 1.1 de l'autre.
