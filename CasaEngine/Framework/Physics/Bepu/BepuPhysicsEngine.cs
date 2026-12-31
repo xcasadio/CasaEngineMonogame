@@ -748,9 +748,10 @@ public sealed class BepuPhysicsEngine
         _accumulator -= numSubSteps * FixedTimeStep;
         int clampedSteps = Math.Min(numSubSteps, MaxSubSteps);
 
+        // The contacts of every step of this frame are kept together, so that a brief contact of an early step is raised too.
+        _contactBuffer.Clear();
         for (int i = 0; i < clampedSteps; i++)
         {
-            _contactBuffer.Clear();
             Simulation.Timestep(FixedTimeStep);
             EnforceLinearLocks();
         }
@@ -797,8 +798,8 @@ public sealed class BepuPhysicsEngine
                 continue;
             }
 
-            //The buffer is only cleared before a sub-step, so a frame that runs none reads the records of the
-            //last step again. A body taken out of the simulation since then (e.g. a weapon destroying itself
+            //The buffer is only cleared before the steps of a frame, so a frame that runs none reads the records of the
+            //last steps again. A body taken out of the simulation since then (e.g. a weapon destroying itself
             //from OnHit) touches nothing any more: reading its record would raise its ended hit again.
             if (!record.BackendA.IsInSimulation || !record.BackendB.IsInSimulation)
             {

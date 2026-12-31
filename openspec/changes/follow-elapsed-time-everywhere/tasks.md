@@ -13,8 +13,9 @@ Pour chaque tâche : test rouge d'abord, qui compare 30, 60 et 144 mises à jour
 
 ## 2. Physique
 
-- [ ] ⏳ 2.1 Rattraper jusqu'à quatre pas et réunir leurs contacts (S05-H2, D3).
+- [x] ✅ 2.1 Rattraper jusqu'à quatre pas et réunir leurs contacts (S05-H2, D3).
   Fichiers : `PhysicsEngineSettings.cs`, `BepuPhysicsEngine.cs`. Test rouge : `Physics/BepuDynamicsTests` (chute à trois cadences, image de deux secondes), `BepuContactRecordLifetimeTests` (contact du premier pas). Mesure du temps d'une image à quatre pas notée ici. Docs : `docs/engine/physics-and-collision.md`, ADR-0587 et index. Commit : `fix(physics): catch up to four steps in a slow frame`.
+  Mesure (Release, 300 boîtes éveillées sur un sol, moyenne sur 120 images) : 1,4 ms par image à un pas, 4,4 ms à quatre pas.
 - [ ] ⏳ 2.2 Rendre le point de départ d'un balayage déjà en contact (S05-D14, D8).
   Fichiers : `BepuPhysicsEngine.cs`. Test rouge : `Physics/PhysicsShapeSweepTests`. Docs : même page. Commit : `fix(physics): return the start point of a sweep that begins in contact`.
 

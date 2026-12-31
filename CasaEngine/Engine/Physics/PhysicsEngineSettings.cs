@@ -6,8 +6,9 @@ public class PhysicsEngineSettings
 {
     public PhysicsEngineFlags Flags = PhysicsEngineFlags.ContinuousCollisionDetection;
 
-    /// The maximum number of simulations the the physics engine can run in a frame to compensate for slowdown
-    public int MaxSubSteps = 1;
+    /// The maximum number of steps the physics engine runs in a frame to catch up with a slow frame; the time beyond them is
+    /// dropped. 4 keeps the bodies at the right speed down to 15 frames per second (ADR-0587); 0 makes the step variable.
+    public int MaxSubSteps = 4;
 
     /// The length in seconds of a physics simulation frame. The default is 0.016667 (one sixtieth of a second)
     public float FixedTimeStep = 1.0f / 60.0f;

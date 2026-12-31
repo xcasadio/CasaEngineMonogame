@@ -38,10 +38,9 @@ internal struct ContactRecord
 }
 
 /// <summary>
-/// Contacts of the last Bepu step, pushed into by the narrow phase callbacks (mono-thread: always
-/// worker 0) and read back by <see cref="BepuPhysicsEngine"/> after the step to rebuild collision
-/// events. Cleared right before every sub-step so it always reflects only the most recent state,
-/// mirroring what Bullet's manifold scan would have seen.
+/// Contacts of the Bepu steps of the last frame that ran any, pushed into by the narrow phase callbacks (mono-thread:
+/// always worker 0) and read back by <see cref="BepuPhysicsEngine"/> to rebuild collision events. Cleared once before
+/// those steps, so a contact of an intermediate step is not lost (ADR-0587).
 /// </summary>
 internal sealed class BepuContactBuffer
 {

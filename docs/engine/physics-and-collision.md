@@ -1,7 +1,7 @@
 # Physics and collision
 
 > **Status:** Implemented
-> **Verified against:** `cd06e20b1`; the negative up axis of the height grid against `bf3293920` + this change; the unknown profile of a sprite volume against `f70755045` + this change; the zero mass warning and the mass given by the editor and the names in the component errors against `e249e3dc2 + this change`; the pose written after the physics step against `b2e46af06` + this change; the saved component settings against `221e27347` + this change; the refused compound shape (ADR-0534) against `0b85ce53d` + this change; the cylinder length, the refused cone and the table of shapes against `4ef14f30f` + this change (tests)
+> **Verified against:** `cd06e20b1`; the negative up axis of the height grid against `bf3293920` + this change; the unknown profile of a sprite volume against `f70755045` + this change; the zero mass warning and the mass given by the editor and the names in the component errors against `e249e3dc2 + this change`; the pose written after the physics step against `b2e46af06` + this change; the saved component settings against `221e27347` + this change; the refused compound shape (ADR-0534) against `0b85ce53d` + this change; the cylinder length, the refused cone and the table of shapes against `4ef14f30f` + this change (tests); the four steps per frame and their contacts against `c8eb3e76f + this change` (tests)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a game gives an entity a physics body (static, kinetic or dynamic), shapes it with collider fixtures, filters it with collision channels and profiles, reads its contacts and sweeps, picks the simulation space of a world, and shows the result with the physics debug view.
 > **Code:** `CasaEngine/Engine/Physics/` (`PhysicsDefinition`, `PhysicsType`, `ColliderFixture`, `CollisionProfiles.cs`, `SimulationSpacePolicy.cs`, `PhysicsEngineSettings`, `PhysicsQueryShape`), `CasaEngine/Framework/Physics/` (`Collision`, `ContactPoint`, `HitResult`), `CasaEngine/Framework/Application/Components/Physics/` (`IPhysicsWorld`, `PhysicsWorld`, `PhysicsSystemComponent`, `PhysicsDebugViewRendererComponent`), `CasaEngine/Framework/Scene/Entities/Components/` (`PhysicsBaseComponent`, `CollisionComponent`)
@@ -146,7 +146,7 @@ A `CollisionComponent` is serialized as a `SceneComponent` node plus a `physics_
 |---|---|---|
 | `Gravity` | (0, -9.87, 0) | world gravity, read once |
 | `FixedTimeStep` | 1/60 s | length of one simulation step |
-| `MaxSubSteps` | 1 | most steps run by one update; 0 runs one step of the whole elapsed time |
+| `MaxSubSteps` | 4 | most steps run by one update; 0 runs one step of the whole elapsed time |
 | `Flags` | `ContinuousCollisionDetection` | continuous detection of dynamic bodies |
 | `SpacePolicy` | `Identity3d` | policy of a world that names none |
 | `CollisionProfiles` | the six reserved profiles | channel and profile table |
@@ -163,7 +163,7 @@ A `CollisionComponent` is serialized as a `SceneComponent` node plus a `physics_
 
 1. The entity enters an active world: `InitializeWithWorld` applies the world's default constraints (`Planar2d`) to the component's `PhysicsDefinition`, then the bodies are created when the component is active (`OnEnable`).
 2. Every frame, `World.Update` runs the entities (a `Kinetic` component copies its scene pose to its ghost, a `Dynamic` component copies its body pose to its parent), then `PhysicsSystemComponent.Update` steps each world once with the elapsed time multiplied by the game time scale. A zero time scale does not step. After the step, the pose of each dynamic body that moved is copied to its parent again, and what hangs under it follows, so the drawn frame shows the body where the step left it ([ADR-0499](../decisions/0499-a-dynamic-body-pose-is-written-again-after-the-step.md)). A script reads, during the update, the pose of the previous step; a camera that follows the entity is applied again on the new pose.
-3. After the step the contacts are compared with the previous frame: new pairs raise `OnHit`, pairs that ended raise `OnHitEnded`, on the gameplay proxy of both entities.
+3. After the steps of the frame, the contacts of all of them, kept together, are compared with the previous frame: new pairs raise `OnHit`, pairs that ended raise `OnHitEnded`, on the gameplay proxy of both entities.
 4. A disabled or detached component destroys its bodies and ends its collisions (`OnHitEnded` is raised for them). Enabling it again builds new bodies.
 5. When the world is cleared, its physics world is disposed.
 
@@ -266,7 +266,7 @@ The editor serializes the component through `EditorEntityJsonSerializer`. The ed
 - A mirror set on an animated sprite while one of its volumes is in contact replaces the body: the contact ends and starts again. So does a parent mirrored in play over a static or kinetic collision component with an offset or turned fixture: a reference kept to its old body is then stale. The sweep of the character controller reads no fixture offset: it sweeps the shape at the position of the root, mirrored or not; only the footprint it tests against the collision field takes the offset, mirrored as the body is ([ADR-0461](../decisions/0461-a-mirroring-parent-mirrors-collision-fixtures.md)).
 - A fixture added or replaced in play is only taken when the body of the component is built again.
 - Units are the world units of the scene; gravity is (0, -9.87, 0) by default.
-- One update runs at most `MaxSubSteps` steps (1 by default); the time of the steps beyond that is dropped (`BepuPhysicsEngine.Update`). The simulation steps in the game update, and no thread dispatcher is given to the backend.
+- One update runs at most `MaxSubSteps` steps (4 by default, so the bodies keep their speed down to 15 frames per second); the time of the steps beyond that is dropped (`BepuPhysicsEngine.Update`, [ADR-0587](../decisions/0587-physics-catches-up-to-four-steps-in-a-slow-frame.md)). The simulation steps in the game update, and no thread dispatcher is given to the backend.
 - A world's `SpacePolicyName` is read once, when its physics world is created.
 - The channel mask of a sweep defaults to all channels; a sweep skips sensors (triggers, every `Kinetic` body) unless `hitTriggers` is true.
 

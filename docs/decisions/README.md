@@ -548,6 +548,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0576](0576-the-open-documents-survive-the-layout.md) | The open documents survive the layout | Accepted | 2026-12-31 |
 | [ADR-0577](0577-a-copied-asset-gets-its-own-id.md) | A copied asset gets its own id | Accepted | 2026-12-31 |
 | [ADR-0578](0578-what-the-editor-keeps-of-its-script-builds.md) | What the editor keeps of its script builds, and how it knows they are current | Accepted | 2026-12-31 |
+| [ADR-0587](0587-physics-catches-up-to-four-steps-in-a-slow-frame.md) | Physics catches up to four steps in a slow frame | Accepted | 2026-12-31 |
 | [ADR-0589](0589-sixty-updates-per-second-is-the-reference-of-per-update-settings.md) | Sixty updates per second is the reference of the settings that were per update | Accepted | 2026-12-31 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
