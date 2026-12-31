@@ -59,7 +59,7 @@ public sealed class ViewportPickReadsWorldTests : IDisposable
     }
 
     [Fact]
-    public void AClickWithAlt_RemovesTheSelectedObjectsUnderThePointer()
+    public void AClickWithAlt_RemovesTheNearestSelectedObjectUnderThePointer()
     {
         var far = Add("Far", 0);
         var near = Add("Near", 10);
@@ -67,7 +67,7 @@ public sealed class ViewportPickReadsWorldTests : IDisposable
 
         Click(remove: true);
 
-        AssertSelection();
+        AssertSelection(far);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 #nullable enable
+using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Runtime.Overlays;
 using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.EditorServices.History;
@@ -6,12 +7,14 @@ using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Editor.History;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Tests.Editor.ViewportHandles;
 using GizmoTools;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using Xunit;
 
 namespace CasaEngine.Tests.Editor;
@@ -185,6 +188,105 @@ public sealed class ViewportClickSelectionTests : IDisposable
         _rig.Click(add: true);
 
         _rig.AssertSelection(light);
+    }
+
+    // a and b selected, c behind them, all three under the pointer.
+    private (Entity A, Entity B, Entity C) Stack(bool selectA = true)
+    {
+        var a = Add("A", 10);
+        var b = Add("B", 0);
+        var c = Add("C", -10);
+        if (selectA)
+        {
+            _rig.Select(b, a);
+        }
+
+        _announcements = 0;
+        return (a, b, c);
+    }
+
+    [Fact]
+    public void AClickWithAlt_RemovesOnlyTheNearestSelectedObject_AndAddsNothing()
+    {
+        var (_, b, _) = Stack();
+
+        _rig.Click(remove: true);
+
+        _rig.AssertSelection(b);
+    }
+
+    [Fact]
+    public void AClickWithAlt_ThatRemovesThePrimaryObject_KeepsTheOthers()
+    {
+        var a = Add("A", 10);
+        var b = Add("B", 0);
+        var c = Add("C", -10);
+        _rig.Select(a, b, c);
+
+        _rig.Click(remove: true);
+
+        _rig.AssertSelection(b, c);
+    }
+
+    [Fact]
+    public void AClickWithAlt_PassesAnUnselectedObjectInFront()
+    {
+        var (a, b, c) = Stack(selectA: false);
+        _rig.Select(b, c);
+
+        _rig.Click(remove: true);
+
+        _rig.AssertSelection(c);
+        Assert.NotNull(a);
+    }
+
+    [Fact]
+    public void AClickWithAlt_WithNothingSelectedUnderThePointer_ChangesNothing()
+    {
+        var aside = Add("Aside", 0, 10);
+        Add("Under", 0);
+        _rig.Select(aside);
+        _announcements = 0;
+
+        _rig.Click(remove: true);
+
+        _rig.AssertSelection(aside);
+        Assert.Equal(0, _announcements);
+    }
+
+    [Fact]
+    public void AClickWithControlAndAlt_Removes()
+    {
+        var (_, b, _) = Stack();
+
+        _rig.Click(add: true, remove: true);
+
+        _rig.AssertSelection(b);
+    }
+
+    [Fact]
+    public void AClickWithAlt_OnAnIcon_RemovesItsEntityAlone()
+    {
+        Add("Behind", -20);
+        var light = Add("Light", -10);
+        var aside = Add("Aside", 0, 10);
+        ShowLightIcons(light);
+        _rig.Select(aside, light);
+
+        _rig.Click(remove: true);
+
+        _rig.AssertSelection(aside);
+    }
+
+    [Fact]
+    public void TheThreeDimensionalView_DoesNotReadAlt()
+    {
+        var keyboard = new KeyboardState(Keys.LeftAlt);
+
+        var request = EditorViewportGizmoInput.ReadSelection(
+            keyboard, false, new ViewportNavigationResult { LeftClickReleased = true }, allowSelectionPicking: true);
+
+        Assert.False(request.RemoveFromSelection);
     }
 
     private void ShowLightIcons(params Entity[] entities)

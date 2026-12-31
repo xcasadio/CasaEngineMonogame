@@ -666,7 +666,22 @@ internal sealed class EditorViewportGizmoController : IDisposable
     // What is under the pointer, the objects of the icons first. True when the selection changed, and after a plain click.
     private bool ApplyClick(List<ITransformableObject> under, int iconCount, ViewportSelectionRequest selection)
     {
-        if (!selection.AddToSelection && !selection.RemoveFromSelection)
+        // Alt wins over Ctrl: the nearest selected object leaves, and nothing enters.
+        if (selection.RemoveFromSelection)
+        {
+            for (int index = 0; index < under.Count; index++)
+            {
+                if (IsSelected(under[index]))
+                {
+                    _gizmo.RemoveFromSelection(under[index]);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        if (!selection.AddToSelection)
         {
             _gizmo.ClearSelection();
             if (under.Count > 0)
@@ -677,28 +692,18 @@ internal sealed class EditorViewportGizmoController : IDisposable
             return true;
         }
 
-        // An icon takes the click, even when its entity is already selected.
+        // Ctrl only adds. An icon takes the click, even when its entity is already selected.
         int count = iconCount > 0 ? 1 : under.Count;
-        bool changed = false;
         for (int index = 0; index < count; index++)
         {
-            bool isSelected = IsSelected(under[index]);
-            if (selection.RemoveFromSelection && (isSelected || iconCount > 0))
-            {
-                if (isSelected)
-                {
-                    _gizmo.RemoveFromSelection(under[index]);
-                    changed = true;
-                }
-            }
-            else if (!isSelected)
+            if (!IsSelected(under[index]))
             {
                 _gizmo.AddToSelection(under[index]);
                 return true;
             }
         }
 
-        return changed;
+        return false;
     }
 
     private bool IsSelected(ITransformableObject transformable)
