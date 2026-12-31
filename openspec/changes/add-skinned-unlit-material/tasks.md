@@ -1,0 +1,29 @@
+# Tasks
+
+> **Règle moderne.** Toute décision suit cette règle : le moteur implémente les features comme un moteur de jeu moderne (Unity, Unreal, Godot). On ne reproduit pas le fonctionnement interne d'une plateforme d'origine ; on n'ajoute pas d'exception de feature qui ne soit pas « moderne » ; un jeu ne doit pas avoir à contourner les features du moteur dans son code de gameplay.
+
+Plan écrit le 2027-01-01, branche `feat/skinned-lighting-plan`. Rien ne démarre sans l'accord de l'auteur. Un commit par tâche, qui contient la mise à jour de ce fichier.
+
+Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests graphiques en série.
+
+## 1. Runtime
+
+- [ ] ⏳ 1.1 (petite) Accepter `KHR_materials_unlit` dans `GltfRiggedMaterialReader` et garder `RiggedModelMaterial.Unlit`. Aucune image ne change. Validation : tests du lecteur (marque absente, optionnelle, obligatoire, modèle à deux matériaux), tests d'import existants verts.
+- [ ] ⏳ 1.2 (moyenne) Ajouter les deux techniques non éclairées à `skinEffect.fx`, leurs identifiants et leurs alias, et les choisir par partie dans `DrawRiggedMesh` et dans le dessin direct de `RiggedModel`. Validation : tests de pixels de `design.md`, écrits d'abord et rouges ; modèle sans marque identique au bit près ; les deux builds.
+- [ ] ⏳ 1.3 (petite) Couvrir les voisins : teintes, dissolution, brouillard, flipbook, mélanges, découpe, tramage, `NearestLayer`, ombre projetée, priorité du matériau de composant, vues de débogage, aperçu glTF. Mesurer le temps de dessin éclairé et non éclairé sur la même scène. Validation : ces tests, groupes `Rendering` et `Animation`, mesure notée ici, aucune allocation par image.
+
+## 2. Démo
+
+- [ ] ⏳ 2.1 (petite) Ajouter une démo : le même modèle animé, éclairé et non éclairé, côte à côte sous une lumière qui tourne et une ombre portée. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur.
+
+## 3. Documentation
+
+- [ ] ⏳ 3.1 (petite) Mettre à jour les pages citées dans « Documentation Impact » et le suivi. Validation : `python -I Tools/check_docs.py --strict`, `openspec validate add-skinned-unlit-material --strict`.
+
+## 4. Intégration
+
+- [ ] ⏳ 4.1 Relecture indépendante, les deux builds, puis la suite complète par `Tools/test-resources/run-test-groups.sh`. Validation : résultats notés ici.
+
+## Points ouverts
+
+- **O1** et **O2** de `design.md` attendent la réponse de l'auteur. La recommandation est appliquée dans ce plan : modèles statiques et réglage d'éditeur hors périmètre.
