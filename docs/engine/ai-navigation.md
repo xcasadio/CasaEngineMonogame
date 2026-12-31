@@ -163,7 +163,8 @@ There is no navigation tool, panel or asset type in the editor. The inspector ha
 - **Layers.** A search enters a cell only if the query's `LayerMask` and the cell's layers share a flag. A grid created by `new NavigationGrid2D(...)` blocks every cell until you set it.
 - **Authority.** The driver's moves carry `CharacterMotionAuthority.Navigation` (60). When several sources submit a move to the same controller in a step, the one with the higher authority wins (`CharacterMotionSystem.Submit`); `Player` (80), `Script` (90) and `Cutscene` (100) are above it. No engine code emits `Player` or `Script`; today only the `MoveTo` of a cutscene (`Cutscene`) can take precedence over navigation. See [the architecture page](../architecture/ai-navigation.md).
 - **No automatic repath.** The path is searched once per `MoveTo`. Nothing watches the grid afterwards.
-- **No dynamic obstacles.** The grid cells are read at the time of the search.
+- **No dynamic obstacles on the navigation grid.** The grid cells are read at the time of the search.
+- **Steering obstacles may move.** `SteeringObstacleComponent` and `SteeringWallComponent` can be moved or resized: the spatial index compares them once per world update and reads them again when one changed, so agents avoid the new place from the next update on.
 
 ## Limitations
 

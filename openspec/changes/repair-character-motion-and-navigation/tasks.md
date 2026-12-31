@@ -19,7 +19,7 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile ; te
 
 ## 2. Navigation
 
-- [ ] ⏳ 2.1 Suivre un obstacle déplacé (S25-D16, D5).
+- [x] ✅ 2.1 Suivre un obstacle déplacé (S25-D16, D5). Mesure : 1 000 obstacles immobiles, 0,15 ms par mise à jour (comparaison et requête, build Debug).
   Fichiers : `UniformGridSteeringSpatialIndex.cs`. Test rouge : nouveau `AI/Navigation/SteeringMovedObstacleTests.cs`, et zéro allocation quand rien ne bouge. Docs : `docs/engine/ai-navigation.md`. Commit : `fix(ai): avoid a moved obstacle at its new place`.
 - [ ] ⏳ 2.2 Terminer une navigation arrêtée ou sans chemin (S25-D19, D6).
   Fichiers : `NavigationAgentComponent.cs`. Test rouge : nouveau `AI/Navigation/NavigationAgentEndTests.cs`, et une cinématique sans délai. Docs : `docs/engine/ai-navigation.md`, `cutscenes.md`. Sample : lancer la démo `CutsceneNavigateToDemo`. Commit : `fix(ai): end a navigation that was cancelled or found no path`.
