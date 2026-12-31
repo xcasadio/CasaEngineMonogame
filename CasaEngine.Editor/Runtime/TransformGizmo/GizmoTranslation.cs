@@ -62,8 +62,16 @@ public sealed class GizmoTranslation : GizmoGesture
             _raw = KeepHandleAxes(offset - _pressOffset);
         }
 
-        Vector3 delta = _plane.ToWorld(_precision.Apply(_raw, precise));
-        Delta = _snap.Enabled ? Snapped(delta, precise) : delta;
+        Vector3 right = Axes.Right;
+        Vector3 up = Axes.Up;
+        Vector3 backward = Axes.Backward;
+
+        // In the axes of the gizmo: the plane of the centre handle is that of the camera.
+        Vector3 raw = _plane.ToWorld(_raw);
+        Vector3 move = _precision.Move(new Vector3(Vector3.Dot(raw, right), Vector3.Dot(raw, up), Vector3.Dot(raw, backward)), precise);
+        Vector3 reached = Reach(move, precise);
+        _precision.Reached = reached;
+        Delta = right * reached.X + up * reached.Y + backward * reached.Z;
         for (int index = 0; index < Result.Length; index++)
         {
             GizmoPose start = Start[index];
@@ -71,24 +79,40 @@ public sealed class GizmoTranslation : GizmoGesture
         }
     }
 
-    // The grid is that of the world: it has no meaning along the axes of an object.
-    private Vector3 Snapped(Vector3 delta, bool precise)
+    private Vector3 Reach(Vector3 move, bool precise)
     {
-        if (_snap.Grid && Axes == Matrix.Identity)
+        Vector3 from = _precision.Base;
+        if (!_snap.Enabled)
         {
-            Vector3 place = Pivot + delta;
-            return new Vector3(
-                delta.X == 0f ? 0f : _snap.GridLine(place.X, precise) - Pivot.X,
-                delta.Y == 0f ? 0f : _snap.GridLine(place.Y, precise) - Pivot.Y,
-                delta.Z == 0f ? 0f : _snap.GridLine(place.Z, precise) - Pivot.Z);
+            return from + move;
         }
 
-        Vector3 right = Axes.Right;
-        Vector3 up = Axes.Up;
-        Vector3 backward = Axes.Backward;
-        return right * _snap.Distance(Vector3.Dot(delta, right), precise)
-            + up * _snap.Distance(Vector3.Dot(delta, up), precise)
-            + backward * _snap.Distance(Vector3.Dot(delta, backward), precise);
+        // The grid is that of the world: it has no meaning along the axes of an object.
+        if (_snap.Grid && Axes == Matrix.Identity)
+        {
+            return new Vector3(
+                OnGrid(Pivot.X, from.X, move.X, precise),
+                OnGrid(Pivot.Y, from.Y, move.Y, precise),
+                OnGrid(Pivot.Z, from.Z, move.Z, precise));
+        }
+
+        return from + new Vector3(
+            _snap.Distance(move.X, precise),
+            _snap.Distance(move.Y, precise),
+            _snap.Distance(move.Z, precise));
+    }
+
+    private float OnGrid(float pivot, float from, float move, bool precise)
+    {
+        if (move == 0f)
+        {
+            return from;
+        }
+
+        float line = _snap.GridLine(pivot + from + move, precise) - pivot;
+
+        // After Shift, the nearest line may be behind the value reached: the object waits, it never goes against the hand.
+        return _precision.HasChanged && (line - from) * move < 0f ? from : line;
     }
 
     private Vector3 KeepHandleAxes(Vector3 step) => Handle switch

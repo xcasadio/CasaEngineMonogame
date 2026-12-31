@@ -103,37 +103,42 @@ public readonly struct GizmoCamera
 }
 
 /// <summary>
-/// Slows the hand down while Shift is held (<see cref="Factor"/>). Pressing or releasing it starts again from the value reached,
-/// so that the object does not jump. It is the only state a gesture keeps between two frames (ADR-0596).
+/// Slows the hand down while Shift is held (<see cref="Factor"/>). Pressing or releasing it starts again from the value the
+/// gesture applied, steps included, so that the object does not jump. It is the only state a gesture keeps between two frames
+/// (ADR-0596).
 /// </summary>
 internal struct GizmoPrecision
 {
     public const float Factor = 0.1f;
 
     private bool _isPrecise;
-    private Vector3 _base;
     private Vector3 _anchor;
     private Vector3 _lastRaw;
-    private Vector3 _lastValue;
+
+    /// <summary>The value applied when Shift was last pressed or released: the steps are counted from it. Zero before.</summary>
+    public Vector3 Base { get; private set; }
+
+    /// <summary>What the gesture applied last, set by it.</summary>
+    public Vector3 Reached { get; set; }
+
+    /// <summary>True once Shift has been pressed or released.</summary>
+    public bool HasChanged { get; private set; }
 
     /// <param name="raw">What the pointer asks, from the press.</param>
-    /// <returns>What the gesture applies.</returns>
-    public Vector3 Apply(Vector3 raw, bool precise)
+    /// <returns>The move to add to <see cref="Base"/>, before any step.</returns>
+    public Vector3 Move(Vector3 raw, bool precise)
     {
         if (precise != _isPrecise)
         {
-            _base = _lastValue;
+            Base = Reached;
             _anchor = _lastRaw;
             _isPrecise = precise;
+            HasChanged = true;
         }
 
         _lastRaw = raw;
-        _lastValue = _base + (raw - _anchor) * (precise ? Factor : 1f);
-        return _lastValue;
+        return (raw - _anchor) * (precise ? Factor : 1f);
     }
-
-    /// <summary>The value reached is never below this: what Shift starts again from is what the gesture applied.</summary>
-    public void KeepAbove(float minimum) => _lastValue = Vector3.Max(_lastValue, new Vector3(minimum));
 }
 
 /// <summary>

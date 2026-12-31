@@ -84,6 +84,82 @@ public sealed class GizmoSnapTests
         Assert.Equal(0.5f, gesture.Poses[0].Position.X, 4);
     }
 
+    private static void AssertShiftDoesNotJump(GizmoGesture gesture, Vector2 pointer, Func<float> value, float expected)
+    {
+        foreach (bool precise in new[] { false, true, false, true })
+        {
+            gesture.Update(Camera, pointer, precise);
+            Assert.Equal(expected, value(), 3);
+        }
+    }
+
+    [Theory]
+    [InlineData(490f, 0f)]
+    [InlineData(520f, 5f)]
+    public void ShiftPressedOrReleasedAtRest_DoesNotMoveASnappedObject(float pixels, float expected)
+    {
+        GizmoTranslation gesture = Move(Relative, null, At(0f));
+
+        AssertShiftDoesNotJump(gesture, Press + new Vector2(pixels, 0f), () => gesture.Delta.X, expected);
+    }
+
+    [Fact]
+    public void WithShift_TheFineStepsAreCountedFromTheValueReached()
+    {
+        GizmoTranslation gesture = Move(Relative, null, At(0f));
+        gesture.Update(Camera, Press + new Vector2(520f, 0f), false);
+        gesture.Update(Camera, Press + new Vector2(520f, 0f), true);
+
+        // 700 pixels are 7 units, ten times slower: 0.7, one fine step of 0.5.
+        gesture.Update(Camera, Press + new Vector2(1220f, 0f), true);
+        Assert.Equal(5.5f, gesture.Delta.X, 4);
+
+        AssertShiftDoesNotJump(gesture, Press + new Vector2(1220f, 0f), () => gesture.Delta.X, 5.5f);
+
+        // And the whole steps again from there.
+        gesture.Update(Camera, Press + new Vector2(1220f, 0f), false);
+        gesture.Update(Camera, Press + new Vector2(1730f, 0f), false);
+        Assert.Equal(10.5f, gesture.Delta.X, 4);
+    }
+
+    [Fact]
+    public void WithTheGrid_ShiftDoesNotJumpAndTheObjectNeverGoesAgainstTheHand()
+    {
+        GizmoTranslation gesture = Move(Grid, null, At(1.3f));
+        var reached = Press + new Vector2(400f, 0f);
+        AssertShiftDoesNotJump(gesture, reached, () => gesture.Poses[0].Position.X, 5f);
+
+        gesture.Update(Camera, reached, true);
+        gesture.Update(Camera, reached + new Vector2(600f, 0f), true);
+        Assert.Equal(5.5f, gesture.Poses[0].Position.X, 4);
+        AssertShiftDoesNotJump(gesture, reached + new Vector2(600f, 0f), () => gesture.Poses[0].Position.X, 5.5f);
+
+        gesture.Update(Camera, reached + new Vector2(600f, 0f), false);
+        gesture.Update(Camera, reached + new Vector2(610f, 0f), false);
+        Assert.Equal(5.5f, gesture.Poses[0].Position.X, 4);
+        gesture.Update(Camera, reached + new Vector2(910f, 0f), false);
+        Assert.Equal(10f, gesture.Poses[0].Position.X, 4);
+    }
+
+    [Fact]
+    public void ShiftPressedAtRest_DoesNotTurnASnappedObject()
+    {
+        var press = Press + new Vector2(200f, 0f);
+        var gesture = new GizmoRotation(GizmoHandle.Z, Camera, press, Vector3.Zero, Quaternion.Identity, [At(0f)], 2f, false, Relative);
+        (float sin, float cos) = MathF.SinCos(MathHelper.ToRadians(27f));
+
+        AssertShiftDoesNotJump(gesture, Press + new Vector2(200f * cos, -200f * sin), () => gesture.Angle, 0f);
+    }
+
+    [Fact]
+    public void ShiftPressedAtRest_DoesNotScaleASnappedObject()
+    {
+        var press = Press + new Vector2(100f, 0f);
+        var gesture = new GizmoScaling(GizmoHandle.X, Camera, press, Vector3.Zero, Quaternion.Identity, [At(0f)], 1f, 100f, false, false, false, Relative);
+
+        AssertShiftDoesNotJump(gesture, press + new Vector2(45f, 0f), () => gesture.Factors.X, 1f);
+    }
+
     [Theory]
     [InlineData(50f, 30f)]
     [InlineData(-70f, -60f)]

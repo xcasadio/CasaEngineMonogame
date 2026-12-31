@@ -80,12 +80,20 @@ public sealed class GizmoScaling : GizmoGesture
     public override void Update(in GizmoCamera camera, Vector2 pointer, bool precise)
     {
         ReadPointer(camera, pointer);
-        Vector3 change = _precision.Apply(_raw, precise);
-        _precision.KeepAbove(MinFactor - 1f);
-        Vector3 factors = Vector3.Max(Vector3.One + change, new Vector3(MinFactor));
-        Factors = new Vector3(_snap.Factor(factors.X, precise), _snap.Factor(factors.Y, precise), _snap.Factor(factors.Z, precise));
+        Vector3 move = _precision.Move(_raw, precise);
+        Vector3 from = _precision.Base;
+        var change = new Vector3(
+            Change(from.X, move.X, precise),
+            Change(from.Y, move.Y, precise),
+            Change(from.Z, move.Z, precise));
+        _precision.Reached = change;
+        Factors = Vector3.Max(Vector3.One + change, new Vector3(MinFactor));
         Apply(Factors);
     }
+
+    // The factor minus one. It stops at the smallest factor before the steps, so that a step never goes past it.
+    private float Change(float from, float move, bool precise)
+        => from + _snap.ScaleChange(MathF.Max(move, MinFactor - 1f - from), precise);
 
     private void ReadPointer(in GizmoCamera camera, Vector2 pointer)
     {

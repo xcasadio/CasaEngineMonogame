@@ -108,7 +108,9 @@ public sealed class GizmoRotation : GizmoGesture
             ReadAroundCentre(camera, pointer);
         }
 
-        Angle = _snap.Angle(_precision.Apply(new Vector3(_raw, 0f, 0f), precise).X, precise);
+        float move = _precision.Move(new Vector3(_raw, 0f, 0f), precise).X;
+        Angle = _precision.Base.X + _snap.Angle(move, precise);
+        _precision.Reached = new Vector3(Angle, 0f, 0f);
         Apply(Angle);
     }
 
