@@ -101,7 +101,8 @@ public sealed class UIScreenPreviewWorldAttachments
     /// </summary>
     /// <param name="layout">The geometry of the preview.</param>
     /// <param name="fillsView">True for a screen with <c>fill_view</c>.</param>
-    public void Place(in UIScreenPreviewLayout layout, bool fillsView)
+    /// <param name="windowTopLeft">Where the preview puts the window, in screen design pixels; unused with <paramref name="fillsView"/>.</param>
+    public void Place(in UIScreenPreviewLayout layout, bool fillsView, Point windowTopLeft)
     {
         if (_entries.Count == 0)
         {
@@ -109,7 +110,7 @@ public sealed class UIScreenPreviewWorldAttachments
         }
 
         var surface = new Rectangle(0, 0, layout.PreviewWidth, layout.PreviewHeight);
-        var window = layout.GetWindowInGame(fillsView, _window.TopLeft, new Point(_window.WindowWidth, _window.WindowHeight));
+        var window = layout.GetWindowInGame(fillsView, windowTopLeft, new Point(_window.WindowWidth, _window.WindowHeight));
         var windowCorner = _window.LayoutBounds.Location - _window.Origin;
         foreach (var (data, element) in _entries)
         {

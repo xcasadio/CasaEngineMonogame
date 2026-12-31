@@ -68,6 +68,11 @@ public sealed class UIScreenPreviewPanel
     private UIScreenDocument _currentDocument;
     private UIScreenAsset _currentAsset;
     private MGWindow _shownPreviewWindow;
+    // What the document gives the shown window, kept to place it again when the preview resolution changes, and where the
+    // preview puts it, in screen design pixels.
+    private Point _declaredWindowPosition;
+    private Point _declaredWindowSize;
+    private Point _previewWindowPosition;
     private readonly object _reloadSync = new();
     private string _loadedAssetFilePath;
     private string _loadedSourceXamlPath;
@@ -878,8 +883,8 @@ public sealed class UIScreenPreviewPanel
         => string.Equals(document.Root?.ControlType, "Window", StringComparison.Ordinal);
 
     /// <summary>
-    /// Places the built preview window in the screen canvas, at its own Left and Top, as the game places it. A screen that
-    /// fills the view (ADR-0278) is placed at the canvas corner instead, and sized by <see cref="ApplyFillToPreviewWindow"/>.
+    /// Adds the built preview window to the screen canvas, where <see cref="PlacePreviewWindow"/> puts it. A screen that
+    /// fills the view (ADR-0278) is at the canvas corner, and sized by <see cref="ApplyFillToPreviewWindow"/>.
     /// </summary>
     private void ShowPreviewWindow(MGWindow previewWindow)
     {
@@ -899,7 +904,16 @@ public sealed class UIScreenPreviewPanel
         }
         else
         {
-            _screenCanvas.TryAddChild(previewWindow, previewWindow.Left, previewWindow.Top);
+            _declaredWindowPosition = previewWindow.TopLeft;
+            _declaredWindowSize = new Point(
+                previewWindow.PreferredWidth ?? previewWindow.WindowWidth,
+                previewWindow.PreferredHeight ?? previewWindow.WindowHeight);
+
+            // The canvas alone places the window. A Left or Top kept on it, or a change of them not yet applied, would move
+            // its content a second time at its first update: both are zeroed and applied before the first layout.
+            previewWindow.TopLeft = Point.Zero;
+            previewWindow.ValidateWindowSizeAndPosition();
+            _screenCanvas.TryAddChild(previewWindow, 0, 0);
         }
 
         if (!ReferenceEquals(_previewSurface!.Content, _screenFrame))
@@ -923,6 +937,56 @@ public sealed class UIScreenPreviewPanel
         _screenCanvas.PreferredHeight = _layout.ScreenHeight;
         _screenCanvas.RenderTransform.Scale = new Vector2(_layout.DrawScale);
         ApplyFillToPreviewWindow();
+        PlacePreviewWindow();
+    }
+
+    /// <summary>
+    /// Puts the window where the game puts it in a view of the preview resolution: from its screen alignment and margin, else
+    /// at its Left and Top. <see cref="MGWindow.ApplyScreenPlacement"/> is not used: it places against the desktop, which here
+    /// is the whole editor.
+    /// </summary>
+    private void PlacePreviewWindow()
+    {
+        var window = _shownPreviewWindow;
+        if (window == null || IsFillViewPreview(window))
+        {
+            _previewWindowPosition = Point.Zero;
+            return;
+        }
+
+        var position = _declaredWindowPosition;
+        var margin = window.ScreenMargin;
+        if (window.ScreenHorizontalAlignment is { } horizontal)
+        {
+            int available = Math.Max(0, _layout.ScreenWidth - margin.Left - margin.Right);
+            int width = horizontal == HorizontalAlignment.Stretch ? available : Math.Min(_declaredWindowSize.X, available);
+            window.WindowWidth = width;
+            window.PreferredWidth = width;
+            position.X = horizontal switch
+            {
+                HorizontalAlignment.Right => _layout.ScreenWidth - margin.Right - width,
+                HorizontalAlignment.Center => margin.Left + (available - width) / 2,
+                _ => margin.Left,
+            };
+        }
+
+        if (window.ScreenVerticalAlignment is { } vertical)
+        {
+            int available = Math.Max(0, _layout.ScreenHeight - margin.Top - margin.Bottom);
+            int height = vertical == VerticalAlignment.Stretch ? available : Math.Min(_declaredWindowSize.Y, available);
+            window.WindowHeight = height;
+            window.PreferredHeight = height;
+            position.Y = vertical switch
+            {
+                VerticalAlignment.Bottom => _layout.ScreenHeight - margin.Bottom - height,
+                VerticalAlignment.Center => margin.Top + (available - height) / 2,
+                _ => margin.Top,
+            };
+        }
+
+        _previewWindowPosition = position;
+        MGCanvas.SetLeft(window, position.X);
+        MGCanvas.SetTop(window, position.Y);
     }
 
     /// <summary>True when the shown window is the root of a screen whose envelope sets <c>fill_view</c> (ADR-0278).</summary>
@@ -1555,7 +1619,7 @@ public sealed class UIScreenPreviewPanel
             : _currentAsset.WorldAttachmentFormatErrors.Concat(_currentAsset.WorldAttachmentPreviewErrors).Concat(_worldAttachments.Errors);
 
     /// <summary>Puts the attached elements on their preview point. Runs before each draw of the preview, and lays nothing out.</summary>
-    internal void PlaceWorldAttachments() => _worldAttachments.Place(in _layout, IsFillViewPreview(_shownPreviewWindow));
+    internal void PlaceWorldAttachments() => _worldAttachments.Place(in _layout, IsFillViewPreview(_shownPreviewWindow), _previewWindowPosition);
 
     /// <summary>True when a drag cannot move the node: the preview point says where it is, not its place in the document.</summary>
     private bool IsPlacedByAttachment(DocumentNodeId nodeId)
