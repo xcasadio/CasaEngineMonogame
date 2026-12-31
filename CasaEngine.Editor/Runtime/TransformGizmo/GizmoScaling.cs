@@ -23,6 +23,7 @@ public sealed class GizmoScaling : GizmoGesture
     private readonly GizmoDragPlane _plane;
     private Vector3 _pressOffset;
     private bool _hasPressOffset;
+    private readonly GizmoSnap _snap;
     private Vector3 _raw;
     private GizmoPrecision _precision;
 
@@ -42,9 +43,11 @@ public sealed class GizmoScaling : GizmoGesture
         float axisPixels,
         bool aroundEachOrigin,
         bool uniform,
-        bool planar)
+        bool planar,
+        GizmoSnap snap = default)
         : base(handle, pivot, axes, start)
     {
+        _snap = snap;
         _axisLength = axisLength;
         _axisPixels = axisPixels;
         _aroundEachOrigin = aroundEachOrigin;
@@ -78,7 +81,8 @@ public sealed class GizmoScaling : GizmoGesture
     {
         ReadPointer(camera, pointer);
         Vector3 change = _precision.Apply(_raw, precise);
-        Factors = Vector3.Max(Vector3.One + change, new Vector3(MinFactor));
+        Vector3 factors = Vector3.Max(Vector3.One + change, new Vector3(MinFactor));
+        Factors = new Vector3(_snap.Factor(factors.X, precise), _snap.Factor(factors.Y, precise), _snap.Factor(factors.Z, precise));
         Apply(Factors);
     }
 

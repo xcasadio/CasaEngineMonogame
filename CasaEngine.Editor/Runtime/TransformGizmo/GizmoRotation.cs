@@ -34,6 +34,7 @@ public sealed class GizmoRotation : GizmoGesture
     private float _lastAngle;
     private int _turns;
 
+    private readonly GizmoSnap _snap;
     private float _raw;
     private GizmoPrecision _precision;
 
@@ -47,9 +48,11 @@ public sealed class GizmoRotation : GizmoGesture
         Quaternion axes,
         ReadOnlySpan<GizmoPose> start,
         float radius,
-        bool aroundEachOrigin)
+        bool aroundEachOrigin,
+        GizmoSnap snap = default)
         : base(handle, pivot, axes, start)
     {
+        _snap = snap;
         _aroundEachOrigin = aroundEachOrigin;
         _press = pointer;
         Vector3 sight = camera.SightTo(pivot);
@@ -105,7 +108,7 @@ public sealed class GizmoRotation : GizmoGesture
             ReadAroundCentre(camera, pointer);
         }
 
-        Angle = _precision.Apply(new Vector3(_raw, 0f, 0f), precise).X;
+        Angle = _snap.Angle(_precision.Apply(new Vector3(_raw, 0f, 0f), precise).X, precise);
         Apply(Angle);
     }
 

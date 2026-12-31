@@ -1,0 +1,136 @@
+#nullable enable
+using CasaEngine.Editor.Runtime.TransformGizmos;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Xunit;
+
+namespace CasaEngine.Tests.Editor.TransformGizmo;
+
+/// <summary>Steps from the start of a gesture, or the world grid for a move. No graphics device.</summary>
+public sealed class GizmoSnapTests
+{
+    private static readonly Viewport View = new(0, 0, 1920, 1080);
+
+    // Orthographic, 100 pixels for a unit, looking down -Z: a pointer move is a move in the world.
+    private static readonly GizmoCamera Camera = new(
+        Matrix.CreateLookAt(new Vector3(0f, 0f, 50f), Vector3.Zero, Vector3.Up),
+        Matrix.CreateOrthographic(19.2f, 10.8f, 0.1f, 1000f),
+        View);
+
+    private static readonly GizmoSnap Relative = new(true, false, 5f, MathHelper.ToRadians(30f), 0.5f);
+    private static readonly GizmoSnap Grid = Relative with { Grid = true };
+    private static readonly Vector2 Press = new(960f, 540f);
+
+    private static GizmoPose At(float x, float y = 0f) => new(new Vector3(x, y, 0f), Quaternion.Identity, Vector3.One);
+
+    private static GizmoTranslation Move(GizmoSnap snap, Quaternion? axes, params GizmoPose[] start)
+        => new(GizmoHandle.X, Camera, Press, start[0].Position, axes ?? Quaternion.Identity, start, snap);
+
+    [Theory]
+    [InlineData(520f, 6.3f)]
+    [InlineData(490f, 1.3f)]
+    [InlineData(-520f, -3.7f)]
+    [InlineData(-490f, 1.3f)]
+    public void RelativeSteps_AdvanceFromTheStartBothWays(float pixels, float expected)
+    {
+        GizmoTranslation gesture = Move(Relative, null, At(1.3f));
+
+        gesture.Update(Camera, Press + new Vector2(pixels, 0f), false);
+
+        Assert.Equal(expected, gesture.Poses[0].Position.X, 4);
+    }
+
+    [Fact]
+    public void WithTheGrid_TheGizmoLandsOnTheGridAndTheOthersKeepTheirGap()
+    {
+        GizmoTranslation gesture = Move(Grid, null, At(1.3f), At(2f, 1.25f));
+
+        gesture.Update(Camera, Press + new Vector2(400f, 0f), false);
+
+        Assert.Equal(5f, gesture.Poses[0].Position.X, 4);
+        Assert.Equal(5.7f, gesture.Poses[1].Position.X, 4);
+        Assert.Equal(1.25f, gesture.Poses[1].Position.Y);
+    }
+
+    [Fact]
+    public void WithTheGrid_APointerAtRestLeavesTheObjectWhereItIs()
+    {
+        GizmoTranslation gesture = Move(Grid, null, At(1.3f));
+
+        gesture.Update(Camera, Press, false);
+
+        Assert.Equal(1.3f, gesture.Poses[0].Position.X);
+    }
+
+    [Fact]
+    public void InLocalSpace_TheGridHasNoEffect()
+    {
+        Quaternion axes = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 0.01f);
+        GizmoTranslation gesture = Move(Grid, axes, At(1.3f));
+
+        gesture.Update(Camera, Press + new Vector2(520f, 0f), false);
+
+        Assert.Equal(5f, gesture.Delta.Length(), 3);
+    }
+
+    [Fact]
+    public void Shift_DividesTheStepByTen()
+    {
+        GizmoTranslation gesture = Move(Relative, null, At(0f));
+
+        // 570 pixels are 5.7 units, ten times slower: 0.57, on steps of 0.5.
+        gesture.Update(Camera, Press + new Vector2(570f, 0f), true);
+
+        Assert.Equal(0.5f, gesture.Poses[0].Position.X, 4);
+    }
+
+    [Theory]
+    [InlineData(50f, 30f)]
+    [InlineData(-70f, -60f)]
+    [InlineData(29f, 0f)]
+    public void AnAngle_AdvancesByWholeSteps(float degrees, float expected)
+    {
+        var press = Press + new Vector2(200f, 0f);
+        var gesture = new GizmoRotation(GizmoHandle.Z, Camera, press, Vector3.Zero, Quaternion.Identity, [At(0f)], 2f, false, Relative);
+        (float sin, float cos) = MathF.SinCos(MathHelper.ToRadians(degrees));
+
+        gesture.Update(Camera, Press + new Vector2(200f * cos, -200f * sin), false);
+
+        Assert.Equal(expected, MathHelper.ToDegrees(gesture.Angle), 3);
+    }
+
+    [Theory]
+    [InlineData(70f, 1.5f)]
+    [InlineData(-70f, 0.5f)]
+    [InlineData(-5000f, 0.5f)]
+    public void AFactor_AdvancesByStepsAndNeverReachesZero(float pixels, float expected)
+    {
+        var press = Press + new Vector2(100f, 0f);
+        var gesture = new GizmoScaling(GizmoHandle.X, Camera, press, Vector3.Zero, Quaternion.Identity, [At(0f)], 1f, 100f, false, false, false, Relative);
+
+        gesture.Update(Camera, press + new Vector2(pixels, 0f), false);
+
+        Assert.Equal(expected, gesture.Factors.X, 4);
+        Assert.Equal(1f, gesture.Factors.Y);
+    }
+
+    [Theory]
+    [InlineData(0.1f)]
+    [InlineData(0.25f)]
+    [InlineData(0.5f)]
+    public void EveryOfferedStep_KeepsTheSmallestFactorAboveZero(float step)
+    {
+        GizmoSnap snap = Relative with { ScaleStep = step };
+
+        Assert.True(snap.Factor(GizmoScaling.MinFactor, false) > 0f);
+        Assert.True(snap.Factor(GizmoScaling.MinFactor, true) > 0f);
+    }
+
+    [Fact]
+    public void Off_ChangesNothing()
+    {
+        Assert.Equal(1.37f, GizmoSnap.Off.Distance(1.37f, false));
+        Assert.Equal(1.37f, GizmoSnap.Off.Factor(1.37f, false), 5);
+        Assert.Equal(-0.2f, GizmoSnap.Off.Angle(-0.2f, false));
+    }
+}
