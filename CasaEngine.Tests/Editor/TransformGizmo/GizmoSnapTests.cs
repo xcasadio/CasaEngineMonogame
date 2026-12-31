@@ -201,23 +201,10 @@ public sealed class GizmoSnapTests
         Assert.Equal(1f, gesture.Factors.Y);
     }
 
-    [Theory]
-    [InlineData(0.1f)]
-    [InlineData(0.25f)]
-    [InlineData(0.5f)]
-    public void EveryOfferedStep_KeepsTheSmallestFactorAboveZero(float step)
-    {
-        GizmoSnap snap = Relative with { ScaleStep = step };
-
-        Assert.True(snap.Factor(GizmoScaling.MinFactor, false) > 0f);
-        Assert.True(snap.Factor(GizmoScaling.MinFactor, true) > 0f);
-    }
-
     [Fact]
     public void Off_ChangesNothing()
     {
         Assert.Equal(1.37f, GizmoSnap.Off.Distance(1.37f, false));
-        Assert.Equal(1.37f, GizmoSnap.Off.Factor(1.37f, false), 5);
         Assert.Equal(-0.2f, GizmoSnap.Off.Angle(-0.2f, false));
     }
 }
