@@ -1,0 +1,30 @@
+Branche `fix/repair-editor-script-builds`, depuis `main`, worktree séparé, en parallèle possible des autres changements. Plan non approuvé : aucun code avant l'accord de l'auteur.
+
+Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
+
+Pour chaque tâche : test rouge d'abord ; `CasaEngine.Editor.MonoGame.sln` compile ; tests `Scripting.` et `EditorServices.EditorGameplayProjectScaffolder` verts ; documents, index, couverture et ce fichier dans le commit.
+
+## 1. Compiler
+
+- [ ] ⏳ 1.1 Rendre un échec quand `dotnet` ne démarre pas (S07-D3, D1).
+  Fichiers : `EditorScriptBuildService.cs`. Test rouge : `EditorScriptBuildServiceTests`, exécutable introuvable. Docs : `docs/editor/scripting-and-coroutines-editor.md`. Commit : `fix(scripting): report a compiler that cannot be started`.
+- [ ] ⏳ 1.2 Supprimer les anciennes compilations et copies (S07-D4, D2).
+  Fichiers : `EditorScriptReloadCoordinator.cs`, `EditorScriptAssemblyService.cs`. Test rouge : `EditorScriptReloadCoordinatorTests`, `EditorScriptAssemblyServiceTests` (dossier étranger, fichier verrouillé, autre processus). Docs : même page, `docs/architecture/scripting-and-coroutines.md`, ADR-0578 et index. Commit : `fix(scripting): remove the old script builds and shadow copies`.
+- [ ] ⏳ 1.3 Voir un script ajouté, renommé ou supprimé (S07-D11, D3), plugins compris.
+  Fichiers : `EditorScriptReloadCoordinator.cs`, `EditorPluginBuildService.cs`, `EditorPluginModuleLoader.cs`. Test rouge : `EditorScriptReloadCoordinatorTests`, et un cas de plugin. Docs : même page, `docs/editor/editor-plugins.md`. Commit : `fix(scripting): rebuild when a source file was removed`.
+
+## 2. Nouveau projet
+
+- [ ] ⏳ 2.1 Textes en anglais (S07-D9).
+  Fichiers : `EditorGameplayProjectScaffolder.cs`. Test rouge : `EditorGameplayProjectScaffolderTests`, texte attendu. Docs : `docs/editor/gameplay-csproj-scaffolding.md`. Commit : `fix(scaffolding): write the build messages in English`.
+- [ ] ⏳ 2.2 Chemin échappé (S07-D10, D4).
+  Fichiers : le même. Test rouge : le même, dossiers avec `&`, `'` et accent. Docs : aucune. Commit : `fix(scaffolding): escape the engine path in the build file`.
+
+## 3. Fin
+
+- [ ] ⏳ 3.1 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the script builds`.
+- [ ] ⏳ 3.2 🧪 Essai de l'auteur, dix minutes, sur un projet neuf : Play ; ajouter un script, Play ; le supprimer, Play ; compter les dossiers de `.casaeditor/script-build`.
+
+## Points ouverts
+
+- ⚠️ S07-D2, question à l'auteur : compiler sans figer l'éditeur ? Conseil : oui, plus tard et dans un changement à part. Sans effet sur les tâches ci-dessus.
