@@ -160,7 +160,7 @@ La longueur d'un axe SHALL être celle du réglage, en pixels, à toute distance
 
 ### Requirement: Aspect des poignées
 
-La poignée survolée SHALL être mise en valeur en entier. Pendant un geste, les autres SHALL être atténuées. L'arrière d'un anneau SHALL être atténué, sauf s'il est vu de face. Le gizmo SHALL se dessiner par-dessus les objets et rendre l'état de la carte graphique.
+Dans une vue en lumière linéaire (ADR-0106), les poignées passent par le tonemapping de la vue comme les autres surimpressions : leurs couleurs à l'écran peuvent différer de celles d'une vue d'affichage, mais leur transparence SHALL rester juste. La poignée survolée SHALL être mise en valeur en entier. Pendant un geste, les autres SHALL être atténuées. L'arrière d'un anneau SHALL être atténué, sauf s'il est vu de face. Le gizmo SHALL se dessiner par-dessus les objets et rendre l'état de la carte graphique.
 
 #### Scenario: Survol
 
@@ -212,7 +212,7 @@ Le texte SHALL utiliser un point décimal quelle que soit la langue du système,
 
 ### Requirement: Accrochage réglable et visible
 
-L'accrochage, ses trois pas, la grille et le pivot SHALL être montrés et réglables dans la barre d'outils. L'accrochage SHALL être relatif au départ, ou à la grille du monde pour un déplacement en espace World quand la grille est choisie. La valeur écrite SHALL être la valeur accrochée, avec des repères de pas.
+L'accrochage, ses trois pas, la grille et le pivot SHALL être montrés et réglables dans la barre d'outils. L'accrochage SHALL être relatif au départ, ou à la grille du monde pour un déplacement en espace World quand la grille est choisie. Avec la grille, un axe SHALL rejoindre une ligne seulement quand la main l'a déplacé d'au moins un demi-pas depuis l'appui, ou depuis le dernier changement de Maj ; en deçà il garde sa valeur. Cela vaut pour un axe, un plan et la poignée centrale : l'objet MUST NOT reculer contre la main, ni avancer sur un axe que la main n'a pas vraiment déplacé. La valeur écrite SHALL être la valeur accrochée, avec des repères de pas.
 
 #### Scenario: Pas relatif
 
@@ -223,6 +223,16 @@ L'accrochage, ses trois pas, la grille et le pivot SHALL être montrés et régl
 
 - **WHEN** le même objet est tiré avec la grille
 - **THEN** il passe par 5
+
+#### Scenario: Premier pixel avec la grille
+
+- **WHEN** un objet en X = 1,3 est tiré d'un pixel sur l'axe X, dans un sens ou dans l'autre, avec la grille et un pas de 5
+- **THEN** il reste en 1,3
+
+#### Scenario: Poignée centrale de biais avec la grille
+
+- **WHEN** la caméra est un peu de biais et la poignée centrale est tirée vers la droite d'un objet en (1,3 ; 1,3 ; 1,3)
+- **THEN** les axes que la main n'a pas déplacés d'un demi-pas restent en 1,3
 
 #### Scenario: Touche I
 

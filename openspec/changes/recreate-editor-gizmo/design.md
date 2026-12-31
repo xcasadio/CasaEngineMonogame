@@ -31,7 +31,7 @@ Voir `proposal.md` pour les faits, le tri « première version » ou « plus tar
 
 `GizmoGesture` garde à l'appui : les poses, le pivot, les axes, la caméra et le rayon. À chaque image, il recalcule les poses depuis cet état. Pas de temps, pas de somme. Changer d'espace, de pivot ou d'accrochage pendant un geste vaut pour le suivant ; les touches de mode sont ignorées (G10).
 
-**Précision (Maj).** Appuyer ou relâcher Maj pendant un geste pose un nouveau point de départ, pour le pointeur et pour la valeur appliquée, accrochage compris : sans saut. La suite avance dix fois moins vite, et les pas se comptent depuis cette valeur. Avec la grille, l'objet ne recule jamais contre la main pour rejoindre une ligne. C'est le seul état ajouté.
+**Précision (Maj).** Appuyer ou relâcher Maj pendant un geste pose un nouveau point de départ, pour le pointeur et pour la valeur appliquée, accrochage compris : sans saut. La suite avance dix fois moins vite, et les pas se comptent depuis cette valeur. C'est le seul état ajouté.
 
 **Déplacer.** `GizmoDragPlane` sert tel quel, limites de 10, 20 et 5 degrés comprises (ADR-0433). La poignée centrale utilise le plan perpendiculaire au regard, passant par le gizmo.
 
@@ -58,7 +58,7 @@ Voir `proposal.md` pour les faits, le tri « première version » ou « plus tar
 - Une échelle de départ nulle, laissée par l'ancien outil par exemple, prend la valeur « facteur − 1 », jamais négative : l'objet se rouvre.
 - Plusieurs objets : chacun change selon ses propres axes, et sa place s'écarte du pivot du même facteur, sur les axes du gizmo.
 
-**Accrocher.** Par défaut, le résultat avance par pas depuis le départ : une distance, un angle, un facteur. Avec la grille, pour un déplacement en espace World, c'est la place du gizmo qui tombe sur un multiple du pas, et les autres objets gardent leur écart. En Local, la grille est sans effet et son bouton est grisé. Maj divise aussi le pas par dix, comme aujourd'hui.
+**Accrocher.** Par défaut, le résultat avance par pas depuis le départ : une distance, un angle, un facteur. Avec la grille, pour un déplacement en espace World, c'est la place du gizmo qui tombe sur un multiple du pas, et les autres objets gardent leur écart. Un axe ne s'accroche qu'une fois déplacé d'au moins un demi-pas depuis l'appui (ou le dernier changement de Maj) ; sinon il garde sa valeur. La poignée centrale ne pousse donc pas l'objet en profondeur, et le premier pixel d'un axe ne le fait pas reculer vers la ligne voisine. En Local, la grille est sans effet et son bouton est grisé. Maj divise aussi le pas par dix, comme aujourd'hui.
 
 **Sous un parent en miroir** (G14). Si les échelles des parents ont la même grandeur et un nombre impair de signes moins, la rotation écrite est convertie dans le repère du parent pour que l'objet *dessiné* tourne dans le sens demandé. Partout ailleurs, l'écriture passe par `SceneComponent.Orientation`, règle inchangée (ADR-0428, 0432, 0547). Un parent étiré inégalement n'a pas de réponse exacte : limite écrite dans le guide.
 
@@ -174,7 +174,7 @@ main ── remove-viewport-selection-pool ── pick-viewport-entities-precise
 - **La sensation change** : rotation et échelle n'ont plus la même vitesse. C'est voulu, et seul l'essai de l'auteur (4.3) peut le juger.
 - **Une régression du déplacement** : les tests d'angles rasants passent sur l'ancien et le nouveau avant la bascule.
 - **Tests liés aux champs privés** : 2.1 les fait passer par le contrôleur, contre l'ancien gizmo, avant tout changement.
-- **Couleurs** : la vue a deux chaînes, d'affichage et linéaire (ADR-0106). 1.6 vérifie les deux ; si la transparence est fausse dans l'une, la tâche passe en ⚠️.
+- **Couleurs** : la vue a deux chaînes, d'affichage et linéaire (ADR-0106). La transparence est juste dans les deux (1.6). En linéaire, le tonemapping de la vue décale les couleurs à l'écran, comme pour la grille : écart accepté par l'auteur le 2026-12-31.
 - **Coordonnées lointaines** : les pas perdus à 1 000 000 d'unités (G17) disparaissent en partie. La limite du type `float` reste : 0,06 unité à cette distance.
 - **Un objet à zéro** ne peut plus être créé par le gizmo, seulement par l'Inspector.
 
