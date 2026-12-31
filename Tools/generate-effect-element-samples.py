@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the effect element samples of SkinnedAnimationSample (ADR-0410, ADR-0411, ADR-0412, ADR-0414, ADR-0415, ADR-0416).
+"""Generate the effect element samples of SkinnedAnimationSample (ADR-0410 to ADR-0412, ADR-0414 to ADR-0416, ADR-0568).
 
 Requires only Python's standard library. Every identifier is derived from the path of its file, so running the script again
 rewrites the same files and catalog entries. The effects are written in the layout of the engine serializer, so they are read
@@ -11,7 +11,9 @@ and written back unchanged. The effects are:
 - CameraFrame.vfx: halos and a disc turned to the camera of each view, and a veil, an emblem and sparks in its frame;
 - AnchorPath.vfx: a dart in an arc, a swaying orb, a charge between two hands and a comet that ends on a group;
 - LightningStrikes.vfx: ten beams that strike the ground one after the other, different at each play;
-- HandArc.vfx: two electric arcs between the two hands.
+- HandArc.vfx: two electric arcs between the two hands;
+- CaptureGround.vfx, CaptureCut.vfx and CaptureGroup.vfx: a raised ground, an entity cut in two and a group on a waving surface,
+  shown by images of the scene, each with a cutscene of the same name that hides what the image shows.
 """
 
 import argparse
@@ -28,7 +30,9 @@ MODEL_DIR = Path("Models/EffectElements")
 TEXTURE_DIR = Path("Textures/EffectElements")
 NAMESPACE = uuid.UUID("7d0c1c56-5c0b-4b53-9d0e-0b1f7a2f4c12")
 VERSION = 12
+CAPTURE_VERSION = 14
 BEAM_VERSION = 15
+CUTSCENE_VERSION = 2
 
 
 def stable_id(path):
@@ -137,6 +141,13 @@ class Project:
         write_document(self.root / path, dict(
             id=self.register(path, name, "vfx"), name=name, type="VisualEffectAsset", version=version, schema_version=version,
             duration_seconds=float(duration), **settings, elements=elements))
+        return stable_id(path)
+
+    def cutscene(self, name, roles, actions):
+        path = Path("Cutscenes") / f"{name}.cutscene"
+        write_document(self.root / path, dict(
+            id=self.register(path, name, "cutscene"), name=name, type="CutsceneAsset", version=CUTSCENE_VERSION,
+            schema_version=CUTSCENE_VERSION, roles=roles, root_action=dict(type="Sequence", actions=actions)))
 
     def save(self):
         crlf = b"\r\n" in self.catalog_bytes
@@ -666,6 +677,66 @@ def hand_arc(project):
     ], version=BEAM_VERSION)
 
 
+def part(size, *corners):
+    """A part of a card of one side, given counterclockwise by its corners in fractions from the top left: the UV are those of the whole card."""
+    vertices = [(((u - 0.5) * size, (0.5 - v) * size, 0), (0, 0, 1), (u, v)) for u, v in corners]
+    return vertices, [(0, index, index + 1) for index in range(1, len(corners) - 1)]
+
+
+def scene_captures(project):
+    """Three effects that show an image of the scene, each with the cutscene that hides what it shows and brings it back (ADR-0568)."""
+    white = project.texture("white", png(4, 4, lambda x, y: WHITE))
+    left = project.model("cut-left", white, *part(2.4, (0, 0), (0, 1), (0.4, 1), (0.6, 0)))
+    right = project.model("cut-right", white, *part(2.4, (0.6, 0), (0.4, 1), (1, 1), (1, 0)))
+    grid = stable_id(MODEL_DIR / "waving-grid.staticModel")
+
+    # A tile of 3 m, whose top is 0.1 m above its centre. It leaves the ground flat and comes back flat: the relay is not seen.
+    ground = project.effect("CaptureGround", 2.4, version=CAPTURE_VERSION, captures=dict(ground=dict(
+        source="entities", targets=["$ground"],
+        camera=dict(anchor=dict(target="$ground", offset=vec(0, 3, 0)), rotation_degrees=vec(-90, 0, 0), width=3.0, height=3.0,
+                    near=0.1, far=5.0),
+        pixel_width=512, pixel_height=512)), elements=[
+        dict(type="mesh", name="Raised ground", model=grid, double_sided=True, anchor=dict(target="$ground", offset=vec(0, 0.1, 0)),
+             morph=dict(clip="wave", loop=True), texture_capture="ground", surface="opaque",
+             tracks=dict(position=track((0, vec(0, 0, 0)), (0.6, vec(0, 0.6, 0)), (1.8, vec(0, 0.6, 0)), (2.4, vec(0, 0, 0))),
+                         scale=track((0, vec(3, 0.01, 3)), (0.6, vec(3, 2, 3)), (1.8, vec(3, 2, 3)), (2.4, vec(3, 0.01, 3))))),
+    ])
+
+    # The two parts share the slanted edge of the cut, on the frame of the image: at the first step they are the entity.
+    def slide(side):
+        return track((0, vec(0, 0, 0)), (0.133333, vec(0.22 * side, 0, 0)), (0.266667, vec(0.38 * side, 0, 0)),
+                     (0.4, vec(0.47 * side, 0, 0)), (0.533333, vec(0.5 * side, 0, 0)))
+
+    cut = project.effect("CaptureCut", 0.8, version=CAPTURE_VERSION, captures=dict(body=dict(
+        source="entities", targets=["$target"],
+        camera=dict(type="view", anchor=dict(target="$target", offset=vec(0, 1, 0)), width=2.4, height=2.4),
+        transparent=True, pixel_width=512, pixel_height=512)), elements=[
+        dict(type="mesh", name=name, model=model, double_sided=True, anchor=dict(capture="body"),
+             texture_capture="body", tracks=dict(position=slide(side)))
+        for name, model, side in (("Left part", left, -1), ("Right part", right, 1))
+    ])
+
+    # The grid lies along X and Z: a quarter of a turn stands it up on the frame, its wave towards the eye.
+    group = project.effect("CaptureGroup", 2.4, version=CAPTURE_VERSION, captures=dict(party=dict(
+        source="entities", group="party",
+        camera=dict(type="view", anchor=dict(target="$centre", offset=vec(0, 1, 0)), width=3.2, height=2.4),
+        transparent=True, update="every_frame", pixel_width=768, pixel_height=576)), elements=[
+        dict(type="mesh", name="Waving party", model=grid, double_sided=True, rotation_degrees=vec(90, 0, 0), anchor=dict(capture="party"),
+             morph=dict(clip="wave", loop=True), texture_capture="party",
+             tracks=dict(scale=track((0, vec(3.2, 0.01, 2.4)), (0.6, vec(3.2, 4, 2.4)), (1.8, vec(3.2, 4, 2.4)), (2.4, vec(3.2, 0.01, 2.4))))),
+    ])
+
+    def play(effect, seconds, **subject):
+        return [dict(type="At", seconds=0.8, actions=[
+                    dict(type="Parallel", actions=[dict(type="PlayEffect", effect=effect, wait=False),
+                                                   dict(type="SetVisible", visible=False, **subject)])]),
+                dict(type="At", seconds=seconds, actions=[dict(type="SetVisible", visible=True, **subject)])]
+
+    project.cutscene("CaptureGround", ["ground"], play(ground, 2.4, entity="$ground"))
+    project.cutscene("CaptureCut", ["target"], play(cut, 1.6, entity="$target"))
+    project.cutscene("CaptureGroup", ["centre"], play(group, 2.4, group="party"))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path)
@@ -677,6 +748,7 @@ def main():
     anchor_path(project)
     lightning_strikes(project)
     hand_arc(project)
+    scene_captures(project)
     project.save()
 
 

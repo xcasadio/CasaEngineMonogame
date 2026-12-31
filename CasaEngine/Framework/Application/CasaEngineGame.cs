@@ -5,6 +5,7 @@ using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Captures;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.Shaders;
@@ -192,6 +193,12 @@ public partial class CasaEngineGame : Game, IObservableUpdate
     /// the harness for its generation counters.
     /// </summary>
     public IblCache IblCache => _renderPipeline?.IblCache;
+
+    /// <summary>What takes the images of the visual effects (ADR-0568), or null before the render pipeline exists.</summary>
+    internal SceneCaptureService SceneCaptures => _renderPipeline?.SceneCaptures;
+
+    /// <summary>Takes the images that wait for the state <paramref name="world"/> is in now, before a caller moves it on without a render.</summary>
+    internal void TakeDueSceneCaptures(Scene.World.World world) => _renderPipeline?.TakeDueSceneCaptures(GameManager.ViewManager.Views, world);
 
     // ---- Window-level UI (ADR-0070) ----
     private IUIViewRuntime _windowUI;
@@ -750,6 +757,7 @@ public partial class CasaEngineGame : Game, IObservableUpdate
         _renderPipeline.SetFxaaEffect(Content.Load<Effect>(BuiltInShaderCatalog.FxaaContentName));
         _renderPipeline.SetSsaoEffect(Content.Load<Effect>(BuiltInShaderCatalog.SsaoContentName));
         _renderPipeline.SetIblConvolutionEffect(Content.Load<Effect>(BuiltInShaderCatalog.IblConvolutionContentName));
+        _renderPipeline.SetCaptureCoverageEffect(Content.Load<Effect>(BuiltInShaderCatalog.CaptureCoverageContentName));
         if (!ExecutionPolicy.UseExternalViewManagement)
         {
             Window.Title = RuntimeContext.ProjectSettings.WindowTitle;
@@ -1705,6 +1713,7 @@ public partial class CasaEngineGame : Game, IObservableUpdate
             case BuiltInShaderCatalog.FxaaContentName:
             case BuiltInShaderCatalog.SsaoContentName:
             case BuiltInShaderCatalog.IblConvolutionContentName:
+            case BuiltInShaderCatalog.CaptureCoverageContentName:
                 if (_renderPipeline is not null
                     && TryReloadBuiltInShaderClone(baseEffect, effect => _renderPipeline.TryReloadBuiltInShader(normalizedContentName, effect)))
                 {

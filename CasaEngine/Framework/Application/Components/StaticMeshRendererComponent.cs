@@ -2,6 +2,7 @@
 using CasaEngine.Framework.Rendering.Models;
 
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Captures;
 using CasaEngine.Framework.Rendering.Draw;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Shadows;
@@ -12,14 +13,20 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Application.Components;
 
-public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushableRenderer
+public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushableRenderer, IIsolatedSubmissions
 {
-    private readonly List<MeshInfo> _meshInfos = new();
-    private readonly List<MeshInfo> _backgroundMeshes = new();
+    private List<MeshInfo> _meshInfos = new();
+    private List<MeshInfo> _backgroundMeshes = new();
     private readonly Stack<MeshInfo> _freeMeshInfos = new();
     // Meshes the camera does not see, drawn in the shadow map only: they never enter the colour, depth or transparent lists.
-    private readonly List<ShadowCasterInfo> _shadowCasters = new();
+    private List<ShadowCasterInfo> _shadowCasters = new();
     private readonly List<RenderItem> _shadowCasterItems = new();
+
+    // The pending submissions while an off-screen capture draws (ADR-0568); empty lists otherwise.
+    private List<MeshInfo> _asideMeshInfos = new();
+    private List<MeshInfo> _asideBackgroundMeshes = new();
+    private List<ShadowCasterInfo> _asideShadowCasters = new();
+    private bool _submissionsIsolated;
     private BackgroundMeshPass _backgroundPass;
     private readonly RenderSubmissionOrder _submissionOrder;
     internal ViewTransparentQueue ViewTransparentQueue { get; set; }
@@ -452,6 +459,33 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         _renderItems.Clear();
         _shadowCasters.Clear();
         _shadowCasterItems.Clear();
+    }
+
+    /// <inheritdoc/>
+    void IIsolatedSubmissions.BeginIsolatedSubmissions()
+    {
+        if (_submissionsIsolated)
+        {
+            throw new InvalidOperationException("The submissions of this renderer are already isolated.");
+        }
+
+        _submissionsIsolated = true;
+        SwapAsideSubmissions();
+    }
+
+    /// <inheritdoc/>
+    void IIsolatedSubmissions.EndIsolatedSubmissions()
+    {
+        ClearSubmissions();
+        SwapAsideSubmissions();
+        _submissionsIsolated = false;
+    }
+
+    private void SwapAsideSubmissions()
+    {
+        (_meshInfos, _asideMeshInfos) = (_asideMeshInfos, _meshInfos);
+        (_backgroundMeshes, _asideBackgroundMeshes) = (_asideBackgroundMeshes, _backgroundMeshes);
+        (_shadowCasters, _asideShadowCasters) = (_asideShadowCasters, _shadowCasters);
     }
 
     internal void CollectBackground(BackgroundMeshPass pass, in RenderFrame frame)

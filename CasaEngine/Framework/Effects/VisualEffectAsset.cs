@@ -10,8 +10,8 @@ namespace CasaEngine.Framework.Effects;
 /// version 7 the anchors on the axes of the target root and the bone walks (ADR-0385); version 8 the dissolve tracks of the
 /// meshes of an entity (ADR-0386); version 9 the axes source of an anchor and the position track of a mesh (ADR-0396); version 10
 /// the colour track of a particles element (ADR-0397); version 11 the tint of a render group (ADR-0436) and
-/// the screen veil (ADR-0434); version 12 the background layer of a mesh (ADR-0415); version 15 the beam (ADR-0416). The effect
-/// lives from 0 inclusive to
+/// the screen veil (ADR-0434); version 12 the background layer of a mesh (ADR-0415); version 14 the named images and the opaque
+/// surface of a mesh (ADR-0568); version 15 the beam (ADR-0416). The effect lives from 0 inclusive to
 /// <see cref="DurationSeconds"/> exclusive.
 /// An editor opens, previews and edits it; a game only triggers it.
 /// </summary>
@@ -32,6 +32,7 @@ public sealed class VisualEffectAsset : ObjectBase
     internal const int ScreenVeilVersion = 11;
     internal const int KeyCurveVersion = 11;
     internal const int ElementViewVersion = 12;
+    internal const int CaptureVersion = 14;
     internal const int BeamVersion = 15;
 
     /// <summary>The seed an effect has when its file does not say: the default seed of a particle instance.</summary>
@@ -61,6 +62,9 @@ public sealed class VisualEffectAsset : ObjectBase
 
     /// <summary>The bone walks the anchors of the elements cite by name, in file order (ADR-0385).</summary>
     public List<VisualEffectBoneWalk> BoneWalks { get; } = new();
+
+    /// <summary>The images the effect takes of the scene, cited by name by its meshes, in file order (ADR-0568).</summary>
+    public List<VisualEffectCapture> Captures { get; } = new();
 
     /// <summary>The elements, in draw and update order.</summary>
     public List<VisualEffectElement> Elements { get; } = new();

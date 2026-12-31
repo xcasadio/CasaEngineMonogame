@@ -37,7 +37,7 @@ namespace CasaEngine.Framework.Effects;
 /// its last step is drawn. Its logic does not change. The tint of a render group (ADR-0436), which has no anchor, is drawn on
 /// the clock of the director.
 /// </summary>
-public sealed class VisualEffectRuntime
+public sealed partial class VisualEffectRuntime
 {
     private const double InstantSnapSeconds = EffectTrack.StepSnapSeconds;
 
@@ -354,6 +354,11 @@ public sealed class VisualEffectRuntime
     private bool Build(EffectAnchorData actionAnchor, out string failure)
     {
         Vector3 up = CutsceneActionCoroutineFactory.ResolveUp(_world);
+        if (!ResolveCaptures(up, out failure))
+        {
+            return false;
+        }
+
         for (int index = 0; index < _asset.Elements.Count; index++)
         {
             VisualEffectElement element = _asset.Elements[index];
@@ -407,6 +412,7 @@ public sealed class VisualEffectRuntime
             }
         }
 
+        RequestCaptures();
         failure = null;
         return true;
     }
@@ -577,9 +583,10 @@ public sealed class VisualEffectRuntime
         {
             BlendMode = mesh.Blend,
             DoubleSided = mesh.DoubleSided,
-            ViewPlacement = mesh.Facing == CameraFacingMode.None && state.Anchor.Camera == null
+            IsOpaque = mesh.Surface == VisualEffectMeshSurface.Opaque,
+            ViewPlacement = mesh.Facing == CameraFacingMode.None && !state.Anchor.IsPosedInView
                 ? null
-                : new ViewPlacement { Facing = mesh.Facing, Up = state.Anchor.Up, Camera = state.Anchor.Camera },
+                : new ViewPlacement { Facing = mesh.Facing, Up = state.Anchor.Up, Camera = state.Anchor.Camera, IsOnImage = state.Anchor.IsOnImage },
         };
         var model = new StaticModelComponent
         {
@@ -912,13 +919,13 @@ public sealed class VisualEffectRuntime
 
     private bool CreateEntity(ElementState state, SceneComponent root, string path, out string failure)
     {
-        var entity = new Entity { Name = $"Effect '{_label}' element {state.Index}", RootComponent = root };
+        var entity = new Entity { Name = $"Effect '{_label}' element {state.Index}", RootComponent = root, IsEffectElement = true };
         entity.IsEnabled = false;
         entity.IsVisible = false;
         state.Entity = entity;
         try
         {
-            _world.AddRuntimeEntityImmediate(entity, posedInView: state.Anchor?.Camera != null);
+            _world.AddRuntimeEntityImmediate(entity, posedInView: state.Anchor is { IsPosedInView: true });
         }
         catch (Exception exception)
         {
@@ -1067,7 +1074,7 @@ public sealed class VisualEffectRuntime
     }
 
     private bool BuildAnchor(ElementState state, EffectAnchorData anchor, Vector3 up, out string failure)
-        => TryCreateAnchor(anchor, up, out state.Anchor, out failure);
+        => TryCreateAnchor(anchor, up, out state.Anchor, out failure, ofMesh: state.Element is VisualEffectMeshElement mesh && ReferenceEquals(mesh.Anchor, anchor));
 
     // ADR-0411: the second anchor of the element and what bends its path, the parameters read once.
     private bool BuildPath(ElementState state, IVisualEffectPathElement element, EffectAnchorData start, Vector3 up, out string failure)
@@ -1107,7 +1114,7 @@ public sealed class VisualEffectRuntime
     private float GetMultiplier(string parameter)
         => parameter != null && _parameters.TryGetValue(parameter, out float value) ? value : 1f;
 
-    private bool TryCreateAnchor(EffectAnchorData anchor, Vector3 up, out AnchorState anchorState, out string failure)
+    private bool TryCreateAnchor(EffectAnchorData anchor, Vector3 up, out AnchorState anchorState, out string failure, bool ofMesh = false)
     {
         anchorState = null;
         if (anchor == null)
@@ -1125,6 +1132,12 @@ public sealed class VisualEffectRuntime
         if (anchor.Camera != null && (anchor.Position.HasValue || anchor.Target != null || anchor.Targets.Count > 0))
         {
             failure = "an anchor needs exactly one of position, target, targets and camera.";
+            return false;
+        }
+
+        if (anchor.Capture != null && !ofMesh)
+        {
+            failure = "anchor capture is only read from the anchor of a mesh element.";
             return false;
         }
 
@@ -1166,7 +1179,7 @@ public sealed class VisualEffectRuntime
                 anchor.OffsetScaleParameters,
                 anchor.OffsetTurnParameter,
                 anchor.OffsetAddParameters,
-                anchor.OffsetInBoneSpace || anchor.Camera != null ? Vector3.Up : up,
+                anchor.OffsetInBoneSpace || anchor.Camera != null || anchor.Capture != null ? Vector3.Up : up,
                 _parameters.TryGetValue,
                 out Vector3 offset,
                 out string missingParameter))
@@ -1187,8 +1200,15 @@ public sealed class VisualEffectRuntime
             Up = up.LengthSquared() > 0f ? Vector3.Normalize(up) : Vector3.Up,
             GroundHeight = anchor.GroundHeight,
             Camera = anchor.Camera,
+            IsOnImage = anchor.Capture != null,
         };
-        if (anchor.Camera != null)
+        if (anchor.Capture != null)
+        {
+            // As in the frame of the camera: the frame of an image is known when it is taken (ADR-0568).
+            anchorState.HasFixed = true;
+            anchorState.Description = "the frame of the image";
+        }
+        else if (anchor.Camera != null)
         {
             // The logic only knows the pose in the frame of the camera, the same at every step and for every view (ADR-0412).
             anchorState.HasFixed = true;
@@ -1425,6 +1445,8 @@ public sealed class VisualEffectRuntime
                 _world.RefreshSpatialBounds(state.Entity);
             }
         }
+
+        UpdateCaptures(time);
     }
 
     private void UpdateElement(ElementState state, double time)
@@ -2261,6 +2283,7 @@ public sealed class VisualEffectRuntime
             EndElement(_elements[index], restore: true, deferDrawnElements);
         }
 
+        EndCaptures(deferDrawnElements);
         ReleaseAsset();
     }
 
@@ -2279,6 +2302,7 @@ public sealed class VisualEffectRuntime
             EndElement(_elements[index], restore: false, deferDrawnElement: false);
         }
 
+        EndCaptures(deferDrawnElements: false);
         ReleaseAsset();
     }
 
@@ -2440,7 +2464,11 @@ public sealed class VisualEffectRuntime
         public Vector3 Up;
         public float? GroundHeight;
         public EffectCameraAnchorData Camera;
+        public bool IsOnImage;
         public bool RequireValidPlacement;
+
+        /// <summary>True when the place of the element in the world is known at the drawing only.</summary>
+        public bool IsPosedInView => Camera != null || IsOnImage;
 
         public bool RequiresBonePose => InheritBoneRotation || OffsetInBoneSpace;
         public bool HasExtendedPlacement => RequireValidPlacement || RequiresBonePose || GroundHeight.HasValue;

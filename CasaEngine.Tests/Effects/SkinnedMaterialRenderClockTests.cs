@@ -80,6 +80,119 @@ public sealed class SkinnedMaterialRenderClockTests
         Assert.Equal(0.3f, scene.DrawBodyValues().Opacity);
     }
 
+    [Theory]
+    [InlineData(false, 0f)]
+    [InlineData(true, 0f)]
+    [InlineData(false, 2f)]
+    [InlineData(true, 2f)]
+    public void AFadeOfACutscene_OnABodyWithoutAClock_IsDrawnWithItsSteps(bool synchronous, float steps)
+    {
+        // ADR-0463: the fade attaches the opacity and the blending alone, the values before it being those of the step before.
+        var scene = new ClockedBody(synchronous);
+        scene.Scene.Body.DetachRenderInterpolation();
+        scene.DrawBodyValues(renderPose: false);
+        scene.Director.RenderInterpolationClock = scene.Clock;
+        var fade = new ParallelCutsceneActionData();
+        fade.Actions.Add(new FadeEntityCutsceneActionData { EntityName = "Body", Opacity = 0.5f, Seconds = steps / Rate, Blend = RiggedMaterialBlendMode.Additive });
+        fade.Actions.Add(new WaitCutsceneActionData { Seconds = 6f / Rate });
+        scene.Director.Play(new CutsceneAsset { Name = "fade", RootAction = fade });
+
+        float logic = 1f;
+        for (int step = 0; step < 5; step++)
+        {
+            float before = logic;
+            scene.Step(step + 1);
+            logic = scene.Scene.Body.Opacity;
+            Assert.Equal(step >= steps ? 0.5f : 1f - (0.25f * step), logic);
+
+            SkinnedMaterialValues drawn = scene.DrawBodyValues(renderPose: false);
+            Assert.Equal(before, drawn.Opacity);
+            Assert.Equal(step == 0 ? null : RiggedMaterialBlendMode.Additive, drawn.BlendModeOverride);
+            scene.HalfStep();
+
+            // What the game moves, animates or tints between two steps is drawn at once.
+            scene.Scene.Body.LocalPosition += new Vector3(0.5f, 0.25f, 0f);
+            scene.Scene.Body.Update((float)StepSeconds / 2f);
+            scene.Scene.Body.TintAmount = 0.1f * step;
+            Matrix place = scene.Scene.Body.WorldMatrixWithScale;
+            Assert.Equal(before, scene.DrawBodyValues(renderPose: false).Opacity);
+            Assert.Equal(scene.Scene.Body.TintAmount, scene.DrawBodyValues(renderPose: false).TintAmount);
+            Assert.Equal(place, scene.DrawnPlace());
+            Assert.Equal(scene.LogicJoint(), scene.DrawnJoint());
+            Assert.Null(scene.Scene.Body.RenderInterpolationClock);
+            scene.HalfStep();
+            Assert.Equal(logic, scene.DrawBodyValues(renderPose: false).Opacity);
+        }
+
+        // The steps stop with the play: what the game writes then is drawn.
+        scene.Scene.Body.Opacity = 0.8f;
+        Assert.Equal(0.8f, scene.DrawBodyValues(renderPose: false).Opacity);
+
+        int attached = scene.Clock.AttachedCount;
+        for (int step = 5; step < 9; step++)
+        {
+            scene.Step(step + 1);
+        }
+
+        Assert.Equal(attached - 1, scene.Clock.AttachedCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APlacementThatCutsTheBody_CutsItsFadeToo(bool synchronous)
+    {
+        // ADR-0379, ADR-0382: the body changes its clip and its place in one step, so that step is drawn whole from its start.
+        var scene = new ClockedBody(synchronous);
+        scene.Scene.Body.DetachRenderInterpolation();
+        scene.Director.RenderInterpolationClock = scene.Clock;
+        var play = new ParallelCutsceneActionData();
+        play.Actions.Add(new FadeEntityCutsceneActionData { EntityName = "Body", Opacity = 0f, Seconds = 8f / Rate });
+        play.Actions.Add(new MoveByCutsceneActionData { EntityName = "Body", Seconds = 2f / Rate, Offset = Vector3.UnitX });
+        var at = new AtCutsceneActionData { Seconds = 4f / Rate };
+        at.Actions.Add(new MoveByCutsceneActionData { EntityName = "Body", Offset = Vector3.UnitX * 10f });
+        play.Actions.Add(at);
+        scene.Director.Play(new CutsceneAsset { Name = "cut", RootAction = play });
+
+        for (int step = 0; step < 7; step++)
+        {
+            if (step == 4)
+            {
+                scene.Scene.Body.PlayAnimation(0);
+            }
+
+            float before = scene.Scene.Body.Opacity;
+            scene.StepWithoutMoving();
+            Assert.Equal(step == 4 ? scene.Scene.Body.Opacity : before, scene.DrawBodyValues().Opacity);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AGestureDuringAFade_AttachesTheBody_AndTheFadeKeepsItsSteps(bool synchronous)
+    {
+        var scene = new ClockedBody(synchronous);
+        scene.Scene.Body.DetachRenderInterpolation();
+        scene.Director.RenderInterpolationClock = scene.Clock;
+        var play = new ParallelCutsceneActionData();
+        play.Actions.Add(new FadeEntityCutsceneActionData { EntityName = "Body", Opacity = 0f, Seconds = 8f / Rate });
+        var at = new AtCutsceneActionData { Seconds = 3f / Rate };
+        at.Actions.Add(new MoveByCutsceneActionData { EntityName = "Body", Seconds = 2f / Rate, Offset = Vector3.UnitX });
+        play.Actions.Add(at);
+        scene.Director.Play(new CutsceneAsset { Name = "fade", RootAction = play });
+
+        for (int step = 0; step < 8; step++)
+        {
+            float before = scene.Scene.Body.Opacity;
+            scene.StepWithoutMoving();
+            Assert.Equal(step >= 3, scene.Scene.Body.RenderInterpolationClock != null);
+            Assert.Equal(before, scene.DrawBodyValues(renderPose: step >= 3).Opacity);
+            scene.HalfStep();
+            Assert.Equal(before, scene.DrawBodyValues(renderPose: step >= 3).Opacity);
+        }
+    }
+
     [Fact]
     public void ADissolvePosedAtAStep_IsDrawnWithThePoseOfThatStep_FromTheNextCommit()
     {
@@ -451,6 +564,22 @@ public sealed class SkinnedMaterialRenderClockTests
         }
 
         public void HalfStep() => Clock.Advance(StepSeconds / 2d);
+
+        /// <summary>As <see cref="Step"/>, for a body only the director moves.</summary>
+        public void StepWithoutMoving()
+        {
+            Clock.Advance(StepSeconds * (1d - Clock.Alpha));
+            Scene.Body.Update((float)StepSeconds);
+            Director.Step();
+            Clock.Commit();
+        }
+
+        public Matrix DrawnPlace()
+        {
+            Matrix place = default;
+            Drawn(() => place = Scene.Body.WorldMatrixWithScale);
+            return place;
+        }
 
         public Matrix LogicJoint()
         {

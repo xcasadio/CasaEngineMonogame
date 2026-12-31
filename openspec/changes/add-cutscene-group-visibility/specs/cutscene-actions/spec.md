@@ -34,6 +34,25 @@ Le moteur SHALL fournir l'action instantanée SetVisible avec `visible` et une c
 - **WHEN** aucune entité du monde n'est dans le groupe caché
 - **THEN** un avertissement nomme le groupe et la lecture continue
 
+### Requirement: Même règle pour les sprites et les fondus
+
+ShowSprite, HideSprite et FadeEntity SHALL attacher à l'horloge de rendu du directeur ce qu'elles changent, avant leur premier changement, et rien d'autre. La visibilité d'un sprite et l'opacité d'un maillage à squelette SHALL se dessiner au pas. Un sprite placé par ShowSprite ne SHALL pas glisser vers sa place.
+
+#### Scenario: Sprite montré et entité cachée au même pas
+
+- **WHEN** un directeur à 15 pas par seconde montre un sprite et cache une entité au même pas, dessinés à 60 images par seconde
+- **THEN** le sprite apparaît sur l'image où l'entité disparaît
+
+#### Scenario: Fondu instantané
+
+- **WHEN** FadeEntity sans durée change l'opacité d'un corps sans horloge
+- **THEN** la nouvelle opacité est dessinée avec son pas, pas avant
+
+#### Scenario: Corps animé et déplacé par le jeu pendant un fondu
+
+- **WHEN** le jeu déplace, anime ou teinte à chaque image un corps que FadeEntity fond
+- **THEN** sa place, sa pose et sa teinte sont dessinées sans retard, et son opacité au pas
+
 ### Requirement: Fin d'un masquage de groupe
 
 Le masquage tenu par une lecture SHALL prendre fin avec elle. Après une fin normale sur une horloge de rendu, le dernier pas SHALL être dessiné avant le retour du groupe. Un arrêt, un échec, une lecture de remplacement ou un monde vidé SHALL le retirer aussitôt.

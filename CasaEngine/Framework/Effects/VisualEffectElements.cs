@@ -366,8 +366,8 @@ public sealed class EffectCameraAnchorData
 /// <summary>
 /// Where an element of an effect is placed: the anchor of a camera shot point (ADR-0355) without its transition. It has
 /// exactly one source: <see cref="Position"/> (fixed), <see cref="Target"/> (an entity or a <c>$role</c>, optionally a
-/// <see cref="Bone"/> of it), <see cref="Targets"/> (the centre of the roots of several entities) or <see cref="Camera"/>
-/// (the frame of the camera of each view), plus an <see cref="Offset"/> in world axes by default. The play parameters named by <see cref="OffsetScaleParameters"/>,
+/// <see cref="Bone"/> of it), <see cref="Targets"/> (the centre of the roots of several entities), <see cref="Camera"/>
+/// (the frame of the camera of each view) or <see cref="Capture"/> (the frame of an image of the effect), plus an <see cref="Offset"/> in world axes by default. The play parameters named by <see cref="OffsetScaleParameters"/>,
 /// <see cref="OffsetTurnParameter"/> and <see cref="OffsetAddParameters"/> adjust the offset, in that order. An element
 /// with no anchor takes the anchor of the action that plays the effect.
 /// </summary>
@@ -422,6 +422,13 @@ public sealed class EffectAnchorData
     /// <summary>The frame of the camera of each view, or null (ADR-0412). Only the offset and its parameters go with it.</summary>
     public EffectCameraAnchorData? Camera { get; set; }
 
+    /// <summary>
+    /// The name of an image taken with the camera of the view, or null (ADR-0568): the mesh sits on the frame of its last drawing, origin
+    /// at its centre, x to the right, y up and z towards the eye, in metres. Only the offset and its parameters go with it, and only a
+    /// mesh takes it.
+    /// </summary>
+    public string? Capture { get; set; }
+
     /// <summary>The offset added to the source, in meters, or in the unit of <see cref="Camera"/>. Zero by default.</summary>
     public Vector3 Offset { get; set; }
 
@@ -441,7 +448,8 @@ public sealed class EffectAnchorData
 
     internal bool HasExtendedPlacement => RequiresBonePose || GroundHeight.HasValue;
 
-    internal bool HasSingleTarget => !string.IsNullOrWhiteSpace(Target) && !Position.HasValue && Targets.Count == 0 && Camera == null;
+    internal bool HasSingleTarget => !string.IsNullOrWhiteSpace(Target) && !Position.HasValue && Targets.Count == 0 && Camera == null
+        && Capture == null;
 
     internal bool HasSingleBone => HasSingleTarget && !string.IsNullOrWhiteSpace(Bone);
 
@@ -609,6 +617,18 @@ public sealed class VisualEffectMeshElement : VisualEffectElement, IVisualEffect
     /// mesh in the plane of the screen. Exclusive with an anchor that inherits a rotation.
     /// </summary>
     public CameraFacingMode Facing { get; set; }
+
+    /// <summary>
+    /// The name of the image shown in place of the texture of the model, or null (ADR-0568). The mesh is not drawn while there is no
+    /// image.
+    /// </summary>
+    public string? TextureCapture { get; set; }
+
+    /// <summary>
+    /// Transparent by default. An opaque mesh is sorted by its depth like the scenery: a stand-in for the ground, or a shape that hides
+    /// a part of itself. It takes no blend mode nor opacity.
+    /// </summary>
+    public VisualEffectMeshSurface Surface { get; set; }
 }
 
 /// <summary>

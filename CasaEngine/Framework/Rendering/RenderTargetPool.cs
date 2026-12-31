@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Framework.Rendering;
 
 /// <summary>
-/// A simple pool of <see cref="RenderTarget2D"/> objects keyed by (width, height, format, depth).
+/// A simple pool of <see cref="RenderTarget2D"/> objects keyed by (width, height, format, depth, mipmaps).
 /// Avoids repeated GPU allocation/deallocation when views are resized during docking operations.
 ///
 /// Usage:
@@ -17,8 +17,8 @@ namespace CasaEngine.Framework.Rendering;
 /// </summary>
 public sealed class RenderTargetPool : IDisposable
 {
-    // Key = (width, height, surfaceFormat, depthFormat)
-    private readonly Dictionary<(int, int, SurfaceFormat, DepthFormat), Queue<RenderTarget2D>> _pool = new();
+    // Key = (width, height, surfaceFormat, depthFormat, mipMap)
+    private readonly Dictionary<(int, int, SurfaceFormat, DepthFormat, bool), Queue<RenderTarget2D>> _pool = new();
     private readonly GraphicsDevice _graphicsDevice;
     private bool _disposed;
 
@@ -56,15 +56,17 @@ public sealed class RenderTargetPool : IDisposable
     /// Returns an RT with the requested dimensions and format.
     /// If a matching RT is in the pool it is reused; otherwise a new one is created.
     /// </summary>
+    /// <param name="mipMap">True for a target with a full mipmap chain, that the device fills each time the target is unbound.</param>
     public RenderTarget2D Acquire(
         int           width,
         int           height,
         SurfaceFormat surfaceFormat = SurfaceFormat.Color,
-        DepthFormat   depthFormat   = DepthFormat.Depth24)
+        DepthFormat   depthFormat   = DepthFormat.Depth24,
+        bool          mipMap        = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var key = (width, height, surfaceFormat, depthFormat);
+        var key = (width, height, surfaceFormat, depthFormat, mipMap);
 
         if (_pool.TryGetValue(key, out var queue) && queue.Count > 0)
         {
@@ -77,7 +79,7 @@ public sealed class RenderTargetPool : IDisposable
             _graphicsDevice,
             Math.Max(1, width),
             Math.Max(1, height),
-            false,
+            mipMap,
             surfaceFormat,
             depthFormat,
             0,
@@ -97,7 +99,7 @@ public sealed class RenderTargetPool : IDisposable
             return;
         }
 
-        var key = (rt.Width, rt.Height, rt.Format, rt.DepthStencilFormat);
+        var key = (rt.Width, rt.Height, rt.Format, rt.DepthStencilFormat, rt.LevelCount > 1);
 
         if (!_pool.TryGetValue(key, out var queue))
         {
@@ -126,12 +128,12 @@ public sealed class RenderTargetPool : IDisposable
     }
 
     /// <summary>
-    /// Disposes the free (not acquired) render targets of one exact (width, height, format, depth) key and returns how many
+    /// Disposes the free (not acquired) render targets of one exact (width, height, format, depth, mipmaps) key and returns how many
     /// were disposed. Targets of other keys, and targets currently acquired, are left alone.
     /// </summary>
-    public int TrimFree(int width, int height, SurfaceFormat surfaceFormat, DepthFormat depthFormat)
+    public int TrimFree(int width, int height, SurfaceFormat surfaceFormat, DepthFormat depthFormat, bool mipMap = false)
     {
-        var key = (width, height, surfaceFormat, depthFormat);
+        var key = (width, height, surfaceFormat, depthFormat, mipMap);
         if (!_pool.TryGetValue(key, out var queue))
         {
             return 0;

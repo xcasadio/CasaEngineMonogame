@@ -13,8 +13,8 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Editor.Controls;
 
 /// <summary>
-/// The floor the preview of a visual effect shows in the render group the effect tints (ADR-0436 D8): a checkerboard under the
-/// origin, so that the tint is seen on a texture. It belongs to the preview, never to the effect.
+/// The floor the preview of a visual effect shows in the render group the effect tints (ADR-0436 D8), or as what its images show
+/// (ADR-0568): a checkerboard under the origin, so that the effect is seen on a texture. It belongs to the preview, never to the effect.
 /// </summary>
 internal sealed class VisualEffectPreviewFloor : IDisposable
 {
@@ -54,9 +54,23 @@ internal sealed class VisualEffectPreviewFloor : IDisposable
             return;
         }
 
-        Entity = new Entity { Name = "Group floor", RootComponent = new StaticModelSubMeshComponent { ModelMesh = _mesh } };
-        Entity.AddComponent(_marker);
+        Entity = Create(_marker);
         world.AddEntity(Entity);
+    }
+
+    /// <summary>Another floor like this one, for a world that only checks an effect; that world owns it.</summary>
+    public Entity AddCopy(World world)
+    {
+        Entity copy = Create(new RenderGroupComponent { Group = _marker.Group });
+        world.AddEntity(copy);
+        return copy;
+    }
+
+    private Entity Create(RenderGroupComponent marker)
+    {
+        var entity = new Entity { Name = "Group floor", RootComponent = new StaticModelSubMeshComponent { ModelMesh = _mesh } };
+        entity.AddComponent(marker);
+        return entity;
     }
 
     public void Remove()

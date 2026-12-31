@@ -3,6 +3,7 @@ using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Rendering.Models;
 
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Captures;
 using CasaEngine.Framework.Rendering.Draw;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.PostProcess;
@@ -13,15 +14,21 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Application.Components;
 
-public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushableRenderer
+public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushableRenderer, IIsolatedSubmissions
 {
-    private readonly List<SkinnedMeshInfo> _meshInfos = new();
-    private readonly List<SkinnedMeshInfo> _backgroundMeshes = new();
+    private List<SkinnedMeshInfo> _meshInfos = new();
+    private List<SkinnedMeshInfo> _backgroundMeshes = new();
+
+    // The pending submissions while an off-screen capture draws (ADR-0568); empty lists otherwise.
+    private List<SkinnedMeshInfo> _asideMeshInfos = new();
+    private List<SkinnedMeshInfo> _asideBackgroundMeshes = new();
+    private List<SkinnedMeshInfo> _asideShadowOnlyCasters = new();
+    private bool _submissionsIsolated;
     private readonly Stack<SkinnedMeshInfo> _freeMeshInfos = new();
     private BackgroundMeshPass _backgroundPass;
     private readonly List<SkinnedMeshInfo> _retainedShadowCasters = new();
     // Meshes the camera does not see, drawn in the shadow map only: they never enter the colour, depth or transparent lists.
-    private readonly List<SkinnedMeshInfo> _shadowOnlyCasters = new();
+    private List<SkinnedMeshInfo> _shadowOnlyCasters = new();
     private readonly List<TransparentMesh> _transparentMeshes = new();
     private readonly RenderSubmissionOrder _submissionOrder;
     internal ViewTransparentQueue ViewTransparentQueue { get; set; }
@@ -474,6 +481,33 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         RecyclePendingSubmissions();
         RecycleSubmissions(_shadowOnlyCasters);
         _retainedShadowCasters.Clear();
+    }
+
+    /// <inheritdoc/>
+    void IIsolatedSubmissions.BeginIsolatedSubmissions()
+    {
+        if (_submissionsIsolated)
+        {
+            throw new InvalidOperationException("The submissions of this renderer are already isolated.");
+        }
+
+        _submissionsIsolated = true;
+        SwapAsideSubmissions();
+    }
+
+    /// <inheritdoc/>
+    void IIsolatedSubmissions.EndIsolatedSubmissions()
+    {
+        ClearSubmissions();
+        SwapAsideSubmissions();
+        _submissionsIsolated = false;
+    }
+
+    private void SwapAsideSubmissions()
+    {
+        (_meshInfos, _asideMeshInfos) = (_asideMeshInfos, _meshInfos);
+        (_backgroundMeshes, _asideBackgroundMeshes) = (_asideBackgroundMeshes, _backgroundMeshes);
+        (_shadowOnlyCasters, _asideShadowOnlyCasters) = (_asideShadowOnlyCasters, _shadowOnlyCasters);
     }
 
     private void RecyclePendingSubmissions()
