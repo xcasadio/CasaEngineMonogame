@@ -4,7 +4,7 @@ namespace CasaEngine.Framework.Animations;
 internal interface IAnimationGraphRootMotionNode : IAnimationGraphNode
 {
     /// <summary>Called before the graph advances: the move is the one made from here.</summary>
-    void BeginRootMotionStep();
+    void BeginRootMotionStep(AnimationController controller);
 
     /// <summary>False when an input of the node cannot give its move.</summary>
     bool TryGetRootMotion(AnimationController controller, out RootMotionDelta delta);

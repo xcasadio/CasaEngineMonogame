@@ -18,6 +18,8 @@ public sealed class AnimationController
     private bool _hasPreviousSampledRootTransform;
     private bool _rootMotionTrackingReset;
     private Quaternion _rootMotionStartRotation = Quaternion.Identity;
+    // Per clip node of the playing graph, the root rotation the character takes as facing forward. Held here: a node can be shared.
+    private readonly Dictionary<AnimationClipNode, Quaternion> _graphStartRotations = new();
     private float _lastFrameDeltaSeconds;
     private bool _isPaused;
     private Vector3 _preservedRootOffset;
@@ -197,6 +199,8 @@ public sealed class AnimationController
         _crossFadeElapsedSeconds = 0f;
         _crossFadeSettings = AnimationCrossFadeSettings.Default;
         graphRoot.Evaluate(OutputPose);
+        _graphStartRotations.Clear();
+        (graphRoot as IAnimationGraphRootMotionNode)?.BeginRootMotionStep(this);
         StartRootMotionTrackingFromOutputPose();
         if (RootMotionMode == RootMotionMode.Apply)
         {
@@ -384,7 +388,7 @@ public sealed class AnimationController
         if (_graphRoot != null)
         {
             _rootMotionTrackingReset = false;
-            (_graphRoot as IAnimationGraphRootMotionNode)?.BeginRootMotionStep();
+            (_graphRoot as IAnimationGraphRootMotionNode)?.BeginRootMotionStep(this);
             if (_graphPlaying && _graphRoot is IAnimationGraphRuntimeNode runtimeNode)
             {
                 runtimeNode.Advance(elapsedSeconds);
@@ -431,7 +435,7 @@ public sealed class AnimationController
         if (_graphRoot != null)
         {
             _rootMotionTrackingReset = false;
-            (_graphRoot as IAnimationGraphRootMotionNode)?.BeginRootMotionStep();
+            (_graphRoot as IAnimationGraphRootMotionNode)?.BeginRootMotionStep(this);
             if (_graphRoot is IAnimationGraphRuntimeNode runtimeNode)
             {
                 runtimeNode.Advance(elapsedSeconds);
@@ -543,8 +547,8 @@ public sealed class AnimationController
         // events, so a handler that starts another fade does not change the move of this step.
         RootMotionDelta? fadeDelta = LayersLeaveTheRootAlone()
             ? BlendRootMotion(
-                ComputeClipRootMotion(currentState.Clip, currentState.Loop, previousCurrentTime, currentState.TimeSeconds),
-                ComputeClipRootMotion(targetState.Clip, targetState.Loop, previousTargetTime, targetState.TimeSeconds),
+                ComputeStateRootMotion(currentState, previousCurrentTime, currentState.TimeSeconds),
+                ComputeStateRootMotion(targetState, previousTargetTime, targetState.TimeSeconds),
                 CrossFadeBlendWeight)
             : null;
         DispatchAnimationEvents(currentState, previousCurrentTime, currentState.TimeSeconds);
@@ -659,6 +663,7 @@ public sealed class AnimationController
         _graphRoot = null;
         _graphPlaying = false;
         _graphTimeSeconds = 0f;
+        _graphStartRotations.Clear();
     }
 
     private BoneTransform GetCurrentRootTransform()
@@ -695,7 +700,7 @@ public sealed class AnimationController
     private RootMotionDelta? ReadStateRootMotion(AnimationState state, float previousTimeSeconds, float currentTimeSeconds)
     {
         return LayersLeaveTheRootAlone()
-            ? ComputeClipRootMotion(state.Clip, state.Loop, previousTimeSeconds, currentTimeSeconds)
+            ? ComputeStateRootMotion(state, previousTimeSeconds, currentTimeSeconds)
             : null;
     }
 
@@ -731,13 +736,40 @@ public sealed class AnimationController
             : null;
     }
 
+    /// <summary>A state plays its clip from time 0: the root rotation there is facing forward.</summary>
+    private RootMotionDelta ComputeStateRootMotion(AnimationState state, float previousTimeSeconds, float currentTimeSeconds)
+    {
+        return ComputeClipRootMotion(state.Clip, state.Loop, previousTimeSeconds, currentTimeSeconds, ClipStartRotation(state.Clip));
+    }
+
+    /// <summary>
+    /// Holds, for a clip node of the playing graph seen for the first time (at <see cref="PlayGraph"/> or when it joins the graph),
+    /// the root rotation at its time: the character faces forward from there (ADR-0495).
+    /// </summary>
+    internal void HoldGraphClipFacing(AnimationClipNode node)
+    {
+        if (RootJointIndex >= 0 && RootJointIndex < Skeleton.Count && !_graphStartRotations.ContainsKey(node))
+        {
+            _graphStartRotations.Add(node, RotationOrIdentity(SampleRoot(node.Clip, node.TimeSeconds).Rotation));
+        }
+    }
+
+    internal Quaternion GetGraphClipFacing(AnimationClipNode node)
+    {
+        return _graphStartRotations.TryGetValue(node, out var rotation) ? rotation : ClipStartRotation(node.Clip);
+    }
+
     /// <summary>
     /// The move of the character while a clip goes from one time to another (ADR-0579). Looped, a step that leaves a turn is the move to
     /// the end of the clip, the whole turns, then the move from the start of the clip, so it never goes back to where the clip began.
     /// </summary>
-    internal RootMotionDelta ComputeClipRootMotion(AnimationClip clip, bool loop, float previousTimeSeconds, float currentTimeSeconds)
+    internal RootMotionDelta ComputeClipRootMotion(
+        AnimationClip clip,
+        bool loop,
+        float previousTimeSeconds,
+        float currentTimeSeconds,
+        Quaternion startRotation)
     {
-        var startRotation = ClipStartRotation(clip);
         var periodSeconds = clip.LoopPeriodSeconds;
         if (!loop || periodSeconds <= 0f)
         {
