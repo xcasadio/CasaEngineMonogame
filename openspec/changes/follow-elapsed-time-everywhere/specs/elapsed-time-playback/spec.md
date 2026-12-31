@@ -31,11 +31,23 @@ Un saut sur walk mesh SHALL durer le temps demandé, quelle que soit la cadence,
 - **THEN** les positions de chaque pas sont celles d'avant
 
 ### Requirement: Le steering suit le temps écoulé
-La vitesse d'un agent et la direction d'une errance SHALL évoluer de la même façon à toute cadence, et MUST être inchangées à 60 mises à jour par seconde (source : `CasaEngine/Framework/AI/Navigation/SteeringAgentComponent.cs`).
+La vitesse d'un agent et la direction d'une errance SHALL évoluer de la même façon de 15 à 144 mises à jour par seconde, et MUST être inchangées à 60 (source : `CasaEngine/Framework/AI/Navigation/SteeringAgentComponent.cs`).
 
 #### Scenario: Départ arrêté
 - **WHEN** un agent part sous une force constante pendant une demi-seconde, à 30, 60 et 144 mises à jour par seconde
 - **THEN** sa vitesse finale est la même
+
+#### Scenario: Arrivée sous 60
+- **WHEN** un agent va vers un point avec `Arrive` à 15 ou 30 mises à jour par seconde, avec l'un ou l'autre pont
+- **THEN** il parcourt la même distance qu'à 60, à 0,3 unité ou 5 % près, et s'arrête
+
+#### Scenario: Personnage piloté
+- **WHEN** un agent pilote un contrôleur de personnage à toute cadence
+- **THEN** son personnage va à la même vitesse
+
+#### Scenario: Freinage à l'arrêt
+- **WHEN** la commande est nulle et `IdleBrakingFactor` est inférieur à 1
+- **THEN** la vitesse restante après une demi-seconde est la même à 30, 60 et 144
 
 ### Requirement: Un axe de souris se presse selon la vitesse de la main
 Un axe de souris SHALL être « pressé » selon la vitesse du mouvement et non selon la cadence (source : `CasaEngine/Framework/Input/InputMapping.cs`).

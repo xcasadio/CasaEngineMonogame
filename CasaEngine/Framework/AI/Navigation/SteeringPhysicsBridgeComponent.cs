@@ -98,7 +98,9 @@ public sealed class SteeringPhysicsBridgeComponent : EntityComponent, IWorldSyst
         float mass = MathF.Max(_agentComponent.Settings.Mass, 0.0001f);
         if (force.LengthSquared() <= ForceEpsilon)
         {
-            Vector3 slowedVelocity = _physicsComponent.Velocity * Math.Clamp(IdleBrakingFactor, 0.0f, 1.0f);
+            // The factor is what remains of the velocity after one sixtieth of a second (ADR-0589).
+            float remaining = MathF.Pow(Math.Clamp(IdleBrakingFactor, 0.0f, 1.0f), Math.Max(0.0f, elapsedTime) * 60.0f);
+            Vector3 slowedVelocity = _physicsComponent.Velocity * remaining;
             slowedVelocity.Z = 0.0f;
 
             if (slowedVelocity.LengthSquared() <= MinimumLinearSpeed * MinimumLinearSpeed)

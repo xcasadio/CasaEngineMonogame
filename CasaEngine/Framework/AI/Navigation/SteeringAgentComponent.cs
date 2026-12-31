@@ -1,4 +1,5 @@
 ﻿using CasaEngine.Engine.Geometry;
+using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
@@ -63,8 +64,15 @@ public readonly struct SteeringNeighborSnapshot
 
 public sealed class SteeringAgentComponent : EntityComponent, IWorldSystemDrivenComponent
 {
-    // The force settings were chosen at this rate: it is the reference of the accumulation (ADR-0589).
-    private const float ReferenceUpdatesPerSecond = 60f;
+    // The force settings were chosen at 60 updates per second: the agent computes one command per sixtieth of a second,
+    // whatever the update rate (ADR-0589).
+    private const float StepInterval = 1f / 60f;
+    private const int MaxStepsPerUpdate = 4;
+    // Part of a step by which the accumulated time may fall short, so that rounding does not skip a step.
+    private const float StepTolerance = 0.001f;
+
+    private float _stepTime;
+    private bool _hasStepped;
 
     private readonly List<SteeringBehaviorRuntime> _behaviors = [];
     private readonly List<Entity> _neighborCache = [];
@@ -127,6 +135,7 @@ public sealed class SteeringAgentComponent : EntityComponent, IWorldSystemDriven
     protected override void OnEnable()
     {
         base.OnEnable();
+        _hasStepped = false;
         Owner?.World?.CharacterMotion.Register(this);
         NotifyNeighborServicesOfActivityChange();
     }
@@ -155,7 +164,7 @@ public sealed class SteeringAgentComponent : EntityComponent, IWorldSystemDriven
             InvalidateNeighborCache();
             RefreshKinematics();
             _evaluationFrameId++;
-            CurrentCommand = CalculateCommand(elapsedTime);
+            RunSteps(TakeSteps(elapsedTime));
             _updateCount++;
         }
         finally
@@ -166,6 +175,88 @@ public sealed class SteeringAgentComponent : EntityComponent, IWorldSystemDriven
                     SteeringPerformanceDiagnostics.GetElapsedMilliseconds(startTimestamp));
             }
         }
+    }
+
+    // The whole steps that went by. The first update with elapsed time computes a command at once.
+    private int TakeSteps(float elapsedTime)
+    {
+        if (elapsedTime <= 0.0f)
+        {
+            return 0;
+        }
+
+        _stepTime = _hasStepped ? _stepTime + elapsedTime : Math.Max(elapsedTime, StepInterval);
+        _hasStepped = true;
+
+        const float Due = StepInterval * (1f - StepTolerance);
+        int steps = 0;
+        while (steps < MaxStepsPerUpdate && _stepTime >= Due)
+        {
+            _stepTime -= StepInterval;
+            steps++;
+        }
+
+        // The time beyond the steps of this update is dropped.
+        if (_stepTime >= Due)
+        {
+            _stepTime = 0f;
+        }
+
+        return steps;
+    }
+
+    // Without a step, the command of the last one is kept.
+    private void RunSteps(int steps)
+    {
+        for (int step = 0; step < steps; step++)
+        {
+            CurrentCommand = CalculateCommand(StepInterval);
+            if (step < steps - 1)
+            {
+                EstimateNextStep(CurrentCommand);
+            }
+        }
+    }
+
+    // Between two steps of one update the body has not moved yet: the agent estimates the velocity and the position the
+    // command would give it. The estimate stays in Kinematics and is never written to the body.
+    private void EstimateNextStep(SteeringCommand command)
+    {
+        if (_physicsComponent == null || _physicsComponent.PhysicsType is not (PhysicsType.Kinetic or PhysicsType.Dynamic))
+        {
+            return;
+        }
+
+        SteeringPhysicsBridgeComponent bridge = Owner.GetComponent<SteeringPhysicsBridgeComponent>();
+
+        // A character controller moves the entity from an intent: the velocity of the body does not follow the command.
+        if (bridge == null && Owner.GetComponent<CharacterControllerComponent>() != null)
+        {
+            return;
+        }
+
+        // In its force mode the physics bridge integrates the force over the whole update: the force must be the one of
+        // the velocity the body has now, so there is nothing to estimate.
+        if (bridge != null && command.OutputMode == SteeringOutputMode.Force)
+        {
+            return;
+        }
+
+        Vector3 velocity = command.DesiredVelocity;
+        if (bridge != null)
+        {
+            velocity.Z = 0.0f;
+        }
+
+        Vector3 forward = velocity.LengthSquared() > float.Epsilon ? Vector3.Normalize(velocity) : Kinematics.Forward;
+
+        Kinematics = Kinematics with
+        {
+            Position = Kinematics.Position + velocity * StepInterval,
+            Velocity = velocity,
+            Forward = forward,
+            Right = ResolveRight(forward),
+        };
     }
 
     public void RegisterBehavior(SteeringBehaviorRuntime behavior)
@@ -542,6 +633,10 @@ public sealed class SteeringAgentComponent : EntityComponent, IWorldSystemDriven
             Settings.MaxTurnRate);
     }
 
+    /// <summary>
+    /// The command of one step of a sixtieth of a second from the current <see cref="Kinematics"/>:
+    /// <see cref="Update"/> calls it once per step.
+    /// </summary>
     public SteeringCommand CalculateCommand(float elapsedTime)
     {
         ResetBehaviorEvaluationState();
@@ -555,12 +650,11 @@ public sealed class SteeringAgentComponent : EntityComponent, IWorldSystemDriven
         SteeringForceVector desiredVelocity = totalForce;
         if (Settings.Mass > 0.0f)
         {
-            // The force is what one sixtieth of a second adds to the velocity (ADR-0589).
-            double impulseScale = Math.Max(0.0f, elapsedTime) * (double)ReferenceUpdatesPerSecond / Settings.Mass;
+            SteeringForceVector acceleration = totalForce.Multiply(1.0 / Settings.Mass);
             desiredVelocity = new SteeringForceVector(
-                Kinematics.Velocity.X + totalForce.X * impulseScale,
-                Kinematics.Velocity.Y + totalForce.Y * impulseScale,
-                Kinematics.Velocity.Z + totalForce.Z * impulseScale).Truncate(Settings.MaxSpeed);
+                Kinematics.Velocity.X + acceleration.X,
+                Kinematics.Velocity.Y + acceleration.Y,
+                Kinematics.Velocity.Z + acceleration.Z).Truncate(Settings.MaxSpeed);
         }
         else
         {

@@ -33,6 +33,15 @@ Pour chaque tâche : test rouge d'abord, qui compare 30, 60 et 144 mises à jour
 - [x] ✅ 4.1 Faire défiler la démo des calques selon le temps écoulé (S18-H3, D7).
   Fichiers : `Layers2dDemo.cs`. Test rouge : nouveau test du compteur de ticks à trois cadences. Docs : `docs/engine/scrolling-layers.md`. Sample : lancer la démo. Commit : `fix(demos): scroll the 2D layers over the elapsed time`.
 
+## 4 bis. Corrections de la relecture du 2026-12-31
+
+- [x] ✅ R.1 Calculer l'agent de steering par pas de 1/60 s et exprimer `IdleBrakingFactor` par rapport à 60 (M1, M2, mineurs 1 et 5).
+  Fichiers : `SteeringAgentComponent.cs`, `SteeringPhysicsBridgeComponent.cs`. Test rouge : nouveau `AI/Navigation/SteeringFrameRateTests.cs` ; `CharacterControllerNavigationBridgeTests` revenu à 0,1 s. Docs : `docs/engine/ai-navigation.md`, `docs/architecture/ai-navigation.md`, ADR-0589, spec, design. Commit : `fix(ai): compute the steering agent in steps of a sixtieth of a second`.
+- [ ] ⏳ R.2 Donner un maximum de ticks à la démo des calques (mineur 6).
+  Fichiers : `Layers2dTickClock.cs`. Test rouge : `Layers2dTickClockTests`. Docs : `docs/engine/scrolling-layers.md`. Commit : `fix(demos): limit the ticks of one update to four`.
+- [ ] ⏳ R.3 Tester la physique et le saut à 15 images par seconde et corriger les documents (mineurs 2, 3, 4, 7).
+  Fichiers : `BepuDynamicsTests.cs`, `ExternalMoveTests.cs`, `world-execution-policy.md`, `walk-mesh.md`, ADR-0271, ADR-0588. Commit : `test(physics): cover fifteen frames per second`.
+
 ## 5. Fin
 
 - [ ] ⏳ 5.1 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the elapsed time rule`.
