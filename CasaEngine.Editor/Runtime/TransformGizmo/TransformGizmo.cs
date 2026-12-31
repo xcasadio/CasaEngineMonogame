@@ -1,0 +1,280 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using CasaEngine.EditorServices;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Transform;
+using GizmoTools;
+using Microsoft.Xna.Framework;
+
+namespace CasaEngine.Editor.Runtime.TransformGizmos;
+
+/// <summary>
+/// The state of the gizmo of one view, in one place: mode, space, pivot, snap, the objects it holds, the handle under the pointer
+/// and the gesture in progress. It chooses no object and records nothing: its host does. No graphics device; no allocation after
+/// the press of a gesture.
+/// </summary>
+internal sealed class TransformGizmo
+{
+    private readonly List<ITransformableObject> _selection = [];
+    private readonly GizmoLayout _layout = new();
+
+    // Of the gesture in progress: the objects it moves and their pose at the press.
+    private readonly List<ITransformableObject> _held = [];
+    private readonly List<(Vector3 Position, Quaternion Orientation, Vector3 Scale)> _heldLocals = [];
+
+    /// <summary>The mode the user chose.</summary>
+    public GizmoMode Mode { get; set; } = GizmoMode.Translate;
+
+    /// <summary>True while the gizmo holds something that only moves: a handle of a component.</summary>
+    public bool IsMoveOnly { get; set; }
+
+    public GizmoMode EffectiveMode => IsMoveOnly ? GizmoMode.Translate : Mode;
+
+    public TransformSpace Space { get; set; } = TransformSpace.World;
+
+    public PivotType Pivot { get; set; } = PivotType.SelectionCenter;
+
+    public bool SnapEnabled { get; set; }
+
+    public bool SnapToGrid { get; set; }
+
+    public float TranslationStep { get; set; } = 5f;
+
+    /// <summary>In degrees.</summary>
+    public float RotationStep { get; set; } = 30f;
+
+    public float ScaleStep { get; set; } = 0.5f;
+
+    /// <summary>The 2D view: X, Y, XY and one ring around Z.</summary>
+    public bool Is2d { get; set; }
+
+    /// <summary>The objects the gizmo works on, the first being the primary one.</summary>
+    public IReadOnlyList<ITransformableObject> Selection => _selection;
+
+    /// <summary>The handle under the pointer, <see cref="GizmoHandle.None"/> while a gesture is in progress.</summary>
+    public GizmoHandle Hovered { get; set; }
+
+    public GizmoGesture? Gesture { get; private set; }
+
+    public bool Contains(ITransformableObject item)
+    {
+        for (int index = 0; index < _selection.Count; index++)
+        {
+            if (ReferenceEquals(_selection[index], item))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public void Add(ITransformableObject item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (!Contains(item))
+        {
+            _selection.Add(item);
+        }
+    }
+
+    public void Remove(ITransformableObject item) => _selection.Remove(item);
+
+    public void Clear() => _selection.Clear();
+
+    /// <summary>The position of the gizmo. Meaningless with an empty selection.</summary>
+    public Vector3 PivotPosition
+    {
+        get
+        {
+            if (_selection.Count == 0 || Pivot == PivotType.WorldOrigin)
+            {
+                return Vector3.Zero;
+            }
+
+            if (Pivot == PivotType.ObjectCenter)
+            {
+                return _selection[0].Position;
+            }
+
+            Vector3 sum = Vector3.Zero;
+            for (int index = 0; index < _selection.Count; index++)
+            {
+                sum += _selection[index].Position;
+            }
+
+            return sum / _selection.Count;
+        }
+    }
+
+    /// <summary>
+    /// The rotation of the axes of the gizmo: those of the world, or of the first object in local space and for a scale. In a 2D
+    /// view, only its turn around Z: a tilted object does not leave its plane.
+    /// </summary>
+    public Quaternion Axes
+    {
+        get
+        {
+            bool isScale = EffectiveMode is GizmoMode.NonUniformScale or GizmoMode.UniformScale;
+            if (_selection.Count == 0 || !isScale && Space == TransformSpace.World)
+            {
+                return Quaternion.Identity;
+            }
+
+            Quaternion orientation = _selection[0].Orientation;
+            if (!Is2d)
+            {
+                return orientation;
+            }
+
+            Vector3 right = Vector3.Transform(Vector3.Right, orientation);
+            return right.X * right.X + right.Y * right.Y < 1e-6f
+                ? Quaternion.Identity
+                : Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.Atan2(right.Y, right.X));
+        }
+    }
+
+    /// <summary>The handle under a pointer of the view of the camera, as the gizmo is now.</summary>
+    public GizmoHandle Pick(in GizmoCamera camera, Vector2 pointer)
+    {
+        if (_selection.Count == 0)
+        {
+            return GizmoHandle.None;
+        }
+
+        Build(_layout, in camera);
+        return _layout.Pick(pointer);
+    }
+
+    /// <summary>The picture of the gizmo for a camera. The selection is not empty.</summary>
+    public void Build(GizmoLayout layout, in GizmoCamera camera)
+        => layout.Build(in camera, PivotPosition, Axes, EffectiveMode, Is2d);
+
+    /// <summary>Starts a gesture on the handle under the pointer. False when there is none.</summary>
+    public bool TryBeginGesture(in GizmoCamera camera, Vector2 pointer)
+    {
+        GizmoHandle handle = Pick(in camera, pointer);
+        if (handle == GizmoHandle.None)
+        {
+            return false;
+        }
+
+        _held.Clear();
+        _heldLocals.Clear();
+        var poses = new List<GizmoPose>(_selection.Count);
+        for (int index = 0; index < _selection.Count; index++)
+        {
+            ITransformableObject item = _selection[index];
+            if (FollowsASelectedAncestor(item))
+            {
+                continue;
+            }
+
+            _held.Add(item);
+            poses.Add(GizmoPose.From(item));
+            _heldLocals.Add(item is SceneComponent component
+                ? (component.LocalPosition, component.LocalOrientation, component.LocalScale)
+                : default);
+        }
+
+        Vector3 pivot = PivotPosition;
+        Quaternion axes = Axes;
+        var snap = new GizmoSnap(SnapEnabled, SnapToGrid, TranslationStep, MathHelper.ToRadians(RotationStep), ScaleStep);
+        bool aroundEachOrigin = Pivot == PivotType.ObjectCenter;
+        ReadOnlySpan<GizmoPose> start = poses.ToArray();
+        Gesture = EffectiveMode switch
+        {
+            GizmoMode.Translate => new GizmoTranslation(handle, in camera, pointer, pivot, axes, Space, start, snap),
+            GizmoMode.Rotate => new GizmoRotation(
+                handle, in camera, pointer, pivot, axes, start,
+                _layout.AxisLength * (handle == GizmoHandle.ViewRing ? GizmoLayout.ViewRingRadius : 1f), aroundEachOrigin, snap),
+            _ => new GizmoScaling(
+                handle, in camera, pointer, pivot, axes, start, _layout.AxisLength, _layout.AxisPixels, aroundEachOrigin,
+                EffectiveMode == GizmoMode.UniformScale, Is2d, snap),
+        };
+        Hovered = GizmoHandle.None;
+        return true;
+    }
+
+    /// <summary>Gives the held objects the poses of the pointer.</summary>
+    public void UpdateGesture(in GizmoCamera camera, Vector2 pointer, bool precise)
+    {
+        if (Gesture == null)
+        {
+            return;
+        }
+
+        Gesture.Update(in camera, pointer, precise);
+        for (int index = 0; index < _held.Count; index++)
+        {
+            Apply(index, Gesture.Start[index], Gesture.Poses[index]);
+        }
+    }
+
+    /// <summary>Ends the gesture, leaving the objects where they are.</summary>
+    public void EndGesture()
+    {
+        Gesture = null;
+        _held.Clear();
+    }
+
+    // A value the gesture did not change is given back as it was in the frame of the parent: a round trip through the world
+    // would not give the same bits.
+    private void Apply(int index, in GizmoPose start, in GizmoPose pose)
+    {
+        ITransformableObject item = _held[index];
+        if (item is SceneComponent component)
+        {
+            (Vector3 position, Quaternion orientation, Vector3 scale) = _heldLocals[index];
+            if (pose.Position == start.Position)
+            {
+                component.LocalPosition = position;
+            }
+            else
+            {
+                component.Position = pose.Position;
+            }
+
+            if (pose.Orientation == start.Orientation)
+            {
+                component.LocalOrientation = orientation;
+            }
+            else
+            {
+                component.Orientation = pose.Orientation;
+            }
+
+            if (pose.Scale == start.Scale)
+            {
+                component.LocalScale = scale;
+            }
+            else
+            {
+                component.Scale = pose.Scale;
+            }
+
+            return;
+        }
+
+        item.Position = pose.Position;
+        item.Orientation = pose.Orientation;
+        item.Scale = pose.Scale;
+    }
+
+    // A component placed under another selected one already follows it: transforming it too would apply the gesture twice.
+    private bool FollowsASelectedAncestor(ITransformableObject item)
+    {
+        var ancestor = item as SceneComponent;
+        while (ancestor != null)
+        {
+            ancestor = EditorSpatialParent.Of(ancestor);
+            if (ancestor != null && Contains(ancestor))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

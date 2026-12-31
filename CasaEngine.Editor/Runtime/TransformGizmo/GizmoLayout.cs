@@ -77,7 +77,7 @@ public sealed class GizmoLayout
     private const float ArrowStart = 0.79f;
     private const float PlaneNear = 0.22f;
     private const float PlaneFar = 0.42f;
-    private const float ViewRingRadius = 1.18f;
+    internal const float ViewRingRadius = 1.18f;
 
     // In pixels, whatever the size setting, as are the line widths: they shrink only in a view too low for the gizmo.
     private const float ArrowHalfWidth = 7f;

@@ -242,8 +242,7 @@ public sealed class ViewportSelectionWorldEventsTests : IDisposable
     // A press on the X arrow of the gizmo, without the mouse.
     private void BeginMove()
     {
-        _rig.HoverGizmoHandle(true);
-        ViewportSelectionRig.Call(_rig.Controller, "BeginManipulationIfNeeded", ViewportSelectionRig.Middle);
+        ViewportSelectionRig.Call(_rig.Controller, "BeginManipulationIfNeeded", _rig.OnGizmoHandle());
         Assert.NotNull(ViewportSelectionRig.Get(_rig.Controller, "_activeManipulation"));
     }
 }

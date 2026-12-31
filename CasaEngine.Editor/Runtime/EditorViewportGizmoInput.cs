@@ -80,7 +80,7 @@ internal static class EditorViewportGizmoInput
 {
     /// <summary>
     /// Gizmo mode asked by the keyboard this frame, or <c>null</c>. W, E and R work like Unreal, except with the
-    /// right button held (they fly the camera) or Ctrl held (editor shortcuts); 4 picks the uniform scale. When
+    /// right button held (they fly the camera); 4 picks the uniform scale. All are ignored with Ctrl held (editor shortcuts). When
     /// several keys go down together, the last in the order W, E, R, 4 wins.
     /// </summary>
     public static GizmoMode? ReadModeKey(in KeyboardState current, in KeyboardState previous, bool isKeyboardFocused, bool rightButtonHeld)
@@ -91,9 +91,12 @@ internal static class EditorViewportGizmoInput
         }
 
         GizmoMode? mode = null;
-        bool letterKeysEnabled = !rightButtonHeld
-            && !current.IsKeyDown(Keys.LeftControl)
-            && !current.IsKeyDown(Keys.RightControl);
+        if (IsControlHeld(current))
+        {
+            return null;
+        }
+
+        bool letterKeysEnabled = !rightButtonHeld;
 
         if (letterKeysEnabled && IsNewKeyPress(current, previous, Keys.W))
         {
@@ -117,6 +120,13 @@ internal static class EditorViewportGizmoInput
 
         return mode;
     }
+
+    /// <summary>True on a new press of a key that switches a setting of the gizmo (O, I, P), not held with Ctrl.</summary>
+    public static bool ReadToggleKey(in KeyboardState current, in KeyboardState previous, bool isKeyboardFocused, Keys key)
+        => isKeyboardFocused && !IsControlHeld(current) && IsNewKeyPress(current, previous, key);
+
+    private static bool IsControlHeld(in KeyboardState current)
+        => current.IsKeyDown(Keys.LeftControl) || current.IsKeyDown(Keys.RightControl);
 
     /// <summary>
     /// True when the keyboard asks to delete the selection this frame: a new press of Delete, with the keyboard focus

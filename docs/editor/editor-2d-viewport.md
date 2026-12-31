@@ -1,10 +1,10 @@
 # Editor 2D viewport
 
 > **Status:** Implemented
-> **Verified against:** `93c158860`
+> **Verified against:** `93c158860`; the viewport gizmo against `65577726d` + this change (tests)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** The world viewport can switch between a 3D perspective view and an orthographic 2D view with its own camera controller, tile grid, XY-constrained gizmo and persisted view state.
-> **Code:** `CasaEngine.Editor/Controls/WorldViewportPanel.cs` (`WorldViewportPanel`), `CasaEngine.Editor/Runtime/EditorViewport2dCameraController.cs`, `CasaEngine.Editor/Runtime/DebugTools/GridComponent.cs` (`GridComponent.DrawForView2d`), `GizmoTool/Gizmo.cs` (`Gizmo.ConstrainToXYPlane`), `CasaEngine.Editor/Runtime/EditorViewportGizmoController.cs`, `CasaEngine.Editor/Runtime/EditorViewportViewStateSerializer.cs`, `CasaEngine.Editor/GameEditor.cs` (`SavePersistedViewportViewState`, `LoadPersistedViewportViewState`)
+> **Code:** `CasaEngine.Editor/Controls/WorldViewportPanel.cs` (`WorldViewportPanel`), `CasaEngine.Editor/Runtime/EditorViewport2dCameraController.cs`, `CasaEngine.Editor/Runtime/DebugTools/GridComponent.cs` (`GridComponent.DrawForView2d`), `CasaEngine.Editor/Runtime/TransformGizmo/`, `CasaEngine.Editor/Runtime/EditorViewportGizmoController.cs`, `CasaEngine.Editor/Runtime/EditorViewportViewStateSerializer.cs`, `CasaEngine.Editor/GameEditor.cs` (`SavePersistedViewportViewState`, `LoadPersistedViewportViewState`)
 
 The editor world viewport can switch between a 3D perspective view (a perspective camera posed by an orbit) and an orthographic 2D view. The mode is a property of the viewport, not of the scene: see [rendering-2d-3d-spaces.md](../engine/rendering-2d-3d-spaces.md) for the projection rule on the engine side. The other behaviours of the same viewport (gizmo, picking, drops, cameras) are described in [the world editing architecture](../architecture/world-editing.md).
 
@@ -48,7 +48,7 @@ In 2D mode, `GridComponent.DrawForView2d` replaces the 3D grid (`DrawForView`, u
 
 ## XY-constrained gizmo
 
-In 2D mode, `Gizmo.ConstrainToXYPlane` is on. It is an opt-in property whose default is `false`, so the 3D behaviour is unchanged; `EditorViewportGizmoController.ConstrainToXYPlane` sets it, and `WorldViewportPanel` feeds it from `UsesCamera2d`. `Gizmo.SelectAxis` then skips the Z axis box, the Z sphere and the ZX and YZ planes: only the X, Y and XY handles can be selected. Translation and scale stay in the XY plane.
+In a 2D view the gizmo has the X and Y handles, the XY square, the centre handle and, in rotate mode, one ring around Z. `EditorViewportGizmoController.ConstrainToXYPlane` turns this on and `WorldViewportPanel` feeds it from `UsesCamera2d`. A move, a scale or a turn keeps the object in its plane, also for an object tilted out of it ([ADR-0597](../decisions/0597-the-gizmo-handles-have-one-description-in-pixels.md)).
 
 - In rotate mode, only the X and Y handles remain (the XY plane box is used by translate and scale only), so no handle rotates around Z, and the X and Y handles rotate around the X and Y axes, which tilts the object out of the XY plane ([D21 of the review](../audits/retrodoc-review-world-editing.md)).
 - 2D views pick on the left press, not on a released click: Ctrl adds to the selection and Alt removes the nearest selected object under the pointer, without adding any (`EditorViewportGizmoInput.ReadSelection`). Pressing again at the same place, on an already selected object and away from a gizmo handle, takes the object behind ([world-editing.md](world-editing.md#selection)).
@@ -85,7 +85,6 @@ The file holds only the 2D state (`EditorViewportViewState`: mode, target, zoom 
 
 ## Limitations
 
-- `GizmoTool` sizes the gizmo on the camera distance (`Gizmo.RefreshPresentation`: the camera-to-gizmo distance divided by `SCREEN_SCALE_FACTOR`, 25). In orthographic mode the 2D camera keeps a fixed distance (`Camera2dComponent.DefaultDistance = 500`), so the gizmo has a fixed world size and its screen size varies with the zoom instead of staying constant.
+- The gizmo keeps the same size on the screen at any zoom ([world-editing.md](world-editing.md#the-handles-of-the-gizmo)).
 - In the 2D view only the middle button captures the mouse. The gizmo controller never captures it: a gizmo drag waits while the pointer is outside the view and goes on when it comes back; a release outside cancels it, and the object goes back with no history entry. [D8 of the review](../audits/retrodoc-review-world-editing.md)
-- Rotation at the gizmo multiplies the mouse distance by the frame duration, so the same gesture rotates less at a higher frame rate. [D12 of the review](../audits/retrodoc-review-world-editing.md)
 - Not verified: the visual result of the 2D view and of the gizmo (no editor was run for this document).

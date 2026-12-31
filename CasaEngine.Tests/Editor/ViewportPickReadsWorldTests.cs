@@ -113,19 +113,18 @@ public sealed class ViewportPickReadsWorldTests : IDisposable
     }
 
     [Fact]
-    public void OnlySelectedObjects_HaveAnAdapter()
+    public void TheGizmoHolds_OnlyTheSelectedObjects()
     {
         Add("Far", 0);
         var near = Add("Near", 10);
         Add("Aside", 0).RootComponent!.LocalPosition = new Vector3(10, 0, 0);
-        var adapters = _rig.GizmoAdapters;
 
         Click();
 
-        Assert.Equal([near.RootComponent!], adapters.Keys.Cast<object>());
+        Assert.Equal([near.RootComponent!], _rig.Controller.Gizmo.Selection);
 
         _rig.Panel.SetSelectedEntity(null!);
 
-        Assert.Empty(adapters);
+        Assert.Empty(_rig.Controller.Gizmo.Selection);
     }
 }

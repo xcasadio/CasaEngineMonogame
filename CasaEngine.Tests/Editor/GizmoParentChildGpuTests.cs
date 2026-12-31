@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
+using CasaEngine.Editor.Runtime.TransformGizmos;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Input;
@@ -196,7 +197,8 @@ public sealed class GizmoParentChildGpuTests
         private readonly EditorViewportCameraController _navigation = new();
         private readonly PerspectiveCameraComponent _camera;
         private readonly OrbitCameraComponent _orbit;
-        private readonly GameTime _frameTime = new(TimeSpan.Zero, TimeSpan.FromSeconds(1.0 / 30));
+        private GameTime _frameTime = new(TimeSpan.Zero, TimeSpan.FromSeconds(1.0 / 30));
+        private int _framesPerMove = 10;
         private readonly World _world;
         private readonly EditorViewportGizmoController _controller;
         private readonly SceneComponent[] _roots;
@@ -303,6 +305,30 @@ public sealed class GizmoParentChildGpuTests
 
         public EditorHistoryService History => EditorHistoryService.Current;
 
+        /// <summary>The next frames last and are as many as at this rate: a move takes a third of a second.</summary>
+        public void UseFrameRate(int framesPerSecond)
+        {
+            _frameTime = new GameTime(TimeSpan.Zero, TimeSpan.FromSeconds(1.0 / framesPerSecond));
+            _framesPerMove = framesPerSecond / 3;
+        }
+
+        /// <summary>Where the pointer is now.</summary>
+        public Vector2 Pointer => _pointer;
+
+        /// <summary>The pixel a point of the world is seen at.</summary>
+        public Vector2 Seen(Vector3 world) => Project(world);
+
+        /// <summary>Takes the pointer there, in the frames of a move, with the button as it is.</summary>
+        public void Hover(Vector2 pointer) => MoveTo(pointer);
+
+        /// <summary>One frame with the pointer there and the button down or up.</summary>
+        public void Jump(Vector2 pointer, bool isLeftDown)
+        {
+            _pointer = pointer;
+            _isLeftDown = isLeftDown;
+            Frame();
+        }
+
         public EditorViewportGizmoController Controller => _controller;
 
         public SceneComponent Top => _roots[0];
@@ -330,33 +356,20 @@ public sealed class GizmoParentChildGpuTests
         public Matrix[] ReadWorlds() => Array.ConvertAll(_roots, root => root.WorldMatrixWithScale);
 
         /// <summary>Hovers the X handle of the gizmo, presses and moves the pointer, keeping the button down.</summary>
-        public void Drag()
+        public void Drag(GizmoHandle handle = GizmoHandle.X)
         {
-            var center = Vector3.Zero;
-            var selection = _controller.Selection;
-            if (_pivot == PivotType.SelectionCenter)
-            {
-                foreach (var selected in selection)
-                {
-                    center += selected.Position;
-                }
-
-                center /= selection.Count;
-            }
-            else if (_pivot == PivotType.ObjectCenter)
-            {
-                center = selection[0].Position;
-            }
-
-            MoveTo(Project(GizmoHandlePoints.OnX(_camera.Position, center, _mode == GizmoMode.Translate)));
+            var camera = CameraOfView();
+            Vector3 center = _controller.Gizmo.PivotPosition;
+            // In world units, the size of the drags of these tests at this distance.
+            float unit = Vector3.Distance(_camera.Position, center) / 25f;
+            MoveTo(GizmoHandlePoints.On(_controller.Gizmo, in camera, handle));
             Assert.True(_controller.IsHoveringHandle);
             _isLeftDown = true;
             Frame();
 
-            float scale = GizmoHandlePoints.Scale(_camera.Position, center);
             Vector2 step = _mode == GizmoMode.Rotate
                 ? new Vector2(80f, 0f)
-                : Project(center + Vector3.UnitX * scale * 2f) - Project(center);
+                : Project(center + Vector3.UnitX * unit * 2f) - Project(center);
             // Far enough to pass a step of the snap.
             MoveTo(_pointer + step * (_snap ? 6f : 1f));
         }
@@ -375,6 +388,9 @@ public sealed class GizmoParentChildGpuTests
             Frame();
         }
 
+        private GizmoCamera CameraOfView()
+            => new(_camera.ViewMatrix, _camera.ProjectionMatrix, new Microsoft.Xna.Framework.Graphics.Viewport(0, 0, Width, Height));
+
         private Vector2 Project(Vector3 world)
         {
             var projected = new Microsoft.Xna.Framework.Graphics.Viewport(0, 0, Width, Height)
@@ -385,9 +401,9 @@ public sealed class GizmoParentChildGpuTests
         private void MoveTo(Vector2 pointer)
         {
             Vector2 start = _pointer;
-            for (int frame = 1; frame <= 10; frame++)
+            for (int frame = 1; frame <= _framesPerMove; frame++)
             {
-                _pointer = Vector2.Lerp(start, pointer, frame / 10f);
+                _pointer = Vector2.Lerp(start, pointer, frame / (float)_framesPerMove);
                 Frame();
             }
         }
@@ -402,7 +418,7 @@ public sealed class GizmoParentChildGpuTests
                 ViewId.Empty, 0, new KeyboardState(Keys), mouse, new Rectangle(0, 0, Width, Height), mouse.Position, mouse.Position, 0, 0,
                 InputRoutingState.Empty);
 
-            _controller.Deactivate();
+            _controller.ReadHover(mouse, ReceivesInput, _camera, _surface);
             var navigation = _navigation.Update(
                 _frameTime, _orbit, _camera, input, ReceivesInput, IsKeyboardFocused, allowFreeCameraMovement: true,
                 canHandleKeyboardInput: true, _ => { }, () => { }, _controller.IsHoveringHandle);

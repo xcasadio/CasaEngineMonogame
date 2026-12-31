@@ -2,6 +2,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.Runtime;
+using CasaEngine.Editor.Runtime.TransformGizmos;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering;
@@ -68,7 +69,7 @@ public sealed class GizmoCameraPositionTests
                     InputRoutingState.Empty);
                 for (var frame = 0; frame < 2; frame++)
                 {
-                    controller.Deactivate();
+                    controller.ReadHover(mouse, receivesInput: true, camera, surface);
                     controller.Update(new GameTime(), input, receivesInput: true, isKeyboardFocused: true, camera, surface, world);
                     controller.Synchronize(camera, surface, world);
                 }
@@ -76,10 +77,13 @@ public sealed class GizmoCameraPositionTests
                 return controller.IsHoveringHandle;
             }
 
-            var scale = GizmoHandlePoints.Scale(Eye, Vector3.Zero);
-            Assert.True(IsHeldAt(GizmoHandlePoints.OnX(Eye, Vector3.Zero, translate: true)));
+            var view = new GizmoCamera(
+                camera.ViewMatrix, camera.ProjectionMatrix, new Microsoft.Xna.Framework.Graphics.Viewport(0, 0, Width, Height));
+            var layout = new GizmoLayout();
+            controller.Gizmo.Build(layout, in view);
+            Assert.True(IsHeldAt(Vector3.UnitX * layout.AxisLength * 0.7f));
             // Where the handle would reach with the eye taken from the place of the component, three times as far.
-            Assert.False(IsHeldAt(new Vector3(6.5f, 0.1f, 0.1f) * scale));
+            Assert.False(IsHeldAt(Vector3.UnitX * layout.AxisLength * 2.1f));
         });
 
     private static void SetField(CasaEngineGame game, string name, object value)

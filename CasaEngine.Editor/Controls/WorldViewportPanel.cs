@@ -1,3 +1,4 @@
+using CasaEngine.Core.Math.Geometry;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -739,7 +740,7 @@ public class WorldViewportPanel : IDisposable
         {
             // The view keeps the camera of the play world, or the one the game chose since; the editor camera,
             // gizmo and camera controller stay out of the way until Stop.
-            _gizmoController.Deactivate();
+            _gizmoController.ClearHover();
             RefreshTextureBinding();
             return;
         }
@@ -753,7 +754,7 @@ public class WorldViewportPanel : IDisposable
         SynchronizeCamera();
         if (!ShouldSynchronizeGizmo())
         {
-            _gizmoController.Deactivate();
+            _gizmoController.ClearHover();
         }
         else
         {
@@ -823,7 +824,7 @@ public class WorldViewportPanel : IDisposable
 
         _isPlayModeActive = true;
         _savedPlayModeCameraState = _cameraController.CaptureState();
-        _gizmoController.Deactivate();
+        _gizmoController.ClearHover();
         SetPlayModeBorderVisible(true);
 
         if (_renderView != null)
@@ -973,7 +974,6 @@ public class WorldViewportPanel : IDisposable
         }
 
         bool receivesInput = pointerBelongsToView && !_foreignPressFilter.HasForeignPress;
-        _gizmoController.Deactivate();
         bool isLeftButtonDown = inputContext.MouseState.LeftButton == ButtonState.Pressed;
         if (receivesInput && isLeftButtonDown && !_wasLeftButtonDown)
         {
@@ -995,8 +995,7 @@ public class WorldViewportPanel : IDisposable
             return;
         }
 
-        // Per-frame order (ADR-0089, plan P8): the gizmo's hovered handle (refreshed by the previous frame's gizmo
-        // update) is read first, the camera runs with it, then the camera result reaches the gizmo, which selects on a
+        // Per-frame order (ADR-0089, plan P8): the handle of the gizmo under the pointer of this frame is read first, the camera runs with it, then the camera result reaches the gizmo, which selects on a
         // click release. The 2D views pass no result and keep their press-time selection (D9).
         ViewportNavigationResult? navigationResult = null;
         bool gizmoReceivesInput = ShouldSynchronizeGizmo();
@@ -1020,6 +1019,7 @@ public class WorldViewportPanel : IDisposable
         }
         else if (_camera != null)
         {
+            _gizmoController.ReadHover(inputContext.MouseState, receivesInput, _camera, _surface);
             navigationResult = _cameraController.Update(
                 gameTime,
                 _cameraOrbit,
@@ -1919,7 +1919,7 @@ public class WorldViewportPanel : IDisposable
         var position = new Vector2(
             (screenPosition.X - bounds.X) * (viewport.Width / (float)bounds.Width),
             (screenPosition.Y - bounds.Y) * (viewport.Height / (float)bounds.Height));
-        ray = GizmoRay.FromScreen(position, viewport, camera.ViewMatrix, camera.ProjectionMatrix);
+        ray = RayHelper.CalculateRayFromScreenCoordinate(position, camera.ProjectionMatrix, camera.ViewMatrix, viewport);
         return true;
     }
 
