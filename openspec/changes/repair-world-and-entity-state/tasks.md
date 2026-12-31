@@ -43,7 +43,7 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
   Fichiers : `TileMapComponent.cs`. Test rouge : nouveau `TileMap/TileMapMovedCollisionTests.cs` (position, rotation, échelle, parent, zéro travail au repos), mesure sur mille corps. Docs : `docs/engine/tilemaps.md`, `docs/architecture/tilemaps.md`. Commit : `feat(tilemaps): move the collisions with the map`.
 - [x] ✅ 4.3 Exécuter les `finally` à l'arrêt (S07-D1, D13).
   Fichiers : `CoroutineManager.cs`, `CoroutineInstance.cs`. Test rouge : `Scripting/Coroutines/CoroutineManagerCoreTests`, `CoroutineWorldOwnershipTests`. Docs : `docs/engine/scripting-and-coroutines.md`, ADR-0586 et index. Commit : `fix(coroutines): run the finally blocks when a coroutine is stopped`.
-- [ ] ⏳ 4.4 Attendre de nouveau avec un `WaitForSeconds` réutilisé (S07-D5, D14).
+- [x] ✅ 4.4 Attendre de nouveau avec un `WaitForSeconds` réutilisé (S07-D5, D14).
   Fichiers : `WaitForSeconds.cs`. Test rouge : `CoroutineManagerInstructionTests`. Docs : même page. Commit : `fix(coroutines): wait again when a WaitForSeconds is reused`.
 
 ## 5. Fin

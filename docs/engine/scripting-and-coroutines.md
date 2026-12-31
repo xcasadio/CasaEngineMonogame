@@ -1,7 +1,7 @@
 # Scripts and coroutines
 
 > **Status:** Implemented
-> **Verified against:** `82f80707d`; the saved state of a script against `79c51372d` + this change (tests); the stop of a coroutine against `e1ad8234f` + this change (tests)
+> **Verified against:** `82f80707d`; the saved state of a script against `79c51372d` + this change (tests); the stop of a coroutine against `e1ad8234f` + this change (tests); a reused `WaitForSeconds` against `e02906814` + this change (tests)
 > **Verification:** code, build, tests, demo, editor, manual check missing
 > **Summary:** How to write gameplay code for a CasaEngine game: a script is a `GameplayProxy` class in the project's gameplay assembly, named by its full name in a world or entity file; its callbacks, its serialized state, and the coroutines (`IEnumerator` sequences with wait instructions) that run it across frames. The detail of the coroutine system is in the linked page.
 > **Code:** `CasaEngine/Framework/Scripting/` (`GameplayProxy.cs`, `IGameplayProxy.cs`, `Coroutines/`), `CasaEngine/Engine/Plugins/` (`IPlugin.cs`, `AssemblyManager.cs`), `CasaEngine/Framework/Assets/ElementFactory.cs`, `CasaEngine/Framework/Assets/ScriptTypeResolutionException.cs`, `CasaEngine/Framework/Scene/Entities/Entity.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Configuration/Project/ProjectSettings.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
@@ -226,7 +226,7 @@ The Script row of the Inspector assigns a script to the selected entity or world
 ## Limitations
 
 - **Stopping a coroutine runs its `finally` blocks during the call** ([ADR-0586](../decisions/0586-a-stopped-coroutine-releases-at-once.md)), the nested enumerator first, even when no update follows. A coroutine that stops itself runs them when it next gives the manager back, in the same update, and goes no further. A `finally` block that throws is logged and does not keep the others from running. A `finally` block reads the world as it is at the stop.
-- A wait instruction cannot be used twice: `WaitForSeconds`, `WaitForSecondsRealtime` and `WaitForFrames` initialize their remaining time or count in the constructor only, so an instance kept and yielded again after the end of its first wait completes at its first check (D5). Create a new instruction for each wait. See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
+- **Reusing a wait instruction.** A `WaitForSeconds` that has ended and is yielded again waits its whole duration again ([ADR-0586](../decisions/0586-a-stopped-coroutine-releases-at-once.md)). Two coroutines that wait on one instance at the same time count it down together and end too early: give each its own. A wait left before its end (its coroutine stopped) keeps what was left. `WaitForSecondsRealtime` and `WaitForFrames` cannot be used twice: an instance yielded again after its first wait completes at its first check (D5). See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
 - `GameplayProxy.Load` does not read the id and the name of a `script` node that lacks `id` or `name`, and writes no message; the other keys of an overriding class are read as usual (D8, a question for the author: the code comment says it is on purpose). See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
 - The script of a world is created, initialized, updated, begun and ended, but its `Draw`, `OnHit` and `OnHitEnded` are never called: the only `GameplayProxy.Draw` call is in `Entity.Draw`, and the physics engine notifies entity scripts only (D12). A script class set on a world must still implement these three abstract methods. See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
 - Only the `Update` phase exists: no late update, fixed update or end-of-frame coroutine ([coroutines_specifications.md](coroutines_specifications.md), and the design notes for what was proposed).
@@ -249,7 +249,7 @@ The Script row of the Inspector assigns a script to the selected entity or world
 - **An unsupported yield.** `InvalidOperationException` (`Unsupported coroutine yield type: <type>`) inside the coroutine: the coroutine is stopped and the exception is logged with its name, owner and handle; the other coroutines go on.
 - **A coroutine that waits for itself.** `InvalidOperationException` (`A coroutine cannot wait for its own handle.`).
 - **A wait that never ends.** `WaitForSeconds` does not advance at time scale 0, and a `WaitUntil` whose predicate never becomes true waits for ever; `CoroutineManager.GetActiveCoroutines()` shows the instruction a coroutine waits on.
-- **A wait that does not wait.** A cached `WaitForSeconds` yielded a second time (see the limitations).
+- **A wait that does not wait.** A cached `WaitForSecondsRealtime` or `WaitForFrames` yielded a second time (see the limitations).
 
 ## Links
 

@@ -199,6 +199,33 @@ public sealed class CoroutineManagerInstructionTests
         }
     }
 
+    // ADR-0586: a finished wait that is yielded again waits its whole duration again.
+    [Fact]
+    public void AWaitForSecondsYieldedThreeTimesEndsAfterThreeDurations()
+    {
+        var manager = new CoroutineManager();
+        bool completed = false;
+        manager.StartCoroutine(WaitThreeTimes(new WaitForSeconds(1f), () => completed = true));
+
+        // The first update starts the coroutine; each wait then takes two updates of half a second.
+        for (int frame = 1; frame <= 6; frame++)
+        {
+            manager.Update(Context(frame, 0.5f));
+        }
+
+        Assert.False(completed);
+        manager.Update(Context(7, 0.5f));
+        Assert.True(completed);
+    }
+
+    private static IEnumerator WaitThreeTimes(ICoroutineInstruction instruction, Action action)
+    {
+        yield return instruction;
+        yield return instruction;
+        yield return instruction;
+        action();
+    }
+
     private static CoroutineUpdateContext Context(long frameIndex, float deltaTime = 0.1f, float unscaledDeltaTime = 0.1f, float timeScale = 1f)
     {
         return new CoroutineUpdateContext(deltaTime, unscaledDeltaTime, timeScale, frameIndex);
