@@ -68,3 +68,7 @@ Selecting the world root in the hierarchy shows a `Fog` section in the inspector
 ## Fog demo
 
 `FogDemo` (title `Fog`, theme Rendering) draws a ground and seven columns of objects that recede in four rows: lit diffuse, opaque PBR, alpha-tested PBR (base colour texture with an alpha of 0.5), transparent PBR, unlit and two skinned characters (Blinn-Phong and PBR). Keys (actions of `demos-input.buttonsMapping`): `M` goes through the modes, `H` toggles the height attenuation, `F` picks the field (start, end, density, height, height falloff, max opacity, colour), and `Page Up` / `Page Down` (or the numpad `+` / `-`) raise or lower it (the colour field goes through four colours). The values read in the corner of the screen. Harness variables: `CASAENGINE_FOG_DEMO_MODE` (`off`, `linear`, `exponential`, `exponentialsquared`) and `CASAENGINE_FOG_DEMO_HEIGHT=1`.
+
+## Limits
+
+- No check of the claims of this page is recorded: the `Verification` line says `manual check missing` only, so none of them should be read as verified.
