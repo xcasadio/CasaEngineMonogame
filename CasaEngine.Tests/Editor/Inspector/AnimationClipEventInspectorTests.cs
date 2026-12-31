@@ -13,6 +13,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI.Text;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Xunit;
@@ -47,9 +48,25 @@ public sealed class AnimationClipEventInspectorTests : IDisposable
         Assert.Equal(new[] { "clip" }, Categories(rig));
         Assert.Equal(Visibility.Collapsed, rig.Document.BackToClipButton!.Visibility);
         Assert.True(rig.Inspector.Tree.TryFind("clip", out InspectorNode clip));
-        Assert.Equal(new[] { "File", "Skeleton", "Preview model", "Blend clip", "Root Motion Δ", "Last event" },
+        Assert.Equal(new[] { "Skeleton", "Preview model", "Blend clip", "Root Motion Δ", "Last event" },
             clip.Children.Where(node => node.Kind == InspectorNodeKind.Property).Select(node => node.DisplayName));
         Assert.All(clip.Children.Where(node => node.Kind == InspectorNodeKind.Property), node => Assert.True(node.Property.IsReadOnly));
+    }
+
+    [Fact]
+    public void TheFileOfTheClipIsWrittenInFullOnALineOfTheWholeWidth()
+    {
+        var rig = Open();
+        Set(rig.Document, "_loadedRelativePath", @"Models\Soldier_Walk.skeletonAnim");
+
+        rig.Document.SelectEvents(new[] { rig.Document.EditableEvents[0].Id });
+        rig.Document.SelectEvents(Array.Empty<int>());
+
+        Assert.True(rig.Inspector.Tree.TryFind("clip/file", out InspectorNode file));
+        Assert.True(file.CustomElementSpansRow);
+        var line = Assert.IsType<MGTextBlock>(file.CustomElement);
+        Assert.True(line.WrapText);
+        Assert.Equal(FTTokenizer.EscapeMarkdown(@"File: Models\Soldier_Walk.skeletonAnim"), line.Text);
     }
 
     [Fact]

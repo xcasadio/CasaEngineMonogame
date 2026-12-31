@@ -11,6 +11,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Animations;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI.Text;
 
 namespace CasaEngine.Editor.Controls;
 
@@ -33,6 +34,7 @@ internal sealed partial class AnimationClipPreviewPanel
 
     private InspectorShape? _shownShape;
     private MGButton? _backButton;
+    private MGTextBlock? _fileText;
     private string? _refusedRow;
     private string? _refusal;
     private string _rootMotionText = "0.000";
@@ -72,6 +74,11 @@ internal sealed partial class AnimationClipPreviewPanel
         var shape = new InspectorShape(count, id, sound != null, sound?.Surfaces.Count ?? 0, ShowsLoopPeriod);
         if (_shownShape == shape)
         {
+            if (_fileText != null)
+            {
+                _fileText.Text = FileLine();
+            }
+
             _inspector.RefreshValues();
             return;
         }
@@ -113,7 +120,9 @@ internal sealed partial class AnimationClipPreviewPanel
     private void AddClipCategory(InspectorBuilder builder)
     {
         InspectorNodeBuilder clip = builder.Category("clip", "Clip");
-        clip.Property("file", new InspectorProperty<string>(() => _loadedRelativePath ?? "No asset loaded."), "File");
+        // The whole width of the Inspector: in the value column the path of a clip is cut.
+        _fileText = new MGTextBlock(_window, FileLine()) { WrapText = true };
+        clip.CustomRow("file", _fileText, "File", spansRow: true);
         clip.Property("skeleton", new InspectorProperty<string>(() => DescribeAsset(_animationClipAsset?.SkeletonAssetId ?? Guid.Empty)), "Skeleton");
         clip.Property("preview_model", new InspectorProperty<string>(() => _resolvedPreviewMeshAssetInfo?.Name ?? "<no compatible mesh>"), "Preview model");
         clip.Property("blend_clip", new InspectorProperty<string>(() => _blendReferenceClip?.Name ?? "<none>"), "Blend clip");
@@ -391,6 +400,8 @@ internal sealed partial class AnimationClipPreviewPanel
         string? name = AssetCatalog.Get(assetId)?.Name;
         return string.IsNullOrWhiteSpace(name) ? assetId.ToString("D") : name;
     }
+
+    private string FileLine() => FTTokenizer.EscapeMarkdown($"File: {_loadedRelativePath ?? "No asset loaded."}");
 
     private MGTextBlock Hint(string text) => new(_window, text) { WrapText = true };
 
