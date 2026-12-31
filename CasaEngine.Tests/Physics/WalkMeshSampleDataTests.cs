@@ -286,7 +286,7 @@ public sealed class WalkMeshSampleDataTests
         var sample = rig.Sample(target);
         Assert.True(sample.HasGround);
 
-        controller.BeginExternalMove(new JumpMove(start, target, sample.TriangleId, 20, 1.2f));
+        controller.BeginExternalMove(JumpMove.WithDuration(start, target, sample.TriangleId, 20 * (float)WalkMeshSampleData.FixedStep, 1.2f));
         rig.Run(20);
 
         Assert.Null(controller.ExternalMove);

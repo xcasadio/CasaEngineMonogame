@@ -70,10 +70,10 @@ public sealed class ExternalMoveTests
     // JumpMove
 
     [Fact]
-    public void Jump_FollowsTheArc_AndReachesTheTargetInExactlyTheStepCount_WithTheArrivalTriangle()
+    public void Jump_FollowsTheArc_AndReachesTheTargetAtTheEndOfItsDuration_WithTheArrivalTriangle()
     {
         var rig = CreateRig(new Vector3(5f, 2f, 0f), 0);
-        var jump = new JumpMove(new Vector3(5f, 2f, 0f), new Vector3(2f, 6f, 0f), 1, 4, 2f);
+        var jump = JumpMove.WithDuration(new Vector3(5f, 2f, 0f), new Vector3(2f, 6f, 0f), 1, 4 * Step, 2f);
         rig.Controller.BeginExternalMove(jump);
         Assert.Same(jump, rig.Controller.ExternalMove);
 
@@ -82,7 +82,7 @@ public sealed class ExternalMoveTests
         RunSteps(rig, 1);
         AssertPosition(new Vector3(4.25f, 3f, 1.5f), rig.Root);
         Assert.Equal(0, rig.Controller.CurrentTriangleId);
-        Assert.Equal(1, jump.StepsDone);
+        Assert.Equal(1 * Step, jump.ElapsedTime, Tolerance);
 
         RunSteps(rig, 1, 2);
         AssertPosition(new Vector3(3.5f, 4f, 2f), rig.Root);
@@ -97,7 +97,7 @@ public sealed class ExternalMoveTests
         AssertPosition(new Vector3(2f, 6f, 0f), rig.Root);
         Assert.Equal(1, rig.Controller.CurrentTriangleId);
         Assert.True(jump.IsCompleted);
-        Assert.Equal(4, jump.StepsDone);
+        Assert.Equal(jump.Duration, jump.ElapsedTime);
         Assert.Null(rig.Controller.ExternalMove);
     }
 
@@ -106,7 +106,7 @@ public sealed class ExternalMoveTests
     {
         var rig = CreateRig(new Vector3(1f, 1f, 0f), 0);
         var target = new Vector3(7.123456f, 3.654321f, 0.333333f);
-        rig.Controller.BeginExternalMove(new JumpMove(new Vector3(1f, 1f, 0f), target, 0, 7, 1.5f));
+        rig.Controller.BeginExternalMove(JumpMove.WithDuration(new Vector3(1f, 1f, 0f), target, 0, 7 * Step, 1.5f));
 
         RunSteps(rig, 7);
         Assert.Equal(target, rig.Root);
@@ -123,7 +123,7 @@ public sealed class ExternalMoveTests
     {
         //  A strong gravity and an arc that stays above the plane: the height is the one of the arc, not the plane's.
         var rig = CreateRig(new Vector3(2f, 1f, 0f), 0, gravity: 50f);
-        rig.Controller.BeginExternalMove(new JumpMove(new Vector3(2f, 1f, 0f), new Vector3(8f, 1f, 0f), 0, 6, 3f));
+        rig.Controller.BeginExternalMove(JumpMove.WithDuration(new Vector3(2f, 1f, 0f), new Vector3(8f, 1f, 0f), 0, 6 * Step, 3f));
 
         for (var step = 1; step <= 5; step++)
         {
@@ -142,7 +142,7 @@ public sealed class ExternalMoveTests
         var rig = CreateRig(new Vector3(2f, 1f, 0f), 0);
         rig.World.MovementObstacleProbe = new EverywhereProbe(rig.Pawn);
         rig.Controller.SetMoveIntent(new Vector2(0f, -1f));
-        rig.Controller.BeginExternalMove(new JumpMove(new Vector3(2f, 1f, 0f), new Vector3(6f, 1f, 0f), 0, 2, 0f));
+        rig.Controller.BeginExternalMove(JumpMove.WithDuration(new Vector3(2f, 1f, 0f), new Vector3(6f, 1f, 0f), 0, 2 * Step, 0f));
 
         RunSteps(rig, 2);
 
@@ -154,7 +154,7 @@ public sealed class ExternalMoveTests
     public void Jump_PublishesTheDisplacementOfTheStep_AndTheVelocity()
     {
         var rig = CreateRig(new Vector3(2f, 1f, 0f), 0);
-        rig.Controller.BeginExternalMove(new JumpMove(new Vector3(2f, 1f, 0f), new Vector3(6f, 1f, 0f), 0, 2, 0f));
+        rig.Controller.BeginExternalMove(JumpMove.WithDuration(new Vector3(2f, 1f, 0f), new Vector3(6f, 1f, 0f), 0, 2 * Step, 0f));
 
         RunSteps(rig, 1);
 
@@ -167,11 +167,11 @@ public sealed class ExternalMoveTests
     {
         var rig = CreateRig(new Vector3(2f, 1f, 0f), 0);
         rig.World.CharacterMotion.FixedTimeStep = 0.1f;
-        var jump = new JumpMove(new Vector3(2f, 1f, 0f), new Vector3(7f, 1f, 0f), 0, 5, 0f);
+        var jump = JumpMove.WithDuration(new Vector3(2f, 1f, 0f), new Vector3(7f, 1f, 0f), 0, 5 * 0.1f, 0f);
         rig.Controller.BeginExternalMove(jump);
 
         rig.World.Update(FrameTime.FromElapsedTime(0.35f, 1));
-        Assert.Equal(3, jump.StepsDone);
+        Assert.Equal(3 * 0.1f, jump.ElapsedTime, Tolerance);
         Assert.Equal(5f, rig.Root.X, Tolerance);
 
         rig.World.Update(FrameTime.FromElapsedTime(0.2f, 2));
@@ -179,14 +179,63 @@ public sealed class ExternalMoveTests
         Assert.Equal(7f, rig.Root.X, Tolerance);
     }
 
+    [Theory]
+    [InlineData(30)]
+    [InlineData(60)]
+    [InlineData(144)]
+    public void Jump_LastsItsDurationWhateverTheUpdateRate(int updatesPerSecond)
+    {
+        var rig = CreateRig(new Vector3(2f, 1f, 0f), 0);
+        var target = new Vector3(6f, 1f, 0f);
+        var jump = JumpMove.WithDuration(new Vector3(2f, 1f, 0f), target, 0, 0.5f, 2f);
+        rig.Controller.BeginExternalMove(jump);
+
+        var updates = 0;
+        while (!jump.IsCompleted && updates < 1000)
+        {
+            updates++;
+            rig.World.Update(FrameTime.FromElapsedTime(1f / updatesPerSecond, updates));
+        }
+
+        Assert.Equal(updatesPerSecond / 2, updates);
+        Assert.Equal(target, rig.Root);
+    }
+
+    /// <summary>A jump of N steps given as N times the step keeps the positions it had when it counted steps.</summary>
+    [Fact]
+    public void Jump_OfFifteenFixedSteps_HasThePositionsOfTheStepCount()
+    {
+        const float FixedStep = 1f / 60f;
+        var rig = CreateRig(new Vector3(2f, 1f, 0f), 0);
+        var start = new Vector3(2f, 1f, 0f);
+        var target = new Vector3(8f, 3f, 0f);
+        var jump = JumpMove.WithDuration(start, target, 0, 15 * FixedStep, 2f);
+        rig.Controller.BeginExternalMove(jump);
+
+        for (var step = 1; step <= 15; step++)
+        {
+            rig.World.Update(FrameTime.FromElapsedTime(FixedStep, step));
+
+            var t = step / 15f;
+            var expected = start + (target - start) * t + Vector3.UnitZ * (4f * 2f * t * (1f - t));
+            AssertPosition(expected, rig.Root);
+            Assert.Equal(step == 15, jump.IsCompleted);
+        }
+
+        Assert.Equal(target, rig.Root);
+    }
+
     [Fact]
     public void Jump_ArgumentsAreValidated()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new JumpMove(Vector3.Zero, Vector3.One, 0, 0, 1f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new JumpMove(Vector3.Zero, Vector3.One, 0, 3, -1f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new JumpMove(Vector3.Zero, Vector3.One, 0, 3, float.NaN));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new JumpMove(new Vector3(float.NaN, 0f, 0f), Vector3.One, 0, 3, 1f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new JumpMove(Vector3.Zero, new Vector3(0f, float.PositiveInfinity, 0f), 0, 3, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JumpMove.WithDuration(Vector3.Zero, Vector3.One, 0, 0f, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JumpMove.WithDuration(Vector3.Zero, Vector3.One, 0, -1f, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JumpMove.WithDuration(Vector3.Zero, Vector3.One, 0, float.NaN, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JumpMove.WithDuration(Vector3.Zero, Vector3.One, 0, float.PositiveInfinity, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JumpMove.WithDuration(Vector3.Zero, Vector3.One, 0, 3 * Step, -1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JumpMove.WithDuration(Vector3.Zero, Vector3.One, 0, 3 * Step, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JumpMove.WithDuration(new Vector3(float.NaN, 0f, 0f), Vector3.One, 0, 3 * Step, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JumpMove.WithDuration(Vector3.Zero, new Vector3(0f, float.PositiveInfinity, 0f), 0, 3 * Step, 1f));
     }
 
     // Begin, cancel, teleport
@@ -198,7 +247,7 @@ public sealed class ExternalMoveTests
         Assert.Throws<ArgumentNullException>(() => rig.Controller.BeginExternalMove(null!));
 
         var unknown = Assert.Throws<ArgumentException>(
-            () => rig.Controller.BeginExternalMove(new JumpMove(Vector3.Zero, Vector3.One, 99, 2, 0f)));
+            () => rig.Controller.BeginExternalMove(JumpMove.WithDuration(Vector3.Zero, Vector3.One, 99, 2 * Step, 0f)));
         Assert.Contains("99", unknown.Message);
         Assert.Contains("index 99", unknown.Message);
         Assert.Null(rig.Controller.ExternalMove);
@@ -206,10 +255,10 @@ public sealed class ExternalMoveTests
         Assert.Throws<ArgumentException>(
             () => rig.Controller.BeginExternalMove(new LadderMove(Vector3.Zero, 0, Vector3.UnitZ, 98, LadderIntentAxis.ForwardBackward, 1f)));
 
-        var first = new JumpMove(new Vector3(2f, 1f, 0f), new Vector3(4f, 1f, 0f), 0, 2, 0f);
+        var first = JumpMove.WithDuration(new Vector3(2f, 1f, 0f), new Vector3(4f, 1f, 0f), 0, 2 * Step, 0f);
         rig.Controller.BeginExternalMove(first);
         var second = Assert.Throws<InvalidOperationException>(
-            () => rig.Controller.BeginExternalMove(new JumpMove(Vector3.Zero, Vector3.One, 0, 2, 0f)));
+            () => rig.Controller.BeginExternalMove(JumpMove.WithDuration(Vector3.Zero, Vector3.One, 0, 2 * Step, 0f)));
         Assert.Contains("already", second.Message);
         Assert.Same(first, rig.Controller.ExternalMove);
 
@@ -219,12 +268,12 @@ public sealed class ExternalMoveTests
 
         var flat = CreateRig(new Vector3(2f, 1f, 0f), -1, new World());
         Assert.Throws<InvalidOperationException>(
-            () => flat.Controller.BeginExternalMove(new JumpMove(Vector3.Zero, Vector3.One, 0, 2, 0f)));
+            () => flat.Controller.BeginExternalMove(JumpMove.WithDuration(Vector3.Zero, Vector3.One, 0, 2 * Step, 0f)));
 
         //  A controller that is not in the heading mode refuses the move, even with a triangle field in its world.
         var glide = CreateRig(new Vector3(2f, 1f, 0f), 0, fieldMoveMode: CharacterFieldMoveMode.TriangleMover);
         var mode = Assert.Throws<InvalidOperationException>(
-            () => glide.Controller.BeginExternalMove(new JumpMove(Vector3.Zero, Vector3.One, 0, 2, 0f)));
+            () => glide.Controller.BeginExternalMove(JumpMove.WithDuration(Vector3.Zero, Vector3.One, 0, 2 * Step, 0f)));
         Assert.Contains(nameof(CharacterFieldMoveMode.HeadingDeflect), mode.Message);
     }
 
@@ -232,7 +281,7 @@ public sealed class ExternalMoveTests
     public void CancelExternalMove_LeavesTheCharacterWhereItIs_AndItWalksAgain()
     {
         var rig = CreateRig(new Vector3(2f, 1f, 0f), 0);
-        var jump = new JumpMove(new Vector3(2f, 1f, 0f), new Vector3(6f, 1f, 0f), 1, 4, 0f);
+        var jump = JumpMove.WithDuration(new Vector3(2f, 1f, 0f), new Vector3(6f, 1f, 0f), 1, 4 * Step, 0f);
         rig.Controller.BeginExternalMove(jump);
         RunSteps(rig, 2);
         AssertPosition(new Vector3(4f, 1f, 0f), rig.Root);
@@ -246,18 +295,18 @@ public sealed class ExternalMoveTests
         RunSteps(rig, 1, 3);
         AssertPosition(new Vector3(5f, 1f, 0f), rig.Root);
         Assert.Equal(0, rig.Controller.CurrentTriangleId);
-        Assert.Equal(2, jump.StepsDone);
+        Assert.Equal(2 * Step, jump.ElapsedTime, Tolerance);
     }
 
     [Fact]
     public void Teleport_AndRestoreStateSnapshot_CancelTheExternalMove()
     {
         var rig = CreateRig(new Vector3(2f, 1f, 0f), 0);
-        rig.Controller.BeginExternalMove(new JumpMove(new Vector3(2f, 1f, 0f), new Vector3(6f, 1f, 0f), 0, 4, 0f));
+        rig.Controller.BeginExternalMove(JumpMove.WithDuration(new Vector3(2f, 1f, 0f), new Vector3(6f, 1f, 0f), 0, 4 * Step, 0f));
         rig.Controller.Teleport(new Vector3(8f, 1f, 0f), 0);
         Assert.Null(rig.Controller.ExternalMove);
 
-        rig.Controller.BeginExternalMove(new JumpMove(new Vector3(8f, 1f, 0f), new Vector3(9f, 1f, 0f), 0, 4, 0f));
+        rig.Controller.BeginExternalMove(JumpMove.WithDuration(new Vector3(8f, 1f, 0f), new Vector3(9f, 1f, 0f), 0, 4 * Step, 0f));
         var snapshot = rig.Controller.CaptureStateSnapshot();
         rig.Controller.RestoreStateSnapshot(snapshot);
         Assert.Null(rig.Controller.ExternalMove);

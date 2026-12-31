@@ -1,7 +1,7 @@
 # Character motion architecture
 
 > **Status:** Implemented
-> **Verified against:** `bb78b7d43`
+> **Verified against:** `bb78b7d43`; the duration of a jump against `c8eb3e76f + this change`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How character motion is built: the `CharacterControllerComponent` and its partial classes, the `CharacterMotionSystem` that steps every controller of a world, the commands and the authority that arbitrate them, `MoveTo` requests, external moves, and the segment, region and solid services the step feeds or reads.
 > **Code:** `CasaEngine/Framework/Scene/CharacterMotion/` (`CharacterMotionSystem`, `CharacterMotionCommand`, `CharacterMotionAuthority`, `ICharacterMotionService`, `ICharacterMotionHandle`, `CharacterMoveToOptions`, `CharacterExternalMove`, `JumpMove`, `LadderMove`), `CasaEngine/Framework/Scene/Entities/Components/CharacterController*.cs` (`CharacterControllerComponent`, `.WalkMesh.cs`, `.Regions.cs`, `CharacterControllerSettings`, `CharacterControllerContactReport`, `CharacterControllerStateSnapshot`), `CasaEngine/Framework/Scene/Solids/SolidRegistry.cs`, `CasaEngine/Framework/Scene/Regions/GroundRegionSystem.cs`, `CasaEngine/Framework/Scene/WalkMeshes/SegmentTriggerSystem.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`
@@ -183,7 +183,7 @@ Not applicable: the system loads no asset of its own. The `.collisionMesh` it wa
 
 ## Errors
 
-- Programmer errors throw: `Settings.Validate` (`InvalidOperationException`), `CharacterMoveToOptions.Validate` (`ArgumentOutOfRangeException`), `MoveTo` without a controller or a root (`InvalidOperationException`), `BeginExternalMove` preconditions, `CharacterExternalMove.StartMove` twice, `Teleport` with an unknown triangle, `JumpMove` and `LadderMove` constructors, `SolidCylinderComponent.InitializeWithWorld` with an invalid shape.
+- Programmer errors throw: `Settings.Validate` (`InvalidOperationException`), `CharacterMoveToOptions.Validate` (`ArgumentOutOfRangeException`), `MoveTo` without a controller or a root (`InvalidOperationException`), `BeginExternalMove` preconditions, `CharacterExternalMove.StartMove` twice, `Teleport` with an unknown triangle, `JumpMove.WithDuration` and the `LadderMove` constructor, `SolidCylinderComponent.InitializeWithWorld` with an invalid shape.
 - Data errors: `field_move_mode` unknown → `InvalidOperationException` at load. `slope_mode` unknown → the `ArgumentException` of `Enum.Parse`; a number is accepted without a check (D6).
 - Silent behaviours: no step runs when `MaxStepsPerFrame <= 0` or `FixedTimeStep` is `NaN` (D5); a heading controller with no triangle under it stays in place with ground info `None` and state `Falling`; a `HeadingDeflect` controller with no triangle field in the world takes the footprint path; a segment or region evaluation skips a controller that ran no step (segments) or has no root (regions).
 - Nothing throws or logs per frame in the step. `Settings.Validate()` runs at each `Update`, `Move` and heading step and throws only when the settings are invalid.

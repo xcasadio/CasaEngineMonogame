@@ -181,7 +181,7 @@ public sealed class CharacterFieldMoveModeTests
         Assert.Equal(6f, entity.RootComponent!.Position.X, 1e-3f);
         Assert.Equal(-1, controller.CurrentTriangleId);
         Assert.Equal(0f, controller.CurrentHeading);
-        Assert.Throws<InvalidOperationException>(() => controller.BeginExternalMove(new JumpMove(Vector3.Zero, Vector3.One, 0, 2, 0f)));
+        Assert.Throws<InvalidOperationException>(() => controller.BeginExternalMove(JumpMove.WithDuration(Vector3.Zero, Vector3.One, 0, 2 * Step, 0f)));
     }
 
     [Fact]
