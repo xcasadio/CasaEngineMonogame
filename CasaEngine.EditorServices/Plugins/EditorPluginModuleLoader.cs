@@ -104,12 +104,12 @@ public sealed class EditorPluginModuleLoader
 
     /// <summary>
     /// True when the module that runs is not the current one: it was never loaded, its file was replaced since (a build made outside
-    /// the editor), or a source of its csproj is newer.
+    /// the editor), or the sources of its csproj changed.
     /// </summary>
     internal bool IsOutOfDate(PluginBuildModule module)
         => !_loadedWriteTimes.TryGetValue(module.AssemblyPath, out var loadedWriteTime)
             || File.GetLastWriteTimeUtc(GetSourcePath(module.AssemblyPath)) != loadedWriteTime
-            || EditorScriptReloadCoordinator.HasSourceNewerThan(module.CsprojPath, loadedWriteTime);
+            || EditorScriptReloadCoordinator.HaveSourcesChanged(module.CsprojPath, GetSourcePath(module.AssemblyPath), loadedWriteTime);
 
     /// <summary>Gives the builds to load instead of the modules they could not replace; the previous ones are forgotten.</summary>
     internal void SetBuiltAssemblies(IReadOnlyDictionary<string, string> builtAssemblies)

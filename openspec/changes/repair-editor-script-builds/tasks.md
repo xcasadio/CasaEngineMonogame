@@ -10,7 +10,7 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.Editor.MonoGame.sln` compi
   Fichiers : `EditorScriptBuildService.cs`. Test rouge : `EditorScriptBuildServiceTests`, exécutable introuvable. Docs : `docs/editor/scripting-and-coroutines-editor.md`. Commit : `fix(scripting): report a compiler that cannot be started`.
 - [x] ✅ 1.2 Supprimer les anciennes compilations et copies (S07-D4, D2).
   Fichiers : `EditorScriptReloadCoordinator.cs`, `EditorScriptAssemblyService.cs`. Test rouge : `EditorScriptReloadCoordinatorTests`, `EditorScriptAssemblyServiceTests` (dossier étranger, fichier verrouillé, autre processus). Docs : même page, `docs/architecture/scripting-and-coroutines.md`, ADR-0578 et index. Commit : `fix(scripting): remove the old script builds and shadow copies`.
-- [ ] ⏳ 1.3 Voir un script ajouté, renommé ou supprimé (S07-D11, D3), plugins compris.
+- [x] ✅ 1.3 Voir un script ajouté, renommé ou supprimé (S07-D11, D3), plugins compris.
   Fichiers : `EditorScriptReloadCoordinator.cs`, `EditorPluginBuildService.cs`, `EditorPluginModuleLoader.cs`. Test rouge : `EditorScriptReloadCoordinatorTests`, et un cas de plugin. Docs : même page, `docs/editor/editor-plugins.md`. Commit : `fix(scripting): rebuild when a source file was removed`.
 
 ## 2. Nouveau projet

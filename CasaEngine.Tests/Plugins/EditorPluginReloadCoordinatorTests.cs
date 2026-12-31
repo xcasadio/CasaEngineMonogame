@@ -169,6 +169,21 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
     }
 
     [Fact]
+    public void ARemovedSource_MakesTheRunningModuleOutOfDate()
+    {
+        string source = Path.Combine(_project.Path, "Plugins", "Reloaded", "Source", "Code.cs");
+        File.WriteAllText(source, string.Empty);
+        Reload();
+        Assert.False(_coordinator.IsOutOfDate(_project.Settings, _project.Path));
+
+        File.Delete(source);
+
+        Assert.True(_coordinator.IsOutOfDate(_project.Settings, _project.Path));
+        Assert.True(Reload());
+        Assert.False(_coordinator.IsOutOfDate(_project.Settings, _project.Path));
+    }
+
+    [Fact]
     public void AStaticSubscription_IsNotDoubledByAReload()
     {
         _source = PluginTestProject.ReportingPlugin("Reloaded", """

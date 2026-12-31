@@ -17,7 +17,7 @@ public static class EditorScriptReloadCoordinator
         !string.IsNullOrWhiteSpace(GameSettings.ProjectSettings.GameplayCsprojName);
 
     /// <summary>
-    /// True when the configured csproj sources are newer than the loaded gameplay dll
+    /// True when a source of the configured csproj was changed, added, renamed or removed since the loaded gameplay dll was built
     /// (or when nothing is loaded yet while a csproj is configured).
     /// </summary>
     public static bool AreScriptsOutOfDate()
@@ -32,11 +32,15 @@ public static class EditorScriptReloadCoordinator
             return true;
         }
 
-        return HasSourceNewerThan(ResolveCsprojPath(), EditorScriptAssemblyService.LoadedSourceWriteTimeUtc);
+        return HaveSourcesChanged(ResolveCsprojPath(), EditorScriptAssemblyService.LoadedSourcePath!, EditorScriptAssemblyService.LoadedSourceWriteTimeUtc);
     }
 
-    /// <summary>True when the csproj, or a C# source in its folder outside of <c>bin</c> and <c>obj</c>, is newer than the assembly.</summary>
-    internal static bool HasSourceNewerThan(string csprojPath, DateTime loadedWriteTime)
+    /// <summary>
+    /// True when the csproj, or a C# source in its folder outside of <c>bin</c> and <c>obj</c>, is newer than
+    /// <paramref name="builtWriteTime"/>, or when the sources are no longer those listed beside the assembly. An assembly without list
+    /// is out of date.
+    /// </summary>
+    internal static bool HaveSourcesChanged(string csprojPath, string assemblyPath, DateTime builtWriteTime)
     {
         string? rootDirectory = Path.GetDirectoryName(csprojPath);
         if (rootDirectory == null || !Directory.Exists(rootDirectory))
@@ -44,14 +48,38 @@ public static class EditorScriptReloadCoordinator
             return false;
         }
 
-        if (File.Exists(csprojPath) && File.GetLastWriteTimeUtc(csprojPath) > loadedWriteTime)
+        bool hasCsproj = File.Exists(csprojPath);
+        if (hasCsproj && File.GetLastWriteTimeUtc(csprojPath) > builtWriteTime)
         {
             return true;
+        }
+
+        var sources = ListSources(csprojPath);
+        foreach (string source in sources)
+        {
+            if (File.GetLastWriteTimeUtc(Path.Combine(rootDirectory, source)) > builtWriteTime)
+            {
+                return true;
+            }
+        }
+
+        // Without csproj there is nothing to build, whatever the list says.
+        return hasCsproj && !IsSourceList(GetSourceListPath(assemblyPath), sources);
+    }
+
+    /// <summary>The C# sources in the folder of the csproj, outside of <c>bin</c> and <c>obj</c>, relative to it and sorted.</summary>
+    internal static IReadOnlyList<string> ListSources(string csprojPath)
+    {
+        string? rootDirectory = Path.GetDirectoryName(csprojPath);
+        if (rootDirectory == null || !Directory.Exists(rootDirectory))
+        {
+            return Array.Empty<string>();
         }
 
         string binSegment = Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar;
         string objSegment = Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar;
 
+        var sources = new List<string>();
         foreach (var file in Directory.EnumerateFiles(rootDirectory, "*.cs", SearchOption.AllDirectories))
         {
             if (file.Contains(binSegment, StringComparison.OrdinalIgnoreCase)
@@ -60,13 +88,50 @@ public static class EditorScriptReloadCoordinator
                 continue;
             }
 
-            if (File.GetLastWriteTimeUtc(file) > loadedWriteTime)
-            {
-                return true;
-            }
+            sources.Add(Path.GetRelativePath(rootDirectory, file));
         }
 
-        return false;
+        sources.Sort(StringComparer.Ordinal);
+        return sources;
+    }
+
+    /// <summary>
+    /// Writes beside an assembly the sources it was built from, as <see cref="ListSources"/> gave them before the build.
+    /// </summary>
+    internal static void WriteSourceList(string assemblyPath, IReadOnlyList<string> sources)
+    {
+        try
+        {
+            File.WriteAllLines(GetSourceListPath(assemblyPath), sources);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Logs.WriteWarning($"Could not write the source list of '{assemblyPath}', it will be built again: {exception.Message}");
+        }
+    }
+
+    /// <summary>Takes the source list of a built assembly along with its copy.</summary>
+    internal static void CopySourceList(string builtAssemblyPath, string assemblyPath)
+    {
+        string list = GetSourceListPath(builtAssemblyPath);
+        if (File.Exists(list))
+        {
+            File.Copy(list, GetSourceListPath(assemblyPath), overwrite: true);
+        }
+    }
+
+    private static string GetSourceListPath(string assemblyPath) => Path.ChangeExtension(assemblyPath, ".sources.txt");
+
+    private static bool IsSourceList(string listPath, IReadOnlyList<string> sources)
+    {
+        try
+        {
+            return File.Exists(listPath) && File.ReadLines(listPath).SequenceEqual(sources, StringComparer.Ordinal);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
@@ -179,12 +244,15 @@ public static class EditorScriptReloadCoordinator
             ? null
             : Path.GetFileName(GameSettings.ProjectSettings.GameplayDllName);
 
+        // Listed before the build: a file added while it runs is not in the assembly.
+        var sources = ListSources(csprojPath);
         var result = EditorScriptBuildService.Build(csprojPath, outputRoot, expectedAssemblyFileName);
         if (!result.Success)
         {
             return null;
         }
 
+        WriteSourceList(result.OutputAssemblyPath!, sources);
         DeleteOldBuilds(outputRoot, result.BuildDirectory, EditorScriptAssemblyService.LoadedSourcePath);
         return result;
     }
@@ -218,6 +286,8 @@ public static class EditorScriptReloadCoordinator
             {
                 File.Copy(builtPdb, Path.ChangeExtension(canonicalPath, ".pdb"), overwrite: true);
             }
+
+            CopySourceList(builtAssemblyPath, canonicalPath);
 
             Logs.WriteInfo($"Gameplay dll refreshed: {canonicalPath}");
         }

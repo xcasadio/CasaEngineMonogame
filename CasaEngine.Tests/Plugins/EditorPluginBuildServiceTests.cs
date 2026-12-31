@@ -83,8 +83,8 @@ public sealed class EditorPluginBuildServiceTests : IDisposable
         Assert.Empty(service.Install(build));
 
         string binaries = Path.Combine(_project.Path, "Plugins", "User", "Binaries");
-        Assert.Equal(new[] { "Private.dll", "Private.pdb", "User.Runtime.dll", "runtimes/win-x64/native/private-native.dll" }, ListFiles(Path.Combine(binaries, "Runtime")));
-        Assert.Equal(new[] { "Private.dll", "Private.pdb", "User.Editor.dll", "runtimes/win-x64/native/private-native.dll" }, ListFiles(Path.Combine(binaries, "Editor")));
+        Assert.Equal(new[] { "Private.dll", "Private.pdb", "User.Runtime.dll", "User.Runtime.sources.txt", "runtimes/win-x64/native/private-native.dll" }, ListFiles(Path.Combine(binaries, "Runtime")));
+        Assert.Equal(new[] { "Private.dll", "Private.pdb", "User.Editor.dll", "User.Editor.sources.txt", "runtimes/win-x64/native/private-native.dll" }, ListFiles(Path.Combine(binaries, "Editor")));
     }
 
     [Fact]
@@ -117,6 +117,21 @@ public sealed class EditorPluginBuildServiceTests : IDisposable
 
         string source = Path.Combine(_project.Path, "Plugins", "Stale", "Source", "Stale.Editor", "Code.cs");
         File.SetLastWriteTimeUtc(source, DateTime.UtcNow.AddMinutes(1));
+        Assert.True(EditorPluginBuildService.IsOutOfDate(FindModules()));
+    }
+
+    [Fact]
+    public void AModule_IsOutOfDate_WhenASourceWasRemoved()
+    {
+        AddPluginWithSources("Removed");
+        string extra = Path.Combine(_project.Path, "Plugins", "Removed", "Source", "Removed.Editor", "Extra.cs");
+        File.WriteAllText(extra, string.Empty);
+        var service = new EditorPluginBuildService(FakeBuild);
+        service.Install(service.Build(FindModules(), _project.Path));
+        Assert.False(EditorPluginBuildService.IsOutOfDate(FindModules()));
+
+        File.Delete(extra);
+
         Assert.True(EditorPluginBuildService.IsOutOfDate(FindModules()));
     }
 

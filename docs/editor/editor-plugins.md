@@ -1,7 +1,7 @@
 # Editor plugins
 
 > **Status:** Implemented
-> **Verified against:** `ac43ebc09`
+> **Verified against:** `ac43ebc09`; the rebuild after an added, renamed or removed source against `2020d9962 + this change`
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How the editor module of a project plugin adds component details, panels, menu commands, asset types and viewport handles to the editor, and how the editor builds and reloads the plugins.
 > **Code:** `CasaEngine.Editor.Extensibility/`, `CasaEngine.EditorServices/Plugins/`, `CasaEngine.Editor/Extensibility/`, `CasaEngine.Editor/GameEditor.Plugins.cs`, `Projects/PluginSample/Plugins/Spinner/Source/Spinner.Editor/`
@@ -96,11 +96,13 @@ An `AssetTypeContribution` gives an extension a name in the content browser and,
 | Action | Effect |
 |---|---|
 | `File` > `Build Scripts` | Builds and reloads all the plugins and the gameplay project |
-| Play | Does the same first, when a source is newer than the loaded module or when an IDE rebuilt it |
+| Play | Does the same first, when a source is newer than the loaded module, was added, renamed or removed, or when an IDE rebuilt it |
 
 1. A modified document of a plugin, or a shared asset edited in the viewport and not saved, refuses the reload, with a message that names it: save or undo first.
 2. All the modules are built, in `.casaeditor/plugin-build/`. If one does not build, nothing changes: the old code stays in use.
 3. The world is kept in memory, the plugins are stopped, the new modules are copied to `Binaries` and loaded, and the world is created again with the new types. The contents of the panels are created after the world, here and when a project opens.
+
+Each successful build writes the list of the sources of a module beside its assembly (`<name>.sources.txt`), and the installation copies it to `Binaries`. A module without that list, delivered with its sources or built by an older editor, is built once at the next Play.
 
 The editor deletes the previous build when a new one is installed, and a failed one at once. It loads copies of the modules, kept in one temporary folder until it closes. The next editor deletes the folders of those that ended, never those of one that runs.
 

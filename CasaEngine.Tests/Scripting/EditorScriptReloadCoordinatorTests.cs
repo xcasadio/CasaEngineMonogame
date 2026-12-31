@@ -127,6 +127,70 @@ public class EditorScriptReloadCoordinatorTests
         }
     }
 
+    [Fact]
+    public void AfterABuild_AnAddedRenamedOrRemovedScript_MakesTheScriptsOutOfDate()
+    {
+        string previousCsproj = GameSettings.ProjectSettings.GameplayCsprojName;
+        string previousDll = GameSettings.ProjectSettings.GameplayDllName;
+        string previousProjectPath = EngineEnvironment.ProjectPath;
+        var project = Directory.CreateTempSubdirectory("casa-source-list-");
+        try
+        {
+            File.WriteAllText(Path.Combine(project.FullName, "Game.csproj"),
+                "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net9.0</TargetFramework></PropertyGroup></Project>");
+            string script = Path.Combine(project.FullName, "Script.cs");
+            File.WriteAllText(script, "public class Script { }");
+            File.WriteAllText(Path.Combine(project.FullName, "Other.cs"), "public class Other { }");
+            EngineEnvironment.ProjectPath = project.FullName;
+            GameSettings.ProjectSettings.GameplayCsprojName = "Game.csproj";
+            GameSettings.ProjectSettings.GameplayDllName = "Game.dll";
+            string dll = Path.Combine(project.FullName, "Game.dll");
+
+            BuildAndLoad();
+            Assert.False(EditorScriptReloadCoordinator.AreScriptsOutOfDate());
+
+            File.Delete(script);
+            Assert.True(EditorScriptReloadCoordinator.AreScriptsOutOfDate());
+
+            BuildAndLoad();
+            Assert.False(EditorScriptReloadCoordinator.AreScriptsOutOfDate());
+
+            // A file copied into the project keeps its old date.
+            File.WriteAllText(script, "public class Script { }");
+            File.SetLastWriteTimeUtc(script, DateTime.UtcNow.AddDays(-30));
+            Assert.True(EditorScriptReloadCoordinator.AreScriptsOutOfDate());
+
+            BuildAndLoad();
+            File.Move(script, Path.Combine(project.FullName, "Renamed.cs"));
+            Assert.True(EditorScriptReloadCoordinator.AreScriptsOutOfDate());
+
+            // Built by an editor that wrote no list of the sources.
+            BuildAndLoad();
+            File.Delete(Path.ChangeExtension(dll, ".sources.txt"));
+            Assert.True(EditorScriptReloadCoordinator.AreScriptsOutOfDate());
+
+            void BuildAndLoad()
+            {
+                Assert.True(EditorScriptReloadCoordinator.TryBuildCanonicalDll());
+                EditorScriptAssemblyService.LoadShadowCopy(dll);
+            }
+        }
+        finally
+        {
+            EditorScriptAssemblyService.Unload();
+            GameSettings.ProjectSettings.GameplayCsprojName = previousCsproj;
+            GameSettings.ProjectSettings.GameplayDllName = previousDll;
+            EngineEnvironment.ProjectPath = previousProjectPath;
+            try
+            {
+                project.Delete(recursive: true);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
     private static string CreateBuild(string root, string name)
     {
         string folder = Path.Combine(root, name);

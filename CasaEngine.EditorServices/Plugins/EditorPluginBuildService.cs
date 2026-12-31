@@ -89,14 +89,14 @@ public sealed class EditorPluginBuildService
         }
     }
 
-    /// <summary>True when the assembly of a module is missing, or older than a source of its csproj.</summary>
+    /// <summary>True when the assembly of a module is missing, or when the sources of its csproj changed since it was built.</summary>
     public static bool IsOutOfDate(IReadOnlyList<PluginBuildModule> modules)
     {
         ArgumentNullException.ThrowIfNull(modules);
         foreach (var module in modules)
         {
             if (!File.Exists(module.AssemblyPath)
-                || EditorScriptReloadCoordinator.HasSourceNewerThan(module.CsprojPath, File.GetLastWriteTimeUtc(module.AssemblyPath)))
+                || EditorScriptReloadCoordinator.HaveSourcesChanged(module.CsprojPath, module.AssemblyPath, File.GetLastWriteTimeUtc(module.AssemblyPath)))
             {
                 return true;
             }
@@ -145,6 +145,7 @@ public sealed class EditorPluginBuildService
         foreach (var module in modules)
         {
             var folder = Path.Combine(root, module.OwnerId, module.Kind.ToString());
+            var sources = EditorScriptReloadCoordinator.ListSources(module.CsprojPath);
             var result = _build(module.CsprojPath, folder, Path.GetFileName(module.AssemblyPath));
             if (!result.Success)
             {
@@ -154,6 +155,7 @@ public sealed class EditorPluginBuildService
                 return new PluginBuildResult { Success = false, FailedModule = module, Errors = result.Errors };
             }
 
+            EditorScriptReloadCoordinator.WriteSourceList(result.OutputAssemblyPath!, sources);
             outputs.Add((module, result.OutputAssemblyPath!));
         }
 
@@ -175,6 +177,7 @@ public sealed class EditorPluginBuildService
             try
             {
                 Copy(module, builtPath, moduleNames);
+                EditorScriptReloadCoordinator.CopySourceList(builtPath, module.AssemblyPath);
                 Logs.WriteInfo($"Module installed: {module.AssemblyPath}");
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
