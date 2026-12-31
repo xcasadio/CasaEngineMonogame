@@ -52,7 +52,8 @@ Pour chaque tâche : le test est écrit d'abord et doit être rouge ; `CasaEngin
 
 ## 5. Fin
 
-- [ ] ⏳ 5.1 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the editor documents`.
+- [x] ✅ 5.1 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the editor documents`.
+  Fait : relecture indépendante (corrections ci-dessous) ; intégration des deux lots (`integration/documents-scripts`, `2f958a377`) le 2026-12-31 : les deux solutions et le build sans outils réussis ; suite complète par groupes 23147 réussis, 0 échec, 0 ignoré (`Diagnostics` vide, connu) ; `openspec validate --all` 91/91 ; `check_docs.py --strict` sans violation.
 - [ ] ⏳ 5.2 🧪 Essai de l'auteur, quinze minutes au plus, sur une copie d'un projet : détacher un son, le rouvrir, le modifier (« * »), réinitialiser la disposition ; Reload puis Cancel, puis Discard ; clic droit et Delete sur un dossier non ouvert ; dupliquer un sprite et regarder les vignettes ; ouvrir deux projets de suite.
 
 ## 6. Corrections de la relecture du 2026-12-31
