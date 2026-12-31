@@ -323,7 +323,10 @@ public class ParticleSystemComponent : SceneComponent
         }
 
         ExtractPackets(in frame);
-        _particleRendererComponent.Submit(_renderPackets);
+        using (_particleRendererComponent.OpenGroup(0))
+        {
+            _particleRendererComponent.Submit(_renderPackets);
+        }
     }
 
     /// <summary>Puts in <see cref="RenderPackets"/> the particles as the view of <paramref name="frame"/> draws them.</summary>

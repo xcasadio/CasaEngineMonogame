@@ -8,6 +8,7 @@ using CasaEngine.Framework.Rendering.Shaders;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using TextureAsset = CasaEngine.Framework.Assets.Textures.Texture;
 
 namespace CasaEngine.Framework.Application.Components;
@@ -15,7 +16,9 @@ namespace CasaEngine.Framework.Application.Components;
 public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlushableRenderer, IIsolatedSubmissions
 {
     private const int InitialPacketCapacity = 1024;
+    private const int InitialGroupCapacity = 64;
     private const int FallbackTextureSize = 2;
+    private static readonly Comparison<ParticlePacketGroup> GroupComparison = ParticlePacketGroup.Compare;
     private static readonly BlendState MultiplyBlendState = new()
     {
         ColorSourceBlend = Blend.DestinationColor,
@@ -40,6 +43,12 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     };
 
     private List<ParticleRenderPacket> _packets = new(InitialPacketCapacity);
+
+    // The objects the packets belong to (ADR-0590), in the order of the submission until the flush sorts them. The packets stay in
+    // place: the sort keys give, group after group, the order they are drawn in.
+    private List<ParticlePacketGroup> _groups = new(InitialGroupCapacity);
+    private int _openGroupStart = -1;
+    private int _openGroupDrawOrder;
     private ParticleRenderPacketSorter.SortKey[] _sortKeys = new ParticleRenderPacketSorter.SortKey[InitialPacketCapacity];
     private readonly Dictionary<Guid, AssetHandle<TextureAsset>> _textureHandles = new();
     private readonly CasaEngineGame _casaEngineGame;
@@ -57,12 +66,14 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
 
     // The pending submissions while an off-screen capture draws (ADR-0568); empty otherwise.
     private List<ParticleRenderPacket> _asidePackets = new();
+    private List<ParticlePacketGroup> _asideGroups = new();
     private ParticleExplicitQuadBuffer _asideExplicitQuads = new();
     private bool _submissionsIsolated;
 
     private int _reservedPackets;
     private int _reservedQuads;
     private int _reservedExplicitQuads;
+    private int _reservedGroups;
 
     private readonly SamplerState _wrapAlongSampler = new()
     {
@@ -131,21 +142,80 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         base.Update(gameTime);
     }
 
+    /// <summary>
+    /// Submits packets sorted as one object among the translucent ones of the view (ADR-0590), of draw order 0, at the middle of
+    /// their positions. The render queue, the layer and the distance order them inside this object only.
+    /// </summary>
     public void Submit(IReadOnlyList<ParticleRenderPacket> packets)
     {
         ArgumentNullException.ThrowIfNull(packets);
 
+        int start = _packets.Count;
         EnsurePacketCapacity(checked(_packets.Count + packets.Count));
         for (int packetIndex = 0; packetIndex < packets.Count; packetIndex++)
         {
             _packets.Add(packets[packetIndex]);
         }
+
+        if (_openGroupStart < 0)
+        {
+            AddGroup(start, 0);
+        }
     }
 
+    /// <summary>Submits a packet that is one object by itself, as <see cref="Submit(IReadOnlyList{ParticleRenderPacket})"/> does.</summary>
     public void Submit(in ParticleRenderPacket packet)
     {
         EnsurePacketCapacity(checked(_packets.Count + 1));
         _packets.Add(packet);
+        if (_openGroupStart < 0)
+        {
+            AddGroup(_packets.Count - 1, 0);
+        }
+    }
+
+    /// <summary>
+    /// Makes one object (ADR-0590) of the packets submitted until the scope is disposed. The smaller <paramref name="drawOrder"/>
+    /// is drawn first, whatever the distance. Without a packet there is no object.
+    /// </summary>
+    internal GroupScope OpenGroup(int drawOrder)
+    {
+        if (_openGroupStart >= 0)
+        {
+            throw new InvalidOperationException("A group of particle packets is already open.");
+        }
+
+        _openGroupStart = _packets.Count;
+        _openGroupDrawOrder = drawOrder;
+        return new GroupScope(this);
+    }
+
+    /// <summary>The scope of <see cref="OpenGroup"/>.</summary>
+    internal readonly ref struct GroupScope(ParticleRendererComponent renderer)
+    {
+        public void Dispose()
+        {
+            int start = renderer._openGroupStart;
+            renderer._openGroupStart = -1;
+            renderer.AddGroup(start, renderer._openGroupDrawOrder);
+        }
+    }
+
+    private void AddGroup(int start, int drawOrder)
+    {
+        int count = _packets.Count - start;
+        if (count == 0)
+        {
+            return;
+        }
+
+        _groups.Add(new ParticlePacketGroup
+        {
+            Start = start,
+            Count = count,
+            DrawOrder = drawOrder,
+            Center = ParticlePacketGroup.GetCenter(CollectionsMarshal.AsSpan(_packets).Slice(start, count)),
+        });
     }
 
     /// <summary>
@@ -159,8 +229,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         WriteExplicitVertices(in quad, ExplicitQuads.Add(1, out int first));
         ParticleRenderPacket explicitPacket = packet;
         explicitPacket.SetExplicitQuads(first, 1);
-        EnsurePacketCapacity(checked(_packets.Count + 1));
-        _packets.Add(explicitPacket);
+        Submit(in explicitPacket);
     }
 
     internal void ReserveExplicitQuads(int quads)
@@ -198,8 +267,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     /// <inheritdoc/>
     void IIsolatedSubmissions.EndIsolatedSubmissions()
     {
-        _packets.Clear();
-        ExplicitQuads.Clear();
+        ClearSubmissions();
         SwapAsideSubmissions();
         _submissionsIsolated = false;
     }
@@ -207,10 +275,21 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     private void SwapAsideSubmissions()
     {
         (_packets, _asidePackets) = (_asidePackets, _packets);
+        (_groups, _asideGroups) = (_asideGroups, _groups);
         (ExplicitQuads, _asideExplicitQuads) = (_asideExplicitQuads, ExplicitQuads);
     }
 
-    /// <summary>Draws the sorted packets. This pass owns vertex bindings and leaves them empty.</summary>
+    private void ClearSubmissions()
+    {
+        _packets.Clear();
+        _groups.Clear();
+        ExplicitQuads.Clear();
+    }
+
+    /// <summary>
+    /// Draws the objects from the first to the last of their order (<see cref="ParticlePacketGroup.Compare"/>), each with its
+    /// packets sorted. This pass owns vertex bindings and leaves them empty.
+    /// </summary>
     public void Flush(in RenderFrame frame, RenderStats stats = null)
     {
         GraphicsDevice.SetVertexBuffer(null);
@@ -227,8 +306,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         // Hidden by the debug tools (ADR-0508): the queue is emptied all the same.
         if (frame.DebugState is { HideParticles: true })
         {
-            _packets.Clear();
-            ExplicitQuads.Clear();
+            ClearSubmissions();
             return;
         }
 
@@ -236,14 +314,13 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         int particleCount = _packets.Count;
         try
         {
-            ParticleRenderPacketSorter.Sort(_packets, _sortKeys);
+            SortGroups(frame.View);
             int quadCount = BuildBillboardBuffers(in frame);
             DrawPackets(in frame, stats, quadCount);
         }
         finally
         {
-            _packets.Clear();
-            ExplicitQuads.Clear();
+            ClearSubmissions();
         }
         FrameFlushedParticleCount += particleCount;
         if (stats != null)
@@ -260,20 +337,44 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         }
     }
 
+    private void SortGroups(Matrix view)
+    {
+        Span<ParticlePacketGroup> groups = CollectionsMarshal.AsSpan(_groups);
+        foreach (ref ParticlePacketGroup group in groups)
+        {
+            float depth = Vector3.Transform(group.Center, view).Z;
+            group.ViewDepth = float.IsFinite(depth) ? depth : float.NaN;
+        }
+
+        _groups.Sort(GroupComparison);
+        ReadOnlySpan<ParticleRenderPacket> packets = CollectionsMarshal.AsSpan(_packets);
+        int sorted = 0;
+        foreach (ref ParticlePacketGroup group in groups)
+        {
+            group.FirstSorted = sorted;
+            ParticleRenderPacketSorter.SortKeys(packets, group.Start, group.Count, _sortKeys.AsSpan(sorted, group.Count));
+            sorted += group.Count;
+        }
+    }
+
+    /// <summary>Reserves the room of one component: its packets, its quads and the object they make.</summary>
     internal void ReserveCapacity(int packets, int quads)
     {
         int totalPackets = checked(_reservedPackets + packets);
         int totalQuads = checked(_reservedQuads + quads);
         EnsurePacketCapacity(totalPackets);
         EnsureQuadCapacity(totalQuads);
+        _groups.EnsureCapacity(_reservedGroups + 1);
         _reservedPackets = totalPackets;
         _reservedQuads = totalQuads;
+        _reservedGroups++;
     }
 
     internal void ReleaseCapacity(int packets, int quads)
     {
         _reservedPackets -= packets;
         _reservedQuads -= quads;
+        _reservedGroups--;
     }
 
     private void EnsurePacketCapacity(int packetCount)
@@ -305,21 +406,22 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     {
         Vector3 cameraRight = new(frame.View.M11, frame.View.M21, frame.View.M31);
         Vector3 cameraUp = new(frame.View.M12, frame.View.M22, frame.View.M32);
-        if (_packets.Count + ExplicitQuads.Count > _vertices.Length / 4)
+        ReadOnlySpan<ParticleRenderPacket> packets = CollectionsMarshal.AsSpan(_packets);
+        if (packets.Length + ExplicitQuads.Count > _vertices.Length / 4)
         {
             int quadCount = 0;
-            for (int i = 0; i < _packets.Count; i++)
+            for (int i = 0; i < packets.Length; i++)
             {
-                quadCount += _packets[i].QuadCount;
+                quadCount += packets[i].QuadCount;
             }
             EnsureQuadCapacity(quadCount); // For callers submitting packets without a component reservation.
         }
 
         int quadIndex = 0;
         Span<VertexPositionColorTexture> corners = stackalloc VertexPositionColorTexture[4];
-        for (int packetIndex = 0; packetIndex < _packets.Count; packetIndex++)
+        for (int sorted = 0; sorted < packets.Length; sorted++)
         {
-            ParticleRenderPacket packet = _packets[packetIndex];
+            ref readonly ParticleRenderPacket packet = ref packets[_sortKeys[sorted].PacketIndex];
             if (packet.RenderMode == ParticleRenderMode.Mesh)
             {
                 continue;
@@ -410,13 +512,14 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             _meshShader.SetParameter(ShaderParameterNames.ColorPipelineIsLinear, frame.Environment.LinearColorActive ? 1.0f : 0.0f);
             var meshContext = new RenderContext { Device = graphicsDevice, Frame = frame, Environment = frame.Environment };
 
+            ReadOnlySpan<ParticleRenderPacket> packets = CollectionsMarshal.AsSpan(_packets);
             int segmentStartPacketIndex = 0;
             int quadStart = 0;
             bool afterMesh = false;
             bool wrapsAlong = false;
-            while (segmentStartPacketIndex < _packets.Count)
+            while (segmentStartPacketIndex < packets.Length)
             {
-                ParticleRenderPacket segmentPacket = _packets[segmentStartPacketIndex];
+                ref readonly ParticleRenderPacket segmentPacket = ref packets[_sortKeys[segmentStartPacketIndex].PacketIndex];
                 if (segmentPacket.RenderMode == ParticleRenderMode.Mesh)
                 {
                     DrawMesh(in segmentPacket, in meshContext, stats);
@@ -429,11 +532,16 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
                 bool unitFactor = HasUnitColorFactor(in segmentPacket);
                 int segmentEndPacketIndex = segmentStartPacketIndex + 1;
                 int segmentQuads = segmentPacket.QuadCount;
-                while (segmentEndPacketIndex < _packets.Count && _packets[segmentEndPacketIndex].RenderMode != ParticleRenderMode.Mesh
-                    && HasSameRenderState(segmentPacket, _packets[segmentEndPacketIndex])
-                    && HasUnitColorFactor(_packets[segmentEndPacketIndex]) == unitFactor)
+                while (segmentEndPacketIndex < packets.Length)
                 {
-                    segmentQuads += _packets[segmentEndPacketIndex].QuadCount;
+                    ref readonly ParticleRenderPacket next = ref packets[_sortKeys[segmentEndPacketIndex].PacketIndex];
+                    if (next.RenderMode == ParticleRenderMode.Mesh || !HasSameRenderState(in segmentPacket, in next)
+                        || HasUnitColorFactor(in next) != unitFactor)
+                    {
+                        break;
+                    }
+
+                    segmentQuads += next.QuadCount;
                     segmentEndPacketIndex++;
                 }
 

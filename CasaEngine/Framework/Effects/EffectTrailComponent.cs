@@ -11,7 +11,7 @@ namespace CasaEngine.Framework.Effects;
 
 /// <summary>
 /// The root of the entity of a trail element (ADR-0380): it draws the living segments of the trail as quads of the particle
-/// renderer, sorted with the particles. The corners are in world coordinates: the transform of this component is not applied.
+/// renderer, sorted together as one object (ADR-0590). The corners are in world coordinates: the transform of this component is not applied.
 /// A runtime component, built by the visual effect runtime: it is neither saved nor copied.
 /// </summary>
 internal sealed class EffectTrailComponent : SceneComponent
@@ -135,8 +135,11 @@ internal sealed class EffectTrailComponent : SceneComponent
             drawn = stepState;
         }
 
-        LastSubmittedSegmentCount = Submit(renderer, Samples.Readable(drawn.View), drawn.Time, drawn.ColorMultiplier, drawn.Opacity,
-            drawn.Blend, frame.CameraPosition);
+        using (renderer.OpenGroup(0))
+        {
+            LastSubmittedSegmentCount = Submit(renderer, Samples.Readable(drawn.View), drawn.Time, drawn.ColorMultiplier, drawn.Opacity,
+                drawn.Blend, frame.CameraPosition);
+        }
     }
 
     /// <summary>The state the logic gives the trail at its last update: the samples it keeps, its time and the values of its tracks.</summary>

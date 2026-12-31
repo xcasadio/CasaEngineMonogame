@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Runtime.InteropServices;
 using CasaEngine.Framework.Particles;
 
 namespace CasaEngine.Framework.Particles.Rendering;
@@ -32,24 +33,7 @@ public static class ParticleRenderPacketSorter
             return;
         }
 
-        for (int index = 0; index < count; index++)
-        {
-            keys[index] = new SortKey(packets[index], index);
-        }
-
-        // Keep the original insertion order: distance participates when either key requests it.
-        for (int index = 1; index < count; index++)
-        {
-            SortKey key = keys[index];
-            int sortedIndex = index - 1;
-            while (sortedIndex >= 0 && Compare(keys[sortedIndex], key) > 0)
-            {
-                keys[sortedIndex + 1] = keys[sortedIndex];
-                sortedIndex--;
-            }
-
-            keys[sortedIndex + 1] = key;
-        }
+        SortKeys(CollectionsMarshal.AsSpan(packets), 0, count, keys);
 
         // Apply each permutation cycle once, marking visited slots with their own index.
         for (int index = 0; index < count; index++)
@@ -72,6 +56,32 @@ public static class ParticleRenderPacketSorter
 
             packets[destination] = first;
             keys[destination].PacketIndex = destination;
+        }
+    }
+
+    /// <summary>
+    /// Sorts <paramref name="count"/> packets from <paramref name="start"/> without moving them: <paramref name="keys"/> receives
+    /// their places in the order they are drawn in.
+    /// </summary>
+    internal static void SortKeys(ReadOnlySpan<ParticleRenderPacket> packets, int start, int count, Span<SortKey> keys)
+    {
+        for (int index = 0; index < count; index++)
+        {
+            keys[index] = new SortKey(in packets[start + index], start + index);
+        }
+
+        // Keep the original insertion order: distance participates when either key requests it.
+        for (int index = 1; index < count; index++)
+        {
+            SortKey key = keys[index];
+            int sortedIndex = index - 1;
+            while (sortedIndex >= 0 && Compare(keys[sortedIndex], key) > 0)
+            {
+                keys[sortedIndex + 1] = keys[sortedIndex];
+                sortedIndex--;
+            }
+
+            keys[sortedIndex + 1] = key;
         }
     }
 
