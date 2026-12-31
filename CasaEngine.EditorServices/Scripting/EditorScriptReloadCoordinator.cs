@@ -1,3 +1,4 @@
+using System.Globalization;
 using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Application;
@@ -119,6 +120,51 @@ public static class EditorScriptReloadCoordinator
         return true;
     }
 
+    /// <summary>
+    /// Deletes the build folders under <paramref name="outputRoot"/>, except the last successful one and the one of the loaded
+    /// assembly. Only a folder named as <see cref="EditorScriptBuildService.Build"/> names it, and older than the last build, is
+    /// touched: a later one may be the build of another editor. What is in use is left.
+    /// </summary>
+    internal static void DeleteOldBuilds(string outputRoot, string lastBuildDirectory, string? loadedAssemblyPath)
+    {
+        try
+        {
+            if (!Directory.Exists(outputRoot))
+            {
+                return;
+            }
+
+            string lastName = Path.GetFileName(lastBuildDirectory);
+            string? loadedDirectory = loadedAssemblyPath == null ? null : Path.GetDirectoryName(Path.GetFullPath(loadedAssemblyPath));
+            foreach (string folder in Directory.GetDirectories(outputRoot))
+            {
+                string name = Path.GetFileName(folder);
+                if (DateTime.TryParseExact(name, EditorScriptBuildService.BuildDirectoryNameFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
+                    && string.CompareOrdinal(name, lastName) < 0
+                    && !string.Equals(Path.GetFullPath(folder), loadedDirectory, StringComparison.OrdinalIgnoreCase))
+                {
+                    TryDeleteBuild(folder);
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Logs.WriteWarning($"Could not remove the old script builds: {exception.Message}");
+        }
+    }
+
+    private static void TryDeleteBuild(string folder)
+    {
+        try
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // In use: a later build will remove it.
+        }
+    }
+
     private static ScriptBuildResult? BuildForCanonicalDll()
     {
         if (!IsRebuildConfigured)
@@ -134,7 +180,13 @@ public static class EditorScriptReloadCoordinator
             : Path.GetFileName(GameSettings.ProjectSettings.GameplayDllName);
 
         var result = EditorScriptBuildService.Build(csprojPath, outputRoot, expectedAssemblyFileName);
-        return result.Success ? result : null;
+        if (!result.Success)
+        {
+            return null;
+        }
+
+        DeleteOldBuilds(outputRoot, result.BuildDirectory, EditorScriptAssemblyService.LoadedSourcePath);
+        return result;
     }
 
     /// <summary>

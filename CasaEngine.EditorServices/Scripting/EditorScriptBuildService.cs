@@ -12,6 +12,9 @@ namespace CasaEngine.EditorServices.Scripting;
 /// </summary>
 public static class EditorScriptBuildService
 {
+    /// <summary>The name of the folder of one build: the date it started.</summary>
+    internal const string BuildDirectoryNameFormat = "yyyyMMdd-HHmmss-fff";
+
     public static ScriptBuildResult Build(
         string csprojPath,
         string outputRootDirectory,
@@ -33,7 +36,7 @@ public static class EditorScriptBuildService
         string fullCsprojPath = Path.GetFullPath(csprojPath);
         string buildDirectory = Path.Combine(
             Path.GetFullPath(outputRootDirectory),
-            DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"));
+            DateTime.UtcNow.ToString(BuildDirectoryNameFormat));
 
         if (!File.Exists(fullCsprojPath))
         {

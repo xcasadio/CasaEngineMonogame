@@ -1,4 +1,5 @@
 using CasaEngine.EditorServices.Scripting;
+using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Application;
 using Xunit;
 
@@ -42,5 +43,95 @@ public class EditorScriptReloadCoordinatorTests
         {
             GameSettings.ProjectSettings.GameplayCsprojName = previous;
         }
+    }
+
+    [Fact]
+    public void DeleteOldBuilds_KeepsTheLastBuildAndTheLoadedOne()
+    {
+        var root = Directory.CreateTempSubdirectory("casa-old-builds-");
+        try
+        {
+            var builds = Enumerable.Range(1, 10)
+                .Select(index => CreateBuild(root.FullName, $"20261201-1200{index:00}-000"))
+                .ToList();
+
+            EditorScriptReloadCoordinator.DeleteOldBuilds(root.FullName, builds[9], Path.Combine(builds[3], "Game.dll"));
+
+            Assert.Equal(new[] { builds[3], builds[9] }, Directory.GetDirectories(root.FullName).Order().ToArray());
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void DeleteOldBuilds_LeavesForeignFoldersLockedFilesAndLaterBuilds()
+    {
+        var root = Directory.CreateTempSubdirectory("casa-old-builds-");
+        try
+        {
+            string foreign = CreateBuild(root.FullName, "keep-me");
+            string locked = CreateBuild(root.FullName, "20261201-120001-000");
+            string last = CreateBuild(root.FullName, "20261201-120002-000");
+            // Started after this build, by another editor on the same project.
+            string later = CreateBuild(root.FullName, "20261201-120003-000");
+
+            using (File.Open(Path.Combine(locked, "Game.dll"), FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                EditorScriptReloadCoordinator.DeleteOldBuilds(root.FullName, last, loadedAssemblyPath: null);
+            }
+
+            Assert.All(new[] { foreign, locked, last, later }, folder => Assert.True(Directory.Exists(folder), folder));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ABuild_RemovesTheOneBefore()
+    {
+        string previousCsproj = GameSettings.ProjectSettings.GameplayCsprojName;
+        string previousDll = GameSettings.ProjectSettings.GameplayDllName;
+        string previousProjectPath = EngineEnvironment.ProjectPath;
+        var project = Directory.CreateTempSubdirectory("casa-build-clean-");
+        try
+        {
+            EditorScriptAssemblyService.Unload();
+            File.WriteAllText(Path.Combine(project.FullName, "Game.csproj"),
+                "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net9.0</TargetFramework></PropertyGroup></Project>");
+            File.WriteAllText(Path.Combine(project.FullName, "Script.cs"), "public class Script { }");
+            EngineEnvironment.ProjectPath = project.FullName;
+            GameSettings.ProjectSettings.GameplayCsprojName = "Game.csproj";
+            GameSettings.ProjectSettings.GameplayDllName = "Game.dll";
+
+            Assert.True(EditorScriptReloadCoordinator.TryBuildCanonicalDll());
+            Assert.True(EditorScriptReloadCoordinator.TryBuildCanonicalDll());
+
+            Assert.Single(Directory.GetDirectories(Path.Combine(project.FullName, ".casaeditor", "script-build")));
+        }
+        finally
+        {
+            GameSettings.ProjectSettings.GameplayCsprojName = previousCsproj;
+            GameSettings.ProjectSettings.GameplayDllName = previousDll;
+            EngineEnvironment.ProjectPath = previousProjectPath;
+            try
+            {
+                project.Delete(recursive: true);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
+    private static string CreateBuild(string root, string name)
+    {
+        string folder = Path.Combine(root, name);
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "Game.dll"), name);
+        return folder;
     }
 }
