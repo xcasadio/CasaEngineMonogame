@@ -15,7 +15,9 @@ single gesture or game frame can raise many of them for the same entity.
 An event only notes the entity. `EntitiesPanel.Update` applies the notes once, in this order:
 
 1. the row of each entity that left is removed, with its descendants;
-2. a row is built, at the end of its parent, for each entered entity that is still in the world, in the order of its last entry.
+2. a row is built, at the end of its parent, for each entered entity that is still in the world, in the order of its last entry;
+3. the row of each renamed entity gets the name the entity has now; with a filter, the row and the parents that only lead to it enter or
+   leave with the name. A change of visibility in the Inspector only changes the opacity of the names.
 
 The panel compares what is noted with the state of the world instead of replaying each event, so an entity that enters and leaves in the same
 frame gets no row, and one that leaves and comes back gets a new row at the end, as in the world. Each row that stays is the same object. The

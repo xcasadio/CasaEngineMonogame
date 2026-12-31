@@ -93,9 +93,37 @@ public sealed class EntitiesPanelFilterTests
         Add("enemy two");
         Show("enemy");
 
-        CostOf(() => middle.Name = "enemy between");
-
+        Assert.Equal((1, 0), CostOf(() => middle.Name = "enemy between"));
         Assert.Equal("enemy one,enemy between,enemy two", Describe());
+
+        Assert.Equal((0, 0), CostOf(() => middle.Name = "other"));
+        Assert.Equal("enemy one,enemy two", Describe());
+    }
+
+    [Fact]
+    public void ARename_UnderAFilter_ShowsAndHidesTheParentsThatOnlyLeadToIt()
+    {
+        var group = Add("group");
+        var holder = Add("holder", group);
+        var leaf = Add("leaf", holder);
+        var matching = Add("orc chief");
+        var soldier = Add("soldier", matching);
+        Show("orc");
+        Assert.Equal("orc chief", Describe());
+
+        Assert.Equal((3, 0), CostOf(() => leaf.Name = "orc"));
+        Assert.Equal("group(holder(orc)),orc chief", Describe());
+
+        Assert.Equal((0, 0), CostOf(() => leaf.Name = "leaf"));
+        Assert.Equal("orc chief", Describe());
+
+        // A parent keeps its row for a child that takes a matching name in the same frame as it loses its own.
+        Assert.Equal((1, 0), CostOf(() =>
+        {
+            matching.Name = "chief";
+            soldier.Name = "orc soldier";
+        }));
+        Assert.Equal("chief(orc soldier)", Describe());
     }
 
     [Fact]

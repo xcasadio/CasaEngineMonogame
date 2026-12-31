@@ -8,6 +8,7 @@ using CasaEngine.Framework.Scene.World;
 using CasaEngine.Tests.ContentBrowser;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Text;
 using Microsoft.Xna.Framework.Input;
 using Xunit;
 
@@ -387,17 +388,52 @@ public sealed class EntitiesPanelRowUpdateTests
         Assert.Equal(0.5f, header.Children.OfType<MGTextBlock>().Single().Opacity);
     }
 
+    private MGTextBlock NameBlockOf(Entity entity)
+        => ((MGStackPanel)ItemOf(entity).Header).Children.OfType<MGTextBlock>().Single();
+
     [Fact]
-    public void ARename_IsShownAfterOneRebuild()
+    public void ARename_ChangesTheTextOfTheRow_AndBuildsNothing()
     {
         var entity = Add("before");
+        Add("other");
         Show();
+        _panel.SetSelectedEntity(entity);
+        var row = ItemOf(entity);
 
-        Assert.Equal(1, CostOf(() =>
+        Assert.Equal((0, 0), CostOf(() => entity.Name = "after"));
+        Assert.Equal("after", NameBlockOf(entity).Text);
+
+        Assert.Equal((0, 0), CostOf(() =>
         {
-            entity.Name = "after";
-            entity.Name = "after again";
-        }).Rebuilds);
+            entity.Name = "twice";
+            entity.Name = "after [again]";
+        }));
+        Assert.Equal(FTTokenizer.EscapeMarkdown("after [again]"), NameBlockOf(entity).Text);
+        Assert.Same(row, ItemOf(entity));
+        Assert.Same(row, Tree.SelectedItem);
+    }
+
+    [Fact]
+    public void HidingAndShowingAnEntity_DimsItsRowAndThoseOfItsChildren_AndBuildsNothing()
+    {
+        var root = Root("root", "child");
+        var other = Add("other");
+        Show();
+        var child = root.Children.First();
+
+        Assert.Equal((0, 0), CostOf(() =>
+        {
+            root.IsVisible = false;
+            _panel.RefreshRowOpacities();
+        }));
+        Assert.Equal(new[] { 0.5f, 0.5f, 1f }, new[] { root, child, other }.Select(x => NameBlockOf(x).Opacity));
+
+        Assert.Equal((0, 0), CostOf(() =>
+        {
+            root.IsVisible = true;
+            _panel.RefreshRowOpacities();
+        }));
+        Assert.Equal(new[] { 1f, 1f, 1f }, new[] { root, child, other }.Select(x => NameBlockOf(x).Opacity));
     }
 
     [Fact]

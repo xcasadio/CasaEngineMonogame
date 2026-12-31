@@ -41,6 +41,8 @@ public sealed class EntitiesPanel
     private readonly List<Entity> _enteredEntities = [];
     private readonly Dictionary<Entity, int> _enteredPositions = new();
     private readonly List<Entity> _leftEntities = [];
+    // The entities renamed since the last Update; an entity renamed twice is there twice, its row reads the name it has now.
+    private readonly List<Entity> _renamedEntities = [];
     // With a filter, the rows that lost a child row: each may no longer lead to a matching entity.
     private readonly List<MGTreeViewItem> _rowsToPrune = [];
     private bool _isSelectionPending;
@@ -58,7 +60,7 @@ public sealed class EntitiesPanel
     private int _selectedEntityCount;
     private string _filterText = string.Empty;
     private bool _suppressSelectionChanged;
-    // Set by what the rows cannot follow one at a time (a rename, a cleared world); the next Update builds the tree again, once.
+    // Set by what the rows cannot follow one at a time (a cleared world); the next Update builds the tree again, once.
     private bool _isTreeDirty;
 
     public EntitiesPanel(MGWindow window, Func<World> getCurrentWorld)
@@ -73,7 +75,9 @@ public sealed class EntitiesPanel
     /// <summary>How many entity rows were built, read by the tests.</summary>
     internal int RowBuildCount { get; private set; }
 
-    private bool HasPendingChanges => _isTreeDirty || _enteredEntities.Count > 0 || _leftEntities.Count > 0;
+    private bool HasPendingChanges => _isTreeDirty || HasPendingRowChanges;
+
+    private bool HasPendingRowChanges => _enteredEntities.Count > 0 || _leftEntities.Count > 0 || _renamedEntities.Count > 0;
 
     public event Action<Entity> SelectedEntityChanged;
 
@@ -479,14 +483,14 @@ public sealed class EntitiesPanel
 
     private void OnEntityNameChanged(object sender, EntityNameChangedEventArgs e)
     {
-        _isTreeDirty = true;
+        _renamedEntities.Add((Entity)sender);
     }
 
     // Rows leave first, then rows enter in the order of their entries: an entity that left and came back gets a new row at the end,
     // as it has a new place at the end in the world.
     private void ApplyPendingChanges()
     {
-        if (_enteredEntities.Count == 0 && _leftEntities.Count == 0)
+        if (!HasPendingRowChanges)
         {
             return;
         }
@@ -516,6 +520,13 @@ public sealed class EntitiesPanel
                     AddRow(entity);
                 }
             }
+
+            for (var i = 0; i < _renamedEntities.Count; i++)
+            {
+                ApplyName(_renamedEntities[i]);
+            }
+
+            PruneRows();
         }
         finally
         {
@@ -540,8 +551,26 @@ public sealed class EntitiesPanel
         _enteredEntities.Clear();
         _enteredPositions.Clear();
         _leftEntities.Clear();
+        _renamedEntities.Clear();
         _rowsToPrune.Clear();
         _isSelectionPending = false;
+    }
+
+    // With a filter, a name decides whether the entity shows: its row, and the parents that only lead to it, enter or leave.
+    private void ApplyName(Entity entity)
+    {
+        if (IsFiltering && !ShouldIncludeEntity(entity))
+        {
+            RemoveRow(entity);
+        }
+        else if (_entityToItem.TryGetValue(entity, out var item))
+        {
+            _nameBlocks[item].SetText(FTTokenizer.EscapeMarkdown(entity.Name));
+        }
+        else if (IsFiltering)
+        {
+            AddRow(entity);
+        }
     }
 
     private void RemoveRow(Entity entity)
@@ -651,8 +680,9 @@ public sealed class EntitiesPanel
 
     private bool IsFiltering => !string.IsNullOrWhiteSpace(_filterText);
 
-    // The game code may show or hide an entity without an event: every change of the tree reads the visibility again.
-    private void RefreshRowOpacities()
+    /// <summary>Dims the names of the entities the game does not draw, without building a row. The game code may show or hide an
+    /// entity without an event: every change of the tree reads the visibility again too.</summary>
+    internal void RefreshRowOpacities()
     {
         foreach (var (item, nameBlock) in _nameBlocks)
         {
