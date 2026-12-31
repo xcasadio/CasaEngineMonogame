@@ -263,6 +263,7 @@ public partial class GameEditor : Game, IObservableUpdate
     private readonly Dictionary<string, Animation2dAssetInspectorPanel> _animation2dInspectorPanels = new(StringComparer.Ordinal);
     private readonly Dictionary<string, EntityAssetEditorPanel> _entityAssetEditorPanels = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AnimationClipPreviewPanel> _animationClipPreviewPanels = new(StringComparer.Ordinal);
+    private readonly HashSet<Guid> _clipsToReloadAfterPlay = new();
     private readonly Dictionary<string, TileMapEditorPanel> _tileMapEditorPanels = new(StringComparer.Ordinal);
     private readonly Dictionary<string, WorldViewportPanel> _materialViewportPanels = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _materialInspectorPanelTitles = new(StringComparer.Ordinal);
@@ -1475,6 +1476,11 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         _editorHistory.IsSuspended = false;
         _worldViewportPanel?.ExitPlayMode();
+        if (_clipsToReloadAfterPlay.Count > 0)
+        {
+            ReloadModelAssets(_clipsToReloadAfterPlay.ToArray());
+            _clipsToReloadAfterPlay.Clear();
+        }
     }
 
     private bool EnsureScriptsUpToDateForPlay()
@@ -2897,6 +2903,11 @@ public partial class GameEditor : Game, IObservableUpdate
                 break;
 
             case EditorHistoryContextKind.AnimationClip:
+                if (_animationClipPreviewPanelTitles.ContainsKey(context.Id))
+                {
+                    UpdateDockPanelTitle(context.Id, GetAnimationClipDocumentTitle(context.Id));
+                }
+
                 break;
 
             case EditorHistoryContextKind.ContentBrowser:
@@ -3513,6 +3524,7 @@ public partial class GameEditor : Game, IObservableUpdate
         SaveDirtyVisualEffectDocuments();
         SaveDirtySpriteInspectors();
         SaveDirtySoundInspectors();
+        SaveDirtyAnimationClips();
         SaveDirtyParticleInspectors();
         SaveDirtyAudioMixers();
         SaveDirtyAnimation2dInspectors();
@@ -3890,7 +3902,7 @@ public partial class GameEditor : Game, IObservableUpdate
     }
 
     /// <summary>The documents whose user close asks "save before closing?" when they are modified: every open document of a
-    /// modifiable kind (the tile map, the animation clip and the read-only asset preview have nothing to modify).</summary>
+    /// modifiable kind (the tile map and the read-only asset preview have nothing to modify).</summary>
     private bool IsDocumentAskedBeforeClose(string panelId)
         => TryGetSavableDocument(panelId, out _);
 
@@ -4918,7 +4930,20 @@ public partial class GameEditor : Game, IObservableUpdate
             panel.CommitPendingEdit();
         }
 
+        foreach (var panel in _animationClipPreviewPanels.Values)
+        {
+            panel.CommitPendingEdit();
+        }
+
         string projectDirectory = EngineEnvironment.ProjectPath ?? string.Empty;
+        foreach (var pair in _animationClipPreviewPanels)
+        {
+            if (IsAnimationClipDocumentModified(pair.Key, pair.Value) && !string.IsNullOrEmpty(pair.Value.LoadedRelativePath))
+            {
+                yield return (CreateAnimationClipSavableDocument(pair.Key, pair.Value).Title, Path.Combine(projectDirectory, pair.Value.LoadedRelativePath));
+            }
+        }
+
         foreach (var pair in _materialInspectorPanels)
         {
             if (IsMaterialDocumentModified(pair.Key, pair.Value) && !string.IsNullOrEmpty(pair.Value.LoadedRelativePath))
@@ -7385,10 +7410,13 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             previewPanel = new AnimationClipPreviewPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             previewPanel.SetHistoryContextId(panelId);
+            previewPanel.DirtyStateChanged += OnAnimationClipDirtyStateChanged;
+            previewPanel.SaveRequested += OnAnimationClipSaveRequested;
             _animationClipPreviewPanels.Add(panelId, previewPanel);
         }
 
-        previewPanel.LoadAsset(animationClipAsset, fullPath);
+        LoadAnimationClipDocument(panelId, previewPanel, animationClipAsset, fullPath);
+
         string panelTitle = string.IsNullOrWhiteSpace(animationClipAsset.Name)
             ? Path.GetFileNameWithoutExtension(fullPath)
             : animationClipAsset.Name;
@@ -7418,6 +7446,16 @@ public partial class GameEditor : Game, IObservableUpdate
         EditorDiagnosticsBuffer.Append(LogVerbosity.Info,
             $"[Editor] Opened animation clip asset='{animationClipAsset.Name}', viewport='{panelId}'");
         return true;
+    }
+
+    // A modified clip opened again keeps its changes: its tab only comes back to the front.
+    private void LoadAnimationClipDocument(string panelId, AnimationClipPreviewPanel previewPanel, AnimationClipAsset animationClipAsset,
+        string fullPath)
+    {
+        if (!IsAnimationClipDocumentModified(panelId, previewPanel))
+        {
+            previewPanel.LoadAsset(animationClipAsset, fullPath);
+        }
     }
 
     private void OnDirtyStateChanged(object sender, EditorDirtyStateChangedEventArgs e)
@@ -7877,7 +7915,7 @@ public partial class GameEditor : Game, IObservableUpdate
     }
 
     /// <summary>The open document of a panel, seen the way the save questions see it. False when the panel is not an
-    /// open document of a modifiable kind (the tile map, the animation clip and the read-only asset preview have nothing to modify or save).</summary>
+    /// open document of a modifiable kind (the tile map and the read-only asset preview have nothing to modify or save).</summary>
     private bool TryGetSavableDocument(string panelId, out EditorSavableDocument document)
     {
         document = null!;
@@ -7929,6 +7967,10 @@ public partial class GameEditor : Game, IObservableUpdate
         else if (TryGetVisualEffectDocumentPanel(panelId, out var visualEffectPanel))
         {
             document = CreateVisualEffectSavableDocument(panelId, visualEffectPanel);
+        }
+        else if (TryGetAnimationClipPreviewPanel(panelId, out var animationClipPreviewPanel))
+        {
+            document = CreateAnimationClipSavableDocument(panelId, animationClipPreviewPanel);
         }
         else
         {
@@ -8005,6 +8047,11 @@ public partial class GameEditor : Game, IObservableUpdate
             documents.Add(CreateVisualEffectSavableDocument(pair.Key, pair.Value));
         }
 
+        foreach (var pair in _animationClipPreviewPanels)
+        {
+            documents.Add(CreateAnimationClipSavableDocument(pair.Key, pair.Value));
+        }
+
         CollectPluginSavableDocuments(documents);
 
         if (includeWorld)
@@ -8079,6 +8126,80 @@ public partial class GameEditor : Game, IObservableUpdate
         => new(panelId, "Visual Effect", GetTableTitle(_visualEffectDocumentPanelTitles, panelId, "Visual effect"),
             () => IsVisualEffectDocumentModified(panelId, visualEffectPanel),
             () => TrySaveVisualEffectDocument(panelId, visualEffectPanel));
+
+    private EditorSavableDocument CreateAnimationClipSavableDocument(string panelId, AnimationClipPreviewPanel previewPanel)
+        => new(panelId, "Animation Clip", GetTableTitle(_animationClipPreviewPanelTitles, panelId, "Animation clip"),
+            () => IsAnimationClipDocumentModified(panelId, previewPanel),
+            () => TrySaveAnimationClipDocument(panelId, previewPanel));
+
+    private bool IsAnimationClipDocumentModified(string panelId, AnimationClipPreviewPanel previewPanel)
+        => _editorDirtyState.IsDirty(new EditorHistoryContext(EditorHistoryContextKind.AnimationClip, panelId))
+           || (previewPanel != null && previewPanel.HasUnrecordedChanges);
+
+    private bool TrySaveAnimationClipDocument(string panelId, AnimationClipPreviewPanel previewPanel)
+    {
+        if (!IsAnimationClipDocumentModified(panelId, previewPanel))
+        {
+            return true;
+        }
+
+        if (!previewPanel.TrySaveDocument(out string errorMessage))
+        {
+            WarnSaveFailed(errorMessage);
+            return false;
+        }
+
+        _editorDirtyState.MarkSaved(new EditorHistoryContext(EditorHistoryContextKind.AnimationClip, panelId));
+        UpdateDockPanelTitle(panelId, GetAnimationClipDocumentTitle(panelId));
+        Logs.WriteInfo($"Animation clip saved: {previewPanel.LoadedRelativePath}");
+        ReloadSavedAnimationClip(previewPanel.LoadedAnimationClipAsset);
+        return !IsAnimationClipDocumentModified(panelId, previewPanel);
+    }
+
+    // The open models take the new events of a saved clip (ADR-0515). Not during Play: the reload waits for its end.
+    private void ReloadSavedAnimationClip(AnimationClipAsset clip)
+    {
+        Guid clipAssetId = clip.AssetId != Guid.Empty ? clip.AssetId : clip.Id;
+        if (_playModeService?.IsPlaySessionActive == true || _playSessionController?.Host != null)
+        {
+            _clipsToReloadAfterPlay.Add(clipAssetId);
+            return;
+        }
+
+        ReloadModelAssets(new[] { clipAssetId });
+    }
+
+    private void OnAnimationClipDirtyStateChanged(AnimationClipPreviewPanel previewPanel)
+    {
+        foreach (var pair in _animationClipPreviewPanels)
+        {
+            if (ReferenceEquals(pair.Value, previewPanel))
+            {
+                UpdateDockPanelTitle(pair.Key, GetAnimationClipDocumentTitle(pair.Key));
+                return;
+            }
+        }
+    }
+
+    private void OnAnimationClipSaveRequested(AnimationClipPreviewPanel previewPanel)
+    {
+        foreach (var pair in _animationClipPreviewPanels)
+        {
+            if (ReferenceEquals(pair.Value, previewPanel))
+            {
+                TrySaveAnimationClipDocument(pair.Key, pair.Value);
+                return;
+            }
+        }
+    }
+
+    private void SaveDirtyAnimationClips()
+    {
+        foreach (var pair in _animationClipPreviewPanels)
+        {
+            TrySaveAnimationClipDocument(pair.Key, pair.Value);
+        }
+    }
 
     private EditorSavableDocument CreateStaticModelSavableDocument(string panelId, StaticModelAssetDocumentPanel staticModelPanel)
         => new(panelId, "Static Model", GetTableTitle(_staticModelDocumentPanelTitles, panelId, "Static model"),
@@ -8413,7 +8534,9 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private string GetAnimationClipDocumentTitle(string panelId)
     {
-        return _animationClipPreviewPanelTitles.TryGetValue(panelId, out var value) ? value : "Animation Clip";
+        var title = _animationClipPreviewPanelTitles.TryGetValue(panelId, out var value) ? value : "Animation Clip";
+        TryGetAnimationClipPreviewPanel(panelId, out var previewPanel);
+        return IsAnimationClipDocumentModified(panelId, previewPanel) ? $"{title} *" : title;
     }
 
     private string GetTileMapDocumentTitle(string panelId)
@@ -8913,6 +9036,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         foreach (var animationClipPreviewPanel in _animationClipPreviewPanels.Values)
         {
+            animationClipPreviewPanel.IsActiveDocument = ReferenceEquals(_editorContext.ActiveDocument?.Payload, animationClipPreviewPanel);
             animationClipPreviewPanel.Update(gameTime);
         }
 

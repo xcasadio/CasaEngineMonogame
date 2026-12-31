@@ -1,5 +1,6 @@
 #nullable enable
 
+using CasaEngine.Editor.Inspector;
 using System;
 using System.Collections.Generic;
 using CasaEngine.EditorServices.Cutscenes;
