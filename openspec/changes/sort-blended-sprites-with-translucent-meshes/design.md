@@ -187,6 +187,8 @@ Aucun fichier à migrer. Retour arrière : annuler les commits 1.1 à 1.4, du de
 
 ## Open Questions
 
+Aucune. L'auteur a répondu « oui » aux trois questions le 2026-12-31, après avoir lu qu'une fumée derrière un sprite mélangé s'affichera devant lui jusqu'à la suite de Q3.
+
 - **Q1.** Un sprite sans clé dont `blend_mode` est `AlphaBlend`, `Additive` ou `Subtractive` doit-il entrer tout seul dans l'ordre commun, sans qu'il faille ajouter `translucent` ? Unity et Godot n'ont pas de deuxième case à cocher. Alors : ce qui est derrière lui se voit à travers lui au lieu de disparaître ; il passe devant un film, même plus proche que lui ; une fumée, un faisceau, une traînée ou une ligne 3D derrière lui s'affiche devant lui, jusqu'à la suite de Q3 pour les trois premiers ; en deux résolutions, il est dessiné à la taille native. *Recommandé : oui.* Sinon, il faut cocher `translucent` sur chacun.
 - **Q2.** Pour les sprites translucides, `draw_order` doit-il passer avant la distance ? Alors un sprite de `draw_order` 1 ou plus est devant **tous** les maillages translucides, même les plus proches de la caméra ; un `draw_order` négatif le met derrière tous. *Recommandé : oui*, comme dans les trois moteurs. Sinon, `draw_order` n'ordonne plus deux sprites du même plan dès que la caméra est de biais.
 - **Q3.** Laisser les particules, faisceaux et traînées devant tout le reste pour l'instant, et les faire entrer dans le tri commun par un changement séparé, juste après ? L'image est celle d'aujourd'hui, sauf avec Q1 (voir ci-dessus). *Recommandé : oui.*
