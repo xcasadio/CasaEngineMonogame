@@ -167,6 +167,31 @@ public sealed class StaticSpriteAssetSelectionTests : IDisposable
         Assert.Same(shown, Shown(sprite));
     }
 
+    // A file copied before a copy got its own id (ADR-0577) holds the id of its original.
+    [Fact]
+    public void ReloadingASprite_LeavesACopyThatKeptItsIdInTheFileAlone()
+    {
+        var original = AddSprite("original");
+        var copy = AddSprite("copy", contentId: original.Id);
+        var sprite = Enter(new StaticSpriteComponent());
+        sprite.SpriteAssetId = copy.AssetId;
+
+        Assert.False(sprite.ReloadSpriteAsset(original.Id, original));
+
+        Assert.Same(copy, Shown(sprite));
+    }
+
+    private SpriteData AddSprite(string name, Guid contentId)
+    {
+        var id = Guid.NewGuid();
+        var data = new SpriteData(contentId) { Name = name, AssetId = id, SpriteSheetAssetId = _sheetId };
+        data.CollisionShapes.Add(new Collision2d { Shape = new ShapeRectangle(1f, 1f), ProfileName = CollisionProfileNames.AttackVolume });
+        _manager.Register(id, data);
+        AssetCatalog.AddInternal(id, name, $"{name}-{id}.sprite");
+        _catalogIds.Add(id);
+        return data;
+    }
+
     private SpriteData AddSprite(string name)
     {
         var id = Guid.NewGuid();
