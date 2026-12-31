@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.Controls;
+using CasaEngine.Editor.Controls.Timeline.Editing;
 using CasaEngine.Editor.Controls.Timeline;
 using CasaEngine.Editor.Controls.Timeline.Playback;
 using CasaEngine.Editor.Runtime;
@@ -34,6 +35,51 @@ public sealed class AnimationClipTimelinePanelTests
         Assert.Same(document, timeline.Bar.Transport);
         Assert.Same(document, timeline.Timeline.Transport);
     }
+
+    [Fact]
+    public void A_Dragged_Event_Goes_To_An_Image_Or_Sticks_Within_Eight_Pixels_Of_The_Playhead_And_The_Events()
+    {
+        var (timeline, _) = Open();
+        float pixel = 1f / timeline.Timeline.ViewTransform.PixelsPerSecond;
+        timeline.Timeline.SetCurrentTimeSeconds(0.7213f);
+
+        Assert.Equal(0.5f, Snap(timeline, 0, 0.5037f), 5);
+        // Attracted by the playhead at 0.7213 s, then put on the image of the playhead.
+        Assert.Equal(43f / 60f, Snap(timeline, 0, 0.7213f + 6f * pixel), 5);
+        Assert.Equal(1.2f, Snap(timeline, 0, 1.2f - 6f * pixel), 5);
+        float far = 0.7213f + 12f * pixel;
+        Assert.Equal(MathF.Round(far * 60f) / 60f, Snap(timeline, 0, far), 5);
+    }
+
+    [Fact]
+    public void A_Dragged_Event_Stays_Between_The_First_Image_And_The_End_Of_The_Clip()
+    {
+        var (timeline, _) = Open();
+
+        Assert.Equal(1f / 60f, Snap(timeline, 0, -1f), 5);
+        Assert.Equal(2f, Snap(timeline, 0, 5f), 5);
+    }
+
+    [Fact]
+    public void A_Dragged_Group_Stays_In_The_Clip_As_A_Block()
+    {
+        var (timeline, _) = Open();
+        Select(timeline, 0);
+        timeline.Timeline.ToggleItemSelection(Events(timeline)[1].Id, true);
+
+        // The events are 0.9 s apart: the first one stops there before the end.
+        Assert.Equal(1.1f, Snap(timeline, 0, 5f), 5);
+        Assert.Equal(1f / 60f, Snap(timeline, 0, -1f), 5);
+        Assert.Equal(1f / 60f + 0.9f, Snap(timeline, 1, -1f), 5);
+    }
+
+    private static float Snap(AnimationClipTimelinePanel timeline, int index, float time)
+        => timeline.Timeline.EditPolicy!.SnapTime(time, new TimelineSnapContext
+        {
+            Model = timeline.Timeline.Model!,
+            Item = Events(timeline)[index],
+            SnapSettings = timeline.Timeline.SnapSettings,
+        });
 
     private static TimelineItem[] Events(AnimationClipTimelinePanel timeline)
         => timeline.Timeline.Model!.Items.Where(item => item.Source is int).ToArray();
