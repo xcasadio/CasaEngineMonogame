@@ -131,7 +131,7 @@ Les mondes des cinq premières lignes sont comparés par capture (tâche 2.1). �
 - un maillage translucide est devant un sprite mélangé : c'est la correction ;
 - la caméra regarde vers les Z croissants ou de biais et que des sprites `translucent` se recouvrent : leur ordre devient juste ;
 - des sprites `translucent` ont à la fois des `draw_order` et des distances différents (Q2) ;
-- un sprite sans clé a un `blend_mode` sans `translucent` (Q1). Il laisse voir ce qui est plus loin au lieu de le cacher ; il passe devant un film même plus proche que lui ; en `LayeredIntegerFit`, il est dessiné à la résolution native, par-dessus les maillages ;
+- un sprite sans clé a un `blend_mode` sans `translucent` (Q1). Il laisse voir ce qui est plus loin au lieu de le cacher ; il passe devant un film même plus proche que lui ; en `LayeredIntegerFit`, il est dessiné à la résolution native, trié avec les maillages translucides, au lieu de la taille virtuelle ;
 - un sprite à clé porte déjà `translucent: true`, sans effet jusqu'ici ;
 - un maillage `Overlay` est derrière un sprite `translucent` : il passe devant, comme sa file le demande.
 
