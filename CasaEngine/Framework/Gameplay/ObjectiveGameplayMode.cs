@@ -14,12 +14,20 @@ public abstract class ObjectiveGameplayMode : GameplayMode
         {
             GameplayObjective objective = Objectives[index];
             objective.Initialize(Context);
-
-            if (objective is IGameplayEventListener listener)
-            {
-                Context.Events.Register(listener);
-            }
         }
+
+        RegisterListeners();
+    }
+
+    /// <summary>Resets the objectives and listens to the events again. An override calls the base.</summary>
+    public override void Restart()
+    {
+        for (int index = 0; index < Objectives.Count; index++)
+        {
+            Objectives[index].Reset();
+        }
+
+        RegisterListeners();
     }
 
     public override void Update(FrameTime frameTime)
@@ -54,6 +62,24 @@ public abstract class ObjectiveGameplayMode : GameplayMode
     }
 
     public override void Stop()
+    {
+        UnregisterListeners();
+    }
+
+    // The bus registers a listener once, so registering again after a restart adds no double.
+    private void RegisterListeners()
+    {
+        for (int index = 0; index < Objectives.Count; index++)
+        {
+            if (Objectives[index] is IGameplayEventListener listener)
+            {
+                Context.Events.Register(listener);
+            }
+        }
+    }
+
+    // Also called by the runner when the mode is cancelled: it is not stopped then, but it listens no more.
+    internal void UnregisterListeners()
     {
         for (int index = 0; index < Objectives.Count; index++)
         {

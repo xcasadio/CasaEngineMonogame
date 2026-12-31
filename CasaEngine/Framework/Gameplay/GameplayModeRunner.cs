@@ -51,6 +51,7 @@ public sealed class GameplayModeRunner
         else if (result == GameplayResult.Cancelled)
         {
             CurrentState.Phase = GameplayPhase.Stopped;
+            UnregisterObjectiveListeners();
         }
     }
 
@@ -106,5 +107,14 @@ public sealed class GameplayModeRunner
         CurrentMode.Abort();
         CurrentState.Result = GameplayResult.Cancelled;
         CurrentState.Phase = GameplayPhase.Stopped;
+        UnregisterObjectiveListeners();
+    }
+
+    private void UnregisterObjectiveListeners()
+    {
+        if (CurrentMode is ObjectiveGameplayMode objectiveMode)
+        {
+            objectiveMode.UnregisterListeners();
+        }
     }
 }
