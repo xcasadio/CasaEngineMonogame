@@ -1,6 +1,5 @@
 #nullable enable
 using CasaEngine.Editor.Runtime.TransformGizmos;
-using GizmoTools;
 using Microsoft.Xna.Framework;
 using Xunit;
 using GizmoState = CasaEngine.Editor.Runtime.TransformGizmos.TransformGizmo;

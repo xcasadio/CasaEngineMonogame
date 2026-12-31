@@ -1,4 +1,5 @@
 #nullable enable
+using CasaEngine.Core.Math.Geometry;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.History;
@@ -17,7 +18,6 @@ using CasaEngine.Framework.Scene.World;
 using CasaEngine.Tests.UI.Backend;
 using CasaEngine.Tests.Video;
 using FontStashSharp;
-using GizmoTools;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -151,7 +151,7 @@ public sealed class HandleDragGpuTests
         public Vector3 OnPlaneOfAxisX(Vector2 pointer, Vector3 center)
         {
             var pixel = new Vector2(MathF.Round(pointer.X), MathF.Round(pointer.Y));
-            Ray ray = GizmoRay.FromScreen(pixel, new Viewport(0, 0, Width, Height), Camera.ViewMatrix, Camera.ProjectionMatrix);
+            Ray ray = RayHelper.CalculateRayFromScreenCoordinate(pixel, Camera.ProjectionMatrix, Camera.ViewMatrix, new Viewport(0, 0, Width, Height));
             return ray.Position + ray.Direction * ((center.Z - ray.Position.Z) / ray.Direction.Z);
         }
 

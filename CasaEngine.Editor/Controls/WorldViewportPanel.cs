@@ -28,7 +28,7 @@ using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Framework.Scene.Transform;
-using GizmoTools;
+using CasaEngine.Editor.Runtime.TransformGizmos;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Brushes.BorderBrushes;
 using MGUI.Core.UI.Brushes.FillBrushes;

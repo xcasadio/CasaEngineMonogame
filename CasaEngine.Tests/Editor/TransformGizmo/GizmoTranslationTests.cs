@@ -4,7 +4,6 @@ using CasaEngine.Editor.Runtime.TransformGizmos;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Transform;
-using GizmoTools;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Xunit;
@@ -582,6 +581,32 @@ public sealed class GizmoTranslationTests
 
         Assert.True(Vector3.Distance(start, item.Position) < MaxGain * 4.3f * PixelSize, $"Moved {item.Position - start}.");
         Assert.Equal(new Vector3(20f, 0f, 5f), parent.RootComponent!.Position);
+    }
+
+    [Theory]
+    [InlineData(GizmoHandle.X)]
+    [InlineData(GizmoHandle.Y)]
+    [InlineData(GizmoHandle.Z)]
+    [InlineData(GizmoHandle.XY)]
+    [InlineData(GizmoHandle.YZ)]
+    [InlineData(GizmoHandle.ZX)]
+    public void ACameraTurnedAwayDuringADrag_MovesNothing(GizmoHandle handle)
+    {
+        ITransformableObject item = new TransformComponent();
+        var scene = new Scene(item);
+        var eye = new Vector3(5f, 6f, 7f);
+        scene.LookFrom(eye);
+        scene.Press(handle, Centre);
+        scene.MoveTo(Centre + new Vector2(40f, -30f));
+        Vector3 reached = item.Position;
+        Assert.NotEqual(Vector3.Zero, reached);
+
+        // Turned away from the three planes: no line of a pixel meets them.
+        Vector3 from = Vector3.Normalize(eye) * EyeDistance;
+        scene.SetCamera(Matrix.CreateLookAt(from, from * 2f, Vector3.Up), scene.Camera.Projection);
+        scene.MoveTo(Centre + new Vector2(40f, -30f));
+
+        Assert.Equal(reached, item.Position);
     }
 
     private static Matrix ViewOf(Scene scene) => scene.Camera.View;

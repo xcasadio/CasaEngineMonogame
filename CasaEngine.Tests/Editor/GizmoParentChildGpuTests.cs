@@ -16,7 +16,6 @@ using CasaEngine.Framework.Scene.World;
 using CasaEngine.Tests.UI.Backend;
 using CasaEngine.Tests.Video;
 using FontStashSharp;
-using GizmoTools;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Xunit;

@@ -2,7 +2,6 @@
 using CasaEngine.Editor.Runtime.TransformGizmos;
 using CasaEngine.Tests.UI.Backend;
 using CasaEngine.Tests.Video;
-using GizmoTools;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Xunit;

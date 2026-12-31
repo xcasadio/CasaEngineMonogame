@@ -7,7 +7,6 @@ using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Tests.UI.Backend;
 using CasaEngine.Tests.Video;
-using GizmoTools;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Xunit;

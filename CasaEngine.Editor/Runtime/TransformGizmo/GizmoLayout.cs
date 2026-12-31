@@ -1,6 +1,5 @@
 #nullable enable
 using System;
-using GizmoTools;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Editor.Runtime.TransformGizmos;

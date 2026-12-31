@@ -2,7 +2,7 @@
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.EditorServices.ViewportHandles;
-using GizmoTools;
+using CasaEngine.Editor.Runtime.TransformGizmos;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Xunit;

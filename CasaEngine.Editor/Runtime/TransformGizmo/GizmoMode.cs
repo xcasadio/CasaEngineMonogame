@@ -1,4 +1,4 @@
-namespace GizmoTools;
+namespace CasaEngine.Editor.Runtime.TransformGizmos;
 
 public enum GizmoMode
 {

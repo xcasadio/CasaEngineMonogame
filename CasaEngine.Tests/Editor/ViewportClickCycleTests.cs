@@ -7,7 +7,7 @@ using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Tests.Editor.ViewportHandles;
-using GizmoTools;
+using CasaEngine.Editor.Runtime.TransformGizmos;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Xunit;

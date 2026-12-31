@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using CasaEngine.EditorServices;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Transform;
-using GizmoTools;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Editor.Runtime.TransformGizmos;

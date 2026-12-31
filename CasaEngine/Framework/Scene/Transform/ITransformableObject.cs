@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Scene.Transform;
 
 /// <summary>
-/// Runtime-owned transform contract that editor tooling can adapt without taking a direct dependency on GizmoTools.
+/// Runtime-owned transform contract that editor tooling moves objects through, without the runtime depending on the editor.
 /// </summary>
 public interface ITransformableObject
 {

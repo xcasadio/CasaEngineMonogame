@@ -12,13 +12,12 @@ What was not verified: no editor was started for this document, so the visual be
 
 ## Solutions and projects
 
-Proof: `CasaEngine.Editor/CasaEngine.Editor.csproj`, `CasaEngine.EditorServices/CasaEngine.EditorServices.csproj`, `GizmoTool/GizmoTools.csproj`, `CasaEngine.Editor.MonoGame.sln`.
+Proof: `CasaEngine.Editor/CasaEngine.Editor.csproj`, `CasaEngine.EditorServices/CasaEngine.EditorServices.csproj`, `CasaEngine.Editor.MonoGame.sln`.
 
 | Project | What it holds for world editing |
 | --- | --- |
 | `CasaEngine.Editor` (editor solution `CasaEngine.Editor.MonoGame.sln`) | The panels (`WorldViewportPanel`, `EntitiesPanel`, `EntityDetailsPanel`), the component editors, the Inspector adapters, the camera and gizmo controllers (`Runtime/`), `EditorWorldOperations`, `EditorSelection`, the history service, the remote commands. |
 | `CasaEngine.EditorServices` | Editing logic without UI: `EditorWorldEditingService` (leave and enter a world), `EntityWorldPlacement`, `EditorEntityJsonSerializer` (the world file writer). |
-| `GizmoTool` (assembly `GizmoTools`) | The gizmo library: `Gizmo`, `ITransformable`, `GizmoMode`, `GizmoAxis`, `PivotType`, `TransformSpace`, `TransformationEventArgs`. Only the editor solution lists it; only `CasaEngine.Editor.csproj` references it. The file headers of `Gizmo.cs` and `ITransformable.cs` say it is adapted from an XNA component licensed under Ms-PL (see [D20](../audits/retrodoc-review-world-editing.md): no licence text or mention was found under `Licences/`). |
 | `CasaEngine` (engine) | The data the editor edits: `World`, `Entity`, `SceneComponent`, `EntityReference`, the camera components, `ViewportCameraNavigation`, the `InputRouter`. |
 
 ## Runtime and editor boundary
@@ -26,7 +25,7 @@ Proof: `CasaEngine.Editor/CasaEngine.Editor.csproj`, `CasaEngine.EditorServices/
 - Saving a world is editor tooling: the writer (`EditorEntityJsonSerializer`, `EditorWorldWriter`) is in `CasaEngine.EditorServices`; the runtime loads a world (`EntityReference.Load`) and does not write it (AGENTS.md section 9.9).
 - The edit logic is split on that line. `EditorWorldEditingService` and `EntityWorldPlacement` (leave a world, enter it with the right flags) are in `CasaEngine.EditorServices`; `EditorWorldOperations`, which adds the history entry, is `internal` to `CasaEngine.Editor` and visible to the tests (`InternalsVisibleTo.Tests.cs`) and to `CasaEngine.SimpleEditor` (`CasaEngine.Editor/InternalsVisibleTo.SimpleEditor.cs`; no project of that name exists in the repository, [D26 of the editor shell review](../audits/retrodoc-review-editor-shell.md)).
 - The navigation maths of the 3D view is in the engine, not in the editor: `ViewportCameraNavigation` and `ViewportUpAxis` (`CasaEngine/Framework/Scene/Cameras/ViewportCameraNavigation.cs`) are shared with the demos' arc-ball camera; `EditorViewportCameraController` is the editor side that feeds them.
-- `TransformGizmoComponent` and `GizmoTransformableAdapter` live in `CasaEngine.Editor` but carry the namespace `CasaEngine.Framework.Application.Components.DebugTools`; the viewport no longer uses them. `OverlayViewPipeline` carries `CasaEngine.Framework.Rendering`: a namespace of a runtime type, so it does not tell that it belongs to the editor ([review, section 5](../audits/retrodoc-review-world-editing.md)).
+- `OverlayViewPipeline` lives in `CasaEngine.Editor` but carries the namespace `CasaEngine.Framework.Rendering`, that of runtime types, so the namespace does not tell that it belongs to the editor ([review, section 5](../audits/retrodoc-review-world-editing.md)).
 - `OverlayViewPipeline` (`CasaEngine.Editor/Runtime/Rendering/`) reaches the editor-only grid, gizmo and overlays through injected delegates, so the pipeline class itself does not depend on them (its own comment).
 - Ownership of the transform: while the world is edited, the gizmo writes `Position`, `Orientation` and `Scale` of the selected `ITransformableObject` (a `SceneComponent`) directly. No physics step runs in the edited world, so a change of a local transform also reaches the descendants there: their boxes are marked stale and their physics components place their bodies again ([ADR-0442](../decisions/0442-the-editor-preview-tells-descendants-that-a-parent-moved.md)); where physics components are updated (a game, a Play) nothing is added. During a Play the history is suspended and edits are refused (see [Errors](#errors)).
 
@@ -58,7 +57,6 @@ flowchart LR
 
 - Callers of `EditorWorldOperations` (searched with `rg`; the graph tools were not used): `EntitiesPanel` (add, duplicate, delete, rename), `EntityDetailsPanel` (`AddComponent`, `SetEntityVisibleInGame`), and the remote commands (`EditorRemoteEditCommands`, `EditorRemoteEntityAssetCommands`, `EditorRemoteMaterialCommands`, `EditorRemoteParticleCommands`, `EditorRemoteReadCommands`, `EditorRemoteWorldModel`).
 - `WorldViewportPanel` does not call `EditorWorldOperations`: it writes the history itself for drops and deletions (see [Patterns in use](#patterns-in-use)).
-- `GizmoTools` depends on MonoGame and `FontStashSharp.MonoGame` (`GizmoTools.csproj`); no `.cs` file of `GizmoTool/` mentions FontStash ([D16](../audits/retrodoc-review-world-editing.md)).
 
 ## Responsibilities
 
@@ -227,7 +225,7 @@ For an `.entity` file, only the entity is kept; the reference created by `Create
 
 ## Threading
 
-No threading was found in `WorldViewportPanel`, `EntitiesPanel`, `EntityDetailsPanel`, `EditorWorldOperations`, the viewport and gizmo controllers, `EditorCameraPilotSession`, `TransformGizmoComponent`, `Gizmo`, `EditorWorldEditingService` or the component editors (`rg` for `Task`, `Thread`, `lock`, `async`: no match). The remote server queues incoming calls in a `ConcurrentQueue` (`RemoteDispatcher`); the queued calls are run by `_remoteControl?.Pump()` in `GameEditor.Update`, so `EditorWorldOperations` is reached on the main thread (see [editor-remote-control.md](../editor/editor-remote-control.md)).
+No threading was found in `WorldViewportPanel`, `EntitiesPanel`, `EntityDetailsPanel`, `EditorWorldOperations`, the viewport and gizmo controllers, `EditorCameraPilotSession`, `TransformGizmo`, `EditorWorldEditingService` or the component editors (`rg` for `Task`, `Thread`, `lock`, `async`: no match). The remote server queues incoming calls in a `ConcurrentQueue` (`RemoteDispatcher`); the queued calls are run by `_remoteControl?.Pump()` in `GameEditor.Update`, so `EditorWorldOperations` is reached on the main thread (see [editor-remote-control.md](../editor/editor-remote-control.md)).
 
 ## Events
 

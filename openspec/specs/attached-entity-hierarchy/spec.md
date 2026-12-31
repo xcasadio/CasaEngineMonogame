@@ -26,7 +26,7 @@ Source : `CasaEngine/Framework/Effects/VisualEffectRuntime.cs`, `CasaEngine/Fram
 
 Le gizmo de l'éditeur SHALL ne pas transformer un composant sélectionné quand ce qui le place, directement ou plus haut, est sélectionné aussi, attache nommée par l'entité comprise.
 
-Source : `CasaEngine.Editor/Runtime/DebugTools/TransformGizmoComponent.cs`
+Source : `CasaEngine.Editor/Runtime/TransformGizmo/TransformGizmo.cs`
 
 #### Scenario: Attache et entité tenue sélectionnées
 

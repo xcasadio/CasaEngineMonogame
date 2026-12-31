@@ -1,5 +1,5 @@
+using CasaEngine.Core.Math.Geometry;
 using CasaEngine.Framework.Scene.Entities.Components;
-using GizmoTools;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Xunit;
@@ -7,13 +7,13 @@ using Xunit;
 namespace CasaEngine.Tests.Editor;
 
 /// <summary>
-/// The gizmo ray with the viewport the editor gives the gizmo (depth range 0..1) and an editor camera without a far
+/// The ray of the pointer with the viewport the editor gives it (depth range 0..1) and an editor camera without a far
 /// plane: finite, along the camera axis, and through the point of its pixel, near and far from the origin.
 /// </summary>
-public sealed class GizmoRayTests
+public sealed class CameraPointerRayTests
 {
     private static readonly Vector3 Target = new(100f, 20f, -50f);
-    private static readonly Viewport GizmoViewport = new(0, 0, 1920, 1080);
+    private static readonly Viewport PointerViewport = new(0, 0, 1920, 1080);
 
     public static TheoryData<float, float> DistancesAndFarPlanes => new()
     {
@@ -40,13 +40,13 @@ public sealed class GizmoRayTests
 
     [Theory]
     [MemberData(nameof(DistancesAndFarPlanes))]
-    public void FromScreen_AtTheViewportCentre_FollowsTheCameraAxis(float distance, float farPlane)
+    public void ARayFromAPixel_AtTheViewportCentre_FollowsTheCameraAxis(float distance, float farPlane)
     {
         var camera = CreateCamera(distance, farPlane);
         Matrix view = camera.ViewMatrix;
         Vector3 forward = Vector3.Normalize(Vector3.TransformNormal(-Vector3.UnitZ, Matrix.Invert(view)));
 
-        Ray ray = GizmoRay.FromScreen(new Vector2(960f, 540f), GizmoViewport, view, camera.ProjectionMatrix);
+        Ray ray = RayHelper.CalculateRayFromScreenCoordinate(new Vector2(960f, 540f), camera.ProjectionMatrix, view, PointerViewport);
 
         Assert.True(float.IsFinite(ray.Direction.X) && float.IsFinite(ray.Direction.Y) && float.IsFinite(ray.Direction.Z));
         Assert.True(Vector3.Distance(ray.Direction, forward) < 1e-4f, $"direction {ray.Direction}, axis {forward}");
@@ -54,15 +54,15 @@ public sealed class GizmoRayTests
 
     [Theory]
     [MemberData(nameof(DistancesAndFarPlanes))]
-    public void FromScreen_ThroughTheProjectedPixelOfAPoint_PassesThroughThatPoint(float distance, float farPlane)
+    public void ARayFromAPixel_ThroughTheProjectedPixelOfAPoint_PassesThroughThatPoint(float distance, float farPlane)
     {
         var camera = CreateCamera(distance, farPlane);
         Matrix view = camera.ViewMatrix;
         Matrix projection = camera.ProjectionMatrix;
         Vector3 point = Target + new Vector3(30f, 5f, 10f) * MathF.Max(1f, distance / 100f);
-        Vector3 pixel = GizmoViewport.Project(point, projection, view, Matrix.Identity);
+        Vector3 pixel = PointerViewport.Project(point, projection, view, Matrix.Identity);
 
-        Ray ray = GizmoRay.FromScreen(new Vector2(pixel.X, pixel.Y), GizmoViewport, view, projection);
+        Ray ray = RayHelper.CalculateRayFromScreenCoordinate(new Vector2(pixel.X, pixel.Y), projection, view, PointerViewport);
 
         float pointDistance = Vector3.Distance(Matrix.Invert(view).Translation, point);
         float along = Vector3.Dot(point - ray.Position, ray.Direction);
