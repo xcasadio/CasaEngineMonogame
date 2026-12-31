@@ -448,11 +448,12 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         int vertexCount = checked(quadCount * 4);
         if (_vertices.Length < vertexCount)
         {
-            _vertices = new ParticleVertex[vertexCount];
+            _vertices = new ParticleVertex[Math.Max(vertexCount, _vertices.Length * 2)];
         }
     }
 
-    // The buffers follow the size of the array, that grows with the reservations: none is created while the effects of a world run.
+    // The buffers follow the size of the array, that at least doubles when it grows: new ones are made only when a view or the
+    // reservations need more quads than ever before, by effects born while the world runs included.
     private void UploadQuads(int quadCount)
     {
         if (quadCount == 0)
