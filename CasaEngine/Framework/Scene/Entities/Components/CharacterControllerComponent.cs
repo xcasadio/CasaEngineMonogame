@@ -450,7 +450,8 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
 
         if (direction.LengthSquared() <= 0f)
         {
-            direction = new Vector2(Velocity.X, -Velocity.Z);
+            GetMotionAxes(out _, out var horizontal1, out var horizontal2);
+            direction = new Vector2(Vector3.Dot(Velocity, horizontal1), -Vector3.Dot(Velocity, horizontal2));
         }
 
         if (direction.LengthSquared() <= 0f)

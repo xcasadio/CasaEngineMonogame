@@ -1,3 +1,7 @@
+using System.Reflection;
+using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Application.Components.Physics;
+using CasaEngine.Framework.Physics;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
@@ -41,6 +45,46 @@ public sealed class CharacterControllerMoveToDriverTests
         Assert.True(driver.HasTimedOut);
         Assert.Equal(CharacterControlMode.Player, controller.ControlMode);
         Assert.Equal(Vector2.Zero, controller.MoveIntent);
+    }
+
+    [Fact]
+    public void MoveTo_InAWorldWhoseUpAxisIsZ_DrivesAlongXAndY_AndIgnoresTheHeight()
+    {
+        using var physicsWorld = new PhysicsWorld(useExternalViewManagement: false, spacePolicy: new Identity3dZUpSimulationSpacePolicy());
+        Entity entity = CreateControlledEntity(out CharacterControllerComponent controller, out CharacterControllerMoveToDriverComponent driver);
+        SetZUpWorld(entity, physicsWorld);
+        entity.RootComponent!.Position = new Vector3(0f, 0f, 2f);
+
+        driver.MoveTo(new Vector3(3f, 4f, 9f), stoppingDistance: 0.05f);
+        Assert.True(driver.TryBuildMotionCommand(0.1f, out var command));
+        command.Apply();
+
+        Assert.Equal(0.6f, controller.MoveIntent.X, 5);
+        Assert.Equal(-0.8f, controller.MoveIntent.Y, 5);
+    }
+
+    [Fact]
+    public void Dash_WithoutADirection_InAWorldWhoseUpAxisIsZ_FollowsTheVelocityAlongY()
+    {
+        using var physicsWorld = new PhysicsWorld(useExternalViewManagement: false, spacePolicy: new Identity3dZUpSimulationSpacePolicy());
+        Entity entity = CreateControlledEntity(out CharacterControllerComponent controller, out _);
+        SetZUpWorld(entity, physicsWorld);
+        controller.Settings.DashSpeed = 20f;
+        controller.Settings.DashDurationSeconds = 1f;
+        controller.SetMoveIntent(new Vector2(0f, -1f));
+        controller.Update(0.1f);
+        controller.SetMoveIntent(Vector2.Zero);
+
+        Assert.True(controller.RequestDash(Vector2.Zero));
+    }
+
+    private static void SetZUpWorld(Entity entity, PhysicsWorld physicsWorld)
+    {
+        var world = new CasaEngine.Framework.Scene.World.World();
+        typeof(CasaEngine.Framework.Scene.World.World)
+            .GetProperty("PhysicsWorld", BindingFlags.Instance | BindingFlags.Public)!
+            .SetValue(world, physicsWorld);
+        typeof(Entity).GetProperty(nameof(Entity.World), BindingFlags.Instance | BindingFlags.Public)!.SetValue(entity, world);
     }
 
     private static Entity CreateControlledEntity(out CharacterControllerComponent controller, out CharacterControllerMoveToDriverComponent driver)

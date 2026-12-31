@@ -138,7 +138,8 @@ public sealed class CharacterControllerMoveToDriverComponent : EntityComponent, 
 
         var position = _controller.Owner.RootComponent.Position;
         var toDestination = Destination - position;
-        var planarDelta = new Vector2(toDestination.X, -toDestination.Z);
+        _controller.GetMotionAxes(out _, out var horizontal1, out var horizontal2);
+        var planarDelta = new Vector2(Vector3.Dot(toDestination, horizontal1), -Vector3.Dot(toDestination, horizontal2));
         var stoppingDistance = Math.Max(StoppingDistance, CompletionEpsilon);
 
         if (planarDelta.LengthSquared() <= stoppingDistance * stoppingDistance)

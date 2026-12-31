@@ -143,7 +143,8 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
 
             Vector3 position = _controller.Owner.RootComponent.Position;
             Vector3 toTarget = targetPosition - position;
-            intent = new Vector2(toTarget.X, -toTarget.Z);
+            _controller.GetMotionAxes(out _, out Vector3 horizontal1, out Vector3 horizontal2);
+            intent = new Vector2(Vector3.Dot(toTarget, horizontal1), -Vector3.Dot(toTarget, horizontal2));
             float stoppingDistance = Math.Max(StoppingDistance, CompletionEpsilon);
             isIntermediateWaypoint = !_hasTargetEntity && CurrentWaypointIndex < _waypoints.Count - 1;
 
@@ -283,7 +284,7 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
     }
 
     // True when the agent is on the far side of the current waypoint, seen along the segment that leads to it (the
-    // horizontal X and Z components only, like the move intent). The first waypoint has no incoming segment.
+    // horizontal components of the world only, like the move intent). The first waypoint has no incoming segment.
     private bool HasPassedCurrentWaypoint(Vector3 toTarget)
     {
         if (CurrentWaypointIndex <= 0)
@@ -292,7 +293,9 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
         }
 
         Vector3 segment = _waypoints[CurrentWaypointIndex] - _waypoints[CurrentWaypointIndex - 1];
-        return segment.X * toTarget.X + segment.Z * toTarget.Z <= 0f;
+        _controller.GetMotionAxes(out _, out Vector3 horizontal1, out Vector3 horizontal2);
+        return Vector3.Dot(segment, horizontal1) * Vector3.Dot(toTarget, horizontal1)
+            + Vector3.Dot(segment, horizontal2) * Vector3.Dot(toTarget, horizontal2) <= 0f;
     }
 
     private void ResolveController()

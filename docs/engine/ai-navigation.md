@@ -158,7 +158,7 @@ There is no navigation tool, panel or asset type in the editor. The inspector ha
 
 ## Constraints
 
-- **Plane and units.** The grid is in the X/Z plane, Y is ignored when a position is looked up, and the driver builds its intent from X and Z. Cell size and the stopping distance are in world units; the demo uses cells of 1 and a stopping distance of 0.12.
+- **Plane and units.** The grid is in the X/Z plane, Y is ignored when a position is looked up, and the driver builds its intent from the horizontal axes of the world (X and Z with Y up, X and Y with Z up), while the grid itself stays in X/Z. The steering bridge reads the steering plane X/Y when `SteeringUsesXYPlane` is true, and the horizontal plane of the world when it is false. Cell size and the stopping distance are in world units; the demo uses cells of 1 and a stopping distance of 0.12.
 - **Map and query on the component.** An agent without `NavigationMap` has no path: `RequestPath()` returns `false`.
 - **Layers.** A search enters a cell only if the query's `LayerMask` and the cell's layers share a flag. A grid created by `new NavigationGrid2D(...)` blocks every cell until you set it.
 - **Authority.** The driver's moves carry `CharacterMotionAuthority.Navigation` (60). When several sources submit a move to the same controller in a step, the one with the higher authority wins (`CharacterMotionSystem.Submit`); `Player` (80), `Script` (90) and `Cutscene` (100) are above it. No engine code emits `Player` or `Script`; today only the `MoveTo` of a cutscene (`Cutscene`) can take precedence over navigation. See [the architecture page](../architecture/ai-navigation.md).
