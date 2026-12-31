@@ -89,6 +89,33 @@ public readonly struct GizmoCamera
         return true;
     }
 
+    /// <summary>
+    /// The pixels of the two ends of a segment of the world, cut at the near plane: an end behind it is brought up to it. False when
+    /// the whole segment is behind.
+    /// </summary>
+    public bool TryProjectSegment(Vector3 from, Vector3 to, out Vector2 fromPixel, out Vector2 toPixel)
+    {
+        // The depth of the clip space is below zero in front of the near plane, and varies evenly along the segment.
+        float fromDepth = Vector4.Transform(new Vector4(from, 1f), _viewProjection).Z;
+        float toDepth = Vector4.Transform(new Vector4(to, 1f), _viewProjection).Z;
+        fromPixel = toPixel = Vector2.Zero;
+        if (fromDepth < 0f && toDepth < 0f)
+        {
+            return false;
+        }
+
+        if (fromDepth < 0f)
+        {
+            from = Vector3.Lerp(from, to, fromDepth / (fromDepth - toDepth));
+        }
+        else if (toDepth < 0f)
+        {
+            to = Vector3.Lerp(to, from, toDepth / (toDepth - fromDepth));
+        }
+
+        return TryProject(from, out fromPixel) && TryProject(to, out toPixel);
+    }
+
     /// <summary>The line seen under a pixel, from the eye in perspective: nothing between the eye and the near plane is lost.</summary>
     public Ray PixelLine(Vector2 pointer)
     {

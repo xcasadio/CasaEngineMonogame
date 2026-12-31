@@ -256,6 +256,20 @@ public sealed class GizmoRendererGpuTests
     });
 
     [GpuFact]
+    public void ABracketWithOneEndBehindTheCamera_IsCutAndDrawn() => OnTheGpu(() =>
+    {
+        using var canvas = new Canvas();
+        RenderFrame frame = Frame(Vector3.UnitZ);
+        // A long floor: its four far corners are seen, its four near ones are behind the camera, at Z = 10.
+        BoundingBox[] boxes = [new(new Vector3(-3f, -1f, -50f), new Vector3(3f, 1f, 15f))];
+
+        canvas.Brackets.Draw(canvas.Device, in frame, boxes);
+
+        // Three brackets at each far corner, and the one along Z of each near corner, which comes in front of the camera.
+        Assert.Equal((4 * 3 + 4) * 18, canvas.Brackets.Vertices.Length);
+    });
+
+    [GpuFact]
     public void AFrameOfDrawing_AllocatesNothing() => OnTheGpu(() =>
     {
         using var canvas = new Canvas();

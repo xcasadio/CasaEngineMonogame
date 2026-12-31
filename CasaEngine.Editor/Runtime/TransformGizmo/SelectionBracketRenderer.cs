@@ -55,11 +55,6 @@ public sealed class SelectionBracketRenderer : IDisposable
                 (corner & 1) == 0 ? box.Min.X : box.Max.X,
                 (corner & 2) == 0 ? box.Min.Y : box.Max.Y,
                 (corner & 4) == 0 ? box.Min.Z : box.Max.Z);
-            if (!camera.TryProject(from, out line[0]))
-            {
-                continue;
-            }
-
             for (int axis = 0; axis < 3; axis++)
             {
                 Vector3 to = from;
@@ -77,7 +72,7 @@ public sealed class SelectionBracketRenderer : IDisposable
                     to.Z += size.Z * step;
                 }
 
-                if (camera.TryProject(to, out line[1]))
+                if (camera.TryProjectSegment(from, to, out line[0], out line[1]))
                 {
                     _triangles.Line(line, HalfWidth, Color.White);
                 }
