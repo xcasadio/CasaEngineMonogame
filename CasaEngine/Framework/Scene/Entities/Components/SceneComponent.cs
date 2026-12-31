@@ -446,6 +446,14 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     /// </summary>
     internal void ExpandByDrawableDescendants(ref BoundingBox boundingBox)
     {
+        bool hasUnusableBounds = false;
+        ExpandByDrawableDescendants(ref boundingBox, ref hasUnusableBounds);
+    }
+
+    /// <summary>Same, and sets <paramref name="hasUnusableBounds"/> when a box counted here has no usable place
+    /// (<see cref="Entity.IsUnusableBounds"/>), which the union would silently drop.</summary>
+    internal void ExpandByDrawableDescendants(ref BoundingBox boundingBox, ref bool hasUnusableBounds)
+    {
         for (int i = 0; i < Children.Count; i++)
         {
             SceneComponent child = Children[i];
@@ -456,10 +464,12 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
             if (child is IComponentDrawable drawable)
             {
-                boundingBox.ExpandBy(drawable.GetBoundingBox());
+                BoundingBox drawn = drawable.GetBoundingBox();
+                hasUnusableBounds |= Entity.IsUnusableBounds(drawn);
+                boundingBox.ExpandBy(drawn);
             }
 
-            child.ExpandByDrawableDescendants(ref boundingBox);
+            child.ExpandByDrawableDescendants(ref boundingBox, ref hasUnusableBounds);
         }
     }
 

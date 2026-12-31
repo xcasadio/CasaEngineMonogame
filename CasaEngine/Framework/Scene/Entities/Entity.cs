@@ -1168,9 +1168,17 @@ public class Entity : ObjectBase
     /// where the entity has nothing. An entity with no extent keeps the small box of its components, each centered on its own
     /// position, and an entity with no component at all has an empty box at the origin.
     /// </summary>
-    public BoundingBox GetBoundingBox()
+    public BoundingBox GetBoundingBox() => GetBoundingBox(out _);
+
+    /// <summary>
+    /// <see cref="GetBoundingBox()"/>, with <paramref name="hasUnusableBounds"/> set when one of the boxes it counts has no
+    /// usable place (<see cref="IsUnusableBounds"/>): the world then keeps the entity out of its spatial index and draws it in
+    /// every view (ADR-0573). Each box is checked, since the union drops a box it cannot compare.
+    /// </summary>
+    internal BoundingBox GetBoundingBox(out bool hasUnusableBounds)
     {
-        bool hasExtent = TryGetEntityExtent(out BoundingBox extent);
+        hasUnusableBounds = false;
+        bool hasExtent = TryGetEntityExtent(out BoundingBox extent, ref hasUnusableBounds);
         if (hasExtent && !HasDrawnContent())
         {
             return extent;
@@ -1180,15 +1188,18 @@ public class Entity : ObjectBase
         if (RootComponent != null)
         {
             boundingBox = RootComponent.BoundingBox;
-            RootComponent.ExpandByDrawableDescendants(ref boundingBox);
+            hasUnusableBounds |= IsUnusableBounds(boundingBox);
+            RootComponent.ExpandByDrawableDescendants(ref boundingBox, ref hasUnusableBounds);
         }
 
         for (int i = 0; i < _components.Count; i++)
         {
             if (_components[i] is SceneComponent sceneComponent)
             {
-                boundingBox.ExpandBy(sceneComponent.BoundingBox);
-                sceneComponent.ExpandByDrawableDescendants(ref boundingBox);
+                BoundingBox componentBounds = sceneComponent.BoundingBox;
+                hasUnusableBounds |= IsUnusableBounds(componentBounds);
+                boundingBox.ExpandBy(componentBounds);
+                sceneComponent.ExpandByDrawableDescendants(ref boundingBox, ref hasUnusableBounds);
             }
         }
 
@@ -1200,8 +1211,31 @@ public class Entity : ObjectBase
         return boundingBox.Valid() ? boundingBox : new BoundingBox();
     }
 
+    /// <summary>
+    /// True for a box the spatial index cannot place: a component that is not a number, or an infinite component in a box
+    /// that is not inverted. An inverted box means "empty" (<see cref="BoundingBoxHelper.Create"/>) and is no defect.
+    /// </summary>
+    internal static bool IsUnusableBounds(in BoundingBox bounds)
+    {
+        Vector3 min = bounds.Min;
+        Vector3 max = bounds.Max;
+        if (float.IsNaN(min.X) || float.IsNaN(min.Y) || float.IsNaN(min.Z)
+            || float.IsNaN(max.X) || float.IsNaN(max.Y) || float.IsNaN(max.Z))
+        {
+            return true;
+        }
+
+        if (min.X > max.X || min.Y > max.Y || min.Z > max.Z)
+        {
+            return false;
+        }
+
+        return float.IsInfinity(min.X) || float.IsInfinity(min.Y) || float.IsInfinity(min.Z)
+            || float.IsInfinity(max.X) || float.IsInfinity(max.Y) || float.IsInfinity(max.Z);
+    }
+
     /// <summary>The union of the extents of the entity components that have one (<see cref="IEntityExtentSource"/>).</summary>
-    private bool TryGetEntityExtent(out BoundingBox extent)
+    private bool TryGetEntityExtent(out BoundingBox extent, ref bool hasUnusableBounds)
     {
         extent = BoundingBoxHelper.Create();
         bool hasExtent = false;
@@ -1210,6 +1244,7 @@ public class Entity : ObjectBase
         {
             if (_components[i] is IEntityExtentSource source && source.TryGetRenderExtent(out BoundingBox componentExtent))
             {
+                hasUnusableBounds |= IsUnusableBounds(componentExtent);
                 extent.ExpandBy(componentExtent);
                 hasExtent = true;
             }
@@ -1280,6 +1315,9 @@ public class Entity : ObjectBase
     /// does not replace it with <see cref="GetBoundingBox"/>.
     /// </summary>
     internal bool AreSpatialBoundsHeld { get; set; }
+
+    /// <summary>True while the world draws this entity in every view because its bounds have no usable place (ADR-0573).</summary>
+    internal bool IsSpatiallyUnbounded { get; set; }
 
     /// <summary>The world that queued this entity to move it in its spatial index, or null (ADR-0572).</summary>
     internal CasaEngine.Framework.Scene.World.World SpatialRefreshWorld { get; set; }

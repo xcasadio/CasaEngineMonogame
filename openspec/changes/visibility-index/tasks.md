@@ -44,10 +44,11 @@ Validation commune, non répétée :
   - Tests : objet déplacé puis boîte lue par un script, index à jour ; parent déplacé, boîte de l'enfant à jour ; en aperçu d'éditeur, corps replacé une seule fois par déplacement.
   - Docs : la ligne du défaut, si un document le décrit.
   - **Résultat** : avant le correctif, 2 des 3 tests de `PhysicsBoundsReadTests` échouaient (boîte lue par un script sur une entité jamais mise à jour, boîte d'un enfant sous un parent déplacé) ; le troisième (corps replacé une seule fois en aperçu) garde le second piège. Après : 3/3, groupes Physics, Scene, CharacterMotion, Application et Editor verts. La boîte est recalculée quand la matrice ou le compte de marques change. Documentation impact: None, aucun guide ne décrit le défaut ni la façon dont la boîte est gardée.
-- [ ] ⏳ 1.5 Garder visible un objet sans place utilisable (design D3), avec ADR-0573. Commit : `fix(world): keep drawing an entity whose bounds are not finite`.
+- [x] ✅ 1.5 Garder visible un objet sans place utilisable (design D3), avec ADR-0573. Commit : `fix(world): keep drawing an entity whose bounds are not finite`.
   - Fichiers : `World.cs`, `Entity.cs`.
   - Tests : NaN et infini, à l'entrée et après un déplacement ; un seul avertissement après cent mises à jour ; retour à une place finie ; retrait et `Clear` ; boîte vide sans avertissement ; `QueryEntities` ne la rend pas ; ombres. L'entrée avec l'infini arrête le programme aujourd'hui : la lancer seule.
   - Docs : `docs/engine/world-and-entities.md`, `docs/architecture/world-and-entities.md`.
+  - **Résultat** : avant le correctif, les cas NaN (entrée, déplacement, composant à côté d'une racine finie), l'infini (entrée et déplacement, lancés seuls), l'ombre et le `Clear` échouaient : l'objet n'était pas dessiné. Écart au plan : à travers `World`, l'entrée avec l'infini n'arrêtait pas le programme, elle cachait l'objet. Après : 12 tests de `UnboundedEntityTests` verts, groupes Scene, Effects, DebugTools, AI, Physics, Application, CharacterMotion et Rendering verts.
 
 ## 2. Nouvel index
 
