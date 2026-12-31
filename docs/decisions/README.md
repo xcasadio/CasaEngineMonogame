@@ -540,6 +540,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0568](0568-an-effect-captures-the-scene-and-the-view-as-named-images.md) | An effect captures the scene and the view as named images | Proposed | 2026-12-24 |
 | [ADR-0570](0570-opaque-sprites-are-drawn-before-translucent-meshes.md) | Opaque sprites are drawn before translucent meshes | Proposed | 2026-12-29 |
 | [ADR-0571](0571-blended-sprites-and-translucent-meshes-share-one-order.md) | Blended sprites and translucent meshes share one order | Proposed | 2026-12-31 |
+| [ADR-0572](0572-a-particle-effect-is-sorted-as-one-object-among-translucent-ones.md) | A particle effect is sorted as one object among the translucent ones | Proposed | 2026-12-31 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
