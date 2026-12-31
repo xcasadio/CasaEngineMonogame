@@ -18,7 +18,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Edi
 
 ## 3. Documentation
 
-- [ ] ⏳ 3.1 (petite) Mettre à jour les pages citées dans « Documentation Impact », la ligne de statut de l'ADR-0163 si l'ADR-0570 est acceptée, et le suivi. Validation : `python -I Tools/check_docs.py --strict`, `openspec validate draw-translucent-meshes-after-opaque-sprites --strict`.
+- [x] ✅ 3.1 (petite) Mettre à jour les pages citées dans « Documentation Impact », la ligne de statut de l'ADR-0163 si l'ADR-0570 est acceptée, et le suivi. Validation : `python -I Tools/check_docs.py --strict`, `openspec validate draw-translucent-meshes-after-opaque-sprites --strict`. Fait le 2026-12-31 : `check_docs.py --strict` 0 violation, `openspec validate --strict` valide. La ligne de statut de l'ADR-0163 attend l'acceptation de l'ADR-0570.
 
 ## 4. Intégration
 
@@ -26,7 +26,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Edi
 
 ## Suites (hors de ce plan)
 
-- Tri commun des sprites mélangés et des maillages translucides (option B), si O1 est acceptée.
+- Tri commun des sprites mélangés et des maillages translucides (option B) : changement `sort-blended-sprites-with-translucent-meshes`.
 - Transmettre `translucent` aux sprites à clé de tri.
 - Film en `LayeredIntegerFit` : il passe après tous les sprites opaques, donc devant ceux qui devraient le couvrir (lu dans le code, non mesuré) ; le fond de vue (`view_background`) l'évite.
 
