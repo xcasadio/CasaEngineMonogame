@@ -23,12 +23,16 @@ Une fumée, un faisceau ou une traînée placés derrière un sprite mélangé o
 - Chaque système de particules, chaque traînée et chaque faisceau devient **un objet** de l'ordre commun de l'ADR-0571, à la profondeur dans la vue du centre de ce qu'il dessine.
 - `RenderQueue`, `Layer` et `SortMode` d'un émetteur ordonnent les particules **à l'intérieur** de leur système. Ils ne classent plus deux systèmes entre eux.
 - `ParticleSystemComponent` reçoit `draw_order` (entier, défaut 0), la même priorité que celle d'un sprite, comparée avant la distance (question P2).
+- Un effet visuel (`.vfx`) reçoit aussi `draw_order`, donné à ses particules, à ses traînées et à ses faisceaux. C'est leur seul réglage possible : une traînée et un faisceau n'existent que dans un `.vfx` (`VisualEffectRuntime.cs:739` et `:774`).
+- Les quads des particules passent par un tampon de la carte graphique, rempli une fois par vue (`design.md`, § 4).
 - Aucun réglage pour revenir à l'ancien ordre.
 
 ### Hors périmètre
 
 - Trier un effet visuel composé (`.vfx`) comme un seul objet (question P1).
-- `draw_order` sur les éléments d'un effet visuel : ses éléments `mesh` n'en ont pas non plus.
+- `draw_order` sur les maillages, ceux d'un effet visuel compris : aucun composant de maillage n'a de priorité aujourd'hui. Celui d'un `.vfx` ne s'applique donc pas à ses éléments `mesh`.
+- `draw_order` élément par élément dans un `.vfx`.
+- La clé de tri d'un `DepthSortable2DComponent` sur un effet (`design.md`, § 7).
 - Les lignes 3D, qui restent après.
 - Un film qui teste et écrit la profondeur : c'est une autre suite de l'ADR-0571 (`design.md`, § 5).
 - Une transparence indépendante de l'ordre, un découpage d'un grand effet en morceaux.
@@ -45,14 +49,14 @@ Une fumée, un faisceau ou une traînée placés derrière un sprite mélangé o
 
 ## Impact
 
-- **Runtime** : `ParticleRendererComponent.cs`, `ParticleRenderPacketSorter.cs`, `ParticleSystemComponent.cs`, `EffectTrailComponent.cs`, `EffectBeamComponent.cs`, `ViewTransparentQueue.cs`, `DefaultViewPipeline.cs`.
-- **Éditeur** : le champ `draw_order` du composant, sa lecture et son écriture (`EditorEntityJsonSerializer`). Les vues de l'éditeur passent par `DefaultViewPipeline.FlushRenderers`.
-- **Format** : une clé facultative `draw_order` sur `ParticleSystemComponent`. Un fichier sans la clé se lit comme avant.
+- **Runtime** : `ParticleRendererComponent.cs`, `ParticleRenderPacketSorter.cs`, `ParticleSystemComponent.cs`, `EffectTrailComponent.cs`, `EffectBeamComponent.cs`, `VisualEffectRuntime.cs`, `VisualEffectAsset.cs` et son sérialiseur, `ViewTransparentQueue.cs`, `DefaultViewPipeline.cs`.
+- **Éditeur** : le champ `draw_order` du composant et celui de l'effet visuel, leur lecture et leur écriture (`EditorEntityJsonSerializer`, `VisualEffectAssetJsonWriter`). Les vues de l'éditeur passent par `DefaultViewPipeline.FlushRenderers`.
+- **Format** : une clé facultative `draw_order` sur `ParticleSystemComponent`, et une à la racine d'un `.vfx`, avec la version suivante du format (15 aujourd'hui ; numéro à réserver au moment du code). Un fichier sans la clé se lit comme avant.
 - **Images existantes** : relevé et règles au § 7 de `design.md`.
 
 ## Documentation Impact
 
-- **Engine** : `docs/engine/particles.md` (tri, limites des lignes 199, 210 et 219), `particle-system-features.md`, `visual-effects.md` (traînées, faisceaux), `render-pipeline.md`, `sprites.md` et `static-sprite-component.md` (la limite « une fumée derrière s'affiche devant » disparaît).
+- **Engine** : `docs/engine/particles.md` (tri, limites des lignes 199, 210 et 219), `particle-system-features.md`, `visual-effects.md` (`draw_order`, traînées, faisceaux, particules et maillages d'un même effet), `render-pipeline.md`, `sprites.md` et `static-sprite-component.md` (la limite « une fumée derrière s'affiche devant » disparaît).
 - **Editor** : la page qui décrit les propriétés du composant, à trouver pendant la tâche 3.1.
 - **Architecture** : `docs/architecture/render-pipeline.md`.
 - **ADR** : ADR-0572, `Proposed`, écrite avec ce plan. Acceptée, elle amende l'ADR-0571.

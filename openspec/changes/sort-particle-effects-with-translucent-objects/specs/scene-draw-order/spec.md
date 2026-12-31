@@ -29,7 +29,7 @@ Source : ADR-0572
 #### Scenario: Centre non fini
 
 - **WHEN** le centre d'un système n'est pas un nombre fini
-- **THEN** les autres objets de la vue gardent leur ordre et le système est dessiné après eux
+- **THEN** les autres objets de la vue gardent leur ordre et le système est dessiné avant ceux de même `draw_order`
 
 ### Requirement: Effets devant tous les objets translucides
 
@@ -41,6 +41,11 @@ Source : ADR-0572
 
 - **WHEN** une vue contient un film et un système de particules, sans autre objet translucide
 - **THEN** les particules sont dessinées après le film
+
+#### Scenario: Fumée devant un voile
+
+- **WHEN** une vue contient un sprite qui ignore la profondeur et un système de particules, sans autre objet translucide
+- **THEN** les particules sont dessinées après ce sprite
 
 #### Scenario: Système seul
 

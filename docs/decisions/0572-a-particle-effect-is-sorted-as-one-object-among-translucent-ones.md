@@ -15,10 +15,12 @@ How modern engines do it (official pages, 2026-12-31). Unity sorts a particle sy
 
 - **The sorted object is the component**: a particle system with all its emitters and ribbons, a trail, or a beam. A public call to `ParticleRendererComponent.Submit` is one object too.
 - **Its rank follows the criteria of ADR-0571**: the default sort key, `draw_order`, then the view depth of the centre of the box of what it draws. At equal values: mesh, then sprite, then effect, as today.
-- **`ParticleSystemComponent` gets `draw_order`**, an integer, 0 by default, absent from the file at 0.
+- **`ParticleSystemComponent` and the authored visual effect (`.vfx`) get `draw_order`**, an integer, 0 by default, absent from the file at 0. The one of a visual effect goes to its particles, trails and beams, which have no other place for it: trails and beams exist only in a visual effect. It does not apply to its meshes, since no mesh component has a priority.
 - **Render queue, layer and sort mode of an emitter order the particles inside their system only.** The order inside a system does not change.
-- **An effect nearer than every mesh and sprite of the shared order keeps its present place**, after the last sprite and before the 3D lines, so that a smoke in front of a video stays over it.
+- **An effect nearer than every mesh and sprite of the shared order keeps its present place**, after the last sprite and before the 3D lines, so that a smoke in front of a video or a veil stays over it.
 - **An authored visual effect is sorted element by element**, as its meshes already are.
+- **The quads go to the graphics card once per view**, in a dynamic vertex buffer, and an object is a range of it. Today each draw call sends the vertices of the whole view again, which one call per object would multiply.
+- **An effect whose centre is not finite is drawn first** among the objects of its `draw_order`, as a translucent sprite is.
 
 Rejected:
 
@@ -31,5 +33,7 @@ Rejected:
 - A smoke behind a blended sprite or a translucent mesh is covered by it; the limit written in ADR-0571 is lifted.
 - A system alone in a view keeps its picture pixel for pixel.
 - Two systems are no longer interleaved particle by particle, and an emitter of a larger render queue no longer passes in front of nearer systems. A game that relied on it uses `draw_order`.
-- An effect that surrounds an object is wholly in front of it or behind it. The centre moves with the births: an effect at the distance of another object can swap with it. `draw_order` is the remedy for both.
+- An effect that surrounds an object is wholly in front of it or behind it. The centre moves with the births: an effect at the distance of another translucent object can swap with it from one frame to the next, for example an aura around a faded character whose submeshes each have their own centre. `draw_order`, on the system or on the visual effect, is the remedy for both. Around an opaque character nothing changes.
+- Inside a visual effect, a particle was always over the translucent meshes; the distance now decides. A `draw_order` of 1 on the effect restores the former picture.
+- A `translucent` sprite with a sort key above the default one, which a default `DepthSortable2DComponent` is, covers every effect, even a nearer one: the key comes before `draw_order` and an effect has the default key. Letting an effect read the sort key of its entity is left for later.
 - With a video and a translucent object nearer than the effect, the effect is drawn before the video, which covers it, as a translucent mesh already is. A video that tests and writes depth would lift this.

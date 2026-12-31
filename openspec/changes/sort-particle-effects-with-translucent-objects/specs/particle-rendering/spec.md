@@ -37,6 +37,27 @@ Source : ADR-0572
 - **WHEN** `draw_order` n'est pas un entier dans le fichier
 - **THEN** le chargement échoue avec un message qui nomme le composant et la valeur
 
+### Requirement: Priorité d'un effet visuel
+
+Un effet visuel SHALL avoir un entier `draw_order`, 0 par défaut, donné à ses particules, à ses traînées et à ses faisceaux. Il MUST rester sans effet sur ses maillages. La clé MUST être absente du fichier quand elle vaut 0.
+
+Source : ADR-0572
+
+#### Scenario: Aura autour d'un personnage translucide
+
+- **WHEN** un effet de `draw_order` 1 joue des particules autour d'un modèle animé translucide
+- **THEN** toutes ses particules sont mélangées par-dessus le modèle, à chaque image de l'animation
+
+#### Scenario: Étincelle et éclat d'un même effet
+
+- **WHEN** un effet de `draw_order` 0 a un maillage translucide plus proche que ses particules
+- **THEN** le maillage est mélangé par-dessus les particules
+
+#### Scenario: Effet d'une version antérieure
+
+- **WHEN** un `.vfx` écrit avant ce changement est chargé
+- **THEN** son `draw_order` vaut 0
+
 ### Requirement: Paquets soumis par un jeu
 
 Le moteur SHALL traiter les paquets d'un même appel public à `ParticleRendererComponent.Submit` comme un seul objet, de `draw_order` 0, placé au centre de leurs positions.
