@@ -115,4 +115,4 @@ Validation commune, non répétée :
 
 ## Points ouverts
 
-- Aucun. Le choix à connaître avant d'approuver est à la fin de `design.md`.
+- 5.3, étape 3 (2026-12-31) : dans les démos, seule `DebugToolsDemo` active les outils de débogage ; `F10` ne s'ouvre donc pas dans `SceneManagementDemo`. Le dossier d'essai `E:\temp-ai\CasaEngineMonogame\essai-visibilite-20261231\` publie les démos avec une ligne non committée qui les active au démarrage. À trancher : corriger l'étape, ou faire activer les outils par cette démo.
