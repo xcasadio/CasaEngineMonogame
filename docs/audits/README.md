@@ -52,6 +52,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 
 - [material-shader-class-audit.md](material-shader-class-audit.md) — classification des types material/shader (actif, transition, dead code).
 - [analysis-graphic-pipeline.md](analysis-graphic-pipeline.md) — analyse du pipeline graphique.
+- [octree-visibility-audit.md](octree-visibility-audit.md) — audit du 2026-12-31 à `9e2c23d70` de l'octree et du choix des objets visibles : neuf défauts, dont trois bloquants reproduits, mesures jusqu'à 50 000 objets, conseil de remplacer l'octree par un tableau plat, frustum culling à garder, occlusion culling à écarter, quatre lots et sept questions.
 
 ## Animation et 2D
 
