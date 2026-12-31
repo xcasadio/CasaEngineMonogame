@@ -265,6 +265,47 @@ public sealed class EditedWorldSaveStabilityTests : IDisposable
         Assert.Equal(new Vector3(4f, 20f, -2f), played.RootComponent!.LocalPosition);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACamera_KeepsTheViewportSizeOfItsFile_WhateverTheWindow(bool referenced)
+    {
+        SetWindowSize(1600, 900);
+        var node = Write(new Entity { Name = "Camera", RootComponent = new PerspectiveCameraComponent() });
+        node["root_component"]!["viewport"] = JObject.Parse("""{ "x": 0, "y": 0, "w": 320, "h": 180, "min_depth": 1.0, "max_depth": 1000.0 }""");
+        var entity = Open(node, referenced);
+        var before = Save();
+
+        RunOneFrame();
+        entity.OnScreenResized(1280, 720);
+        var saved = Save();
+
+        Assert.Equal(before.ToString(), saved.ToString());
+        Assert.Equal(1280, ((CameraComponent)entity.RootComponent!).Viewport.Width);
+    }
+
+    [Fact]
+    public void ACameraWithoutAViewport_SavesTheSizeItFirstGot_AndKeepsIt()
+    {
+        SetWindowSize(1600, 900);
+        var node = Write(new Entity { Name = "Camera", RootComponent = new PerspectiveCameraComponent() });
+        ((JObject)node["root_component"]!).Remove("viewport");
+        var entity = Open(node, referenced: false);
+        RunOneFrame();
+
+        entity.OnScreenResized(1280, 720);
+        var viewport = Save().SelectToken("$..viewport")!;
+
+        Assert.Equal(1600, (int)viewport["w"]!);
+        Assert.Equal(900, (int)viewport["h"]!);
+    }
+
+    private void SetWindowSize(int width, int height)
+    {
+        typeof(CasaEngineGame).GetField("_screenSizeWidth", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(_world.Game, width);
+        typeof(CasaEngineGame).GetField("_screenSizeHeight", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(_world.Game, height);
+    }
+
     private void Play() => _world.Game.ExecutionPolicy = GameplayExecutionPolicies.EditorSimulation;
 
     private static JObject Character(string where)

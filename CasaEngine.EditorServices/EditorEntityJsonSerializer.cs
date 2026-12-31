@@ -718,7 +718,7 @@ internal static class EditorEntityJsonSerializer
         SaveSceneComponent(component, node);
 
         var viewportNode = new JObject();
-        component.Viewport.Save(viewportNode);
+        component.AuthoredViewport.Save(viewportNode);
         node.Add("viewport", viewportNode);
     }
 
