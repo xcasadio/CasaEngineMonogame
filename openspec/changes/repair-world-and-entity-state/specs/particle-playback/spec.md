@@ -29,8 +29,16 @@ Un émetteur désactivé dans l'effet MUST NOT émettre, même déclenché par u
 - **THEN** seul l'émetteur activé crée des particules, et l'aperçu de l'éditeur montre la même chose
 
 ### Requirement: Un effet toujours visible est toujours dessiné
-Un effet dont un émetteur est « Always Visible » SHALL être soumis au dessin de chaque vue, même hors du champ.
+Un effet dont un émetteur est « Always Visible » SHALL être soumis au dessin de chaque vue, même hors du champ, une seule fois par vue. Son entité SHALL rester rendue par les requêtes du monde.
 
 #### Scenario: Effet derrière la caméra
 - **WHEN** l'effet est hors du champ d'une vue
 - **THEN** il est quand même soumis à cette vue, sans avertissement
+
+#### Scenario: Requête sur un effet toujours visible
+- **WHEN** une requête du monde couvre la place de l'entité
+- **THEN** elle la rend
+
+#### Scenario: Réglage changé en jeu
+- **WHEN** « Always Visible » est coché ou décoché pendant le jeu, sur une entité ou une entité enfant
+- **THEN** le dessin suit à la mise à jour suivante

@@ -163,6 +163,23 @@ public class ParticleSystemComponent : SceneComponent
         }
     }
 
+    private CasaEngine.Framework.Scene.World.World _alwaysVisibleWorld;
+
+    //  Tells the world whether every view must draw the entity of this effect (ADR-0584). Read at each update, so that a
+    //  setting changed while the game runs is followed.
+    private void RefreshAlwaysVisible()
+    {
+        CasaEngine.Framework.Scene.World.World world = Owner?.World != null && AlwaysVisible ? Owner.World : null;
+        if (!ReferenceEquals(_alwaysVisibleWorld, world))
+        {
+            _alwaysVisibleWorld?.UnregisterAlwaysVisibleEffect(this);
+            _alwaysVisibleWorld = world;
+        }
+
+        // Each time, since a cleared world forgets its effects.
+        world?.RegisterAlwaysVisibleEffect(this);
+    }
+
     public ParticleSystemComponent()
     {
     }
@@ -189,6 +206,8 @@ public class ParticleSystemComponent : SceneComponent
         {
             PrepareRendering(_runtimeInstance, world.Game?.AssetContentManager);
         }
+
+        RefreshAlwaysVisible();
     }
 
     protected override void OnEnable()
@@ -222,6 +241,8 @@ public class ParticleSystemComponent : SceneComponent
     {
         ReleaseRendering(_runtimeInstance);
         ReleaseParticleEffectAssetHandle();
+        _alwaysVisibleWorld?.UnregisterAlwaysVisibleEffect(this);
+        _alwaysVisibleWorld = null;
         base.Detach();
     }
 
@@ -252,6 +273,7 @@ public class ParticleSystemComponent : SceneComponent
     public override void Update(float elapsedTime)
     {
         base.Update(elapsedTime);
+        RefreshAlwaysVisible();
 
         if (OwnerDriven || !CanUpdateRuntime())
         {
@@ -271,6 +293,7 @@ public class ParticleSystemComponent : SceneComponent
     /// </summary>
     public int UpdateByOwner(float elapsedTime)
     {
+        RefreshAlwaysVisible();
         if (_runtimeInstance == null || !IsActiveInWorld)
         {
             LastEmittedCount = 0;
@@ -290,6 +313,7 @@ public class ParticleSystemComponent : SceneComponent
     /// </summary>
     public int StepByOwner(int stepsPerSecond)
     {
+        RefreshAlwaysVisible();
         if (_runtimeInstance == null || !IsActiveInWorld)
         {
             LastEmittedCount = 0;
@@ -412,6 +436,8 @@ public class ParticleSystemComponent : SceneComponent
             }
         }
 
+        RefreshAlwaysVisible();
+
         // ADR-0257: a runtime built while the component is not active (InitializeWithWorld, an asset given before the
         // entity enters or while it is disabled) does not play: OnEnable starts it. A component that is already active (an
         // asset changed in play, an editor refresh, a game that initializes it again by hand) plays at once.
@@ -452,6 +478,7 @@ public class ParticleSystemComponent : SceneComponent
         LastExtractedPacketCount = 0;
         LastExtractionCpuMilliseconds = 0.0;
         IsBoundingBoxDirty = true;
+        RefreshAlwaysVisible();
     }
 
     /// <summary>

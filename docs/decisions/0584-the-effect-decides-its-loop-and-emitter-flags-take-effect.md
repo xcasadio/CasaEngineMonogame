@@ -12,7 +12,7 @@
 
 - **Loop.** `ParticleSystemComponent.LoopingOverride` replaces `Looping`: `null` (default) lets each emitter follow its definition, `true` or `false` is imposed on every emitter. The file key is `looping_override`, written only when set; `looping` is no longer written. An old `looping: false` is read as `false`; an old `looping: true` is read as `null`, because it cannot be told apart from the former default. The inspector offers "From effect", "Loop" and "Once".
 - **Disabled emitter.** It keeps its place, so that sub-emitter indices do not move, but emits nothing, even when another emitter calls it.
-- **Always Visible.** The entity of such an effect joins the list of entities drawn in every view (ADR-0573), without the warning reserved for invalid boxes.
+- **Always Visible.** Every view draws the entity of such an effect, once, and the entity stays in the spatial index, so `World.QueryEntities` still returns it. The component tells the world at each update, so a setting changed while the game runs is followed and an effect carried by a child entity counts. The list of ADR-0573 was rejected: an entity in it leaves the index and queries lose it.
 
 ## Consequences
 

@@ -32,7 +32,7 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
   Fichiers : `ParticleSystemComponent.cs`, `EditorEntityJsonSerializer.cs`, `ParticlePreviewViewport.cs`, `ParticleSceneThumbnailRenderer.cs`, `ParticleSystemDemo.cs`, `DebugToolsDemo.cs`. Test rouge : `Particles/ParticleSystemComponentTests` (trois valeurs, deux anciens fichiers, écriture). Docs : `docs/engine/particles.md`, `docs/tutorials/particles.md`, ADR-0584 et index. Commit : `feat(particles)!: let the effect decide its loop unless the component sets it`.
 - [x] ✅ 3.2 Ne pas émettre depuis un émetteur désactivé (S19-D8, D6).
   Fichiers : `ParticleRuntimeInstance.cs`, `ParticleEmitterRuntime.cs`. Test rouge : `Particles/ParticleEmissionTests`, `ParticleSubEmitterTests`. Docs : `docs/engine/particles.md`, `docs/editor/particles-editor.md`. Commit : `fix(particles): keep a disabled emitter silent`.
-- [ ] ⚠️ 3.3 Donner son effet à Always Visible (S19-D8, D7).
+- [x] ✅ 3.3 Donner son effet à Always Visible (S19-D8, D7).
   Fichiers : `World.cs`, `Entity.cs`, `ParticleSystemComponent.cs`. Test rouge : nouveau `Particles/ParticleAlwaysVisibleTests.cs`. Docs : même page. Commit : `fix(particles): draw an always visible effect in every view`.
 
 ## 4. Corps et coroutines
@@ -53,7 +53,7 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
 
 ## Points ouverts
 
-- **3.3 (bloquée, à décider).** D7 met l'entité d'un effet « Always Visible » dans la liste « dessinée dans chaque vue » de l'ADR-0573. Une entité de cette liste sort de l'index spatial : `World.QueryEntities` ne la rend plus (ADR-0573, « Consequences »), donc par exemple le voisinage de `SteeringAgentComponent` ne la voit plus. Choix A (recommandé) : l'entité reste dans l'index, les requêtes ne changent pas, et le monde la dessine aussi dans chaque vue, une seule fois. Choix B : D7 à la lettre, et la disparition des requêtes est écrite dans le guide.
+- 3.3 (réglée le 2026-12-31, choix A du coordinateur) : l'entité reste dans l'index spatial et est dessinée aussi dans chaque vue ; D7, la spec et l'ADR-0584 sont corrigés.
 
 - 2.1 (réglée le 2026-12-31, choix B du coordinateur) : l'ADR-0268 reste telle quelle, le pas de déplacement n'est pas remis à zéro.
 - Réponses de l'auteur du 2026-12-31 : la case « Enabled » est ajoutée à Entity Details ; un `WaitForSeconds` réutilisé attend de nouveau (S07-D5).
