@@ -1,6 +1,6 @@
 # ADR-0377: Visual effect preview drives a stand-in clip
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-20
 - **Source**: [Visual effect preview clip plan](../tasks/vfx-preview-clip-tasks.md), P1–P6, D1 and D2
 

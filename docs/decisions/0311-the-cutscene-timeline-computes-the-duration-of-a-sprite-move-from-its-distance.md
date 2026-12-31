@@ -1,6 +1,6 @@
 # ADR-0311: The cutscene timeline computes the duration of a sprite move from its distance
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-12
 - **Source**: this chantier: `docs/tasks/cutscene-timeline-performance-tasks.md` (decision D6, chosen by the author on 2026-12-12)
 

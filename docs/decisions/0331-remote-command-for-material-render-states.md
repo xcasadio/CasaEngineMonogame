@@ -1,6 +1,6 @@
 # ADR-0331: The editor remote control sets the render states of a material
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-22
 - **Source**: this chantier: `docs/tasks/animated-uv-nearest-floor-depth-offset-launch-args-tasks.md` (decision D29, answer O16 of the author on 2026-12-22), branch `chantier/animated-uv-nearest-floor-depth-offset-launch-args`. Extends ADR-0093 and completes ADR-0329.
 

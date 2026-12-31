@@ -1,6 +1,6 @@
 # ADR-0376: Visual effect anchor step-start poses
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-20
 - **Source**: [Visual effect anchor step-pose plan](../tasks/vfx-anchor-step-pose-tasks.md), D1–D3 and T1.1
 

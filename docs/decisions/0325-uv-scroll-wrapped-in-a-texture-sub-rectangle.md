@@ -1,6 +1,6 @@
 # ADR-0325: The UV scroll of a material can wrap inside a sub-rectangle of its textures
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-21
 - **Source**: this chantier: `docs/tasks/animated-uv-nearest-floor-depth-offset-launch-args-tasks.md` (addition A1 and decision D21, approved by the author on 2026-12-21), branch `chantier/animated-uv-nearest-floor-depth-offset-launch-args`. Completes [ADR-0324](0324-animated-uv-transform-per-material.md).
 

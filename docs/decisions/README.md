@@ -315,37 +315,37 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0299](0299-a-static-model-keeps-the-vertex-colours-and-embedded-images-of-its-gltf-source.md) | A static model keeps the vertex colours and embedded images of its glTF source | Accepted | 2026-12-09 |
 | [ADR-0300](0300-a-world-may-use-the-whole-window-or-render-at-the-presented-size.md) | A world may use the whole window, or render at the presented size | Accepted | 2026-12-10 |
 | [ADR-0301](0301-a-sprite-may-pick-its-texel-from-its-position-on-the-screen.md) | A sprite may pick its texel from its position on the screen | Accepted | 2026-12-11 |
-| [ADR-0302](0302-cutscenes-take-roles-run-concurrently-and-raise-events.md) | Cutscenes take roles, run concurrently and raise events | Proposed | 2026-12-11 |
+| [ADR-0302](0302-cutscenes-take-roles-run-concurrently-and-raise-events.md) | Cutscenes take roles, run concurrently and raise events | Accepted | 2026-12-11 |
 | [ADR-0303](0303-cutscenes-drive-entity-gestures.md) | Cutscenes drive entity gestures | Accepted (P6 no-follow superseded in part by ADR-0317, P5 amended by ADR-0354) | 2026-12-11 |
 | [ADR-0304](0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md) | Cutscene directors may run on a clock the game advances | Proposed, amended by ADR-0352 and ADR-0392 | 2026-12-11 |
-| [ADR-0305](0305-cutscene-clips-may-start-at-a-given-time.md) | Cutscene clips may start at a given time | Proposed | 2026-12-11 |
-| [ADR-0306](0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md) | Parallel branches start on the step of a game-driven clock | Proposed | 2026-12-11 |
+| [ADR-0305](0305-cutscene-clips-may-start-at-a-given-time.md) | Cutscene clips may start at a given time | Accepted | 2026-12-11 |
+| [ADR-0306](0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md) | Parallel branches start on the step of a game-driven clock | Accepted | 2026-12-11 |
 | [ADR-0307](0307-a-viewable-asset-opens-in-the-standard-viewport-with-its-details-in-the-inspector.md) | A viewable asset opens in the standard viewport, with its details in the Inspector | Accepted | 2026-12-11 |
-| [ADR-0308](0308-the-editor-inspector-uses-the-mgui-inspector-control.md) | The editor inspector uses the MGUI inspector control | Proposed | 2026-12-11 |
+| [ADR-0308](0308-the-editor-inspector-uses-the-mgui-inspector-control.md) | The editor inspector uses the MGUI inspector control | Accepted | 2026-12-11 |
 | [ADR-0309](0309-a-ui-frame-lays-out-the-screens-changes-before-it-is-drawn.md) | A UI frame lays out the screens' changes before it is drawn | Proposed | 2026-12-12 |
-| [ADR-0310](0310-the-cutscene-timeline-updates-its-times-apart-from-its-structure.md) | The cutscene timeline updates its times apart from its structure | Proposed | 2026-12-12 |
-| [ADR-0311](0311-the-cutscene-timeline-computes-the-duration-of-a-sprite-move-from-its-distance.md) | The cutscene timeline computes the duration of a sprite move from its distance | Proposed | 2026-12-12 |
-| [ADR-0312](0312-the-ui-is-laid-out-just-before-it-is-drawn.md) | The UI is laid out just before it is drawn | Proposed | 2026-12-12 |
-| [ADR-0313](0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md) | Cutscenes are previewed in demo worlds that bind their roles | Proposed | 2026-12-12 |
-| [ADR-0314](0314-the-cutscene-timeline-has-a-row-per-role.md) | The cutscene timeline has a row per role | Proposed | 2026-12-13 |
+| [ADR-0310](0310-the-cutscene-timeline-updates-its-times-apart-from-its-structure.md) | The cutscene timeline updates its times apart from its structure | Accepted | 2026-12-12 |
+| [ADR-0311](0311-the-cutscene-timeline-computes-the-duration-of-a-sprite-move-from-its-distance.md) | The cutscene timeline computes the duration of a sprite move from its distance | Accepted | 2026-12-12 |
+| [ADR-0312](0312-the-ui-is-laid-out-just-before-it-is-drawn.md) | The UI is laid out just before it is drawn | Accepted | 2026-12-12 |
+| [ADR-0313](0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md) | Cutscenes are previewed in demo worlds that bind their roles | Accepted | 2026-12-12 |
+| [ADR-0314](0314-the-cutscene-timeline-has-a-row-per-role.md) | The cutscene timeline has a row per role | Accepted | 2026-12-13 |
 | [ADR-0315](0315-every-inspector-view-uses-the-inspector-control-and-the-editor-history.md) | Every inspector view uses the inspector control and the editor history | Accepted, amended by ADR-0558 | 2026-12-13 |
-| [ADR-0316](0316-skinned-meshes-can-blend-their-nearest-layer-only.md) | Skinned meshes can blend their nearest layer only | Proposed | 2026-12-13 |
-| [ADR-0317](0317-a-cutscene-sound-may-be-placed-on-a-bone-and-follow-it.md) | A cutscene sound may be placed on a bone of its entity, and may follow it | Proposed | 2026-12-13 |
+| [ADR-0316](0316-skinned-meshes-can-blend-their-nearest-layer-only.md) | Skinned meshes can blend their nearest layer only | Accepted | 2026-12-13 |
+| [ADR-0317](0317-a-cutscene-sound-may-be-placed-on-a-bone-and-follow-it.md) | A cutscene sound may be placed on a bone of its entity, and may follow it | Accepted | 2026-12-13 |
 | [ADR-0318](0318-inspector-open-points-of-the-adoption.md) | The open points of the inspector adoption | Accepted | 2026-12-13 |
-| [ADR-0319](0319-the-engine-enables-seamless-cube-map-filtering-under-opengl.md) | The engine enables seamless cube map filtering under OpenGL (numbered ADR-0157 until 2026-12-14) | Proposed | 2026-11-23 |
-| [ADR-0320](0320-tooling-reads-a-static-model-through-the-import-read.md) | Tooling reads a static model through the import read | Proposed | 2026-12-14 |
-| [ADR-0321](0321-fog-settings-are-a-world-environment-block.md) | Fog settings are a world environment block resolved per view (numbered ADR-0288 until 2026-12-21) | Proposed | 2026-12-07 |
-| [ADR-0322](0322-render-only-depth-based-height-warp.md) | The depth-based height warp is render-only, resolved per view and applied identically in every pass (numbered ADR-0289 until 2026-12-21) | Proposed | 2026-12-08 |
+| [ADR-0319](0319-the-engine-enables-seamless-cube-map-filtering-under-opengl.md) | The engine enables seamless cube map filtering under OpenGL (numbered ADR-0157 until 2026-12-14) | Accepted | 2026-11-23 |
+| [ADR-0320](0320-tooling-reads-a-static-model-through-the-import-read.md) | Tooling reads a static model through the import read | Accepted | 2026-12-14 |
+| [ADR-0321](0321-fog-settings-are-a-world-environment-block.md) | Fog settings are a world environment block resolved per view (numbered ADR-0288 until 2026-12-21) | Accepted | 2026-12-07 |
+| [ADR-0322](0322-render-only-depth-based-height-warp.md) | The depth-based height warp is render-only, resolved per view and applied identically in every pass (numbered ADR-0289 until 2026-12-21) | Accepted | 2026-12-08 |
 | [ADR-0323](0323-shifting-a-group-of-entities-is-an-origin-change.md) | Shifting a group of entities is an origin change applied by the world (numbered ADR-0290 until 2026-12-21) | Proposed | 2026-12-08 |
-| [ADR-0324](0324-animated-uv-transform-per-material.md) | A static model material carries one animated UV transform, driven by the time of its world | Proposed | 2026-12-21 |
-| [ADR-0325](0325-uv-scroll-wrapped-in-a-texture-sub-rectangle.md) | The UV scroll of a material can wrap inside a sub-rectangle of its textures | Proposed | 2026-12-21 |
-| [ADR-0326](0326-nearest-floor-query-of-the-triangle-field.md) | The triangle field answers the nearest floor above or below a height | Proposed | 2026-12-21 |
-| [ADR-0327](0327-disabled-collision-groups-are-ignored-by-ground-queries.md) | A disabled collision group of a triangle field is ignored by its ground queries | Proposed | 2026-12-21 |
-| [ADR-0328](0328-fallback-triangles-of-the-nearest-floor-query.md) | Fallback triangles lose the nearest floor query on their edge | Proposed | 2026-12-21 |
-| [ADR-0329](0329-material-depth-bias.md) | A material carries a depth bias applied by the rasterizer state | Proposed | 2026-12-21 |
+| [ADR-0324](0324-animated-uv-transform-per-material.md) | A static model material carries one animated UV transform, driven by the time of its world | Accepted | 2026-12-21 |
+| [ADR-0325](0325-uv-scroll-wrapped-in-a-texture-sub-rectangle.md) | The UV scroll of a material can wrap inside a sub-rectangle of its textures | Accepted | 2026-12-21 |
+| [ADR-0326](0326-nearest-floor-query-of-the-triangle-field.md) | The triangle field answers the nearest floor above or below a height | Accepted | 2026-12-21 |
+| [ADR-0327](0327-disabled-collision-groups-are-ignored-by-ground-queries.md) | A disabled collision group of a triangle field is ignored by its ground queries | Accepted | 2026-12-21 |
+| [ADR-0328](0328-fallback-triangles-of-the-nearest-floor-query.md) | Fallback triangles lose the nearest floor query on their edge | Accepted | 2026-12-21 |
+| [ADR-0329](0329-material-depth-bias.md) | A material carries a depth bias applied by the rasterizer state | Accepted | 2026-12-21 |
 | [ADR-0330](0330-launch-arguments-reach-the-gameplay-code.md) | Launch arguments reach the gameplay code through the runtime context | Proposed | 2026-12-22 |
-| [ADR-0331](0331-remote-command-for-material-render-states.md) | The editor remote control sets the render states of a material | Proposed | 2026-12-22 |
-| [ADR-0332](0332-fallback-edges-and-triangle-order-tie-break.md) | Fallback triangles choose their fallback edges, and the nearest floor query may break ties by triangle order | Proposed | 2026-12-22 |
+| [ADR-0331](0331-remote-command-for-material-render-states.md) | The editor remote control sets the render states of a material | Accepted | 2026-12-22 |
+| [ADR-0332](0332-fallback-edges-and-triangle-order-tie-break.md) | Fallback triangles choose their fallback edges, and the nearest floor query may break ties by triangle order | Accepted | 2026-12-22 |
 | [ADR-0333](0333-a-world-may-draw-its-2d-layers-at-the-virtual-size-and-its-3d-passes-at-native-size.md) | A world may draw its 2D layers at the virtual size and its 3D passes at native size | Accepted | 2026-12-22 |
 | [ADR-0334](0334-data-driven-screen-element-animations.md) | Data-driven screens animate their elements with `animate` and `wait_animations` | Accepted | 2026-12-22 |
 | [ADR-0335](0335-input-blocking-and-focus-markers-during-transitions.md) | A waiting screen blocks its input and may hide its focus markers | Accepted | 2026-12-22 |
@@ -363,31 +363,31 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0348](0348-camera-tracks-can-use-hermite-keys.md) | Camera tracks can use Hermite keys | Accepted, amended by ADR-0393 | 2026-12-13 |
 | [ADR-0349](0349-the-display-rate-changes-at-run-time.md) | The display rate changes at run time | Accepted | 2026-12-14 |
 | [ADR-0350](0350-logic-steps-are-drawn-interpolated.md) | Logic steps are drawn interpolated | Accepted, amended by ADR-0378, ADR-0379 and ADR-0393 | 2026-12-13 |
-| [ADR-0351](0351-visual-effect-assets.md) | Visual effect assets | Proposed, amended by ADR-0365 and ADR-0459 | 2026-12-15 |
-| [ADR-0352](0352-a-game-driven-director-poses-camera-tracks-at-its-steps.md) | A game-driven director poses camera tracks at its steps | Proposed, amended by ADR-0393 | 2026-12-14 |
-| [ADR-0353](0353-a-camera-action-chooses-the-track-it-plays.md) | A camera action chooses the track it plays | Proposed | 2026-12-14 |
-| [ADR-0354](0354-moveby-may-turn-the-entity.md) | MoveBy may turn the entity | Proposed | 2026-12-14 |
-| [ADR-0355](0355-cutscenes-drive-virtual-camera-shots.md) | Cutscenes drive virtual camera shots | Proposed | 2026-12-14 |
-| [ADR-0356](0356-particle-arc-axis-velocity-damping-uniform-size.md) | Particle shape arc and orientation, per-axis start velocity and damping, uniform start size | Proposed | 2026-12-15 |
-| [ADR-0360](0360-opt-in-clip-anchor-pose.md) | Opt-in clip anchor poses at logic steps | Proposed | 2026-12-16 |
+| [ADR-0351](0351-visual-effect-assets.md) | Visual effect assets | Accepted, amended by ADR-0365 and ADR-0459 | 2026-12-15 |
+| [ADR-0352](0352-a-game-driven-director-poses-camera-tracks-at-its-steps.md) | A game-driven director poses camera tracks at its steps | Accepted, amended by ADR-0393 | 2026-12-14 |
+| [ADR-0353](0353-a-camera-action-chooses-the-track-it-plays.md) | A camera action chooses the track it plays | Accepted | 2026-12-14 |
+| [ADR-0354](0354-moveby-may-turn-the-entity.md) | MoveBy may turn the entity | Accepted | 2026-12-14 |
+| [ADR-0355](0355-cutscenes-drive-virtual-camera-shots.md) | Cutscenes drive virtual camera shots | Accepted | 2026-12-14 |
+| [ADR-0356](0356-particle-arc-axis-velocity-damping-uniform-size.md) | Particle shape arc and orientation, per-axis start velocity and damping, uniform start size | Accepted | 2026-12-15 |
+| [ADR-0360](0360-opt-in-clip-anchor-pose.md) | Opt-in clip anchor poses at logic steps | Accepted | 2026-12-16 |
 | [ADR-0361](0361-visual-effects-target-child-entities.md) | Visual effects can target child entities | Proposed | 2026-12-16 |
-| [ADR-0363](0363-entity-assets-persist-child-entities.md) | Entity assets persist child entities | Proposed | 2026-12-16 |
-| [ADR-0364](0364-visual-effect-editor-workspace.md) | Visual effect editor workspace | Proposed | 2026-12-16 |
-| [ADR-0365](0365-bound-mesh-opacity-defaults-to-alpha-blending.md) | Bound mesh opacity defaults to alpha blending | Proposed | 2026-12-17 |
-| [ADR-0366](0366-composite-the-editor-ground-grid-before-mesh-transparency.md) | Composite the editor ground grid before mesh transparency | Proposed | 2026-12-17 |
-| [ADR-0367](0367-background-mesh-render-layer.md) | Background mesh render layer | Proposed | 2026-12-17 |
+| [ADR-0363](0363-entity-assets-persist-child-entities.md) | Entity assets persist child entities | Accepted | 2026-12-16 |
+| [ADR-0364](0364-visual-effect-editor-workspace.md) | Visual effect editor workspace | Accepted | 2026-12-16 |
+| [ADR-0365](0365-bound-mesh-opacity-defaults-to-alpha-blending.md) | Bound mesh opacity defaults to alpha blending | Accepted | 2026-12-17 |
+| [ADR-0366](0366-composite-the-editor-ground-grid-before-mesh-transparency.md) | Composite the editor ground grid before mesh transparency | Accepted | 2026-12-17 |
+| [ADR-0367](0367-background-mesh-render-layer.md) | Background mesh render layer | Accepted | 2026-12-17 |
 | [ADR-0368](0368-instrument-the-first-world-update.md) | Instrument the first world update | Proposed | 2026-12-17 |
-| [ADR-0369](0369-read-joints-and-camera-tracks-at-render-time.md) | Read joints and camera tracks at render time | Proposed, amended by ADR-0393 | 2026-12-17 |
-| [ADR-0370](0370-read-autonomous-tracks-at-commits-and-place-drawn-children.md) | Read autonomous tracks at commits and place drawn children | Proposed, amended by ADR-0393 | 2026-12-17 |
-| [ADR-0371](0371-particle-meshes-and-contact-events.md) | Particle meshes and contact events | Proposed | 2026-12-18 |
-| [ADR-0372](0372-route-inspector-history-by-text-draft.md) | Route inspector history shortcuts by text draft | Proposed | 2026-12-19 |
-| [ADR-0373](0373-independent-particle-spawn-velocity-frames.md) | Independent particle spawn velocity frames | Proposed | 2026-12-19 |
-| [ADR-0374](0374-configurable-particle-ground-rest-speed.md) | Configurable particle ground rest speed | Proposed | 2026-12-19 |
-| [ADR-0375](0375-particle-billboard-render-pivots.md) | Particle billboard render pivots | Proposed | 2026-12-19 |
-| [ADR-0376](0376-visual-effect-anchor-step-start-poses.md) | Visual effect anchor step-start poses | Proposed | 2026-12-20 |
-| [ADR-0377](0377-visual-effect-preview-drives-a-stand-in-clip.md) | Visual effect preview drives a stand-in clip | Proposed | 2026-12-20 |
-| [ADR-0378](0378-visual-effects-drawn-at-the-render-time-of-their-clock.md) | Visual effects drawn at the render time of their clock | Proposed, amended by ADR-0379, ADR-0410 and ADR-0414 | 2026-12-20 |
-| [ADR-0379](0379-a-placement-compensated-by-its-skeleton-is-cut-with-it.md) | A placement compensated by its skeleton is cut with it | Proposed, amended by ADR-0382 | 2026-12-21 |
+| [ADR-0369](0369-read-joints-and-camera-tracks-at-render-time.md) | Read joints and camera tracks at render time | Accepted, amended by ADR-0393 | 2026-12-17 |
+| [ADR-0370](0370-read-autonomous-tracks-at-commits-and-place-drawn-children.md) | Read autonomous tracks at commits and place drawn children | Accepted, amended by ADR-0393 | 2026-12-17 |
+| [ADR-0371](0371-particle-meshes-and-contact-events.md) | Particle meshes and contact events | Accepted | 2026-12-18 |
+| [ADR-0372](0372-route-inspector-history-by-text-draft.md) | Route inspector history shortcuts by text draft | Accepted | 2026-12-19 |
+| [ADR-0373](0373-independent-particle-spawn-velocity-frames.md) | Independent particle spawn velocity frames | Accepted | 2026-12-19 |
+| [ADR-0374](0374-configurable-particle-ground-rest-speed.md) | Configurable particle ground rest speed | Accepted | 2026-12-19 |
+| [ADR-0375](0375-particle-billboard-render-pivots.md) | Particle billboard render pivots | Accepted | 2026-12-19 |
+| [ADR-0376](0376-visual-effect-anchor-step-start-poses.md) | Visual effect anchor step-start poses | Accepted | 2026-12-20 |
+| [ADR-0377](0377-visual-effect-preview-drives-a-stand-in-clip.md) | Visual effect preview drives a stand-in clip | Accepted | 2026-12-20 |
+| [ADR-0378](0378-visual-effects-drawn-at-the-render-time-of-their-clock.md) | Visual effects drawn at the render time of their clock | Accepted, amended by ADR-0379, ADR-0410 and ADR-0414 | 2026-12-20 |
+| [ADR-0379](0379-a-placement-compensated-by-its-skeleton-is-cut-with-it.md) | A placement compensated by its skeleton is cut with it | Accepted, amended by ADR-0382 | 2026-12-21 |
 | [ADR-0380](0380-visual-effect-trail-element.md) | Visual effect trail element | Proposed | 2026-12-21 |
 | [ADR-0381](0381-editor-shows-and-lists-model-joints.md) | Editor shows and lists the joints of a model | Proposed, amended by ADR-0395 | 2026-12-21 |
 | [ADR-0382](0382-a-placement-that-changes-its-animation-is-cut-whole.md) | A placement that changes its animation is cut whole | Proposed | 2026-12-21 |

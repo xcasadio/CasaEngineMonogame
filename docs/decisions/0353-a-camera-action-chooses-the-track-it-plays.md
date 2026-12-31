@@ -1,6 +1,6 @@
 # ADR-0353: A camera action chooses the track it plays
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-14
 - **Source**: this chantier: `docs/tasks/cutscene-driven-camera-tasks.md` (choices P8 and P9 approved by the author on 2026-12-14). Amends [ADR-0266](0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md) P4 and P6.
 

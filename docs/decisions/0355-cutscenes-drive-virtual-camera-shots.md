@@ -1,6 +1,6 @@
 # ADR-0355: Cutscenes drive virtual camera shots
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-14
 - **Source**: this chantier: `docs/tasks/cutscene-camera-shots-tasks.md` (decisions D1 to D3 and choices P1 to P11 approved by the author on 2026-12-14). Builds on [ADR-0347](0347-a-camera-track-may-follow-an-entity-or-a-bone.md), [ADR-0352](0352-a-game-driven-director-poses-camera-tracks-at-its-steps.md) and [ADR-0353](0353-a-camera-action-chooses-the-track-it-plays.md).
 

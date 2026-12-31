@@ -1,6 +1,6 @@
 # ADR-0326: The triangle field answers the nearest floor above or below a height
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-21
 - **Source**: this chantier: `docs/tasks/animated-uv-nearest-floor-depth-offset-launch-args-tasks.md` (decisions D8 to D11, approved by the author on 2026-12-21 with the answers O6 to O8), branch `chantier/animated-uv-nearest-floor-depth-offset-launch-args`. Complements ADR-0282 without replacing it.
 

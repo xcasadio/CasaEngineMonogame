@@ -1,6 +1,6 @@
 # ADR-0329: A material carries a depth bias applied by the rasterizer state
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-21
 - **Source**: this chantier: `docs/tasks/animated-uv-nearest-floor-depth-offset-launch-args-tasks.md` (decisions D12 to D15 and D28, answers O9 to O12 and O17 of the author), branch `chantier/animated-uv-nearest-floor-depth-offset-launch-args`.
 
