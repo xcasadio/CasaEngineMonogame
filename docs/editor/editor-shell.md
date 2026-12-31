@@ -203,7 +203,7 @@ Ctrl+S and File > Save run the same code (`GameEditor.RequestSaveProject`, which
 
 What the user must know about failures:
 
-- A write error on the world or the project file, or a world that has no file name, shows a message with the error and leaves the editor open; the world stays modified (`GameEditor.TryPersistWorld`). Not tried in the running editor.
+- Any error raised while the world or the project file is written, or a world that has no file name, shows a message with the error and leaves the editor open; the world stays modified (`GameEditor.TryPersistWorld`). Only an out-of-memory or stack-overflow error is not caught. The stack trace of an error that is not a file or operation error is in the log. Not tried in the running editor.
 - When a document could not be saved, the line "Project saved" is not written: the warning "Project only partly saved, still modified: <Kind: title, …> (<project file>)" names what is left (`ModifiedDocuments.DescribeProjectSave`). Not tried in the running editor.
 
 ### Unsaved changes and the questions

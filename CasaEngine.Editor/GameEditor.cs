@@ -3506,9 +3506,14 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             return operation();
         }
-        catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is not OutOfMemoryException and not StackOverflowException)
         {
-            // A locked or read-only file must not close the editor: the message names it and the world stays modified.
+            // No save error may close the editor: the message names it and the world stays modified.
+            if (exception is not (InvalidOperationException or IOException or UnauthorizedAccessException))
+            {
+                Logs.WriteError(exception.ToString());
+            }
+
             reportRefusal(exception.Message);
             return false;
         }
