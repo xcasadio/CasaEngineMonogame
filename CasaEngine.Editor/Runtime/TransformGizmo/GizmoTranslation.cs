@@ -106,18 +106,13 @@ public sealed class GizmoTranslation : GizmoGesture
             _snap.Distance(move.Z, precise));
     }
 
+    // An axis goes to the grid once the hand has moved it half a step, from the press or from the last change of Shift. Until
+    // then it keeps its value: so the centre handle does not move an axis the hand did not, and the nearest line is never
+    // behind the hand.
     private float OnGrid(float pivot, float from, float move, bool precise)
-    {
-        if (move == 0f)
-        {
-            return from;
-        }
-
-        float line = _snap.GridLine(pivot + from + move, precise) - pivot;
-
-        // After Shift, the nearest line may be behind the value reached: the object waits, it never goes against the hand.
-        return _precision.HasChanged && (line - from) * move < 0f ? from : line;
-    }
+        => move == 0f || MathF.Abs(move) < _snap.GridReach(precise)
+            ? from
+            : _snap.GridLine(pivot + from + move, precise) - pivot;
 
     private Vector3 KeepHandleAxes(Vector3 step) => Handle switch
     {

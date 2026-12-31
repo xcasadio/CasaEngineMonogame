@@ -63,6 +63,58 @@ public sealed class GizmoSnapTests
         Assert.Equal(1.3f, gesture.Poses[0].Position.X);
     }
 
+    [Theory]
+    [InlineData(1f, 1.3f)]
+    [InlineData(-1f, 1.3f)]
+    [InlineData(240f, 1.3f)]
+    [InlineData(-240f, 1.3f)]
+    [InlineData(260f, 5f)]
+    [InlineData(-260f, 0f)]
+    public void WithTheGrid_AnAxisSnapsOnceTheHandHasMovedItHalfAStep(float pixels, float expected)
+    {
+        GizmoTranslation gesture = Move(Grid, null, At(1.3f));
+
+        gesture.Update(Camera, Press + new Vector2(pixels, 0f), false);
+
+        Assert.Equal(expected, gesture.Poses[0].Position.X, 4);
+    }
+
+    [Fact]
+    public void WithTheGridAndTheCentre_AnAxisTheHandDidNotMoveKeepsItsStartingValue()
+    {
+        // The camera of the review: turned by 0.6 degrees, so that a move to the right goes a little in depth.
+        (float sin, float cos) = MathF.SinCos(MathHelper.ToRadians(0.6f));
+        var camera = new GizmoCamera(
+            Matrix.CreateLookAt(new Vector3(sin, 0f, cos) * 50f, Vector3.Zero, Vector3.Up),
+            Matrix.CreateOrthographic(19.2f, 10.8f, 0.1f, 1000f),
+            View);
+        var start = new GizmoPose(new Vector3(1.3f), Quaternion.Identity, Vector3.One);
+        Assert.True(camera.TryProject(start.Position, out Vector2 press));
+        var gesture = new GizmoTranslation(GizmoHandle.Center, camera, press, start.Position, Quaternion.Identity, TransformSpace.World, [start], Grid);
+
+        gesture.Update(camera, press + new Vector2(3f, 0f), false);
+        Assert.Equal(start.Position, gesture.Poses[0].Position);
+
+        gesture.Update(camera, press + new Vector2(300f, 0f), false);
+        Assert.Equal(5f, gesture.Poses[0].Position.X, 4);
+        Assert.Equal(1.3f, gesture.Poses[0].Position.Y);
+        Assert.Equal(1.3f, gesture.Poses[0].Position.Z);
+    }
+
+    [Fact]
+    public void WithTheGridAndAPlane_EachAxisSnapsForItself()
+    {
+        var start = new GizmoPose(new Vector3(1.3f, 1.3f, 0f), Quaternion.Identity, Vector3.One);
+        var gesture = new GizmoTranslation(GizmoHandle.XY, Camera, Press, start.Position, Quaternion.Identity, TransformSpace.World, [start], Grid);
+
+        gesture.Update(Camera, Press + new Vector2(300f, -100f), false);
+
+        Assert.Equal(5f, gesture.Poses[0].Position.X, 4);
+        Assert.Equal(1.3f, gesture.Poses[0].Position.Y);
+        AssertShiftDoesNotJump(gesture, Press + new Vector2(300f, -100f), () => gesture.Poses[0].Position.X, 5f);
+        Assert.Equal(1.3f, gesture.Poses[0].Position.Y);
+    }
+
     [Fact]
     public void InLocalSpace_TheGridHasNoEffect()
     {

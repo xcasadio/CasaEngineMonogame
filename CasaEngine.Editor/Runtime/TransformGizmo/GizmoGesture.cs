@@ -148,9 +148,6 @@ internal struct GizmoPrecision
     /// <summary>What the gesture applied last, set by it.</summary>
     public Vector3 Reached { get; set; }
 
-    /// <summary>True once Shift has been pressed or released.</summary>
-    public bool HasChanged { get; private set; }
-
     /// <param name="raw">What the pointer asks, from the press.</param>
     /// <returns>The move to add to <see cref="Base"/>, before any step.</returns>
     public Vector3 Move(Vector3 raw, bool precise)
@@ -160,7 +157,6 @@ internal struct GizmoPrecision
             Base = Reached;
             _anchor = _lastRaw;
             _isPrecise = precise;
-            HasChanged = true;
         }
 
         _lastRaw = raw;

@@ -24,6 +24,9 @@ public readonly record struct GizmoSnap(bool Enabled, bool Grid, float Translati
     /// <summary>A change of a factor, brought back to the step before it, towards zero.</summary>
     public float ScaleChange(float value, bool precise) => Stepped(value, ScaleStep, precise);
 
+    /// <summary>The move from which an axis goes to the grid: half a step.</summary>
+    public float GridReach(bool precise) => Step(TranslationStep, precise) * 0.5f;
+
     /// <summary>The nearest line of the grid.</summary>
     public float GridLine(float place, bool precise)
     {
