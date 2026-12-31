@@ -101,7 +101,7 @@ The docking shell does not need to be reconfigured for the new editor type. The 
 The review [retrodoc-review-editor-shell.md](../audits/retrodoc-review-editor-shell.md) describes each defect below.
 
 - Multiple selection stays simple: only the selection count is exposed to the shell (`EditorSelectionState.Count`).
-- Windows > Reset Layout replaces only the docked tree. Floating and hidden panels are not reset, and open documents lose their tab but stay open in the editor tables and keep their modified state ([D8](../audits/retrodoc-review-editor-shell.md)).
+- Windows > Reset Layout docks every open document, docked, floating or auto-hidden, in the document area of the default layout, with its content and its changes ([ADR-0576](../decisions/0576-the-open-documents-survive-the-layout.md)). A tool panel that was floating or auto-hidden is not reset.
 - A floating or hidden document keeps one tab: opening its asset again brings a floating window to the front, and its title mark follows its changes.
 - Without an open project, the layout and the viewport state are written in the launch folder (`Environment.CurrentDirectory`) ([D11](../audits/retrodoc-review-editor-shell.md)). A write error on Windows > Save Layout shows a message and leaves the editor open (`GameEditor.SaveDockLayout`; not tried in the running editor).
 

@@ -135,6 +135,51 @@ public sealed class DocumentLayoutTests : IDisposable
         Assert.Same(content, node.GetOrCreateContent());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Resetting_The_Layout_Keeps_A_Modified_Document_Docked_Or_Floating(bool floating)
+    {
+        Open();
+        var panel = AllPanels().Single(node => node.Id == _panelId);
+        var content = panel.GetOrCreateContent();
+        if (floating)
+        {
+            _dockHost.CreateFloatingWindow(panel, 10, 10);
+        }
+
+        var mixer = ((Dictionary<string, AudioMixerPanel>)_editor.Get("_audioMixerPanels")!)[_panelId];
+        Assert.True(mixer.Document!.TryAddBus("Narration", null, out string error), error);
+
+        // The editor builds this registry from its graphics device; the default layout only needs the descriptors.
+        _editor.Set("_panelRegistry", CreateDefaultLayoutRegistry());
+        _editor.Call("ResetDockLayoutToDefault");
+        _window.UpdateLayout(new Microsoft.Xna.Framework.Rectangle(0, 0, 640, 480));
+
+        var node = Assert.Single(AllPanels(), kept => kept.Id == _panelId);
+        Assert.Contains(node, _dockHost.LayoutModel.GetAllTabGroups().Single(group => group.IsDocumentArea).Panels);
+        Assert.Empty(_dockHost.FloatingWindows);
+        Assert.Same(content, node.GetOrCreateContent());
+        Assert.EndsWith(" *", node.Title);
+        Assert.True(mixer.IsDirty);
+    }
+
+    private EditorPanelRegistry CreateDefaultLayoutRegistry()
+    {
+        string[] ids =
+        [
+            EditorPanelIds.WorldViewport, EditorPanelIds.Hierarchy, EditorPanelIds.Inspector,
+            EditorPanelIds.Toolbox, EditorPanelIds.ContentBrowser, EditorPanelIds.Output,
+        ];
+        return new EditorPanelRegistry(ids.Select(id => new EditorPanelDescriptor
+        {
+            Id = id,
+            Title = id,
+            Kind = id == EditorPanelIds.WorldViewport ? EditorPanelKind.Document : EditorPanelKind.Tool,
+            ContentFactory = () => new MGTextBlock(_window, id),
+        }));
+    }
+
     private void Open() => Assert.True((bool)_editor.Call("TryOpenAudioMixerAsset", _fullPath)!);
 
     private void Close()

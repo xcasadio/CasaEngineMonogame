@@ -10,7 +10,7 @@ Pour chaque tâche : le test est écrit d'abord et doit être rouge ; `CasaEngin
   Fichiers : `CasaEngine.Editor/GameEditor.cs`. Test rouge : nouveau `CasaEngine.Tests/Editor/DetachedDocumentTests.cs` (rouvrir ne double pas, titre « * »). Docs : `docs/editor/editor-shell.md`. Commit : `fix(editor): find a detached document before opening it again`.
 - [x] ✅ 1.2 Rendre leur contenu à toutes les sortes de documents au chargement de la disposition (S28-D7, D2).
   Fichiers : `GameEditor.cs` (`GetPanelContentFactory`). Test rouge : `CasaEngine.Tests/Editor/DocumentLayoutTests.cs`, une ligne par sorte de document, et un fichier disparu. Docs : `docs/editor/editor-workspace-layouts.md`. Commit : `fix(editor): restore every kind of document with the layout`.
-- [ ] ⏳ 1.3 Garder les documents ouverts à la réinitialisation (S28-D8, D2).
+- [x] ✅ 1.3 Garder les documents ouverts à la réinitialisation (S28-D8, D2).
   Fichiers : `GameEditor.cs` (`ResetDockLayoutToDefault`). Test rouge : `DocumentLayoutTests`, document docké, flottant, modifié. Docs : même page, ADR-0576 et index. Commit : `fix(editor): keep the open documents when the layout is reset`.
 
 ## 2. Fichiers de l'éditeur

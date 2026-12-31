@@ -3944,7 +3944,24 @@ public partial class GameEditor : Game, IObservableUpdate
             }
         }
 
-        openIds.Clear();
+        var openPanels = CollectOpenDocumentPanels();
+        _dockHost.LoadLayoutFromJson(json, GetPanelContentFactory);
+        KeepOpenDocumentPanels(openPanels);
+
+        foreach (var lost in lostDocuments)
+        {
+            var panel = FindDocumentPanelNode(lost.Id);
+            if (panel != null)
+            {
+                _dockHost.ClosePanel(panel);
+            }
+        }
+    }
+
+    /// <summary>The tabs of the open documents, wherever they are.</summary>
+    private List<DockPanelNode> CollectOpenDocumentPanels()
+    {
+        var openIds = new List<string>();
         CollectOpenDocumentPanelIds(openIds);
         var openPanels = new List<DockPanelNode>();
         foreach (string panelId in openIds)
@@ -3956,15 +3973,27 @@ public partial class GameEditor : Game, IObservableUpdate
             }
         }
 
-        _dockHost.LoadLayoutFromJson(json, GetPanelContentFactory);
-        KeepOpenDocumentPanels(openPanels);
+        return openPanels;
+    }
 
-        foreach (var lost in lostDocuments)
+    /// <summary>Takes the panels out of the floating windows and the auto-hide strips, without closing them: replacing the
+    /// docked tree leaves those where they are.</summary>
+    private void TakeOutOfFloatingAndAutoHidden(List<DockPanelNode> panels)
+    {
+        var model = _dockHost.LayoutModel;
+        foreach (var panel in panels)
         {
-            var panel = FindDocumentPanelNode(lost.Id);
-            if (panel != null)
+            model.RemoveFromAutoHide(panel);
+            var floatingGroup = model.FindFloatingGroupOf(panel.Id);
+            if (floatingGroup == null)
             {
-                _dockHost.ClosePanel(panel);
+                continue;
+            }
+
+            floatingGroup.Group.RemovePanel(panel);
+            if (floatingGroup.Group.IsEmpty)
+            {
+                model.RemoveFloatingGroup(floatingGroup);
             }
         }
     }
@@ -4069,7 +4098,11 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        // ADR-0576: the open documents come back as tabs of the document area of the default layout.
+        var openPanels = CollectOpenDocumentPanels();
+        TakeOutOfFloatingAndAutoHidden(openPanels);
         _dockHost.LayoutModel.RootNode = CreateDefaultDockLayout();
+        KeepOpenDocumentPanels(openPanels);
         RefreshAudioProfilerPresence();
         ReleaseAbsentPluginPanels();
     }
