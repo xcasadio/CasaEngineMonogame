@@ -1,10 +1,12 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using CasaEngine.Editor.ContentBrowser;
 using CasaEngine.Editor.ContentBrowser.Controls;
 using CasaEngine.Editor.ContentBrowser.Models;
 using CasaEngine.Editor.ContentBrowser.Services;
 using CasaEngine.Editor.ContentBrowser.Views;
 using CasaEngine.Editor.Controls;
+using CasaEngine.EditorServices;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Shared.Input.Mouse;
@@ -73,6 +75,146 @@ public sealed class ContentBrowserPanelWiringTests : IDisposable
 
         Assert.Equal(items[1].FullPath, Assert.Single(detailView.SelectedItems).FullPath);
         Assert.NotNull(harness.Desktop.ActiveContextMenu);
+    }
+
+    [Theory]
+    [InlineData("Open")]
+    [InlineData("New Folder")]
+    [InlineData("Rename")]
+    [InlineData("Copy")]
+    [InlineData("Cut")]
+    [InlineData("Paste")]
+    [InlineData("Delete")]
+    public void ACommandOfTheTreeMenu_ActsOnTheRightClickedFolder(string command)
+    {
+        string opened = Directory.CreateDirectory(Path.Combine(_rootPath, "A")).FullName;
+        string clicked = Directory.CreateDirectory(Path.Combine(_rootPath, "B")).FullName;
+        string copied = Path.Combine(_rootPath, "copied.txt");
+        File.WriteAllText(copied, "copied");
+        ContentBrowserViewTestHarness harness = ContentBrowserViewTestHarness.Create(900, 400, 480, 960);
+        var messageBoxes = new EditorMessageBoxes(harness.Desktop);
+        var asked = new List<EditorMessageBoxQueue.Request>();
+        typeof(EditorMessageBoxes).GetField("_queue", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(messageBoxes, new EditorMessageBoxQueue((request, _) => asked.Add(request)));
+        var panel = NewPanelWithContent(harness, messageBoxes);
+        try
+        {
+            // Copy and Cut: the clicked folder is one of two folders selected in the grid.
+            bool copies = command is "Copy" or "Cut";
+            if (copies)
+            {
+                opened = _rootPath;
+            }
+
+            Assert.True(panel.TryNavigateToFolderPath(opened));
+            if (copies)
+            {
+                var root = (ContentItem)Field("_currentFolder").GetValue(panel)!;
+                var view = (IContentView)Field("_activeContentView").GetValue(panel)!;
+                view.RestoreSelection(root.Children.Where(child => child.IsDirectory).ToList());
+                Assert.Equal(2, view.SelectedItems.Count);
+            }
+
+            var clipboard = (List<string>)Field("_clipboardPaths").GetValue(panel)!;
+            if (command == "Paste")
+            {
+                clipboard.Add(copied);
+            }
+
+            var tree = (MGTreeView)Field("_treeView").GetValue(panel)!;
+            var folders = (Dictionary<MGTreeViewItem, ContentItem>)Field("_itemToFolder").GetValue(panel)!;
+            tree.Items.Single().IsExpanded = true;
+            harness.AdvanceFrame(0);
+            harness.AdvanceFrame(16);
+            var clickedRow = folders.Single(pair => pair.Value.FullPath == clicked).Key;
+            Point onClickedRow = clickedRow.HeaderContent.ActualLayoutBounds.Center;
+            harness.AdvanceFrame(32, onClickedRow);
+            harness.AdvanceFrame(48, onClickedRow, MouseButton.Right);
+            harness.AdvanceFrame(64, onClickedRow);
+
+            var button = harness.Desktop.ActiveContextMenu.Items.OfType<MGContextMenuButton>()
+                .Single(candidate => candidate.TraverseVisualTree().OfType<MGTextBlock>().Any(text => text.Text == command));
+            button.Action(button);
+
+            var current = (ContentItem)Field("_currentFolder").GetValue(panel)!;
+            Assert.Equal(command == "Open" ? clicked : opened, current.FullPath);
+            switch (command)
+            {
+                case "New Folder":
+                    Assert.True(Directory.Exists(Path.Combine(clicked, "New Folder")));
+                    Assert.False(Directory.Exists(Path.Combine(opened, "New Folder")));
+                    break;
+                case "Rename":
+                    Assert.Equal(clicked, RenamedPath(panel));
+                    break;
+                case "Copy":
+                case "Cut":
+                    Assert.Equal(clicked, Assert.Single(clipboard));
+                    break;
+                case "Paste":
+                    Assert.True(File.Exists(Path.Combine(clicked, "copied.txt")));
+                    Assert.False(File.Exists(Path.Combine(opened, "copied.txt")));
+                    break;
+                case "Delete":
+                    Assert.Equal("Delete 'B'?", Assert.Single(asked).Message);
+                    break;
+            }
+        }
+        finally
+        {
+            Unsubscribe(panel);
+        }
+    }
+
+    // The constructor needs a graphics device: the panel gets the fields its content and its tree menu use.
+    private ContentBrowserPanel NewPanelWithContent(ContentBrowserViewTestHarness harness, EditorMessageBoxes messageBoxes)
+    {
+        var panel = NewPanel();
+        foreach (var field in typeof(ContentBrowserPanel).GetFields(BindingFlags.Instance | BindingFlags.NonPublic))
+        {
+            Type type = field.FieldType;
+            if (type.IsGenericType && type.GetConstructor(Type.EmptyTypes) != null)
+            {
+                field.SetValue(panel, Activator.CreateInstance(type));
+            }
+        }
+
+        SetField(panel, "<Config>k__BackingField", new ContentBrowserConfig { RootDirectory = _rootPath });
+        SetField(panel, "<Events>k__BackingField", new ContentBrowserEvents());
+        SetField(panel, "_window", harness.Window);
+        SetField(panel, "_messageBoxes", messageBoxes);
+        SetField(panel, "_fileOperationService", new FileOperationService());
+        SetField(panel, "_thumbnailCache", new ThumbnailCache(null, 64, maxEntries: 16));
+        SetField(panel, "_contextMenu", new ContentContextMenu(harness.Window));
+        SetField(panel, "_inlineRenameOverlay", new InlineRenameOverlay(harness.Window));
+        SetField(panel, "_searchFilter", string.Empty);
+        SetField(panel, "_visibleItems", Array.Empty<ContentItem>());
+        harness.Window.SetContent(panel.CreateContent());
+        return panel;
+    }
+
+    // The content of the panel listens to static events: the test panel must not outlive its test there.
+    private static void Unsubscribe(ContentBrowserPanel panel)
+    {
+        Remove(typeof(EditorAssetCatalogService), panel, nameof(EditorAssetCatalogService.AssetAdded), "OnAssetAdded");
+        Remove(typeof(EditorAssetCatalogService), panel, nameof(EditorAssetCatalogService.AssetRemoved), "OnAssetRemoved");
+        Remove(typeof(EditorAssetCatalogService), panel, nameof(EditorAssetCatalogService.AssetRenamed), "OnAssetRenamed");
+        Remove(typeof(EditorAssetCatalogService), panel, nameof(EditorAssetCatalogService.AssetCleared), "OnAssetCleared");
+        Remove(typeof(EditorProjectAuthoringService), panel, nameof(EditorProjectAuthoringService.ProjectLoaded), "OnProjectLoaded");
+    }
+
+    private static void Remove(Type source, ContentBrowserPanel panel, string eventName, string handlerName)
+    {
+        var raised = source.GetEvent(eventName)!;
+        var method = typeof(ContentBrowserPanel).GetMethod(handlerName, BindingFlags.Instance | BindingFlags.NonPublic)!;
+        raised.RemoveEventHandler(null, Delegate.CreateDelegate(raised.EventHandlerType!, panel, method));
+    }
+
+    private static string RenamedPath(ContentBrowserPanel panel)
+    {
+        var overlay = (InlineRenameOverlay)Field("_inlineRenameOverlay").GetValue(panel)!;
+        Assert.True(overlay.IsOpen);
+        return ((ContentItem)typeof(InlineRenameOverlay).GetField("_item", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(overlay)!).FullPath;
     }
 
     private ContentItem CreateImageItem(string name)

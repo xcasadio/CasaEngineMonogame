@@ -244,6 +244,7 @@ public partial class GameEditor
         if (target.Save != null)
         {
             bool saved = target.Save();
+            RecordAutomationWrittenFile(ResolveAutomationAssetPath(_automationOptions.OpenAssetPath));
             AppendDocumentUndoLine(target, $"step=save dirty={target.IsModified()}", saved && !target.IsModified());
         }
 

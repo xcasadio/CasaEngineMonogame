@@ -782,11 +782,9 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     {
         ArgumentNullException.ThrowIfNull(spriteData);
 
+        // By catalog id only: two files can hold the same id in their content.
         bool isMatchingSprite = SpriteAssetId == spriteAssetId
-            || (_spriteData != null
-                && (_spriteData.AssetId == spriteAssetId
-                    || _spriteData.Id == spriteAssetId
-                    || string.Equals(_spriteData.Name, spriteData.Name, StringComparison.Ordinal)));
+            || (_spriteData != null && _spriteData.AssetId == spriteAssetId);
         if (!isMatchingSprite)
         {
             return false;

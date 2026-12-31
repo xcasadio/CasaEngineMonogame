@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `f041715a5`; `SandBoxGame` against `ec1ebf184 + this change`; the scene management demo against `911b1e7cf` + this change (demo)
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** Catalogue of what `CasaEngine.Demos` (73 demos, in 11 themes) and the 27 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
+> **Summary:** Catalogue of what `CasaEngine.Demos` (74 demos, in 11 themes) and the 27 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
 > **Code:** `CasaEngine.Demos/Program.cs`, `CasaEngine.Demos/DemosGame.cs` (`LoadContentPrivate`, `AddDemo`, `ResolveStartupDemoIndex`), `CasaEngine.Demos/Demo.cs`, `CasaEngine.Demos/DemoCycleAutomation.cs`, `CasaEngine.Demos/DemoFrameStats.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `CasaEngine.Launcher/Program.cs`, `Projects/`
 
 ## Objective
@@ -116,6 +116,7 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 | --- | --- | --- | --- |
 | MGUI UI Overlay Demo (HUD + Modal Screens) | `UIOverlayDemo` | A HUD, a modal pause menu and a modal dialogue over a scene. | [casaengine-mgui-backend.md](casaengine-mgui-backend.md), [ui-screens.md](ui-screens.md) |
 | World-space UI demo | `WorldSpaceUIDemo` | A UI rendered off-screen and shown on a quad in the 3D world, still interactive. | [casaengine-mgui-backend.md](casaengine-mgui-backend.md) |
+| Placed dialogue boxes demo | `PlacedDialogueDemo` | Three dialogue boxes at their own places while the player walks: a cutscene opens one that counts down and one that talks, then a script opens one with a choice. | [dialogue-choices-and-bitmap-fonts.md](dialogue-choices-and-bitmap-fonts.md#14-the-boxes-of-a-world), [demos-check-notes.md](demos-check-notes.md#placed-dialogue-boxes-demo) |
 | World-attached UI demo | `WorldAttachedUIDemo` | Labels of a screen that follow a fixed point, a moving entity and a bone at a constant size, and texts that rise, in two views. | [ui-screens.md](ui-screens.md#elements-attached-to-the-world), [demos-check-notes.md](demos-check-notes.md#world-attached-ui-demo) |
 
 ### Audio
@@ -260,6 +261,7 @@ Read by one demo only (the exact effect is in the class summary of the demo; the
 
 | Demo | Variables |
 | --- | --- |
+| Placed dialogue boxes demo | `CASAENGINE_PLACED_DIALOGUE_SKIP`: skips the cutscene after that many seconds ([demos-check-notes.md](demos-check-notes.md#placed-dialogue-boxes-demo)) |
 | Animation blend demo | `CASAENGINE_ANIMATION_BLEND_MODE`, `CASAENGINE_ANIMATION_BLEND_SPACE_2D_X`, `CASAENGINE_ANIMATION_BLEND_SPACE_2D_Y` ([animation-blend-demo.md](animation-blend-demo.md)) |
 | Audio demo | `CASAENGINE_AUDIO_STRESS_SECONDS` (starts the stress test without a key, logs, then exits after that many seconds) |
 | Colour pipeline demo | `CASAENGINE_COLOR_DEMO_LIGHT_INTENSITY`, `_BUFFERED`, `_PBR`, `_GLASS`, `_IBL`, `_IBL_FORCE_BASE_LEVEL`, `_IBL_CHANGE_ENVIRONMENT`, `_PROBES`, `_PROBE_CASE`, `_SSAO` |

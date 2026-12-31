@@ -180,6 +180,25 @@ internal sealed partial class AnimationClipPreviewPanel : ITimelineTransport, ID
         return true;
     }
 
+    /// <summary>Says whether the document has unsaved changes; set by the editor, which also follows its history.</summary>
+    internal Func<bool> IsModifiedSource { get; set; }
+
+    /// <summary>Asks before the unsaved changes are dropped, and runs the action when the user accepts.</summary>
+    internal Action<Action> AskDiscardChanges { get; set; }
+
+    // The Reload button: unsaved changes are only dropped once the user said so.
+    private void RequestReload()
+    {
+        CommitPendingEdit();
+        if (!(IsModifiedSource?.Invoke() ?? HasUnrecordedChanges))
+        {
+            ReloadFromDisk();
+            return;
+        }
+
+        AskDiscardChanges?.Invoke(() => ReloadFromDisk());
+    }
+
     /// <summary>Reads the events of the file again, dropping the changes of the document and its history.</summary>
     internal bool ReloadFromDisk()
     {
@@ -357,7 +376,7 @@ internal sealed partial class AnimationClipPreviewPanel : ITimelineTransport, ID
         _backButton.PreferredWidth = 140;
         documentBar.TryAddChild(_backButton);
         documentBar.TryAddChild(CreateButton("Save", () => SaveRequested?.Invoke(this)));
-        documentBar.TryAddChild(CreateButton("Reload", () => ReloadFromDisk()));
+        documentBar.TryAddChild(CreateButton("Reload", RequestReload));
         root.TryAddChild(documentBar, Dock.Top);
         root.TryAddChild(_statusText, Dock.Top);
         root.TryAddChild(_inspector, Dock.Top);

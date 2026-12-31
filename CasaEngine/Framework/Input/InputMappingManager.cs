@@ -50,6 +50,15 @@ public class InputMappingManager
         }
     }
 
+    /// <summary>Reads the entries again in the same update: what was pressed on the update before stays.</summary>
+    internal void ReadAgain(KeyboardManager keyboardManager, MouseManager mouseManager, GamePadManager gamePadManager)
+    {
+        for (int i = 0; i < _inputMappings.Count; i++)
+        {
+            _inputMappings[i].ReadDevices(keyboardManager, mouseManager, gamePadManager);
+        }
+    }
+
     public Engine.Input.ButtonState GetButtonState(string name)
     {
         return new Engine.Input.ButtonState

@@ -538,12 +538,16 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0557](0557-the-events-of-a-skeletal-clip-are-edited-in-its-timeline.md) | The events of a skeletal clip are edited in its timeline, and only they are saved | Accepted | 2026-12-31 |
 | [ADR-0558](0558-the-clip-preview-settings-are-view-settings-above-the-viewport.md) | The clip preview settings are view settings above the viewport | Accepted | 2026-12-31 |
 | [ADR-0568](0568-an-effect-captures-the-scene-and-the-view-as-named-images.md) | An effect captures the scene and the view as named images | Proposed | 2026-12-24 |
+| [ADR-0569](0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md) | Dialogue boxes can be placed, live together and show live values | Proposed | 2026-12-27 |
 | [ADR-0570](0570-opaque-sprites-are-drawn-before-translucent-meshes.md) | Opaque sprites are drawn before translucent meshes | Proposed | 2026-12-29 |
 | [ADR-0571](0571-blended-sprites-and-translucent-meshes-share-one-order.md) | Blended sprites and translucent meshes share one order | Proposed | 2026-12-31 |
 | [ADR-0572](0572-an-entity-is-reindexed-when-its-bounds-change-whatever-its-policy.md) | An entity is re-indexed when its bounds change, whatever its spatial policy | Accepted | 2026-12-31 |
 | [ADR-0573](0573-an-entity-without-finite-bounds-is-kept-out-of-the-index-and-drawn-in-every-view.md) | An entity without finite bounds is kept out of the spatial index and drawn in every view | Accepted | 2026-12-31 |
 | [ADR-0574](0574-the-world-sorts-its-entities-in-a-flat-array-tested-with-simd.md) | The world sorts its entities in a flat array tested with SIMD | Accepted | 2026-12-31 |
 | [ADR-0575](0575-a-root-entity-is-drawn-when-the-bounds-of-its-child-entities-are-in-view.md) | A root entity is drawn when the bounds of its child entities are in view | Accepted | 2026-12-31 |
+| [ADR-0576](0576-the-open-documents-survive-the-layout.md) | The open documents survive the layout | Accepted | 2026-12-31 |
+| [ADR-0577](0577-a-copied-asset-gets-its-own-id.md) | A copied asset gets its own id | Accepted | 2026-12-31 |
+| [ADR-0578](0578-what-the-editor-keeps-of-its-script-builds.md) | What the editor keeps of its script builds, and how it knows they are current | Accepted | 2026-12-31 |
 | [ADR-0590](0590-the-world-hierarchy-compares-state-and-changes-only-the-rows-of-entered-and-left-entities.md) | The world hierarchy changes only the rows of the entities that entered or left | Accepted | 2026-12-31 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
@@ -608,3 +612,5 @@ Renumbering of 2026-12-26 (integration of the surface event sounds): the two rec
 Renumbering of 2026-12-27 (integration of the directional particle force): the record numbered ADR-0464 on its branch is ADR-0548, because a published branch that is not merged yet uses 0464 and another branch in progress uses 0547. The version of `.particle` that it adds is 10 instead of 9 for the same reason. Its commit messages keep the old numbers.
 
 Renumbering of 2026-12-29 (integration of the scene captures of effects): the record numbered ADR-0413 on its branch, where origin/main holds the bone attachment and the drawn pose record, is ADR-0568. The citations of that branch follow, and so do those that announced the captures under 0413: ADR-0414 and the change `add-effect-mesh-texture-inputs`. Its commit messages keep the old number.
+
+Renumbering of 2026-12-29 (dialogue boxes, before their integration): origin/main then published ADR-0547 (position and scale under a bone attachment). The record of the placed dialogue boxes, numbered ADR-0547 on its branch, is ADR-0569. Its earlier commit messages keep the old number.

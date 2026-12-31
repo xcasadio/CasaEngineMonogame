@@ -748,6 +748,25 @@ is nothing to press.
   it rises: in the left view it moves with the ground. Three texts are used in turn.
 - No label changes size with the distance, trembles, or is late on its target.
 
+## Placed dialogue boxes demo
+
+Launch it with `CASAENGINE_START_DEMO="Placed dialogue boxes demo"`, from `CasaEngine.Demos/`. The boxes are those of
+`World.DialogueBoxes` (ADR-0569, [the boxes of a world](dialogue-choices-and-bitmap-fonts.md#14-the-boxes-of-a-world)), placed in a
+design resolution of 320 x 224. Their cutscene is `Content/Cutscenes/placed_dialogue.cutscene`.
+
+![Two dialogue boxes at once over the walking character: the clock at the top right, the line of the guide at the bottom left](../images/engine/dialogue-placed-boxes.png)
+
+- At the start, the box at the top right counts down and the one at the bottom left types its line. The arrows or the directional
+  pad walk the character meanwhile.
+- Enter, Space or A shows the whole line, then goes on. The box of the clock stays, does not move and does not type again.
+- The second line shows the clock too: the text after it stays where it is while the digits change.
+- B, or Y on the gamepad, blocks the player: the character stops while a box talks and walks again once it is closed. The same key
+  frees the player.
+- Tab, or X, skips the cutscene: its two boxes close and the question opens in the middle. The end of the cutscene opens it too.
+- The question takes the arrows to move between its two answers, so the character does not walk. Nothing on screen marks the answer that has the focus yet; the first one has it at the start. "Add 30 seconds" raises the clock.
+- Tab or X plays the scene again, during the question as well as after its last line.
+- `CASAENGINE_PLACED_DIALOGUE_SKIP=<seconds>` skips the cutscene at that time, for a capture of the question without any input.
+
 ## Static shadow validation demo
 
 Directional shadows on static meshes, in three columns (normal cast and receive, receiving off, casting off). Its measurement

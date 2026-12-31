@@ -10,6 +10,10 @@ using CasaEngine.Framework.Scene.World;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Dialogue.Assets;
+using CasaEngine.Framework.Dialogue.Presentation;
+using CasaEngine.Framework.Dialogue.Runtime;
+using CasaEngine.Framework.Dialogue.UI;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Mixing;
@@ -599,6 +603,41 @@ internal static class CutsceneActionCoroutineFactory
                     {
                         owner.EndSignalWait(signalName, playToken, waitSignal.State, waitSignal.StopReason);
                     }
+                }
+
+                break;
+
+            case ShowDialogueCutsceneActionData showDialogueAction:
+                {
+                    if (owner.IsPlayAborted(playToken))
+                    {
+                        yield break;
+                    }
+
+                    if (!TryShowDialogue(showDialogueAction, world, owner, playToken, out WaitDialogueInstruction waitDialogue, out string showDialogueFailure))
+                    {
+                        FailPlay(owner, $"ShowDialogue: {showDialogueFailure}", playToken);
+                        yield break;
+                    }
+
+                    if (waitDialogue != null)
+                    {
+                        yield return waitDialogue;
+                    }
+
+                    break;
+                }
+
+            case CloseDialogueCutsceneActionData closeDialogueAction:
+                if (owner.IsPlayAborted(playToken))
+                {
+                    yield break;
+                }
+
+                if (!owner.DialogueBoxes.TryClose(closeDialogueAction.Box, out string closeDialogueFailure))
+                {
+                    FailPlay(owner, $"CloseDialogue: {closeDialogueFailure}", playToken);
+                    yield break;
                 }
 
                 break;
@@ -1739,6 +1778,78 @@ internal static class CutsceneActionCoroutineFactory
         => steps > 0
             ? (float)((double)(owner.PlayElapsedFrames - startStep) / steps)
             : (float)((owner.PlayElapsedSeconds - startSeconds) / seconds);
+
+    /// <summary>
+    /// Shows the line of a ShowDialogue action (ADR-0569), and gives what the action waits for, or null when it ends at once: it does
+    /// not wait for the player, or no view shows the box. The host of the play may answer in place of the player.
+    /// </summary>
+    private static bool TryShowDialogue(
+        ShowDialogueCutsceneActionData action, World world, CutsceneDirector owner, int playToken, out WaitDialogueInstruction wait, out string failure)
+    {
+        wait = null;
+        float? readSeconds = action.AcceptsInput ? owner.EffectHost?.GetDialogueReadSeconds(action) : null;
+        bool waitsForPlayer = action.AcceptsInput && readSeconds == null;
+        if (waitsForPlayer && world.Game?.UIInputMapping == null)
+        {
+            failure = $"the box '{action.Box}' waits for the player, but the project has no UIInputMapping: no key would continue it. Set UIInputMapping in the project, or accepts_input to false.";
+            return false;
+        }
+
+        if (!TryGetDialogueLine(action, world, out DialogueLine line, out failure)
+            || !owner.DialogueBoxes.TryShow(action, line, waitsForPlayer, out DialogueScreen screen, out failure))
+        {
+            return false;
+        }
+
+        ICoroutineInstruction delay = null;
+        if (readSeconds != null)
+        {
+            var typing = new DialogueRevealSchedule();
+            typing.Reset(line.Text, line.Attributes, owner.DialogueBoxes.GetCharactersPerSecond(action));
+            delay = WaitFor(owner, (float)(typing.DurationSeconds + readSeconds.Value));
+        }
+
+        if (delay != null || (waitsForPlayer && screen != null))
+        {
+            wait = new WaitDialogueInstruction(owner, playToken, action.Box, screen, line, delay);
+        }
+
+        return true;
+    }
+
+    /// <summary>Gives the line of a ShowDialogue action. Its dialogue asset is held for that time alone (ADR-0037): only its text is read.</summary>
+    private static bool TryGetDialogueLine(ShowDialogueCutsceneActionData action, World world, out DialogueLine line, out string failure)
+    {
+        AssetHandle<DialogueAsset> handle = null;
+        try
+        {
+            return CutsceneDialogueLines.TryGetLine(
+                action,
+                nameOrId =>
+                {
+                    if (CutsceneDialogueLines.FindAsset(nameOrId) is not { } info)
+                    {
+                        return null;
+                    }
+
+                    AssetContentManager assets = world.Game?.AssetContentManager ?? throw new InvalidOperationException("this world has no game to load assets with.");
+                    handle = assets.Acquire<DialogueAsset>(info.Id);
+                    return handle.Asset;
+                },
+                out line,
+                out failure);
+        }
+        catch (Exception exception)
+        {
+            line = null;
+            failure = $"dialogue '{action.Dialogue}' cannot be loaded: {exception.Message}";
+            return false;
+        }
+        finally
+        {
+            handle?.Dispose();
+        }
+    }
 
     /// <summary>Fails the play and logs the reason once: the action ends here, so this runs once per play.</summary>
     private static void FailPlay(CutsceneDirector owner, string reason, int playToken)
@@ -3700,6 +3811,66 @@ internal static class CutsceneActionCoroutineFactory
             }
 
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Completes when the player continues after the whole line of a box, or when its delay is over if the host of the play answers in
+    /// place of the player (ADR-0569). Also completes when the box no longer shows the line: it was closed, its view went away, or
+    /// another line took its place. The box then stays open and takes no key. Checked once per update of the director, on either
+    /// clock. Allocation free.
+    /// </summary>
+    private sealed class WaitDialogueInstruction : ICoroutineInstruction
+    {
+        private readonly CutsceneDirector _owner;
+        private readonly int _playToken;
+        private readonly string _name;
+        private readonly DialogueScreen _screen;
+        private readonly DialogueLine _line;
+        private readonly ICoroutineInstruction _delay;
+        private bool _isContinued;
+
+        /// <param name="screen">The box, or null when no view shows it: only the delay counts then.</param>
+        /// <param name="delay">What the action waits for in place of the player, or null.</param>
+        public WaitDialogueInstruction(CutsceneDirector owner, int playToken, string name, DialogueScreen screen, DialogueLine line, ICoroutineInstruction delay)
+        {
+            _owner = owner;
+            _playToken = playToken;
+            _name = name;
+            _screen = screen;
+            _line = line;
+            _delay = delay;
+            if (delay == null)
+            {
+                screen.ContinueRequested += OnContinueRequested;
+            }
+        }
+
+        public bool IsCompleted(CoroutineUpdateContext context)
+        {
+            bool isCompleted = _isContinued
+                || _owner.IsPlayAborted(_playToken)
+                || (_screen != null && !_owner.DialogueBoxes.IsShowing(_name, _screen, _line))
+                || (_delay != null && _delay.IsCompleted(context));
+            if (isCompleted && _delay == null)
+            {
+                _screen.ContinueRequested -= OnContinueRequested;
+            }
+
+            return isCompleted;
+        }
+
+        private void OnContinueRequested(object sender, EventArgs e)
+        {
+            // Another line may have taken the place of this one since the last check.
+            if (_isContinued || !_owner.DialogueBoxes.IsShowing(_name, _screen, _line))
+            {
+                return;
+            }
+
+            // At once and not at the next check: a second press is for another box, or for the game.
+            _isContinued = true;
+            _screen.AcceptsInput = false;
         }
     }
 

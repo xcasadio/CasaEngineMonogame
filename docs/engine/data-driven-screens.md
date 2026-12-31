@@ -356,7 +356,7 @@ A command keeps its usual rules: the top of the stack only, run in `Update`, one
 
 ### Screens written in code
 
-A screen written in code says the same two things through `IUIScreenInputPolicy` (ADR-0449), read every frame on the screen at the top of the stack. `UIScreenBase` implements it with virtual properties, so a `XamlUIScreenBase` subclass overrides what it needs:
+A screen written in code says the same two things through `IUIScreenInputPolicy` (ADR-0449), read every frame on the screen that takes the keys: the top of the stack, unless the screens above it set `AcceptsInput` to false ([ADR-0569](../decisions/0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md)). The rules of this page that name the top of the stack mean that screen. `UIScreenBase` implements it with virtual properties, so a `XamlUIScreenBase` subclass overrides what it needs:
 
 ```csharp
 public sealed class ShopScreen : XamlUIScreenBase
@@ -396,10 +396,10 @@ public sealed class PartyMenuScreen : XamlUIScreenBase, IUIScreenCancelHandler
 
 - **Order.** The focused element gets Cancel first: an open combo box closes, and a key a focused text box keeps stays its own. Only a Cancel nothing consumed reaches the screen. Before both, a press that skips a video of a data-driven top screen is consumed and goes nowhere else.
 - **Target.** The screen at the top of the highest layer: the last pushed among the screens of the highest `UILayer`, as for `HandleSubmit`. A HUD screen pushed after a menu does not take the menu's Cancel.
-- **Data-driven screens keep their path.** When the last screen pushed, whatever its layer, is a data-driven screen, it gets the Cancel for its `cancel_command`, and no screen written in code gets it.
-- **Dialogue box.** The engine's dialogue box ignores Cancel. Shown in the `Modal` layer, it is the target, so a menu below it gets nothing.
+- **Data-driven screens keep their path.** When the screen that takes the keys, whatever its layer, is a data-driven screen, it gets the Cancel for its `cancel_command`, and no screen written in code gets it. That is the last screen pushed, unless the screens above it set `AcceptsInput` to false (ADR-0569).
+- **Dialogue box.** The engine's dialogue box ignores Cancel. Shown in the `Modal` layer, it is the target while it takes the keys, so a menu below it gets nothing. A box whose `AcceptsInput` is false is never the target.
 - **One target, one call per press.** `HandleCancel` is called on the press, never on a repeat: a key held two seconds counts once. What it returns sends the press to no other screen. The screen may leave the stack or push another one inside the call; the screen it uncovers gets nothing until the key is released and pressed again.
-- **Suspended navigation.** While the last screen pushed suspends the navigation, nothing is called, and a key held since then counts only once released. A screen that must not act during its own animations checks them in `HandleCancel`, or suspends its navigation.
+- **Suspended navigation.** While the screen that takes the keys suspends the navigation, nothing is called, and a key held since then counts only once released. A screen that must not act during its own animations checks them in `HandleCancel`, or suspends its navigation.
 - **Limits.** It needs a project with a `UIInputMapping`: without one, MGUI reads its own tables and the screen gets nothing. The engine demos bind Cancel to Escape, the gamepad B and Back, and the demo host also leaves a demo on Escape and Back: `WorldDialogueDemo` shows its menu closing with B. Tests: `CasaEngine.Tests/UI/UIScreenCancelHandlerTests.cs`.
 
 ## Screen animations and input commands

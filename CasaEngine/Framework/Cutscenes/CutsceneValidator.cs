@@ -425,6 +425,14 @@ public static class CutsceneValidator
 
                 break;
 
+            case ShowDialogueCutsceneActionData showDialogueAction:
+                ValidateShowDialogue(showDialogueAction, path, result);
+                break;
+
+            case CloseDialogueCutsceneActionData closeDialogueAction:
+                ValidateBox(closeDialogueAction.Box, closeDialogueAction.FormatErrors, path, closeDialogueAction.Type, result);
+                break;
+
             case EventCutsceneActionData eventAction:
                 if (eventAction.FormatErrors.ContainsKey("name"))
                 {
@@ -936,6 +944,83 @@ public static class CutsceneValidator
         }
     }
 
+    private static readonly string[] ShowDialogueKeys =
+    [
+        "text", "dialogue", "line", "x", "y", "width", "height", "accepts_input", "blocks_player", "characters_per_second",
+    ];
+
+    /// <summary>
+    /// ShowDialogue (ADR-0569): a box, one line given in one way with a valid markup, a whole place or none, and a speed that is not
+    /// negative. Whether the line exists in the dialogue asset is not known here: the play and the editor check it
+    /// (<see cref="CutsceneDialogueLines"/>).
+    /// </summary>
+    private static void ValidateShowDialogue(ShowDialogueCutsceneActionData action, string path, CutsceneValidationResult result)
+    {
+        const string actionName = "ShowDialogue";
+        Dictionary<string, string> formatErrors = action.FormatErrors;
+        ValidateBox(action.Box, formatErrors, path, actionName, result);
+        foreach (string key in ShowDialogueKeys)
+        {
+            ReportFormatError(key, formatErrors, path, actionName, result);
+        }
+
+        bool hasText = !string.IsNullOrWhiteSpace(action.Text);
+        bool hasDialogue = !string.IsNullOrWhiteSpace(action.Dialogue);
+        bool hasLine = !string.IsNullOrWhiteSpace(action.Line);
+        if (hasText && (hasDialogue || hasLine))
+        {
+            result.AddError(path, "ShowDialogue has a line given twice: give text, or dialogue and line, not both.");
+        }
+        else if (hasText)
+        {
+            if (!CutsceneDialogueLines.TryParse(action.Text, out _, out string failure))
+            {
+                result.AddError(path, $"ShowDialogue: {failure}");
+            }
+        }
+        else if (!formatErrors.ContainsKey("text") && !formatErrors.ContainsKey("dialogue") && !formatErrors.ContainsKey("line"))
+        {
+            if (!hasDialogue && !hasLine)
+            {
+                result.AddError(path, "ShowDialogue has no line: give text, or dialogue and line.");
+            }
+            else if (!hasDialogue || !hasLine)
+            {
+                result.AddError(path, $"ShowDialogue needs dialogue and line together: {(hasDialogue ? "line" : "dialogue")} is missing.");
+            }
+        }
+
+        if (action.Width is { } width && width <= 0)
+        {
+            result.AddError(path, $"ShowDialogue.width must be greater than zero, but is {width.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
+        }
+
+        if (action.Height is { } height && height <= 0)
+        {
+            result.AddError(path, $"ShowDialogue.height must be greater than zero, but is {height.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
+        }
+
+        int placeFields = (action.X != null ? 1 : 0) + (action.Y != null ? 1 : 0) + (action.Width != null ? 1 : 0) + (action.Height != null ? 1 : 0);
+        if (placeFields is not 0 and not 4
+            && !formatErrors.ContainsKey("x") && !formatErrors.ContainsKey("y") && !formatErrors.ContainsKey("width") && !formatErrors.ContainsKey("height"))
+        {
+            result.AddError(path, "ShowDialogue needs x, y, width and height together, or none of them for the default place.");
+        }
+
+        if (action.CharactersPerSecond is { } speed && (!(speed >= 0f) || !float.IsFinite(speed)))
+        {
+            result.AddError(path, "ShowDialogue.characters_per_second must be a finite number greater than or equal to zero.");
+        }
+    }
+
+    private static void ValidateBox(string box, Dictionary<string, string> formatErrors, string path, string actionName, CutsceneValidationResult result)
+    {
+        if (string.IsNullOrWhiteSpace(box))
+        {
+            ReportMissing("box", formatErrors, path, actionName, result);
+        }
+    }
+
     private static readonly string[] CameraShakeKeys =
     [
         "seconds", "position_amplitude", "rotation_amplitude_degrees", "frequency", "waveform", "seed", "fade_in_seconds",
@@ -1393,6 +1478,8 @@ public static class CutsceneValidator
             case StartVideoSpriteCutsceneActionData:
             case StartCameraTrackCutsceneActionData:
             case ExitOnInputCutsceneActionData:
+            case ShowDialogueCutsceneActionData { AcceptsInput: false }:
+            case CloseDialogueCutsceneActionData:
                 return true;
 
             default:

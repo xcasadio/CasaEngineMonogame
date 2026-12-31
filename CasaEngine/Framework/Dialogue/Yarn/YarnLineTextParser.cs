@@ -39,17 +39,28 @@ public static class YarnLineTextParser
     /// </summary>
     public static DialogueLine Parse(string rawText, string localeCode = "en")
     {
+        if (!TryParse(rawText, localeCode, out DialogueLine line, out string error))
+        {
+            Logs.WriteWarning($"YarnLineTextParser: the markup of the line '{rawText}' is invalid: {error}");
+        }
+
+        return line;
+    }
+
+    /// <summary>
+    /// <see cref="Parse"/> without a warning: false, with the reason, when the markup is malformed. <paramref name="line"/> is what
+    /// <see cref="Parse"/> returns, malformed or not.
+    /// </summary>
+    internal static bool TryParse(string rawText, string localeCode, out DialogueLine line, out string error)
+    {
         ArgumentNullException.ThrowIfNull(rawText);
         ArgumentException.ThrowIfNullOrWhiteSpace(localeCode);
 
         try
         {
             // ParseString drops the diagnostics of a malformed markup without a word: ask for them to report them.
-            var (parsed, diagnostics) = LineParser.ParseStringAndIncludeMarkupDiagnostics(rawText, localeCode);
-            if (diagnostics.Count > 0)
-            {
-                Logs.WriteWarning($"YarnLineTextParser: the markup of the line '{rawText}' is invalid: {diagnostics[0].Message}");
-            }
+            var (parsed, diagnostics) = LineParser.ParseStringAndIncludeMarkupDiagnostics(YarnValueTagSpacing.Keep(rawText), localeCode);
+            error = diagnostics.Count > 0 ? diagnostics[0].Message : null;
 
             string speaker = string.Empty;
 
@@ -63,12 +74,14 @@ public static class YarnLineTextParser
                 parsed = parsed.DeleteRange(characterAttribute);
             }
 
-            return new DialogueLine(parsed.Text, speaker, BuildAttributes(parsed.Attributes));
+            line = new DialogueLine(parsed.Text, speaker, BuildAttributes(parsed.Attributes));
+            return error == null;
         }
         catch (Exception exception)
         {
-            Logs.WriteWarning($"YarnLineTextParser: the markup of the line '{rawText}' is invalid, it is shown as is: {exception.Message}");
-            return new DialogueLine(rawText);
+            error = $"{exception.Message} The line is shown as is.";
+            line = new DialogueLine(rawText);
+            return false;
         }
     }
 

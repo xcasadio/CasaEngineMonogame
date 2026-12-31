@@ -129,6 +129,9 @@ public sealed class CutscenePreviewEffectHost : ICutsceneEffectHost, IDisposable
         return false;
     }
 
+    /// <summary>The preview reads in place of the player (ADR-0569): a line that waits lasts its bar of the timeline.</summary>
+    public float? GetDialogueReadSeconds(ShowDialogueCutsceneActionData action) => (float)CutsceneDialogueTiming.ReadSeconds;
+
     /// <summary>Drops the armed watch, as the end of a play does in the game.</summary>
     public void Disarm()
     {

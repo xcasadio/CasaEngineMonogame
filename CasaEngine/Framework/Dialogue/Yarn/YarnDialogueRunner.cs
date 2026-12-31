@@ -23,6 +23,13 @@ public sealed class YarnDialogueRunner
 
     public bool IsRunning => _dialogue?.IsActive == true;
 
+    /// <summary>What identifies the dialogue being played, null without one: another one started later is another object.</summary>
+    internal object CurrentDialogue => _dialogue;
+
+    /// <summary>The <see cref="DialogueScreenYarnBinding"/>s of this runner whose box has not closed, in the order they were made:
+    /// only the last one stops it with its box.</summary>
+    internal List<object> Bindings { get; } = new();
+
     /// <summary>
     /// The variable storage bound to every <see cref="global::Yarn.Dialogue"/> this runner creates.
     /// When <see langword="null"/> (the default), each <see cref="Start(DialogueAsset)"/> creates a
@@ -85,9 +92,18 @@ public sealed class YarnDialogueRunner
         _functions.Add(name, implementation);
     }
 
+    /// <summary>The same, from the start node of the asset.</summary>
     public bool Start(DialogueAsset asset)
         => Start(asset, asset?.StartNode);
 
+    /// <summary>
+    /// Stops the dialogue being played, then plays <paramref name="asset"/> from <paramref name="startNode"/>.
+    /// <para/>
+    /// A handler of the end of a dialogue may call it: the dialogue it starts goes on. When the end was that of a dialogue another
+    /// call was replacing, that call then starts nothing.
+    /// </summary>
+    /// <returns>False when nothing was started: no compiled program, no such node, or a handler of the end of the previous dialogue
+    /// started another one, which logs a warning.</returns>
     public bool Start(DialogueAsset asset, string startNode)
     {
         ArgumentNullException.ThrowIfNull(asset);
@@ -110,6 +126,12 @@ public sealed class YarnDialogueRunner
         dialogue.SetProgram(program);
 
         Stop();
+        if (_dialogue != null)
+        {
+            Logs.WriteWarning($"YarnDialogueRunner: the dialogue '{asset.Name}' is not started: the end of the previous one started '{_asset?.Name}'.");
+            return false;
+        }
+
         _asset = asset;
         _dialogue = dialogue;
         _dialogue.SetNode(nodeName);
@@ -130,10 +152,13 @@ public sealed class YarnDialogueRunner
 
     public bool Stop()
     {
-        bool wasRunning = _dialogue != null || _presenter.IsOpen;
-        _dialogue?.Stop();
+        global::Yarn.Dialogue dialogue = _dialogue;
+        bool wasRunning = dialogue != null || _presenter.IsOpen;
+
+        // Before the presenter tells the end: its handlers may start another dialogue.
         _dialogue = null;
         _asset = null;
+        dialogue?.Stop();
         _presenter.Close();
         return wasRunning;
     }
@@ -145,12 +170,13 @@ public sealed class YarnDialogueRunner
             Program = program,
         };
 
-        var dialogue = new global::Yarn.Dialogue(variableStorage)
+        global::Yarn.Dialogue dialogue = null;
+        dialogue = new global::Yarn.Dialogue(variableStorage)
         {
             LineHandler = OnLine,
             OptionsHandler = OnOptions,
             CommandHandler = OnCommand,
-            DialogueCompleteHandler = OnDialogueComplete,
+            DialogueCompleteHandler = () => OnDialogueComplete(dialogue),
         };
 
         foreach (KeyValuePair<string, Delegate> function in _functions)
@@ -226,8 +252,14 @@ public sealed class YarnDialogueRunner
         }
     }
 
-    private void OnDialogueComplete()
+    private void OnDialogueComplete(global::Yarn.Dialogue dialogue)
     {
+        // Yarn also calls this from Dialogue.Stop, for a dialogue Stop already let go: Stop tells its end.
+        if (!ReferenceEquals(_dialogue, dialogue))
+        {
+            return;
+        }
+
         _dialogue = null;
         _asset = null;
         _presenter.Close();

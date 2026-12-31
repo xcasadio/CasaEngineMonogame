@@ -1,3 +1,4 @@
+using System.Globalization;
 using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Application;
@@ -16,7 +17,7 @@ public static class EditorScriptReloadCoordinator
         !string.IsNullOrWhiteSpace(GameSettings.ProjectSettings.GameplayCsprojName);
 
     /// <summary>
-    /// True when the configured csproj sources are newer than the loaded gameplay dll
+    /// True when a source of the configured csproj was changed, added, renamed or removed since the loaded gameplay dll was built
     /// (or when nothing is loaded yet while a csproj is configured).
     /// </summary>
     public static bool AreScriptsOutOfDate()
@@ -31,11 +32,15 @@ public static class EditorScriptReloadCoordinator
             return true;
         }
 
-        return HasSourceNewerThan(ResolveCsprojPath(), EditorScriptAssemblyService.LoadedSourceWriteTimeUtc);
+        return HaveSourcesChanged(ResolveCsprojPath(), EditorScriptAssemblyService.LoadedSources, EditorScriptAssemblyService.LoadedSourceWriteTimeUtc);
     }
 
-    /// <summary>True when the csproj, or a C# source in its folder outside of <c>bin</c> and <c>obj</c>, is newer than the assembly.</summary>
-    internal static bool HasSourceNewerThan(string csprojPath, DateTime loadedWriteTime)
+    /// <summary>
+    /// True when the csproj, or a C# source in its folder outside of <c>bin</c> and <c>obj</c>, is newer than
+    /// <paramref name="builtWriteTime"/>, or when the sources are no longer <paramref name="builtSources"/>. An assembly whose
+    /// sources are not known (null) is out of date.
+    /// </summary>
+    internal static bool HaveSourcesChanged(string csprojPath, IReadOnlyList<string>? builtSources, DateTime builtWriteTime)
     {
         string? rootDirectory = Path.GetDirectoryName(csprojPath);
         if (rootDirectory == null || !Directory.Exists(rootDirectory))
@@ -43,30 +48,97 @@ public static class EditorScriptReloadCoordinator
             return false;
         }
 
-        if (File.Exists(csprojPath) && File.GetLastWriteTimeUtc(csprojPath) > loadedWriteTime)
+        bool hasCsproj = File.Exists(csprojPath);
+        if (hasCsproj && File.GetLastWriteTimeUtc(csprojPath) > builtWriteTime)
         {
             return true;
         }
 
-        string binSegment = Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar;
-        string objSegment = Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar;
-
-        foreach (var file in Directory.EnumerateFiles(rootDirectory, "*.cs", SearchOption.AllDirectories))
+        var sources = ListSources(csprojPath);
+        foreach (string source in sources)
         {
-            if (file.Contains(binSegment, StringComparison.OrdinalIgnoreCase)
-                || file.Contains(objSegment, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            if (File.GetLastWriteTimeUtc(file) > loadedWriteTime)
+            if (File.GetLastWriteTimeUtc(Path.Combine(rootDirectory, source)) > builtWriteTime)
             {
                 return true;
             }
         }
 
-        return false;
+        // Without csproj there is nothing to build, whatever the list says.
+        return hasCsproj && (builtSources == null || !builtSources.SequenceEqual(sources, StringComparer.Ordinal));
     }
+
+    /// <summary>The C# sources in the folder of the csproj, outside of <c>bin</c> and <c>obj</c>, relative to it and sorted.</summary>
+    internal static IReadOnlyList<string> ListSources(string csprojPath)
+    {
+        string? rootDirectory = Path.GetDirectoryName(csprojPath);
+        if (rootDirectory == null || !Directory.Exists(rootDirectory))
+        {
+            return Array.Empty<string>();
+        }
+
+        // On the path inside the project: a folder named bin or obj above it says nothing about its sources.
+        string binSegment = Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar;
+        string objSegment = Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar;
+
+        var sources = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(rootDirectory, "*.cs", SearchOption.AllDirectories))
+        {
+            string source = Path.GetRelativePath(rootDirectory, file);
+            string inProject = Path.DirectorySeparatorChar + source;
+            if (!inProject.Contains(binSegment, StringComparison.OrdinalIgnoreCase)
+                && !inProject.Contains(objSegment, StringComparison.OrdinalIgnoreCase))
+            {
+                sources.Add(source);
+            }
+        }
+
+        sources.Sort(StringComparer.Ordinal);
+        return sources;
+    }
+
+    /// <summary>
+    /// Writes the sources an assembly was built from, as <see cref="ListSources"/> gave them before the build, in the folder of the
+    /// editor in the project: nothing is added beside the assembly, which the game ships with.
+    /// </summary>
+    /// <param name="assemblyPath">The built assembly, or a copy of it: they have the same file name.</param>
+    /// <param name="assemblyWriteTime">The date of the built assembly, which its copies keep: the list is only for that build.</param>
+    internal static void WriteSourceList(string projectPath, string assemblyPath, DateTime assemblyWriteTime, IReadOnlyList<string> sources)
+    {
+        try
+        {
+            string listPath = GetSourceListPath(projectPath, assemblyPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(listPath)!);
+            File.WriteAllLines(listPath, sources.Prepend(assemblyWriteTime.Ticks.ToString(CultureInfo.InvariantCulture)));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Logs.WriteWarning($"Could not write the source list of '{assemblyPath}', it will be built again: {exception.Message}");
+        }
+    }
+
+    /// <summary>The sources the assembly at <paramref name="assemblyPath"/> was built from; null when no list was written for it.</summary>
+    internal static IReadOnlyList<string>? ReadSourceList(string projectPath, string assemblyPath)
+    {
+        try
+        {
+            string listPath = GetSourceListPath(projectPath, assemblyPath);
+            if (!File.Exists(listPath) || !File.Exists(assemblyPath))
+            {
+                return null;
+            }
+
+            string[] lines = File.ReadAllLines(listPath);
+            string builtTime = File.GetLastWriteTimeUtc(assemblyPath).Ticks.ToString(CultureInfo.InvariantCulture);
+            return lines.Length > 0 && lines[0] == builtTime ? lines[1..] : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static string GetSourceListPath(string projectPath, string assemblyPath)
+        => Path.Combine(projectPath, ".casaeditor", "script-build", Path.GetFileNameWithoutExtension(assemblyPath) + ".sources.txt");
 
     /// <summary>
     /// Rebuilds the scripts and reloads the resulting assembly.
@@ -119,6 +191,78 @@ public static class EditorScriptReloadCoordinator
         return true;
     }
 
+    /// <summary>
+    /// Deletes the build folders under <paramref name="outputRoot"/>, except the last successful one and the one of the loaded
+    /// assembly. Only a folder named as <see cref="EditorScriptBuildService.Build"/> names it, and older than the last build, is
+    /// touched: a later one may be the build of another editor, and so may one whose build still runs. A file in use is left, the
+    /// rest of its folder is deleted.
+    /// </summary>
+    internal static void DeleteOldBuilds(string outputRoot, string lastBuildDirectory, string? loadedAssemblyPath)
+    {
+        try
+        {
+            if (!Directory.Exists(outputRoot))
+            {
+                return;
+            }
+
+            string lastName = Path.GetFileName(lastBuildDirectory);
+            string? loadedDirectory = loadedAssemblyPath == null ? null : Path.GetDirectoryName(Path.GetFullPath(loadedAssemblyPath));
+            foreach (string folder in Directory.GetDirectories(outputRoot))
+            {
+                string name = Path.GetFileName(folder);
+                if (DateTime.TryParseExact(name, EditorScriptBuildService.BuildDirectoryNameFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
+                    && string.CompareOrdinal(name, lastName) < 0
+                    && !string.Equals(Path.GetFullPath(folder), loadedDirectory, StringComparison.OrdinalIgnoreCase)
+                    && !IsBuildRunning(folder))
+                {
+                    TryDeleteBuild(folder);
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Logs.WriteWarning($"Could not remove the old script builds: {exception.Message}");
+        }
+    }
+
+    // The build holds its marker open. A marker nobody holds was left by a power cut: it does not keep its folder.
+    private static bool IsBuildRunning(string folder)
+    {
+        string marker = Path.Combine(folder, EditorScriptBuildService.RunningMarkerName);
+        try
+        {
+            if (!File.Exists(marker))
+            {
+                return false;
+            }
+
+            using var opened = new FileStream(marker, FileMode.Open, FileAccess.Read, FileShare.None);
+            return false;
+        }
+        catch (FileNotFoundException)
+        {
+            // The build ended meanwhile.
+            return false;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
+    private static void TryDeleteBuild(string folder)
+    {
+        try
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // In use: a later build will remove it.
+        }
+    }
+
     private static ScriptBuildResult? BuildForCanonicalDll()
     {
         if (!IsRebuildConfigured)
@@ -133,8 +277,17 @@ public static class EditorScriptReloadCoordinator
             ? null
             : Path.GetFileName(GameSettings.ProjectSettings.GameplayDllName);
 
+        // Listed before the build: a file added while it runs is not in the assembly.
+        var sources = ListSources(csprojPath);
         var result = EditorScriptBuildService.Build(csprojPath, outputRoot, expectedAssemblyFileName);
-        return result.Success ? result : null;
+        if (!result.Success)
+        {
+            return null;
+        }
+
+        WriteSourceList(EngineEnvironment.ProjectPath, result.OutputAssemblyPath!, File.GetLastWriteTimeUtc(result.OutputAssemblyPath!), sources);
+        DeleteOldBuilds(outputRoot, result.BuildDirectory, EditorScriptAssemblyService.LoadedSourcePath);
+        return result;
     }
 
     /// <summary>

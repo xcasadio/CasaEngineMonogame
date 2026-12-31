@@ -44,4 +44,6 @@ public static class CutsceneActionTypes
     public const string TintGroup = "TintGroup";
     public const string AnimateTransform = "AnimateTransform";
     public const string CameraShake = "CameraShake";
+    public const string ShowDialogue = "ShowDialogue";
+    public const string CloseDialogue = "CloseDialogue";
 }

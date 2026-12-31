@@ -52,6 +52,8 @@ public class EditorScriptBuildServiceTests
             Assert.NotNull(result.OutputAssemblyPath);
             Assert.True(File.Exists(result.OutputAssemblyPath));
             Assert.EndsWith("FixtureScripts.dll", result.OutputAssemblyPath);
+            // The marker of a running build goes with the build.
+            Assert.False(File.Exists(Path.Combine(result.BuildDirectory, EditorScriptBuildService.RunningMarkerName)));
         }
         finally
         {
@@ -73,6 +75,124 @@ public class EditorScriptBuildServiceTests
             Assert.Null(result.OutputAssemblyPath);
             Assert.NotEmpty(result.Errors);
             Assert.Contains(result.Errors, error => error.Contains("error CS", StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void Build_ProjectUnderAFolderWithMsBuildCharacters_WritesIntoItsBuildFolder()
+    {
+        string parent = Path.Combine(Path.GetTempPath(), "casa-script-build-" + Guid.NewGuid().ToString("N"));
+        string directory = Path.Combine(parent, "100% a;c");
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(Path.Combine(directory, "FixtureScripts.csproj"),
+                "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net9.0</TargetFramework></PropertyGroup></Project>");
+            File.WriteAllText(Path.Combine(directory, "Script.cs"), "public class Script { }");
+
+            var result = EditorScriptBuildService.Build(
+                Path.Combine(directory, "FixtureScripts.csproj"),
+                Path.Combine(directory, "build-output"));
+
+            Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
+            Assert.Equal(result.BuildDirectory, Path.GetDirectoryName(result.OutputAssemblyPath));
+            Assert.Equal(new[] { directory }, Directory.GetDirectories(parent));
+        }
+        finally
+        {
+            DeleteDirectory(parent);
+        }
+    }
+
+    // MSBuild reads "%20" in the path of a project as a space, whatever is escaped: a plain dotnet build fails too.
+    [Fact]
+    public void Build_ProjectUnderAPercentEncodedFolder_IsRefusedWithAMessage()
+    {
+        string parent = Path.Combine(Path.GetTempPath(), "casa-script-build-" + Guid.NewGuid().ToString("N"));
+        string directory = Path.Combine(parent, "a%20b");
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(Path.Combine(directory, "FixtureScripts.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+
+            var result = EditorScriptBuildService.Build(
+                Path.Combine(directory, "FixtureScripts.csproj"),
+                Path.Combine(directory, "build-output"));
+
+            Assert.False(result.Success);
+            Assert.Contains("'%' followed by two hexadecimal digits", Assert.Single(result.Errors));
+            Assert.Equal(new[] { directory }, Directory.GetDirectories(parent));
+        }
+        finally
+        {
+            DeleteDirectory(parent);
+        }
+    }
+
+    [Fact]
+    public void Build_PercentEncodedCsprojNameInAPlainFolder_Builds()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "casa-script-build-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(Path.Combine(directory, "G%20H.csproj"),
+                "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net9.0</TargetFramework></PropertyGroup></Project>");
+            File.WriteAllText(Path.Combine(directory, "Script.cs"), "public class Script { }");
+
+            var result = EditorScriptBuildService.Build(
+                Path.Combine(directory, "G%20H.csproj"),
+                Path.Combine(directory, "build-output"));
+
+            Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void Build_WithoutCompatibleSdk_ReportsWhatDotnetSaid()
+    {
+        string directory = CreateFixtureProject("namespace Fixture; public class Script { }");
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "global.json"), """{ "sdk": { "version": "999.0.100", "rollForward": "disable" } }""");
+
+            var result = EditorScriptBuildService.Build(
+                Path.Combine(directory, "FixtureScripts.csproj"),
+                Path.Combine(directory, "build-output"));
+
+            Assert.False(result.Success);
+            string error = Assert.Single(result.Errors);
+            Assert.StartsWith("dotnet build exited with code ", error);
+            Assert.Contains("999.0.100", error);
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void Build_CompilerThatCannotBeStarted_FailsWithAMessage()
+    {
+        string directory = CreateFixtureProject("namespace Fixture; public class Script { }");
+        try
+        {
+            var result = EditorScriptBuildService.BuildWithCompiler(
+                Path.Combine(directory, "no-such-compiler.exe"),
+                Path.Combine(directory, "FixtureScripts.csproj"),
+                Path.Combine(directory, "build-output"));
+
+            Assert.False(result.Success);
+            Assert.Null(result.OutputAssemblyPath);
+            Assert.Contains("dotnet could not be started", Assert.Single(result.Errors));
         }
         finally
         {

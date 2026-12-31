@@ -78,7 +78,11 @@ There is only one `World` document. Double-clicking a `.world` file in the `Cont
 
 ## Persistence
 
-The layout is persisted per project in `.casaeditor/layout.editor.json` (`GameEditor`). It is written only by Windows > Save Layout; it is read when a project loads (the default layout is used if the file is absent) and by Windows > Load Layout. The state of the world viewport view is in a companion file of the same folder (`viewport.editor.json`, written by Windows > Save Layout and when the editor is disposed, and read together with the layout file, at project load and by Windows > Load Layout): see [editor-2d-viewport.md](editor-2d-viewport.md).
+The layout is persisted per project in `.casaeditor/layout.editor.json` (`GameEditor`). It is written only by Windows > Save Layout; it is read when a project loads (the default layout is used if the file is absent) and by Windows > Load Layout.
+
+Loading a layout keeps the documents. Each document tab that the layout names is filled: a document that is open keeps its content and its changes, a document that is not open is opened again from its file. When the file is gone, or cannot be opened, its panel is removed and the Logs panel gets a warning that names it. A document that is open but not named by the layout keeps a tab in the document area. The layout stores the panel id and title only, so a closed document is found through the asset catalog (by asset id) or, for textures, static models, visual effects and previews, by the key of its path among the files of the project.
+
+The state of the world viewport view is in a companion file of the same folder (`viewport.editor.json`, written by Windows > Save Layout and when the editor is disposed, and read together with the layout file, at project load and by Windows > Load Layout): see [editor-2d-viewport.md](editor-2d-viewport.md).
 
 ## Extension points
 
@@ -97,10 +101,8 @@ The docking shell does not need to be reconfigured for the new editor type. The 
 The review [retrodoc-review-editor-shell.md](../audits/retrodoc-review-editor-shell.md) describes each defect below.
 
 - Multiple selection stays simple: only the selection count is exposed to the shell (`EditorSelectionState.Count`).
-- A document restored from a persisted layout shows its full content only if its preview or inspector was created again in the current session; otherwise the panel shows "Panel unavailable: <id>".
-- The content factory used when a layout is loaded (`GetPanelContentFactory`) knows the fixed panels and the UI screen, animation clip, material, cutscene, entity, tile map and audio mixer documents only. For sprite, particle, Animation2D, sound, texture, static model and asset preview documents, Windows > Load Layout and the layout read at project open replace the tab with "Panel unavailable" even when the document is open ([D7](../audits/retrodoc-review-editor-shell.md)).
-- Windows > Reset Layout replaces only the docked tree. Floating and hidden panels are not reset, and open documents lose their tab but stay open in the editor tables and keep their modified state ([D8](../audits/retrodoc-review-editor-shell.md)).
-- The shell looks panels up in the docked tree only: the title mark of a floating or hidden document is not updated, and reopening its asset docks a second panel ([D6](../audits/retrodoc-review-editor-shell.md)).
+- Windows > Reset Layout docks every open document, docked, floating or auto-hidden, in the document area of the default layout, with its content and its changes ([ADR-0576](../decisions/0576-the-open-documents-survive-the-layout.md)). A tool panel that was floating or auto-hidden is not reset.
+- A floating or hidden document keeps one tab: opening its asset again brings a floating window to the front, and its title mark follows its changes.
 - Without an open project, the layout and the viewport state are written in the launch folder (`Environment.CurrentDirectory`) ([D11](../audits/retrodoc-review-editor-shell.md)). A write error on Windows > Save Layout shows a message and leaves the editor open (`GameEditor.SaveDockLayout`; not tried in the running editor).
 
 Not verified by hand: the editor was not launched for this document, so the panel layouts, the contextual panels and the persistence described here come from the code and the tests only.

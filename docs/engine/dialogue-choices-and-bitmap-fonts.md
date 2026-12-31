@@ -244,7 +244,7 @@ if (screen.IsRevealing) screen.CompleteReveal(); else runner.Continue();
 - **Counted characters.** Those that the MGUI formatted text counts for `DialogueLine.Text` and for the speaker
   (`DialogueRevealSchedule.CountCharacters`): a line break counts nothing and costs no time, a
   tab counts the four spaces that MGUI draws (`TabCharacters`), a backslash that escapes a `[` counts
-  nothing. An MGUI tag written in the text of the line stays counted (see Limits). Character k (from 0) appears at the end of its interval: at 60 characters per
+  nothing, a live value counts one ([§13](#13-live-values-in-a-line)). An MGUI tag written in the text of the line stays counted (see Limits). Character k (from 0) appears at the end of its interval: at 60 characters per
   second, 15 characters are visible at 0.25 s.
 - **Markup of the line** (Yarn syntax, already parsed into `DialogueLine.Attributes`):
   - `[speed=c]…[/speed]` types the covered characters at c characters per second (c > 0); the innermost attribute
@@ -318,8 +318,8 @@ screen.Anchor = null;
   end of its row. The tip is the lowest point of a `Polygon` or of a `Polyline`, the middle of any other
   element. Without an anchor, or for the hidden tail, the margin and the alignment of the markup are restored. `Pivot` only
   chooses the place of the box around the point.
-- **Limits.** Only the horizontal position of the tail follows the point; its height is the one of the markup. The box stays
-  modal.
+- **Limits.** Only the horizontal position of the tail follows the point; its height is the one of the markup. The box is
+  modal unless `Modal` is false (§11).
 - **Design scale** ([ADR-0447](../decisions/0447-every-screen-can-follow-the-design-scale-of-its-view.md)).
   In a `ScaleUI` project, the box follows the whole factor `k` of the view (`DesignScale`): it is drawn at `k` times
   the `Scale` of its markup, and its widths (`MinWidth`, `MaxWidth`, 320 to 720 without an anchor) and placement margins
@@ -362,7 +362,8 @@ screen.Close();
   action given to the constructor; without a closing animation, it calls it at once. A `Close()` during the
   closing does nothing. The "Close" button of the box goes through `Close()`. `IsOpening` and `IsClosing` tell the phase.
 - **Navigation.** During the opening and the closing, the screen declares the navigation suspended (`IsNavigationSuspended`,
-  ADR-0449): a press does not move the focus and validates no choice, the mouse reaches nothing.
+  ADR-0449): a press does not move the focus and validates no choice, the mouse reaches nothing. Under a HUD that takes the
+  directions, `Submit` and a click still choose nothing (ADR-0569); the directions follow the HUD.
   `SuspendNavigationWhileAnimating = false` lifts this suspension.
 - **Time.** The animation advances in `Update`, in ticks of elapsed time, without allocation, whatever the frame rate.
 - **Limits.** MGUI scales a window from its top left corner (`MGWindow.Scale`): the screen shifts `Left` and
@@ -394,7 +395,7 @@ its enter fade, active now that the demos app has a UI input mapping.
 
 ## 10. Moving the box on with the UI "continue" action
 
-Decision: [ADR-0446](../decisions/0446-the-dialogue-box-continues-on-the-ui-submit-action.md). The box is modal: while
+Decision: [ADR-0446](../decisions/0446-the-dialogue-box-continues-on-the-ui-submit-action.md). The box is modal by default: while
 it is open, the game gets no key (the modal view becomes the target of the input, with no input of its own). So it
 reads the `Submit` action of the project's UI input mapping itself (`ProjectSettings.UIInputMapping`, ADR-0080).
 
@@ -405,8 +406,8 @@ screen.Closed += (_, _) => uiView.RemoveScreen(screen);
 IDisposable binding = DialogueScreenYarnBinding.ContinueWith(screen, runner);
 ```
 
-- **Rule.** When the box is the top screen (the last pushed of the highest layer: a HUD pushed after it does not hide
-  it), shows no choice and neither opens nor closes, a press of `Submit` (never a repeat) is consumed by it: during the
+- **Rule.** When the box gets `Submit` (modal, it is the last pushed of the highest layer: a HUD pushed after it does not
+  hide it; non-modal, see §11), shows no choice and neither opens nor closes, a press of `Submit` (never a repeat) is consumed by it: during the
   reveal, it shows the whole line; on a whole line, it raises `ContinueRequested`, or closes the box (`Close()`, with its
   animation) when nobody subscribes to it. One press does one thing. With choices, the press goes to the focused choice,
   as before; during the opening and the closing, the suspended navigation does not send it (§8).
@@ -416,17 +417,182 @@ IDisposable binding = DialogueScreenYarnBinding.ContinueWith(screen, runner);
   nothing on a box already hidden (removed from its stack).
 - **Yarn.** `DialogueScreenYarnBinding.ContinueWith(screen, runner)` continues the runner at each request and closes the
   box when the dialogue is over; disposing the result removes the subscription. `DialogueScreen` does not depend on Yarn.
-  While `ContinueRequested` runs, the end of the dialogue (the presenter closing) does not empty the box, so the closing
-  animation plays on the last line.
+  The runner stops with its box (ADR-0569): at the end of `Close()`, when the box is disposed, and when its view goes away
+  (another world is installed). The end is told once and no Yarn command runs afterwards. It goes on when the box is taken
+  off its view to be shown again, and when the game started another dialogue while the box closed. If the game takes its own
+  box off for good without `Close()`, it disposes the box or calls `Stop`.
+- **The same dialogue in another box.** Call `ContinueWith` for the new box before you close the first one: only the last box
+  given to the runner stops it. When that binding is disposed or its box has closed, the box before counts again.
+- **Another dialogue at the end of one.** A handler of the end (`PresentationChanged` of the presenter) may call
+  `runner.Start`: the new dialogue goes on, and each end is told once. If that end came from a call to `Start`, that call
+  returns false with a warning: the dialogue the handler started wins. Once the box is gone, the new dialogue has no box: give
+  its presenter to a new one.
+- **Last line.** While `ContinueRequested` runs, the end of the dialogue (the presenter closing) does not empty the box, so the
+  closing animation plays on the last line.
 - **Path.** `UINavigationInput.SubmitOrCancelActionPressed` (variant of the hook that receives the action; the former
-  `SubmitOrCancelPressed` stays) is set by `UIRoot`: videos of the top screen first, then the top screen if it
-  implements `IUIScreenSubmitHandler`. Any screen written in code can implement it.
+  `SubmitOrCancelPressed` stays) is set by `UIRoot`: videos of the top screen first, then the screen that gets `Submit` if
+  it implements `IUIScreenSubmitHandler`. Any screen written in code can implement it.
 - **Limits.** Without a UI input mapping, MGUI reads its own tables (Enter, Space, button A) for its navigation, with no
   hook for the engine: the box does not move on by itself and the game drives it as before (`CompleteReveal`,
-  `Close`). The game must bind the keys that continue in the UI mapping. The box stays modal; a non-modal box is out of
-  scope.
+  `Close`). The game must bind the keys that continue in the UI mapping. For a non-modal box, see §11.
 
 Tests: `CasaEngine.Tests/Dialogue/DialogueScreenContinueTests.cs` (through `UIRoot.RunFrame`: reveal, whole line with and
 without a subscriber, one press one action, held press, choices, opening, screen not on top, setting, without a mapping,
 animated and immediate closing, no allocation) and `DialogueScreenYarnBindingTests.cs`;
 `CasaEngine.Tests/Input/InputRouterTests.cs` shows that a modal view gives the game no key.
+
+---
+
+## 11. Several boxes at once
+
+Decision: [ADR-0569](../decisions/0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md).
+
+```csharp
+var caption = new DialogueScreen(captionService, CloseCaption)
+{
+    Modal = false,           // the other boxes go on writing
+    AcceptsInput = false,    // the box under it keeps the keys
+    ShowCloseButton = false,
+};
+```
+
+- **`Modal`** (true by default). True, the box freezes the screens under it, as before. False, every box goes on writing
+  and animating. A modal screen opened above, such as a pause menu, still freezes them.
+- **`AcceptsInput`** (true by default). Among the boxes that wait for keys, the last opened takes them; they go back to
+  the one before when it closes or stops waiting. One press acts on one box. A box that shows choices always waits for keys.
+- **A menu above a box** need not be modal: while it has the focus, it gets `Submit` as well as the directions. A HUD
+  without the focus leaves `Submit` to the box, and choices shown later under it take the focus. A HUD whose button has the
+  focus keeps both: MGUI gives the focus to a lone button on the first key pressed. Set `AcceptsInput` to false on that HUD.
+- **`AcceptsInput` or `ContinueOnSubmit`.** `AcceptsInput` says which box takes the keys. `ContinueOnSubmit` says what the
+  box does with `Submit` once it has them. A non-modal box that takes the keys with `ContinueOnSubmit` false stops the press
+  without going on: it never reaches the choices of another box, but the game reads it. To leave the keys to the box under it, set
+  `AcceptsInput` to false.
+- **Choices.** In a non-modal box that takes the keys, the first choice gets the focus. The focus goes back to what had it
+  when the choices leave; after a pause menu, the same choice is selected again.
+- **Mouse.** A click goes to the box under the cursor, whichever takes the keys.
+- **`BlocksPlayer`** (true by default, for a non-modal box). While the box is open, `PlayerInput` gives the player of the
+  view nothing: keyboard, mouse and gamepad. A cutscene can still be skipped with `ExitOnInput`. False, the player walks
+  meanwhile. A box that shows choices always blocks the player: the same stick would move the focus and the character.
+- **The press the box used.** A press that moves a non-modal box on, or validates a choice, is hidden from the game until
+  its release. So one button can continue a line and act in the game. A press that does nothing in the interface is not
+  hidden: the game reads it, unless the box blocks the player.
+- **A box that closes** keeps the keys until the end of its closing animation, as a modal box does. A press during that time
+  neither moves on the box below nor chooses in it: a player who presses twice does not skip a line. A box that blocks the
+  player still does until then.
+- **Close button.** Turn `ShowCloseButton` off on a non-modal box when the player moves meanwhile: MGUI gives the focus to
+  a lone button on the first key pressed, which takes the keyboard from the game.
+
+Tests: `CasaEngine.Tests/Dialogue/DialogueScreenLiveBoxesTests.cs`.
+
+---
+
+## 12. A box in a rectangle
+
+Decision: [ADR-0569](../decisions/0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md).
+
+```csharp
+screen.Placement = new Rectangle(8, 8, 140, 100); // design pixels, from the top left corner of the view
+```
+
+- **Rule.** The box has exactly this place and this size, times the design scale of the view. Without `ScaleUI`, the
+  rectangle is in pixels of the view. It is laid out again when the view changes size; the typed line goes on.
+- **On the screen.** A rectangle that leaves the screen is brought inside; one larger than the screen takes the screen.
+- **Text too high.** The box grows downwards, then is brought inside the screen. One warning is logged for each
+  `Placement`. The embedded markup has a padding, and a title bar outside the boxes of a world (§14): a very low rectangle
+  needs a replacement markup (§2).
+- **With an anchor.** `Placement` and `Anchor` exclude each other: the second one given throws
+  `InvalidOperationException`. Set the first one to null before.
+- **Null** (the default) puts the box back at the bottom of the screen.
+
+Tests: `CasaEngine.Tests/Dialogue/DialogueScreenPlacementTests.cs`.
+
+---
+
+## 13. Live values in a line
+
+Decision: [ADR-0569](../decisions/0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md).
+
+```text
+Hurry, [value=clock format=time/] left and [value=charges digits=2/] charges.
+```
+
+- **Source.** `DialogueValues` holds named numbers. The game calls `Set(name, value)` when it likes, and `Remove(name)`.
+- **`format`.** `number` (the default) writes a rounded whole number. `time` writes whole elapsed seconds as `mm:ss`, never
+  under `00:00`: 59.9 gives `00:59`, and a countdown shows `00:00` during its last second. The result is the same under
+  every culture of the system.
+- **Showing them.** `DialogueScreen.Values` gives the box its `DialogueValues`; several boxes may share one. The box reads
+  them at each update, and allocates nothing while the text shown stays the same. Set a value before the line, or right
+  after it: the first update reports a missing one.
+- **`digits`.** The room kept for the value, from 1 to 18 digits; those of the minutes for a time (2 by default). A minus
+  sign takes one place. Without `digits`, a number keeps the room of its first value in the line.
+- **Nothing moves.** The room is that of the widest digit of the font. The value is right-aligned in it and never cut by a
+  line break. So the box, its lines and the text after the value stay still while it changes, in any font.
+- **Too wide.** A value wider than its room is shown whole: the room grows once and does not shrink before the next line.
+  With `digits`, one warning is logged.
+- **Unknown name.** A value that nobody set shows its name, with one warning per name and per box.
+- **Typed reveal.** A value counts one character, whatever it shows: a change neither restarts nor shifts the reveal. A
+  value at the very end of a `[speed]` span is typed at the speed that follows the span.
+- **Refusals.** An unknown `format`, invalid `digits` or a name that is not a text refuse the line, as an invalid `speed`
+  does.
+- **Spaces.** The space after the tag is kept. Yarn drops it after its other tags closed on themselves. Write
+  `trimwhitespace=true` in the tag to drop it.
+- **Colon.** Yarn reads `Time left: [value=clock/]` as a line said by `Time left`. Write `Time left\: ` to keep the text.
+- **Yarn variable or live value.** `{$x}` is read once, when the line is given. `[value=x/]` is read again at each update.
+
+Tests: `CasaEngine.Tests/Dialogue/DialogueValueTagTests.cs` (reading and formats) and
+`CasaEngine.Tests/Dialogue/DialogueScreenValuesTests.cs` (size, lines, reveal, overflow, unknown name, no allocation).
+
+---
+
+## 14. The boxes of a world
+
+Decision: [ADR-0569](../decisions/0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md).
+`World.DialogueBoxes` opens, finds and closes boxes by name. A script needs neither a view nor a `DialogueService`.
+
+```csharp
+World.DialogueBoxes.DefaultOptions = new DialogueBoxOptions { FontFamily = "pixel-block", CharactersPerSecond = 40f };
+
+World.DialogueBoxes.Values.Set("clock", secondsLeft);   // each update: the game keeps its own clock
+World.DialogueBoxes.Show("left", "Hurry, [value=clock format=time/] left.",
+    new DialogueBoxOptions { Placement = new Rectangle(8, 8, 140, 100), BlocksPlayer = false });
+World.DialogueBoxes.Show("left", "Run!");               // the next line, in the same box
+World.DialogueBoxes.Close("left");
+```
+
+- **`Show`** opens the box over the active view of the game, or shows the next line when that name is open. The text is read
+  with its markup (`YarnLineTextParser.Parse`); another overload takes a `DialogueLine`.
+- **The box** is never modal and has no close button (§11). It types, places and blocks as any `DialogueScreen`, which `Show`
+  returns.
+- **No title bar.** The embedded markup shows none here. For a title, give the project its own markup (§2): it keeps its title bar,
+  with the `TitleText` it declares, the same for every box. The name of the speaker is the first line of the box.
+- **`DialogueBoxOptions`.** `Placement` or `Anchor`, `AcceptsInput`, `BlocksPlayer`, `CharactersPerSecond`, `FontFamily`,
+  `OpenAnimation`, `CloseAnimation`. An option left out comes from `DefaultOptions`, then from the defaults of
+  `DialogueScreen`. Given to an open box, options change it, except the font and the opening animation; those left out stay.
+- **Closing.** `Close(name)` plays the closing animation. The name is free at once: `Find` no longer gives the box, and `Show`
+  takes it off and opens a new one. A box that `Submit` closes is forgotten too. `DialogueScreen.Closed` tells a box closed by
+  the player or the game. While it closes, the box keeps the keys and still blocks the player (§11).
+- **Lost view.** Installing another world removes the views, so the boxes close, even those of a world that only sleeps. `Values`
+  is kept. Open the boxes again on `GameManager.WorldResumed`, as the other screens of the game. `Closed` is not raised then, but
+  `box.Presenter.PresentationChanged` tells the end.
+- **Cleared world.** Its boxes close at once, without animation, and its values are forgotten.
+- **A handler that throws.** An exception of a handler of the end of a dialogue, when its box leaves the view, is logged: the box and
+  the others still go. One of `Closed` reaches the code that closed the box, or is logged when a cutscene closed it.
+- **When `Show` returns null.** No active view of the game shows this world (it sleeps, or the editor shows it outside a session),
+  or the world is cleared. One warning says which.
+- **Without `UIInputMapping`** in the project, no key continues a line. A box that waits for keys logs one warning per world.
+- **Clock.** The boxes only show numbers. A counter that outlives a world stays in the game, which sets it in the current world. A
+  value set in the update of the world shows at the next frame, since the interface updates first.
+- **Yarn.** `box.Presenter` feeds a runner:
+
+```csharp
+DialogueScreen box = World.DialogueBoxes.Show("left", string.Empty);
+var runner = new YarnDialogueRunner(box.Presenter);
+DialogueScreenYarnBinding.ContinueWith(box, runner);     // closes the box at the end of the dialogue
+runner.Start(asset);
+```
+
+  The runner stops when the box is gone, whatever took it away: `Close`, the player, another world, a cleared world (§10). It
+  goes on when `Show` gives another line to the box.
+
+Demo: "Placed dialogue boxes demo" (`CasaEngine.Demos/Demos/PlacedDialogueDemo.cs`), with what to look at in
+[demos-check-notes.md](demos-check-notes.md#placed-dialogue-boxes-demo). Tests: `CasaEngine.Tests/Dialogue/DialogueBoxesTests.cs`.

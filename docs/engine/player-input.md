@@ -18,7 +18,9 @@ Gameplay should not read `KeyboardManager`, `MouseManager`, `GamePadManager` or 
 2. **Per-view routing** (`InputRouter.CurrentInputContext`), keyboard and mouse only. A read is allowed when the input context of the frame has no view (the shared fallback context, `ViewId.Empty`), or when it belongs to the player's view (`InputRouter.GetRenderViewForPlayer`). It is also allowed when there is no `InputRouter`. When the context has a view and the player has no assigned view, the read is refused.
 3. **UI-first arbitration.** For the player's view, `InputRouter.IsKeyboardCapturedByUI` switches the keyboard off and `InputRouter.IsMouseHandledByUI` switches the mouse off. This test comes before gate 2 and applies only when the player has an assigned view.
 
-The gamepad is tied to `PlayerController.PlayerIndex` (taken from `LocalPlayer.ControllerId`) and goes through gate 1 only: there is no per-view routing and no UI capture for the gamepad.
+The gamepad is tied to `PlayerController.PlayerIndex` (taken from `LocalPlayer.ControllerId`): there is no per-view routing and no UI capture for the gamepad. It goes through gate 1, and through the block below.
+
+**A screen can block the player** ([ADR-0569](../decisions/0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md)). While a non-modal screen of the player's view has `BlocksPlayer`, as a dialogue box has by default, `PlayerInput` gives nothing: keyboard, mouse, gamepad and actions. `IsGamePadConnected` still answers for the pad. The devices themselves are still read by the rest of the engine: an `ExitOnInput` action of a cutscene works. A modal screen does not use this rule, and the gamepad still reaches the player under it. A player with no assigned view is not blocked.
 
 ## Actions and the UI
 

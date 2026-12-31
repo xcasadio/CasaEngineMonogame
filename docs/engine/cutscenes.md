@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `0d8e0c04b`; durations in seconds, the version 2 format and the upgrade of version 1 files (ADR-0392) against `5a4351c74`; the format errors of a malformed value against `e249e3dc2 + this change`; the random branches and delays (ADR-0544) against `a533e0905`
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** How to make a game play a cutscene: the `.cutscene` asset, the 41 actions, roles and play parameters, starting, stopping and ending a play, how time is counted, what is checked at load and at play, and what the code does not do.
+> **Summary:** How to make a game play a cutscene: the `.cutscene` asset, the 43 actions, roles and play parameters, starting, stopping and ending a play, how time is counted, what is checked at load and at play, and what the code does not do.
 > **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneActionTypes`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `ICutsceneEffectHost`, `CutsceneRuntimeState`, `CutsceneDebugSnapshot`, `Serialization/CutsceneAssetJsonSerializer`), `CasaEngine/Framework/Assets/Loaders/CutsceneAssetLoader.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`
 
 ## Objective
@@ -31,6 +31,7 @@ The 41 action types are the constants of `CutsceneActionTypes`. Every duration i
 | Entity movement and animation | `MoveTo`, `NavigateTo`, `FaceEntity`, `MoveRelative`, `MoveBy`, `AnimateTransform`, `RestoreTransform`, `PlayClip`, `SetVisible`, `FadeEntity`, `PlayEffect` |
 | Audio | `PlaySound`, `StopSound`, `PlayMusic`, `StopMusic`, `FadeMusic` |
 | Screen and world | `FadeScreen`, `TintGroup`, `OpenScreen`, `PlayVideo`, `ChangeWorld` |
+| Dialogue | `ShowDialogue`, `CloseDialogue` |
 | Sprites, video and camera | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `CameraShot`, `CameraShake` |
 
 Other features:
@@ -39,11 +40,12 @@ Other features:
 - **Play parameters:** `CutsceneDirector.Play(asset, roles, parameters)`.
 - **Notifications:** events `ActionStarted`, `ActionEnded`, `EventRaised` (the `Event` action, for example an impact the game answers) and `Ended`.
 - **Held sounds:** a `PlaySound` with a `name` belongs to its play: `StopSound` stops it with a fade, and so does the end of the play ([reference](cutscene_commandes_sequentielles_async_coroutine.md#held-sounds-playsound-with-a-name-and-stopsound-adr-0419), [ADR-0419](../decisions/0419-cutscenes-hold-named-sounds-and-resident-sounds-loop-a-region.md)).
+- **Dialogue boxes:** `ShowDialogue` shows a line in a named box and waits for the player or not; several boxes can stand at once, and the end of the play closes them ([reference](cutscene_commandes_sequentielles_async_coroutine.md#showdialogue-and-closedialogue-adr-0569), [ADR-0569](../decisions/0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md)).
 - **Startup cutscene:** a world can play one when its play begins (`startup_cutscene_asset_id` in the `.world`; started by `World.BeginPlay`).
 - **Randomness:** a branch picked by weight and delays that vary, repeatable from a seed: see [Random branches and delays](#random-branches-and-delays).
 - **Extra directors:** several cutscenes at once in one world.
 - **Game-driven clock:** a director that only the game advances, one step at a time.
-- **Effect host:** `ICutsceneEffectHost` supplies the audio and screen-effect services of a play and can refuse the actions that address the running game (`ChangeWorld`, `OpenScreen`, `PlayVideo`, `ExitOnInput`). The editor preview uses it.
+- **Effect host:** `ICutsceneEffectHost` supplies the audio and screen-effect services of a play and can refuse the actions that address the running game (`ChangeWorld`, `OpenScreen`, `PlayVideo`, `ExitOnInput`). It can also answer a line that waits for the player. The editor preview uses it.
 - **Debug snapshot:** `CutsceneDirector.GetDebugSnapshot()` returns the state, the asset, the validation messages and the coroutines of the play.
 
 ## Prerequisites
