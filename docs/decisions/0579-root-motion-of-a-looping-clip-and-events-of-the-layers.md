@@ -18,8 +18,10 @@ silent (S14-D26).
   held at its end past the last key, so the interval a longer loop period adds gives no move. Backward playback is symmetric.
 - **Fades.** In a cross-fade or an inertialized transition each state gives its own move and the weight of the fade mixes them. The
   gap between the two clips is not a move.
-- **Facing of a clip.** Each clip, of a state or of a graph node, takes the rotation its root has at time 0 as facing forward. After a
-  fade a clip moves the character as when it is played. The difference of posture between the two clips is lost: it does not turn
+- **Facing of a clip.** The clip of a state takes the rotation its root has at time 0 as facing forward. The clip of a graph node
+  takes the rotation at the time the node has at `PlayGraph`, or when it joins the playing graph: the character looks forward at
+  that moment (ADR-0495). A time set on a node later does not change it. After a fade a clip moves the character as when it is
+  played. The difference of posture between the two clips is lost: it does not turn
   the character, as `Play` does not turn it.
 - **Events.** The move of a step is read before its events are raised: a handler that starts a fade does not change it. After
   `Play`, `PlayGraph`, `Stop` or `Seek` from a handler, the step gives no move.

@@ -100,11 +100,11 @@ public sealed class WeightedBlendAnimationNode : IAnimationGraphRuntimeNode, IAn
         AnimationPoseBlender.BlendWeighted(_inputPoses, _weights, outputPose);
     }
 
-    void IAnimationGraphRootMotionNode.BeginRootMotionStep()
+    void IAnimationGraphRootMotionNode.BeginRootMotionStep(AnimationController controller)
     {
         for (var inputIndex = 0; inputIndex < Inputs.Count; inputIndex++)
         {
-            AnimationGraphRootMotion.BeginStep(Inputs[inputIndex]);
+            AnimationGraphRootMotion.BeginStep(Inputs[inputIndex], controller);
         }
     }
 

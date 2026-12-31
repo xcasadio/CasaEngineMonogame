@@ -115,11 +115,11 @@ public sealed class BlendSpace1DNode : IAnimationGraphRuntimeNode, IAnimationGra
         lastSample.Node.Evaluate(outputPose);
     }
 
-    void IAnimationGraphRootMotionNode.BeginRootMotionStep()
+    void IAnimationGraphRootMotionNode.BeginRootMotionStep(AnimationController controller)
     {
         for (var sampleIndex = 0; sampleIndex < _samples.Length; sampleIndex++)
         {
-            AnimationGraphRootMotion.BeginStep(_samples[sampleIndex].Node);
+            AnimationGraphRootMotion.BeginStep(_samples[sampleIndex].Node, controller);
         }
     }
 

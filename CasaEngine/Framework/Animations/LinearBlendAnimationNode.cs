@@ -94,11 +94,11 @@ public sealed class LinearBlendAnimationNode : IAnimationGraphRuntimeNode, IAnim
         AnimationPoseBlender.Blend(_sourcePose, _targetPose, clampedParameter - lowerIndex, outputPose);
     }
 
-    void IAnimationGraphRootMotionNode.BeginRootMotionStep()
+    void IAnimationGraphRootMotionNode.BeginRootMotionStep(AnimationController controller)
     {
         for (var inputIndex = 0; inputIndex < Inputs.Count; inputIndex++)
         {
-            AnimationGraphRootMotion.BeginStep(Inputs[inputIndex]);
+            AnimationGraphRootMotion.BeginStep(Inputs[inputIndex], controller);
         }
     }
 
