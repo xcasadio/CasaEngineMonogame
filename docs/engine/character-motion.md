@@ -31,7 +31,7 @@ No OpenSpec spec covers this system (none in `openspec/specs/` is named after it
 
 ### Intent
 
-The intent is a `Vector2` of length at most 1 (a longer one is normalized). Its length is the fraction of `MaxHorizontalSpeed` the character aims at. The intent maps onto the two horizontal axes of the controller as `h1 * x - h2 * y`: with Z up, `x` goes along +X and `y` goes along **minus** Y. `SetMoveIntent(direction, source)` also records where the intent comes from (`MoveIntentSource.Player` or `Other`); only a `Player` intent is turned by `InputHeadingOffset`.
+The intent is a `Vector2` of length at most 1 (a longer one is normalized). Its length is the fraction of `MaxHorizontalSpeed` the character aims at. The intent maps onto the two horizontal axes of the controller as `h1 * x - h2 * y`: with Z up, `x` goes along +X and `y` goes along **minus** Y. The dash, the drivers, the bridges and the locomotion animation data (`CharacterControllerLocomotionAnimationData.From(controller)`) use these same axes; the overload that takes a snapshot alone assumes Y is up. `SetMoveIntent(direction, source)` also records where the intent comes from (`MoveIntentSource.Player` or `Other`); only a `Player` intent is turned by `InputHeadingOffset`.
 
 ### Control mode and authority
 
@@ -288,7 +288,6 @@ No dedicated editor tool exists for the system: a search of `CasaEngine.Editor` 
 - The `Player` and `Script` authority values have no producer in the repository.
 - `ICharacterMotionService` has no method to follow an entity: the overload `MoveTo(Entity, Entity, ...)` is on the concrete `CharacterMotionSystem` only (D8). See [the review](../audits/retrodoc-review-character-motion.md).
 - Defects of [the review](../audits/retrodoc-review-character-motion.md) that touch a behaviour described here:
-  - **D2 (minor).** The horizontal plane is fixed to X and Z (Y up) in `CharacterControllerLocomotionAnimationData` (`From`, `ResolveMoveDirection`). `CharacterMotionSystem.MoveTo`, `RequestDash` and the drivers and bridges use the axes of the controller.
   - **D3 (minor).** Two overlapping requests on one controller (or two calls of `CharacterControllerMoveToDriverComponent.MoveTo`) make the second one remember the mode the first one set: the controller ends in that mode, not in the one it had before the first request.
   - **D4 (minor).** In the footprint mode, `AdvanceBlockedAxisToContact` can return an advance that no test validated, if the four one-ULP steps back all stay blocked (the documentation of the method says the returned amount is exactly the tested one).
   - **D5 (minor).** `FixedTimeStep` and `MaxStepsPerFrame` are not validated: `MaxStepsPerFrame <= 0` or a `NaN` `FixedTimeStep` makes no step run, without any error.

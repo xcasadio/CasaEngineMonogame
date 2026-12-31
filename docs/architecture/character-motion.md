@@ -218,7 +218,7 @@ Not applicable: the system loads no asset of its own. The `.collisionMesh` it wa
 - **Duplicate of role, not of code** (answered in the review): `CharacterMotionSystem` computes no displacement; it calls `CharacterControllerComponent.Update`.
 - In the heading mode, `Move` runs the steps of the walk (`MoveOnWalkMesh`, ADR-0582): it shares `TryWalkStep` with `UpdateOnWalkMesh`, keeps the heading and writes no segment step data, so a segment crossed by a `Move` is not reported.
 - `FixedTimeStep` and `MaxStepsPerFrame` are plain properties with no check (D5); `Deceleration` is not read in the heading path (D7).
-- Items of the review kept on the controller side: D2 (the horizontal plane fixed to X and Z in `CharacterControllerLocomotionAnimationData`), D3 (overlapping requests restore the wrong control mode), D4 (`AdvanceBlockedAxisToContact` can return an untested advance after four failed one-ULP step backs), D6 (enums read as numbers), D8 (the interface lacks the follow overload).
+- Items of the review kept on the controller side: D3 (overlapping requests restore the wrong control mode), D4 (`AdvanceBlockedAxisToContact` can return an untested advance after four failed one-ULP step backs), D6 (enums read as numbers), D8 (the interface lacks the follow overload).
 
 ## Related ADRs
 

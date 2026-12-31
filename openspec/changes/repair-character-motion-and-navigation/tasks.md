@@ -12,7 +12,7 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile ; te
   Fichiers : `CharacterControllerComponent.cs`. Test rouge : `Physics/CharacterControllerWalkMeshTests`. Docs : `docs/engine/character-controller-features.md`. Commit : `fix(character-motion): refuse a dash on a walk mesh`.
 - [x] ✅ 1.3 Axes du monde pour le dash et les pilotes (S06-D2, D2).
   Fichiers : `CharacterControllerComponent.cs`, `CharacterControllerMoveToDriverComponent.cs`, `CharacterControllerNavigationDriverComponent.cs`, pont de steering. Test rouge : `Physics/CharacterControllerMoveToDriverTests`, `AI/Navigation/CharacterControllerNavigationBridgeTests`, monde Z ; monde Y inchangé. Docs : `docs/engine/character-motion.md`. Commit : `fix(character-motion): drive a character along the horizontal axes of its world`.
-- [ ] ⏳ 1.4 Axes du monde pour la vitesse d'animation (S06-D2, D2).
+- [x] ✅ 1.4 Axes du monde pour la vitesse d'animation (S06-D2, D2).
   Fichiers : `CharacterControllerLocomotionAnimationData.cs` et son pont. Test rouge : `Physics/CharacterControllerAnimationBridgeTests`. Docs : même page. Commit : `fix(character-motion): measure the animation speed along the horizontal axes`.
 - [ ] ⏳ 1.5 Rendre le mode du joueur après des ordres qui se remplacent (S06-D3, S25-D17, D3).
   Fichiers : `CharacterMotionSystem.cs`, `CharacterControllerNavigationDriverComponent.cs`. Test rouge : nouveau `CharacterMotion/ControlModeRestoreTests.cs`, `CharacterControllerNavigationBridgeTests`. Docs : même page. Commit : `fix(character-motion): give the control mode back after replaced orders`.

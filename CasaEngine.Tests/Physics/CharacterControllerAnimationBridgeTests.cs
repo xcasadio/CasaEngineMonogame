@@ -1,4 +1,7 @@
+using System.Reflection;
 using CasaEngine.Core.Time;
+using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Physics;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -111,6 +114,36 @@ public class CharacterControllerAnimationBridgeTests
         Assert.Same(controller, bridge.Controller);
         Assert.True(bridge.LocomotionData.IsMoving);
         Assert.Equal(Vector3.Right, bridge.LocomotionData.MoveDirection);
+    }
+
+    [Fact]
+    public void From_InAWorldWhoseUpAxisIsZ_MeasuresTheSpeedOnXAndY_AndNotTheHeight()
+    {
+        using var physicsWorld = new PhysicsWorld(useExternalViewManagement: false, spacePolicy: new Identity3dZUpSimulationSpacePolicy());
+        var world = new World();
+        typeof(World).GetProperty("PhysicsWorld", BindingFlags.Instance | BindingFlags.Public)!.SetValue(world, physicsWorld);
+        var entity = new Entity { RootComponent = new TestSceneComponent() };
+        typeof(Entity).GetProperty(nameof(Entity.World), BindingFlags.Instance | BindingFlags.Public)!.SetValue(entity, world);
+        var controller = new CharacterControllerComponent();
+        controller.Settings.MaxHorizontalSpeed = 10f;
+        controller.Settings.Acceleration = 1000f;
+        controller.Settings.Gravity = 0f;
+        entity.AddComponent(controller);
+
+        controller.SetMoveIntent(new Vector2(0f, -1f));
+        controller.Update(0.1f);
+        controller.SetVerticalVelocity(5f);
+
+        var data = CharacterControllerLocomotionAnimationData.From(controller);
+
+        Assert.Equal(10f, data.HorizontalSpeed, precision: 4);
+        Assert.Equal(1f, data.NormalizedSpeed, precision: 4);
+        Assert.Equal(Vector3.UnitY, data.MoveDirection);
+
+        controller.Stop();
+        controller.SetMoveIntent(new Vector2(0f, -1f));
+
+        Assert.Equal(Vector3.UnitY, CharacterControllerLocomotionAnimationData.From(controller).MoveDirection);
     }
 
     private static CharacterControllerDebugSnapshot CreateSnapshot(
