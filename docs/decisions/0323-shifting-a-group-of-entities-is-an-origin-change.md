@@ -34,4 +34,6 @@
 
 D11 said that the current path of a navigation or steering agent is dropped and asked again. A steering agent cannot ask again: its `TargetPosition` and the waypoints of its follow-path behaviours are set by the game. They are fixed places of the scenery, which the game duplicates, so they are translated with the entity, as the fixed destination of a `MoveTo` request is; the current waypoint is kept. Behaviours that follow an entity by name read its position at each update and are not concerned. The navigation agent still drops its path and asks again. A game that translated the target itself after a shift now translates it twice.
 
+Two cases stay with the game. A `TargetPosition` copied from an entity that is **not** in the group is translated although that entity did not move: the agent aims at a wrong point until the game copies the position again. A steering behaviour written by a game that keeps positions is not told about the shift (`OnEntityShifted` and the translation of the waypoints are internal): the game translates them when it shifts.
+
 The status stays Proposed until the author has answered on a trial of the feature. Test: `CasaEngine.Tests/CharacterMotion/EntityShiftCharacterTests.cs`.

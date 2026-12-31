@@ -39,7 +39,7 @@ The plan evolved the multi-view `ViewManager` (PR 7 to PR 14) for the editor and
 
 ## Amendment (2027-01-01): what was applied, renamed or abandoned
 
-- **E8, applied.** `CasaEngineGame.Dispose(bool)` calls `RenderTargetPool.DisposeAll()` after the render pipeline is disposed; `GameEditor.Dispose(bool)` does the same for the hosted runtime, which is never disposed. Targets still acquired are left to their owners. Test: `CasaEngine.Tests/Application/GameCloseReleasesRenderTargetPoolGpuTests.cs` (the game's path; the editor's call is not tested).
+- **E8, applied.** `CasaEngineGame.Dispose(bool)` calls `RenderTargetPool.DisposeAll()` after the render pipeline is disposed; `GameEditor.Dispose(bool)` does the same for the hosted runtime, which is never disposed. Targets still acquired are left to their owners: in the editor, the world view and the thumbnail renderers are not disposed by `GameEditor.Dispose`, so their targets are not released by this call; the graphics device frees them at close. Test: `CasaEngine.Tests/Application/GameCloseReleasesRenderTargetPoolGpuTests.cs` (the game's path; the editor's call is not tested).
 - **E9.** `GraphicsStateSnapshot` captures the samplers 0 to 2.
 - **E10, applied.** `RenderPipeline.ValidateStatePerView` exists in Debug builds only; nothing in the repository sets it.
 - **E12.** The editor pipeline is `OverlayViewPipeline` (`CasaEngine.Editor/Runtime/Rendering/`), formerly `EditorViewPipeline`. `PreviewPipeline` is abandoned (removed by commit `9d73f9460`).

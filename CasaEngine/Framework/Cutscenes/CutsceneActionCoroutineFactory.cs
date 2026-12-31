@@ -3669,7 +3669,6 @@ internal static class CutsceneActionCoroutineFactory
         private readonly float _targetVolume;
         private readonly float _duration;
         private readonly int _stepCount;
-        private readonly double _exactSteps;
         private int _step;
         private float _elapsed;
 
@@ -3678,7 +3677,6 @@ internal static class CutsceneActionCoroutineFactory
             if (steppedOwner != null && durationSeconds > 0f)
             {
                 _stepCount = steppedOwner.StepsFor(durationSeconds);
-                _exactSteps = (double)durationSeconds * steppedOwner.StepsPerSecond;
             }
 
             _bus = bus;
@@ -3699,7 +3697,7 @@ internal static class CutsceneActionCoroutineFactory
             if (_stepCount > 0)
             {
                 _step++;
-                progress = _step >= _stepCount ? 1f : (float)Math.Min(1d, _step / _exactSteps);
+                progress = _step >= _stepCount ? 1f : (float)_step / _stepCount;
             }
             else
             {

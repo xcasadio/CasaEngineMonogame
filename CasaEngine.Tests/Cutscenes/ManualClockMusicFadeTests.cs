@@ -64,4 +64,19 @@ public sealed class ManualClockMusicFadeTests
             Assert.Equal(start * (1f - step / 4f), music.Volume, 4);
         }
     }
+
+    [Fact]
+    public void AFadeOfANonWholeNumberOfSteps_RampsOverTheWholeStepsOfItsDuration()
+    {
+        // 4.5 steps last 5 (ADR-0304 P2): each step moves by one fifth, as the gestures do.
+        (CutsceneDirector director, AudioBus music) = Play(new HeldSoundFixture(), 4.5f / Rate);
+        float start = music.Volume;
+
+        director.Step();
+        for (int step = 1; step <= 5; step++)
+        {
+            director.Step();
+            Assert.Equal(start * (1f - step / 5f), music.Volume, 4);
+        }
+    }
 }

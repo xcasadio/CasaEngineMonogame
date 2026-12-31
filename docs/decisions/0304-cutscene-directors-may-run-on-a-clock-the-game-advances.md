@@ -39,4 +39,4 @@ Facts of the code at `7a023b7ba`:
 
 ## Amendment (2027-01-01): FadeMusic ends on the step of P2
 
-`FadeMusic` added the step deltas in `float`, so a fade of N steps could end on step N + 1 (seen with 59 and 100 steps at 15 steps per second). On a game-driven director it now counts its steps and ends on `StepsFor(duration_seconds)`, as the other durations do; on the world's director it is unchanged. Test: `CasaEngine.Tests/Cutscenes/ManualClockMusicFadeTests.cs`.
+`FadeMusic` added the step deltas in `float`, so a fade of N steps could end on step N + 1 (seen with 59 and 100 steps at 15 steps per second). On a game-driven director it now counts its steps and ends on `StepsFor(duration_seconds)`, as the other durations do, and ramps by one of those steps at each of them (a duration of 4.5 steps lasts 5, each moving a fifth of the way); on the world's director it is unchanged. Test: `CasaEngine.Tests/Cutscenes/ManualClockMusicFadeTests.cs`.
