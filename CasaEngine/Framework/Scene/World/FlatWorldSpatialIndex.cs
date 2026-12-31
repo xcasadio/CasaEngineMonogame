@@ -219,9 +219,22 @@ public sealed class FlatWorldSpatialIndex : IWorldSpatialIndex3D
         _centerX[slot] = bounds.Min.X * 0.5f + bounds.Max.X * 0.5f;
         _centerY[slot] = bounds.Min.Y * 0.5f + bounds.Max.Y * 0.5f;
         _centerZ[slot] = bounds.Min.Z * 0.5f + bounds.Max.Z * 0.5f;
-        _halfX[slot] = bounds.Max.X * 0.5f - bounds.Min.X * 0.5f;
-        _halfY[slot] = bounds.Max.Y * 0.5f - bounds.Min.Y * 0.5f;
-        _halfZ[slot] = bounds.Max.Z * 0.5f - bounds.Min.Z * 0.5f;
+        _halfX[slot] = CoveringHalfSize(_centerX[slot], bounds.Min.X, bounds.Max.X);
+        _halfY[slot] = CoveringHalfSize(_centerY[slot], bounds.Min.Y, bounds.Max.Y);
+        _halfZ[slot] = CoveringHalfSize(_centerZ[slot], bounds.Min.Z, bounds.Max.Z);
+    }
+
+    // The centre is rounded, and so is what a query computes from it: the half size grows until the edges it gives back cover
+    // the box, or a query touching the very edge of a large box would miss it.
+    private static float CoveringHalfSize(float center, float min, float max)
+    {
+        float half = MathF.Max(center - min, max - center);
+        while (center - half > min || center + half < max)
+        {
+            half = MathF.BitIncrement(half);
+        }
+
+        return half;
     }
 
     // The capacity stays a multiple of the lane count, so a group of eight never reads past the arrays.

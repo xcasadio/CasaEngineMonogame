@@ -13,7 +13,7 @@ The world kept its entities in an octree. The audit of 2026-12-31 reproduced thr
 - **`FlatWorldSpatialIndex` is the index of a world**: six arrays of box centres and half sizes, tested eight at a time with `Vector256`, without unsafe code. It has no root, no depth and no setting.
 - **An entity keeps its place** in the arrays, so adding, moving and removing search nothing, and entities that stay never change order. An entity is in one index only.
 - **An entity is listed once, by one world.** `World.AddEntity` (and the entry of a runtime entity) ignores an entity that this world already lists or has queued, with a warning that names it, and refuses with an `InvalidOperationException` an entity that another world still lists; in both cases nothing has been done to the entity. An entity leaves a list when its world applies its removal or is cleared.
-- **A box is rejected only when it is surely outside**: a plane that is not a number keeps it.
+- **A box is rejected only when it is surely outside**: a plane that is not a number keeps it. The half size stored is widened until the centre and it give back edges that cover the box, both being rounded numbers.
 - **`IWorldSpatialIndex3D` gains `Count`.** An implementation outside this repository has to add it.
 - Rejected in the audit (section 4): a repaired octree, a loose octree, a BVH, a grid, the tree of bepuphysics2.
 

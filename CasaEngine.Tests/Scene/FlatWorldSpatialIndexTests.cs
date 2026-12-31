@@ -36,6 +36,35 @@ public sealed class FlatWorldSpatialIndexTests
     }
 
     [Fact]
+    public void ABoxWithAnyNumbers_IsKeptByAQueryThatTouchesItsVeryEdge()
+    {
+        var random = new Random(20261231);
+        var missed = 0;
+
+        for (int step = 0; step < 2000; step++)
+        {
+            // Large boxes with fractions: neither the centre nor the half size is exact.
+            var scale = MathF.Pow(10f, random.Next(2, 8));
+            float Any() => (float)(random.NextDouble() - 0.5) * scale;
+            var first = new Vector3(Any(), Any(), Any());
+            var second = new Vector3(Any(), Any(), Any());
+            var box = new BoundingBox(Vector3.Min(first, second), Vector3.Max(first, second));
+            var entity = NewEntity();
+            _index.Add(entity, box);
+
+            if (!Query(new BoundingBox(box.Min - new Vector3(scale), box.Min)).Contains(entity)
+                || !Query(new BoundingBox(box.Max, box.Max + new Vector3(scale))).Contains(entity))
+            {
+                missed++;
+            }
+
+            Assert.True(_index.Remove(entity));
+        }
+
+        Assert.Equal(0, missed);
+    }
+
+    [Fact]
     public void RandomOperations_GiveWhatASimpleWalkGives()
     {
         var random = new Random(20261231);
