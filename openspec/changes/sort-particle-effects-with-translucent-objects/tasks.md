@@ -36,7 +36,7 @@ Relecture indépendante du 2026-12-31 : approuvée avec réserves, aucun défaut
 - [x] ✅ 5.2 (petite) R2. Donner `draw_order` 1 à l'exemple `MeshMotion`, et dire dans `particles.md` qu'une seule mort peut déplacer le centre d'un effet. Validation : l'image de l'ancien moteur, au pixel près, à chaque pas ; tests du format. **Résultat :** 30 images sur 30 identiques à celles de l'ancien moteur. Sans `draw_order`, 14 images diffèrent, de la 7 à la 24 (148 pixels sur la 24), et plus aucune à partir de la 25 : c'est le saut.
 - [x] ✅ 5.3 (petite) R3. Prouver sur la carte que les trois composants (système, traînée, faisceau) donnent leur `draw_order` au rendu. Validation : le test est rouge si l'un d'eux ouvre son groupe à 0. **Résultat :** avec `OpenGroup(0)` remis dans les trois composants, les trois cas sont rouges.
 - [x] ✅ 5.4 (petite) R4. Doubler la taille du tampon des quads quand il grandit, comme celui des sprites, et corriger son commentaire. Validation : test de croissance, rouge avant. **Résultat :** un quad de plus que la taille double le tampon, et les vues suivantes gardent le même.
-- [ ] ⏳ 5.5 (petite) R5. Tester deux vues opposées, et dire ce qu'est devenu le tour 2 du banc. Validation : ce test.
+- [x] ✅ 5.5 (petite) R5. Tester deux vues opposées, et dire ce qu'est devenu le tour 2 du banc. Validation : ce test. **Résultat :** deux vues opposées, dessinées dans les deux ordres, quatre fois : chacune trie de son côté. Le tour 2 du banc avait été écarté par le script, parce qu'un autre processus de test tournait à ce moment ; les médianes sont celles des tours 1, 3, 4 et 5.
 
 ## Suites (hors de ce plan)
 

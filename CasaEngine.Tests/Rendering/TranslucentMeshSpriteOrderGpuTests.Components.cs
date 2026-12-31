@@ -1,15 +1,18 @@
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.Rendering.Captures;
+using CasaEngine.Tests.UI.Backend;
 using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Xunit;
 
 namespace CasaEngine.Tests.Rendering;
 
-// The components that draw with the particle renderer (ADR-0590).
+// The components that draw with the particle renderer, and the views that look at the same effects (ADR-0590).
 public sealed partial class TranslucentMeshSpriteOrderGpuTests
 {
     public enum Drawer
@@ -56,6 +59,46 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
 
                 return rig.Center(rig.Render());
             }
+        });
+    }
+
+    // The order belongs to a view: what is behind for one is in front for the other, whichever is drawn first.
+    [GpuFact]
+    public void TwoOpposedViews_EachSortTheSameEffectsFromTheirOwnSide()
+    {
+        Run(rig =>
+        {
+            GraphicsDevice device = rig.Scene.Device;
+            using var batch = new SpriteBatch(device);
+            using var pipeline = new RenderPipeline(device, rig.Renderers, batch);
+            using var frontSurface = new RenderTargetSurface(device, CaptureTestScene.Size, CaptureTestScene.Size, depthFormat: DepthFormat.Depth24Stencil8);
+            using var backSurface = new RenderTargetSurface(device, CaptureTestScene.Size, CaptureTestScene.Size, depthFormat: DepthFormat.Depth24Stencil8);
+            var front = new RenderView(rig.Scene.World, CreateCamera(), frontSurface) { ClearColor = Background };
+            var back = new RenderView(rig.Scene.World, CreateCamera(-10f), backSurface) { ClearColor = Background };
+
+            for (int round = 0; round < 4; round++)
+            {
+                RenderView[] views = round % 2 == 0 ? [front, back] : [back, front];
+                pipeline.BeforeViewRender = _ =>
+                {
+                    Submit(rig, 0, Quad(SmokeColor, -1f));
+                    Submit(rig, 0, Quad(SparkColor, 1f));
+                };
+                pipeline.Render(views);
+                AssertNear(SparkColor, Center(frontSurface), $"two systems from the front, round {round}");
+                AssertNear(SmokeColor, Center(backSurface), $"two systems from the back, round {round}");
+
+                pipeline.BeforeViewRender = _ =>
+                {
+                    Submit(rig, 0, Quad(SmokeColor, Behind));
+                    rig.Mesh(Mesh.StaticAlpha, 0f);
+                };
+                pipeline.Render(views);
+                AssertNear(Over(Mesh.StaticAlpha, SmokeColor), Center(frontSurface), $"a system and a mesh from the front, round {round}");
+                AssertNear(SmokeColor, Center(backSurface), $"a system and a mesh from the back, round {round}");
+            }
+
+            Color Center(RenderTargetSurface surface) => rig.Center(rig.Scene.Read(surface.RenderTarget));
         });
     }
 

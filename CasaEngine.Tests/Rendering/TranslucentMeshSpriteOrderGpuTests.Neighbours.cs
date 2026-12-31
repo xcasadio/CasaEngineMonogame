@@ -419,10 +419,10 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
     private static void SetField(object instance, string name, object value)
         => instance.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(instance, value);
 
-    private static PerspectiveCameraComponent CreateCamera()
+    private static PerspectiveCameraComponent CreateCamera(float z = 10f)
     {
         var camera = new PerspectiveCameraComponent { NearPlane = 0.5f, FarPlane = 100f, FieldOfView = MathHelper.PiOver4 };
-        camera.SetPositionAndTarget(new Vector3(0f, 0f, 10f), Vector3.Zero);
+        camera.SetPositionAndTarget(new Vector3(0f, 0f, z), Vector3.Zero);
         camera.OnScreenResized(CaptureTestScene.Size, CaptureTestScene.Size);
         return camera;
     }
