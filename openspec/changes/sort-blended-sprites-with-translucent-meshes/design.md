@@ -176,7 +176,7 @@ Les tests de l'ADR-0570 qui fixent « le sprite mélangé passe par-dessus » so
 ## Risks / Trade-offs
 
 - [Un grand sprite et un maillage qui se traversent restent faux] → limite des trois moteurs ; `draw_order` permet de choisir.
-- [L'ordre est fixe dans une image, pas d'une image à l'autre : deux sprites mélangés superposés au même endroit peuvent s'échanger. À égalité, le rang de soumission décide, et il peut changer quand une entité bouge ; deux sprites du même plan ont maintenant deux profondeurs calculées, qui peuvent différer d'un arrondi quand la caméra tourne] → leur donner des `draw_order` différents ; écrit dans la page des sprites. Pas de seuil de tolérance : il casserait l'ordre total.
+- [L'ordre est fixe dans une image, pas d'une image à l'autre : deux sprites mélangés superposés au même endroit peuvent s'échanger. À égalité, le rang de soumission décide, et il peut changer quand une entité est ajoutée ou retirée (ADR-0574) ; deux sprites du même plan ont maintenant deux profondeurs calculées, qui peuvent différer d'un arrondi quand la caméra tourne] → leur donner des `draw_order` différents ; écrit dans la page des sprites. Pas de seuil de tolérance : il casserait l'ordre total.
 - [Un sprite et un maillage presque à la même distance peuvent s'échanger de la même façon] → les écarter, ou donner un `draw_order` au sprite. Le maillage n'a pas encore de priorité à lui ; c'est une suite.
 - [Un appel direct à `DrawSprite` mélangé sans le drapeau, ou un quad libre, coupe la plage et rend l'ordre de l'ADR-0570] → documenté ; un test fixe le repli.
 - [Beaucoup d'alternances coûtent des états] → mesuré en 1.5 avec 200 sprites et 200 maillages alternés. Si le coût dépasse l'attendu, la tâche s'arrête et le dit.

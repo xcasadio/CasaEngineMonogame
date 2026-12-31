@@ -140,9 +140,6 @@ public class TransformComponentTests
         world.AddEntity(entity);
         world.Update(1f / 50f);
 
-        var resolvedPolicies = EntityPolicyResolver.ResolveRuntimePolicies(entity);
-        Assert.True(resolvedPolicies.UsesDynamicSpatialMaintenance);
-
         var aroundRenderPose = new List<Entity>();
         world.SpatialServices.WorldIndex.Query(CreateFrustumAroundPoint(renderPosition, 5f), aroundRenderPose);
         Assert.Contains(entity, aroundRenderPose);

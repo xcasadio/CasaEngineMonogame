@@ -13,6 +13,10 @@ public enum TickPolicy
     EveryFrame = 2,
 }
 
+/// <summary>
+/// A hint kept in the entity files and counted by the policy diagnostics. It does not decide whether the world follows the
+/// entity in its spatial index: every entity whose bounds change is moved in it (ADR-0572).
+/// </summary>
 public enum SpatialPolicy
 {
     StaticIndex = 0,
@@ -73,7 +77,6 @@ public readonly record struct ResolvedEntityPolicies(
     EntityPolicySet PolicySet,
     EntityPolicySourceMode SourceMode,
     bool ShouldUpdateThisFrame,
-    bool UsesDynamicSpatialMaintenance,
     bool RequiresOnDemandViewInvalidation);
 
 public readonly record struct EntityPolicyDiagnosticsSnapshot(

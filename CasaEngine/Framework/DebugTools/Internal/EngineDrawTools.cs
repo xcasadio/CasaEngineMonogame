@@ -52,7 +52,7 @@ internal sealed class EngineDrawTools
             Unavailable = () => _game.PhysicsDebugViewRendererComponent == null ? "The game is not initialized." : null,
         });
 
-        Switch(registry, "draw.spatial_index", "Spatial index", "Draws the cells the world sorts its entities into.",
+        Switch(registry, "draw.spatial_index", "Spatial index", "Draws the box the spatial index keeps for each entity.",
             _spatialIndex);
         Switch(registry, "draw.camera_occluders", "Camera occluders", "Draws what the camera occlusion tests.", _occluders);
 

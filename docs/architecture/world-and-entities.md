@@ -1,10 +1,10 @@
 # World, entities and components architecture
 
 > **Status:** Implemented
-> **Verified against:** `81ab6c5be`; the shadow caster query of the draw against `6f76fd28f`; the named reads of world files against `19c4742bc` + this change; the view frustum against `ace2470cd` + this change; the writers reading private state through `internal` members against `161dcbefc` + this change (tests); the warning of the old `updates_enabled` key against `e0e2d1ec8` + this change (tests); the text of the `updates_enabled` warning against `5d37d7f79` + this change (tests); position and scale under a bone attachment against `551a0447a` + this change (tests)
+> **Verified against:** `81ab6c5be`; the shadow caster query of the draw against `6f76fd28f`; the named reads of world files against `19c4742bc` + this change; the view frustum against `ace2470cd` + this change; the writers reading private state through `internal` members against `161dcbefc` + this change (tests); the warning of the old `updates_enabled` key against `e0e2d1ec8` + this change (tests); the text of the `updates_enabled` warning against `5d37d7f79` + this change (tests); position and scale under a bone attachment against `551a0447a` + this change (tests); the re-indexing of moved entities against `05d9ed2a9` + this change (tests, editor); the entities without finite bounds against `d66ecb7d7` + this change (tests); the flat spatial index against `911b1e7cf` + this change (tests); the removal of the octree against `b37ef66b1` + this change (build, tests); the child entities in the stored box against `fa1fa337a` + this change (tests); which entity a change of bounds queues against `f2d00d581` + this change (tests)
 > **Verification:** code, build, tests, manual check missing
-> **Summary:** How a `World` holds, enters, updates, draws and releases its entities: the types and their duties, the entry and exit paths, the update and draw order, the spatial index and octree, the transform computation, the state machine of an entity and its components, ownership, the serialization of `.world` and `.entity`, and the defects and duplicates the review found.
-> **Code:** `CasaEngine/Framework/Scene/World/` (`World.cs`, `WorldSpatialServices.cs`, `IWorldSpatialIndex3D.cs`, `OctreeWorldSpatialIndex.cs`, `WorldRuntimeSystems.cs`, `IWorldSystem.cs`, `DemoWorldFlag.cs`, `WorldVirtualResolutionReader.cs`), `CasaEngine/Framework/Scene/Spatial/Octree/`, `CasaEngine/Framework/Scene/Entities/` (`Entity.cs`, `EntityPolicies.cs`, `EntityPolicyResolver.cs`, `EntityPolicyState.cs`, `EntityReference.cs`), `CasaEngine/Framework/Scene/Entities/Components/` (`EntityComponent.cs`, `SceneComponent.cs`, `TransformComponent.cs`, `UnresolvedComponent.cs`, `PlayerStartComponent.cs`, `ChildActorComponent.cs`, `IComponentDrawable.cs`, `IEntityExtentSource.cs`), `CasaEngine/Framework/Scene/Transform/ITransformableObject.cs`, `CasaEngine/Core/Math/LocalTransform.cs`, `CasaEngine/Framework/Gameplay/`, `CasaEngine/Framework/Assets/ElementFactory.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
+> **Summary:** How a `World` holds, enters, updates, draws and releases its entities: the types and their duties, the entry and exit paths, the update and draw order, the spatial index, the transform computation, the state machine of an entity and its components, ownership, the serialization of `.world` and `.entity`, and the defects and duplicates the review found.
+> **Code:** `CasaEngine/Framework/Scene/World/` (`World.cs`, `WorldSpatialServices.cs`, `IWorldSpatialIndex3D.cs`, `FlatWorldSpatialIndex.cs`, `WorldRuntimeSystems.cs`, `IWorldSystem.cs`, `DemoWorldFlag.cs`, `WorldVirtualResolutionReader.cs`), `CasaEngine/Framework/Scene/Entities/` (`Entity.cs`, `EntityPolicies.cs`, `EntityPolicyResolver.cs`, `EntityPolicyState.cs`, `EntityReference.cs`), `CasaEngine/Framework/Scene/Entities/Components/` (`EntityComponent.cs`, `SceneComponent.cs`, `TransformComponent.cs`, `UnresolvedComponent.cs`, `PlayerStartComponent.cs`, `ChildActorComponent.cs`, `IComponentDrawable.cs`, `IEntityExtentSource.cs`), `CasaEngine/Framework/Scene/Transform/ITransformableObject.cs`, `CasaEngine/Core/Math/LocalTransform.cs`, `CasaEngine/Framework/Gameplay/`, `CasaEngine/Framework/Assets/ElementFactory.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
 
 This document describes the world, scene, entity and component system (S02 of the retrodocumentation audit) as the code stands. How to use it is in the engine guide [world-and-entities.md](../engine/world-and-entities.md); the callback contract of the component life cycle is in [entity-component-lifecycle.md](../engine/entity-component-lifecycle.md); the editor of `.entity` assets is in [world-and-entities-editor.md](../editor/world-and-entities-editor.md). The defects and duplicates quoted (D, X and C numbers) come from the review [retrodoc-review-world-and-entities.md](../audits/retrodoc-review-world-and-entities.md); each was checked again against the code for this document, and nothing is corrected by it. No OpenSpec spec covers this system.
 
@@ -59,9 +59,8 @@ What uses the system, found with `rg`; the absence of a caller in a search is no
 | Type | Path | Duty |
 |---|---|---|
 | `World` | `CasaEngine/Framework/Scene/World/World.cs` | Entity list and queue, entry and exit paths, update and draw, load and clear, begin play, sleep, player controllers, execution policy, gameplay mode and world script. |
-| `WorldSpatialServices` | `Scene/World/WorldSpatialServices.cs` | Holds `WorldIndex` (`IWorldSpatialIndex3D`), `SteeringIndex`, `NeighborhoodService`; `CreateDefault` builds an `OctreeWorldSpatialIndex` of bounds ±100000 and 64 items per node. |
-| `OctreeWorldSpatialIndex` | `Scene/World/OctreeWorldSpatialIndex.cs` | Wraps `Octree<Entity>`; only delegates. |
-| `Octree<T>`, `OctreeNode<T>`, `OctreeItem<T>` | `Scene/Spatial/Octree/` | A dynamic octree: root that can grow and shrink, node cache, frustum and box queries. |
+| `WorldSpatialServices` | `Scene/World/WorldSpatialServices.cs` | Holds `WorldIndex` (`IWorldSpatialIndex3D`), `SteeringIndex`, `NeighborhoodService`; `CreateDefault` builds a `FlatWorldSpatialIndex`. |
+| `FlatWorldSpatialIndex` | `Scene/World/FlatWorldSpatialIndex.cs` | Flat arrays of box centres and half sizes, tested eight at a time; each entity keeps its place, so nothing is searched and entities that stay never change order. Takes finite boxes only ([ADR-0574](../decisions/0574-the-world-sorts-its-entities-in-a-flat-array-tested-with-simd.md)). |
 | `WorldRuntimeSystems` | `Scene/World/WorldRuntimeSystems.cs` | Owns `CoroutineManager`, `CharacterMotionSystem`, the world `CutsceneDirector` and the extra directors; `Update` and `Clear` them in a fixed order. |
 | `Entity` | `Scene/Entities/Entity.cs` | Component and child lists, the state machine (phase, inherited flags, active, begun play), update and draw of its tree, bounds, clone, load. |
 | `EntityPolicyState`, `EntityPolicyResolver`, `EntityPolicySet` | `Scene/Entities/EntityPolicy*.cs`, `EntityPolicies.cs` | The four policies of an entity, their defaults per component, the per-frame resolution. |
@@ -142,29 +141,31 @@ flowchart TD
     U1 --> U2["InternalAddEntities: enter the queued entities"]
     U2 --> U3["steering index and neighbourhood service: prepare"]
     U3 --> U4["RuntimeSystems.Update: coroutines, cutscene play clocks, CharacterMotion.Update"]
-    U4 --> U5["for each entity: removal check, or policies then Entity.Update then index move"]
+    U4 --> U5["for each entity: removal check, or policies then Entity.Update"]
     U5 --> U6["remove the destroyed entities and detach them"]
     U6 --> U7["remove the destroyed child entities from their parents"]
-    U7 --> U8["WorldIndex.ApplyPendingMoves"]
+    U7 --> U8["move the queued entities in the spatial index"]
     U8 --> U9["PolicyDiagnostics, invalidate on-demand views"]
     U9 --> U10["world GameplayProxy.Update (policy)"]
 ```
 
 `Entity.Update` (skipped when the entity is not `IsActiveInWorld`): the root component tree (`SceneComponent.Update`: base update, refresh of the cached world matrix, then the children); the components of the list in order, except those that implement `IWorldSystemDrivenComponent` while the entity has a world (the runtime systems drive them); then each active child entity whose `TickPolicy` resolves to "update this frame"; then the entity script when the execution policy updates scripts. A child entity is therefore updated only when its parent is.
 
-An entity with `TickPolicy.Never` is not updated; one with `Conditional` is updated when a request is pending or a component or the script says so. Then, if the resolved spatial policy is `DynamicIndex` and a bounding box of the entity is dirty (`IsBoundingBoxDirty`, or a dirty descendant outside physics), the entity is moved in the index with its new box and the dirty marks are cleared.
+An entity with `TickPolicy.Never` is not updated; one with `Conditional` is updated when a request is pending or a component or the script says so. The index is not maintained in that loop: a `SceneComponent` whose `IsBoundingBoxDirty` becomes true (or that is attached while marked) queues the entity whose box covers it: the first one, up from its owner through the parents, that a world lists (`Entity.FindBoundsOwner`; `World.QueueSpatialRefresh`, once however often it is marked). An entity that no world lists is never queued. After the loop, the world moves each queued entity whose box is still marked (`IsBoundingBoxDirty`, or a marked descendant outside physics) and whose bounds are not held, and clears the marks (also of a queued entity whose box it does not read), whatever its `SpatialPolicy` ([ADR-0572](../decisions/0572-an-entity-is-reindexed-when-its-bounds-change-whatever-its-policy.md)). A motionless entity is not visited. A mark set after that point (camera shots, world script) is taken at the next update.
+
+The index only receives finite boxes. When a box counted by `Entity.GetBoundingBox`, or a held box, has a `NaN` component, or an infinite one in a box that is not inverted, the world takes the entity out of the index, keeps it in `_unboundedEntities`, warns once, and puts it back when its bounds are finite again ([ADR-0573](../decisions/0573-an-entity-without-finite-bounds-is-kept-out-of-the-index-and-drawn-in-every-view.md)).
 
 Draw. `RenderPipeline.Render` first runs `World.DrawWorldUIToTextures` and `World.DrawTileMapSurfacesToTextures` for each distinct world of the views; these draw to textures before the view loop and are outside the order below. For each view, `DefaultViewPipeline.RenderSceneCore` calls `World.Draw`:
 
 1. `SubmitViewBackground`: the first registered view background (`VideoSpriteComponent`) that is visible and has a picture.
 2. The world's view `BoundingFrustum` (one object, reused) takes `frame.ViewProjection`, then `WorldIndex.Query(frustum, _entitiesVisible)`.
-3. For each returned entity that has a root component: `Entity.Draw(0f, drawHiddenEntities)`. The elapsed time passed to components is always 0 (D10).
+3. For each returned entity that has a root component: `Entity.Draw(0f, drawHiddenEntities)`. The elapsed time passed to components is always 0 (D10). The entities posed in a view and those without finite bounds are then drawn, without any test.
 4. `Entity.Draw`: skipped when not active, or not visible in the hierarchy unless `drawHiddenEntities`; root tree (`SceneComponent.Draw`, which only goes down into the children when a derived class calls `base.Draw`), components of the list that are `PrimitiveComponent`, child entities, then the entity script `Draw()`.
    Then `SubmitOffScreenShadowCasters`: if the view has a shadow light, a second index query with the volume of its shadow map (widened with `DepthWarp.GetCullingBounds` while the depth warp is active), and `Entity.SubmitShadowCasters` on the entities that the first query did not return ([ADR-0429](../decisions/0429-shadow-casters-are-queried-with-the-light-volume-and-kept-out-of-the-colour-passes.md), [render-pipeline.md](render-pipeline.md)).
 5. Optionally `WorldIndex.DebugDraw` when `DisplaySpacePartitioning` is set.
 6. The renderers are flushed afterwards by the view pipeline (outside this system).
 
-Paths that draw or flush outside this order: the world UI and tile map surface passes above; `World.SetCurrentRenderFrame` lets an off-screen pass install its own frame for the components during the draw. Child entities are not in the index: they are drawn only through their parent.
+Paths that draw or flush outside this order: the world UI and tile map surface passes above; `World.SetCurrentRenderFrame` lets an off-screen pass install its own frame for the components during the draw. Child entities are not in the index: they are drawn only through their parent, whose stored box includes theirs.
 
 The update order of the entities that have scene components is parent before children in activation, children before parent in deactivation ([entity-component-lifecycle.md](../engine/entity-component-lifecycle.md)). The update order inside `WorldRuntimeSystems.Update` has a stated reason in a code comment: coroutines run first because they issue the motion requests that the character motion consumes, so a request made on frame N takes effect on frame N.
 
@@ -187,9 +188,9 @@ flowchart LR
 
 Transform. A scene component stores a `LocalTransform` (position, orientation quaternion, scale). The matrix `scale * rotation * translation` is built lazily (`LocalTransform.UpdateMatrix`). `SceneComponent.WorldMatrixWithScale` multiplies the local matrix by the matrix of its one spatial parent (`SpatialParent`: the parent component, else the bone attachment the entity names, else the root component of the parent entity, [ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)); it is recomputed on each read, not cached. `SceneComponent.Update` keeps `_lastWorldMatrix` and marks the box dirty when the matrix differs. `SceneComponent.Position` is, under a spatial parent, the translation of `WorldMatrixWithScale`, and its setter goes through the inverse of the matrix of the parent (`ParentFrameWithScale`, which `BoneAttachmentComponent` overrides to add its bone). `Orientation` composes the quaternions in the order of the matrices and `Scale` is the local scale times the stretch of each axis of the component by the parent matrices, with the sign of the product of the parent scales on that axis, so it gives the drawn lengths; a sheared shape has no exact scale (X7). When the chain holds a bone attachment, that stretch is measured on `ParentFrameWithScale` and the signs come from `SpriteCollisionHelper.GetParentMirrorSigns`; an attachment with `AbsoluteScale` returns its `LocalScale` ([ADR-0547](../decisions/0547-position-and-scale-under-a-bone-attachment-follow-its-world-matrix.md)). The physics bodies take `PhysicsWorldMatrix`: the rotation of `WorldMatrixNoScale` at `Position` ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)). `PhysicsBaseComponent.Update` also writes the transform of its parent component, in world coordinates ([ADR-0431](../decisions/0431-dynamic-body-driven-in-world-coordinates.md)).
 
-Bounds. `Entity.GetBoundingBox` is the union of the root component box and of the boxes of the scene components of the list, each extended by the boxes of its descendants that draw (physics components and what hangs under them are skipped, [ADR-0152](../decisions/0152-the-bounds-of-an-entity-include-its-children.md)); an entity component that implements `IEntityExtentSource` adds its extent, and when nothing of the entity draws the extent alone is the box ([ADR-0274](../decisions/0274-the-bounds-of-an-entity-count-the-extent-of-its-walk-mesh.md)). An invalid box (maximum below minimum on an axis, or a NaN) becomes `new BoundingBox()`, an empty box at the origin. `TransformComponent.GetBoundingBox` and `SceneComponent.ExpandByDrawableDescendants` are two copies of the same walk (X6).
+Bounds. `Entity.GetBoundingBox` is the union of the root component box and of the boxes of the scene components of the list, each extended by the boxes of its descendants that draw (physics components and what hangs under them are skipped, [ADR-0152](../decisions/0152-the-bounds-of-an-entity-include-its-children.md)); an entity component that implements `IEntityExtentSource` adds its extent, and when nothing of the entity draws the extent alone is the box ([ADR-0274](../decisions/0274-the-bounds-of-an-entity-count-the-extent-of-its-walk-mesh.md)). An invalid box (maximum below minimum on an axis, or a NaN) becomes `new BoundingBox()`, an empty box at the origin. `TransformComponent.GetBoundingBox` and `SceneComponent.ExpandByDrawableDescendants` are two copies of the same walk (X6). What the index stores for a root entity is the internal `Entity.GetVisibilityBounds`: the same box, joined with those of the child entities that draw or have an extent, at any depth ([ADR-0575](../decisions/0575-a-root-entity-is-drawn-when-the-bounds-of-its-child-entities-are-in-view.md)).
 
-Policies. `EntityPolicyResolver.ResolveRuntimePolicies(entity)` runs for every entity every frame in `World.Update`, plus for every active child entity inside `Entity.Update`. It reads the cached configured set (`EntityPolicyState.GetConfiguredPolicySet`, recomputed when a policy, the component list or the root changed) and answers: update this frame, maintain the index dynamically, invalidate on-demand views. `Entity.AddComponent`, `RemoveComponent` and `RootComponent` invalidate the cache.
+Policies. `EntityPolicyResolver.ResolveRuntimePolicies(entity)` runs for every entity every frame in `World.Update`, plus for every active child entity inside `Entity.Update`. It reads the cached configured set (`EntityPolicyState.GetConfiguredPolicySet`, recomputed when a policy, the component list or the root changed) and answers: update this frame, invalidate on-demand views. `Entity.AddComponent`, `RemoveComponent` and `RootComponent` invalidate the cache.
 
 ## Memory and ownership
 
@@ -201,7 +202,7 @@ Policies. `EntityPolicyResolver.ResolveRuntimePolicies(entity)` runs for every e
 | `ListingWorld` of an entity | Set by `AddEntity` and the entry paths, cleared by `ReleaseListing` | | |
 | Player startup settings | The world, through an `AssetHandle<PlayerStartupSettings>` acquired in `LoadPlayerStartupSettings` | `Acquire` | `ReleasePlayerStartupSettings` (in `Clear` and before each reload) |
 | Gameplay mode | The runner of the world | `StartGameplayModeAsset` acquires the asset, creates the mode, then releases the handle | `GameplayModeRunner.Stop()` |
-| Octree nodes and items | `OctreeNodeCache` of the tree: up to 100 cached nodes, items, children arrays | | recycled on removal and consolidation |
+| Arrays of the spatial index | `FlatWorldSpatialIndex`: they double when they are full | | a place left by a removal is taken again |
 | `PhysicsWorld` | The physics system: `GetOrCreateContext(world)` | `LoadContent` | `ReleaseContext` in `ClearCore` |
 
 Buffers that are kept and reused: `_entitiesVisible` (capacity 1000, cleared after each draw), `_destroyedChildEntities` (kept and cleared), `_warnedPolicyEntities`, `_observedEntities`. Allocations per frame are listed in [Performance constraints](#performance-constraints).
@@ -212,7 +213,7 @@ A copy made by `Entity.Clone()` (`new Entity(this)`) gets a new id, clones the r
 
 ## Threading
 
-No threading found in `World`, `Entity`, the components, the octree or `Framework/Gameplay`. The only synchronization primitive is `Interlocked.Increment` on the static counter of entry tokens (`Entity.s_entryTokenCounter`). The editor and the demos call the world from the game thread. `ElementFactory` copies its caches into locals because an assembly-load event can reset them from another thread (comments in the source).
+No threading found in `World`, `Entity`, the components, the spatial index or `Framework/Gameplay`. The only synchronization primitive is `Interlocked.Increment` on the static counter of entry tokens (`Entity.s_entryTokenCounter`). The editor and the demos call the world from the game thread. `ElementFactory` copies its caches into locals because an assembly-load event can reset them from another thread (comments in the source).
 
 ## Events
 
@@ -251,7 +252,6 @@ Format and keys of `.world`, `.entity` and component nodes are in the engine gui
 - Script type names that do not resolve: `ScriptTypeResolutionException`, completed with the file name by `World.InternalAddEntities` for an inline entity; tolerated (logged, object created without script) in the editor preview.
 - Entry failures: rollback and log (ADR-0251). Exit: `OnDisable` and `OnEndPlay` exceptions are logged and the exit continues (ADR-0257, ADR-0258); `Detach` exceptions are not tolerated except in a rollback, so a `Detach` that throws stops `ClearEntitiesCore` and the steps that follow it in `Clear` (D14).
 - Misuse of the hierarchy: `AddChild`, `RemoveChild`, `AddChildComponent` and `RemoveChildComponent` check only the double listing (ADR-0076); a node with two parents, a cycle or a removal of a non-child is accepted, and `RemoveChild` of a non-child still raises `ChildRemoved` (D7).
-- `Octree.MoveItem(T, BoundingBox)` throws a plain `Exception("Invalid bounds: ...")` when the new bounds contain a NaN; `Entity.GetBoundingBox` replaces an invalid box by an empty one before it gets there. `OctreeNode.MoveContainedItem` calls `container.Parent.ConsiderConsolidation()` without a null test, where `RemoveItem` uses `?.`; when the root is replaced by a new root whose bounds are not equal to the old one, the old root keeps no parent (D8, a question: it depends on exact float equality).
 - `ChildActorComponent` holds an `Actor` that nothing sets: its box is empty (D17). `SpawnEntity<T>(Guid)` casts the clone to `T` (D17).
 - The cleanup of the editor panel after a failed open (`EntityAssetEditorPanel.TryLoadAsset` swallows exceptions, a panel stays registered when its tab could not be created) is in the editor guide (D6, D20).
 
@@ -259,7 +259,7 @@ See [the review](../audits/retrodoc-review-world-and-entities.md), D5, D7, D8, D
 
 ## Extension points
 
-- Spatial index: `new World(Func<World, WorldSpatialServices>)` accepts another `WorldSpatialServices`, built on any `IWorldSpatialIndex3D`; only `OctreeWorldSpatialIndex` exists in the repository.
+- Spatial index: `new World(Func<World, WorldSpatialServices>)` accepts another `WorldSpatialServices`, built on any `IWorldSpatialIndex3D`; the repository has `FlatWorldSpatialIndex`, which the default services build.
 - Runtime systems: `IWorldSystem` (`Update(FrameTime)`, `Clear()`); `CharacterMotionSystem` is the only implementation found. `WorldRuntimeSystems` creates its systems in its constructor; there is no registration call.
 - A new component: derive from `EntityComponent` or `SceneComponent`, give it a public parameterless constructor, a `Clone`, and `[SerializedProperty]` properties ([component-persistence.md](../engine/component-persistence.md)); register with a system in `OnEnable`. Override `Draw` and `Update` and call `base` to keep children working.
 - Entity policy: implement `IEntityPolicyDefaultsProvider` on a component to set the defaults of its entity, `IConditionalEntityUpdateSource` on a component or the script to request conditional updates, `IEntityExtentSource` to add an extent to the bounds, `IWorldSystemDrivenComponent` to have a system drive the update instead of `Entity.Update`.
@@ -271,15 +271,15 @@ See [the review](../audits/retrodoc-review-world-and-entities.md), D5, D7, D8, D
 Rules of `AGENTS.md` section 9.3 and where this system follows or breaks them:
 
 - `World.Update` creates `var toRemove = new List<Entity>()` each frame (D4).
-- `World.IsBoundingBoxDirty` iterates `Entity.Components`, declared as `IEnumerable<EntityComponent>` over a list, with `foreach`. Through that interface type the enumerator is a boxed value, which is how .NET behaves and was not measured here. This runs each frame for every entity that resolves to dynamic spatial maintenance, which is the default (D4).
+- The boxes are checked only for the queued entities, with index loops; the queue allocates nothing once it has its size.
 - `World.Update` also allocates a list copy in `InternalAddEntities` when the queue is not empty (an entry frame only).
 - `EntityPolicyDiagnosticsBuilder` is a struct and does not allocate; `RefreshState`, `SetActiveTree` and the activation loops use index loops and allocate nothing, as the comment of `RefreshState` states.
-- The spatial index does a linear search of the whole tree for each `Move` and `Remove` (`TryGetContainedOctreeItem`); `ApplyPendingMoves` walks the whole tree each frame while nothing marks a pending move (D9). The cost grows with the number of entities.
+- A query of the spatial index reads every entity of the world, eight at a time: its cost grows with their number, whatever the view shows. `Move` and `Remove` search nothing.
 - `SceneComponent.WorldMatrixWithScale` and its two siblings are recomputed on each read, up the parent chain, with no cache.
-- The octree reuses nodes, items and arrays through its cache (up to 100 of each), so adding and removing items does not allocate once the cache is warm.
+- The spatial index allocates only when its arrays grow.
 - `ResolveRuntimePolicies` is called for every entity and every active child each frame; it allocates nothing.
 
-See [the review](../audits/retrodoc-review-world-and-entities.md), D4 and D9.
+See [the review](../audits/retrodoc-review-world-and-entities.md), D4 (D9 is gone with the octree).
 
 ## Patterns in use
 
@@ -287,7 +287,7 @@ See [the review](../audits/retrodoc-review-world-and-entities.md), D4 and D9.
 - Deferred add and remove: `World.AddEntity` queues; removal marks `ToBeRemoved` and the world removes during the next update; destroyed child entities are queued in `_destroyedChildEntities`.
 - Composite: `SceneComponent` and its `Children`, with parent-before-children and children-before-parent walks.
 - Strategy by interface: `IWorldSpatialIndex3D`, `IEntityPolicyDefaultsProvider`, `IConditionalEntityUpdateSource`, `IEntityExtentSource`.
-- Pooling: the octree node cache.
+- Pooling: the places of the spatial index are reused.
 - Null object and tolerance scopes: `ScriptTypeResolutionTolerance` opened by `OpenScriptTypeResolutionTolerance`.
 - Prototype: `Clone` with copy constructors.
 
@@ -315,7 +315,7 @@ See [the review](../audits/retrodoc-review-world-and-entities.md), X1 to X7 and 
 - [ADR-0088](../decisions/0088-a-world-starts-a-cutscene-and-cutscenes-count-frames.md): startup cutscene.
 - [ADR-0118](../decisions/0118-serialized-properties-of-game-components.md), [ADR-0119](../decisions/0119-unresolved-components-are-kept.md): component persistence.
 - [ADR-0146](../decisions/0146-a-world-can-run-under-its-own-execution-policy.md): execution policy per world.
-- [ADR-0152](../decisions/0152-the-bounds-of-an-entity-include-its-children.md), [ADR-0274](../decisions/0274-the-bounds-of-an-entity-count-the-extent-of-its-walk-mesh.md): bounds of an entity.
+- [ADR-0152](../decisions/0152-the-bounds-of-an-entity-include-its-children.md), [ADR-0274](../decisions/0274-the-bounds-of-an-entity-count-the-extent-of-its-walk-mesh.md), [ADR-0575](../decisions/0575-a-root-entity-is-drawn-when-the-bounds-of-its-child-entities-are-in-view.md): bounds of an entity.
 - [ADR-0248](../decisions/0248-every-way-an-entity-leaves-a-world-detaches-its-components.md) to [ADR-0260](../decisions/0260-a-view-keeps-an-active-camera.md): the entry, exit and activation contract.
 - [ADR-0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md): sleep and resume.
 - [ADR-0313](../decisions/0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md): demo worlds.

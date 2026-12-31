@@ -1,7 +1,7 @@
 # Shadow settings
 
 > **Status:** Implemented
-> **Verified against:** `19ac21338`; the off-screen shadow casters against `6f76fd28f`; the settings loading warnings against `679b60b7f` + this change; the warning of a refused shadow map against `cc174c6e2` + this change
+> **Verified against:** `19ac21338`; the off-screen shadow casters against `6f76fd28f`; the settings loading warnings against `679b60b7f` + this change; the warning of a refused shadow map against `cc174c6e2` + this change; the child entities of a caster against `f2d00d581` + this change (tests)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** `ShadowSettings` of a world: keys, defaults and effect of the directional shadow map (mode, bias, soft edges, fade, depth range, perspective projection) and how the lit shaders apply it.
 > **Code:** `CasaEngine/Framework/Rendering/Shadows/ShadowSettings.cs`, `CasaEngine/Framework/Rendering/Draw/ShadowPass.cs`, `ForwardLightBinder`, `LitForward.fx`, `LitPbr.fx`, `skinEffect.fx`
@@ -113,7 +113,7 @@ Capture with `CASAENGINE_START_DEMO="Static shadow validation demo"` and `CASAEN
 - One shadow-casting directional light and one shadow map per view; point and spot lights do not cast shadows: their `CastShadows` flag is stored and has no effect (see [the review](../audits/retrodoc-review-render-pipeline.md), D9).
 - By default the map is orthographic and centred on the camera, not on the shadow caster or the player; `FocusPosition` aims it at another point, and `Projection = Perspective` replaces it by a map seen from a virtual light (see above).
 - Casters in a transparent render queue are skipped by the shadow pass. The shadow pass reads the queue of the material, while the colour passes read the queue of the compiled material when there is one; the two can differ (D13).
-- A mesh outside the camera frustum casts its shadow when it is in the volume of the shadow map: `World.Draw` queries the index a second time with that volume and draws it into the map only, never into the colour passes (ADR-0429). An entity is found by the box of its root, so a child entity far from its parent can be missed.
+- A mesh outside the camera frustum casts its shadow when it is in the volume of the shadow map: `World.Draw` queries the index a second time with that volume and draws it into the map only, never into the colour passes (ADR-0429). An entity is found by the box the index stores for its root entity, which covers its child entities ([ADR-0575](../decisions/0575-a-root-entity-is-drawn-when-the-bounds-of-its-child-entities-are-in-view.md)).
 - For a mesh outside the frustum, a `Draw` override of a game component is not run and cannot be matched (the walk is internal to the engine): a component that skips `base.Draw` to hide its meshes still lets them cast a shadow from outside the frustum (ADR-0429).
 - If the shadow map cannot be created, a warning gives the size, the image is drawn without shadows, and that size is not tried again; `Resolution` is bounded below by 1 and not above, so a very large value leads there.
 - Loading the `shadows` block never stops on one value ([ADR-0500](../decisions/0500-a-bad-value-in-a-data-file-is-named-refused-only-when-it-has-no-meaning.md)): a value that is wrong (an unknown `mode` or `projection`, a text for a number) keeps the default, and a value out of range is corrected (a negative bias becomes 0, `FilterTaps` goes to 12, 32 or 64). Both log a warning that names the block and the key. A value set by code is corrected without a message.

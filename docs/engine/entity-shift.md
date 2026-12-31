@@ -1,7 +1,7 @@
 # Entity shift
 
 > **Status:** Implemented
-> **Verified against:** `7f3f6593`
+> **Verified against:** `7f3f6593`; the index after a child entity is shifted alone against `fa1fa337a` + this change (tests)
 > **Verification:** manual check missing
 > **Summary:** `World.ShiftEntities`, the operation that moves a group of entities by a vector in one frame as a change of origin: when it applies, what it translates (transforms, spatial index, character controller and moves in progress, physics bodies, audio listener and voices, live particles of world-space emitters, foot-lock pins, sprite motions), what it leaves alone, the limits, and the Entity shift demo.
 > **Code:** `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Entity.cs`, `CasaEngine/Framework/Scene/Entities/Components/EntityComponent.cs`, `CharacterControllerComponent.WalkMesh.cs`, `PhysicsBaseComponent.cs`, `AudioListenerComponent.cs`, `SoundEmitterComponent.cs`, `ParticleSystemComponent.cs`, `SkinnedMeshComponent.cs`, `StaticSpriteComponent.cs`, `CasaEngine/Framework/Scene/CharacterMotion/`, `CasaEngine/Framework/AI/Navigation/`, `CasaEngine/Framework/Physics/Bepu/BepuBodyBackend.cs`, `CasaEngine/Framework/Audio/AudioService.cs`, `CasaEngine/Framework/Particles/Runtime/ParticleEmitterRuntime.cs`, `CasaEngine.Demos/Demos/EntityShiftDemo.cs`
@@ -29,7 +29,7 @@ The transforms of the whole group are translated first, then each entity of the 
 
 | Part | What is translated, what is kept |
 |---|---|
-| Transforms and spatial index | The root component of each entity is translated, so its child components and child entities follow. The index is updated explicitly, for static entities too. |
+| Transforms and spatial index | The root component of each entity is translated, so its child components and child entities follow. The index is updated explicitly, for static entities too; a child entity shifted alone updates the box of its root entity. |
 | Character controller | The data of the last step and the walk-mesh segment state are translated; the triangle under the character is found again at the new position, with no `GroundChanged` or `Landed` event. Velocity and movement state are kept. With no triangle at the new position the ground is kept and the character falls on its next update, with the events of a fall. Ground regions: the memberships are replaced silently, the next evaluation only reports presences. |
 | Moves in progress | The fixed destination of a `MoveTo` request of the group is translated (a request that follows an entity reads its position every step). A jump or a ladder move in progress is translated and its triangles are looked up again; with no triangle there, it is cancelled. A navigation agent drops its current path and asks for it again (the navigation mesh is not shifted). The `MoveTo` and navigation drivers of the controller are translated while moving. |
 | Physics bodies | `Dynamic`, `Kinetic` and `Static` bodies are translated with their velocities kept, the locked translation position follows, the broad-phase bounds are refreshed and a body of the simulation is woken. |

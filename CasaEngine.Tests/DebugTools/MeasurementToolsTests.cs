@@ -64,6 +64,28 @@ public class MeasurementToolsTests
     }
 
     [Fact]
+    public void Visibility_WritesTheCountsOfTheLastFrame_AndNothingOnceTheMeasureIsOff()
+    {
+        Set("perf.measure", DebugToolValue.Toggle(true));
+        var recorder = _rig.Game.Measurement.Recorder;
+        recorder.BeginFrame();
+        FrameProfiler.Count(FrameCounter.IndexedEntities, 512);
+        FrameProfiler.Count(FrameCounter.Views, 1);
+        FrameProfiler.Count(FrameCounter.KeptForViews, 87);
+        FrameProfiler.Count(FrameCounter.AddedForShadows, 14);
+        FrameProfiler.Count(FrameCounter.ReindexedEntities, 3);
+        recorder.EndFrame();
+
+        Assert.Equal(
+            "512 indexed, 87 kept for 1 view, 14 more for shadows, 3 re-indexed, 0 without usable bounds",
+            Read("perf.visibility"));
+
+        Set("perf.measure", DebugToolValue.Toggle(false));
+
+        Assert.Equal("Measurement is off: turn perf.measure on.", Read("perf.visibility"));
+    }
+
+    [Fact]
     public void TheHitchThreshold_IsATool()
     {
         Set("perf.measure", DebugToolValue.Toggle(true));

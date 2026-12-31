@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Newtonsoft.Json.Linq;
@@ -124,6 +125,36 @@ public class EntityPolicyResolverTests
         Assert.Equal(TickPolicy.Never, entity.Policies.TickPolicy);
         Assert.Equal(SpatialPolicy.StaticIndex, entity.Policies.SpatialPolicy);
         Assert.Equal(RenderDynamicPolicy.MaterialAnimated, entity.Policies.RenderDynamicPolicy);
+    }
+
+    [Theory]
+    [InlineData(SpatialPolicy.StaticIndex)]
+    [InlineData(SpatialPolicy.DynamicIndex)]
+    public void SaveThenLoad_KeepsTheFivePolicyKeysAsTheyWere(SpatialPolicy spatialPolicy)
+    {
+        var document = new JObject
+        {
+            ["id"] = Guid.NewGuid().ToString(),
+            ["name"] = "Policy Entity",
+            ["policy_source"] = EntityPolicySourceMode.Explicit.ToString(),
+            ["mobility"] = Mobility.Static.ToString(),
+            ["tick_policy"] = TickPolicy.Never.ToString(),
+            ["spatial_policy"] = spatialPolicy.ToString(),
+            ["render_dynamic_policy"] = RenderDynamicPolicy.MaterialAnimated.ToString(),
+            ["script_class_name"] = string.Empty,
+            ["root_component"] = "null",
+            ["components"] = new JArray(),
+        };
+        var entity = new Entity();
+        entity.Load(document);
+
+        var saved = new JObject();
+        EditorEntityJsonSerializer.SaveEntity(entity, saved);
+
+        foreach (string key in new[] { "policy_source", "mobility", "tick_policy", "spatial_policy", "render_dynamic_policy" })
+        {
+            Assert.Equal(document[key]!.ToString(), saved[key]!.ToString());
+        }
     }
 
     [Fact]

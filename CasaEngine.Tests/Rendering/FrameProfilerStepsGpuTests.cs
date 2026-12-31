@@ -42,7 +42,7 @@ public sealed class FrameProfilerStepsGpuTests
 
                 Assert.True(view.RenderStats.ClearCpuMilliseconds > 0.0);
                 Assert.Equal(1, recorder.FrameCount);
-                Assert.Equal(new[] { "clear", "world", "scene", "ui" }, StepNames(recorder));
+                Assert.Equal(new[] { "clear", "world", "visibility", "scene", "ui" }, StepNames(recorder));
             }
             finally
             {

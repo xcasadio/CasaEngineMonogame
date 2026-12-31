@@ -1065,6 +1065,8 @@ public sealed class VisualEffectCullingRenderClockTests
 
         public BoundingBox LastOf(Entity entity) => _moves.LastOrDefault(move => ReferenceEquals(move.Entity, entity)).Bounds;
 
+        public int Count => index.Count;
+
         public void Clear() => index.Clear();
 
         public void Add(Entity entity, BoundingBox bounds) => index.Add(entity, bounds);
@@ -1076,8 +1078,6 @@ public sealed class VisualEffectCullingRenderClockTests
             _moves.Add((entity, newBounds));
             return index.Move(entity, newBounds);
         }
-
-        public void ApplyPendingMoves() => index.ApplyPendingMoves();
 
         public void Query(BoundingFrustum frustum, List<Entity> results, Func<Entity, bool>? filter = null) => index.Query(frustum, results, filter);
 

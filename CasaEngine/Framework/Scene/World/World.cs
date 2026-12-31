@@ -56,6 +56,13 @@ public sealed class World : ObjectBase
     // never in the spatial index and every view draws them.
     private readonly List<Entity> _viewEntities = new();
 
+    // ADR-0573: the entities whose bounds are not finite. The spatial index cannot place them, so every view draws them.
+    private readonly List<Entity> _unboundedEntities = new();
+    private readonly HashSet<Guid> _warnedUnboundedEntities = [];
+
+    //  The root entities whose bounds were marked since their last move in the spatial index (ADR-0572).
+    private readonly List<Entity> _spatialRefreshQueue = new();
+
     // ADR-0499: what the update of this frame left to do once the physics has stepped. Emptied by ApplySteppedBodyPoses.
     private readonly List<PhysicsBaseComponent> _dynamicPoseWrites = new();
     private readonly List<PhysicsBaseComponent> _unorderedPoseWrites = new();
@@ -452,10 +459,20 @@ public sealed class World : ObjectBase
         return entity;
     }
 
+    /// <summary>
+    /// Queues an entity, which enters the world at its next update. An entity that this world already lists or has queued is
+    /// left as it is, with a warning (ADR-0574).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The entity is a child entity, or another world still lists it.</exception>
     public void AddEntity(Entity entity)
     {
         System.Diagnostics.Debug.Assert(entity != null, "AddEntity() : Actor can't be null");
         ThrowIfChildEntity(entity);
+        if (!CanList(entity))
+        {
+            return;
+        }
+
         Logs.WriteTrace($"Entity waiting to be added : {entity.Name} {entity.Id}");
         _baseObjectsToAdd.Add(entity);
         entity.ListingWorld = this;
@@ -471,6 +488,25 @@ public sealed class World : ObjectBase
                 $"Entity '{entity.Name}' is a child of '{parent.Name}', so it cannot also be added to the entity list of world '{Name}': " +
                 "an entity lives either in a world's entity list or under a parent entity. Call RemoveChild first to make it a root entity.");
         }
+    }
+
+    //  ADR-0574: an entity is listed once, by one world. Checked before any effect, so a refusal leaves the entity where it is.
+    private bool CanList(Entity entity)
+    {
+        if (entity.ListingWorld == null)
+        {
+            return true;
+        }
+
+        if (ReferenceEquals(entity.ListingWorld, this))
+        {
+            Logs.WriteWarning($"Entity '{entity.Name}' is already in the entity list of world '{Name}': the second addition is ignored.");
+            return false;
+        }
+
+        throw new InvalidOperationException(
+            $"Entity '{entity.Name}' is still in the entity list of world '{entity.ListingWorld.Name}', so it cannot be added to world '{Name}': " +
+            "remove it from the first world, and let that world apply the removal, before adding it to another one.");
     }
 
     private void ReleaseListing(Entity entity)
@@ -496,7 +532,7 @@ public sealed class World : ObjectBase
         if (!IsViewEntity(entity) && (entity.AreSpatialBoundsHeld || IsBoundingBoxDirty(entity)))
         {
             entity.AreSpatialBoundsHeld = false;
-            SetSpatialBounds(entity, entity.GetBoundingBox());
+            RefreshSpatialBoundsFromEntity(entity);
         }
     }
 
@@ -511,14 +547,124 @@ public sealed class World : ObjectBase
         if (!IsViewEntity(entity))
         {
             entity.AreSpatialBoundsHeld = true;
-            SetSpatialBounds(entity, bounds);
+            SetSpatialBounds(entity, bounds, Entity.IsUnusableBounds(bounds));
         }
     }
 
-    private void SetSpatialBounds(Entity entity, BoundingBox bounds)
+    /// <summary>Queues an entity to be moved in the spatial index by the update, once however often it is marked. Allocates nothing
+    /// once the queue has its size.</summary>
+    internal void QueueSpatialRefresh(Entity entity)
     {
-        SpatialServices.WorldIndex.Move(entity, bounds);
+        if (!ReferenceEquals(entity.SpatialRefreshWorld, this))
+        {
+            entity.SpatialRefreshWorld = this;
+            _spatialRefreshQueue.Add(entity);
+        }
+    }
+
+    private void ClearSpatialRefreshQueue()
+    {
+        for (int index = 0; index < _spatialRefreshQueue.Count; index++)
+        {
+            if (ReferenceEquals(_spatialRefreshQueue[index].SpatialRefreshWorld, this))
+            {
+                _spatialRefreshQueue[index].SpatialRefreshWorld = null;
+            }
+        }
+
+        _spatialRefreshQueue.Clear();
+    }
+
+    //  Moves the queued entities in the spatial index; an entity marked while this runs waits for the next call.
+    private void RefreshQueuedSpatialBounds()
+    {
+        int count = _spatialRefreshQueue.Count;
+        for (int index = 0; index < count; index++)
+        {
+            Entity entity = _spatialRefreshQueue[index];
+
+            // An entity that left this world since it was queued, or entered another one, is not ours to move.
+            if (!ReferenceEquals(entity.SpatialRefreshWorld, this))
+            {
+                continue;
+            }
+
+            entity.SpatialRefreshWorld = null;
+            if (!ReferenceEquals(entity.ListingWorld, this))
+            {
+                continue;
+            }
+
+            // An entity is queued again only when one of its boxes goes from read to changed: one that is not read here has
+            // its marks cleared, or it would never be queued again. A destroyed entity is read like another one, as it can be
+            // reactivated before the world removes it; one not entered yet has no box to read.
+            if (!IsIndexed(entity) || entity.AreSpatialBoundsHeld || IsViewEntity(entity))
+            {
+                entity.ClearBoundingBoxDirty();
+            }
+            else if (IsBoundingBoxDirty(entity))
+            {
+                RefreshSpatialBoundsFromEntity(entity);
+            }
+        }
+
+        _spatialRefreshQueue.RemoveRange(0, count);
+    }
+
+    private static bool IsIndexed(Entity entity) => entity.SpatialIndex != null || entity.IsSpatiallyUnbounded;
+
+    private void RefreshSpatialBoundsFromEntity(Entity entity)
+    {
+        BoundingBox bounds = entity.GetVisibilityBounds(out bool isUnusable, out Entity unusableChild);
+        SetSpatialBounds(entity, bounds, isUnusable, unusableChild);
+    }
+
+    //  The index only ever receives boxes it can place; an entity without one waits in _unboundedEntities (ADR-0573).
+    private void SetSpatialBounds(Entity entity, in BoundingBox bounds, bool isUnusable, Entity unusableChild = null)
+    {
+        BoundingBox placed = Placeable(in bounds);
+        if (!entity.IsSpatiallyUnbounded)
+        {
+            if (!isUnusable)
+            {
+                if (SpatialServices.WorldIndex.Move(entity, placed))
+                {
+                    FrameProfiler.Count(FrameCounter.ReindexedEntities, 1);
+                }
+            }
+            else if (SpatialServices.WorldIndex.Remove(entity))
+            {
+                AddUnbounded(entity, unusableChild);
+            }
+        }
+        else if (!isUnusable)
+        {
+            entity.IsSpatiallyUnbounded = false;
+            _unboundedEntities.Remove(entity);
+            SpatialServices.WorldIndex.Add(entity, placed);
+            FrameProfiler.Count(FrameCounter.ReindexedEntities, 1);
+        }
+
         entity.ClearBoundingBoxDirty();
+    }
+
+    //  An inverted box means "empty" and is no defect, but the index takes finite boxes only: it is stored as a point.
+    private static BoundingBox Placeable(in BoundingBox bounds)
+        => bounds.Min.X <= bounds.Max.X && bounds.Min.Y <= bounds.Max.Y && bounds.Min.Z <= bounds.Max.Z ? bounds : new BoundingBox();
+
+    private void AddUnbounded(Entity entity, Entity unusableChild)
+    {
+        entity.IsSpatiallyUnbounded = true;
+        _unboundedEntities.Add(entity);
+
+        // Once per entity, and never each frame: a position that is not a number is marked again by every update.
+        if (_warnedUnboundedEntities.Add(entity.Id))
+        {
+            Logs.WriteWarning(
+                $"Entity '{entity.Name}' has bounds that are not finite (NaN or infinite position, scale or size)"
+                + (unusableChild == null ? ". " : $", from its child entity '{unusableChild.Name}'. ")
+                + "It stays out of the spatial index and is drawn in every view until its bounds are finite again.");
+        }
     }
 
     public void RemoveEntity(Entity entity)
@@ -626,11 +772,13 @@ public sealed class World : ObjectBase
             translated ??= new HashSet<Entity>();
             CollectWithDescendants(entity, translated);
 
-            // Only the entities of the world's list are in the index; a child entity is covered by its root entity. Bounds held by an
-            // owner stay: a render clock draws the entity where it was until its next step.
-            if (entity.Parent == null && !entity.AreSpatialBoundsHeld)
+            // Only the entities of the world's list are in the index; a child entity is covered by its root entity, which is
+            // updated when a child is shifted alone too. Bounds held by an owner stay: a render clock draws the entity where it
+            // was until its next step.
+            Entity root = entity.FindBoundsOwner();
+            if (IsIndexed(root) && !root.AreSpatialBoundsHeld && !IsViewEntity(root))
             {
-                SetSpatialBounds(entity, entity.GetBoundingBox());
+                RefreshSpatialBoundsFromEntity(root);
             }
         }
 
@@ -638,8 +786,6 @@ public sealed class World : ObjectBase
         {
             return;
         }
-
-        SpatialServices.WorldIndex.ApplyPendingMoves();
 
         // Every transform is translated before any component is told: a component that looks the world up again at its new
         // place (the character controller) reads the final positions of the whole group (ADR-0323).
@@ -805,6 +951,14 @@ public sealed class World : ObjectBase
         _viewBackgrounds.Clear();
         _destroyedChildEntities.Clear();
         SpatialServices.WorldIndex.Clear();
+        ClearSpatialRefreshQueue();
+        for (int index = 0; index < _unboundedEntities.Count; index++)
+        {
+            _unboundedEntities[index].IsSpatiallyUnbounded = false;
+        }
+
+        _unboundedEntities.Clear();
+        _warnedUnboundedEntities.Clear();
         _observedEntities.Clear();
         _warnedPolicyEntities.Clear();
         // The world time runs on after a clear: the delays asked from now on count from it.
@@ -1294,15 +1448,10 @@ public sealed class World : ObjectBase
             var entity = component.Owner;
             MoveSubtree(component.Parent);
             MoveChildEntitiesUnder(entity, component.Parent);
-            while (entity.Parent != null)
+            entity = entity.FindBoundsOwner();
+            if (IsIndexed(entity) && !entity.AreSpatialBoundsHeld && IsBoundingBoxDirty(entity) && !IsViewEntity(entity))
             {
-                entity = entity.Parent;
-            }
-
-            if (EntityPolicyResolver.ResolveRuntimePolicies(entity).UsesDynamicSpatialMaintenance
-                && !entity.AreSpatialBoundsHeld && IsBoundingBoxDirty(entity) && !IsViewEntity(entity))
-            {
-                SetSpatialBounds(entity, entity.GetBoundingBox());
+                RefreshSpatialBoundsFromEntity(entity);
             }
         }
 
@@ -1310,7 +1459,6 @@ public sealed class World : ObjectBase
 
         if (moved)
         {
-            SpatialServices.WorldIndex.ApplyPendingMoves();
             for (int i = 0; i < _poseFollowers.Count; i++)
             {
                 _poseFollowers[i].FollowPhysicsPose();
@@ -1472,11 +1620,6 @@ public sealed class World : ObjectBase
                     entity.Policies.ClearConditionalUpdateRequest();
                     diagnosticsBuilder.MarkUpdated();
                 }
-
-                if (runtimePolicies.UsesDynamicSpatialMaintenance && !entity.AreSpatialBoundsHeld && IsBoundingBoxDirty(entity) && !IsViewEntity(entity))
-                {
-                    SetSpatialBounds(entity, entity.GetBoundingBox());
-                }
             }
         }
 
@@ -1498,7 +1641,7 @@ public sealed class World : ObjectBase
         _entitiesToRemove.Clear();
         RemoveDestroyedChildEntities();
 
-        SpatialServices.WorldIndex.ApplyPendingMoves();
+        RefreshQueuedSpatialBounds();
         PolicyDiagnostics = diagnosticsBuilder.Build();
         FrameProfiler.End();
 
@@ -1525,6 +1668,11 @@ public sealed class World : ObjectBase
     //  components, and their descendants outside physics (ADR-0152).
     private bool IsBoundingBoxDirty(Entity actor)
     {
+        if (actor.AreChildEntitiesChanged)
+        {
+            return true;
+        }
+
         SceneComponent root = actor.RootComponent;
         if (root != null && (root.IsBoundingBoxDirty || root.HasBoundingBoxDirtyDescendant()))
         {
@@ -1537,6 +1685,15 @@ public sealed class World : ObjectBase
         {
             if (components[index] is SceneComponent sceneComponent
                 && (sceneComponent.IsBoundingBoxDirty || sceneComponent.HasBoundingBoxDirtyDescendant()))
+            {
+                return true;
+            }
+        }
+
+        IReadOnlyList<Entity> children = actor.ChildList;
+        for (var index = 0; index < children.Count; index++)
+        {
+            if (IsBoundingBoxDirty(children[index]))
             {
                 return true;
             }
@@ -1837,13 +1994,33 @@ public sealed class World : ObjectBase
         }
 
         actor.AreSpatialBoundsHeld = false;
-        SpatialServices.WorldIndex.Add(actor, actor.GetBoundingBox());
+        BoundingBox bounds = actor.GetVisibilityBounds(out bool isUnusable, out Entity unusableChild);
+        if (isUnusable)
+        {
+            AddUnbounded(actor, unusableChild);
+        }
+        else
+        {
+            SpatialServices.WorldIndex.Add(actor, Placeable(in bounds));
+        }
+
         actor.ClearBoundingBoxDirty();
     }
 
     private void RemoveFromSpacePartitioning(Entity entity)
     {
-        if (!IsViewEntity(entity))
+        if (ReferenceEquals(entity.SpatialRefreshWorld, this))
+        {
+            // Its place in the queue is skipped; entering again, it can be queued again.
+            entity.SpatialRefreshWorld = null;
+        }
+
+        if (entity.IsSpatiallyUnbounded)
+        {
+            entity.IsSpatiallyUnbounded = false;
+            _unboundedEntities.Remove(entity);
+        }
+        else if (!IsViewEntity(entity))
         {
             SpatialServices.WorldIndex.Remove(entity);
         }
@@ -1906,6 +2083,7 @@ public sealed class World : ObjectBase
 
             // The depth warp (ADR-0322) draws a point lower or higher than it is stored: with it active, the frustum would
             // cull an entity that the warp brings into view, so the volume tested is the horizontal extent of the frustum.
+            FrameProfiler.Begin("visibility");
             if (DepthWarpView.Create(in frame).IsActive)
             {
                 _warpCullingCorners ??= new Vector3[BoundingFrustum.CornerCount];
@@ -1915,6 +2093,12 @@ public sealed class World : ObjectBase
             {
                 SpatialServices.WorldIndex.Query(_viewFrustum, _entitiesVisible);
             }
+
+            FrameProfiler.End();
+            FrameProfiler.Count(FrameCounter.Views, 1);
+            FrameProfiler.Count(FrameCounter.KeptForViews, _entitiesVisible.Count);
+            FrameProfiler.Count(FrameCounter.IndexedEntities, SpatialServices.WorldIndex.Count);
+            FrameProfiler.Count(FrameCounter.UnboundedEntities, _unboundedEntities.Count);
 
             foreach (var entityBase in _entitiesVisible)
             {
@@ -1927,6 +2111,14 @@ public sealed class World : ObjectBase
             for (var index = 0; index < _viewEntities.Count; index++)
             {
                 _viewEntities[index].Draw(0f, drawHiddenEntities);
+            }
+
+            for (var index = 0; index < _unboundedEntities.Count; index++)
+            {
+                if (_unboundedEntities[index].RootComponent != null)
+                {
+                    _unboundedEntities[index].Draw(0f, drawHiddenEntities);
+                }
             }
 
             SubmitOffScreenShadowCasters(in frame, drawHiddenEntities);
@@ -1989,6 +2181,7 @@ public sealed class World : ObjectBase
         ShadowCasterQueryCount++;
 
         // Same widening as the camera volume: the depth warp draws a caster elsewhere than where it is stored.
+        FrameProfiler.Begin("shadow_visibility");
         if (DepthWarpView.Create(in frame).IsActive)
         {
             _warpCullingCorners ??= new Vector3[BoundingFrustum.CornerCount];
@@ -1998,6 +2191,8 @@ public sealed class World : ObjectBase
         {
             SpatialServices.WorldIndex.Query(_shadowFrustum, _shadowCandidates);
         }
+
+        FrameProfiler.End();
 
         for (int i = 0; i < _entitiesVisible.Count; i++)
         {
@@ -2009,6 +2204,7 @@ public sealed class World : ObjectBase
             Entity entity = _shadowCandidates[i];
             if (entity.RootComponent != null && !_drawnEntities.Contains(entity))
             {
+                FrameProfiler.Count(FrameCounter.AddedForShadows, 1);
                 entity.SubmitShadowCasters(drawHiddenEntities);
             }
         }
@@ -2213,6 +2409,11 @@ public sealed class World : ObjectBase
     internal void AddEntityReferenceImmediate(EntityReference entityReference, Entity entity)
     {
         ThrowIfChildEntity(entity);
+        if (!CanList(entity))
+        {
+            return;
+        }
+
         _entityReferences.Add(entityReference);
         var addNotificationStarted = false;
 
@@ -2255,6 +2456,11 @@ public sealed class World : ObjectBase
     {
         System.Diagnostics.Debug.Assert(entity != null, "AddRuntimeEntityImmediate() : entity can't be null");
         ThrowIfChildEntity(entity);
+        if (!CanList(entity))
+        {
+            return;
+        }
+
         var addNotificationStarted = false;
         if (posedInView)
         {
