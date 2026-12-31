@@ -158,6 +158,9 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     // resolutions flushes the same queue more than once, and the queue is sorted and uploaded only once.
     private int _filledEntryCount = -1;
 
+    // ADR-0570: the number of entries drawn before the translucent meshes of the view, computed with the vertex buffer.
+    private int _opaqueEntryEnd;
+
     // ADR-0333: reported once when a sprite effect has no depth technique (a shader of a project, ADR-0070 reload).
     private bool _missingDepthTechniqueReported;
     private EffectParameter _alphaWindowParameter;
@@ -302,6 +305,39 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         FlushCore(in frame, EntryPass.DepthWriting, depthOnly: true);
     }
 
+    /// <summary>
+    /// Draws the entries that come before the translucent meshes of the view (ADR-0570): the sorted queue up to its last opaque
+    /// entry, never past an entry that ignores depth. The queue is kept; <see cref="FlushFrom"/> draws the rest.
+    /// </summary>
+    /// <returns>The number of entries drawn, to give to <see cref="FlushFrom"/>.</returns>
+    internal int FlushOpaque(in RenderFrame frame)
+    {
+        if (_spriteDatas.Count == 0)
+        {
+            return 0;
+        }
+
+        FillBuffer();
+        if (_opaqueEntryEnd > 0)
+        {
+            DrawEntries(in frame, EntryPass.All, depthOnly: false, 0, _opaqueEntryEnd);
+        }
+
+        return _opaqueEntryEnd;
+    }
+
+    /// <summary>Draws the entries from <paramref name="start"/>, given by <see cref="FlushOpaque"/>, then clears the queue (ADR-0570).</summary>
+    internal void FlushFrom(in RenderFrame frame, int start)
+    {
+        if (start < _spriteDatas.Count)
+        {
+            FillBuffer();
+            DrawEntries(in frame, EntryPass.All, depthOnly: false, start, _spriteDatas.Count);
+        }
+
+        Clear();
+    }
+
     private void FlushCore(in RenderFrame frame, EntryPass pass, bool depthOnly)
     {
         if (_spriteDatas.Count == 0)
@@ -309,6 +345,26 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
             return;
         }
 
+        FillBuffer();
+        DrawEntries(in frame, pass, depthOnly, 0, _spriteDatas.Count);
+
+        if (pass != EntryPass.DepthWriting)
+        {
+            Clear();
+        }
+    }
+
+    private void FillBuffer()
+    {
+        if (_filledEntryCount != _spriteDatas.Count)
+        {
+            UpdateBuffer();
+        }
+    }
+
+    // Draws the entries of the pass in [start ; end[ of the sorted queue, and puts the states of the device back.
+    private void DrawEntries(in RenderFrame frame, EntryPass pass, bool depthOnly, int start, int end)
+    {
         // D4 (screen-effect-above-ui-tasks.md): Draw (below) sets its own DepthStencilState,
         // RasterizerState, SamplerStates[0] and BlendState unconditionally and never restores them -
         // only the scissor rectangle is already saved/restored by Draw itself. When Flush is called
@@ -322,23 +378,13 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         var previousSampler0 = graphicsDevice.SamplerStates[0];
         var previousBlendState = graphicsDevice.BlendState;
 
-        if (_filledEntryCount != _spriteDatas.Count)
-        {
-            UpdateBuffer();
-        }
-
         _linearColor = frame.Environment.LinearColorActive;
-        DrawPass(frame.View, frame.Projection, frame.Camera, pass, depthOnly);
+        DrawPass(frame.View, frame.Projection, frame.Camera, pass, depthOnly, start, end);
 
         graphicsDevice.DepthStencilState = previousDepthStencilState;
         graphicsDevice.RasterizerState = previousRasterizerState;
         graphicsDevice.SamplerStates[0] = previousSampler0;
         graphicsDevice.BlendState = previousBlendState;
-
-        if (pass != EntryPass.DepthWriting)
-        {
-            Clear();
-        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -363,10 +409,10 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
 
     private void Draw(Matrix view, Matrix projection, CameraComponent camera)
     {
-        DrawPass(view, projection, camera, EntryPass.All, depthOnly: false);
+        DrawPass(view, projection, camera, EntryPass.All, depthOnly: false, 0, _spriteDatas.Count);
     }
 
-    private void DrawPass(Matrix view, Matrix projection, CameraComponent camera, EntryPass pass, bool depthOnly)
+    private void DrawPass(Matrix view, Matrix projection, CameraComponent camera, EntryPass pass, bool depthOnly, int start, int end)
     {
         // The effect keeps its parameters from one draw to the next: start from the neutral window, whatever the last
         // draw that used the effect left behind.
@@ -437,7 +483,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         // ADR-0452: the world rotation of the camera of this view, for the entries drawn facing it.
         var cameraRotation = GetCameraRotation(in view);
 
-        for (var i = 0; i < _spriteDatas.Count; i++)
+        for (var i = start; i < end; i++)
         {
             var spriteDisplayData = _spriteDatas[i];
             if (!IsInPass(in spriteDisplayData, pass))
@@ -758,8 +804,8 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
 
     /// <summary>
     /// Sorts the queue and writes the four vertices of every entry into the staging array, which grows when the queue
-    /// outgrows it (ADR-0051). Returns the number of vertices written. The step of <see cref="UpdateBuffer"/> that needs no
-    /// graphics device.
+    /// outgrows it (ADR-0051), and finds where the translucent meshes cut the queue (ADR-0570). Returns the number of vertices
+    /// written. The step of <see cref="UpdateBuffer"/> that needs no graphics device.
     /// </summary>
     internal int FillVertices()
     {
@@ -773,10 +819,19 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
             Array.Resize(ref _vertices, Math.Max(vertexCount, _vertices.Length * 2));
         }
 
+        _opaqueEntryEnd = 0;
+        var ignoresDepthMet = false;
         for (var i = 0; i < _spriteDatas.Count; i++)
         {
             var index = i * nbVertices;
             var spriteDisplayData = _spriteDatas[i];
+
+            // ADR-0570: an entry that ignores depth covers what is drawn before it, translucent meshes included.
+            ignoresDepthMet |= spriteDisplayData.IgnoresDepth;
+            if (!ignoresDepthMet && spriteDisplayData.BlendMode == SpriteBlendMode.Opaque && !spriteDisplayData.Translucent)
+            {
+                _opaqueEntryEnd = i + 1;
+            }
 
             _vertices[index + 0].Position = spriteDisplayData.TopLeft.Position;
             _vertices[index + 0].TextureCoordinate = spriteDisplayData.TopLeft.TextureCoordinate;

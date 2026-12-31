@@ -2,13 +2,13 @@
 
 > **Règle moderne.** Toute décision suit cette règle : le moteur implémente les features comme un moteur de jeu moderne (Unity, Unreal, Godot). On ne reproduit pas le fonctionnement interne d'une plateforme d'origine ; on n'ajoute pas d'exception de feature qui ne soit pas « moderne » ; un jeu ne doit pas avoir à contourner les features du moteur dans son code de gameplay.
 
-Plan écrit le 2026-12-29, branche `fix/translucent-meshes-over-sprites`. Aucun code avant l'approbation de l'auteur et son lancement explicite. `feat/effect-captures` arrive d'abord sur `main` ; la branche part ensuite de `main` à jour. Un commit par tâche, qui contient la mise à jour de ce fichier.
+Plan écrit le 2026-12-29, branche `fix/translucent-meshes-over-sprites`. Lancé par l'auteur le 2026-12-31, sur `origin/main` `9e2c23d70` (`feat/effect-captures` comprise), fusionnée dans la branche. Un commit par tâche, qui contient la mise à jour de ce fichier.
 
 Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Editor.MonoGame.sln` pour 1.3. Tests graphiques en série.
 
 ## 1. Runtime
 
-- [ ] ⏳ 1.1 (petite) Calculer la coupure de la file des sprites dans `FillVertices` et ajouter les deux vidages par intervalle à `SpriteRendererComponent`. Aucun appelant : aucune image ne change. Validation : tests sans carte graphique de la coupure (file vide, tout opaque, tout mélangé, mélangé avant opaque, sans profondeur au début, au milieu et à la fin, entrées à clé) ; tests de sprites existants verts.
+- [x] ✅ 1.1 (petite) Calculer la coupure de la file des sprites dans `FillVertices` et ajouter les deux vidages par intervalle à `SpriteRendererComponent`. Aucun appelant : aucune image ne change. Validation : tests sans carte graphique de la coupure (file vide, tout opaque, tout mélangé, mélangé avant opaque, sans profondeur au début, au milieu et à la fin, entrées à clé) ; tests de sprites existants verts. Fait le 2026-12-31 : `FlushOpaque` et `FlushFrom`, 10 cas de coupure et deux files mêlées, 169 tests de sprites réussis, 0 échec.
 - [ ] ⏳ 1.2 (moyenne) Dessiner la file translucide au rang des sprites dans `DefaultViewPipeline.FlushRenderers`. Validation : tests sur un vrai périphérique, écrits d'abord et rouges pour « devant un sprite opaque » et « devant un sprite découpé » : les six cas du tableau de `design.md`, en statique et à squelette, en alpha et en additif ; vue sans maillage translucide identique ; aucune allocation.
 - [ ] ⏳ 1.3 (petite) Couvrir les voisins par des tests : voile ; film à ses deux places ; sprite mélangé sans `translucent` (régression 1) ; sprite mélangé à clé de tri, où `translucent` est sans effet ; sprite `translucent` avant un sprite opaque à clé (régression 2) ; moteur ajouté ; un seul test en `LinearHdr` ; `LayeredIntegerFit` ; `OverlayViewPipeline` ; image de `SceneCaptureService`. Validation : ces tests, et les groupes `Rendering`, `Video` et `Effects`.
 
@@ -32,4 +32,4 @@ Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Edi
 
 ## Points ouverts
 
-- **O1** et **O2** de `design.md`, à trancher par l'auteur avant 1.1.
+Aucun. **O1** et **O2** ont reçu leur réponse le 2026-12-31 (`design.md`).

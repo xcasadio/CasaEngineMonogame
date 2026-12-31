@@ -10,6 +10,8 @@ Unity, Unreal et Godot dessinent tout l'opaque, puis tout le translucide (citati
 
 ### Faits vérifiés (sur `18700af92`)
 
+Revérifiés le 2026-12-31 sur `origin/main` `9e2c23d70`, fusionnée dans la branche : les faits tiennent. `DefaultViewPipeline.cs` n'a pas changé, les lignes citées de `SpriteRendererComponent.cs` ont descendu de 1 à 6 lignes.
+
 **L'ordre aujourd'hui**
 
 - La liste des moteurs de rendu est : image derrière la vue, maillages statiques, maillages à squelette, sprites, particules, lignes 3D, reflets d'objectif (`CasaEngine/Framework/Application/CasaEngineGame.cs`, construction de `_renderPipeline`).

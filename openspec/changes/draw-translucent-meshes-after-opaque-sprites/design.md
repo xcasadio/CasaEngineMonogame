@@ -44,7 +44,7 @@ Dans Unity et Godot, un sprite mélangé et un maillage translucide sont dans la
 La file est triée comme aujourd'hui, puis coupée en un point. Les entrées avant la coupure sont dessinées à l'étape 2, les autres à l'étape 4. La coupure est :
 
 - juste après la **dernière entrée opaque** (`BlendMode` = `Opaque`, ni `Translucent` ni `IgnoresDepth`) ;
-- mais jamais au-delà de la **première entrée sans profondeur**.
+- mais jamais au-delà de la **première entrée sans profondeur** : seules comptent les entrées opaques qui la précèdent. Un sprite mélangé placé entre la dernière d'entre elles et le film reste donc après les maillages translucides.
 
 Pourquoi une coupure et non deux groupes : les sprites se recouvrent souvent à la même profondeur, dans l'ordre du tri. Sortir une entrée de sa place changerait l'image de scènes 2D. Une coupure garde l'ordre entre sprites par construction.
 
@@ -159,7 +159,7 @@ Relevé du 2026-12-29 : recherche des fichiers `.world`, `.entity` et `.prefab` 
 
 ### 6. La branche `feat/effect-captures`
 
-Lue à `c30bc3001`, sans y toucher.
+Lue à `c30bc3001`, sans y toucher. Relue le 2026-12-31 après sa fusion dans cette branche (`9e2c23d70`) : les points ci-dessous tiennent toujours.
 
 - **Quand** : `SceneCaptureService.Serve` prend les images au début de `RenderPipeline.Render`, avant toute vue. Une image ne lit donc jamais une vue à moitié dessinée, et le nouvel ordre ne change pas ce moment.
 - **Comment** : `SceneCapturePass` appelle `DefaultViewPipeline.FlushRenderers` avec les moteurs statiques, à squelette, de sprites et de particules. Elle reçoit l'ordre corrigé sans code. C'est voulu : une image doit montrer la même chose que la vue.
@@ -209,6 +209,8 @@ La coupure elle-même se teste sans carte graphique, sur `FillVertices`.
 Aucun fichier à migrer. Retour arrière : annuler le commit de la tâche 1.2.
 
 ## Open Questions
+
+Réponses de l'auteur, 2026-12-31 : **O1**, le tri commun n'est pas remis à plus tard, il se fait maintenant, à la suite de ce changement et dans son propre changement ; **O2**, oui. Les questions restent écrites telles qu'elles ont été posées.
 
 - **O1.** Accepter pour l'instant qu'un sprite **mélangé** passe par-dessus un maillage translucide placé devant lui, comme aujourd'hui, et traiter le tri commun dans un plan séparé ? Unity et Godot trient les deux ensemble : l'option A est une première étape avant ce tri, pas l'équivalent complet. *Recommandé : oui.*
 - **O2.** Corriger pour tous les jeux, sans réglage pour garder l'ancien ordre ? *Recommandé : oui.*

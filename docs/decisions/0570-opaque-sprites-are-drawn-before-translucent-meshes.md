@@ -14,10 +14,10 @@ How modern engines do it (official pages read on 2026-12-29): Unity renders `Tra
 
 ## Decision
 
-This is a first step: opaque first. Sorting blended sprites together with translucent meshes, as Unity and Godot do, is left to a later decision.
+This is a first step: opaque first. Sorting blended sprites together with translucent meshes, as Unity and Godot do, is left to a separate decision.
 
 - **Order of a view**: opaque meshes, opaque and cut-out sprites, translucent meshes, blended sprites, particles, 3D lines.
-- **The sorted sprite queue is cut at one point, never reordered.** The cut is right after the last opaque entry, and never past the first entry that ignores depth: a veil or a film keeps covering everything drawn before it.
+- **The sorted sprite queue is cut at one point, never reordered.** The cut is right after the last opaque entry that precedes the first entry that ignores depth: a veil or a film keeps covering everything drawn before it.
 - **The translucent meshes are drawn at the slot of the first sprite renderer that follows the last mesh renderer**, between its two parts. Without one, they stay right after the last mesh renderer. The order of the other renderers does not change.
 - **No setting, no new key, no public API.** A view without a translucent mesh flushes its sprites once, as before.
 
