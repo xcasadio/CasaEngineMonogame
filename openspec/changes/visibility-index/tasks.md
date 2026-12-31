@@ -39,10 +39,11 @@ Validation commune, non répétée :
   - **Résultat** : avant le correctif, 6 des 11 tests de `WorldMovedEntityIndexTests` échouaient (modèle statique en jeu et en aperçu, politique `StaticIndex` explicite, enfant composant déplacé puis ajouté, sprite animé) ; après, 11/11. Les deux solutions buildent. Parcours de 1.1 refait : le modèle reste dessiné. `SceneManagementDemo` lancée et capturée, sans erreur au journal.
   - Deux tests de l'Inspector nommaient la ligne retirée (`EntityDetailsInspectorTests`, `EntityDetailsScriptRowTests`) : alignés.
   - Groupes de tests sous le chien de garde, verts : Physics, Effects, Application, DebugTools, AI, Animation, Rendering, Particles, CharacterMotion, Cutscenes ; Editor 3 507/3 508, le seul échec étant le second test ci-dessus, relancé seul après alignement (14/14 dans sa classe).
-- [ ] ⏳ 1.4 Lire la boîte d'un composant physique n'efface plus son drapeau (design D2). Commit : `fix(physics): keep the changed bounds of a body marked until the world reads them`.
+- [x] ✅ 1.4 Lire la boîte d'un composant physique n'efface plus son drapeau (design D2). Commit : `fix(physics): keep the changed bounds of a body marked until the world reads them`.
   - Fichier : `PhysicsBaseComponent.cs`.
   - Tests : objet déplacé puis boîte lue par un script, index à jour ; parent déplacé, boîte de l'enfant à jour ; en aperçu d'éditeur, corps replacé une seule fois par déplacement.
   - Docs : la ligne du défaut, si un document le décrit.
+  - **Résultat** : avant le correctif, 2 des 3 tests de `PhysicsBoundsReadTests` échouaient (boîte lue par un script sur une entité jamais mise à jour, boîte d'un enfant sous un parent déplacé) ; le troisième (corps replacé une seule fois en aperçu) garde le second piège. Après : 3/3, groupes Physics, Scene, CharacterMotion, Application et Editor verts. La boîte est recalculée quand la matrice ou le compte de marques change. Documentation impact: None, aucun guide ne décrit le défaut ni la façon dont la boîte est gardée.
 - [ ] ⏳ 1.5 Garder visible un objet sans place utilisable (design D3), avec ADR-0573. Commit : `fix(world): keep drawing an entity whose bounds are not finite`.
   - Fichiers : `World.cs`, `Entity.cs`.
   - Tests : NaN et infini, à l'entrée et après un déplacement ; un seul avertissement après cent mises à jour ; retour à une place finie ; retrait et `Clear` ; boîte vide sans avertissement ; `QueryEntities` ne la rend pas ; ombres. L'entrée avec l'infini arrête le programme aujourd'hui : la lancer seule.

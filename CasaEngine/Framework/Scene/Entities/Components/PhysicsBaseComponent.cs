@@ -13,6 +13,14 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 {
     protected IPhysicsWorld PhysicsWorld;
     private BoundingBox _boundingBox;
+
+    //  What _boundingBox was computed from: it is good while neither the mark count nor the matrix changed. Reading it leaves
+    //  IsBoundingBoxDirty as it is, for the world that has to move the entity in its index (ADR-0572).
+    private Matrix _boundingBoxMatrix;
+    private int _boundingBoxMark = -1;
+
+    //  The mark count the bodies were last put back in place for, in a world that manages its views itself (editor preview).
+    private int _appliedBoundsMark = -1;
     private bool _lock;
     private bool _disabledWhileRebuilding;
 
@@ -172,16 +180,18 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 
     public override BoundingBox GetBoundingBox()
     {
-        if (IsBoundingBoxDirty)
+        Matrix world = Owner != null ? WorldMatrixWithScale : Matrix.Identity;
+        if (_boundingBoxMark != BoundsMarkCount || world != _boundingBoxMatrix)
         {
             _boundingBox = ComputeBoundingBox();
 
             if (Owner != null)
             {
-                _boundingBox = _boundingBox.Transform(WorldMatrixWithScale);
+                _boundingBox = _boundingBox.Transform(world);
             }
 
-            IsBoundingBoxDirty = false;
+            _boundingBoxMatrix = world;
+            _boundingBoxMark = BoundsMarkCount;
         }
 
         return _boundingBox;
@@ -225,8 +235,9 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
 
         if (!Owner.World.ExecutionPolicy.UpdatePhysicsComponents)
         {
-            if (Owner.World.ExecutionPolicy.UseExternalViewManagement && IsBoundingBoxDirty)
+            if (Owner.World.ExecutionPolicy.UseExternalViewManagement && _appliedBoundsMark != BoundsMarkCount)
             {
+                _appliedBoundsMark = BoundsMarkCount;
                 ApplyPhysicsWorldTransform();
             }
 
