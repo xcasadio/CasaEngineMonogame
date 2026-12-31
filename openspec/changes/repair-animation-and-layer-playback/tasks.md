@@ -15,7 +15,7 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile, et 
 
 ## 2. Animation 2D
 
-- [ ] ⏳ 2.1 Choisir une animation par elle-même (S16-D9, D4).
+- [x] ✅ 2.1 Choisir une animation par elle-même (S16-D9, D4).
   Fichiers : `AnimatedSpriteComponent.cs`. Test rouge : nouveau `Animation/AnimatedSpriteSameNameTests.cs`. Docs : `docs/engine/animation2d.md`. Commit : `fix(animation2d): play the requested animation when names are equal`.
 - [ ] ⏳ 2.2 Réaliser PingPong (S16-D10, D3). Après la fusion ou l'abandon de `xcasadio/animation2d-event-at-zero`.
   Fichiers : `Animation2dCompositionSampler.cs`, `AnimatedSpriteComponent.cs` (horloge logique), `Animation2dAssetInspectorPanel.cs` (transport). Test rouge : nouveau `Animation/Animation2dPingPongTests.cs`, `Editor/Animation2dTransportTests`. Docs : `docs/engine/animation2d.md`, `docs/editor/animation2d_editor_casaengine.md`, ADR-0580 et index. Commit : `feat(animation2d): play PingPong back and forth`.
