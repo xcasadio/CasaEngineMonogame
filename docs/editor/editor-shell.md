@@ -1,7 +1,7 @@
 # Editor shell
 
 > **Status:** Implemented
-> **Verified against:** `354bcf49c`; the history of a closed Animation2D document against `93f59cb71` with the change that drops it; the recent projects list, the start-up options and the clipboard warnings against `e249e3dc2 + this change`
+> **Verified against:** `354bcf49c`; the history of a closed Animation2D document against `93f59cb71` with the change that drops it; the recent projects list, the start-up options and the clipboard warnings against `e249e3dc2 + this change`; floating and hidden documents against the change that finds them again
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The main window of the editor: the project launcher, the default panel layout, the File, Edit, Windows, Tools and Help menus, the global shortcuts, undo and redo, saving, saved layouts, the Logs panel, the Editor Preferences panel and the start-up options a user needs.
 > **Code:** `CasaEngine.Editor/GameEditor.cs` (`GameEditor`), `CasaEngine.Editor/Program.cs`, `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/ProjectLauncher/ProjectLauncherWindow.cs`, `CasaEngine.Editor/Docking/EditorShellLayoutBuilder.cs`, `CasaEngine.Editor/Workspaces/`, `CasaEngine.Editor/History/EditorHistoryService.cs`, `CasaEngine.EditorServices/History/EditorHistoryStack.cs`, `CasaEngine.Editor/Controls/LogsPanel.cs`, `CasaEngine.Editor/Log/LoggerEditor.cs`, `CasaEngine.Editor/Controls/EditorPreferencesPanel.cs`, `CasaEngine.Editor/Runtime/EditorPreferencesStore.cs`
@@ -211,7 +211,7 @@ What the user must know about failures:
 A document with unsaved changes shows " *" at the end of its tab title. Closing it, quitting, opening another project and opening another world ask "Save / Don't Save / Cancel". The questions, their texts and the documents that ask are in [editor-message-boxes.md](editor-message-boxes.md).
 
 - Closing a document drops its undo history, Animation2D included: a document opened again starts with an empty one.
-- A document shown in a floating window or an auto-hide drawer does not get its " *" updated, and reopening it docks a second tab (D6).
+- A document shown in a floating window or an auto-hide drawer keeps its one tab: opening its asset again creates no second tab (a floating window comes to the front), and its title shows " *" while it is modified.
 
 ## Undo and redo
 
@@ -248,7 +248,7 @@ The per-user preferences are written by the shell, not by the project: `%APPDATA
 Defects of [the review](../audits/retrodoc-review-editor-shell.md) that touch the gestures above:
 
 - **D1** (fixed) "Project saved" was written even when a document failed. A write error during Save or Save Layout shows a message naming the file and leaves the editor open (the world stays modified after Save). Not tried here.
-- **D6** The shell finds its panels only in the docked tree: the titles of floating and hidden documents are not updated and a second tab can be docked.
+- **D6** (fixed) A floating or hidden document is found again: one tab per asset, and its title is updated.
 - **D7** A reloaded layout shows "Panel unavailable" for seven kinds of documents.
 - **D8** Reset Layout replaces the docked tree only and removes the tabs of the open documents without closing them.
 - **D9** Closing the launcher at start-up leaves the editor unusable until restarted.

@@ -3262,12 +3262,34 @@ public partial class GameEditor : Game, IObservableUpdate
         var targetGroup = _dockHost?.LayoutModel?
             .GetAllTabGroups()
             .FirstOrDefault(group => group.Panels.Any(panel => panel.Id == panelId));
-        if (targetGroup == null || targetGroup.ActivePanelId == panelId)
+        if (targetGroup == null)
+        {
+            BringFloatingPanelToFront(panelId);
+            return;
+        }
+
+        if (targetGroup.ActivePanelId != panelId)
+        {
+            targetGroup.SetActivePanel(panelId);
+        }
+    }
+
+    private void BringFloatingPanelToFront(string panelId)
+    {
+        if (_dockHost == null)
         {
             return;
         }
 
-        targetGroup.SetActivePanel(panelId);
+        foreach (var floatingWindow in _dockHost.FloatingWindows)
+        {
+            if (floatingWindow.GroupNode.Panels.Any(panel => panel.Id == panelId))
+            {
+                floatingWindow.GroupNode.SetActivePanel(panelId);
+                floatingWindow.BringToFront();
+                return;
+            }
+        }
     }
 
     private void OpenProjectLauncher()
@@ -6384,7 +6406,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : screenAsset.Name;
         _screenPreviewPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var panelNode = new DockPanelNode(panelId)
@@ -6457,7 +6479,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : materialAsset.Name;
         _materialInspectorPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var panelNode = CreateDocumentPanelNode(panelId);
@@ -6517,7 +6539,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : soundAsset.Name;
         _soundInspectorPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var targetGroup = GetDocumentDockGroup();
@@ -6578,7 +6600,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         _textureDocumentPanelTitles[panelId] = Path.GetFileNameWithoutExtension(fullPath);
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var targetGroup = GetDocumentDockGroup();
@@ -6692,7 +6714,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         _staticModelDocumentPanelTitles[panelId] = Path.GetFileNameWithoutExtension(fullPath);
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var targetGroup = GetDocumentDockGroup();
@@ -6795,7 +6817,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         _visualEffectDocumentPanelTitles[panelId] = Path.GetFileNameWithoutExtension(fullPath);
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var targetGroup = GetDocumentDockGroup();
@@ -6900,7 +6922,7 @@ public partial class GameEditor : Game, IObservableUpdate
             createdPanel = true;
         }
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var targetGroup = GetDocumentDockGroup();
@@ -6976,7 +6998,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : mixerAsset.Name;
         _audioMixerPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var panelNode = CreateDocumentPanelNode(panelId);
@@ -7068,7 +7090,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : particleAsset.Name;
         _particleInspectorPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var panelNode = CreateDocumentPanelNode(panelId);
@@ -7130,7 +7152,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : spriteAsset.Name;
         _spriteInspectorPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var panelNode = CreateDocumentPanelNode(panelId);
@@ -7190,7 +7212,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : cutsceneAsset.Name;
         _cutsceneInspectorPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var panelNode = CreateDocumentPanelNode(panelId);
@@ -7248,7 +7270,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : animationData.Name;
         _animation2dInspectorPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var panelNode = CreateDocumentPanelNode(panelId);
@@ -7307,7 +7329,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : entityAsset.Name;
         _entityAssetEditorPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var panelNode = CreateDocumentPanelNode(panelId);
@@ -7356,7 +7378,7 @@ public partial class GameEditor : Game, IObservableUpdate
         catch (Exception exception)
         {
             Logs.WriteWarning($"Failed to open TileMap asset '{fullPath}': {exception.Message}");
-            if (_dockHost!.LayoutModel.FindPanelById(panelId) == null)
+            if (FindDocumentPanelNode(panelId) == null)
             {
                 tileMapEditorPanel.Dispose();
                 _tileMapEditorPanels.Remove(panelId);
@@ -7370,7 +7392,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : tileMapAsset.Name;
         _tileMapEditorPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var panelNode = CreateDocumentPanelNode(panelId);
@@ -7422,7 +7444,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : animationClipAsset.Name;
         _animationClipPreviewPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var panelNode = CreateDocumentPanelNode(panelId);
@@ -8381,7 +8403,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void UpdateDockPanelTitle(string panelId, string title)
     {
-        var panelNode = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var panelNode = FindDocumentPanelNode(panelId);
         if (panelNode != null && !string.Equals(panelNode.Title, title, StringComparison.Ordinal))
         {
             panelNode.Title = title;
