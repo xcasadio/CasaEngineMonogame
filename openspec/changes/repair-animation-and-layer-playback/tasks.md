@@ -22,7 +22,7 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile, et 
 
 ## 3. Polices et calques
 
-- [ ] ⏳ 3.1 Garder l'autre police de la même famille (S23-D15, D5).
+- [x] ✅ 3.1 Garder l'autre police de la même famille (S23-D15, D5).
   Fichiers : `UIFontRegistry.cs`. Test rouge : `UI/UIFontRegistryTests`. Docs : `docs/engine/dialogue-and-fonts.md`. Commit : `fix(ui): keep a held font when another of its family is freed`.
 - [ ] ⏳ 3.2 Soumettre les calques et les quads d'effet une fois par image (S18-D3, D6).
   Fichiers : `ScrollingLayerComponent.cs`, `CellularLayerComponent.cs`, `EffectQuadComponent.cs`. Test rouge : tests de soumission de `Rendering/ScrollingLayers`, `Rendering/CellularLayers` et des quads, deux mises à jour puis un dessin. Docs : `scrolling-layers.md`, `cellular-layers.md`, `effect-quads.md`, ADR-0581. Commit : `fix(rendering): submit the backdrop layers once per drawn frame`.

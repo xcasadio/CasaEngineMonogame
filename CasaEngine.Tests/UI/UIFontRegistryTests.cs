@@ -19,6 +19,7 @@ public class UIFontRegistryTests
 {
     private const string Family = "font3";
     private static readonly Guid FontId = Guid.Parse("55555555-5555-5555-5555-555555555555");
+    private static readonly Guid SecondFontId = Guid.Parse("66666666-6666-6666-6666-666666666666");
 
     private sealed class CpuBitmapFontLoader : IAssetLoader
     {
@@ -44,9 +45,13 @@ public class UIFontRegistryTests
     private static UIFontRegistry NewRegistry(out AssetContentManager assets, out CpuBitmapFontLoader loader)
     {
         var fontInfo = new AssetInfo(FontId) { Name = Family, FileName = @"UI\font3.fnt" };
+        var secondInfo = new AssetInfo(SecondFontId) { Name = Family + "-bis", FileName = @"UI\font3-bis.fnt" };
         assets = new AssetContentManager
         {
-            RuntimeContext = new EngineRuntimeContext(null, Path.GetTempPath(), id => id == FontId ? fontInfo : null),
+            RuntimeContext = new EngineRuntimeContext(
+                null,
+                Path.GetTempPath(),
+                id => id == FontId ? fontInfo : id == SecondFontId ? secondInfo : null),
         };
 
         loader = new CpuBitmapFontLoader();
@@ -168,6 +173,27 @@ public class UIFontRegistryTests
 
         Assert.True(Resolves(textEngine));
         Assert.Equal(2, loader.Loads);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FreeingOneOfTwoFontsOfAFamily_LeavesTheHeldOne(bool freeTheFirst)
+    {
+        var registry = NewRegistry(out var assets, out var loader);
+        var textEngine = new FontStashSharpTextEngine();
+        registry.Attach(textEngine);
+        var first = registry.Acquire(FontId);
+        var second = registry.Acquire(SecondFontId);
+        Assert.Equal(2, loader.Loads);
+
+        (freeTheFirst ? first : second).Dispose();
+        Assert.Equal(1, assets.CollectUnreferenced());
+        Assert.True(Resolves(textEngine));
+
+        (freeTheFirst ? second : first).Dispose();
+        assets.CollectUnreferenced();
+        Assert.False(Resolves(textEngine));
     }
 
     [Fact]

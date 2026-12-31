@@ -18,7 +18,7 @@ namespace CasaEngine.Framework.UI;
 /// When the last holder gives a font back, it stays pending in the asset manager and stays registered on
 /// the text engines, so acquiring it again costs nothing. When the asset manager frees it
 /// (<see cref="AssetContentManager.CollectUnreferenced"/>), the registry removes it from the text engines.
-/// Two fonts with the same family replace each other on the text engines.
+/// Two fonts with the same family replace each other on the text engines; when one is freed, another still held takes the family.
 /// </summary>
 public sealed class UIFontRegistry
 {
@@ -149,6 +149,25 @@ public sealed class UIFontRegistry
         if (freedId != Guid.Empty && _entries[freedId].Holders == 0)
         {
             _entries.Remove(freedId);
+        }
+
+        RegisterHeldFontOfFamily(font);
+    }
+
+    /// <summary>The engines keep one font per family: a font of the freed family that is still held is registered again.</summary>
+    private void RegisterHeldFontOfFamily(BitmapFont freed)
+    {
+        foreach (var entry in _entries.Values)
+        {
+            if (entry.Holders > 0 && !ReferenceEquals(entry.Font, freed) && entry.Font.Family == freed.Family)
+            {
+                for (var i = 0; i < _textEngines.Count; i++)
+                {
+                    Register(_textEngines[i], entry.Font);
+                }
+
+                return;
+            }
         }
     }
 
