@@ -1,6 +1,6 @@
 # ADR-0441: Gizmo drags are cancellable edits
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
 - **Source**: this chantier: `openspec/changes/fix-gizmo-cancel-and-child-bodies/`
 

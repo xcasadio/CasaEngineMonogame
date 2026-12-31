@@ -1,6 +1,6 @@
 # ADR-0404: A spline is raw control points with free data, saved in a file that keeps every bit
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-23
 - **Source**: this chantier: `openspec/changes/add-spline-asset/design.md` (decisions 1 to 6, 9 and 11); author's decisions of 2026-12-23 for the RacingGame editor project, recalled in `openspec/changes/add-spline-asset/proposal.md`
 

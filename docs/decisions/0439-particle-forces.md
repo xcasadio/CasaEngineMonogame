@@ -1,6 +1,6 @@
 # ADR-0439: Particle forces
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
 - **Source**: this chantier: [OpenSpec change `add-particle-forces`](../../openspec/changes/add-particle-forces/design.md)
 

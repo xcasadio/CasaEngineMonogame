@@ -388,46 +388,46 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0377](0377-visual-effect-preview-drives-a-stand-in-clip.md) | Visual effect preview drives a stand-in clip | Accepted | 2026-12-20 |
 | [ADR-0378](0378-visual-effects-drawn-at-the-render-time-of-their-clock.md) | Visual effects drawn at the render time of their clock | Accepted, amended by ADR-0379, ADR-0410 and ADR-0414 | 2026-12-20 |
 | [ADR-0379](0379-a-placement-compensated-by-its-skeleton-is-cut-with-it.md) | A placement compensated by its skeleton is cut with it | Accepted, amended by ADR-0382 | 2026-12-21 |
-| [ADR-0380](0380-visual-effect-trail-element.md) | Visual effect trail element | Proposed | 2026-12-21 |
-| [ADR-0381](0381-editor-shows-and-lists-model-joints.md) | Editor shows and lists the joints of a model | Proposed, amended by ADR-0395 | 2026-12-21 |
-| [ADR-0382](0382-a-placement-that-changes-its-animation-is-cut-whole.md) | A placement that changes its animation is cut whole | Proposed | 2026-12-21 |
-| [ADR-0383](0383-cutscene-preview-plays-companion-cutscenes.md) | Cutscene preview plays companion cutscenes | Proposed | 2026-12-22 |
-| [ADR-0384](0384-effect-mesh-rotation-flipbook-and-particle-rows.md) | Effect mesh rotation tracks, mesh flipbooks and particle rows | Proposed | 2026-12-22 |
-| [ADR-0385](0385-effect-anchors-root-axes-and-bone-walks.md) | Effect anchors take the axes of the target root, and draw their bone from bone walks | Proposed, amended by ADR-0395 | 2026-12-22 |
-| [ADR-0386](0386-skinned-meshes-dissolve-with-a-glowing-edge.md) | Skinned meshes dissolve with a glowing edge | Proposed | 2026-12-22 |
-| [ADR-0387](0387-a-camera-shot-point-may-orbit-the-other-point.md) | A camera shot point may orbit the other point | Proposed | 2026-12-22 |
+| [ADR-0380](0380-visual-effect-trail-element.md) | Visual effect trail element | Accepted | 2026-12-21 |
+| [ADR-0381](0381-editor-shows-and-lists-model-joints.md) | Editor shows and lists the joints of a model | Accepted, amended by ADR-0395 | 2026-12-21 |
+| [ADR-0382](0382-a-placement-that-changes-its-animation-is-cut-whole.md) | A placement that changes its animation is cut whole | Accepted | 2026-12-21 |
+| [ADR-0383](0383-cutscene-preview-plays-companion-cutscenes.md) | Cutscene preview plays companion cutscenes | Accepted | 2026-12-22 |
+| [ADR-0384](0384-effect-mesh-rotation-flipbook-and-particle-rows.md) | Effect mesh rotation tracks, mesh flipbooks and particle rows | Accepted | 2026-12-22 |
+| [ADR-0385](0385-effect-anchors-root-axes-and-bone-walks.md) | Effect anchors take the axes of the target root, and draw their bone from bone walks | Accepted, amended by ADR-0395 | 2026-12-22 |
+| [ADR-0386](0386-skinned-meshes-dissolve-with-a-glowing-edge.md) | Skinned meshes dissolve with a glowing edge | Accepted | 2026-12-22 |
+| [ADR-0387](0387-a-camera-shot-point-may-orbit-the-other-point.md) | A camera shot point may orbit the other point | Accepted | 2026-12-22 |
 | [ADR-0388](0388-catalogue-typed-game-data-with-explicit-schemas.md) | Catalogue typed game data with explicit schemas | Accepted | 2026-12-23 |
 | [ADR-0389](0389-documentation-categories-verification-line-and-coverage-tracker.md) | Documentation categories, verification line and coverage tracker (amends ADR-0173) | Proposed | 2026-12-22 |
 | [ADR-0390](0390-gpu-test-host-owns-no-leaking-window.md) | The GPU test host leaks no USER object and creates no window at discovery | Accepted | 2026-12-23 |
-| [ADR-0391](0391-a-views-screen-space-layers-are-drawn-in-an-explicit-order.md) | A view's screen-space layers are drawn in an explicit order | Proposed | 2026-12-23 |
-| [ADR-0392](0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md) | Cutscene durations are seconds, and version 1 cutscene files are upgraded on load | Proposed | 2026-12-23 |
-| [ADR-0393](0393-camera-track-keys-are-seconds.md) | Camera track keys are seconds | Proposed | 2026-12-23 |
-| [ADR-0394](0394-scenery-may-give-way-to-the-camera.md) | Scenery may give way to the camera | Proposed | 2026-12-23 |
-| [ADR-0395](0395-declared-attach-points-are-not-skeleton-bones.md) | Declared attach points are not skeleton bones | Proposed | 2026-12-23 |
-| [ADR-0396](0396-effect-anchor-axes-and-mesh-position-tracks.md) | Effect anchors choose the source of their axes, and effect meshes take a position track | Proposed | 2026-12-22 |
-| [ADR-0397](0397-hdr-colours-for-effect-meshes-and-particles.md) | HDR colours for effect meshes and particles | Proposed | 2026-12-22 |
+| [ADR-0391](0391-a-views-screen-space-layers-are-drawn-in-an-explicit-order.md) | A view's screen-space layers are drawn in an explicit order | Accepted | 2026-12-23 |
+| [ADR-0392](0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md) | Cutscene durations are seconds, and version 1 cutscene files are upgraded on load | Accepted | 2026-12-23 |
+| [ADR-0393](0393-camera-track-keys-are-seconds.md) | Camera track keys are seconds | Accepted | 2026-12-23 |
+| [ADR-0394](0394-scenery-may-give-way-to-the-camera.md) | Scenery may give way to the camera | Accepted | 2026-12-23 |
+| [ADR-0395](0395-declared-attach-points-are-not-skeleton-bones.md) | Declared attach points are not skeleton bones | Accepted | 2026-12-23 |
+| [ADR-0396](0396-effect-anchor-axes-and-mesh-position-tracks.md) | Effect anchors choose the source of their axes, and effect meshes take a position track | Accepted | 2026-12-22 |
+| [ADR-0397](0397-hdr-colours-for-effect-meshes-and-particles.md) | HDR colours for effect meshes and particles | Accepted | 2026-12-22 |
 | [ADR-0398](0398-viewport-component-handles.md) | Component handles in the world viewport: contract in the editor services, one history entry per gesture, only the release commits, shared asset written with the project | Accepted | 2026-12-23 |
 | [ADR-0399](0399-a-game-instance-lives-across-worlds.md) | A game instance lives across worlds, and a host may own the window | Accepted | 2026-12-24 |
 | [ADR-0400](0400-play-the-open-world-or-the-full-game.md) | Play runs the open world or the full game, in the viewport | Accepted | 2026-12-24 |
 | [ADR-0401](0401-a-cutscene-can-move-an-entity-along-a-timed-path.md) | A cutscene can move an entity along a timed path | Accepted | 2026-12-23 |
 | [ADR-0402](0402-a-bone-attachment-can-take-its-rotation-and-scale-in-world-space.md) | A bone attachment can take its rotation and scale in world space | Accepted, amended by ADR-0547 | 2026-12-23 |
 | [ADR-0403](0403-get-yaw-pitch-roll-is-the-inverse-of-create-from-yaw-pitch-roll.md) | GetYawPitchRoll is the inverse of Quaternion.CreateFromYawPitchRoll | Accepted | 2026-12-23 |
-| [ADR-0404](0404-a-spline-is-control-points-with-free-data-in-an-exact-file.md) | A spline is raw control points with free data, saved in a file that keeps every bit | Proposed | 2026-12-23 |
-| [ADR-0405](0405-spline-changes-have-a-revision-and-an-edit-session.md) | Spline changes are read through a revision and an edit session, and components share the asset | Proposed | 2026-12-23 |
-| [ADR-0406](0406-project-plugins-share-one-load-context.md) | A project lists its plugins, and they share one load context | Proposed | 2026-12-23 |
-| [ADR-0407](0407-editor-plugins-use-a-separate-contract.md) | Editor plugins use a separate contract, and the host removes what they add | Proposed | 2026-12-23 |
-| [ADR-0408](0408-mesh-particles-rotate-on-three-axes.md) | Mesh particles rotate on three axes | Proposed | 2026-12-24 |
+| [ADR-0404](0404-a-spline-is-control-points-with-free-data-in-an-exact-file.md) | A spline is raw control points with free data, saved in a file that keeps every bit | Accepted | 2026-12-23 |
+| [ADR-0405](0405-spline-changes-have-a-revision-and-an-edit-session.md) | Spline changes are read through a revision and an edit session, and components share the asset | Accepted | 2026-12-23 |
+| [ADR-0406](0406-project-plugins-share-one-load-context.md) | A project lists its plugins, and they share one load context | Accepted | 2026-12-23 |
+| [ADR-0407](0407-editor-plugins-use-a-separate-contract.md) | Editor plugins use a separate contract, and the host removes what they add | Accepted | 2026-12-23 |
+| [ADR-0408](0408-mesh-particles-rotate-on-three-axes.md) | Mesh particles rotate on three axes | Accepted | 2026-12-24 |
 | [ADR-0409](0409-particle-ribbons-and-stretched-billboards.md) | Particle ribbons and stretched billboards | Proposed | 2026-12-24 |
-| [ADR-0410](0410-effect-meshes-play-morph-targets-read-from-gltf.md) | Effect meshes play morph targets read from glTF | Proposed | 2026-12-24 |
-| [ADR-0411](0411-effect-elements-travel-between-two-anchors.md) | Effect elements travel between two anchors | Proposed | 2026-12-24 |
+| [ADR-0410](0410-effect-meshes-play-morph-targets-read-from-gltf.md) | Effect meshes play morph targets read from glTF | Accepted | 2026-12-24 |
+| [ADR-0411](0411-effect-elements-travel-between-two-anchors.md) | Effect elements travel between two anchors | Accepted | 2026-12-24 |
 | [ADR-0412](0412-effect-elements-face-the-camera-or-sit-in-its-frame.md) | Effect elements face the camera or sit in its frame | Proposed | 2026-12-24 |
 | [ADR-0413](0413-a-bone-attachment-follows-the-drawn-pose-of-its-mesh.md) | A bone attachment follows the drawn pose of its mesh | Accepted | 2026-12-23 |
-| [ADR-0414](0414-effect-meshes-animate-their-texture-coordinates-and-take-a-run-time-texture.md) | Effect meshes animate their texture coordinates and take a run-time texture | Proposed, amended by ADR-0568 | 2026-12-24 |
-| [ADR-0415](0415-effect-meshes-draw-in-the-background-layer.md) | Effect meshes draw in the background layer | Proposed | 2026-12-24 |
-| [ADR-0416](0416-visual-effect-beam-element.md) | Visual effect beam element | Proposed | 2026-12-24 |
-| [ADR-0417](0417-camera-shakes-offset-the-view.md) | Camera shakes offset the view, not the camera | Proposed | 2026-12-24 |
+| [ADR-0414](0414-effect-meshes-animate-their-texture-coordinates-and-take-a-run-time-texture.md) | Effect meshes animate their texture coordinates and take a run-time texture | Accepted, amended by ADR-0568 | 2026-12-24 |
+| [ADR-0415](0415-effect-meshes-draw-in-the-background-layer.md) | Effect meshes draw in the background layer | Accepted | 2026-12-24 |
+| [ADR-0416](0416-visual-effect-beam-element.md) | Visual effect beam element | Accepted | 2026-12-24 |
+| [ADR-0417](0417-camera-shakes-offset-the-view.md) | Camera shakes offset the view, not the camera | Accepted | 2026-12-24 |
 | [ADR-0418](0418-smoothed-trails.md) | Smoothed trails | Proposed | 2026-12-24 |
-| [ADR-0419](0419-cutscenes-hold-named-sounds-and-resident-sounds-loop-a-region.md) | Cutscenes hold named sounds, and resident sounds loop a region | Proposed | 2026-12-24 |
+| [ADR-0419](0419-cutscenes-hold-named-sounds-and-resident-sounds-loop-a-region.md) | Cutscenes hold named sounds, and resident sounds loop a region | Accepted | 2026-12-24 |
 | [ADR-0420](0420-a-screen-written-in-code-can-act-on-the-ui-cancel-action.md) | A screen written in code can act on the UI cancel action | Accepted | 2026-12-23 |
 | [ADR-0421](0421-the-dialogue-box-reveals-its-line-in-characters-per-second.md) | The dialogue box reveals its line in characters per second | Accepted | 2026-12-23 |
 | [ADR-0422](0422-a-world-point-is-projected-onto-the-desktop-of-its-view.md) | A world point is projected onto the desktop of its view | Accepted | 2026-12-23 |
@@ -437,19 +437,19 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0426](0426-a-bone-attachment-component-follows-a-bone-of-its-skinned-mesh.md) | A bone attachment component follows a bone of its skinned mesh | Accepted, amended by ADR-0413 | 2026-12-23 |
 | [ADR-0427](0427-a-child-entity-can-follow-a-bone-attachment-of-its-parent.md) | A child entity can follow a bone attachment of its parent | Accepted, amended by ADR-0413 | 2026-12-23 |
 | [ADR-0428](0428-the-world-orientation-of-a-scene-component-is-the-rotation-of-its-world-matrix.md) | The world orientation of a scene component is the rotation of its world matrix | Accepted | 2026-12-23 |
-| [ADR-0429](0429-shadow-casters-are-queried-with-the-light-volume-and-kept-out-of-the-colour-passes.md) | Shadow casters are queried with the light volume and kept out of the colour passes | Proposed | 2026-12-23 |
+| [ADR-0429](0429-shadow-casters-are-queried-with-the-light-volume-and-kept-out-of-the-colour-passes.md) | Shadow casters are queried with the light volume and kept out of the colour passes | Accepted | 2026-12-23 |
 | [ADR-0431](0431-dynamic-body-driven-in-world-coordinates.md) | A dynamic body of a child entity is driven in world coordinates | Accepted | 2026-12-24 |
 | [ADR-0432](0432-world-pose-follows-the-matrices.md) | World pose follows the matrices | Accepted, amended by ADR-0547 | 2026-12-24 |
 | [ADR-0433](0433-gizmo-drags-stay-in-proportion-at-grazing-angles.md) | Gizmo drags stay in proportion at grazing angles | Accepted | 2026-12-24 |
-| [ADR-0434](0434-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md) | Screen fades step on a game-driven clock, and screen veils are independent | Proposed | 2026-12-24 |
-| [ADR-0435](0435-screen-elements-are-attached-to-the-world.md) | Screen elements are attached to the world | Proposed | 2026-12-23 |
-| [ADR-0436](0436-render-groups-carry-a-tint.md) | Render groups carry a tint | Proposed | 2026-12-24 |
-| [ADR-0437](0437-cutscenes-animate-entity-transforms-from-keyed-tracks.md) | Cutscenes animate entity transforms from keyed tracks | Proposed | 2026-12-24 |
-| [ADR-0438](0438-particles-blend-subtractively.md) | Particles blend subtractively | Proposed | 2026-12-24 |
-| [ADR-0439](0439-particle-forces.md) | Particle forces | Proposed | 2026-12-24 |
+| [ADR-0434](0434-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md) | Screen fades step on a game-driven clock, and screen veils are independent | Accepted | 2026-12-24 |
+| [ADR-0435](0435-screen-elements-are-attached-to-the-world.md) | Screen elements are attached to the world | Accepted | 2026-12-23 |
+| [ADR-0436](0436-render-groups-carry-a-tint.md) | Render groups carry a tint | Accepted | 2026-12-24 |
+| [ADR-0437](0437-cutscenes-animate-entity-transforms-from-keyed-tracks.md) | Cutscenes animate entity transforms from keyed tracks | Accepted | 2026-12-24 |
+| [ADR-0438](0438-particles-blend-subtractively.md) | Particles blend subtractively | Accepted | 2026-12-24 |
+| [ADR-0439](0439-particle-forces.md) | Particle forces | Accepted | 2026-12-24 |
 | [ADR-0440](0440-tile-map-images-and-bodies-follow-mirrors-and-flips.md) | Tile map images and bodies follow mirrors, flips and depth scale | Accepted | 2026-12-24 |
-| [ADR-0441](0441-gizmo-drags-are-cancellable-edits.md) | Gizmo drags are cancellable edits | Proposed | 2026-12-24 |
-| [ADR-0442](0442-the-editor-preview-tells-descendants-that-a-parent-moved.md) | The editor preview tells descendants that a parent moved | Proposed | 2026-12-24 |
+| [ADR-0441](0441-gizmo-drags-are-cancellable-edits.md) | Gizmo drags are cancellable edits | Accepted | 2026-12-24 |
+| [ADR-0442](0442-the-editor-preview-tells-descendants-that-a-parent-moved.md) | The editor preview tells descendants that a parent moved | Accepted | 2026-12-24 |
 | [ADR-0443](0443-a-rectangle-collision-volume-turns-around-its-centre.md) | A rectangle collision volume turns around its centre | Accepted | 2026-12-24 |
 | [ADR-0444](0444-an-animation-event-can-play-a-sound.md) | An animation event can play a sound | Accepted | 2026-12-23 |
 | [ADR-0445](0445-a-model-asset-adds-events-to-the-clips-it-shows.md) | A model asset adds events to the clips it shows | Accepted, amended by ADR-0492 | 2026-12-23 |
@@ -466,11 +466,11 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0456](0456-a-screen-transition-is-data-drawn-over-the-kept-image-and-the-game-owns-its-clock.md) | A screen transition is data drawn over the kept image, and the game owns its clock | Accepted | 2026-12-24 |
 | [ADR-0457](0457-mirrored-sprites-are-drawn-two-sided.md) | A mirrored sprite is drawn two sided, and a sprite of no size has no body | Accepted | 2026-12-24 |
 | [ADR-0458](0458-bodies-and-images-under-a-mirror-or-no-size.md) | Bodies and images follow a mirror, and no body is built at no size | Accepted | 2026-12-24 |
-| [ADR-0459](0459-an-effect-anchor-reads-the-place-its-target-is-drawn-at.md) | An effect anchor reads the place its target is drawn at | Proposed | 2026-12-24 |
-| [ADR-0460](0460-a-particle-is-born-with-its-curves.md) | A particle is born with its curves | Proposed | 2026-12-25 |
+| [ADR-0459](0459-an-effect-anchor-reads-the-place-its-target-is-drawn-at.md) | An effect anchor reads the place its target is drawn at | Accepted | 2026-12-24 |
+| [ADR-0460](0460-a-particle-is-born-with-its-curves.md) | A particle is born with its curves | Accepted | 2026-12-25 |
 | [ADR-0461](0461-a-mirroring-parent-mirrors-collision-fixtures.md) | A mirroring parent mirrors the fixtures of a collision component | Accepted | 2026-12-25 |
-| [ADR-0462](0462-the-mask-of-a-flipbook-region-follows-the-frame-when-it-is-in-the-same-texture.md) | The mask of a flipbook region follows the frame when it is in the same texture | Proposed | 2026-12-25 |
-| [ADR-0463](0463-a-cutscene-hides-a-render-group-and-shows-it-with-its-step.md) | A cutscene hides a render group, and what it shows or hides is drawn with its step | Proposed | 2026-12-25 |
+| [ADR-0462](0462-the-mask-of-a-flipbook-region-follows-the-frame-when-it-is-in-the-same-texture.md) | The mask of a flipbook region follows the frame when it is in the same texture | Accepted | 2026-12-25 |
+| [ADR-0463](0463-a-cutscene-hides-a-render-group-and-shows-it-with-its-step.md) | A cutscene hides a render group, and what it shows or hides is drawn with its step | Accepted | 2026-12-25 |
 | [ADR-0465](0465-remove-the-ai-code-nobody-calls.md) | Remove the AI code nobody calls | Accepted | 2026-12-25 |
 | [ADR-0480](0480-an-automation-run-exits-with-one-as-soon-as-a-requested-step-is-not-done.md) | An automation run exits with 1 as soon as a requested step is not done | Accepted | 2026-12-25 |
 | [ADR-0485](0485-debug-tool-registry-per-game.md) | One debug tool registry per game, general commands, removal at compile time | Accepted | 2026-12-25 |
@@ -526,11 +526,11 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0541](0541-material-overrides-find-their-part-by-name-before-number.md) | Material overrides find their part by name before number | Accepted | 2026-12-26 |
 | [ADR-0542](0542-cutscene-delays-are-written-with-at.md) | Cutscene delays are written with At, and Wait only holds an end | Accepted | 2026-12-26 |
 | [ADR-0543](0543-a-script-keeps-the-saved-state-it-does-not-write.md) | A script keeps the saved state it does not write | Accepted | 2026-12-26 |
-| [ADR-0544](0544-cutscenes-draw-branches-and-delays-from-the-seed-of-the-play.md) | Cutscenes draw branches and delays from the seed of the play | Proposed | 2026-12-26 |
+| [ADR-0544](0544-cutscenes-draw-branches-and-delays-from-the-seed-of-the-play.md) | Cutscenes draw branches and delays from the seed of the play | Accepted | 2026-12-26 |
 | [ADR-0545](0545-an-animation-event-sound-can-depend-on-the-surface-under-the-entity.md) | An animation event sound can depend on the surface under the entity | Accepted | 2026-12-23 |
 | [ADR-0546](0546-the-surface-under-an-entity-is-the-surface-tag-of-its-ground.md) | The surface under an entity is the surface tag of its ground | Accepted | 2026-12-23 |
 | [ADR-0547](0547-position-and-scale-under-a-bone-attachment-follow-its-world-matrix.md) | Position and scale under a bone attachment follow its world matrix | Accepted | 2026-12-26 |
-| [ADR-0548](0548-a-directional-force-pushes-particles-the-same-way-at-any-step-rate.md) | A directional force pushes particles, with the same result at any step rate | Proposed | 2026-12-25 |
+| [ADR-0548](0548-a-directional-force-pushes-particles-the-same-way-at-any-step-rate.md) | A directional force pushes particles, with the same result at any step rate | Accepted | 2026-12-25 |
 | [ADR-0549](0549-streamed-ogg-music-is-decoded-by-vorbispizza.md) | Streamed Ogg music is decoded by VorbisPizza | Accepted | 2026-12-26 |
 | [ADR-0550](0550-one-playback-bar-and-one-set-of-keys-for-every-timeline.md) | One playback bar and one set of keys for every timeline | Accepted | 2026-12-26 |
 | [ADR-0551](0551-a-document-shows-its-timeline-and-leaves-a-detached-one-alone.md) | A document shows its timeline when it opens, and a detached timeline stays where the user put it | Accepted | 2026-12-26 |
@@ -539,8 +539,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0558](0558-the-clip-preview-settings-are-view-settings-above-the-viewport.md) | The clip preview settings are view settings above the viewport | Accepted | 2026-12-31 |
 | [ADR-0568](0568-an-effect-captures-the-scene-and-the-view-as-named-images.md) | An effect captures the scene and the view as named images | Proposed | 2026-12-24 |
 | [ADR-0569](0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md) | Dialogue boxes can be placed, live together and show live values | Proposed | 2026-12-27 |
-| [ADR-0570](0570-opaque-sprites-are-drawn-before-translucent-meshes.md) | Opaque sprites are drawn before translucent meshes | Proposed | 2026-12-29 |
-| [ADR-0571](0571-blended-sprites-and-translucent-meshes-share-one-order.md) | Blended sprites and translucent meshes share one order | Proposed | 2026-12-31 |
+| [ADR-0570](0570-opaque-sprites-are-drawn-before-translucent-meshes.md) | Opaque sprites are drawn before translucent meshes | Accepted | 2026-12-29 |
+| [ADR-0571](0571-blended-sprites-and-translucent-meshes-share-one-order.md) | Blended sprites and translucent meshes share one order | Accepted | 2026-12-31 |
 | [ADR-0572](0572-an-entity-is-reindexed-when-its-bounds-change-whatever-its-policy.md) | An entity is re-indexed when its bounds change, whatever its spatial policy | Accepted | 2026-12-31 |
 | [ADR-0573](0573-an-entity-without-finite-bounds-is-kept-out-of-the-index-and-drawn-in-every-view.md) | An entity without finite bounds is kept out of the spatial index and drawn in every view | Accepted | 2026-12-31 |
 | [ADR-0574](0574-the-world-sorts-its-entities-in-a-flat-array-tested-with-simd.md) | The world sorts its entities in a flat array tested with SIMD | Accepted | 2026-12-31 |

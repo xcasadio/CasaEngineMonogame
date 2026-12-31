@@ -1,6 +1,6 @@
 # ADR-0386: Skinned meshes dissolve with a glowing edge
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-22
 - **Source**: this chantier: [model-dissolve-tasks.md](../tasks/model-dissolve-tasks.md), approved on 2026-12-22 by the coordinator on behalf of the author after an independent verification (reservations R1 to R7 applied); open points P1 to P10 taken at their recommendation, P6 decided by the coordinator (`.vfx` version 8).
 

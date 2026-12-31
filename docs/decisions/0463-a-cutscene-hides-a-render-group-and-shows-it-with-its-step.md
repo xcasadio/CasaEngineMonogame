@@ -1,6 +1,6 @@
 # ADR-0463: A cutscene hides a render group, and what it shows or hides is drawn with its step
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-25
 - **Source**: this chantier: `openspec/changes/add-cutscene-group-visibility/design.md` (decisions 1 to 8)
 

@@ -1,6 +1,6 @@
 # ADR-0417: Camera shakes offset the view, not the camera
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
 - **Source**: this chantier: `openspec/changes/add-camera-shake/design.md` (decisions 1 to 6)
 

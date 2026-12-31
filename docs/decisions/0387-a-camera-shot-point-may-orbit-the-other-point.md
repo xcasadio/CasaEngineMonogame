@@ -1,6 +1,6 @@
 # ADR-0387: A camera shot point may orbit the other point
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-22
 - **Source**: this chantier: `docs/tasks/camera-shot-relative-point-tasks.md` (choices P1 to P13, open points O1 to O11; O3 and O11 answered by the author on 2026-12-22, the others taken at their recommendation). Builds on [ADR-0355](0355-cutscenes-drive-virtual-camera-shots.md), [ADR-0352](0352-a-game-driven-director-poses-camera-tracks-at-its-steps.md) and [ADR-0360](0360-opt-in-clip-anchor-pose.md).
 

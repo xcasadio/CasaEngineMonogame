@@ -1,6 +1,6 @@
 # ADR-0392: Cutscene durations are seconds, and version 1 cutscene files are upgraded on load
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-23
 - **Source**: this chantier: [cutscene-seconds-tasks.md](../tasks/cutscene-seconds-tasks.md), branch `chantier/cutscene-seconds` (decisions D1 to D3 from the author's answers of 2026-12-23; D5 to D19, D22 and D29 approved by the coordinator after the verifications CUTSCENE-SECONDS-PV and PV2 on 2026-12-23; started by the author on 2026-12-23). Takes step 3 of ADR-0341 and replaces its point P18; replaces, on the unit of duration, ADR-0088 and ADR-0172; amends ADR-0304 P2 and ADR-0340. Camera track keys are recorded in ADR-0393.
 

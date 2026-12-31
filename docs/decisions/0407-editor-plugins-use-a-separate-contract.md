@@ -1,6 +1,6 @@
 # ADR-0407: Editor plugins use a separate contract, and the host removes what they add
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-23
 - **Source**: this chantier: `openspec/changes/add-project-plugins/design.md` (decisions 6, 7 and 8)
 

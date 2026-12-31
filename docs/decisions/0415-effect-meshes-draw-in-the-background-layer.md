@@ -1,6 +1,6 @@
 # ADR-0415: Effect meshes draw in the background layer
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
 - **Source**: this chantier: [OpenSpec change `add-effect-mesh-background-layer`](../../openspec/changes/add-effect-mesh-background-layer/design.md)
 
