@@ -41,7 +41,10 @@ public readonly struct GizmoCamera
         Projection = projection;
         Viewport = viewport;
         World = Matrix.Invert(view);
+        _viewProjection = view * projection;
     }
+
+    private readonly Matrix _viewProjection;
 
     public Matrix View { get; }
 
@@ -68,6 +71,22 @@ public readonly struct GizmoCamera
         }
 
         return Vector3.Normalize(sight);
+    }
+
+    /// <summary>The pixel of the viewport a point of the world is seen at. False for a point behind the camera.</summary>
+    public bool TryProject(Vector3 world, out Vector2 pixel)
+    {
+        Vector4 clip = Vector4.Transform(new Vector4(world, 1f), _viewProjection);
+        if (clip.W <= 1e-6f)
+        {
+            pixel = Vector2.Zero;
+            return false;
+        }
+
+        pixel = new Vector2(
+            Viewport.X + (clip.X / clip.W + 1f) * 0.5f * Viewport.Width,
+            Viewport.Y + (1f - clip.Y / clip.W) * 0.5f * Viewport.Height);
+        return true;
     }
 
     /// <summary>The line seen under a pixel, from the eye in perspective: nothing between the eye and the near plane is lost.</summary>
