@@ -1381,6 +1381,64 @@ public sealed class FileOperationServiceTests : IDisposable
         });
     }
 
+    // Every asset that carries its own id in its file: a copy is another asset, in the catalog and in its content.
+    [Theory]
+    [InlineData(".sprite")]
+    [InlineData(".anim2d")]
+    [InlineData(".sound")]
+    [InlineData(".particle")]
+    [InlineData(".material")]
+    [InlineData(".texture")]
+    [InlineData(".world")]
+    [InlineData(".entity")]
+    [InlineData(".vfx")]
+    public void ACopiedAsset_CarriesItsOwnId(string extension)
+    {
+        WithProject(() =>
+        {
+            var id = Guid.NewGuid();
+            var other = Guid.NewGuid();
+            string original = $$"""
+                { "id": "{{id}}", "name": "hero", "sheet": "{{other}}", "parts": [ { "id": "{{other}}" } ] }
+                """;
+            string path = Path.Combine(_rootPath, "hero" + extension);
+            File.WriteAllText(path, original, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            EditorAssetCatalogService.Add(id, "hero", "hero" + extension);
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+
+            Assert.True(_service.TryCopyOperation(new[] { path }, _rootPath, out _));
+
+            var copy = Assert.Single(AssetCatalog.AssetInfos, info => info.Id != id);
+            byte[] bytes = File.ReadAllBytes(Path.Combine(_rootPath, copy.FileName));
+            Assert.Equal(System.Text.Encoding.UTF8.Preamble.ToArray(), bytes.Take(3).ToArray());
+            Assert.Equal(original.Replace(id.ToString(), copy.Id.ToString()), File.ReadAllText(Path.Combine(_rootPath, copy.FileName)));
+            Assert.Equal(original, File.ReadAllText(path));
+        });
+    }
+
+    [Fact]
+    public void ADuplicatedFolder_GivesEachAssetItsOwnId_AndKeepsItsOtherFiles()
+    {
+        WithProject(() =>
+        {
+            var id = Guid.NewGuid();
+            string folder = Path.Combine(_rootPath, "Hero");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "hero.sprite"), $$"""{ "id": "{{id}}" }""");
+            File.WriteAllText(Path.Combine(folder, "notes.txt"), "{ not json");
+            EditorAssetCatalogService.Add(id, "hero", Path.Combine("Hero", "hero.sprite"));
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+            string target = Path.Combine(_rootPath, "Copies");
+            Directory.CreateDirectory(target);
+
+            Assert.True(_service.TryCopyOperation(new[] { folder }, target, out var operation));
+
+            string copied = Path.Combine(target, "Hero");
+            Assert.DoesNotContain(id.ToString(), File.ReadAllText(Path.Combine(copied, "hero.sprite")));
+            Assert.Equal("{ not json", File.ReadAllText(Path.Combine(copied, "notes.txt")));
+        });
+    }
+
     private EditorHistoryStack DeleteWithHistory(params string[] paths)
     {
         Assert.True(_service.TryDeleteOperation(paths, out var operation));

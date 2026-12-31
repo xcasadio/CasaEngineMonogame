@@ -4,6 +4,10 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
+using System.Text.RegularExpressions;
+using CasaEngine.Core.Serialization;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.ContentBrowser.Models;
 using CasaEngine.EditorServices;
@@ -213,9 +217,15 @@ public sealed class FileOperationService : IDisposable
         }
 
         var addedAssetEntries = new List<AssetInfo>();
+        string failure = "Cannot copy: the asset catalog, AssetInfos.json, cannot be updated.";
         try
         {
             RegisterAssetsUnderPaths(createdPaths, addedAssetEntries);
+            failure = "Cannot copy: a copied file cannot be given its own id.";
+            using (SuspendWatcherNotifications())
+            {
+                GiveCopiesTheirOwnId(addedAssetEntries);
+            }
         }
         catch (Exception ex)
         {
@@ -227,7 +237,7 @@ public sealed class FileOperationService : IDisposable
                 RemoveCreated(created, stuck, modified);
             }
 
-            ReportError(DescribeRollback("Cannot copy: the asset catalog, AssetInfos.json, cannot be updated.", stuck, modified), ex);
+            ReportError(DescribeRollback(failure, stuck, modified), ex);
             RefreshRootModel();
             return false;
         }
@@ -1791,6 +1801,63 @@ public sealed class FileOperationService : IDisposable
         for (int i = 0; i < addedAssetEntries.Count; i++)
         {
             EditorAssetCatalogService.TryRemoveEntry(addedAssetEntries[i].Id, out _);
+        }
+    }
+
+    // An asset file says which asset it is in its "id" (ADR-0577): a copy takes the id of its own catalog entry. Only the
+    // id is rewritten, the rest of the file stays byte for byte.
+    private static void GiveCopiesTheirOwnId(IReadOnlyList<AssetInfo> copies)
+    {
+        for (int i = 0; i < copies.Count; i++)
+        {
+            string path = Path.Combine(EngineEnvironment.ProjectPath, copies[i].FileName);
+            if (!TryReadOwnId(path, out string text, out string ownId))
+            {
+                continue;
+            }
+
+            string pattern = $"(\"id\"\\s*:\\s*\"){Regex.Escape(ownId)}\"";
+            string rewritten = Regex.Replace(text, pattern, $"${{1}}{copies[i].Id}\"");
+            EditorCreatedPaths.Write(path, () => File.WriteAllBytes(path, Encoding.UTF8.GetBytes(rewritten)));
+        }
+    }
+
+    // False for a file that is not a JSON object with a GUID under "id": it carries no identity of its own.
+    private static bool TryReadOwnId(string path, out string text, out string ownId)
+    {
+        text = string.Empty;
+        ownId = string.Empty;
+        using (var reader = new StreamReader(path))
+        {
+            int first;
+            do
+            {
+                first = reader.Read();
+            }
+            while (first >= 0 && char.IsWhiteSpace((char)first));
+
+            if (first != '{')
+            {
+                return false;
+            }
+        }
+
+        // Decoded with its byte order mark, if any, so that writing the text back keeps it.
+        text = Encoding.UTF8.GetString(File.ReadAllBytes(path));
+        try
+        {
+            var id = JsonHelper.ParseObject(text.TrimStart('\uFEFF'))["id"];
+            if (id?.Type != JTokenType.String || !Guid.TryParse((string)id, out _))
+            {
+                return false;
+            }
+
+            ownId = (string)id;
+            return true;
+        }
+        catch (JsonReaderException)
+        {
+            return false;
         }
     }
 
