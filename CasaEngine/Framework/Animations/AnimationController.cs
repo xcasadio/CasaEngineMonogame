@@ -710,7 +710,9 @@ public sealed class AnimationController
         for (var layerIndex = 0; layerIndex < _layers.Count; layerIndex++)
         {
             var layer = _layers[layerIndex];
-            if (layer.Enabled && layer.State != null && layer.Weight > 0f && layer.Mask.GetWeight(RootJointIndex) > 0f)
+            if (layer.Enabled && layer.State != null && layer.Weight > 0f && layer.Mask.GetWeight(RootJointIndex) > 0f
+                // Added to the pose, a clip without a track for the root changes nothing there. Replacing it, it does.
+                && (layer.BlendMode != AnimationLayerBlendMode.Additive || layer.State.Clip.TryGetJointTrack(RootJointIndex, out _)))
             {
                 return false;
             }

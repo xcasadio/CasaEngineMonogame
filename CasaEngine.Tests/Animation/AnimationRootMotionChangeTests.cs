@@ -139,6 +139,45 @@ public class AnimationRootMotionChangeTests
         }
     }
 
+    [Fact]
+    public void AnAdditiveLayerWithoutATrackForTheRoot_KeepsTheStrideOfEveryTurn()
+    {
+        var skeleton = CreateArmSkeleton();
+        var walk = CreateClip(skeleton, "Walk", 0f, Vector3.Zero, new Vector3(2f, 0f, 0f));
+        var breathe = new AnimationClip(
+            "Breathe",
+            skeleton,
+            new[] { new JointAnimationTrack(1, CreateTranslation(Vector3.Zero, Vector3.Up), null, null) },
+            1f);
+        var controller = CreateApplyingController(skeleton);
+        controller.Play(walk);
+        controller.SetLayerAnimation(0, breathe, blendMode: AnimationLayerBlendMode.Additive);
+
+        var total = 0f;
+        for (var index = 0; index < 180; index++)
+        {
+            controller.Update(Step);
+            total += controller.ConsumeRootMotionDelta().Translation.X;
+        }
+
+        Assert.Equal(6f, total, 3);
+    }
+
+    [Fact(Skip = "Known limit (ADR-0579): events are not made for backward playback, of the current state as of a layer.")]
+    public void ALayerPlayingBackward_RaisesEachEventOncePerTurn()
+    {
+        var skeleton = CreateSkeleton();
+        var controller = new AnimationController(skeleton);
+        controller.Play(CreateClip(skeleton, "Walk", 0f, Vector3.Zero, Vector3.Zero));
+        controller.SetLayerAnimation(0, CreateWalkWithEvent(skeleton), speed: -1f);
+        var raised = 0;
+        controller.AnimationEventTriggered += _ => raised++;
+
+        Advance(controller, 180);
+
+        Assert.Equal(3, raised);
+    }
+
     private static void Change(AnimationController controller, string change, AnimationClip clip)
     {
         switch (change)
