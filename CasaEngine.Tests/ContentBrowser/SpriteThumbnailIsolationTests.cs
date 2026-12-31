@@ -51,7 +51,7 @@ public sealed class SpriteThumbnailIsolationTests : IDisposable
     [Fact]
     public void AThumbnail_LeavesTheSharedSpriteInPlace_AndASaveStillUpdatesTheWorld()
     {
-        var manager = new GameManagerHolder();
+        var manager = new GameManagerHolder(_id);
         manager.Runtime.AssetContentManager.Replace(_id, _shared);
 
         RenderThumbnail(manager.Runtime);
@@ -93,16 +93,14 @@ public sealed class SpriteThumbnailIsolationTests : IDisposable
         public HostedEditorGameAdapter Runtime { get; } =
             (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter));
 
-        public GameManagerHolder()
+        public GameManagerHolder(Guid id)
         {
             GC.SuppressFinalize(Runtime);
             var gameManager = new HeadlessGameRig(GameplayExecutionPolicies.EditorPreview).Manager;
             var world = new World();
             var entity = new Entity { Name = "hero" };
-            entity.RootComponent = new StaticSpriteComponent();
+            entity.RootComponent = new StaticSpriteComponent { SpriteAssetId = id };
             world.Entities.Add(entity);
-            var component = (StaticSpriteComponent)entity.RootComponent;
-            component.ReloadSpriteAsset(Guid.Empty, new SpriteData { Name = "hero" });
             typeof(GameManager).GetField("_currentWorld", Members)!.SetValue(gameManager, world);
             typeof(CasaEngineGame).GetField("<GameManager>k__BackingField", Members)!.SetValue(Runtime, gameManager);
             typeof(CasaEngineGame).GetField("<AssetContentManager>k__BackingField", Members)!.SetValue(Runtime, new AssetContentManager());

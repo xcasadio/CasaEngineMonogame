@@ -784,9 +784,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
         bool isMatchingSprite = SpriteAssetId == spriteAssetId
             || (_spriteData != null
-                && (_spriteData.AssetId == spriteAssetId
-                    || _spriteData.Id == spriteAssetId
-                    || string.Equals(_spriteData.Name, spriteData.Name, StringComparison.Ordinal)));
+                && (_spriteData.AssetId == spriteAssetId || _spriteData.Id == spriteAssetId));
         if (!isMatchingSprite)
         {
             return false;

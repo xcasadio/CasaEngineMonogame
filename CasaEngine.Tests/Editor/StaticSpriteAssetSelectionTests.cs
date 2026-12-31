@@ -154,6 +154,19 @@ public sealed class StaticSpriteAssetSelectionTests : IDisposable
         Assert.Equal(data.Id, read.SpriteAssetId);
     }
 
+    [Fact]
+    public void ReloadingASprite_LeavesTheSpriteOfTheSameNameAlone()
+    {
+        var shown = AddSprite("twin");
+        var other = AddSprite("twin");
+        var sprite = Enter(new StaticSpriteComponent());
+        sprite.SpriteAssetId = shown.Id;
+
+        Assert.False(sprite.ReloadSpriteAsset(other.Id, other));
+
+        Assert.Same(shown, Shown(sprite));
+    }
+
     private SpriteData AddSprite(string name)
     {
         var id = Guid.NewGuid();
