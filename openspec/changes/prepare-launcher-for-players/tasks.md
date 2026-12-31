@@ -34,7 +34,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
 
 ## 3. Chemins liés à une machine
 
-- [ ] ⏳ 3.1 Avertir quand un écran désigne un XAML par un chemin absolu, et retirer la clé `ProjectFileOpened` d'`empty.json`. Tests rouges d'abord : avertissement émis ; aucun fichier de projet du dépôt ne contient de chemin absolu.
+- [x] ✅ 3.1 Avertir quand un écran désigne un XAML par un chemin absolu, et retirer la clé `ProjectFileOpened` d'`empty.json`. Tests rouges d'abord : avertissement émis ; aucun fichier de projet du dépôt ne contient de chemin absolu.
   - Dépend de : rien.
   - Fichiers : `UIScreenLoader.cs`, `Projects/EmptyProject/empty.json`, tests `UI`, ligne S01 de `docs/documentation-coverage.md`.
   - Validation : tests ciblés `UI` ; builds jeu et éditeur ; `python -I Tools/check_docs.py --strict`.

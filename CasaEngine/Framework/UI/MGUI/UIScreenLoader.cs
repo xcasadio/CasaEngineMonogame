@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Environment;
 using MGUI.Core.UI;
 using MGUI.Core.UI.XAML;
@@ -125,6 +126,9 @@ public static class UIScreenLoader
                     asset.SourceXamlFile);
             }
 
+            Logs.WriteWarning(
+                $"UIScreen asset '{assetFilePath}' names its XAML file by an absolute path, '{asset.SourceXamlFile}': " +
+                "the screen only loads on this machine.");
             return asset.SourceXamlFile;
         }
 
