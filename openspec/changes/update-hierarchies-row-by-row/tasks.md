@@ -29,7 +29,21 @@ Chaque tâche fait un commit dans le sous-module (branche `feat/tree-rows`, depu
 
 ## 4. Fin
 
-- [ ] ⏳ 4.1 Mesurer (tableau « Cible et preuve » de `design.md`, deux passages, icônes comprises), écrire les chiffres ici ; relecture par un agent indépendant ; suites MGUI et moteur par groupes sous le chien de garde ; `openspec validate --all` ; `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the hierarchy rows`
+- [ ] ⚠️ 4.1 Mesurer (tableau « Cible et preuve » de `design.md`, deux passages, icônes comprises), écrire les chiffres ici ; relecture par un agent indépendant ; suites MGUI et moteur par groupes sous le chien de garde ; `openspec validate --all` ; `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the hierarchy rows`
+  - **Relecture indépendante faite (2026-12-31)**, 2 majeurs et 4 mineurs, corrigés : mesure gardée sous une hauteur illimitée, `ScrollIntoView` (haut du contenu, attente de la mise en page), `MGGrid` arrangée en entier (ses largeurs de colonnes suivent les mesures : écart de 2 px de la graine 181) et grille sans place inchangée. Suites par groupes non faites.
+  - **Mesures** (banc hors dépôt, Debug, 1 000 entités, icônes comprises, médianes en ms avec mise en page, deux passages ; charge de 22 à 25 % au départ, jusqu'à 80 % ensuite). « Avant » : le même banc sur le code d'avant les corrections de la relecture.
+
+    | Geste | Cible | Avant les corrections | Après |
+    |---|---:|---:|---:|
+    | Une entité ajoutée | < 1 | 1,01 / 0,93 | 1,10 / 1,07 |
+    | Retirée, la première | < 10 | 52,1 / 53,8 | **11,8 / 10,8** |
+    | Retirée, au milieu | < 10 | 25,5 / 25,2 | 4,9 / 5,1 |
+    | Retirée, la dernière | < 10 | 0,52 / 0,53 | 0,67 / 1,04 |
+    | Retirée, au hasard | < 10 | 19,8 / 20,0 | 3,9 / 5,0 |
+    | Un nom changé | < 1 | 0,47 / 0,53 | 0,50 / 0,57 |
+    | 160 retirées et 160 ajoutées | < 80 | 81,3 / 82,3 | 54,0 / 51,9 |
+
+    Travail du panneau seul, après : ajout 0,25 à 0,28, retrait 0,07 à 0,13, nom 0,07 à 0,08, 160 et 160 environ 32 : cibles tenues.
 - [ ] ⏳ 4.2 🧪 Essai de l'auteur (cinq minutes, sur une copie de projet). Commit : `docs(openspec): record the author trial of the hierarchy rows`
   - **E1** Grand monde : ajouter, dupliquer, supprimer la première entité, annuler. Pas de pause ; la liste ne saute pas ; les nœuds ouverts le restent.
   - **E2** Taper un filtre, renommer une entité pour qu'elle corresponde, puis plus : la ligne vient et part à sa place.
@@ -38,7 +52,8 @@ Chaque tâche fait un commit dans le sous-module (branche `feat/tree-rows`, depu
 
 ## Points ouverts
 
-- Aucun. Q1 de `proposal.md` répondue le 2026-12-31 : MGUI peut changer (insertion d'une ligne et décalage, cible de 10 ms à 1 000 entités). Plan approuvé le même jour.
+- **Q2 (tâche 4.1)** : le retrait de la première ligne sur 1 000 prend 10,8 à 11,8 ms pour une cible de 10, et l'ajout 1,07 à 1,10 ms pour une cible de 1 (0,93 à 0,95 sur deux autres passages). Accepter ces chiffres, ou garder en plus par élément le résultat du contrôle des types du sous-arbre (gain attendu de quelques ms, non mesuré, au prix d'une règle d'invalidation de plus) ?
+- Q1 de `proposal.md` répondue le 2026-12-31 : MGUI peut changer (insertion d'une ligne et décalage, cible de 10 ms à 1 000 entités). Plan approuvé le même jour.
 
 ## Workflow follow-up
 
