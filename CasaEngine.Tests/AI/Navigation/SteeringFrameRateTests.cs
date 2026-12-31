@@ -393,7 +393,7 @@ public sealed class SteeringFrameRateTests
         entity.AddComponent(new SteeringPhysicsBridgeComponent());
         agent.Update(1f / 15f);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int update = 0; update < 100; update++)
         {
             agent.Update(1f / 15f);
