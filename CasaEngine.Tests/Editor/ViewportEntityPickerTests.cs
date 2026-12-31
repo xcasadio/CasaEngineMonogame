@@ -308,6 +308,15 @@ public sealed class ViewportEntityPickerTests
         return model;
     }
 
+    [Fact]
+    public void AFlattenedModel_IsStillTaken()
+    {
+        var flat = Add(Model(0f), name: "flat");
+        flat.RootComponent!.LocalScale = new Vector3(1, 1, 0);
+
+        Assert.Equal([flat], Pick(Down(0f)));
+    }
+
     public static TheoryData<Type> SceneComponentKinds()
     {
         var data = new TheoryData<Type>();

@@ -66,7 +66,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
     private IReadOnlyList<EditorLightOverlayItem> _pickableLightIcons;
 
     // The handles of the components (ADR-0398). While one is selected it replaces the selected object in the gizmo, without
-    // entering the picking pool; _selectedTransformable is the object to give back.
+    // the selected objects being changed; _selectedTransformable is the object to give back.
     private readonly ViewportHandleTransformable _handleTransformable = new();
     private IViewportHandleSource _handles;
     private ITransformableObject _selectedTransformable;
@@ -1005,7 +1005,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
     /// <summary>
     /// Puts the selected handle in the gizmo, or gives the gizmo back to the selected object when no handle is selected. The handle
-    /// never enters the picking pool. Called every frame, it only reads the position of the handle when nothing changed.
+    /// is not an object a click can take. Called every frame, it only reads the position of the handle when nothing changed.
     /// </summary>
     private void SynchronizeHandle()
     {
@@ -1296,6 +1296,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
         _candidateListsBuilt++;
         var under = new List<ITransformableObject>();
         var entities = new List<Entity>();
+        var listed = new HashSet<ITransformableObject>(ReferenceEqualityComparer.Instance);
 
         if (_pickableCameraIcons != null || _pickableLightIcons != null)
         {
@@ -1303,26 +1304,31 @@ internal sealed class EditorViewportGizmoController : IDisposable
             Matrix projection = pickView.Projection;
             EditorOverlayIconPicker.PickAll(
                 pointer, pickView.Viewport, in view, in projection, pickView.Eye, _pickableCameraIcons, _pickableLightIcons, entities);
-            AddRoots(entities, under);
+            AddRoots(entities, under, listed);
         }
 
         iconCount = under.Count;
         if (_gizmo.SelectionWorld is { } world)
         {
             var ray = _gizmo.Gizmo.GetPointerRay(pointer);
-            ViewportEntityPicker.Pick(world, in ray, PicksHiddenEntities, entities);
-            AddRoots(entities, under);
+            // Nothing beyond the far plane is drawn.
+            var far = pickView.Viewport.Unproject(new Vector3(pointer, 1f), pickView.Projection, pickView.View, Matrix.Identity);
+            ViewportEntityPicker.Pick(
+                world, in ray, PicksHiddenEntities, entities, Vector3.Distance(ray.Position, far),
+                Matrix.Invert(pickView.View) with { Translation = Vector3.Zero });
+            AddRoots(entities, under, listed);
         }
 
         return under;
     }
 
-    private static void AddRoots(List<Entity> entities, List<ITransformableObject> roots)
+    private static void AddRoots(
+        List<Entity> entities, List<ITransformableObject> roots, HashSet<ITransformableObject> listed)
     {
         for (int index = 0; index < entities.Count; index++)
         {
             // The icons are those of the last drawn frame: the entity may have gone since.
-            if (entities[index] is { ToBeRemoved: false, RootComponent: { } root } && !roots.Contains(root))
+            if (entities[index] is { ToBeRemoved: false, RootComponent: { } root } && listed.Add(root))
             {
                 roots.Add(root);
             }

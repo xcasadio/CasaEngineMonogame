@@ -24,7 +24,7 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 - [x] ✅ R2 (S2) Le composant gardé par l'Inspector est effacé quand la vue annonce une entité, sauf s'il reste le premier objet de la vue. Test : `Editor/ViewportInspectorPartTests`, par les vrais gestionnaires de `GameEditor` et `EditorSelection`.
 - [x] ✅ R1 (S1) À distance égale, l'ordre du rendu ; sprite testé sur son plan. Test : `Editor/ViewportEntityPickerTests`.
 - [x] ✅ R4 (S4) La couche `Background` vient après tout, dans les deux choix.
-- [ ] ⏳ Rm (m1 à m5) Modèle aplati, ensemble au lieu d'une liste, plan lointain, sprite face à la caméra, commentaires.
+- [x] ✅ Rm (m1 à m5) Modèle aplati, ensemble au lieu d'une liste, plan lointain, sprite face à la caméra, commentaires.
 - [ ] ⏳ Rt Tests d'Échap et du clic par `Update`, limite du feuillage, question S3.
 
 ## 3. Fin

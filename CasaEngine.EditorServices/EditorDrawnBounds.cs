@@ -42,10 +42,10 @@ internal static class EditorDrawnBounds
     /// a tile map or particles without their asset, a film that is not a sprite of the world), for a lens flare, whose glow
     /// hides nothing and whose box may not even be where it shows, when
     /// its box holds the origin of the ray, and for a static model, met by its triangles. A skinned mesh is met by its joint
-    /// boxes. A sprite is met on the plane it is drawn on, whatever its scale in depth. One turned to the camera is met by the
-    /// cube around it.
+    /// boxes. A sprite is met on the plane it is drawn on, whatever its scale in depth. One turned to the camera is met on that
+    /// plane when <paramref name="cameraRotation"/> is given, and by the cube around it otherwise.
     /// </summary>
-    public static float? Intersect(SceneComponent component, in Ray ray)
+    public static float? Intersect(SceneComponent component, in Ray ray, Matrix? cameraRotation = null)
     {
         if (!component.DrawsContent || HasNothingToDraw(component))
         {
@@ -59,10 +59,20 @@ internal static class EditorDrawnBounds
 
         switch (component)
         {
-            case StaticSpriteComponent { LoadedSpriteData: { } data, Billboard: not SpriteBillboardMode.FaceCamera } sprite:
+            case StaticSpriteComponent { LoadedSpriteData: { } data } sprite:
             {
                 var local = SpriteDataBoundsCalculator.CalculateLocalBounds(data);
-                return IntersectQuad(in local, sprite.WorldMatrixWithScale, in ray);
+                if (sprite.Billboard != SpriteBillboardMode.FaceCamera)
+                {
+                    return IntersectQuad(in local, sprite.WorldMatrixWithScale, in ray);
+                }
+
+                if (cameraRotation is { } rotation)
+                {
+                    return IntersectQuad(in local, FacingCamera(sprite, in rotation), in ray);
+                }
+
+                break;
             }
 
             case AnimatedSpriteComponent animated when animated.TryGetComposedLocalBounds(out var composed):
@@ -98,6 +108,18 @@ internal static class EditorDrawnBounds
             ? new EditorDrawRank(true, false, default, false, 0)
             : new EditorDrawRank(
                 true, false, default, sprite.Translucent || sprite.BlendMode != SpriteBlendMode.Opaque, sprite.DrawOrder);
+    }
+
+    // As the renderer: the axes of the camera, the scale of the sprite and its mirrors kept, its own rotation left out.
+    private static Matrix FacingCamera(StaticSpriteComponent sprite, in Matrix cameraRotation)
+    {
+        var world = sprite.WorldMatrixWithScale;
+        sprite.GetScaleMirrors(out bool mirrorX, out bool mirrorY);
+        float x = new Vector3(world.M11, world.M12, world.M13).Length() * (mirrorX ? -1f : 1f);
+        float y = new Vector3(world.M21, world.M22, world.M23).Length() * (mirrorY ? -1f : 1f);
+        var facing = Matrix.CreateScale(x, y, 1f) * cameraRotation;
+        facing.Translation = world.Translation;
+        return facing;
     }
 
     // The rectangle of the local plane z = 0, met from either side; null edge on.

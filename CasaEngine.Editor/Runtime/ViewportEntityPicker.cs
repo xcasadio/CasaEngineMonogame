@@ -25,6 +25,8 @@ internal static class ViewportEntityPicker
     private struct Search
     {
         public Ray Ray;
+        public float MaxDistance;
+        public Matrix? CameraRotation;
         public bool Draws;
         public Depth? Best;
     }
@@ -33,12 +35,19 @@ internal static class ViewportEntityPicker
     /// Fills <paramref name="results"/> with the entities and child entities of <paramref name="world"/> under
     /// <paramref name="ray"/>: nearest first, the background layer after everything else, and at the same distance as they are
     /// drawn, the last entity of the world first. With <paramref name="includeHiddenEntities"/> false, a hidden entity and
-    /// everything under it are left out.
+    /// everything under it are left out. Nothing farther than <paramref name="maxDistance"/> is met.
+    /// <paramref name="cameraRotation"/> turns the sprites that face the camera.
     /// </summary>
-    public static void Pick(World world, in Ray ray, bool includeHiddenEntities, List<Entity> results)
+    public static void Pick(
+        World world,
+        in Ray ray,
+        bool includeHiddenEntities,
+        List<Entity> results,
+        float maxDistance = float.MaxValue,
+        Matrix? cameraRotation = null)
     {
         results.Clear();
-        var search = new Search { Ray = ray };
+        var search = new Search { Ray = ray, MaxDistance = maxDistance, CameraRotation = cameraRotation };
         var hits = new List<Hit>();
         var entities = world.Entities;
         for (int index = 0; index < entities.Count; index++)
@@ -162,7 +171,7 @@ internal static class ViewportEntityPicker
                 float distance = StaticModelPartPicker.IntersectPart(owningModel, part, in search.Ray, float.MaxValue);
                 Keep(ref search, distance, owningModel.RenderLayer, owningModel.BackgroundPriority, default);
             }
-            else if (EditorDrawnBounds.Intersect(component, in search.Ray) is { } distance)
+            else if (EditorDrawnBounds.Intersect(component, in search.Ray, search.CameraRotation) is { } distance)
             {
                 var skinned = component as SkinnedMeshComponent;
                 Keep(
@@ -184,7 +193,7 @@ internal static class ViewportEntityPicker
 
     private static void Keep(ref Search search, float distance, MeshRenderLayer layer, int priority, in EditorDrawRank rank)
     {
-        if (distance == float.MaxValue)
+        if (distance == float.MaxValue || distance > search.MaxDistance)
         {
             return;
         }

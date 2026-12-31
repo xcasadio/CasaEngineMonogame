@@ -190,6 +190,45 @@ public sealed class ViewportClickSelectionTests : IDisposable
         _rig.AssertSelection(light);
     }
 
+    private Entity AddModel(string name, Vector3 position)
+    {
+        var model = new StaticModelComponent { StaticModel = new StaticModel() };
+        var mesh = ViewportEntityPickerTests.Quad(0f);
+        model.StaticModel.Meshes.Add(mesh);
+        model.AddChildComponent(new StaticModelSubMeshComponent { ModelMesh = mesh, IsGeneratedFromModel = true });
+        var entity = new Entity { Name = name, RootComponent = model };
+        model.LocalPosition = position;
+        _world.Entities.Add(entity);
+        return entity;
+    }
+
+    [Fact]
+    public void AClick_DoesNotTakeWhatLiesBeyondTheFarPlane()
+    {
+        AddModel("Beyond", new Vector3(0, 0, -20000));
+
+        _rig.Click();
+
+        Assert.Empty(_rig.Selection);
+    }
+
+    // Eight units square around a quad three units in front of it: the cube that holds it in any orientation reaches farther.
+    [Fact]
+    public void AClick_MeetsASpriteTurnedToTheCameraOnItsPlane()
+    {
+        var component = new StaticSpriteComponent { Billboard = SpriteBillboardMode.FaceCamera };
+        ViewportSelectionRig.Set(component, "_spriteData",
+            new CasaEngine.Framework.Assets.Sprites.SpriteData { PositionInTexture = new Rectangle(0, 0, 8, 8) });
+        _world.Entities.Add(new Entity { Name = "Sprite", RootComponent = component });
+        var model = AddModel("Model", new Vector3(4, -4, 3));
+        var view = ViewportClickRig.PickView;
+        var at = view.Viewport.Project(model.RootComponent!.Position, view.Projection, view.View, Matrix.Identity);
+
+        _rig.Click(at: new Vector2(at.X, at.Y));
+
+        _rig.AssertSelection(model);
+    }
+
     // a and b selected, c behind them, all three under the pointer.
     private (Entity A, Entity B, Entity C) Stack(bool selectA = true)
     {

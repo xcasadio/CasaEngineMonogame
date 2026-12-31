@@ -205,14 +205,22 @@ public static class StaticModelPartPicker
         in Ray ray, ref StaticModelPartHit hit)
     {
         // The ray goes to the space of the mesh, its direction not normalised: a distance along it stays a distance along
-        // the ray of the world, so meshes of any scale compare.
-        Matrix inverseWorld = Matrix.Invert(component.WorldMatrixWithScale);
-        var local = new Ray(Vector3.Transform(ray.Position, inverseWorld), Vector3.TransformNormal(ray.Direction, inverseWorld));
-
-        float? box = local.Intersects(new BoundingBox(mesh.Min, mesh.Max));
-        if (box == null || box.Value >= hit.Distance)
+        // the ray of the world, so meshes of any scale compare. A flattened mesh has no inverse: its vertices go to the world
+        // instead.
+        Matrix world = component.WorldMatrixWithScale;
+        float determinant = world.Determinant();
+        bool flattened = determinant == 0f;
+        var local = ray;
+        if (!flattened)
         {
-            return;
+            Matrix inverseWorld = Matrix.Invert(world);
+            local = new Ray(Vector3.Transform(ray.Position, inverseWorld), Vector3.TransformNormal(ray.Direction, inverseWorld));
+
+            float? box = local.Intersects(new BoundingBox(mesh.Min, mesh.Max));
+            if (box == null || box.Value >= hit.Distance)
+            {
+                return;
+            }
         }
 
         var vertices = mesh.GetVertices();
@@ -223,15 +231,16 @@ public static class StaticModelPartPicker
             return;
         }
 
-        // A mirroring scale reverses the faces on screen.
-        float mirrored = component.WorldMatrixWithScale.Determinant() < 0f ? -1f : 1f;
+        // A mirroring scale reverses the faces on screen. The vertices of a flattened mesh are already mirrored.
+        float mirrored = determinant < 0f ? -1f : 1f;
+        Matrix? toWorld = flattened ? world : null;
 
         var subMeshes = mesh.SubMeshes;
         if (subMeshes.Count == 0)
         {
             int count = isStrip ? indices.Count - 2 : indices.Count / 3;
             float facing = GetKeptFacing(component, mesh.MaterialSlotIndex, mesh.Material) * mirrored;
-            float distance = PickRange(vertices, indices, 0, count, 0, isStrip, facing, in local, hit.Distance);
+            float distance = PickRange(vertices, indices, 0, count, 0, isStrip, facing, toWorld, in local, hit.Distance);
             if (distance < hit.Distance)
             {
                 hit = new StaticModelPartHit(model, component, -1, distance);
@@ -245,7 +254,7 @@ public static class StaticModelPartPicker
             SubMesh subMesh = subMeshes[i];
             float facing = GetKeptFacing(component, subMesh.MaterialSlotIndex, subMesh.Material ?? mesh.Material) * mirrored;
             float distance = PickRange(vertices, indices, subMesh.IndexStart, subMesh.PrimitiveCount, subMesh.VertexOffset,
-                isStrip, facing, in local, hit.Distance);
+                isStrip, facing, toWorld, in local, hit.Distance);
             if (distance < hit.Distance)
             {
                 hit = new StaticModelPartHit(model, component, i, distance);
@@ -272,7 +281,8 @@ public static class StaticModelPartPicker
 
     // The distance of the nearest triangle of the range closer than <paramref name="nearest"/>, else nearest.
     private static float PickRange(IReadOnlyList<VertexPositionNormalTexture> vertices, IReadOnlyList<uint> indices,
-        int indexStart, int primitiveCount, int vertexOffset, bool isStrip, float facing, in Ray ray, float nearest)
+        int indexStart, int primitiveCount, int vertexOffset, bool isStrip, float facing, Matrix? toWorld, in Ray ray,
+        float nearest)
     {
         int step = isStrip ? 1 : 3;
         for (int primitive = 0; primitive < primitiveCount; primitive++)
@@ -293,7 +303,17 @@ public static class StaticModelPartPicker
 
             // Every other triangle of a strip is wound the other way round.
             float kept = isStrip && (primitive & 1) != 0 ? -facing : facing;
-            float distance = Intersect(in ray, vertices[a].Position, vertices[b].Position, vertices[c].Position, kept);
+            var cornerA = vertices[a].Position;
+            var cornerB = vertices[b].Position;
+            var cornerC = vertices[c].Position;
+            if (toWorld is { } world)
+            {
+                cornerA = Vector3.Transform(cornerA, world);
+                cornerB = Vector3.Transform(cornerB, world);
+                cornerC = Vector3.Transform(cornerC, world);
+            }
+
+            float distance = Intersect(in ray, cornerA, cornerB, cornerC, kept);
             if (distance < nearest)
             {
                 nearest = distance;

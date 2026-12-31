@@ -18,7 +18,7 @@ Voir `proposal.md` pour les décisions de l'auteur et les faits.
 |---|---|---|
 | Modèle statique et ses parties | Triangles au repos, côté dessiné seulement | **Forme** |
 | Maillage animé | Boîtes des os, dans la pose du moment | **Boîtes** qui suivent la pose |
-| Sprite, sprite animé | Boîte de monde ; un sprite tourné vers la caméra a un cube | **Boîte**, coins transparents compris |
+| Sprite, sprite animé | Rectangle sur son plan ; un sprite tourné vers la caméra, sur le plan qui lui fait face (le dépôt de material, sans caméra, garde le cube) | **Rectangle**, coins transparents compris |
 | Carte de tuiles | Boîte de la carte entière | **Boîte**, cases vides comprises |
 | Particules, vidéo, traînée, rayon | Boîte de monde | **Boîte** |
 | Entité qui ne dessine rien : lumière, caméra, volume, corps physique, son, spline, départ de joueur, entité vide, asset absent | Boîte de chacun de ses composants de scène | **Boîte** de repère |
