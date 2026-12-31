@@ -459,10 +459,20 @@ public sealed class World : ObjectBase
         return entity;
     }
 
+    /// <summary>
+    /// Queues an entity, which enters the world at its next update. An entity that this world already lists or has queued is
+    /// left as it is, with a warning (ADR-0574).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The entity is a child entity, or another world still lists it.</exception>
     public void AddEntity(Entity entity)
     {
         System.Diagnostics.Debug.Assert(entity != null, "AddEntity() : Actor can't be null");
         ThrowIfChildEntity(entity);
+        if (!CanList(entity))
+        {
+            return;
+        }
+
         Logs.WriteTrace($"Entity waiting to be added : {entity.Name} {entity.Id}");
         _baseObjectsToAdd.Add(entity);
         entity.ListingWorld = this;
@@ -478,6 +488,25 @@ public sealed class World : ObjectBase
                 $"Entity '{entity.Name}' is a child of '{parent.Name}', so it cannot also be added to the entity list of world '{Name}': " +
                 "an entity lives either in a world's entity list or under a parent entity. Call RemoveChild first to make it a root entity.");
         }
+    }
+
+    //  ADR-0574: an entity is listed once, by one world. Checked before any effect, so a refusal leaves the entity where it is.
+    private bool CanList(Entity entity)
+    {
+        if (entity.ListingWorld == null)
+        {
+            return true;
+        }
+
+        if (ReferenceEquals(entity.ListingWorld, this))
+        {
+            Logs.WriteWarning($"Entity '{entity.Name}' is already in the entity list of world '{Name}': the second addition is ignored.");
+            return false;
+        }
+
+        throw new InvalidOperationException(
+            $"Entity '{entity.Name}' is still in the entity list of world '{entity.ListingWorld.Name}', so it cannot be added to world '{Name}': " +
+            "remove it from the first world, and let that world apply the removal, before adding it to another one.");
     }
 
     private void ReleaseListing(Entity entity)
@@ -2377,6 +2406,11 @@ public sealed class World : ObjectBase
     internal void AddEntityReferenceImmediate(EntityReference entityReference, Entity entity)
     {
         ThrowIfChildEntity(entity);
+        if (!CanList(entity))
+        {
+            return;
+        }
+
         _entityReferences.Add(entityReference);
         var addNotificationStarted = false;
 
@@ -2419,6 +2453,11 @@ public sealed class World : ObjectBase
     {
         System.Diagnostics.Debug.Assert(entity != null, "AddRuntimeEntityImmediate() : entity can't be null");
         ThrowIfChildEntity(entity);
+        if (!CanList(entity))
+        {
+            return;
+        }
+
         var addNotificationStarted = false;
         if (posedInView)
         {

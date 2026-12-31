@@ -17,7 +17,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 
 namespace CasaEngine.Tests.Scene;
 
-/// <summary>Which entities queue their bounds (ADR-0572).</summary>
+/// <summary>Which entities queue their bounds (ADR-0572), and an entity added twice or to two worlds (ADR-0574).</summary>
 public sealed class SpatialRegistrationTests : IDisposable
 {
     private const float Step = 1f / 50f;
@@ -91,6 +91,105 @@ public sealed class SpatialRegistrationTests : IDisposable
 
         Assert.False(IsQueued(_world, fromTemplate));
         Assert.Equal(0, QueuedCount(_world));
+    }
+
+    [Fact]
+    public void AnEntityAddedTwice_IsListedUpdatedAndDrawnOnce_AndNamedInAWarning()
+    {
+        var (entity, root) = CreateEntity(Spot);
+        _world.AddEntity(entity);
+
+        _world.AddEntity(entity);
+        _world.Update(Step);
+        _world.AddEntity(entity);
+        _world.Update(Step);
+        Draw(Spot);
+
+        Assert.Same(entity, Assert.Single(_world.Entities));
+        Assert.Equal(2, root.UpdateCount);
+        Assert.Equal(1, root.DrawCount);
+        Assert.Same(_world, root.Owner.World);
+        Assert.Equal(2, _warnings.Naming(entity).Count);
+    }
+
+    [Fact]
+    public void AnEntityDestroyedReactivatedAndAddedAgainInTheSameFrame_StaysOnce()
+    {
+        var (entity, root) = CreateEntity(Spot);
+        _world.AddEntity(entity);
+        _world.Update(Step);
+
+        entity.Destroy();
+        entity.ReActivate();
+        _world.AddEntity(entity);
+        _world.Update(Step);
+        Draw(Spot);
+
+        Assert.Same(entity, Assert.Single(_world.Entities));
+        Assert.Same(entity, root.Owner);
+        Assert.Equal(1, root.DrawCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnEntityListedByAnotherWorld_IsRefused_AndStaysWholeInTheFirst(bool stillQueued)
+    {
+        var other = CreateWorld(_physicsWorld);
+        var (entity, root) = CreateEntity(Spot);
+        _world.AddEntity(entity);
+        if (!stillQueued)
+        {
+            _world.Update(Step);
+        }
+
+        Assert.Throws<InvalidOperationException>(() => other.AddEntity(entity));
+        Assert.Throws<InvalidOperationException>(() => AddRuntime(other, entity));
+        other.Update(Step);
+        _world.Update(Step);
+        Draw(Spot);
+
+        Assert.Empty(other.Entities);
+        Assert.Same(entity, Assert.Single(_world.Entities));
+        Assert.Same(entity, root.Owner);
+        Assert.Same(_world, entity.World);
+        Assert.Equal(1, root.DrawCount);
+    }
+
+    [Fact]
+    public void ARuntimeEntityAddedAgain_IsIgnored()
+    {
+        var (entity, root) = CreateEntity(Spot);
+        AddRuntime(_world, entity);
+
+        AddRuntime(_world, entity);
+        _world.Update(Step);
+        Draw(Spot);
+
+        Assert.Same(entity, Assert.Single(_world.Entities));
+        Assert.Equal(1, root.DrawCount);
+    }
+
+    [Fact]
+    public void AnEntityThatLeftItsWorld_EntersAnotherOne()
+    {
+        var other = CreateWorld(_physicsWorld);
+        var (removed, _) = CreateEntity(Spot);
+        var (cleared, _) = CreateEntity(Spot);
+        _world.AddEntity(removed);
+        _world.Update(Step);
+        _world.RemoveEntity(removed);
+        _world.Update(Step);
+        removed.ReActivate();
+        other.AddEntity(removed);
+        _world.AddEntity(cleared);
+        _world.Update(Step);
+        _world.ClearEntities(true);
+        cleared.ReActivate();
+        other.AddEntity(cleared);
+        other.Update(Step);
+
+        Assert.Equal(2, other.Entities.Count());
     }
 
     private static void AddRuntime(World world, Entity entity)
