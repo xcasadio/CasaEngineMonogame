@@ -79,7 +79,7 @@ public sealed class GizmoLayout
     private const float PlaneFar = 0.42f;
     private const float ViewRingRadius = 1.18f;
 
-    // In pixels for an axis of the default size.
+    // In pixels, whatever the size setting, as are the line widths: they shrink only in a view too low for the gizmo.
     private const float ArrowHalfWidth = 7f;
     private const float CubeHalfSize = 7f;
     private const float EndOnDiscRadius = 8f;
