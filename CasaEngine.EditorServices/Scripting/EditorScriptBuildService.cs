@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
+using System.Text.RegularExpressions;
 using CasaEngine.Core.Logging;
 
 namespace CasaEngine.EditorServices.Scripting;
@@ -19,6 +20,8 @@ public static class EditorScriptBuildService
     internal const string RunningMarkerName = ".casaeditor-building";
 
     private const int ReportedOutputLines = 10;
+
+    private static readonly Regex PercentEncodedCharacter = new("%[0-9A-Fa-f]{2}", RegexOptions.Compiled);
 
     public static ScriptBuildResult Build(
         string csprojPath,
@@ -50,16 +53,26 @@ public static class EditorScriptBuildService
             return new ScriptBuildResult { Success = false, BuildDirectory = buildDirectory, Errors = new[] { error } };
         }
 
+        if (PercentEncodedCharacter.IsMatch(fullCsprojPath) || PercentEncodedCharacter.IsMatch(buildDirectory))
+        {
+            string error = $"MSBuild cannot build a project under a folder whose name holds '%' followed by two hexadecimal digits: {fullCsprojPath}";
+            Logs.WriteError(error);
+            return new ScriptBuildResult { Success = false, BuildDirectory = buildDirectory, Errors = new[] { error } };
+        }
+
         Directory.CreateDirectory(buildDirectory);
         // The system deletes it when the build ends, also when the editor is killed.
         using var runningMarker = new FileStream(
             Path.Combine(buildDirectory, RunningMarkerName), FileMode.Create, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
         Logs.WriteInfo($"Building gameplay scripts: {fullCsprojPath}");
 
+        // -o becomes an MSBuild property, where "%xx" stands for a character and ';' starts another property.
+        string outputProperty = buildDirectory.Replace("%", "%25").Replace(";", "%3B");
+
         var startInfo = new ProcessStartInfo
         {
             FileName = compiler,
-            Arguments = $"build \"{fullCsprojPath}\" -c Debug -o \"{buildDirectory}\" --nologo -v q",
+            Arguments = $"build \"{fullCsprojPath}\" -c Debug -o \"{outputProperty}\" --nologo -v q",
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,

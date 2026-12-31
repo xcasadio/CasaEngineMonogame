@@ -83,6 +83,57 @@ public class EditorScriptBuildServiceTests
     }
 
     [Fact]
+    public void Build_ProjectUnderAFolderWithMsBuildCharacters_WritesIntoItsBuildFolder()
+    {
+        string parent = Path.Combine(Path.GetTempPath(), "casa-script-build-" + Guid.NewGuid().ToString("N"));
+        string directory = Path.Combine(parent, "100% a;c");
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(Path.Combine(directory, "FixtureScripts.csproj"),
+                "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net9.0</TargetFramework></PropertyGroup></Project>");
+            File.WriteAllText(Path.Combine(directory, "Script.cs"), "public class Script { }");
+
+            var result = EditorScriptBuildService.Build(
+                Path.Combine(directory, "FixtureScripts.csproj"),
+                Path.Combine(directory, "build-output"));
+
+            Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
+            Assert.Equal(result.BuildDirectory, Path.GetDirectoryName(result.OutputAssemblyPath));
+            Assert.Equal(new[] { directory }, Directory.GetDirectories(parent));
+        }
+        finally
+        {
+            DeleteDirectory(parent);
+        }
+    }
+
+    // MSBuild reads "%20" in the path of a project as a space, whatever is escaped: a plain dotnet build fails too.
+    [Fact]
+    public void Build_ProjectUnderAPercentEncodedFolder_IsRefusedWithAMessage()
+    {
+        string parent = Path.Combine(Path.GetTempPath(), "casa-script-build-" + Guid.NewGuid().ToString("N"));
+        string directory = Path.Combine(parent, "a%20b");
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(Path.Combine(directory, "FixtureScripts.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+
+            var result = EditorScriptBuildService.Build(
+                Path.Combine(directory, "FixtureScripts.csproj"),
+                Path.Combine(directory, "build-output"));
+
+            Assert.False(result.Success);
+            Assert.Contains("'%' followed by two hexadecimal digits", Assert.Single(result.Errors));
+            Assert.Equal(new[] { directory }, Directory.GetDirectories(parent));
+        }
+        finally
+        {
+            DeleteDirectory(parent);
+        }
+    }
+
+    [Fact]
     public void Build_WithoutCompatibleSdk_ReportsWhatDotnetSaid()
     {
         string directory = CreateFixtureProject("namespace Fixture; public class Script { }");

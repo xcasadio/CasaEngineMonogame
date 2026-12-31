@@ -129,10 +129,18 @@ public static class EditorGameplayProjectScaffolder
     {
         try
         {
-            return XDocument.Parse(propsContent)
+            string? value = XDocument.Parse(propsContent)
                 .Descendants(EnginePathElementName)
                 .FirstOrDefault(element => (string?)element.Attribute("Condition") == NoEnginePathCondition)?
                 .Value.Trim();
+            if (value == null)
+            {
+                return null;
+            }
+
+            // A value an older editor wrote without escaping is not the one MSBuild reads: it is written again.
+            string path = value.Replace("%24", "$").Replace("%40", "@").Replace("%25", "%");
+            return EscapeMsBuild(path) == value ? path : null;
         }
         catch (XmlException)
         {
@@ -275,6 +283,9 @@ public static class EditorGameplayProjectScaffolder
             """;
     }
 
+    // What MSBuild would read as an escape, a property or an item list in a folder name. '%' first: it writes the others.
+    private static string EscapeMsBuild(string path) => path.Replace("%", "%25").Replace("$", "%24").Replace("@", "%40");
+
     // Written through the XML API: the path of the engine may hold any character a folder name can.
     private static string BuildEnginePathProps(string enginePath)
     {
@@ -283,7 +294,7 @@ public static class EditorGameplayProjectScaffolder
             new XElement("Project",
                 new XElement("PropertyGroup",
                     new XElement(EnginePathElementName, new XAttribute("Condition", "'$(CASAENGINE_PATH)' != ''"), "$(CASAENGINE_PATH)"),
-                    new XElement(EnginePathElementName, new XAttribute("Condition", NoEnginePathCondition), enginePath))));
+                    new XElement(EnginePathElementName, new XAttribute("Condition", NoEnginePathCondition), EscapeMsBuild(enginePath)))));
 
         return document + Environment.NewLine;
     }

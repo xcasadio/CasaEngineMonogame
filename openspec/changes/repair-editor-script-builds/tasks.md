@@ -27,6 +27,7 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.Editor.MonoGame.sln` compi
 - [x] ✅ R3 Mineurs 6 et 9 : le filtre `bin`/`obj` porte sur le chemin dans le projet ; test d'une compilation ratée puis relancée.
 - [x] ✅ R4 Mineurs 4 et 5 : un dossier dont la compilation tourne porte un marqueur et reste ; test et ADR exacts sur le dossier verrouillé.
 - [x] ✅ R5 Mineur 1 : sans ligne d'erreur, le message reprend ce que `dotnet` a écrit.
+- [x] ✅ R6 Mineurs 2 et 3 : caractères MSBuild dans le chemin du moteur (`%`, `$`, `@`) et dans celui du projet (`%`, `;`). `%` suivi de deux chiffres hexadécimaux reste impossible pour MSBuild, même par un `dotnet build` seul : le projet est refusé avec un message ; pour le dossier de l'éditeur, limite documentée.
 
 ## 3. Fin
 

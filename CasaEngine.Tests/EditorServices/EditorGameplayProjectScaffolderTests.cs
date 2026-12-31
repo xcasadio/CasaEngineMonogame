@@ -116,6 +116,7 @@ public class EditorGameplayProjectScaffolderTests
 
             Assert.True(EditorGameplayProjectScaffolder.EnsureEnginePathProps(gameplayDirectory, engineDirectory));
 
+            // None of these names holds a character MSBuild reads, so the value is the path itself.
             var document = XDocument.Load(Path.Combine(gameplayDirectory, "CasaEngine.EnginePath.props"));
             Assert.Equal(engineDirectory, document.Descendants("CasaEnginePath").Last().Value);
             // Read back exactly: the file is not written again while the folder is there.
@@ -296,6 +297,38 @@ public class EditorGameplayProjectScaffolderTests
         finally
         {
             DeleteDirectory(projectPath);
+        }
+    }
+
+    [Fact]
+    public void Scaffold_EngineFolderWithMsBuildCharacters_IsFoundByTheBuild()
+    {
+        string projectPath = CreateTempDirectory();
+        string root = CreateTempDirectory();
+        try
+        {
+            string engineDirectory = Path.Combine(root, "100% x$(y)z @(c)");
+            Directory.CreateDirectory(engineDirectory);
+            foreach (string name in new[] { "CasaEngine.dll", "MonoGame.Framework.dll", "Newtonsoft.Json.dll" })
+            {
+                File.Copy(Path.Combine(AppContext.BaseDirectory, name), Path.Combine(engineDirectory, name));
+            }
+
+            var result = EditorGameplayProjectScaffolder.Scaffold(projectPath, "IntegrationGame", engineDirectory);
+
+            var buildResult = EditorScriptBuildService.Build(
+                Path.Combine(projectPath, "Gameplay", "IntegrationGame.Gameplay.csproj"),
+                Path.Combine(projectPath, "build-output"),
+                result.GameplayDllName);
+
+            Assert.True(buildResult.Success, string.Join(Environment.NewLine, buildResult.Errors));
+            // Read back as the same folder: the file is not written again.
+            Assert.False(EditorGameplayProjectScaffolder.EnsureEnginePathProps(Path.Combine(projectPath, "Gameplay"), engineDirectory));
+        }
+        finally
+        {
+            DeleteDirectory(projectPath);
+            DeleteDirectory(root);
         }
     }
 
