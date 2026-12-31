@@ -28,7 +28,7 @@ Voir `proposal.md` pour les décisions de l'auteur et les faits.
 - **Une boîte qui contient l'origine du rayon est ignorée.** Un volume se choisit donc de dehors, ou par la hiérarchie. Une pièce en triangles reste touchée à son mur, derrière ses meubles.
 - Le clic choisit toujours la racine de l'entité touchée.
 
-*Limites écrites dans les guides* : les coins vides d'un sprite, surtout tourné, et d'une carte prennent le clic ; une carte placée devant d'autres objets les cache. Recliquer passe derrière.
+*Limites écrites dans les guides* : les coins vides d'un sprite, surtout tourné, et d'une carte, comme les pixels transparents d'un modèle (feuillage), prennent le clic ; une carte placée devant d'autres objets les cache. Recliquer passe derrière.
 
 ### D2. Qui prend le clic
 

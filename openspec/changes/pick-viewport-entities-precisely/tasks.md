@@ -25,7 +25,7 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 - [x] ✅ R1 (S1) À distance égale, l'ordre du rendu ; sprite testé sur son plan. Test : `Editor/ViewportEntityPickerTests`.
 - [x] ✅ R4 (S4) La couche `Background` vient après tout, dans les deux choix.
 - [x] ✅ Rm (m1 à m5) Modèle aplati, ensemble au lieu d'une liste, plan lointain, sprite face à la caméra, commentaires.
-- [ ] ⏳ Rt Tests d'Échap et du clic par `Update`, limite du feuillage, question S3.
+- [x] ✅ Rt Tests d'Échap et du clic par `Update` (`Editor/ViewportUpdateClickTests`), limite du feuillage, question S3.
 
 ## 3. Fin
 
@@ -39,7 +39,8 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## Points ouverts
 
-- Aucun. Q1 de `proposal.md` répondue le 2026-12-31 : une poignée du gizmo garde la priorité. Plan approuvé le même jour.
+- Q1 de `proposal.md` répondue le 2026-12-31 : une poignée du gizmo garde la priorité. Plan approuvé le même jour.
+- **S3 de la relecture, à décider par l'auteur** : une entité désactivée n'est jamais dessinée (`Entity.Draw`), mais elle prend encore le clic (`ViewportEntityPicker` ne lit que `IsVisible`), même devant un objet visible. Faut-il encore pouvoir la choisir dans la vue ? Choix : non (lire `IsEnabledInHierarchy`), la ranger après toutes les autres, ou garder. Rien n'est corrigé tant que la réponse manque.
 
 ## Workflow follow-up
 
