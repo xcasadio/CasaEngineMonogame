@@ -17,7 +17,7 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
 
 ## 2. Monde et mode de jeu
 
-- [ ] ⚠️ 2.1 Remettre les réglages absents à leur défaut (S02-D12, D8).
+- [x] ✅ 2.1 Remettre le mode de jeu et le joueur de départ absents à leur défaut (S02-D12, D8 ; pas de déplacement exclu, ADR-0268).
   Fichiers : `World.cs`. Test rouge : nouveau `Scene/WorldReloadTests.cs`. Docs : `docs/engine/world-and-entities.md`. Commit : `fix(world): reset the settings a reloaded file does not write`.
 - [ ] ⏳ 2.2 Retirer les contrôleurs d'un monde vidé (S02-D13, D8).
   Fichiers : `World.cs`. Test rouge : `Gameplay/WorldPlayerControllerTests`. Docs : même page. Commit : `fix(world): remove the player controllers of a cleared world`.
@@ -53,5 +53,5 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
 
 ## Points ouverts
 
-- **2.1 (bloquée)** : D8 et la spec disent qu'une clé absente remet la valeur d'un monde neuf. Pour le mode de jeu et le joueur de départ, rien ne s'y oppose. Pour `character_motion_fixed_step`, l'ADR-0268 (acceptée, P6) dit « a world without the key keeps the value set by code », le commentaire de `World.CharacterMotionFixedTimeStep` le répète et le test `CharacterMotionWalkMeshTests.FixedStep_IsReadFromTheWorldData_AndAWorldWithoutTheKeyKeepsTheCodeValue` le fixe. Question à l'auteur : (a) remettre aussi le pas à 0, en amendant l'ADR-0268, le commentaire et le test (le code qui pose le pas *avant* `Load` le perd) ; ou (b) garder la règle de l'ADR-0268 pour le pas, et ne remettre à zéro que le mode de jeu et le joueur de départ.
+- 2.1 (réglée le 2026-12-31, choix B du coordinateur) : l'ADR-0268 reste telle quelle, le pas de déplacement n'est pas remis à zéro.
 - Réponses de l'auteur du 2026-12-31 : la case « Enabled » est ajoutée à Entity Details ; un `WaitForSeconds` réutilisé attend de nouveau (S07-D5).

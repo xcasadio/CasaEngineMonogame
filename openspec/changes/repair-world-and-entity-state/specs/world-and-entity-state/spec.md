@@ -34,11 +34,15 @@ Enregistrer un monde MUST garder la masse saisie d'un corps statique et la taill
 - **THEN** le fichier garde 320x180
 
 ### Requirement: Un monde relu ne garde rien du précédent
-Un monde vidé ou relu MUST ne garder ni réglage ni contrôleur du contenu précédent (source : `CasaEngine/Framework/Scene/World/World.cs`).
+Un monde vidé ou relu MUST ne garder ni mode de jeu, ni joueur de départ, ni contrôleur du contenu précédent ; le pas fixe de déplacement, lui, SHALL garder sa valeur quand le fichier ne l'écrit pas (ADR-0268) (source : `CasaEngine/Framework/Scene/World/World.cs`).
 
 #### Scenario: Second fichier sans mode de jeu
 - **WHEN** un monde est relu depuis un fichier sans mode de jeu
-- **THEN** il n'a pas de mode de jeu, et ses réglages absents ont leur valeur par défaut
+- **THEN** il n'a ni mode de jeu ni joueur de départ
+
+#### Scenario: Pas de déplacement
+- **WHEN** un monde est relu depuis un fichier sans pas fixe
+- **THEN** il garde le pas qu'il avait
 
 #### Scenario: Contrôleurs
 - **WHEN** un monde est vidé

@@ -2321,6 +2321,11 @@ public sealed class World : ObjectBase
             CharacterMotionFixedTimeStep = Math.Max(0f, fixedStepToken.Value<float>());
         }
 
+        // Absent means absent: a reload never keeps the modes of the previous document. The fixed step of the character
+        // motion is not reset: a world without its key keeps the value set by code (ADR-0268).
+        PlayerStartupSettingsAssetId = Guid.Empty;
+        GameplayModeAssetId = Guid.Empty;
+
         if (element.ContainsKey("game_mode_asset_id"))
         {
             PlayerStartupSettingsAssetId = element["game_mode_asset_id"].GetGuid();

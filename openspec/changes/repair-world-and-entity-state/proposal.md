@@ -10,7 +10,7 @@ Faits relus au `c8050e70e` :
 - **État désactivé** : une entité désactivée est enregistrée sans cette information (S02-D18, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs:164`). Décision de l'auteur : l'enregistrer. Aucune commande de l'éditeur ne désactive une entité aujourd'hui : une case « Enabled » est ajoutée à Entity Details (décision du même jour).
 - **Caméra** : enregistrer un monde écrit la taille de la fenêtre de l'éditeur à la place de celle du fichier (S15-D32, même fichier, `:704`).
 - **Particules** : le composant impose sa boucle à l'effet (S19-D7, `ParticleSystemComponent.cs:395`). Décision de l'auteur : l'effet décide, sauf réglage explicite sur le composant. Un émetteur désactivé émet quand même, et « Always Visible » n'a aucun effet (S19-D8).
-- **Monde relu** : il garde le mode de jeu, le joueur de départ et le pas de déplacement du fichier d'avant (S02-D12, `World.cs:2138` ; le pas de déplacement est un constat nouveau). Vidé, il garde les anciens contrôleurs (S02-D13, `World.cs:431`).
+- **Monde relu** : il garde le mode de jeu et le joueur de départ du fichier d'avant (S02-D12, `World.cs:2138`). Le pas de déplacement reste aussi, mais c'est la règle de l'ADR-0268 : il n'est pas changé. Vidé, il garde les anciens contrôleurs (S02-D13, `World.cs:431`).
 - **Mode de jeu** : après un redémarrage, un objectif rempli le reste ; un mode annulé reste abonné (S02-D15, `GameplayModeRunner.cs:86`).
 - **Politiques** : un composant ajouté sous un autre pendant le jeu ne change pas le classement de l'entité (S02-D23, `SceneComponent.cs`).
 - **Physique cochée en jeu** : `SimulatePhysics` ne crée ni ne retire le corps ; un ragdoll préparé éteint ne tombe pas (S05-D11, `PhysicsBaseComponent.cs:64`).
