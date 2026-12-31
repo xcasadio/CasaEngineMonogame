@@ -129,6 +129,8 @@ The editor stays usable, and the log names the plugin.
 
 Repair the source and use `File` > `Build Scripts` again.
 
+A project that was never built here (no `.casaeditor/script-build` and no `.casaeditor/plugin-build` folder) is not a failure to repair: a module that has a csproj and no assembly yet, the plugins that depend on it and the gameplay assembly are logged as information, not as errors, and Play builds them first. Once a build has run, a failed one included, a missing module is an error again.
+
 ## Known limits
 
 - **The old code can stay in memory after a reload**; the editor then logs a warning.
