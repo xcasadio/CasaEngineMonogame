@@ -384,6 +384,8 @@ public sealed class AnimationController
     {
         if (_graphRoot != null)
         {
+            var rootMotionNode = _graphRoot as IAnimationGraphRootMotionNode;
+            rootMotionNode?.BeginRootMotionStep();
             if (_graphPlaying && _graphRoot is IAnimationGraphRuntimeNode runtimeNode)
             {
                 runtimeNode.Advance(elapsedSeconds);
@@ -393,7 +395,7 @@ public sealed class AnimationController
             AdvanceLayers(elapsedSeconds, forced: false);
             _graphRoot.Evaluate(OutputPose);
             ApplyLayers();
-            UpdateRootMotionDelta(null);
+            UpdateRootMotionDelta(ReadGraphRootMotion());
             CaptureOutputPoseHistory(elapsedSeconds);
             return;
         }
@@ -427,6 +429,7 @@ public sealed class AnimationController
 
         if (_graphRoot != null)
         {
+            (_graphRoot as IAnimationGraphRootMotionNode)?.BeginRootMotionStep();
             if (_graphRoot is IAnimationGraphRuntimeNode runtimeNode)
             {
                 runtimeNode.Advance(elapsedSeconds);
@@ -436,7 +439,7 @@ public sealed class AnimationController
             AdvanceLayers(elapsedSeconds, forced: true);
             _graphRoot.Evaluate(OutputPose);
             ApplyLayers();
-            UpdateRootMotionDelta(null);
+            UpdateRootMotionDelta(ReadGraphRootMotion());
             CaptureOutputPoseHistory(elapsedSeconds);
             return;
         }
@@ -685,8 +688,18 @@ public sealed class AnimationController
         if (_rootMotionTrackingReset
             || !ReferenceEquals(_currentState, currentState)
             || !ReferenceEquals(_targetState, targetState)
-            || RootJointIndex < 0
-            || RootJointIndex >= Skeleton.Count)
+            || !LayersLeaveTheRootAlone())
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>False when a layer writes the root joint, or when there is no root joint to read.</summary>
+    private bool LayersLeaveTheRootAlone()
+    {
+        if (RootJointIndex < 0 || RootJointIndex >= Skeleton.Count)
         {
             return false;
         }
@@ -703,11 +716,21 @@ public sealed class AnimationController
         return true;
     }
 
+    /// <summary>The move of the graph from its clips, or null when the output pose has to tell it.</summary>
+    private RootMotionDelta? ReadGraphRootMotion()
+    {
+        return LayersLeaveTheRootAlone()
+            && _graphRoot is IAnimationGraphRootMotionNode node
+            && node.TryGetRootMotion(this, out var delta)
+            ? delta
+            : null;
+    }
+
     /// <summary>
     /// The move of the character while a clip goes from one time to another (ADR-0579). Looped, a step that leaves a turn is the move to
     /// the end of the clip, the whole turns, then the move from the start of the clip, so it never goes back to where the clip began.
     /// </summary>
-    private RootMotionDelta ComputeClipRootMotion(AnimationClip clip, bool loop, float previousTimeSeconds, float currentTimeSeconds)
+    internal RootMotionDelta ComputeClipRootMotion(AnimationClip clip, bool loop, float previousTimeSeconds, float currentTimeSeconds)
     {
         var periodSeconds = clip.LoopPeriodSeconds;
         if (!loop || periodSeconds <= 0f)
@@ -757,7 +780,7 @@ public sealed class AnimationController
         };
     }
 
-    private static RootMotionDelta BlendRootMotion(in RootMotionDelta source, in RootMotionDelta target, float weight)
+    internal static RootMotionDelta BlendRootMotion(in RootMotionDelta source, in RootMotionDelta target, float weight)
     {
         return new RootMotionDelta(
             Vector3.Lerp(source.Translation, target.Translation, weight),

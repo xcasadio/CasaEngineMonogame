@@ -1,8 +1,9 @@
 namespace CasaEngine.Framework.Animations;
 
-public sealed class AnimationClipNode : IAnimationGraphRuntimeNode
+public sealed class AnimationClipNode : IAnimationGraphRuntimeNode, IAnimationGraphRootMotionNode
 {
     private readonly AnimationClipSampler _sampler = new();
+    private float _rootMotionSeconds; // played since the step began, loop wraps not taken out
 
     public AnimationClipNode(AnimationClip clip, bool loop = true)
     {
@@ -28,6 +29,7 @@ public sealed class AnimationClipNode : IAnimationGraphRuntimeNode
         }
 
         var nextTimeSeconds = TimeSeconds + (elapsedSeconds * Speed);
+        var playedSeconds = elapsedSeconds * Speed;
         if (Loop && Clip.LoopPeriodSeconds > float.Epsilon)
         {
             nextTimeSeconds %= Clip.LoopPeriodSeconds;
@@ -39,9 +41,23 @@ public sealed class AnimationClipNode : IAnimationGraphRuntimeNode
         else
         {
             nextTimeSeconds = Math.Clamp(nextTimeSeconds, 0f, Clip.DurationSeconds);
+            playedSeconds = nextTimeSeconds - TimeSeconds;
         }
 
         TimeSeconds = nextTimeSeconds;
+        _rootMotionSeconds += playedSeconds;
+    }
+
+    void IAnimationGraphRootMotionNode.BeginRootMotionStep()
+    {
+        _rootMotionSeconds = 0f;
+    }
+
+    bool IAnimationGraphRootMotionNode.TryGetRootMotion(AnimationController controller, out RootMotionDelta delta)
+    {
+        // From the time before the step, which is before the start of the cycle when the step wrapped.
+        delta = controller.ComputeClipRootMotion(Clip, Loop, TimeSeconds - _rootMotionSeconds, TimeSeconds);
+        return true;
     }
 
     public void Evaluate(SkeletonPoseLocal outputPose)
