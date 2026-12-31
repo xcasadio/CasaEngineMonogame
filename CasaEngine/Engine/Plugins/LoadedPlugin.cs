@@ -39,6 +39,9 @@ public sealed class LoadedPlugin
     /// <summary>Why the plugin failed; null otherwise.</summary>
     public PluginFailure Error { get; internal set; }
 
+    /// <summary>The plugin failed only because its module, or the one of a dependency, waits for its first build.</summary>
+    internal bool IsAwaitingFirstBuild { get; set; }
+
     internal PluginManifest Manifest { get; init; }
 
     /// <summary>The runtime module, or null. Dropped when the plugin stops: it would keep the load context alive.</summary>

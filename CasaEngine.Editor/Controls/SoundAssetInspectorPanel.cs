@@ -282,6 +282,8 @@ public sealed class SoundAssetInspectorPanel : IDisposable
         _history.MarkSaved();
         RecomputeWaveform();
         RefreshInspector();
+        // The status speaks of the document shown: what was said before it, the invitation to open one included, no longer holds.
+        SetStatus(string.Empty);
     }
 
     /// <summary>

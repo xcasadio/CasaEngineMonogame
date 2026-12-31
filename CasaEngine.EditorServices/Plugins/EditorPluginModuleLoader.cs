@@ -39,6 +39,7 @@ public sealed class EditorPluginModuleLoader
         _manager = manager;
         manager.IsCollectible = true;
         manager.PrepareModule = PrepareModule;
+        manager.IsAwaitingFirstBuild = EditorScriptReloadCoordinator.IsNeverBuiltCsproj;
 
         // The project before this one may have left its gameplay assembly, whose types would hide those of the plugins.
         manager.Loading = () =>

@@ -51,6 +51,12 @@ public sealed class PluginManager
     /// </summary>
     internal Func<PluginManifest, string, string> PrepareModule { get; set; }
 
+    /// <summary>
+    /// Says, for the csproj of a missing module, that it is only waiting for its first build: the module is then reported as
+    /// information, not as an error. The standalone runtime leaves it null; the editor, which builds the modules, sets it.
+    /// </summary>
+    internal Func<string, bool> IsAwaitingFirstBuild { get; set; }
+
     /// <summary>Called before the plugins of a project are loaded, once the previous ones are stopped.</summary>
     internal Action Loading { get; set; }
 
@@ -88,7 +94,7 @@ public sealed class PluginManager
         {
             var plugin = new LoadedPlugin(manifest.Id, manifest.DisplayName, manifest.Directory, LoadedPluginState.Loaded) { Manifest = manifest };
             _plugins.Insert(position++, plugin);
-            var failure = FindFailedDependency(manifest)
+            var failure = FindFailedDependency(plugin)
                 ?? Start(plugin, new PluginContext(launchArguments ?? Array.Empty<string>(), projectPath, manifest.Id, manifest.Directory), pluginsByModule, gameplayModule);
             if (failure != null)
             {
@@ -98,7 +104,11 @@ public sealed class PluginManager
 
         if (gameplayModule != null)
         {
-            StartGameplayAssembly(settings.GameplayDllName, new PluginContext(launchArguments ?? Array.Empty<string>(), projectPath), failures);
+            var gameplayCsproj = string.IsNullOrWhiteSpace(settings.GameplayCsprojName)
+                ? null
+                : Path.GetFullPath(Path.Combine(projectPath, settings.GameplayCsprojName));
+            StartGameplayAssembly(
+                settings.GameplayDllName, gameplayCsproj, new PluginContext(launchArguments ?? Array.Empty<string>(), projectPath), failures);
         }
 
         _failures = failures;
@@ -236,19 +246,33 @@ public sealed class PluginManager
         return plan;
     }
 
-    private PluginFailure FindFailedDependency(PluginManifest manifest)
+    private PluginFailure FindFailedDependency(LoadedPlugin dependent)
     {
+        var manifest = dependent.Manifest;
+        PluginFailure result = null;
         foreach (var dependency in manifest.Dependencies)
         {
             var plugin = _plugins.Find(candidate => candidate.State != LoadedPluginState.Disabled
                 && string.Equals(candidate.Id, dependency, StringComparison.OrdinalIgnoreCase));
-            if (plugin?.State == LoadedPluginState.Failed)
+            if (plugin?.State != LoadedPluginState.Failed)
             {
-                return new PluginFailure(manifest.Id, PluginStage.Dependency, $"its dependency '{plugin.Id}' failed.");
+                continue;
+            }
+
+            // A dependency that really failed wins over one that only waits for its build.
+            if (result == null || !plugin.IsAwaitingFirstBuild)
+            {
+                result = new PluginFailure(manifest.Id, PluginStage.Dependency, $"its dependency '{plugin.Id}' failed.");
+                dependent.IsAwaitingFirstBuild = plugin.IsAwaitingFirstBuild;
+            }
+
+            if (!plugin.IsAwaitingFirstBuild)
+            {
+                break;
             }
         }
 
-        return null;
+        return result;
     }
 
     private PluginFailure Start(LoadedPlugin plugin, PluginContext context, Dictionary<string, PluginManifest> pluginsByModule, string gameplayModule)
@@ -264,6 +288,7 @@ public sealed class PluginManager
         {
             if (!File.Exists(module.AssemblyPath))
             {
+                plugin.IsAwaitingFirstBuild = module.CsprojPath != null && IsAwaitingFirstBuild?.Invoke(module.CsprojPath) == true;
                 var hint = module.CsprojPath != null && File.Exists(module.CsprojPath)
                     ? " Build it first, with File > Build Scripts in the editor."
                     : string.Empty;
@@ -307,12 +332,20 @@ public sealed class PluginManager
     }
 
     // Same rules as AssemblyManager for the content of the assembly: the first implementation of IPlugin, a warning when there is none.
-    private void StartGameplayAssembly(string fileName, PluginContext context, List<PluginFailure> failures)
+    private void StartGameplayAssembly(string fileName, string csprojPath, PluginContext context, List<PluginFailure> failures)
     {
         var fullPath = Path.GetFullPath(Path.Combine(context.ProjectPath, fileName));
         if (!File.Exists(fullPath))
         {
-            Logs.WriteError($"Gameplay assembly not found: {fullPath}");
+            if (csprojPath != null && IsAwaitingFirstBuild?.Invoke(csprojPath) == true)
+            {
+                Logs.WriteInfo($"Gameplay scripts not built yet, Play builds them: {fullPath}");
+            }
+            else
+            {
+                Logs.WriteError($"Gameplay assembly not found: {fullPath}");
+            }
+
             return;
         }
 
@@ -399,6 +432,12 @@ public sealed class PluginManager
         plugin.State = LoadedPluginState.Failed;
         plugin.Error = failure;
         failures.Add(failure);
+        if (plugin.IsAwaitingFirstBuild)
+        {
+            Logs.WriteInfo($"Plugin not built yet, Play builds it. {failure}");
+            return;
+        }
+
         Logs.WriteError(failure.Exception == null ? failure.ToString() : $"{failure}{System.Environment.NewLine}{failure.Exception}");
     }
 
