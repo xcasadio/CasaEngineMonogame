@@ -965,9 +965,12 @@ public sealed class CutsceneDirector
 
     private void StopOwnedWork(string navigationStopReason)
     {
+        // Stopping the coroutines runs their finally blocks, which forget the fades and the agents of their actions: what
+        // the end of the play still owes them is done first (ADR-0586).
+        FinishSteppedScreenFades();
+        CancelActiveNavigationAgents(navigationStopReason);
         Coroutines.StopAllCoroutines(this);
         _world.RuntimeSystems.CharacterMotion.CancelOwner(this);
-        CancelActiveNavigationAgents(navigationStopReason);
     }
 
     private void RaiseEnded(CutsceneRuntimeState state)

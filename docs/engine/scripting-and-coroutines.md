@@ -1,7 +1,7 @@
 # Scripts and coroutines
 
 > **Status:** Implemented
-> **Verified against:** `82f80707d`; the saved state of a script against `79c51372d` + this change (tests)
+> **Verified against:** `82f80707d`; the saved state of a script against `79c51372d` + this change (tests); the stop of a coroutine against `e1ad8234f` + this change (tests)
 > **Verification:** code, build, tests, demo, editor, manual check missing
 > **Summary:** How to write gameplay code for a CasaEngine game: a script is a `GameplayProxy` class in the project's gameplay assembly, named by its full name in a world or entity file; its callbacks, its serialized state, and the coroutines (`IEnumerator` sequences with wait instructions) that run it across frames. The detail of the coroutine system is in the linked page.
 > **Code:** `CasaEngine/Framework/Scripting/` (`GameplayProxy.cs`, `IGameplayProxy.cs`, `Coroutines/`), `CasaEngine/Engine/Plugins/` (`IPlugin.cs`, `AssemblyManager.cs`), `CasaEngine/Framework/Assets/ElementFactory.cs`, `CasaEngine/Framework/Assets/ScriptTypeResolutionException.cs`, `CasaEngine/Framework/Scene/Entities/Entity.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Configuration/Project/ProjectSettings.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
@@ -225,7 +225,7 @@ The Script row of the Inspector assigns a script to the selected entity or world
 
 ## Limitations
 
-- A stopped coroutine is not disposed at the stop but at the next update of its manager (`CoroutineManager.StopCoroutine` only marks it; the slot is released, and its enumerators disposed, by `Update`). The `finally` blocks of an iterator therefore run at the next update, and never when no update follows, for example when the editor clears a world to reload the scripts (D1). The old text of the coroutine page said the contrary and was corrected. See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
+- **Stopping a coroutine runs its `finally` blocks during the call** ([ADR-0586](../decisions/0586-a-stopped-coroutine-releases-at-once.md)), the nested enumerator first, even when no update follows. A coroutine that stops itself runs them when it next gives the manager back, in the same update, and goes no further. A `finally` block that throws is logged and does not keep the others from running. A `finally` block reads the world as it is at the stop.
 - A wait instruction cannot be used twice: `WaitForSeconds`, `WaitForSecondsRealtime` and `WaitForFrames` initialize their remaining time or count in the constructor only, so an instance kept and yielded again after the end of its first wait completes at its first check (D5). Create a new instruction for each wait. See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
 - `GameplayProxy.Load` does not read the id and the name of a `script` node that lacks `id` or `name`, and writes no message; the other keys of an overriding class are read as usual (D8, a question for the author: the code comment says it is on purpose). See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
 - The script of a world is created, initialized, updated, begun and ended, but its `Draw`, `OnHit` and `OnHitEnded` are never called: the only `GameplayProxy.Draw` call is in `Entity.Draw`, and the physics engine notifies entity scripts only (D12). A script class set on a world must still implement these three abstract methods. See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).

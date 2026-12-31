@@ -41,7 +41,7 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
   Fichiers : `PhysicsBaseComponent.cs`. Test rouge : `Physics/CollisionComponentLifecycleTests`, `CharacterControllerRagdollBridgeTests`. Docs : `docs/engine/physics-and-collision.md`, ADR-0585 et index. Commit : `fix(physics): follow Simulate Physics during play`.
 - [x] ✅ 4.2 Emmener les collisions d'une carte déplacée (S17-D9, D12).
   Fichiers : `TileMapComponent.cs`. Test rouge : nouveau `TileMap/TileMapMovedCollisionTests.cs` (position, rotation, échelle, parent, zéro travail au repos), mesure sur mille corps. Docs : `docs/engine/tilemaps.md`, `docs/architecture/tilemaps.md`. Commit : `feat(tilemaps): move the collisions with the map`.
-- [ ] ⏳ 4.3 Exécuter les `finally` à l'arrêt (S07-D1, D13).
+- [x] ✅ 4.3 Exécuter les `finally` à l'arrêt (S07-D1, D13).
   Fichiers : `CoroutineManager.cs`, `CoroutineInstance.cs`. Test rouge : `Scripting/Coroutines/CoroutineManagerCoreTests`, `CoroutineWorldOwnershipTests`. Docs : `docs/engine/scripting-and-coroutines.md`, ADR-0586 et index. Commit : `fix(coroutines): run the finally blocks when a coroutine is stopped`.
 - [ ] ⏳ 4.4 Attendre de nouveau avec un `WaitForSeconds` réutilisé (S07-D5, D14).
   Fichiers : `WaitForSeconds.cs`. Test rouge : `CoroutineManagerInstructionTests`. Docs : même page. Commit : `fix(coroutines): wait again when a WaitForSeconds is reused`.
