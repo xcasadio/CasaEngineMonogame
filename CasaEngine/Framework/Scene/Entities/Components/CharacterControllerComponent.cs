@@ -205,6 +205,26 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         base.OnDisable();
     }
 
+    //  Orders in progress on this controller (move-to requests and drivers), and the control mode from before the first.
+    private int _motionOrderCount;
+    private CharacterControlMode _modeBeforeMotionOrders;
+
+    /// <summary>An order starts on this controller, before it sets its own control mode. Each call is matched by one of <see cref="EndMotionOrder"/>.</summary>
+    internal void BeginMotionOrder()
+    {
+        if (_motionOrderCount++ == 0)
+        {
+            _modeBeforeMotionOrders = ControlMode;
+        }
+    }
+
+    /// <summary>An order ends. True for the last one in progress, which gives <paramref name="modeToRestore"/> back.</summary>
+    internal bool EndMotionOrder(out CharacterControlMode modeToRestore)
+    {
+        modeToRestore = _modeBeforeMotionOrders;
+        return --_motionOrderCount == 0;
+    }
+
     public override void Detach()
     {
         _externalMove = null;

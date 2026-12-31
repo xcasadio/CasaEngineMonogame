@@ -12,8 +12,8 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
     private readonly List<Vector3> _waypoints = [];
     private CharacterControllerComponent _controller;
     private Entity _targetEntity;
-    private CharacterControlMode _previousControlMode;
-    private bool _hasPreviousControlMode;
+    //  The controller the order in progress was given to, null without an order.
+    private CharacterControllerComponent _orderController;
     private bool _hasTargetEntity;
 
     [SerializedProperty("auto_set_control_mode")]
@@ -244,11 +244,12 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
         LastMoveIntent = Vector2.Zero;
         HasReachedDestination = false;
         IsMoving = true;
-        // An order that replaces one in progress keeps the mode of before the first one.
-        if (!_hasPreviousControlMode)
+        // An order that replaces one in progress is the same order for the controller.
+        if (!ReferenceEquals(_orderController, _controller))
         {
-            _previousControlMode = _controller.ControlMode;
-            _hasPreviousControlMode = true;
+            EndOrder();
+            _orderController = _controller;
+            _controller.BeginMotionOrder();
         }
 
         if (AutoSetControlMode)
@@ -263,16 +264,18 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
         HasReachedDestination = reachedDestination;
         LastMoveIntent = Vector2.Zero;
 
-        if (_controller != null)
+        _controller?.Stop();
+        EndOrder();
+    }
+
+    private void EndOrder()
+    {
+        if (_orderController != null && _orderController.EndMotionOrder(out CharacterControlMode mode) && RestoreControlModeOnComplete)
         {
-            _controller.Stop();
-            if (RestoreControlModeOnComplete && _hasPreviousControlMode)
-            {
-                _controller.SetControlMode(_previousControlMode);
-            }
+            _orderController.SetControlMode(mode);
         }
 
-        _hasPreviousControlMode = false;
+        _orderController = null;
     }
 
     private bool TryGetCurrentTarget(out Vector3 targetPosition)

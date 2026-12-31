@@ -1,4 +1,5 @@
 ﻿using CasaEngine.Core.Time;
+using CasaEngine.Framework.AI.Navigation;
 using CasaEngine.Framework.Scene.CharacterMotion;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -49,6 +50,31 @@ public sealed class ControlModeRestoreTests
         driver.MoveTo(new Vector3(100f, 0f, 0f));
         driver.MoveTo(new Vector3(0f, 0f, 100f));
         driver.Cancel();
+
+        Assert.Equal(CharacterControlMode.Player, controller.ControlMode);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ANavigationAndAMoveTo_GiveBackTheModeOfThePlayer_WhateverEndsLast(bool navigationEndsFirst)
+    {
+        var (world, entity, controller) = CreateCharacter();
+        var driver = new CharacterControllerNavigationDriverComponent();
+        entity.AddComponent(driver);
+        driver.MoveTo(new Vector3(100f, 0f, 0f));
+        var request = world.CharacterMotion.MoveTo(entity, new Vector3(0f, 0f, 100f), CharacterMoveToOptions.Default);
+
+        if (navigationEndsFirst)
+        {
+            driver.Cancel();
+            world.CharacterMotion.Cancel(request);
+        }
+        else
+        {
+            world.CharacterMotion.Cancel(request);
+            driver.Cancel();
+        }
 
         Assert.Equal(CharacterControlMode.Player, controller.ControlMode);
     }

@@ -79,7 +79,7 @@ The review used CodeGraph for four symbols; for this document the evidence is th
 - **Grid.** Created by game code, never disposed. Cells are mutable through `SetCell`; a path already given to a driver keeps the points it had.
 - **Agent.** `Attach` and `InitializeWithWorld` look up the driver (`ResolveDriver`); the lookup is repeated in `RequestPath`, `Update` and `Cancel`. `Clear()` of the motion system empties the registration lists.
 - **Request.** `MoveTo` sets `_needsPath`. `RequestPath()` clears it, so a request is made once. States: no destination; destination with a pending request; path; reached. A failed request, and a driver that stops without arriving, go back to no destination (`EndWithoutArrival`).
-- **Driver.** `SetPath`, `MoveTo` and `FollowTarget` call `BeginNavigation`, which throws if the entity has no controller, memorises the control mode and sets the driver's mode. `Complete` stops the controller and restores the mode if asked.
+- **Driver.** `SetPath`, `MoveTo` and `FollowTarget` call `BeginNavigation`, which throws if the entity has no controller, counts an order on the controller (which remembers the control mode of before the first order) and sets the driver's mode. `Complete` stops the controller and ends the order; the last order in progress restores the mode if asked.
 - **Cutscene.** `CutsceneDirector` keeps the agents of its active `NavigateTo` actions and cancels them when the play stops or the world clears.
 - **Steering agent.** `Update` invalidates its neighbour cache, refreshes its kinematics from the root component and the `PhysicsBaseComponent`, and computes `CurrentCommand`.
 

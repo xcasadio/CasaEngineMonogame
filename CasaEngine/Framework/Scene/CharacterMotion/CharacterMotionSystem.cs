@@ -105,7 +105,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
             throw new InvalidOperationException($"MoveTo target entity '{entity.Name}' has no root component.");
         }
 
-        var request = new CharacterMoveToRequest(this, owner, entity, controller, destination, null, options);
+        var request = new CharacterMoveToRequest(owner, entity, controller, destination, null, options);
         _moveToRequests.Add(request);
         request.Begin();
         return request;
@@ -134,7 +134,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
             throw new InvalidOperationException($"MoveTo followed entity '{target.Name}' has no root component.");
         }
 
-        var request = new CharacterMoveToRequest(this, owner, entity, controller, target.RootComponent.Position, target, options);
+        var request = new CharacterMoveToRequest(owner, entity, controller, target.RootComponent.Position, target, options);
         _moveToRequests.Add(request);
         request.Begin();
         return request;
@@ -446,21 +446,6 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
         }
     }
 
-    //  The mode to give back that a request in progress on this controller holds: that of before the first of them.
-    private bool TryGetModeBeforeActiveRequest(CharacterControllerComponent controller, out CharacterControlMode mode)
-    {
-        for (int index = 0; index < _moveToRequests.Count; index++)
-        {
-            if (_moveToRequests[index].TryGetPreviousMode(controller, out mode))
-            {
-                return true;
-            }
-        }
-
-        mode = default;
-        return false;
-    }
-
     private void RemoveCompletedMoveToRequests()
     {
         for (int index = _moveToRequests.Count - 1; index >= 0; index--)
@@ -576,17 +561,13 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
 
     private sealed class CharacterMoveToRequest : ICharacterMotionHandle
     {
-        private readonly CharacterMotionSystem _system;
         private readonly Entity _entity;
         private readonly CharacterControllerComponent _controller;
         private readonly CharacterMoveToOptions _options;
         private readonly Entity _followedEntity;
-        private CharacterControlMode _previousControlMode;
         private float _elapsedSeconds;
-        private bool _hasPreviousControlMode;
 
         public CharacterMoveToRequest(
-            CharacterMotionSystem system,
             object owner,
             Entity entity,
             CharacterControllerComponent controller,
@@ -594,7 +575,6 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
             Entity followedEntity,
             CharacterMoveToOptions options)
         {
-            _system = system;
             Owner = owner;
             _entity = entity;
             _controller = controller;
@@ -627,24 +607,13 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
 
         public bool HasTimedOut { get; private set; }
 
-        public bool TryGetPreviousMode(CharacterControllerComponent controller, out CharacterControlMode mode)
-        {
-            mode = _previousControlMode;
-            return IsActive && ReferenceEquals(_controller, controller);
-        }
-
         public void Begin()
         {
             _elapsedSeconds = 0f;
             HasCompleted = false;
             HasReachedDestination = false;
             HasTimedOut = false;
-            // A request that joins another one on the same controller gives back the mode of before the first one, not the
-            // mode that one set.
-            _previousControlMode = _system.TryGetModeBeforeActiveRequest(_controller, out CharacterControlMode modeBefore)
-                ? modeBefore
-                : _controller.ControlMode;
-            _hasPreviousControlMode = true;
+            _controller.BeginMotionOrder();
             IsActive = true;
             _controller.SetControlMode(_options.ControlMode);
         }
@@ -749,12 +718,10 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
             HasTimedOut = timedOut;
             _controller.Stop();
 
-            if (_hasPreviousControlMode)
+            if (_controller.EndMotionOrder(out CharacterControlMode mode))
             {
-                _controller.SetControlMode(_previousControlMode);
+                _controller.SetControlMode(mode);
             }
-
-            _hasPreviousControlMode = false;
         }
     }
 }

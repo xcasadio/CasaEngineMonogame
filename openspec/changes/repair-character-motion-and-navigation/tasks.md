@@ -28,6 +28,8 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile ; te
 
 - [x] ✅ R.1 Une navigation finit quand l'entité quitte le monde ou que le pilote ou l'agent est retiré, et attend quand l'entité est désactivée ; un ordre sans chemin arrête la marche en cours. ADR-0583. Commit : `fix(ai): end a navigation that lost its entity or its driver`.
 
+- [x] ✅ R.2 Navigation et `MoveTo` croisés : le contrôleur compte les ordres, le dernier rend le mode d'avant le premier. ADR-0583. Commit : `fix(character-motion): give the mode back when the last order ends`.
+
 ## 3. Fin
 
 - [ ] ⏳ 3.1 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the character motion`.

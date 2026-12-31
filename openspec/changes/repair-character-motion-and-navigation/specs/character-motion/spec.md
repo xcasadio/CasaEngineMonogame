@@ -29,6 +29,10 @@ Le dash, les déplacements pilotés, le steering et la vitesse d'animation SHALL
 - **WHEN** le joueur contrôle le personnage, qu'un ordre démarre, puis qu'un second le remplace et se termine
 - **THEN** le joueur reprend la main
 
+#### Scenario: Navigation et `MoveTo` ensemble
+- **WHEN** le joueur contrôle le personnage, qu'une navigation puis un `MoveTo` démarrent, et qu'ils finissent dans un ordre quelconque
+- **THEN** le dernier rend la main au joueur
+
 ### Requirement: Un dash impossible est refusé
 Sur un walk mesh, une demande de dash SHALL être refusée et MUST NOT être gardée pour plus tard.
 

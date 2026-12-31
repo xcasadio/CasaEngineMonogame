@@ -84,7 +84,7 @@ The mode of `Projects/WalkMeshSample`. The root rests on the plane of the triang
 
 ### MoveTo
 
-`world.CharacterMotion.MoveTo(entity, destination, options, owner)` walks an entity to a point; `MoveTo(entity, targetEntity, options, owner)` follows an entity whose position is read again at each step. When orders overlap or replace each other (requests on one controller, or a driver ordered again while moving), the character gets back the control mode it had before the first of them; a navigation driver and a `MoveTo` running together are not one series and each restores what it found. Both return an `ICharacterMotionHandle` (`IsActive`, `HasCompleted`, `HasReachedDestination`, `HasTimedOut`, `Cancel()`).
+`world.CharacterMotion.MoveTo(entity, destination, options, owner)` walks an entity to a point; `MoveTo(entity, targetEntity, options, owner)` follows an entity whose position is read again at each step. When orders overlap or replace each other (requests, navigation drivers, a driver ordered again while moving), the last one to end gives the character back the control mode it had before the first of them ([ADR-0583](../decisions/0583-a-disabled-character-pauses-its-orders-and-the-last-order-gives-the-mode-back.md)). Both return an `ICharacterMotionHandle` (`IsActive`, `HasCompleted`, `HasReachedDestination`, `HasTimedOut`, `Cancel()`).
 
 | `CharacterMoveToOptions` member | Default (`CharacterMoveToOptions.Default`) | Effect |
 |---|---|---|

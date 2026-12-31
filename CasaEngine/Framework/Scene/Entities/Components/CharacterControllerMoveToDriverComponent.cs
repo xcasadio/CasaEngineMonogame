@@ -11,8 +11,8 @@ public sealed class CharacterControllerMoveToDriverComponent : EntityComponent, 
 {
     private const float CompletionEpsilon = 0.0001f;
     private CharacterControllerComponent _controller;
-    private CharacterControlMode _previousControlMode;
-    private bool _hasPreviousControlMode;
+    //  The controller the order in progress was given to, null without an order.
+    private CharacterControllerComponent _orderController;
     private float _elapsedSeconds;
     private CharacterControlMode _controlMode = CharacterControlMode.Cutscene;
 
@@ -29,17 +29,6 @@ public sealed class CharacterControllerMoveToDriverComponent : EntityComponent, 
     public bool HasTimedOut { get; private set; }
 
     public CharacterControllerComponent Controller => _controller;
-
-    // A removed driver drives nothing any more: its order ends and the character stops.
-    public override void Detach()
-    {
-        if (IsMoving)
-        {
-            Cancel();
-        }
-
-        base.Detach();
-    }
 
     public override void Attach(Entity actor)
     {
@@ -100,11 +89,12 @@ public sealed class CharacterControllerMoveToDriverComponent : EntityComponent, 
         HasReachedDestination = false;
         HasTimedOut = false;
         IsMoving = true;
-        // An order that replaces one in progress keeps the mode of before the first one.
-        if (!_hasPreviousControlMode)
+        // An order that replaces one in progress is the same order for the controller.
+        if (!ReferenceEquals(_orderController, _controller))
         {
-            _previousControlMode = _controller.ControlMode;
-            _hasPreviousControlMode = true;
+            EndOrder();
+            _orderController = _controller;
+            _controller.BeginMotionOrder();
         }
 
         _controlMode = controlMode;
@@ -197,17 +187,29 @@ public sealed class CharacterControllerMoveToDriverComponent : EntityComponent, 
         HasReachedDestination = reachedDestination;
         HasTimedOut = timedOut;
 
-        if (_controller != null)
-        {
-            _controller.Stop();
+        _controller?.Stop();
+        EndOrder();
+    }
 
-            if (_hasPreviousControlMode)
-            {
-                _controller.SetControlMode(_previousControlMode);
-            }
+    private void EndOrder()
+    {
+        if (_orderController != null && _orderController.EndMotionOrder(out var mode))
+        {
+            _orderController.SetControlMode(mode);
         }
 
-        _hasPreviousControlMode = false;
+        _orderController = null;
+    }
+
+    // A removed driver drives nothing any more: its order ends and the character stops.
+    public override void Detach()
+    {
+        if (IsMoving)
+        {
+            Cancel();
+        }
+
+        base.Detach();
     }
 
     private void ResolveController()
