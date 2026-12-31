@@ -28,7 +28,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Edi
 
 ## Suites (hors de ce plan)
 
-- Particules, faisceaux et traînées dans l'ordre commun, un système à la fois (Q3) : juste après ce changement, car Q1 les fait passer devant un sprite mélangé plus proche.
+- Particules, faisceaux et traînées dans l'ordre commun, un système à la fois (Q3) : juste après ce changement, car Q1 les fait passer devant un sprite mélangé plus proche. Plan écrit : `sort-particle-effects-with-translucent-objects` (ADR-0572).
 - Film dessiné comme une image opaque qui teste et écrit la profondeur.
 - Priorité de tri sur les composants de maillage.
 
