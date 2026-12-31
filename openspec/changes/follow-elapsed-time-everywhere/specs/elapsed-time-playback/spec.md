@@ -1,0 +1,49 @@
+## Purpose
+
+Comportements du moteur dont le résultat dépend du temps écoulé et non du nombre de mises à jour.
+
+## ADDED Requirements
+
+### Requirement: La physique suit le temps écoulé
+Les corps SHALL avancer à la même vitesse de 15 à 144 images par seconde, et le contact d'un pas intermédiaire MUST être signalé (source : `CasaEngine/Framework/Physics/Bepu/BepuPhysicsEngine.cs`).
+
+#### Scenario: Chute à 30 et à 60 images par seconde
+- **WHEN** le même corps tombe pendant une seconde aux deux cadences
+- **THEN** il a parcouru la même distance
+
+#### Scenario: Contact bref
+- **WHEN** un corps traverse un capteur pendant le premier de deux pas d'une image
+- **THEN** l'entrée dans le capteur est signalée
+
+#### Scenario: Image très longue
+- **WHEN** une image dure deux secondes
+- **THEN** la physique avance de quatre pas et ne rattrape pas le reste
+
+### Requirement: Un saut a une durée
+Un saut sur walk mesh SHALL durer le temps demandé, quelle que soit la cadence, et MUST finir exactement sur sa cible (source : `CasaEngine/Framework/Scene/CharacterMotion/JumpMove.cs`).
+
+#### Scenario: Pas variable
+- **WHEN** un saut de 0,5 s joue à 30 puis à 144 mises à jour par seconde
+- **THEN** il finit sur la cible après 0,5 s dans les deux cas
+
+#### Scenario: Même saut qu'avant à pas fixe
+- **WHEN** un saut de 15 pas est donné comme 15 fois la durée du pas
+- **THEN** les positions de chaque pas sont celles d'avant
+
+### Requirement: Le steering suit le temps écoulé
+La vitesse d'un agent et la direction d'une errance SHALL évoluer de la même façon à toute cadence, et MUST être inchangées à 60 mises à jour par seconde (source : `CasaEngine/Framework/AI/Navigation/SteeringAgentComponent.cs`).
+
+#### Scenario: Départ arrêté
+- **WHEN** un agent part sous une force constante pendant une demi-seconde, à 30, 60 et 144 mises à jour par seconde
+- **THEN** sa vitesse finale est la même
+
+### Requirement: Un axe de souris se presse selon la vitesse de la main
+Un axe de souris SHALL être « pressé » selon la vitesse du mouvement et non selon la cadence (source : `CasaEngine/Framework/Input/InputMapping.cs`).
+
+#### Scenario: Même geste à 60 et à 240
+- **WHEN** la souris va à la même vitesse aux deux cadences
+- **THEN** l'axe est pressé aux deux, ou à aucune
+
+#### Scenario: Déplacement lu
+- **WHEN** le jeu additionne la valeur de l'axe pendant le geste
+- **THEN** il obtient la distance parcourue, sans changement

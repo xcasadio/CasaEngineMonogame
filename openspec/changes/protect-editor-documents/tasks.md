@@ -1,0 +1,60 @@
+Branche `fix/protect-editor-documents`, depuis `main`, worktree séparé. Plan approuvé par l'auteur le 2026-12-31 (« d'accord partout, lance le plan de correction des bugs »).
+
+Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
+
+Pour chaque tâche : le test est écrit d'abord et doit être rouge ; `CasaEngine.Editor.MonoGame.sln` compile ; les tests cités sont verts ; les documents cités, leur index et la ligne du système dans `docs/documentation-coverage.md` sont dans le commit, avec ce fichier.
+
+## 1. Disposition et documents
+
+- [ ] ⏳ 1.1 Retrouver un document flottant ou masqué (S28-D6, D1).
+  Fichiers : `CasaEngine.Editor/GameEditor.cs`. Test rouge : nouveau `CasaEngine.Tests/Editor/DetachedDocumentTests.cs` (rouvrir ne double pas, titre « * »). Docs : `docs/editor/editor-shell.md`. Commit : `fix(editor): find a detached document before opening it again`.
+- [ ] ⏳ 1.2 Rendre leur contenu à toutes les sortes de documents au chargement de la disposition (S28-D7, D2).
+  Fichiers : `GameEditor.cs` (`GetPanelContentFactory`). Test rouge : `CasaEngine.Tests/Editor/DocumentLayoutTests.cs`, une ligne par sorte de document, et un fichier disparu. Docs : `docs/editor/editor-workspace-layouts.md`. Commit : `fix(editor): restore every kind of document with the layout`.
+- [ ] ⏳ 1.3 Garder les documents ouverts à la réinitialisation (S28-D8, D2).
+  Fichiers : `GameEditor.cs` (`ResetDockLayoutToDefault`). Test rouge : `DocumentLayoutTests`, document docké, flottant, modifié. Docs : même page, ADR-0576 et index. Commit : `fix(editor): keep the open documents when the layout is reset`.
+
+## 2. Fichiers de l'éditeur
+
+- [ ] ⏳ 2.1 Écriture sûre des préférences, de la disposition et de l'état des vues ; copie d'un fichier illisible (S28-D18, D3).
+  Fichiers : `EditorPreferencesStore.cs`, `GameEditor.cs`, `SafeFileWrite.cs` (accès seulement). Test rouge : `EditorPreferencesTests` (copie, écriture interrompue), `EditorViewportViewStateSerializerTests`. Docs : `docs/editor/editor-preferences.md`. Commit : `fix(editor): write the editor files safely and keep an unreadable one`.
+- [ ] ⏳ 2.2 Ne pas remettre une image changée par l'auteur (S28-D17, D4).
+  Fichiers : `GameEditor.cs` (`RestoreAutomationEditedFilesIfNeeded`). Test rouge : `EditorAutomationOutcomeTests`. Docs : `docs/editor/editor-shell.md` si elle décrit la remise. Commit : `fix(automation): keep a binary file changed during the run`.
+- [ ] ⏳ 2.3 Montrer toute erreur de sauvegarde (D5).
+  Fichiers : `GameEditor.cs` (`TryPersistWorld`). Test rouge : `SaveErrorNamesTheFileTests`, erreur d'un type non prévu. Docs : `docs/editor/asset-documents.md`. Commit : `fix(editor): report any error raised by a save`.
+- [ ] ⏳ 2.4 Demander avant Reload dans cinq panneaux (S20-D17, D8).
+  Fichiers : `SoundAssetInspectorPanel.cs`, `AnimationClipPreviewPanel.cs`, `StaticModelAssetDocumentPanel.cs`, `TextureAssetDocumentPanel.cs`, `VisualEffectAssetInspectorPanel.cs`. Test rouge : nouveau `CasaEngine.Tests/Editor/ReloadQuestionTests.cs`, un cas par panneau. Docs : `docs/editor/asset-documents.md`, `audio-editor.md`. Commit : `fix(editor): ask before a reload discards unsaved changes`.
+
+## 3. Catalogue et Content Browser
+
+- [ ] ⏳ 3.1 Lire le catalogue en entier ou pas du tout, avec une erreur nommée (S09-D3, D6).
+  Fichiers : `AssetCatalog.cs`. Test rouge : `Assets/AssetCatalogTests`. Docs : `docs/engine/assets.md`. Commit : `fix(assets): name the unreadable catalog entry and keep the catalog whole`.
+- [ ] ⏳ 3.2 Garder trouvable la seconde entrée d'un même fichier (S09-D20, D6).
+  Fichiers : `AssetCatalog.cs`. Test rouge : `AssetCatalogTests`. Docs : aucune (règle interne). Commit : `fix(assets): hand the file index to the remaining entry`.
+- [ ] ⏳ 3.3 Enregistrer le catalogue avec un monde créé à distance (S32-D3).
+  Fichiers : `GameEditor.Remote.cs`. Test rouge : `CasaEngine.Tests/Editor/Remote`, relecture du fichier du catalogue. Docs : `docs/editor/editor-remote-control.md`. Commit : `fix(remote): save the catalog with a created world`.
+- [ ] ⏳ 3.4 Viser le dossier cliqué dans l'arbre (S31-D15).
+  Fichiers : `ContentBrowserPanel.cs`. Test rouge : `ContentBrowserPanelWiringTests`, chaque commande du menu. Docs : `docs/editor/content-browser.md`. Commit : `fix(content-browser): act on the folder that was right-clicked`.
+- [ ] ⏳ 3.5 Comparer les chemins sans tenir compte du séparateur (S31-D17).
+  Fichiers : `FileOperationService.cs`. Test rouge : `FileOperationServiceTests`. Docs : aucune. Commit : `fix(content-browser): compare paths whatever their separators`.
+
+## 4. Sprites et projet
+
+- [ ] ⏳ 4.1 Rendre une vignette sans toucher au sprite partagé (S15-D17, D7).
+  Fichiers : `SpriteSceneThumbnailRenderer.cs`. Test rouge : nouveau `CasaEngine.Tests/ContentBrowser/SpriteThumbnailIsolationTests.cs`. Docs : `docs/editor/content-browser.md`. Commit : `fix(content-browser): render a sprite thumbnail from its own copy`.
+- [ ] ⏳ 4.2 Mettre à jour les entités par l'identifiant du sprite (S15-D18).
+  Fichiers : `StaticSpriteComponent.cs`. Test rouge : `StaticSpriteAssetSelectionTests`, deux sprites de même nom. Docs : `docs/engine/sprites.md`. Commit : `fix(sprites): reload only the entities of the saved sprite`.
+- [ ] ⏳ 4.3 Valeur par défaut pour un réglage absent (S01-D26, D9).
+  Fichiers : `ProjectSettingsHelper.cs`. Test rouge : nouveau `CasaEngine.Tests/Configuration/ProjectSettingsAbsentKeysTests.cs`, huit clés, et une option de lancement gardée. Docs : `docs/engine/application-and-game-loop.md`. Commit : `fix(project): use the default of a setting the file does not write`.
+- [ ] ⏳ 4.4 Nouvel identifiant pour la copie d'un asset (S31-D18, D10).
+  Fichiers : `FileOperationService.cs`. Test rouge : `FileOperationServiceTests`, copie d'un sprite puis de chaque sorte d'asset qui porte son identifiant. Docs : `docs/editor/content-browser.md`, ADR-0577 et index. Commit : `fix(content-browser): give a duplicated asset its own id`.
+- [ ] ⏳ 4.5 Emporter les pages d'une police déplacée (S31-D18, D10).
+  Fichiers : `FileOperationService.cs`. Test rouge : `FileOperationServiceTests`, pages propres à la police, page partagée. Docs : même page. Commit : `fix(content-browser): move the pages of a font with it`.
+
+## 5. Fin
+
+- [ ] ⏳ 5.1 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the editor documents`.
+- [ ] ⏳ 5.2 🧪 Essai de l'auteur, quinze minutes au plus, sur une copie d'un projet : détacher un son, le rouvrir, le modifier (« * »), réinitialiser la disposition ; Reload puis Cancel, puis Discard ; clic droit et Delete sur un dossier non ouvert ; dupliquer un sprite et regarder les vignettes ; ouvrir deux projets de suite.
+
+## Points ouverts
+
+- Aucun. S31-D18 : accepté par l'auteur le 2026-12-31 (tâches 4.4 et 4.5).
