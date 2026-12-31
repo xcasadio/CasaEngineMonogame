@@ -167,7 +167,7 @@ An engine asset format with no editor (`.model`, `.skeleton`, `.shader`, `.tiles
 The grid cards, the tooltips and nothing else use thumbnails (the list shows type icons).
 
 - **Textures** (`.png`, `.jpg`, `.jpeg`, `.bmp`): the image scaled to fit a 96 x 96 square. `.tga` and `.dds` show the icon of their type.
-- **Sprites** and **particles**: a small scene is rendered offscreen with the real renderer, one request at a time (`SpriteSceneThumbnailRenderer.Update` keeps one active request). A sprite is cropped to its non-transparent part; a particle effect is advanced for 0.45 s before it is captured.
+- **Sprites** and **particles**: a small scene is rendered offscreen with the real renderer, one request at a time (`SpriteSceneThumbnailRenderer.Update` keeps one active request). A sprite is rendered from its own copy of the file, so the loaded sprite that the world and the sprite document use is not replaced. A sprite is cropped to its non-transparent part; a particle effect is advanced for 0.45 s before it is captured.
 - Everything else, and any thumbnail not ready yet or that failed, shows the icon of its type on its card and no preview in its tooltip.
 - The cache keeps at most 500 thumbnails. A thumbnail is dropped when its file is renamed, deleted, or saved from its editor (a sprite saved in its document refreshes its card), and all of them are dropped when a change made outside the panel is detected.
 

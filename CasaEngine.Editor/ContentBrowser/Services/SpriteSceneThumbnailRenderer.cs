@@ -153,7 +153,7 @@ internal sealed class SpriteSceneThumbnailRenderer : IAssetThumbnailRenderer
             return;
         }
 
-        CacheSpriteAsset(spriteAsset);
+        // The loaded instance stays private: the one in the content manager belongs to the world and the editor tools.
         _previewSpriteComponent.SetSpriteData(spriteAsset);
         _previewWorldDriver.RefreshNow();
         ConfigureCamera(spriteAsset);
@@ -276,22 +276,6 @@ internal sealed class SpriteSceneThumbnailRenderer : IAssetThumbnailRenderer
         }
 
         _renderView = renderView;
-    }
-
-    private void CacheSpriteAsset(SpriteData spriteAsset)
-    {
-        Guid spriteAssetId = spriteAsset.AssetId != Guid.Empty ? spriteAsset.AssetId : spriteAsset.Id;
-        AssetInfo assetInfo = AssetCatalog.Get(spriteAssetId);
-        if (assetInfo != null)
-        {
-            spriteAsset.AssetId = assetInfo.Id;
-            spriteAsset.Name = assetInfo.Name;
-            spriteAsset.FileName = assetInfo.FileName;
-            _editorRuntime.AssetContentManager.Replace(assetInfo.Id, spriteAsset);
-            return;
-        }
-
-        _editorRuntime.AssetContentManager.Replace(spriteAssetId, spriteAsset);
     }
 
     private void ConfigureCamera(SpriteData spriteAsset)

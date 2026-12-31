@@ -39,7 +39,7 @@ Pour chaque tâche : le test est écrit d'abord et doit être rouge ; `CasaEngin
 
 ## 4. Sprites et projet
 
-- [ ] ⏳ 4.1 Rendre une vignette sans toucher au sprite partagé (S15-D17, D7).
+- [x] ✅ 4.1 Rendre une vignette sans toucher au sprite partagé (S15-D17, D7).
   Fichiers : `SpriteSceneThumbnailRenderer.cs`. Test rouge : nouveau `CasaEngine.Tests/ContentBrowser/SpriteThumbnailIsolationTests.cs`. Docs : `docs/editor/content-browser.md`. Commit : `fix(content-browser): render a sprite thumbnail from its own copy`.
 - [ ] ⏳ 4.2 Mettre à jour les entités par l'identifiant du sprite (S15-D18).
   Fichiers : `StaticSpriteComponent.cs`. Test rouge : `StaticSpriteAssetSelectionTests`, deux sprites de même nom. Docs : `docs/engine/sprites.md`. Commit : `fix(sprites): reload only the entities of the saved sprite`.
