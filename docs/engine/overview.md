@@ -93,7 +93,7 @@ dotnet run --project CasaEngine.Launcher -- Projects/PerspectiveCameraSample/Per
 
 This command needs `dotnet build CasaEngine.MonoGame.sln` done first, because the sample has gameplay code: `Projects/PerspectiveCameraSample/PerspectiveCameraSample.json` names `CasaEngine.PerspectiveCameraSample.dll` in `GameplayDllName`. `OrientedSpriteSample` (the same DLL), `WalkMeshSample` (`CasaEngine.WalkMeshSample.dll`) and `RPGDemo` (`CasaEngine.RPGDemo.dll`) are in the same case; the other project files leave `GameplayDllName` empty.
 
-The launcher executable started without an argument stops with an `IndexOutOfRangeException` and no usage message (defect D1 of [the review](../audits/retrodoc-review-demos-and-samples.md)). `dotnet run --project CasaEngine.Launcher` without `--` was not tried: `CasaEngine.Launcher/Properties/launchSettings.json` declares a profile whose arguments name the RPGDemo project file. The game writes `log.txt` in the current folder.
+The launcher executable started without an argument stops with an `IndexOutOfRangeException` and no usage message (defect D1 of [the review](../audits/retrodoc-review-demos-and-samples.md)). `dotnet run --project CasaEngine.Launcher` without `--` was not tried: `CasaEngine.Launcher/Properties/launchSettings.json` declares a profile whose arguments name the RPGDemo project file. The game writes its log to `%LOCALAPPDATA%\<ProjectName>\Logs\log.txt` ([application-and-game-loop.md](application-and-game-loop.md)).
 
 ## Open a project in the editor
 

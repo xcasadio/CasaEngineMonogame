@@ -32,6 +32,7 @@
        WinExe that builds MonoGame content, so the screen and its XAML are linked here instead of referencing the app.
        The XAML lands where DemoScreenXaml looks for it: Content/Screens beside the test assembly. -->
   <ItemGroup>
+    <Compile Include="..\CasaEngine.Launcher\LauncherLogFile.cs" Link="Launcher\LauncherLogFile.cs" />
     <Compile Include="..\CasaEngine.Demos\Demos\DemoUI\MainMenuScreen.cs" Link="Demos\MainMenuScreen.cs" />
     <Compile Include="..\CasaEngine.Demos\Demos\DemoUI\DemoScreenXaml.cs" Link="Demos\DemoScreenXaml.cs" />
     <Compile Include="..\CasaEngine.Demos\DemoControl.cs" Link="Demos\DemoControl.cs" />

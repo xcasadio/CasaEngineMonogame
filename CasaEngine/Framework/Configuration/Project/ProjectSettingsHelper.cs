@@ -4,6 +4,7 @@ using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Application;
 using CasaEngine.Engine.Plugins;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Configuration.Project;
@@ -93,6 +94,24 @@ public static class ProjectSettingsHelper
         }
 
         AssetCatalog.Load(assetInfoFileName);
+    }
+
+    /// <summary>
+    /// The <c>ProjectName</c> of a project file and nothing else: no setting changes and no project code is loaded. Null
+    /// when the file cannot be read or holds no name; <see cref="Load"/> reports what is wrong with it.
+    /// </summary>
+    public static string ReadProjectName(string fileName)
+    {
+        try
+        {
+            var name = JsonHelper.ParseObject(File.ReadAllText(fileName))["ProjectName"];
+            return name?.Type == JTokenType.String ? (string)name : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+                                          or ArgumentException or NotSupportedException or JsonException)
+        {
+            return null;
+        }
     }
 
     private static void ReadPlugins(JToken token, List<ProjectPluginReference> plugins)

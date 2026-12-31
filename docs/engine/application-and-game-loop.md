@@ -206,8 +206,8 @@ From `CasaEngine.Launcher/Program.cs`, `Program.Main`:
 
 ```csharp
 Logs.AddLogger(new DebugLogger());
-Logs.AddLogger(new FileLogger("log.txt"));
-Logs.Verbosity = LogVerbosity.Trace;
+Logs.AddLogger(new FileLogger(logFile));   // see "The log of the launcher" below
+Logs.Verbosity = LogVerbosity.Trace;       // Info in a build without the debug tools
 
 var projectFileName = args[0];
 
@@ -220,6 +220,10 @@ game.Run();
 ```
 
 Run it with the project file as first argument, and the content folder as an optional second one (the arguments are read from `Environment.GetCommandLineArgs()` in `Initialize`, where index 0 is the executable).
+
+### The log of the launcher
+
+The launcher writes `%LOCALAPPDATA%\<ProjectName>\Logs\log.txt`, beside the save games, and replaces it at each start ([ADR-0601](../decisions/0601-the-launcher-takes-the-project-beside-it-and-logs-in-the-users-folder.md)). A project whose `ProjectName` is missing or cannot name a folder logs under `%LOCALAPPDATA%\CasaEngine\Logs`. `CASAENGINE_LOG_FILE` gives the file instead, for tools and trials. The path is written to the debug output at start. A log that cannot be created or written stops nothing: a second copy of a running game runs without a log. A launcher built without the debug tools logs from `Info`, one built with them logs every message.
 
 ### Build the first world in code
 

@@ -13,7 +13,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
   - Fichiers : `CasaEngine/Core/Logging/FileLogger.cs`, tests dans `CasaEngine.Tests/Log/`.
   - Validation : tests ciblés `Log` et `Architecture.RuntimeWriteRuleTests` ; build jeu.
   - Commit : `fix(logging): never let the log file stop the game`
-- [ ] ⏳ 1.2 Écrire le journal du launcher dans le dossier de l'utilisateur, avec `CASAENGINE_LOG_FILE` et le niveau « Info » sans outils de débogage. Tests rouges d'abord sur le choix du chemin : nom normal, nom absent, nom interdit par Windows, variable définie.
+- [x] ✅ 1.2 Écrire le journal du launcher dans le dossier de l'utilisateur, avec `CASAENGINE_LOG_FILE` et le niveau « Info » sans outils de débogage. Tests rouges d'abord sur le choix du chemin : nom normal, nom absent, nom interdit par Windows, variable définie.
   - Dépend de : 1.1.
   - Fichiers : `CasaEngine.Launcher/Program.cs`, `ProjectSettingsHelper.cs`, `SaveGameFileStorage.cs` (règle du nom extraite), `Tools/publish-launcher.sh`, `RuntimeWriteRuleTests.cs`, ADR-0601 et son index, `docs/engine/application-and-game-loop.md`, `docs/engine/demos-and-samples.md`.
   - Validation : tests ciblés `Application`, `SaveGames`, `Architecture` ; `Tools/publish-launcher.sh` réussit ; launcher lancé une fois depuis un dossier en lecture seule.

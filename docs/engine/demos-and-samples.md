@@ -231,7 +231,7 @@ The current folder must be the output folder (or the project folder): `DemosGame
 dotnet run --project CasaEngine.Launcher -- Projects/VideoSample/VideoSample.json
 ```
 
-This form is the one the READMEs give. `CasaEngine.Launcher/Program.cs` takes the project file as its first argument (`args[0]`), sets the project path to the folder of that file and runs the game; it writes `log.txt` in the current folder. There is no other argument and no capture option.
+This form is the one the READMEs give. `CasaEngine.Launcher/Program.cs` takes the project file as its first argument (`args[0]`), sets the project path to the folder of that file and runs the game; it writes its log to `%LOCALAPPDATA%\<ProjectName>\Logs\log.txt` ([application-and-game-loop.md](application-and-game-loop.md)). There is no other argument and no capture option.
 
 ### Environment variables of the demos
 

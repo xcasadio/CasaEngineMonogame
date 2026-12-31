@@ -1,8 +1,10 @@
 ﻿using System;
+using System.Diagnostics;
 using System.IO;
 using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.UI;
 #if CASAENGINE_DEBUG_TOOLS
 using CasaEngine.Remote;
@@ -14,8 +16,13 @@ public static class Program
     static int Main(string[] args)
     {
         Logs.AddLogger(new DebugLogger());
-        Logs.AddLogger(new FileLogger("log.txt"));
+        AddLogFile(args.Length > 0 ? args[0] : null);
+        // A game published without the debug tools keeps its log short.
+#if CASAENGINE_DEBUG_TOOLS
         Logs.Verbosity = LogVerbosity.Trace;
+#else
+        Logs.Verbosity = LogVerbosity.Info;
+#endif
 
         if (args.Length == 0)
         {
@@ -56,5 +63,21 @@ public static class Program
 #endif
         game.Run();
         return 0;
+    }
+
+    // The log is in the user's folder, never beside the game or in the current folder (ADR-0601).
+    private static void AddLogFile(string projectFileName)
+    {
+        var logFile = LauncherLogFile.Resolve(
+            Environment.GetEnvironmentVariable(LauncherLogFile.EnvironmentVariable),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            projectFileName == null ? null : ProjectSettingsHelper.ReadProjectName(projectFileName));
+        if (logFile == null)
+        {
+            return;
+        }
+
+        Trace.WriteLine($"Log file: {logFile}");
+        Logs.AddLogger(new FileLogger(logFile));
     }
 }

@@ -86,10 +86,10 @@ done
 echo "publish-launcher: the publication holds no remote access DLL"
 [ "$check_only" = 0 ] || exit 0
 
-# The game runs on a copy of the sample, from a folder of its own, where it writes log.txt.
+# The game runs on a copy of the sample, from a folder of its own; CASAENGINE_LOG_FILE puts its log there (ADR-0601).
 cp -r "$REPO/Projects/$PROJECT" "$WORK/sample" || fail "cannot copy Projects/$PROJECT"
 mkdir -p "$WORK/run"
-(cd "$WORK/run" && CASAENGINE_DEBUG_TOOLS=1 CASAENGINE_DEBUG_REMOTE=1 timeout 30 "$OUT/CasaEngine.Launcher.exe" "$(win "$WORK/sample/$PROJECT.json")")
+(cd "$WORK/run" && CASAENGINE_LOG_FILE="$(win "$WORK/run/log.txt")" CASAENGINE_DEBUG_TOOLS=1 CASAENGINE_DEBUG_REMOTE=1 timeout 30 "$OUT/CasaEngine.Launcher.exe" "$(win "$WORK/sample/$PROJECT.json")")
 code=$?
 # 124: the game was still running when the time was up. 0: it left by itself.
 [ "$code" = 124 ] || [ "$code" = 0 ] || fail "the published game exited with code $code"
