@@ -95,6 +95,39 @@ internal static class ViewportEntityPicker
         }
     }
 
+    /// <summary>
+    /// The distance along <paramref name="ray"/> of the nearest thing drawn under it, or null. The markers of what draws
+    /// nothing and the background layer are no surface.
+    /// </summary>
+    public static float? NearestSurfaceDistance(World world, in Ray ray, bool includeHiddenEntities, Matrix? cameraRotation = null)
+    {
+        var search = new Search
+        {
+            Ray = ray,
+            MaxDistance = float.MaxValue,
+            CameraRotation = cameraRotation,
+            CameraForward = cameraRotation?.Forward ?? Vector3.Forward,
+        };
+        var hits = new List<Hit>();
+        var entities = world.Entities;
+        for (int index = 0; index < entities.Count; index++)
+        {
+            PickEntity(entities[index], ref search, includeHiddenEntities, hits);
+        }
+
+        float? nearest = null;
+        for (int index = 0; index < hits.Count; index++)
+        {
+            var depth = hits[index].Depth;
+            if (!depth.Marker && !depth.Background && !(depth.Distance >= nearest))
+            {
+                nearest = depth.Distance;
+            }
+        }
+
+        return nearest;
+    }
+
     // A translucent sprite writes no depth: the ones in front of the first opaque thing are seen over each other in the order
     // of the renderer, whatever their distances, and with them the opaque sprites at the distance of that thing. They exchange
     // their places in the list; the others keep theirs.
