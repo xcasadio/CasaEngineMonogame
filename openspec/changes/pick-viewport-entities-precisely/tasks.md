@@ -1,0 +1,37 @@
+# Tasks
+
+Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt).
+
+- **Avant de commencer** : accord de l'auteur et réponse à Q1. Branche `feat/precise-viewport-pick` depuis `main`, après la fusion et l'archive de `remove-viewport-selection-pool`.
+- **Test rouge d'abord** : le test cité est écrit et échoue avant le code.
+- **Builds** : `CasaEngine.Editor.MonoGame.sln`, en `-m:2`, à chaque tâche.
+- **Tests ciblés** : la classe citée, puis dans `CasaEngine.Tests.Editor` les classes `Gizmo*`, `Viewport*`, `HiddenEntit*` et `StaticModelPartPickerTests`. Suite complète en 3.1 seulement.
+- **Documentation** : dans le commit de la tâche, avec les `README.md` et `docs/documentation-coverage.md` (S29).
+
+## 1. Trouver
+
+- [ ] ⏳ 1.1 Ajouter `ViewportEntityPicker` : la liste triée des entités sous un rayon (D1). Fichiers : `ViewportEntityPicker.cs`, `StaticModelPartPicker.cs` (test d'un seul composant), `EditorDrawnBounds.cs` (« dessine quelque chose »). Test rouge : `Editor/ViewportEntityPickerTests`, barre tournée, trou, face cachée, échelle négative, maillage loin de la racine, sous un corps physique, volume et pièce autour de la caméra, maillage animé posé, sprite, carte de tuiles, asset absent, entité enfant, entité cachée, vue orthographique, égalité de distance ; et un cas par sorte de composant de scène, par réflexion. Validation : temps d'un clic à 10 000 entités et sur le plus gros modèle du dépôt, écrit ici ; au-delà de 16 ms, ⚠️. Docs : aucune, rien n'est encore visible. Commit : `feat(editor): find the entities drawn under the pointer`
+
+## 2. Choisir
+
+- [ ] ⏳ 2.1 Faire passer le clic simple et Ctrl par cette liste, et retirer le choix de `Gizmo` (D2, D3, D5). Alt garde sa règle actuelle jusqu'à 2.2, écrite sur la nouvelle liste. Fichiers : `EditorViewportGizmoController.cs`, `Gizmo.cs`, `TransformGizmoComponent.cs`. Test rouge : `Editor/ViewportClickSelectionTests`, clic précis par le vrai contrôleur, clic dans le vide, icône devant une entité, axe du gizmo, poignée de composant, une seule annonce par clic ; Ctrl et Maj : test de caractérisation des cas de l'audit (V9), vert avant et après. Docs : ADR-0592 (refus du point 4 compris) et index, `docs/editor/world-editing.md`, `docs/editor/viewport-camera-controls.md`, `docs/architecture/world-editing.md`. Commit : `feat(editor)!: select what is drawn under the pointer`
+- [ ] ⏳ 2.2 Retirer un seul objet avec Alt+clic, sans rien ajouter (D3). Fichiers : `EditorViewportGizmoController.cs`. Test rouge : `ViewportClickSelectionTests`, `a,b` choisis et `c` derrière ; objet principal retiré, les autres restent ; rien de choisi dessous ; icône ; Ctrl et Alt ensemble ; vue 3D sans effet. Docs : `docs/editor/editor-2d-viewport.md`, `docs/editor/viewport-camera-controls.md`, `docs/editor/world-editing.md`, `docs/architecture/world-editing.md` (limite D11 retirée). Commit : `fix(editor): remove only the nearest selected object with Alt and click`
+- [ ] ⏳ 2.3 Passer à l'objet derrière quand on reclique au même endroit (D4). Fichiers : `ViewportClickCycle.cs`, `EditorViewportGizmoController.cs`. Test rouge : `Editor/ViewportClickCycleTests`, trois objets et retour au premier, seuil juste dessous et juste dessus, dérive de plusieurs petits pas, caméra bougée, zoom 2D, chaque remise à zéro de D4, objet supprimé entre deux clics, un seul objet avec un sous-composant tenu, poignée du gizmo sous le pointeur, vue 2D à l'appui. Docs : `docs/editor/world-editing.md`, `docs/editor/viewport-camera-controls.md`, `docs/editor/editor-2d-viewport.md`. Commit : `feat(editor): select the object behind when the same place is clicked again`
+
+## 3. Fin
+
+- [ ] ⏳ 3.1 Relecture par un agent indépendant ; suite complète par groupes sous le chien de garde ; `openspec validate --all` ; `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the precise pick`
+- [ ] ⏳ 3.2 🧪 Essai de l'auteur (cinq minutes, sur une copie de projet). Commit : `docs(openspec): record the author trial of the precise pick`
+  - **E1** Vue 3D, dans une pièce : cliquer un meuble, puis à côté d'un objet tourné.
+  - **E2** Trois objets empilés : quatre clics au même endroit, hors du gizmo ; puis bouger la caméra et recliquer.
+  - **E3** Cliquer une lumière, une caméra, un volume, une entité vide, un personnage animé, un sprite.
+  - **E4** Vue 2D : choisir deux objets avec Ctrl, Alt+clic sur l'un ; l'autre reste, rien ne s'ajoute.
+  - **E5** Ctrl+clic sur un objet déjà choisi : comme avant, il reste choisi.
+
+## Points ouverts
+
+- Aucun. Q1 de `proposal.md` répondue le 2026-12-31 : une poignée du gizmo garde la priorité. Plan approuvé le même jour.
+
+## Workflow follow-up
+
+- Archiver après la fusion et l'essai.

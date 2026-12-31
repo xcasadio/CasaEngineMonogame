@@ -2945,7 +2945,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _entityDetailsPanel.SelectedComponentChanged += OnEntityDetailsSelectedComponentChanged;
             _entityDetailsPanel.EntityVisibilityChanged += _ =>
             {
-                _entitiesPanel?.Refresh();
+                _entitiesPanel?.RefreshRowOpacities();
                 _worldViewportPanel?.OnEntityVisibilityChanged();
             };
         }
