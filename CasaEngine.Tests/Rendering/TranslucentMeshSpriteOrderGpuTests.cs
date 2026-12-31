@@ -261,6 +261,21 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
             Scene.Sprites.DrawSprite(sprite, world, Color.White, blendMode, 0, translucent, WholeTarget, drawDebug: false);
         }
 
+        /// <summary>A square of 12 units that neither tests nor writes depth: a veil or a film.</summary>
+        public void WithoutDepth(Texture2D texture, float z, RenderSortKey2D? key, float x = 0f)
+        {
+            var origin = new Point(TextureSize / 2, TextureSize / 2);
+            if (key is { } sortKey)
+            {
+                Scene.Sprites.DrawSprite(texture, texture.Bounds, origin, new Vector2(x, 0f), 0f, Vector2.One, Color.White, z, in sortKey,
+                    SpriteEffects.None, WholeTarget, SpriteBlendMode.Opaque, ignoresDepth: true);
+                return;
+            }
+
+            Scene.Sprites.DrawSprite(texture, texture.Bounds, origin, new Vector2(x, 0f), 0f, Vector2.One, Color.White, z, SpriteEffects.None,
+                ignoresDepth: true);
+        }
+
         public void Mesh(Mesh kind, float z)
         {
             Matrix world = Matrix.CreateTranslation(0f, 0f, z);
