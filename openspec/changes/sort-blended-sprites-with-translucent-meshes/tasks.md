@@ -12,7 +12,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Edi
 - [x] ✅ 1.2 (petite) Transmettre `translucent` aux sprites à clé de tri. Ne dépend d'aucune question. Validation : tests du composant, test graphique de la profondeur non écrite, ordre entre sprites à clé inchangé. Fait le 2026-12-31 : 62 tests du composant, 28 tests graphiques de l'ordre et 42 tests de la file réussis, 0 échec.
 - [x] ✅ 1.3 (petite) Traiter comme `translucent` un sprite sans clé mélangé. Validation : tests du composant ; tests graphiques de la régression 1, d'un film et d'une particule derrière le sprite ; tests de sprites et de films verts. Fait le 2026-12-31 : 67 tests du composant et 31 tests graphiques réussis, 0 échec, dont le film, la particule et la ligne 3D. Un test existant change d'attendu : à Z égal, les sprites opaques passent avant les mélangés (`Static_WithADrawOrder_AtEqualZ_…`).
 - [x] ✅ 1.4 (moyenne) Fusionner la plage commune des sprites et la file translucide des maillages, en une et en deux résolutions. Validation : tests graphiques écrits d'abord, rouges pour « maillage devant un sprite mélangé » ; tests de l'ADR-0570 réécrits et cités ; tests des appelants de `FlushRenderers` verts. Fait le 2026-12-31 : groupe `Rendering`, 2883 réussis, 0 échec. Test de l'ADR-0570 réécrit : `ATranslucentSprite_IsDrawnOverTheMesh_BehindItOrInFrontOfIt` devient `ATranslucentSprite_AndTheMesh_AreDrawnFromTheFarthest`.
-- [x] ✅ 1.5 (petite) Couvrir les voisins (film, `Overlay`, `HideTransparent`, `LinearHdr`, éditeur, image d'un effet) et mesurer le coût : 200 sprites et 200 maillages alternés, avant et après, appels de dessin et allocations. Validation : ces tests, les groupes `Rendering`, `Video` et `Effects`, chiffres notés ici. Fait le 2026-12-31 : 200 sprites et 200 maillages alternés coûtent 400 appels de dessin, comme sans alternance, et pas une allocation de plus. Groupes `Rendering` 2 887, `Video` 452 et `Effects` 1 173 réussis, 0 échec, 0 ignoré. Temps processeur non mesuré.
+- [x] ✅ 1.5 (petite) Couvrir les voisins (film, `Overlay`, `HideTransparent`, `LinearHdr`, éditeur, image d'un effet) et mesurer le coût : 200 sprites et 200 maillages alternés, avant et après, appels de dessin et allocations. Validation : ces tests, les groupes `Rendering`, `Video` et `Effects`, chiffres notés ici. Fait le 2026-12-31 : 200 sprites et 200 maillages alternés coûtent 400 appels de dessin, comme sans alternance, et pas une allocation de plus. Groupes `Rendering` 2 887, `Video` 452 et `Effects` 1 173 réussis, 0 échec, 0 ignoré. Temps processeur mesuré ensuite (`design.md`, § 8) : inchangé sans alternance ; 0,44 ms → 1,03 ms pour 200 sprites et 200 maillages parfaitement alternés.
 
 ## 2. Démo
 
@@ -28,7 +28,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Edi
 
 ## Suites (hors de ce plan)
 
-- Particules, faisceaux et traînées dans l'ordre commun, un système à la fois (Q3) : juste après ce changement, car Q1 les fait passer devant un sprite mélangé plus proche. Plan écrit : `sort-particle-effects-with-translucent-objects` (ADR-0572).
+- Particules, faisceaux et traînées dans l'ordre commun, un système à la fois (Q3) : juste après ce changement, car Q1 les fait passer devant un sprite mélangé plus proche. Plan écrit : `sort-particle-effects-with-translucent-objects` (ADR-0590).
 - Film dessiné comme une image opaque qui teste et écrit la profondeur.
 - Priorité de tri sur les composants de maillage.
 

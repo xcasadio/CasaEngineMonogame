@@ -31,7 +31,7 @@ Rejected:
 ## Consequences
 
 - A translucent mesh in front of a blended sprite is seen over it, for any camera.
-- No new key, format, public API or setting, no extra draw call and no allocation. Alternating sprites and meshes costs state changes: at most `2 × min(sprites, meshes) + 1` runs.
+- No new key, format, public API or setting, no extra draw call and no allocation. Alternating sprites and meshes costs state changes: at most `2 × min(sprites, meshes) + 1` runs. Measured on the processor: no change without alternation, and 0.44 ms to 1.03 ms for 200 sprites and 200 meshes alternating one by one, 3 to 4 µs for each mesh between two sprites.
 - **A particle, a beam, a trail or a 3D line behind a blended sprite is now drawn over it**: they come after, and the sprite no longer writes the depth that hid them. This makes the separate change for the particles necessary.
 - Data that changes: a blended sprite without the flag (it no longer hides what is behind it, it is drawn over a film, and at the native size in a view of two resolutions); a keyed sprite that already carries the flag; translucent sprites with different `draw_order` and different distances. Six worlds of the sample projects have blended sprites without the flag; none has a translucent mesh. No picture of these worlds changed at the moments compared. A blended sprite that overlaps an opaque one at the same Z is now always over it instead of following the submission.
 - A keyed sprite with the default `sorting_layer` is over every translucent mesh, as with a sorting layer above the default one.

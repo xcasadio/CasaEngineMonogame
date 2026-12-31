@@ -149,12 +149,26 @@ Les mondes des cinq premières lignes sont comparés par capture (tâche 2.1). S
 
 ### 8. Le coût
 
-Lu dans le code, à mesurer en tâche 1.5.
+Lu dans le code, puis mesuré le 2026-12-31.
 
 - **Appels de dessin** : les mêmes, un par sprite et un par sous-maillage.
 - **Tri** : le tri des sprites existe déjà ; il s'y ajoute une transformation de point par entrée T. La fusion est linéaire.
 - **Changements d'état** : une série de sprites repose les états et les constantes de `DrawEntries` et `DrawPass` (quatre états sauvés, posés puis rendus, deux tampons, la matrice de vue et projection). Une série de maillages repart d'un cache d'états vide (`ResetTransparentState`). Il y a au plus `2 × min(S, M) + 1` séries pour S sprites et M maillages : le pire cas est une alternance parfaite. Sans maillage translucide, rien ne change.
 - **Mémoire** : un nombre de plus par entrée de sprite. Aucune allocation par image.
+
+**Mesure du temps processeur** de `DefaultViewPipeline.FlushRenderers` (tri, sommets, appels de dessin), avant (`b95e86bec`) et après (`325f32769`) :
+
+| Scène | Avant | Après | Écart |
+|---|---|---|---|
+| 2 000 sprites opaques | 2,29 ms | 2,38 ms | +4 % |
+| 2 000 opaques et 2 000 mélangés | 4,65 ms | 4,72 ms | +2 % |
+| 200 mélangés et 200 maillages translucides, séparés en profondeur | 0,69 ms | 0,70 ms | +2 % |
+| 200 mélangés et 200 maillages translucides, alternés un à un | 0,44 ms | 1,03 ms | **+133 %** |
+| 2 000 opaques, 2 000 mélangés et 200 maillages alternés | 4,84 ms | 5,71 ms | **+18 %** |
+
+- **Lecture.** Les trois premières lignes sont dans le bruit : le premier décile y varie de −2 à 0 %. Les deux dernières sont un vrai surcoût, celui des changements d'état : environ 3 à 4 µs par maillage placé entre deux sprites. Il ne se paie que là où des sprites et des maillages translucides s'intercalent.
+- **Méthode.** Même test jetable compilé en Release avec les deux moteurs, cible de rendu du banc de tests, profondeurs mélangées avec la même graine. Six tours, un processus par moteur, ordre inversé à chaque tour, aucun autre test ni replay pendant la mesure. Par processus : 60 images écartées, puis la médiane de 200 ; le tableau donne la médiane des six tours. La soumission et l'attente de la carte graphique sont hors mesure.
+- **Suite possible, non faite** : ne poser qu'une fois par vue les constantes que chaque série de sprites repose.
 
 ## Tests prévus
 
