@@ -214,7 +214,7 @@ public static class EditorScriptReloadCoordinator
                 if (DateTime.TryParseExact(name, EditorScriptBuildService.BuildDirectoryNameFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
                     && string.CompareOrdinal(name, lastName) < 0
                     && !string.Equals(Path.GetFullPath(folder), loadedDirectory, StringComparison.OrdinalIgnoreCase)
-                    && !File.Exists(Path.Combine(folder, EditorScriptBuildService.RunningMarkerName)))
+                    && !IsBuildRunning(folder))
                 {
                     TryDeleteBuild(folder);
                 }
@@ -223,6 +223,31 @@ public static class EditorScriptReloadCoordinator
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             Logs.WriteWarning($"Could not remove the old script builds: {exception.Message}");
+        }
+    }
+
+    // The build holds its marker open. A marker nobody holds was left by a power cut: it does not keep its folder.
+    private static bool IsBuildRunning(string folder)
+    {
+        string marker = Path.Combine(folder, EditorScriptBuildService.RunningMarkerName);
+        try
+        {
+            if (!File.Exists(marker))
+            {
+                return false;
+            }
+
+            using var opened = new FileStream(marker, FileMode.Open, FileAccess.Read, FileShare.None);
+            return false;
+        }
+        catch (FileNotFoundException)
+        {
+            // The build ended meanwhile.
+            return false;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return true;
         }
     }
 

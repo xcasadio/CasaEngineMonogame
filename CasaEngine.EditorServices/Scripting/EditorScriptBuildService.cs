@@ -53,7 +53,8 @@ public static class EditorScriptBuildService
             return new ScriptBuildResult { Success = false, BuildDirectory = buildDirectory, Errors = new[] { error } };
         }
 
-        if (PercentEncodedCharacter.IsMatch(fullCsprojPath) || PercentEncodedCharacter.IsMatch(buildDirectory))
+        // The folders only: a csproj with such a name, in a plain folder, builds.
+        if (PercentEncodedCharacter.IsMatch(Path.GetDirectoryName(fullCsprojPath)!) || PercentEncodedCharacter.IsMatch(buildDirectory))
         {
             string error = $"MSBuild cannot build a project under a folder whose name holds '%' followed by two hexadecimal digits: {fullCsprojPath}";
             Logs.WriteError(error);

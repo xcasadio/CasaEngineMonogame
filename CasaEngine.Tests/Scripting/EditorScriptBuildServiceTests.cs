@@ -134,6 +134,29 @@ public class EditorScriptBuildServiceTests
     }
 
     [Fact]
+    public void Build_PercentEncodedCsprojNameInAPlainFolder_Builds()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "casa-script-build-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(Path.Combine(directory, "G%20H.csproj"),
+                "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net9.0</TargetFramework></PropertyGroup></Project>");
+            File.WriteAllText(Path.Combine(directory, "Script.cs"), "public class Script { }");
+
+            var result = EditorScriptBuildService.Build(
+                Path.Combine(directory, "G%20H.csproj"),
+                Path.Combine(directory, "build-output"));
+
+            Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
     public void Build_WithoutCompatibleSdk_ReportsWhatDotnetSaid()
     {
         string directory = CreateFixtureProject("namespace Fixture; public class Script { }");

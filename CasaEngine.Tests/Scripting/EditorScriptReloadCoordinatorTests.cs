@@ -78,7 +78,10 @@ public class EditorScriptReloadCoordinatorTests
             string later = CreateBuild(root.FullName, "20261201-120003-000");
             // Started before this build and still running.
             string running = CreateBuild(root.FullName, "20261201-120000-000");
-            File.WriteAllText(Path.Combine(running, ".casaeditor-building"), string.Empty);
+            using var runningMarker = new FileStream(Path.Combine(running, ".casaeditor-building"), FileMode.Create, FileAccess.Write, FileShare.None);
+            // A marker a power cut left behind: nobody holds it.
+            string interrupted = CreateBuild(root.FullName, "20261201-115959-000");
+            File.WriteAllText(Path.Combine(interrupted, ".casaeditor-building"), string.Empty);
             // A second file in the folder held by another program.
             File.WriteAllText(Path.Combine(locked, "Game.pdb"), "symbols");
 
@@ -89,6 +92,7 @@ public class EditorScriptReloadCoordinatorTests
 
             Assert.All(new[] { foreign, locked, last, later, running }, folder => Assert.True(Directory.Exists(folder), folder));
             Assert.True(File.Exists(Path.Combine(running, "Game.dll")));
+            Assert.False(Directory.Exists(interrupted));
             // Only the file in use is left of an old folder.
             Assert.True(File.Exists(Path.Combine(locked, "Game.dll")));
             Assert.False(File.Exists(Path.Combine(locked, "Game.pdb")));
