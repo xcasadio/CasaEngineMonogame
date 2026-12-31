@@ -752,7 +752,7 @@ design resolution of 320 x 224. Their cutscene is `Content/Cutscenes/placed_dial
   frees the player.
 - Tab, or X, skips the cutscene: its two boxes close and the question opens in the middle. The end of the cutscene opens it too.
 - The question takes the arrows to move between its two answers, so the character does not walk. "Add 30 seconds" raises the clock.
-- Once the last line is closed, Tab or X plays the scene again.
+- Tab or X plays the scene again, during the question as well as after its last line.
 - `CASAENGINE_PLACED_DIALOGUE_SKIP=<seconds>` skips the cutscene at that time, for a capture of the question without any input.
 
 ## Static shadow validation demo

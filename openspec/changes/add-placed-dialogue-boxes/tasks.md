@@ -32,6 +32,8 @@ Corrections après la seconde relecture : suspension de Submit selon l'écran qu
 
 - [x] ✅ 3.1 Montrer les boîtes dans l'aperçu (M ; D8, R9). Vérifier d'abord que l'UI de la vue d'aperçu est dessinée ; sinon ⚠️. Tests : l'aperçu continue seul à la fin de la barre, en lecture et après un déplacement de la tête, au même instant ; frappe arrêtée en pause et suivant la vitesse ; résolution du projet gardée d'une image à l'autre ; boîte dans la vue de l'aperçu et dans aucune autre ; `RandomChoice` dont les branches ouvrent des boîtes différentes, même boîte après un déplacement ; aucune touche de l'éditeur prise ; boîtes fermées à `Stop` et à la fermeture du document ; projet sans `UIInputMapping`. Docs : guide de l'éditeur, une capture. Commit : `feat(editor): preview the dialogue boxes of a cutscene`
 
+Corrections après la relecture de la partie 2 : boîtes du monde sans barre de titre, à la demande de l'auteur ; un gestionnaire qui lève à la fermeture d'une boîte n'arrête plus la cutscene et ne laisse aucune boîte ouverte ; interface de l'aperçu rendue avec son monde ; test d'une boîte rouverte par le jeu ; essai de l'auteur réécrit avec les touches.
+
 ## 4. Exemple et fin
 
 - [x] ✅ 4.1 Ajouter la démo (M). `CasaEngine.Demos`, catégorie UI : un personnage marche ; une cutscene ouvre deux boîtes placées, l'une avec un décompte ; un script ouvre une troisième boîte avec un choix ; une touche bloque ou libère le joueur ; une autre passe la cutscene. Clavier et manette. Docs : pages des démos, une capture. Commit : `feat(demos): add placed dialogue boxes with a running clock`
@@ -39,9 +41,26 @@ Corrections après la seconde relecture : suspension de Submit selon l'écran qu
 
 ### Essai de l'auteur
 
-1. Lancer la démo : les deux boîtes écrivent ensemble, le décompte avance, aucune boîte ne change de taille.
-2. Marcher pendant ce temps, puis bloquer le joueur : il s'arrête, au clavier comme à la manette.
-3. Continuer : une seule boîte avance, et le personnage ne réagit pas à cette pression.
-4. Passer la cutscene pendant que le joueur est bloqué : elle s'arrête et ses boîtes se ferment.
-5. Agrandir la fenêtre : les boîtes gardent leur place dans l'image.
-6. Dans l'éditeur, ouvrir la cutscene de la démo et lancer `Play` : les répliques passent seules. Mettre en pause : la frappe s'arrête. Déplacer la tête de lecture après la dernière réplique : la scène de cet instant est montrée.
+Lancer, dans PowerShell, depuis le dossier du dépôt compilé :
+
+```powershell
+cd CasaEngine.Demos/bin/Debug/net9.0-windows
+$env:CASAENGINE_START_DEMO = "Placed dialogue boxes demo"
+./CasaEngine.Demos.exe
+```
+
+| Action | Clavier | Manette |
+|---|---|---|
+| Marcher | flèches | croix |
+| Continuer, choisir une réponse | Entrée ou Espace | A |
+| Bloquer ou libérer le joueur | B | Y |
+| Passer la scène, ou la rejouer | Tab | X |
+
+1. Ne toucher à rien : le compteur descend en haut à droite pendant que l'autre boîte écrit sa phrase en bas à gauche. Aucune boîte n'a de barre de titre.
+2. Marcher : le personnage avance pendant que la boîte est ouverte.
+3. Appuyer sur B (Y), puis marcher : le personnage ne bouge pas. Appuyer encore sur B (Y) : il marche de nouveau.
+4. Appuyer sur Entrée (A) : la phrase du bas s'affiche en entier si elle s'écrivait encore. Appuyer de nouveau : elle seule est remplacée par la seconde phrase. Le compteur continue et ne se réécrit pas. Dans la seconde phrase, le texte placé après l'heure ne bouge pas quand les chiffres changent.
+5. Pendant la seconde phrase, bloquer le joueur avec B (Y), puis appuyer sur Tab (X) : les deux boîtes se ferment et la question s'ouvre au milieu.
+6. Changer de réponse avec les flèches (croix) : le personnage ne marche pas. Valider « Add 30 seconds » avec Entrée (A) : une nouvelle phrase s'affiche. Entrée (A) la ferme.
+7. Appuyer sur Tab (X) : la scène recommence. Agrandir la fenêtre : les boîtes gardent leur place dans l'image.
+8. Dans l'éditeur, ouvrir la cutscene de la démo et lancer `Play` : les répliques passent seules. Mettre en pause : la frappe s'arrête. Déplacer la tête de lecture après la dernière réplique : la scène de cet instant est montrée.
