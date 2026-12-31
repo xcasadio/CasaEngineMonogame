@@ -79,10 +79,11 @@ Validation commune, non répétée :
   - Tests : comptes exacts pour une vue, deux vues, ombres allumées et coupées ; zéro réindexé quand rien ne bouge ; mesure éteinte ; aucune allocation. Preuve de `Tools/publish-launcher.sh` : rien de cela dans un jeu publié sans les outils.
   - Docs : `docs/engine/debug-tools.md`, `docs/architecture/debug-tools.md`, suivi de couverture.
   - **Résultat** : `VisibilityCountsTests` et le test de `perf.visibility` sont verts ; `Tools/publish-launcher.sh` réussit et le `CasaEngine.dll` publié ne contient ni `perf.visibility` ni `shadow_visibility`. Le test GPU qui liste les étapes d'une image attend désormais `visibility`. Les « objets indexés » et « sans place utilisable » sont, avec plusieurs mondes dessinés, ceux du plus grand. Suivi de couverture inchangé : même système, mêmes vérifications.
-- [ ] ⏳ 3.2 Montrer les boîtes de l'index. Commit : `test(debug-tools): check the boxes of the spatial index`.
+- [x] ✅ 3.2 Montrer les boîtes de l'index. Commit : `test(debug-tools): check the boxes of the spatial index`.
   - Tests : `draw.spatial_index` dessine 12 lignes par objet, à la place gardée par l'index, bornes tenues comprises ; `draw.lost_lines` compte le reste.
   - Dans `DebugToolsDemo`, capture avec l'outil allumé et `perf.visibility` lu ; corriger le dessin si les boîtes se lisent mal.
   - Docs : capture seulement si le guide en montre déjà une.
+  - **Résultat** : `SpatialIndexDebugDrawTests` (12 arêtes par objet, boîte de l'index, objet retiré, lignes perdues au-delà de 50 000) et le test des bornes tenues sont verts. Capture dans `DebugToolsDemo` avec l'outil allumé, par une sonde temporaire non committée (la démo n'a pas de pilotage à distance) : les boîtes se lisent et suivent les objets ; `perf.visibility` écrit `37 indexed, 37 kept for 1 view, 0 more for shadows, 26 re-indexed, 0 without usable bounds`, `draw.lost_lines` 0. Aucun changement du dessin. Documentation impact: None, le guide ne montre pas de capture de cet outil.
 
 ## 4. Entités enfants
 

@@ -94,6 +94,20 @@ public sealed class WorldSpatialIndexExtremesTests : IDisposable
         Assert.Single(QueryAround(Vector3.Zero), entity);
     }
 
+    [Fact]
+    public void HeldBounds_AreTheOnesTheIndexDraws()
+    {
+        var (entity, _) = CreateEntity(Vector3.Zero);
+        _world.AddEntity(entity);
+        _world.Update(Step);
+
+        _world.HoldSpatialBounds(entity, new BoundingBox(new Vector3(100f), new Vector3(102f)));
+        _world.Update(Step);
+
+        Assert.Single(QueryAround(new Vector3(101f)), entity);
+        Assert.Empty(QueryAround(Vector3.Zero));
+    }
+
     private List<Entity> QueryAround(Vector3 point)
     {
         var found = new List<Entity>();
