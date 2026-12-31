@@ -33,6 +33,12 @@ internal sealed class TimelineViewport : MGElement
     private float _dragGrabOffset;
     private bool _ignoreNextRelease;
 
+    // The time label of a drag (DragTimeLabelEnabled): the cursor in layout space, and the size of the last measured text.
+    private readonly TimelineDragLabel _dragLabel = new();
+    private Point? _dragCursor;
+    private string? _measuredLabel;
+    private Point _measuredLabelSize;
+
     private enum DragMode
     {
         None,
@@ -59,6 +65,7 @@ internal sealed class TimelineViewport : MGElement
         MouseHandler.DragStartCondition = DragStartCondition.MouseMovedAfterPress;
         MouseHandler.LMBPressedInside += OnLeftMousePressedInside;
         MouseHandler.LMBReleasedInside += OnLeftMouseReleasedInside;
+        MouseHandler.LMBDoubleClickedInside += OnLeftMouseDoubleClickedInside;
         MouseHandler.RMBReleasedInside += OnRightMouseReleasedInside;
         MouseHandler.DragStart += OnDragStart;
         MouseHandler.Dragged += OnDragged;
@@ -131,6 +138,72 @@ internal sealed class TimelineViewport : MGElement
             DrawPlayhead(DA, origin, layoutBounds, timeAreaBounds);
         }
         DrawItems(DA, layoutBounds, timeAreaBounds);
+        DrawDragLabel(DA, origin, layoutBounds);
+    }
+
+    internal bool IsDraggingItem => _draggedItem != null;
+
+    internal string? DragTimeLabelText
+    {
+        get
+        {
+            if (!_owner.DragTimeLabelEnabled || _draggedItem == null || _dragCursor == null || _dragMode == DragMode.ChangeTrack)
+            {
+                return null;
+            }
+
+            float time = _dragMode == DragMode.ResizeEnd ? _dragStartTime + _dragDuration : _dragStartTime;
+            return _dragLabel.Get(time, _owner.Model?.FrameRate ?? 60f);
+        }
+    }
+
+    private void DrawDragLabel(ElementDrawArgs DA, Vector2 origin, Rectangle layoutBounds)
+    {
+        string? label = DragTimeLabelText;
+        if (label == null || !TryResolveFont(out ITextMeasurementEngine textEngine, out ResolvedFont font, out float scale))
+        {
+            return;
+        }
+
+        if (!ReferenceEquals(label, _measuredLabel))
+        {
+            Vector2 textSize = textEngine.MeasureText(font, label);
+            _measuredLabel = label;
+            _measuredLabelSize = new Point((int)MathF.Ceiling(textSize.X) + 8, (int)MathF.Ceiling(Math.Max(textSize.Y, font.LineHeight)) + 2);
+        }
+
+        Rectangle box = TimelineDragLabel.Place(_dragCursor!.Value, _measuredLabelSize, layoutBounds);
+        DA.Context.FillRectangle(origin, new RectangleF(box.X, box.Y, box.Width, box.Height), EditorThemePalette.PreviewSurfaceBorder * DA.Opacity);
+        Vector2 drawPosition = new Vector2(box.X + 4, box.Y + 1) + (font.DrawOrigin * scale) + origin;
+        DA.DT.DrawTextViaEngine(font, label, drawPosition, Color.White * DA.Opacity, font.DrawOrigin, scale);
+    }
+
+    private void OnLeftMouseDoubleClickedInside(object? sender, BaseMouseClickedEventArgs e)
+    {
+        if (!_owner.InsertOnDoubleClick || _owner.Model == null || _draggedItem != null)
+        {
+            return;
+        }
+
+        Point layoutPosition = ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.Position);
+        Rectangle layoutBounds = GetInputBounds();
+        Rectangle timeAreaBounds = GetTimeAreaBounds(layoutBounds);
+        if (!timeAreaBounds.Contains(layoutPosition))
+        {
+            return;
+        }
+
+        TimelineTrack? lane = _owner.GetTrackUnderY(layoutBounds, layoutPosition.Y);
+        if (lane == null || !lane.IsEditable || HitTestAt(layoutPosition, layoutBounds, timeAreaBounds, lane).Item != null)
+        {
+            return;
+        }
+
+        _owner.SetSelectedTrackId(lane.Id, true);
+        if (_owner.TryInsertAtSelectedTrack(GetTimeAtPosition(layoutPosition.X, timeAreaBounds.Left)))
+        {
+            e.SetHandledBy(this, false);
+        }
     }
 
     private void DrawLaneBackgrounds(ElementDrawArgs DA, Vector2 origin, Rectangle layoutBounds)
@@ -426,6 +499,7 @@ internal sealed class TimelineViewport : MGElement
         _dragTargetTrackId = null;
         _dragDuration = _pressedItem.Duration;
         _dragGrabOffset = 0f;
+        _dragCursor = null;
         if (mode == DragMode.Move && _owner.KeepGrabOffsetEnabled)
         {
             // The event carries the position of the press, not the one the drag started to move at.
@@ -450,6 +524,7 @@ internal sealed class TimelineViewport : MGElement
         Rectangle layoutBounds = GetInputBounds();
         Point layoutPosition = ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.Position);
         Rectangle timeAreaBounds = GetTimeAreaBounds(layoutBounds);
+        _dragCursor = layoutPosition;
         float x = _owner.PreserveRequestedEditBounds ? layoutPosition.X : Math.Max(layoutPosition.X, timeAreaBounds.Left);
         float rawTime = GetTimeAtPosition(x, timeAreaBounds.Left);
         if (_dragGrabOffset > 0f)
@@ -560,6 +635,7 @@ internal sealed class TimelineViewport : MGElement
         _dragMode = DragMode.None;
         _dragGrabOffset = 0f;
         _dragTargetTrackId = null;
+        _dragCursor = null;
         _ignoreNextRelease = true;
         _owner.InvalidateViewPresentation();
         return true;

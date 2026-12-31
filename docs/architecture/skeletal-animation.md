@@ -14,7 +14,7 @@ The usage of the system is in [the engine guide](../engine/skeletal-animation.md
 |---|---|---|
 | `CasaEngine` | `CasaEngine.MonoGame.sln` and `CasaEngine.Editor.MonoGame.sln` | All the runtime types: `CasaEngine/Framework/Animations/` (55 files, no sub-folder), the 3D part of `CasaEngine/Framework/Assets/Animations/`, the three loaders, `SkinnedMeshComponent`, `SkinnedMesh`, `RiggedModel`, `SkinnedMeshRendererComponent` |
 | `CasaEngine.EditorServices` | `CasaEngine.Editor.MonoGame.sln` | The import that writes `.model`, `.skeleton` and `.skeletonAnim` (`EditorAssetImportService`), the list of engine asset extensions that includes `.model`, `.skeleton`, `.skeletonAnim` and `.retargetProfile` (`AssetPreviewClassifier`), the writer of `.retargetProfile` files (`RetargetProfileAssetJsonWriter`, called by `EditorAssetWriterService.SaveAsset`) |
-| `CasaEngine.Editor` | `CasaEngine.Editor.MonoGame.sln` | The clip preview, `Controls/AnimationClipPreviewPanel.cs`, and its route in `GameEditor.cs` |
+| `CasaEngine.Editor` | `CasaEngine.Editor.MonoGame.sln` | The clip document, `Controls/AnimationClipPreviewPanel.cs` (preview, events, their Inspector) and `Controls/AnimationClipTimelinePanel.cs`, and its route in `GameEditor.cs` |
 | `CasaEngine.Demos` | `CasaEngine.MonoGame.sln` | `AnimationBlendDemo`, `AnimationIkDemo`, `SkeletalAnimationBlendingDemo`, `SkinnedMeshDemo`, `RigidCharacterDemo` |
 | `CasaEngine.Tests` | none: the project is in neither solution; run it by its `.csproj` | `CasaEngine.Tests/Animation/`, namespace `CasaEngine.Tests.Animation` (38 files, which include the 2D animation tests) |
 
@@ -23,7 +23,7 @@ The usage of the system is in [the engine guide](../engine/skeletal-animation.md
 ## Runtime and editor boundary
 
 - The runtime owns everything that plays an animation, and the readers of the four asset types. It has the writers too: each `...AssetJsonSerializer` has a `Save`, and `AnimationAssetDataConverter` converts both ways (`CreateSkeletonAsset`, `CreateAnimationClipAsset`, `CreateSkeletonDefinition`, `CreateAnimationClip`).
-- The editor side owns the production of assets from a source file: `EditorAssetImportService` reads the file into a `RiggedModel`, compresses each clip with `AnimationClipCompressor` (a runtime type that only the import calls) and writes the assets. The editor does not author clips or skeletons.
+- The editor side owns the production of assets from a source file: `EditorAssetImportService` reads the file into a `RiggedModel`, compresses each clip with `AnimationClipCompressor` (a runtime type that only the import calls) and writes the assets. The editor does not author the motion of a clip nor a skeleton; it edits the events of a clip and saves only them ([ADR-0557](../decisions/0557-the-events-of-a-skeletal-clip-are-edited-in-its-timeline.md)).
 - The clip preview in `CasaEngine.Editor` builds a `SkinnedMeshComponent` and drives it with the runtime API. It adds no animation logic of its own, except the application of root motion to the preview entity (`AnimationClipPreviewPanel.Update`; the displacement is scaled and rotated by the character orientation, `GetRootMotionTranslation`). It plays the clip as a graph, which raises no clip event, so it finds the events its clip node crossed by itself (`FindLastCrossedEvent`).
 - The runtime does not depend on editor types. The decision to keep sampling, blending and constraints in the runtime is visible in the project references; no document states a reason.
 

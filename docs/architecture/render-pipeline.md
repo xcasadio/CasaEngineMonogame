@@ -1,7 +1,7 @@
 # Render pipeline architecture
 
 > **Status:** Implemented
-> **Verified against:** `19ac21338`; the off-screen shadow casters against `6f76fd28f`; a transparent mesh with a non-finite depth against `92650ce04` + this change; the warning of a refused shadow map against `cc174c6e2` + this change; the choice of the views without allocation against `9e10bd851` + this change; one scene target per view size against `626088161` + this change; the removal of instanced rendering against `f98e3e462` + this change; the names of the moved writers against `b265840c3` (code); the scene captures against `ec91b32e2`; the name of the spatial index against `911b1e7cf` + this change (code)
+> **Verified against:** `19ac21338`; the off-screen shadow casters against `6f76fd28f`; a transparent mesh with a non-finite depth against `92650ce04` + this change; the warning of a refused shadow map against `cc174c6e2` + this change; the choice of the views without allocation against `9e10bd851` + this change; one scene target per view size against `626088161` + this change; the removal of instanced rendering against `f98e3e462` + this change; the names of the moved writers against `b265840c3` (code); the scene captures against `ec91b32e2`; the order of the sprites and the translucent meshes against `0a3fd64d9`; the name of the spatial index against `911b1e7cf` + this change (code)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the 3D render pipeline works inside: the multi-view loop of `RenderPipeline`, the ordered passes of `ForwardRenderPipeline`, how render items are collected, sorted and drawn, the render targets, the GPU states set and restored, the order of one frame, and the boundary with the camera and view system.
 > **Code:** `CasaEngine/Framework/Rendering/` (`RenderPipeline.cs`, `ForwardRenderPipeline.cs`, `IRenderPipeline3D.cs`, `ColorPipelinePlanner.cs`, `HdrTargetEviction.cs`, `LightingContext.cs`, `WorldLightCollector.cs`, `RenderContext.cs`, `RenderFrame.cs`, `RenderFrameFactory.cs`, `RenderStats.cs`, `GraphicsStateGuard.cs`, `GraphicsStateSnapshot.cs`, `IPostTonemapRenderer.cs`, `ISceneDepthQueryRenderer.cs`, `Draw/`, `PostProcess/`, `Shadows/`), `CasaEngine/Framework/Rendering/Environment/` (`ColorPipelineSettings.cs`, `ColorPipelineMode.cs`, `TonemapOperator.cs`, `AntiAliasingMode.cs`), `CasaEngine/Framework/Application/Components/` (`StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`), `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Scene/Entities/Components/LightComponent.cs`, `CasaEngine/Content/Shaders/`
@@ -84,7 +84,7 @@ flowchart LR
 - **`RenderPipeline`.** Created once. Its `_renderIndex` increases at each `Render`. It keeps one scene target per view size (`Color` with `PreserveContents`, see "Memory and ownership"), the shader wrappers, a `BloomRenderer`, a `FxaaRenderer`, a `SsaoRenderer`, a `SceneDepthPrepass`, an `IblCache` and the dictionary of last-use render indices. `Dispose` releases the scene targets, the IBL cache and the IBL generator.
 - **`ForwardRenderPipeline`.** Created in the field initialiser of `StaticMeshRendererComponent`; the constructor adds the five passes in order. The shaders arrive at `LoadContent`.
 - **Per flush.** `StaticMeshRendererComponent.Flush` resets its `RenderStateCache` and `ShaderBindCache`, builds a `RenderContext`, copies the frame's shadow settings into its own `ForwardShadowResources.Settings`, clears the resources, builds and sorts the `RenderItem` list, runs the pipeline, then (with a view queue) hands the transparent items to the queue and clears its mesh list.
-- **Per view.** `ViewTransparentQueue` is cleared before the renderers flush, filled during the static and skinned flushes, drawn once after the last mesh renderer, cleared in `finally`.
+- **Per view.** `ViewTransparentQueue` is cleared before the renderers flush, filled during the static and skinned flushes, drawn once at the slot of the sprites, cleared in `finally`.
 - **Scene depth pre-pass.** `RenderHdrView` acquires its target (`BeginSceneDepth` then `SceneDepthPrepass.Activate`), the renderers draw into it, and `Deactivate` plus `RenderTargetPool.Release` run in the `finally` of `RenderHdrView`.
 
 ## Update and render order
@@ -117,8 +117,10 @@ flowchart TD
     S4 --> S5[TransparentPass: skipped when a view queue exists]
     S5 --> C3[transparent items go to ViewTransparentQueue]
     C3 --> D[Flush SkinnedMeshRenderer]
-    D --> E[ViewTransparentQueue.Draw: static and skinned, farthest first]
-    E --> F[Flush sprites, particles, 3D lines]
+    D --> E1[SpriteRenderer.FlushOpaque: opaque and cut-out sprites]
+    E1 --> E[ViewTransparentQueue.Draw: static and skinned, farthest first]
+    E --> E2[SpriteRenderer.FlushFrom: the other sprites]
+    E2 --> F[Flush particles, 3D lines]
     F --> G[Flush lens flare, Renderer2D]
     G --> H[UI composition]
 ```
@@ -127,7 +129,7 @@ What fixes the order:
 
 - The pass order is the order of `_passes` in `ForwardRenderPipeline`, filled by its constructor: shadow, scene depth, sky, opaque, transparent. `AddPass` appends and `InsertPass` inserts before the first pass of a type.
 - `PostShadowPassCallback` runs right after the pass of type `RenderPassType.ShadowPass`. `SkinnedMeshRendererComponent` registers its `DrawShadowCasters` there.
-- The renderer order is the list given to the `RenderPipeline` constructor. `DefaultViewPipeline.FlushRenderers` flushes in that order; the transparent queue is drawn right after the last static or skinned mesh renderer (`lastMeshRenderer`).
+- The renderer order is the list given to the `RenderPipeline` constructor. `DefaultViewPipeline.FlushRenderers` flushes in that order; the transparent queue is drawn at the slot of the first `SpriteRendererComponent` that follows the last static or skinned mesh renderer (`DrawTransparentMeshesAmongSprites`, [ADR-0570](../decisions/0570-opaque-sprites-are-drawn-before-translucent-meshes.md)), or right after the last mesh renderer (`lastMeshRenderer`) when there is none. There, `FlushOpaque` draws the sorted sprite queue up to its cut, the transparent queue is drawn, and `FlushFrom` draws the rest. A view with no transparent mesh, or in two resolutions (ADR-0333), flushes its sprites in one call.
 - In the HDR path (`LinearColorActive`), the renderers that implement `IPostTonemapRenderer` (`LensFlareRendererComponent`, `Renderer2DComponent`) are skipped in the scene phase and flushed by `RenderPipeline.FlushPostTonemapRenderers` after the tonemap, before the UI. A renderer that implements `ISceneDepthQueryRenderer` (the lens flare) is called at its slot in the scene phase, while the scene depth is still bound.
 - Within one pass, the draw order is the sorted `RenderItem` order (see "Data flows").
 

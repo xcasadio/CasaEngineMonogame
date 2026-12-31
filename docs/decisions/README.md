@@ -328,7 +328,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0312](0312-the-ui-is-laid-out-just-before-it-is-drawn.md) | The UI is laid out just before it is drawn | Proposed | 2026-12-12 |
 | [ADR-0313](0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md) | Cutscenes are previewed in demo worlds that bind their roles | Proposed | 2026-12-12 |
 | [ADR-0314](0314-the-cutscene-timeline-has-a-row-per-role.md) | The cutscene timeline has a row per role | Proposed | 2026-12-13 |
-| [ADR-0315](0315-every-inspector-view-uses-the-inspector-control-and-the-editor-history.md) | Every inspector view uses the inspector control and the editor history | Accepted | 2026-12-13 |
+| [ADR-0315](0315-every-inspector-view-uses-the-inspector-control-and-the-editor-history.md) | Every inspector view uses the inspector control and the editor history | Accepted, amended by ADR-0558 | 2026-12-13 |
 | [ADR-0316](0316-skinned-meshes-can-blend-their-nearest-layer-only.md) | Skinned meshes can blend their nearest layer only | Proposed | 2026-12-13 |
 | [ADR-0317](0317-a-cutscene-sound-may-be-placed-on-a-bone-and-follow-it.md) | A cutscene sound may be placed on a bone of its entity, and may follow it | Proposed | 2026-12-13 |
 | [ADR-0318](0318-inspector-open-points-of-the-adoption.md) | The open points of the inspector adoption | Accepted | 2026-12-13 |
@@ -535,7 +535,11 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0550](0550-one-playback-bar-and-one-set-of-keys-for-every-timeline.md) | One playback bar and one set of keys for every timeline | Accepted | 2026-12-26 |
 | [ADR-0551](0551-a-document-shows-its-timeline-and-leaves-a-detached-one-alone.md) | A document shows its timeline when it opens, and a detached timeline stays where the user put it | Accepted | 2026-12-26 |
 | [ADR-0552](0552-a-preview-document-does-not-repeat-what-its-playback-bar-shows.md) | A preview document does not repeat what its playback bar shows | Accepted | 2026-12-27 |
+| [ADR-0557](0557-the-events-of-a-skeletal-clip-are-edited-in-its-timeline.md) | The events of a skeletal clip are edited in its timeline, and only they are saved | Accepted | 2026-12-31 |
+| [ADR-0558](0558-the-clip-preview-settings-are-view-settings-above-the-viewport.md) | The clip preview settings are view settings above the viewport | Accepted | 2026-12-31 |
 | [ADR-0568](0568-an-effect-captures-the-scene-and-the-view-as-named-images.md) | An effect captures the scene and the view as named images | Proposed | 2026-12-24 |
+| [ADR-0570](0570-opaque-sprites-are-drawn-before-translucent-meshes.md) | Opaque sprites are drawn before translucent meshes | Proposed | 2026-12-29 |
+| [ADR-0571](0571-blended-sprites-and-translucent-meshes-share-one-order.md) | Blended sprites and translucent meshes share one order | Proposed | 2026-12-31 |
 | [ADR-0572](0572-an-entity-is-reindexed-when-its-bounds-change-whatever-its-policy.md) | An entity is re-indexed when its bounds change, whatever its spatial policy | Accepted | 2026-12-31 |
 | [ADR-0573](0573-an-entity-without-finite-bounds-is-kept-out-of-the-index-and-drawn-in-every-view.md) | An entity without finite bounds is kept out of the spatial index and drawn in every view | Accepted | 2026-12-31 |
 | [ADR-0574](0574-the-world-sorts-its-entities-in-a-flat-array-tested-with-simd.md) | The world sorts its entities in a flat array tested with SIMD | Accepted | 2026-12-31 |

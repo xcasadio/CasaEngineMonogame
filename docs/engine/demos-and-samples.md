@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `f041715a5`; `SandBoxGame` against `ec1ebf184 + this change`; the scene management demo against `911b1e7cf` + this change (demo)
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** Catalogue of what `CasaEngine.Demos` (72 demos, in 11 themes) and the 27 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
+> **Summary:** Catalogue of what `CasaEngine.Demos` (73 demos, in 11 themes) and the 27 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
 > **Code:** `CasaEngine.Demos/Program.cs`, `CasaEngine.Demos/DemosGame.cs` (`LoadContentPrivate`, `AddDemo`, `ResolveStartupDemoIndex`), `CasaEngine.Demos/Demo.cs`, `CasaEngine.Demos/DemoCycleAutomation.cs`, `CasaEngine.Demos/DemoFrameStats.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `CasaEngine.Launcher/Program.cs`, `Projects/`
 
 ## Objective
@@ -47,6 +47,7 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 | Skinned tint and blend | `SkinnedTintBlendDemo` | One skinned model changed frame by frame through per-component tint, blend mode and opacity, in six states. | [demos-check-notes.md](demos-check-notes.md#skinned-tint-and-blend-demo) |
 | Render group tint | `RenderGroupTintDemo` | A cutscene tints the whole scenery, one render group named on its root entity; the character in front and a lamp taken out of the group keep their colours. | [render-groups.md](render-groups.md) |
 | Screen veils | `ScreenVeilsDemo` | One effect with three screen veils: a night held over the scene and three additive flashes, both under the interface, then a red veil that covers the interface too. | [screen-effects.md](screen-effects.md) |
+| Translucent meshes among sprites | `TranslucentDrawOrderDemo` | Three translucent plates that go back and forth through an opaque, a cut-out and a blended sprite, in front of a large opaque sprite. | [render-pipeline.md](render-pipeline.md) |
 
 ### Animation
 
@@ -263,7 +264,7 @@ Read by one demo only (the exact effect is in the class summary of the demo; the
 | Audio demo | `CASAENGINE_AUDIO_STRESS_SECONDS` (starts the stress test without a key, logs, then exits after that many seconds) |
 | Colour pipeline demo | `CASAENGINE_COLOR_DEMO_LIGHT_INTENSITY`, `_BUFFERED`, `_PBR`, `_GLASS`, `_IBL`, `_IBL_FORCE_BASE_LEVEL`, `_IBL_CHANGE_ENVIRONMENT`, `_PROBES`, `_PROBE_CASE`, `_SSAO` |
 | Cutscene MoveTo demo | `CASAENGINE_CUTSCENE_RESTART_AT_MS` (restarts the cutscene after that delay) |
-| Render group tint, Screen veils, Entity transform track, Camera shake | `CASAENGINE_RENDER_GROUP_TINT_DEMO_TIME`, `CASAENGINE_SCREEN_VEILS_DEMO_TIME`, `CASAENGINE_ENTITY_TRANSFORM_TRACK_DEMO_TIME`, `CASAENGINE_CAMERA_SHAKE_DEMO_TIME` (seconds: freezes the demo at that time, for a capture; [demos-check-notes.md](demos-check-notes.md)) |
+| Render group tint, Screen veils, Entity transform track, Camera shake, Translucent meshes among sprites | `CASAENGINE_RENDER_GROUP_TINT_DEMO_TIME`, `CASAENGINE_SCREEN_VEILS_DEMO_TIME`, `CASAENGINE_ENTITY_TRANSFORM_TRACK_DEMO_TIME`, `CASAENGINE_CAMERA_SHAKE_DEMO_TIME`, `CASAENGINE_TRANSLUCENT_ORDER_DEMO_TIME` (seconds: freezes the demo at that time, for a capture; [demos-check-notes.md](demos-check-notes.md)) |
 | PBR material demo | `CASAENGINE_PBR_DEMO_VALIDATION`, `_IBL`, `_BLOOM`, `_GLASS`, `_SKINNED`, `_CLEARCOAT`, `_AMBIENT` ([demos-check-notes.md](demos-check-notes.md#pbr-material-demo)) |
 | Screen feedback demo | `CASAENGINE_DEMO_VIEW`, `CASAENGINE_DEMO_SCOPE`, `CASAENGINE_SCREEN_FEEDBACK_REFERENCE_HASH` ([screen-feedback-pass.md](screen-feedback-pass.md)) |
 | Skinned mesh demo | `CASAENGINE_SKINNED_DEMO_FREEZE`, `_PBR`, `_SHADOWS` ([demos-check-notes.md](demos-check-notes.md#skinned-mesh-demo)) |

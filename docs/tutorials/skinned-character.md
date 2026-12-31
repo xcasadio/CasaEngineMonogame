@@ -1,7 +1,7 @@
 # Skinned character: look at a character and its animation clips
 
 > **Status:** Implemented
-> **Verified against:** `cc50101d0`; the reimport of a model against the change that adds it (tests, not replayed in the editor)
+> **Verified against:** `cc50101d0`; the reimport of a model against the change that adds it (tests, not replayed in the editor); the **Clip** rows of step 6 against the capture of the change that edits clip events
 > **Verification:** code, build, demo, editor, manual check missing
 > **Summary:** Copy `Projects/SkinnedAnimationSample`, open it in the editor, see the soldier and the assets the import wrote for its `.glb` file (`.model`, `.skeleton`, `.skeletonAnim`), play a clip in the clip preview, then run the sample in the Launcher and see what it does and does not play.
 > **Code:** `Projects/SkinnedAnimationSample`, `CasaEngine.Editor/Controls/AnimationClipPreviewPanel.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenAnimationClipAsset`), `CasaEngine.Launcher/Program.cs`
@@ -63,20 +63,21 @@ cp -r Projects/SkinnedAnimationSample <copy>/
 
    ![The Soldier_Walk tab: the soldier mid-stride, the toolbar and the Inspector](../images/editor/skeletal-animation-clip-preview.png)
 
-6. In the Inspector, read the lines under the title:
-   - `Models\Soldier_Walk.skeletonAnim` and `Preview mesh: Soldier`: the file and the `.model` found for it;
-   - `Blend partner: Soldier_Idle.`: the second clip the blend mode will use (the default clip of `Soldier.model`);
-   - `Root Motion Δ: 0,000  Last Event: <none>`: the length of the last root motion step (0,000 in the replay) and the last animation event (`<none>`). The separator of the decimals follows the language of your system.
+6. In the Inspector, read the **Clip** rows:
+   - **File** (`Models\Soldier_Walk.skeletonAnim`) and **Preview model** (`Soldier`): the file and the `.model` found for it;
+   - **Blend clip** (`Soldier_Idle`): the second clip the blend mode will use (the default clip of `Soldier.model`);
+   - **Root Motion Δ** (0.000 in the replay): the length of the last root motion step;
+   - **Last event**: the name of the last event the playback passed, here `FootstepLeft` or `FootstepRight`.
 7. In the [playback bar](../editor/timeline-playback.md) of the Clip Timeline, click **Play or Pause**: the soldier freezes. Click it again to resume. Choose the speed x0.5 and turn **Loop** off to see the clip play once and hold its last pose.
 
    Not replayed: the clicks of this step; they are described from the code in [skeletal-animation-editor.md](../editor/skeletal-animation-editor.md).
-8. Click **Mode: Clip**. The button reads **Mode: Blend** and the **Blend Weight** row, greyed out until now, becomes active. At 0 you see the partner clip, `Soldier_Idle`; at 1 the opened clip; 0.5 is the default.
+8. Click **Mode: Clip**. The button reads **Mode: Blend** and **Blend Weight** appears in the toolbar. At 0 you see the partner clip, `Soldier_Idle`; at 1 the opened clip; 0.5 is the default.
 
-   Not replayed: the click. The replay switched the mode by the start-up option `--animation-clip-blend`, with the command of step 5 plus `--keep-open --animation-clip-blend`; the log read `[Automation] Animation clip blend: done`, the button read **Mode: Blend**, and **Blend Weight** was active. Moving the weight was not replayed.
+   Not replayed: the click. The replay switched the mode by the start-up option `--animation-clip-blend`, with the command of step 5 plus `--keep-open --animation-clip-blend`; the log read `[Automation] Animation clip blend: done`, the button read **Mode: Blend**, and **Blend Weight** was shown. Moving the weight was not replayed.
 
-   ![The same tab in the blend mode: the button reads Mode: Blend and Blend Weight is active](../images/editor/skeletal-animation-blend-mode.png)
+   ![The same tab in the blend mode: the button reads Mode: Blend and Blend Weight is shown](../images/editor/skeletal-animation-blend-mode.png)
 
-9. Close the editor. The clip tab saves nothing and asks nothing: the preview never changes the `.skeletonAnim`. Closing was not replayed with the window: the replay ended each editor by its process id.
+9. Close the editor. Nothing of the steps above changes the `.skeletonAnim`, so the clip tab asks nothing. Closing was not replayed with the window: the replay ended each editor by its process id.
 10. Run the sample in the Launcher, on the same copy:
 
     ```bash
@@ -92,9 +93,9 @@ cp -r Projects/SkinnedAnimationSample <copy>/
 The operations of the editor used here, by their labels:
 
 - Content Browser: the folder `Models`, a double-click on a `.skeletonAnim` file (replayed by `--open-asset`).
-- Clip tab: **Mode: Clip** and **Mode: Blend**; Clip Timeline: **Play or Pause**, **Loop** and the speed; Inspector category **Playback** with **Apply Root Motion** and **Blend Weight**.
+- Clip tab: **Mode: Clip** and **Mode: Blend**, **Root Motion** and **Blend Weight**; Clip Timeline: **Play or Pause**, **Loop** and the speed.
 
-The tool, its settings, its limits and its undo are in [skeletal-animation-editor.md](../editor/skeletal-animation-editor.md). Two limits matter for this tutorial: **Last Event** stays `<none>` for every clip (review D3), and **Apply Root Motion** was not tried (review D4).
+The tool, its settings, its limits and its undo are in [skeletal-animation-editor.md](../editor/skeletal-animation-editor.md). **Root Motion** was not tried in this tutorial.
 
 To bring a changed source into the project, right-click `Soldier.model` or `Soldier.glb` in the Content Browser and choose **Reimport** (or **Reimport From...**): the model and its clips keep their ids ([assets-editor.md](../editor/assets-editor.md)). Not replayed in this tutorial.
 
@@ -114,8 +115,8 @@ Files the replay changed in the copy: the editor wrote `editor-diagnostics.txt` 
 
 ## Verification method
 
-- In the editor, compare the Inspector of the clip tab with the lines of step 6: the path, the preview mesh, the blend partner and a duration of about 1 second for `Soldier_Walk`.
-- Open another clip, for example `Soldier_Idle`, and read its `Blend partner`: for the default clip of the model itself, the tool takes the first other clip of the model (code: `AnimationClipPreviewPanel.ResolveBlendReferenceClip`; not replayed).
+- In the editor, compare the **Clip** rows of the Inspector of the clip tab with the lines of step 6: the path, the preview mesh and the blend partner. The playback bar shows a duration of about 1 second for `Soldier_Walk`.
+- Open another clip, for example `Soldier_Idle`, and read its **Blend clip**: for the default clip of the model itself, the tool takes the first other clip of the model (code: `AnimationClipPreviewPanel.ResolveBlendReferenceClip`; not replayed).
 - Optional, on a running editor started with `--remote`: `casa-editor call panel.list --pid <pid>` lists the clip tab with the id `panel_animation_clip_<asset id>` and the title `Soldier_Walk`, `modified` false. `casa-editor call asset.open` refuses a `.skeletonAnim`. The syntax of the calls is in [editor-remote-control.md](../editor/editor-remote-control.md).
 - For the Launcher, the title of the window and the picture of step 10.
 
@@ -125,7 +126,7 @@ Files the replay changed in the copy: the editor wrote `editor-diagnostics.txt` 
 - `skinned-character-launcher.png`: the Launcher window, 1040x807, copied 8 seconds after the start by a PowerShell script kept outside the repository (it starts the exe on the copy, copies the window with the Win32 call `PrintWindow`, and stops the process by its id). The Launcher has no capture option of its own; the script is not in the repository, so the row of [../images/README.md](../images/README.md) describes the scenario without a file that replays it.
 - The two captures of the clip tab are in [the editor guide](../editor/skeletal-animation-editor.md#screenshots), which describes what each shows.
 
-Not taken, to do by hand: the clip tab after a click on **Play or Pause**, after **Apply Root Motion** and after a move of a slider; the Edit menu showing `Undo Set Blend Weight`.
+Not taken, to do by hand: the clip tab after a click on **Play or Pause**, after **Root Motion** and after a move of **Blend Weight**.
 
 ## Links
 
@@ -133,4 +134,4 @@ Not taken, to do by hand: the clip tab after a click on **Play or Pause**, after
 - Editor guide: [skeletal-animation-editor.md](../editor/skeletal-animation-editor.md); asset import: [assets-editor.md](../editor/assets-editor.md); remote control: [editor-remote-control.md](../editor/editor-remote-control.md).
 - Sample: `Projects/SkinnedAnimationSample` and its `README.md`.
 - Architecture: [skeletal-animation.md](../architecture/skeletal-animation.md).
-- Defects of [the review](../audits/retrodoc-review-skeletal-animation.md) that touch a step of this tutorial: D3 (**Last Event** stays `<none>`), D4 (root motion without the orientation of the character), D5 (a `.model` that fails to load is skipped without a message).
+- [The review](../audits/retrodoc-review-skeletal-animation.md) of the system lists its defects; D4 (root motion without the orientation of the character) and D5 (a `.model` that fails to load was skipped without a message), which touched a step of this tutorial, are corrected.

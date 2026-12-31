@@ -1,0 +1,17 @@
+{
+  "id": "14b6d862-6434-4533-a606-d145913196b8",
+  "name": "checkboard_panel",
+  "sprite_sheet_asset_id": "31fcb4de-292f-4d40-ba17-89c8f57d9131",
+  "location": {
+    "x": 0,
+    "y": 0,
+    "w": 165,
+    "h": 165
+  },
+  "hotspot": {
+    "x": 82,
+    "y": 82
+  },
+  "collisions": [],
+  "sockets": []
+}

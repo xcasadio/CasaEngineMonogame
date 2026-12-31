@@ -23,4 +23,5 @@ With the focus on the preview view of a document (click it), Space plays or paus
 
 ## Limits
 
+- In the timeline of a skeletal clip, a speaker button (the sound of the event sounds, off at opening) and **+ Event** sit in the bar, at the height of its buttons, and the other keys of the timeline edit the events: see [skeletal-animation-editor.md](skeletal-animation-editor.md).
 - In the cutscene timeline, Alt with an arrow also moves the selected action, and **Loop** starts again a play that completes: see [cutscene-editor.md](cutscene-editor.md). **Play** on a paused cutscene never starts again from 0, since a play may go on past the duration the timeline knows.
