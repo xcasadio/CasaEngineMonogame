@@ -108,7 +108,7 @@ public sealed class HiddenEntitiesViewTests
 
         var taken = Take(world, includeHiddenEntities: false);
 
-        Assert.Equal([visible, visibleChild], taken);
+        Assert.Equal([visibleChild, visible], taken);
         Assert.False(hiddenParent.IsVisible);
         Assert.False(hiddenChild.IsVisible);
         Assert.True(childOfHidden.IsVisible);

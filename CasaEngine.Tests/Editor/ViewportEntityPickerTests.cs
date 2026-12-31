@@ -225,13 +225,69 @@ public sealed class ViewportEntityPickerTests
     }
 
     [Fact]
-    public void Entities_ComeNearestFirst_AndInWorldOrderAtTheSameDistance()
+    public void Entities_ComeNearestFirst_AndTheLastOfTheWorldFirstAtTheSameDistance()
     {
         var far = Add(Model(0f), name: "far");
         var first = Add(Model(0f), new Vector3(0, 0, 5), "first");
         var second = Add(Model(0f), new Vector3(0, 0, 5), "second");
 
-        Assert.Equal([first, second, far], Pick(Down(0f)));
+        Assert.Equal([second, first, far], Pick(Down(0f)));
+    }
+
+    private Entity Sprite(string name, int drawOrder = 0, float z = 0f, DepthSortable2DComponent? sortable = null)
+    {
+        var component = new StaticSpriteComponent { DrawOrder = drawOrder };
+        ViewportSelectionRig.Set(component, "_spriteData", new SpriteData { PositionInTexture = new Rectangle(0, 0, 8, 8) });
+        var entity = Add(component, new Vector3(0, 0, z), name);
+        if (sortable != null)
+        {
+            entity.AddComponent(sortable);
+        }
+
+        return entity;
+    }
+
+    private static Ray OnTheSprites => Down(4f, -4f);
+
+    // As the renderer: the larger draw order is drawn over the others, whatever the order of the world.
+    [Fact]
+    public void AtTheSameZ_TheSpriteDrawnOverTheOthersComesFirst()
+    {
+        var red = Sprite("red", drawOrder: 2);
+        var blue = Sprite("blue", drawOrder: 0);
+        var green = Sprite("green", drawOrder: 1);
+
+        Assert.Equal([red, green, blue], Pick(OnTheSprites));
+    }
+
+    [Fact]
+    public void ATranslucentSprite_IsDrawnOverAnOpaqueOneOfTheSameZ()
+    {
+        var wall = Sprite("wall", drawOrder: 5);
+        var glass = Sprite("glass");
+        ((StaticSpriteComponent)glass.RootComponent!).Translucent = true;
+
+        Assert.Equal([glass, wall], Pick(OnTheSprites));
+    }
+
+    [Fact]
+    public void TheSortKeyOfTwoDimensions_DecidesBeforeTheDrawOrder()
+    {
+        var middle = Sprite("middle", sortable: new DepthSortable2DComponent { OrderInLayer = 2 });
+        var top = Sprite("top", sortable: new DepthSortable2DComponent { OrderInLayer = 3 });
+        var bottom = Sprite("bottom", drawOrder: 9, sortable: new DepthSortable2DComponent { OrderInLayer = 1 });
+
+        Assert.Equal([top, middle, bottom], Pick(OnTheSprites));
+    }
+
+    [Fact]
+    public void TheThicknessOfASprite_DoesNotGrowWithItsScale()
+    {
+        var thick = Sprite("thick");
+        thick.RootComponent!.LocalScale = new Vector3(1, 1, 10);
+        var front = Sprite("front", z: 0.5f);
+
+        Assert.Equal([front, thick], Pick(OnTheSprites));
     }
 
     public static TheoryData<Type> SceneComponentKinds()

@@ -6,6 +6,11 @@
 
 Un clic simple dans la vue d'un monde SHALL choisir l'entité dont le dessin est le plus proche sous le pointeur : par les triangles visibles d'un modèle statique, par les boîtes des os d'un maillage animé, par la boîte des autres dessins. Un clic qui ne touche rien SHALL vider la sélection.
 
+#### Scenario: Sprites de même profondeur
+
+- **WHEN** des sprites de même Z se recouvrent et l'utilisateur clique sur eux
+- **THEN** celui que le rendu dessine par-dessus est choisi
+
 #### Scenario: À côté d'une barre tournée
 
 - **WHEN** l'utilisateur clique dans la boîte d'un modèle statique tourné, à côté de ses triangles
