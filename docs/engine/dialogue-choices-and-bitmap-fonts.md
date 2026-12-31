@@ -73,6 +73,13 @@ used: both selection and validation of an `MGListBox` are tied to navigation (mo
 already selects the item), which would have made the moment when "selection = validation" ambiguous
 on the `SelectChoice` side; independent buttons keep Submit as the only explicit trigger.
 
+**The chosen answer shows it.** The button that has the focus draws a frame inside its border, from the theme (MGUI ADR-0062).
+The first answer of a box that is not modal has it as soon as the list opens. The mouse moving does not hide it. The mouse over an answer lightens it,
+which is another mark: hovering chooses nothing until the click. A click on an answer gives no frame, since it validates.
+The engine makes these buttons with the look of the theme: a style or a `Background` of the box markup does not reach them. Another frame comes from
+the theme of the game. The buttons of a screen of the project choose theirs with `FocusedBackground`: see
+[Screen authoring conventions](../editor/ui-screen-editor/screen-authoring-conventions.md#the-look-of-the-element-that-has-the-focus).
+
 ```csharp
 var screen = new DialogueScreen(dialogueService, closeRequestAction);
 // ... later, on the DLL / caller side:

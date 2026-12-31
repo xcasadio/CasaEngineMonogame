@@ -763,7 +763,7 @@ design resolution of 320 x 224. Their cutscene is `Content/Cutscenes/placed_dial
 - B, or Y on the gamepad, blocks the player: the character stops while a box talks and walks again once it is closed. The same key
   frees the player.
 - Tab, or X, skips the cutscene: its two boxes close and the question opens in the middle. The end of the cutscene opens it too.
-- The question takes the arrows to move between its two answers, so the character does not walk. Nothing on screen marks the answer that has the focus yet; the first one has it at the start. "Add 30 seconds" raises the clock.
+- The question takes the arrows to move between its two answers, so the character does not walk. A yellow frame marks the chosen answer, the first one at the start. It follows the arrows or the cross, and stays when the mouse moves. The mouse over an answer only lightens it. "Add 30 seconds" raises the clock.
 - Tab or X plays the scene again, during the question as well as after its last line.
 - `CASAENGINE_PLACED_DIALOGUE_SKIP=<seconds>` skips the cutscene at that time, for a capture of the question without any input.
 

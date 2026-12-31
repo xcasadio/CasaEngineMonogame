@@ -115,6 +115,32 @@ The runtime loader (`UIScreenLoader`) requires the path it picks to exist on dis
 - Prefer palette-level color constants over inline `Color` literals.
 - Define a project-wide colour scheme in a shared resource dictionary if multiple screens share the same look.
 
+### The look of the element that has the focus
+
+The keyboard and the gamepad act on the element that has the focus, so a screen must show which one it is (MGUI ADR-0062).
+
+| The button of the screen | What the focus looks like |
+|---|---|
+| Sets no `Background` | A frame of 2 pixels, from the theme. Nothing to do. |
+| Sets `Background`, or a style does | **Nothing.** `Background` also fills the focused state, so such a screen keeps the appearance it had. |
+| Sets `FocusedBackground` | That brush, while the button has the focus. |
+
+- In the Inspector, `Focused Background` is in the Appearance rows of a `Button`. It takes a color (`Orange`, `rgb(255,160,0)`) or a gradient (`Red|Black`).
+- A frame is an element, written in the XAML. The editor keeps it as it is. A color typed in the Inspector replaces it.
+
+```xml
+<Button Background="Maroon">
+  <Button.FocusedBackground>
+    <BorderedFillBrush BorderThickness="2" BorderBrush="White" FillBrush="Maroon" />
+  </Button.FocusedBackground>
+</Button>
+```
+
+- One style gives the mark to every button of a screen, those with their own `Background` too: `<Setter Property="FocusedBackground" Value="Orange" />`.
+- Every element takes the attribute, with `SelectedBackground` and `DisabledBackground`. A disabled element shows its disabled look, and a selected or checked one its selected look, whether it has the focus or not.
+- `BackgroundFocusedColor` is not the focus: it is the veil laid under the mouse.
+- A focus given by the keyboard, the gamepad or code stays shown when the mouse moves. A click gives the focus without showing it, until the next key.
+
 ---
 
 ## 5. Resource References

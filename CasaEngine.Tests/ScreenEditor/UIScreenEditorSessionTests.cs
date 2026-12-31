@@ -4,6 +4,7 @@ using CasaEngine.EditorServices.ScreenEditor.Session;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.UI.MGUI;
 using CasaEngine.Tests;
+using CasaEngine.Tests.UI;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
@@ -224,6 +225,67 @@ public class UIScreenEditorSessionTests
 
             Assert.Equal("Quit", Assert.Single(session.Document!.Root!.Children).Properties["CommandName"].SerializedValue);
             Assert.Contains("CommandName=\"Quit\"", File.ReadAllText(xamlPath));
+        }
+        finally
+        {
+            EngineEnvironment.ProjectPath = previousProjectPath;
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void TheButtonInspector_OffersAnEditableFocusedBackground_AmongTheAppearanceRows()
+    {
+        var descriptor = Assert.Single(
+            UIPropertyRegistry.Default.GetDescriptors("Button"), candidate => candidate.Name == "FocusedBackground");
+
+        Assert.True(descriptor.IsEditable);
+        Assert.Equal("Appearance", descriptor.Category);
+    }
+
+    [Theory]
+    [InlineData("<Button Name=\"b\" Background=\"Maroon\" Content=\"Yes\" />", null)]
+    [InlineData("<Button Name=\"b\" FocusedBackground=\"Orange\" Content=\"Yes\" />", "Orange")]
+    [InlineData("<Button Name=\"b\" Content=\"Yes\"><Button.FocusedBackground><BorderedFillBrush BorderThickness=\"2\" BorderBrush=\"White\" FillBrush=\"Maroon\" /></Button.FocusedBackground></Button>", "BorderedFillBrush")]
+    public void OpenSaveReload_KeepsTheFocusedBackgroundOfAButton_AsWrittenThenAsChanged(string buttonXaml, string? expected)
+    {
+        string tempDirectory = CreateTempDirectory();
+        string assetPath = Path.Combine(tempDirectory, "FocusScreen.uiscreen");
+        string xamlPath = Path.Combine(tempDirectory, "FocusScreen.xaml");
+        string? previousProjectPath = EngineEnvironment.ProjectPath;
+
+        try
+        {
+            EngineEnvironment.ProjectPath = tempDirectory;
+            File.WriteAllText(xamlPath, $"<Window xmlns=\"clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core\">{buttonXaml}</Window>");
+            var asset = CreateAsset("FocusScreen", "FocusScreen.uiscreen", "FocusScreen.xaml");
+            WriteAsset(assetPath, asset);
+            var session = new UIScreenEditorSession();
+            session.Open(asset, assetPath);
+            var button = Assert.Single(session.Document!.Root!.Children);
+            Assert.Equal(expected != null, button.Properties.ContainsKey("FocusedBackground"));
+
+            button.SetProperty("Content", "No");
+            session.MarkDirty();
+            session.Save();
+            Assert.Contains(expected ?? "Maroon", File.ReadAllText(xamlPath));
+
+            button.SetProperty("FocusedBackground", "Gold");
+            session.MarkDirty();
+            session.Save();
+            session.Reload();
+
+            button = Assert.Single(session.Document!.Root!.Children);
+            Assert.Equal("Gold", button.Properties["FocusedBackground"].SerializedValue);
+            string saved = File.ReadAllText(xamlPath);
+            Assert.Contains("FocusedBackground=\"Gold\"", saved);
+            Assert.DoesNotContain("Button.FocusedBackground", saved);
+
+            // What was saved is what the game loads.
+            var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+            var loaded = MGUI.Core.UI.XAML.XAMLParser.LoadRootWindow(desktop, saved).GetElementByName<MGUI.Core.UI.MGButton>("b");
+            Assert.Equal(Microsoft.Xna.Framework.Color.Gold,
+                Assert.IsType<MGUI.Core.UI.Brushes.FillBrushes.MGSolidFillBrush>(loaded.BackgroundBrush.FocusedValue).Color);
         }
         finally
         {

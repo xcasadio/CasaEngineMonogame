@@ -27,6 +27,7 @@ public sealed class UIScreenInspectorPanelInspectorTests : IDisposable
         "<StackPanel>" +
         "<TextBlock Name=\"title\" Text=\"Hello\" FontSize=\"12\" />" +
         "<Image Name=\"icon\" SourceName=\"cursor\" />" +
+        "<Button Name=\"yes\" Background=\"Maroon\" />" +
         "</StackPanel></Window>";
 
     public UIScreenInspectorPanelInspectorTests()
@@ -219,6 +220,28 @@ public sealed class UIScreenInspectorPanelInspectorTests : IDisposable
         Assert.True(bold.GetValue());
         rig.Stack.Undo();
         Assert.False(bold.GetValue());
+        Assert.False(rig.Stack.CanUndo);
+    }
+
+    [Fact]
+    public void TheFocusedBackgroundOfAButton_IsARow_WrittenInOneUndoableStep()
+    {
+        var rig = Open();
+        var button = rig.Document.Root!.Children[0].Children.Single(node => node.ControlType == "Button");
+        rig.Selection.Select(button.Id);
+        rig.Frame(300);
+        rig.Frame(316);
+        var background = rig.Property<string>("appearance/FocusedBackground");
+        Assert.Equal(string.Empty, background.GetValue());
+
+        Assert.True(background.TrySetValue("Orange"));
+
+        Assert.Equal("Orange", button.Properties["FocusedBackground"].SerializedValue);
+        Assert.Equal([("FocusedBackground", "Orange")], rig.Modifications);
+        // Selecting another node ends the text transaction.
+        rig.Selection.Select(rig.Image.Id);
+        rig.Stack.Undo();
+        Assert.Equal(string.Empty, background.GetValue());
         Assert.False(rig.Stack.CanUndo);
     }
 
