@@ -2,6 +2,8 @@
 
 ## Why
 
+**Décisions de l'auteur (2026-12-31)** : la police est **Liberation Sans** (SIL OFL 1.1), livrée avec sa licence ; l'historique git n'est pas réécrit.
+
 Chaque jeu publié avec le moteur contient aujourd'hui des polices de Microsoft, et le dépôt ne contient aucune autorisation de les distribuer. L'auteur a décidé, le 2026-12-31, de les remplacer par une police libre proche, à largeur variable. Source : `docs/audits/assets-and-packaging-audit.md`, section 5.3, point P1.
 
 ## Faits vérifiés
@@ -39,7 +41,7 @@ Le conseil est Liberation Sans : une seule famille, avec ses quatre styles, remp
 
 ## Hors périmètre
 
-- L'historique de git. Supprimer les fichiers ne les retire pas des anciens commits d'un dépôt public. Les en retirer obligerait à réécrire l'historique, ce qui est irréversible et casse toutes les copies du dépôt : question à l'auteur, conseil « ne pas le faire maintenant ».
+- L'historique de git. Supprimer les fichiers ne les retire pas des anciens commits d'un dépôt public. Les en retirer obligerait à réécrire l'historique, ce qui est irréversible et casse toutes les copies du dépôt : l'auteur a décidé, le 2026-12-31, de ne pas le faire.
 - Réduire les 32 Mo de polices converties de MGUI.
 - Donner aux jeux de vrais styles gras et italique : seul le style normal est enregistré aujourd'hui, et cela ne change pas.
 

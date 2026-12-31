@@ -4,17 +4,18 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
 
 **Builds** : `dotnet build CasaEngine.MonoGame.sln` (« jeu ») et `dotnet build CasaEngine.Editor.MonoGame.sln` (« éditeur »). **Tests** : ciblés, selon `AGENTS.md` §6 ; les tests graphiques en série.
 
-**Avant de commencer** : la police est choisie par l'auteur ; vérifier que les numéros ADR-0600 (ici) et ADR-0064 (MGUI) sont toujours libres.
+**Avant de commencer** : la police est choisie par l'auteur (Liberation Sans, 2026-12-31) ; les numéros ADR-0600 (ici) et ADR-0064 (MGUI) étaient libres au début de l'exécution.
 
 **Première tâche : 1.1.** Aucun autre changement n'est nécessaire avant celui-ci.
 
 ## 1. MGUI
 
-- [ ] ⏳ 1.1 Dans MGUI, remplacer Arial par Liberation Sans, famille `Sans`, avec son texte de licence. Commencer par le test rouge : une police livrée sans licence, ou dont la table `name` cite Microsoft ou Monotype, est refusée.
+- [x] ✅ 1.1 Dans MGUI, remplacer Arial par Liberation Sans, famille `Sans`, avec son texte de licence. Commencer par le test rouge : une police livrée sans licence, ou dont la table `name` cite Microsoft ou Monotype, est refusée.
   - Dépend de : choix de la police.
   - Fichiers (MGUI) : `MGUI.Core/Content/Fonts/`, `MGUI.Core.Content.mgcb`, `FontManager.cs`, `MainRenderer.cs`, `MGUI.Samples/Game1.cs`, `MGUI.Editor.Host/EditorHostGame.cs`, `MGUI.Tests`, `Docs/decisions/0064-*.md`.
   - Validation : test rouge puis vert ; tests ciblés du texte et des thèmes de `MGUI.Tests` ; `MGUI.Samples` lancé une fois ; liste des caractères perdus écrite dans l'ADR.
   - Commit (MGUI) : `feat(fonts): ship Liberation Sans as the Sans family instead of Arial`
+  - Fait : MGUI `5ea8a487` (branche `feat/sans-font-family`, depuis `04ab87fa`). Test rouge (3 échecs) puis vert ; tests `Text`, `Architecture`, `Styles`, thèmes animés et `Integration` : 3253 tests, 2 échecs sur `FSSLineBoxTests` aux tailles 8 et 9 (supposition propre à Arial, assouplie de `top < 0` à `top <= 0`), puis 15/15 ; `MGUI.Samples` lancé 12 s sans erreur.
 
 ## 2. Moteur et éditeur
 
