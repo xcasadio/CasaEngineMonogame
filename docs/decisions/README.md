@@ -547,6 +547,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0575](0575-a-root-entity-is-drawn-when-the-bounds-of-its-child-entities-are-in-view.md) | A root entity is drawn when the bounds of its child entities are in view | Accepted | 2026-12-31 |
 | [ADR-0576](0576-the-open-documents-survive-the-layout.md) | The open documents survive the layout | Accepted | 2026-12-31 |
 | [ADR-0577](0577-a-copied-asset-gets-its-own-id.md) | A copied asset gets its own id | Accepted | 2026-12-31 |
+| [ADR-0578](0578-what-the-editor-keeps-of-its-script-builds.md) | What the editor keeps of its script builds, and how it knows they are current | Accepted | 2026-12-31 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

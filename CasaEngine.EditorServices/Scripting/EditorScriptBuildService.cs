@@ -1,5 +1,7 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
+using System.Text.RegularExpressions;
 using CasaEngine.Core.Logging;
 
 namespace CasaEngine.EditorServices.Scripting;
@@ -11,7 +13,26 @@ namespace CasaEngine.EditorServices.Scripting;
 /// </summary>
 public static class EditorScriptBuildService
 {
+    /// <summary>The name of the folder of one build: the date it started.</summary>
+    internal const string BuildDirectoryNameFormat = "yyyyMMdd-HHmmss-fff";
+
+    /// <summary>A file of a build folder that exists while its build runs: such a folder is not to be removed.</summary>
+    internal const string RunningMarkerName = ".casaeditor-building";
+
+    private const int ReportedOutputLines = 10;
+
+    private static readonly Regex PercentEncodedCharacter = new("%[0-9A-Fa-f]{2}", RegexOptions.Compiled);
+
     public static ScriptBuildResult Build(
+        string csprojPath,
+        string outputRootDirectory,
+        string? expectedAssemblyFileName = null,
+        int timeoutMilliseconds = 180000)
+        => BuildWithCompiler("dotnet", csprojPath, outputRootDirectory, expectedAssemblyFileName, timeoutMilliseconds);
+
+    /// <summary><see cref="Build"/> with the executable to start, so that the tests can name one that does not exist.</summary>
+    internal static ScriptBuildResult BuildWithCompiler(
+        string compiler,
         string csprojPath,
         string outputRootDirectory,
         string? expectedAssemblyFileName = null,
@@ -23,7 +44,7 @@ public static class EditorScriptBuildService
         string fullCsprojPath = Path.GetFullPath(csprojPath);
         string buildDirectory = Path.Combine(
             Path.GetFullPath(outputRootDirectory),
-            DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"));
+            DateTime.UtcNow.ToString(BuildDirectoryNameFormat));
 
         if (!File.Exists(fullCsprojPath))
         {
@@ -32,13 +53,27 @@ public static class EditorScriptBuildService
             return new ScriptBuildResult { Success = false, BuildDirectory = buildDirectory, Errors = new[] { error } };
         }
 
+        // The folders only: a csproj with such a name, in a plain folder, builds.
+        if (PercentEncodedCharacter.IsMatch(Path.GetDirectoryName(fullCsprojPath)!) || PercentEncodedCharacter.IsMatch(buildDirectory))
+        {
+            string error = $"MSBuild cannot build a project under a folder whose name holds '%' followed by two hexadecimal digits: {fullCsprojPath}";
+            Logs.WriteError(error);
+            return new ScriptBuildResult { Success = false, BuildDirectory = buildDirectory, Errors = new[] { error } };
+        }
+
         Directory.CreateDirectory(buildDirectory);
+        // The system deletes it when the build ends, also when the editor is killed.
+        using var runningMarker = new FileStream(
+            Path.Combine(buildDirectory, RunningMarkerName), FileMode.Create, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
         Logs.WriteInfo($"Building gameplay scripts: {fullCsprojPath}");
+
+        // -o becomes an MSBuild property, where "%xx" stands for a character and ';' starts another property.
+        string outputProperty = buildDirectory.Replace("%", "%25").Replace(";", "%3B");
 
         var startInfo = new ProcessStartInfo
         {
-            FileName = "dotnet",
-            Arguments = $"build \"{fullCsprojPath}\" -c Debug -o \"{buildDirectory}\" --nologo -v q",
+            FileName = compiler,
+            Arguments = $"build \"{fullCsprojPath}\" -c Debug -o \"{outputProperty}\" --nologo -v q",
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
@@ -51,7 +86,17 @@ public static class EditorScriptBuildService
         process.OutputDataReceived += (_, e) => { if (e.Data != null) { output.AppendLine(e.Data); } };
         process.ErrorDataReceived += (_, e) => { if (e.Data != null) { output.AppendLine(e.Data); } };
 
-        process.Start();
+        try
+        {
+            process.Start();
+        }
+        catch (Win32Exception ex)
+        {
+            string error = $"dotnet could not be started: {ex.Message}";
+            Logs.WriteError(error);
+            return new ScriptBuildResult { Success = false, BuildDirectory = buildDirectory, Errors = new[] { error }, CompilerNotStarted = true };
+        }
+
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
 
@@ -80,7 +125,7 @@ public static class EditorScriptBuildService
         {
             if (errors.Count == 0)
             {
-                errors.Add($"dotnet build exited with code {process.ExitCode}.");
+                errors.Add(DescribeExit(process.ExitCode, output.ToString()));
             }
 
             foreach (var error in errors)
@@ -109,6 +154,17 @@ public static class EditorScriptBuildService
             BuildDirectory = buildDirectory,
             OutputAssemblyPath = assemblyPath,
         };
+    }
+
+    // A failure without error line, as when no installed SDK fits, is only explained by what dotnet wrote.
+    private static string DescribeExit(int exitCode, string buildOutput)
+    {
+        var said = buildOutput.Split('\n')
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0)
+            .Take(ReportedOutputLines);
+
+        return $"dotnet build exited with code {exitCode}. {string.Join(" ", said)}".TrimEnd();
     }
 
     private static List<string> ExtractErrors(string buildOutput)

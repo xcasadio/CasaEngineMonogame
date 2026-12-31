@@ -70,7 +70,7 @@ public sealed class EditorPluginBuildService
                 Path.GetFileNameWithoutExtension(settings.GameplayDllName),
                 PluginModuleKind.Gameplay,
                 Path.GetFullPath(Path.Combine(projectPath, settings.GameplayCsprojName)),
-                Path.GetFullPath(Path.Combine(projectPath, settings.GameplayDllName))));
+                Path.GetFullPath(Path.Combine(projectPath, settings.GameplayDllName))) { ProjectPath = projectPath });
         }
 
         foreach (var plugin in plan.Plugins)
@@ -84,19 +84,22 @@ public sealed class EditorPluginBuildService
         {
             if (module?.CsprojPath != null)
             {
-                modules.Add(new PluginBuildModule(id, kind, module.CsprojPath, module.AssemblyPath));
+                modules.Add(new PluginBuildModule(id, kind, module.CsprojPath, module.AssemblyPath) { ProjectPath = projectPath });
             }
         }
     }
 
-    /// <summary>True when the assembly of a module is missing, or older than a source of its csproj.</summary>
+    /// <summary>True when the assembly of a module is missing, or when the sources of its csproj changed since it was built.</summary>
     public static bool IsOutOfDate(IReadOnlyList<PluginBuildModule> modules)
     {
         ArgumentNullException.ThrowIfNull(modules);
         foreach (var module in modules)
         {
             if (!File.Exists(module.AssemblyPath)
-                || EditorScriptReloadCoordinator.HasSourceNewerThan(module.CsprojPath, File.GetLastWriteTimeUtc(module.AssemblyPath)))
+                || EditorScriptReloadCoordinator.HaveSourcesChanged(
+                    module.CsprojPath,
+                    EditorScriptReloadCoordinator.ReadSourceList(module.ProjectPath, module.AssemblyPath),
+                    File.GetLastWriteTimeUtc(module.AssemblyPath)))
             {
                 return true;
             }
@@ -142,22 +145,27 @@ public sealed class EditorPluginBuildService
             Path.Combine(projectPath, ".casaeditor", "plugin-build"), $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}-{Environment.ProcessId}");
         var root = _currentBuild.Path;
         var outputs = new List<(PluginBuildModule, string)>();
+        var sourceLists = new Dictionary<PluginBuildModule, IReadOnlyList<string>>();
         foreach (var module in modules)
         {
             var folder = Path.Combine(root, module.OwnerId, module.Kind.ToString());
+            sourceLists[module] = EditorScriptReloadCoordinator.ListSources(module.CsprojPath);
             var result = _build(module.CsprojPath, folder, Path.GetFileName(module.AssemblyPath));
             if (!result.Success)
             {
                 Logs.WriteError($"The {module.Kind} module of '{module.OwnerId}' does not build: nothing was replaced.");
                 _currentBuild.Dispose();
                 _currentBuild = null;
-                return new PluginBuildResult { Success = false, FailedModule = module, Errors = result.Errors };
+                return new PluginBuildResult
+                {
+                    Success = false, FailedModule = module, Errors = result.Errors, CompilerNotStarted = result.CompilerNotStarted,
+                };
             }
 
             outputs.Add((module, result.OutputAssemblyPath!));
         }
 
-        return new PluginBuildResult { Success = true, Outputs = outputs };
+        return new PluginBuildResult { Success = true, Outputs = outputs, Sources = sourceLists };
     }
 
     /// <summary>
@@ -182,6 +190,9 @@ public sealed class EditorPluginBuildService
                 Logs.WriteWarning($"Could not replace '{module.AssemblyPath}', the editor uses the build output: {exception.Message}");
                 notReplaced[module.AssemblyPath] = builtPath;
             }
+
+            // Written only for a build that is installed, whether the files were replaced or the module is loaded from the build.
+            EditorScriptReloadCoordinator.WriteSourceList(module.ProjectPath, builtPath, File.GetLastWriteTimeUtc(builtPath), build.Sources[module]);
         }
 
         // The build of before is no longer loaded from: the modules it stood for have a new one.
