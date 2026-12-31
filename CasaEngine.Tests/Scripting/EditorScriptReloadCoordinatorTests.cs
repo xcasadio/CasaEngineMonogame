@@ -210,6 +210,76 @@ public class EditorScriptReloadCoordinatorTests
         }
     }
 
+    [Theory]
+    [InlineData("bin")]
+    [InlineData("obj")]
+    public void ListSources_LeavesOutTheBuildFoldersOfTheProject_NotThoseAboveIt(string above)
+    {
+        var root = Directory.CreateTempSubdirectory("casa-sources-");
+        try
+        {
+            string project = Path.Combine(root.FullName, above, "Game");
+            foreach (string file in new[] { "Script.cs", "Sub/Other.cs", "bin/Built.cs", "obj/Generated.cs", "Sub/obj/Generated.cs" })
+            {
+                string path = Path.Combine(project, file);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllText(path, string.Empty);
+            }
+
+            var sources = EditorScriptReloadCoordinator.ListSources(Path.Combine(project, "Game.csproj"));
+
+            Assert.Equal(new[] { "Script.cs", Path.Combine("Sub", "Other.cs") }, sources);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void AFailedBuild_LeavesTheScriptsOutOfDate_UntilOneSucceeds()
+    {
+        string previousCsproj = GameSettings.ProjectSettings.GameplayCsprojName;
+        string previousDll = GameSettings.ProjectSettings.GameplayDllName;
+        string previousProjectPath = EngineEnvironment.ProjectPath;
+        var project = Directory.CreateTempSubdirectory("casa-failed-build-");
+        try
+        {
+            File.WriteAllText(Path.Combine(project.FullName, "Game.csproj"),
+                "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net9.0</TargetFramework></PropertyGroup></Project>");
+            string script = Path.Combine(project.FullName, "Script.cs");
+            File.WriteAllText(script, "public class Script { }");
+            EngineEnvironment.ProjectPath = project.FullName;
+            GameSettings.ProjectSettings.GameplayCsprojName = "Game.csproj";
+            GameSettings.ProjectSettings.GameplayDllName = "Game.dll";
+            Assert.True(EditorScriptReloadCoordinator.TryBuildCanonicalDll());
+            EditorScriptAssemblyService.LoadShadowCopy(Path.Combine(project.FullName, "Game.dll"));
+
+            File.WriteAllText(script, "not C#");
+            Assert.False(EditorScriptReloadCoordinator.TryBuildCanonicalDll());
+            Assert.True(EditorScriptReloadCoordinator.AreScriptsOutOfDate());
+
+            File.WriteAllText(script, "public class Script { public int Value; }");
+            Assert.True(EditorScriptReloadCoordinator.TryBuildCanonicalDll());
+            EditorScriptAssemblyService.LoadShadowCopy(Path.Combine(project.FullName, "Game.dll"));
+            Assert.False(EditorScriptReloadCoordinator.AreScriptsOutOfDate());
+        }
+        finally
+        {
+            EditorScriptAssemblyService.Unload();
+            GameSettings.ProjectSettings.GameplayCsprojName = previousCsproj;
+            GameSettings.ProjectSettings.GameplayDllName = previousDll;
+            EngineEnvironment.ProjectPath = previousProjectPath;
+            try
+            {
+                project.Delete(recursive: true);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
     private static string CreateBuild(string root, string name)
     {
         string folder = Path.Combine(root, name);

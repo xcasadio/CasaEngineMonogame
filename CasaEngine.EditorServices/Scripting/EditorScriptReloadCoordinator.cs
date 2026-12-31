@@ -76,19 +76,20 @@ public static class EditorScriptReloadCoordinator
             return Array.Empty<string>();
         }
 
+        // On the path inside the project: a folder named bin or obj above it says nothing about its sources.
         string binSegment = Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar;
         string objSegment = Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar;
 
         var sources = new List<string>();
         foreach (var file in Directory.EnumerateFiles(rootDirectory, "*.cs", SearchOption.AllDirectories))
         {
-            if (file.Contains(binSegment, StringComparison.OrdinalIgnoreCase)
-                || file.Contains(objSegment, StringComparison.OrdinalIgnoreCase))
+            string source = Path.GetRelativePath(rootDirectory, file);
+            string inProject = Path.DirectorySeparatorChar + source;
+            if (!inProject.Contains(binSegment, StringComparison.OrdinalIgnoreCase)
+                && !inProject.Contains(objSegment, StringComparison.OrdinalIgnoreCase))
             {
-                continue;
+                sources.Add(source);
             }
-
-            sources.Add(Path.GetRelativePath(rootDirectory, file));
         }
 
         sources.Sort(StringComparer.Ordinal);

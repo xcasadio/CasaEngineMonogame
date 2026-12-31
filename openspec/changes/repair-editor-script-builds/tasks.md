@@ -24,6 +24,7 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.Editor.MonoGame.sln` compi
 
 - [x] ✅ R1 M3 : un échec de démarrage de `dotnet` ouvre de nouveau la fenêtre dans un projet à plugins.
 - [x] ✅ R2 M1, M2, mineur 7 : liste des sources dans `.casaeditor/script-build`, datée et gardée en mémoire ; `.gitignore`.
+- [x] ✅ R3 Mineurs 6 et 9 : le filtre `bin`/`obj` porte sur le chemin dans le projet ; test d'une compilation ratée puis relancée.
 
 ## 3. Fin
 
