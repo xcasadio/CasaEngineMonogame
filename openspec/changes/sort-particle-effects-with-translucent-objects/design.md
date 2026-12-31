@@ -47,6 +47,8 @@ Une aura de `draw_order` 1 passe toujours devant le personnage, comme aujourd'hu
 
 **Écarté : une priorité par élément** d'un `.vfx`. Une seule par effet suffit au remède et laisse les éléments entre eux à la distance. Elle pourra s'ajouter sans changer celle de l'effet.
 
+**Limite.** Deux éléments de particules d'un même `.vfx` n'ont donc aucun réglage pour s'ordonner entre eux : `draw_order` vaut pour tout l'effet, et leurs files ne débordent plus de leur système (§ 3). Seule la distance décide. Remède : réunir les deux émetteurs dans un seul `.particle`, où `RenderQueue` et `Layer` les ordonnent.
+
 Un centre non fini : l'effet passe **en premier** parmi les objets de même `draw_order`, comme un sprite translucide (`CompareTo` place `NaN` avant tout nombre). Il ne casse pas le tri. Un maillage dans ce cas n'est pas dessiné (ADR-0163) ; un effet l'est, pour ne pas perdre tout un système à cause d'une seule particule.
 
 ### 3. À l'intérieur d'un effet, rien ne change
@@ -95,6 +97,7 @@ La même règle vaut pour un voile, qui ignore aussi la profondeur, et pour les 
 | Effet devant un sprite `translucent` à clé de tri | **change** : la clé se compare avant tout le reste, et un `DepthSortable2DComponent` par défaut a la couche 300 quand un effet a la clé par défaut. Le sprite couvre toute fumée, même plus proche ; aujourd'hui la fumée est devant. `draw_order` n'y peut rien. Remède : retirer `translucent` ou donner au sprite la clé par défaut. Limite écrite ; la clé de tri d'un effet est dans les suites |
 | Effet sans test de profondeur | **peut changer** : un objet translucide plus proche passe par-dessus |
 | Deux systèmes de files ou de couches différentes | **peut changer** : le plus proche passe devant |
+| Deux systèmes `None` (le `sort_mode` par défaut), de même file et de même couche | **peut changer**, le cas le plus courant : ils se dessinaient dans l'ordre de soumission, ils se dessinent du plus loin au plus proche. C'est le cas de `RenderClockImpact` (poussières d'une particule, à 4,85 et 4,91 de la caméra) et de `ParticleContacts` |
 | Deux systèmes qui se pénètrent, triés par distance | **change** : ils ne s'entrelacent plus |
 | `SpriteCutsceneSample/LiveWorld` | à comparer : `Sparks` et `Marker` au même Z |
 | `ParticleSystemDemo` (files 3000, 3050 et 3100), `EffectAssetDemo` (3100 et 3200) | à comparer à l'œil, sous leur caméra |

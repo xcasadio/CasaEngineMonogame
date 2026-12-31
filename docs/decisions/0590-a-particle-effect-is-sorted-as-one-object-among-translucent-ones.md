@@ -32,8 +32,10 @@ Rejected:
 
 - A smoke behind a blended sprite or a translucent mesh is covered by it; the limit written in ADR-0571 is lifted.
 - A system alone in a view keeps its picture pixel for pixel.
-- Two systems are no longer interleaved particle by particle, and an emitter of a larger render queue no longer passes in front of nearer systems. A game that relied on it uses `draw_order`.
+- Two systems whose emitters do not ask for a sort by distance (`sort_mode` `None`, the default), in the same queue and layer, were drawn in the order they were submitted in. They are now drawn from the farthest to the nearest: this is the most common change between two effects.
+- Two systems sorted by distance are no longer interleaved particle by particle, and an emitter of a larger render queue no longer passes in front of nearer systems. A game that relied on it uses `draw_order`.
 - An effect that surrounds an object is wholly in front of it or behind it. The centre moves with the births: an effect at the distance of another translucent object can swap with it from one frame to the next, for example an aura around a faded character whose submeshes each have their own centre. `draw_order`, on the system or on the visual effect, is the remedy for both. Around an opaque character nothing changes.
 - Inside a visual effect, a particle was always over the translucent meshes; the distance now decides. A `draw_order` of 1 on the effect restores the former picture.
+- Two particle elements of the same visual effect have no setting to order them against each other: `draw_order` is that of the whole effect, and a render queue does not leave its system. Emitters that need a fixed order go into one `.particle`, where the queue and the layer order them.
 - A `translucent` sprite with a sort key above the default one, which a default `DepthSortable2DComponent` is, covers every effect, even a nearer one: the key comes before `draw_order` and an effect has the default key. Letting an effect read the sort key of its entity is left for later.
 - With a video and a translucent object nearer than the effect, the effect is drawn before the video, which covers it, as a translucent mesh already is. A video that tests and writes depth would lift this.

@@ -18,7 +18,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Edi
 
 ## 2. Démo
 
-- [ ] 🧪 2.1 (petite) Ajouter une fumée à `TranslucentDrawOrderDemo`, derrière puis devant le sprite mélangé. Validation : captures aux deux instants ; captures avant et après des contenus du § 7, les neuf effets composés compris. Reste 🧪 jusqu'à la recette de l'auteur. **Résultat :** une fumée croise un sprite mélangé et une plaque translucide. Devant, l'image est la même au pixel près qu'avec l'ancien moteur ; derrière, le sprite et la plaque la couvrent. Effets d'exemple, image par image : 31 systèmes seuls identiques ; 24 effets composés comparés, dont 18 identiques. `CameraFrame` et `MeshMotion` changent parce qu'un voile ou une carte plus proche couvre les particules (`draw_order` 1 y rend l'image d'avant, au pixel près) ; `RenderClockImpact`, `ParticleContacts`, `SkinWalkSparks` et `ParticleSpawnFrames` parce que des systèmes qui se pénètrent ne s'entrelacent plus (au plus 5 pixels et 2/255 pour les deux derniers). `AttachPointSpark` n'a pas pu être joué hors de sa démo. Attend la recette de l'auteur.
+- [ ] 🧪 2.1 (petite) Ajouter une fumée à `TranslucentDrawOrderDemo`, derrière puis devant le sprite mélangé. Validation : captures aux deux instants ; captures avant et après des contenus du § 7, les neuf effets composés compris. Reste 🧪 jusqu'à la recette de l'auteur. **Résultat :** une fumée croise un sprite mélangé et une plaque translucide. Devant, l'image est la même au pixel près qu'avec l'ancien moteur ; derrière, le sprite et la plaque la couvrent. Effets d'exemple, image par image : 31 systèmes seuls identiques ; 24 effets composés comparés, dont 18 identiques. `CameraFrame` et `MeshMotion` changent parce qu'un voile ou une carte plus proche couvre les particules (`draw_order` 1 y rend l'image d'avant, au pixel près) ; `RenderClockImpact`, `ParticleContacts`, `SkinWalkSparks` et `ParticleSpawnFrames` parce que leurs émetteurs ont `sort_mode` `None`, la valeur par défaut : leurs systèmes se dessinaient dans l'ordre de soumission, ils se dessinent maintenant du plus loin au plus proche (au plus 5 pixels et 2/255 pour les deux derniers, additifs). `AttachPointSpark` n'a pas pu être joué hors de sa démo. Attend la recette de l'auteur.
 
 ## 3. Documentation
 
@@ -28,7 +28,19 @@ Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Edi
 
 - [ ] 🧪 4.1 Relecture indépendante, les deux builds, puis la suite complète par `Tools/test-resources/run-test-groups.sh`. Validation : résultats notés ici. **Résultat :** les deux solutions compilent sans erreur. Suite complète par groupes : 23 155 tests réussis après la fusion de `9be6164be`, puis 23 569 après celle de `c5570e411`, aucun échec, un test ignoré par `origin/main` lui-même. Après la fusion de `533b96177`, qui ne change aucun code du moteur, les douze groupes concernés sont repassés : 16 382 tests réussis. Commits 1.1 à 1.7 compilés et testés un par un. Reste à faire : la relecture indépendante ; le code n'a été relu que par son auteur.
 
+## 5. Retours de la relecture
+
+Relecture indépendante du 2026-12-31 : approuvée avec réserves, aucun défaut dans le tri, le tampon ni le format.
+
+- [x] ✅ 5.1 (petite) R1. Corriger la cause du changement de `RenderClockImpact` et de `ParticleContacts` : ce n'est pas la fin d'un entrelacement, c'est l'ordre de soumission remplacé par la distance. Écrire ce cas au § 7 de `design.md` et dans l'ADR-0590, avec la limite entre deux éléments d'un même `.vfx`. Validation : `check_docs.py --strict`, `openspec validate --strict`.
+- [ ] ⏳ 5.2 (petite) R2. Donner `draw_order` 1 à l'exemple `MeshMotion`, et dire dans `particles.md` qu'une seule mort peut déplacer le centre d'un effet. Validation : l'image de l'ancien moteur, au pixel près, à chaque pas ; tests du format.
+- [ ] ⏳ 5.3 (petite) R3. Prouver sur la carte que les trois composants (système, traînée, faisceau) donnent leur `draw_order` au rendu. Validation : le test est rouge si l'un d'eux ouvre son groupe à 0.
+- [ ] ⏳ 5.4 (petite) R4. Doubler la taille du tampon des quads quand il grandit, comme celui des sprites, et corriger son commentaire. Validation : test de croissance, rouge avant.
+- [ ] ⏳ 5.5 (petite) R5. Tester deux vues opposées, et dire ce qu'est devenu le tour 2 du banc. Validation : ce test.
+
 ## Suites (hors de ce plan)
+
+- Priorité par élément d'un `.vfx`, pour ordonner deux éléments de particules entre eux (écartée au § 2 de `design.md`).
 
 - Film dessiné comme une image opaque qui teste et écrit la profondeur : lève la limite du § 5.
 - Regroupement de tri d'entités ou d'effets visuels composés (P1).
