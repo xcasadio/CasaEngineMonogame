@@ -1,4 +1,4 @@
-# ADR-0583: A disabled character pauses its orders, and the last order gives the mode back
+# ADR-0593: A disabled character pauses its orders, and the last order gives the mode back
 
 - **Status**: Accepted
 - **Date**: 2026-12-31

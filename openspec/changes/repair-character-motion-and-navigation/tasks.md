@@ -26,13 +26,13 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile ; te
 
 ## Retours de relecture
 
-- [x] ✅ R.1 Une navigation finit quand l'entité quitte le monde ou que le pilote ou l'agent est retiré, et attend quand l'entité est désactivée ; un ordre sans chemin arrête la marche en cours. ADR-0583. Commit : `fix(ai): end a navigation that lost its entity or its driver`.
+- [x] ✅ R.1 Une navigation finit quand l'entité quitte le monde ou que le pilote ou l'agent est retiré, et attend quand l'entité est désactivée ; un ordre sans chemin arrête la marche en cours. ADR-0593. Commit : `fix(ai): end a navigation that lost its entity or its driver`.
 
-- [x] ✅ R.2 Navigation et `MoveTo` croisés : le contrôleur compte les ordres, le dernier rend le mode d'avant le premier. ADR-0583. Commit : `fix(character-motion): give the mode back when the last order ends`.
+- [x] ✅ R.2 Navigation et `MoveTo` croisés : le contrôleur compte les ordres, le dernier rend le mode d'avant le premier. ADR-0593. Commit : `fix(character-motion): give the mode back when the last order ends`.
 
 - [x] ✅ R.3 Mineurs de la relecture : commentaire de doc replacé, renvoi mort retiré, limite « Crossed » écrite, tests du glissement, de l'absence d'allocation de `Move` et de la direction du dash. Commit : `test(character-motion): prove the slide of root motion and the direction of a dash`.
 
-- [x] ✅ R.4 Surcharge publique `From(snapshot, maxHorizontalSpeed)` supprimée (accord de l'auteur du 2026-12-31). Rupture d'API, ADR-0584. Aucun jeu ne l'appelle. Commit : `refactor(character-motion)!: build the locomotion animation data from the controller`.
+- [x] ✅ R.4 Surcharge publique `From(snapshot, maxHorizontalSpeed)` supprimée (accord de l'auteur du 2026-12-31). Rupture d'API, ADR-0594. Aucun jeu ne l'appelle. Commit : `refactor(character-motion)!: build the locomotion animation data from the controller`.
 
 ## 3. Fin
 

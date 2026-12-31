@@ -1,4 +1,4 @@
-# ADR-0584: The locomotion animation data is built from the controller only
+# ADR-0594: The locomotion animation data is built from the controller only
 
 - **Status**: Accepted
 - **Date**: 2026-12-31
