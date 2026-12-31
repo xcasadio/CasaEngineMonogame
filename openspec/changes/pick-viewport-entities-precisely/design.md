@@ -12,7 +12,7 @@ Voir `proposal.md` pour les décisions de l'auteur et les faits.
 
 ### D1. Ce qui est testé (ADR-0592)
 
-`ViewportEntityPicker` parcourt les entités et leurs enfants, avec la règle des entités cachées. Pour chacune, il garde la distance la plus proche parmi ses composants, et rend la liste triée du plus proche au plus loin. À distance égale, l'ordre du rendu décide (relecture S1) : un sprite avant ce qui n'en est pas un, puis la clé de tri 2D, le translucide sur l'opaque, le plus grand `DrawOrder`, et enfin le dernier du monde d'abord (approximation : le rendu tient l'ordre d'envoi de son index spatial). Un sprite est testé sur son plan, sans épaisseur.
+`ViewportEntityPicker` parcourt les entités et leurs enfants, avec la règle des entités cachées. Pour chacune, il garde la distance la plus proche parmi ses composants, et rend la liste triée du plus proche au plus loin. À distance égale, l'ordre du rendu décide (relecture S1) : un sprite avant ce qui n'en est pas un, puis la clé de tri 2D, le translucide sur l'opaque, le plus grand `DrawOrder`, et enfin le dernier du monde d'abord (approximation : le rendu tient l'ordre d'envoi de son index spatial). Un sprite est testé sur son plan, sans épaisseur ; un sprite animé, dans le plan XY où le rendu le dessine. La règle de tri est celle du rendu, partagée (`SpriteDrawSort.Compare`). Les sprites translucides devant le premier objet opaque, qui n'écrivent pas la profondeur, se rangent entre eux dans cet ordre quelle que soit leur distance (vérification N1).
 
 | Composant | Testé | Forme ou boîte |
 |---|---|---|

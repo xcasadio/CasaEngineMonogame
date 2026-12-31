@@ -29,6 +29,10 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 - **Temps d'un clic remesuré après ces corrections (2026-12-31, Debug, hors dépôt, médiane de 101, deux passes, calcul de la liste seul)** : 10 000 entités vides 3,2 à 3,3 ms ; 10 000 modèles d'un quad 9,1 à 9,5 ms (maximum 18,2 ms ; premier appel 15,5 à 17,0 ms) ; `waving-grid.staticModel` 0,07 ms ; `kid_walk.glb` 0,02 ms. Cas ajouté, 10 000 modèles **tous sous le pointeur** : 17,3 à 17,4 ms (maximum 38,7 ms, 2,1 Mo par clic), au-dessus de la limite de 16 ms dans ce cas rare.
 
+## 2 ter. Vérification des corrections (revue-corrections-2026-12-31)
+
+- [x] ✅ V (N1 à N4) Sprites translucides de Z différents par la règle de tri partagée avec le rendu (`SpriteDrawSort`), entité à plusieurs sprites comptée par celui du dessus, sprite animé testé dans le plan XY, modèle sous un parent aplati. Tests : `Editor/ViewportEntityPickerTests`. Coût d'un clic remesuré (Debug, deux passes) : 10 000 modèles 6,7 à 8,1 ms médian ; 10 000 entités 3,1 à 3,7 ms ; 10 000 modèles tous sous le curseur 17,1 à 18,9 ms et 3,3 Mo (2,2 Mo avant).
+
 ## 3. Fin
 
 - [ ] ⏳ 3.1 Relecture par un agent indépendant ; suite complète par groupes sous le chien de garde ; `openspec validate --all` ; `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the precise pick`

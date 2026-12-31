@@ -910,44 +910,13 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         return _spriteDatas.Count * 4;
     }
 
-    // ADR-0571: one sequence of criteria for the whole queue, so the entries have a total order whatever the mix of entries with
-    // and without a sort key (these carry the default key). CompareTo also gives a place to a position that is not a number.
     private static int CompareSpriteDisplayData(SpriteDisplayData x, SpriteDisplayData y)
     {
-        if (x.HasSortKey || y.HasSortKey)
-        {
-            var key = x.SortKey.CompareTo(y.SortKey);
-            if (key != 0)
-            {
-                return key;
-            }
-        }
-
-        // ADR-0170: at an equal key the translucent entries come after the others.
-        if (x.Translucent != y.Translucent)
-        {
-            return x.Translucent ? 1 : -1;
-        }
-
-        int order;
-        if (x.Translucent)
-        {
-            // The draw order is a priority; then the farthest in the view first, as for the translucent meshes.
-            order = x.DrawOrder.CompareTo(y.DrawOrder);
-            if (order == 0)
-            {
-                order = x.ViewDepth.CompareTo(y.ViewDepth);
-            }
-        }
-        else
-        {
-            // ADR-0131: the larger z first, then the smaller draw order.
-            order = y.WorldMatrix.Translation.Z.CompareTo(x.WorldMatrix.Translation.Z);
-            if (order == 0)
-            {
-                order = x.DrawOrder.CompareTo(y.DrawOrder);
-            }
-        }
+        var first = new SpriteDrawSort(
+            x.HasSortKey, x.SortKey, x.Translucent, x.DrawOrder, x.ViewDepth, x.WorldMatrix.Translation.Z);
+        var second = new SpriteDrawSort(
+            y.HasSortKey, y.SortKey, y.Translucent, y.DrawOrder, y.ViewDepth, y.WorldMatrix.Translation.Z);
+        int order = SpriteDrawSort.Compare(in first, in second);
 
         // The earlier submission first, so the order never depends on the (unstable) sort.
         return order != 0 ? order : x.Submission.CompareTo(y.Submission);

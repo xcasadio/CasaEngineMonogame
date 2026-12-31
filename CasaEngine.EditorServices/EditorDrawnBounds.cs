@@ -1,4 +1,5 @@
 using CasaEngine.Core.Math.Geometry;
+using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
@@ -8,26 +9,26 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.EditorServices;
 
 /// <summary>
-/// What a sprite is drawn after, at the depth of another: its sort key of two dimensions, then whether it blends, then its draw
-/// order (ADR-0571). Everything that is not a sprite has the default value and is drawn before them.
+/// Where what was met stands in the drawing: a sprite by the sort of the renderer (<see cref="SpriteDrawSort"/>). Everything
+/// else has the default value and is drawn before the sprites.
 /// </summary>
-internal readonly record struct EditorDrawRank(bool IsSprite, bool HasSortKey, RenderSortKey2D SortKey, bool Translucent, int DrawOrder)
+internal readonly record struct EditorDrawRank(bool IsSprite, SpriteDrawSort Sort)
 {
+    /// <summary>A sprite that writes no depth: the depth of those behind it does not hide them from it.</summary>
+    public bool IsTranslucentSprite => IsSprite && Sort.Translucent;
+
     /// <summary>Negative when <paramref name="left"/> is drawn over <paramref name="right"/>.</summary>
     public static int CompareTopFirst(in EditorDrawRank left, in EditorDrawRank right)
     {
         int order = right.IsSprite.CompareTo(left.IsSprite);
-        if (order == 0 && (left.HasSortKey || right.HasSortKey))
+        if (order != 0 || !left.IsSprite)
         {
-            order = right.SortKey.CompareTo(left.SortKey);
+            return order;
         }
 
-        if (order == 0)
-        {
-            order = right.Translucent.CompareTo(left.Translucent);
-        }
-
-        return order != 0 ? order : right.DrawOrder.CompareTo(left.DrawOrder);
+        var leftSort = left.Sort;
+        var rightSort = right.Sort;
+        return SpriteDrawSort.Compare(in rightSort, in leftSort);
     }
 }
 
@@ -76,38 +77,68 @@ internal static class EditorDrawnBounds
             }
 
             case AnimatedSpriteComponent animated when animated.TryGetComposedLocalBounds(out var composed):
-                return IntersectQuad(in composed, animated.WorldMatrixWithScale, in ray);
+                return IntersectQuad(in composed, DrawnMatrix(animated), in ray);
         }
 
         BoundingBox box = component.BoundingBox;
         return box.Contains(ray.Position) == ContainmentType.Disjoint ? ray.Intersects(box) : null;
     }
 
-    /// <summary>The place of what the component draws among what is drawn at the same depth.</summary>
-    public static EditorDrawRank RankOf(SceneComponent component)
+    /// <summary>
+    /// Where the component stands in the drawing, seen along <paramref name="cameraForward"/>.
+    /// </summary>
+    public static EditorDrawRank RankOf(SceneComponent component, Vector3 cameraForward)
     {
+        var sprite = component as StaticSpriteComponent;
         if (component is VideoSpriteComponent video)
         {
-            return new EditorDrawRank(true, false, default, false, video.DrawOrder);
+            return Ranked(false, default, false, video.DrawOrder, component.Position);
         }
 
-        if (component is not (StaticSpriteComponent or AnimatedSpriteComponent))
+        if (sprite == null && component is not AnimatedSpriteComponent)
         {
             return default;
         }
 
-        var sprite = component as StaticSpriteComponent;
+        // The centre of the quad as it is drawn, the measure of the translucent sprites.
+        var centre = component.Position;
+        if (sprite is { LoadedSpriteData: { } data })
+        {
+            var local = SpriteDataBoundsCalculator.CalculateLocalBounds(data);
+            if (sprite.Billboard != SpriteBillboardMode.FaceCamera)
+            {
+                centre = Vector3.Transform((local.Min + local.Max) * 0.5f, sprite.WorldMatrixWithScale);
+            }
+        }
+        else if (component is AnimatedSpriteComponent animated && animated.TryGetComposedLocalBounds(out var composed))
+        {
+            centre = Vector3.Transform((composed.Min + composed.Max) * 0.5f, DrawnMatrix(animated));
+        }
+
         if (component.Owner?.GetComponent<DepthSortable2DComponent>() is { } sortable)
         {
             var key = sortable.BuildSortKey(component.Position, component.Owner.World?.CurrentRenderFrame);
-            return new EditorDrawRank(true, true, key, sprite?.Translucent == true, 0);
+            return Ranked(true, key, sprite?.Translucent == true, 0, centre);
         }
 
         // A blended sprite is translucent without having to say so.
         return sprite == null
-            ? new EditorDrawRank(true, false, default, false, 0)
-            : new EditorDrawRank(
-                true, false, default, sprite.Translucent || sprite.BlendMode != SpriteBlendMode.Opaque, sprite.DrawOrder);
+            ? Ranked(false, default, false, 0, centre)
+            : Ranked(false, default, sprite.Translucent || sprite.BlendMode != SpriteBlendMode.Opaque, sprite.DrawOrder, centre);
+
+        EditorDrawRank Ranked(bool hasKey, RenderSortKey2D key, bool translucent, int drawOrder, Vector3 at)
+            => new(true, new SpriteDrawSort(
+                hasKey, key, translucent, drawOrder, -Vector3.Dot(at, cameraForward), component.Position.Z));
+    }
+
+    // The renderer places the parts of an animated sprite in the plane XY, by the position and scale of the component: its
+    // rotation is left out.
+    private static Matrix DrawnMatrix(AnimatedSpriteComponent animated)
+    {
+        var scale = animated.Scale;
+        var drawn = Matrix.CreateScale(scale.X, scale.Y, 1f);
+        drawn.Translation = animated.Position;
+        return drawn;
     }
 
     // As the renderer: the axes of the camera, the scale of the sprite and its mirrors kept, its own rotation left out.

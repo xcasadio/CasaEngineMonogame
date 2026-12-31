@@ -209,7 +209,12 @@ public static class StaticModelPartPicker
         // instead.
         Matrix world = component.WorldMatrixWithScale;
         float determinant = world.Determinant();
-        bool flattened = determinant == 0f;
+        // Under a flattened parent a turned mesh is singular up to rounding: its determinant is compared with the volume its
+        // axes would span at right angles.
+        float volume = new Vector3(world.M11, world.M12, world.M13).Length()
+            * new Vector3(world.M21, world.M22, world.M23).Length()
+            * new Vector3(world.M31, world.M32, world.M33).Length();
+        bool flattened = MathF.Abs(determinant) <= 1e-5f * volume;
         var local = ray;
         if (!flattened)
         {
@@ -232,7 +237,7 @@ public static class StaticModelPartPicker
         }
 
         // A mirroring scale reverses the faces on screen. The vertices of a flattened mesh are already mirrored.
-        float mirrored = determinant < 0f ? -1f : 1f;
+        float mirrored = !flattened && determinant < 0f ? -1f : 1f;
         Matrix? toWorld = flattened ? world : null;
 
         var subMeshes = mesh.SubMeshes;

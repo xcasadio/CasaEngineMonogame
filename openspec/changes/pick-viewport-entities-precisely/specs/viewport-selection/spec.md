@@ -11,6 +11,11 @@ Un clic simple dans la vue d'un monde SHALL choisir l'entité dont le dessin est
 - **WHEN** des sprites de même Z se recouvrent et l'utilisateur clique sur eux
 - **THEN** celui que le rendu dessine par-dessus est choisi
 
+#### Scenario: Sprites translucides de profondeurs différentes
+
+- **WHEN** deux sprites translucides se recouvrent et le plus lointain a le plus grand `DrawOrder`
+- **THEN** il est choisi, comme il est dessiné par-dessus
+
 #### Scenario: Décor en couche d'arrière-plan
 
 - **WHEN** un modèle de la couche `Background` est plus près de la caméra qu'un objet que l'écran montre devant lui

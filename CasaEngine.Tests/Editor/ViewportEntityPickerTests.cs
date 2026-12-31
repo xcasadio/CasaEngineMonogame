@@ -2,6 +2,8 @@
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Engine.Primitives.ThreeD;
 using CasaEngine.Framework.Animations;
+using CasaEngine.Framework.Rendering.Depth;
+using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Assets.TileMap;
 using CasaEngine.Framework.Rendering.Models;
@@ -268,6 +270,98 @@ public sealed class ViewportEntityPickerTests
         ((StaticSpriteComponent)glass.RootComponent!).Translucent = true;
 
         Assert.Equal([glass, wall], Pick(OnTheSprites));
+    }
+
+    private Entity Translucent(string name, int drawOrder, float z, DepthSortable2DComponent? sortable = null)
+    {
+        var entity = Sprite(name, drawOrder, z, sortable);
+        ((StaticSpriteComponent)entity.RootComponent!).Translucent = true;
+        return entity;
+    }
+
+    // The renderer sorts the translucent sprites by draw order before their depth, and they write none.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ATranslucentSpriteOfALargerDrawOrder_IsOverANearerOne(bool keyed)
+    {
+        DepthSortable2DComponent? Key() => keyed ? new DepthSortable2DComponent { SortMode = DepthSortMode2D.None, StableId = 1 } : null;
+        var near = Translucent("near", 0, 5f, Key());
+        var far = Translucent("far", keyed ? 0 : 1, 0f, keyed ? new DepthSortable2DComponent { OrderInLayer = 1 } : null);
+
+        Assert.Equal([far, near], Pick(OnTheSprites));
+    }
+
+    [Fact]
+    public void ATranslucentSprite_StaysBehindWhatIsOpaqueInFrontOfIt()
+    {
+        var glass = Translucent("glass", 9, 0f);
+        var wall = Sprite("wall", z: 5f);
+        var front = Translucent("front", 0, 10f);
+
+        Assert.Equal([front, wall, glass], Pick(OnTheSprites));
+    }
+
+    // Drawn later by its key, the opaque sprite passes the depth the translucent one did not write.
+    [Fact]
+    public void AnOpaqueSpriteOfALaterKey_CoversANearerTranslucentOne()
+    {
+        var glass = Translucent("glass", 0, 5f, new DepthSortable2DComponent { OrderInLayer = 1 });
+        var cover = Sprite("cover", z: 0f, sortable: new DepthSortable2DComponent { OrderInLayer = 2 });
+
+        Assert.Equal([cover, glass], Pick(OnTheSprites));
+    }
+
+    [Fact]
+    public void AnEntityOfSeveralSprites_CountsByTheOneOnTop()
+    {
+        var two = Sprite("two", drawOrder: 0);
+        var above = new StaticSpriteComponent { DrawOrder = 5 };
+        ViewportSelectionRig.Set(above, "_spriteData", new SpriteData { PositionInTexture = new Rectangle(0, 0, 8, 8) });
+        two.RootComponent!.AddChildComponent(above);
+        var one = Sprite("one", drawOrder: 3);
+
+        Assert.Equal([two, one], Pick(OnTheSprites));
+    }
+
+    // The renderer draws the parts of an animated sprite in the plane XY, whatever the entity is turned by.
+    [Fact]
+    public void AnAnimatedSpriteOfATurnedEntity_IsTakenWhereItIsDrawn()
+    {
+        var spriteId = Guid.NewGuid();
+        var animation = new Animation2dData();
+        animation.Parts.Add(new Animation2dPartData { Id = "body", DefaultSpriteId = spriteId });
+        var component = new AnimatedSpriteComponent();
+        var entity = Add(component, name: "animated");
+        component.AddAnimation(new Animation2d(animation));
+        component.SetCurrentAnimation(0, true);
+        var data = (Dictionary<Guid, SpriteData>)ViewportSelectionRig.Get(component, "_spriteDataById")!;
+        data[spriteId] = new SpriteData { PositionInTexture = new Rectangle(0, 0, 8, 8) };
+        component.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathHelper.PiOver2);
+
+        Assert.Equal([entity], Pick(OnTheSprites));
+    }
+
+    // Under a flattened parent the matrix of a turned mesh is singular only up to rounding.
+    [Fact]
+    public void AModelTurnedUnderAFlattenedParent_IsStillTaken()
+    {
+        for (int degrees = 1; degrees < 80; degrees += 3)
+        {
+            _world.Entities.Clear();
+            var parent = new TransformComponent
+            {
+                LocalScale = new Vector3(1, 1, 0),
+                LocalOrientation = Quaternion.CreateFromYawPitchRoll(0.3f, 0.2f, MathHelper.ToRadians(degrees)),
+            };
+            var model = Model(0f);
+            var entity = Add(parent);
+            parent.AddChildComponent(model);
+            model.LocalOrientation = Quaternion.CreateFromYawPitchRoll(
+                MathHelper.ToRadians(degrees), MathHelper.ToRadians(degrees * 0.7f), MathHelper.ToRadians(degrees * 0.3f));
+
+            Assert.True(Pick(Down(0.01f, 0.01f)).SequenceEqual([entity]), $"{degrees} degrees");
+        }
     }
 
     [Fact]
