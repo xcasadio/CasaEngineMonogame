@@ -514,7 +514,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
     // The mirrors of the scales that the world matrix composes, axis by axis, rotations aside (ADR-0452). An attachment of
     // absolute scale ends the chain: nothing above it scales what is under it.
-    private void GetScaleMirrors(out bool mirrorX, out bool mirrorY)
+    internal void GetScaleMirrors(out bool mirrorX, out bool mirrorY)
     {
         mirrorX = false;
         mirrorY = false;

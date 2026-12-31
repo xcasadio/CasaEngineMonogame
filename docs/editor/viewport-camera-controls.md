@@ -73,11 +73,11 @@ The 3D grid of the main view and of the previews scales and follows the camera (
 
 ## Selection in the editor's perspective view
 
-- A left click (press and release without dragging) selects the entity under the cursor and replaces the selection. Ctrl or Shift + click adds to it.
+- A left click (press and release without dragging) selects the entity drawn under the cursor and replaces the selection; on nothing, it empties it. Clicking again at the same place takes the object behind. Ctrl or Shift + click adds to it, and never removes. What "drawn under the cursor" covers is in [world-editing.md](world-editing.md#selection).
 - Selection happens on release, so a left drag never changes the selection.
 - A left press on a gizmo handle manipulates the gizmo; the camera does not move.
 
-The 2D camera and the front-2D view keep their own navigation (see [editor-2d-viewport.md](editor-2d-viewport.md)) and select on press: Ctrl adds. Alt removes the selected entities that the pointer ray touches, but it also adds the nearest entity that was not selected, and what is removed depends on the order of the entities (D11 of [the review](../audits/retrodoc-review-world-editing.md); `Gizmo.PickObject`). The perspective view has no removal: Alt+left drag orbits.
+The 2D camera and the front-2D view keep their own navigation (see [editor-2d-viewport.md](editor-2d-viewport.md)) and select on press: Ctrl adds. Alt removes the nearest selected object under the pointer and adds nothing.
 
 ## Limits
 

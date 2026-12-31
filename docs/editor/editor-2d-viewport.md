@@ -51,7 +51,7 @@ In 2D mode, `GridComponent.DrawForView2d` replaces the 3D grid (`DrawForView`, u
 In 2D mode, `Gizmo.ConstrainToXYPlane` is on. It is an opt-in property whose default is `false`, so the 3D behaviour is unchanged; `EditorViewportGizmoController.ConstrainToXYPlane` sets it, and `WorldViewportPanel` feeds it from `UsesCamera2d`. `Gizmo.SelectAxis` then skips the Z axis box, the Z sphere and the ZX and YZ planes: only the X, Y and XY handles can be selected. Translation and scale stay in the XY plane.
 
 - In rotate mode, only the X and Y handles remain (the XY plane box is used by translate and scale only), so no handle rotates around Z, and the X and Y handles rotate around the X and Y axes, which tilts the object out of the XY plane ([D21 of the review](../audits/retrodoc-review-world-editing.md)).
-- 2D views pick on the left press, not on a released click: Ctrl adds to the selection and Alt removes (`EditorViewportGizmoInput.ReadSelection`).
+- 2D views pick on the left press, not on a released click: Ctrl adds to the selection and Alt removes the nearest selected object under the pointer, without adding any (`EditorViewportGizmoInput.ReadSelection`). Pressing again at the same place, on an already selected object and away from a gizmo handle, takes the object behind ([world-editing.md](world-editing.md#selection)).
 
 ## Persisting the view state
 
@@ -87,6 +87,5 @@ The file holds only the 2D state (`EditorViewportViewState`: mode, target, zoom 
 
 - `GizmoTool` sizes the gizmo on the camera distance (`Gizmo.RefreshPresentation`: the camera-to-gizmo distance divided by `SCREEN_SCALE_FACTOR`, 25). In orthographic mode the 2D camera keeps a fixed distance (`Camera2dComponent.DefaultDistance = 500`), so the gizmo has a fixed world size and its screen size varies with the zoom instead of staying constant.
 - In the 2D view only the middle button captures the mouse. The gizmo controller never captures it: a gizmo drag waits while the pointer is outside the view and goes on when it comes back; a release outside cancels it, and the object goes back with no history entry. [D8 of the review](../audits/retrodoc-review-world-editing.md)
-- Alt+click, which should remove the entity under the cursor from the selection, also adds the nearest entity that is not selected. [D11 of the review](../audits/retrodoc-review-world-editing.md)
 - Rotation at the gizmo multiplies the mouse distance by the frame duration, so the same gesture rotates less at a higher frame rate. [D12 of the review](../audits/retrodoc-review-world-editing.md)
 - Not verified: the visual result of the 2D view and of the gizmo (no editor was run for this document).
