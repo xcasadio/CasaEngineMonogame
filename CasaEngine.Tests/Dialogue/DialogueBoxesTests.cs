@@ -216,6 +216,41 @@ public sealed class DialogueBoxesTests : IDisposable
         AssertMarked(box, 1);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFocusGivenBackByABox_IsShown_OnlyWhenItWasBefore(bool isShown)
+    {
+        var world = Install("First");
+        var window = new MGWindow(Ui.Desktop, 0, 0, 100, 60);
+        var button = new MGButton(window);
+        window.SetContent(button);
+        Ui.Desktop.Windows.Add(window);
+        Ui.Frames(2);
+        if (isShown)
+        {
+            button.Focus(KeyboardFocusSource.Keyboard);
+            Ui.Frames(2);
+        }
+        else
+        {
+            Ui.Click(button);
+        }
+
+        Assert.Equal(isShown, button.VisualState.IsFocused);
+        var box = world.DialogueBoxes.Show("question", "Go on?");
+        box.Presenter.ShowChoices(["Yes", "No"]);
+        Ui.Frames(3);
+        AssertMarked(box, 0);
+
+        Ui.Click(box.ChoiceButtonsForTests[1]);
+        Ui.Frames(2);
+
+        Assert.False(box.Presenter.HasChoices);
+        Assert.Same(button, Ui.Desktop.FocusedKeyboardHandler);
+        Assert.Equal(isShown, button.VisualState.IsFocused);
+    }
+
     private static void AssertMarked(DialogueScreen box, int choice)
     {
         for (int i = 0; i < box.ChoiceButtonsForTests.Count; i++)
@@ -729,6 +764,7 @@ public sealed class DialogueBoxesTests : IDisposable
     {
         private readonly HeadlessUiTestHarness.HeadlessRuntime _runtime;
         private int _frame;
+        private ButtonState _left = ButtonState.Released;
 
         public FakeUi()
         {
@@ -753,6 +789,19 @@ public sealed class DialogueBoxesTests : IDisposable
         public UIViewInputState InputState => new(false, false, IsKeyboardCaptured, HasModalInput);
         public UIViewMetrics Metrics { get; private set; } = new(new Point(1, 1), new Point(1, 1), 1.0f, Rectangle.Empty);
 
+        /// <summary>Presses and releases the left button on an element, then takes the mouse away.</summary>
+        public void Click(MGElement element)
+        {
+            Mouse = element.LayoutBounds.Center;
+            Frames(2);
+            _left = ButtonState.Pressed;
+            Frame(default);
+            _left = ButtonState.Released;
+            Frame(default);
+            Mouse = new Point(-100, -100);
+            Frames(2);
+        }
+
         public void Frames(int count)
         {
             for (int i = 0; i < count; i++)
@@ -768,7 +817,7 @@ public sealed class DialogueBoxesTests : IDisposable
             _runtime.ApplyFrame(new UpdateBaseArgs(
                 total,
                 TimeSpan.FromMilliseconds(16),
-                new MouseState(Mouse.X, Mouse.Y, 0, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released),
+                new MouseState(Mouse.X, Mouse.Y, 0, _left, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released),
                 keyboard));
             UIRoot.RunFrame(Desktop, null, Stack, new GameTime(total, TimeSpan.FromMilliseconds(16)));
         }

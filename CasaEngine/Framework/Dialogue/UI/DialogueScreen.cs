@@ -69,7 +69,9 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     private bool _isChoiceFocusWanted;
     private bool _hasTakenFocus;
     private int _lastFocusedChoice;
+    private bool _isChoiceFocusShown;
     private MGElement _focusBeforeChoices;
+    private bool _wasFocusShownBeforeChoices;
 
     // The last press of Submit moved the box on, or goes on to its focused element.
     private bool _usesSubmit;
@@ -565,6 +567,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
             _isChoiceFocusWanted = false;
             int focused = _choiceButtons.IndexOf(Window.GetDesktop().FocusedKeyboardHandler as MGButton);
             _lastFocusedChoice = Math.Max(0, focused);
+            _isChoiceFocusShown = Window.GetDesktop().IsFocusShown;
             return;
         }
 
@@ -577,9 +580,10 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         {
             _hasTakenFocus = true;
             _focusBeforeChoices = Window.GetDesktop().FocusedKeyboardHandler;
+            _wasFocusShownBeforeChoices = Window.GetDesktop().IsFocusShown;
         }
 
-        _choiceButtons[_lastFocusedChoice].Focus();
+        _choiceButtons[_lastFocusedChoice].RestoreFocus(_isChoiceFocusShown);
     }
 
     /// <summary>Takes the focus off choices that leave a non-modal box, and gives it back to what had it. A button only taken out
@@ -602,7 +606,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         _focusBeforeChoices = null;
         if (hadFocus)
         {
-            focusBefore?.Focus();
+            focusBefore?.RestoreFocus(_wasFocusShownBeforeChoices);
         }
     }
 
@@ -1635,6 +1639,9 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         _choicesPanel.Visibility = Visibility.Visible;
         _lastFocusedChoice = 0;
         _isChoiceFocusWanted = true;
+
+        // The first answer of a new list is marked, whatever the player used to open it.
+        _isChoiceFocusShown = true;
     }
 
     private void ApplyFontFamily(MGTextBlock textBlock)

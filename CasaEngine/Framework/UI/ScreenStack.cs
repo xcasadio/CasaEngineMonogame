@@ -20,10 +20,13 @@ public sealed class ScreenStack
     private readonly List<IUIScreen> _screens = new();
 
     // What had the keyboard focus when a screen was pushed: it gets it back when that screen goes away with the focus.
-    private readonly Dictionary<IUIScreen, MGElement> _focusBefore = new();
+    private readonly Dictionary<IUIScreen, FocusToRestore> _focusBefore = new();
 
     // The focus asked for by the last removal. MGUI gives it at its next update; a screen pushed before that has to know it.
-    private MGElement _focusBeingRestored;
+    private FocusToRestore? _focusBeingRestored;
+
+    // An element, and whether it showed that it had the focus: a player who only uses the mouse sees no mark come back.
+    private readonly record struct FocusToRestore(MGElement Element, bool WasShown);
 
     // Never shown: see TakeOffDesktop. Created at the first removal.
     private MGWindow _closingOwner;
@@ -231,9 +234,13 @@ public sealed class ScreenStack
     {
         ArgumentNullException.ThrowIfNull(screen);
 
-        if ((_desktop?.FocusedKeyboardHandler ?? _focusBeingRestored) is { } focused)
+        if (_desktop?.FocusedKeyboardHandler is { } focused)
         {
-            _focusBefore[screen] = focused;
+            _focusBefore[screen] = new FocusToRestore(focused, _desktop.IsFocusShown);
+        }
+        else if (_focusBeingRestored is { } restored)
+        {
+            _focusBefore[screen] = restored;
         }
 
         // Initialize once.
@@ -309,7 +316,7 @@ public sealed class ScreenStack
     {
         // Before Hide: a screen may close its window there, which already releases the focus.
         bool hadFocus = IsInWindowsOf(screen, _desktop?.FocusedKeyboardHandler);
-        _focusBefore.Remove(screen, out var focusBefore);
+        FocusToRestore? focusBefore = _focusBefore.Remove(screen, out var before) ? before : null;
 
         screen.Hide();
         EndWorldAttachments(screen);
@@ -327,11 +334,11 @@ public sealed class ScreenStack
         // The screens pushed above this one must not give the focus back to it.
         for (int i = 0; i < _screens.Count; i++)
         {
-            if (_focusBefore.TryGetValue(_screens[i], out var element) && IsInWindowsOf(screen, element))
+            if (_focusBefore.TryGetValue(_screens[i], out var focus) && IsInWindowsOf(screen, focus.Element))
             {
-                if (focusBefore != null)
+                if (focusBefore is { } older)
                 {
-                    _focusBefore[_screens[i]] = focusBefore;
+                    _focusBefore[_screens[i]] = older;
                 }
                 else
                 {
@@ -340,10 +347,10 @@ public sealed class ScreenStack
             }
         }
 
-        if (hadFocus && focusBefore != null)
+        if (hadFocus && focusBefore is { } focusBack)
         {
-            focusBefore.Focus();
-            _focusBeingRestored = focusBefore;
+            focusBack.Element.RestoreFocus(focusBack.WasShown);
+            _focusBeingRestored = focusBack;
         }
     }
 
