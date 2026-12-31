@@ -160,4 +160,49 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
             Assert.Empty(rig.Scene.Harness.Queue);
         });
     }
+
+    // The worst case of the merge: each sprite between two meshes. Against the same objects without alternation, the same draw
+    // calls and no more allocation.
+    [GpuFact]
+    public void TwoHundredSpritesAlternatingWithTwoHundredMeshes_CostNoMoreDrawCallsNorAllocations()
+    {
+        Run(rig =>
+        {
+            Texture2D glass = rig.Solid(GlassColor);
+            (long groupedDraws, long groupedBytes) = Measure(alternating: false);
+            (long alternatingDraws, long alternatingBytes) = Measure(alternating: true);
+
+            Assert.Equal(400, groupedDraws);
+            Assert.Equal(400, alternatingDraws);
+            Assert.True(alternatingBytes <= groupedBytes, $"{alternatingBytes} bytes alternating, {groupedBytes} grouped.");
+
+            (long Draws, long Bytes) Measure(bool alternating)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    Submit(alternating);
+                    rig.Render();
+                }
+
+                Submit(alternating);
+                rig.Scene.BindTarget(Background);
+                RenderFrame frame = CaptureTestScene.Frame();
+                long draws = rig.Scene.Device.Metrics.DrawCount;
+                long bytes = AllocationWindow.Start();
+                DefaultViewPipeline.FlushRenderers(rig.Scene.Device, rig.View, in frame, rig.Renderers);
+                bytes = GC.GetAllocatedBytesForCurrentThread() - bytes;
+                return (rig.Scene.Device.Metrics.DrawCount - draws, bytes);
+            }
+
+            void Submit(bool alternating)
+            {
+                for (int i = 0; i < 200; i++)
+                {
+                    float z = -4f + i * 0.02f;
+                    rig.Mesh(Mesh.StaticAlpha, z);
+                    rig.Sprite(glass, z: alternating ? z + 0.01f : z + 5f, blendMode: SpriteBlendMode.AlphaBlend, translucent: true);
+                }
+            }
+        });
+    }
 }

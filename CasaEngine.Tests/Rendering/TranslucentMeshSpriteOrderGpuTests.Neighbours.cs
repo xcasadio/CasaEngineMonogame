@@ -239,8 +239,10 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
 
     // ---- The other views ----
 
-    [GpuFact]
-    public void ALinearHdrView_WithSsaoAndBloom_ShowsTheMeshInFrontOfTheSprite()
+    [GpuTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALinearHdrView_WithSsaoAndBloom_ShowsTheMeshInFrontOfTheSprite(bool translucent)
     {
         Run(rig =>
         {
@@ -266,6 +268,13 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
                 Color behind = Draw(Behind);
                 Color front = Draw(InFront);
 
+                if (translucent)
+                {
+                    // The mesh has less red than what is behind it, and is bluer than the sprite: the nearer of the two weighs more.
+                    Assert.True(behind.R < sprite.R - 10 && front.B > behind.B + 10, $"Alone {sprite}, mesh behind {behind}, mesh in front {front}.");
+                    return;
+                }
+
                 AssertNear(sprite, behind, "mesh behind the sprite");
                 Assert.True(front.B > sprite.B + 30 && front.G > sprite.G + 30, $"The mesh in front is not seen: {front}, sprite alone {sprite}.");
 
@@ -273,7 +282,7 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
                 {
                     pipeline.BeforeViewRender = _ =>
                     {
-                        rig.Sprite(rig.Solid(SpriteColor));
+                        rig.Sprite(rig.Solid(translucent ? GlassColor : SpriteColor), blendMode: translucent ? SpriteBlendMode.AlphaBlend : SpriteBlendMode.Opaque, translucent: translucent);
                         if (meshZ is { } z)
                         {
                             rig.Mesh(Mesh.StaticAlpha, z);
@@ -341,8 +350,10 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
         });
     }
 
-    [GpuFact]
-    public void AnEditorView_DrawsItsGroundGridBeforeTheSprites_AndFollowsTheSameOrder()
+    [GpuTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnEditorView_DrawsItsGroundGridBeforeTheSprites_AndFollowsTheSameOrder(bool translucent)
     {
         Run(rig =>
         {
@@ -356,7 +367,7 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
                     pendingMeshes = view.TransparentQueue.Count;
                 },
             };
-            rig.Sprite(rig.Solid(SpriteColor));
+            rig.Sprite(rig.Solid(translucent ? GlassColor : SpriteColor), blendMode: translucent ? SpriteBlendMode.AlphaBlend : SpriteBlendMode.Opaque, translucent: translucent);
             rig.Mesh(Mesh.StaticAlpha, InFront);
 
             Color[] pixels = rig.Render(() =>
@@ -365,14 +376,16 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
                 pipeline.RenderView(rig.Scene.Device, rig.View, in frame, rig.Renderers);
             });
 
-            AssertNear(Over(Mesh.StaticAlpha, SpriteColor), rig.Center(pixels), "mesh in front of the sprite");
+            AssertNear(Over(Mesh.StaticAlpha, translucent ? Glass(Background) : SpriteColor), rig.Center(pixels), "mesh in front of the sprite");
             Assert.Equal(1, pendingSprites);
             Assert.Equal(1, pendingMeshes);
         });
     }
 
-    [GpuFact]
-    public void AnImageTakenByAnEffect_ShowsTheMeshInFrontOfTheSprite()
+    [GpuTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnImageTakenByAnEffect_ShowsTheMeshInFrontOfTheSprite(bool translucent)
     {
         Run(rig =>
         {
@@ -383,7 +396,7 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
             {
                 OnDraw = () =>
                 {
-                    rig.Sprite(rig.Solid(SpriteColor));
+                    rig.Sprite(rig.Solid(translucent ? GlassColor : SpriteColor), blendMode: translucent ? SpriteBlendMode.AlphaBlend : SpriteBlendMode.Opaque, translucent: translucent);
                     rig.Mesh(Mesh.StaticAlpha, InFront);
                 },
             };
@@ -396,7 +409,7 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
 
             pass.Render(description, in shot, EnvironmentResolver.Resolve(rig.View), target, linear: false, null);
 
-            AssertNear(Over(Mesh.StaticAlpha, SpriteColor), rig.Center(rig.Scene.Read(target)), "image of the effect");
+            AssertNear(Over(Mesh.StaticAlpha, translucent ? Glass(Background) : SpriteColor), rig.Center(rig.Scene.Read(target)), "image of the effect");
         });
     }
 
