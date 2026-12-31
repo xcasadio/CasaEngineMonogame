@@ -1,0 +1,157 @@
+using System.Collections;
+using System.Runtime.CompilerServices;
+using CasaEngine.Editor;
+using CasaEngine.Editor.Controls;
+using CasaEngine.Editor.History;
+using CasaEngine.Editor.Workspaces;
+using CasaEngine.EditorServices;
+using CasaEngine.Engine.Environment;
+using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Audio.Mixing;
+using CasaEngine.Tests.UI;
+using MGUI.Core.UI;
+using MGUI.Core.UI.Docking.Controls;
+using MGUI.Core.UI.Docking.DockLayout;
+using Xunit;
+
+namespace CasaEngine.Tests.Editor;
+
+/// <summary>Loading a saved layout gives every document its content back and keeps the documents that are open.</summary>
+[Collection(ProjectEnvironmentCollection.Name)]
+public sealed class DocumentLayoutTests : IDisposable
+{
+    private const string RelativeFile = "Main.audioMixer";
+
+    private readonly string _previousProjectPath = EngineEnvironment.ProjectPath;
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "casa-document-layout-" + Guid.NewGuid().ToString("N"));
+    private readonly UninitializedGameEditor _editor = new();
+    private readonly MGWindow _window;
+    private readonly MGDockHost _dockHost;
+    private readonly DockTabGroupNode _documents = new() { IsDocumentArea = true };
+    private readonly string _fullPath;
+    private readonly string _panelId;
+
+    public DocumentLayoutTests()
+    {
+        Directory.CreateDirectory(_directory);
+        EngineEnvironment.ProjectPath = _directory;
+        AssetCatalog.ClearInternal();
+
+        var asset = AudioMixerAsset.CreateDefault("Main");
+        asset.FileName = RelativeFile;
+        AssetCatalog.AddInternal(new AssetInfo(asset.Id) { Name = "Main", FileName = RelativeFile });
+        EditorAssetWriterService.SaveAsset(RelativeFile, asset, EditorAssetSaveSource.AudioMixerEditorPanel);
+        _fullPath = Path.Combine(_directory, RelativeFile);
+        _panelId = $"{EditorPanelIds.AudioMixerAssetDocumentPrefix}{asset.Id:N}";
+
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+        _window = new MGWindow(desktop, 0, 0, 640, 480);
+        _documents.AddPanel(new DockPanelNode("world") { Title = "World" }, -1);
+        _dockHost = new MGDockHost(_window) { LayoutModel = new DockLayoutModel(_documents) };
+        _window.SetContent(_dockHost);
+
+        _editor.PrepareUpdate();
+        _editor.Set("_mainWindow", _window);
+        _editor.Set("_dockHost", _dockHost);
+        _editor.Set("_editorDirtyState", EditorDirtyStateService.Current);
+    }
+
+    public void Dispose()
+    {
+        var context = new EditorHistoryContext(EditorHistoryContextKind.AudioMixer, _panelId);
+        EditorHistoryService.Current.Remove(context);
+        EditorHistoryService.Current.Deactivate();
+        EditorDirtyStateService.Current.Remove(context);
+        _editor.Dispose();
+        EngineEnvironment.ProjectPath = _previousProjectPath;
+        AssetCatalog.ClearInternal();
+        Directory.Delete(_directory, recursive: true);
+    }
+
+    [Theory]
+    [InlineData(EditorPanelIds.UIScreenDocumentPrefix, "_screenPreviewPanels", typeof(UIScreenPreviewPanel), "CreateContent")]
+    [InlineData(EditorPanelIds.AnimationClipAssetDocumentPrefix, "_animationClipPreviewPanels", typeof(AnimationClipPreviewPanel), "CreateContent")]
+    [InlineData(EditorPanelIds.CutsceneAssetDocumentPrefix, "_cutsceneInspectorPanels", typeof(CutsceneAssetInspectorPanel), "CreateContent")]
+    [InlineData(EditorPanelIds.EntityAssetDocumentPrefix, "_entityAssetEditorPanels", typeof(EntityAssetEditorPanel), "CreateContent")]
+    [InlineData(EditorPanelIds.TileMapAssetDocumentPrefix, "_tileMapEditorPanels", typeof(TileMapEditorPanel), "CreateContent")]
+    [InlineData(EditorPanelIds.AudioMixerAssetDocumentPrefix, "_audioMixerPanels", typeof(AudioMixerPanel), "CreateContent")]
+    [InlineData(EditorPanelIds.SpriteAssetDocumentPrefix, "_spriteInspectorPanels", typeof(SpriteAssetInspectorPanel), "CreateDocumentContent")]
+    [InlineData(EditorPanelIds.ParticleAssetDocumentPrefix, "_particleInspectorPanels", typeof(ParticleAssetInspectorPanel), "CreateWorkspaceContent")]
+    [InlineData(EditorPanelIds.Animation2dAssetDocumentPrefix, "_animation2dInspectorPanels", typeof(Animation2dAssetInspectorPanel), "CreateContent")]
+    [InlineData(EditorPanelIds.SoundAssetDocumentPrefix, "_soundInspectorPanels", typeof(SoundAssetInspectorPanel), "CreateContent")]
+    [InlineData(EditorPanelIds.TextureAssetDocumentPrefix, "_textureDocumentPanels", typeof(TextureAssetDocumentPanel), "CreateContent")]
+    [InlineData(EditorPanelIds.StaticModelAssetDocumentPrefix, "_staticModelDocumentPanels", typeof(StaticModelAssetDocumentPanel), "CreateContent")]
+    [InlineData(EditorPanelIds.VisualEffectAssetDocumentPrefix, "_visualEffectDocumentPanels", typeof(VisualEffectAssetInspectorPanel), "CreateWorkspaceContent")]
+    [InlineData(EditorPanelIds.AssetPreviewDocumentPrefix, "_assetPreviewPanels", typeof(AssetPreviewPanel), "CreateContent")]
+    public void The_Content_Of_An_Open_Document_Comes_From_Its_Panel(string prefix, string table, Type panelType, string method)
+    {
+        var panel = RuntimeHelpers.GetUninitializedObject(panelType);
+        GC.SuppressFinalize(panel);
+        ((IDictionary)_editor.Get(table)!).Add(prefix + "layout-tests", panel);
+
+        var factory = (Func<MGElement>)_editor.Call("GetPanelContentFactory", prefix + "layout-tests")!;
+
+        Assert.Same(panel, factory.Target);
+        Assert.Equal(method, factory.Method.Name);
+    }
+
+    [Fact]
+    public void Loading_A_Layout_Opens_The_Documents_It_Names()
+    {
+        Open();
+        string json = _dockHost.SaveLayoutToJson();
+        Close();
+
+        Load(json);
+
+        var node = Assert.Single(AllPanels(), panel => panel.Id == _panelId);
+        var mixer = ((Dictionary<string, AudioMixerPanel>)_editor.Get("_audioMixerPanels")!)[_panelId];
+        Assert.Same(mixer.CreateContent(), node.GetOrCreateContent());
+    }
+
+    [Fact]
+    public void Loading_A_Layout_Removes_The_Panel_Of_A_Document_Whose_File_Is_Gone()
+    {
+        Open();
+        string json = _dockHost.SaveLayoutToJson();
+        Close();
+        File.Delete(_fullPath);
+
+        Load(json);
+
+        Assert.DoesNotContain(AllPanels(), panel => panel.Id == _panelId);
+    }
+
+    [Fact]
+    public void Loading_A_Layout_Keeps_An_Open_Document_That_It_Does_Not_Name()
+    {
+        string json = _dockHost.SaveLayoutToJson();
+        Open();
+        var content = AllPanels().Single(panel => panel.Id == _panelId).GetOrCreateContent();
+
+        Load(json);
+
+        var node = Assert.Single(AllPanels(), panel => panel.Id == _panelId);
+        Assert.Same(content, node.GetOrCreateContent());
+    }
+
+    private void Open() => Assert.True((bool)_editor.Call("TryOpenAudioMixerAsset", _fullPath)!);
+
+    private void Close()
+    {
+        Assert.True(_dockHost.ClosePanel(AllPanels().Single(panel => panel.Id == _panelId)));
+        // The editor hooks this to the dock host when it creates it.
+        _editor.Call("ReleaseDocumentPanel", _panelId);
+    }
+
+    private void Load(string json)
+    {
+        _editor.Call("ApplyPersistedDockLayout", json);
+        _window.UpdateLayout(new Microsoft.Xna.Framework.Rectangle(0, 0, 640, 480));
+    }
+
+    private IEnumerable<DockPanelNode> AllPanels()
+        => _dockHost.LayoutModel.GetAllTabGroups().SelectMany(group => group.Panels)
+            .Concat(_dockHost.LayoutModel.GetAllAutoHidePanels())
+            .Concat(_dockHost.FloatingWindows.SelectMany(floating => floating.GroupNode.Panels));
+}

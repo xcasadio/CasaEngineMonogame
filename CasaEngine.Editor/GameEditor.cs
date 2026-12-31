@@ -3691,6 +3691,46 @@ public partial class GameEditor : Game, IObservableUpdate
             return audioMixerPanel.CreateContent;
         }
 
+        if (TryGetSpriteAssetInspectorPanel(panelId, out var spriteInspectorPanel))
+        {
+            return spriteInspectorPanel.CreateDocumentContent;
+        }
+
+        if (TryGetParticleAssetInspectorPanel(panelId, out var particleInspectorPanel))
+        {
+            return particleInspectorPanel.CreateWorkspaceContent;
+        }
+
+        if (TryGetAnimation2dAssetInspectorPanel(panelId, out var animation2dInspectorPanel))
+        {
+            return animation2dInspectorPanel.CreateContent;
+        }
+
+        if (TryGetSoundAssetInspectorPanel(panelId, out var soundInspectorPanel))
+        {
+            return soundInspectorPanel.CreateContent;
+        }
+
+        if (TryGetTextureDocumentPanel(panelId, out var textureDocumentPanel))
+        {
+            return textureDocumentPanel.CreateContent;
+        }
+
+        if (TryGetStaticModelDocumentPanel(panelId, out var staticModelDocumentPanel))
+        {
+            return staticModelDocumentPanel.CreateContent;
+        }
+
+        if (TryGetVisualEffectDocumentPanel(panelId, out var visualEffectDocumentPanel))
+        {
+            return visualEffectDocumentPanel.CreateWorkspaceContent;
+        }
+
+        if (_assetPreviewPanels.TryGetValue(panelId, out var assetPreviewPanel))
+        {
+            return assetPreviewPanel.CreateContent;
+        }
+
         return () => CreateUnavailablePanelContent(panelId);
     }
 
@@ -3844,7 +3884,7 @@ public partial class GameEditor : Game, IObservableUpdate
         try
         {
             var json = File.ReadAllText(layoutPath);
-            _dockHost.LoadLayoutFromJson(json, GetPanelContentFactory);
+            ApplyPersistedDockLayout(json);
             RefreshAudioProfilerPresence();
             ReleaseAbsentPluginPanels();
             _ = GetOrCreateLogsContent();
@@ -3862,6 +3902,164 @@ public partial class GameEditor : Game, IObservableUpdate
             Logs.WriteWarning($"Failed to load persisted editor layout '{layoutPath}': {ex.Message}");
             return false;
         }
+    }
+
+    /// <summary>
+    /// Loads the saved layout without losing a document (ADR-0576). The documents it names are opened from their files first;
+    /// a document panel that cannot be opened is removed with a warning; a document that is open but not in the layout keeps a
+    /// tab in the document area.
+    /// </summary>
+    private void ApplyPersistedDockLayout(string json)
+    {
+        // Read first: a layout that cannot be read changes nothing.
+        var savedLayout = DockLayoutSerializer.FromJson(json, null);
+        var savedDocuments = savedLayout.GetAllPanels()
+            .Concat(savedLayout.GetAllAutoHidePanels())
+            .Concat(savedLayout.FloatingGroups.SelectMany(floating => floating.Group.Panels))
+            .Where(panel => IsAssetDocumentPanelId(panel.Id))
+            .ToList();
+
+        var openIds = new List<string>();
+        CollectOpenDocumentPanelIds(openIds);
+
+        var lostDocuments = new List<DockPanelNode>();
+        Dictionary<string, string> filesByDocumentKey = null;
+        foreach (var saved in savedDocuments)
+        {
+            if (openIds.Contains(saved.Id))
+            {
+                continue;
+            }
+
+            string fullPath = FindDocumentFile(saved.Id, ref filesByDocumentKey);
+            if (fullPath == null || !File.Exists(fullPath))
+            {
+                Logs.WriteWarning($"The saved layout names the document '{saved.Title}', but its file '{fullPath ?? saved.Id}' does not exist: its panel is removed.");
+                lostDocuments.Add(saved);
+            }
+            else if (!TryOpenEditorAsset(fullPath) || FindDocumentPanelNode(saved.Id) == null)
+            {
+                Logs.WriteWarning($"The saved layout names the document '{saved.Title}', but '{fullPath}' could not be opened: its panel is removed.");
+                lostDocuments.Add(saved);
+            }
+        }
+
+        openIds.Clear();
+        CollectOpenDocumentPanelIds(openIds);
+        var openPanels = new List<DockPanelNode>();
+        foreach (string panelId in openIds)
+        {
+            var panel = FindDocumentPanelNode(panelId);
+            if (panel != null)
+            {
+                openPanels.Add(panel);
+            }
+        }
+
+        _dockHost.LoadLayoutFromJson(json, GetPanelContentFactory);
+        KeepOpenDocumentPanels(openPanels);
+
+        foreach (var lost in lostDocuments)
+        {
+            var panel = FindDocumentPanelNode(lost.Id);
+            if (panel != null)
+            {
+                _dockHost.ClosePanel(panel);
+            }
+        }
+    }
+
+    /// <summary>After the layout was replaced: each open document keeps its title, and one that has no place in the new layout
+    /// is docked in the document area with its content.</summary>
+    private void KeepOpenDocumentPanels(List<DockPanelNode> openPanels)
+    {
+        foreach (var open in openPanels)
+        {
+            var loaded = FindDocumentPanelNode(open.Id);
+            if (loaded != null)
+            {
+                loaded.Title = open.Title;
+                continue;
+            }
+
+            var documentGroup = GetDocumentDockGroup();
+            if (documentGroup == null)
+            {
+                Logs.WriteWarning($"The layout has no document area: the document '{open.Title}' has no tab.");
+                continue;
+            }
+
+            open.IsPinned = true;
+            DockOperation.DockAsTab(_dockHost.LayoutModel, open, documentGroup);
+        }
+    }
+
+    private static readonly string[] DocumentPrefixesKeyedByAssetId =
+    [
+        EditorPanelIds.UIScreenDocumentPrefix,
+        EditorPanelIds.MaterialAssetDocumentPrefix,
+        EditorPanelIds.EntityAssetDocumentPrefix,
+        EditorPanelIds.Animation2dAssetDocumentPrefix,
+        EditorPanelIds.SpriteAssetDocumentPrefix,
+        EditorPanelIds.AnimationClipAssetDocumentPrefix,
+        EditorPanelIds.ParticleAssetDocumentPrefix,
+        EditorPanelIds.SoundAssetDocumentPrefix,
+        EditorPanelIds.AudioMixerAssetDocumentPrefix,
+        EditorPanelIds.CutsceneAssetDocumentPrefix,
+        EditorPanelIds.TileMapAssetDocumentPrefix,
+    ];
+
+    private static readonly string[] DocumentPrefixesKeyedByFilePath =
+    [
+        EditorPanelIds.TextureAssetDocumentPrefix,
+        EditorPanelIds.StaticModelAssetDocumentPrefix,
+        EditorPanelIds.VisualEffectAssetDocumentPrefix,
+        EditorPanelIds.AssetPreviewDocumentPrefix,
+    ];
+
+    private static bool IsAssetDocumentPanelId(string panelId)
+        => DocumentPrefixesKeyedByAssetId.Any(prefix => panelId.StartsWith(prefix, StringComparison.Ordinal))
+           || DocumentPrefixesKeyedByFilePath.Any(prefix => panelId.StartsWith(prefix, StringComparison.Ordinal));
+
+    /// <summary>The file of a document panel id: the catalog file of the asset id it ends with, or the project file whose path
+    /// gives its key (<see cref="CreateAssetPreviewDocumentKey"/>). Null when none is found.</summary>
+    private static string FindDocumentFile(string panelId, ref Dictionary<string, string> filesByDocumentKey)
+    {
+        string projectPath = EngineEnvironment.ProjectPath;
+        if (string.IsNullOrWhiteSpace(projectPath))
+        {
+            return null;
+        }
+
+        foreach (string prefix in DocumentPrefixesKeyedByAssetId)
+        {
+            if (panelId.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                return Guid.TryParseExact(panelId.AsSpan(prefix.Length), "N", out var assetId)
+                       && AssetCatalog.Get(assetId) is { } assetInfo
+                    ? Path.Combine(projectPath, assetInfo.FileName)
+                    : null;
+            }
+        }
+
+        if (filesByDocumentKey == null)
+        {
+            filesByDocumentKey = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (string file in Directory.EnumerateFiles(projectPath, "*", SearchOption.AllDirectories))
+            {
+                filesByDocumentKey[CreateAssetPreviewDocumentKey(file)] = file;
+            }
+        }
+
+        foreach (string prefix in DocumentPrefixesKeyedByFilePath)
+        {
+            if (panelId.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                return filesByDocumentKey.GetValueOrDefault(panelId[prefix.Length..]);
+            }
+        }
+
+        return null;
     }
 
     private void ResetDockLayoutToDefault()
