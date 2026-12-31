@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-31
-- **Source**: this chantier: `openspec/changes/visibility-index/design.md` (D5), approved by the author on 2026-12-31; completes [ADR-0152](0152-the-bounds-of-an-entity-include-its-children.md), "Not treated"
+- **Source**: this chantier: `openspec/changes/visibility-index/design.md` (D6), approved by the author on 2026-12-31; completes [ADR-0152](0152-the-bounds-of-an-entity-include-its-children.md), "Not treated"
 
 ## Context
 

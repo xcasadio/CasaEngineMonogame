@@ -91,7 +91,7 @@ Validation commune, non répétée :
   - Fichiers : `World.cs`, `Entity.cs`. Le drapeau descend dans les enfants et `AddChild`, `RemoveChild`, `UndoAddChild` marquent la racine. La boîte ne change pas encore.
   - Tests : un enfant déplacé, ajouté ou retiré fait réindexer la racine une fois ; rien ne bouge, rien n'est réindexé. Refaire la mesure de 1.2 avec des enfants, même seuil.
   - Documentation impact: None, aucun effet visible.
-  - **Résultat** : un enfant ou un petit-enfant déplacé, ajouté ou retiré fait réindexer la racine une fois, l'enfant jamais, rien quand rien ne bouge. Mesure refaite (10 000 entités immobiles, trois composants et un enfant chacune, coût du test complet en Release, 31 passes, trois séries) : médiane 8,6 ms à cache chaud et de 2,8 à 3,1 ms à cache vidé, minima de 1,5 à 7,5 ms. La machine est partagée et la mesure trop bruitée pour être comparée à celle de 1.2 (le cache chaud sort plus lent que le cache vidé), mais tous les chiffres restent très au-dessus du seuil de 0,1 ms : **la liste** reste le bon chemin, et elle ne visite pas une entité immobile. Programme jetable supprimé.
+  - **Résultat** : un enfant ou un petit-enfant déplacé, ajouté ou retiré fait réindexer la racine une fois, l'enfant jamais, rien quand rien ne bouge. Mesure refaite (10 000 entités immobiles, trois composants et un enfant chacune, coût du test complet en Release, 31 passes, trois séries) : médiane 8,6 ms à cache chaud et de 2,8 à 3,1 ms à cache vidé, minima de 1,5 à 7,5 ms. **Cette mesure ne prouve rien** : la machine est partagée, le cache chaud sort plus lent que le cache vidé, et les chiffres sont le coût du test complet et non le surcoût. Le choix de **la liste** vient du code (elle ne visite que ce qui est marqué, une boucle descendrait dans les composants et les enfants de chaque entité immobile) et de la mesure de 1.2, qui dépassait déjà le seuil. Programme jetable supprimé.
 - [x] ✅ 4.2 Compter les enfants pour la visibilité, avec ADR-0575. Commit : `fix(world): draw a child entity when only the child is in view`.
   - Tests rouges avant, nouveau `Scene/ChildEntityVisibilityTests.cs` : enfant à 300 unités, petit-enfant, enfant déplacé seul, enfant physique, enfant vide sans effet, enfant accroché à un os, enfant seul dans `ShiftEntities`, enfant sans place utilisable, ombre d'un enfant hors champ.
   - Tests : `Entity.GetBoundingBox`, `EntityPicker` et la sélection de l'éditeur inchangés.
@@ -109,10 +109,10 @@ Validation commune, non répétée :
 - [ ] ⏳ 5.3 **Essai de l'auteur, en une fois**, environ dix minutes. Commit : `docs(openspec): record the author check of the visibility index`.
   1. Éditeur : déplacer un modèle statique très loin, cadrer sa nouvelle place. Il est visible.
   2. Éditeur : éloigner une entité enfant de son parent et ne cadrer que l'enfant. Il est visible, et un clic le sélectionne.
-  3. `SceneManagementDemo`, `F10` : allumer `draw.spatial_index` et `perf.measure`. Les boîtes suivent les cubes et `perf.visibility` change quand la caméra tourne.
+  3. `SceneManagementDemo`, `F10` : allumer `draw.spatial_index` et `perf.measure`. Les boîtes suivent les cubes et `perf.visibility` change quand la caméra tourne. Dans les démos du dépôt, `F10` ne s'ouvre pas dans cette démo : les démos du dossier d'essai activent les outils au démarrage par une ligne non committée.
   4. Un jeu 2D et un jeu 3D existants : image et fluidité comme avant.
   - La tâche reste 🧪 jusqu'à la réponse de l'auteur.
 
 ## Points ouverts
 
-- 5.3, étape 3 (2026-12-31) : dans les démos, seule `DebugToolsDemo` active les outils de débogage ; `F10` ne s'ouvre donc pas dans `SceneManagementDemo`. Le dossier d'essai `E:\temp-ai\CasaEngineMonogame\essai-visibilite-20261231\` publie les démos avec une ligne non committée qui les active au démarrage. À trancher : corriger l'étape, ou faire activer les outils par cette démo.
+- Aucun. Tranché le 2026-12-31 (étape 5.3.3) : `SceneManagementDemo` reste telle quelle dans le dépôt (seule `DebugToolsDemo` active les outils) ; le dossier d'essai `E:\temp-ai\CasaEngineMonogame\essai-visibilite-20261231\` publie les démos avec une ligne non committée qui les active.

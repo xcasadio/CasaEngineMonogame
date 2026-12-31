@@ -24,7 +24,7 @@
 ## Consequences
 
 - Data can stack sprites of equal Z deterministically, which blended sprites need in order to blend over each other in a chosen order.
-- At an equal Z and `draw_order`, the order is the submission of the frame: deterministic per frame, but it can change when a sprite moves, since it comes from the octree.
+- At an equal Z and `draw_order`, the order is the submission of the frame: deterministic per frame, but it can change when a sprite moves, since it comes from the octree. Since [ADR-0574](0574-the-world-sorts-its-entities-in-a-flat-array-tested-with-simd.md) there is no octree: the order follows the places of the entities in the flat index, and a move does not change it.
 - The comparator gains two integer comparisons; nothing is allocated.
 - Deferred: an order for keyed sprites, a cutscene action that changes `draw_order`, a change of the world's submission order.
 - The ADR number may change if `origin/main` gains ADRs before this branch is merged.
