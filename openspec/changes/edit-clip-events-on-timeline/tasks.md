@@ -40,8 +40,8 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## 4. Validation
 
-- [ ] 🧪 4.1 Validation finale : builds des deux solutions ; suite complète par groupes sous le chien de garde, aucun autre `testhost` ; `openspec validate --all` ; `python -I Tools/check_docs.py --strict` ; relecture du code par un agent indépendant et des documents par `doc-verifier`. Commit : `docs(openspec): record the validation of the clip event editing`
-  Fait le 2026-12-31 après la fusion de `origin/main` (b95e86bec) : builds des deux solutions, build sans les outils, `CasaEngine.Tests`, `check_docs`, `openspec validate --all` ; relecture indépendante du code et des documents, ses points corrigés (`doc-verifier` n'a pas été lancé à part). Reste la suite complète par groupes.
+- [x] ✅ 4.1 Validation finale : builds des deux solutions ; suite complète par groupes sous le chien de garde, aucun autre `testhost` ; `openspec validate --all` ; `python -I Tools/check_docs.py --strict` ; relecture du code par un agent indépendant et des documents par `doc-verifier`. Commit : `docs(openspec): record the validation of the clip event editing`
+  Fait le 2026-12-31 après la fusion de `origin/main` (b95e86bec) : builds des deux solutions, build sans les outils, `CasaEngine.Tests`, `check_docs`, `openspec validate --all` ; relecture indépendante du code et des documents, ses points corrigés (`doc-verifier` n'a pas été lancé à part). Suite complète lancée le 2026-12-31 sur a6d6e6979, 42 groupes sous le chien de garde : 22619 réussis, 0 échec, 0 ignoré ; le script sort en 1 pour le seul groupe `Diagnostics`, qui ne contient aucun test.
   Reste à la main : la capture `skeletal-animation-event-selected.png`. Aucune option de démarrage ni commande à distance ne choisit un événement, et un test graphique du panneau seul ne montrerait pas la fenêtre de l'éditeur comme les autres captures. Aucun document ne la cite.
 
 ## Essai à l'écran de l'auteur, en une fois
