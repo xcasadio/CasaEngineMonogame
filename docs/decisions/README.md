@@ -209,15 +209,15 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0193](0193-backfill-cutscene-property-editing.md) | Cutscene property editing in the editor, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0194](0194-backfill-data-driven-screen-flow.md) | Data-driven UI screen flow, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0195](0195-backfill-demos-onboarding.md) | Demos readable by a new user, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
-| [ADR-0196](0196-backfill-drag-n-drop.md) | Extensible asset drag and drop architecture, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0196](0196-backfill-drag-n-drop.md) | Extensible asset drag and drop architecture, decisions of the plan (backfill) | Superseded by ADR-0224 | 2026-11-30 (backfill) |
 | [ADR-0197](0197-backfill-editor-contextual-panels.md) | Contextual editor panels and global selection, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0198](0198-backfill-editor-contextual-tool-panels.md) | Contextual tool panels per asset type, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0199](0199-backfill-editor-infinite-view-distance.md) | Infinite view distance for editor cameras, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0200](0200-backfill-editor-material.md) | Material property editing in the editor, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0200](0200-backfill-editor-material.md) | Material property editing in the editor, decisions of the plan (backfill) | Superseded by ADR-0213 and ADR-0224 | 2026-11-30 (backfill) |
 | [ADR-0201](0201-backfill-editor-mouse-preferences.md) | Editor mouse and camera preferences, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0202](0202-backfill-editor-remote-control-2.md) | Editor remote control for assets and panels, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0203](0203-backfill-editor-remote-control.md) | Editor remote control by CLI and MCP, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
-| [ADR-0204](0204-backfill-editor-workspace-layout.md) | Editor workspaces with per-mode layouts, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0204](0204-backfill-editor-workspace-layout.md) | Editor workspaces with per-mode layouts, decisions of the plan (backfill) | Superseded by ADR-0197 | 2026-11-30 (backfill) |
 | [ADR-0205](0205-backfill-entity-asset-remote.md) | Remote editing of entity assets, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0206](0206-backfill-forward-lighting-shadows.md) | Forward lighting shadows and light binder, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0207](0207-backfill-known-defects-gltf-alpha-probe.md) | Opaque glTF alpha and failed probe assets, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
@@ -235,14 +235,14 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0219](0219-backfill-mgui-polygon-triangulation.md) | Filling polygons without DrawSolidPolygon, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0220](0220-backfill-mgui-text-nonalloc.md) | Allocation-free MGTextBlock text pipeline, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0221](0221-backfill-modern-animation-system.md) | Modern complete animation system for skinned meshes, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0222](0222-backfill-multi-view-editor.md) | Editor migration to one runtime and N viewports, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0222](0222-backfill-multi-view-editor.md) | Editor migration to one runtime and N viewports, decisions of the plan (backfill) | Superseded by ADR-0224 | 2026-11-30 (backfill) |
 | [ADR-0223](0223-backfill-navigation-engine.md) | Navigation engine V1 on tilemap grids, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0224](0224-backfill-new-editor.md) | New pure MonoGame editor on MGUI, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0225](0225-backfill-offline-world-writer.md) | Writing a world from uninitialized entities, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0226](0226-backfill-oriented-sprites.md) | Sprites oriented by their transform, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0227](0227-backfill-origin-main-integration-2.md) | Second integration of origin/main and creation folder checks, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0228](0228-backfill-particle-system-implementation.md) | Particle system implementation plan, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0229](0229-backfill-pbr-rendering.md) | PBR rendering implementation plan, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0229](0229-backfill-pbr-rendering.md) | PBR rendering implementation plan, decisions of the plan (backfill) | Superseded by ADR-0103 | 2026-11-30 (backfill) |
 | [ADR-0230](0230-backfill-psx-spu-capture-conformance.md) | PSX SPU capture conformance, decisions of the plan (backfill) | Superseded by ADR-0540 | 2026-11-30 (backfill) |
 | [ADR-0231](0231-backfill-remote-path-segments.md) | Editor remote control path segments check, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0232](0232-backfill-rgce-editor-project-engine.md) | Loading and editing a consuming project in the editor, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
@@ -322,7 +322,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0306](0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md) | Parallel branches start on the step of a game-driven clock | Accepted | 2026-12-11 |
 | [ADR-0307](0307-a-viewable-asset-opens-in-the-standard-viewport-with-its-details-in-the-inspector.md) | A viewable asset opens in the standard viewport, with its details in the Inspector | Accepted | 2026-12-11 |
 | [ADR-0308](0308-the-editor-inspector-uses-the-mgui-inspector-control.md) | The editor inspector uses the MGUI inspector control | Accepted | 2026-12-11 |
-| [ADR-0309](0309-a-ui-frame-lays-out-the-screens-changes-before-it-is-drawn.md) | A UI frame lays out the screens' changes before it is drawn | Proposed | 2026-12-12 |
+| [ADR-0309](0309-a-ui-frame-lays-out-the-screens-changes-before-it-is-drawn.md) | A UI frame lays out the screens' changes before it is drawn | Superseded by ADR-0312 | 2026-12-12 |
 | [ADR-0310](0310-the-cutscene-timeline-updates-its-times-apart-from-its-structure.md) | The cutscene timeline updates its times apart from its structure | Accepted | 2026-12-12 |
 | [ADR-0311](0311-the-cutscene-timeline-computes-the-duration-of-a-sprite-move-from-its-distance.md) | The cutscene timeline computes the duration of a sprite move from its distance | Accepted | 2026-12-12 |
 | [ADR-0312](0312-the-ui-is-laid-out-just-before-it-is-drawn.md) | The UI is laid out just before it is drawn | Accepted | 2026-12-12 |
