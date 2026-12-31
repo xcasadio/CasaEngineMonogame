@@ -538,6 +538,28 @@
         "mask_invert": true
       },
       {
+        "type": "ShowDialogue",
+        "box": "left",
+        "text": "In [value=clock format=time/].",
+        "x": 8,
+        "y": -4,
+        "width": 140,
+        "height": 48,
+        "accepts_input": false,
+        "blocks_player": false,
+        "characters_per_second": 20.5
+      },
+      {
+        "type": "ShowDialogue",
+        "box": "right",
+        "dialogue": "bridge",
+        "line": "line:hurry"
+      },
+      {
+        "type": "CloseDialogue",
+        "box": "left"
+      },
+      {
         "type": "OpenScreen",
         "target": "Menu"
       },
