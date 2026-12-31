@@ -65,8 +65,9 @@ public sealed class GizmoLayoutTests
 
         foreach (GizmoShape shape in layout.Shapes)
         {
-            if (shape.Handle != handle && shape.Handle != GizmoHandle.None && shape.Handle != GizmoHandle.Center
-                && layout.DistanceTo(shape, pointer) <= 6f)
+            // The centre handle is its disc and what it draws, without a margin.
+            if (shape.Handle != handle && shape.Handle != GizmoHandle.None
+                && layout.DistanceTo(shape, pointer) <= (shape.Handle == GizmoHandle.Center ? 0f : 6f))
             {
                 return true;
             }
@@ -282,6 +283,35 @@ public sealed class GizmoLayoutTests
         GizmoLayout layout = Build(camera, mode);
 
         Assert.Equal(GizmoHandle.Center, layout.Pick(layout.Centre + new Vector2(5f, 5f)));
+    }
+
+    [Theory]
+    [InlineData(GizmoMode.Translate)]
+    [InlineData(GizmoMode.NonUniformScale)]
+    [InlineData(GizmoMode.UniformScale)]
+    public void TheCentreIsTaken_WhereItIsDrawnAndInItsDisc_NowhereElse(GizmoMode mode)
+    {
+        var wrong = new List<string>();
+        foreach (Vector3 direction in Directions(100))
+        {
+            GizmoLayout layout = Build(LookFrom(direction), mode);
+            GizmoShape[] centre = layout.Shapes.ToArray().Where(shape => shape.Handle == GizmoHandle.Center).ToArray();
+            for (float x = -15f; x <= 15f; x += 0.75f)
+            {
+                for (float y = -15f; y <= 15f; y += 0.75f)
+                {
+                    Vector2 pointer = layout.Centre + new Vector2(x, y);
+                    bool expected = x * x + y * y <= GizmoLayout.CentreGrabRadius * GizmoLayout.CentreGrabRadius
+                        || centre.Any(shape => layout.DistanceTo(shape, pointer) <= 0f);
+                    if (expected != (layout.Pick(pointer) == GizmoHandle.Center))
+                    {
+                        wrong.Add($"{direction} at ({x}, {y})");
+                    }
+                }
+            }
+        }
+
+        Assert.True(wrong.Count == 0, $"{wrong.Count} points: {string.Join("; ", wrong.Take(5))}");
     }
 
     [Fact]

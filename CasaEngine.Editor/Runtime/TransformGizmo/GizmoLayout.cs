@@ -201,7 +201,8 @@ public sealed class GizmoLayout
 
             if (shape.Handle == GizmoHandle.Center)
             {
-                if (Vector2.DistanceSquared(pointer, Centre) <= CentreGrabRadius * CentreGrabRadius)
+                // Its disc, and all of what is drawn: the corners of the cube go past the disc.
+                if (Vector2.DistanceSquared(pointer, Centre) <= CentreGrabRadius * CentreGrabRadius || DistanceTo(in shape, pointer) <= 0f)
                 {
                     return GizmoHandle.Center;
                 }
