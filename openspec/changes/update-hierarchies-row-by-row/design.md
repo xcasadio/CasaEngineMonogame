@@ -14,11 +14,12 @@ Voir `proposal.md` pour les faits et les mesures.
 
 | Geste | Travail du panneau | Avec la mise en page | Mesuré avant le travail |
 |---|---:|---:|---:|
-| Une entité ajoutée | < 0,5 ms | **< 1 ms** | 0,8 ms en maquette, sans les icônes |
-| Une entité retirée, n'importe où | < 0,5 ms | < 10 ms | 59 à 64 ms |
+| Une entité ajoutée | < 0,5 ms | **environ 1,1 ms** (ajustée, voir ci-dessous) | 0,8 ms en maquette, sans les icônes |
+| Une entité retirée, n'importe où | < 0,5 ms | 11 à 14 ms pour la première (ajustée, voir ci-dessous) ; < 10 ms ailleurs | 59 à 64 ms |
 | Un nom changé | < 0,1 ms | < 1 ms | 0,2 à 0,5 ms |
 | 160 retirées et 160 ajoutées, même frame | < 60 ms | < 80 ms | 340 ms et plus |
 
+- **Cibles ajustées (auteur, 2026-12-31, réponse à Q2)** : à 1 000 entités, le retrait de la première ligne (11 à 14 ms, au lieu de < 10) et l'ajout d'une ligne (environ 1,1 ms, au lieu de < 1) sont acceptés.
 - **Mesure** : le banc hors dépôt de l'audit, étendu, deux passages à la main, écrits dans la tâche 4.1. La maquette n'a pas d'icônes de ligne ; la mesure finale les ajoute. Cible manquée : la tâche passe en ⚠️ avec les chiffres.
 - **Preuve dans les tests : des comptes, jamais du temps.** À 1 000 entités, un ajout construit une ligne et n'en reconstruit aucune autre ; un retrait n'en construit aucune ; les autres lignes sont les mêmes objets. Dans MGUI, le retrait de la première ligne ne recalcule aucune des suivantes.
 

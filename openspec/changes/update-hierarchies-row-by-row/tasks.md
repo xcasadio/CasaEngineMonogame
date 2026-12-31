@@ -29,8 +29,10 @@ Chaque tâche fait un commit dans le sous-module (branche `feat/tree-rows`, depu
 
 ## 4. Fin
 
-- [ ] ⚠️ 4.1 Mesurer (tableau « Cible et preuve » de `design.md`, deux passages, icônes comprises), écrire les chiffres ici ; relecture par un agent indépendant ; suites MGUI et moteur par groupes sous le chien de garde ; `openspec validate --all` ; `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the hierarchy rows`
-  - **Relecture indépendante faite (2026-12-31)**, 2 majeurs et 4 mineurs, corrigés : mesure gardée sous une hauteur illimitée, `ScrollIntoView` (haut du contenu, attente de la mise en page), `MGGrid` arrangée en entier (ses largeurs de colonnes suivent les mesures : écart de 2 px de la graine 181) et grille sans place inchangée. Suites par groupes non faites.
+- [x] ✅ 4.1 Mesurer (tableau « Cible et preuve » de `design.md`, deux passages, icônes comprises), écrire les chiffres ici ; relecture par un agent indépendant ; suites MGUI et moteur par groupes sous le chien de garde ; `openspec validate --all` ; `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the hierarchy rows`
+  - **Q2 répondue (auteur, 2026-12-31)** : les temps mesurés sont acceptés, retrait de la première ligne 11 à 14 ms et ajout environ 1,1 ms à 1 000 entités ; cibles ajustées dans `design.md`.
+  - **Suites faites le 2026-12-31** sur `b30b2012f` (MGUI `44a913d5`), par groupes sous le chien de garde, tests graphiques compris et en série : moteur 42 groupes, 23421 réussis, 0 échec, 1 ignoré ; `MGUI.Tests` 23 groupes, 5739 réussis, 0 échec ; aucun arrêt du chien de garde, aucune relance. `openspec validate --all` et `check_docs.py --strict` sans erreur.
+  - **Relecture indépendante faite (2026-12-31)**, 2 majeurs et 4 mineurs, corrigés : mesure gardée sous une hauteur illimitée, `ScrollIntoView` (haut du contenu, attente de la mise en page), `MGGrid` arrangée en entier (ses largeurs de colonnes suivent les mesures : écart de 2 px de la graine 181) et grille sans place inchangée. Les suites par groupes ont été faites ensuite (ci-dessus).
   - **Mesures** (banc hors dépôt, Debug, 1 000 entités, icônes comprises, médianes en ms avec mise en page, deux passages ; charge de 22 à 25 % au départ, jusqu'à 80 % ensuite). « Avant » : le même banc sur le code d'avant les corrections de la relecture.
 
     | Geste | Cible | Avant les corrections | Après |
@@ -52,7 +54,7 @@ Chaque tâche fait un commit dans le sous-module (branche `feat/tree-rows`, depu
 
 ## Points ouverts
 
-- **Q2 (tâche 4.1)** : le retrait de la première ligne sur 1 000 prend 10,8 à 11,8 ms pour une cible de 10, et l'ajout 1,07 à 1,10 ms pour une cible de 1 (0,93 à 0,95 sur deux autres passages). Accepter ces chiffres, ou garder en plus par élément le résultat du contrôle des types du sous-arbre (gain attendu de quelques ms, non mesuré, au prix d'une règle d'invalidation de plus) ?
+- **Q2 (tâche 4.1), répondue le 2026-12-31** : l'auteur accepte les temps mesurés, sans optimisation de plus.
 - Q1 de `proposal.md` répondue le 2026-12-31 : MGUI peut changer (insertion d'une ligne et décalage, cible de 10 ms à 1 000 entités). Plan approuvé le même jour.
 
 ## Workflow follow-up
