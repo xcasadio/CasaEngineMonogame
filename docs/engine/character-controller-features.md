@@ -72,7 +72,7 @@ There is no `LayerMask`: filtering goes through the channels of the collision pr
 |---|---|
 | `SetMoveIntent(Vector2 direction)` | Horizontal intent, normalized if its length exceeds 1; reset to zero if the mode is `Disabled`. An overload takes a `MoveIntentSource`. |
 | `RequestJump()` | Requests a jump for the next possible resolution (remembered for `JumpBufferSeconds`). |
-| `RequestDash(Vector2 direction)` | Requests a horizontal dash and returns `true` if it is accepted; falls back to the current intent, then to the velocity, if the direction is zero. Refused if the dash is disabled (`DashSpeed` or `DashDurationSeconds` is zero), running, cooling down, in `Disabled` mode or without a direction. |
+| `RequestDash(Vector2 direction)` | Requests a horizontal dash and returns `true` if it is accepted; falls back to the current intent, then to the velocity, if the direction is zero. Refused if the dash is disabled (`DashSpeed` or `DashDurationSeconds` is zero), running, cooling down, in `Disabled` mode or without a direction. Refused, and not kept, in the heading mode on a walk mesh ([ADR-0582](../decisions/0582-root-motion-stays-on-the-walk-mesh-and-a-dash-is-refused-there.md)). |
 | `Stop()` | Cancels intent, jump, dash, timers, velocity, last displacements and contact report. |
 | `Move(Vector3 requestedDisplacement)` | Moves the character through the collision solver and returns the displacement actually applied; used by the root motion bridge. In the heading mode it walks the mesh ([walk-mesh.md](walk-mesh.md#move-and-root-motion)). |
 | `Teleport(Vector3 position)` | Places the root without a sweep, then calls `Stop()`. An overload takes a triangle index (heading mode). |

@@ -436,8 +436,10 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
             || _settings.DashSpeed <= 0f
             || _settings.DashDurationSeconds <= 0f
             || IsDashing
-            || _dashCooldownRemainingSeconds > 0f)
+            || _dashCooldownRemainingSeconds > 0f
+            || IsOnWalkMeshWorld)
         {
+            // The steps of the heading mode do not read a dash request: keeping it would start it later (ADR-0582).
             return false;
         }
 

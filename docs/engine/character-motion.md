@@ -72,7 +72,7 @@ The field moves the character as a circle and slides it along its walls; the gro
 
 The mode of `Projects/WalkMeshSample`. The root rests on the plane of the triangle under the centre, plus `GroundOffset`; there is no gravity, no footprint and no `CollisionComponent`. In this mode:
 
-- `RequestJump` and `RequestDash` have no effect: the step does not read them. The jump of this mode is a `JumpMove`. `RequestDash` still returns `true` for a configured dash that never starts, and the requests stay armed (D9, see [the review](../audits/retrodoc-review-character-motion.md)).
+- `RequestDash` returns `false` and keeps nothing ([ADR-0582](../decisions/0582-root-motion-stays-on-the-walk-mesh-and-a-dash-is-refused-there.md)). `RequestJump` has no effect: the step does not read it, and the request stays armed (D9, see [the review](../audits/retrodoc-review-character-motion.md)). The jump of this mode is a `JumpMove`.
 - `Teleport(position, triangleIndex)` places the character on a given triangle; `Teleport(position)` makes the controller look the triangle up.
 - `OrientToHeading` writes the orientation of the entity from the heading.
 - `LastContact.WalkMeshObstacles` lists the entities touched during the step, in the order of the first contact.
