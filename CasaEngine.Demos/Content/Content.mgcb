@@ -388,6 +388,9 @@
 #begin TileSets/player_10.sprite
 /copy:TileSets/player_10.sprite
 
+#begin TileSets/checkboard_panel.sprite
+/copy:TileSets/checkboard_panel.sprite
+
 #begin TileSets/player_100.sprite
 /copy:TileSets/player_100.sprite
 

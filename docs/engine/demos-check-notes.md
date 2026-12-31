@@ -690,6 +690,18 @@ panel of the interface. Space restarts the effect.
 - Check: the night does not move during the flashes; the panel keeps its colours during both and turns red with the scene at
   3.8 s; the picture after 6 s is the one of the start. The text at the top left is drawn by the demo over everything.
 
+## Translucent meshes among sprites
+
+Launch it with `CASAENGINE_START_DEMO="Translucent meshes among sprites"`, from `CasaEngine.Demos/`. Three translucent blue plates
+go back and forth in 4 s through three sprites, in front of a large checkerboard that is one opaque sprite
+([render-pipeline.md](render-pipeline.md#visible-lifecycle), ADR-0570).
+
+- `CASAENGINE_TRANSLUCENT_ORDER_DEMO_TIME` (seconds, invariant culture) freezes the plates at that time, for a capture with
+  `CASAENGINE_CAPTURE_SCREENSHOT_PATH` and `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`: 1 is the nearest place, 3 the farthest.
+- Check: the plates never disappear over the checkerboard. Left (opaque) and middle (cut-out), the plate is over the sprite at
+  1 s; at 3 s it is hidden by the opaque texels and seen around them, through the transparent texels of the character too. Right
+  (`translucent`), the green sprite is over the plate at both times: blended sprites are drawn after the translucent meshes.
+
 ## Entity transform track
 
 Launch it with `CASAENGINE_START_DEMO="Entity transform track"`, from `CasaEngine.Demos/`. One cutscene with the role `actor`
