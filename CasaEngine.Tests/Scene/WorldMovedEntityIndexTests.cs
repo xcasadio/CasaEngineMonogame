@@ -250,6 +250,49 @@ public sealed class WorldMovedEntityIndexTests
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
+    [Fact]
+    public void AChildEntity_ThatMovesAddsOrLeaves_ReindexesItsRootOnce()
+    {
+        using var physicsWorld = CreatePhysicsWorld();
+        World world = CreateWorld(physicsWorld);
+        var root = new Entity { Name = "root", RootComponent = new PlainComponent() };
+        var childRoot = new PlainComponent();
+        var child = new Entity { Name = "child", RootComponent = childRoot };
+        var grandChild = new Entity { Name = "grandchild", RootComponent = new PlainComponent() };
+        root.ApplyExplicitPolicies(EntityPolicySet.StaticDecoration);
+        child.ApplyExplicitPolicies(EntityPolicySet.StaticDecoration);
+        child.AddChild(grandChild);
+        root.AddChild(child);
+        world.AddEntity(root);
+        world.Update(Step);
+        CountingIndex counting = CountingIndex.Install(world);
+
+        world.Update(Step);
+        Assert.Equal(0, counting.CountOf(root));
+
+        childRoot.LocalPosition = Far;
+        world.Update(Step);
+        world.Update(Step);
+        Assert.Equal(1, counting.CountOf(root));
+
+        grandChild.RootComponent.LocalPosition = Far;
+        world.Update(Step);
+        Assert.Equal(2, counting.CountOf(root));
+
+        var added = new Entity { Name = "added", RootComponent = new PlainComponent() };
+        child.AddChild(added);
+        world.Update(Step);
+        world.Update(Step);
+        Assert.Equal(3, counting.CountOf(root));
+
+        child.RemoveChild(added);
+        world.Update(Step);
+        world.Update(Step);
+        Assert.Equal(4, counting.CountOf(root));
+
+        Assert.Equal(0, counting.CountOf(child));
+    }
+
     private static void MoveAll(List<PlainComponent> roots)
     {
         for (int i = 0; i < roots.Count; i++)

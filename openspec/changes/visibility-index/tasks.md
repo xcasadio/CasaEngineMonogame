@@ -87,10 +87,11 @@ Validation commune, non répétée :
 
 ## 4. Entités enfants
 
-- [ ] ⏳ 4.1 Mettre à jour la racine quand un enfant change (design D6). Commit : `refactor(world): follow the child entities of an indexed entity`.
+- [x] ✅ 4.1 Mettre à jour la racine quand un enfant change (design D6). Commit : `refactor(world): follow the child entities of an indexed entity`.
   - Fichiers : `World.cs`, `Entity.cs`. Le drapeau descend dans les enfants et `AddChild`, `RemoveChild`, `UndoAddChild` marquent la racine. La boîte ne change pas encore.
   - Tests : un enfant déplacé, ajouté ou retiré fait réindexer la racine une fois ; rien ne bouge, rien n'est réindexé. Refaire la mesure de 1.2 avec des enfants, même seuil.
   - Documentation impact: None, aucun effet visible.
+  - **Résultat** : un enfant ou un petit-enfant déplacé, ajouté ou retiré fait réindexer la racine une fois, l'enfant jamais, rien quand rien ne bouge. Mesure refaite (10 000 entités immobiles, trois composants et un enfant chacune, coût du test complet en Release, 31 passes, trois séries) : médiane 8,6 ms à cache chaud et de 2,8 à 3,1 ms à cache vidé, minima de 1,5 à 7,5 ms. La machine est partagée et la mesure trop bruitée pour être comparée à celle de 1.2 (le cache chaud sort plus lent que le cache vidé), mais tous les chiffres restent très au-dessus du seuil de 0,1 ms : **la liste** reste le bon chemin, et elle ne visite pas une entité immobile. Programme jetable supprimé.
 - [ ] ⏳ 4.2 Compter les enfants pour la visibilité, avec ADR-0575. Commit : `fix(world): draw a child entity when only the child is in view`.
   - Tests rouges avant, nouveau `Scene/ChildEntityVisibilityTests.cs` : enfant à 300 unités, petit-enfant, enfant déplacé seul, enfant physique, enfant vide sans effet, enfant accroché à un os, enfant seul dans `ShiftEntities`, enfant sans place utilisable, ombre d'un enfant hors champ.
   - Tests : `Entity.GetBoundingBox`, `EntityPicker` et la sélection de l'éditeur inchangés.

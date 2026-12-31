@@ -1006,6 +1006,7 @@ public class Entity : ObjectBase
         // handles ChildAdded, so this notifies nothing: the entry of the child does (ADR-0255, K3).
         actor.RefreshState();
         ChildAdded?.Invoke(this, actor);
+        MarkChildEntitiesChanged();
     }
 
     public void RemoveChild(Entity actor)
@@ -1023,6 +1024,7 @@ public class Entity : ObjectBase
             // Only then do the inherited flags follow the loss of the parent: once the exit has begun, the change
             // notifies nothing, so a child of a disabled parent gets no OnEnable / OnDisable pair (ADR-0255, K3).
             actor.RefreshState();
+            MarkChildEntitiesChanged();
         }
     }
 
@@ -1036,6 +1038,7 @@ public class Entity : ObjectBase
         _children.Remove(actor);
         actor.Parent = null;
         actor.RefreshState();
+        MarkChildEntitiesChanged();
     }
 
     public void AddComponent(EntityComponent component)
@@ -1328,13 +1331,33 @@ public class Entity : ObjectBase
     /// <summary>The world that queued this entity to move it in its spatial index, or null (ADR-0572).</summary>
     internal CasaEngine.Framework.Scene.World.World SpatialRefreshWorld { get; set; }
 
-    /// <summary>Queues this entity, when it is a root entity of a world, to be moved in the spatial index at the next update.</summary>
+    /// <summary>Queues the root entity above this one (itself without a parent), when it is in a world, to be moved in the
+    /// spatial index at the next update.</summary>
     internal void MarkSpatialBoundsChanged()
     {
-        if (Parent == null)
+        Entity root = this;
+        while (root.Parent != null)
         {
-            World?.QueueSpatialRefresh(this);
+            root = root.Parent;
         }
+
+        root.World?.QueueSpatialRefresh(root);
+    }
+
+    /// <summary>True when a child entity was added or removed under this entity since its bounds were indexed.</summary>
+    internal bool AreChildEntitiesChanged { get; private set; }
+
+    //  A child that comes or goes marks no component: the entity remembers it, and its root is queued.
+    private void MarkChildEntitiesChanged()
+    {
+        Entity root = this;
+        while (root.Parent != null)
+        {
+            root = root.Parent;
+        }
+
+        root.AreChildEntitiesChanged = true;
+        MarkSpatialBoundsChanged();
     }
 
     public void ClearBoundingBoxDirty()
@@ -1348,6 +1371,12 @@ public class Entity : ObjectBase
             {
                 sceneComponent.ClearBoundingBoxDirtyRecursive();
             }
+        }
+
+        AreChildEntitiesChanged = false;
+        for (var i = 0; i < _children.Count; i++)
+        {
+            _children[i].ClearBoundingBoxDirty();
         }
     }
 

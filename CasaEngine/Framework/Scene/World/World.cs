@@ -1624,6 +1624,11 @@ public sealed class World : ObjectBase
     //  components, and their descendants outside physics (ADR-0152).
     private bool IsBoundingBoxDirty(Entity actor)
     {
+        if (actor.AreChildEntitiesChanged)
+        {
+            return true;
+        }
+
         SceneComponent root = actor.RootComponent;
         if (root != null && (root.IsBoundingBoxDirty || root.HasBoundingBoxDirtyDescendant()))
         {
@@ -1636,6 +1641,15 @@ public sealed class World : ObjectBase
         {
             if (components[index] is SceneComponent sceneComponent
                 && (sceneComponent.IsBoundingBoxDirty || sceneComponent.HasBoundingBoxDirtyDescendant()))
+            {
+                return true;
+            }
+        }
+
+        IReadOnlyList<Entity> children = actor.ChildList;
+        for (var index = 0; index < children.Count; index++)
+        {
+            if (IsBoundingBoxDirty(children[index]))
             {
                 return true;
             }
