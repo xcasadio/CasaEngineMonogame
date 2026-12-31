@@ -90,6 +90,7 @@ The **Events** row of the Clip Timeline is always there, a clip without events i
 - A new event is named `NewEvent` and is selected. A paste into the timeline of another clip works.
 - With several events, the gestures apply to all of them and keep their distances; the first one goes to the asked time. A group stops as a block at the limits.
 - A placed or moved event lands on an image of 1/60 s, attracted by the playhead and the other events within 8 pixels. It cannot go before the first image (the game never fires an event at time 0) nor after the end of the clip.
+- A pasted event may name a bone that the skeleton of the clip lacks. Its other fields stay writable, the **Bone** row says which bone is missing, and saving is refused until another one is chosen. A surface that cannot be added or removed is explained under **Add surface**.
 - Events at one instant cover each other: the tooltip names them all and the right-click menu offers `Select <name>` for each.
 - Two events equal in everything are refused, with a message in the Inspector.
 
@@ -159,7 +160,7 @@ Seen on screen (see "Screenshots"): the tab opened by the start-up option, the c
 
 ## Shortcuts
 
-The tool has no shortcut of its own, besides the keys of the playback bar ([timeline-playback.md](timeline-playback.md)). The camera of the viewport is the standard one: see [viewport-camera-controls.md](viewport-camera-controls.md).
+On the Events track of the Clip Timeline: `Insert`, `Delete` or `Backspace`, `Ctrl+D`, `Ctrl+C` and `Ctrl+V`, and `Escape` to go back to the clip (see the table of the gestures above). The keys of the playback bar are in [timeline-playback.md](timeline-playback.md). The camera of the viewport is the standard one: see [viewport-camera-controls.md](viewport-camera-controls.md).
 
 ## Saving
 

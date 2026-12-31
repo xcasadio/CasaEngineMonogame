@@ -1,7 +1,7 @@
 # Skinned character: look at a character and its animation clips
 
 > **Status:** Implemented
-> **Verified against:** `cc50101d0`; the reimport of a model against the change that adds it (tests, not replayed in the editor)
+> **Verified against:** `cc50101d0`; the reimport of a model against the change that adds it (tests, not replayed in the editor); the **Clip** rows of step 6 against the capture of the change that edits clip events
 > **Verification:** code, build, demo, editor, manual check missing
 > **Summary:** Copy `Projects/SkinnedAnimationSample`, open it in the editor, see the soldier and the assets the import wrote for its `.glb` file (`.model`, `.skeleton`, `.skeletonAnim`), play a clip in the clip preview, then run the sample in the Launcher and see what it does and does not play.
 > **Code:** `Projects/SkinnedAnimationSample`, `CasaEngine.Editor/Controls/AnimationClipPreviewPanel.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenAnimationClipAsset`), `CasaEngine.Launcher/Program.cs`
@@ -63,10 +63,11 @@ cp -r Projects/SkinnedAnimationSample <copy>/
 
    ![The Soldier_Walk tab: the soldier mid-stride, the toolbar and the Inspector](../images/editor/skeletal-animation-clip-preview.png)
 
-6. In the Inspector, read the lines under the title:
-   - `Models\Soldier_Walk.skeletonAnim` and `Preview mesh: Soldier`: the file and the `.model` found for it;
-   - `Blend partner: Soldier_Idle.`: the second clip the blend mode will use (the default clip of `Soldier.model`);
-   - `Root Motion Δ: 0,000  Last Event: <none>`: the length of the last root motion step (0,000 in the replay) and the last animation event (`<none>`). The separator of the decimals follows the language of your system.
+6. In the Inspector, read the **Clip** rows:
+   - **File** (`Models\Soldier_Walk.skeletonAnim`) and **Preview model** (`Soldier`): the file and the `.model` found for it;
+   - **Blend clip** (`Soldier_Idle`): the second clip the blend mode will use (the default clip of `Soldier.model`);
+   - **Root Motion Δ** (0.000 in the replay): the length of the last root motion step;
+   - **Last event**: the name of the last event the playback passed, here `FootstepLeft` or `FootstepRight`.
 7. In the [playback bar](../editor/timeline-playback.md) of the Clip Timeline, click **Play or Pause**: the soldier freezes. Click it again to resume. Choose the speed x0.5 and turn **Loop** off to see the clip play once and hold its last pose.
 
    Not replayed: the clicks of this step; they are described from the code in [skeletal-animation-editor.md](../editor/skeletal-animation-editor.md).
@@ -94,7 +95,7 @@ The operations of the editor used here, by their labels:
 - Content Browser: the folder `Models`, a double-click on a `.skeletonAnim` file (replayed by `--open-asset`).
 - Clip tab: **Mode: Clip** and **Mode: Blend**, **Root Motion** and **Blend Weight**; Clip Timeline: **Play or Pause**, **Loop** and the speed.
 
-The tool, its settings, its limits and its undo are in [skeletal-animation-editor.md](../editor/skeletal-animation-editor.md). Two limits matter for this tutorial: **Last Event** stays `<none>` for every clip (review D3), and **Root Motion** was not tried (review D4).
+The tool, its settings, its limits and its undo are in [skeletal-animation-editor.md](../editor/skeletal-animation-editor.md). **Root Motion** was not tried in this tutorial.
 
 To bring a changed source into the project, right-click `Soldier.model` or `Soldier.glb` in the Content Browser and choose **Reimport** (or **Reimport From...**): the model and its clips keep their ids ([assets-editor.md](../editor/assets-editor.md)). Not replayed in this tutorial.
 
@@ -133,4 +134,4 @@ Not taken, to do by hand: the clip tab after a click on **Play or Pause**, after
 - Editor guide: [skeletal-animation-editor.md](../editor/skeletal-animation-editor.md); asset import: [assets-editor.md](../editor/assets-editor.md); remote control: [editor-remote-control.md](../editor/editor-remote-control.md).
 - Sample: `Projects/SkinnedAnimationSample` and its `README.md`.
 - Architecture: [skeletal-animation.md](../architecture/skeletal-animation.md).
-- Defects of [the review](../audits/retrodoc-review-skeletal-animation.md) that touch a step of this tutorial: D3 (**Last Event** stays `<none>`), D4 (root motion without the orientation of the character), D5 (a `.model` that fails to load is skipped without a message).
+- [The review](../audits/retrodoc-review-skeletal-animation.md) of the system lists its defects; D4 (root motion without the orientation of the character) and D5 (a `.model` that fails to load was skipped without a message), which touched a step of this tutorial, are corrected.
