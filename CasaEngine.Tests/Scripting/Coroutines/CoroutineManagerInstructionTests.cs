@@ -254,6 +254,43 @@ public sealed class CoroutineManagerInstructionTests
         Assert.True(completed);
     }
 
+    [Fact]
+    public void AWaitForSecondsRealtimeOfTenMinutesEndsOnTheUpdateTheDeltasAddUp()
+    {
+        var wait = new WaitForSecondsRealtime(600f);
+        var context = Context(1, 0f, 1f / 60f);
+        int updates = 1;
+        while (!wait.IsCompleted(context) && updates < 40000)
+        {
+            updates++;
+        }
+
+        Assert.Equal(36000, updates);
+    }
+
+    [Fact]
+    public void AnAbandonedWaitForSecondsRealtimeYieldedAgainKeepsWhatWasLeft()
+    {
+        var manager = new CoroutineManager();
+        var wait = new WaitForSecondsRealtime(1f);
+        CoroutineHandle abandoned = manager.StartCoroutine(WaitThenRun(wait, () => { }));
+        manager.Update(Context(1, 0f, 0.25f));
+        manager.Update(Context(2, 0f, 0.25f));
+        manager.StopCoroutine(abandoned);
+        bool completed = false;
+        manager.StartCoroutine(WaitThenRun(wait, () => completed = true));
+
+        // The first update starts the coroutine; three quarters of a second were left.
+        for (int frame = 3; frame <= 5; frame++)
+        {
+            manager.Update(Context(frame, 0f, 0.25f));
+        }
+
+        Assert.False(completed);
+        manager.Update(Context(6, 0f, 0.25f));
+        Assert.True(completed);
+    }
+
     private static IEnumerator WaitThreeTimes(ICoroutineInstruction instruction, Action action)
     {
         yield return instruction;
