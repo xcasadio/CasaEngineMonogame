@@ -2317,7 +2317,8 @@ public class WorldViewportPanel : IDisposable
             () =>
             {
                 if (!CanDeleteEntities(world, deletions)) return;
-                for (int index = 0; index < deletions.Count; index++)
+                // The reverse of the order they left, so that each one finds its place back.
+                for (int index = deletions.Count - 1; index >= 0; index--)
                 {
                     deletions[index].Enter(world);
                 }

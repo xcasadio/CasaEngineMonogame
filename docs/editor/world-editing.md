@@ -224,7 +224,7 @@ The editor-wide keys are ignored while a text box that can be edited, a context 
 
 - Every edit above is one entry of the world history (context `World`, panel `World Viewport`), whichever panel made it; see [editor-history.md](editor-history.md). Entries seen: `Add Entity`, `Duplicate Entity`, `Delete Entity`, `Delete <n> Entities`, `Rename Entity`, `Add Component`, `Move Entity`, `Rotate Entity`, `Scale Entity`, `Drop Asset Entity`, `Edit <type> <property>`, `Change Entity Visibility`, `Pilot Camera`.
 - Ctrl+Z, Ctrl+Y, and `Edit > Undo` and `Edit > Redo` act on the history of the active document. The menu entries carry the description of the entry: `Undo <description>`.
-- Undoing an `Add Entity` removes the entity; undoing a `Delete Entity` puts the same entity back, with its components and children, but at the end of the list of the world. For an entity that comes from a `.entity` asset, the reference to the asset is lost by this (D2).
+- Undoing an `Add Entity` removes the entity; undoing a `Delete Entity` puts the same entity back, with its components and children, at the place it had: among its siblings, in the Hierarchy and in the saved file ([ADR-0605](../decisions/0605-undoing-a-deletion-gives-the-entity-its-place-back.md)). For an entity that comes from a `.entity` asset, the reference to the asset is lost by this (D2).
 - A drag of the gizmo that is interrupted, for example by a release outside a 2D view, is cancelled: the object goes back and there is no entry.
 - The modified mark follows the save point: after the replay in the tutorial, undoing everything back to the empty world left the tab marked modified (` *`), and redoing the same entries brought it back to unmodified.
 - Edits are refused during Play.

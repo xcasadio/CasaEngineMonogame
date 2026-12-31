@@ -120,6 +120,22 @@ public sealed class EntitiesPanelRowUpdateTests
     }
 
     [Fact]
+    public void AnEntityPutBackAtItsPlace_GetsItsRowThere()
+    {
+        Add("a");
+        var b = Add("b");
+        Add("c");
+        Show();
+        var placement = new EntityWorldPlacement(b, null);
+        placement.Leave(_world);
+        Frame();
+
+        Assert.Equal((1, 0), CostOf(() => placement.Enter(_world)));
+
+        Assert.Equal(["a", "b", "c"], Names());
+    }
+
+    [Fact]
     public void ARemoval_BuildsNoRow_AndKeepsTheOthers()
     {
         var entities = Enumerable.Range(0, 10).Select(i => Add($"entity {i}")).ToList();

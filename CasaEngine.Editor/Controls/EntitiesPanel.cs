@@ -698,16 +698,9 @@ public sealed class EntitiesPanel
         }
 
         var row = BuildEntityRow(entity);
-        if (isFiltering)
-        {
-            // The place among the siblings that are shown is the one the world gives it.
-            parentRow.InsertItem(CountShownSiblingsBefore(entity), row);
-        }
-        else
-        {
-            // The world appends, so an entry is the last of its siblings.
-            parentRow.AddItem(row);
-        }
+        // The place among the siblings that are shown is the one the world gives it: last for most entries, but the editor puts
+        // an entity back where it was when it undoes a deletion.
+        parentRow.InsertItem(CountShownSiblingsBefore(entity), row);
 
         return row;
     }
