@@ -356,6 +356,21 @@ public sealed class EditorPreferencesTests : IDisposable
         Assert.Contains(warnings, warning => warning.Contains($"'{FilePath}'") && warning.Contains($"'{FilePath}.invalid'"));
     }
 
+    [Fact]
+    public void Store_FileOfANewerVersion_IsCopiedAside_AndTheWarningNamesBothFiles()
+    {
+        const string content = "{ \"version\": 99, \"added_later\": true }";
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, content);
+        var warnings = new List<string>();
+        var store = CreateStore(warnings);
+
+        store.Load();
+
+        Assert.Equal(content, File.ReadAllText(FilePath + ".invalid"));
+        Assert.Contains(warnings, warning => warning.Contains($"'{FilePath}'") && warning.Contains($"'{FilePath}.invalid'"));
+    }
+
     /// <summary>A write that cannot complete (here: another program holds the file) leaves the old content whole: the new
     /// content is staged beside it and exchanged, never written over it.</summary>
     [Fact]

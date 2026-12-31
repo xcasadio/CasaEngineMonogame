@@ -73,7 +73,8 @@ internal sealed class EditorPreferencesStore
 
     /// <summary>
     /// Reads the file. A missing file gives the defaults; an unreadable one gives the defaults with a warning, is copied
-    /// aside (<see cref="KeepInvalidCopy"/>) and is left as it is until a preference changes.
+    /// aside (<see cref="KeepInvalidCopy"/>) and is left as it is until a preference changes. A file of a newer version is
+    /// read and copied aside too, because a write keeps the known keys only.
     /// </summary>
     public void Load()
     {
@@ -83,9 +84,15 @@ internal sealed class EditorPreferencesStore
             try
             {
                 var warnings = new List<string>();
-                if (!EditorPreferencesSerializer.TryRead(File.ReadAllText(_filePath), warnings.Add, out loaded))
+                string text = File.ReadAllText(_filePath);
+                if (!EditorPreferencesSerializer.TryRead(text, warnings.Add, out loaded))
                 {
                     warnings[^1] = WithCopy(warnings[^1]);
+                }
+                else if (EditorPreferencesSerializer.IsFromNewerVersion(text))
+                {
+                    // The warning of the version is the first one.
+                    warnings[0] = WithCopy(warnings[0]);
                 }
 
                 warnings.ForEach(WarnWithPath);

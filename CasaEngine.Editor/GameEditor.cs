@@ -3845,15 +3845,24 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        EditorViewportViewState viewState;
         try
         {
             var json = JsonHelper.ParseObject(File.ReadAllText(statePath));
-            if (!EditorViewportViewStateSerializer.TryLoad(json, out var viewState))
+            if (!EditorViewportViewStateSerializer.TryLoad(json, out viewState))
             {
                 WarnUnreadableEditorFile("viewport view state", statePath, "it holds no view state");
                 return;
             }
+        }
+        catch (Exception ex)
+        {
+            WarnUnreadableEditorFile("viewport view state", statePath, ex.Message);
+            return;
+        }
 
+        try
+        {
             if (_worldViewportPanel != null)
             {
                 _worldViewportPanel.RestoreViewState(viewState);
@@ -3865,7 +3874,8 @@ public partial class GameEditor : Game, IObservableUpdate
         }
         catch (Exception ex)
         {
-            WarnUnreadableEditorFile("viewport view state", statePath, ex.Message);
+            // The file is sound: nothing to copy aside.
+            Logs.WriteWarning($"Failed to restore the viewport view state '{statePath}': {ex.Message}");
         }
     }
 
@@ -3895,9 +3905,20 @@ public partial class GameEditor : Game, IObservableUpdate
             return false;
         }
 
+        string json;
         try
         {
-            var json = File.ReadAllText(layoutPath);
+            json = File.ReadAllText(layoutPath);
+            DockLayoutSerializer.FromJson(json, null);
+        }
+        catch (Exception ex)
+        {
+            WarnUnreadableEditorFile("persisted editor layout", layoutPath, ex.Message);
+            return false;
+        }
+
+        try
+        {
             ApplyPersistedDockLayout(json);
             RefreshAudioProfilerPresence();
             ReleaseAbsentPluginPanels();
@@ -3913,7 +3934,8 @@ public partial class GameEditor : Game, IObservableUpdate
         }
         catch (Exception ex)
         {
-            WarnUnreadableEditorFile("persisted editor layout", layoutPath, ex.Message);
+            // The file is sound: nothing to copy aside.
+            Logs.WriteWarning($"Failed to apply the persisted editor layout '{layoutPath}': {ex.Message}");
             return false;
         }
     }

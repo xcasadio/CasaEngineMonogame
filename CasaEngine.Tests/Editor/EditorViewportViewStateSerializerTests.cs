@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
 using Microsoft.Xna.Framework;
@@ -123,6 +125,45 @@ public sealed class EditorViewportViewStateSerializerTests
             }
 
             Assert.Equal("{ not json", File.ReadAllText(layoutPath));
+        });
+    }
+
+    [Fact]
+    public void AReadableLayoutFile_ThatCannotBeApplied_IsNotCopiedAside()
+    {
+        InAProjectFolder((editor, statePath) =>
+        {
+            string layoutPath = Path.Combine(Path.GetDirectoryName(statePath)!, "layout.editor.json");
+            var documents = new DockTabGroupNode { IsDocumentArea = true };
+            documents.AddPanel(new DockPanelNode("world") { Title = "World" }, -1);
+            File.WriteAllText(layoutPath, DockLayoutSerializer.ToJson(new DockLayoutModel(documents)));
+            var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+            var window = new MGWindow(desktop, 0, 0, 640, 480);
+            // This editor holds none of its panels: applying the layout fails although the file is sound.
+            editor.Set("_dockHost", new MGDockHost(window) { LayoutModel = new DockLayoutModel(new DockTabGroupNode()) });
+
+            Assert.False((bool)editor.Call("TryLoadPersistedDockLayout", false)!);
+            Assert.False(File.Exists(layoutPath + ".invalid"));
+        });
+    }
+
+    [Fact]
+    public void AReadableViewportState_ThatCannotBeApplied_IsNotCopiedAside()
+    {
+        InAProjectFolder((editor, statePath) =>
+        {
+            var state = new EditorViewportViewState(
+                is2dViewMode: true,
+                new EditorViewport2dCameraState(new Vector3(1f, 2f, 0f), 1, pixelSnap: true));
+            File.WriteAllText(statePath, EditorViewportViewStateSerializer.Save(state).ToString());
+            // A panel without its constructor cannot restore anything.
+            var panel = RuntimeHelpers.GetUninitializedObject(typeof(WorldViewportPanel));
+            GC.SuppressFinalize(panel);
+            editor.Set("_worldViewportPanel", panel);
+
+            editor.Call("LoadPersistedViewportViewState");
+
+            Assert.False(File.Exists(statePath + ".invalid"));
         });
     }
 

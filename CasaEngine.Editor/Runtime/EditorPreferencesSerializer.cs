@@ -63,6 +63,14 @@ internal static class EditorPreferencesSerializer
         return json.ToString(Formatting.Indented);
     }
 
+    /// <summary>True when the text declares a version above <see cref="EditorPreferences.CurrentVersion"/>, so that it holds
+    /// keys a write would drop. Only for a text <see cref="TryRead"/> accepts.</summary>
+    internal static bool IsFromNewerVersion(string text)
+        => !string.IsNullOrWhiteSpace(text)
+           && JsonHelper.ParseObject(text)[VersionKey] is { } versionToken
+           && TryReadNumber(versionToken, out double version)
+           && version > EditorPreferences.CurrentVersion;
+
     /// <summary>
     /// Reads preferences. A missing key keeps its default; a mistyped or out-of-range value is defaulted or clamped
     /// and reported through <paramref name="warn"/>. Returns false, with the defaults, when the text is not a Json
