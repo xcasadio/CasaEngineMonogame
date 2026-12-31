@@ -83,7 +83,8 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
     /// <summary>
     /// Blend mode of the whole sprite. <see cref="SpriteBlendMode.Opaque"/> (the default) keeps the plain draw path;
-    /// any other mode is applied to the whole sprite, without the per-texel semi-transparency of <see cref="SpritePsxSemiTransparency"/>.
+    /// any other mode is applied to the whole sprite, without the per-texel semi-transparency of <see cref="SpritePsxSemiTransparency"/>,
+    /// and makes a sprite without a sort key <see cref="Translucent"/>.
     /// </summary>
     public SpriteBlendMode BlendMode { get; set; } = SpriteBlendMode.Opaque;
 
@@ -96,6 +97,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// <summary>
     /// A sprite that blends over what lies behind it (ADR-0170): it tests depth without writing it, and is drawn after the
     /// sprites that are not translucent. A sprite sorted by a sort key keeps the place of its key (ADR-0571). False by default.
+    /// Without a sort key, a <see cref="BlendMode"/> other than <see cref="SpriteBlendMode.Opaque"/> has the same effect.
     /// </summary>
     public bool Translucent { get; set; }
 
@@ -538,7 +540,9 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             return;
         }
 
-        _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, BlendMode, DrawOrder, Translucent, scissorRectangle,
+        // A blended sprite is translucent without having to say so (ADR-0571); with a sort key it keeps its flag alone.
+        bool translucent = Translucent || BlendMode != SpriteBlendMode.Opaque;
+        _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, BlendMode, DrawOrder, translucent, scissorRectangle,
             drawDebug: true, ScreenTexelSnap ? this : null, faceCamera, mirrorX, mirrorY);
     }
 

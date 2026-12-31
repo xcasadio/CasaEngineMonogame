@@ -1,6 +1,8 @@
 using System.Reflection;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Configuration.Project;
+using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Rendering;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Captures;
 using CasaEngine.Framework.Rendering.Depth;
@@ -103,6 +105,60 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
             rig.Mesh(Mesh.StaticAlpha, InFront);
             rig.Sprite(rig.Solid(SpriteColor), z: Behind);
             AssertNear(Glass(Background), rig.Center(rig.Render()), "blended sprite before an opaque one");
+        });
+    }
+
+    // The same scene with a sprite component: its blend mode is enough to make it translucent.
+    [GpuFact]
+    public void ABlendedSpriteComponent_DoesNotHideTheMeshBehindIt_WhenAnOpaqueSpriteFollowsIt()
+    {
+        Run(rig =>
+        {
+            rig.Component(rig.Solid(GlassColor), 4f, SpriteBlendMode.AlphaBlend, translucent: false, keyed: false);
+            rig.Mesh(Mesh.StaticAlpha, InFront);
+            rig.Sprite(rig.Solid(SpriteColor), z: Behind);
+            AssertNear(Glass(Over(Mesh.StaticAlpha, SpriteColor)), rig.Center(rig.Render()), "blended component before an opaque sprite");
+        });
+    }
+
+    [GpuFact]
+    public void ABlendedSpriteComponent_IsDrawnOverAFilm_BehindItOrNearerThanIt()
+    {
+        Run(rig =>
+        {
+            foreach (float z in new[] { Behind, 6f })
+            {
+                rig.Component(rig.Solid(GlassColor), 4f, SpriteBlendMode.AlphaBlend, translucent: false, keyed: false);
+                rig.WithoutDepth(rig.Solid(FilmColor), z, key: null);
+                AssertNear(Glass(FilmColor), rig.Center(rig.Render()), $"film at z = {z}");
+            }
+        });
+    }
+
+    // The particles and the lines come after the sprites, and a blended sprite writes no depth to hide them (a limit of ADR-0571).
+    [GpuFact]
+    public void AParticleOrALineBehindABlendedSpriteComponent_IsDrawnOverIt()
+    {
+        Run(rig =>
+        {
+            foreach (SpriteBlendMode blendMode in new[] { SpriteBlendMode.Opaque, SpriteBlendMode.AlphaBlend })
+            {
+                bool blended = blendMode != SpriteBlendMode.Opaque;
+                Color sprite = blended ? Glass(Background) : GlassColor;
+                rig.Component(rig.Solid(GlassColor), 4f, blendMode, translucent: false, keyed: false);
+                var packet = new ParticleRenderPacket
+                {
+                    Position = new Vector3(1f, 1f, InFront), Size = new Vector2(3f), Color = ProbeColor, BlendMode = ParticleBlendMode.Alpha,
+                    FlipbookColumns = 1, FlipbookRows = 1, DepthTest = true, Alpha = 1f,
+                };
+                rig.Scene.Particles.Submit(in packet);
+                rig.Scene.Lines.AddLine(new Vector3(-5f, -4.5f, InFront), new Vector3(5f, -4.5f, InFront), Color.Lime);
+                Color[] pixels = rig.Render();
+                Color particle = rig.Center(pixels);
+                Color line = CaptureTestScene.At(pixels, 1f, -5f);
+                Assert.True(blended == (particle.R > sprite.R + 30), $"{blendMode}: particle {particle}, sprite {sprite}");
+                Assert.True(blended == (line.G > sprite.G + 30), $"{blendMode}: line {line}, sprite {sprite}");
+            }
         });
     }
 

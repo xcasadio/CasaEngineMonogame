@@ -231,7 +231,7 @@ public sealed class SpriteComponentDrawOrderTests : IDisposable
     }
 
     [Fact]
-    public void Static_WithADrawOrder_AtEqualZ_IsOrderedByTheDrawOrder_WhateverTheSubmissionOrder()
+    public void Static_WithADrawOrder_AtEqualZ_IsOrderedByTheDrawOrder_TheOpaqueSpritesBeforeTheBlendedOnes()
     {
         var harness = new Harness();
         foreach (var order in new[] { 2, 0, 3, 1 })
@@ -247,7 +247,8 @@ public sealed class SpriteComponentDrawOrderTests : IDisposable
             sorted.Add((int)Field(entry!, "DrawOrder"));
         }
 
-        Assert.Equal(new[] { 0, 1, 2, 3 }, sorted);
+        // The even ones are opaque, the odd ones blended: a blended sprite is translucent (ADR-0571).
+        Assert.Equal(new[] { 0, 2, 1, 3 }, sorted);
     }
 
     [Fact]
@@ -297,20 +298,22 @@ public sealed class SpriteComponentDrawOrderTests : IDisposable
         Assert.Contains(JToken.Parse(value).ToString(Newtonsoft.Json.Formatting.None), error.Message);
     }
 
-    [Fact]
-    public void Static_Translucent_QueuesATranslucentEntry()
+    [Theory]
+    [InlineData(null, false, false)]
+    [InlineData(null, true, true)]
+    [InlineData("AlphaBlend", false, true)]
+    [InlineData("Additive", false, true)]
+    [InlineData("Subtractive", false, true)]
+    [InlineData("Subtractive", true, true)]
+    public void Static_WithTheFlagOrABlendMode_QueuesATranslucentEntry(string? blendMode, bool flag, bool expected)
     {
         var harness = new Harness();
-        var node = SpriteNode(drawOrder: 0, blendMode: "Subtractive");
-        node["root_component"]!["translucent"] = true;
-        var translucent = harness.NewSprite(node, z: 1f);
-        var plain = harness.NewSprite(SpriteNode(drawOrder: 0, blendMode: "Subtractive"), z: 1f);
+        var node = SpriteNode(drawOrder: 0, blendMode: blendMode);
+        node["root_component"]!["translucent"] = flag;
 
-        harness.Submit(translucent);
-        harness.Submit(plain);
+        harness.Submit(harness.NewSprite(node, z: 1f));
 
-        Assert.True((bool)Field(harness.Queue[0]!, "Translucent"));
-        Assert.False((bool)Field(harness.Queue[1]!, "Translucent"));
+        Assert.Equal(expected, (bool)Field(Assert.Single(harness.Queue)!, "Translucent"));
     }
 
     [Theory]
