@@ -232,6 +232,27 @@ public sealed class GizmoScalingTests
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
+    [Theory]
+    [InlineData(0.1f, 0.1f)]
+    [InlineData(0.25f, 0.25f)]
+    [InlineData(0.5f, 0.5f)]
+    public void WithAnOfferedScaleStep_TheFactorStaysAboveZero(float step, float smallest)
+    {
+        GizmoCamera camera = LookFrom(Vector3.UnitZ);
+        Vector2 press = Pixel(camera, Vector3.UnitX * AxisLength(10f));
+        var snap = new GizmoSnap(true, false, 5f, 1f, step);
+        var gesture = new GizmoScaling(GizmoHandle.X, camera, press, Vector3.Zero, Quaternion.Identity,
+            [new GizmoPose(Vector3.Zero, Quaternion.Identity, Vector3.One)], AxisLength(10f), AxisPixels, false, false, false, snap);
+
+        foreach (bool precise in new[] { false, true })
+        {
+            gesture.Update(camera, press + new Vector2(-5000f, 0f), precise);
+
+            // The last step before the smallest factor, never zero and never a mirror.
+            Assert.Equal(smallest, gesture.Factors.X, 4);
+        }
+    }
+
     [Fact]
     public void ShiftFarBelowTheSmallestFactor_StartsAgainFromThatFactor()
     {
