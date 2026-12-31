@@ -18,6 +18,8 @@ Faits vérifiés dans le code sur `9e2c23d70` (**W** = `CasaEngine/Framework/Sce
 3. **Outils de mesure.** Pas d'outil propre à l'index. Une ligne `perf.visibility` donne les comptes, `perf.steps` donne le temps de la recherche, `draw.spatial_index` montre les boîtes.
 4. **Entités enfants.** Elles comptent pour décider si leur parent est dessiné.
 
+Le réglage « Spatial Policy », qui n'a plus d'effet sur l'index, est retiré de l'éditeur (2026-12-31). La clé `spatial_policy`, ses deux valeurs et l'API du runtime restent, sans `[Obsolete]`, pour les jeux existants. Le retrait complet viendra plus tard.
+
 **BREAKING**, voulu par l'auteur, sans `[Obsolete]` : suppression de `Octree<T>`, `OctreeNode<T>`, `OctreeItem<T>`, `RayCastHit<T>`, `RayCastFilter<T>`, `OctreeWorldSpatialIndex` et `OctreeVisualizer`. S'y ajoute `IWorldSpatialIndex3D.ApplyPendingMoves`, qui ne sert qu'à l'octree ; l'interface gagne `Count`.
 
 ### Les jeux existants
@@ -48,7 +50,7 @@ Aucune spec principale n'existe pour ces sujets.
 ## Impact
 
 - **Runtime** : `World.cs`, `WorldSpatialServices.cs`, `IWorldSpatialIndex3D.cs`, un nouvel index, `Entity.cs`, `PhysicsBaseComponent.cs`, les outils de `CasaEngine/Framework/DebugTools`. Le dossier `Scene/Spatial/Octree` disparaît.
-- **Éditeur** : une aide sur la ligne « Spatial Policy ». Le reste profite de la correction du runtime.
+- **Éditeur** : la ligne « Spatial Policy » quitte l'Inspector, avec sa valeur dans la ligne « Effective runtime policy » (décision de l'auteur du 2026-12-31). Le reste profite de la correction du runtime.
 - **Formats** : aucun changement. `spatial_policy` et ses deux valeurs sont lues et écrites comme avant.
 - **Comportement visible** : des sprites de même profondeur et de même `draw_order` peuvent changer d'ordre une fois. Ensuite leur ordre ne dépend plus de leurs déplacements. `World.QueryEntities` rend aussi un parent quand seul son enfant touche la zone.
 - **Taille** : M, 15 tâches.

@@ -22,7 +22,11 @@ Voir `proposal.md` pour le besoin et `specs/` pour le comportement. **W** = `Cas
 
 La condition `UsesDynamicSpatialMaintenance` disparaît des deux tests de `World`. Le même correctif sert au jeu et à l'éditeur.
 
-`SpatialPolicy` n'a alors plus d'effet sur l'index. L'enum, les clés et `ResolvedEntityPolicies` restent, pour ne casser ni les fichiers ni les jeux. *Écarté* : retirer la politique, ce qui touche les fichiers de monde et un jeu existant pour aucun gain.
+`SpatialPolicy` n'a alors plus d'effet sur l'index. L'enum, les clés et `ResolvedEntityPolicies` restent, pour ne casser ni les fichiers ni les jeux, sans `[Obsolete]`.
+
+**Décision de l'auteur, 2026-12-31** : le réglage est retiré de l'Inspector (la ligne « Spatial Policy » d'`EntityDetailsPanel` et la valeur dans « Effective runtime policy »), au lieu de recevoir une aide. La clé `spatial_policy` et ses deux valeurs sont lues et réécrites à l'identique, et l'API du runtime reste, pour un jeu existant. Le retrait complet viendra plus tard. *Écarté pour l'instant* : retirer la politique, ce qui touche les fichiers de monde et un jeu existant.
+
+Le réglage garde des lecteurs hors de l'index, inchangés : les comptes « Spatial S/D » du panneau de débogage (`Rendering/DebugOverlay.cs`, alimentés par `World`), et l'avertissement de combinaison suspecte `DynamicIndex` avec `Mobility.Static` ou `TickPolicy.Never` (`EntityPolicyResolver.GetSuspectCombinationReason`).
 
 **Coût, mesuré en 1.2 avant de coder.** Programme jetable : 10 000 entités statiques immobiles, un modèle et deux composants enfants chacune, Release, plusieurs passes, médiane et minimum. Règle fixée d'avance :
 
@@ -109,4 +113,4 @@ Aucun fichier à convertir. Retour en arrière : annuler la tâche 2.2 tant que 
 
 ## Open Questions
 
-Aucune question ne bloque. Un choix à connaître avant d'approuver : **`SpatialPolicy` reste dans les fichiers et dans l'éditeur, sans effet sur l'index** (D1). Le retirer demanderait de changer les mondes d'un jeu existant.
+Aucune question ne bloque. Réglé par l'auteur le 2026-12-31 : `SpatialPolicy` quitte l'éditeur et reste dans les fichiers et dans le runtime, sans effet sur l'index (D1). Son retrait complet viendra plus tard, hors de ce changement.

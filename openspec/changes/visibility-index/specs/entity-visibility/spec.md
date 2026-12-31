@@ -32,12 +32,17 @@ Le monde SHALL tenir à jour la boîte de toute entité dont les bornes changent
 
 ### Requirement: Les politiques enregistrées restent valides
 
-Les clés `spatial_policy`, `mobility`, `tick_policy`, `render_dynamic_policy` et `policy_source` SHALL être lues et écrites avec les mêmes noms et les mêmes valeurs. `SpatialPolicy` SHALL rester une indication, montrée et comptée, qui ne décide plus de la réindexation. Sa documentation et l'aide de l'éditeur SHALL le dire.
+Les clés `spatial_policy`, `mobility`, `tick_policy`, `render_dynamic_policy` et `policy_source` SHALL être lues et écrites avec les mêmes noms et les mêmes valeurs. `SpatialPolicy` SHALL rester une indication, comptée, qui ne décide plus de la réindexation. Sa documentation SHALL le dire. L'Inspector de l'éditeur MUST NOT proposer ce réglage ; une modification d'une entité dans l'éditeur MUST NOT changer sa valeur enregistrée.
 
 #### Scenario: Monde existant
 
 - **WHEN** un monde qui contient `StaticIndex` et `DynamicIndex` est chargé puis enregistré
 - **THEN** ses cinq clés de politique gardent leurs valeurs
+
+#### Scenario: Inspector d'une entité
+
+- **WHEN** l'auteur sélectionne une entité dans l'éditeur
+- **THEN** aucune ligne ne propose `SpatialPolicy` et « Effective runtime policy » ne la montre pas
 
 ### Requirement: Un objet sans place utilisable reste dessiné
 

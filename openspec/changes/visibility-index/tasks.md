@@ -2,7 +2,7 @@
 
 Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. Icônes : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt).
 
-**Plan à approuver par l'auteur : aucun code avant.** Branche dédiée, créée depuis `main` à jour. Un lot peut être livré seul ; l'ordre des lots ne change pas.
+**Plan approuvé par l'auteur le 2026-12-31**, avec une décision : le réglage « Spatial Policy » est retiré de l'éditeur (design D1). Branche dédiée, créée depuis `main` à jour. Un lot peut être livré seul ; l'ordre des lots ne change pas.
 
 Validation commune, non répétée :
 
@@ -23,7 +23,8 @@ Validation commune, non répétée :
   - Seuil : 0,1 ms pour 10 000 entités immobiles. Aucun code du dépôt.
   - Documentation impact: None.
 - [ ] ⏳ 1.3 Réindexer tout objet déplacé, par le chemin choisi, avec ADR-0572. Commit : `fix(world): follow every entity that moves in the spatial index`.
-  - Fichiers : `World.cs`, `EntityPolicies.cs` (doc XML), `EntityDetailsPanel.cs` (aide de « Spatial Policy »), et `SceneComponent.cs` si la liste est choisie.
+  - Fichiers : `World.cs`, `EntityPolicies.cs` (doc XML), `EntityDetailsPanel.cs`, et `SceneComponent.cs` si la liste est choisie.
+  - Décision du 2026-12-31 : la ligne « Spatial Policy » quitte l'Inspector et le texte de « Effective runtime policy » ; aucune aide n'est ajoutée, pas d'`[Obsolete]`. La clé `spatial_policy` et l'API du runtime ne changent pas.
   - Tests, nouveau `Scene/WorldMovedEntityIndexTests.cs` : modèle statique déplacé en jeu et en aperçu d'éditeur ; politique `StaticIndex` explicite ; enfant composant déplacé ; sprite animé dont la boîte change ; bornes tenues laissées ; entité immobile jamais réindexée ; aucune allocation.
   - Tests : les cinq clés de politique relues et réécrites à l'identique, dans `EntityPolicyResolverTests`.
   - Démo : `SceneManagementDemo` n'a plus besoin de `MakeMovable` pour l'index ; la retirer et corriger ses commentaires.
