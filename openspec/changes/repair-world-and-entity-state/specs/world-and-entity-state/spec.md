@@ -15,6 +15,13 @@ Une entité désactivée SHALL l'être encore après l'enregistrement et la rele
 - **WHEN** une instance d'un asset est désactivée et que le monde est enregistré
 - **THEN** l'enregistrement réussit et l'instance seule est désactivée à la relecture
 
+### Requirement: L'éditeur active et désactive une entité
+Entity Details SHALL montrer une case « Enabled » qui active ou désactive l'entité choisie, avec annulation (décision de l'auteur du 2026-12-31).
+
+#### Scenario: Décocher puis annuler
+- **WHEN** l'auteur décoche « Enabled » puis fait Ctrl+Z
+- **THEN** l'entité est désactivée, puis de nouveau activée
+
 ### Requirement: Un réglage saisi n'est pas remplacé
 Enregistrer un monde MUST garder la masse saisie d'un corps statique et la taille de vue d'une caméra.
 

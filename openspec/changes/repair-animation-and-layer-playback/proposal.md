@@ -11,7 +11,7 @@ Faits relus au `c8050e70e` :
 - **PingPong** : le type est proposé et enregistré, mais le clip se joue une fois puis s'arrête (S16-D10, `CasaEngine/Framework/Assets/Animations/Animation2dCompositionSampler.cs:63`). Décision de l'auteur : le réaliser.
 - **Animations 2D de même nom** : demander la seconde laisse jouer la première (S16-D9, `AnimatedSpriteComponent.cs:134`).
 - **Polices de même famille** : libérer l'une retire aussi l'autre des textes (S23-D15, `CasaEngine/Framework/UI/UIFontRegistry.cs:136`).
-- ⚠️ **Calques de décor dessinés deux fois** quand deux mises à jour précèdent un dessin (S18-D3, `ScrollingLayerComponent.cs:63`, `CellularLayerComponent.cs`). Sans réponse de l'auteur.
+- **Calques de décor dessinés deux fois** quand deux mises à jour précèdent un dessin (S18-D3, `ScrollingLayerComponent.cs:63`, `CellularLayerComponent.cs`). Décision de l'auteur du 2026-12-31 : une seule fois par image.
 
 Hors périmètre : la règle d'un événement placé à 0 s. Pour les clips 3D, elle est décidée (il ne part pas) et vaut aussi pour les couches. En 2D, elle attend l'auteur sur `xcasadio/animation2d-event-at-zero`.
 
@@ -42,7 +42,7 @@ Branche voisine : `xcasadio/animation2d-event-at-zero` modifie `Animation2dCompo
 - Editor : `docs/editor/animation2d_editor_casaengine.md`.
 - Architecture : `docs/architecture/skeletal-animation.md`, `animation2d.md`, `backdrop-layers-and-screen-effects.md`.
 - Tutorials : aucun.
-- ADR : 0579 (root motion en boucle et événements des couches), 0580 (PingPong), 0581 (soumission des calques, seulement si l'auteur accepte S18-D3).
+- ADR : 0579 (root motion en boucle et événements des couches), 0580 (PingPong), 0581 (soumission des calques).
 - Screenshots : aucune.
 - Examples : `CasaEngine.Demos`, démo de fondu d'animation (message « UpperBody/Peak »).
 - Documentation validation : `openspec validate --all`, `python -I Tools/check_docs.py --strict`.

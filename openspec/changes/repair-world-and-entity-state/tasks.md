@@ -1,4 +1,4 @@
-Branche `fix/repair-world-and-entity-state`, depuis `main` **après la fusion de `feat/visibility-index`**, worktree séparé. Plan non approuvé : aucun code avant l'accord de l'auteur.
+Branche `fix/repair-world-and-entity-state`, depuis `main` **après la fusion de `feat/visibility-index`**, worktree séparé. Plan approuvé par l'auteur le 2026-12-31 (« d'accord partout, lance le plan de correction des bugs »).
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
 
@@ -10,7 +10,7 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
   Fichiers : `PhysicsWorld.cs`, `PhysicsComponentEditor.cs`. Test rouge : `Physics/PhysicsDefinitionSerializationTests`. Docs : `docs/engine/physics-and-collision.md`. Commit : `fix(physics): keep the authored mass of a static body`.
 - [ ] ⏳ 1.2 Enregistrer l'état désactivé (S02-D18, D2).
   Fichiers : `EditorEntityJsonSerializer.cs`, `Entity.cs`, `EntityReference.cs`. Test rouge : nouveau `Scene/EntityEnabledPersistenceTests.cs` (monde, enfant, instance d'un asset, ancien fichier, Play). Docs : `docs/engine/component-persistence.md`, ADR-0583 et index. Commit : `feat(world): save the disabled state of an entity`.
-- [ ] ⚠️ 1.3 Case « Enabled » dans Entity Details (D3). Attend la réponse de l'auteur.
+- [ ] ⏳ 1.3 Case « Enabled » dans Entity Details (D3).
   Fichiers : `EntityDetailsPanel.cs`. Test rouge : `Editor/Inspector/EntityDetailsInspectorTests`, annulation comprise. Docs : `docs/editor/world-and-entities-editor.md`. Commit : `feat(editor): enable or disable an entity in its details`.
 - [ ] ⏳ 1.4 Garder la taille de vue de la caméra (S15-D32, D4).
   Fichiers : `CameraComponent.cs`, `EditorEntityJsonSerializer.cs`. Test rouge : `Editor/EditedWorldSaveStabilityTests`. Docs : `docs/engine/cameras-and-views.md`, `docs/tutorials/sprites.md`. Commit : `fix(cameras): save the authored viewport size`.
@@ -43,7 +43,7 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
   Fichiers : `TileMapComponent.cs`. Test rouge : nouveau `TileMap/TileMapMovedCollisionTests.cs` (position, rotation, échelle, parent, zéro travail au repos), mesure sur mille corps. Docs : `docs/engine/tilemaps.md`, `docs/architecture/tilemaps.md`. Commit : `feat(tilemaps): move the collisions with the map`.
 - [ ] ⏳ 4.3 Exécuter les `finally` à l'arrêt (S07-D1, D13).
   Fichiers : `CoroutineManager.cs`, `CoroutineInstance.cs`. Test rouge : `Scripting/Coroutines/CoroutineManagerCoreTests`, `CoroutineWorldOwnershipTests`. Docs : `docs/engine/scripting-and-coroutines.md`, ADR-0586 et index. Commit : `fix(coroutines): run the finally blocks when a coroutine is stopped`.
-- [ ] ⚠️ 4.4 Attendre de nouveau avec un `WaitForSeconds` réutilisé (S07-D5, D14). Attend la réponse de l'auteur.
+- [ ] ⏳ 4.4 Attendre de nouveau avec un `WaitForSeconds` réutilisé (S07-D5, D14).
   Fichiers : `WaitForSeconds.cs`. Test rouge : `CoroutineManagerInstructionTests`. Docs : même page. Commit : `fix(coroutines): wait again when a WaitForSeconds is reused`.
 
 ## 5. Fin
@@ -53,5 +53,4 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
 
 ## Points ouverts
 
-- ⚠️ Case « Enabled », question à l'auteur : l'ajouter à Entity Details ? Conseil : oui ; sans elle, l'état enregistré ne peut venir que du code.
-- ⚠️ S07-D5, question à l'auteur : un `WaitForSeconds` réutilisé doit-il attendre de nouveau ? Conseil : oui. Sans réponse, la tâche 4.4 et son exigence sont retirées.
+- Aucun. Réponses de l'auteur du 2026-12-31 : la case « Enabled » est ajoutée à Entity Details ; un `WaitForSeconds` réutilisé attend de nouveau (S07-D5).

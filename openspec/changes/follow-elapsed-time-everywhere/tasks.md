@@ -1,4 +1,4 @@
-Branche `fix/follow-elapsed-time-everywhere`, depuis `main`, worktree séparé. Plan non approuvé : aucun code avant l'accord de l'auteur.
+Branche `fix/follow-elapsed-time-everywhere`, depuis `main`, worktree séparé. Plan approuvé par l'auteur le 2026-12-31 (« d'accord partout, lance le plan de correction des bugs »).
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
 
@@ -39,4 +39,4 @@ Pour chaque tâche : test rouge d'abord, qui compare 30, 60 et 144 mises à jour
 
 ## Points ouverts
 
-- Aucune question bloquante. En approuvant ce plan, l'auteur approuve trois effets : une physique plus rapide qu'aujourd'hui sous 60 images par seconde ; un `JumpMove` que les projets doivent adapter ; la référence de 60 par seconde pour garder les réglages du steering.
+- Aucun. Acceptés par l'auteur le 2026-12-31 : une physique plus rapide qu'aujourd'hui sous 60 images par seconde ; un `JumpMove` que les projets doivent adapter ; la référence de 60 par seconde pour le steering.

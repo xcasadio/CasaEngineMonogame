@@ -19,7 +19,7 @@ Voir `proposal.md`. `GameEditor.cs` porte la plupart des points : les tâches se
 - **D7. Vignette.** Le rendu d'une vignette utilise sa propre instance et n'écrit plus dans `AssetContentManager`.
 - **D8. Reload.** Sans modification : recharge aussitôt. Avec : « Discard changes » ou « Cancel ». La question est dans le bouton ; `ReloadFromDisk()` reste utilisable par le code (reimport, commandes à distance).
 - **D9. Réglages absents.** Une clé absente prend la valeur d'un `ProjectSettings` neuf. Les options de lancement s'appliquent après la lecture : le test le vérifie.
-- **D10. ⚠️ Copie d'un asset (ADR-0577), si l'auteur accepte.** La copie reçoit un nouvel identifiant dans son contenu, pour toute sorte d'asset qui porte le sien. Déplacer un `.fnt` emporte les pages qu'aucun autre `.fnt` n'utilise ; sinon l'opération est refusée avec un message.
+- **D10. Copie d'un asset (ADR-0577, accepté par l'auteur le 2026-12-31).** La copie reçoit un nouvel identifiant dans son contenu, pour toute sorte d'asset qui porte le sien. Déplacer un `.fnt` emporte les pages qu'aucun autre `.fnt` n'utilise ; sinon l'opération est refusée avec un message.
 
 ## Risks / Trade-offs
 

@@ -46,3 +46,21 @@ Le rendu d'une vignette MUST NOT changer l'instance d'un sprite utilisée ailleu
 #### Scenario: Deux sprites de même nom
 - **WHEN** l'auteur enregistre l'un des deux
 - **THEN** les entités de l'autre gardent leur image
+
+### Requirement: Une copie est un autre asset
+Dupliquer un asset SHALL donner à la copie son propre identifiant, dans le catalogue et dans son contenu (décision de l'auteur du 2026-12-31).
+
+#### Scenario: Sprite dupliqué
+- **WHEN** l'auteur duplique un sprite, puis modifie et enregistre la copie
+- **THEN** l'original et les entités qui l'utilisent ne changent pas
+
+### Requirement: Une police déplacée garde ses pages
+Déplacer une police SHALL emporter les images de ses pages ; si une page sert aussi à une autre police, le déplacement MUST être refusé avec un message (décision de l'auteur du 2026-12-31 pour les pages emportées).
+
+#### Scenario: Police seule dans son usage des pages
+- **WHEN** l'auteur déplace une police dans un autre dossier
+- **THEN** ses pages sont dans ce dossier et la police s'affiche
+
+#### Scenario: Page partagée
+- **WHEN** une page sert aussi à une autre police
+- **THEN** rien n'est déplacé et un message nomme la page et l'autre police

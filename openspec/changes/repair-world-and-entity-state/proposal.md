@@ -7,7 +7,7 @@ Treize points des lots A et B du bilan de la rétrodocumentation : un monde, une
 Faits relus au `c8050e70e` :
 
 - **Masse** : rendre un corps statique met à 0 la masse saisie, et la sauvegarde l'écrit (S05-D4, `CasaEngine/Framework/Application/Components/Physics/PhysicsWorld.cs:91`).
-- **État désactivé** : une entité désactivée est enregistrée sans cette information (S02-D18, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs:164`). Décision de l'auteur : l'enregistrer. Aucune commande de l'éditeur ne désactive une entité aujourd'hui.
+- **État désactivé** : une entité désactivée est enregistrée sans cette information (S02-D18, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs:164`). Décision de l'auteur : l'enregistrer. Aucune commande de l'éditeur ne désactive une entité aujourd'hui : une case « Enabled » est ajoutée à Entity Details (décision du même jour).
 - **Caméra** : enregistrer un monde écrit la taille de la fenêtre de l'éditeur à la place de celle du fichier (S15-D32, même fichier, `:704`).
 - **Particules** : le composant impose sa boucle à l'effet (S19-D7, `ParticleSystemComponent.cs:395`). Décision de l'auteur : l'effet décide, sauf réglage explicite sur le composant. Un émetteur désactivé émet quand même, et « Always Visible » n'a aucun effet (S19-D8).
 - **Monde relu** : il garde le mode de jeu, le joueur de départ et le pas de déplacement du fichier d'avant (S02-D12, `World.cs:2138` ; le pas de déplacement est un constat nouveau). Vidé, il garde les anciens contrôleurs (S02-D13, `World.cs:431`).
@@ -16,7 +16,7 @@ Faits relus au `c8050e70e` :
 - **Physique cochée en jeu** : `SimulatePhysics` ne crée ni ne retire le corps ; un ragdoll préparé éteint ne tombe pas (S05-D11, `PhysicsBaseComponent.cs:64`).
 - **Carte de tuiles** : déplacée en jeu, elle laisse ses murs à l'ancienne place (S17-D9, `TileMapComponent.cs:1448`). Décision de l'auteur : elle emmène ses collisions.
 - **Coroutines** : le bloc `finally` d'une coroutine arrêtée attend la mise à jour suivante, qui peut ne jamais venir (S07-D1, `CoroutineManager.cs:81`).
-- ⚠️ **`WaitForSeconds` rendu deux fois** : il n'attend plus la seconde fois (S07-D5, `WaitForSeconds.cs:26`). Sans réponse de l'auteur.
+- **`WaitForSeconds` rendu deux fois** : il n'attend plus la seconde fois (S07-D5, `WaitForSeconds.cs:26`). Décision de l'auteur du 2026-12-31 : il attend de nouveau.
 
 **Ce changement attend la fusion de `feat/visibility-index`**, qui modifie `World.cs`, `Entity.cs`, `SceneComponent.cs`, `EntityPolicies.cs` et `PhysicsBaseComponent.cs`. Cette branche ne corrige aucun des points ci-dessus. `xcasadio/editor-script-unload` touche aussi `World.cs`, sans les traiter.
 

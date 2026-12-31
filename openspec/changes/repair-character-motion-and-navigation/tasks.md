@@ -1,4 +1,4 @@
-Branche `fix/repair-character-motion-and-navigation`, depuis `main`, worktree séparé. Plan non approuvé : aucun code avant l'accord de l'auteur.
+Branche `fix/repair-character-motion-and-navigation`, depuis `main`, worktree séparé. Plan approuvé par l'auteur le 2026-12-31 (« d'accord partout, lance le plan de correction des bugs »).
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
 

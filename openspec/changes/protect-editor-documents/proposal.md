@@ -13,7 +13,7 @@ Faits relus dans le code au `c8050e70e` :
 - **Sprites** : une vignette remplace le sprite en cours d'édition par la version du disque (S15-D17, `SpriteSceneThumbnailRenderer.cs:290`). Enregistrer un sprite change aussi les entités d'un autre sprite de même nom (S15-D18, `StaticSpriteComponent.cs:789`).
 - **Projet** : un projet qui n'écrit pas un réglage reçoit celui du projet ouvert avant (S01-D26, `ProjectSettingsHelper.cs:29`, huit clés).
 - **Reload** demande avant d'effacer des réglages non enregistrés (S20-D17, décision de l'auteur du 2026-12-31). Même défaut dans quatre autres panneaux qui ont le même bouton direct : clip d'animation, modèle, texture, effet visuel.
-- ⚠️ **S31-D18, sans réponse de l'auteur** : la copie d'un sprite garde l'identifiant de l'original ; une police déplacée perd ses pages.
+- **Copie et déplacement** : la copie d'un sprite garde l'identifiant de l'original ; une police déplacée perd ses pages (S31-D18, `FileOperationService.cs`). Décision de l'auteur du 2026-12-31 : la copie a son propre identifiant, et la police emporte ses pages.
 
 Hors périmètre : lot D ; le mixeur audio et les particules, qui refusent déjà de recharger un document modifié et ne perdent donc rien ; S05-D4, S02-D18 et S15-D32, traités par `repair-world-and-entity-state`.
 
@@ -43,7 +43,7 @@ Aucune.
 - Editor : `docs/editor/editor-shell.md`, `editor-workspace-layouts.md`, `editor-preferences.md`, `content-browser.md`, `audio-editor.md`, `asset-documents.md`, `editor-remote-control.md`.
 - Architecture : `docs/architecture/editor-shell.md`, `docs/architecture/assets.md` si elles décrivent la règle changée.
 - Tutorials : aucun.
-- ADR : 0576 (disposition et documents ouverts) ; 0577 (identité d'une copie), seulement si l'auteur accepte S31-D18.
+- ADR : 0576 (disposition et documents ouverts) ; 0577 (identité d'une copie, pages d'une police déplacée).
 - Screenshots : aucune.
 - Examples : aucun.
 - Documentation validation : `openspec validate --all`, `python -I Tools/check_docs.py --strict`, ligne de chaque système dans `docs/documentation-coverage.md`.
@@ -54,11 +54,11 @@ Les six changements n'ont aucun fichier de code commun, tests compris : ils peuv
 
 | Ordre | Changement | Points | Départ |
 |---|---|---|---|
-| 1 | `protect-editor-documents` | 15, dont S31-D18 en attente | tout de suite |
+| 1 | `protect-editor-documents` | 15 | tout de suite |
 | 1 | `repair-editor-script-builds` | 5 | tout de suite, en parallèle du premier |
-| 2 | `repair-world-and-entity-state` | 13, dont S07-D5 en attente | après la fusion de `feat/visibility-index` |
+| 2 | `repair-world-and-entity-state` | 13 | après la fusion de `feat/visibility-index` |
 | 2 | `repair-character-motion-and-navigation` | 7 | tout de suite ; en parallèle du précédent |
-| 3 | `repair-animation-and-layer-playback` | 6, dont S18-D3 en attente | PingPong après `xcasadio/animation2d-event-at-zero` |
+| 3 | `repair-animation-and-layer-playback` | 6 | PingPong après `xcasadio/animation2d-event-at-zero` |
 | 3 | `follow-elapsed-time-everywhere` | 7 et S05-D14 | tout de suite ; en dernier, car il change ce que le joueur ressent |
 
 Des documents sont communs : `docs/documentation-coverage.md`, `docs/decisions/README.md` et quelques guides. Le changement fusionné en second reprend ces lignes. Les numéros d'ADR, 0576 à 0589, sont déjà répartis ; les revérifier avant chaque fusion.

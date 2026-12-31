@@ -1,4 +1,4 @@
-Branche `fix/repair-editor-script-builds`, depuis `main`, worktree séparé, en parallèle possible des autres changements. Plan non approuvé : aucun code avant l'accord de l'auteur.
+Branche `fix/repair-editor-script-builds`, depuis `main`, worktree séparé, en parallèle possible des autres changements. Plan approuvé par l'auteur le 2026-12-31 (« d'accord partout, lance le plan de correction des bugs »).
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
 
@@ -27,4 +27,4 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.Editor.MonoGame.sln` compi
 
 ## Points ouverts
 
-- ⚠️ S07-D2, question à l'auteur : compiler sans figer l'éditeur ? Conseil : oui, plus tard et dans un changement à part. Sans effet sur les tâches ci-dessus.
+- S07-D2, compiler les scripts sans figer l'éditeur : accepté par l'auteur le 2026-12-31, mais plus tard et dans un changement à part. Reste ouvert ; aucune tâche ici.

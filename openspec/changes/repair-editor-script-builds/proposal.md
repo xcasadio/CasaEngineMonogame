@@ -12,7 +12,7 @@ Faits relus au `c8050e70e` :
 - Un éditeur installé dans un dossier dont le nom contient `&` écrit un fichier de build invalide (S07-D10, même fichier, `:284`).
 - Supprimer un script puis lancer Play ne recompile pas (S07-D11, `EditorScriptReloadCoordinator.cs:38`) : seules les dates des fichiers présents sont comparées. Les plugins utilisent la même comparaison.
 
-Hors périmètre : **S07-D2** (l'éditeur est figé pendant la compilation, jusqu'à trois minutes). Il est de taille L, marqué « auteur » et sans réponse. Il demande son propre changement, car lancer Play deviendrait asynchrone.
+Hors périmètre : **S07-D2** (l'éditeur est figé pendant la compilation, jusqu'à trois minutes). Il est de taille L. L'auteur l'a accepté le 2026-12-31, pour plus tard. Il demande son propre changement, car lancer Play deviendrait asynchrone.
 
 Branche voisine : `xcasadio/editor-script-unload` touche aussi `EditorScriptAssemblyService.cs`, pour libérer l'ancienne assembly. Elle ne traite aucun de ces cinq points. Une copie encore chargée ne peut pas être supprimée : la tâche 1.2 le prévoit et ne reprend pas ce travail.
 

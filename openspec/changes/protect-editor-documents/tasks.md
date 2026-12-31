@@ -1,4 +1,4 @@
-Branche `fix/protect-editor-documents`, depuis `main`, worktree séparé. Plan non approuvé : aucun code avant l'accord de l'auteur.
+Branche `fix/protect-editor-documents`, depuis `main`, worktree séparé. Plan approuvé par l'auteur le 2026-12-31 (« d'accord partout, lance le plan de correction des bugs »).
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
 
@@ -45,8 +45,10 @@ Pour chaque tâche : le test est écrit d'abord et doit être rouge ; `CasaEngin
   Fichiers : `StaticSpriteComponent.cs`. Test rouge : `StaticSpriteAssetSelectionTests`, deux sprites de même nom. Docs : `docs/engine/sprites.md`. Commit : `fix(sprites): reload only the entities of the saved sprite`.
 - [ ] ⏳ 4.3 Valeur par défaut pour un réglage absent (S01-D26, D9).
   Fichiers : `ProjectSettingsHelper.cs`. Test rouge : nouveau `CasaEngine.Tests/Configuration/ProjectSettingsAbsentKeysTests.cs`, huit clés, et une option de lancement gardée. Docs : `docs/engine/application-and-game-loop.md`. Commit : `fix(project): use the default of a setting the file does not write`.
-- [ ] ⚠️ 4.4 Nouvel identifiant pour la copie d'un asset, pages d'une police déplacée avec elle (S31-D18, D10). Attend la réponse de l'auteur.
-  Fichiers : `FileOperationService.cs`. Test rouge : `FileOperationServiceTests`. Docs : `docs/editor/content-browser.md`, ADR-0577. Commits : `fix(content-browser): give a duplicated asset its own id`, puis `fix(content-browser): move the pages of a font with it`.
+- [ ] ⏳ 4.4 Nouvel identifiant pour la copie d'un asset (S31-D18, D10).
+  Fichiers : `FileOperationService.cs`. Test rouge : `FileOperationServiceTests`, copie d'un sprite puis de chaque sorte d'asset qui porte son identifiant. Docs : `docs/editor/content-browser.md`, ADR-0577 et index. Commit : `fix(content-browser): give a duplicated asset its own id`.
+- [ ] ⏳ 4.5 Emporter les pages d'une police déplacée (S31-D18, D10).
+  Fichiers : `FileOperationService.cs`. Test rouge : `FileOperationServiceTests`, pages propres à la police, page partagée. Docs : même page. Commit : `fix(content-browser): move the pages of a font with it`.
 
 ## 5. Fin
 
@@ -55,4 +57,4 @@ Pour chaque tâche : le test est écrit d'abord et doit être rouge ; `CasaEngin
 
 ## Points ouverts
 
-- ⚠️ S31-D18, question à l'auteur : une copie de sprite doit-elle avoir son propre identifiant, et une police déplacée emporter ses pages ? Conseil : oui aux deux. Sans réponse, la tâche 4.4 ne se fait pas ; le reste n'en dépend pas.
+- Aucun. S31-D18 : accepté par l'auteur le 2026-12-31 (tâches 4.4 et 4.5).

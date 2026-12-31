@@ -1,4 +1,4 @@
-Branche `fix/repair-animation-and-layer-playback`, depuis `main`, worktree séparé. Plan non approuvé : aucun code avant l'accord de l'auteur.
+Branche `fix/repair-animation-and-layer-playback`, depuis `main`, worktree séparé. Plan approuvé par l'auteur le 2026-12-31 (« d'accord partout, lance le plan de correction des bugs »).
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
 
@@ -24,7 +24,7 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile, et 
 
 - [ ] ⏳ 3.1 Garder l'autre police de la même famille (S23-D15, D5).
   Fichiers : `UIFontRegistry.cs`. Test rouge : `UI/UIFontRegistryTests`. Docs : `docs/engine/dialogue-and-fonts.md`. Commit : `fix(ui): keep a held font when another of its family is freed`.
-- [ ] ⚠️ 3.2 Soumettre les calques et les quads d'effet une fois par image (S18-D3, D6). Attend la réponse de l'auteur.
+- [ ] ⏳ 3.2 Soumettre les calques et les quads d'effet une fois par image (S18-D3, D6).
   Fichiers : `ScrollingLayerComponent.cs`, `CellularLayerComponent.cs`, `EffectQuadComponent.cs`. Test rouge : tests de soumission de `Rendering/ScrollingLayers`, `Rendering/CellularLayers` et des quads, deux mises à jour puis un dessin. Docs : `scrolling-layers.md`, `cellular-layers.md`, `effect-quads.md`, ADR-0581. Commit : `fix(rendering): submit the backdrop layers once per drawn frame`.
 
 ## 4. Fin
@@ -34,5 +34,4 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile, et 
 
 ## Points ouverts
 
-- ⚠️ S18-D3, question à l'auteur : dessiner un calque une seule fois par image ? Conseil : oui. Sans réponse, la tâche 3.2 et la capacité `backdrop-layers` sont retirées.
-- ⚠️ PingPong, question à l'auteur : l'aller-retour se répète-t-il sans fin ? Conseil : oui. Un seul aller-retour changerait la tâche 2.2.
+- Aucun. Réponses de l'auteur du 2026-12-31 : un calque est dessiné une seule fois par image (S18-D3) ; PingPong fait l'aller-retour sans fin.
