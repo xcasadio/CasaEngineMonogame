@@ -137,6 +137,54 @@ public sealed class UINavigationInputTests
         Assert.Equal(1, _commandCount);
     }
 
+    /// <summary>The press that gives the focus does nothing more while it is held (MGUI ADR-0062). The next one repeats as usual.</summary>
+    [Theory]
+    [InlineData(Keys.Down)]
+    [InlineData(Keys.J)]
+    [InlineData(Keys.F8)]
+    [InlineData(null)]
+    public void AHeldDirection_ThatGaveTheFocus_DoesNotMoveIt_UntilItIsPressedAgain(Keys? key)
+    {
+        var mapping = Mapping(initialDelayMs: 100, intervalMs: 50);
+        if (key is { } bound)
+        {
+            mapping.Buttons.Single(entry => entry.Name == "NavigateDown").KeyButton = new KeyButton(bound);
+        }
+
+        var navigation = new UINavigationInput(_desktop, mapping);
+        Settle(navigation);
+
+        Hold();
+        for (int i = 0; i < 20; i++)
+        {
+            Step(navigation, 50);
+        }
+
+        Assert.Equal("btnA", Focused());
+
+        _keys.Clear();
+        _pad.Clear();
+        Step(navigation);
+        Hold();
+        Step(navigation);
+        Assert.Equal("btnB", Focused());
+
+        Step(navigation, 100);
+        Assert.Equal("btnC", Focused());
+
+        void Hold()
+        {
+            if (key is { } held)
+            {
+                _keys.Add(held);
+            }
+            else
+            {
+                _pad.Add(Buttons.DPadDown);
+            }
+        }
+    }
+
     [Fact]
     public void AHeldDirection_RepeatsAfterTheDelay_ThenAtTheInterval()
     {
