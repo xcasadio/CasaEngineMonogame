@@ -182,7 +182,7 @@ skinnedMeshComponent.AnimationEventTriggered += eventKeyframe =>
     Console.WriteLine(eventKeyframe.EventName);   // the demo shows the name in its HUD
 ```
 
-The snippet is adapted: the demo calls its own handler. An event fires when playback time crosses its `time_seconds` (the interval is open at the start and closed at the end), once per turn of a loop. A cross-fade target does not fire events before it is promoted. The events of a clip played in a layer never fire: the demo's `UpperBody/Peak` event sits on a layer clip, so its message cannot appear (D26, see Limitations).
+The snippet is adapted: the demo calls its own handler. An event fires when playback time crosses its `time_seconds` (the interval is open at the start and closed at the end), once per turn of a loop. A cross-fade target does not fire events before it is promoted. The clip of a layer raises its events and plays its sounds too, after the ones of the current state and by layer number; a layer that is paused or has a weight of 0 raises none ([ADR-0579](../decisions/0579-root-motion-of-a-looping-clip-and-events-of-the-layers.md)). A layer sound can double a sound of the body clip: the content decides.
 
 Root motion (from `AnimationBlendDemo.ConsumeRootMotionForShowcase`):
 
@@ -267,8 +267,7 @@ The findings below come from [the review of the system](../audits/retrodoc-revie
 
 - **Layers of a driven clip.** `DriveAnimation` (cutscenes) applies the layers to the pose but does not advance their clips.
 - **Pause and cross-fade.** `PauseAnimation` also stops a running transition, which resumes where it was, and `ResumeAnimation` resumes everything. A new play or cross-fade request during a pause runs the new clip and the transition clock, but the layers stay paused, and so does the source clip of a cross-fade, until `ResumeAnimation`. `IsAnimationPlaying` stays true while a transition runs, paused or not.
-- **Events in a graph (D3).** Clip events are dispatched from the state paths only. A graph fires none. The editor clip preview, which plays its clip as a graph, computes the last event it shows by itself.
-- **Events of a layer clip (D26).** `DispatchAnimationEvents` is called with the current state only; `ApplyLayers` samples a layer clip without dispatching its events. An event carried by a layer clip never fires, whatever the mode. `AnimationBlendDemo` plays its only event clip (`UpperBody/Peak`) as a layer, so its "Animation event" message cannot appear. See [the review](../audits/retrodoc-review-skeletal-animation.md) (D26).
+- **Events in a graph (D3).** The clips of the states and of the layers raise their events. The clips of a graph raise none. The editor clip preview, which plays its clip as a graph, computes the last event it shows by itself.
 - **Event at time 0 (D20).** An event whose time is 0 never fires, at the first step or after a loop turn (the interval is open at its start).
 - **Missing values in assets.** A keyframe without `value` is ignored. A missing field of a clip or of a skeleton (`time_seconds`, `parent_index`, a part of the bind transform...) and an unknown retarget axis or reference pose name take their default. The log gets one warning per file that names the file and the fields. An absent key of a retarget profile is not reported. An unknown interpolation name logs its own warning with the clip, joint and channel.
 - **`WeightedBlendAnimationNode` with all weights 0 (D7).** The class comment says the node falls back to the bind pose; the code copies the pose of the first input. The weights start at 0 unless given to the constructor.

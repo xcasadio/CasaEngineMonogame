@@ -22,6 +22,16 @@ public sealed class AnimationLayer
 
     public bool Enabled { get; private set; }
 
+    /// <summary>
+    /// The state whose events the last advance owes, null when it owes none, and the times it went between. Read before any handler
+    /// runs, so a handler that changes a layer does not change what the step owes (ADR-0579).
+    /// </summary>
+    internal AnimationState EventState { get; set; }
+
+    internal float EventPreviousTimeSeconds { get; set; }
+
+    internal float EventCurrentTimeSeconds { get; set; }
+
     public void Configure(AnimationClip clip, BoneMask mask, float weight, AnimationLayerBlendMode blendMode, bool loop, float speed)
     {
         State = new AnimationState(clip, loop, speed);

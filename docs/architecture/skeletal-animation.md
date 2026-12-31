@@ -1,7 +1,7 @@
 # Skeletal animation architecture
 
 > **Status:** Implemented
-> **Verified against:** `de39d5746`; the declared attach points against `ee5e82177`; the layer times and the paused cross-fade against `93f59cb71` with the changes that fix them; the per-model skeleton and clips against `f66aefe72` with the change that adds them; the warnings for missing asset values against `dadaad7cc` with the change that adds them; the rig import next to files of the same name against `0a13dc7c7` + this change; the root motion against `7cd9413a5` with the change of ADR-0495; the root motion across the loop against `7dfed7f0d` with the change of ADR-0579
+> **Verified against:** `de39d5746`; the declared attach points against `ee5e82177`; the layer times and the paused cross-fade against `93f59cb71` with the changes that fix them; the per-model skeleton and clips against `f66aefe72` with the change that adds them; the warnings for missing asset values against `dadaad7cc` with the change that adds them; the rig import next to files of the same name against `0a13dc7c7` + this change; the root motion against `7cd9413a5` with the change of ADR-0495; the root motion across the loop against `7dfed7f0d` with the change of ADR-0579; the events of the layers against `91dfda85c` with the change of ADR-0579
 > **Verification:** code, build, tests, demo
 > **Summary:** How the skeletal animation runtime is built: the clip and pose types, the `AnimationController` and its three modes (state, graph, idle), the sampler, transitions and inertialization, layers, root motion, the conversion from assets to runtime objects, the `SkinnedMeshAnimationRuntime` that turns a pose into a skinning palette, and the order of one frame.
 > **Code:** `CasaEngine/Framework/Animations/` (`AnimationController`, `AnimationState`, `AnimationClip`, `AnimationClipSampler`, `AnimationPoseBlender`, `SkeletonPoseLocal`, `SkeletonPoseModel`, `SkinnedMeshAnimationRuntime`, `InertializationMath`, `IkSolverTwoBone`, `IkSolverLookAt`, `FootLockController`, `RetargetProcessor`), `CasaEngine/Framework/Assets/Animations/` (`AnimationAssetDataConverter`, `AnimationClipAsset`, `SkeletonAsset`, `SkinnedMeshAsset`), `CasaEngine/Framework/Assets/Loaders/` (`AnimationClipLoader`, `SkeletonDefinitionLoader`, `RetargetProfileLoader`), `CasaEngine/Framework/Rendering/Models/SkinnedMesh.cs`, `CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs`
@@ -120,7 +120,7 @@ sequenceDiagram
     participant P as PosePostProcessing
     C->>R: Update(elapsedTime)
     R->>K: Update(elapsedTime)
-    Note over K: state mode: advance layers, advance state, sample, layers, events, signals collected, root motion, history
+    Note over K: state mode: advance layers, advance state, sample, layers, events, signals collected, root motion, history, layer events
     K-->>R: signals raised last (Finished, Looped)
     R->>R: ModelPose from OutputPose
     R->>P: foot lock, two-bone IK, look-at, bone rotation
@@ -135,9 +135,10 @@ sequenceDiagram
 2. `EvaluateStateTransition(elapsed, forced: false)`: advance the current state; with no target, sample it into `OutputPose`; with a target, advance it, add to the transition clock, then either `EvaluateInertializedTransition` or sample both clips, preserve the root velocity if asked, and blend with the eased weight.
 3. `ApplyLayers`, then `DispatchAnimationEvents` for the current state, then the collection of the finished and looped signals, then `UpdateRootMotionDelta` (which removes the root from the pose in `Apply` mode), then the promotion if the transition is complete.
 4. `CaptureOutputPoseHistory`: the history keeps the sampled root, also when `Apply` has put the root of the output pose back to its bind transform, so an inertialized transition starts from the clip in both modes.
-5. `RaisePendingSignals`: looped first (once per turn), then finished, then the finished signal of a promoted target.
+5. `DispatchLayerEvents`: the events each active layer crossed, by layer number. `AdvanceLayers` recorded the state and the two times of each layer before any handler ran (`AnimationLayer.EventState`), so a handler that changes a layer changes the next step, not this one ([ADR-0579](../decisions/0579-root-motion-of-a-looping-clip-and-events-of-the-layers.md)).
+6. `RaisePendingSignals`: looped first (once per turn), then finished, then the finished signal of a promoted target.
 
-In graph mode: advance the root node and the graph clock if `_graphPlaying`, advance every layer state, evaluate the graph, `ApplyLayers`, `UpdateRootMotionDelta`, `CaptureOutputPoseHistory`, and return. Two things the state path does are absent: no clip event is dispatched (D3) and no signal is collected. The clip preview of the editor takes this path for every clip, and computes the last event crossed from the time of its clip node. `Advance` is the same two paths without the pause gate, layers included (`AnimationLayer.AdvanceForced`). `DriveCurrentState` applies the layers without advancing them.
+In graph mode: advance the root node and the graph clock if `_graphPlaying`, advance every layer state, evaluate the graph, `ApplyLayers`, `UpdateRootMotionDelta`, `CaptureOutputPoseHistory`, and return. Two things the state path does are absent: the clips of the graph raise no event (D3) and no signal is collected. `DispatchLayerEvents` still runs after the history capture. The clip preview of the editor takes this path for every clip, and computes the last event crossed from the time of its clip node. `Advance` is the same two paths without the pause gate, layers included (`AnimationLayer.AdvanceForced`). `DriveCurrentState` applies the layers without advancing them.
 
 `Pause` raises a controller flag that `Resume`, `Play`, `CrossFade`, `PlayGraph` and `Stop` lower. While it is raised, `Update` does not add to the transition clock `_crossFadeElapsedSeconds`, and keeps the last root offset of `PreserveRootTranslationVelocity`, so the pose does not move. The flag does not read `AnimationState.IsPlaying`, which is also false for a finished clip: a finished source clip does not stop a transition. `Advance` bypasses the pause and moves the clock.
 
@@ -199,7 +200,7 @@ No threading found: `rg` finds no `Task`, `Thread`, `lock`, `Interlocked` or `Pa
 
 | Event | Declared on | Raised from | Subscribers found |
 |---|---|---|---|
-| `AnimationEventTriggered` | `AnimationController`, relayed by `SkinnedMeshAnimationRuntime` and `SkinnedMeshComponent` | `DispatchAnimationEvents`, from the state paths only | The runtime; the component; the demos |
+| `AnimationEventTriggered` | `AnimationController`, relayed by `SkinnedMeshAnimationRuntime` and `SkinnedMeshComponent` | `DispatchAnimationEvents`, for the current state and then for the layers | The runtime; the component; the demos |
 | `AnimationFinished`, `AnimationLooped` | same three types | `RaisePendingSignals`, last in `Update` and `Advance` | The runtime and the component; the component raises them only when `RaisesGameplayNotifications` is true |
 | `PosePostProcessing` | `SkinnedMeshAnimationRuntime` (and `RiggedModel`, for its own loop) | `RefreshEvaluatedPose`, between two model pose updates | `SkinnedMeshComponent.OnAnimationRuntimePosePostProcessing`, the only subscriber found |
 

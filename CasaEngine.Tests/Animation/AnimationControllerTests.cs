@@ -399,6 +399,92 @@ public class AnimationControllerTests
         Assert.Empty(triggeredEvents);
     }
 
+    [Fact]
+    public void Layer_RaisesItsEventsOnce_AfterTheOnesOfTheCurrentState()
+    {
+        var controller = CreateControllerWithEventLayer(out _);
+        var triggeredEvents = RecordEventNames(controller);
+
+        controller.Update(0.25f);
+        Assert.Empty(triggeredEvents);
+
+        controller.Update(0.25f);
+        controller.Update(0.25f);
+
+        Assert.Equal(new[] { "Step", "Hit" }, triggeredEvents);
+    }
+
+    [Theory]
+    [InlineData("disabled")]
+    [InlineData("paused")]
+    [InlineData("weightless")]
+    public void Layer_ThatIsMute_RaisesNothing(string why)
+    {
+        var controller = CreateControllerWithEventLayer(out _);
+        var triggeredEvents = RecordEventNames(controller);
+        switch (why)
+        {
+            case "disabled":
+                controller.ClearLayer(0);
+                break;
+            case "paused":
+                controller.Layers[0].Pause();
+                break;
+            default:
+                controller.SetLayerWeight(0, 0f);
+                break;
+        }
+
+        controller.Update(0.75f);
+
+        Assert.DoesNotContain("Hit", triggeredEvents);
+    }
+
+    [Fact]
+    public void Layer_UnderAGraph_RaisesItsEvents()
+    {
+        var controller = CreateControllerWithEventLayer(out var clip);
+        controller.PlayGraph(new AnimationClipNode(clip));
+        var triggeredEvents = RecordEventNames(controller);
+
+        controller.Update(0.75f);
+
+        Assert.Equal(new[] { "Hit" }, triggeredEvents);
+    }
+
+    [Fact]
+    public void Layer_ReplacedByASubscriber_PlaysTheNewClipFromTheNextUpdate()
+    {
+        var controller = CreateControllerWithEventLayer(out var clip);
+        var second = CreateClip(clip.Skeleton, "Second", Vector3.Zero, Vector3.Zero, CreateNamedEventTrack((0.1f, "Early")));
+        var triggeredEvents = RecordEventNames(controller);
+        controller.AnimationEventTriggered += keyframe =>
+        {
+            if (keyframe.EventName == "Step")
+            {
+                controller.SetLayerAnimation(0, second, loop: false);
+            }
+        };
+
+        controller.Update(0.75f);
+        controller.Update(0.2f);
+
+        // The step that replaced the layer keeps what it had crossed.
+        Assert.Equal(new[] { "Step", "Hit", "Early" }, triggeredEvents);
+    }
+
+    /// <summary>A current clip with "Step" at 0.3 s and, on layer 0, a clip with "Hit" at 0.4 s.</summary>
+    private static AnimationController CreateControllerWithEventLayer(out AnimationClip baseClip)
+    {
+        var skeleton = CreateSkeleton();
+        baseClip = CreateClip(skeleton, "Base", Vector3.Zero, Vector3.Zero, CreateNamedEventTrack((0.3f, "Step")));
+        var layerClip = CreateClip(skeleton, "Layer", Vector3.Zero, Vector3.Zero, CreateNamedEventTrack((0.4f, "Hit")));
+        var controller = new AnimationController(skeleton);
+        controller.Play(baseClip, loop: false);
+        controller.SetLayerAnimation(0, layerClip, loop: false);
+        return controller;
+    }
+
     private static AnimationEventTrack CreateNamedEventTrack(params (float TimeSeconds, string Name)[] events)
     {
         var keyframes = new AnimationEventKeyframe[events.Length];

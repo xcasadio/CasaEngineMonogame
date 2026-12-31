@@ -397,6 +397,7 @@ public sealed class AnimationController
             ApplyLayers();
             UpdateRootMotionDelta(ReadGraphRootMotion());
             CaptureOutputPoseHistory(elapsedSeconds);
+            DispatchLayerEvents();
             return;
         }
 
@@ -412,6 +413,7 @@ public sealed class AnimationController
         AdvanceLayers(elapsedSeconds, forced: false);
         EvaluateStateTransition(elapsedSeconds, forced: false);
         CaptureOutputPoseHistory(elapsedSeconds);
+        DispatchLayerEvents();
         RaisePendingSignals();
     }
 
@@ -441,6 +443,7 @@ public sealed class AnimationController
             ApplyLayers();
             UpdateRootMotionDelta(ReadGraphRootMotion());
             CaptureOutputPoseHistory(elapsedSeconds);
+            DispatchLayerEvents();
             return;
         }
 
@@ -452,6 +455,7 @@ public sealed class AnimationController
         AdvanceLayers(elapsedSeconds, forced: true);
         EvaluateStateTransition(elapsedSeconds, forced: true);
         CaptureOutputPoseHistory(elapsedSeconds);
+        DispatchLayerEvents();
         RaisePendingSignals();
     }
 
@@ -890,14 +894,37 @@ public sealed class AnimationController
     {
         for (var layerIndex = 0; layerIndex < _layers.Count; layerIndex++)
         {
+            var layer = _layers[layerIndex];
+            var state = layer.Enabled && layer.Weight > 0f ? layer.State : null;
+            layer.EventState = state;
+            layer.EventPreviousTimeSeconds = state?.TimeSeconds ?? 0f;
             if (forced)
             {
-                _layers[layerIndex].AdvanceForced(elapsedSeconds);
+                layer.AdvanceForced(elapsedSeconds);
             }
             else
             {
-                _layers[layerIndex].Update(elapsedSeconds);
+                layer.Update(elapsedSeconds);
             }
+
+            layer.EventCurrentTimeSeconds = state?.TimeSeconds ?? 0f;
+        }
+    }
+
+    /// <summary>The events the layers crossed in this step, by layer number, after the ones of the current state (ADR-0579).</summary>
+    private void DispatchLayerEvents()
+    {
+        for (var layerIndex = 0; layerIndex < _layers.Count; layerIndex++)
+        {
+            var layer = _layers[layerIndex];
+            var state = layer.EventState;
+            if (state == null)
+            {
+                continue;
+            }
+
+            layer.EventState = null;
+            DispatchAnimationEvents(state, layer.EventPreviousTimeSeconds, layer.EventCurrentTimeSeconds);
         }
     }
 

@@ -10,7 +10,7 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile, et 
   Fichiers : `AnimationController.cs`. Test rouge : `Animation/AnimationControllerTests` (trois tours, cadences 30 et 120, deux tours et demi, rotation, fondu). Docs : `docs/engine/skeletal-animation.md`, ADR-0579 et index. Commit : `fix(animation): keep the root motion going across the loop`.
 - [x] ✅ 1.2 La même règle pour un graphe d'animation (S14-D24, D1).
   Fichiers : `AnimationController.cs`, `AnimationClipNode.cs`, nœuds de mélange. Test rouge : `Animation/AnimationGraphNodeTests`. Docs : même page. Commit : `fix(animation): keep the root motion of a graph going across the loop`.
-- [ ] ⏳ 1.3 Événements et sons des couches (S14-D26, D2).
+- [x] ✅ 1.3 Événements et sons des couches (S14-D26, D2).
   Fichiers : `AnimationController.cs`, `AnimationLayer.cs`. Test rouge : `AnimationControllerTests`, `AnimationEventSoundPlaybackTests` (couche désactivée, en pause, poids nul, abonné qui change la couche). Docs : `docs/engine/skinned-mesh-animation.md`, architecture. Sample : la démo de fondu montre « UpperBody/Peak ». Commit : `feat(animation): raise the events and sounds of a layer`.
 
 ## 2. Animation 2D
