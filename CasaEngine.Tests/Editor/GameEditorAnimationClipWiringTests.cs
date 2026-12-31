@@ -189,6 +189,23 @@ public sealed class GameEditorAnimationClipWiringTests : IDisposable
     }
 
     [Fact]
+    public void AValueBeingTypedIsAChangeForAReimport()
+    {
+        Add("Step");
+        Assert.True(_document.TrySaveDocument(out string error), error);
+        EditorDirtyStateService.Current.MarkSaved(_context);
+        _document.SelectEvents(new[] { _document.EditableEvents[0].Id });
+        Assert.True(_document.Inspector.Tree.TryFind("event/name", out InspectorNode name));
+        HeadlessUiTestHarness.AdvanceFrame(_runtime, _window.Desktop, 0);
+        HeadlessUiTestHarness.AdvanceFrame(_runtime, _window.Desktop, 16);
+        Assert.True(_document.Inspector.TryGetRow(name, out InspectorRow row));
+        InspectorAdoptionAssert.TypeWithoutEnter(row.Editor, "Stomp");
+
+        Assert.Single(ReimportModifiedDocuments());
+        Assert.Equal("Stomp", _document.ClipEvents[0].EventName);
+    }
+
+    [Fact]
     public void AReimportedClipIsReadAgainByItsUnmodifiedDocument()
     {
         WriteEvent("Walk", "Reimported");

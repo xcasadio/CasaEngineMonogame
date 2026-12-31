@@ -4930,6 +4930,11 @@ public partial class GameEditor : Game, IObservableUpdate
             panel.CommitPendingEdit();
         }
 
+        foreach (var panel in _animationClipPreviewPanels.Values)
+        {
+            panel.CommitPendingEdit();
+        }
+
         string projectDirectory = EngineEnvironment.ProjectPath ?? string.Empty;
         foreach (var pair in _animationClipPreviewPanels)
         {
