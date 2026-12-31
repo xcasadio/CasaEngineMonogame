@@ -118,7 +118,7 @@ public sealed class ViewportPickReadsWorldTests : IDisposable
         Add("Far", 0);
         var near = Add("Near", 10);
         Add("Aside", 0).RootComponent!.LocalPosition = new Vector3(10, 0, 0);
-        var adapters = (IDictionary)ViewportSelectionRig.Get(_rig.Component, "_selectionAdapters")!;
+        var adapters = _rig.GizmoAdapters;
 
         Click();
 

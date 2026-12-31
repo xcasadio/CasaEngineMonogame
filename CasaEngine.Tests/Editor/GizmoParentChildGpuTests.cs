@@ -5,12 +5,12 @@ using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Application;
-using CasaEngine.Framework.Application.Components.DebugTools;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Transform;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Tests.UI.Backend;
 using CasaEngine.Tests.Video;
@@ -201,6 +201,8 @@ public sealed class GizmoParentChildGpuTests
         private readonly EditorViewportGizmoController _controller;
         private readonly SceneComponent[] _roots;
         private readonly GizmoMode _mode;
+        private readonly PivotType _pivot;
+        private readonly bool _snap;
         private Vector2 _pointer = new(20f, 20f);
         private bool _isLeftDown;
 
@@ -208,6 +210,8 @@ public sealed class GizmoParentChildGpuTests
             GizmoMode mode, string order, Layout layout = Layout.Chain, PivotType pivot = PivotType.SelectionCenter, bool snap = false)
         {
             _mode = mode;
+            _pivot = pivot;
+            _snap = snap;
             var host = GpuDeviceHost.Instance;
             _surface = new RenderTargetSurface(host.GraphicsDevice, Width, Height);
 
@@ -264,31 +268,37 @@ public sealed class GizmoParentChildGpuTests
             _camera.OnScreenResized(Width, Height);
             _navigation.ApplyTo(_orbit);
 
-            var runtime = (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter));
-            SetField(typeof(Game), runtime, "_components", new GameComponentCollection());
-            SetField(typeof(Game), runtime, "_services", host.Game.Services);
-            SetField(typeof(Game), runtime, "_content", host.Game.Content);
-            SetField(typeof(CasaEngineGame), runtime, "<FontSystem>k__BackingField", new FontSystem());
-
-            _controller = new EditorViewportGizmoController(runtime) { HistoryContext = HistoryContext };
+            _controller = new EditorViewportGizmoController(CreateRuntime(host)) { HistoryContext = HistoryContext };
             _controller.EnsureInitialized(new RenderView(_world, null, null), _camera, _surface, _world);
             History.SetActiveContext(HistoryContext);
             _controller.ActiveMode = mode;
 
             // The selection a Ctrl+click on each entity gives, in this order.
-            var component = (TransformGizmoComponent)typeof(EditorViewportGizmoController)
-                .GetField("_gizmo", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_controller)!;
-            foreach (char level in order)
+            _controller.RestoreSelection(Array.ConvertAll(order.ToCharArray(), level => (ITransformableObject)_roots[level - '0']));
+
+            // P goes from the centre of the selection to the world origin, then to the first object; I snaps.
+            for (int press = pivot == PivotType.WorldOrigin ? 1 : pivot == PivotType.ObjectCenter ? 2 : 0; press > 0; press--)
             {
-                component.AddToSelection(_roots[level - '0']);
+                PressKey(Microsoft.Xna.Framework.Input.Keys.P);
             }
 
-            component.Gizmo.ActivePivot = pivot;
-            component.Gizmo.SnapEnabled = snap;
-            // Smaller than the drag, so that it moves by snapped steps.
-            component.Gizmo.TranslationSnapValue = 0.5f;
+            if (snap)
+            {
+                PressKey(Microsoft.Xna.Framework.Input.Keys.I);
+            }
 
             Frame();
+        }
+
+        /// <summary>An editor runtime with what the gizmo takes from it, on the device of the tests.</summary>
+        public static HostedEditorGameAdapter CreateRuntime(GpuDeviceHost host)
+        {
+            var runtime = (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter));
+            SetField(typeof(Game), runtime, "_components", new GameComponentCollection());
+            SetField(typeof(Game), runtime, "_services", host.Game.Services);
+            SetField(typeof(Game), runtime, "_content", host.Game.Content);
+            SetField(typeof(CasaEngineGame), runtime, "<FontSystem>k__BackingField", new FontSystem());
+            return runtime;
         }
 
         public EditorHistoryService History => EditorHistoryService.Current;
@@ -297,8 +307,10 @@ public sealed class GizmoParentChildGpuTests
 
         public SceneComponent Top => _roots[0];
 
-        public int SelectionCount => ((TransformGizmoComponent)typeof(EditorViewportGizmoController)
-            .GetField("_gizmo", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_controller)!).CurrentSelection.Count;
+        public int SelectionCount => _controller.Selection.Count;
+
+        /// <summary>The component 0, 1 or 2 of the placement.</summary>
+        public SceneComponent Component(int index) => _roots[index];
 
         /// <summary>The keys and the routing of the next frames.</summary>
         public Keys[] Keys { get; set; } = [];
@@ -320,11 +332,9 @@ public sealed class GizmoParentChildGpuTests
         /// <summary>Hovers the X handle of the gizmo, presses and moves the pointer, keeping the button down.</summary>
         public void Drag()
         {
-            var component = (TransformGizmoComponent)typeof(EditorViewportGizmoController)
-                .GetField("_gizmo", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_controller)!;
             var center = Vector3.Zero;
-            var selection = component.CurrentSelection;
-            if (component.Gizmo.ActivePivot == PivotType.SelectionCenter)
+            var selection = _controller.Selection;
+            if (_pivot == PivotType.SelectionCenter)
             {
                 foreach (var selected in selection)
                 {
@@ -333,27 +343,35 @@ public sealed class GizmoParentChildGpuTests
 
                 center /= selection.Count;
             }
-            else if (component.Gizmo.ActivePivot == PivotType.ObjectCenter)
+            else if (_pivot == PivotType.ObjectCenter)
             {
                 center = selection[0].Position;
             }
-            float scale = Vector3.Distance(_camera.Position, center) / 25f;
-            var handle = _mode == GizmoMode.Translate ? new Vector3(2.5f, 0.1f, 0.1f) : new Vector3(3f, 0f, 0f);
 
-            MoveTo(Project(center + handle * scale));
+            MoveTo(Project(GizmoHandlePoints.OnX(_camera.Position, center, _mode == GizmoMode.Translate)));
             Assert.True(_controller.IsHoveringHandle);
             _isLeftDown = true;
             Frame();
 
+            float scale = GizmoHandlePoints.Scale(_camera.Position, center);
             Vector2 step = _mode == GizmoMode.Rotate
                 ? new Vector2(80f, 0f)
                 : Project(center + Vector3.UnitX * scale * 2f) - Project(center);
-            MoveTo(_pointer + step);
+            // Far enough to pass a step of the snap.
+            MoveTo(_pointer + step * (_snap ? 6f : 1f));
         }
 
         public void Release()
         {
             _isLeftDown = false;
+            Frame();
+        }
+
+        private void PressKey(Microsoft.Xna.Framework.Input.Keys key)
+        {
+            Keys = [key];
+            Frame();
+            Keys = [];
             Frame();
         }
 

@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.Controls;
@@ -63,8 +64,8 @@ internal sealed class ViewportSelectionRig : IDisposable
     public World World { get; }
     public WorldViewportPanel Panel { get; } = Raw<WorldViewportPanel>();
     public EditorViewportGizmoController Controller { get; } = new(null!);
-    public TransformGizmoComponent Component { get; } = Raw<TransformGizmoComponent>();
-    public Gizmo Gizmo { get; } = Raw<Gizmo>();
+    private TransformGizmoComponent Component { get; } = Raw<TransformGizmoComponent>();
+    private Gizmo Gizmo { get; } = Raw<Gizmo>();
 
     /// <summary>What the panel told the editor, in order.</summary>
     public List<Entity?> Announced { get; } = [];
@@ -72,13 +73,22 @@ internal sealed class ViewportSelectionRig : IDisposable
     /// <summary>The objects selected in the viewport, in order.</summary>
     public IReadOnlyList<ITransformableObject> Selection => Controller.Selection;
 
+    /// <summary>Puts the pointer on a handle of the gizmo, or off every handle, without a graphics device to draw them.</summary>
+    public void HoverGizmoHandle(bool hovered) => Gizmo.ActiveAxis = hovered ? GizmoAxis.X : GizmoAxis.None;
+
+    /// <summary>What the gizmo holds of each object it works on.</summary>
+    public IDictionary GizmoAdapters => (IDictionary)Get(Component, "_selectionAdapters")!;
+
+    /// <summary>One more object in the selection, as a Ctrl+click adds it.</summary>
+    public void AddToSelection(ITransformableObject item) => Component.AddToSelection(item);
+
     /// <summary>The first object as the hierarchy gives it, then the others as Ctrl+click adds them.</summary>
     public void Select(Entity first, params Entity[] others)
     {
         Panel.SetSelectedEntity(first);
         foreach (var other in others)
         {
-            Component.AddToSelection(other.RootComponent!);
+            AddToSelection(other.RootComponent!);
         }
     }
 

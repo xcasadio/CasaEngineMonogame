@@ -157,8 +157,7 @@ public sealed class HandleDragGpuTests
         /// <summary>A position on the X axis of the gizmo when it is at <paramref name="center"/>: 2.5 units of its own size along it.</summary>
         public Vector2 OnAxisX(Vector3 center)
         {
-            float scale = Vector3.Distance(Camera.Position, center) / 25f;
-            return Project(center + new Vector3(2.5f, 0.1f, 0.1f) * scale);
+            return Project(GizmoHandlePoints.OnX(Camera.Position, center, translate: true));
         }
 
         public void Frame(params Keys[] keys)

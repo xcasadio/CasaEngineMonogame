@@ -171,7 +171,7 @@ public sealed class ViewportUpdateClickTests : IDisposable
         Assert.False(selection.HasHandle);
         _rig.AssertSelection(curve);
         Frame(beside, ButtonState.Released, new ViewportNavigationResult());
-        Assert.Equal(GizmoAxis.None, _rig.Gizmo.ActiveAxis);
+        Assert.False(_rig.Controller.IsHoveringHandle);
         ClickIn3d(beside);
 
         _rig.AssertSelection(curve);

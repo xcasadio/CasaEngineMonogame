@@ -1,35 +1,32 @@
-using System.Reflection;
-using System.Runtime.CompilerServices;
+#nullable enable
+using CasaEngine.Tests.UI.Backend;
+using CasaEngine.Tests.Video;
 using GizmoTools;
-using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Xunit;
 
 namespace CasaEngine.Tests.Editor;
 
-/// <summary>The host of the gizmo decides when a deletion is asked: the gizmo update does not read the Delete key.</summary>
+/// <summary>One press of Delete asks for one deletion, whatever the frames it lasts, and only where the viewport allows it.</summary>
+[Collection(GpuDeviceCollection.Name)]
 public sealed class GizmoDeleteKeyTests
 {
-    [Fact]
-    public void Update_WithTheDeleteKeyDown_RaisesNoDeletion()
-    {
-        // The constructor needs a graphics device; the update of a gizmo with no selection does not.
-        var gizmo = (Gizmo)RuntimeHelpers.GetUninitializedObject(typeof(Gizmo));
-        SetField(gizmo, "_isActive", true);
-        SetField(gizmo, "_selection", new List<ITransformable>());
+    [GpuTheory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public void ADeleteKeyHeldOverSeveralFrames_AsksForTheDeletionOnce(bool isAllowed, int expected)
+        => GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new GizmoParentChildGpuTests.Scene(GizmoMode.Translate, "0");
+            scene.Controller.AllowDeleteSelection = isAllowed;
+            var deletions = 0;
+            scene.Controller.DeleteEntitiesRequested += _ => deletions++;
 
-        int deletions = 0;
-        gizmo.DeleteSelectionEvent += (_, _) => deletions++;
+            scene.Keys = [Keys.Delete];
+            scene.Frame();
+            scene.Frame();
+            scene.Frame();
 
-        gizmo.Update(new GameTime(), new KeyboardState(Keys.Delete), new MouseState());
-
-        Assert.Equal(0, deletions);
-    }
-
-    private static void SetField(Gizmo gizmo, string name, object value)
-    {
-        FieldInfo? field = typeof(Gizmo).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field.SetValue(gizmo, value);
-    }
+            Assert.Equal(expected, deletions);
+        });
 }

@@ -165,6 +165,38 @@ public sealed class GizmoGestureCancelGpuTests
             Assert.Equal(initial, scene.ReadWorlds());
         });
 
+    [GpuFact]
+    public void ChangingTheSpaceDuringADrag_MovesNothingWhileThePointerRests()
+        => Run(GizmoMode.Translate, scene =>
+        {
+            scene.Drag();
+            var reached = scene.ReadWorlds();
+
+            scene.Controller.ActiveSpace = TransformSpace.Local;
+            scene.Frame();
+            scene.Frame();
+
+            Assert.Equal(reached, scene.ReadWorlds());
+        });
+
+    [GpuFact]
+    public void ChangingTheSelectionDuringADrag_MovesNothingWhileThePointerRests()
+        => GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new DragScene(GizmoMode.Translate, "1", GizmoParentChildGpuTests.Layout.Siblings);
+            scene.Drag();
+            var other = scene.Component(2).WorldMatrixWithScale;
+
+            scene.Controller.RestoreSelection([scene.Component(2)]);
+            scene.Frame();
+            var reached = scene.ReadWorlds();
+            scene.Frame();
+            scene.Frame();
+
+            Assert.Equal(reached, scene.ReadWorlds());
+            Assert.Equal(other, scene.Component(2).WorldMatrixWithScale);
+        });
+
     [GpuTheory]
     [InlineData("10", GizmoParentChildGpuTests.Layout.Chain)]
     [InlineData("012", GizmoParentChildGpuTests.Layout.Chain)]

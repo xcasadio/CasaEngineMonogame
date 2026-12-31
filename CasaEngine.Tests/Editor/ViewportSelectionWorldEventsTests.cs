@@ -212,8 +212,8 @@ public sealed class ViewportSelectionWorldEventsTests : IDisposable
     [Fact]
     public void ThePrimaryObjectChosenInTheViewport_GivenBackByTheEditor_KeepsTheSelection()
     {
-        _rig.Component.AddToSelection(_second.RootComponent!);
-        _rig.Component.AddToSelection(_third.RootComponent!);
+        _rig.AddToSelection(_second.RootComponent!);
+        _rig.AddToSelection(_third.RootComponent!);
 
         RefreshFromEditor(_second);
 
@@ -242,7 +242,7 @@ public sealed class ViewportSelectionWorldEventsTests : IDisposable
     // A press on the X arrow of the gizmo, without the mouse.
     private void BeginMove()
     {
-        _rig.Gizmo.ActiveAxis = GizmoAxis.X;
+        _rig.HoverGizmoHandle(true);
         ViewportSelectionRig.Call(_rig.Controller, "BeginManipulationIfNeeded", ViewportSelectionRig.Middle);
         Assert.NotNull(ViewportSelectionRig.Get(_rig.Controller, "_activeManipulation"));
     }

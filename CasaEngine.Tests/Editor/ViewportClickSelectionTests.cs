@@ -110,7 +110,7 @@ public sealed class ViewportClickSelectionTests : IDisposable
         var aside = Add("Aside", 0, 10);
         Add("Near", 10);
         _rig.Select(aside);
-        _rig.Gizmo.ActiveAxis = GizmoAxis.X;
+        _rig.HoverGizmoHandle(true);
 
         _rig.Click();
 

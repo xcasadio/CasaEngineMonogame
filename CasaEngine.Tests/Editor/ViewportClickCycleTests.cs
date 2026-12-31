@@ -128,10 +128,10 @@ public sealed class ViewportClickCycleTests : IDisposable
     public void AGizmoGesture_EvenCancelled_EndsTheSeries()
     {
         _rig.Click();
-        _rig.Gizmo.ActiveAxis = GizmoAxis.X;
+        _rig.HoverGizmoHandle(true);
         ViewportSelectionRig.Call(_rig.Controller, "BeginManipulationIfNeeded", ViewportSelectionRig.Middle);
         ViewportSelectionRig.Call(_rig.Controller, "CancelManipulation");
-        _rig.Gizmo.ActiveAxis = GizmoAxis.None;
+        _rig.HoverGizmoHandle(false);
 
         _rig.Click();
 
@@ -200,7 +200,7 @@ public sealed class ViewportClickCycleTests : IDisposable
     public void ASelectionChangedOtherwise_EndsTheSeries()
     {
         _rig.Click();
-        _rig.Component.AddToSelection(_c.RootComponent!);
+        _rig.AddToSelection(_c.RootComponent!);
 
         _rig.Click();
 
@@ -211,7 +211,7 @@ public sealed class ViewportClickCycleTests : IDisposable
     public void AGizmoAxisUnderThePointer_DoesNotGoBehind()
     {
         _rig.Click();
-        _rig.Gizmo.ActiveAxis = GizmoAxis.X;
+        _rig.HoverGizmoHandle(true);
 
         _rig.Click();
 
