@@ -10,6 +10,7 @@ using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
@@ -255,6 +256,34 @@ public sealed class DocumentLayoutTests : IDisposable
 
         Assert.DoesNotContain(AllPanels(), panel => panel.Id == _panelId);
         Assert.Empty((IDictionary)_editor.Get("_audioMixerPanels")!);
+    }
+
+    // Besides the audio mixer, the sound is the kind whose panel opens without a graphics device.
+    [Fact]
+    public void Loading_A_Layout_Opens_A_Sound_Again_And_Its_Reload_Asks_The_Editor()
+    {
+        var asset = new SoundAsset { Name = "Other", FileName = "Other.sound" };
+        AssetCatalog.AddInternal(new AssetInfo(asset.Id) { Name = "Other", FileName = asset.FileName });
+        EditorAssetWriterService.SaveAsset(asset.FileName, asset, EditorAssetSaveSource.Unknown);
+        _dockHost.PanelRemoved += (_, panel) => _editor.Call("ReleaseDocumentPanel", panel.Id);
+
+        Assert.True((bool)_editor.Call("TryOpenEditorAsset", Path.Combine(_directory, asset.FileName))!);
+        var opened = (Dictionary<string, SoundAssetInspectorPanel>)_editor.Get("_soundInspectorPanels")!;
+        string panelId = opened.Keys.Single();
+        string json = _dockHost.SaveLayoutToJson();
+        _editor.Call("CloseAllDocumentsOfCurrentProject");
+        Assert.Empty(opened);
+
+        Load(json);
+
+        Assert.Single(AllPanels(), panel => panel.Id == panelId);
+        var reopened = opened[panelId];
+        var asked = new List<EditorMessageBoxQueue.Request>();
+        typeof(EditorMessageBoxes).GetField("_queue", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(_editor.MessageBoxes, new EditorMessageBoxQueue((request, _) => asked.Add(request)));
+        reopened.AskDiscardChanges!(() => { });
+        Assert.Contains("'Other.sound' has unsaved changes", Assert.Single(asked).Message);
+        Assert.NotNull(reopened.IsModifiedSource);
     }
 
     private EditorPanelRegistry CreateDefaultLayoutRegistry()
