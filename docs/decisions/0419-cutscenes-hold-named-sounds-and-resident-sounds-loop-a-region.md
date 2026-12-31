@@ -1,6 +1,6 @@
 # ADR-0419: Cutscenes hold named sounds, and resident sounds loop a region
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
 - **Source**: this chantier: `openspec/changes/add-held-cutscene-sounds/design.md` (decisions 1 to 8)
 

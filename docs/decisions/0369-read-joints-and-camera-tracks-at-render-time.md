@@ -1,6 +1,6 @@
 # ADR-0369: Read joints and camera tracks at render time
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-17
 - **Source**: this chantier: [render-time-reads-tasks.md](../tasks/render-time-reads-tasks.md), scope D1–D4 and recommendations O2–O6. The author authorized drafting, not implementation.
 

@@ -1,6 +1,6 @@
 # ADR-0114: FXAA filters the tonemapped scene before the post-tonemap renderers and the interface
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-15
 - **Source**: this chantier: `docs/tasks/pbr-clearcoat-ssao-fxaa-tasks.md` (decision D1, arbitrations P1 and P3, tasks T1.1 and T1.2)
 

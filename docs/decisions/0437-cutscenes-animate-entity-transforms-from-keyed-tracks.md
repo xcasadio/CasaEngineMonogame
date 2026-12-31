@@ -1,6 +1,6 @@
 # ADR-0437: Cutscenes animate entity transforms from keyed tracks
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
 - **Source**: this chantier: `openspec/changes/add-entity-transform-track/design.md` (decisions 1 to 7)
 

@@ -1,6 +1,6 @@
 # ADR-0256: An inactive component is neither updated nor drawn, and visibility only affects rendering
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-23
 - **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (tranche 2, proposals K4 and K5, approved by the
   author on 2026-11-23; decision D5) and the audit `ai-agent/audits/analysis-component-lifecycle.md` (L11, L38).

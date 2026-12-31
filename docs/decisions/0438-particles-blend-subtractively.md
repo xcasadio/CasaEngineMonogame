@@ -1,6 +1,6 @@
 # ADR-0438: Particles blend subtractively
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
 - **Source**: this chantier: [OpenSpec change `add-subtractive-particle-blend`](../../openspec/changes/add-subtractive-particle-blend/design.md)
 

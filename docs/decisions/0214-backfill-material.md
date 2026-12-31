@@ -1,6 +1,6 @@
 # ADR-0214: Material system for static mesh rendering, decisions of the plan (backfill)
 
-- **Status**: Proposed (E14 superseded by ADR-0519)
+- **Status**: Accepted (E14 superseded by ADR-0519)
 - **Date**: 2026-11-30 (backfill; plan undated)
 - **Source**: `docs/tasks/archive/material-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/material-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-06.md`
 
@@ -31,3 +31,15 @@ The plan is an eleven-phase plan (phases 0 to 10) to connect `Material` to the s
 - The plan proposes these types and rules; it is archived as a pre-migration description and its decisions are stated in its own conditional tense ("proposes"), not as delivered facts.
 - The plan fixes, for a mesh without a material, the legacy rendering with `basicEffect`, and `TextureAssetId` as the fallback when `MaterialAssetId == Guid.Empty`.
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/material-tasks.md`.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+What the code does today, for the clauses that changed:
+
+- **E2.** The texture identifier of `UnlitTextureMaterial` and `LitDiffuseMaterial` is `BasColorAssetId`, not `AlbedoAssetId`; the runtime saves no material document ([ADR-0527](0527-the-runtime-loads-and-the-editor-saves.md)).
+- **E5.** The fallback of `StaticModelMaterialResolver` creates a `LitDiffuseMaterial`, not an `UnlitTextureMaterial`.
+- **E8.** The loader is `MaterialAssetLoader`, registered for `MaterialAsset`; the old documents with `type` are refused.
+- **E11.** `LightingContext.MaxDirectionalLights` is 8, and there is no `WorldLightingComponent`. `basicEffect.fx` is now `LitForward.fx`.
+- **E14 and the `Instanced` flag of E13.** The instanced rendering was removed ([ADR-0519](0519-the-unused-instanced-rendering-is-removed.md)).

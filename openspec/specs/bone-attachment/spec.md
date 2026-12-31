@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change fix-transforms-under-bone-attachments. Update Purpose after archive.
+Définir ce que donnent les écritures sur une attache d'os : la position écrite est atteinte dans la pose courante, os compris, sans toucher l'orientation ni l'échelle locales.
 
 ## Requirements
 

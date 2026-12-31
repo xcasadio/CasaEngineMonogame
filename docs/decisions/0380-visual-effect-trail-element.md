@@ -1,6 +1,6 @@
 # ADR-0380: Visual effect trail element
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-21
 - **Source**: this chantier: [plan](../tasks/vfx-trail-element-tasks.md), D1 to D10 and R1
 

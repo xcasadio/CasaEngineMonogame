@@ -1,6 +1,6 @@
 # ADR-0367: Background mesh render layer
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-17
 - **Source**: this chantier: [background-layer-tasks.md](../tasks/background-layer-tasks.md); the author requested an engine plan on 2026-12-17.
 

@@ -1,6 +1,6 @@
 # ADR-0370: Read autonomous tracks at commits and place drawn children
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-17
 - **Source**: this chantier: [render-commit-reads-tasks.md](../tasks/render-commit-reads-tasks.md), scope D1–D5 and recommendations O2–O6. The author authorized drafting, not implementation.
 

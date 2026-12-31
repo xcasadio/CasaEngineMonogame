@@ -1,6 +1,6 @@
 # ADR-0354: MoveBy may turn the entity
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-14
 - **Source**: this chantier: `docs/tasks/cutscene-driven-camera-tasks.md` (choice P10 approved by the author on 2026-12-14). Amends [ADR-0303](0303-cutscenes-drive-entity-gestures.md) P5.
 

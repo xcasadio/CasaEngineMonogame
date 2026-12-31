@@ -1,6 +1,6 @@
 # ADR-0351: Visual effect assets
 
-- **Status**: Proposed, amended by ADR-0459
+- **Status**: Accepted, amended by ADR-0459
 - **Date**: 2026-12-15
 - **Source**: this chantier: `docs/tasks/effect-assets-tasks.md` (decisions D1 to D5 from the author's answers of 2026-12-14 and 2026-12-15, choices P1 to P12 approved by the author on 2026-12-15). Builds on [ADR-0228](0228-backfill-particle-system-implementation.md), [ADR-0295](0295-per-component-tint-and-blend-mode-override-for-skinned-meshes.md), [ADR-0296](0296-per-component-base-colour-tint-for-skinned-meshes.md), [ADR-0304](0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md), [ADR-0346](0346-a-cutscene-may-show-hide-and-fade-an-entity.md) and [ADR-0355](0355-cutscenes-drive-virtual-camera-shots.md).
 

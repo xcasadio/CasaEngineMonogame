@@ -1,6 +1,6 @@
 # ADR-0245: World-scoped message bus migration, decisions of the plan (backfill)
 
-- **Status**: Proposed (temporary legacy router superseded in part by ADR-0465: the legacy message code is deleted)
+- **Status**: Accepted (temporary legacy router superseded in part by ADR-0465: the legacy message code is deleted)
 - **Date**: 2026-11-30 (backfill; plan dated 2026-03-23, the only date written in the plan, state observed that day)
 - **Source**: `docs/tasks/archive/world-message-bus-migration-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/world-message-bus-migration-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-10.md`
 
@@ -26,3 +26,9 @@ The plan replaced `MessageManagerRouter` (global singleton, system clock) by a `
 - The message bus is scoped to a world and driven by an explicit simulation time, never by `DateTime.Now`; new gameplay code depends on `WorldMessageBus` and not on the static `MessageManagerRouter`.
 - `MessageManagerRouter` may remain temporarily as a legacy adapter or obsolete symbol for compatibility.
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/world-message-bus-migration-tasks.md`.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **E11, reception.** There is no `FSMComponent` and no inbox component. `WorldMessageBus` delivers to an `IMessageable`: the entity, one of its components or its `GameplayProxy`; the game wires its own state machine.

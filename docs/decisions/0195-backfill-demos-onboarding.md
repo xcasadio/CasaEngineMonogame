@@ -1,6 +1,6 @@
 # ADR-0195: Demos readable by a new user, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated 2026-11-14)
 - **Source**: `docs/tasks/archive/demos-onboarding-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/demos-onboarding-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-04.md`
 

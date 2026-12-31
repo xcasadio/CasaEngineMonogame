@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change add-surface-event-sounds. Update Purpose after archive.
+Définir comment le moteur identifie la surface d'un sol par son tag texte et comment le gameplay lit la surface sous une entité, avec ou sans contrôleur de personnage.
 
 ## Requirements
 

@@ -1,6 +1,6 @@
 # ADR-0260: A view keeps an active camera
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-23
 - **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (tranche 2, proposal K9, approved by the author on
   2026-11-23; task B5, group G3) and the audit `ai-agent/audits/analysis-component-lifecycle.md` (L48).

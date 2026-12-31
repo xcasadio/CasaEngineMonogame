@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change fix-transforms-under-bone-attachments. Update Purpose after archive.
+Définir l'échelle monde lue et écrite sous une attache d'os : taille, signe, miroirs, axes écrasés et absence d'allocation.
 
 ## Requirements
 

@@ -78,3 +78,9 @@
   `Start`, not at `RegisterFunction` time.
 - No dedicated demo: the extension points have no screen of their own; the proof is the test suite plus
   their real usage by the consuming project.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **Markup parsing, one parser per thread.** The sentence "one `Yarn.Markup.LineParser` per runner" no longer holds: the static `YarnLineTextParser` keeps one `LineParser` per thread, made on first use, shared by every runner (commit `cf8cca874`; see [ADR-0247](0247-backfill-yarn-extension-points.md)).

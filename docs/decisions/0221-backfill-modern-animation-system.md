@@ -1,6 +1,6 @@
 # ADR-0221: Modern complete animation system for skinned meshes, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated scoping on 2026-04-17; results dated 2026-04-17, 2026-04-18 and 2026-04-21)
 - **Source**: `docs/tasks/archive/modern-animation-system-implementation-plan.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/modern-animation-system-implementation-plan.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-08.md`
 
@@ -38,3 +38,9 @@ The plan moves the CasaEngine skinned mesh from single-clip playback on `RiggedM
 - The plan fixes the target stack `Skeleton -> Clip -> Pose -> Controller -> Skinning` and does not seek backward compatibility with the old animation runtime (E1, E2).
 - `RiggedModel` remains temporarily the raw skinned geometry backend and import container (E13), with the final role left as stated in the design notes (E32: either legacy data container or progressive replacement).
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/modern-animation-system-implementation-plan.md`.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **E11, where the animation assets are written.** The import of a skinned file writes the `.skeleton` and `.skeletonAnim` files in the folder of the destination file, not in `_Imported/Animation` (`EditorAssetImportService`, commit `3981793ed`); tests check that no `_Imported` folder is made.

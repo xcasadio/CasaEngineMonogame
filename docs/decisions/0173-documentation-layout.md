@@ -1,6 +1,6 @@
 # ADR-0173: Documentation layout, one index per folder, finished plans kept as summaries
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30
 - **Source**: this chantier: `docs/tasks/docs-restructure-tasks.md` (decisions D1 to D12, proposals P2 to P7, P10)
 

@@ -1,6 +1,6 @@
 # ADR-0397: HDR colours for effect meshes and particles
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-22
 - **Source**: this chantier: [plan](../tasks/effect-anchor-axes-hdr-tasks.md), phase 3, O10 to O19, reserves R1 to R4 and R6 of the plan review; approved on 2026-12-22 by the coordinator in the absence of the author
 

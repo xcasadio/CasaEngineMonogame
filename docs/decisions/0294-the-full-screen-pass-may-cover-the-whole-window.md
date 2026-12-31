@@ -1,6 +1,6 @@
 # ADR-0294: The full-screen pass may cover the whole window
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-07
 - **Source**: this chantier: `docs/tasks/window-feedback-pass-tasks.md` (decisions D1 to D6, approved by the author on 2026-12-07)
 

@@ -1,6 +1,6 @@
 # ADR-0213: Material system modernization, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan undated)
 - **Source**: `docs/tasks/archive/material-system-modernization-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/material-system-modernization-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-05.md`
 
@@ -23,3 +23,11 @@ The plan evolves CasaEngine towards modern materials (shader variants in the nor
 - `.material` files stay readable, with the old `MaterialBase` JSON read through a legacy adapter, and the static model import creates `MaterialAsset` while keeping GUIDs and the content browser workflow.
 - Features are computed by a single `RenderFeatureResolver`, and the effective shader is determined by `EffectiveShaderResolver` even without a `ShaderAssetId`.
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/material-system-modernization-tasks.md`.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **E6, inspector groups.** The groups are `Surface`, `Textures`, `Lighting`, `Rendering` and `Advanced` (`MaterialPropertyGroup`); the built-in definitions use the first four.
+- **E5, the old material documents are no longer read.** `MaterialAssetJsonSerializer.Load` refuses a document with `type` and no `definition_id` ([ADR-0527](0527-the-runtime-loads-and-the-editor-saves.md)).
+- **E2, instancing.** The instanced rendering was removed ([ADR-0519](0519-the-unused-instanced-rendering-is-removed.md)).

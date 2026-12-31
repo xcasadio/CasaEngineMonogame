@@ -1,6 +1,6 @@
 # ADR-0327: A disabled collision group of a triangle field is ignored by its ground queries
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-21
 - **Source**: this chantier: `docs/tasks/animated-uv-nearest-floor-depth-offset-launch-args-tasks.md` (decisions D22 and D23, addition A2 of the author, answer O15 of 2026-12-21), branch `chantier/animated-uv-nearest-floor-depth-offset-launch-args`. Complements ADR-0282 and ADR-0326.
 

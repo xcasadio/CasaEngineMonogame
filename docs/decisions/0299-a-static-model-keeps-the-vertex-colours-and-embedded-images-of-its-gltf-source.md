@@ -1,6 +1,6 @@
 # ADR-0299: A static model keeps the vertex colours and embedded images of its glTF source
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-09
 - **Source**: this chantier: [gltf-single-reader-tasks.md](../tasks/gltf-single-reader-tasks.md) (decisions D4, D8, D9 and D10 of the author, 2026-12-09)
 

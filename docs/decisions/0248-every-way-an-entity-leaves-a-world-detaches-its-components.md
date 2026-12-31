@@ -1,6 +1,6 @@
 # ADR-0248: Every way an entity leaves a world detaches its components; re-entry attaches them again
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-23
 - **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (task A1) and the audit
   `ai-agent/audits/analysis-component-lifecycle.md` (L1, L2, L3, L16, L26, L30). It extends

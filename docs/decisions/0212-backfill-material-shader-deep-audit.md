@@ -1,6 +1,6 @@
 # ADR-0212: Materials, shaders and effects deep audit, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan undated)
 - **Source**: `docs/tasks/archive/material-shader-deep-audit-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/material-shader-deep-audit-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-05.md`
 
@@ -29,3 +29,10 @@ The plan is an audit then an upgrade of the materials, shaders and effects archi
 - The material hot reload chain is a contract that the overhaul must not degrade, and legacy material paths stay only as transitional compatibility removed by a following task.
 - Several items are stated as to be decided at execution (the fate of `TryGetByRuntimeType`, the normalisation of reflection or cubemap state in `CompiledMaterial`, the cap of forward lights if MonoGame or mgfxc prevent a free number).
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/material-shader-deep-audit-tasks.md`.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **E5, the light slots and the cap.** The cap of directional lights is the constant 8 (`LightingContext.MaxDirectionalLights`, and the same constant in `Lighting.fxh`), and `Lighting.fxh` still declares the slots `DirLight0` and following, read by index.
+- **E13, file names.** The files keep the names `skinEffect.fx`, `Lighting.fxh`, `Structures.fxh` and `Macros.fxh`; the other names proposed were not applied. `basicEffect.fx` did become `LitForward.fx`.

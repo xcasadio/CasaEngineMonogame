@@ -1,6 +1,6 @@
 # ADR-0269: Solid cylinders block characters on a walk mesh and tell who to talk to
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30
 - **Source**: this chantier: `docs/tasks/walk-mesh-tasks.md` (decisions D2 and D3, settled with the author on 2026-11-30; proposal P9, approved by the author on 2026-11-30), branch `chantier/walk-mesh`. Refines ADR-0047 D1. Follows ADR-0267 (the walk mesh field) and ADR-0268 (the controller mode and its deflection).
 - Renumbered from ADR-0166 on 2026-12-04 when origin/main was merged (its ADR-0166 is another decision)

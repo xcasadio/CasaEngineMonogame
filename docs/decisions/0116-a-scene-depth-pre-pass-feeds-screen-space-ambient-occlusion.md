@@ -1,6 +1,6 @@
 # ADR-0116: A scene depth pre-pass feeds screen-space ambient occlusion
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-15
 - **Source**: this chantier: `docs/tasks/pbr-clearcoat-ssao-fxaa-tasks.md` (arbitrations P1, P6 and P7, tasks T3.1, T3.2 and T3.3)
 

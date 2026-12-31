@@ -1,6 +1,6 @@
 # ADR-0207: Opaque glTF alpha and failed probe assets, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated 2026-11-17)
 - **Source**: `docs/tasks/archive/known-defects-gltf-alpha-probe-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/known-defects-gltf-alpha-probe-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-05.md`
 
@@ -23,3 +23,9 @@ The plan makes a glTF material of alpha mode `OPAQUE` imported as opaque, and ma
 - The alpha of an `Opaque` glTF material is fixed at import, and the rendering rule on colour alpha is left unchanged.
 - A failed asset identifier is remembered per asset manager, so a panorama fixed on disk is only picked up again at restart of the game or of the editor.
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/known-defects-gltf-alpha-probe-tasks.md`.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **D3b, a missing panorama file is logged.** `PanoramaEnvironmentGenerator` writes one warning when a catalogued panorama has no file on disk, then remembers the failure (commit `93c5daebf`).

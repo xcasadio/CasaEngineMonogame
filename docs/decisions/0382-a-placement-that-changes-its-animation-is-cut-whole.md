@@ -1,6 +1,6 @@
 # ADR-0382: A placement that changes its animation is cut whole
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-21
 - **Source**: this chantier: [plan](../tasks/placement-clip-cut-tasks.md), D1 to D8, O1 to O6 and the reserves R1 to R4 of its verification
 

@@ -1,6 +1,6 @@
 # ADR-0239: StaticModelComponent per-slot material overrides, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan undated)
 - **Source**: `docs/tasks/archive/staticmodel-component-material-overrides-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/staticmodel-component-material-overrides-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-10.md`
 
@@ -28,3 +28,10 @@ The plan was about default materials in the asset and per-slot material override
 - The plan's tasks T1 to T9 were not executed in this plan; the need is covered by `material-system-modernization-tasks.md` (T07.01 to T07.04), so these decisions are the plan's intended design.
 - As planned, a shared `StaticModel` asset would never be mutated by an instance override, and the slots would be addressed by `SlotName`, then `SlotIndex`.
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/staticmodel-component-material-overrides-tasks.md`.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **E14 is not done.** There is no shared override abstraction: the logic is specific to the static model (`StaticModelMaterialSlot`, `StaticModelMaterialOverrideResolver`) and `SkinnedMeshComponent` has no override per slot.
+- **Matching of the slots** was refined by [ADR-0541](0541-material-overrides-find-their-part-by-name-before-number.md).

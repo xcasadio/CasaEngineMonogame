@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change fix-mirrored-body-and-video-sprites. Update Purpose after archive.
+Définir les corps de collision et les images d'un sprite, d'un composant de collision ou d'une carte de tuiles dont l'échelle est négative ou nulle.
 
 ## Requirements
 

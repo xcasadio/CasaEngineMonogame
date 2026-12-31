@@ -1,6 +1,6 @@
 # ADR-0308: The editor inspector uses the MGUI inspector control
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-11
 - **Source**: this chantier: [inspector-control-tasks.md](../tasks/inspector-control-tasks.md) (decisions D1 to D11), [inspector-control-analysis.md](../audits/inspector-control-analysis.md); MGUI ADR-0042. Numbered ADR-0301 until origin/main was merged on 2026-12-12 (see the renumbering note of the index).
 

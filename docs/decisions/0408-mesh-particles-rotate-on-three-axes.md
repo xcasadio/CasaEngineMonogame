@@ -1,6 +1,6 @@
 # ADR-0408: Mesh particles rotate on three axes
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
 - **Source**: this chantier: [OpenSpec change `add-mesh-particle-rotation`](../../openspec/changes/add-mesh-particle-rotation/design.md)
 

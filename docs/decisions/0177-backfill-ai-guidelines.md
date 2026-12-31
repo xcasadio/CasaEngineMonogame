@@ -1,6 +1,6 @@
 # ADR-0177: AI agent guidance files, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated 2026-09-06)
 - **Source**: `docs/tasks/archive/ai-guidelines-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/ai-guidelines-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-01.md`
 
@@ -16,3 +16,9 @@ The plan made `AGENTS.md` the single source of the rules of the AI agents, creat
 
 - A public API break needs an explicit request, and a compatibility path (`[Obsolete]` or overload) when it is unavoidable.
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/ai-guidelines-tasks.md`.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **A working rule, not a code behaviour.** P2 cannot be checked against the code; no artefact of the repository shows it. The rule is written in `AGENTS.md` section 9.8, which is where it applies.

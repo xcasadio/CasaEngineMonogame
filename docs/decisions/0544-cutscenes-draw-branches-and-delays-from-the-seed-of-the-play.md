@@ -1,6 +1,6 @@
 # ADR-0544: Cutscenes draw branches and delays from the seed of the play
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-26
 - **Source**: this chantier: the OpenSpec change [`add-cutscene-random`](../../openspec/changes/add-cutscene-random/design.md), decisions D1 to D11 and its review of 2026-12-26.
 

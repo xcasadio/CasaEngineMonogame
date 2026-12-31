@@ -1,6 +1,6 @@
 # ADR-0238: Sprite viewer and engine-rendered thumbnails, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan undated)
 - **Source**: `docs/tasks/archive/sprite-viewer-and-thumbnails-plan.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/sprite-viewer-and-thumbnails-plan.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-10.md`
 
@@ -30,3 +30,9 @@ The plan covered a sprite viewer opened by double-clicking a `.sprite`, with an 
 - Asset document opening in `GameEditor` goes through a centralized description rather than ad hoc `TryOpen...` methods; `.sprite` has its own `ContentItemType.Sprite`.
 - Thumbnails are generated lazily and are not persisted on disk; a persistent cache would need a dedicated subtask.
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/sprite-viewer-and-thumbnails-plan.md`.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **E6, only the routes are shared.** The shared description is the table of `AssetDocumentRoute` values (extension and opening function) in `GameEditor`; each asset type keeps its own `TryOpen...Asset` method with its panel creation, title and diagnostics.

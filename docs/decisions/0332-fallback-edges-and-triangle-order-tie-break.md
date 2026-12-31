@@ -1,6 +1,6 @@
 # ADR-0332: Fallback triangles choose their fallback edges, and the nearest floor query may break ties by triangle order
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-22
 - **Source**: this chantier: `docs/tasks/animated-uv-nearest-floor-depth-offset-launch-args-tasks.md` (decisions D26 and D27, addition A4 of the author on 2026-12-22, choice of how the edge mask is provided delegated to the agent with a preference for an additive change without format change), branch `chantier/animated-uv-nearest-floor-depth-offset-launch-args`. Complements ADR-0326 and ADR-0328.
 

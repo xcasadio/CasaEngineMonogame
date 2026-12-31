@@ -1,8 +1,8 @@
 # Screen transitions (ADR-0456)
 
 > **Status:** Implemented
-> **Verified against:** the commit that adds this page
-> **Verification:** code, build, tests, demo build
+> **Verified against:** `edd6c8cc0` + this change
+> **Verification:** code, build, tests
 > **Summary:** `ScreenTransitionService` and `ScreenTransitionComponent` draw a full-screen transition described by data: blocks that gather or fall, shaken lines, a window that opens or closes.
 > **Code:** `CasaEngine/Framework/Rendering/ScreenTransitions/`, `CasaEngine/Framework/Application/Components/ScreenTransitionComponent.cs`
 

@@ -1,6 +1,6 @@
 # ADR-0106: Display colours are decoded to linear light for a view that really renders through the HDR target
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-15
 - **Source**: this chantier: `docs/tasks/pbr-rendering-tasks.md` (arbitrations P3 and P4, task T1.5)
 - Renumbered from ADR-0097 on 2026-11-15 when origin/main was merged (the renumbered lighting decisions are ADR-0098 to ADR-0102 today)
