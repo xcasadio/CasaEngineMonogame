@@ -157,6 +157,9 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     /// </summary>
     public bool ShowCloseButton { get; init; } = true;
 
+    /// <summary>Takes the closing cross off the title bar too: a box of <see cref="DialogueBoxes"/> has no close button at all.</summary>
+    internal bool HidesTitleBarCross { get; init; }
+
     public DialogueScreen(IDialoguePresenter presenter)
         : this(presenter, static () => { })
     {
@@ -733,6 +736,9 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         return Math.Min(room, Math.Min(UnanchoredMaxWidth, Math.Max(UnanchoredMinWidth, room - UnanchoredSideMargin)));
     }
 
+    // Never negative: a view may have no real size yet on its first frame. The box is laid out again with the size.
+    private static int ContentPanelWidth(int width) => Math.Max(1, width - ContentPanelInset);
+
     // A length of the box in pixels of the desktop, at the scale it is drawn at when its animation is full.
     private int ToDesktopPixels(int length) => (int)MathF.Round(length * _baseScale);
 
@@ -793,7 +799,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         _contentPanel = TryFindElement<MGStackPanel>(window, ContentPanelName);
         if (_contentPanel != null)
         {
-            _contentPanel.PreferredWidth = width - ContentPanelInset;
+            _contentPanel.PreferredWidth = ContentPanelWidth(width);
         }
 
         _lineText = TryFindElement<MGTextBlock>(window, LineTextName);
@@ -845,6 +851,11 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
             }
 
             _closeButton = null;
+        }
+
+        if (HidesTitleBarCross)
+        {
+            window.IsCloseButtonVisible = false;
         }
 
         RefreshPresentation();
@@ -1047,9 +1058,9 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
             Window.WindowWidth = width;
         }
 
-        if (_contentPanel != null && _contentPanel.PreferredWidth != width - ContentPanelInset)
+        if (_contentPanel != null && _contentPanel.PreferredWidth != ContentPanelWidth(width))
         {
-            _contentPanel.PreferredWidth = width - ContentPanelInset;
+            _contentPanel.PreferredWidth = ContentPanelWidth(width);
         }
 
         int top = bounds.Y + ToDesktopPixels(TopMargin);

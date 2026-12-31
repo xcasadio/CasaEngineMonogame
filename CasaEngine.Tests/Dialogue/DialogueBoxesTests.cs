@@ -81,6 +81,10 @@ public sealed class DialogueBoxesTests : IDisposable
     }
 
     [Fact]
+    public void ABox_HasNoCrossInItsTitleBar()
+        => Assert.False(Install("First").DialogueBoxes.Show("left", "First line.").WindowForTests.IsCloseButtonVisible);
+
+    [Fact]
     public void ABoxTakesItsOptions_ThenTheDefaultOnes()
     {
         var world = Install("First");

@@ -130,8 +130,8 @@ public sealed class DialogueBoxes
         string fontFamily = options?.FontFamily ?? _defaultOptions.FontFamily;
         Action requestClose = () => TakeOff(box);
         box.Screen = game.AssetContentManager == null
-            ? new DialogueScreen(box.Service, requestClose, fontFamily) { ShowCloseButton = false }
-            : new DialogueScreen(box.Service, requestClose, fontFamily, game.AssetContentManager) { ShowCloseButton = false };
+            ? new DialogueScreen(box.Service, requestClose, fontFamily) { ShowCloseButton = false, HidesTitleBarCross = true }
+            : new DialogueScreen(box.Service, requestClose, fontFamily, game.AssetContentManager) { ShowCloseButton = false, HidesTitleBarCross = true };
         box.Screen.Modal = false;
         box.Screen.Values = Values;
         box.Screen.OpenAnimation = options?.OpenAnimation ?? _defaultOptions.OpenAnimation;

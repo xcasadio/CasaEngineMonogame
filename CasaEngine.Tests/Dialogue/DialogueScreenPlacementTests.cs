@@ -68,6 +68,20 @@ public sealed class DialogueScreenPlacementTests
         AssertDrawnAt(screen, 0, 0, 320, 224);
     }
 
+    [Theory]
+    [InlineData(1, 1, true)]
+    [InlineData(1, 1, false)]
+    [InlineData(30, 20, true)]
+    [InlineData(30, 20, false)]
+    public void AViewWithNoRealSizeYet_StillOpensTheBox(int width, int height, bool isPlaced)
+    {
+        var screen = Open(width, height, Design, isPlaced ? new Rectangle(8, 12, 140, 100) : null);
+
+        Show(screen, "Hi.");
+
+        Assert.True(screen.WindowForTests.WindowWidth > 0);
+    }
+
     [Fact]
     public void ANewFactor_PlacesTheBoxAgain_WithoutTypingTheLineAgain()
     {
