@@ -51,10 +51,11 @@ public static class StaticModelPartPicker
         ArgumentNullException.ThrowIfNull(world);
 
         hit = new StaticModelPartHit(null, null, -1, float.MaxValue);
+        long layer = long.MinValue;
         var entities = world.Entities;
         for (int i = 0; i < entities.Count; i++)
         {
-            PickEntity(entities[i], in ray, includeHiddenEntities, ref hit);
+            PickEntity(entities[i], in ray, includeHiddenEntities, ref hit, ref layer);
         }
 
         return hit.Model != null;
@@ -62,9 +63,11 @@ public static class StaticModelPartPicker
 
     /// <summary>
     /// The entity of the nearest component that draws something else than a static model and whose box
-    /// <paramref name="ray"/> meets before <paramref name="maxDistance"/> (<see cref="EditorDrawnBounds"/>); else null.
+    /// <paramref name="ray"/> meets before <paramref name="maxDistance"/> (<see cref="EditorDrawnBounds"/>); else null. With
+    /// <paramref name="includeBackground"/> false, a skinned mesh of the background layer is left out: it is behind.
     /// </summary>
-    public static Entity FindBlocker(World world, in Ray ray, bool includeHiddenEntities, float maxDistance)
+    public static Entity FindBlocker(
+        World world, in Ray ray, bool includeHiddenEntities, float maxDistance, bool includeBackground = true)
     {
         ArgumentNullException.ThrowIfNull(world);
 
@@ -72,13 +75,14 @@ public static class StaticModelPartPicker
         var entities = world.Entities;
         for (int i = 0; i < entities.Count; i++)
         {
-            FindBlocker(entities[i], in ray, includeHiddenEntities, ref maxDistance, ref blocker);
+            FindBlocker(entities[i], in ray, includeHiddenEntities, includeBackground, ref maxDistance, ref blocker);
         }
 
         return blocker;
     }
 
-    private static void FindBlocker(Entity entity, in Ray ray, bool includeHiddenEntities, ref float nearest, ref Entity blocker)
+    private static void FindBlocker(
+        Entity entity, in Ray ray, bool includeHiddenEntities, bool includeBackground, ref float nearest, ref Entity blocker)
     {
         if (!includeHiddenEntities && !entity.IsVisible)
         {
@@ -87,24 +91,26 @@ public static class StaticModelPartPicker
 
         if (entity.RootComponent != null)
         {
-            FindBlocker(entity.RootComponent, false, in ray, ref nearest, ref blocker);
+            FindBlocker(entity.RootComponent, false, in ray, includeBackground, ref nearest, ref blocker);
         }
 
         if (entity.Children is IReadOnlyList<Entity> children)
         {
             for (int i = 0; i < children.Count; i++)
             {
-                FindBlocker(children[i], in ray, includeHiddenEntities, ref nearest, ref blocker);
+                FindBlocker(children[i], in ray, includeHiddenEntities, includeBackground, ref nearest, ref blocker);
             }
         }
     }
 
-    private static void FindBlocker(SceneComponent component, bool underModel, in Ray ray, ref float nearest, ref Entity blocker)
+    private static void FindBlocker(
+        SceneComponent component, bool underModel, in Ray ray, bool includeBackground, ref float nearest, ref Entity blocker)
     {
         underModel |= component is StaticModelComponent;
 
         // The meshes of a model are met by their triangles.
         if (!(underModel && component is StaticModelSubMeshComponent)
+            && (includeBackground || component is not SkinnedMeshComponent { RenderLayer: MeshRenderLayer.Background })
             && EditorDrawnBounds.Intersect(component, in ray) is { } distance && distance < nearest)
         {
             nearest = distance;
@@ -114,11 +120,12 @@ public static class StaticModelPartPicker
         var children = component.Children;
         for (int i = 0; i < children.Count; i++)
         {
-            FindBlocker(children[i], underModel, in ray, ref nearest, ref blocker);
+            FindBlocker(children[i], underModel, in ray, includeBackground, ref nearest, ref blocker);
         }
     }
 
-    private static void PickEntity(Entity entity, in Ray ray, bool includeHiddenEntities, ref StaticModelPartHit hit)
+    private static void PickEntity(
+        Entity entity, in Ray ray, bool includeHiddenEntities, ref StaticModelPartHit hit, ref long layer)
     {
         if (!includeHiddenEntities && !entity.IsVisible)
         {
@@ -127,7 +134,7 @@ public static class StaticModelPartPicker
 
         if (entity.RootComponent != null)
         {
-            PickComponent(entity.RootComponent, null, in ray, ref hit);
+            PickComponent(entity.RootComponent, null, in ray, ref hit, ref layer);
         }
 
         // The list behind the enumerable, walked by index: enumerating it would allocate.
@@ -135,12 +142,17 @@ public static class StaticModelPartPicker
         {
             for (int i = 0; i < children.Count; i++)
             {
-                PickEntity(children[i], in ray, includeHiddenEntities, ref hit);
+                PickEntity(children[i], in ray, includeHiddenEntities, ref hit, ref layer);
             }
         }
     }
 
-    private static void PickComponent(SceneComponent component, StaticModelComponent owningModel, in Ray ray, ref StaticModelPartHit hit)
+    // The layer of a part: a background part gives way to any other, and among them the higher priority is drawn later.
+    private static long LayerOf(StaticModelComponent model)
+        => model.RenderLayer == MeshRenderLayer.Background ? model.BackgroundPriority : long.MaxValue;
+
+    private static void PickComponent(
+        SceneComponent component, StaticModelComponent owningModel, in Ray ray, ref StaticModelPartHit hit, ref long layer)
     {
         if (component is StaticModelComponent model)
         {
@@ -148,13 +160,28 @@ public static class StaticModelPartPicker
         }
         else if (owningModel != null && component is StaticModelSubMeshComponent { ModelMesh: { } mesh } subMeshComponent)
         {
-            PickMesh(owningModel, subMeshComponent, mesh, in ray, ref hit);
+            long partLayer = LayerOf(owningModel);
+            if (partLayer == layer)
+            {
+                PickMesh(owningModel, subMeshComponent, mesh, in ray, ref hit);
+            }
+            else if (partLayer > layer)
+            {
+                // Whatever its distance, a part met in this layer is in front of what was found behind it.
+                var front = new StaticModelPartHit(null, null, -1, float.MaxValue);
+                PickMesh(owningModel, subMeshComponent, mesh, in ray, ref front);
+                if (front.Model != null)
+                {
+                    hit = front;
+                    layer = partLayer;
+                }
+            }
         }
 
         var children = component.Children;
         for (int i = 0; i < children.Count; i++)
         {
-            PickComponent(children[i], owningModel, in ray, ref hit);
+            PickComponent(children[i], owningModel, in ray, ref hit, ref layer);
         }
     }
 

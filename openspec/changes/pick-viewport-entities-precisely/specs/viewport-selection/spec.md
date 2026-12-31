@@ -11,6 +11,11 @@ Un clic simple dans la vue d'un monde SHALL choisir l'entité dont le dessin est
 - **WHEN** des sprites de même Z se recouvrent et l'utilisateur clique sur eux
 - **THEN** celui que le rendu dessine par-dessus est choisi
 
+#### Scenario: Décor en couche d'arrière-plan
+
+- **WHEN** un modèle de la couche `Background` est plus près de la caméra qu'un objet que l'écran montre devant lui
+- **THEN** l'objet est choisi
+
 #### Scenario: À côté d'une barre tournée
 
 - **WHEN** l'utilisateur clique dans la boîte d'un modèle statique tourné, à côté de ses triangles

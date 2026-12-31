@@ -290,6 +290,24 @@ public sealed class ViewportEntityPickerTests
         Assert.Equal([front, thick], Pick(OnTheSprites));
     }
 
+    [Fact]
+    public void ABackgroundModel_ComesAfterEverythingElse_ByItsPriority()
+    {
+        var sky = Add(Background(0), new Vector3(0, 0, 40), "sky");
+        var far = Add(Background(1), new Vector3(0, 0, -5), "far");
+        var subject = Add(Model(0f), name: "object");
+
+        Assert.Equal([subject, far, sky], Pick(Down(0f)));
+    }
+
+    private static StaticModelComponent Background(int priority)
+    {
+        var model = Model(0f);
+        model.RenderLayer = MeshRenderLayer.Background;
+        model.BackgroundPriority = priority;
+        return model;
+    }
+
     public static TheoryData<Type> SceneComponentKinds()
     {
         var data = new TheoryData<Type>();

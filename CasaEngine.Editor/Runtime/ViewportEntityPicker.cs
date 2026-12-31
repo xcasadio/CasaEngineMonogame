@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CasaEngine.EditorServices;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
@@ -15,8 +16,9 @@ namespace CasaEngine.Editor.Runtime;
 /// </summary>
 internal static class ViewportEntityPicker
 {
-    // Where the renderer puts what was met: the distance, then the order of the drawing at that distance.
-    private readonly record struct Depth(float Distance, EditorDrawRank Rank);
+    // Where the renderer puts what was met: the background layer behind everything else, then the distance, then the order of
+    // the drawing at that distance.
+    private readonly record struct Depth(bool Background, int Priority, float Distance, EditorDrawRank Rank);
 
     private readonly record struct Hit(Entity Entity, Depth Depth, int Order);
 
@@ -29,8 +31,9 @@ internal static class ViewportEntityPicker
 
     /// <summary>
     /// Fills <paramref name="results"/> with the entities and child entities of <paramref name="world"/> under
-    /// <paramref name="ray"/>: nearest first, and at the same distance as they are drawn, the last entity of the world first.
-    /// With <paramref name="includeHiddenEntities"/> false, a hidden entity and everything under it are left out.
+    /// <paramref name="ray"/>: nearest first, the background layer after everything else, and at the same distance as they are
+    /// drawn, the last entity of the world first. With <paramref name="includeHiddenEntities"/> false, a hidden entity and
+    /// everything under it are left out.
     /// </summary>
     public static void Pick(World world, in Ray ray, bool includeHiddenEntities, List<Entity> results)
     {
@@ -67,10 +70,23 @@ internal static class ViewportEntityPicker
         }
     }
 
-    private static int CompareByDistance(in Hit left, in Hit right) => left.Depth.Distance.CompareTo(right.Depth.Distance);
+    private static int CompareByDistance(in Hit left, in Hit right)
+    {
+        var a = left.Depth;
+        var b = right.Depth;
+        int order = a.Background.CompareTo(b.Background);
+        if (order == 0)
+        {
+            // A higher priority of the background is drawn later.
+            order = b.Priority.CompareTo(a.Priority);
+        }
+
+        return order != 0 ? order : a.Distance.CompareTo(b.Distance);
+    }
 
     private static bool IsSameDistance(in Depth nearer, in Depth farther)
-        => farther.Distance - nearer.Distance <= 1e-5f + nearer.Distance * 1e-6f;
+        => nearer.Background == farther.Background && nearer.Priority == farther.Priority
+            && farther.Distance - nearer.Distance <= 1e-5f + nearer.Distance * 1e-6f;
 
     private sealed class TopFirst : IComparer<Hit>
     {
@@ -144,16 +160,19 @@ internal static class ViewportEntityPicker
             if (owningModel != null && component is StaticModelSubMeshComponent part)
             {
                 float distance = StaticModelPartPicker.IntersectPart(owningModel, part, in search.Ray, float.MaxValue);
-                Keep(ref search, distance, default);
+                Keep(ref search, distance, owningModel.RenderLayer, owningModel.BackgroundPriority, default);
             }
             else if (EditorDrawnBounds.Intersect(component, in search.Ray) is { } distance)
             {
-                Keep(ref search, distance, EditorDrawnBounds.RankOf(component));
+                var skinned = component as SkinnedMeshComponent;
+                Keep(
+                    ref search, distance, skinned?.RenderLayer ?? MeshRenderLayer.Default, skinned?.BackgroundPriority ?? 0,
+                    EditorDrawnBounds.RankOf(component));
             }
         }
         else if (!search.Draws && IntersectMarker(component, in search.Ray) is { } marker)
         {
-            Keep(ref search, marker, default);
+            Keep(ref search, marker, MeshRenderLayer.Default, 0, default);
         }
 
         var children = component.Children;
@@ -163,14 +182,21 @@ internal static class ViewportEntityPicker
         }
     }
 
-    private static void Keep(ref Search search, float distance, in EditorDrawRank rank)
+    private static void Keep(ref Search search, float distance, MeshRenderLayer layer, int priority, in EditorDrawRank rank)
     {
-        if (distance == float.MaxValue || search.Best is { } best && best.Distance <= distance)
+        if (distance == float.MaxValue)
         {
             return;
         }
 
-        search.Best = new Depth(distance, rank);
+        bool background = layer == MeshRenderLayer.Background;
+        var met = new Depth(background, background ? priority : 0, distance, rank);
+        if (search.Best is { } best && CompareByDistance(new Hit(null, best, 0), new Hit(null, met, 0)) <= 0)
+        {
+            return;
+        }
+
+        search.Best = met;
     }
 
     private static float? IntersectMarker(SceneComponent component, in Ray ray)
