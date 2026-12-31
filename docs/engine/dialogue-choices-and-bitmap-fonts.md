@@ -575,6 +575,8 @@ World.DialogueBoxes.Close("left");
   is kept. Open the boxes again on `GameManager.WorldResumed`, as the other screens of the game. `Closed` is not raised then, but
   `box.Presenter.PresentationChanged` tells the end.
 - **Cleared world.** Its boxes close at once, without animation, and its values are forgotten.
+- **A handler that throws.** An exception of a handler of the end of a dialogue, when its box leaves the view, is logged: the box and
+  the others still go. One of `Closed` reaches the code that closed the box, or is logged when a cutscene closed it.
 - **When `Show` returns null.** No active view of the game shows this world (it sleeps, or the editor shows it outside a session),
   or the world is cleared. One warning says which.
 - **Without `UIInputMapping`** in the project, no key continues a line. A box that waits for keys logs one warning per world.

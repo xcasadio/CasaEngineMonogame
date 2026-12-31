@@ -7,11 +7,13 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Dialogue.Assets;
+using CasaEngine.Framework.Dialogue.Runtime;
 using CasaEngine.Framework.Dialogue.UI;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Tests.Application;
 using CasaEngine.Tests.Dialogue;
+using MGUI.Core.UI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Newtonsoft.Json.Linq;
@@ -383,6 +385,26 @@ public sealed class DialogueCutsceneActionTests : IDisposable
         Assert.Same(script, Boxes.Find("left"));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ABoxTheGameOpenedAgain_IsNotTakenByTheNextActionOfThePlay(bool closes)
+    {
+        Play(
+            Show("left", "Line.", acceptsInput: false),
+            new WaitCutsceneActionData { Seconds = 0.05f },
+            closes ? CloseOf("left") : Show("left", "Next.", acceptsInput: false));
+        Step(1);
+        Boxes.Close("left");
+        DialogueScreen script = Boxes.Show("left", "Mine.");
+        Step(8);
+
+        Assert.Equal([CutsceneRuntimeState.Failed], _ends);
+        Assert.Contains("the box 'left' is open and was not opened by this play.", Failure);
+        Assert.Same(script, Boxes.Find("left"));
+        Assert.Equal("Mine.", script.LineTextForTests);
+    }
+
     [Fact]
     public void CloseDialogue_ClosesTheBox_AndOnlyWarnsWithoutOne()
     {
@@ -420,6 +442,85 @@ public sealed class DialogueCutsceneActionTests : IDisposable
 
         Assert.Empty(Ui.Stack.Screens);
         Assert.Equal([CutsceneRuntimeState.Stopped], _ends);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AHandlerThatThrows_WhenCloseDialogueClosesItsBox_DoesNotEndThePlay(bool isManualClock)
+    {
+        var (director, step) = Clock(isManualClock);
+        director.Play(Asset(
+            Show("left", "Line.", acceptsInput: false),
+            Show("right", "Line.", acceptsInput: false),
+            new WaitCutsceneActionData { Seconds = 0.05f },
+            CloseOf("left"),
+            Event("next"),
+            new WaitCutsceneActionData { Seconds = 0.05f }));
+        step(1);
+        Boxes.Find("left").Closed += (_, _) => throw new InvalidOperationException("Left.");
+        step(12);
+
+        Assert.Equal(["next"], _events);
+        Assert.Equal([CutsceneRuntimeState.Completed], _ends);
+        Assert.Empty(Ui.Stack.Screens);
+    }
+
+    [Theory]
+    [InlineData("action")]
+    [InlineData("stop")]
+    [InlineData("cleared world")]
+    [InlineData("other world")]
+    [InlineData("interface")]
+    public void AHandlerOfTheEndOfADialogueThatThrows_LeavesNoBoxBehind(string reason)
+    {
+        Play(
+            Show("left", "Line.", acceptsInput: false),
+            Show("right", "Line.", acceptsInput: false),
+            new WaitCutsceneActionData { Seconds = 0.05f },
+            CloseOf("left"),
+            CloseOf("right"),
+            new WaitCutsceneActionData { Seconds = 100f });
+        Step(1);
+        string[] names = reason is "action" or "stop" ? ["left", "right"] : ["left", "right", "script", "other script"];
+        foreach (string name in names)
+        {
+            DialogueScreen box = Boxes.Find(name) ?? Boxes.Show(name, "Line.");
+            box.Presenter.PresentationChanged += (_, e) =>
+            {
+                if (e.CurrentState == DialogueRuntimeState.Closed)
+                {
+                    throw new InvalidOperationException(name);
+                }
+            };
+        }
+
+        DialogueBoxesTests.FakeUi ui = Ui;
+        MGWindow[] windows = [.. names.Select(name => Boxes.Find(name).WindowForTests)];
+        switch (reason)
+        {
+            case "action":
+                Step(8);
+                Assert.True(_world.CutsceneDirector.IsPlaying);
+                break;
+            case "stop":
+                _world.CutsceneDirector.Stop();
+                break;
+            case "cleared world":
+                _world.Clear();
+                break;
+            case "other world":
+                Install("Other");
+                break;
+            case "interface":
+                ui.Dispose();
+                break;
+        }
+
+        Assert.Empty(ui.Stack.Screens);
+        Assert.All(names, name => Assert.Null(Boxes.Find(name)));
+        Assert.All(windows, window => Assert.DoesNotContain(window, ui.Desktop.Windows));
+        Assert.Equal(reason is "stop" or "cleared world" ? [CutsceneRuntimeState.Stopped] : [], _ends);
     }
 
     // ---- the lines of an asset ----

@@ -186,7 +186,8 @@ public sealed class DialogueBoxes
         Forget(box);
     }
 
-    /// <summary>The box left its view. Does nothing the second time.</summary>
+    /// <summary>The box left its view. Does nothing the second time. An exception of a handler of the end of the dialogue is logged:
+    /// the view goes on taking the box off, and the other boxes after it.</summary>
     private void Forget(Box box)
     {
         if (box.IsForgotten)
@@ -203,13 +204,35 @@ public sealed class DialogueBoxes
         bool isEndTold = false;
         void OnStateChanged(object sender, DialogueStateChangedEventArgs e) => isEndTold |= e.CurrentState == DialogueRuntimeState.Closed;
         box.Service.StateChanged += OnStateChanged;
-        box.Screen.Dispose();
+        try
+        {
+            box.Screen.Dispose();
+        }
+        catch (Exception exception)
+        {
+            // The handler that threw was told the end, if that is what it was called for.
+            isEndTold |= box.Service.State == DialogueRuntimeState.Closed;
+            ReportHandler(box, exception);
+        }
+
         box.Service.StateChanged -= OnStateChanged;
-        if (!isEndTold)
+        if (isEndTold)
+        {
+            return;
+        }
+
+        try
         {
             box.Service.Close();
         }
+        catch (Exception exception)
+        {
+            ReportHandler(box, exception);
+        }
     }
+
+    private static void ReportHandler(Box box, Exception exception)
+        => Logs.WriteException(new Exception($"A handler threw at the end of the dialogue of the box '{box.Name}'.", exception));
 
     private void ReportMissingInput(string name, DialogueScreen screen)
     {

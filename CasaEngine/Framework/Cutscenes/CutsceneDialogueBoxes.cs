@@ -84,7 +84,7 @@ internal sealed class CutsceneDialogueBoxes
 
     /// <summary>
     /// Closes the box of that name with its closing animation. Without such a box, a warning is logged. False, with a reason that reads
-    /// after "CloseDialogue: ", when the box is not one of the play.
+    /// after "CloseDialogue: ", when the box is not one of the play. An exception of a handler of the game is logged: the play goes on.
     /// </summary>
     public bool TryClose(string name, out string failure)
     {
@@ -103,7 +103,7 @@ internal sealed class CutsceneDialogueBoxes
         }
 
         _boxes.Remove(name);
-        open.Close();
+        CloseBox(name, open);
         return true;
     }
 
@@ -123,19 +123,23 @@ internal sealed class CutsceneDialogueBoxes
             }
 
             _boxes.Remove(name);
-            if (!ReferenceEquals(_world.DialogueBoxes.Find(name), screen))
+            if (ReferenceEquals(_world.DialogueBoxes.Find(name), screen))
             {
-                continue;
+                CloseBox(name, screen);
             }
+        }
+    }
 
-            try
-            {
-                screen.Close();
-            }
-            catch (Exception exception)
-            {
-                Logs.WriteException(new Exception($"A handler threw while the dialogue box '{name}' of a cutscene closed.", exception));
-            }
+    // The box is off, or plays its closing animation, before a handler of the game runs.
+    private static void CloseBox(string name, DialogueScreen screen)
+    {
+        try
+        {
+            screen.Close();
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(new Exception($"A handler threw while the dialogue box '{name}' of a cutscene closed.", exception));
         }
     }
 
