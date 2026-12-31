@@ -12,7 +12,8 @@ namespace CasaEngine.Framework.Rendering;
 /// Render order:
 /// <list type="number">
 ///   <item>Enqueue world draw commands (<c>World.Draw</c>).</item>
-///   <item>Flush renderers in order, sorting static and skinned transparents together before later renderers.</item>
+///   <item>Flush renderers in order. The transparent static and skinned meshes are sorted together and drawn at the slot of the
+///   sprites, after the opaque ones and before the blended ones (ADR-0570).</item>
 ///   <item>Compose the per-view UI phase through an <see cref="IUICompositionService"/>: the UI
 ///   itself, then any post-UI overlays registered on the view (<see cref="IPostUIOverlay"/>).</item>
 /// </list>
@@ -98,7 +99,9 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
     }
 
     /// <summary>
-    /// Flushes a view's renderers in their supplied order, with a shared transparent pass for its static and skinned meshes.
+    /// Flushes a view's renderers in their supplied order, with a shared transparent pass for its static and skinned meshes. That
+    /// pass is drawn at the slot of the first sprite renderer after the last mesh renderer, between its opaque entries and the
+    /// others (ADR-0570), or right after the last mesh renderer when no sprite renderer follows it.
     /// The caller must enqueue the world's draw commands first.
     /// </summary>
     public static void FlushRenderers(
@@ -127,6 +130,7 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
         {
             int lastMeshRenderer = -1;
             int lastStaticRenderer = -1;
+            int transparencySprites = -1;
             BackgroundMeshPass backgroundPass = null;
             bool pictureDrawn = frame.ViewSkyDrawn;
             for (int i = 0; i < renderers.Count; i++)
@@ -136,6 +140,7 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
                     && (renderer is StaticMeshRendererComponent || renderer is SkinnedMeshRendererComponent))
                 {
                     lastMeshRenderer = i;
+                    transparencySprites = -1;
                     if (renderer is StaticMeshRendererComponent)
                     {
                         lastStaticRenderer = i;
@@ -147,6 +152,10 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
                         SkinnedMeshRendererComponent { HasBackgroundMeshes: true } mesh => mesh.BackgroundPass,
                         _ => null,
                     };
+                }
+                else if (transparencySprites < 0 && lastMeshRenderer >= 0 && renderer is SpriteRendererComponent)
+                {
+                    transparencySprites = i;
                 }
             }
 
@@ -221,6 +230,10 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
                         pictureDrawn |= picture.DrewBackground;
                     }
                 }
+                else if (i == transparencySprites)
+                {
+                    DrawTransparentMeshesAmongSprites(graphicsDevice, view, in frame, (SpriteRendererComponent)renderer);
+                }
                 else
                 {
                     renderer.Flush(in frame, view.RenderStats);
@@ -229,7 +242,10 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
                 if (i == lastMeshRenderer)
                 {
                     drawBeforeMeshTransparency?.Invoke(graphicsDevice, view, frame);
-                    transparentQueue.Draw(graphicsDevice, in frame, view.RenderStats);
+                    if (transparencySprites < 0)
+                    {
+                        transparentQueue.Draw(graphicsDevice, in frame, view.RenderStats);
+                    }
                 }
             }
 
@@ -247,6 +263,25 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
         {
             transparentQueue.Clear();
         }
+    }
+
+    // ADR-0570: a transparent mesh writes no depth, so the opaque sprites behind it are drawn before it.
+    private static void DrawTransparentMeshesAmongSprites(
+        GraphicsDevice device, RenderView view, in RenderFrame frame, SpriteRendererComponent sprites)
+    {
+        var transparentQueue = view.TransparentQueue;
+
+        // A view in two resolutions has already drawn its opaque sprites (ADR-0333).
+        if (transparentQueue.Count == 0 || sprites.Pass != SpriteRendererComponent.EntryPass.All)
+        {
+            transparentQueue.Draw(device, in frame, view.RenderStats);
+            sprites.Flush(in frame, view.RenderStats);
+            return;
+        }
+
+        int drawnEntries = sprites.FlushOpaque(in frame);
+        transparentQueue.Draw(device, in frame, view.RenderStats);
+        sprites.FlushFrom(in frame, drawnEntries);
     }
 
     private static void DrawBackgroundMeshes(
