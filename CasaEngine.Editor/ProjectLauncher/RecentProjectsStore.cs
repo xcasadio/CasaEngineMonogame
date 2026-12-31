@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using CasaEngine.Core.Logging;
+using CasaEngine.Editor.Runtime;
 using Newtonsoft.Json;
 
 namespace CasaEngine.Editor.ProjectLauncher;
@@ -26,6 +27,13 @@ internal sealed class RecentProjectsStore
         _previousFilePath = previousFilePath;
         _warn = warn ?? Logs.WriteWarning;
     }
+
+    /// <summary>
+    /// The folder of the list: the one of the user preferences. At start-up the list opens before the preferences
+    /// store exists, so the folder is then the one that store will use; an automated run never gets the user's.
+    /// </summary>
+    public static string DirectoryFor(EditorPreferencesStore preferences, bool hasAutomation)
+        => Path.GetDirectoryName(preferences?.FilePath ?? EditorPreferencesStore.FilePathFor(hasAutomation));
 
     public List<string> Load()
     {

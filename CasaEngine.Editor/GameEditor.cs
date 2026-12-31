@@ -1356,10 +1356,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         // ADR-0091: one per-user preferences store, created before any viewport panel. Automation runs keep the
         // user's file untouched and use a temporary one.
-        string preferencesPath = _automationOptions.HasAutomation
-            ? Path.Combine(Path.GetTempPath(), "CasaEngine", "editor.preferences.automation.json")
-            : EditorPreferencesStore.DefaultFilePath;
-        _editorRuntime.Preferences = new EditorPreferencesStore(preferencesPath);
+        _editorRuntime.Preferences = new EditorPreferencesStore(EditorPreferencesStore.FilePathFor(_automationOptions.HasAutomation));
         _editorRuntime.Preferences.Load();
 
         // ADR-0092: remote control for the casa-editor CLI and the MCP server, off unless --remote or the Tools menu.
@@ -3309,7 +3306,7 @@ public partial class GameEditor : Game, IObservableUpdate
     private void ShowProjectLauncher()
     {
         var launcher = new ProjectLauncherWindow(_mainWindow, QueueProjectOpen, QueueProjectCreate, _messageBoxes,
-            Path.GetDirectoryName(_editorRuntime.Preferences.FilePath));
+            RecentProjectsStore.DirectoryFor(_editorRuntime?.Preferences, _automationOptions.HasAutomation));
         launcher.Show();
     }
 

@@ -37,6 +37,12 @@ internal sealed class EditorPreferencesStore
         "CasaEngine",
         "editor.preferences.json");
 
+    /// <summary>The preferences file of a run: a temporary one under automation, which leaves the user's file alone.</summary>
+    public static string FilePathFor(bool hasAutomation)
+        => hasAutomation
+            ? Path.Combine(Path.GetTempPath(), "CasaEngine", "editor.preferences.automation.json")
+            : DefaultFilePath;
+
     public string FilePath => _filePath;
 
     public EditorPreferences Current { get; private set; } = EditorPreferences.Default;
