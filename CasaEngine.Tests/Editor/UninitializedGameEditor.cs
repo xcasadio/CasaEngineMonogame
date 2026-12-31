@@ -44,6 +44,7 @@ internal sealed class UninitializedGameEditor : IDisposable
 
         Set("_editorRuntime", runtime);
         Set("_reloadedWorld", Keeper);
+        Set("_clipsToReloadAfterPlay", new HashSet<Guid>());
         Set("_messageBoxes", MessageBoxes);
         Set("_editorSelection", EditorSelection.Current);
         Set("_editorContext", EditorContextService.Current);
