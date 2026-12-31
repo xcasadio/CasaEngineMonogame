@@ -1,6 +1,6 @@
 # ADR-0298: One glTF reader for the game and the editor
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-09
 - **Source**: this chantier: [gltf-single-reader-tasks.md](../tasks/gltf-single-reader-tasks.md) (decisions D1 to D10 of the author, 2026-12-09)
 

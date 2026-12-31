@@ -1,6 +1,6 @@
 # ADR-0285: Ground regions are polygons a game adds to the world at run time
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-02
 - **Source**: this chantier: `docs/tasks/ground-regions-and-interaction-facing-tasks.md` (decisions D1, D2, D3 and D7, taken by the agent under the author's autonomous-mode approval of 2026-12-02), branch `chantier/field-regions-interaction`. Follows ADR-0267 and ADR-0270 (`World.SegmentTriggers`, the model of a world-owned, run-time, non-serialized registry).
 

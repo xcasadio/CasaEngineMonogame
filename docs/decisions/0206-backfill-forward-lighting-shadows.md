@@ -1,6 +1,6 @@
 # ADR-0206: Forward lighting shadows and light binder, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan undated)
 - **Source**: `docs/tasks/archive/forward-lighting-shadows-plan.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/forward-lighting-shadows-plan.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-05.md`
 

@@ -1,6 +1,6 @@
 # ADR-0275: The editor viewport scales its fly speed and its grid with the camera distance
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-01
 - **Source**: this chantier: `docs/tasks/editor-camera-scale-tasks.md` (decisions D1 to D3, settled with the author on 2026-12-01; proposals P1 to P7, approved by the author on 2026-12-01), branch `chantier/editor-camera-scale`, based on `chantier/editor-hidden-entities-up-axis`. Follows ADR-0089 (the viewport camera navigation), ADR-0091 (the editor preferences file) and ADR-0273 (the up axis of the viewport).
 - Renumbered from ADR-0172 on 2026-12-04 when origin/main was merged (its ADR-0172 is another decision)

@@ -1,6 +1,6 @@
 # ADR-0253: The engine clears the current world when the game closes; a world passed by reference stays its caller's
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-23
 - **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (task A8, decision D6) and the audit
   `ai-agent/audits/analysis-component-lifecycle.md` (L17, L50). It builds on

@@ -1,6 +1,6 @@
 # ADR-0252: The editor enters an entity before restoring its flags
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-23
 - **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (task A7) and the audit
   `ai-agent/audits/analysis-component-lifecycle.md` (L22, L23). It builds on

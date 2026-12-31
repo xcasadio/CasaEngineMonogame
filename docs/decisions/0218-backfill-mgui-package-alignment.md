@@ -1,6 +1,6 @@
 # ADR-0218: Package alignment after the MGUI submodule update, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated 2026-09-13)
 - **Source**: `docs/tasks/archive/mgui-package-alignment-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/mgui-package-alignment-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-07.md`
 

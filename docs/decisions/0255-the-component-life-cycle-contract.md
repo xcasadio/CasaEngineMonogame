@@ -1,6 +1,6 @@
 # ADR-0255: The component life cycle contract
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-23
 - **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (tranche 2, proposals K1, K2 and K3,
   approved by the author on 2026-11-23; decisions D3 and D5) and the audit `ai-agent/audits/analysis-component-lifecycle.md`

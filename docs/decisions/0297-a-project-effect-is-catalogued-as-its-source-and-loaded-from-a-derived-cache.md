@@ -1,6 +1,6 @@
 # ADR-0297: A project effect is catalogued as its source and loaded from a derived cache
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-09
 - **Source**: this chantier: [project-effect-source-tasks.md](../tasks/project-effect-source-tasks.md) (decisions D1 to D8 with D6b; open points O1 and O2 taken as proposed; the author approved the plan on 2026-12-09)
 - **See also**: ADR-0288 (a game effect runs as a full-screen pass with a history), ADR-0037 (shared asset replacement)

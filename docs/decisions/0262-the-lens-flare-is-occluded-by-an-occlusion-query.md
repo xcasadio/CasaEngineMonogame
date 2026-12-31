@@ -1,6 +1,6 @@
 # ADR-0262: The lens flare is occluded by an occlusion query
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-02
 - **Source**: this chantier: `ai-agent/tasks/lens-flare-tasks.md` (phase M: decisions D7 to D11, proposals P3 to P7, tasks M1 and
   M2); the author's answers of 2026-12-02 quoted there ("Requête d'occlusion GPU", "Fondu réglable", "Non, à activer",

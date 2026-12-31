@@ -1,6 +1,6 @@
 # ADR-0259: The edit world sleeps during play
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-23
 - **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (tranche 2, proposal K8, approved by the author on
   2026-11-23; decision D6, task B7) and the audit `ai-agent/audits/analysis-component-lifecycle.md` (L45, L17).

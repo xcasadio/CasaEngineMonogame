@@ -214,105 +214,105 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0198](0198-backfill-editor-contextual-tool-panels.md) | Contextual tool panels per asset type, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0199](0199-backfill-editor-infinite-view-distance.md) | Infinite view distance for editor cameras, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0200](0200-backfill-editor-material.md) | Material property editing in the editor, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0201](0201-backfill-editor-mouse-preferences.md) | Editor mouse and camera preferences, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0202](0202-backfill-editor-remote-control-2.md) | Editor remote control for assets and panels, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0203](0203-backfill-editor-remote-control.md) | Editor remote control by CLI and MCP, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0201](0201-backfill-editor-mouse-preferences.md) | Editor mouse and camera preferences, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0202](0202-backfill-editor-remote-control-2.md) | Editor remote control for assets and panels, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0203](0203-backfill-editor-remote-control.md) | Editor remote control by CLI and MCP, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0204](0204-backfill-editor-workspace-layout.md) | Editor workspaces with per-mode layouts, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0205](0205-backfill-entity-asset-remote.md) | Remote editing of entity assets, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0206](0206-backfill-forward-lighting-shadows.md) | Forward lighting shadows and light binder, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0205](0205-backfill-entity-asset-remote.md) | Remote editing of entity assets, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0206](0206-backfill-forward-lighting-shadows.md) | Forward lighting shadows and light binder, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0207](0207-backfill-known-defects-gltf-alpha-probe.md) | Opaque glTF alpha and failed probe assets, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0208](0208-backfill-light-component-editor-visualization.md) | Light component editor visualization, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0209](0209-backfill-light-component.md) | Light component implementation, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0210](0210-backfill-material-inspector-stability.md) | Material inspector stability, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0211](0211-backfill-material-preview-physics-isolation.md) | Physics isolation of the material preview world, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0208](0208-backfill-light-component-editor-visualization.md) | Light component editor visualization, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0209](0209-backfill-light-component.md) | Light component implementation, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0210](0210-backfill-material-inspector-stability.md) | Material inspector stability, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0211](0211-backfill-material-preview-physics-isolation.md) | Physics isolation of the material preview world, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0212](0212-backfill-material-shader-deep-audit.md) | Materials, shaders and effects deep audit, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0213](0213-backfill-material-system-modernization.md) | Material system modernization, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0214](0214-backfill-material.md) | Material system for static mesh rendering, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0215](0215-backfill-mgui-desktop-frame-nonalloc.md) | Allocation-free full MGUI desktop frame, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0216](0216-backfill-mgui-draw-nonalloc-finish.md) | Finishing allocation-free MGUI drawing, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0215](0215-backfill-mgui-desktop-frame-nonalloc.md) | Allocation-free full MGUI desktop frame, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0216](0216-backfill-mgui-draw-nonalloc-finish.md) | Finishing allocation-free MGUI drawing, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0217](0217-backfill-mgui-nonalloc-suite.md) | Continuing allocation-free MGUI drawing, controls and text, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0218](0218-backfill-mgui-package-alignment.md) | Package alignment after the MGUI submodule update, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0219](0219-backfill-mgui-polygon-triangulation.md) | Filling polygons without DrawSolidPolygon, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0220](0220-backfill-mgui-text-nonalloc.md) | Allocation-free MGTextBlock text pipeline, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0218](0218-backfill-mgui-package-alignment.md) | Package alignment after the MGUI submodule update, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0219](0219-backfill-mgui-polygon-triangulation.md) | Filling polygons without DrawSolidPolygon, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0220](0220-backfill-mgui-text-nonalloc.md) | Allocation-free MGTextBlock text pipeline, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0221](0221-backfill-modern-animation-system.md) | Modern complete animation system for skinned meshes, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0222](0222-backfill-multi-view-editor.md) | Editor migration to one runtime and N viewports, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0223](0223-backfill-navigation-engine.md) | Navigation engine V1 on tilemap grids, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0223](0223-backfill-navigation-engine.md) | Navigation engine V1 on tilemap grids, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0224](0224-backfill-new-editor.md) | New pure MonoGame editor on MGUI, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0225](0225-backfill-offline-world-writer.md) | Writing a world from uninitialized entities, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0226](0226-backfill-oriented-sprites.md) | Sprites oriented by their transform, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0227](0227-backfill-origin-main-integration-2.md) | Second integration of origin/main and creation folder checks, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0225](0225-backfill-offline-world-writer.md) | Writing a world from uninitialized entities, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0226](0226-backfill-oriented-sprites.md) | Sprites oriented by their transform, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0227](0227-backfill-origin-main-integration-2.md) | Second integration of origin/main and creation folder checks, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0228](0228-backfill-particle-system-implementation.md) | Particle system implementation plan, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0229](0229-backfill-pbr-rendering.md) | PBR rendering implementation plan, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0230](0230-backfill-psx-spu-capture-conformance.md) | PSX SPU capture conformance, decisions of the plan (backfill) | Superseded by ADR-0540 | 2026-11-30 (backfill) |
-| [ADR-0231](0231-backfill-remote-path-segments.md) | Editor remote control path segments check, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0232](0232-backfill-rgce-editor-project-engine.md) | Loading and editing a consuming project in the editor, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0231](0231-backfill-remote-path-segments.md) | Editor remote control path segments check, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0232](0232-backfill-rgce-editor-project-engine.md) | Loading and editing a consuming project in the editor, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0233](0233-backfill-runtime-save-jobject-cleanup.md) | Runtime Save(JObject) cleanup, decisions of the plan (backfill) | Superseded by ADR-0527 | 2026-11-30 (backfill) |
-| [ADR-0234](0234-backfill-screen-effect-above-ui.md) | Screen effect drawn above the UI, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0234](0234-backfill-screen-effect-above-ui.md) | Screen effect drawn above the UI, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0235](0235-backfill-shader-files.md) | Shader files analysis and cleanup, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0236](0236-backfill-skeletal-animation-blending-port.md) | Skeletal animation blending demo port, decisions of the plan (backfill) | Proposed (E14 superseded by ADR-0321) | 2026-11-30 (backfill) |
-| [ADR-0237](0237-backfill-sound-exclusion-groups.md) | Sound exclusion groups, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0237](0237-backfill-sound-exclusion-groups.md) | Sound exclusion groups, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0238](0238-backfill-sprite-viewer-and-thumbnails.md) | Sprite viewer and engine-rendered thumbnails, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0239](0239-backfill-staticmodel-component-material-overrides.md) | StaticModelComponent per-slot material overrides, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0240](0240-backfill-tilemap-depth-integration.md) | TileMap 2D depth integration plan, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0241](0241-backfill-tilemap-depth-settings.md) | TileMap depth settings applied at render time, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0242](0242-backfill-timeline-generic.md) | Generic timeline Track/Item base, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0243](0243-backfill-unreal-viewport-camera.md) | Unreal-style viewport camera controls, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0240](0240-backfill-tilemap-depth-integration.md) | TileMap 2D depth integration plan, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0241](0241-backfill-tilemap-depth-settings.md) | TileMap depth settings applied at render time, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0242](0242-backfill-timeline-generic.md) | Generic timeline Track/Item base, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
+| [ADR-0243](0243-backfill-unreal-viewport-camera.md) | Unreal-style viewport camera controls, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0244](0244-backfill-viewmanager-v2.md) | ViewManager v2 multi-view evolution, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0245](0245-backfill-world-message-bus-migration.md) | World-scoped message bus migration, decisions of the plan (backfill) | Proposed (superseded in part) | 2026-11-30 (backfill) |
 | [ADR-0246](0246-backfill-xaml-runtime-bridge.md) | XAML runtime bridge for MGUI screens, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0247](0247-backfill-yarn-extension-points.md) | YarnDialogueRunner generic extension points, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0248](0248-every-way-an-entity-leaves-a-world-detaches-its-components.md) | Every way an entity leaves a world detaches its components; re-entry attaches them again (extends ADR-0037) (numbered ADR-0157 until 2026-11-30, ADR-0173 until 2026-12-02) | Proposed | 2026-11-23 |
-| [ADR-0249](0249-entity-isenabled-notifies-only-a-change.md) | Entity.IsEnabled notifies only a change (numbered ADR-0158 until 2026-11-30, ADR-0174 until 2026-12-02) | Proposed | 2026-11-23 |
-| [ADR-0250](0250-a-components-re-entry-into-a-world-is-safe-and-the-engine-enters-a-component-once.md) | A component's re-entry into a world is safe, and the engine enters a component once (numbered ADR-0159 until 2026-11-30, ADR-0175 until 2026-12-02) | Proposed | 2026-11-23 |
-| [ADR-0251](0251-a-failed-entry-leaves-the-world-as-it-was.md) | A failed entry leaves the world as it was (numbered ADR-0160 until 2026-11-30, ADR-0176 until 2026-12-02) | Proposed | 2026-11-23 |
-| [ADR-0252](0252-the-editor-enters-an-entity-before-restoring-its-flags.md) | The editor enters an entity before restoring its flags (numbered ADR-0161 until 2026-11-30, ADR-0177 until 2026-12-02) | Proposed | 2026-11-23 |
-| [ADR-0253](0253-the-engine-clears-the-current-world-when-the-game-closes.md) | The engine clears the current world when the game closes; a world passed by reference stays its caller's (numbered ADR-0162 until 2026-11-30, ADR-0178 until 2026-12-02) | Proposed | 2026-11-23 |
-| [ADR-0254](0254-a-static-sprites-collision-contacts-are-dispatched-like-those-of-the-other-collideable-components.md) | A static sprite's collision contacts are dispatched like those of the other collideable components (numbered ADR-0163 until 2026-11-30, ADR-0179 until 2026-12-02) | Proposed | 2026-11-23 |
-| [ADR-0255](0255-the-component-life-cycle-contract.md) | The component life cycle contract (replaces the `World != null` entry rule of ADR-0250) (numbered ADR-0164 until 2026-11-30, ADR-0180 until 2026-12-02) | Proposed | 2026-11-23 |
-| [ADR-0256](0256-an-inactive-component-is-neither-updated-nor-drawn-and-visibility-only-affects-rendering.md) | An inactive component is neither updated nor drawn, and visibility only affects rendering (numbered ADR-0165 until 2026-11-30, ADR-0181 until 2026-12-02) | Proposed | 2026-11-23 |
+| [ADR-0248](0248-every-way-an-entity-leaves-a-world-detaches-its-components.md) | Every way an entity leaves a world detaches its components; re-entry attaches them again (extends ADR-0037) (numbered ADR-0157 until 2026-11-30, ADR-0173 until 2026-12-02) | Accepted | 2026-11-23 |
+| [ADR-0249](0249-entity-isenabled-notifies-only-a-change.md) | Entity.IsEnabled notifies only a change (numbered ADR-0158 until 2026-11-30, ADR-0174 until 2026-12-02) | Accepted | 2026-11-23 |
+| [ADR-0250](0250-a-components-re-entry-into-a-world-is-safe-and-the-engine-enters-a-component-once.md) | A component's re-entry into a world is safe, and the engine enters a component once (numbered ADR-0159 until 2026-11-30, ADR-0175 until 2026-12-02) | Accepted | 2026-11-23 |
+| [ADR-0251](0251-a-failed-entry-leaves-the-world-as-it-was.md) | A failed entry leaves the world as it was (numbered ADR-0160 until 2026-11-30, ADR-0176 until 2026-12-02) | Accepted | 2026-11-23 |
+| [ADR-0252](0252-the-editor-enters-an-entity-before-restoring-its-flags.md) | The editor enters an entity before restoring its flags (numbered ADR-0161 until 2026-11-30, ADR-0177 until 2026-12-02) | Accepted | 2026-11-23 |
+| [ADR-0253](0253-the-engine-clears-the-current-world-when-the-game-closes.md) | The engine clears the current world when the game closes; a world passed by reference stays its caller's (numbered ADR-0162 until 2026-11-30, ADR-0178 until 2026-12-02) | Accepted | 2026-11-23 |
+| [ADR-0254](0254-a-static-sprites-collision-contacts-are-dispatched-like-those-of-the-other-collideable-components.md) | A static sprite's collision contacts are dispatched like those of the other collideable components (numbered ADR-0163 until 2026-11-30, ADR-0179 until 2026-12-02) | Accepted | 2026-11-23 |
+| [ADR-0255](0255-the-component-life-cycle-contract.md) | The component life cycle contract (replaces the `World != null` entry rule of ADR-0250) (numbered ADR-0164 until 2026-11-30, ADR-0180 until 2026-12-02) | Accepted | 2026-11-23 |
+| [ADR-0256](0256-an-inactive-component-is-neither-updated-nor-drawn-and-visibility-only-affects-rendering.md) | An inactive component is neither updated nor drawn, and visibility only affects rendering (numbered ADR-0165 until 2026-11-30, ADR-0181 until 2026-12-02) | Accepted | 2026-11-23 |
 | [ADR-0257](0257-components-register-in-onenable-and-ondisable.md) | Components register in OnEnable and OnDisable (numbered ADR-0166 until 2026-11-30, ADR-0182 until 2026-12-02) | Proposed | 2026-11-23 |
-| [ADR-0258](0258-play-begins-and-ends-once-per-entity-the-worlds-end-always-runs.md) | Play begins and ends once per entity, the world's end always runs (numbered ADR-0167 until 2026-11-30, ADR-0183 until 2026-12-02) | Proposed | 2026-11-23 |
-| [ADR-0259](0259-the-edit-world-sleeps-during-play.md) | The edit world sleeps during play (numbered ADR-0168 until 2026-11-30, ADR-0184 until 2026-12-02) | Proposed | 2026-11-23 |
-| [ADR-0260](0260-a-view-keeps-an-active-camera.md) | A view keeps an active camera (numbered ADR-0169 until 2026-11-30, ADR-0185 until 2026-12-02) | Proposed | 2026-11-23 |
-| [ADR-0261](0261-a-lens-flare-component-drawn-after-the-tone-curve.md) | A lens flare component drawn after the tone curve (numbered ADR-0186 until 2026-12-02) | Proposed; occlusion amended by ADR-0262 | 2026-12-01 |
-| [ADR-0262](0262-the-lens-flare-is-occluded-by-an-occlusion-query.md) | The lens flare is occluded by an occlusion query (numbered ADR-0187 until 2026-12-02) | Proposed | 2026-12-02 |
+| [ADR-0258](0258-play-begins-and-ends-once-per-entity-the-worlds-end-always-runs.md) | Play begins and ends once per entity, the world's end always runs (numbered ADR-0167 until 2026-11-30, ADR-0183 until 2026-12-02) | Accepted | 2026-11-23 |
+| [ADR-0259](0259-the-edit-world-sleeps-during-play.md) | The edit world sleeps during play (numbered ADR-0168 until 2026-11-30, ADR-0184 until 2026-12-02) | Accepted | 2026-11-23 |
+| [ADR-0260](0260-a-view-keeps-an-active-camera.md) | A view keeps an active camera (numbered ADR-0169 until 2026-11-30, ADR-0185 until 2026-12-02) | Accepted | 2026-11-23 |
+| [ADR-0261](0261-a-lens-flare-component-drawn-after-the-tone-curve.md) | A lens flare component drawn after the tone curve (numbered ADR-0186 until 2026-12-02) | Accepted; occlusion amended by ADR-0262 | 2026-12-01 |
+| [ADR-0262](0262-the-lens-flare-is-occluded-by-an-occlusion-query.md) | The lens flare is occluded by an occlusion query (numbered ADR-0187 until 2026-12-02) | Accepted | 2026-12-02 |
 | [ADR-0263](0263-the-reverb-output-resampling-has-a-gain-of-two.md) | The reverb output resampling has a gain of two (numbered ADR-0160 until 2026-12-04) | Superseded by ADR-0540 | 2026-11-30 |
 | [ADR-0264](0264-a-video-plays-the-sound-of-its-container-and-follows-its-clock.md) | A video plays the sound of its container and follows its clock (numbered ADR-0161 until 2026-12-04) | Superseded by ADR-0281 | 2026-11-30 |
-| [ADR-0265](0265-a-video-can-be-drawn-as-the-background-of-the-3d-view.md) | A video can be drawn as the background of the 3D view (numbered ADR-0162 until 2026-12-04) | Proposed, amended by ADR-0257 | 2026-11-30 |
-| [ADR-0266](0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md) | A camera track plays a keyed pose on the video clock (numbered ADR-0163 until 2026-12-04) | Proposed, amended by ADR-0257, ADR-0352, ADR-0353 and ADR-0393 | 2026-11-30 |
+| [ADR-0265](0265-a-video-can-be-drawn-as-the-background-of-the-3d-view.md) | A video can be drawn as the background of the 3D view (numbered ADR-0162 until 2026-12-04) | Accepted, amended by ADR-0257 | 2026-11-30 |
+| [ADR-0266](0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md) | A camera track plays a keyed pose on the video clock (numbered ADR-0163 until 2026-12-04) | Accepted, amended by ADR-0257, ADR-0352, ADR-0353 and ADR-0393 | 2026-11-30 |
 | [ADR-0267](0267-a-walk-mesh-is-a-triangulated-collision-field-installed-by-a-component.md) | A walk mesh is a triangulated collision field installed by a component (numbered ADR-0164 until 2026-12-04) | Superseded by ADR-0282 | 2026-11-30 |
 | [ADR-0268](0268-a-character-controller-walks-a-walk-mesh-at-the-fixed-step-of-the-world.md) | A character controller walks a walk mesh at the fixed step of the world (numbered ADR-0165 until 2026-12-04) | Superseded in part by ADR-0283 | 2026-11-30 |
-| [ADR-0269](0269-solid-cylinders-block-characters-on-a-walk-mesh-and-tell-who-to-talk-to.md) | Solid cylinders block characters on a walk mesh and tell who to talk to (numbered ADR-0166 until 2026-12-04) | Proposed, amended by ADR-0282 and ADR-0257 | 2026-11-30 |
-| [ADR-0270](0270-trigger-segments-raise-touch-cross-and-facing-events-for-walking-characters.md) | Trigger segments raise touch, cross and facing events for walking characters (numbered ADR-0167 until 2026-12-04) | Proposed, amended by ADR-0282 | 2026-11-30 |
-| [ADR-0271](0271-a-character-hands-its-position-to-a-jump-or-a-ladder-move.md) | A character hands its position to a jump or a ladder move (numbered ADR-0168 until 2026-12-04) | Proposed, amended by ADR-0283 and ADR-0588 | 2026-11-30 |
+| [ADR-0269](0269-solid-cylinders-block-characters-on-a-walk-mesh-and-tell-who-to-talk-to.md) | Solid cylinders block characters on a walk mesh and tell who to talk to (numbered ADR-0166 until 2026-12-04) | Accepted, amended by ADR-0282 and ADR-0257 | 2026-11-30 |
+| [ADR-0270](0270-trigger-segments-raise-touch-cross-and-facing-events-for-walking-characters.md) | Trigger segments raise touch, cross and facing events for walking characters (numbered ADR-0167 until 2026-12-04) | Accepted, amended by ADR-0282 | 2026-11-30 |
+| [ADR-0271](0271-a-character-hands-its-position-to-a-jump-or-a-ladder-move.md) | A character hands its position to a jump or a ladder move (numbered ADR-0168 until 2026-12-04) | Accepted, amended by ADR-0283 and ADR-0588 | 2026-11-30 |
 | [ADR-0272](0272-the-editor-viewport-draws-hidden-entities-without-changing-them.md) | The editor viewport draws hidden entities without changing them (numbered ADR-0169 until 2026-12-04) | Proposed | 2026-12-01 |
-| [ADR-0273](0273-the-editor-viewport-follows-the-up-axis-of-the-worlds-space-policy.md) | The editor viewport follows the up axis of the world's space policy (numbered ADR-0170 until 2026-12-04) | Proposed | 2026-12-01 |
-| [ADR-0274](0274-the-bounds-of-an-entity-count-the-extent-of-its-walk-mesh.md) | The bounds of an entity count the extent of its walk mesh (numbered ADR-0171 until 2026-12-04) | Proposed, amended by ADR-0282 and ADR-0257 | 2026-12-01 |
-| [ADR-0275](0275-the-editor-viewport-scales-its-fly-speed-and-its-grid-with-the-camera-distance.md) | The editor viewport scales its fly speed and its grid with the camera distance (numbered ADR-0172 until 2026-12-04) | Proposed | 2026-12-01 |
-| [ADR-0276](0276-the-editor-viewport-shows-the-cameras-of-the-world-previews-and-pilots-the-selected-one.md) | The editor viewport shows the cameras of the world, previews and pilots the selected one (numbered ADR-0173 until 2026-12-04) | Proposed | 2026-12-01 |
-| [ADR-0277](0277-the-screen-preview-shows-a-screen-at-the-chosen-window-size-and-design-scale.md) | The screen preview shows a screen at the chosen window size and design scale (numbered ADR-0174 until 2026-12-04) | Proposed | 2026-12-02 |
+| [ADR-0273](0273-the-editor-viewport-follows-the-up-axis-of-the-worlds-space-policy.md) | The editor viewport follows the up axis of the world's space policy (numbered ADR-0170 until 2026-12-04) | Accepted | 2026-12-01 |
+| [ADR-0274](0274-the-bounds-of-an-entity-count-the-extent-of-its-walk-mesh.md) | The bounds of an entity count the extent of its walk mesh (numbered ADR-0171 until 2026-12-04) | Accepted, amended by ADR-0282 and ADR-0257 | 2026-12-01 |
+| [ADR-0275](0275-the-editor-viewport-scales-its-fly-speed-and-its-grid-with-the-camera-distance.md) | The editor viewport scales its fly speed and its grid with the camera distance (numbered ADR-0172 until 2026-12-04) | Accepted | 2026-12-01 |
+| [ADR-0276](0276-the-editor-viewport-shows-the-cameras-of-the-world-previews-and-pilots-the-selected-one.md) | The editor viewport shows the cameras of the world, previews and pilots the selected one (numbered ADR-0173 until 2026-12-04) | Accepted | 2026-12-01 |
+| [ADR-0277](0277-the-screen-preview-shows-a-screen-at-the-chosen-window-size-and-design-scale.md) | The screen preview shows a screen at the chosen window size and design scale (numbered ADR-0174 until 2026-12-04) | Accepted | 2026-12-02 |
 | [ADR-0278](0278-a-screen-may-fill-the-view-in-design-pixels.md) | A screen may fill the view in design pixels (numbered ADR-0175 until 2026-12-04) | Accepted | 2026-12-02 |
 | [ADR-0279](0279-the-screen-preview-holds-the-bitmap-fonts-a-screen-declares.md) | The screen preview holds the bitmap fonts a screen declares (numbered ADR-0176 until 2026-12-04) | Accepted | 2026-12-03 |
-| [ADR-0280](0280-the-cutscene-timeline-resizes-snaps-and-takes-keys.md) | The cutscene timeline resizes bars, snaps to its neighbours and takes keys, and the preview gets a speed (numbered ADR-0177 until 2026-12-04) | Proposed (numbered ADR-0151 on its branch until 2026-12-04) | 2026-11-21 |
+| [ADR-0280](0280-the-cutscene-timeline-resizes-snaps-and-takes-keys.md) | The cutscene timeline resizes bars, snaps to its neighbours and takes keys, and the preview gets a speed (numbered ADR-0177 until 2026-12-04) | Accepted (numbered ADR-0151 on its branch until 2026-12-04) | 2026-11-21 |
 | [ADR-0281](0281-one-video-player-plays-the-sound-of-its-container.md) | One video player plays the sound of its container, on a chosen bus, under the controls of its host | Accepted | 2026-12-04 |
 | [ADR-0282](0282-one-triangle-field-with-a-version-2-format-and-stacked-floors.md) | One triangle field with a version 2 format, stacked floors and segments | Accepted | 2026-12-04 |
 | [ADR-0283](0283-a-character-controller-picks-footprint-glide-or-heading-moves-by-a-setting.md) | A character controller picks footprint, glide or heading moves by a setting | Accepted | 2026-12-04 |
 | [ADR-0284](0284-the-screen-overlay-can-draw-a-picture.md) | The screen overlay can draw a picture | Accepted | 2026-11-28 |
-| [ADR-0285](0285-ground-regions-are-polygons-a-game-adds-to-the-world-at-run-time.md) | Ground regions are polygons a game adds to the world at run time | Proposed | 2026-12-02 |
-| [ADR-0286](0286-ground-regions-raise-enter-inside-and-exit-events-for-characters.md) | Ground regions raise enter, inside and exit events for characters | Proposed | 2026-12-02 |
-| [ADR-0287](0287-the-interaction-target-search-can-take-its-facing-and-up-axis-from-the-caller.md) | The interaction target search can take its facing and up axis from the caller | Proposed | 2026-12-02 |
+| [ADR-0285](0285-ground-regions-are-polygons-a-game-adds-to-the-world-at-run-time.md) | Ground regions are polygons a game adds to the world at run time | Accepted | 2026-12-02 |
+| [ADR-0286](0286-ground-regions-raise-enter-inside-and-exit-events-for-characters.md) | Ground regions raise enter, inside and exit events for characters | Accepted | 2026-12-02 |
+| [ADR-0287](0287-the-interaction-target-search-can-take-its-facing-and-up-axis-from-the-caller.md) | The interaction target search can take its facing and up axis from the caller | Accepted | 2026-12-02 |
 | [ADR-0288](0288-a-game-effect-runs-as-a-full-screen-pass-with-a-history.md) | A game effect runs as a full-screen pass with a history | Accepted | 2026-12-05 |
 | [ADR-0289](0289-the-full-screen-pass-also-runs-on-a-view-drawn-into-its-own-target.md) | The full-screen pass also runs on a view drawn into its own target | Accepted | 2026-12-05 |
 | [ADR-0290](0290-the-gltf-preview-draws-the-model-the-runtime-loads.md) | The glTF preview draws the model the runtime loads | Accepted | 2026-12-05 |
 | [ADR-0291](0291-the-gltf-reader-names-the-nodes-that-have-no-name.md) | The glTF reader names the nodes that have no name | Accepted | 2026-12-05 |
 | [ADR-0292](0292-a-rigged-material-declares-additive-or-subtractive-blending.md) | A rigged material declares additive or subtractive blending | Accepted | 2026-12-06 |
-| [ADR-0293](0293-a-world-can-sleep-while-another-plays-and-resume.md) | A world can sleep while another plays, then resume | Proposed | 2026-12-07 |
-| [ADR-0294](0294-the-full-screen-pass-may-cover-the-whole-window.md) | The full-screen pass may cover the whole window | Proposed | 2026-12-07 |
+| [ADR-0293](0293-a-world-can-sleep-while-another-plays-and-resume.md) | A world can sleep while another plays, then resume | Accepted | 2026-12-07 |
+| [ADR-0294](0294-the-full-screen-pass-may-cover-the-whole-window.md) | The full-screen pass may cover the whole window | Accepted | 2026-12-07 |
 | [ADR-0295](0295-per-component-tint-and-blend-mode-override-for-skinned-meshes.md) | Per-component tint and blend mode override for skinned meshes | Accepted | 2026-12-08 |
 | [ADR-0296](0296-per-component-base-colour-tint-for-skinned-meshes.md) | Per-component base colour tint for skinned meshes | Accepted | 2026-12-08 |
-| [ADR-0297](0297-a-project-effect-is-catalogued-as-its-source-and-loaded-from-a-derived-cache.md) | A project effect is catalogued as its source and loaded from a derived cache | Proposed | 2026-12-09 |
-| [ADR-0298](0298-one-gltf-reader-for-the-game-and-the-editor.md) | One glTF reader for the game and the editor | Proposed | 2026-12-09 |
-| [ADR-0299](0299-a-static-model-keeps-the-vertex-colours-and-embedded-images-of-its-gltf-source.md) | A static model keeps the vertex colours and embedded images of its glTF source | Proposed | 2026-12-09 |
+| [ADR-0297](0297-a-project-effect-is-catalogued-as-its-source-and-loaded-from-a-derived-cache.md) | A project effect is catalogued as its source and loaded from a derived cache | Accepted | 2026-12-09 |
+| [ADR-0298](0298-one-gltf-reader-for-the-game-and-the-editor.md) | One glTF reader for the game and the editor | Accepted | 2026-12-09 |
+| [ADR-0299](0299-a-static-model-keeps-the-vertex-colours-and-embedded-images-of-its-gltf-source.md) | A static model keeps the vertex colours and embedded images of its glTF source | Accepted | 2026-12-09 |
 | [ADR-0300](0300-a-world-may-use-the-whole-window-or-render-at-the-presented-size.md) | A world may use the whole window, or render at the presented size | Accepted | 2026-12-10 |
 | [ADR-0301](0301-a-sprite-may-pick-its-texel-from-its-position-on-the-screen.md) | A sprite may pick its texel from its position on the screen | Accepted | 2026-12-11 |
 | [ADR-0302](0302-cutscenes-take-roles-run-concurrently-and-raise-events.md) | Cutscenes take roles, run concurrently and raise events | Proposed | 2026-12-11 |

@@ -1,6 +1,6 @@
 # ADR-0219: Filling polygons without DrawSolidPolygon, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated 2026-11-17)
 - **Source**: `docs/tasks/archive/mgui-polygon-triangulation-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/mgui-polygon-triangulation-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-07.md`
 

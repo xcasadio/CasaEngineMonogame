@@ -1,6 +1,6 @@
 # ADR-0240: TileMap 2D depth integration plan, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan undated)
 - **Source**: `docs/tasks/archive/tilemap-depth-integration-plan.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/tilemap-depth-integration-plan.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-10.md`
 
