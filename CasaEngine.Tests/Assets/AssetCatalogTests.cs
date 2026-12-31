@@ -348,6 +348,51 @@ public class AssetCatalogTests
         }
     }
 
+    [Theory]
+    [InlineData("\"not-a-guid\"", "\"third\"", "not-a-guid")]
+    [InlineData("\"30000000-0000-0000-0000-000000000000\"", "12", "12")]
+    public void Load_AnUnreadableEntry_NamesItAndKeepsThePreviousCatalog(string id, string name, string value)
+    {
+        string path = WriteCatalogFile($$"""
+            { "asset_infos": [
+                { "id": "11111111-0000-0000-0000-000000000000", "name": "first", "file_name": "first.texture" },
+                { "id": "22222222-0000-0000-0000-000000000000", "name": "second", "file_name": "second.texture" },
+                { "id": {{id}}, "name": {{name}}, "file_name": "third.texture" } ] }
+            """);
+        try
+        {
+            AssetCatalog.ClearInternal();
+            AssetCatalog.AddInternal(FirstHomonym, "previous", "previous.texture");
+
+            var exception = Assert.Throws<InvalidDataException>(() => AssetCatalog.Load(path));
+
+            Assert.Contains(path, exception.Message);
+            Assert.Contains("entry 3", exception.Message);
+            Assert.Contains(value, exception.Message);
+            Assert.Equal("previous", Assert.Single(AssetCatalog.AssetInfos).Name);
+        }
+        finally
+        {
+            CleanUp(path);
+        }
+    }
+
+    [Fact]
+    public void Load_AFileThatIsNotJson_IsRefusedWithTheFile()
+    {
+        string path = WriteCatalogFile("""{ "asset_infos": [ { """);
+        try
+        {
+            var exception = Assert.Throws<InvalidDataException>(() => AssetCatalog.Load(path));
+
+            Assert.Contains(path, exception.Message);
+        }
+        finally
+        {
+            CleanUp(path);
+        }
+    }
+
     private static string WriteCatalogFile(string content, Encoding? encoding = null)
     {
         string directory = Path.Combine(Path.GetTempPath(), "CasaEngineMonogame", Guid.NewGuid().ToString("N"));

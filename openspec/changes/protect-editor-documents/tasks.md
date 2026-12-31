@@ -26,7 +26,7 @@ Pour chaque tâche : le test est écrit d'abord et doit être rouge ; `CasaEngin
 
 ## 3. Catalogue et Content Browser
 
-- [ ] ⏳ 3.1 Lire le catalogue en entier ou pas du tout, avec une erreur nommée (S09-D3, D6).
+- [x] ✅ 3.1 Lire le catalogue en entier ou pas du tout, avec une erreur nommée (S09-D3, D6).
   Fichiers : `AssetCatalog.cs`. Test rouge : `Assets/AssetCatalogTests`. Docs : `docs/engine/assets.md`. Commit : `fix(assets): name the unreadable catalog entry and keep the catalog whole`.
 - [ ] ⏳ 3.2 Garder trouvable la seconde entrée d'un même fichier (S09-D20, D6).
   Fichiers : `AssetCatalog.cs`. Test rouge : `AssetCatalogTests`. Docs : aucune (règle interne). Commit : `fix(assets): hand the file index to the remaining entry`.

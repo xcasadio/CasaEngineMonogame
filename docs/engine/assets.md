@@ -69,12 +69,12 @@ Origin: `Projects/SpriteDrawOrderSample/AssetInfos.json`; reader `AssetCatalog.R
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `asset_infos` | array of objects | none (empty catalog) | The entries. Any other key at the root is ignored. |
-| `id` | Guid string | required | Identity. An entry without it fails the load (`InvalidDataException`, naming the catalog file). |
+| `id` | Guid string | required | Identity. An entry without it, or with a value that is not a GUID, fails the load (`InvalidDataException`, naming the catalog file, the entry number and the value). |
 | `name` | string | file name without extension | Name of the asset. |
 | `file_name` | string | empty | Path relative to the project folder. The editor writes the separator of the machine (`\` on Windows). |
 | `asset_type` | string | lower-case extension of `file_name` | Type label. The loader does not read it, but the runtime paths listed under Asset type refuse an asset whose type does not match. |
 
-The reader is tolerant on the form: a UTF-8 byte order mark is skipped, comments are skipped, trailing commas are allowed, unknown keys of an entry are ignored, and an element of `asset_infos` that is not an object is skipped (`AssetCatalog.ParseAssetInfos`; `AssetCatalogTests`). A catalog whose root is not an object throws an `InvalidDataException`. A file without `asset_infos` loads as an empty catalog and `IsLoaded` is true.
+The reader is tolerant on the form: a UTF-8 byte order mark is skipped, comments are skipped, trailing commas are allowed, unknown keys of an entry are ignored, and an element of `asset_infos` that is not an object is skipped (`AssetCatalog.ParseAssetInfos`; `AssetCatalogTests`). A catalog whose root is not an object throws an `InvalidDataException`, as do a file that is not valid JSON and a text key holding something else than a text. The catalog is read entirely or not at all: after a failed load the previous catalog is unchanged. A file without `asset_infos` loads as an empty catalog and `IsLoaded` is true.
 
 The file name index is an exact string comparison: `Images\discs.png` and `Images/discs.png` are two different keys. Code that looks a file up by name has to give the separator the catalog holds; the editor tries both (`GameEditor`, `FileOperationService`).
 
