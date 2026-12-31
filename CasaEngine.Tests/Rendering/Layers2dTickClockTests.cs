@@ -24,6 +24,16 @@ public sealed class Layers2dTickClockTests
     }
 
     [Fact]
+    public void AVeryLongUpdate_MakesFourTicksAtMost()
+    {
+        var clock = new Layers2dTickClock();
+
+        Assert.Equal(4, clock.Advance(2f));
+        // The time beyond the four ticks is dropped.
+        Assert.Equal(0, clock.Advance(0f));
+    }
+
+    [Fact]
     public void WithoutElapsedTime_NoTickGoesBy()
     {
         Assert.Equal(0, new Layers2dTickClock().Advance(0f));
