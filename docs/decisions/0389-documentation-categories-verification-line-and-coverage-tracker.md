@@ -1,6 +1,6 @@
 # ADR-0389: Documentation categories, verification line and coverage tracker (amends ADR-0173)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-22
 - **Source**: this chantier: `openspec/changes/retrodocument-engine-and-editor/design.md` (author decisions D6, D18, D22, D24, D25; proposals P2, P3, P5, P6, P8, P9, approved by the author on 2026-12-22)
 
@@ -46,3 +46,9 @@ Added rules:
 - The exception of `docs/editor/ui-screen-editor/` is recorded, not extended: a new theme is a section of a `README.md`.
 - French audits are an exception to the rule that the documents of `docs/` are in English (`AGENTS.md` §5); it is limited to the audits of this work.
 - This record stays `Proposed` until the author has reviewed the final report of the work.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **Screenshot names.** The first part of `<slug>-<name>.png` is the slug of the system, or the name of the page that shows the image. The existing screenshots are not renamed.

@@ -1,6 +1,6 @@
 # ADR-0112: The glTF static model reader keeps the glTF PBR material channels
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-15
 - **Source**: this chantier: `docs/tasks/pbr-rendering-tasks.md` (arbitration P12, task T9.1; completed by task T9.2)
 
@@ -30,3 +30,10 @@
 - The reader reads three more channels of each material and allocates nothing new beyond the strings of the paths; it runs at import time only.
 - Tests build a glTF probe with external images for the five textures, non-default factors and every alpha mode, with and without `doubleSided`, and check each field.
 - Task T9.2 completes this ADR (section above) with the `lit-pbr` material template option of the import API, the encoding of the linear colour factors to display colours and the mapping from these fields to material keys.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **OPAQUE materials are imported with an alpha of 255.** The sentence "the alpha of the base colour is unchanged" now holds for `MASK` and `BLEND` only: `EditorAssetImportService.ResolveImportedBaseColor` writes an alpha of 255 for an `OPAQUE` material, in the `LitPbr` and the `LitDiffuse` paths, as glTF 2.0 says the alpha is ignored in that mode (commit `166827080`). The `LitDiffuse` path is therefore no longer bit for bit the former one for such a material.
+- **The reader and the embedded images changed.** The reader is the one of [ADR-0298](0298-one-gltf-reader-for-the-game-and-the-editor.md), and the images embedded in a `.glb` file, out of scope here, are now imported ([ADR-0299](0299-a-static-model-keeps-the-vertex-colours-and-embedded-images-of-its-gltf-source.md)).

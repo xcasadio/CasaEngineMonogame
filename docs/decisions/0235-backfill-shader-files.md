@@ -1,6 +1,6 @@
 # ADR-0235: Shader files analysis and cleanup, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan undated)
 - **Source**: `docs/tasks/archive/shader-files-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/shader-files-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-09.md`
 
@@ -28,3 +28,10 @@ The plan analyzed `basicEffect.fx`, `skinEffect.fx`, `Lighting.fxh`, `Structures
 - `Common.fxh` is merged into `Lighting.fxh` and deleted; `skinEffect.fx` uses the shared includes and the engine light model.
 - The choice between selecting the one-light variant in `LitDiffuseMaterial.Bind()` or through `ShaderFeature.OneLight` was not settled by the plan.
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/shader-files-tasks.md`.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **E11, `skinEffect.fx` keeps `WorldViewProj`.** The shader declares `WorldViewProj` and `SkinnedMeshRendererComponent` sends the mesh world matrix times the view projection.
+- **E9, no `PSInputPixelLightingTxTan`.** The normal map pixel shader takes `VSOutputPixelLightingTxTan` (`LitForward.fx`).

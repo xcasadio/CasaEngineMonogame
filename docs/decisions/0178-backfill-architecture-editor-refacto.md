@@ -1,6 +1,6 @@
 # ADR-0178: Runtime and editor authoring separation refactor, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated state observed on 2026-03-20, the only date written in the plan)
 - **Source**: `docs/tasks/archive/architecture-editor-refacto-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/architecture-editor-refacto-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-01.md`
 
@@ -28,3 +28,9 @@ The plan separates the runtime `CasaEngine` from the editor authoring (`CasaEngi
 - Authoring concerns (catalog mutation, saving, editor session, gizmo adaptation) are assigned to `CasaEngine.EditorServices` and `CasaEngine.Editor`; the runtime keeps loading and execution only.
 - The `.world`, `.entity` and `AssetInfos.json` formats and the existing assets stay compatible.
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/architecture-editor-refacto-tasks.md`.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **E3, two types live in the editor executable.** `EditorSelection` (`CasaEngine.Editor`) and `GizmoTransformableAdapter` (`CasaEngine.Editor/Runtime/DebugTools`) are not in `CasaEngine.EditorServices`. The runtime does not depend on either.

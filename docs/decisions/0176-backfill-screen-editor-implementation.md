@@ -1,6 +1,6 @@
 # ADR-0176: MGUI screen editor implementation, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated undated)
 - **Source**: `docs/tasks/archive/SCREEN_EDITOR_IMPLEMENTATION_TASKS.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/SCREEN_EDITOR_IMPLEMENTATION_TASKS.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-01.md`
 
@@ -23,3 +23,10 @@ The plan covers the MGUI screen editor integrated in CasaEngine (document model,
 - Editing operations are constrained to the command stack of the session, and selection to `DocumentNodeId` values.
 - The inspector and the toolbox are fed by descriptors and by a registry instead of per-control code.
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/SCREEN_EDITOR_IMPLEMENTATION_TASKS.md`.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **E10, where the history lives.** The undo stacks are not stored in the session: `GameEditor` creates a `UICommandStack` over the editor history, one per screen panel. `UIScreenEditorSession` has no stack and only the tests use it.
+- **E10, reparenting is not implemented.** `MoveChildCommand` reorders a node inside its parent; no command moves a node to another parent. This stays to be done.
