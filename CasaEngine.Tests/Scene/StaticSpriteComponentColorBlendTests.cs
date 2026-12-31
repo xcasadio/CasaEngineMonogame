@@ -229,7 +229,7 @@ public sealed class StaticSpriteComponentColorBlendTests : IDisposable
     }
 
     [Fact]
-    public void BlendedSprite_WithoutDepthSort_HasNoKeyAndIsOrderedByZAgainstAnOpaqueSprite()
+    public void BlendedSprites_WithoutDepthSort_HaveNoKeyAndFollowTheOpaqueSpriteTheFarthestFirst()
     {
         var harness = new Harness();
         var opaque = harness.NewSprite(NamedSpriteNode(withDepthSort: false, blendMode: null), z: 5f);
@@ -237,8 +237,8 @@ public sealed class StaticSpriteComponentColorBlendTests : IDisposable
         var high = harness.NewSprite(NamedSpriteNode(withDepthSort: false, blendMode: "Additive"), z: 9f);
 
         harness.Submit(opaque);
-        harness.Submit(low);
         harness.Submit(high);
+        harness.Submit(low);
         harness.Sort();
 
         Assert.Equal(3, harness.Queue.Count);
@@ -248,8 +248,8 @@ public sealed class StaticSpriteComponentColorBlendTests : IDisposable
             modes.Add((SpriteBlendMode)Field(entry!, "BlendMode"));
         }
 
-        // Larger Z is drawn first, exactly as for opaque sprites.
-        Assert.Equal(new[] { SpriteBlendMode.Additive, SpriteBlendMode.Opaque, SpriteBlendMode.Subtractive }, modes);
+        // ADR-0571: translucent without the flag, so after the opaque one, whatever their Z.
+        Assert.Equal(new[] { SpriteBlendMode.Opaque, SpriteBlendMode.Subtractive, SpriteBlendMode.Additive }, modes);
         Assert.False((bool)Field(harness.Queue[0]!, "HasSortKey"));
         Assert.False((bool)Field(harness.Queue[2]!, "HasSortKey"));
     }
@@ -394,14 +394,10 @@ public sealed class StaticSpriteComponentColorBlendTests : IDisposable
             sprite.Submit(Rectangle.Empty);
         }
 
+        // Seen by a camera in front of every sprite, which looks towards the smaller Z.
         public void Sort()
         {
-            var comparisonField = typeof(SpriteRendererComponent).GetField("SpriteDisplayDataComparison", BindingFlags.Static | BindingFlags.NonPublic);
-            Assert.NotNull(comparisonField);
-            var comparison = comparisonField!.GetValue(null)!;
-            var sortMethod = Queue.GetType().GetMethod("Sort", new[] { comparison.GetType() });
-            Assert.NotNull(sortMethod);
-            sortMethod!.Invoke(Queue, new[] { comparison });
+            _renderer.FillVertices(Matrix.CreateLookAt(new Vector3(0f, 0f, 100f), Vector3.Zero, Vector3.Up));
         }
 
         private static void SetBackingField(object instance, string propertyName, object value)
