@@ -28,7 +28,7 @@ Pour chaque tâche : le test est écrit d'abord et doit être rouge ; `CasaEngin
 
 - [x] ✅ 3.1 Lire le catalogue en entier ou pas du tout, avec une erreur nommée (S09-D3, D6).
   Fichiers : `AssetCatalog.cs`. Test rouge : `Assets/AssetCatalogTests`. Docs : `docs/engine/assets.md`. Commit : `fix(assets): name the unreadable catalog entry and keep the catalog whole`.
-- [ ] ⏳ 3.2 Garder trouvable la seconde entrée d'un même fichier (S09-D20, D6).
+- [x] ✅ 3.2 Garder trouvable la seconde entrée d'un même fichier (S09-D20, D6).
   Fichiers : `AssetCatalog.cs`. Test rouge : `AssetCatalogTests`. Docs : aucune (règle interne). Commit : `fix(assets): hand the file index to the remaining entry`.
 - [ ] ⏳ 3.3 Enregistrer le catalogue avec un monde créé à distance (S32-D3).
   Fichiers : `GameEditor.Remote.cs`. Test rouge : `CasaEngine.Tests/Editor/Remote`, relecture du fichier du catalogue. Docs : `docs/editor/editor-remote-control.md`. Commit : `fix(remote): save the catalog with a created world`.

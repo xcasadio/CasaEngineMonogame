@@ -247,7 +247,7 @@ public static class AssetCatalog
         Logs.WriteTrace($"Remove asset Id:{assetInfo.Id}, Name:{assetInfo.Name}, FileName:{assetInfo.FileName}");
         _assetInfos.Remove(id);
         ReleaseName(assetInfo, assetInfo.Name);
-        _assetInfosByFileName.Remove(assetInfo.FileName);
+        ReleaseFileName(assetInfo);
         return true;
     }
 
@@ -321,6 +321,25 @@ public static class AssetCatalog
         if (heir != null)
         {
             _assetInfosByName[name] = heir;
+        }
+    }
+
+    // Same hand-over as ReleaseName, for the file name of an entry that left the catalog.
+    private static void ReleaseFileName(AssetInfo assetInfo)
+    {
+        if (!_assetInfosByFileName.TryGetValue(assetInfo.FileName, out var indexed) || !ReferenceEquals(indexed, assetInfo))
+        {
+            return;
+        }
+
+        _assetInfosByFileName.Remove(assetInfo.FileName);
+
+        foreach (var other in _assetInfos.Values)
+        {
+            if (string.Equals(other.FileName, assetInfo.FileName, StringComparison.Ordinal))
+            {
+                _assetInfosByFileName[assetInfo.FileName] = other;
+            }
         }
     }
 

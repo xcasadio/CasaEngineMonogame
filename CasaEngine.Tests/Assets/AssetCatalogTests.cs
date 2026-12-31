@@ -393,6 +393,28 @@ public class AssetCatalogTests
         }
     }
 
+    [Fact]
+    public void Remove_OneOfTwoEntriesOfAFile_LeavesTheOtherFindableByItsFileName()
+    {
+        AssetCatalog.ClearInternal();
+        try
+        {
+            AssetCatalog.AddInternal(FirstHomonym, "first", "shared.texture");
+            AssetCatalog.AddInternal(SecondHomonym, "second", "shared.texture");
+
+            AssetCatalog.RemoveInternal(SecondHomonym, out _);
+            Assert.Equal(FirstHomonym, AssetCatalog.GetByFileName("shared.texture")?.Id);
+
+            AssetCatalog.AddInternal(SecondHomonym, "second", "shared.texture");
+            AssetCatalog.RemoveInternal(FirstHomonym, out _);
+            Assert.Equal(SecondHomonym, AssetCatalog.GetByFileName("shared.texture")?.Id);
+        }
+        finally
+        {
+            AssetCatalog.ClearInternal();
+        }
+    }
+
     private static string WriteCatalogFile(string content, Encoding? encoding = null)
     {
         string directory = Path.Combine(Path.GetTempPath(), "CasaEngineMonogame", Guid.NewGuid().ToString("N"));
