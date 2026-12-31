@@ -401,8 +401,8 @@ public sealed class EntityDetailsScriptRowTests : IDisposable
         var panel = OpenPanel();
         panel.SetSelectedEntity(entity);
 
-        // The Policy Source, Mobility, Tick, Spatial and Render lists of the same page keep their selection.
-        foreach (string id in new[] { "entity/policySource", "entity/mobility", "entity/tickPolicy", "entity/spatialPolicy", "entity/renderPolicy" })
+        // The Policy Source, Mobility, Tick and Render lists of the same page keep their selection.
+        foreach (string id in new[] { "entity/policySource", "entity/mobility", "entity/tickPolicy", "entity/renderPolicy" })
         {
             Assert.True(panel.ComponentInspector.Tree.TryFind(id, out InspectorNode node));
             Assert.True(node.Property.ValueType.IsEnum);

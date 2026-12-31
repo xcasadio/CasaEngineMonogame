@@ -28,7 +28,7 @@ Validation commune, non répétée :
   - Seuil : 0,1 ms pour 10 000 entités immobiles. Aucun code du dépôt.
   - Documentation impact: None.
   - **Résultat** : surcoût médian de 0,15 ms à cache chaud et de 1,7 ms à cache vidé, PC partagé et bruité ; au-dessus du seuil dans tous les cas, donc **la liste** (design D1).
-- [ ] ⏳ 1.3 Réindexer tout objet déplacé, par le chemin choisi, avec ADR-0572. Commit : `fix(world): follow every entity that moves in the spatial index`.
+- [x] ✅ 1.3 Réindexer tout objet déplacé, par le chemin choisi, avec ADR-0572. Commit : `fix(world): follow every entity that moves in the spatial index`.
   - Fichiers : `World.cs`, `EntityPolicies.cs` (doc XML), `EntityDetailsPanel.cs`, et `SceneComponent.cs` si la liste est choisie.
   - Décision du 2026-12-31 : la ligne « Spatial Policy » quitte l'Inspector et le texte de « Effective runtime policy » ; aucune aide n'est ajoutée, pas d'`[Obsolete]`. La clé `spatial_policy` et l'API du runtime ne changent pas.
   - Tests, nouveau `Scene/WorldMovedEntityIndexTests.cs` : modèle statique déplacé en jeu et en aperçu d'éditeur ; politique `StaticIndex` explicite ; enfant composant déplacé ; sprite animé dont la boîte change ; bornes tenues laissées ; entité immobile jamais réindexée ; aucune allocation.
@@ -36,6 +36,9 @@ Validation commune, non répétée :
   - Démo : `SceneManagementDemo` n'a plus besoin de `MakeMovable` pour l'index ; la retirer et corriger ses commentaires.
   - Docs : `docs/engine/world-and-entities.md` (tableau, conséquence, exemple), `docs/editor/world-and-entities-editor.md`, `docs/editor/world-editing.md`, `docs/architecture/world-and-entities.md`, suivi de couverture.
   - Refaire le parcours de 1.1 : le modèle reste visible.
+  - **Résultat** : avant le correctif, 6 des 11 tests de `WorldMovedEntityIndexTests` échouaient (modèle statique en jeu et en aperçu, politique `StaticIndex` explicite, enfant composant déplacé puis ajouté, sprite animé) ; après, 11/11. Les deux solutions buildent. Parcours de 1.1 refait : le modèle reste dessiné. `SceneManagementDemo` lancée et capturée, sans erreur au journal.
+  - Deux tests de l'Inspector nommaient la ligne retirée (`EntityDetailsInspectorTests`, `EntityDetailsScriptRowTests`) : alignés.
+  - Groupes de tests sous le chien de garde, verts : Physics, Effects, Application, DebugTools, AI, Animation, Rendering, Particles, CharacterMotion, Cutscenes ; Editor 3 507/3 508, le seul échec étant le second test ci-dessus, relancé seul après alignement (14/14 dans sa classe).
 - [ ] ⏳ 1.4 Lire la boîte d'un composant physique n'efface plus son drapeau (design D2). Commit : `fix(physics): keep the changed bounds of a body marked until the world reads them`.
   - Fichier : `PhysicsBaseComponent.cs`.
   - Tests : objet déplacé puis boîte lue par un script, index à jour ; parent déplacé, boîte de l'enfant à jour ; en aperçu d'éditeur, corps replacé une seule fois par déplacement.

@@ -1281,6 +1281,18 @@ public class Entity : ObjectBase
     /// </summary>
     internal bool AreSpatialBoundsHeld { get; set; }
 
+    /// <summary>The world that queued this entity to move it in its spatial index, or null (ADR-0572).</summary>
+    internal CasaEngine.Framework.Scene.World.World SpatialRefreshWorld { get; set; }
+
+    /// <summary>Queues this entity, when it is a root entity of a world, to be moved in the spatial index at the next update.</summary>
+    internal void MarkSpatialBoundsChanged()
+    {
+        if (Parent == null)
+        {
+            World?.QueueSpatialRefresh(this);
+        }
+    }
+
     public void ClearBoundingBoxDirty()
     {
         RootComponent?.ClearBoundingBoxDirtyRecursive();

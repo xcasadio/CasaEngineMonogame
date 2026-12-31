@@ -1,7 +1,7 @@
 # Entity asset editor
 
 > **Status:** Implemented
-> **Verified against:** `766750000`; the load error of an entity against `e249e3dc2` + this change; the refusal of a component under a generated Sub Mesh against `96cb93a06` + this change (tests, not tried in the editor)
+> **Verified against:** `766750000`; the load error of an entity against `e249e3dc2` + this change; the refusal of a component under a generated Sub Mesh against `96cb93a06` + this change (tests, not tried in the editor); the removed Spatial Policy row against `05d9ed2a9` + this change (code, tests)
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The document tab that opens a `.entity` asset: a preview viewport, a one-entity Hierarchy, the Inspector with its Add Component dialog, saving, undo, and the remote commands that edit the same panel.
 > **Code:** `CasaEngine.Editor/Controls/EntityAssetEditorPanel.cs`, `CasaEngine.Editor/Controls/EntityAssetHierarchyPanel.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenEntityAsset`, `SaveDirtyEntityAssetEditors`, `TrySaveEntityDocument`), `CasaEngine.Editor/Remote/EditorRemoteEntityAssetCommands.cs`, `CasaEngine.Editor/Runtime/EditorWorldOperations.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
@@ -84,9 +84,9 @@ The Inspector offers, for the entity:
 | Category | Rows (labels on screen) |
 |---|---|
 | `Script` | `Script` |
-| `Entity` | `Visible in game`, `Policy Source`, `Mobility`, `Tick Policy`, `Spatial Policy`, `Render Policy`, and the read-only `Effective runtime policy` |
+| `Entity` | `Visible in game`, `Policy Source`, `Mobility`, `Tick Policy`, `Render Policy`, and the read-only `Effective runtime policy` |
 
-`Mobility`, `Tick Policy`, `Spatial Policy` and `Render Policy` are enabled only when `Policy Source` is set to `Explicit`; the note in the category says so. `Visible in game` is the entity's `is_visible`: the file stores it only when the entity starts hidden.
+`Mobility`, `Tick Policy` and `Render Policy` are enabled only when `Policy Source` is set to `Explicit`; the note in the category says so. The entity file also stores a spatial policy, which the editor keeps as it is and does not offer to set: a moved object is followed whatever its value ([ADR-0572](../decisions/0572-an-entity-is-reindexed-when-its-bounds-change-whatever-its-policy.md)). `Visible in game` is the entity's `is_visible`: the file stores it only when the entity starts hidden.
 
 For a selected component, the rows come from its own editor and from the shared property inspector; their labels, ranges and defaults are those of [editor-inspector.md](editor-inspector.md), not repeated here. Over the remote commands, the editable properties of a component are listed by `entity_asset.get` and set by `entity_asset.set_property`; the value types are numbers, booleans, strings, `[x,y,z]` vectors, `[r,g,b(,a)]` colours, GUID strings and enum names.
 

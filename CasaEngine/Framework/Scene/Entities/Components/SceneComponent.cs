@@ -360,7 +360,25 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     public Vector3 Forward => Vector3.Transform(Vector3.Forward, Orientation);
     public Vector3 Up => Vector3.Transform(Vector3.Up, Orientation);
 
-    public bool IsBoundingBoxDirty { get; protected set; }
+    private bool _isBoundingBoxDirty;
+
+    /// <summary>
+    /// True while the bounds of this component may differ from those its world indexed. Becoming true queues the owner for
+    /// its world, which moves it in the spatial index at its next update (ADR-0572).
+    /// </summary>
+    public bool IsBoundingBoxDirty
+    {
+        get => _isBoundingBoxDirty;
+        protected set
+        {
+            bool marked = value && !_isBoundingBoxDirty;
+            _isBoundingBoxDirty = value;
+            if (marked)
+            {
+                Owner?.MarkSpatialBoundsChanged();
+            }
+        }
+    }
 
     public BoundingBox BoundingBox => GetBoundingBox();
 
@@ -1035,6 +1053,8 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     {
         base.Attach(actor);
         IsBoundingBoxDirty = true;
+        // A component that was marked before it had an owner did not queue it.
+        actor?.MarkSpatialBoundsChanged();
 
         for (int i = 0; i < Children.Count; i++)
         {

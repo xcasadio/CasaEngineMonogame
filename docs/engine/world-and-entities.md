@@ -1,7 +1,7 @@
 # World, entities and components
 
 > **Status:** Implemented
-> **Verified against:** `81ab6c5be`; the named reads of world files against `19c4742bc` + this change; the `components` key against `2c0093922` + this change; the warning of the old `updates_enabled` key against `e0e2d1ec8` + this change (tests); the text of the `updates_enabled` warning against `5d37d7f79` + this change (tests); position and scale under a bone attachment against `551a0447a` + this change (tests)
+> **Verified against:** `81ab6c5be`; the named reads of world files against `19c4742bc` + this change; the `components` key against `2c0093922` + this change; the warning of the old `updates_enabled` key against `e0e2d1ec8` + this change (tests); the text of the `updates_enabled` warning against `5d37d7f79` + this change (tests); position and scale under a bone attachment against `551a0447a` + this change (tests); the re-indexing of moved entities against `05d9ed2a9` + this change (tests, editor)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a game is built from a `World`, its entities and their components: what each one is, how entities and components are placed in a hierarchy, the update and draw policies of an entity, the `.world` and `.entity` keys, the gameplay mode and player start, and the limits of the transform properties.
 > **Code:** `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Entity.cs`, `CasaEngine/Framework/Scene/Entities/EntityPolicies.cs`, `EntityPolicyResolver.cs`, `EntityPolicyState.cs`, `EntityReference.cs`, `CasaEngine/Framework/Scene/Entities/Components/EntityComponent.cs`, `SceneComponent.cs`, `TransformComponent.cs`, `UnresolvedComponent.cs`, `PlayerStartComponent.cs`, `ChildActorComponent.cs`, `CasaEngine/Core/Math/LocalTransform.cs`, `CasaEngine/Framework/Gameplay/`
@@ -46,7 +46,7 @@ Four enums in `CasaEngine/Framework/Scene/Entities/EntityPolicies.cs` tell the w
 | Policy | Values | What the world does with it |
 |---|---|---|
 | `TickPolicy` | `Never`, `Conditional`, `EveryFrame` | Whether `World.Update` calls `Entity.Update`. `Conditional` updates the entity only when an update was requested (`Entity.RequestConditionalUpdate`, cleared after the update) or when one of its components or its proxy answers true (`IConditionalEntityUpdateSource`). |
-| `SpatialPolicy` | `StaticIndex`, `DynamicIndex` | `DynamicIndex`: after the update, when a bounding box of the entity is marked dirty, the world moves the entity in its spatial index. `StaticIndex`: the entity keeps the box it had when it entered; moving it does not change the frustum test. |
+| `SpatialPolicy` | `StaticIndex`, `DynamicIndex` | A hint: it does not decide anything about the spatial index. The world moves every entity whose bounds change, whatever its value ([ADR-0572](../decisions/0572-an-entity-is-reindexed-when-its-bounds-change-whatever-its-policy.md)). Its value enters the check of suspect combinations, the diagnostics counters and the debug overlay. The editor does not offer to set it. |
 | `RenderDynamicPolicy` | `Static`, `MaterialAnimated`, `GeometryAnimated` | Any value other than `Static` makes the world invalidate the views of this world that use the on-demand update mode (`ViewUpdateMode.OnDemand`). |
 | `Mobility` | `Static`, `Movable` | No behaviour of its own: it enters the check of suspect combinations, the diagnostics counters (`World.PolicyDiagnostics`) and the debug overlay. |
 
@@ -67,9 +67,9 @@ Defaults set by components (`EntityPolicyResolver`, private method `AccumulateDe
 
 The values computed this way are cached. The cache is invalidated when a policy, the root component or the component list changes (`Entity.AddComponent`, `RemoveComponent`, `RootComponent`), but not when a scene component is added to or removed from a component tree that is already there, although the descendants count in the defaults: in `EngineDefault` mode such a change keeps the previous policies. For example, a `SkinnedMeshComponent` added under a `StaticModelComponent` root after the first resolution leaves the entity in `Never` and `StaticIndex` (D23). See [the review](../audits/retrodoc-review-world-and-entities.md), D23.
 
-The consequence for a gameplay author: an entity whose root is a `StaticModelComponent` is, by default, never updated and never moved in the spatial index. A script that moves it every frame must declare explicit policies (see [C# usage](#c-usage)).
+The consequence for a gameplay author: an entity whose root is a `StaticModelComponent` is, by default, never updated. A script that moves it has nothing to declare: its new place is in the spatial index after the next update of the world.
 
-A legacy key, `updates_enabled`, is still read: it replaces the `TickPolicy` of the resolved set by `EveryFrame` or `Never`. `Entity.UpdatesEnabled` is `[Obsolete]`. An entity that has it writes one warning at load, with the old value. The editor drops the key at the next save and in the Play copy: to keep the value, set **Policy Source** to `Explicit` and **Tick Policy** to `Never` (for `false`) or `EveryFrame` (for `true`). `Explicit` also puts in force the stored Mobility, Spatial Policy and Render Policy of the entity instead of the engine defaults of its components. In the editor the old value keeps winning until the world is saved and loaded again ([ADR-0529](../decisions/0529-old-keys-of-the-project-files.md)).
+A legacy key, `updates_enabled`, is still read: it replaces the `TickPolicy` of the resolved set by `EveryFrame` or `Never`. `Entity.UpdatesEnabled` is `[Obsolete]`. An entity that has it writes one warning at load, with the old value. The editor drops the key at the next save and in the Play copy: to keep the value, set **Policy Source** to `Explicit` and **Tick Policy** to `Never` (for `false`) or `EveryFrame` (for `true`). `Explicit` also puts in force the stored Mobility, Spatial Policy (which only counts in the diagnostics) and Render Policy of the entity instead of the engine defaults of its components. In the editor the old value keeps winning until the world is saved and loaded again ([ADR-0529](../decisions/0529-old-keys-of-the-project-files.md)).
 
 The world logs a warning once per entity for three suspect combinations (`EntityPolicyResolver.GetSuspectCombinationReason`): `Static` mobility with `DynamicIndex`, `Never` tick with `DynamicIndex`, `Never` tick with `GeometryAnimated`.
 
@@ -211,16 +211,7 @@ _cube.Position = position;
 _cube.Orientation = Quaternion.CreateFromAxisAngle(Vector3.Up, System.MathF.Atan2(-direction.X, -direction.Z));
 ```
 
-In that demo the root of the entity is a `StaticModelComponent` and the file declares no policy, so by the rule of [Policies of an entity](#policies-of-an-entity) the entity keeps its start box in the spatial index (see [Common errors](#common-errors)). To move an entity safely, declare it movable as in the next excerpt.
-
-Declare that an entity moves, from `CasaEngine.Demos/Demos/SceneManagementDemo.cs` (`MakeMovable`). Without it, an entity whose root is a `StaticModelComponent` keeps its start box in the spatial index:
-
-```csharp
-entity.Policies.PolicySourceMode = EntityPolicySourceMode.Explicit;
-entity.Policies.Mobility = Mobility.Movable;
-entity.Policies.TickPolicy = TickPolicy.EveryFrame;
-entity.Policies.SpatialPolicy = SpatialPolicy.DynamicIndex;
-```
+In that demo the root of the entity is a `StaticModelComponent` and the file declares no policy: the entity is not updated, and writing its position is enough for the spatial index to follow it.
 
 Spawn an entity from an asset and place it before it enters, from `Projects/CasaEngine.RPGDemo/Scripts/ScriptEnemySpawner.cs` (`OnBeginPlay`):
 
@@ -265,7 +256,8 @@ Remove: `entity.Destroy()` (or `world.RemoveEntity(entity)`, which calls it). Th
 - The world, its entities and their components are used from the game thread. No threading code was found in `World`, `Entity` or `SceneComponent` (see the [architecture document](../architecture/world-and-entities.md#threading)).
 - Units and axes are those of the transform you write; the engine fixes none for a world (`TransformComponent` quotes one convention: X east, Y depth, Z elevation, for a top-down simulation space).
 - An entity lives either in a world list or under a parent, never both (ADR-0076, enforced by an exception).
-- Policies are read each frame, not at entry: changing them takes effect at the next update. `StaticIndex` entities that move are tested at their old box when drawn.
+- Policies are read each frame, not at entry: changing them takes effect at the next update.
+- The world follows a change of bounds through the mark of the component (`IsBoundingBoxDirty`, set by the transform and by `MarkBoundingBoxDirty`). A component whose box changes without a mark keeps its old box in the index.
 - Script classes are named by full name, exact case; component classes by simple name. Two types with the same simple name in the loaded assemblies are not told apart: the first found wins (`BuildTypeCache` groups every type, not only the components). When the winner is not a component, the node becomes an `UnresolvedComponent`. See [the assets review](../audits/retrodoc-review-assets.md), D4.
 - A component must tolerate `InitializeWithWorld` being called again ([ADR-0250](../decisions/0250-a-components-re-entry-into-a-world-is-safe-and-the-engine-enters-a-component-once.md)); it registers with a system in `OnEnable` and withdraws in `OnDisable`.
 - `World.ExecutionPolicyOverride` can be set only before `LoadContent` ([world-execution-policy.md](world-execution-policy.md)).
@@ -290,9 +282,9 @@ Remove: `entity.Destroy()` (or `world.RemoveEntity(entity)`, which calls it). Th
 
 ## Performance
 
-- `World.Update` allocates every frame: a `List<Entity>` for the removals, and an enumerator when it checks the bounding box of an entity with a `DynamicIndex` policy (D4). See [the review](../audits/retrodoc-review-world-and-entities.md). `AGENTS.md` section 9.3 forbids these in hot paths.
+- `World.Update` allocates every frame: a `List<Entity>` for the removals (D4). See [the review](../audits/retrodoc-review-world-and-entities.md). `AGENTS.md` section 9.3 forbids these in hot paths.
 - `SceneComponent.WorldMatrixWithScale` is not cached: each read multiplies the local matrices up the parent chain, and `SceneComponent.Update` reads it once per frame, and a second time when the matrix changed. Keep component trees shallow when many entities move.
-- Policies are the lever that the user controls: `TickPolicy.Never` and `StaticIndex` remove an entity from the per-frame work (it is not updated and not moved in the index). A moving entity needs `DynamicIndex`.
+- `TickPolicy` is the lever that the user controls: `TickPolicy.Never` removes an entity from the update. An entity that does not move is not visited by the spatial index upkeep, whatever its policies; a moved one is moved in the index once per update.
 - `World.DisplaySpacePartitioning` draws the boxes of the spatial index; it is a debug option.
 - `Entity.GetComponent<T>` walks the trees; keep the result in a field instead of calling it each frame.
 - `World.QueryEntities` fills a list you give it: reuse the list.
@@ -307,7 +299,6 @@ Remove: `entity.Destroy()` (or `world.RemoveEntity(entity)`, which calls it). Th
 - `InvalidDataException` when `is_visible` is not a boolean; `InvalidOperationException` when `demo_world` is not a boolean.
 - An unknown component `type` is not an error: it is logged (`Unknown component type ...`) and the node becomes an `UnresolvedComponent`.
 - A `.world` or `.entity` file that fails to load: `AssetLoader<T>.LoadAsset` logs `Can't load asset <path>` with the original exception and returns null, then `AssetContentManager` throws `InvalidOperationException` (`IAssetLoader can't load <path>`). A missing identifier names its key and its object; some other missing keys still give a null reference or a Newtonsoft exception that does not name the key (D5).
-- An entity that moves but still has `StaticIndex` (for example a `StaticModelComponent` root) is culled by the box it had at entry: it can vanish while it is on screen, and nothing is logged.
 - A child entity that disappears while it is in view, next to a parent that is out of view: the box used for the culling is the one of the parent entity, which does not include its child entities. Nothing is logged.
 - A `SpawnEntity` result is not in `World.Entities` until the next update.
 

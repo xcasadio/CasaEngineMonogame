@@ -339,7 +339,10 @@ public sealed class EntityDetailsInspectorTests : IDisposable
         Assert.Equal(new[] { "script", "entity" }, InspectorAdoptionAssert.CategoryIds(inspector));
         Assert.Equal(EntityPolicySourceMode.EngineDefault, entity.Policies.PolicySourceMode);
 
-        string[] policyIds = ["entity/mobility", "entity/tickPolicy", "entity/spatialPolicy", "entity/renderPolicy"];
+        string[] policyIds = ["entity/mobility", "entity/tickPolicy", "entity/renderPolicy"];
+        // ADR-0572: the spatial policy is a hint of the files that the editor does not offer to set.
+        Assert.False(inspector.Tree.TryFind("entity/spatialPolicy", out _));
+        SpatialPolicy storedSpatialPolicy = entity.Policies.SpatialPolicy;
         foreach (string id in policyIds)
         {
             Assert.True(inspector.Tree.TryFind(id, out InspectorNode node), id);
@@ -365,6 +368,8 @@ public sealed class EntityDetailsInspectorTests : IDisposable
         Assert.True(effective.IsReadOnly);
         Assert.StartsWith(other.ToString(), effective.GetValue());
         Assert.EndsWith("(Explicit)", effective.GetValue());
+        Assert.DoesNotContain("Index", effective.GetValue());
+        Assert.Equal(storedSpatialPolicy, entity.Policies.SpatialPolicy);
 
         Undo();
         Assert.NotEqual(other, entity.Policies.Mobility);

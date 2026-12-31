@@ -56,6 +56,9 @@ public sealed class World : ObjectBase
     // never in the spatial index and every view draws them.
     private readonly List<Entity> _viewEntities = new();
 
+    //  The root entities whose bounds were marked since their last move in the spatial index (ADR-0572).
+    private readonly List<Entity> _spatialRefreshQueue = new();
+
     // ADR-0499: what the update of this frame left to do once the physics has stepped. Emptied by ApplySteppedBodyPoses.
     private readonly List<PhysicsBaseComponent> _dynamicPoseWrites = new();
     private readonly List<PhysicsBaseComponent> _unorderedPoseWrites = new();
@@ -515,6 +518,55 @@ public sealed class World : ObjectBase
         }
     }
 
+    /// <summary>Queues an entity to be moved in the spatial index by the update, once however often it is marked. Allocates nothing
+    /// once the queue has its size.</summary>
+    internal void QueueSpatialRefresh(Entity entity)
+    {
+        if (!ReferenceEquals(entity.SpatialRefreshWorld, this))
+        {
+            entity.SpatialRefreshWorld = this;
+            _spatialRefreshQueue.Add(entity);
+        }
+    }
+
+    private void ClearSpatialRefreshQueue()
+    {
+        for (int index = 0; index < _spatialRefreshQueue.Count; index++)
+        {
+            if (ReferenceEquals(_spatialRefreshQueue[index].SpatialRefreshWorld, this))
+            {
+                _spatialRefreshQueue[index].SpatialRefreshWorld = null;
+            }
+        }
+
+        _spatialRefreshQueue.Clear();
+    }
+
+    //  Moves the queued entities in the spatial index; an entity marked while this runs waits for the next call.
+    private void RefreshQueuedSpatialBounds()
+    {
+        int count = _spatialRefreshQueue.Count;
+        for (int index = 0; index < count; index++)
+        {
+            Entity entity = _spatialRefreshQueue[index];
+
+            // An entity that left this world since it was queued, or entered another one, is not ours to move.
+            if (!ReferenceEquals(entity.SpatialRefreshWorld, this))
+            {
+                continue;
+            }
+
+            entity.SpatialRefreshWorld = null;
+            if (ReferenceEquals(entity.World, this) && !entity.ToBeRemoved && entity.Parent == null
+                && !entity.AreSpatialBoundsHeld && !IsViewEntity(entity) && IsBoundingBoxDirty(entity))
+            {
+                SetSpatialBounds(entity, entity.GetBoundingBox());
+            }
+        }
+
+        _spatialRefreshQueue.RemoveRange(0, count);
+    }
+
     private void SetSpatialBounds(Entity entity, BoundingBox bounds)
     {
         SpatialServices.WorldIndex.Move(entity, bounds);
@@ -805,6 +857,7 @@ public sealed class World : ObjectBase
         _viewBackgrounds.Clear();
         _destroyedChildEntities.Clear();
         SpatialServices.WorldIndex.Clear();
+        ClearSpatialRefreshQueue();
         _observedEntities.Clear();
         _warnedPolicyEntities.Clear();
         // The world time runs on after a clear: the delays asked from now on count from it.
@@ -1299,8 +1352,7 @@ public sealed class World : ObjectBase
                 entity = entity.Parent;
             }
 
-            if (EntityPolicyResolver.ResolveRuntimePolicies(entity).UsesDynamicSpatialMaintenance
-                && !entity.AreSpatialBoundsHeld && IsBoundingBoxDirty(entity) && !IsViewEntity(entity))
+            if (!entity.AreSpatialBoundsHeld && IsBoundingBoxDirty(entity) && !IsViewEntity(entity))
             {
                 SetSpatialBounds(entity, entity.GetBoundingBox());
             }
@@ -1472,11 +1524,6 @@ public sealed class World : ObjectBase
                     entity.Policies.ClearConditionalUpdateRequest();
                     diagnosticsBuilder.MarkUpdated();
                 }
-
-                if (runtimePolicies.UsesDynamicSpatialMaintenance && !entity.AreSpatialBoundsHeld && IsBoundingBoxDirty(entity) && !IsViewEntity(entity))
-                {
-                    SetSpatialBounds(entity, entity.GetBoundingBox());
-                }
             }
         }
 
@@ -1498,6 +1545,7 @@ public sealed class World : ObjectBase
         _entitiesToRemove.Clear();
         RemoveDestroyedChildEntities();
 
+        RefreshQueuedSpatialBounds();
         SpatialServices.WorldIndex.ApplyPendingMoves();
         PolicyDiagnostics = diagnosticsBuilder.Build();
         FrameProfiler.End();
@@ -1843,6 +1891,12 @@ public sealed class World : ObjectBase
 
     private void RemoveFromSpacePartitioning(Entity entity)
     {
+        if (ReferenceEquals(entity.SpatialRefreshWorld, this))
+        {
+            // Its place in the queue is skipped; entering again, it can be queued again.
+            entity.SpatialRefreshWorld = null;
+        }
+
         if (!IsViewEntity(entity))
         {
             SpatialServices.WorldIndex.Remove(entity);
