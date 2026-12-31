@@ -7410,11 +7410,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _animationClipPreviewPanels.Add(panelId, previewPanel);
         }
 
-        // A modified clip opened again keeps its changes: its tab only comes back to the front.
-        if (!IsAnimationClipDocumentModified(panelId, previewPanel))
-        {
-            previewPanel.LoadAsset(animationClipAsset, fullPath);
-        }
+        LoadAnimationClipDocument(panelId, previewPanel, animationClipAsset, fullPath);
 
         string panelTitle = string.IsNullOrWhiteSpace(animationClipAsset.Name)
             ? Path.GetFileNameWithoutExtension(fullPath)
@@ -7445,6 +7441,16 @@ public partial class GameEditor : Game, IObservableUpdate
         EditorDiagnosticsBuffer.Append(LogVerbosity.Info,
             $"[Editor] Opened animation clip asset='{animationClipAsset.Name}', viewport='{panelId}'");
         return true;
+    }
+
+    // A modified clip opened again keeps its changes: its tab only comes back to the front.
+    private void LoadAnimationClipDocument(string panelId, AnimationClipPreviewPanel previewPanel, AnimationClipAsset animationClipAsset,
+        string fullPath)
+    {
+        if (!IsAnimationClipDocumentModified(panelId, previewPanel))
+        {
+            previewPanel.LoadAsset(animationClipAsset, fullPath);
+        }
     }
 
     private void OnDirtyStateChanged(object sender, EditorDirtyStateChangedEventArgs e)
