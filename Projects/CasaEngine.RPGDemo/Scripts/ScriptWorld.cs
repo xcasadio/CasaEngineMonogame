@@ -23,6 +23,10 @@ public class ScriptWorld : GameplayProxy
     private MainHUDScreen?  _mainHudScreen;
     private GameOverScreen? _gameOverScreen;
     private bool      _gameOverShown;
+    private Camera2dComponent _camera;
+    private Follow2dCameraComponent _cameraFollow;
+    private BoundingBox _mapBounds;
+    private Point       _viewSize;
 
     public override void InitializeWithWorld(World world)
     {
@@ -31,6 +35,8 @@ public class ScriptWorld : GameplayProxy
 
     public override void Update(float elapsedTime)
     {
+        BoundCameraToMap();
+
         if (_playerCharacter.IsDead && !_gameOverShown)
         {
             _gameOverShown = true;
@@ -57,16 +63,20 @@ public class ScriptWorld : GameplayProxy
     public override void OnBeginPlay(World world)
     {
         var camera = world.Entities.First(x => x.Name == "camera");
-        var camera2dComponent = camera.GetComponent<Camera2dComponent>();
-        camera2dComponent.CentreOn(new Vector3(
-            world.Game.Window.ClientBounds.Size.X / 2f,
-            world.Game.Window.ClientBounds.Size.Y / 2f,
-            0.0f));
+        _camera = camera.GetComponent<Camera2dComponent>();
+        // A camera between two pixels draws seams between the tiles.
+        _camera.PixelSnap = true;
+        _mapBounds = world.Entities.First(x => x.Name == "tileMap").GetComponent<TileMapComponent>().GetBoundingBox();
 
         // Get player character reference
         var entity       = world.Game.GameManager.CurrentWorld.Entities.First(x => x.Name == "character_link");
         var scriptPlayer = entity.GameplayProxy as ScriptPlayer;
         _playerCharacter = scriptPlayer.Character;
+
+        _cameraFollow = new Follow2dCameraComponent { Target = entity };
+        camera.AddComponent(_cameraFollow);
+        _viewSize = Point.Zero;
+        BoundCameraToMap();
 
         // Get UI view for this render view.
         if (world.Game.GameManager.ViewManager.GetActiveUIView() == null) return;
@@ -104,8 +114,30 @@ public class ScriptWorld : GameplayProxy
             _mainHudScreen.Dispose();
         }
 
+        _cameraFollow?.Owner?.RemoveComponent(_cameraFollow);
+
         _gameOverScreen = null;
         _mainHudScreen = null;
+        _cameraFollow = null;
+        _camera = null;
+    }
+
+    // The limits depend on the size of the view the camera draws into, which follows the window.
+    private void BoundCameraToMap()
+    {
+        if (_cameraFollow == null)
+        {
+            return;
+        }
+
+        var viewport = _camera.Viewport;
+        if (viewport.Width == _viewSize.X && viewport.Height == _viewSize.Y)
+        {
+            return;
+        }
+
+        _viewSize = new Point(viewport.Width, viewport.Height);
+        _cameraFollow.Limits = MapCameraLimits.Compute(_mapBounds, viewport.Width / _camera.Zoom, viewport.Height / _camera.Zoom);
     }
 
     public override IGameplayProxy Clone()
