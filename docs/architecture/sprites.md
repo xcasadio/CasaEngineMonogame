@@ -1,7 +1,7 @@
 # Sprites architecture
 
 > **Status:** Implemented
-> **Verified against:** `be615027a`; the unknown profile of a sprite volume against `f70755045` + this change; the circle of the collision overlay against `e0d2a88a6` + this change; the own copy of the sprite effect against `081ae8daa` with the change that adds it; the warning for an unreadable sprite against `4f1365fd7` with the change that adds it; the warnings of the depth sort keys against `8abdf5613` with the change that adds them; the release of the preview sprite against `b971e6064` with the change that adds it; the removal of `DrawDirectly` against `cc2261609` with the change that removes it; the device states of the 2d queues against `a02c3c366` with the change that restores them; the named required fields of a sprite (D6) against `cc9ce1045` + this change; the writers reading private state through `internal` members against `161dcbefc` + this change (tests); the saved collision shapes (ADR-0534) against `0b85ce53d` + this change; the order of the sprites and the translucent meshes against `0a3fd64d9`
+> **Verified against:** `be615027a`; the unknown profile of a sprite volume against `f70755045` + this change; the circle of the collision overlay against `e0d2a88a6` + this change; the own copy of the sprite effect against `081ae8daa` with the change that adds it; the warning for an unreadable sprite against `4f1365fd7` with the change that adds it; the warnings of the depth sort keys against `8abdf5613` with the change that adds them; the release of the preview sprite against `b971e6064` with the change that adds it; the removal of `DrawDirectly` against `cc2261609` with the change that removes it; the device states of the 2d queues against `a02c3c366` with the change that restores them; the named required fields of a sprite (D6) against `cc9ce1045` + this change; the writers reading private state through `internal` members against `161dcbefc` + this change (tests); the saved collision shapes (ADR-0534) against `0b85ce53d` + this change; the order of the sprites and the translucent meshes against `0a3fd64d9`; the shared order of the translucent sprites and meshes (ADR-0571) against `866f948c3`
 > **Verification:** code, build, manual check missing
 > **Summary:** How a `.sprite` asset becomes pixels: the asset types, the sprite renderer queue and its sort and draw order, the three sprite shaders, the GPU states it sets, who owns what, how the file is read and written, the editor tooling around it, and the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/Sprites/`, `CasaEngine/Framework/Application/Components/SpriteRendererComponent.cs`, `CasaEngine/Framework/Application/Components/Renderer2DComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/SpriteCollisionHelper.cs`, `CasaEngine/Framework/Scene/Entities/Components/DepthSortable2DComponent.cs`, `CasaEngine/Framework/Rendering/Depth/`, `CasaEngine/Framework/Rendering/Draw2D/`, `CasaEngine/Framework/Rendering/ScreenTexelGrid.cs`, `CasaEngine/Content/Shaders/SpriteBatch.fx`, `PsxQuad.fx`, `ScreenTexelSprite.fx`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveSpriteData`), `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, `CasaEngine.Editor/Controls/SpriteAssetInspectorPanel.cs`, `SpritePreviewViewport.cs`, `CasaEngine.Editor/Runtime/EditorSpritePreviewComponent.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorSpriteOverlayRenderer.cs`, `CasaEngine.Editor/ContentBrowser/Services/SpriteSceneThumbnailRenderer.cs`
@@ -150,13 +150,13 @@ Editor document: `TryOpenSpriteAsset` creates a `SpriteAssetInspectorPanel` per 
 1. `ViewBackgroundRendererComponent`
 2. `StaticMeshRendererComponent`
 3. `SkinnedMeshRendererComponent`
-4. `SpriteRendererComponent`, with the transparent mesh queue drawn between its opaque entries and the others
+4. `SpriteRendererComponent`, with the transparent mesh queue drawn after its opaque entries, in one order with its translucent ones
 5. `ParticleRendererComponent`
 6. `Line3dRendererComponent`
 7. `LensFlareRendererComponent`
 8. `Renderer2DComponent`
 
-The sprites queued during `World.Draw` are therefore drawn after the opaque meshes of the view and before the particles. When the view has transparent meshes, the sorted queue is cut once: `FlushOpaque` draws the entries up to the last opaque one that precedes the first entry that ignores depth, the transparent meshes are drawn, then `FlushFrom` draws the rest and clears the queue ([ADR-0570](../decisions/0570-opaque-sprites-are-drawn-before-translucent-meshes.md)). The cut (`_opaqueEntryEnd`) is found while the vertices are written; the queue is not reordered. A blended entry that is not `Translucent` stays on its side of the cut, so it is drawn before the transparent meshes when an opaque entry follows it.
+The sprites queued during `World.Draw` are therefore drawn after the opaque meshes of the view and before the particles. When the view has transparent meshes, the sorted queue is cut once: `FlushOpaque` draws the entries up to the last opaque one that precedes the first entry that ignores depth, the transparent meshes are drawn, merged with the translucent entries that follow (`GetSharedRunEnd`, `IsDrawnBeforeMesh`, `FlushRun`), then `FlushFrom` draws the rest and clears the queue ([ADR-0570](../decisions/0570-opaque-sprites-are-drawn-before-translucent-meshes.md), [ADR-0571](../decisions/0571-blended-sprites-and-translucent-meshes-share-one-order.md)). The cut (`_opaqueEntryEnd`) is found while the vertices are written; the queue is not reordered. A blended entry that is not `Translucent` stays on its side of the cut, so it is drawn before the transparent meshes when an opaque entry follows it.
 
 Three paths do not follow this order:
 
@@ -184,27 +184,27 @@ The review notes that these modes are also generic: only their naming ties them 
 
 ```mermaid
 flowchart TD
-    start["Compare two queued entries"] --> keyed{"Does either entry have a sort key?"}
-    keyed -- yes --> keycmp["Compare the RenderSortKey2D values, an entry without key counts as RenderSortKey2D.Default"]
+    start["Compare two queued entries"] --> keyed{"Do the RenderSortKey2D values differ? An entry without key counts as RenderSortKey2D.Default"}
+    keyed -- yes --> keycmp["Smaller key first"]
     keyed -- no --> transl{"Do the Translucent flags differ?"}
     transl -- yes --> translcmp["The non translucent entry first"]
-    transl -- no --> zcmp{"Does world Z differ?"}
-    zcmp -- yes --> zorder["Larger Z first, or smaller Z first when both are translucent"]
-    zcmp -- no --> dcmp{"Does DrawOrder differ?"}
-    dcmp -- yes --> dorder["Smaller DrawOrder first"]
-    dcmp -- no --> sub["Earlier Submission first"]
+    transl -- no --> both{"Are both translucent?"}
+    both -- yes --> prio["Smaller DrawOrder first, then smaller ViewDepth (the farthest in the view)"]
+    both -- no --> zorder["Larger world Z first, then smaller DrawOrder"]
+    prio -- equal --> sub["Earlier Submission first"]
+    zorder -- equal --> sub
 ```
 
 `RenderSortKey2D.CompareTo` is lexicographic over seven integers: `RenderPass`, `SortingLayer`, `OrderInLayer`, `Elevation`, `SortCoordinate`, `LocalSortOffset`, `StableId`. `RenderPass2D` values are `Background` 0, `Ground` 100, `GroundDetails` 200, `YSortedWorld` 300, `Foreground` 400, `Effects` 500, `ScreenEffects` 750, `UI` 1000. `RenderSortKey2D.Default` is `YSortedWorld` with six zeros.
 
-`StaticSpriteComponent.Submit` picks the branch: with a `DepthSortable2DComponent` it passes `BuildSortKey(Position, Owner.World.CurrentRenderFrame)`; without one it passes the world transform, `DrawOrder` and `Translucent`, and the entry has no key. `DepthSortable2DComponent` computes `SortCoordinate` from the sort anchor by `DepthSortMode2D`: `None` gives 0, `TopDownYDown` and `TopDownYUp` round `±Y × 100`, `IsometricAxis` rounds `(X − Y) × 100`, `ScreenProjected` projects the anchor with the frame (`−Y` when there is no frame). `StableId` is the `StableId` property or an FNV-1a hash of the entity id taken in `Attach`.
+`StaticSpriteComponent.Submit` picks the branch: with a `DepthSortable2DComponent` it passes `BuildSortKey(Position, Owner.World.CurrentRenderFrame)`; without one it passes the world transform and `DrawOrder`, and the entry has no key. `Translucent` is passed on both branches; without a key, a `BlendMode` other than `Opaque` sets it too. `ViewDepth` is computed for the translucent entries just before the sort (`ComputeViewDepths`), from the matrix they are drawn with. `DepthSortable2DComponent` computes `SortCoordinate` from the sort anchor by `DepthSortMode2D`: `None` gives 0, `TopDownYDown` and `TopDownYUp` round `±Y × 100`, `IsometricAxis` rounds `(X − Y) × 100`, `ScreenProjected` projects the anchor with the frame (`−Y` when there is no frame). `StableId` is the `StableId` property or an FNV-1a hash of the entity id taken in `Attach`.
 
 The depth buffer is not the order: the sorted draw is a painter's order, and entries that test depth use `LessEqual`, so entries of equal Z pass over each other in the sorted order (a comment of `Draw` says the sorted participants share a coplanar Z).
 
 The order is only partly fixed by the data:
 
-- The comparator does not define a strict weak ordering when a keyed entry holds exactly `RenderSortKey2D.Default`: it then compares equal to every unkeyed entry, while those are ordered between themselves by translucency, Z, draw order and submission. See [the review](../audits/retrodoc-review-sprites.md) (D22).
-- `List<T>.Sort` is not stable; the last comparison on `Submission` makes the order total for unkeyed entries. Two keyed entries with equal keys have no such tie-break in the comparator, and a keyed PSX sprite queues two entries with the same key (see [Data flows](#data-flows)). See [the review](../audits/retrodoc-review-sprites.md) (D29).
+- The comparator is a total order within a frame, for any mix of entries with and without a key ([ADR-0571](../decisions/0571-blended-sprites-and-translucent-meshes-share-one-order.md), which fixes D22 and D29 of [the review](../audits/retrodoc-review-sprites.md)): `List<T>.Sort` is not stable, but the last comparison on `Submission` leaves no tie. `CompareTo` also gives a place to a position that is not a number.
+- From one frame to the next, the submission rank can change when an entity moves (it comes from a query on the octree of the world), so two entries equal on every other criterion can swap.
 
 **`Renderer2DComponent`.** It is not a world renderer. It is flushed by `Flush` (depth test on) in the list order above, or, in a view that renders through the linear HDR target with a pipeline that implements `IScenePhaseViewPipeline` (`CasaEngine/Framework/Rendering/IScenePhaseViewPipeline.cs`) and has `SupportsScenePhase` true (`DefaultViewPipeline`, `SkyBackgroundViewPipeline` in `CasaEngine/Framework/Rendering/SkyBackgroundViewPipeline.cs` over such a pipeline), it is skipped there and flushed by `RenderPipeline.FlushPostTonemapRenderers` with `FlushPostTonemap` (depth test off), after the tone curve and before the interface (ADR-0107). A view whose pipeline is not such a pipeline, as the editor `OverlayViewPipeline`, goes through `RenderView`, which flushes the list in order (`RenderPipeline` logs one warning per pipeline type). Its queue holds sprites, texts and lines, drawn in one `SpriteBatch.Begin` and `End` with the settings of `GameSettings.GraphicsSettings`; the order inside the batch is the `SpriteBatch` sort mode, with `ZOrder` as layer depth. It overrides `Draw(GameTime)` as a fallback that calls `Flush(default)`. In the code read, its sprite overloads have no caller; the users found are `NavigationDebugDraw2D` (`DrawRectangle`, `DrawLine`), `CasaEngine.Demos/Demos/ColorPipelineDemo.cs` (`DrawText`) and demos that take its `SpriteBatch` property. See [the review](../audits/retrodoc-review-sprites.md) (X4).
 
@@ -470,6 +470,7 @@ Why: the code shows how these paths work; it does not state why they are duplica
 - [ADR-0131](../decisions/0131-sprites-of-equal-depth-follow-a-draw-order.md): sprites of equal depth follow a draw order, then their submission.
 - [ADR-0151](../decisions/0151-a-sprite-is-drawn-with-the-world-transform-of-its-component.md): a sprite is drawn with the world transform of its component.
 - [ADR-0170](../decisions/0170-translucent-sprites-are-drawn-after-the-others-farthest-first.md): translucent sprites after the others, farthest first, without writing depth.
+- [ADR-0571](../decisions/0571-blended-sprites-and-translucent-meshes-share-one-order.md): one order for the translucent sprites and the transparent meshes, by view depth.
 - [ADR-0171](../decisions/0171-a-static-sprite-scales-its-colour-up-to-twice.md): a static sprite scales its colour up to twice.
 - [ADR-0226](../decisions/0226-backfill-oriented-sprites.md): oriented sprites, decisions of the plan (backfill).
 - [ADR-0238](../decisions/0238-backfill-sprite-viewer-and-thumbnails.md): sprite viewer and engine-rendered thumbnails (backfill).

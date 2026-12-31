@@ -20,7 +20,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Edi
 
 ## 3. Documentation
 
-- [ ] ⏳ 3.1 (petite) Mettre à jour les pages de « Documentation Impact », les lignes de statut des ADR amendées si l'ADR-0571 est acceptée, et le suivi. Validation : `python -I Tools/check_docs.py --strict`, `openspec validate sort-blended-sprites-with-translucent-meshes --strict`.
+- [x] ✅ 3.1 (petite) Mettre à jour les pages de « Documentation Impact », les lignes de statut des ADR amendées si l'ADR-0571 est acceptée, et le suivi. Validation : `python -I Tools/check_docs.py --strict`, `openspec validate sort-blended-sprites-with-translucent-meshes --strict`. Fait le 2026-12-31 : neuf pages mises à jour, tutoriel relu sans changement à faire, `check_docs --strict` 0 violation, changement valide. Les lignes de statut des ADR amendées attendent l'acceptation de l'ADR-0571.
 
 ## 4. Intégration
 
