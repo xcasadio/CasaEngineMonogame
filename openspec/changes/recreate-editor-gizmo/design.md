@@ -10,7 +10,7 @@ Voir `proposal.md` pour les faits, le tri « première version » ou « plus tar
 
 ## Decisions
 
-### D1. Quatre pièces dans `CasaEngine.Editor/Runtime/TransformGizmo/` (ADR-0597)
+### D1. Quatre pièces dans `CasaEngine.Editor/Runtime/TransformGizmo/` (ADR-0598)
 
 | Fichier | Rôle | Carte graphique |
 |---|---|---|
@@ -27,7 +27,7 @@ Voir `proposal.md` pour les faits, le tri « première version » ou « plus tar
 
 *Écarté* : garder `GizmoTool` et le corriger, ou le déplacer d'abord (options A et B de l'audit).
 
-### D2. Tout part de l'appui (ADR-0595)
+### D2. Tout part de l'appui (ADR-0596)
 
 `GizmoGesture` garde à l'appui : les poses, le pivot, les axes, la caméra et le rayon. À chaque image, il recalcule les poses depuis cet état. Pas de temps, pas de somme. Changer d'espace, de pivot ou d'accrochage pendant un geste vaut pour le suivant ; les touches de mode sont ignorées (G10).
 
@@ -61,7 +61,7 @@ Voir `proposal.md` pour les faits, le tri « première version » ou « plus tar
 
 **Sous un parent en miroir** (G14). Si les échelles des parents ont la même grandeur et un nombre impair de signes moins, la rotation écrite est convertie dans le repère du parent pour que l'objet *dessiné* tourne dans le sens demandé. Partout ailleurs, l'écriture passe par `SceneComponent.Orientation`, règle inchangée (ADR-0428, 0432, 0547). Un parent étiré inégalement n'a pas de réponse exacte : limite écrite dans le guide.
 
-### D3. Une seule description, en pixels (ADR-0596)
+### D3. Une seule description, en pixels (ADR-0597)
 
 `GizmoLayout` projette le gizmo et donne des formes 2D : traits épais, pointes, carrés, arcs, cubes. Le dessin les remplit ; la prise mesure la distance du pointeur à ces mêmes formes. Dessin et prise ne peuvent plus diverger (G3, G6).
 
@@ -124,14 +124,14 @@ Demande de l'auteur du 2026-12-31, détails acceptés le même jour.
 - **Plusieurs vues.** Les informations sont dans la vue où l'on tire. Les autres montrent l'objet bouger.
 - **Poignées de composant.** Mêmes informations : elles utilisent le même gizmo.
 
-### D6. Réglages (ADR-0598)
+### D6. Réglages (ADR-0599)
 
 | Réglage | Où | Gardé |
 |---|---|---|
 | Taille ; pas de déplacement, d'angle et d'échelle | Préférences, bloc `gizmo` ; les pas aussi dans la barre | Fichier de l'utilisateur |
 | Accrochage, grille, pivot, mode, espace | Barre d'outils | Par vue, le temps de la session, comme aujourd'hui |
 
-Pas proposés : 0,1 · 0,25 · 0,5 · 1 · 5 · 10 · 50 unités ; 1 · 5 · 10 · 15 · 30 · 45 · 90 degrés ; 0,1 · 0,25 · 0,5 pour l'échelle. Les valeurs de départ restent 5, 30 et 0,5. I et P restent, et la barre montre l'effet ; O, P et I sont ignorées avec Ctrl, 4 aussi (G19). ADR-0598 l'inscrit.
+Pas proposés : 0,1 · 0,25 · 0,5 · 1 · 5 · 10 · 50 unités ; 1 · 5 · 10 · 15 · 30 · 45 · 90 degrés ; 0,1 · 0,25 · 0,5 pour l'échelle. Les valeurs de départ restent 5, 30 et 0,5. I et P restent, et la barre montre l'effet ; O, P et I sont ignorées avec Ctrl, 4 aussi (G19). ADR-0599 l'inscrit.
 
 La barre est déjà longue : les nouveaux boutons vont après World et Local, et la tâche 3.1 vérifie la largeur de 1 280 pixels.
 

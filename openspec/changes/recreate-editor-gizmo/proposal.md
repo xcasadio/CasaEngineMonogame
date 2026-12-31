@@ -103,7 +103,7 @@ Aucune. `editor-gizmo-gestures` et `viewport-component-handles` restent vraies t
 - **Editor** : `world-editing.md` (gizmo, accrochage, pivot, limites), `editor-2d-viewport.md` (taille, anneau Z), `viewport-component-handles.md` (poignée centrale), `viewport-camera-controls.md` (touches) ; bloc `gizmo` dans le document des préférences, à trouver par `rg "editor.preferences.json" docs`.
 - **Architecture** : `overview.md`, `world-editing.md`, `input.md`.
 - **Tutorials** : `first-world-in-the-editor.md`, à relire ; il cite le gizmo.
-- **ADR** : 0595 à 0598.
+- **ADR** : 0596 à 0599.
 - **Screenshots** : `world-editing-main-window.png` et `viewport-component-handles-point.png` montrent l'ancien gizmo, à refaire ; une image par mode à ajouter.
 - **Examples** : aucun. La fonction est propre à l'éditeur ; l'essai se fait sur une copie de projet.
 - **Documentation validation** : `python -I Tools/check_docs.py --strict` ; ligne et section S29 de `docs/documentation-coverage.md`.
