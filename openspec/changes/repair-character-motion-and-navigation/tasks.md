@@ -1,0 +1,34 @@
+Branche `fix/repair-character-motion-and-navigation`, depuis `main`, worktree séparé. Plan approuvé par l'auteur le 2026-12-31 (« d'accord partout, lance le plan de correction des bugs »).
+
+Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
+
+Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile ; tests `CharacterMotion.`, `Physics.CharacterController` et `AI.` verts ; documents, index, couverture et ce fichier dans le commit.
+
+## 1. Personnage
+
+- [ ] ⏳ 1.1 Root motion sur walk mesh (S06-D1, D1).
+  Fichiers : `CharacterControllerComponent.cs`, `CharacterControllerComponent.WalkMesh.cs`. Test rouge : `Physics/CharacterControllerRootMotionBridgeTests` (mur, triangle verrouillé, grand pas). Docs : `docs/engine/walk-mesh.md`, `character-motion.md`, ADR-0582 et index. Commit : `fix(character-motion): keep root motion on the walk mesh`.
+- [ ] ⏳ 1.2 Refuser le dash sur walk mesh (S06-D9, D4).
+  Fichiers : `CharacterControllerComponent.cs`. Test rouge : `Physics/CharacterControllerWalkMeshTests`. Docs : `docs/engine/character-controller-features.md`. Commit : `fix(character-motion): refuse a dash on a walk mesh`.
+- [ ] ⏳ 1.3 Axes du monde pour le dash et les pilotes (S06-D2, D2).
+  Fichiers : `CharacterControllerComponent.cs`, `CharacterControllerMoveToDriverComponent.cs`, `CharacterControllerNavigationDriverComponent.cs`, pont de steering. Test rouge : `Physics/CharacterControllerMoveToDriverTests`, `AI/Navigation/CharacterControllerNavigationBridgeTests`, monde Z ; monde Y inchangé. Docs : `docs/engine/character-motion.md`. Commit : `fix(character-motion): drive a character along the horizontal axes of its world`.
+- [ ] ⏳ 1.4 Axes du monde pour la vitesse d'animation (S06-D2, D2).
+  Fichiers : `CharacterControllerLocomotionAnimationData.cs` et son pont. Test rouge : `Physics/CharacterControllerAnimationBridgeTests`. Docs : même page. Commit : `fix(character-motion): measure the animation speed along the horizontal axes`.
+- [ ] ⏳ 1.5 Rendre le mode du joueur après des ordres qui se remplacent (S06-D3, S25-D17, D3).
+  Fichiers : `CharacterMotionSystem.cs`, `CharacterControllerNavigationDriverComponent.cs`. Test rouge : nouveau `CharacterMotion/ControlModeRestoreTests.cs`, `CharacterControllerNavigationBridgeTests`. Docs : même page. Commit : `fix(character-motion): give the control mode back after replaced orders`.
+
+## 2. Navigation
+
+- [ ] ⏳ 2.1 Suivre un obstacle déplacé (S25-D16, D5).
+  Fichiers : `UniformGridSteeringSpatialIndex.cs`. Test rouge : nouveau `AI/Navigation/SteeringMovedObstacleTests.cs`, et zéro allocation quand rien ne bouge. Docs : `docs/engine/ai-navigation.md`. Commit : `fix(ai): avoid a moved obstacle at its new place`.
+- [ ] ⏳ 2.2 Terminer une navigation arrêtée ou sans chemin (S25-D19, D6).
+  Fichiers : `NavigationAgentComponent.cs`. Test rouge : nouveau `AI/Navigation/NavigationAgentEndTests.cs`, et une cinématique sans délai. Docs : `docs/engine/ai-navigation.md`, `cutscenes.md`. Sample : lancer la démo `CutsceneNavigateToDemo`. Commit : `fix(ai): end a navigation that was cancelled or found no path`.
+
+## 3. Fin
+
+- [ ] ⏳ 3.1 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the character motion`.
+- [ ] ⏳ 3.2 🧪 Essai de l'auteur, dix minutes : `WalkMeshSample`, marcher le long des bords ; démo `CutsceneNavigateToDemo` jusqu'à la fin. Aucun sample ne joue de root motion sur un walk mesh : ce point est couvert par les tests seulement.
+
+## Points ouverts
+
+- Aucun.
