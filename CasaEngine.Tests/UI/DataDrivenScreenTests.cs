@@ -2801,7 +2801,7 @@ public sealed class DataDrivenScreenTests : IDisposable
             Path.Combine(_root, "menu.xaml"),
             Markup.Replace("""<TextBlock Name="lblTitle" """, $"""<TextBlock Name="lblTitle" FontFamily="{family}" """));
 
-        var ttf = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Content", "Fonts", "ttf", "arial.ttf"));
+        var ttf = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Content", "Fonts", "ttf", "LiberationSans-Regular.ttf"));
         var fontSystem = new FontSystem();
         fontSystem.AddFont(ttf);
         var engine = new FontStashSharpTextEngine();

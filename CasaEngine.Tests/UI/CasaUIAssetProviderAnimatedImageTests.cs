@@ -161,7 +161,7 @@ public class CasaUIAssetProviderAnimatedImageTests : IDisposable
     }
 
     private static CasaUIAssetProvider NewProvider(AssetContentManager assetContentManager)
-        => new(new ContentManager(NullServiceProvider.Instance), new FontManager(new ContentManager(NullServiceProvider.Instance), "Arial"), assetContentManager);
+        => new(new ContentManager(NullServiceProvider.Instance), new FontManager(new ContentManager(NullServiceProvider.Instance), "Sans"), assetContentManager);
 
     private static int IndexOfRect(Rectangle? rect)
     {

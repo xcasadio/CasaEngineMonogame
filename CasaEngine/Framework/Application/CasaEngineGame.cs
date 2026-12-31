@@ -779,7 +779,7 @@ public partial class CasaEngineGame : Game, IObservableUpdate
         UIInputMapping = LoadUIInputMapping();
 
         // Keep the raw TTF bytes so MGUI can share the same FontSystem instance and sizing calibration.
-        DefaultFontSystemTtfData = File.ReadAllBytes(Path.Combine(Content.RootDirectory, "Fonts", "tahoma.ttf"));
+        DefaultFontSystemTtfData = File.ReadAllBytes(Path.Combine(Content.RootDirectory, "Fonts", "LiberationSans-Regular.ttf"));
         FontSystem.AddFont(DefaultFontSystemTtfData);
 
         // Wire optional debug overlay into the render pipeline.

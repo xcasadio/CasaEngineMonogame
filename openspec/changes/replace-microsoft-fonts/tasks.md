@@ -19,11 +19,13 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
 
 ## 2. Moteur et éditeur
 
-- [ ] ⏳ 2.1 Mettre à jour la référence de MGUI, remplacer Tahoma dans le moteur, supprimer `tahoma.ttf` et `tahomabd.ttf`, copier les licences avec les polices, et ne plus lire Arial dans le dossier Windows. Test rouge d'abord : la même règle de licence, appliquée au contenu du moteur et de l'éditeur.
+- [x] ✅ 2.1 Mettre à jour la référence de MGUI, remplacer Tahoma dans le moteur, supprimer `tahoma.ttf` et `tahomabd.ttf`, copier les licences avec les polices, et ne plus lire Arial dans le dossier Windows. Test rouge d'abord : la même règle de licence, appliquée au contenu du moteur et de l'éditeur.
   - Dépend de : 1.1.
   - Fichiers : `CasaEngine/Content/`, `CasaEngine.Editor/Content/Content.mgcb`, `CasaEngineGame.cs`, `CasaRuntimeBackendServices.cs`, `TransformGizmoComponent.cs`, `Licences/`, tests qui lisent `arial.ttf` ou `tahoma.ttf`, ADR-0600 et son index, `docs/architecture/application-and-game-loop.md`.
   - Validation : builds jeu et éditeur ; tests ciblés `UI`, `Assets.BitmapFontLoaderTests`, `DebugTools`, `Video` ; `rg -i "tahoma|arial.ttf"` ne trouve plus rien hors des documents d'historique ; gizmos regardés dans l'éditeur.
   - Commit : `feat(fonts): replace Tahoma and Arial with Liberation Sans`
+  - Fait : référence MGUI sur `5ea8a487`. Test rouge (2 échecs) puis vert. Builds jeu et éditeur sans erreur ; tests `UI`, `Assets.BitmapFontLoaderTests`, `Assets.ShippedFontsTests`, `DebugTools`, `Video`, `Rendering.DebugOverlay` et aperçu de dialogue : 1763 tests, 1756 verts et 7 rouges, tous sur les empreintes de pixels (`ReferenceDesktopFramePixels`), relevées en 2.2. Gizmos regardés dans l'éditeur sur une copie de SampleProject. Publication sur des dossiers de compilation vides : seules Liberation Sans et JetBrains Mono.
+  - Trouvé : les sorties de contenu d'une compilation antérieure restent et sont publiées (Tahoma et Arial d'un dépôt déjà compilé) ; `Tools/publish-launcher.sh` refuse désormais une telle publication.
 - [ ] ⏳ 2.2 Contrôler les écrans cités dans `proposal.md` : capture avant et après de chacun, correction de la mise en page seulement où un texte est coupé ou déborde. Relever de nouveau les empreintes de pixels après avoir regardé les images.
   - Dépend de : 2.1. Les captures « avant » se prennent sur le commit qui précède 2.1.
   - Fichiers : les `.xaml` qui en ont besoin, `ReferenceDesktopFramePixels.cs`, guide de l'interface de jeu, `docs/documentation-coverage.md`.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Publishes CasaEngine.Launcher without the debug tools (CasaEngineDebugTools=false), then proves it (ADR-0485):
 #   1. FreeCamera, DebugToolsMenu, BuiltInDebugTools, UIInspector and ErrorPause are types of an ordinary CasaEngine.dll and not of the published one;
-#   2. the publication holds no DLL of the remote access (ADR-0504);
+#   2. the publication holds no DLL of the remote access (ADR-0504), and no Tahoma or Arial font (ADR-0600);
 #   3. the published launcher, started on a sample project with CASAENGINE_DEBUG_TOOLS=1 and CASAENGINE_DEBUG_REMOTE=1, logs
 #      that it has no tools and opens no pipe.
 # Usage: Tools/publish-launcher.sh <output-folder> [dotnet publish arguments...]
@@ -84,6 +84,9 @@ for dll in $REMOTE_DLLS; do
   [ ! -e "$OUT/$dll" ] || fail "the publication holds $dll"
 done
 echo "publish-launcher: the publication holds no remote access DLL"
+# Fonts of Microsoft must not be published (ADR-0600). An existing checkout keeps the old ones in its content build folders.
+microsoft_fonts="$(find "$OUT/Content" \( -iname 'tahoma*' -o -iname 'arial*' \) 2>/dev/null)"
+[ -z "$microsoft_fonts" ] || fail "the publication holds fonts of Microsoft left by an earlier build (delete the bin and obj folders of the content projects and publish again): $microsoft_fonts"
 [ "$check_only" = 0 ] || exit 0
 
 # The game runs on a copy of the sample, from a folder of its own, where it writes log.txt.
