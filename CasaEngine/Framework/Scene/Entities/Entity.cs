@@ -1319,6 +1319,12 @@ public class Entity : ObjectBase
     /// <summary>True while the world draws this entity in every view because its bounds have no usable place (ADR-0573).</summary>
     internal bool IsSpatiallyUnbounded { get; set; }
 
+    /// <summary>The flat index that holds this entity, or null (ADR-0574).</summary>
+    internal CasaEngine.Framework.Scene.World.FlatWorldSpatialIndex SpatialIndex { get; set; }
+
+    /// <summary>The place of this entity in <see cref="SpatialIndex"/>.</summary>
+    internal int SpatialSlot { get; set; }
+
     /// <summary>The world that queued this entity to move it in its spatial index, or null (ADR-0572).</summary>
     internal CasaEngine.Framework.Scene.World.World SpatialRefreshWorld { get; set; }
 

@@ -52,10 +52,11 @@ Validation commune, non répétée :
 
 ## 2. Nouvel index
 
-- [ ] ⏳ 2.1 Écrire `FlatWorldSpatialIndex`, sans le brancher (design D4). Commit : `feat(world): add a flat spatial index tested with SIMD`.
+- [x] ✅ 2.1 Écrire `FlatWorldSpatialIndex`, sans le brancher (design D4). Commit : `feat(world): add a flat spatial index tested with SIMD`.
   - Tests, nouveau `Scene/FlatWorldSpatialIndexTests.cs` : suites d'opérations au hasard comparées à un parcours simple, graine fixe ; 1 000 boîtes nulles au même point ; positions à 1e9 et 1e30 ; plan lointain infini ; boîte posée sur un plan ; nombre d'objets non multiple de huit ; ordre stable après déplacements et retraits ; filtre ; `Clear` puis réemploi ; entité déjà dans un autre index ; borne non finie refusée ; aucune allocation.
   - Reprendre les cas utiles d'`OctreeSplitPlaneTests`.
   - Documentation impact: None, l'index n'est pas encore utilisé.
+  - **Résultat** : les tests de `FlatWorldSpatialIndexTests` sont verts. L'entité garde son index et son rang dans deux propriétés internes ; l'ajouter une seconde fois au même index est aussi refusé. Des cas d'`OctreeSplitPlaneTests`, seules les boîtes plates ont un sens sans découpage : elles sont reprises.
 - [ ] ⏳ 2.2 Brancher le nouvel index, avec ADR-0574. Commit : `feat(world): use the flat spatial index`.
   - Fichiers : `WorldSpatialServices.cs`, `IWorldSpatialIndex3D.cs` (`Count`), texte de `draw.spatial_index`, textes de `SceneManagementDemo`.
   - Tests rouges avant, à travers `World` : la chute à plus de 400 millions d'unités avec 200 objets fixes ; 65 objets d'échelle nulle en (10, 10, 10), lancé seul.
