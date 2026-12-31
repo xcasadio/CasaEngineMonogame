@@ -1,7 +1,7 @@
 # Sprites architecture
 
 > **Status:** Implemented
-> **Verified against:** `be615027a`; the unknown profile of a sprite volume against `f70755045` + this change; the circle of the collision overlay against `e0d2a88a6` + this change; the own copy of the sprite effect against `081ae8daa` with the change that adds it; the warning for an unreadable sprite against `4f1365fd7` with the change that adds it; the warnings of the depth sort keys against `8abdf5613` with the change that adds them; the release of the preview sprite against `b971e6064` with the change that adds it; the removal of `DrawDirectly` against `cc2261609` with the change that removes it; the device states of the 2d queues against `a02c3c366` with the change that restores them; the named required fields of a sprite (D6) against `cc9ce1045` + this change; the writers reading private state through `internal` members against `161dcbefc` + this change (tests); the saved collision shapes (ADR-0534) against `0b85ce53d` + this change
+> **Verified against:** `be615027a`; the unknown profile of a sprite volume against `f70755045` + this change; the circle of the collision overlay against `e0d2a88a6` + this change; the own copy of the sprite effect against `081ae8daa` with the change that adds it; the warning for an unreadable sprite against `4f1365fd7` with the change that adds it; the warnings of the depth sort keys against `8abdf5613` with the change that adds them; the release of the preview sprite against `b971e6064` with the change that adds it; the removal of `DrawDirectly` against `cc2261609` with the change that removes it; the device states of the 2d queues against `a02c3c366` with the change that restores them; the named required fields of a sprite (D6) against `cc9ce1045` + this change; the writers reading private state through `internal` members against `161dcbefc` + this change (tests); the saved collision shapes (ADR-0534) against `0b85ce53d` + this change; the order of the sprites and the translucent meshes against `0a3fd64d9`
 > **Verification:** code, build, manual check missing
 > **Summary:** How a `.sprite` asset becomes pixels: the asset types, the sprite renderer queue and its sort and draw order, the three sprite shaders, the GPU states it sets, who owns what, how the file is read and written, the editor tooling around it, and the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/Sprites/`, `CasaEngine/Framework/Application/Components/SpriteRendererComponent.cs`, `CasaEngine/Framework/Application/Components/Renderer2DComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/SpriteCollisionHelper.cs`, `CasaEngine/Framework/Scene/Entities/Components/DepthSortable2DComponent.cs`, `CasaEngine/Framework/Rendering/Depth/`, `CasaEngine/Framework/Rendering/Draw2D/`, `CasaEngine/Framework/Rendering/ScreenTexelGrid.cs`, `CasaEngine/Content/Shaders/SpriteBatch.fx`, `PsxQuad.fx`, `ScreenTexelSprite.fx`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveSpriteData`), `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, `CasaEngine.Editor/Controls/SpriteAssetInspectorPanel.cs`, `SpritePreviewViewport.cs`, `CasaEngine.Editor/Runtime/EditorSpritePreviewComponent.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorSpriteOverlayRenderer.cs`, `CasaEngine.Editor/ContentBrowser/Services/SpriteSceneThumbnailRenderer.cs`
@@ -149,14 +149,14 @@ Editor document: `TryOpenSpriteAsset` creates a `SpriteAssetInspectorPanel` per 
 
 1. `ViewBackgroundRendererComponent`
 2. `StaticMeshRendererComponent`
-3. `SkinnedMeshRendererComponent`, followed by the transparent mesh queue (drawn after the last mesh renderer of the list)
-4. `SpriteRendererComponent`
+3. `SkinnedMeshRendererComponent`
+4. `SpriteRendererComponent`, with the transparent mesh queue drawn between its opaque entries and the others
 5. `ParticleRendererComponent`
 6. `Line3dRendererComponent`
 7. `LensFlareRendererComponent`
 8. `Renderer2DComponent`
 
-The sprites queued during `World.Draw` are therefore drawn after the opaque and transparent meshes of the view, and before the particles.
+The sprites queued during `World.Draw` are therefore drawn after the opaque meshes of the view and before the particles. When the view has transparent meshes, the sorted queue is cut once: `FlushOpaque` draws the entries up to the last opaque one that precedes the first entry that ignores depth, the transparent meshes are drawn, then `FlushFrom` draws the rest and clears the queue ([ADR-0570](../decisions/0570-opaque-sprites-are-drawn-before-translucent-meshes.md)). The cut (`_opaqueEntryEnd`) is found while the vertices are written; the queue is not reordered. A blended entry that is not `Translucent` stays on its side of the cut, so it is drawn before the transparent meshes when an opaque entry follows it.
 
 Three paths do not follow this order:
 

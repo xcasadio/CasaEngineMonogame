@@ -1,7 +1,7 @@
 # Render pipeline
 
 > **Status:** Implemented
-> **Verified against:** `19ac21338`; the off-screen shadow casters and their demo capture against `6f76fd28f`; a transparent mesh with a non-finite depth against `92650ce04` + this change; the warning of a refused shadow map against `cc174c6e2` + this change; one scene target per view size against `626088161` + this change; the removal of instanced rendering against `f98e3e462` + this change; the captured images against `ec91b32e2`
+> **Verified against:** `19ac21338`; the off-screen shadow casters and their demo capture against `6f76fd28f`; a transparent mesh with a non-finite depth against `92650ce04` + this change; the warning of a refused shadow map against `cc174c6e2` + this change; one scene target per view size against `626088161` + this change; the removal of instanced rendering against `f98e3e462` + this change; the captured images against `ec91b32e2`; the order of the sprites and the translucent meshes against `0a3fd64d9`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** What the 3D render pipeline draws for a view and in which order: the passes (shadow, scene depth, sky, opaque, transparent), the draw order inside them, the lights, the shadow and colour settings a game controls, the per-view statistics, and the limits.
 > **Code:** `CasaEngine/Framework/Rendering/RenderPipeline.cs`, `ForwardRenderPipeline.cs`, `Draw/` (`RenderPass.cs`, `OpaqueAndTransparentPasses.cs`, `ShadowPass.cs`, `SceneDepthPass.cs`, `SkyPass.cs`, `SortKeyGenerator.cs`, `RenderItemOrder.cs`, `ViewTransparentQueue.cs`), `LightingContext.cs`, `WorldLightCollector.cs`, `RenderStats.cs`, `Shadows/ShadowSettings.cs`, `Environment/ColorPipelineSettings.cs`, `CasaEngine/Framework/Scene/Entities/Components/LightComponent.cs`, `CasaEngine/Framework/Application/Components/StaticMeshRendererComponent.cs`
@@ -34,7 +34,7 @@ A view of a world is drawn once per frame by the render pipeline. This page tell
 
 - A fixed pass order per view, the same for every mesh renderer: shadow, scene depth, sky, opaque, then transparent.
 - A deterministic draw order (ADR-0125): items are grouped by state, ties keep their submission order.
-- Transparent meshes of the static and the skinned renderers are drawn together, farthest first by view depth.
+- Transparent meshes of the static and the skinned renderers are drawn together, farthest first by view depth, after the opaque and cut-out sprites and before the blended ones.
 - Up to 8 directional, 8 point and 8 spot lights per view. Point and spot lights that do not fit are ranked by intensity, colour and distance, and the weakest are dropped; directional lights beyond the eighth, in collection order, are dropped.
 - One directional shadow map per view, in orthographic or perspective projection, with a soft edge filter and a fade. The shadows of skinned meshes go into the same map.
 - An optional linear HDR colour pipeline with tonemapping, bloom, FXAA and SSAO.
@@ -81,7 +81,7 @@ What one frame does for a view, in order (details in [the architecture document]
 2. The target is bound and cleared with the clear colour of the view (the solid background colour of the environment replaces it when the background mode is a solid colour).
 3. The lights of the world are collected for the view.
 4. The renderers flush in a fixed order: the picture behind the view, the static meshes, the skinned meshes, the sprites, the particles, the 3D lines, the lens flare, the 2D screen renderer. The static mesh flush runs the passes: shadow, scene depth, sky, opaque.
-5. The transparent meshes of both mesh renderers are drawn once, after the skinned meshes, sorted farthest first. Items of the `Overlay` queue come after all the `Transparent` ones.
+5. The transparent meshes of both mesh renderers are drawn once, sorted farthest first, inside the flush of the sprites: after the opaque and cut-out sprites, before the blended ones ([ADR-0570](../decisions/0570-opaque-sprites-are-drawn-before-translucent-meshes.md)). Without a sprite renderer after the mesh renderers, they are drawn right after the last mesh renderer. Items of the `Overlay` queue come after all the `Transparent` ones.
 6. In `LinearHdr`, the scene is tonemapped (after SSAO and bloom), then the lens flare and the 2D screen renderer are drawn on the tonemapped image, then the interface. In `Legacy` all renderers are drawn in the target in the list order.
 7. The interface is composed, then the debug overlay (if asked) and the presenter.
 
@@ -214,6 +214,7 @@ Two views of one world. The overlay of the left view reads `Draws: 9`, `O: 6`, `
 - Resources: `RenderPipeline.Dispose` does not release its scene target, its 1 x 1 texture or the blend states of bloom and SSAO. See D10.
 - The comments "Fully implemented in Phase 5" (`LightingContext`) and "Null until Phase 5" (`RenderContext.Lighting`) are old phase markers; the code is complete.
 - Not verified by a run: the effect of a throttled view on the eviction of its HDR target (`HdrTargetEviction.MaxIdleRenders` is counted in renders, not in time). `manual check missing`.
+- Blended sprites and transparent meshes are not sorted together: a blended sprite is drawn over a transparent mesh, even one in front of it. An opaque sprite sorted after an entry that ignores depth (a film, a veil) is drawn after the transparent meshes and covers them. A blended sprite without `translucent` writes depth and hides a transparent mesh behind it when it is sorted before an opaque sprite. See [ADR-0570](../decisions/0570-opaque-sprites-are-drawn-before-translucent-meshes.md).
 - Sprites, particles and 3D lines are not part of the passes above: they flush after the mesh renderers and are described elsewhere ([sprites.md](sprites.md)).
 
 ## Performance
