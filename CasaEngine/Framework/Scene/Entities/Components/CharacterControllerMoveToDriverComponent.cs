@@ -30,6 +30,17 @@ public sealed class CharacterControllerMoveToDriverComponent : EntityComponent, 
 
     public CharacterControllerComponent Controller => _controller;
 
+    // A removed driver drives nothing any more: its order ends and the character stops.
+    public override void Detach()
+    {
+        if (IsMoving)
+        {
+            Cancel();
+        }
+
+        base.Detach();
+    }
+
     public override void Attach(Entity actor)
     {
         base.Attach(actor);

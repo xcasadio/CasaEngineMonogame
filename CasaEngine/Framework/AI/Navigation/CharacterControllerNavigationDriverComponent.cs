@@ -60,6 +60,17 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
         base.OnDisable();
     }
 
+    // A removed driver drives nothing any more: its order ends and the character stops.
+    public override void Detach()
+    {
+        if (IsMoving)
+        {
+            Cancel();
+        }
+
+        base.Detach();
+    }
+
     public override void InitializeWithWorld(Scene.World.World world)
     {
         base.InitializeWithWorld(world);

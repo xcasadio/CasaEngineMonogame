@@ -24,6 +24,10 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile ; te
 - [x] ✅ 2.2 Terminer une navigation arrêtée ou sans chemin (S25-D19, D6). Démo lancée : le cube atteint la destination.
   Fichiers : `NavigationAgentComponent.cs`. Test rouge : nouveau `AI/Navigation/NavigationAgentEndTests.cs`, et une cinématique sans délai. Docs : `docs/engine/ai-navigation.md`, `cutscenes.md`. Sample : lancer la démo `CutsceneNavigateToDemo`. Commit : `fix(ai): end a navigation that was cancelled or found no path`.
 
+## Retours de relecture
+
+- [x] ✅ R.1 Une navigation finit quand l'entité quitte le monde ou que le pilote ou l'agent est retiré, et attend quand l'entité est désactivée ; un ordre sans chemin arrête la marche en cours. ADR-0583. Commit : `fix(ai): end a navigation that lost its entity or its driver`.
+
 ## 3. Fin
 
 - [ ] ⏳ 3.1 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the character motion`.

@@ -1,4 +1,4 @@
-using CasaEngine.Core.Time;
+﻿using CasaEngine.Core.Time;
 using CasaEngine.Framework.Scene.CharacterMotion;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -50,6 +50,20 @@ public sealed class ControlModeRestoreTests
         driver.MoveTo(new Vector3(0f, 0f, 100f));
         driver.Cancel();
 
+        Assert.Equal(CharacterControlMode.Player, controller.ControlMode);
+    }
+
+    [Fact]
+    public void ARemovedMoveToDriver_StopsItsOrder_AndGivesBackTheModeOfThePlayer()
+    {
+        var (_, entity, controller) = CreateCharacter();
+        var driver = new CharacterControllerMoveToDriverComponent();
+        entity.AddComponent(driver);
+        driver.MoveTo(new Vector3(100f, 0f, 0f));
+
+        entity.RemoveComponent(driver);
+
+        Assert.False(driver.IsMoving);
         Assert.Equal(CharacterControlMode.Player, controller.ControlMode);
     }
 

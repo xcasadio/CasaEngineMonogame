@@ -86,6 +86,119 @@ public sealed class NavigationAgentEndTests
         Assert.Equal("Cancelled", world.CutsceneDirector.GetDebugSnapshot().ActiveActionStopReason);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACutsceneWithoutTimeout_GoesOn_WhenTheEntityLeavesTheWorld(bool disabledFirst)
+    {
+        var (world, agent, _) = CreateNavigator(blockedCell: false);
+        var entity = agent.Owner;
+        PlayNavigation(world);
+        if (disabledFirst)
+        {
+            entity.IsEnabled = false;
+            Tick(world, 2);
+        }
+
+        world.RemoveEntity(entity);
+        TickUntilTheCutsceneEnds(world, 3);
+
+        Assert.False(world.CutsceneDirector.IsPlaying);
+        Assert.Equal("Cancelled", world.CutsceneDirector.GetDebugSnapshot().ActiveActionStopReason);
+    }
+
+    [Fact]
+    public void ACutsceneWithoutTimeout_GoesOn_WhenTheDriverIsRemoved_AndTheCharacterStops()
+    {
+        var (world, agent, driver) = CreateNavigator(blockedCell: false);
+        var entity = agent.Owner;
+        PlayNavigation(world);
+
+        entity.RemoveComponent(driver);
+        TickUntilTheCutsceneEnds(world, 2);
+        var position = entity.RootComponent.Position;
+        Tick(world, 8);
+
+        Assert.False(world.CutsceneDirector.IsPlaying);
+        Assert.Equal("Cancelled", world.CutsceneDirector.GetDebugSnapshot().ActiveActionStopReason);
+        Assert.False(agent.HasPath);
+        Assert.Equal(position, entity.RootComponent.Position);
+    }
+
+    [Fact]
+    public void ADisabledCharacter_MakesTheCutsceneWait_AndWalksAgainWhenEnabled()
+    {
+        var (world, agent, _) = CreateNavigator(blockedCell: false);
+        var entity = agent.Owner;
+        PlayNavigation(world);
+
+        entity.IsEnabled = false;
+        var position = entity.RootComponent.Position;
+        for (int frame = 2; frame <= 50; frame++)
+        {
+            Tick(world, frame);
+        }
+
+        Assert.True(world.CutsceneDirector.IsPlaying);
+        Assert.True(agent.HasPath);
+        Assert.Equal(position, entity.RootComponent.Position);
+
+        entity.IsEnabled = true;
+        TickUntilTheCutsceneEnds(world, 51);
+
+        Assert.False(world.CutsceneDirector.IsPlaying);
+        Assert.True(agent.ReachedDestination);
+    }
+
+    [Fact]
+    public void AnAgentWithoutDriver_KeepsItsPath()
+    {
+        var (world, agent, driver) = CreateNavigator(blockedCell: false);
+        agent.Owner.RemoveComponent(driver);
+
+        agent.MoveTo(Destination);
+        Tick(world, 1);
+        Tick(world, 2);
+
+        Assert.True(agent.HasPath);
+        Assert.True(agent.HasDestination);
+    }
+
+    [Fact]
+    public void ADestinationWithoutPath_StopsTheWalkTowardTheFormerOne()
+    {
+        var (world, agent, driver) = CreateNavigator(blockedCell: false);
+        agent.MoveTo(Destination);
+        Tick(world, 1);
+
+        agent.MoveTo(new Vector3(10f, 0f, 0.5f));
+        Tick(world, 2);
+        var position = agent.Owner.RootComponent.Position;
+        Tick(world, 3);
+
+        Assert.False(driver.IsMoving);
+        Assert.False(agent.HasDestination);
+        Assert.Equal(position, agent.Owner.RootComponent.Position);
+    }
+
+    private static void PlayNavigation(World world)
+    {
+        world.CutsceneDirector.Play(new CutsceneAsset
+        {
+            Name = "NavigateWithoutTimeout",
+            RootAction = new NavigateToCutsceneActionData { EntityName = "Hero", Destination = Destination, StoppingDistance = 0.05f },
+        });
+        Tick(world, 1);
+    }
+
+    private static void TickUntilTheCutsceneEnds(World world, int firstFrame)
+    {
+        for (int frame = firstFrame; frame < firstFrame + 100 && world.CutsceneDirector.IsPlaying; frame++)
+        {
+            Tick(world, frame);
+        }
+    }
+
     private static (World World, NavigationAgentComponent Agent, CharacterControllerNavigationDriverComponent Driver) CreateNavigator(bool blockedCell)
     {
         var grid = new NavigationGrid2D(3, 1, 1f);
