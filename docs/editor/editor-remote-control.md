@@ -1,9 +1,9 @@
 # Editor remote control and automation
 
 > **Status:** Implemented
-> **Verified against:** `6d3557a9`; the exit code and the sound restore against `93f59cb71` with the changes that fix them; the report of the start-up options against `e249e3dc2 + this change`; the fields of the navigation and steering components against `47f7e5677` + this change; `asset.reimport` and the `content_browser` history against `058373b6d` + this change (code, build, tests); the restore of a changed binary file against the change that keeps it; the refusal of a component under a generated Sub Mesh against `96cb93a06` + this change (tests, not tried in the editor)
+> **Verified against:** `6d3557a9`; the exit code and the sound restore against `93f59cb71` with the changes that fix them; the report of the start-up options against `e249e3dc2 + this change`; the fields of the navigation and steering components against `47f7e5677` + this change; `asset.reimport` and the `content_browser` history against `058373b6d` + this change (code, build, tests); the restore of a changed binary file against the change that keeps it; the refusal of a component under a generated Sub Mesh against `96cb93a06` + this change (tests, not tried in the editor); `input.replay` against the change that adds it (code, build, tests; in the editor: click, Ctrl+click, gizmo drag with a capture in the middle, Ctrl+Z; the wheel and the middle button were sent but their effect was not looked at)
 > **Verification:** manual check missing
-> **Summary:** How a running editor is driven from outside by the `casa-editor` command line or the `casa-editor-mcp` MCP server (the 70 commands, their rules and refusals), and the start-up automation options of the editor with their exit code.
+> **Summary:** How a running editor is driven from outside by the `casa-editor` command line or the `casa-editor-mcp` MCP server (the 71 commands, their rules and refusals), and the start-up automation options of the editor with their exit code.
 > **Code:** `CasaEngine.Remote/` (`RemoteAccess`, `RemoteDispatcher`, `RemoteDebugCommands`), `CasaEngine.Editor/Remote/` (`EditorRemoteControl`, `EditorRemote*Commands`), `CasaEngine.Editor/GameEditor.Remote.cs`, `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/EditorAutomationOutcome.cs`, `Tools/CasaEngine.Editor.Cli/`, `Tools/CasaEngine.Editor.Mcp/`, `Tools/CasaEngine.Editor.Remote.Protocol/`, `Tools/automation-smokes.sh`
 
 A running editor can be driven from outside: by the `casa-editor` command line, or by an AI agent through the `casa-editor-mcp` MCP server. Both call the same typed commands, served by the editor on a local pipe. The editor can also run a scripted session from its own command line (the automation options). How it is built: [architecture](../architecture/remote-control-and-automation.md). Decisions: [ADR-0092](../decisions/0092-editor-remote-control-for-tools-and-ai-agents.md) (world, entities, captures, play), [ADR-0093](../decisions/0093-editor-remote-control-covers-assets-panels-and-automation.md) (assets, panels, reparenting, automation flags) and [ADR-0145](../decisions/0145-editor-remote-control-edits-entity-assets.md) (entity assets) and [ADR-0331](../decisions/0331-remote-command-for-material-render-states.md) (render states of materials). Defects named D1 to D14 are those of [the review](../audits/retrodoc-review-remote-control-and-automation.md).
@@ -64,7 +64,7 @@ Seen in the editor (copy of `Projects/SpriteDrawOrderSample`; the verb was then 
 
 ### MCP server
 
-`.mcp.json` (Claude Code) and `.vscode/mcp.json` (Copilot) declare `casa-editor` on the built executable `Tools/CasaEngine.Editor.Mcp/bin/Debug/net9.0/casa-editor-mcp.exe`: build `CasaEngine.Editor.MonoGame.sln` first. They also declare `casa-game`, the same executable with `--target game`, for a game run alone that serves its debug tools ([../engine/debug-tools.md](../engine/debug-tools.md#drive-a-game-from-outside)). Each editor command except `editor.hello` and `commands.list` is one MCP tool (66 tools; `entity.create` becomes `entity_create`), with `readOnlyHint` and `destructiveHint`, so a client can allow the read tools and keep asking for the others. Captures come back as images.
+`.mcp.json` (Claude Code) and `.vscode/mcp.json` (Copilot) declare `casa-editor` on the built executable `Tools/CasaEngine.Editor.Mcp/bin/Debug/net9.0/casa-editor-mcp.exe`: build `CasaEngine.Editor.MonoGame.sln` first. They also declare `casa-game`, the same executable with `--target game`, for a game run alone that serves its debug tools ([../engine/debug-tools.md](../engine/debug-tools.md#drive-a-game-from-outside)). Each editor command except `editor.hello` and `commands.list` is one MCP tool (69 tools; `entity.create` becomes `entity_create`), with `readOnlyHint` and `destructiveHint`, so a client can allow the read tools and keep asking for the others. Captures come back as images.
 
 Without a serving editor the server lists a single tool, `editor_connection`, that says how to start one; the tool list is refreshed every 5 seconds and the client is told when it changes. `casa-editor-mcp --pid <id>` targets one editor; otherwise the only one, or the most recently started, chosen again at every call (D10: a second editor started during the session receives the following calls). Any other argument ends with exit code 2.
 
@@ -84,7 +84,7 @@ Not applicable: the tool has no panel of its own. It opens, brings to the front 
 
 ### Commands
 
-The editor serves 70 commands: the handshake `editor.hello` and `commands.list` (used by the tools themselves, not listed below) and the 68 below. Arguments in brackets are optional. An asset (`asset`) is named by its catalog id or its project-relative file. Every command is refused during Play when it is in the list of the Rules below.
+The editor serves 71 commands: the handshake `editor.hello` and `commands.list` (used by the tools themselves, not listed below) and the 69 below. Arguments in brackets are optional. An asset (`asset`) is named by its catalog id or its project-relative file. Every command is refused during Play when it is in the list of the Rules below.
 
 | Command | Arguments | Does | Undoable |
 | --- | --- | --- | --- |
@@ -122,6 +122,7 @@ The editor serves 70 commands: the handshake `editor.hello` and `commands.list` 
 | `viewport.handle_drag_move` | `position` or `delta` | Moves the dragged handle to a world position, or by a total world delta since the start; returns `world_position`. | — |
 | `viewport.handle_drag_end` | `commit` | `true` keeps the drag as one entry, `false` puts the start back; returns `changed` and `description`. | Yes |
 | `viewport.handle_action` | `entity_id`, `component_id`, `action`, [`kind`, `index`] | Runs an action of `viewport.handles`, such as `insert_after` or `delete`; returns `changed` and the selected handle. | Yes |
+| `input.replay` | `steps` | Plays mouse and keyboard steps inside the editor window (see Input replay); answers `frames` and the `captures` taken on the way. | What the replayed gesture does |
 | `play.status` | none | `state`: `editing`, `starting`, `playing`, `paused` or `stopping`; during a session also `mode` (`open_world` or `full_game`) and `world`, the name of the current world. | — |
 | `play.start` | [`mode`], [`arguments`] | Builds the gameplay scripts if needed and starts Play: runs the project's code. `mode`: `open_world` (default) or `full_game`; `arguments`: at most 64 launch arguments for the game. The choice of the toolbar is neither read nor changed. During a session, starts nothing and answers its state. | — |
 | `play.stop` | none | Stops Play. | — |
@@ -157,6 +158,27 @@ The editor serves 70 commands: the handshake `editor.hello` and `commands.list` 
 | `camera_track.upgrade` | [`asset`] | Rewrites version 1 camera tracks (`.cameratrack`) as version 2, in seconds ([ADR-0393](../decisions/0393-camera-track-keys-are-seconds.md)): the track given by `asset`, or every catalogued track. Returns `written`, `unchanged` (already version 2, never rewritten) and `failed` (file and the loader's error; with `asset` the call fails instead). A written file reads back bit for bit equal to the upgrade the loader makes in memory, and keeps the keys the reader does not know (`CameraTrackAssetJsonWriter`). | **No** |
 
 "Undoable" means one entry in a history: the world history for the world edits, the panel history of the asset for the asset edits. `—` is a command that changes nothing to undo or writes a file. The detail of each asset family is in the guide of its editor: [materials](materials-and-shaders-editor.md), [particles](particles-editor.md), [UI screens](ui-screens-editor.md), [sounds](audio-editor.md), [entity assets](world-and-entities-editor.md); the world edits are in [world editing](world-editing.md). There is no cutscene command; the cutscene editor is reached by automation options ([cutscene editor](cutscene-editor.md)).
+
+### Input replay
+
+`input.replay` clicks, drags and presses keys inside the editor window, on the same path as a person ([ADR-0604](../decisions/0604-the-remote-control-replays-input-inside-the-editor-window.md)). The mouse and keyboard of the computer are not moved.
+
+```bash
+casa-editor call input.replay '{"steps":[{"op":"move","x":600,"y":330},{"op":"keydown","key":"Control"},{"op":"click","button":"left"},{"op":"keyup","key":"Control"}]}'
+```
+
+| Step (`op`) | Arguments | Does |
+| --- | --- | --- |
+| `move` | `x`, `y` | Moves the pointer. Coordinates are the pixels of `capture.window`. |
+| `down`, `up`, `click` | `button`: `left`, `right` or `middle` | Holds, releases, or both. |
+| `wheel` | `notches` (-100 to 100) | Turns the wheel; positive is away from the user. |
+| `keydown`, `keyup`, `press` | `key`: a name of the `Keys` enum of MonoGame; `Control`, `Shift` and `Alt` are the left ones | Holds, releases, or both. A modifier is held with `keydown` around the other steps. |
+| `wait` | `frames` (1 to 600) | Holds the current state. |
+| `capture` | `kind`: `window` or `viewport` | Takes a picture in the middle of the gesture; its file is in `captures`. |
+
+A move and each half of a click or a key last two frames. A `move` comes before the first button or wheel step. A sequence has at most 1000 steps, 3600 frames and 16 captures.
+
+While a sequence plays, the devices are ignored: pointer, buttons, wheel, keys, typed text and dropped files of the computer. At its end every button and key is released and the devices are read again, so the pointer is then where the real mouse is. The release also happens when the sequence times out (240 seconds) and when the remote control stops; a button still held at that moment is released where the pointer is, which ends a drag there. A client that disconnects does not stop its sequence. A second sequence is refused while one plays. The command is served during Play.
 
 ### Debug tools
 

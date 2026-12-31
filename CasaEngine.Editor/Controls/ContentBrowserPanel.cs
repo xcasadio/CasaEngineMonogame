@@ -2015,13 +2015,11 @@ public class ContentBrowserPanel
         return selectedItems.Count > 0 ? selectedItems[0] : null;
     }
 
-    private static DragDropEffect GetCurrentDropEffect()
-    {
-        var keyboardState = Keyboard.GetState();
-        return keyboardState.IsKeyDown(Keys.LeftControl) || keyboardState.IsKeyDown(Keys.RightControl)
+    // The keyboard of the editor window, which a replay drives (ADR-0604), not the one of the computer.
+    private DragDropEffect GetCurrentDropEffect()
+        => _window.GetDesktop()?.InputTracker.Keyboard.IsControlDown == true
             ? DragDropEffect.Copy
             : DragDropEffect.Move;
-    }
 
     private static bool CanDropIntoFolder(ContentItem targetFolder, IReadOnlyList<ContentItem> draggedItems)
     {
