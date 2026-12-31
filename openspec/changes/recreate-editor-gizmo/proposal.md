@@ -90,6 +90,13 @@ Aucune. `editor-gizmo-gestures` et `viewport-component-handles` restent vraies t
 - **Q2.** La touche 4 donne aujourd'hui un mode où toute poignée d'échelle garde les proportions. Le cube central fait la même chose. Garder la touche ? **Conseil : oui**, c'est un choix déjà validé et il ne coûte presque rien.
 - **Q3.** En espace Local, tourner autour des axes de l'objet, et non plus du monde ? **Conseil : oui**, c'est ce que le bouton « Local » annonce déjà.
 
+**Réponses de l'auteur (2026-12-31)** : oui aux trois. Plan approuvé.
+
+- **Q1** : la poignée centrale garde la priorité.
+- **Q2** : la touche 4 reste.
+- **Q3** : en espace Local, les anneaux suivent les axes de l'objet.
+- **Pas de départ** : ceux d'aujourd'hui, 5 unités, 30 degrés et 0,5. Les valeurs de la maquette (0,5, 15 degrés, 0,1) ne sont que des exemples.
+
 ## Documentation Impact
 
 - **Engine** : `overview.md` (liste des projets).

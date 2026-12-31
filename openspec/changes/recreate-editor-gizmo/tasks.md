@@ -2,7 +2,7 @@
 
 Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt).
 
-- **Avant de commencer** : accord de l'auteur et réponses à Q1, Q2, Q3 ; une réponse autre que le conseil corrige d'abord la spec et le design. Branche `feat/editor-gizmo` depuis `main`, après la fusion de `integration/hierarchy-rows`.
+- **Avant de commencer** : plan approuvé par l'auteur le 2026-12-31. Branche `feat/editor-gizmo` depuis `main`, après la fusion de `integration/hierarchy-rows`.
 - **Test rouge d'abord** : le test cité est écrit et échoue avant le code.
 - **Builds** : `CasaEngine.Editor.MonoGame.sln`, en `-m:2`, à chaque tâche.
 - **Tests ciblés** : la classe citée, puis dans `CasaEngine.Tests.Editor` les classes `Gizmo*`, `Viewport*` et `EditorViewportGizmo*`. Tests graphiques en série, sans autre `testhost`. Suite complète en 4.1 seulement.
@@ -49,7 +49,7 @@ Dossier `CasaEngine.Editor/Runtime/TransformGizmo/`, tests `CasaEngine.Tests/Edi
 
 ## Points ouverts
 
-- Q1, Q2 et Q3 de `proposal.md`.
+- Aucun. Q1, Q2 et Q3 de `proposal.md` répondues le 2026-12-31, toutes selon le conseil. Plan approuvé le même jour.
 
 ## Workflow follow-up
 
