@@ -14,7 +14,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Edi
 
 ## 2. Démo
 
-- [ ] 🧪 2.1 (petite) Ajouter une démo : un grand sprite opaque en décor, un sprite découpé, un sprite `translucent`, et un maillage translucide qui passe devant et derrière chacun. Validation : démo lancée et capturée ; captures avant et après de `ColorPipelineDemo` et de `TextureFlipbookBoneAttachmentDemo`, identiques. Reste 🧪 jusqu'à la recette de l'auteur. Fait le 2026-12-31 : `TranslucentDrawOrderDemo`, capturée plaques devant et derrière. Avec le moteur d'avant la correction, les plaques disparaissent sur le damier ; avec la correction, elles se voient. `ColorPipelineDemo` : fichiers identiques avant et après. `TextureFlipbookBoneAttachmentDemo` est animée par l'horloge : comparée à l'œil, seule la pose diffère. 182 tests des démos et du menu réussis, 0 échec. Manque la recette de l'auteur.
+- [x] ✅ 2.1 (petite) Ajouter une démo : un grand sprite opaque en décor, un sprite découpé, un sprite `translucent`, et un maillage translucide qui passe devant et derrière chacun. Validation : démo lancée et capturée ; captures avant et après de `ColorPipelineDemo` et de `TextureFlipbookBoneAttachmentDemo`, identiques. Reste 🧪 jusqu'à la recette de l'auteur. Fait le 2026-12-31 : `TranslucentDrawOrderDemo`, capturée plaques devant et derrière. Avec le moteur d'avant la correction, les plaques disparaissent sur le damier ; avec la correction, elles se voient. `ColorPipelineDemo` : fichiers identiques avant et après. `TextureFlipbookBoneAttachmentDemo` est animée par l'horloge : comparée à l'œil, seule la pose diffère. 182 tests des démos et du menu réussis, 0 échec. Recette de l'auteur faite le 2026-12-31.
 
 ## 3. Documentation
 
