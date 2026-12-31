@@ -175,7 +175,7 @@ public sealed class ParticleModulesDemo : Demo
     {
         var asset = new ParticleEffectAsset { Name = emitter.Name, Seed = 7u };
         asset.Emitters.Add(emitter);
-        var component = new ParticleSystemComponent { PlayOnStart = true, Looping = true };
+        var component = new ParticleSystemComponent { PlayOnStart = true };
         var entity = new Entity { Name = emitter.Name, RootComponent = component };
         component.LocalPosition = position;
         component.SetParticleEffectAsset(asset);

@@ -1,7 +1,8 @@
 # Scripts and coroutines architecture
 
 > **Status:** Implemented
-> **Verified against:** `82f80707d`; the errors of a project creation against `e249e3dc2 + this change`; the removal of the dynamic script compiler against `a06f65a39 + this change`; the report of a `dotnet` that cannot be started against `da266817b + this change`; the removal of the old builds and copies against `0dfff40df + this change`; the rebuild after an added, renamed or removed source against `2020d9962 + this change`
+> **Verified against:** `82f80707d`; the errors of a project creation against `e249e3dc2 + this change`; the removal of the dynamic script compiler against `a06f65a39 + this change`; the report of a `dotnet` that cannot be started against `da266817b + this change`; the removal of the old builds and copies against `0dfff40df + this change`; the rebuild after an added, renamed or removed source against `2020d9962 + this change`; the stop of a coroutine against `e1ad8234f` + this change (tests)
+
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How the gameplay scripts are made, loaded and run: the `GameplayProxy` of a world or an entity, its creation by full name through `ElementFactory`, its saved state, the world-owned `CoroutineManager`, the assembly host and the editor services that build, copy and reload the gameplay assembly, and the scaffolder that generates the gameplay project.
 > **Code:** `CasaEngine/Framework/Scripting/` (`GameplayProxy.cs`, `IGameplayProxy.cs`, `Coroutines/`; `ScriptArcBallCamera.cs` is a camera behaviour, see [cameras-and-views.md](cameras-and-views.md)), `CasaEngine/Engine/Plugins/` (`AssemblyManager.cs`, `ScriptAssemblyHost.cs`, `IPlugin.cs`), `CasaEngine/Framework/Assets/` (`ElementFactory.cs`, `ScriptTypeResolutionException.cs`, `ScriptTypeResolutionTolerance.cs`), `CasaEngine/Framework/Scene/Entities/Entity.cs`, `CasaEngine/Framework/Scene/World/` (`World.cs`, `WorldRuntimeSystems.cs`), `CasaEngine.EditorServices/Scripting/`, `CasaEngine.EditorServices/Scaffolding/EditorGameplayProjectScaffolder.cs`, `CasaEngine.EditorServices/EditorProjectAuthoringService.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, `CasaEngine.EditorServices/PlayMode/EditorWorldPlaySnapshot.cs`, `CasaEngine.Editor/GameEditor.cs`
@@ -114,13 +115,13 @@ stateDiagram-v2
     Active --> Completed: stack empty
     Active --> Stopped: StopCoroutine, owner stop, fault
     Completed --> Released: RemoveCompletedAndStoppedCoroutines
-    Stopped --> Released: same, at the next Update
+    Stopped --> Released: same, at the next Update (enumerators already disposed)
     Released --> [*]: slot freed, enumerators disposed
 ```
 
 `StartCoroutine` takes a slot (reused from a free stack or appended), builds a `CoroutineInstance` with a new generation, and queues the slot. `Update` first moves the queued slots to the active list, then visits the active coroutines that existed when it began, once each (a coroutine started during the update waits for the next one). A visit checks, in order: the current instruction, the awaited handle, the resume frame; then it calls `MoveNext` on the top enumerator and handles the yielded value (null: resume at `FrameIndex + 1`; an `IEnumerator`: pushed; an `ICoroutineInstruction`: stored; a `CoroutineHandle`: awaited when still running; anything else: `InvalidOperationException`). At the end of the update, completed and stopped instances leave the active list and their slot is released: `CoroutineInstance.Dispose` disposes the remaining enumerators, the slot returns to the free stack.
 
-Because `StopCoroutine` and `StopAllCoroutines` only set `IsStopped`, the enumerators of a stopped coroutine are disposed by the next `Update` that reaches `RemoveCompletedAndStoppedCoroutines` or `AddPendingCoroutines`, not at the stop; when the manager is never updated again, they are never disposed (D1). `WorldRuntimeSystems.Clear` calls `StopAllCoroutines`, and the editor reload clears the old world and drops it.
+`StopCoroutine` and `StopAllCoroutines` set `IsStopped` and dispose the enumerators of the stopped instances at once (`CoroutineInstance.Dispose`, which logs what a `finally` block throws), except the instance being run (`IsExecuting`), which is disposed when `UpdateCoroutine` returns; the loop stops after a `MoveNext` that stopped its coroutine. The slot is still released by the next `Update` that reaches `RemoveCompletedAndStoppedCoroutines` or `AddPendingCoroutines` ([ADR-0586](../decisions/0586-a-stopped-coroutine-releases-at-once.md)). Because the blocks run during the stop, `CutsceneDirector.StopOwnedWork` finishes its screen fades and cancels its navigation agents before it stops its coroutines, whose blocks forget them.
 
 ### The gameplay assembly in the editor
 

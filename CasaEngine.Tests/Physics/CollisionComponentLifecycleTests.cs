@@ -429,6 +429,84 @@ public class CollisionComponentLifecycleTests
     // ---- the velocity given before the bodies exist ----
 
     /// <summary>A component initialized with the entity that gives the velocity of the dynamic collision, as RPGDemo's thrown rock does.</summary>
+    // ---- Simulate Physics changed during play (ADR-0585) ----
+
+    [Fact]
+    public void SimulatePhysicsChangedDuringPlay_RemovesAndBuildsTheBodies()
+    {
+        using var rig = new Rig();
+        var collision = CreateCollision();
+        rig.Enter(CreateEntity("entity", collision));
+
+        collision.SimulatePhysics = false;
+        Assert.Empty(collision.Bodies);
+        Assert.Equal(0, rig.Bodies);
+
+        collision.SimulatePhysics = true;
+        Assert.Equal(BodiesOfOneCollision, collision.Bodies.Count);
+        Assert.Equal(BodiesOfOneCollision, rig.Bodies);
+    }
+
+    [Fact]
+    public void SimulatePhysicsTurnedOnForALoadedOffBody_BuildsItWithTheVelocityAsked_AndItFalls()
+    {
+        using var rig = new Rig();
+        var collision = CreateDynamicCollision();
+        collision.PhysicsDefinition.ApplyGravity = true;
+        collision.SimulatePhysics = false;
+        var entity = CreateEntity("entity", collision);
+        rig.Enter(entity);
+        Assert.Empty(collision.Bodies);
+
+        collision.Velocity = new Microsoft.Xna.Framework.Vector3(3f, 0f, 0f);
+        collision.SimulatePhysics = true;
+        var body = Assert.Single(collision.Bodies);
+        Assert.Equal(3f, body.LinearVelocity.X);
+        float height = body.WorldTransform.Translation.Y;
+        rig.Physics.Update(1f / 30f);
+
+        Assert.True(body.WorldTransform.Translation.Y < height);
+    }
+
+    [Fact]
+    public void ARagdollPreparedSwitchedOff_HasItsBodiesWhenEntered()
+    {
+        using var rig = new Rig();
+        var collision = CreateDynamicCollision();
+        collision.SimulatePhysics = false;
+        var entity = CreateEntity("entity", collision);
+        entity.AddComponent(new CharacterControllerComponent());
+        var bridge = new CharacterControllerRagdollBridgeComponent();
+        entity.AddComponent(bridge);
+        rig.Enter(entity);
+        bridge.RegisterRagdollBody(collision);
+
+        bridge.EnterRagdoll();
+
+        Assert.Single(collision.Bodies);
+        Assert.Equal(1, rig.Bodies);
+    }
+
+    [Fact]
+    public void SimulatePhysicsChangedDuringAPhysicsStep_IsAppliedAtItsEnd()
+    {
+        using var rig = new Rig();
+        var collision = CreateCollision();
+        rig.Enter(CreateEntity("entity", collision));
+        var isStepping = typeof(PhysicsWorld).GetProperty("IsStepping", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        isStepping.SetValue(rig.Physics, true);
+        collision.SimulatePhysics = false;
+        collision.SimulatePhysics = true;
+        collision.SimulatePhysics = false;
+        Assert.Equal(BodiesOfOneCollision, rig.Bodies);
+        isStepping.SetValue(rig.Physics, false);
+        rig.Physics.Update(1f / 30f);
+
+        Assert.Empty(collision.Bodies);
+        Assert.Equal(0, rig.Bodies);
+    }
+
     private sealed class VelocityGivingComponent : EntityComponent
     {
         public VelocityGivingComponent(CollisionComponent target, Microsoft.Xna.Framework.Vector3 velocity)

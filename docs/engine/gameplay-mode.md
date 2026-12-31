@@ -1,7 +1,7 @@
 # GameplayMode in CasaEngine
 
 > **Status:** Partial
-> **Verified against:** `81ab6c5be`; creating a mode and choosing its class against `c981ecd8a` + this change
+> **Verified against:** `81ab6c5be`; creating a mode and choosing its class against `c981ecd8a` + this change; the restarted and cancelled modes against `43c6d2288` + this change (tests)
 > **Verification:** code, tests
 > **Summary:** `GameplayMode` holds the gameplay rules of a `World` (result, pause, restart, objectives, events) and `GameplayModeRunner` runs the active mode; the player startup settings (`.gameMode`) are a separate asset. The editor panel for the live mode state is design only.
 > **Code:** `CasaEngine/Framework/Gameplay/` (`GameplayMode`, `GameplayModeRunner`, `GameplayState`, `GameplayContext`, `ObjectiveGameplayMode`, `GameplayModeAsset`, `PlayerStartupSettings`), `World.SetGameplayMode`
@@ -27,7 +27,7 @@ All under `CasaEngine/Framework/Gameplay/`.
 | `GameplayMode` | Abstract class (not an `ObjectBase`, not an asset). `Initialize(context, state)` then virtual hooks: `OnInitialize`, `Start`, `Update(FrameTime)`, `Pause`, `Resume`, `Stop`, `Restart`, `Abort`, and `EvaluateResult()` (returns `Running` by default). `Context` and `State` are protected. |
 | `GameplayModeRunner` | Life cycle of the active mode: `CurrentMode`, `CurrentState`, `Events`, `Start`, `Update`, `Pause`, `Resume`, `Stop`, `Restart`, `Abort`. |
 | `ObjectiveGameplayMode` | Abstract mode whose result comes from objectives (`GameplayObjective`). |
-| `GameplayObjective` | `Id`, `DisplayName`, `IsCompleted`, `IsFailed`, `Initialize(context)`, `Update(frameTime)`. Two implementations: `CollectItemsObjective`, `SurviveTimerObjective`. |
+| `GameplayObjective` | `Id`, `DisplayName`, `IsCompleted`, `IsFailed`, `Initialize(context)`, `Reset()`, `Update(frameTime)`. Two implementations: `CollectItemsObjective`, `SurviveTimerObjective`. |
 | `GameplayEventBus` | `Register`/`Unregister` of `IGameplayEventListener`, `Publish(IGameplayEvent)` (direct call of the listeners, in registration order). Provided event: `ItemCollectedEvent` (`Entity`, `ItemId`). |
 | `GameplayModeAsset` | `.gameplayMode` asset: `ModeClassName` (JSON key `mode_class_name`) and `CreateMode()`. |
 
@@ -37,14 +37,14 @@ All under `CasaEngine/Framework/Gameplay/`.
 - `Update(frameTime)`: has no effect outside the `Playing` phase. Otherwise adds `frameTime.DeltaTime` to `ElapsedTime`, calls `mode.Update`, then `EvaluateResult()`: `Success` sets the phase to `Success`, `Failure` to `Failure`, `Cancelled` to `Stopped`.
 - `Pause()` (from `Playing`) and `Resume()` (from `Paused`) change the phase, then call `mode.Pause()` / `mode.Resume()`.
 - `Stop()` calls `mode.Stop()` then clears `CurrentMode` and `CurrentState`.
-- `Restart()` sets `ElapsedTime` to 0, `Result` to `Running` and `Phase` to `Playing`, then calls `mode.Restart()`. `Abort()` calls `mode.Abort()` then sets `Result = Cancelled` and `Phase = Stopped`. The effects of `Restart()` on the mode, and what a `Cancelled` result does not do, are in [Limitations](#limitations).
+- `Restart()` sets `ElapsedTime` to 0, `Result` to `Running` and `Phase` to `Playing`, then calls `mode.Restart()`. `Abort()` calls `mode.Abort()` then sets `Result = Cancelled` and `Phase = Stopped`. A mode that is aborted or whose result is `Cancelled` is not stopped; an `ObjectiveGameplayMode` then stops listening to the events.
 - The runner calls neither rendering, physics, UI nor entity scripts.
 
 ### `ObjectiveGameplayMode`
 
-The subclass adds objectives to the protected `Objectives` list (public read-only view: `ActiveObjectives`). `OnInitialize` calls `Initialize(Context)` on each objective and registers on the event bus those that are `IGameplayEventListener`; `Stop` unregisters them. `Update` updates each objective. `EvaluateResult` returns `Failure` as soon as an objective has failed, `Running` while an objective is not completed, `Success` when all are completed, and `Running` when there is no objective.
+The subclass adds objectives to the protected `Objectives` list (public read-only view: `ActiveObjectives`). `OnInitialize` calls `Initialize(Context)` on each objective and registers on the event bus those that are `IGameplayEventListener`; `Stop` unregisters them, and so does the runner when the mode is aborted or cancelled. `Restart` calls `Reset()` on each objective and registers the listeners again, so an override of `Restart` calls the base. `Update` updates each objective. `EvaluateResult` returns `Failure` as soon as an objective has failed, `Running` while an objective is not completed, `Success` when all are completed, and `Running` when there is no objective.
 
-`CollectItemsObjective` (`RequiredCount`, `RequiredItemId`, `CurrentCount`) counts the `ItemCollectedEvent`s (filtered by `RequiredItemId`, case-insensitive, when it is set) or the calls to `OnItemCollected()`. `SurviveTimerObjective` (`Duration`) completes when the accumulated time of its `Update` calls reaches `Duration`.
+`CollectItemsObjective` (`RequiredCount`, `RequiredItemId`, `CurrentCount`) counts the `ItemCollectedEvent`s (filtered by `RequiredItemId`, case-insensitive, when it is set) or the calls to `OnItemCollected()`. `SurviveTimerObjective` (`Duration`) completes when the accumulated time of its `Update` calls reaches `Duration`. `Reset()` empties the count and the elapsed time as well as the two flags; an objective of a game with progress of its own overrides it and calls the base.
 
 ## Integration in `World`
 
@@ -116,10 +116,7 @@ Each choice goes through the history and can be undone. Game Mode and Gameplay M
 
 The defects below come from the review [retrodoc-review-world-and-entities.md](../audits/retrodoc-review-world-and-entities.md).
 
-- **Restart does not reset the objectives (D15).** `GameplayMode.Restart` is an empty virtual method and `ObjectiveGameplayMode` does not override it, so `GameplayModeRunner.Restart()` resets only `ElapsedTime`, `Result` and `Phase`. `IsCompleted`, `CurrentCount` and the elapsed time of the objectives keep their values, and the next `Update` can return `Success` at once.
-- **A cancelled mode is not stopped (D15).** When `EvaluateResult()` returns `Cancelled`, the runner sets the phase to `Stopped` but does not call `mode.Stop()`: an `ObjectiveGameplayMode` keeps its listeners on the event bus. See [the review](../audits/retrodoc-review-world-and-entities.md), D15.
 - **Controller and HUD class names (D16).** `PlayerStartupSettings.AIControllerClass` defaults to the short name `AIController`, while `PlayerControllerClass` is a full name. Only `player_controller_class` is resolved by the runtime (`World.CreateLocalPlayerController`); no runtime code reads `AIControllerClass` or `HUDClass`, which the editor serializer writes (`EditorAssetJsonSerializer`). See [the review](../audits/retrodoc-review-world-and-entities.md), D16.
-- **Reload of a world (D12).** `World.Load` keeps the player startup settings id, the older game mode id and the gameplay mode id of the previous document when the new document has no such key. See [the review](../audits/retrodoc-review-world-and-entities.md), D12.
 
 ## Tests
 

@@ -141,7 +141,7 @@ public sealed class BackgroundLayerDemo : Demo
         emitter.Renderer.Flipbook.FrameCount = 4;
         emitter.Renderer.Flipbook.FrameOverLifetime = FloatCurve.Constant(0.3f);
         asset.Emitters.Add(emitter);
-        var component = new ParticleSystemComponent { PlayOnStart = true, Looping = true, LocalPosition = new Vector3(0f, 0.75f, 0.5f) };
+        var component = new ParticleSystemComponent { PlayOnStart = true, LocalPosition = new Vector3(0f, 0.75f, 0.5f) };
         component.SetParticleEffectAsset(asset);
         _game.GameManager.CurrentWorld.AddEntity(new Entity { Name = "Depth tested particles", RootComponent = component });
     }

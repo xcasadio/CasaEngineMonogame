@@ -5,6 +5,7 @@ using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.DebugTools;
 using CasaEngine.Framework.DebugTools.Internal;
+using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Shadows;
 using CasaEngine.Framework.Scene.Entities;
@@ -48,6 +49,19 @@ public sealed class VisibilityCountsTests : IDisposable
         Measure(() => Draw(shadows: false));
 
         AssertCounts(indexed: 3, views: 1, kept: 2, shadows: 0, reindexed: 0, unbounded: 1);
+    }
+
+    [Fact]
+    public void AnAlwaysVisibleEffect_IsCountedOnceAsKept_InViewOrNot()
+    {
+        AddAlwaysVisibleEffect(Spot);
+        AddAlwaysVisibleEffect(Spot + new Vector3(500f, 0f, 0f));
+        _world.Update(Step);
+        _world.Update(Step);
+
+        Measure(() => Draw(shadows: false));
+
+        AssertCounts(indexed: 2, views: 1, kept: 2, shadows: 0, reindexed: 0, unbounded: 0);
     }
 
     [Fact]
@@ -166,6 +180,19 @@ public sealed class VisibilityCountsTests : IDisposable
         var (entity, _) = CreateEntity(position);
         _world.AddEntity(entity);
         return entity;
+    }
+
+    private void AddAlwaysVisibleEffect(Vector3 position)
+    {
+        var (entity, root) = CreateEntity(position);
+        var effect = new ParticleSystemComponent();
+        root.AddChildComponent(effect);
+        var asset = new ParticleEffectAsset();
+        var emitter = new ParticleEmitterDefinition { MaxParticles = 4 };
+        emitter.Renderer.AlwaysVisible = true;
+        asset.Emitters.Add(emitter);
+        effect.SetParticleEffectAsset(asset);
+        _world.AddEntity(entity);
     }
 
     private void Draw(bool shadows)

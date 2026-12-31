@@ -1791,6 +1791,17 @@ public class Entity : ObjectBase
             IsVisible = isVisibleNode.Value<bool>();
         }
 
+        if (element.TryGetValue("is_enabled", out var isEnabledNode))
+        {
+            if (isEnabledNode.Type != JTokenType.Boolean)
+            {
+                throw new InvalidDataException(
+                    $"Entity '{Name}': invalid 'is_enabled' {isEnabledNode.ToString(Newtonsoft.Json.Formatting.None)}: expected true or false.");
+            }
+
+            IsEnabled = isEnabledNode.Value<bool>();
+        }
+
         if (element.TryGetValue("parent_attachment", out var parentAttachmentNode) && parentAttachmentNode.Type != JTokenType.Null)
         {
             if (parentAttachmentNode.Type != JTokenType.String)

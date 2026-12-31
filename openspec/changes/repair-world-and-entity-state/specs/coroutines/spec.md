@@ -16,7 +16,7 @@ Arrêter une coroutine SHALL exécuter ses blocs `finally` avant la fin de l'app
 - **THEN** l'erreur est journalisée et les autres blocs s'exécutent
 
 ### Requirement: Une attente réutilisée attend de nouveau
-Un `WaitForSeconds` gardé et rendu une seconde fois SHALL attendre sa durée entière (source : `CasaEngine/Framework/Scripting/Coroutines/WaitForSeconds.cs` ; décision de l'auteur du 2026-12-31).
+Un `WaitForSeconds`, un `WaitForSecondsRealtime` ou un `WaitForFrames` fini, gardé et rendu une seconde fois, SHALL attendre sa durée ou son compte entier ; une attente abandonnée en route garde ce qui restait (source : `CasaEngine/Framework/Scripting/Coroutines/` ; décision de l'auteur du 2026-12-31).
 
 #### Scenario: Attente dans une boucle
 - **WHEN** une coroutine rend trois fois la même attente de 1 s

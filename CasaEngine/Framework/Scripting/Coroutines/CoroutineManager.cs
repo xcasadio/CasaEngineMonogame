@@ -80,6 +80,7 @@ public sealed class CoroutineManager : ICoroutineManager
         {
             instance.IsStopped = true;
             instance.CurrentYield = null;
+            Release(instance);
         }
     }
 
@@ -94,6 +95,8 @@ public sealed class CoroutineManager : ICoroutineManager
                 instance.CurrentYield = null;
             }
         }
+
+        ReleaseStoppedCoroutines();
     }
 
     public void StopAllCoroutines(object owner)
@@ -107,6 +110,31 @@ public sealed class CoroutineManager : ICoroutineManager
             {
                 instance.IsStopped = true;
                 instance.CurrentYield = null;
+            }
+        }
+
+        ReleaseStoppedCoroutines();
+    }
+
+    //  ADR-0586: the finally blocks run during the stop. A running coroutine releases itself when it gives the manager back;
+    //  the slot is freed later, outside any traversal of the active ones.
+    private static void Release(CoroutineInstance instance)
+    {
+        if (!instance.IsExecuting)
+        {
+            instance.Dispose();
+        }
+    }
+
+    //  Apart from the marking: a coroutine that a finally block starts is not marked, so it is not stopped with the others.
+    private void ReleaseStoppedCoroutines()
+    {
+        for (int index = 0; index < _slots.Count; index++)
+        {
+            CoroutineInstance instance = _slots[index];
+            if (instance != null && instance.IsStopped)
+            {
+                Release(instance);
             }
         }
     }
@@ -319,6 +347,25 @@ public sealed class CoroutineManager : ICoroutineManager
 
     private void UpdateCoroutine(CoroutineInstance coroutine, CoroutineUpdateContext context)
     {
+        coroutine.IsExecuting = true;
+        try
+        {
+            AdvanceCoroutine(coroutine, context);
+        }
+        finally
+        {
+            coroutine.IsExecuting = false;
+
+            // Stopped by itself or by what it called: its finally blocks run now, in this update.
+            if (coroutine.IsStopped)
+            {
+                coroutine.Dispose();
+            }
+        }
+    }
+
+    private void AdvanceCoroutine(CoroutineInstance coroutine, CoroutineUpdateContext context)
+    {
         if (coroutine.CurrentInstruction != null)
         {
             if (!coroutine.CurrentInstruction.IsCompleted(context))
@@ -328,6 +375,12 @@ public sealed class CoroutineManager : ICoroutineManager
 
             coroutine.CurrentInstruction = null;
             coroutine.CurrentYield = null;
+
+            // The condition of a wait is game code and may stop its own coroutine.
+            if (coroutine.IsStopped)
+            {
+                return;
+            }
         }
 
         if (coroutine.WaitingHandle.IsValid)
@@ -355,7 +408,13 @@ public sealed class CoroutineManager : ICoroutineManager
         while (coroutine.Stack.Count > 0)
         {
             IEnumerator current = coroutine.Stack.Peek();
-            if (!current.MoveNext())
+            bool moved = current.MoveNext();
+            if (coroutine.IsStopped)
+            {
+                return;
+            }
+
+            if (!moved)
             {
                 CoroutineInstance.DisposeEnumerator(coroutine.Stack.Pop());
                 continue;

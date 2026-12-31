@@ -624,7 +624,6 @@ public sealed class ScreenEffectCoverageDemo : Demo
         var component = new ParticleSystemComponent
         {
             PlayOnStart = true,
-            Looping = false,
             SimulateInEditor = true,
         };
         entity.RootComponent = component;

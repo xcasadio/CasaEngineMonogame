@@ -13,6 +13,16 @@ public abstract class GameplayObjective
     {
     }
 
+    /// <summary>
+    /// Brings the objective back to its state before play: <see cref="ObjectiveGameplayMode"/> calls it on a restart. An
+    /// objective with progress of its own overrides it and calls the base.
+    /// </summary>
+    public virtual void Reset()
+    {
+        IsCompleted = false;
+        IsFailed = false;
+    }
+
     public virtual void Update(FrameTime frameTime)
     {
     }

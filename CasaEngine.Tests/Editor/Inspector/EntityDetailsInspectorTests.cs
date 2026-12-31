@@ -398,6 +398,27 @@ public sealed class EntityDetailsInspectorTests : IDisposable
     }
 
     [Fact]
+    public void Enabled_Is_One_History_Entry_Tells_The_Hierarchy_And_Is_Undone()
+    {
+        var (panel, _) = OpenPanelWithContent();
+        var (entity, _, _) = NewEntity();
+        var changed = new List<Entity>();
+        panel.EntityVisibilityChanged += changed.Add;
+        panel.SetSelectedEntity(entity);
+        var enabled = InspectorAdoptionAssert.Property<bool>(panel.ComponentInspector, "entity/enabled");
+        Assert.True(enabled.GetValue());
+
+        Assert.True(enabled.TrySetValue(false));
+
+        Assert.False(entity.IsEnabled);
+        Assert.Single(changed);
+        Undo();
+        Assert.True(entity.IsEnabled);
+        Assert.Equal(2, changed.Count);
+        Assert.False(EditorHistoryService.Current.Undo());
+    }
+
+    [Fact]
     public void The_World_And_Entity_Categories_Keep_Their_Own_Folded_State()
     {
         var (panel, _) = OpenPanelWithContent();

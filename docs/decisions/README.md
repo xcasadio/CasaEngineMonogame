@@ -548,6 +548,10 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0576](0576-the-open-documents-survive-the-layout.md) | The open documents survive the layout | Accepted | 2026-12-31 |
 | [ADR-0577](0577-a-copied-asset-gets-its-own-id.md) | A copied asset gets its own id | Accepted | 2026-12-31 |
 | [ADR-0578](0578-what-the-editor-keeps-of-its-script-builds.md) | What the editor keeps of its script builds, and how it knows they are current | Accepted | 2026-12-31 |
+| [ADR-0583](0583-a-disabled-entity-is-saved-as-disabled.md) | A disabled entity is saved as disabled | Accepted | 2026-12-31 |
+| [ADR-0584](0584-the-effect-decides-its-loop-and-emitter-flags-take-effect.md) | The effect decides its loop, and a disabled or always visible emitter is honoured | Accepted | 2026-12-31 |
+| [ADR-0585](0585-bodies-follow-changes-made-in-play.md) | Physics bodies follow the changes made in play | Accepted | 2026-12-31 |
+| [ADR-0586](0586-a-stopped-coroutine-releases-at-once.md) | A stopped coroutine releases what it holds at once | Accepted | 2026-12-31 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

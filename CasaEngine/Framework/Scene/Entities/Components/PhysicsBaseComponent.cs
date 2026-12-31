@@ -23,6 +23,11 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     private int _appliedBoundsMark = -1;
     private bool _lock;
     private bool _disabledWhileRebuilding;
+    private bool _simulatePhysics = true;
+
+    // The world whose step end this component waits for to apply SimulatePhysics, and what it asked it to call.
+    private Application.Components.Physics.PhysicsWorld _awaitedStep;
+    private Action _applyAfterStep;
 
     // A dynamic body without mass is reported once, whatever the number of times its bodies are built.
     private bool _reportedNoMass;
@@ -68,8 +73,25 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     public PhysicsType PhysicsType => PhysicsDefinition.PhysicsType;
     public PhysicsDefinition PhysicsDefinition { get; }
 
+    /// <summary>
+    /// Whether the component has bodies while it is active. A change during play creates or removes them at once, or at the
+    /// end of the physics step when it comes from one (a contact callback), since a step cannot lose a body (ADR-0585).
+    /// </summary>
     [SerializedProperty("simulate_physics")]
-    public bool SimulatePhysics { get; set; } = true;
+    public bool SimulatePhysics
+    {
+        get => _simulatePhysics;
+        set
+        {
+            if (_simulatePhysics == value)
+            {
+                return;
+            }
+
+            _simulatePhysics = value;
+            ApplySimulatePhysics();
+        }
+    }
 
     /// <summary>
     /// The single body of a dynamic component, the only one physics may write back to the scene.
@@ -423,6 +445,37 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     internal Vector3 BodyMirrorSigns => _bodies.Count > 0
         ? _bodyMirrorSigns
         : SpriteCollisionHelper.GetMirrorSigns(LocalScale) * SpriteCollisionHelper.GetParentMirrorSigns(this);
+
+    private void ApplySimulatePhysics()
+    {
+        if (PhysicsWorld is Application.Components.Physics.PhysicsWorld { IsStepping: true } stepping)
+        {
+            if (_awaitedStep == null)
+            {
+                _awaitedStep = stepping;
+                _applyAfterStep ??= ApplyAwaitedSimulatePhysics;
+                stepping.Stepped += _applyAfterStep;
+            }
+
+            return;
+        }
+
+        if (_simulatePhysics)
+        {
+            CreatePhysicsObject();
+        }
+        else
+        {
+            DestroyPhysicsObject();
+        }
+    }
+
+    private void ApplyAwaitedSimulatePhysics()
+    {
+        _awaitedStep.Stepped -= _applyAfterStep;
+        _awaitedStep = null;
+        ApplySimulatePhysics();
+    }
 
     public void DisablePhysics()
     {

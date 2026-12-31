@@ -95,6 +95,31 @@ public class EntityPolicyResolverTests
         Assert.False(entity.Policies.LegacyUpdatesEnabledOverride.GetValueOrDefault(true));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AChildComponentAddedOrRemovedLater_ChangesTheDefaults(bool underAChild)
+    {
+        var root = new StaticModelComponent();
+        var parent = underAChild ? new StaticModelComponent() : root;
+        var entity = new Entity { RootComponent = root };
+        if (underAChild)
+        {
+            root.AddChildComponent(parent);
+        }
+
+        Assert.Equal(TickPolicy.Never, EntityPolicyResolver.ResolveRuntimePolicies(entity).PolicySet.TickPolicy);
+
+        var animated = new SkinnedMeshComponent();
+        parent.AddChildComponent(animated);
+
+        Assert.Equal(EntityPolicySet.DynamicGeometryAnimated, EntityPolicyResolver.ResolveRuntimePolicies(entity).PolicySet);
+
+        parent.RemoveChildComponent(animated);
+
+        Assert.Equal(TickPolicy.Never, EntityPolicyResolver.ResolveRuntimePolicies(entity).PolicySet.TickPolicy);
+    }
+
     [Fact]
     public void Load_WithPolicyFields_RestoresEntityAuthoringPolicies()
     {

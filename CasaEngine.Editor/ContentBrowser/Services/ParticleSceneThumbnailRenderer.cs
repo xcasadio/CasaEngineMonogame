@@ -176,7 +176,6 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
             return;
         }
 
-        _particleComponent.Looping = HasLoopingEmitter(particleAsset);
         _particleComponent.SimulationSpeed = 1.0f;
         _particleComponent.ColorTint = Color.White;
         _particleComponent.SetParticleEffectAsset(particleAsset);
@@ -258,7 +257,6 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
             _particleComponent = new ParticleSystemComponent
             {
                 PlayOnStart = false,
-                Looping = true,
                 SimulateInEditor = true,
                 SimulationSpeed = 1.0f,
                 ColorTint = Color.White,
@@ -398,16 +396,4 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
         return MathHelper.Clamp(radius, 1.5f, 12.0f);
     }
 
-    private static bool HasLoopingEmitter(ParticleEffectAsset particleAsset)
-    {
-        for (int emitterIndex = 0; emitterIndex < particleAsset.Emitters.Count; emitterIndex++)
-        {
-            if (particleAsset.Emitters[emitterIndex].Looping)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
 }

@@ -1,7 +1,7 @@
 # Particles
 
 > **Status:** Partial
-> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`; the loading of an invalid effect against `76fc251fb` + this change; the warning of a missing particle texture against `59674e243` + this change; the loading of an unreadable effect against `2c0093922` + this change
+> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`; the loading of an invalid effect against `76fc251fb` + this change; the warning of a missing particle texture against `59674e243` + this change; the loading of an unreadable effect against `2c0093922` + this change; the loop of a particle component against `3ecfed651` + this change (tests); the disabled emitter against `c2f9c54ca` + this change (tests); Always Visible against `31d5ba755` + this change (tests)
 > **Verification:** code, manual check missing
 > **Summary:** How to make a game play CPU billboard particle effects: the `.particle` asset (emitters, modules, curves, gradients, bursts, flipbook), the simulation space, `ParticleSystemComponent`, and the `.particle` file format with its versions. Several authored fields are stored but have no effect at runtime; they are listed under Limitations.
 > **Code:** `CasaEngine/Framework/Particles/` (`Authoring/`, `Runtime/`, `Rendering/`, `Serialization/`), `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs`, `CasaEngine/Framework/Application/Components/ParticleRendererComponent.cs`, `CasaEngine/Framework/Assets/Loaders/ParticleEffectAssetLoader.cs`
@@ -96,7 +96,7 @@ The editor presets and the demo use `World`.
 | `EmissionScale` | `emission_scale` | 1 (finite, not negative) |
 | `ColorTint` | `color_tint` | white |
 
-`Looping` of the component overrides `Looping` of every emitter when the runtime is built (D7). The asset also has a `Seed` (default 1), used to build the runtime.
+`LoopingOverride` of the component, when set, replaces `Looping` of every emitter when the runtime is built (ADR-0584). The asset also has a `Seed` (default 1), used to build the runtime.
 
 ### The `.particle` file
 
@@ -165,7 +165,6 @@ var entity = new Entity { Name = name };
 component = new ParticleSystemComponent
 {
     PlayOnStart = playOnStart,
-    Looping = asset.Emitters[0].Looping,
     SimulateInEditor = true,
 };
 entity.RootComponent = component;
@@ -174,7 +173,7 @@ component.SetParticleEffectAsset(asset);
 world.AddEntity(entity);
 ```
 
-Set `Looping` on the component before `SetParticleEffectAsset`: the component writes its own value into every emitter when it builds the runtime (the demo does this on purpose). To fire a one-shot effect again, call `Restart(clearParticles: true)`; to spawn particles by hand, `Emit(count)`.
+Each emitter loops as its effect says. `ParticleSystemComponent.LoopingOverride` is `null` by default; set it to `true` or `false` before `SetParticleEffectAsset` to impose that choice on every emitter when the runtime is built. The component writes it to the file as `looping_override`, only when set. A file with the former key `looping` set to `false` still gives a one-shot component; `true`, which was the default, is read as no choice (ADR-0584). To fire a one-shot effect again, call `Restart(clearParticles: true)`; to spawn particles by hand, `Emit(count)`.
 
 ## Verified examples
 
@@ -203,8 +202,9 @@ Set `Looping` on the component before `SetParticleEffectAsset`: the component wr
 - **A `.particle` with problems still loads.** The loader calls `Validate` and logs one warning with the file and the problems; most missing keys take their default silently (some settings of the newer modules are checked and refused with their path), and an unknown enum name or a non-finite number fails the loading without naming the key. An effect that cannot be read (damaged JSON, unknown enum name) or built (for example `max_particles: 0`) is not shown: one error names the asset and the entity, and the world goes on loading.
 - **A texture that fails to load is not retried (D3).** `ParticleRendererComponent` logs one warning with the texture id and the cause, draws the magenta and white fallback and remembers the failure for the life of the component.
 - **Version 1 files are read silently (D12).** See [Versions](#versions).
-- Component `Looping` overrides the emitter's `Looping` (D7).
-- Stored but without effect at runtime: `ParticleEmitterDefinition.Enabled` (a disabled emitter still emits and is drawn; only the editor gizmo skips it), `ParticleRendererModule.AlwaysVisible` (no culling reads it), `ParticleSortMode.Layer` (no behaviour of its own: queue and layer always apply) (D8).
+- A disabled emitter (`ParticleEmitterDefinition.Enabled` false) keeps its place in the effect, so sub-emitter references do not move, but gives birth to no particle, even when another emitter calls it (ADR-0584). Particles already alive when it is disabled live on.
+- An emitter with `Renderer.AlwaysVisible` makes every view draw the entity of its effect, even out of the view; the entity stays found by `World.QueryEntities` (ADR-0584).
+- Stored but without effect at runtime: `ParticleSortMode.Layer` (no behaviour of its own: queue and layer always apply) (D8).
 - The `StartColor` gradient is read at time 0 only: keys after 0 change nothing (D13, an open question of the review).
 - **The Fire, Smoke and Magic gradients make a particle transparent when used as `StartColor`.** `ColorGradient.Fire`, `Smoke` and `MagicBlue` start with an alpha key of 0 at time 0; with D13 the particle is born with alpha 0 and keeps it: the curves multiply that 0. (In `ColorOverLifetime` the same gradients only make it transparent at its birth, and it appears as it ages.) With `Additive` blending nothing visible is drawn (an older Fire Loop preset); with `Alpha` blending the particle is drawn but occults nothing behind it (an older Smoke Puff preset). The demo and the editor presets put these gradients in `ColorOverLifetime` with a white `StartColor`, and no `AlphaOverLifetime` fade on top. A `.particle` made from an older preset is not repaired: set `StartColor` to white, move the gradient to `ColorOverLifetime` and reset `AlphaOverLifetime` to a constant 1. See [the review](../audits/retrodoc-review-particles.md) and the [editor guide](../editor/particles-editor.md).
 - When emitters with `SortMode.Distance` and `None` share a queue and a layer, the order depends on arrival order (D10).
@@ -224,7 +224,7 @@ Set `Looping` on the component before `SetParticleEffectAsset`: the component wr
 - A `max_particles` of 0 or less in a `.particle` gives no effect and one error in the log. An effect given by code with `SetParticleEffectAsset` still throws `ArgumentOutOfRangeException` "Emitter max particles must be greater than zero.".
 - `InvalidOperationException` "IAssetLoader can't load <path>" when the entity enters the world: the loader returned `null` for the `.particle` file. The cause (malformed JSON, a version above 8 such as "Particle effect asset version N is newer than supported version 8.", an unknown enum name) is only in the log, with the file name. An unknown asset id gives "Asset not found with id" instead (D15).
 - Magenta and white quads: the texture id is empty or the texture failed to load (D3).
-- A non-looping burst emitter keeps looping: the component `Looping` (default true) overrode it (D7).
+- A non-looping burst emitter keeps looping: the component has `LoopingOverride` set to `true` ("Loop" in the inspector).
 - `ArgumentOutOfRangeException` from `SimulationSpeed` or `EmissionScale`: the value is not finite or is negative.
 
 ## Links
