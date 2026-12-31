@@ -122,7 +122,7 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 
 | Title | Class | What it shows | Guide |
 | --- | --- | --- | --- |
-| Audio demo | `AudioDemo` (with `AudioDemo.Hud.cs`, `AudioDemo.Stress.cs`) | One-shot, looping and faded sound effects, streamed music with fade and crossfade, the Master, Sfx and Music buses, a spatial loop orbiting the listener; the G key starts a garbage-collection stress test. | [audio-system.md](audio-system.md) |
+| Audio demo | `AudioDemo` (with `AudioDemo.Hud.cs`, `AudioDemo.Stress.cs`) | One-shot, looping and faded sound effects, streamed music with fade and crossfade, from its WAV or its Ogg Vorbis file (F key; the Ogg files were encoded once from the WAV ones with `ffmpeg -i music.wav -map_metadata -1 -c:a libvorbis -q:a 10 music.ogg`, about 6 MB), the Master, Sfx and Music buses, a spatial loop orbiting the listener; the G key starts a garbage-collection stress test. | [audio-system.md](audio-system.md) |
 
 ### Engine validation
 

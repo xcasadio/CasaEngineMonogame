@@ -3,8 +3,8 @@
 > **Status:** Partial
 > **Verified against:** `400d3b82`; the warning for an unreadable animation against `c83ab91bc` with the change that adds it; the lane of a track in the asset save against `7f6b0ec3e` + this change (tests)
 > **Verification:** manual check missing
-> **Summary:** The document of a `.anim2d` asset: a preview of the composed animation, an Inspector for the animation type and for the part, keyframe or event selected, a timeline panel with Play, Pause and Stop, and keyframe and event editing with undo, redo and save. Corner tracks and collision keyframes are not shown or editable.
-> **Code:** `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/Animation2dTimelineControl.cs`, `CasaEngine.Editor/Controls/Animation2dTimelinePanel.cs`, `CasaEngine.Editor/Controls/Animation2dInspectorView.cs`, `CasaEngine.Editor/Controls/Animation2dTimelineEditPolicy.cs`, `CasaEngine.Editor/Controls/Animation2dTimelinePlaybackController.cs`, `CasaEngine.Editor/Controls/Timeline/TimelineControl.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveAnimation2dData`), `CasaEngine.Editor/GameEditor.cs` (`TryOpenAnimation2dAsset`, `TrySaveAnimation2dDocument`), `CasaEngine/Framework/Assets/Animations/Animation2dData.cs`
+> **Summary:** The document of a `.anim2d` asset: a preview of the composed animation, an Inspector for the animation type and for the part, keyframe or event selected, a timeline panel with the shared playback bar, and keyframe and event editing with undo, redo and save. Corner tracks and collision keyframes are not shown or editable.
+> **Code:** `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/Animation2dTimelineControl.cs`, `CasaEngine.Editor/Controls/Animation2dTimelinePanel.cs`, `CasaEngine.Editor/Controls/Animation2dInspectorView.cs`, `CasaEngine.Editor/Controls/Animation2dTimelineEditPolicy.cs`, `CasaEngine.Editor/Controls/Animation2dPreviewTransport.cs`, `CasaEngine.Editor/Controls/Timeline/TimelineControl.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveAnimation2dData`), `CasaEngine.Editor/GameEditor.cs` (`TryOpenAnimation2dAsset`, `TrySaveAnimation2dDocument`), `CasaEngine/Framework/Assets/Animations/Animation2dData.cs`
 
 The format of the `.anim2d` file and how the engine plays it are in the [engine guide](../engine/animation2d.md) and in [animation2d-composed-format-v1.md](../engine/animation2d-composed-format-v1.md). The conceptual model that the code does not contain (sprite library, clips, interpolation modes, validation panel, later versions) is in [animation2d_editor_casaengine-design-notes.md](animation2d_editor_casaengine-design-notes.md). Decision: [ADR-0015](../decisions/0015-animation2d-editor-v1.md). Requirements of the system: [the animation2d spec](../../openspec/specs/animation2d/spec.md).
 
@@ -34,12 +34,12 @@ The animation opens as a document tab in the central dock group, next to **World
 
 - Central tab: the preview, a front 2D view of an isolated preview world.
 - Right side, **Inspector** tab: a search box, the **Animation** category, then the category of the selected part or keyframe, or **Selection** when nothing is selected.
-- **Animation2D Timeline** tab: in the default layout it is a tab of the bottom group, with **Content Browser** and **Logs**, and it was not the active tab when the animation opened. Its content shows the active Animation2D document (`Animation2dTimelinePanel`).
+- **Animation2D Timeline** tab: in the default layout it is a tab of the bottom group, with **Content Browser** and **Logs**; opening the animation brings it to the front ([ADR-0551](../decisions/0551-a-document-shows-its-timeline-and-leaves-a-detached-one-alone.md)). Its content shows the active Animation2D document (`Animation2dTimelinePanel`).
 - **Hierarchy** tab: reads "No hierarchy is available for the active editor.".
 
 ![The Animation2D document OrbPulse: the orb in the preview, the Inspector with Type Loop and the part Sprite, and the Animation2D Timeline with one lane and three keyframes](../images/editor/animation2d-editor-document.png)
 
-The capture is the document of `OrbPulse` at time 0 with the **Animation2D Timeline** tab brought to the front. The preview shows the orb sprite. The Inspector shows **Type** = `Loop` and the category **Sprite**, the part, with its rows. The timeline shows the buttons **Play**, **Pause**, **Stop**, the text `0.000s/ 0.700s`, the text `Zoom:100 %`, a ruler graduated in seconds (0 to 14 at this width and zoom), one lane labelled `Sprite` and three diamonds at 0, 0.35 and 0.7 seconds.
+The capture is the document of `OrbPulse` at time 0, as it opens. The preview shows the orb sprite. The Inspector shows **Type** = `Loop` and the category **Sprite**, the part, with its rows. The timeline shows the [playback bar](timeline-playback.md) (time `0.000` of `0.700` s, speed `x1`), the text `Zoom:100 %`, a ruler graduated in seconds (0 to 14 at this width and zoom), one lane labelled `Sprite` and three diamonds at 0, 0.35 and 0.7 seconds.
 
 ## Panels
 
@@ -47,9 +47,9 @@ The capture is the document of `OrbPulse` at time 0 with the **Animation2D Timel
 |---|---|---|
 | Document tab (animation name) | The preview. Without a selection, gizmo or editor overlay. | `Animation2dAssetInspectorPanel.CreateContent`, `WorldViewportPanel` |
 | Inspector | The **Animation** category with **Type**, then either the part of the selected lane, or the selected keyframe or event. With no selection it shows a **Selection** category that reads "Select a keyframe or a track to inspect it." ("Timeline is empty. Use Insert or right click in the timeline to add an item." with an **Add track** button when the timeline has no lane). Without an active animation it reads "No Animation2D selected.". | `CreateInspectorContent`, `Animation2dInspectorView` |
-| Animation2D Timeline | **Play**, **Pause**, **Stop**, the time text, the zoom text and the timeline control. Without an active animation it reads "No Animation2D timeline available.". | `CreateTimelineContent`, `Animation2dTimelinePanel`, `Animation2dTimelineControl` |
+| Animation2D Timeline | The [playback bar](timeline-playback.md), the zoom text and the timeline control. Without an active animation it reads "No Animation2D timeline available.". | `CreateTimelineContent`, `Animation2dTimelinePanel`, `Animation2dTimelineControl` |
 
-The preview (`RebuildPreviewState`) rebuilds a composition from the animation, resolves the sprites it references, centres the animation on the middle of its bounds, and puts one entity with an `AnimatedSpriteComponent` in the preview world. The entity carries the name of the animation, or "Animation2D Preview" when the name is empty. The playback is paused until **Play**; the panel advances the time itself (`Animation2dAssetInspectorPanel.Update`), because the preview world runs under the editor-preview execution policy where the component does not advance on its own.
+The preview (`RebuildPreviewState`) rebuilds a composition from the animation, resolves the sprites it references, centres the animation on the middle of its bounds, and puts one entity with an `AnimatedSpriteComponent` in the preview world. The entity carries the name of the animation, or "Animation2D Preview" when the name is empty. The playback is paused until it is started from the bar or with Space; the panel advances the time itself (`Animation2dAssetInspectorPanel.Update`), because the preview world runs under the editor-preview execution policy where the component does not advance on its own.
 
 ### Timeline lanes and items
 
@@ -62,9 +62,11 @@ The preview (`RebuildPreviewState`) rebuilds a composition from the animation, r
 
 | Action | Where | Effect |
 |---|---|---|
-| **Play** | Timeline panel | Starts the preview. A clip that is not looping and stopped at its end restarts from 0. Enabled when the clip has a duration and is not playing. |
-| **Pause** | Timeline panel | Stops the preview where it is. Enabled while playing. |
-| **Stop** | Timeline panel | Stops and goes back to 0. Enabled while playing or when the time is not 0. |
+| **Play or Pause** (Space) | Playback bar | Starts or stops the preview where it is. A preview that does not loop and is at its end restarts from 0. Greyed when the clip has no duration. |
+| **Previous image**, **Next image** (Left, Right) | Playback bar | Pauses and goes to the neighbouring key of the timeline, or to the start or the end when there is none. |
+| **Start**, **End** (Home, End) | Playback bar | Pauses at 0 or at the end. |
+| **Loop** | Playback bar | Loops the preview. It starts from **Type** and is not written to the asset: the document is not modified. |
+| **Speed** | Playback bar | x0.25 to x2; a view setting, like the loop. |
 | Click in the ruler | Timeline | Moves the playhead and the preview to that time (the drag in the ruler is not enabled in this timeline). |
 | Click an item or a lane | Timeline | Selects it; the Inspector shows its category. A click in an empty area of a lane also moves the playhead and the preview to that time. |
 | Drag an item | Timeline | Moves it in time (a keyframe dropped on another keyframe of the same track replaces it). |
@@ -110,9 +112,9 @@ The keyframes that the editor changes are sorted by time again. A file written b
 
 ## Workflow
 
-1. Open the `.anim2d` from the Content Browser. The tab and the Inspector appear; bring the **Animation2D Timeline** tab to the front.
+1. Open the `.anim2d` from the Content Browser. The tab, the Inspector and the **Animation2D Timeline** appear.
 2. Read the preview and the lanes. Click a diamond: the Inspector shows its time and value.
-3. Click **Play** to watch the clip, **Stop** to go back to 0. Click in the ruler to look at one instant.
+3. Press Space or click **Play** to watch the clip, Home to go back to 0. Click in the ruler to look at one instant.
 4. Change **Type** in the Inspector, or a value of the part or of the selected keyframe.
 5. Right-click a lane, choose `Add at playhead`, then a property, to add a keyframe at the playhead. Drag it, or set its **Time** in the Inspector.
 6. Use `Edit > Undo` or `Ctrl+Z` to step back.

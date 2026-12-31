@@ -45,10 +45,10 @@ cp -r Projects/SpriteCutsceneSample <copy>/
 
    `--remote` is not needed to follow the tutorial; the replay added it to take the screenshots. The editor opens on `SpriteWorld`, and the animation opens as a tab titled `OrbPulse` next to **World Viewport**. Without `--open-asset`, open the file from the **Content Browser**, in the folder `Animations`.
 2. Look at the preview in the `OrbPulse` tab. It shows the orb sprite, centred.
-3. Click the **Animation2D Timeline** tab, in the bottom group next to **Content Browser** and **Logs**. The panel shows **Play**, **Pause**, **Stop**, the text `0.000s/ 0.700s`, the text `Zoom:100 %`, a lane named `Sprite` and three diamonds, at 0, 0.35 and 0.7 seconds. In the Inspector, **Type** reads `Loop` and the category **Sprite** lists the part (see [Expected result](#expected-result)).
-4. Click **Play**. The preview alternates the orb and the ring every 0.35 seconds and wraps at 0.7 seconds. Click **Stop** to go back to 0.
+3. Look at the **Animation2D Timeline** tab, in front of the bottom group. The panel shows the [playback bar](../editor/timeline-playback.md) (time `0.000` of `0.700` s), the text `Zoom:100 %`, a lane named `Sprite` and three diamonds, at 0, 0.35 and 0.7 seconds. In the Inspector, **Type** reads `Loop` and the category **Sprite** lists the part (see [Expected result](#expected-result)).
+4. Click **Play** in the bar. The preview alternates the orb and the ring every 0.35 seconds and wraps at 0.7 seconds. Press Home to go back to 0.
 5. Click the third diamond, at 0.7 seconds. The Inspector shows the category `Sprite / Sprite` with **Time** 0.7 and the sprite `orb`.
-6. Set **Time** to `1`, then set **Type** to `Once` in the **Animation** category. The timeline text reads `0.000s/ 1.000s` and the third diamond moves to 1 second.
+6. Set **Time** to `1`, then set **Type** to `Once` in the **Animation** category. The duration of the bar reads `1.000` and the third diamond moves to 1 second.
 7. Save with `File > Save` or `Ctrl+S` (`Ctrl+S` does nothing while a text field has the keyboard focus, so click elsewhere first). The ` *` leaves the tab title.
 8. Optional: click **Play**. The clip now plays once and stops at 1 second.
 
@@ -62,7 +62,7 @@ Not replayed, and what the replay did instead (replay made at `9f08ec813`, befor
 
 The operations used, by their labels (the whole tool is in [the editor guide](../editor/animation2d_editor_casaengine.md)):
 
-- **Animation2D Timeline** tab, and its buttons **Play**, **Pause**, **Stop**.
+- **Animation2D Timeline** tab, and **Play** and **Start** of its playback bar.
 - Click on a diamond to select it; the Inspector then shows the time and the value of the keyframe.
 - Inspector rows **Time** (keyframe) and **Type** (animation).
 - `File > Save` or `Ctrl+S`.
@@ -77,17 +77,17 @@ Not applicable: the tutorial writes no code. The animation is played in a world 
 
 At the end of step 3, replayed on the unmodified copy (screenshot of the editor guide):
 
-![The Animation2D document OrbPulse at start: Type Loop, the timeline with three keyframes, the text 0.000s/ 0.700s](../images/editor/animation2d-editor-document.png)
+![The Animation2D document OrbPulse at start: Type Loop, the timeline with three keyframes, the duration 0.700](../images/editor/animation2d-editor-document.png)
 
-After the change of steps 5 and 6, replayed by editing the file and opening it again: the Inspector reads **Type** `Once`, the timeline text reads `0.000s/ 1.000s`, and the third diamond sits at 1 second.
+After the change of steps 5 and 6, replayed by editing the file and opening it again: the Inspector reads **Type** `Once`, the duration of the bar reads `1.000`, and the third diamond sits at 1 second.
 
-![The Animation2D document OrbPulse after the change: Type Once, the text 0.000s/ 1.000s, the third keyframe at 1 second](../images/tutorials/animation2d-edited-file.png)
+![The Animation2D document OrbPulse after the change: Type Once, the duration 1.000, the third keyframe at 1 second](../images/tutorials/animation2d-edited-file.png)
 
 The preview shows the orb in both captures, because it is at time 0.
 
 ## Verification method
 
-- Compare the editor with the two pictures above: the **Type** row, the text next to **Stop**, and the position of the third diamond.
+- Compare the editor with the two pictures above: the **Type** row, the duration in the bar, and the position of the third diamond.
 - In the file, with `jq`, on the copy and on the sample (replayed):
 
   ```bash

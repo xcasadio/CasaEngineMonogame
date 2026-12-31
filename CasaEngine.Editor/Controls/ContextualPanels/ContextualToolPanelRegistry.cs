@@ -40,6 +40,12 @@ public sealed class ContextualToolPanelRegistry
     /// <summary>All tool panel ids managed by this registry, across every document kind.</summary>
     public IReadOnlyCollection<string> ManagedPanelIds => _managedPanelIds;
 
+    /// <summary>The first panel declared for <paramref name="documentKind"/>, or null.</summary>
+    public string GetPanelId(EditorDocumentKind documentKind)
+    {
+        return _panelIdsByKind.TryGetValue(documentKind, out var panelIds) && panelIds.Count > 0 ? panelIds[0] : null;
+    }
+
     /// <summary>
     /// Returns true when <paramref name="panelId"/> is relevant for the supplied
     /// <paramref name="documentKind"/> (i.e. it should be visible in the dock).

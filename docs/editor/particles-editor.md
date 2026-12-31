@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`; the loading of an invalid effect against `76fc251fb` + this change; the warnings of an effect that does not open against `a20a6f7f0` + this change
 > **Verification:** code, manual check missing
-> **Summary:** The document of a `.particle` asset: a live preview of the effect with playback buttons, and a "Particle Inspector" to edit its emitters, bursts, curves and gradients, with undo, redo and save. The guide also covers asset creation, putting an effect on an entity, and the `particle.*` remote commands.
+> **Summary:** The document of a `.particle` asset: a live preview of the effect, played from the bar of the particle timeline, and a "Particle Inspector" to edit its emitters, bursts, curves and gradients, with undo, redo and save. The guide also covers asset creation, putting an effect on an entity, and the `particle.*` remote commands.
 > **Code:** `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, `CasaEngine.Editor/ParticleEmitterPresets.cs`, `CasaEngine.Editor/Controls/ParticlePreviewViewport.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorParticleOverlayCollector.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorParticleWireOverlayRenderer.cs`, `CasaEngine.Editor/ContentBrowser/Services/ParticleSceneThumbnailRenderer.cs`, `CasaEngine.Editor/Remote/EditorRemoteParticleCommands.cs`, `CasaEngine.EditorServices/Particles/EditorParticleSystemComponentService.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenParticleAsset`, `CreateParticleAssetInFolder`, `SaveDirtyParticleInspectors`, `TrySaveParticleDocument`), `CasaEngine.Editor/GameEditor.Remote.cs` (`CreateParticleAsset`), `CasaEngine.Editor/Controls/EntitiesPanel.cs` and `CasaEngine.Editor/Controls/WorldViewportPanel.cs` (`DropParticleAssetOnEntity`)
 
 ## Objective
@@ -28,29 +28,27 @@ Make a particle effect without leaving the editor. An effect is a list of emitte
 
 The effect opens as a document tab in the central dock group, next to **World Viewport**. The tab is titled with the name of the asset, followed by ` *` when the document is modified (`GameEditor.GetParticleDocumentTitle`).
 
-- Central tab: the playback buttons **Play**, **Pause**, **Stop**, **Restart** and **Frame effect**, a preview status line, and a 3D view of the preview world (`ParticlePreviewViewport.CreatePlaybackToolbar`). The view is the standard editor viewport. Next to it the tab has the **System Overview** of the emitters (`ParticleAssetInspectorPanel.CreateWorkspaceContent`).
+- Central tab: the button **Frame effect**, a preview status line (empty while the preview plays or pauses), and a 3D view of the preview world (`ParticlePreviewViewport.CreateViewportToolbar`). The view is the standard editor viewport. Next to it the tab has the **System Overview** of the emitters (`ParticleAssetInspectorPanel.CreateWorkspaceContent`).
 - Right side, **Inspector** tab: the Particle Inspector (`ParticleAssetInspectorPanel.CreateContent`), top to bottom:
-  - the name of the effect in bold, then `Source: <relative path>` and `Id: <guid>  Version: <n>`, then a status line (`Asset: <path>` or `Modified <path>`);
+  - the name of the effect in bold, then `Source: <relative path>` and `Id: <guid>  Version: <n>`, then a status line (`Modified` while the asset has unsaved changes, or the result of the last action);
   - the buttons **Save** and **Reload**;
-  - the preview status: a metrics text (`Alive`, `Dead`, `Emit/Kill`, `Max`, `State`, `Speed`), a status message (for example `Preview ready. Emitters: 1.`), the **Loop** check box and the **Sim Speed** slider;
-  - a search box and the inspector tree with the categories **Asset**, **Emitters (n)** and **Problems**.
+  - the preview details: a metrics text (`Alive`, `Dead`, `Emit/Kill`, `Max`) and the **Background** list;
+  - a search box and the inspector tree with the categories **Asset**, **Emitters (n)** and **Problems**. The problems of the preview are listed in **Problems** only.
 - Left side: the **Hierarchy** tab lists the emitters of the effect; the **Toolbox** tab shows only a text.
-- A **Particle Timeline** tool panel goes with the tab. System Overview, the timeline, the seeking transport and **Frame effect** are described in [particle-system-features.md](../engine/particle-system-features.md#editor).
+- A **Particle Timeline** tool panel goes with the tab and comes to the front when the asset is opened; its [playback bar](timeline-playback.md) drives the preview. System Overview, the timeline, the seeking transport and **Frame effect** are described in [particle-system-features.md](../engine/particle-system-features.md#editor).
 
 The preview view is the editor camera. The lights of the preview have no icon and no helper. A click in the view selects the effect, and the shapes of its emitters are then drawn highlighted; the effect cannot be moved (`EnablePreviewSelection`, `EnablePreviewGizmo = false`). When the asset is loaded, the preview plays for at most two seconds and pauses on the first visible particles; when there are none it stops and says so (`ParticlePreviewViewport.OpenOnRepresentativeFrame`). The view is framed on the effect when the tab opens and when the asset is loaded again; `F` frames the selection again (`WorldViewportPanel`, ADR-0089). The preview entity sits at the origin of the preview world.
 
-The capture below was taken before the merge of `main`: it shows neither **Frame effect**, the System Overview, the **Seed** row nor the current Hierarchy.
-
-![The Sparks effect open in the editor: tab "Sparks *", playback buttons, preview view with the shape wires of the emitter and large quads of the fallback texture, and the Particle Inspector with its metrics, Loop, Sim Speed, Asset and Emitters categories](../images/editor/particles-editor-document.png)
+![The Sparks effect open in the editor: tab "Sparks", System Overview, Frame effect above the preview view, the Particle Inspector with its metrics, Background, Asset and Emitters categories, and the Particle Timeline with its playback bar](../images/editor/particles-editor-document.png)
 
 ## Panels
 
 | Panel | What it shows for a particle effect | Code |
 |---|---|---|
-| Document tab (effect name) | The playback buttons, the preview view and the System Overview. When the preview cannot be built it reads "Particle preview unavailable.". | `ParticleAssetInspectorPanel.CreateWorkspaceContent`, `CreateDocumentContent` |
+| Document tab (effect name) | **Frame effect**, the preview view and the System Overview. When the preview cannot be built it reads "Particle preview unavailable.". | `ParticleAssetInspectorPanel.CreateWorkspaceContent`, `CreateDocumentContent` |
 | Inspector | The Particle Inspector described above. Without an asset it reads "Particle Inspector", "No particle asset loaded." and "Open a .particle asset from the Content Browser.". | `ParticleAssetInspectorPanel.CreateContent`, `RefreshInspector` |
 | Hierarchy | The emitters of the effect, or "No emitters in this particle system.". | `GameEditor.GetOrCreateParticleHierarchyContent` |
-| Toolbox | "Particle assets do not use toolbox controls. Use the preview mouse wheel to zoom and Inspector to manage playback." | `GameEditor.GetOrCreateParticleToolboxContent` |
+| Toolbox | "Particle assets do not use toolbox controls. Use the preview mouse wheel to zoom and the particle timeline to play." | `GameEditor.GetOrCreateParticleToolboxContent` |
 
 In a world, a selected entity (or a selected particle component) with an effect shows two overlays in the **World Viewport**: the wire of the shape of each enabled emitter (a circle, a box, three circles for a sphere, a cone, or a small cross for a point) and the bounding box of the effect (`EditorParticleOverlayCollector`, `EditorParticleWireOverlayRenderer`). An entity that is not selected, or hidden, shows none.
 
@@ -58,9 +56,10 @@ In a world, a selected entity (or a selected particle component) with an effect 
 
 | Action | Where | Effect |
 |---|---|---|
-| **Play**, **Pause**, **Stop**, **Restart**, **Frame effect** | Toolbar above the preview | Plays, pauses, stops and clears, or restarts the preview; frames the view on the effect. They are not history entries. |
-| **Loop** check box | Inspector, preview status | Overrides the looping of the emitters in the preview, then restarts it. Until it is clicked, each emitter follows its own **Looping**; at load the box is ticked when at least one emitter loops. |
-| **Sim Speed** slider | Inspector, preview status | Speed of the preview, 0 to 3. |
+| **Frame effect** | Toolbar above the preview | Frames the view on the effect. |
+| [Playback bar](timeline-playback.md): start, previous step, play or pause, next step, end | Particle Timeline | Plays the preview. One image is one simulation step (1/60 s); going back replays the effect from step 0. Start shows step 0. A looping preview has no end. None of this is a history entry. |
+| **Loop** (bar) | Particle Timeline | Overrides the looping of the emitters in the preview, then replays it up to the same step. Until it is clicked, each emitter follows its own **Looping**; at load it is on when at least one emitter loops. |
+| **Speed** (bar) | Particle Timeline | x0.25, x0.5, x1 or x2. The size of the simulation steps does not change. |
 | **Background** list | Inspector, preview status | `Dark` (default), `Medium` or `Light` background of the preview. A `Subtractive` or `Multiply` emitter shows only on a light one. A state of the view: the asset stays unmodified. |
 | **Save** | Inspector, under the status | Writes the asset when it is modified (see "Saving"). |
 | **Reload** | Inspector, under the status | Reads the file again into the panel. Refused while the panel holds unsaved changes: the status then ends as "Unable to reload particle asset.". |
@@ -141,7 +140,7 @@ The **Forces** group of an emitter lists its [forces](../engine/particle-system-
 ## Workflow
 
 1. In the Content Browser, right-click a folder and choose **Create Particle Preset - Fire Loop**. The asset is created and opens.
-2. Watch the preview: it pauses on the first visible particles; **Play** runs the effect. The presets have no texture, so their particles are drawn with the magenta and white fallback texture until one is set. **Stop** clears it, **Restart** plays it again. Untick **Loop** or lower **Sim Speed** to read an effect.
+2. Watch the preview: it pauses on the first visible particles; press Space or click **Play** in the timeline to run the effect. The presets have no texture, so their particles are drawn with the magenta and white fallback texture until one is set. **Start** goes back to step 0. Turn **Loop** off or lower the speed to read an effect.
 3. Change **Rate**, **Lifetime Min**, **Lifetime Max** and **Size Max** in the emitter group. After each change the preview is rebuilt and brought back to the same time.
 4. Open **Size Curve**, click **Fade Out**, then **Add Key**, then edit the **T** and **V** of the new key.
 5. Open **Color Lifetime** and click **Smoke**, then **Add Color** and **Add Alpha** to add keys.
@@ -176,14 +175,14 @@ In the preview view, the navigation keys of the editor viewport apply, among the
 
 ## Undo and redo
 
-Each change made through the Inspector is one entry of the editor history, in the history context of the particle tab (`EditorHistoryContextKind.Particle`; see [editor-history.md](editor-history.md)). The entry keeps two snapshots of the whole asset, before and after; undo and redo load the snapshot as a new asset object, rebuild the preview at the same time and rebuild the Inspector rows. **Loop**, when it was clicked, and **Sim Speed** are kept. Loading the asset into the panel (also **Reload**) sets them back to the looping of the emitters and 1, and clears the history of the tab.
+Each change made through the Inspector is one entry of the editor history, in the history context of the particle tab (`EditorHistoryContextKind.Particle`; see [editor-history.md](editor-history.md)). The entry keeps two snapshots of the whole asset, before and after; undo and redo load the snapshot as a new asset object, rebuild the preview at the same time and rebuild the Inspector rows. **Loop**, when it was clicked, and the speed are kept. Loading the asset into the panel (also **Reload**) sets them back to the looping of the emitters and 1, and clears the history of the tab.
 
 - Undoable: every field edit, **Add Emitter**, **Remove** and **Move** of an emitter, **Add Burst**, **Remove** of a burst, and every change of a curve or a gradient (a preset button, **Add Key**, **Add Color**, **Add Alpha**, an edit of a key, **Remove** of a key).
 - The label of an entry is formed by `BuildParticleCommandDescription`: a label that starts with `Add `, `Remove `, `Move ` or `Resize ` is kept (`Add Emitter`, `Remove Burst`), any other gets `Set ` in front (`Set Rate`, `Set Size Curve`). Remote check, before the merge of `main`: after `particle.set_property` on `rate`, `history.undo` with the asset id as context answered `Set Rate` and the rate went back to its previous value; `history.redo` answered `Set Rate`.
 - A save does not drop the entries: before the merge of `main`, after `particle.save`, `history.undo` still answered `Set Rate` and the panel became modified again.
 - A change that leaves the serialized asset identical records no entry.
 - When the panel has no history context, the change is applied without an entry (`ApplyChange`).
-- The playback buttons, **Loop**, **Sim Speed** and **Background** are not part of the history.
+- Playback, loop, speed and **Background** are not part of the history.
 - A drop on an entity is an entry of the world history, not of the particle history: before the merge of `main`, `history.undo` with no context answered `Add Particle System Component` and removed the component.
 
 ## Limitations
@@ -192,7 +191,7 @@ Each change made through the Inspector is one entry of the editor history, in th
 - **D5.** The thumbnail of a `.particle` in the Content Browser is made from the file after `ParticleEffectAsset.Validate`; an invalid file, or an exception while reading it, gives no thumbnail and one warning with the file and the cause (`ParticleSceneThumbnailRenderer`; the cache remembers the failure). A failure while the picture is written stays silent. See [the review](../audits/retrodoc-review-particles.md).
 - **D6.** `particle.set_property` can answer success when the change itself threw: `ApplyChange` catches the exception, logs it and shows "Failed to update <label>: ...", then the command answers `{ asset_id, property }`. The bounds checked before the change make this rare. See [the review](../audits/retrodoc-review-particles.md).
 - **D2.** Loading an asset for a world calls `Validate` and logs the problems; most missing fields take a silent default and an emitter that is not an object is skipped. The preview does validate and then reads "Particle preview blocked." with the problems, for example for `max_particles` 0, except for an asset with no emitter.
-- **D7.** The **Looping** row of an emitter has no effect in a world: `ParticleSystemComponent.RebuildRuntime` writes the component's `Looping` into every emitter. The preview follows it until the **Loop** check box is clicked. See [the review](../audits/retrodoc-review-particles.md).
+- **D7.** The **Looping** row of an emitter has no effect in a world: `ParticleSystemComponent.RebuildRuntime` writes the component's `Looping` into every emitter. The preview follows it until **Loop** of the playback bar is clicked. See [the review](../audits/retrodoc-review-particles.md).
 - **D8.** The **Enabled** row has no effect on the simulation or the drawing: a disabled emitter still emits and is drawn; only its wire in the viewport overlay disappears. The same review item lists `AlwaysVisible` and the sort mode `Layer`, which have no effect and no row in this tool (its third field, the render mode, is now drawn and has a row). See [the review](../audits/retrodoc-review-particles.md).
 - **D13.** Only the colour of **Start Gradient** at time 0 is used when a particle is born; the other keys have no effect. See [the review](../audits/retrodoc-review-particles.md).
 - **D17.** `ColorGradient.Fire`, `Smoke` and `MagicBlue` (the buttons **Fire**, **Smoke** and **Magic**) start with an alpha key of 0 at time 0, so a particle born with one of them as start gradient keeps alpha 0. The inspector offers them on **Color Lifetime** only, and `particle.set_property` (so `--set-particle-property` too) refuses `fire`, `smoke`, `magic` and `magicblue` for `startgradient`, `startcolorgradient` and `startcolorpreset`. The default effect, **Fire Loop** and **Smoke Puff** put these gradients in **Color Lifetime** with a white start colour (`ParticleEmitterPresets`). A `.particle` made before this correction is not repaired: set **Start Gradient** to **White**, give **Color Lifetime** the preset gradient, and set the **Alpha Curve** to **Reset** (the gradient carries the alpha fade; with `Alpha` blending that alpha does not dim the colour, which is not premultiplied). See [the review](../audits/retrodoc-review-particles.md).
@@ -205,7 +204,7 @@ Each change made through the Inspector is one entry of the editor history, in th
 
 ## Screenshots
 
-- `particles-editor-document.png` (shown above), taken before the merge of `main` and no longer matching the current tab: the `Sparks` effect of the copy of `SpriteCutsceneSample`, taken after a remote edit of **Rate** to 30 (tab `Sparks *`, status `Modified Particles\Sparks.particle`). The preview shows large magenta and white quads (the fallback texture, drawn big by the sizes 4 to 7 of this effect), thin wires of the emitter shape and a bounding box. The metrics read `Alive: 60  Dead: 4  Emit/Kill: 1/0`, `Max: 64`, `State: Playing  Speed: 1x`. The Inspector shows **Save**, **Reload**, **Loop**, **Sim Speed**, **Search**, **Asset** with **Name**, **Emitters (1)** with **Add Emitter** and the start of the group `1. Sparks` (**Remove**, **Emitter Name**, **Enabled**). The rest of the group is below the visible part. The state of the **Loop** and **Enabled** boxes is not readable on the capture.
+- `particles-editor-document.png` (shown above): the `Sparks` effect of a copy of `SpriteCutsceneSample` as it opens, paused on the first visible particle, drawn with the fallback texture. Loop is on in the playback bar; a looping preview shows no duration.
 - No screenshot shows the System Overview, the Particle Timeline, a curve, a gradient, a burst group or an effect on an entity in a world: the Inspector cannot be scrolled by automation. Manual screenshots to take: the Inspector scrolled to a **Size Curve** group and a **Color Lifetime** group, a **Bursts** group with a burst, and a world viewport with a selected entity that carries an effect (shape wire and bounding box).
 
 ## Links

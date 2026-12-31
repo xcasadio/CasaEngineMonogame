@@ -2,6 +2,7 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Backends;
 using CasaEngine.Framework.Audio.Mixing;
+using CasaEngine.Framework.Audio.Streaming;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Application.Components;
@@ -40,6 +41,11 @@ public class AudioSystemComponent : GameComponent
             // them before creating this component), so this applies the project's mute from the
             // very first frame.
             ProjectAudioSettings.Apply(Service, casaEngineGame.RuntimeContext.ProjectSettings);
+        }
+
+        if (OggDecoderWarmUp.IsNeeded(Service.Backend, IsMuted))
+        {
+            OggDecoderWarmUp.Start();
         }
 
         UpdateOrder = (int)ComponentUpdateOrder.Audio;

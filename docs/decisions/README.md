@@ -531,6 +531,10 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0546](0546-the-surface-under-an-entity-is-the-surface-tag-of-its-ground.md) | The surface under an entity is the surface tag of its ground | Accepted | 2026-12-23 |
 | [ADR-0547](0547-position-and-scale-under-a-bone-attachment-follow-its-world-matrix.md) | Position and scale under a bone attachment follow its world matrix | Accepted | 2026-12-26 |
 | [ADR-0548](0548-a-directional-force-pushes-particles-the-same-way-at-any-step-rate.md) | A directional force pushes particles, with the same result at any step rate | Proposed | 2026-12-25 |
+| [ADR-0549](0549-streamed-ogg-music-is-decoded-by-vorbispizza.md) | Streamed Ogg music is decoded by VorbisPizza | Accepted | 2026-12-26 |
+| [ADR-0550](0550-one-playback-bar-and-one-set-of-keys-for-every-timeline.md) | One playback bar and one set of keys for every timeline | Accepted | 2026-12-26 |
+| [ADR-0551](0551-a-document-shows-its-timeline-and-leaves-a-detached-one-alone.md) | A document shows its timeline when it opens, and a detached timeline stays where the user put it | Accepted | 2026-12-26 |
+| [ADR-0552](0552-a-preview-document-does-not-repeat-what-its-playback-bar-shows.md) | A preview document does not repeat what its playback bar shows | Accepted | 2026-12-27 |
 | [ADR-0568](0568-an-effect-captures-the-scene-and-the-view-as-named-images.md) | An effect captures the scene and the view as named images | Proposed | 2026-12-24 |
 | [ADR-0570](0570-opaque-sprites-are-drawn-before-translucent-meshes.md) | Opaque sprites are drawn before translucent meshes | Proposed | 2026-12-29 |
 | [ADR-0571](0571-blended-sprites-and-translucent-meshes-share-one-order.md) | Blended sprites and translucent meshes share one order | Proposed | 2026-12-31 |

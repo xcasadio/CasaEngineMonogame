@@ -591,6 +591,7 @@ internal sealed class AudioProfilerModel
             Underruns: software?.UnderrunCount ?? 0,
             DroppedChunks: software?.DroppedChunkCount ?? 0,
             DroppedEvents: software?.DroppedEventCount ?? 0,
+            MusicUnderruns: service.Music.UnderrunCount,
             MissedBlocks: _missedBlocks,
             OutputOvers: _output?.OversTotal ?? 0);
     }
@@ -613,8 +614,8 @@ internal sealed class AudioProfilerModel
 
         _statLines[0] = string.Create(inv, $"Backend: {stats.BackendType!.Name} ({(stats.IsAvailable ? "output running" : "no output device")})");
         _statLines[1] = stats.IsSoftware
-            ? string.Create(inv, $"Voices: {stats.ActiveVoices} active of {stats.VoiceCapacity}, {stats.RefusedVoices} refused")
-            : string.Create(inv, $"Voices: {stats.ActiveVoices} active, {stats.RefusedVoices} refused");
+            ? string.Create(inv, $"Voices: {stats.ActiveVoices} active of {stats.VoiceCapacity}, {stats.RefusedVoices} refused, {stats.MusicUnderruns} music underruns")
+            : string.Create(inv, $"Voices: {stats.ActiveVoices} active, {stats.RefusedVoices} refused, {stats.MusicUnderruns} music underruns");
         _statLines[2] = stats.IsSoftware
             ? string.Create(inv, $"Output: {stats.OutputSampleRate} Hz, lead {stats.LeadMilliseconds} ms, {stats.Underruns} underruns")
             : string.Empty;
@@ -641,6 +642,7 @@ internal sealed class AudioProfilerModel
         int Underruns,
         int DroppedChunks,
         int DroppedEvents,
+        int MusicUnderruns,
         long MissedBlocks,
         long OutputOvers);
 }

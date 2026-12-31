@@ -28,8 +28,14 @@
 #begin Audio/loop_point_demo.sound
 /copy:Audio/loop_point_demo.sound
 
+#begin Audio/loop_point_demo_ogg.sound
+/copy:Audio/loop_point_demo_ogg.sound
+
 #begin Audio/loop_point_demo.wav
 /copy:Audio/loop_point_demo.wav
+
+#begin Audio/loop_point_demo.ogg
+/copy:Audio/loop_point_demo.ogg
 
 #begin Audio/menu_click_varied.sound
 /copy:Audio/menu_click_varied.sound
@@ -46,11 +52,17 @@
 #begin Audio/racing_game_music_1.wav
 /copy:Audio/racing_game_music_1.wav
 
+#begin Audio/racing_game_music_1.ogg
+/copy:Audio/racing_game_music_1.ogg
+
 #begin Audio/racing_game_music_pitched.sound
 /copy:Audio/racing_game_music_pitched.sound
 
 #begin Audio/racing_game_music.sound
 /copy:Audio/racing_game_music.sound
+
+#begin Audio/racing_game_music_ogg.sound
+/copy:Audio/racing_game_music_ogg.sound
 
 #begin Cameras/follow_dolly.cameratrack
 /copy:Cameras/follow_dolly.cameratrack

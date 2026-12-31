@@ -428,7 +428,7 @@ public class AudioProfilerTests
         var lines = rig.Model.StatLines;
 
         Assert.Equal("Backend: SoftwareAudioBackend (output running)", lines[0]);
-        Assert.Equal("Voices: 1 active of 16, 0 refused", lines[1]);
+        Assert.Equal("Voices: 1 active of 16, 0 refused, 0 music underruns", lines[1]);
         Assert.Equal("Output: 48000 Hz, lead 40 ms, 0 underruns", lines[2]);
         Assert.Equal("Dropped: 0 stream chunks, 0 events", lines[3]);
         Assert.Equal("Meters: output overs 0, missed blocks 0", lines[4]);
@@ -626,7 +626,7 @@ public class AudioProfilerTests
             Assert.Empty(model.Buses);
             Assert.Null(model.Output);
             Assert.StartsWith("Backend: FakeAudioBackend", lines[0]);
-            Assert.Equal("Voices: 0 active, 0 refused", lines[1]);
+            Assert.Equal("Voices: 0 active, 0 refused, 0 music underruns", lines[1]);
             Assert.Equal(string.Empty, lines[2]);
             Assert.Equal(string.Empty, lines[3]);
             Assert.StartsWith("Metering unavailable", lines[4]);

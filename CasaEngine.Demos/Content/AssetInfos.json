@@ -1277,6 +1277,30 @@
       "asset_type": "sound"
     },
     {
+      "id": "bc8661c9-e432-4846-9602-31346359692d",
+      "name": "racing_game_music_1_ogg",
+      "file_name": "Audio\\racing_game_music_1.ogg",
+      "asset_type": "ogg"
+    },
+    {
+      "id": "9aca7c1d-1d1a-446e-80fa-8d22094473c1",
+      "name": "racing_game_music_ogg",
+      "file_name": "Audio\\racing_game_music_ogg.sound",
+      "asset_type": "sound"
+    },
+    {
+      "id": "e7811ce0-932a-4e0d-8c81-2af9debf7d8b",
+      "name": "loop_point_demo_ogg_file",
+      "file_name": "Audio\\loop_point_demo.ogg",
+      "asset_type": "ogg"
+    },
+    {
+      "id": "0e9324cd-13b8-40e6-82c0-717107f08c38",
+      "name": "loop_point_demo_ogg",
+      "file_name": "Audio\\loop_point_demo_ogg.sound",
+      "asset_type": "sound"
+    },
+    {
       "id": "23ddf15f-ea55-4c8b-9077-9b033f10b0f9",
       "name": "demo_mixer",
       "file_name": "Audio\\demo_mixer.audioMixer",

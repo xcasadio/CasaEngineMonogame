@@ -23,6 +23,12 @@
 		<PackageReference Include="MonoGame.Content.Builder.Task" />
 		<PackageReference Include="Newtonsoft.Json" />
 		<PackageReference Include="NVorbis" />
+		<!-- Streamed Ogg music (ADR-0549). A copy of NVorbis with the same type names, hence the alias. -->
+		<PackageReference Include="VorbisPizza" Aliases="VorbisPizza" PrivateAssets="compile" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<EmbeddedResource Include="Framework\Audio\Streaming\OggDecoderWarmUp.ogg" LogicalName="CasaEngine.Audio.OggDecoderWarmUp.ogg" />
 		<PackageReference Include="SharpGLTF.Core" />
 		<PackageReference Include="SharpGLTF.Toolkit" />
 		<PackageReference Include="StbImageSharp" />

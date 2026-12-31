@@ -19,7 +19,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
-/// The Inspector of an animation clip shows the playback settings (Loop, Apply Root Motion, Speed, Blend Weight) in one
+/// The Inspector of an animation clip shows the playback settings (Apply Root Motion, Blend Weight) in one
 /// <see cref="MGInspector"/> (ADR-0315, plan T1.4, D7); each validated value is an entry of the editor history, in the history context of the
 /// document, and undo and redo put it back. The panel is built without a clip and without a runtime: only the settings are exercised.
 /// The editor history is global state, hence the serialized collection.
@@ -64,14 +64,11 @@ public sealed class AnimationClipPreviewPanelTests : IDisposable
         Assert.True(inspector.IsSearchBoxVisible);
         Assert.Equal(new[] { "playback" }, InspectorAdoptionAssert.CategoryIds(inspector));
 
-        Assert.True(InspectorAdoptionAssert.Property<bool>(inspector, "playback/loop").GetValue());
         Assert.False(InspectorAdoptionAssert.Property<bool>(inspector, "playback/rootmotion").GetValue());
 
-        var speed = InspectorAdoptionAssert.Property<float>(inspector, "playback/speed");
-        Assert.Equal(1f, speed.GetValue());
-        Assert.Equal("slider", speed.EditorKey);
-        Assert.Equal(0.1, speed.Metadata.Minimum);
-        Assert.Equal(2.5, speed.Metadata.Maximum);
+        // Loop and speed belong to the playback bar of the clip timeline (ADR-0550).
+        Assert.False(inspector.Tree.TryFind("playback/loop", out _));
+        Assert.False(inspector.Tree.TryFind("playback/speed", out _));
 
         var weight = InspectorAdoptionAssert.Property<float>(inspector, "playback/blendweight");
         Assert.Equal(0.5f, weight.GetValue());
@@ -89,29 +86,20 @@ public sealed class AnimationClipPreviewPanelTests : IDisposable
         var (panel, _) = OpenPanel();
         MGInspector inspector = panel.Inspector;
 
-        Assert.True(InspectorAdoptionAssert.Property<bool>(inspector, "playback/loop").TrySetValue(false));
         Assert.True(InspectorAdoptionAssert.Property<bool>(inspector, "playback/rootmotion").TrySetValue(true));
-        Assert.True(InspectorAdoptionAssert.Property<float>(inspector, "playback/speed").TrySetValue(2f));
         Assert.True(InspectorAdoptionAssert.Property<float>(inspector, "playback/blendweight").TrySetValue(0.25f));
 
         EditorHistoryService.Current.SetActiveContext(Context);
         Assert.True(EditorHistoryService.Current.Undo());
         Assert.Equal(0.5f, InspectorAdoptionAssert.Property<float>(inspector, "playback/blendweight").GetValue());
         Assert.True(EditorHistoryService.Current.Undo());
-        Assert.Equal(1f, InspectorAdoptionAssert.Property<float>(inspector, "playback/speed").GetValue());
-        Assert.True(EditorHistoryService.Current.Undo());
         Assert.False(InspectorAdoptionAssert.Property<bool>(inspector, "playback/rootmotion").GetValue());
-        Assert.True(EditorHistoryService.Current.Undo());
-        Assert.True(InspectorAdoptionAssert.Property<bool>(inspector, "playback/loop").GetValue());
         Assert.False(EditorHistoryService.Current.Undo());
 
         Assert.True(EditorHistoryService.Current.Redo());
-        Assert.False(InspectorAdoptionAssert.Property<bool>(inspector, "playback/loop").GetValue());
-        Assert.True(EditorHistoryService.Current.Redo());
-        Assert.True(EditorHistoryService.Current.Redo());
+        Assert.True(InspectorAdoptionAssert.Property<bool>(inspector, "playback/rootmotion").GetValue());
         Assert.True(EditorHistoryService.Current.Redo());
         Assert.Equal(0.25f, InspectorAdoptionAssert.Property<float>(inspector, "playback/blendweight").GetValue());
-        Assert.Equal(2f, InspectorAdoptionAssert.Property<float>(inspector, "playback/speed").GetValue());
     }
 
     [Theory]
@@ -152,8 +140,8 @@ public sealed class AnimationClipPreviewPanelTests : IDisposable
     {
         var (panel, _) = OpenPanel();
 
-        Assert.True(InspectorAdoptionAssert.Property<bool>(panel.Inspector, "playback/loop").TrySetValue(true));
-        Assert.True(InspectorAdoptionAssert.Property<float>(panel.Inspector, "playback/speed").TrySetValue(1f));
+        Assert.True(InspectorAdoptionAssert.Property<bool>(panel.Inspector, "playback/rootmotion").TrySetValue(false));
+        Assert.True(InspectorAdoptionAssert.Property<float>(panel.Inspector, "playback/blendweight").TrySetValue(0.5f));
 
         EditorHistoryService.Current.SetActiveContext(Context);
         Assert.False(EditorHistoryService.Current.Undo());
