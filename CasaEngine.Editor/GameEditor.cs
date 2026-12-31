@@ -2942,11 +2942,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 MessageBoxes = _messageBoxes,
             };
             _entityDetailsPanel.SelectedComponentChanged += OnEntityDetailsSelectedComponentChanged;
-            _entityDetailsPanel.EntityVisibilityChanged += _ =>
-            {
-                _entitiesPanel?.RefreshRowOpacities();
-                _worldViewportPanel?.OnEntityVisibilityChanged();
-            };
+            _entityDetailsPanel.EntityVisibilityChanged += _ => _entitiesPanel?.RefreshRowOpacities();
         }
 
         _entityDetailsContent ??= _entityDetailsPanel.CreateContent();
@@ -9028,6 +9024,13 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         if (_automationOptions.HasAutomation)
         {
+            return;
+        }
+
+        // A choice made in the view drops the part of the entity chosen in the Inspector, unless the view still holds it first.
+        if (_editorSelection.SelectedComponent is { } part && !_worldViewportPanel.IsFirstSelected(part))
+        {
+            _editorSelection.SetSelectedEntityAlone(entity);
             return;
         }
 

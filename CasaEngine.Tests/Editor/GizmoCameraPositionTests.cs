@@ -76,7 +76,6 @@ public sealed class GizmoCameraPositionTests
     public void TheGizmoComponent_GivesTheEyeOfTheViewMatrix()
     {
         var (_, component, gizmo) = CreateGizmo();
-        SetField(gizmo, "_selectionPool", new List<ITransformable>());
         component.ActiveCamera = CreateCamera();
         component.IsActiveViewport = true;
 

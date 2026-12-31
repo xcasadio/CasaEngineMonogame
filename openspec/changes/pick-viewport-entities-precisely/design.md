@@ -12,13 +12,13 @@ Voir `proposal.md` pour les décisions de l'auteur et les faits.
 
 ### D1. Ce qui est testé (ADR-0592)
 
-`ViewportEntityPicker` parcourt les entités et leurs enfants, avec la règle des entités cachées. Pour chacune, il garde la distance la plus proche parmi ses composants, et rend la liste triée du plus proche au plus loin. À distance égale, l'ordre du monde décide, comme aujourd'hui.
+`ViewportEntityPicker` parcourt les entités et leurs enfants, avec la règle des entités cachées ; une entité désactivée et ce qui est sous elle sont écartés, icônes comprises (S3, décision de l'auteur). Pour chacune, il garde la distance la plus proche parmi ses composants, et rend la liste triée du plus proche au plus loin. À distance égale, l'ordre du rendu décide (relecture S1) : un sprite avant ce qui n'en est pas un, puis la clé de tri 2D, le translucide sur l'opaque, le plus grand `DrawOrder`, et enfin le dernier du monde d'abord (approximation : le rendu tient l'ordre d'envoi de son index spatial). Un sprite est testé sur son plan, sans épaisseur ; un sprite animé, dans le plan XY où le rendu le dessine. La règle de tri est celle du rendu, partagée (`SpriteDrawSort.Compare`). Les sprites translucides devant le premier objet opaque, qui n'écrivent pas la profondeur, se rangent entre eux dans cet ordre quelle que soit leur distance (vérification N1).
 
 | Composant | Testé | Forme ou boîte |
 |---|---|---|
 | Modèle statique et ses parties | Triangles au repos, côté dessiné seulement | **Forme** |
 | Maillage animé | Boîtes des os, dans la pose du moment | **Boîtes** qui suivent la pose |
-| Sprite, sprite animé | Boîte de monde ; un sprite tourné vers la caméra a un cube | **Boîte**, coins transparents compris |
+| Sprite, sprite animé | Rectangle sur son plan ; un sprite tourné vers la caméra, sur le plan qui lui fait face (le dépôt de material, sans caméra, garde le cube) | **Rectangle**, coins transparents compris |
 | Carte de tuiles | Boîte de la carte entière | **Boîte**, cases vides comprises |
 | Particules, vidéo, traînée, rayon | Boîte de monde | **Boîte** |
 | Entité qui ne dessine rien : lumière, caméra, volume, corps physique, son, spline, départ de joueur, entité vide, asset absent | Boîte de chacun de ses composants de scène | **Boîte** de repère |
@@ -28,7 +28,7 @@ Voir `proposal.md` pour les décisions de l'auteur et les faits.
 - **Une boîte qui contient l'origine du rayon est ignorée.** Un volume se choisit donc de dehors, ou par la hiérarchie. Une pièce en triangles reste touchée à son mur, derrière ses meubles.
 - Le clic choisit toujours la racine de l'entité touchée.
 
-*Limites écrites dans les guides* : les coins vides d'un sprite, surtout tourné, et d'une carte prennent le clic ; une carte placée devant d'autres objets les cache. Recliquer passe derrière.
+*Limites écrites dans les guides* : les coins vides d'un sprite, surtout tourné, et d'une carte, comme les pixels transparents d'un modèle (feuillage), prennent le clic ; une carte placée devant d'autres objets les cache. Recliquer passe derrière.
 
 ### D2. Qui prend le clic
 
