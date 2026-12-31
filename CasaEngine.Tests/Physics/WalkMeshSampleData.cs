@@ -107,7 +107,74 @@ internal static class WalkMeshSampleData
         ("patrol", new Color(70, 130, 235), new Color(30, 70, 150)),
         ("follower", new Color(80, 200, 100), new Color(30, 120, 50)),
         ("pillar", new Color(150, 150, 165), new Color(80, 80, 95)),
+        // The scenery.
+        ("ground", new Color(92, 100, 112), new Color(70, 76, 88)),
+        ("ramp", new Color(150, 120, 85), new Color(115, 90, 62)),
+        ("raised", new Color(120, 135, 150), new Color(92, 104, 118)),
+        ("wall", new Color(175, 80, 70), new Color(125, 52, 45)),
+        ("pit", new Color(55, 30, 62), new Color(40, 20, 46)),
+        ("gate", new Color(190, 165, 80), new Color(140, 118, 52)),
     ];
+
+    // The scenery: what the walk mesh describes, as coloured boxes, so that it shows without the physics debug view. The top of a
+    // floor box is on the surface of the mesh; a wall stands just outside the edge it shows.
+
+    private const double FloorThickness = 0.2;
+    private const double WallThickness = 0.12;
+    private const double WallHeight = 0.35;
+    private const double PitDepth = 1.0;
+
+    private static readonly double RampAngle = Math.Atan(0.5);
+    private static readonly double RampLength = Math.Sqrt(4.0 * 4.0 + 2.0 * 2.0);
+
+    /// <summary>One box of the scenery: its centre, its size, its colour and, for the ramp and its walls, the slope it follows.</summary>
+    public readonly record struct Decor(
+        string Name, (double X, double Y, double Z) Position, (double X, double Y, double Z) Size, string Color, bool Sloped);
+
+    public static readonly Decor[] Scenery =
+    [
+        Floor("floor-west", -8, -4, -4, 4, 0, "ground"),
+        Floor("floor-south-of-pit", -4, -2, -4, -2, 0, "ground"),
+        Floor("floor-north-of-pit", -4, -2, 2, 4, 0, "ground"),
+        Floor("floor-east", -2, 0, -4, 4, 0, "ground"),
+        Floor("pit-bottom", -4, -2, -2, 2, -PitDepth, "pit"),
+        Slope("ramp", 0, FloorThickness, -FloorThickness / 2, 4, "ramp"),
+        Block("plateau", 4, 8, -4, 4, 0, 2, "raised"),
+        Block("gate-floor", 8, 10, -4, 4, 0, 2, "gate"),
+        Floor("balcony", -8, -4, 2, 4, BalconyHeight, "raised"),
+
+        Wall("wall-west", -8 - WallThickness, -8, -4, 4, 0),
+        Wall("wall-south-lower", -8, 0, -4 - WallThickness, -4, 0),
+        Wall("wall-north-lower", -8, 0, 4, 4 + WallThickness, 0),
+        Wall("wall-south-of-ramp-lower", 0, WallThickness, -4, -2 - WallThickness, 0),
+        Wall("wall-north-of-ramp-lower", 0, WallThickness, 2 + WallThickness, 4, 0),
+        Slope("wall-ramp-south", -2 - WallThickness / 2, WallHeight, WallHeight / 2, WallThickness, "wall"),
+        Slope("wall-ramp-north", 2 + WallThickness / 2, WallHeight, WallHeight / 2, WallThickness, "wall"),
+        Wall("wall-south-of-ramp-upper", 4, 4 + WallThickness, -4, -2 - WallThickness, 2),
+        Wall("wall-north-of-ramp-upper", 4, 4 + WallThickness, 2 + WallThickness, 4, 2),
+        Wall("wall-south-upper", 4, 10, -4 - WallThickness, -4, 2),
+        Wall("wall-north-upper", 4, 10, 4, 4 + WallThickness, 2),
+        Wall("wall-east", 10, 10 + WallThickness, -4, 4, 2),
+        Wall("balcony-rail-south", -8, -4, 2 - WallThickness, 2, BalconyHeight),
+        Wall("balcony-rail-east", -4, -4 + WallThickness, 2, 4, BalconyHeight),
+    ];
+
+    private static Decor Block(string name, double x0, double x1, double y0, double y1, double z0, double z1, string color)
+        => new(name, ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0, y1 - y0, z1 - z0), color, false);
+
+    private static Decor Floor(string name, double x0, double x1, double y0, double y1, double top, string color)
+        => Block(name, x0, x1, y0, y1, top - FloorThickness, top, color);
+
+    private static Decor Wall(string name, double x0, double x1, double y0, double y1, double foot)
+        => Block(name, x0, x1, y0, y1, foot, foot + WallHeight, "wall");
+
+    // A box along the slope of the ramp, its centre at normalOffset from the surface. width is its size along y; 4 is the ramp.
+    private static Decor Slope(string name, double y, double height, double normalOffset, double width, string color)
+        => new(name,
+            (2 - Math.Sin(RampAngle) * normalOffset, width == 4 ? 0 : y, 1 + Math.Cos(RampAngle) * normalOffset),
+            (RampLength, width, height), color, true);
+
+    private static int ColorIndex(string name) => Array.FindIndex(Colors, color => color.Name == name);
 
     // The camera.
 
@@ -298,9 +365,10 @@ internal static class WalkMeshSampleData
         };
     }
 
-    private static JObject BoxRoot((double X, double Y, double Z) position, (double X, double Y, double Z) scale, int color)
+    private static JObject BoxRoot(
+        (double X, double Y, double Z) position, (double X, double Y, double Z) scale, int color, Quaternion? rotation = null)
     {
-        var root = Component("StaticModelComponent", Coordinates(position, scale, Quaternion.Identity));
+        var root = Component("StaticModelComponent", Coordinates(position, scale, rotation ?? Quaternion.Identity));
         root["static_model_asset_id"] = BoxModelId.ToString();
         root["cast_shadows"] = false;
         root["receive_shadows"] = false;
@@ -353,7 +421,7 @@ internal static class WalkMeshSampleData
     }
 
     /// <summary>The names of the entities of the world, in order.</summary>
-    public static readonly string[] EntityNames = ["camera", "field", "player", "follower", "patrol", "pillar", "ladder"];
+    public static string[] EntityNames => ["camera", "field", "player", "follower", "patrol", "pillar", "ladder", .. Scenery.Select(decor => decor.Name)];
 
     public static byte[] BuildWorld()
     {
@@ -380,6 +448,13 @@ internal static class WalkMeshSampleData
             EntityReference(5, "pillar", BoxRoot(PillarPosition, (0.8, 0.8, 2.0), 3), Solid(0.5, 1.2, true)),
             EntityReference(6, "ladder", BoxRoot(LadderPolePosition, (0.12, 0.12, 3.0), 3)),
         };
+
+        var slope = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)-RampAngle);
+        foreach (var decor in Scenery)
+        {
+            var root = BoxRoot(decor.Position, decor.Size, ColorIndex(decor.Color), decor.Sloped ? slope : null);
+            references.Add(EntityReference(references.Count, decor.Name, root));
+        }
 
         var world = new JObject
         {

@@ -16,12 +16,10 @@ namespace CasaEngine.Framework.Application.Components;
 /// quads through <see cref="SpriteRendererComponent"/>. Same house pattern as
 /// <see cref="ScreenEffectComponent"/> (docs/engine/scrolling-layers.md).
 ///
-/// Submission happens from this component's own <see cref="Update"/>, not <c>Draw</c> - same
-/// reasoning as <see cref="ScreenEffectComponent"/>: the game DLL pushes this frame's scroll/ticks to
-/// <see cref="Service"/> from <c>GameManager.UpdateWorld</c>, which every <c>GameComponent.Update</c>
-/// (this one included) runs after, so the state read here is already final for the frame.
+/// <see cref="Update"/> advances the pending frame and <see cref="Draw"/> submits it, so a layer is queued once per drawn frame
+/// however many updates ran before it (ADR-0581). The draw order puts it before the views are drawn.
 /// </summary>
-public class ScrollingLayerComponent : GameComponent
+public class ScrollingLayerComponent : DrawableGameComponent
 {
     private readonly CasaEngineGame _game;
     private Texture2D[][] _layerFrames = System.Array.Empty<Texture2D[]>();
@@ -38,6 +36,7 @@ public class ScrollingLayerComponent : GameComponent
         Service = new ScrollingLayerService();
 
         UpdateOrder = (int)ComponentUpdateOrder.ScrollingLayers;
+        DrawOrder = (int)ComponentDrawOrder.DebugManager; // before the views are drawn
         game.Components.Add(this);
     }
 
@@ -57,13 +56,18 @@ public class ScrollingLayerComponent : GameComponent
             Service.Advance();
         }
 
+        base.Update(gameTime);
+    }
+
+    public override void Draw(GameTime gameTime)
+    {
         if (Service.FramesPushed > 0 && _game?.SpriteRendererComponent != null)
         {
             var scissorRectangle = ResolveScissorRectangle();
             Submit(_game.SpriteRendererComponent, Service.CameraTarget, scissorRectangle);
         }
 
-        base.Update(gameTime);
+        base.Draw(gameTime);
     }
 
     /// <summary>

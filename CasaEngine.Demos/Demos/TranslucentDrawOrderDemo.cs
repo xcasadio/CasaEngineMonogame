@@ -208,7 +208,7 @@ public sealed class TranslucentDrawOrderDemo : Demo
         emitter.Renderer.SortMode = ParticleSortMode.Distance;
         asset.Emitters.Add(emitter);
 
-        var smoke = new ParticleSystemComponent { PlayOnStart = true, Looping = true, OwnerDriven = true };
+        var smoke = new ParticleSystemComponent { PlayOnStart = true, LoopingOverride = true, OwnerDriven = true };
         smoke.SetParticleEffectAsset(asset);
         world.AddEntity(new Entity { Name = $"Smoke {x.ToString(CultureInfo.InvariantCulture)}", RootComponent = smoke });
         return smoke;

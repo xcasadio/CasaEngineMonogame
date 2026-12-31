@@ -9,8 +9,8 @@ namespace CasaEngine.Framework.Gameplay;
 /// <see cref="AIController"/> implements artificial intelligence for the entities it controls.
 /// A controller takes control of an entity via <see cref="Possess"/> and relinquishes it via
 /// <see cref="UnPossess"/>. When the possessed entity has a <see cref="CharacterControllerComponent"/>,
-/// possession captures the component's current <see cref="CharacterControlMode"/>, applies the
-/// controller's own mode, and restores the captured mode on release.
+/// possession captures the component's current <see cref="CharacterControlMode"/> (during a motion order, the one the game
+/// chose rather than the one of the order), applies the controller's own mode, and restores the captured mode on release.
 /// </summary>
 public class Controller : ObjectBase
 {
@@ -53,7 +53,7 @@ public class Controller : ObjectBase
             var component = entity.GetComponent<CharacterControllerComponent>();
             if (component != null)
             {
-                _previousControlMode = component.ControlMode;
+                _previousControlMode = component.ControlModeChosenByTheGame;
                 _hasPreviousControlMode = true;
                 component.SetControlMode(PossessedControlMode.Value);
             }

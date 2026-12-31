@@ -101,9 +101,11 @@ public sealed class CharacterControllerSteeringBridgeComponent : EntityComponent
         }
 
         Vector3 desiredVelocity = command.DesiredVelocity;
+        // Off the XY plane, the steering plane is the horizontal plane of the world: X-Z when Y is up, X-Y when Z is up.
+        _controller.GetMotionAxes(out _, out Vector3 horizontal1, out Vector3 horizontal2);
         Vector2 intent = SteeringUsesXYPlane
             ? new Vector2(desiredVelocity.X, -desiredVelocity.Y)
-            : new Vector2(desiredVelocity.X, -desiredVelocity.Z);
+            : new Vector2(Vector3.Dot(desiredVelocity, horizontal1), -Vector3.Dot(desiredVelocity, horizontal2));
 
         if (intent.LengthSquared() <= MinimumCommandSpeed * MinimumCommandSpeed)
         {

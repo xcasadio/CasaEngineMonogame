@@ -15,6 +15,12 @@ public class AssemblyManager
 
     private static readonly Func<string, Assembly> DefaultAssemblyLoader = Assembly.LoadFile;
 
+    /// <summary>
+    /// Says, for the full path of a missing gameplay assembly, that it is only waiting for its first build: nothing is wrong
+    /// then. The standalone runtime builds nothing and leaves it null; the editor, which builds the scripts, sets it.
+    /// </summary>
+    public Func<string, bool> IsAwaitingFirstBuild { get; set; }
+
     // The assembly this manager registered with the script factory (default loader only), so a reload replaces it.
     private Assembly _registeredAssembly;
 
@@ -39,7 +45,15 @@ public class AssemblyManager
         var fullPath = Path.Combine(EngineEnvironment.ProjectPath, fileName);
         if (!File.Exists(fullPath))
         {
-            Logs.WriteError($"Gameplay assembly not found: {fullPath}");
+            if (IsAwaitingFirstBuild?.Invoke(fullPath) == true)
+            {
+                Logs.WriteInfo($"Gameplay scripts not built yet, Play builds them: {fullPath}");
+            }
+            else
+            {
+                Logs.WriteError($"Gameplay assembly not found: {fullPath}");
+            }
+
             return;
         }
 

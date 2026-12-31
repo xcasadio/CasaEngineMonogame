@@ -4,6 +4,7 @@ using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.EditorServices.Plugins;
 using CasaEngine.EditorServices.Scripting;
+using CasaEngine.Engine.Environment;
 using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
@@ -31,9 +32,11 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
     private bool _buildFails;
     private Exception _buildError;
     private int _builds;
+    private readonly string _previousProjectPath = EngineEnvironment.ProjectPath;
 
     public EditorPluginReloadCoordinatorTests()
     {
+        EngineEnvironment.ProjectPath = _project.Path;
         _coordinator = new EditorPluginReloadCoordinator(_manager, new EditorPluginModuleLoader(_manager), new EditorPluginBuildService(Build));
         _project.AddManifest("Reloaded", new JObject
         {
@@ -55,6 +58,7 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
         _manager.Unload();
         GameSettings.PluginAssets.Detach(_assets);
         _project.Dispose();
+        EngineEnvironment.ProjectPath = _previousProjectPath;
     }
 
     [Fact]
@@ -87,7 +91,6 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
     [InlineData(typeof(IOException))]
     [InlineData(typeof(UnauthorizedAccessException))]
     [InlineData(typeof(InvalidOperationException))]
-    [InlineData(typeof(System.ComponentModel.Win32Exception))]
     public void ABuildThatCannotRun_IsReported_AndNothingIsReleased(Type exceptionType)
     {
         Reload();
@@ -103,6 +106,23 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
 
         _buildError = null;
         Assert.True(Reload());
+    }
+
+    [Fact]
+    public void ACompilerThatCannotBeStarted_IsReported_AndNothingIsReleased()
+    {
+        Reload();
+        _project.Events.Clear();
+        var coordinator = new EditorPluginReloadCoordinator(_manager, new EditorPluginModuleLoader(_manager), new EditorPluginBuildService(
+            (csproj, folder, file) => EditorScriptBuildService.BuildWithCompiler(Path.Combine(_project.Path, "no-such-compiler.exe"), csproj, folder, file)));
+        string refusal = null;
+
+        Assert.False(coordinator.TryReload(_project.Settings, _project.Path,
+            () => _project.Events.Add("release"), () => _project.Events.Add("restore"), message => refusal = message));
+
+        Assert.Contains("dotnet could not be started", refusal);
+        Assert.Empty(_project.Events);
+        Assert.Equal(LoadedPluginState.Loaded, Assert.Single(_manager.Plugins).State);
     }
 
     [Fact]
@@ -165,6 +185,34 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
 
         Assert.True(_coordinator.IsOutOfDate(_project.Settings, _project.Path));
         Assert.True(Reload());
+        Assert.False(_coordinator.IsOutOfDate(_project.Settings, _project.Path));
+    }
+
+    [Fact]
+    public void ARemovedSource_MakesTheRunningModuleOutOfDate()
+    {
+        string source = Path.Combine(_project.Path, "Plugins", "Reloaded", "Source", "Code.cs");
+        File.WriteAllText(source, string.Empty);
+        Reload();
+        Assert.False(_coordinator.IsOutOfDate(_project.Settings, _project.Path));
+
+        File.Delete(source);
+
+        Assert.True(_coordinator.IsOutOfDate(_project.Settings, _project.Path));
+        Assert.True(Reload());
+        Assert.False(_coordinator.IsOutOfDate(_project.Settings, _project.Path));
+    }
+
+    [Fact]
+    public void TheSourceListOfTheRunningModule_IsKeptInMemory()
+    {
+        Reload();
+        string list = Path.Combine(_project.Path, ".casaeditor", "script-build", "Reloaded.Runtime.sources.txt");
+
+        // Another editor on the same project writes its own list, or the file is lost.
+        File.WriteAllText(list, "another list");
+        Assert.False(_coordinator.IsOutOfDate(_project.Settings, _project.Path));
+        File.Delete(list);
         Assert.False(_coordinator.IsOutOfDate(_project.Settings, _project.Path));
     }
 

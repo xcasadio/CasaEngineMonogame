@@ -105,7 +105,7 @@ public sealed class AxisDeadZoneTests
         };
 
         pads.Update(provider, 0.016f);
-        mapping.Update(new KeyboardManager(), new MouseManager(), pads);
+        mapping.Update(new KeyboardManager(), new MouseManager(), pads, 1f / 60f);
 
         Assert.Equal(0.5f, mapping.Value, 5);
         Assert.True(mapping.Pressed);
@@ -119,7 +119,7 @@ public sealed class AxisDeadZoneTests
         var mapping = new InputMapping { ButtonBehavior = ButtonBehaviors.AnalogInput, AnalogAxis = AnalogAxis.LeftStickX, DeadZone = 0.75f };
 
         pads.Update(provider, 0.016f);
-        mapping.Update(new KeyboardManager(), new MouseManager(), pads);
+        mapping.Update(new KeyboardManager(), new MouseManager(), pads, 1f / 60f);
 
         Assert.Equal(0.3f, mapping.Value, 5);
         Assert.False(mapping.Pressed);
@@ -143,14 +143,14 @@ public sealed class AxisDeadZoneTests
         for (int i = 0; i < 20; i++)
         {
             pads.Update(provider, 0.016f);
-            mapping.Update(keyboard, mouse, pads);
+            mapping.Update(keyboard, mouse, pads, 1f / 60f);
         }
 
         long before = AllocationWindow.Start();
         for (int i = 0; i < 1000; i++)
         {
             pads.Update(provider, 0.016f);
-            mapping.Update(keyboard, mouse, pads);
+            mapping.Update(keyboard, mouse, pads, 1f / 60f);
         }
 
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);

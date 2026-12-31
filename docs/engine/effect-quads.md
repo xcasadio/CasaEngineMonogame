@@ -1,7 +1,7 @@
 # Effect quads
 
 > **Status:** Implemented
-> **Verified against:** `4696b8f74`
+> **Verified against:** `4696b8f74`; the submission at draw against `91dfda85c` + this change (code, tests)
 > **Verification:** code, build, tests
 > **Summary:** `EffectQuadService` and `EffectQuadComponent` draw, every frame, a list of free PS1 quads pushed by the game through `SpriteRendererComponent.DrawPsxQuad`; the document covers the quad value, the service, the component and limits.
 > **Code:** `CasaEngine/Framework/Rendering/EffectQuads/EffectQuadService.cs`, `EffectQuad.cs`, `CasaEngine/Framework/Application/Components/EffectQuadComponent.cs`
@@ -16,7 +16,7 @@ game DLL = policy**: the service knows nothing of what an effect is, how its qua
 ```text
 EffectQuadService      sheet texture ids + the last pushed frame of EffectQuad values, no GPU type
         ^
-EffectQuadComponent    GameComponent: resolves the sheets, submits every quad of the frame
+EffectQuadComponent    DrawableGameComponent: resolves the sheets, submits every quad of the frame
 ```
 
 Entry point from the game: `game.EffectQuadComponent.Service`.
@@ -48,11 +48,9 @@ No GPU type, so it is tested headless.
 
 Same house pattern as `CellularLayerComponent`; `ComponentUpdateOrder.EffectQuads` comes right after `CellularLayers`.
 
-- Each `Update` (a drawn frame submits only when `QuadCount` is above 0): if `SheetsVersion` changed, the sheets are resolved through `AssetContentManager.Acquire<Texture>` (the counted handles are
-  released at the next resolution and at `Dispose`, ADR-0037); then every quad of the frame is submitted.
-- The submission is from `Update`, not `Draw`: the game pushes from `GameManager.UpdateWorld`, which runs before every component `Update`. The
-  frame persists, so each drawn frame submits it once; a fixed time step that ran several updates per drawn frame would queue it several
-  times (the code comment of `EffectQuadComponent` says the game of this repository does not use one; `IsFixedTimeStep` is a project setting, see the limits).
+- Each `Update`: if `SheetsVersion` changed, the sheets are resolved through `AssetContentManager.Acquire<Texture>` (the counted handles are
+  released at the next resolution and at `Dispose`, ADR-0037). Each `Draw`, when `QuadCount` is above 0, submits every quad of the frame.
+- The submission is from `Draw`, before the views are drawn (draw order `ComponentDrawOrder.DebugManager`), so the frame is queued once per drawn frame however many updates ran before it ([ADR-0581](../decisions/0581-the-backdrop-layers-and-effect-quads-are-submitted-at-draw.md)).
 - `ResolveTextures(Func<Guid, Texture2D>)` is the public seam of a demo or a test. It **records the version it resolves**, so the next `Update`
   does not resolve that version again through the catalog (the synthetic texture is not overwritten).
 - A sheet that fails to load (a null texture or an exception of the loader, a missing catalog entry included) is logged once at resolution and
@@ -71,6 +69,5 @@ No demo shows this feature. `EffectQuadServiceTests` and `EffectQuadComponentSub
 
 - Like every free quad, the quads are resampled at the output resolution (ADR-0068): exact at k = 1 and for 1:1 quads at any factor.
 - The service holds one frame and one list of sheets; several producers would need several services.
-- **Several updates before one draw queue the frame several times (D3, open question).** `Update` submits the persistent frame at every call and the queue is emptied only by the flush of the view. With `IsFixedTimeStep` on, copies of one quad with the same key and depth pile up; for a mode other than opaque each copy blends with the previous. Whether the engine must support that is not decided. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D3.
-- **The scissor is read in `Update` (D4, open question).** `ResolveScissorRectangle` returns `GraphicsDevice.ScissorRectangle` outside any render pass, while the comment of `Submit` says the device scissor is never used. Whether the rasterizer states of the sprite renderer apply it is not checked. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D4.
+- **The scissor is read outside any render pass (D4, open question).** `ResolveScissorRectangle` returns `GraphicsDevice.ScissorRectangle` when the frame starts to be drawn, while the comment of `Submit` says the device scissor is never used. Whether the rasterizer states of the sprite renderer apply it is not checked. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D4.
 - This page is a detail of [the overview](backdrop-layers-and-screen-effects.md).

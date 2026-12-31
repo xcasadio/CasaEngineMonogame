@@ -192,6 +192,62 @@ public class CellularLayerComponentSubmissionTests
         };
     }
 
+    [Fact]
+    public void TwoUpdatesBeforeADraw_SubmitTheCellsOnce()
+    {
+        var (component, renderer) = CreateWired();
+        typeof(CasaEngineGame).GetProperty(nameof(CasaEngineGame.SpriteRendererComponent))!
+            .SetValue(component.Game, renderer);
+        component.Service.SetLayers(new[] { MakeOneCellLayer() });
+        component.ResolveTextures(_ => CreateTexture());
+        MarkResolved(component);
+        component.Service.SetFrame(0, 0, 1, Vector3.Zero);
+
+        GiveADevice(component.Game);
+
+        Frame(component, updates: 2);
+
+        Assert.Single(GetSpriteDatas(renderer));
+    }
+
+    /// <summary>The update resolves through the catalog unless the version was already resolved: keeps the textures of the test.</summary>
+    private static void MarkResolved(CellularLayerComponent component)
+    {
+        typeof(CellularLayerComponent).GetField("_resolvedLayersVersion", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(component, component.Service.LayersVersion);
+    }
+
+    /// <summary>The draw reads the scissor of the device: an uninitialised device answers an empty rectangle.</summary>
+    private static void GiveADevice(Game game)
+    {
+        var service = new FakeGraphicsDeviceService((GraphicsDevice)RuntimeHelpers.GetUninitializedObject(typeof(GraphicsDevice)));
+        for (var type = game.GetType(); type != null; type = type.BaseType)
+        {
+            foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+            {
+                if (field.FieldType == typeof(IGraphicsDeviceService))
+                {
+                    field.SetValue(game, service);
+                }
+            }
+        }
+    }
+
+    private sealed class FakeGraphicsDeviceService : IGraphicsDeviceService
+    {
+        public FakeGraphicsDeviceService(GraphicsDevice graphicsDevice)
+        {
+            GraphicsDevice = graphicsDevice;
+        }
+
+        public GraphicsDevice GraphicsDevice { get; }
+
+        public event EventHandler<EventArgs>? DeviceCreated { add { } remove { } }
+        public event EventHandler<EventArgs>? DeviceDisposing { add { } remove { } }
+        public event EventHandler<EventArgs>? DeviceReset { add { } remove { } }
+        public event EventHandler<EventArgs>? DeviceResetting { add { } remove { } }
+    }
+
     private static (CellularLayerComponent component, SpriteRendererComponent renderer) CreateWired()
     {
         var game = CreateHeadlessGame();
@@ -207,6 +263,17 @@ public class CellularLayerComponentSubmissionTests
         Assert.NotNull(componentsField);
         componentsField!.SetValue(game, new GameComponentCollection());
         return game;
+    }
+
+    /// <summary>One game frame: the update, then the draw that submits.</summary>
+    private static void Frame(GameComponent component, int updates = 1)
+    {
+        for (var index = 0; index < updates; index++)
+        {
+            component.Update(new GameTime());
+        }
+
+        (component as IDrawable)?.Draw(new GameTime());
     }
 
     private static Texture2D CreateTexture()

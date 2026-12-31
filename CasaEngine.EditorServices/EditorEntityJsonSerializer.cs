@@ -56,7 +56,8 @@ internal static class EditorEntityJsonSerializer
     {
         var state = new JObject();
         SaveEntity(entity, state);
-        // The world reference envelope already persists the root's transform.
+        // The world reference envelope already persists the instance's enabled state and the root's transform.
+        state.Remove("is_enabled");
         if (state["root_component"] is JObject root)
         {
             root.Remove("local_transform");
@@ -174,6 +175,12 @@ internal static class EditorEntityJsonSerializer
         if (!entity.IsVisible)
         {
             node.Add("is_visible", false);
+        }
+
+        // Written only when the entity is disabled (ADR-0583), so an enabled entity keeps its file unchanged.
+        if (!entity.IsEnabled)
+        {
+            node.Add("is_enabled", false);
         }
 
         // Written only when set (ADR-0427), so an entity without it is saved as before.
@@ -489,6 +496,11 @@ internal static class EditorEntityJsonSerializer
             }
             node.Add("name", name);
 
+            if (!entityReference.Entity.IsEnabled)
+            {
+                node.Add("is_enabled", false);
+            }
+
             var initialLocalTransformNode = new JObject();
             entityReference.InitialLocalTransform.Save(initialLocalTransformNode);
             node.Add("initial_local_transform", initialLocalTransformNode);
@@ -706,7 +718,7 @@ internal static class EditorEntityJsonSerializer
         SaveSceneComponent(component, node);
 
         var viewportNode = new JObject();
-        component.Viewport.Save(viewportNode);
+        component.AuthoredViewport.Save(viewportNode);
         node.Add("viewport", viewportNode);
     }
 
@@ -993,7 +1005,11 @@ internal static class EditorEntityJsonSerializer
         SaveSceneComponent(component, node);
         node.Add("particle_effect_asset_id", component.ParticleEffectAssetId.ToString());
         node.Add("play_on_start", component.PlayOnStart);
-        node.Add("looping", component.Looping);
+        if (component.LoopingOverride is { } looping)
+        {
+            node.Add("looping_override", looping);
+        }
+
         node.Add("simulate_in_editor", component.SimulateInEditor);
         node.Add("simulation_speed", component.SimulationSpeed);
         node.Add("emission_scale", component.EmissionScale);

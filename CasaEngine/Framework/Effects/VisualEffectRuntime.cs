@@ -671,7 +671,6 @@ public sealed partial class VisualEffectRuntime
         var component = new ParticleSystemComponent { OwnerDriven = true, PlayOnStart = true, DrawOrder = _asset.DrawOrder };
         component.SetParticleEffectAsset(particleAsset, _seed + (uint)state.Index);
 
-        // The component gives its own looping flag to every emitter: an emitter keeps the one its definition says.
         for (int emitterIndex = 0; emitterIndex < component.RuntimeInstance.Emitters.Length; emitterIndex++)
         {
             var emitter = component.RuntimeInstance.Emitters[emitterIndex];
@@ -688,8 +687,6 @@ public sealed partial class VisualEffectRuntime
                 failure = $"a camera anchor {emitterError}; particle effect {particles.ParticleAssetId}, emitter {emitterIndex} ('{emitter.Definition.Name}').";
                 return false;
             }
-
-            emitter.Looping = emitter.Definition.Looping;
         }
 
         if (particles.CameraOffsetParameter != null && _parameters.TryGetValue(particles.CameraOffsetParameter, out float cameraOffset))

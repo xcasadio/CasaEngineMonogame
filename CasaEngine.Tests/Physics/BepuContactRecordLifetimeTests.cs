@@ -209,6 +209,30 @@ public class BepuContactRecordLifetimeTests
 
     private static bool IsFinite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
 
+    /// <summary>A frame of two steps: the sensor is crossed during the first one only (ADR-0587).</summary>
+    [Fact]
+    public void ASensorCrossedDuringTheFirstStepOfAFrame_IsSignaled()
+    {
+        using var physicsWorld = new PhysicsWorld(useExternalViewManagement: true);
+
+        var sensorComponent = new FakeCollideableComponent(new Entity()) { PhysicsType = PhysicsType.Static };
+        var sensorMatrix = Matrix.Identity;
+        using var sensor = physicsWorld.AddStaticObject(new Box(), Vector3.One, ref sensorMatrix, sensorComponent,
+            new PhysicsDefinition { PhysicsType = PhysicsType.Static }, CollisionProfileIds.Trigger);
+
+        var bulletComponent = new FakeCollideableComponent(new Entity()) { PhysicsType = PhysicsType.Dynamic };
+        var bulletMatrix = Matrix.CreateTranslation(0.25f, 0f, 0f);
+        using var bullet = physicsWorld.AddRigidBody(new Box(), Vector3.One, ref bulletMatrix, bulletComponent,
+            new PhysicsDefinition { PhysicsType = PhysicsType.Dynamic, Mass = 1f, ApplyGravity = false }, CollisionProfileIds.WorldDynamic);
+        // Ten units per step: out of the sensor when the second step detects contacts.
+        bullet.LinearVelocity = new Vector3(600f, 0f, 0f);
+
+        physicsWorld.Update(1f / 30f);
+
+        Assert.True(bullet.WorldTransform.Translation.X > 10f, "the frame ran two steps");
+        Assert.Single(sensorComponent.Collisions);
+    }
+
     [Fact]
     public void RemovingTheOtherBodyDuringOnHit_KeepsContactPointsAndDebugDrawSafe()
     {

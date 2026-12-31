@@ -41,6 +41,25 @@ public sealed class AnimationClipSampler
         destination.MarkDirtyFrom(0);
     }
 
+    /// <summary>
+    /// The local transform of one joint at a time held inside the clip, as <see cref="Sample"/> gives it without looping.
+    /// </summary>
+    internal static BoneTransform SampleJointClamped(AnimationClip clip, int jointIndex, float timeSeconds)
+    {
+        var bindTransform = clip.Skeleton.GetBindLocalTransform(jointIndex);
+        if (!clip.TryGetJointTrack(jointIndex, out var jointTrack) || jointTrack == null)
+        {
+            return bindTransform;
+        }
+
+        var periodSeconds = clip.DurationSeconds;
+        var evaluationTime = NormalizeClipTime(timeSeconds, periodSeconds, loop: false);
+        return new BoneTransform(
+            SampleVector3Track(jointTrack.TranslationTrack, evaluationTime, periodSeconds, loop: false, bindTransform.Translation),
+            SampleQuaternionTrack(jointTrack.RotationTrack, evaluationTime, periodSeconds, loop: false, bindTransform.Rotation),
+            SampleVector3Track(jointTrack.ScaleTrack, evaluationTime, periodSeconds, loop: false, bindTransform.Scale));
+    }
+
     private static float NormalizeClipTime(float timeSeconds, float durationSeconds, bool loop)
     {
         if (durationSeconds <= 0f)

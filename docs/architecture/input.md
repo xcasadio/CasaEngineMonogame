@@ -1,7 +1,7 @@
 # Input architecture
 
 > **Status:** Implemented
-> **Verified against:** `fef8d7e74`; the wheel delta at a change of target against `25fc167ba`; the mouse of an inactive window against `85f5dc890`, checked by hand by the author on 2026-12-25 (the rest of the page was not); the UI capture in the actions of a player against `ba60bd643 + this change`
+> **Verified against:** `fef8d7e74`; the wheel delta at a change of target against `25fc167ba`; the mouse of an inactive window against `85f5dc890`, checked by hand by the author on 2026-12-25 (the rest of the page was not); the UI capture in the actions of a player against `ba60bd643 + this change`; the removal of `Axis` and `AxisManager` and the speed of the mouse axes against `c8eb3e76f + this change`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How input reaches gameplay and the UI: the window sources and the per-frame snapshot, `InputComponent` and the device managers, the `InputRouter` and its view contexts, UI capture, `PlayerInput` and the button mappings, how a `.buttonsMapping` is loaded, the order inside a frame, and the defects the review found.
 > **Code:** `CasaEngine/Engine/Input/`, `CasaEngine/Framework/Input/`, `CasaEngine/Framework/Application/CasaEngineGame.cs` (`Initialize`, `Update`, `LoadUIInputMapping`), `CasaEngine/Framework/Application/GameManager.cs` (`SyncPlayerViewAssignments`, `FindButtonsMappingAsset`), `CasaEngine/Framework/Application/ComponentOrder.cs`, `CasaEngine/Framework/Application/EngineRuntimeContext.cs`, `CasaEngine/Framework/Gameplay/PlayerController.cs`, `CasaEngine/Framework/Scene/World/World.cs` (`CreateLocalPlayerController`), `CasaEngine/Framework/Cutscenes/CutsceneInputWatch.cs`, `CasaEngine/Framework/UI/ViewRenderHost.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveButtonsMapping`), `CasaEngine.Editor/Controls/WorldViewportPanel.cs` (`RegisterViewportInput`)
@@ -70,7 +70,7 @@ CodeGraph was not used for this document; the lists above come from `rg` and fro
 | `InputRoutingState`, `InputRoutingReason`, `ViewInputContext` | The decision and the context handed out. |
 | `PlayerInput` | Per-player facade with three gates (input enabled, routed view, UI capture or block). |
 | `HiddenPresses` | The keys and pad buttons the UI used, kept out of the managers until their release on the device (ADR-0569). |
-| `Axis`, `AxisManager`, `InputConfigurations`, `ButtonConfiguration`, `ButtonMapper`, `CommandButton` | Unreachable or caller-less code (D6, D7). |
+| `InputConfigurations`, `ButtonConfiguration`, `ButtonMapper`, `CommandButton` | Caller-less code (D7). |
 
 ## Entry points
 
@@ -112,7 +112,7 @@ Consequences, read from the order and not measured at run time:
 - `InputComponent.Update` comes after `GameManager.UpdateWorld`. The managers, the mappings and `InputRouter.CurrentInputContext` that a script reads in `World.Update` of frame N were computed in frame N-1. The snapshot itself is taken at the start of frame N, but the managers do not see it until `InputComponent.Update` of frame N. Collision callbacks (`OnHit`, and `OnHitEnded` for a contact that ends) run later in the same frame, from `PhysicsSystemComponent`, whose update order (`Physics`) comes after `Input`; they read the state of frame N. An `OnHitEnded` caused by removing or disabling a collider (`PhysicsBaseComponent.DestroyPhysicsObject` calls `PhysicsWorld.ClearCollisionDataFrom`, which reaches `BepuPhysicsEngine.ClearCollisionDataOf`) runs from the caller, for example a script during `World.Update`, and can read the state of frame N-1.
 - `FrameCachedWindowInputSource.GetSnapshot` returns the cached snapshot if there is one, and takes a new one otherwise; a reader that runs before the first capture takes the first snapshot.
 
-Inside `InputComponent.Update`: route (`TryDispatchContext`) or read the providers; `GamePadManager.Update`, `KeyboardManager.Update`, `MouseManager.Update` (`UpdateManagers`); the always-empty `AxisManager.Update` (D6); `InputMappingManager.Update`.
+Inside `InputComponent.Update`: route (`TryDispatchContext`) or read the providers; `GamePadManager.Update`, `KeyboardManager.Update`, `MouseManager.Update` (`UpdateManagers`); `InputMappingManager.Update`.
 
 `UpdateManagers` follows the simulation clock and `CasaEngineGame.DebugInputCapture` ([ADR-0486](../decisions/0486-simulation-clock-apart-from-time-scale.md)). Halted frame: `GamePadManager.Replay` and the managers' own states again; no device is read for them, but the routing still runs. A keyboard taken by a tool is empty; a mouse taken keeps its position and wheels with the buttons released (`MouseAtRest`); the first frame the game sees the mouse again, `MouseManager.Rebase` gives no movement. The gamepads stay with the game. The free camera takes both while it is on, and the debug menu the keyboard while open and the mouse over it ([debug-tools.md](debug-tools.md)). `ViewRenderHost` applies the same to a game view or the window interface (`CasaEngineGame.IsGameSurface`): no `PreviewUpdate` nor `EndUpdate` while halted, and resting keyboard and mouse when taken; the wheel turned meanwhile is taken off the totals given afterwards. A view of the editor is not concerned. Code that reads `Keyboard.GetState()` itself, or `CurrentViewInputContext`, escapes these rules.
 
@@ -162,7 +162,7 @@ Step by step:
 6. **Managers.** `KeyboardManager.Update` and `MouseManager.Update` copy the current state to the previous one and take the new one, whichever view it came from. A frame with an empty state, then a frame with the real state, gives `MouseManager.DeltaX` and `DeltaY` equal to the whole position and a just-pressed for each held key (D10). `GamePadManager.Update` reads the four pads through `IGamePadStateProvider`; pads are not routed.
 7. **Mappings.** `InputMapping.Update` sets `PressedPreviousFrame = Pressed`, then:
    - digital: `Pressed = KeyButton.IsPressed(...) || AlternativeKeyButton.IsPressed(...)`, where a keyboard binding reads `KeyOnLayout()`, a pad binding reads the pad of `GamePadNumber`, `AnyKey` reads `IsAnyKeyJustPressed` (D14);
-   - analog: the raw value from the mouse delta, the wheel delta or the pad axis of `GamePadNumber`, negated when `Invert`, `Value = raw`, `Pressed = raw >= DeadZone`.
+   - analog: the raw value from the mouse delta, the wheel delta or the pad axis of `GamePadNumber`, negated when `Invert`, `Value = raw`, `Pressed = raw >= DeadZone`; on the mouse X and Y axes `raw / (elapsed * 60)` is compared instead, and nothing is pressed when no time has passed ([ADR-0589](../decisions/0589-sixty-updates-per-second-is-the-reference-of-per-update-settings.md)). The elapsed time is the one given to the last `InputMapping.Update`: the unscaled time of the frame, from `InputComponent` and from the cutscene input watch.
 8. **Facade.** `PlayerInput` tests its gates on every read: input enabled; the player's assigned view (`GetRenderViewForPlayer`) not captured by the UI (`IsKeyboardCapturedByUI` or `IsMouseHandledByUI`); the context view is empty (fallback or no routing) or equals the player's view. `GetButtonState(name)` returns an empty state when input is disabled, or when no pad is connected and the context is routed to another view. Otherwise it finds the action once in the shared `InputMappingManager`, which has no player index (D2), and reads it through `InputMapping.Read` with the devices the UI has not taken: `InputMapping.Update` keeps which devices (keyboard, mouse, gamepad) held the action on this update and on the one before.
 9. **UI side.** `ViewRenderHost` gives MGUI the same window source (`GetMouseState` converts the position to view-local pixels with the same bounds rules; it reads the snapshot, not the router). The UI reports its capture state back as `UIViewInputState`, which the router and the facade read.
 
@@ -172,7 +172,7 @@ Step by step:
 
 ## Memory and ownership
 
-- `InputComponent` owns the three managers, the `InputMappingManager`, the `AxisManager` and, through the router, the registrations. The router owns no source: the sources belong to whoever registered them (`RuntimeContext.WindowInputSource`, the editor).
+- `InputComponent` owns the three managers, the `InputMappingManager` and, through the router, the registrations. The router owns no source: the sources belong to whoever registered them (`RuntimeContext.WindowInputSource`, the editor).
 - `InputMappingManager` holds mappings it does not own. It has no `Dispose`.
 - Buffers reused: `KeyboardManager._pressedKeys` (256 keys), `MonoGameWindowInputSource._pressedKeysBuffer`. Key arrays for merged states are cached by a bit-set key (`_cachedKeyArrays`) and never removed (D15): a combination not seen before adds an entry for the life of the source.
 - Allocations in the frame path:
@@ -216,7 +216,7 @@ Extension `.buttonsMapping` (`Constants.FileNameExtensions.ButtonsMapping`), cat
 - Test or custom device states: `InputComponent.SetProviders`.
 - A key layout for tests: `KeyboardLayout.UseLayout` and `Reset`.
 - A new action set: build `InputMapping` objects and call `InputMappingManager.AddInputMapping`, or load a `ButtonsMapping`.
-- A new binding device or analog axis: `InputDevices` and `KeyButton.IsPressed`, `AnalogAxis` and the `switch` in `InputMapping.Update`. The same `switch` is written a second time in `Axis.Update` (X1), so a change there is not mirrored.
+- A new binding device or analog axis: `InputDevices` and `KeyButton.IsPressed`, `AnalogAxis` and the `switch` in `InputMapping.Update`.
 - A new routing rule: `InputRouter.ResolveRoutingState`, with a value in `InputRoutingReason`.
 
 ## Performance constraints
@@ -236,7 +236,6 @@ AGENTS.md section 9.3 forbids allocation in `Update` paths. In the code read:
 - **Priority resolver.** `InputRouter.ResolveRoutingState`, one result record (`InputRoutingState`) per frame.
 - **Poll, not events.** All state is polled; no input event is raised.
 - **Duplicates and dead code listed by the review, as facts:**
-  - X1: the analog axis read is written twice, in `Axis.Update` and `InputMapping.Update`; `Axis` has no instance (D6).
   - X2: two window sources (`MonoGameWindowInputSource`, `Win32WindowInputSource`); the second has no instance (D9).
   - X3: two systems of button mapping, `InputConfigurations` with `ButtonConfiguration`, `ButtonMapper` and `CommandButton` (no caller, D7) and `ButtonsMapping` with `InputMapping`, `InputMappingManager` and `KeyButton`.
   - X4: a property per button next to `ButtonPressed(Buttons)` and `ButtonJustPressed` on `GamePad` and `MouseManager`.

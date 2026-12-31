@@ -81,14 +81,20 @@ public readonly struct CharacterControllerLocomotionAnimationData
     public static CharacterControllerLocomotionAnimationData From(CharacterControllerComponent controller)
     {
         ArgumentNullException.ThrowIfNull(controller);
-        return From(controller.DebugSnapshot, controller.Settings.MaxHorizontalSpeed);
+        controller.GetMotionAxes(out _, out var horizontal1, out var horizontal2);
+        return From(controller.DebugSnapshot, controller.Settings.MaxHorizontalSpeed, horizontal1, horizontal2);
     }
 
-    public static CharacterControllerLocomotionAnimationData From(CharacterControllerDebugSnapshot snapshot, float maxHorizontalSpeed)
+    /// <summary>
+    /// The data of a snapshot whose horizontal plane is spanned by <paramref name="horizontal1"/> and
+    /// <paramref name="horizontal2"/>, the axes the move intent maps onto (x on the first, -y on the second).
+    /// </summary>
+    internal static CharacterControllerLocomotionAnimationData From(
+        CharacterControllerDebugSnapshot snapshot, float maxHorizontalSpeed, Vector3 horizontal1, Vector3 horizontal2)
     {
-        var horizontalVelocity = new Vector3(snapshot.Velocity.X, 0f, snapshot.Velocity.Z);
+        var horizontalVelocity = horizontal1 * Vector3.Dot(snapshot.Velocity, horizontal1) + horizontal2 * Vector3.Dot(snapshot.Velocity, horizontal2);
         var horizontalSpeed = horizontalVelocity.Length();
-        var moveDirection = ResolveMoveDirection(horizontalVelocity, snapshot.MoveIntent);
+        var moveDirection = ResolveMoveDirection(horizontalVelocity, snapshot.MoveIntent, horizontal1, horizontal2);
         var normalizedSpeed = maxHorizontalSpeed <= MovementEpsilon
             ? 0f
             : Math.Clamp(horizontalSpeed / maxHorizontalSpeed, 0f, 1f);
@@ -112,7 +118,7 @@ public readonly struct CharacterControllerLocomotionAnimationData
             snapshot.MovementState == CharacterMovementState.Falling);
     }
 
-    private static Vector3 ResolveMoveDirection(Vector3 horizontalVelocity, Vector2 moveIntent)
+    private static Vector3 ResolveMoveDirection(Vector3 horizontalVelocity, Vector2 moveIntent, Vector3 horizontal1, Vector3 horizontal2)
     {
         if (horizontalVelocity.LengthSquared() > MovementEpsilon)
         {
@@ -125,7 +131,7 @@ public readonly struct CharacterControllerLocomotionAnimationData
             return Vector3.Zero;
         }
 
-        var direction = new Vector3(moveIntent.X, 0f, -moveIntent.Y);
+        var direction = horizontal1 * moveIntent.X - horizontal2 * moveIntent.Y;
         direction.Normalize();
         return direction;
     }

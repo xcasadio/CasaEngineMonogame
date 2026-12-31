@@ -49,15 +49,31 @@ public static class AssetCatalog
 
     public static void Load(string fileName)
     {
-        ClearInternal();
+        // Read aside: a file that cannot be read entirely leaves the current catalog as it is.
+        var read = new Dictionary<Guid, AssetInfo>();
+        int count;
+        try
+        {
+            count = ParseAssetInfos(File.ReadAllBytes(fileName), fileName, read);
+        }
+        // InvalidOperationException: the reader cannot transcode a text that is not UTF-8. The errors of the file system
+        // name the file themselves.
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
+        {
+            throw new InvalidDataException($"Asset catalog {fileName} is not valid JSON: {exception.Message}", exception);
+        }
 
-        var count = ParseAssetInfos(File.ReadAllBytes(fileName), fileName);
+        ClearInternal();
+        foreach (var assetInfo in read.Values)
+        {
+            AddEntry(assetInfo);
+        }
 
         IsLoaded = true;
         Logs.WriteInfo($"Asset catalog loaded: {count} assets from {fileName}");
     }
 
-    private static int ParseAssetInfos(byte[] fileBytes, string fileName)
+    private static int ParseAssetInfos(byte[] fileBytes, string fileName, Dictionary<Guid, AssetInfo> read)
     {
         var jsonBytes = fileBytes.AsSpan();
         if (jsonBytes.StartsWith(Encoding.UTF8.Preamble))
@@ -92,25 +108,27 @@ public static class AssetCatalog
                 throw new InvalidDataException($"Asset catalog 'asset_infos' must be a list: {fileName}");
             }
 
-            return ReadAssetInfoArray(ref reader, fileName);
+            return ReadAssetInfoArray(ref reader, fileName, read);
         }
 
         return 0;
     }
 
-    private static int ReadAssetInfoArray(ref Utf8JsonReader reader, string fileName)
+    private static int ReadAssetInfoArray(ref Utf8JsonReader reader, string fileName, Dictionary<Guid, AssetInfo> read)
     {
         var count = 0;
+        var entry = 0;
 
         while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
         {
+            entry++;
             if (reader.TokenType != JsonTokenType.StartObject)
             {
                 reader.Skip();
                 continue;
             }
 
-            if (AddReadEntry(ReadAssetInfo(ref reader, fileName), fileName))
+            if (AddReadEntry(ReadAssetInfo(ref reader, fileName, entry), fileName, read))
             {
                 count++;
             }
@@ -121,15 +139,15 @@ public static class AssetCatalog
 
     // Two equal entries are the common trace of a merge: one is kept. Two assets under one id are refused, since keeping
     // one would drop the other at the next save.
-    private static bool AddReadEntry(AssetInfo assetInfo, string fileName)
+    private static bool AddReadEntry(AssetInfo assetInfo, string fileName, Dictionary<Guid, AssetInfo> read)
     {
-        if (!_assetInfos.TryGetValue(assetInfo.Id, out var existing))
+        NormalizeAssetInfo(assetInfo);
+        if (read.TryAdd(assetInfo.Id, assetInfo))
         {
-            AddEntry(assetInfo);
             return true;
         }
 
-        NormalizeAssetInfo(assetInfo);
+        var existing = read[assetInfo.Id];
         if (existing.Name == assetInfo.Name && existing.FileName == assetInfo.FileName && existing.AssetType == assetInfo.AssetType)
         {
             Logs.WriteWarning($"Asset catalog {fileName}: the entry '{assetInfo.Name}' ({assetInfo.Id}) is listed twice; one is kept.");
@@ -140,7 +158,7 @@ public static class AssetCatalog
             $"Asset catalog {fileName}: the id {assetInfo.Id} is shared by '{existing.Name}' ({existing.FileName}) and '{assetInfo.Name}' ({assetInfo.FileName}).");
     }
 
-    private static AssetInfo ReadAssetInfo(ref Utf8JsonReader reader, string fileName)
+    private static AssetInfo ReadAssetInfo(ref Utf8JsonReader reader, string fileName, int entry)
     {
         var id = Guid.Empty;
         var hasId = false;
@@ -153,23 +171,28 @@ public static class AssetCatalog
             if (reader.ValueTextEquals("id"u8))
             {
                 reader.Read();
-                id = Guid.Parse(reader.GetString() ?? string.Empty);
+                var value = ReadString(ref reader, fileName, entry, "id");
+                if (!Guid.TryParse(value, out id))
+                {
+                    throw new InvalidDataException($"Asset catalog {fileName}, entry {entry}: 'id' is not a GUID: '{value}'.");
+                }
+
                 hasId = true;
             }
             else if (reader.ValueTextEquals("name"u8))
             {
                 reader.Read();
-                name = reader.GetString();
+                name = ReadString(ref reader, fileName, entry, "name");
             }
             else if (reader.ValueTextEquals("file_name"u8))
             {
                 reader.Read();
-                assetFileName = reader.GetString();
+                assetFileName = ReadString(ref reader, fileName, entry, "file_name");
             }
             else if (reader.ValueTextEquals("asset_type"u8))
             {
                 reader.Read();
-                assetType = reader.GetString();
+                assetType = ReadString(ref reader, fileName, entry, "asset_type");
             }
             else
             {
@@ -179,7 +202,7 @@ public static class AssetCatalog
 
         if (!hasId)
         {
-            throw new InvalidDataException($"Asset info without 'id' in catalog: {fileName}");
+            throw new InvalidDataException($"Asset catalog {fileName}, entry {entry}: asset info without 'id'.");
         }
 
         return new AssetInfo(id)
@@ -188,6 +211,17 @@ public static class AssetCatalog
             FileName = assetFileName ?? string.Empty,
             AssetType = assetType ?? string.Empty,
         };
+    }
+
+    private static string ReadString(ref Utf8JsonReader reader, string fileName, int entry, string key)
+    {
+        if (reader.TokenType is JsonTokenType.String or JsonTokenType.Null)
+        {
+            return reader.GetString();
+        }
+
+        var value = Encoding.UTF8.GetString(reader.ValueSpan);
+        throw new InvalidDataException($"Asset catalog {fileName}, entry {entry}: '{key}' is not a text: {value}.");
     }
 
     internal static void AddInternal(Guid id, string name, string fileName)
@@ -215,7 +249,7 @@ public static class AssetCatalog
         Logs.WriteTrace($"Remove asset Id:{assetInfo.Id}, Name:{assetInfo.Name}, FileName:{assetInfo.FileName}");
         _assetInfos.Remove(id);
         ReleaseName(assetInfo, assetInfo.Name);
-        _assetInfosByFileName.Remove(assetInfo.FileName);
+        ReleaseFileName(assetInfo);
         return true;
     }
 
@@ -289,6 +323,25 @@ public static class AssetCatalog
         if (heir != null)
         {
             _assetInfosByName[name] = heir;
+        }
+    }
+
+    // Same hand-over as ReleaseName, for the file name of an entry that left the catalog.
+    private static void ReleaseFileName(AssetInfo assetInfo)
+    {
+        if (!_assetInfosByFileName.TryGetValue(assetInfo.FileName, out var indexed) || !ReferenceEquals(indexed, assetInfo))
+        {
+            return;
+        }
+
+        _assetInfosByFileName.Remove(assetInfo.FileName);
+
+        foreach (var other in _assetInfos.Values)
+        {
+            if (string.Equals(other.FileName, assetInfo.FileName, StringComparison.Ordinal))
+            {
+                _assetInfosByFileName[assetInfo.FileName] = other;
+            }
         }
     }
 

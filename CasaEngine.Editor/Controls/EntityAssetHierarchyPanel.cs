@@ -15,6 +15,7 @@ public sealed class EntityAssetHierarchyPanel
     private readonly MGWindow _window;
     private readonly Dictionary<MGTreeViewItem, Entity> _itemToEntity = new();
     private readonly Dictionary<Entity, MGTreeViewItem> _entityToItem = new();
+    private readonly Dictionary<MGTreeViewItem, MGTextBlock> _nameBlocks = new();
     private readonly HashSet<Guid> _expandedEntityIds = [];
     private readonly HashSet<Entity> _observedEntities = [];
 
@@ -30,6 +31,9 @@ public sealed class EntityAssetHierarchyPanel
     {
         _window = window;
     }
+
+    /// <summary>How many entity rows were built, read by the tests.</summary>
+    internal int RowBuildCount { get; private set; }
 
     public MGElement CreateContent()
     {
@@ -66,7 +70,16 @@ public sealed class EntityAssetHierarchyPanel
     {
         if (ReferenceEquals(_editorPanel, editorPanel))
         {
-            Refresh();
+            // The same document with the same root entity: the events keep the rows right, only the selection may be behind.
+            if (IsTreeOf(_editorPanel?.LoadedEntity))
+            {
+                SelectShownEntityWhenChanged();
+            }
+            else
+            {
+                Refresh();
+            }
+
             return;
         }
 
@@ -90,6 +103,20 @@ public sealed class EntityAssetHierarchyPanel
         AttachEntityTree(_editorPanel?.LoadedEntity);
         RebuildTree();
         ApplySelection(_editorPanel?.SelectedEntity ?? _editorPanel?.LoadedEntity);
+    }
+
+    private bool IsTreeOf(Entity entity)
+        => _treeView != null && ReferenceEquals(_observedRootEntity, entity) && (_rootEntityItem != null) == (entity != null);
+
+    // The selection is applied, and scrolled to, only when the row it names is not the selected one.
+    private void SelectShownEntityWhenChanged()
+    {
+        var entity = _editorPanel?.SelectedEntity ?? _editorPanel?.LoadedEntity;
+        var item = entity != null && _entityToItem.TryGetValue(entity, out var row) ? row : _rootEntityItem;
+        if (_treeView != null && _treeView.SelectedItem != item)
+        {
+            ApplySelection(entity);
+        }
     }
 
     private void OnSelectedEntityChanged(Entity entity)
@@ -134,6 +161,7 @@ public sealed class EntityAssetHierarchyPanel
 
         _itemToEntity.Clear();
         _entityToItem.Clear();
+        _nameBlocks.Clear();
         _treeView.ClearItems();
         _rootEntityItem = null;
 
@@ -198,11 +226,13 @@ public sealed class EntityAssetHierarchyPanel
 
     private MGTreeViewItem BuildTreeItem(Entity entity)
     {
+        RowBuildCount++;
         var item = new MGTreeViewItem(_window)
         {
             IsExpanded = _expandedEntityIds.Contains(entity.Id),
-            Header = BuildEntityHeader(entity),
         };
+        item.Header = BuildEntityHeader(entity, out var nameBlock);
+        _nameBlocks[item] = nameBlock;
 
         _itemToEntity[item] = entity;
         _entityToItem[entity] = item;
@@ -215,7 +245,10 @@ public sealed class EntityAssetHierarchyPanel
         return item;
     }
 
-    private MGElement BuildEntityHeader(Entity entity)
+    private static string NameText(Entity entity)
+        => FTTokenizer.EscapeMarkdown(string.IsNullOrWhiteSpace(entity.Name) ? "Entity" : entity.Name);
+
+    private MGElement BuildEntityHeader(Entity entity, out MGTextBlock nameBlock)
     {
         var header = new MGStackPanel(_window, Orientation.Horizontal)
         {
@@ -235,11 +268,12 @@ public sealed class EntityAssetHierarchyPanel
             });
         }
 
-        header.TryAddChild(new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(string.IsNullOrWhiteSpace(entity.Name) ? "Entity" : entity.Name))
+        nameBlock = new MGTextBlock(_window, NameText(entity))
         {
             VerticalAlignment = VerticalAlignment.Center,
             IsHitTestVisible = false,
-        });
+        };
+        header.TryAddChild(nameBlock);
 
         return header;
     }
@@ -257,7 +291,8 @@ public sealed class EntityAssetHierarchyPanel
             return;
         }
 
-        int entityCount = CountEntities(entity);
+        // Every entity of the asset is observed: no walk of the asset.
+        int entityCount = _observedEntities.Count;
         _summaryText.SetText($"{entityCount} entit{(entityCount == 1 ? "y" : "ies")}");
     }
 
@@ -324,24 +359,70 @@ public sealed class EntityAssetHierarchyPanel
         }
     }
 
+    // Each change of the asset changes its row at once (ADR-0595): this panel has no frame update, and a gesture touches few entities.
     private void OnEntityChildAdded(object sender, Entity child)
     {
         SubscribeEntityTree(child);
-        RebuildTree();
-        ApplySelection(_editorPanel?.SelectedEntity ?? _editorPanel?.LoadedEntity);
+        if (_treeView == null || sender is not Entity parent || !_entityToItem.TryGetValue(parent, out var parentRow)
+            || _entityToItem.ContainsKey(child))
+        {
+            return;
+        }
+
+        parentRow.AddItem(BuildTreeItem(child));
+        UpdateSummary(_observedRootEntity);
+        SelectShownEntityWhenChanged();
     }
 
     private void OnEntityChildRemoved(object sender, Entity child)
     {
         UnsubscribeEntityTree(child);
-        RebuildTree();
-        ApplySelection(_editorPanel?.SelectedEntity ?? _editorPanel?.LoadedEntity);
+        if (_treeView == null || !_entityToItem.TryGetValue(child, out var row))
+        {
+            return;
+        }
+
+        var selected = _treeView.SelectedItem;
+        if (selected != null && (ReferenceEquals(selected, row) || row.IsAncestorOf(selected)))
+        {
+            _suppressSelectionChanged = true;
+            try
+            {
+                _treeView.ClearSelection();
+            }
+            finally
+            {
+                _suppressSelectionChanged = false;
+            }
+        }
+
+        var parentRow = row.ParentItem;
+        ForgetRows(row);
+        parentRow?.RemoveItem(row);
+        UpdateSummary(_observedRootEntity);
+        SelectShownEntityWhenChanged();
+    }
+
+    private void ForgetRows(MGTreeViewItem item)
+    {
+        if (_itemToEntity.Remove(item, out var entity))
+        {
+            _entityToItem.Remove(entity);
+        }
+
+        _nameBlocks.Remove(item);
+        for (var i = 0; i < item.Items.Count; i++)
+        {
+            ForgetRows(item.Items[i]);
+        }
     }
 
     private void OnEntityNameChanged(object sender, EntityNameChangedEventArgs e)
     {
-        RebuildTree();
-        ApplySelection(_editorPanel?.SelectedEntity ?? _editorPanel?.LoadedEntity);
+        if (sender is Entity entity && _entityToItem.TryGetValue(entity, out var row))
+        {
+            _nameBlocks[row].Text = NameText(entity);
+        }
     }
 
     private void ExpandAncestors(MGTreeViewItem item)
@@ -350,16 +431,5 @@ public sealed class EntityAssetHierarchyPanel
         {
             parent.IsExpanded = true;
         }
-    }
-
-    private static int CountEntities(Entity entity)
-    {
-        int count = 1;
-        foreach (var child in entity.Children)
-        {
-            count += CountEntities(child);
-        }
-
-        return count;
     }
 }

@@ -24,6 +24,10 @@ public abstract class CameraComponent : SceneComponent
     protected Matrix _projectionMatrix;
     protected Viewport _viewport;
     protected float _viewDistance; // distance between the camera and the near far clip plane
+
+    // The position and size the camera was authored with: those of its file, or the ones it first got from the window.
+    // The window then resizes _viewport, but a save writes these.
+    private Rectangle? _authoredBounds;
     protected bool _needToComputeProjectionMatrix;
     protected bool _needToComputeViewMatrix;
 
@@ -125,6 +129,11 @@ public abstract class CameraComponent : SceneComponent
 
     public Viewport Viewport => _viewport;
 
+    /// <summary>What a save writes: the authored position and size of the viewport with its current depth range.</summary>
+    internal Viewport AuthoredViewport => _authoredBounds is { } bounds
+        ? new Viewport(bounds) { MinDepth = _viewport.MinDepth, MaxDepth = _viewport.MaxDepth }
+        : _viewport;
+
     public float ViewDistance => _viewDistance;
 
     public float NearPlane
@@ -161,6 +170,7 @@ public abstract class CameraComponent : SceneComponent
         _needToComputeViewMatrix = true;
 
         _viewport = other._viewport;
+        _authoredBounds = other._authoredBounds;
         _viewDistance = other._viewDistance;
     }
 
@@ -175,6 +185,7 @@ public abstract class CameraComponent : SceneComponent
 
         _viewport.Width = Owner.World.Game.ScreenSizeWidth;
         _viewport.Height = Owner.World.Game.ScreenSizeHeight;
+        KeepAuthoredBounds();
 
         // The camera keeps the depth range it already carries, loaded from its data or set through NearPlane and
         // FarPlane. A camera that carries none (0 and 0, a camera created by code or an old file) gets the default.
@@ -259,6 +270,16 @@ public abstract class CameraComponent : SceneComponent
         base.Load(element);
         _viewport = element.ReadOptional("viewport", MessageOwner, JsonHelper.GetViewPort, _viewport);
         _viewDistance = _viewport.MaxDepth - _viewport.MinDepth;
+        KeepAuthoredBounds();
+    }
+
+    // Only the first real size counts: an empty one says nothing about what the author wants.
+    private void KeepAuthoredBounds()
+    {
+        if (_authoredBounds == null && _viewport.Width > 0 && _viewport.Height > 0)
+        {
+            _authoredBounds = _viewport.Bounds;
+        }
     }
 
 }

@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Plugins;
 using CasaEngine.EditorServices.Scripting;
 using Xunit;
 
@@ -73,6 +74,83 @@ public class EditorScriptAssemblyServiceTests
             DeleteDirectory(directory1);
             DeleteDirectory(directory2);
         }
+    }
+
+    [Fact]
+    public void LoadShadowCopy_DeletesTheCopiesOfAClosedEditor_AndKeepsTheOthers()
+    {
+        string directory = CreateTempDirectory();
+        string root = CreateTempDirectory();
+        var openEditor = new EditorScratchFolder(root, Guid.NewGuid().ToString("N"));
+        try
+        {
+            File.WriteAllText(Path.Combine(openEditor.Path, "Game.dll"), "in use");
+            // A closed editor: its marker is there but nobody holds it open.
+            string closedEditor = CreateFolder(root, Guid.NewGuid().ToString("N"), ".casaeditor-in-use", "Game.dll");
+            string foreign = CreateFolder(root, "notes", "todo.txt");
+
+            EditorScriptAssemblyService.SetCopiesRoot(root);
+            EditorScriptAssemblyService.LoadShadowCopy(ScriptAssemblyCompiler.CompileScriptAssembly(directory, "ShadowScriptsClean", version: 1));
+
+            Assert.False(Directory.Exists(closedEditor));
+            Assert.True(File.Exists(Path.Combine(openEditor.Path, "Game.dll")));
+            Assert.True(Directory.Exists(foreign));
+        }
+        finally
+        {
+            EditorScriptAssemblyService.Unload();
+            EditorScriptAssemblyService.SetCopiesRoot(null);
+            openEditor.Dispose();
+            DeleteDirectory(directory);
+            DeleteDirectory(root);
+        }
+    }
+
+    [Fact]
+    public void DeleteUnmarkedCopies_DeletesOldScriptCopiesOnly()
+    {
+        string root = CreateTempDirectory();
+        try
+        {
+            string copy = CreateFolder(root, Guid.NewGuid().ToString("N"), "Game.dll", "Game.pdb", "Game.deps.json");
+            string recent = CreateFolder(root, Guid.NewGuid().ToString("N"), "Game.dll");
+            string named = CreateFolder(root, "backup", "Game.dll");
+            string otherFiles = CreateFolder(root, Guid.NewGuid().ToString("N"), "Game.dll", "readme.txt");
+            string withFolder = CreateFolder(root, Guid.NewGuid().ToString("N"), "Game.dll");
+            CreateFolder(withFolder, "inner", "Game.dll");
+            string marked = CreateFolder(root, Guid.NewGuid().ToString("N"), ".casaeditor-in-use", "Game.dll");
+            string locked = CreateFolder(root, Guid.NewGuid().ToString("N"), "Game.dll", "Game.pdb");
+            foreach (string folder in new[] { copy, named, otherFiles, withFolder, marked, locked })
+            {
+                Directory.SetLastWriteTimeUtc(folder, DateTime.UtcNow.AddDays(-8));
+            }
+
+            using (File.Open(Path.Combine(locked, "Game.dll"), FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                EditorScriptAssemblyService.DeleteUnmarkedCopies(root, DateTime.UtcNow.AddDays(-7));
+            }
+
+            Assert.False(Directory.Exists(copy));
+            Assert.All(new[] { recent, named, otherFiles, withFolder, marked, locked }, folder => Assert.True(Directory.Exists(folder), folder));
+            // The assembly is tried first: a copy that is in use keeps all its files.
+            Assert.True(File.Exists(Path.Combine(locked, "Game.pdb")));
+        }
+        finally
+        {
+            DeleteDirectory(root);
+        }
+    }
+
+    private static string CreateFolder(string parent, string name, params string[] files)
+    {
+        string folder = Path.Combine(parent, name);
+        Directory.CreateDirectory(folder);
+        foreach (string file in files)
+        {
+            File.WriteAllText(Path.Combine(folder, file), file);
+        }
+
+        return folder;
     }
 
     [Fact]

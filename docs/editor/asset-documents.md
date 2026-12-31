@@ -51,6 +51,7 @@ The 3D view of a `.gltf` or `.glb` shows the model as a game draws it (ADR-0290)
 - the sampler is edited: `texture_filter`, `address_u`, `address_v`, `address_w`, `max_anisotropy` (1 to 16). Every change builds a new `SamplerState`; the other sampler fields are kept;
 - the fields the panel does not edit are kept on save, including the optional `generate_mipmaps` (ADR-0124, `docs/engine/texture-mipmaps.md`), which is set in the file;
 - Save writes the file through `EditorAssetWriterService`; File > Save saves every modified texture document; Reload reads the file again. A modified document shows `*` in its tab title.
+- On a document with unsaved changes, Reload first asks: **Discard changes** reads the file again and drops the changes and the history of the tab, **Cancel** (also Enter and Escape) keeps them. Without unsaved changes it reads the file at once. The same holds for the Reload button of the sound, static model, visual effect and animation clip documents.
 - A modified texture document asks "save before losing changes?" when its tab is closed, when the editor quits and when another project is opened (`docs/editor/editor-message-boxes.md`).
 
 The logic without UI is `CasaEngine.EditorServices/Textures/TextureAssetDocument.cs`.
@@ -117,6 +118,10 @@ A tool that builds entities in code, without a running game, writes a `.world` f
 ## `.sprite`
 
 The `.sprite` document (ADR-0307) shows the sprite in the standard front 2D viewport (the mouse wheel zooms, by a factor of 1.1 per step; there is no pan and no F in this front 2D view), on the preview world of an `EditorSpritePreviewComponent`, framed when the tab opens and when the sprite is reloaded (not on each edit of a field). Two check boxes above the view, "Collisions" and "Hotspot", switch on the outlines of the collision shapes and the cross of the hotspot, which `EditorSpriteOverlayRenderer` draws on the MGUI layer of the viewport (`WorldViewportPanel.SetUiOverlay`), placed from the front 2D camera (`WorldViewportPanel.TryGetFront2dView`). The texture rectangle, origin, sockets and collisions are edited in the Inspector.
+
+## Save errors
+
+When the world or the project file cannot be saved, whatever the error, the editor shows a message and keeps the world modified; it does not close. Only an out-of-memory or stack-overflow error is not caught.
 
 ## Limits
 

@@ -42,11 +42,11 @@ public class InputMappingManager
         return false;
     }
 
-    public void Update(KeyboardManager keyboardManager, MouseManager mouseManager, GamePadManager gamePadManager)
+    public void Update(KeyboardManager keyboardManager, MouseManager mouseManager, GamePadManager gamePadManager, float elapsedTime)
     {
         foreach (var button in _inputMappings)
         {
-            button.Update(keyboardManager, mouseManager, gamePadManager);
+            button.Update(keyboardManager, mouseManager, gamePadManager, elapsedTime);
         }
     }
 

@@ -192,6 +192,21 @@ public sealed class AnimationEventSoundPlaybackTests
     }
 
     [Fact]
+    public void AClipPlayedOnALayer_PlaysItsSound()
+    {
+        var fixture = new Fixture();
+        var mesh = fixture.AddActor(Event(0.4f, "Hit", fixture.CreateSound()));
+        Assert.True(mesh.PlayAnimation(ClipName, true));
+        mesh.Update(0.5f);
+        var playedBefore = fixture.Backend.PlayCount;
+        mesh.SetAnimationLayer(0, mesh.AnimationClips.Single(), loop: false);
+
+        mesh.Update(0.45f);
+
+        Assert.Equal(playedBefore + 1, fixture.Backend.PlayCount);
+    }
+
+    [Fact]
     public void InOneUpdate_OnlyTheLastCrossedSoundOfAGroupStarts()
     {
         var fixture = new Fixture();

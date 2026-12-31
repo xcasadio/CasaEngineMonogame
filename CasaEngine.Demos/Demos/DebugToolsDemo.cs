@@ -547,7 +547,7 @@ public sealed class DebugToolsDemo : Demo
 
     private static ParticleSystemComponent AddEffect(World world, string name, Vector3 position, ParticleEffectAsset asset)
     {
-        var component = new ParticleSystemComponent { PlayOnStart = true, Looping = asset.Emitters[0].Looping, SimulateInEditor = true };
+        var component = new ParticleSystemComponent { PlayOnStart = true, SimulateInEditor = true };
         var entity = new Entity { Name = name, RootComponent = component };
         component.LocalPosition = position;
         component.SetParticleEffectAsset(asset);

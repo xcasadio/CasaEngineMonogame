@@ -236,7 +236,7 @@ public sealed class PlayerInputScrolledFocusTests
         _desktop.Update();
         _keyboard.Update(state);
         _mouse.Update(mouse);
-        _mappings.Update(_keyboard, _mouse, _pads);
+        _mappings.Update(_keyboard, _mouse, _pads, 1f / 60f);
     }
 
     private sealed class DesktopUi(MGDesktop desktop) : IUIViewRuntime

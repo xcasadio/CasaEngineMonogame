@@ -104,6 +104,21 @@ public sealed class SaveErrorNamesTheFileTests : IDisposable
         Assert.Same(named, thrown);
     }
 
+    /// <summary>Whatever a save raises is shown to the author, and the world stays modified.</summary>
+    [Theory]
+    [InlineData(typeof(ArgumentException))]
+    [InlineData(typeof(NullReferenceException))]
+    [InlineData(typeof(NotSupportedException))]
+    public void SaveProject_ShowsAnErrorOfAnUnexpectedType(Type exceptionType)
+    {
+        var failure = (Exception)Activator.CreateInstance(exceptionType, "boom")!;
+        var shown = new List<string>();
+
+        Assert.False(GameEditor.TryPersistWorld(() => throw failure, shown.Add));
+
+        Assert.Contains("boom", Assert.Single(shown));
+    }
+
     private static void AssertNames(string path, string message)
     {
         Assert.Equal(2, message.Split(path).Length);

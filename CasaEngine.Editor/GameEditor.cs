@@ -63,6 +63,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Enumeration;
 using System.Linq;
 using System.Text;
 using CasaEngine.Editor.Runtime.Rendering.Environment;
@@ -418,6 +419,8 @@ public partial class GameEditor : Game, IObservableUpdate
         // The editor must never lock the gameplay dll on disk: load it through a
         // shadow copy in a collectible context so it can be rebuilt and reloaded.
         GameSettings.AssemblyManager.AssemblyLoader = EditorScriptAssemblyService.LoadShadowCopy;
+        // A project whose scripts were never built has no dll yet: Play builds it, so opening it reports no error.
+        GameSettings.AssemblyManager.IsAwaitingFirstBuild = EditorScriptReloadCoordinator.IsAwaitingFirstBuild;
         InitializePluginSupport();
         // Before any project: a game played here never writes the saves of the real one (ADR-0454).
         EditorGameSessionService.SeparateSaveGames(GameSettings.SaveGames);
@@ -1353,10 +1356,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         // ADR-0091: one per-user preferences store, created before any viewport panel. Automation runs keep the
         // user's file untouched and use a temporary one.
-        string preferencesPath = _automationOptions.HasAutomation
-            ? Path.Combine(Path.GetTempPath(), "CasaEngine", "editor.preferences.automation.json")
-            : EditorPreferencesStore.DefaultFilePath;
-        _editorRuntime.Preferences = new EditorPreferencesStore(preferencesPath);
+        _editorRuntime.Preferences = new EditorPreferencesStore(EditorPreferencesStore.FilePathFor(_automationOptions.HasAutomation));
         _editorRuntime.Preferences.Load();
 
         // ADR-0092: remote control for the casa-editor CLI and the MCP server, off unless --remote or the Tools menu.
@@ -2944,7 +2944,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _entityDetailsPanel.SelectedComponentChanged += OnEntityDetailsSelectedComponentChanged;
             _entityDetailsPanel.EntityVisibilityChanged += _ =>
             {
-                _entitiesPanel?.Refresh();
+                _entitiesPanel?.RefreshRowOpacities();
                 _worldViewportPanel?.OnEntityVisibilityChanged();
             };
         }
@@ -3262,12 +3262,34 @@ public partial class GameEditor : Game, IObservableUpdate
         var targetGroup = _dockHost?.LayoutModel?
             .GetAllTabGroups()
             .FirstOrDefault(group => group.Panels.Any(panel => panel.Id == panelId));
-        if (targetGroup == null || targetGroup.ActivePanelId == panelId)
+        if (targetGroup == null)
+        {
+            BringFloatingPanelToFront(panelId);
+            return;
+        }
+
+        if (targetGroup.ActivePanelId != panelId)
+        {
+            targetGroup.SetActivePanel(panelId);
+        }
+    }
+
+    private void BringFloatingPanelToFront(string panelId)
+    {
+        if (_dockHost == null)
         {
             return;
         }
 
-        targetGroup.SetActivePanel(panelId);
+        foreach (var floatingWindow in _dockHost.FloatingWindows)
+        {
+            if (floatingWindow.GroupNode.Panels.Any(panel => panel.Id == panelId))
+            {
+                floatingWindow.GroupNode.SetActivePanel(panelId);
+                floatingWindow.BringToFront();
+                return;
+            }
+        }
     }
 
     private void OpenProjectLauncher()
@@ -3284,7 +3306,7 @@ public partial class GameEditor : Game, IObservableUpdate
     private void ShowProjectLauncher()
     {
         var launcher = new ProjectLauncherWindow(_mainWindow, QueueProjectOpen, QueueProjectCreate, _messageBoxes,
-            Path.GetDirectoryName(_editorRuntime.Preferences.FilePath));
+            RecentProjectsStore.DirectoryFor(_editorRuntime?.Preferences, _automationOptions.HasAutomation));
         launcher.Show();
     }
 
@@ -3484,9 +3506,14 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             return operation();
         }
-        catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is not OutOfMemoryException and not StackOverflowException)
         {
-            // A locked or read-only file must not close the editor: the message names it and the world stays modified.
+            // No save error may close the editor: the message names it and the world stays modified.
+            if (exception is not (InvalidOperationException or IOException or UnauthorizedAccessException))
+            {
+                Logs.WriteError(exception.ToString());
+            }
+
             reportRefusal(exception.Message);
             return false;
         }
@@ -3669,6 +3696,46 @@ public partial class GameEditor : Game, IObservableUpdate
             return audioMixerPanel.CreateContent;
         }
 
+        if (TryGetSpriteAssetInspectorPanel(panelId, out var spriteInspectorPanel))
+        {
+            return spriteInspectorPanel.CreateDocumentContent;
+        }
+
+        if (TryGetParticleAssetInspectorPanel(panelId, out var particleInspectorPanel))
+        {
+            return particleInspectorPanel.CreateWorkspaceContent;
+        }
+
+        if (TryGetAnimation2dAssetInspectorPanel(panelId, out var animation2dInspectorPanel))
+        {
+            return animation2dInspectorPanel.CreateContent;
+        }
+
+        if (TryGetSoundAssetInspectorPanel(panelId, out var soundInspectorPanel))
+        {
+            return soundInspectorPanel.CreateContent;
+        }
+
+        if (TryGetTextureDocumentPanel(panelId, out var textureDocumentPanel))
+        {
+            return textureDocumentPanel.CreateContent;
+        }
+
+        if (TryGetStaticModelDocumentPanel(panelId, out var staticModelDocumentPanel))
+        {
+            return staticModelDocumentPanel.CreateContent;
+        }
+
+        if (TryGetVisualEffectDocumentPanel(panelId, out var visualEffectDocumentPanel))
+        {
+            return visualEffectDocumentPanel.CreateWorkspaceContent;
+        }
+
+        if (_assetPreviewPanels.TryGetValue(panelId, out var assetPreviewPanel))
+        {
+            return assetPreviewPanel.CreateContent;
+        }
+
         return () => CreateUnavailablePanelContent(panelId);
     }
 
@@ -3724,7 +3791,7 @@ public partial class GameEditor : Game, IObservableUpdate
             Directory.CreateDirectory(layoutDirectory);
         }
 
-        File.WriteAllText(layoutPath, _dockHost.SaveLayoutToJson(indented: true));
+        SafeFileWrite.Write(layoutPath, Encoding.UTF8.GetBytes(_dockHost.SaveLayoutToJson(indented: true)));
         SavePersistedViewportViewState();
         Logs.WriteInfo($"Editor layout saved: {layoutPath}");
     }
@@ -3762,7 +3829,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 Directory.CreateDirectory(stateDirectory);
             }
 
-            File.WriteAllText(statePath, EditorViewportViewStateSerializer.Save(viewState.Value).ToString());
+            SafeFileWrite.Write(statePath, Encoding.UTF8.GetBytes(EditorViewportViewStateSerializer.Save(viewState.Value).ToString()));
         }
         catch (Exception ex)
         {
@@ -3778,14 +3845,24 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        EditorViewportViewState viewState;
         try
         {
             var json = JsonHelper.ParseObject(File.ReadAllText(statePath));
-            if (!EditorViewportViewStateSerializer.TryLoad(json, out var viewState))
+            if (!EditorViewportViewStateSerializer.TryLoad(json, out viewState))
             {
+                WarnUnreadableEditorFile("viewport view state", statePath, "it holds no view state");
                 return;
             }
+        }
+        catch (Exception ex)
+        {
+            WarnUnreadableEditorFile("viewport view state", statePath, ex.Message);
+            return;
+        }
 
+        try
+        {
             if (_worldViewportPanel != null)
             {
                 _worldViewportPanel.RestoreViewState(viewState);
@@ -3797,8 +3874,17 @@ public partial class GameEditor : Game, IObservableUpdate
         }
         catch (Exception ex)
         {
-            Logs.WriteWarning($"Failed to load the viewport view state '{statePath}': {ex.Message}");
+            // The file is sound: nothing to copy aside.
+            Logs.WriteWarning($"Failed to restore the viewport view state '{statePath}': {ex.Message}");
         }
+    }
+
+    /// <summary>An editor file that cannot be read is copied aside, so that the next save does not lose it.</summary>
+    private static void WarnUnreadableEditorFile(string kind, string path, string reason)
+    {
+        string copy = EditorPreferencesStore.KeepInvalidCopy(path);
+        string kept = copy == null ? string.Empty : $" A copy was kept in '{copy}'.";
+        Logs.WriteWarning($"Failed to load the {kind} '{path}': {reason}.{kept}");
     }
 
     private bool TryLoadPersistedDockLayout(bool logOutcome)
@@ -3819,10 +3905,21 @@ public partial class GameEditor : Game, IObservableUpdate
             return false;
         }
 
+        string json;
         try
         {
-            var json = File.ReadAllText(layoutPath);
-            _dockHost.LoadLayoutFromJson(json, GetPanelContentFactory);
+            json = File.ReadAllText(layoutPath);
+            DockLayoutSerializer.FromJson(json, null);
+        }
+        catch (Exception ex)
+        {
+            WarnUnreadableEditorFile("persisted editor layout", layoutPath, ex.Message);
+            return false;
+        }
+
+        try
+        {
+            ApplyPersistedDockLayout(json);
             RefreshAudioProfilerPresence();
             ReleaseAbsentPluginPanels();
             _ = GetOrCreateLogsContent();
@@ -3837,10 +3934,223 @@ public partial class GameEditor : Game, IObservableUpdate
         }
         catch (Exception ex)
         {
-            Logs.WriteWarning($"Failed to load persisted editor layout '{layoutPath}': {ex.Message}");
+            // The file is sound: nothing to copy aside.
+            Logs.WriteWarning($"Failed to apply the persisted editor layout '{layoutPath}': {ex.Message}");
             return false;
         }
     }
+
+    /// <summary>
+    /// Loads the saved layout without losing a document (ADR-0576). The documents it names are opened from their files first;
+    /// a document panel that cannot be opened is removed with a warning; a document that is open but not in the layout keeps a
+    /// tab in the document area.
+    /// </summary>
+    private void ApplyPersistedDockLayout(string json)
+    {
+        // Read first: a layout that cannot be read changes nothing.
+        var savedLayout = DockLayoutSerializer.FromJson(json, null);
+        var savedDocuments = savedLayout.GetAllPanels()
+            .Concat(savedLayout.GetAllAutoHidePanels())
+            .Concat(savedLayout.FloatingGroups.SelectMany(floating => floating.Group.Panels))
+            .Where(panel => IsAssetDocumentPanelId(panel.Id))
+            .ToList();
+
+        var openIds = new List<string>();
+        CollectOpenDocumentPanelIds(openIds);
+
+        var lostDocuments = new List<DockPanelNode>();
+        Dictionary<string, string> filesByDocumentKey = null;
+        foreach (var saved in savedDocuments)
+        {
+            if (openIds.Contains(saved.Id))
+            {
+                continue;
+            }
+
+            string fullPath = FindDocumentFile(saved.Id, ref filesByDocumentKey);
+            if (fullPath == null || !File.Exists(fullPath))
+            {
+                Logs.WriteWarning($"The saved layout names the document '{saved.Title}', but its file '{fullPath ?? saved.Id}' does not exist: its panel is removed.");
+                lostDocuments.Add(saved);
+            }
+            else if (!TryOpenSavedDocument(fullPath) || FindDocumentPanelNode(saved.Id) == null)
+            {
+                Logs.WriteWarning($"The saved layout names the document '{saved.Title}', but '{fullPath}' could not be opened: its panel is removed.");
+                lostDocuments.Add(saved);
+            }
+        }
+
+        var openPanels = CollectOpenDocumentPanels();
+        _dockHost.LoadLayoutFromJson(json, GetPanelContentFactory);
+        KeepOpenDocumentPanels(openPanels);
+
+        foreach (var lost in lostDocuments)
+        {
+            var panel = FindDocumentPanelNode(lost.Id);
+            if (panel != null)
+            {
+                _dockHost.ClosePanel(panel);
+            }
+        }
+    }
+
+    /// <summary>One document that cannot be opened must not cost the rest of the layout.</summary>
+    private bool TryOpenSavedDocument(string fullPath)
+    {
+        try
+        {
+            return TryOpenEditorAsset(fullPath);
+        }
+        catch (Exception ex)
+        {
+            Logs.WriteException(new Exception($"Cannot open the document '{fullPath}'", ex));
+            return false;
+        }
+    }
+
+    /// <summary>The tabs of the open documents, wherever they are.</summary>
+    private List<DockPanelNode> CollectOpenDocumentPanels()
+    {
+        var openIds = new List<string>();
+        CollectOpenDocumentPanelIds(openIds);
+        var openPanels = new List<DockPanelNode>();
+        foreach (string panelId in openIds)
+        {
+            var panel = FindDocumentPanelNode(panelId);
+            if (panel != null)
+            {
+                openPanels.Add(panel);
+            }
+        }
+
+        return openPanels;
+    }
+
+    /// <summary>Takes the panels out of the floating windows and the auto-hide strips, without closing them: replacing the
+    /// docked tree leaves those where they are.</summary>
+    private void TakeOutOfFloatingAndAutoHidden(List<DockPanelNode> panels)
+    {
+        var model = _dockHost.LayoutModel;
+        foreach (var panel in panels)
+        {
+            model.RemoveFromAutoHide(panel);
+            var floatingGroup = model.FindFloatingGroupOf(panel.Id);
+            if (floatingGroup == null)
+            {
+                continue;
+            }
+
+            floatingGroup.Group.RemovePanel(panel);
+            if (floatingGroup.Group.IsEmpty)
+            {
+                model.RemoveFloatingGroup(floatingGroup);
+            }
+        }
+    }
+
+    /// <summary>After the layout was replaced: each open document keeps its title, and one that has no place in the new layout
+    /// is docked in the document area with its content.</summary>
+    private void KeepOpenDocumentPanels(List<DockPanelNode> openPanels)
+    {
+        foreach (var open in openPanels)
+        {
+            var loaded = FindDocumentPanelNode(open.Id);
+            if (loaded != null)
+            {
+                loaded.Title = open.Title;
+                continue;
+            }
+
+            var documentGroup = GetDocumentDockGroup();
+            if (documentGroup == null)
+            {
+                Logs.WriteWarning($"The layout has no document area: the document '{open.Title}' has no tab.");
+                continue;
+            }
+
+            open.IsPinned = true;
+            DockOperation.DockAsTab(_dockHost.LayoutModel, open, documentGroup);
+        }
+    }
+
+    private static readonly string[] DocumentPrefixesKeyedByAssetId =
+    [
+        EditorPanelIds.UIScreenDocumentPrefix,
+        EditorPanelIds.MaterialAssetDocumentPrefix,
+        EditorPanelIds.EntityAssetDocumentPrefix,
+        EditorPanelIds.Animation2dAssetDocumentPrefix,
+        EditorPanelIds.SpriteAssetDocumentPrefix,
+        EditorPanelIds.AnimationClipAssetDocumentPrefix,
+        EditorPanelIds.ParticleAssetDocumentPrefix,
+        EditorPanelIds.SoundAssetDocumentPrefix,
+        EditorPanelIds.AudioMixerAssetDocumentPrefix,
+        EditorPanelIds.CutsceneAssetDocumentPrefix,
+        EditorPanelIds.TileMapAssetDocumentPrefix,
+    ];
+
+    private static readonly string[] DocumentPrefixesKeyedByFilePath =
+    [
+        EditorPanelIds.TextureAssetDocumentPrefix,
+        EditorPanelIds.StaticModelAssetDocumentPrefix,
+        EditorPanelIds.VisualEffectAssetDocumentPrefix,
+        EditorPanelIds.AssetPreviewDocumentPrefix,
+    ];
+
+    private static bool IsAssetDocumentPanelId(string panelId)
+        => DocumentPrefixesKeyedByAssetId.Any(prefix => panelId.StartsWith(prefix, StringComparison.Ordinal))
+           || DocumentPrefixesKeyedByFilePath.Any(prefix => panelId.StartsWith(prefix, StringComparison.Ordinal));
+
+    /// <summary>The file of a document panel id: the catalog file of the asset id it ends with, or the project file whose path
+    /// gives its key (<see cref="CreateAssetPreviewDocumentKey"/>). Null when none is found.</summary>
+    private static string FindDocumentFile(string panelId, ref Dictionary<string, string> filesByDocumentKey)
+    {
+        string projectPath = EngineEnvironment.ProjectPath;
+        if (string.IsNullOrWhiteSpace(projectPath))
+        {
+            return null;
+        }
+
+        foreach (string prefix in DocumentPrefixesKeyedByAssetId)
+        {
+            if (panelId.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                return Guid.TryParseExact(panelId.AsSpan(prefix.Length), "N", out var assetId)
+                       && AssetCatalog.Get(assetId) is { } assetInfo
+                    ? Path.Combine(projectPath, assetInfo.FileName)
+                    : null;
+            }
+        }
+
+        if (filesByDocumentKey == null)
+        {
+            filesByDocumentKey = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (string file in EnumerateProjectFiles(projectPath))
+            {
+                filesByDocumentKey[CreateAssetPreviewDocumentKey(file)] = file;
+            }
+        }
+
+        foreach (string prefix in DocumentPrefixesKeyedByFilePath)
+        {
+            if (panelId.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                return filesByDocumentKey.GetValueOrDefault(panelId[prefix.Length..]);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The files of a project, without the folders of Git and of the editor, and without those that cannot be
+    /// listed.</summary>
+    private static IEnumerable<string> EnumerateProjectFiles(string projectPath)
+        => new FileSystemEnumerable<string>(projectPath, (ref FileSystemEntry entry) => entry.ToFullPath(),
+            new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0, IgnoreInaccessible = true })
+        {
+            ShouldIncludePredicate = (ref FileSystemEntry entry) => !entry.IsDirectory,
+            ShouldRecursePredicate = (ref FileSystemEntry entry)
+                => !entry.FileName.SequenceEqual(".git") && !entry.FileName.SequenceEqual(".casaeditor"),
+        };
 
     private void ResetDockLayoutToDefault()
     {
@@ -3849,7 +4159,11 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        // ADR-0576: the open documents come back as tabs of the document area of the default layout.
+        var openPanels = CollectOpenDocumentPanels();
+        TakeOutOfFloatingAndAutoHidden(openPanels);
         _dockHost.LayoutModel.RootNode = CreateDefaultDockLayout();
+        KeepOpenDocumentPanels(openPanels);
         RefreshAudioProfilerPresence();
         ReleaseAbsentPluginPanels();
     }
@@ -6384,7 +6698,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : screenAsset.Name;
         _screenPreviewPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var panelNode = new DockPanelNode(panelId)
@@ -6457,7 +6771,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : materialAsset.Name;
         _materialInspectorPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var panelNode = CreateDocumentPanelNode(panelId);
@@ -6498,6 +6812,9 @@ public partial class GameEditor : Game, IObservableUpdate
             inspectorPanel = new SoundAssetInspectorPanel(_mainWindow, _editorRuntime);
             inspectorPanel.DirtyStateChanged += OnSoundInspectorDirtyStateChanged;
             inspectorPanel.SetHistoryContextId(panelId);
+            var reloadable = inspectorPanel;
+            inspectorPanel.IsModifiedSource = () => IsSoundDocumentModified(panelId, reloadable);
+            inspectorPanel.AskDiscardChanges = discard => AskDiscardUnsavedChanges(reloadable.LoadedRelativePath, discard);
             _soundInspectorPanels.Add(panelId, inspectorPanel);
         }
 
@@ -6517,7 +6834,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : soundAsset.Name;
         _soundInspectorPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var targetGroup = GetDocumentDockGroup();
@@ -6567,6 +6884,9 @@ public partial class GameEditor : Game, IObservableUpdate
             texturePanel = new TextureAssetDocumentPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             texturePanel.DirtyStateChanged += OnTextureDocumentDirtyStateChanged;
             texturePanel.SetHistoryContextId(panelId);
+            var reloadable = texturePanel;
+            texturePanel.IsModifiedSource = () => IsTextureDocumentModified(panelId, reloadable);
+            texturePanel.AskDiscardChanges = discard => AskDiscardUnsavedChanges(reloadable.LoadedRelativePath, discard);
             _textureDocumentPanels.Add(panelId, texturePanel);
             createdPanel = true;
         }
@@ -6578,7 +6898,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         _textureDocumentPanelTitles[panelId] = Path.GetFileNameWithoutExtension(fullPath);
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var targetGroup = GetDocumentDockGroup();
@@ -6681,6 +7001,9 @@ public partial class GameEditor : Game, IObservableUpdate
             staticModelPanel = new StaticModelAssetDocumentPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             staticModelPanel.DirtyStateChanged += OnStaticModelDocumentDirtyStateChanged;
             staticModelPanel.SetHistoryContextId(panelId);
+            var reloadable = staticModelPanel;
+            staticModelPanel.IsModifiedSource = () => IsStaticModelDocumentModified(panelId, reloadable);
+            staticModelPanel.AskDiscardChanges = discard => AskDiscardUnsavedChanges(reloadable.LoadedRelativePath, discard);
             _staticModelDocumentPanels.Add(panelId, staticModelPanel);
             createdPanel = true;
         }
@@ -6692,7 +7015,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         _staticModelDocumentPanelTitles[panelId] = Path.GetFileNameWithoutExtension(fullPath);
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var targetGroup = GetDocumentDockGroup();
@@ -6784,6 +7107,9 @@ public partial class GameEditor : Game, IObservableUpdate
             visualEffectPanel = new VisualEffectAssetInspectorPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             visualEffectPanel.DirtyStateChanged += OnVisualEffectDocumentDirtyStateChanged;
             visualEffectPanel.SetHistoryContextId(panelId);
+            var reloadable = visualEffectPanel;
+            visualEffectPanel.IsModifiedSource = () => IsVisualEffectDocumentModified(panelId, reloadable);
+            visualEffectPanel.AskDiscardChanges = discard => AskDiscardUnsavedChanges(reloadable.LoadedRelativePath, discard);
             _visualEffectDocumentPanels.Add(panelId, visualEffectPanel);
             createdPanel = true;
         }
@@ -6795,7 +7121,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         _visualEffectDocumentPanelTitles[panelId] = Path.GetFileNameWithoutExtension(fullPath);
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var targetGroup = GetDocumentDockGroup();
@@ -6900,7 +7226,7 @@ public partial class GameEditor : Game, IObservableUpdate
             createdPanel = true;
         }
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var targetGroup = GetDocumentDockGroup();
@@ -6976,7 +7302,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : mixerAsset.Name;
         _audioMixerPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var panelNode = CreateDocumentPanelNode(panelId);
@@ -7068,7 +7394,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : particleAsset.Name;
         _particleInspectorPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var panelNode = CreateDocumentPanelNode(panelId);
@@ -7130,7 +7456,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : spriteAsset.Name;
         _spriteInspectorPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var panelNode = CreateDocumentPanelNode(panelId);
@@ -7190,7 +7516,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : cutsceneAsset.Name;
         _cutsceneInspectorPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var panelNode = CreateDocumentPanelNode(panelId);
@@ -7248,7 +7574,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : animationData.Name;
         _animation2dInspectorPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var panelNode = CreateDocumentPanelNode(panelId);
@@ -7307,7 +7633,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : entityAsset.Name;
         _entityAssetEditorPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var panelNode = CreateDocumentPanelNode(panelId);
@@ -7356,7 +7682,7 @@ public partial class GameEditor : Game, IObservableUpdate
         catch (Exception exception)
         {
             Logs.WriteWarning($"Failed to open TileMap asset '{fullPath}': {exception.Message}");
-            if (_dockHost!.LayoutModel.FindPanelById(panelId) == null)
+            if (FindDocumentPanelNode(panelId) == null)
             {
                 tileMapEditorPanel.Dispose();
                 _tileMapEditorPanels.Remove(panelId);
@@ -7370,7 +7696,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : tileMapAsset.Name;
         _tileMapEditorPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var panelNode = CreateDocumentPanelNode(panelId);
@@ -7410,6 +7736,9 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             previewPanel = new AnimationClipPreviewPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             previewPanel.SetHistoryContextId(panelId);
+            var reloadable = previewPanel;
+            previewPanel.IsModifiedSource = () => IsAnimationClipDocumentModified(panelId, reloadable);
+            previewPanel.AskDiscardChanges = discard => AskDiscardUnsavedChanges(reloadable.LoadedRelativePath, discard);
             previewPanel.DirtyStateChanged += OnAnimationClipDirtyStateChanged;
             previewPanel.SaveRequested += OnAnimationClipSaveRequested;
             _animationClipPreviewPanels.Add(panelId, previewPanel);
@@ -7422,7 +7751,7 @@ public partial class GameEditor : Game, IObservableUpdate
             : animationClipAsset.Name;
         _animationClipPreviewPanelTitles[panelId] = panelTitle;
 
-        var existingPanel = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
         {
             var panelNode = CreateDocumentPanelNode(panelId);
@@ -8381,7 +8710,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void UpdateDockPanelTitle(string panelId, string title)
     {
-        var panelNode = _dockHost?.LayoutModel?.FindPanelById(panelId);
+        var panelNode = FindDocumentPanelNode(panelId);
         if (panelNode != null && !string.Equals(panelNode.Title, title, StringComparison.Ordinal))
         {
             panelNode.Title = title;
@@ -8420,6 +8749,23 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         return false;
+    }
+
+    private void AskDiscardUnsavedChanges(string relativePath, Action discard)
+    {
+        _messageBoxes.Show(
+            "Reload",
+            $"'{Path.GetFileName(relativePath)}' has unsaved changes. Reloading discards them.",
+            new[] { "Discard changes", "Cancel" },
+            defaultButtonIndex: 1,
+            cancelButtonIndex: 1,
+            answered: index =>
+            {
+                if (index == 0)
+                {
+                    discard();
+                }
+            });
     }
 
     private bool IsSoundDocumentModified(string panelId, SoundAssetInspectorPanel inspectorPanel)
@@ -11823,6 +12169,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         // What the diagnostics report is read back from the saved file, not echoed from the request.
         string fullPath = Path.Combine(EngineEnvironment.ProjectPath, texturePanel.LoadedRelativePath);
+        RecordAutomationWrittenFile(fullPath);
         if (!TextureAssetDocument.TryReadSamplerValue(fullPath, key, out string readBack))
         {
             ReportAutomationFailure($"[Automation] Failed to update texture sampler '{key}'='{value}': the saved file has no such field.");
@@ -11898,6 +12245,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         // What the diagnostics report is read back from the saved file, not echoed from the request.
         string fullPath = Path.Combine(EngineEnvironment.ProjectPath, staticModelPanel.LoadedRelativePath);
+        RecordAutomationWrittenFile(fullPath);
         if (!int.TryParse(meshIndexText.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int meshIndex)
             || !StaticModelAssetDocument.TryReadMeshMaterialId(fullPath, meshIndex, out Guid readBack))
         {
@@ -12318,6 +12666,11 @@ public partial class GameEditor : Game, IObservableUpdate
         foreach (var pair in _automationEditedFileByteSnapshots)
         {
             string fullPath = pair.Key;
+            if (!IsAutomationFileUnchangedSinceWrite(fullPath))
+            {
+                continue;
+            }
+
             if (!File.Exists(fullPath) || !File.ReadAllBytes(fullPath).AsSpan().SequenceEqual(pair.Value))
             {
                 File.WriteAllBytes(fullPath, pair.Value);

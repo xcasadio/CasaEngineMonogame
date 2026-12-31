@@ -44,9 +44,9 @@ public class EditorWorldWriterTests
     }
 
     [Fact]
-    public void TryPersistWorld_LetsAnyOtherExceptionThrough()
+    public void TryPersistWorld_LetsAFatalErrorThrough()
     {
-        Assert.Throws<ArgumentException>(() => GameEditor.TryPersistWorld(() => throw new ArgumentException("bug"), _ => { }));
+        Assert.Throws<OutOfMemoryException>(() => GameEditor.TryPersistWorld(() => throw new OutOfMemoryException(), _ => { }));
     }
 
     [Fact]

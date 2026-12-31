@@ -22,6 +22,35 @@ public sealed class CoroutineWorldOwnershipTests
         Assert.False(world.CoroutineManager.IsRunning(handle));
     }
 
+    // ADR-0586: a cleared world that is never updated again still releases what its coroutines hold.
+    [Fact]
+    public void WorldClearRunsTheFinallyBlocksWithoutAnotherUpdate()
+    {
+        var world = new World();
+        bool released = false;
+        world.CoroutineManager.StartCoroutine(Holding(() => released = true), world);
+        world.CoroutineManager.Update(new CoroutineUpdateContext(0.1f, 0.1f, 1f, 1));
+
+        world.Clear();
+
+        Assert.True(released);
+    }
+
+    private static System.Collections.IEnumerator Holding(Action release)
+    {
+        try
+        {
+            while (true)
+            {
+                yield return null;
+            }
+        }
+        finally
+        {
+            release();
+        }
+    }
+
     [Fact]
     public void EntityDestroyStopsEntityAndComponentOwnedCoroutines()
     {

@@ -105,7 +105,7 @@ public sealed class WalkMeshSampleDataTests
         Assert.Equal("identity_3d_z_up", (string?)world["space_policy"]);
         Assert.Equal(WalkMeshSampleData.ScriptClassName, (string?)world["script_class_name"]);
 
-        foreach (var name in new[] { "player", "follower", "patrol", "pillar", "ladder" })
+        foreach (var name in WalkMeshSampleData.EntityNames.Except(["camera", "field"]))
         {
             var root = EntityNodes()[name]["root_component"]!;
             Assert.Equal("StaticModelComponent", (string?)root["type"]);
@@ -159,6 +159,51 @@ public sealed class WalkMeshSampleDataTests
         Assert.True(Vector3.Distance(forward, Vector3.Normalize(target - camera.LocalPosition)) < 1e-3f);
         Assert.True(up.Z > 0.5f);
         Assert.Equal(0f, Vector3.Dot(up, forward), 1e-3f);
+    }
+
+    // ---- The scenery ----
+
+    // The volumes of the physics are hidden by default: without its boxes the sample would show its characters in the void.
+    [Fact]
+    public void EveryCellOfTheMesh_HasABoxUnderIt_AndThePitShowsItsBottomLower()
+    {
+        // The scenery only: a character or the ladder is not a floor.
+        var nodes = EntityNodes();
+        var boxes = WalkMeshSampleData.Scenery
+            .Select(decor => nodes[decor.Name]["root_component"]!)
+            .Select(root => ElementFactory.LoadComponent<SceneComponent>((JObject)root))
+            .ToList();
+
+        // The top of the highest box under a point, from above the given height.
+        float? Top(float x, float y, float from)
+        {
+            float? best = null;
+            foreach (var box in boxes)
+            {
+                var toBox = Matrix.Invert(
+                    Matrix.CreateScale(box.LocalScale) * Matrix.CreateFromQuaternion(box.LocalOrientation) * Matrix.CreateTranslation(box.LocalPosition));
+                var origin = Vector3.Transform(new Vector3(x, y, from), toBox);
+                var direction = Vector3.TransformNormal(-Vector3.UnitZ, toBox);
+                var hit = new Ray(origin, direction).Intersects(new BoundingBox(new Vector3(-0.5f), new Vector3(0.5f)));
+                if (hit is { } distance && (best == null || from - distance > best))
+                {
+                    best = from - distance;
+                }
+            }
+
+            return best;
+        }
+
+        foreach (var cell in WalkMeshSampleData.Cells())
+        {
+            var x = (float)(WalkMeshSampleData.GridX[cell.Column] + WalkMeshSampleData.GridX[cell.Column + 1]) / 2f + 0.013f;
+            var y = (float)(WalkMeshSampleData.GridY[cell.Row] + WalkMeshSampleData.GridY[cell.Row + 1]) / 2f + 0.013f;
+            var height = (float)(cell.Balcony ? WalkMeshSampleData.BalconyHeight : WalkMeshSampleData.FloorHeight(x));
+
+            Assert.Equal(height, Top(x, y, height + 0.3f) ?? float.NaN, 1e-2f);
+        }
+
+        Assert.True(Top(-3f, 0f, 2f) < -0.5f, "The pit has no bottom below the floor.");
     }
 
     // ---- The collision mesh ----
@@ -286,7 +331,7 @@ public sealed class WalkMeshSampleDataTests
         var sample = rig.Sample(target);
         Assert.True(sample.HasGround);
 
-        controller.BeginExternalMove(new JumpMove(start, target, sample.TriangleId, 20, 1.2f));
+        controller.BeginExternalMove(JumpMove.WithDuration(start, target, sample.TriangleId, 20 * (float)WalkMeshSampleData.FixedStep, 1.2f));
         rig.Run(20);
 
         Assert.Null(controller.ExternalMove);

@@ -467,7 +467,7 @@ internal sealed partial class VisualEffectAssetInspectorPanel : ITimelineTranspo
             Margin = new Thickness(8, 0, 8, 4),
         };
         toolbar.TryAddChild(CreateButton("Save", () => TrySaveLoadedAsset(out _)));
-        toolbar.TryAddChild(CreateButton("Reload", () => ReloadFromDisk()));
+        toolbar.TryAddChild(CreateButton("Reload", RequestReload));
 
         _inspector = new MGInspector(_window)
         {
@@ -671,6 +671,25 @@ internal sealed partial class VisualEffectAssetInspectorPanel : ITimelineTranspo
         RefreshInspectorRows();
         OpenPreview();
         TimelineDataChanged?.Invoke();
+    }
+
+    /// <summary>Says whether the document has unsaved changes; set by the editor, which also follows its history.</summary>
+    internal Func<bool> IsModifiedSource { get; set; }
+
+    /// <summary>Asks before the unsaved changes are dropped, and runs the action when the user accepts.</summary>
+    internal Action<Action> AskDiscardChanges { get; set; }
+
+    // The Reload button: unsaved changes are only dropped once the user said so.
+    private void RequestReload()
+    {
+        _inspector?.CommitPendingEdit();
+        if (!(IsModifiedSource?.Invoke() ?? IsDirty))
+        {
+            ReloadFromDisk();
+            return;
+        }
+
+        AskDiscardChanges?.Invoke(() => ReloadFromDisk());
     }
 
     public bool ReloadFromDisk()

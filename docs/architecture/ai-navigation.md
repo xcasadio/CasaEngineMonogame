@@ -1,7 +1,7 @@
 # AI navigation and steering architecture
 
 > **Status:** Partial
-> **Verified against:** `b26a2a1c8`
+> **Verified against:** `b26a2a1c8`; the force and the wander of the steering over the elapsed time against `c8eb3e76f + this change` (tests)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the two parts of `CasaEngine/Framework/AI/Navigation/` are built and how little links them: the grid route that the engine uses and the steering route that only tests exercise. Who moves an agent, in what order it is updated, what is rebuilt every frame, and what the components save.
 > **Code:** `CasaEngine/Framework/AI/Navigation/` (grid: `NavigationGrid2D`, `GridPathfinder2D`, `NavigationAgentComponent`, `CharacterControllerNavigationDriverComponent`; steering: `SteeringAgentComponent`, `SteeringBehaviorRuntime`, `SteeringPhysicsBridgeComponent`, `CharacterControllerSteeringBridgeComponent`, `UniformGridSteeringSpatialIndex`, `UniformGridSteeringNeighborhoodService`), `CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs`, `CasaEngine/Framework/Scene/World/WorldSpatialServices.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
@@ -62,7 +62,7 @@ The review used CodeGraph for four symbols; for this document the evidence is th
 | `SteeringPhysicsBridgeComponent` | Reads `CurrentCommand` and writes the velocity of the `PhysicsBaseComponent`, advances a kinematic body and sets the orientation. |
 | `CharacterControllerSteeringBridgeComponent` | Reads `CurrentCommand` and builds a `CharacterMotionCommand` with the authority `Steering`. |
 | `SteeringObstacleComponent`, `SteeringWallComponent` | Provide a circle and a segment to the steering index (`ISteeringObstacleProvider`, `ISteeringWallProvider`). |
-| `UniformGridSteeringSpatialIndex` | World-level grid of agent snapshots, rebuilt each update, plus a list of static obstacles and walls. |
+| `UniformGridSteeringSpatialIndex` | World-level grid of agent snapshots, rebuilt each update, plus grids of the obstacles and walls, rebuilt when one of them changes. |
 | `UniformGridSteeringNeighborhoodService` | A second world-level grid, with per-agent aggregate answers cached in a `ConditionalWeakTable`. |
 | `CharacterMotionSystem` | Holds the lists of registered components and runs them in a fixed order. Owned by `World.RuntimeSystems`. |
 | `SteeringPerformanceDiagnostics` | Static counters; never switched on (D24). |
@@ -78,8 +78,8 @@ The review used CodeGraph for four symbols; for this document the evidence is th
 
 - **Grid.** Created by game code, never disposed. Cells are mutable through `SetCell`; a path already given to a driver keeps the points it had.
 - **Agent.** `Attach` and `InitializeWithWorld` look up the driver (`ResolveDriver`); the lookup is repeated in `RequestPath`, `Update` and `Cancel`. `Clear()` of the motion system empties the registration lists.
-- **Request.** `MoveTo` sets `_needsPath`. `RequestPath()` clears it, so a request is made once. States: no destination; destination with a pending request; path; reached or failed.
-- **Driver.** `SetPath`, `MoveTo` and `FollowTarget` call `BeginNavigation`, which throws if the entity has no controller, memorises the control mode and sets the driver's mode. `Complete` stops the controller and restores the mode if asked.
+- **Request.** `MoveTo` sets `_needsPath`. `RequestPath()` clears it, so a request is made once. States: no destination; destination with a pending request; path; reached. A failed request, and a driver that stops without arriving, go back to no destination (`EndWithoutArrival`).
+- **Driver.** `SetPath`, `MoveTo` and `FollowTarget` call `BeginNavigation`, which throws if the entity has no controller, counts an order on the controller (which remembers the control mode of before the first order) and sets the driver's mode. `Complete` stops the controller and ends the order; the last order in progress restores the mode if asked.
 - **Cutscene.** `CutsceneDirector` keeps the agents of its active `NavigateTo` actions and cancels them when the play stops or the world clears.
 - **Steering agent.** `Update` invalidates its neighbour cache, refreshes its kinematics from the root component and the `PhysicsBaseComponent`, and computes `CurrentCommand`.
 
@@ -128,7 +128,7 @@ flowchart TD
 7. `ApplyCommands` calls `CharacterControllerComponent.SetControlMode` and `SetMoveIntent`; the controller moves the root component (see [character-motion.md](character-motion.md)).
 8. The agent reads `driver.IsMoving` and `driver.HasReachedDestination` and sets `ReachedDestination`.
 
-**Steering route.** The agent reads the root component's position, the `PhysicsBaseComponent` velocity and the neighbour, obstacle and wall snapshots; it sums the weighted forces of its behaviours (with an optional prioritised accumulation, `Settings.UsePrioritizedAccumulation`, off by default) and stores `CurrentCommand`. Either bridge then reads that command.
+**Steering route.** The agent reads the root component's position, the `PhysicsBaseComponent` velocity and the neighbour, obstacle and wall snapshots; it sums the weighted forces of its behaviours (with an optional prioritised accumulation, `Settings.UsePrioritizedAccumulation`, off by default) and stores `CurrentCommand`. `Update` computes this once per accumulated 1/60 s, four times at most, and keeps the last command in an update without a step ([ADR-0589](../decisions/0589-sixty-updates-per-second-is-the-reference-of-per-update-settings.md)). With a mass above 0, the desired velocity of a step is the velocity plus the force over the mass, limited to `MaxSpeed`; without a mass the force is the desired velocity itself. Between two steps of one update, `Kinematics` holds an estimate of the velocity and position of a kinetic or dynamic body, which is never written to the body; there is none for an entity with a character controller and no physics bridge, nor with the physics bridge in force mode. In desired velocity mode the physics bridge writes `PhysicsBaseComponent.Velocity` only in an update that computed a command, so a velocity the game gave the body is not erased between two steps. Either bridge then reads that command.
 
 **Who drives the transform.** The rule of `AGENTS.md` section 9.6 is that one source is named for each entity. The code gives the answer for the grid route: the driver submits an intent, and the controller is the only writer of the position. For the steering route it gives two writers:
 
@@ -146,7 +146,7 @@ The two routes also use different planes: steering in X/Y (`SteeringUsesXYPlane`
 - The neighbourhood service reuses its arrays (`SteeringNeighborhoodFrame2D.EnsureCapacity`, `SteeringNeighborhoodCellGrid2D.EnsureCapacity`); its aggregate answers allocate one `SteeringNeighborhoodAggregateContext` per request, cached per agent in a `ConditionalWeakTable`.
 - The steering index empties its cell dictionary at each update and keeps the cell lists in a free list, so a rebuild allocates only when more cells are occupied than at any earlier update.
 - Alignment, Cohesion and Separation iterate neighbours by index over `IReadOnlyList<SteeringNeighborSnapshot>`, so no enumerator is boxed. `SteeringAgentComponent` keeps per-agent lists for its queries (`_neighborCache`, `_boundedQueryCache`, `_obstacleQueryCache`, `_wallQueryCache`) and reuses them.
-- Obstacles and walls registered in the index are read once when the static index is built; moving one, or changing its size, does not update the index until another provider registers or withdraws (D16, open question about whether they are meant to be static).
+- The first obstacle or wall query of a world update compares each registered provider (place, size, wall normal and thickness) with what the static grids were built from, and rebuilds them when one changed. The cost is linear in the number of providers, with no allocation when nothing changed; the cell lists are reused.
 - No disposal: none of these types holds a native resource.
 
 ## Threading
@@ -170,8 +170,7 @@ The system has no asset type. The grid comes from `TileMapData` and `TileSetData
 - Constructors and setters check their arguments and throw `ArgumentOutOfRangeException` (grid size, cell size, cell cost, cell index, path index, debug budget) or `ArgumentNullException`.
 - A tile map property that does not parse, an unknown layer name, an out-of-range tileset index and a missing tile id throw `InvalidOperationException` with the key or the id, but not the map name.
 - The driver throws `InvalidOperationException` from `BeginNavigation` when the entity has no controller.
-- A failed search is a return value: `TryFindPath` returns `false`, `RequestPath()` returns `false` and clears the path. No message is logged: the folder contains no logging call. For `NavigateTo`, the cutscene factory builds the failure reason ([the cutscene review](../audits/retrodoc-review-cutscenes.md), D6, notes that it is not logged).
-- A driver that stops without arriving leaves the agent waiting (D19); two overlapping walks leave the controller in `AI` mode (D17).
+- A failed search is a return value: `TryFindPath` returns `false`, `RequestPath()` returns `false` and drops the path and the destination. No message is logged: the folder contains no logging call. For `NavigateTo`, the cutscene factory builds the failure reason ([the cutscene review](../audits/retrodoc-review-cutscenes.md), D6, notes that it is not logged).
 
 ## Extension points
 

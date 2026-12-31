@@ -141,16 +141,16 @@ public sealed class AnyKeyInputTests
         var pads = new GamePadManager();
 
         keyboard.Update(new KeyboardState());
-        mappings.Update(keyboard, mouse, pads);
+        mappings.Update(keyboard, mouse, pads, 1f / 60f);
         Assert.False(entry.Pressed);
 
         keyboard.Update(new KeyboardState(Keys.Q));
-        mappings.Update(keyboard, mouse, pads);
+        mappings.Update(keyboard, mouse, pads, 1f / 60f);
         Assert.True(entry.Pressed);
         Assert.False(entry.PressedPreviousFrame);
 
         keyboard.Update(new KeyboardState(Keys.Q));
-        mappings.Update(keyboard, mouse, pads);
+        mappings.Update(keyboard, mouse, pads, 1f / 60f);
         Assert.False(entry.Pressed);
     }
 

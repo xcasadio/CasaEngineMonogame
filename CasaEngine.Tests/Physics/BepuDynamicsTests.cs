@@ -506,6 +506,67 @@ public class BepuDynamicsTests
         public HashSet<Collision> Collisions { get; } = [];
     }
 
+    [Theory]
+    [InlineData(15)]
+    [InlineData(30)]
+    [InlineData(60)]
+    [InlineData(144)]
+    public void ABodyFallsTheSameDistanceInOneSecondAtEveryFrameRate(int framesPerSecond)
+    {
+        float reference = FallDuringOneSecond(60);
+        float distance = FallDuringOneSecond(framesPerSecond);
+
+        // Within the travel of one physics step at the end of the second.
+        Assert.InRange(distance, reference - 0.2f, reference + 0.2f);
+    }
+
+    [Fact]
+    public void AFrameOfTwoSeconds_AdvancesFourStepsAndDropsTheRest()
+    {
+        using var slowContext = new PhysicsWorld(false);
+        using var steadyContext = new PhysicsWorld(false);
+        using var slow = AddFallingBox(slowContext);
+        using var steady = AddFallingBox(steadyContext);
+
+        slowContext.Update(2f);
+        for (int step = 0; step < 4; step++)
+        {
+            steadyContext.Update(1f / 60f);
+        }
+
+        Assert.Equal(steady.WorldTransform.Translation.Y, slow.WorldTransform.Translation.Y, 4);
+
+        // Nothing is left to catch up on the next frame.
+        slowContext.Update(1f / 60f);
+        steadyContext.Update(1f / 60f);
+        Assert.Equal(steady.WorldTransform.Translation.Y, slow.WorldTransform.Translation.Y, 4);
+    }
+
+    private static float FallDuringOneSecond(int framesPerSecond)
+    {
+        using var physicsWorldContext = new PhysicsWorld(false);
+        using var box = AddFallingBox(physicsWorldContext);
+
+        for (int frame = 0; frame < framesPerSecond; frame++)
+        {
+            physicsWorldContext.Update(1f / framesPerSecond);
+        }
+
+        return -box.WorldTransform.Translation.Y;
+    }
+
+    private static PhysicsBody AddFallingBox(PhysicsWorld physicsWorld)
+    {
+        Matrix matrix = Matrix.Identity;
+        return physicsWorld.AddRigidBody(
+            new Box(),
+            Vector3.One,
+            ref matrix,
+            new object(),
+            new PhysicsDefinition { PhysicsType = PhysicsType.Dynamic, Mass = 1f, ApplyGravity = true },
+            CollisionProfileIds.WorldDynamic);
+    }
+
     private static float ExtractYAngularSpeed(Matrix after, Matrix before)
     {
         var deltaRotation = Matrix.CreateFromQuaternion(Quaternion.Inverse(Quaternion.CreateFromRotationMatrix(before)))

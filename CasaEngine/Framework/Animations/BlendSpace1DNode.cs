@@ -2,7 +2,7 @@ namespace CasaEngine.Framework.Animations;
 
 public readonly record struct BlendSpace1DSample(float Position, IAnimationGraphNode Node);
 
-public sealed class BlendSpace1DNode : IAnimationGraphRuntimeNode
+public sealed class BlendSpace1DNode : IAnimationGraphRuntimeNode, IAnimationGraphRootMotionNode
 {
     private readonly BlendSpace1DSample[] _samples;
     private readonly SkeletonPoseLocal _sourcePose;
@@ -113,6 +113,42 @@ public sealed class BlendSpace1DNode : IAnimationGraphRuntimeNode
         }
 
         lastSample.Node.Evaluate(outputPose);
+    }
+
+    void IAnimationGraphRootMotionNode.BeginRootMotionStep(AnimationController controller)
+    {
+        for (var sampleIndex = 0; sampleIndex < _samples.Length; sampleIndex++)
+        {
+            AnimationGraphRootMotion.BeginStep(_samples[sampleIndex].Node, controller);
+        }
+    }
+
+    bool IAnimationGraphRootMotionNode.TryGetRootMotion(AnimationController controller, out RootMotionDelta delta)
+    {
+        if (_samples.Length == 1 || Parameter <= _samples[0].Position)
+        {
+            return AnimationGraphRootMotion.TryGet(_samples[0].Node, controller, out delta);
+        }
+
+        for (var sampleIndex = 1; sampleIndex < _samples.Length; sampleIndex++)
+        {
+            var previousSample = _samples[sampleIndex - 1];
+            var currentSample = _samples[sampleIndex];
+            if (Parameter >= currentSample.Position)
+            {
+                continue;
+            }
+
+            var range = currentSample.Position - previousSample.Position;
+            return AnimationGraphRootMotion.TryBlend(
+                previousSample.Node,
+                currentSample.Node,
+                Math.Clamp((Parameter - previousSample.Position) / range, 0f, 1f),
+                controller,
+                out delta);
+        }
+
+        return AnimationGraphRootMotion.TryGet(_samples[^1].Node, controller, out delta);
     }
 
     private static void AdvanceNode(IAnimationGraphNode node, float elapsedSeconds)

@@ -337,8 +337,7 @@ internal static class CutsceneActionCoroutineFactory
                     finally
                     {
                         // A cleared world has already released the component and dropped the entity, and a later play
-                        // owns the film it started: in both cases there is nothing to undo here. A stopped coroutine
-                        // runs this at the end of a later coroutine update, after a replacing play may have started.
+                        // owns the film it started: in both cases there is nothing to undo here.
                         if (videoSprite.PlayGeneration == playGeneration
                             && videoSprite.HasPlayer
                             && IsEntityInWorld(world, videoEntity))
@@ -429,8 +428,7 @@ internal static class CutsceneActionCoroutineFactory
                     finally
                     {
                         // A cleared world has already detached the component and dropped the entity, and a later play owns
-                        // the track it started: in both cases there is nothing to undo here. A stopped coroutine runs this
-                        // at the end of a later coroutine update, after a replacing play may have started.
+                        // the track it started: in both cases there is nothing to undo here.
                         if (cameraTrack.PlayGeneration == trackGeneration
                             && cameraTrack.IsPlaying
                             && IsEntityInWorld(world, trackEntity))
@@ -1569,7 +1567,7 @@ internal static class CutsceneActionCoroutineFactory
 
             suspension.Count++;
             _controllerSuspended = true;
-            _controller.SetControlMode(CharacterControlMode.Disabled);
+            _controller.SetControlModeFromEngine(CharacterControlMode.Disabled);
         }
 
         /// <summary>
@@ -1591,7 +1589,7 @@ internal static class CutsceneActionCoroutineFactory
 
             if (_controller.ControlMode == CharacterControlMode.Disabled)
             {
-                _controller.SetControlMode(suspension.Mode);
+                _controller.SetControlModeFromEngine(suspension.Mode);
             }
         }
 

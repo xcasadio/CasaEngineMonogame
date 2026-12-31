@@ -8,6 +8,7 @@ using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -131,6 +132,37 @@ public class WorldPlayerControllerTests
         Assert.Empty(world.PlayerControllers);
         Assert.Null(first.Pawn);
         Assert.Null(second.Pawn);
+    }
+
+    [Fact]
+    public void Clear_RemovesThePlayerControllers_AndReleasesTheirPawns()
+    {
+        var world = new World();
+        var controller = NewController(PlayerIndex.One);
+        controller.Possess(new Entity());
+        world.AddPlayerController(controller);
+
+        world.Clear();
+
+        Assert.Empty(world.PlayerControllers);
+        Assert.Null(controller.Pawn);
+    }
+
+    [Fact]
+    public void AReload_RemovesTheControllersOfTheContentOnly()
+    {
+        var world = new World();
+        var pawn = new Entity { Name = "pawn" };
+        world.AddEntity(pawn);
+        var ofTheContent = NewController(PlayerIndex.One);
+        ofTheContent.Possess(pawn);
+        var addedByCode = NewController(PlayerIndex.Two);
+        world.AddPlayerController(ofTheContent);
+        world.AddPlayerController(addedByCode);
+
+        world.Load(new JObject { ["id"] = Guid.NewGuid(), ["name"] = "other", ["entity_references"] = new JArray() });
+
+        Assert.Same(addedByCode, Assert.Single(world.PlayerControllers));
     }
 
     private static PlayerController NewController(PlayerIndex playerIndex)

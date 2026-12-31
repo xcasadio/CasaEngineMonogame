@@ -1,7 +1,7 @@
 # CasaEngine scrolling layers (mechanism)
 
 > **Status:** Implemented
-> **Verified against:** `4696b8f74`; the loader failures of the backdrop layers against `447c438ed` with the change that catches them; the scrolling layers without a configuration against `99874affb` with the change that holds them; the shared order of the translucent sprites and meshes (ADR-0571) against `866f948c3`
+> **Verified against:** `4696b8f74`; the loader failures of the backdrop layers against `447c438ed` with the change that catches them; the scrolling layers without a configuration against `99874affb` with the change that holds them; the submission at draw against `91dfda85c` + this change (code, tests); the ticks of the demo over the elapsed time against `c8eb3e76f + this change` (tests); the shared order of the translucent sprites and meshes (ADR-0571) against `866f948c3`
 > **Verification:** code, build, tests, demo
 > **Summary:** `ScrollingLayerService` and `ScrollingLayerComponent` implement scrolling background layers (camera parallax, auto-scroll, frame animation per integer logic tick, optional full-screen tint); the document covers the push contract, placement, depth, blending and limits.
 > **Code:** `CasaEngine/Framework/Rendering/ScrollingLayers/ScrollingLayerService.cs`, `CasaEngine/Framework/Application/Components/ScrollingLayerComponent.cs`
@@ -19,7 +19,7 @@ The engine mechanism behind the scrolling backgrounds: camera parallax, auto-scr
 ```text
 ScrollingLayerService          layer/tint definitions, per-tick state, push contract
         ^
-ScrollingLayerComponent        GameComponent: resolves the textures, advances, submits the quads
+ScrollingLayerComponent        DrawableGameComponent: resolves the textures, advances, submits the quads
 ```
 
 Entry point from the game: `game.ScrollingLayerComponent.Service`. A complete use (configuration, layers, push each update, `Clear`) is `Layers2dDemo` in `CasaEngine.Demos/Demos/Layers2dDemo.cs`.
@@ -34,7 +34,7 @@ service.SetFrame(scrollX, scrollY, ticks, cameraTarget);
 
 `SetFrame` **arms** a pending frame (`HasPendingFrame`, `PendingTicks`) without advancing anything; a second push before the next `Advance()` **overwrites** the first (never accumulated: the last push counts). `Advance()` **consumes** the pending frame: for each of the `PendingTicks` ticks, for each layer, in the order of the original, the V cadence (`++AnimFrameTimer > AnimTimer` then `++AnimFrameCounter`) then the accumulated auto-scroll (`OffsetX += Speed`, `+= Dir` every `|Period|` ticks); then it sets `PendingTicks` back to 0. The final offset of each layer (`LayerOffsetX/Y`, read by `TryGetLayerState`) is recomputed after every `Advance()`, **even for zero ticks**: a new push must show at once, as the original recomputes every frame whatever the number of ticks.
 
-One integer clock, no closed form: `ticks = 0` advances nothing, `ticks = 4` advances four times, identical bit for bit to four nominal frames. The conversion from elapsed time to ticks is the game's: the engine never does it. `Layers2dDemo.Update` pushes one tick per `Update` (`SetFrame(_scrollX, 0, 1, _cameraTarget)`), so its layers advance one step per call of `Update`, whatever the duration of the frame.
+One integer clock, no closed form: `ticks = 0` advances nothing, `ticks = 4` advances four times, identical bit for bit to four nominal frames. The conversion from elapsed time to ticks is the game's: the engine never does it. `Layers2dDemo.Update` turns the elapsed time into 60 ticks per second with `Layers2dTickClock` (`SetFrame(_scrollX, 0, ticks, _cameraTarget)`), keeping the part of a tick for the next update and giving four ticks at most in one update, so its layers and its camera scroll the same at every frame rate.
 
 ## 3. Placement formula and covering origins
 
@@ -48,7 +48,7 @@ In this engine a smaller world Z is farther from the camera: moving the backgrou
 
 ## 5. Scissor
 
-`Submit` never reads the `GraphicsDevice`: the scissor rectangle is a **parameter**, resolved once per frame by `ScrollingLayerComponent.Update` (`GraphicsDevice.ScissorRectangle` under a guard, falling back to `(0, 0, ScreenSizeWidth, ScreenSizeHeight)` in pixels when there is no device) then passed to the scissor-explicit `DrawSprite` overload. This lets `Submit` run headless with a test rectangle. See the limits for what this means at update time.
+`Submit` never reads the `GraphicsDevice`: the scissor rectangle is a **parameter**, resolved once per drawn frame by `ScrollingLayerComponent.Draw` (`GraphicsDevice.ScissorRectangle` under a guard, falling back to `(0, 0, ScreenSizeWidth, ScreenSizeHeight)` in pixels when there is no device) then passed to the scissor-explicit `DrawSprite` overload. This lets `Submit` run headless with a test rectangle. See the limits for what this means at update time.
 
 ## 6. Blending and texture resolution
 
@@ -72,8 +72,8 @@ Textures are resolved by `ScrollingLayerComponent.ResolveTextures(loader)`, call
 - The behaviours never ported by the DLL (scripted shift, tint walker, cellular mode) stay out of this mechanism; the cellular mode is [cellular-layers.md](cellular-layers.md).
 - **A texture id missing from the catalog** is logged once for each resolution, with the layer and the cause; the layer is skipped, or falls back to frame 0, like a texture that loads as null.
 - **Without `SetConfiguration`, the layers are held.** While the canvas width or height is zero or less, `Advance` consumes the pending frame without moving a layer, the component draws no layer, and one warning is logged, armed again by `SetConfiguration` (also the one of the session reset). The only caller of `SetConfiguration` outside tests is `Layers2dDemo`.
-- **Several updates before one draw submit the layers several times (D3, open question).** See [the overview](backdrop-layers-and-screen-effects.md#limitations) and [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D3.
-- **The scissor rectangle is the device scissor read at update time (D4, open question)**, although the comment of `Submit` says the device scissor is never used. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D4.
+- **The layers are submitted once per drawn frame** (`Draw`), at the state of the last update, however many updates ran before ([ADR-0581](../decisions/0581-the-backdrop-layers-and-effect-quads-are-submitted-at-draw.md)).
+- **The scissor rectangle is the device scissor read outside any render pass (D4, open question)**, although the comment of `Submit` says the device scissor is never used. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D4.
 - **A public `ResolveTextures` is overwritten by the next `Update` (D6).** Only `Update` records the resolved version, so textures supplied through `ResolveTextures(loader)` by a test or a demo are replaced by a catalog resolution at the next `Update`, which also resets the per-tick state. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D6.
 - **Texture handles of truncated frames stay held (D9).** When frame `f >= 1` fails, the layer falls back to frame 0 alone, but the handles of frames 1 to `f` (the failing one included) were already acquired and stay held until the next change of `LayersVersion` or `Dispose`. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D9.
 - The covering quads of a layer with a PSX mode all share one sort key, in two entries each. They are drawn in the order of their submission ([ADR-0571](../decisions/0571-blended-sprites-and-translucent-meshes-share-one-order.md)).

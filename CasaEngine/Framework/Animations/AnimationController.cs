@@ -16,7 +16,10 @@ public sealed class AnimationController
     private readonly List<AnimationLayer> _layers = new();
     private BoneTransform _previousSampledRootTransform = BoneTransform.Identity;
     private bool _hasPreviousSampledRootTransform;
+    private bool _rootMotionTrackingReset;
     private Quaternion _rootMotionStartRotation = Quaternion.Identity;
+    // Per clip node of the playing graph, the root rotation the character takes as facing forward. Held here: a node can be shared.
+    private readonly Dictionary<AnimationClipNode, Quaternion> _graphStartRotations = new();
     private float _lastFrameDeltaSeconds;
     private bool _isPaused;
     private Vector3 _preservedRootOffset;
@@ -196,6 +199,8 @@ public sealed class AnimationController
         _crossFadeElapsedSeconds = 0f;
         _crossFadeSettings = AnimationCrossFadeSettings.Default;
         graphRoot.Evaluate(OutputPose);
+        _graphStartRotations.Clear();
+        (graphRoot as IAnimationGraphRootMotionNode)?.BeginRootMotionStep(this);
         StartRootMotionTrackingFromOutputPose();
         if (RootMotionMode == RootMotionMode.Apply)
         {
@@ -311,9 +316,12 @@ public sealed class AnimationController
 
         var state = _currentState;
         var previousTimeSeconds = state.TimeSeconds;
+        _rootMotionTrackingReset = false;
         state.DriveTo(timeSeconds);
+        var drivenTimeSeconds = state.TimeSeconds;
         _sampler.Sample(state.Clip, state.TimeSeconds, OutputPose, state.Loop);
         ApplyLayers();
+        var clipDelta = ReadStateRootMotion(state, previousTimeSeconds, drivenTimeSeconds);
         DispatchAnimationEvents(state, previousTimeSeconds, state.TimeSeconds);
 
         // An event handler may have stopped or replaced the state: it owes no signal then.
@@ -322,7 +330,7 @@ public sealed class AnimationController
             CollectCurrentStateSignals(state, previousTimeSeconds);
         }
 
-        UpdateRootMotionDelta();
+        UpdateRootMotionDelta(clipDelta);
         CaptureOutputPoseHistory(elapsedSeconds);
         RaisePendingSignals();
     }
@@ -379,6 +387,8 @@ public sealed class AnimationController
     {
         if (_graphRoot != null)
         {
+            _rootMotionTrackingReset = false;
+            (_graphRoot as IAnimationGraphRootMotionNode)?.BeginRootMotionStep(this);
             if (_graphPlaying && _graphRoot is IAnimationGraphRuntimeNode runtimeNode)
             {
                 runtimeNode.Advance(elapsedSeconds);
@@ -388,8 +398,9 @@ public sealed class AnimationController
             AdvanceLayers(elapsedSeconds, forced: false);
             _graphRoot.Evaluate(OutputPose);
             ApplyLayers();
-            UpdateRootMotionDelta();
+            UpdateRootMotionDelta(ReadGraphRootMotion());
             CaptureOutputPoseHistory(elapsedSeconds);
+            DispatchLayerEvents();
             return;
         }
 
@@ -405,6 +416,7 @@ public sealed class AnimationController
         AdvanceLayers(elapsedSeconds, forced: false);
         EvaluateStateTransition(elapsedSeconds, forced: false);
         CaptureOutputPoseHistory(elapsedSeconds);
+        DispatchLayerEvents();
         RaisePendingSignals();
     }
 
@@ -422,6 +434,8 @@ public sealed class AnimationController
 
         if (_graphRoot != null)
         {
+            _rootMotionTrackingReset = false;
+            (_graphRoot as IAnimationGraphRootMotionNode)?.BeginRootMotionStep(this);
             if (_graphRoot is IAnimationGraphRuntimeNode runtimeNode)
             {
                 runtimeNode.Advance(elapsedSeconds);
@@ -431,8 +445,9 @@ public sealed class AnimationController
             AdvanceLayers(elapsedSeconds, forced: true);
             _graphRoot.Evaluate(OutputPose);
             ApplyLayers();
-            UpdateRootMotionDelta();
+            UpdateRootMotionDelta(ReadGraphRootMotion());
             CaptureOutputPoseHistory(elapsedSeconds);
+            DispatchLayerEvents();
             return;
         }
 
@@ -444,6 +459,7 @@ public sealed class AnimationController
         AdvanceLayers(elapsedSeconds, forced: true);
         EvaluateStateTransition(elapsedSeconds, forced: true);
         CaptureOutputPoseHistory(elapsedSeconds);
+        DispatchLayerEvents();
         RaisePendingSignals();
     }
 
@@ -457,6 +473,7 @@ public sealed class AnimationController
     {
         var currentState = _currentState;
         var previousCurrentTime = currentState.TimeSeconds;
+        _rootMotionTrackingReset = false;
         if (forced)
         {
             currentState.AdvanceForced(elapsedSeconds);
@@ -468,9 +485,11 @@ public sealed class AnimationController
 
         if (_targetState == null)
         {
-            _sampler.Sample(currentState.Clip, currentState.TimeSeconds, OutputPose, currentState.Loop);
+            var steppedTimeSeconds = currentState.TimeSeconds;
+            _sampler.Sample(currentState.Clip, steppedTimeSeconds, OutputPose, currentState.Loop);
             ApplyLayers();
-            DispatchAnimationEvents(currentState, previousCurrentTime, currentState.TimeSeconds);
+            var stateDelta = ReadStateRootMotion(currentState, previousCurrentTime, steppedTimeSeconds);
+            DispatchAnimationEvents(currentState, previousCurrentTime, steppedTimeSeconds);
 
             // An event handler may have stopped or replaced the state: it owes no signal then.
             if (ReferenceEquals(_currentState, currentState))
@@ -478,11 +497,12 @@ public sealed class AnimationController
                 CollectCurrentStateSignals(currentState, previousCurrentTime);
             }
 
-            UpdateRootMotionDelta();
+            UpdateRootMotionDelta(stateDelta);
             return;
         }
 
         var targetState = _targetState;
+        var previousTargetTime = targetState.TimeSeconds;
 
         if (forced)
         {
@@ -522,6 +542,15 @@ public sealed class AnimationController
         }
 
         ApplyLayers();
+
+        // Each state gives its own move and the fade mixes them: the gap between the two clips is not a move. Read before the
+        // events, so a handler that starts another fade does not change the move of this step.
+        RootMotionDelta? fadeDelta = LayersLeaveTheRootAlone()
+            ? BlendRootMotion(
+                ComputeStateRootMotion(currentState, previousCurrentTime, currentState.TimeSeconds),
+                ComputeStateRootMotion(targetState, previousTargetTime, targetState.TimeSeconds),
+                CrossFadeBlendWeight)
+            : null;
         DispatchAnimationEvents(currentState, previousCurrentTime, currentState.TimeSeconds);
 
         // An event handler may have stopped or replaced the current state, or replaced the target: the replaced
@@ -532,7 +561,7 @@ public sealed class AnimationController
             CollectCurrentStateSignals(currentState, previousCurrentTime);
         }
 
-        UpdateRootMotionDelta();
+        UpdateRootMotionDelta(fadeDelta);
 
         if (transitionComplete && currentStateKept && ReferenceEquals(_targetState, targetState))
         {
@@ -540,6 +569,12 @@ public sealed class AnimationController
             {
                 targetState.EndSignalled = true;
                 _pendingPromotedFinishedClip = targetState.Clip;
+            }
+
+            // Read from the clips, the character faces as the clip faded in tells: a later move measured on the pose does too.
+            if (fadeDelta.HasValue)
+            {
+                _rootMotionStartRotation = ClipStartRotation(targetState.Clip);
             }
 
             _currentState = targetState;
@@ -628,6 +663,7 @@ public sealed class AnimationController
         _graphRoot = null;
         _graphPlaying = false;
         _graphTimeSeconds = 0f;
+        _graphStartRotations.Clear();
     }
 
     private BoneTransform GetCurrentRootTransform()
@@ -657,10 +693,156 @@ public sealed class AnimationController
     {
         _previousSampledRootTransform = GetCurrentRootTransform();
         _hasPreviousSampledRootTransform = true;
+        _rootMotionTrackingReset = true;
     }
 
-    private void UpdateRootMotionDelta()
+    /// <summary>The move of a state from its clip, or null when the output pose has to tell it.</summary>
+    private RootMotionDelta? ReadStateRootMotion(AnimationState state, float previousTimeSeconds, float currentTimeSeconds)
     {
+        return LayersLeaveTheRootAlone()
+            ? ComputeStateRootMotion(state, previousTimeSeconds, currentTimeSeconds)
+            : null;
+    }
+
+    /// <summary>False when a layer writes the root joint, or when there is no root joint to read.</summary>
+    private bool LayersLeaveTheRootAlone()
+    {
+        if (RootJointIndex < 0 || RootJointIndex >= Skeleton.Count)
+        {
+            return false;
+        }
+
+        for (var layerIndex = 0; layerIndex < _layers.Count; layerIndex++)
+        {
+            var layer = _layers[layerIndex];
+            if (layer.Enabled && layer.State != null && layer.Weight > 0f && layer.Mask.GetWeight(RootJointIndex) > 0f
+                // Added to the pose, a clip without a track for the root changes nothing there. Replacing it, it does.
+                && (layer.BlendMode != AnimationLayerBlendMode.Additive || layer.State.Clip.TryGetJointTrack(RootJointIndex, out _)))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>The move of the graph from its clips, or null when the output pose has to tell it.</summary>
+    private RootMotionDelta? ReadGraphRootMotion()
+    {
+        return LayersLeaveTheRootAlone()
+            && _graphRoot is IAnimationGraphRootMotionNode node
+            && node.TryGetRootMotion(this, out var delta)
+            ? delta
+            : null;
+    }
+
+    /// <summary>A state plays its clip from time 0: the root rotation there is facing forward.</summary>
+    private RootMotionDelta ComputeStateRootMotion(AnimationState state, float previousTimeSeconds, float currentTimeSeconds)
+    {
+        return ComputeClipRootMotion(state.Clip, state.Loop, previousTimeSeconds, currentTimeSeconds, ClipStartRotation(state.Clip));
+    }
+
+    /// <summary>
+    /// Holds, for a clip node of the playing graph seen for the first time (at <see cref="PlayGraph"/> or when it joins the graph),
+    /// the root rotation at its time: the character faces forward from there (ADR-0495).
+    /// </summary>
+    internal void HoldGraphClipFacing(AnimationClipNode node)
+    {
+        if (RootJointIndex >= 0 && RootJointIndex < Skeleton.Count && !_graphStartRotations.ContainsKey(node))
+        {
+            _graphStartRotations.Add(node, RotationOrIdentity(SampleRoot(node.Clip, node.TimeSeconds).Rotation));
+        }
+    }
+
+    internal Quaternion GetGraphClipFacing(AnimationClipNode node)
+    {
+        return _graphStartRotations.TryGetValue(node, out var rotation) ? rotation : ClipStartRotation(node.Clip);
+    }
+
+    /// <summary>
+    /// The move of the character while a clip goes from one time to another (ADR-0579). Looped, a step that leaves a turn is the move to
+    /// the end of the clip, the whole turns, then the move from the start of the clip, so it never goes back to where the clip began.
+    /// </summary>
+    internal RootMotionDelta ComputeClipRootMotion(
+        AnimationClip clip,
+        bool loop,
+        float previousTimeSeconds,
+        float currentTimeSeconds,
+        Quaternion startRotation)
+    {
+        var periodSeconds = clip.LoopPeriodSeconds;
+        if (!loop || periodSeconds <= 0f)
+        {
+            return ComputeRootMotionDelta(SampleRoot(clip, previousTimeSeconds), SampleRoot(clip, currentTimeSeconds), startRotation);
+        }
+
+        var previousTurn = (int)MathF.Floor(previousTimeSeconds / periodSeconds);
+        var currentTurn = (int)MathF.Floor(currentTimeSeconds / periodSeconds);
+        var previousRoot = SampleRoot(clip, previousTimeSeconds - previousTurn * periodSeconds);
+        var currentRoot = SampleRoot(clip, currentTimeSeconds - currentTurn * periodSeconds);
+        if (previousTurn == currentTurn)
+        {
+            return ComputeRootMotionDelta(previousRoot, currentRoot, startRotation);
+        }
+
+        var start = SampleRoot(clip, 0f);
+        var end = SampleRoot(clip, clip.DurationSeconds);
+        var forward = currentTurn > previousTurn;
+        var leaving = forward ? end : start;
+        var entering = forward ? start : end;
+
+        var delta = ComputeRootMotionDelta(previousRoot, leaving, startRotation);
+        var wholeTurn = ComputeRootMotionDelta(entering, leaving, startRotation);
+        for (var turn = 1; turn < Math.Abs(currentTurn - previousTurn); turn++)
+        {
+            delta = ComposeRootMotion(delta, wholeTurn);
+        }
+
+        return ComposeRootMotion(delta, ComputeRootMotionDelta(entering, currentRoot, startRotation));
+    }
+
+    /// <summary>The rotation the root of the clip starts with: the clip played alone takes it as facing forward.</summary>
+    private Quaternion ClipStartRotation(AnimationClip clip)
+    {
+        return RotationOrIdentity(SampleRoot(clip, 0f).Rotation);
+    }
+
+    /// <summary>The root of the clip at a time held inside it: past the last key it stays there instead of going back to the first.</summary>
+    private BoneTransform SampleRoot(AnimationClip clip, float timeSeconds)
+    {
+        return AnimationClipSampler.SampleJointClamped(clip, RootJointIndex, timeSeconds);
+    }
+
+    /// <summary>The move <paramref name="first"/> followed by the move <paramref name="second"/>, which starts turned by the first one.</summary>
+    private static RootMotionDelta ComposeRootMotion(in RootMotionDelta first, in RootMotionDelta second)
+    {
+        return new RootMotionDelta(
+            first.Translation + Vector3.Transform(second.Translation, first.Rotation),
+            Quaternion.Normalize(first.Rotation * second.Rotation))
+        {
+            ModelTranslation = first.ModelTranslation + second.ModelTranslation,
+        };
+    }
+
+    internal static RootMotionDelta BlendRootMotion(in RootMotionDelta source, in RootMotionDelta target, float weight)
+    {
+        return new RootMotionDelta(
+            Vector3.Lerp(source.Translation, target.Translation, weight),
+            Quaternion.Slerp(source.Rotation, target.Rotation, weight))
+        {
+            ModelTranslation = Vector3.Lerp(source.ModelTranslation, target.ModelTranslation, weight),
+        };
+    }
+
+    private void UpdateRootMotionDelta(RootMotionDelta? clipDelta)
+    {
+        // An event handler restarted or sought the playback during this step: it starts from there, as outside an update.
+        if (_rootMotionTrackingReset && _hasPreviousSampledRootTransform)
+        {
+            CurrentRootMotionDelta = RootMotionDelta.Identity;
+            return;
+        }
+
         var currentRootTransform = GetCurrentRootTransform();
         if (!_hasPreviousSampledRootTransform)
         {
@@ -675,7 +857,8 @@ public sealed class AnimationController
             return;
         }
 
-        CurrentRootMotionDelta = ComputeRootMotionDelta(_previousSampledRootTransform, currentRootTransform);
+        CurrentRootMotionDelta = clipDelta
+            ?? ComputeRootMotionDelta(_previousSampledRootTransform, currentRootTransform, _rootMotionStartRotation);
         _previousSampledRootTransform = currentRootTransform;
 
         if (RootMotionMode == RootMotionMode.Apply)
@@ -687,10 +870,10 @@ public sealed class AnimationController
     /// <summary>
     /// The step of the character that shows the root at its bind transform, in the frame this character had at the previous step
     /// (ADR-0495): a consumer turns the translation by the orientation of its component, then composes the rotation with it. That
-    /// frame is the frame of the model when the playback starts, so a clip that does not turn gives the plain difference of the
-    /// two root positions.
+    /// frame is the frame of the model at <paramref name="startRotation"/>, the rotation the root starts with, so a clip that does
+    /// not turn gives the plain difference of the two root positions.
     /// </summary>
-    private RootMotionDelta ComputeRootMotionDelta(in BoneTransform previous, in BoneTransform current)
+    private RootMotionDelta ComputeRootMotionDelta(in BoneTransform previous, in BoneTransform current, Quaternion startRotation)
     {
         var bind = RootJointIndex >= 0 && RootJointIndex < Skeleton.Count
             ? Skeleton.GetBindLocalTransform(RootJointIndex)
@@ -709,9 +892,9 @@ public sealed class AnimationController
         rotation = Quaternion.Normalize(rotation);
 
         var translation = current.Translation - previous.Translation;
-        if (previousRotation != _rootMotionStartRotation)
+        if (previousRotation != startRotation)
         {
-            var modelToCharacter = bindRotation * inversePreviousRotation * _rootMotionStartRotation * inverseBindRotation;
+            var modelToCharacter = bindRotation * inversePreviousRotation * startRotation * inverseBindRotation;
             translation = Vector3.Transform(translation, Quaternion.Normalize(modelToCharacter));
         }
 
@@ -759,14 +942,37 @@ public sealed class AnimationController
     {
         for (var layerIndex = 0; layerIndex < _layers.Count; layerIndex++)
         {
+            var layer = _layers[layerIndex];
+            var state = layer.Enabled && layer.Weight > 0f ? layer.State : null;
+            layer.EventState = state;
+            layer.EventPreviousTimeSeconds = state?.TimeSeconds ?? 0f;
             if (forced)
             {
-                _layers[layerIndex].AdvanceForced(elapsedSeconds);
+                layer.AdvanceForced(elapsedSeconds);
             }
             else
             {
-                _layers[layerIndex].Update(elapsedSeconds);
+                layer.Update(elapsedSeconds);
             }
+
+            layer.EventCurrentTimeSeconds = state?.TimeSeconds ?? 0f;
+        }
+    }
+
+    /// <summary>The events the layers crossed in this step, by layer number, after the ones of the current state (ADR-0579).</summary>
+    private void DispatchLayerEvents()
+    {
+        for (var layerIndex = 0; layerIndex < _layers.Count; layerIndex++)
+        {
+            var layer = _layers[layerIndex];
+            var state = layer.EventState;
+            if (state == null)
+            {
+                continue;
+            }
+
+            layer.EventState = null;
+            DispatchAnimationEvents(state, layer.EventPreviousTimeSeconds, layer.EventCurrentTimeSeconds);
         }
     }
 

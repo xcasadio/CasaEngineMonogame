@@ -12,8 +12,8 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
     private readonly List<Vector3> _waypoints = [];
     private CharacterControllerComponent _controller;
     private Entity _targetEntity;
-    private CharacterControlMode _previousControlMode;
-    private bool _hasPreviousControlMode;
+    //  The controller the order in progress was given to, null without an order.
+    private CharacterControllerComponent _orderController;
     private bool _hasTargetEntity;
 
     [SerializedProperty("auto_set_control_mode")]
@@ -58,6 +58,17 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
     {
         Owner?.World?.CharacterMotion.Unregister(this);
         base.OnDisable();
+    }
+
+    // A removed driver drives nothing any more: its order ends and the character stops.
+    public override void Detach()
+    {
+        if (IsMoving)
+        {
+            Cancel();
+        }
+
+        base.Detach();
     }
 
     public override void InitializeWithWorld(Scene.World.World world)
@@ -143,7 +154,8 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
 
             Vector3 position = _controller.Owner.RootComponent.Position;
             Vector3 toTarget = targetPosition - position;
-            intent = new Vector2(toTarget.X, -toTarget.Z);
+            _controller.GetMotionAxes(out _, out Vector3 horizontal1, out Vector3 horizontal2);
+            intent = new Vector2(Vector3.Dot(toTarget, horizontal1), -Vector3.Dot(toTarget, horizontal2));
             float stoppingDistance = Math.Max(StoppingDistance, CompletionEpsilon);
             isIntermediateWaypoint = !_hasTargetEntity && CurrentWaypointIndex < _waypoints.Count - 1;
 
@@ -232,12 +244,17 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
         LastMoveIntent = Vector2.Zero;
         HasReachedDestination = false;
         IsMoving = true;
-        _previousControlMode = _controller.ControlMode;
-        _hasPreviousControlMode = true;
+        // An order that replaces one in progress is the same order for the controller.
+        if (!ReferenceEquals(_orderController, _controller))
+        {
+            EndOrder();
+            _orderController = _controller;
+            _controller.BeginMotionOrder();
+        }
 
         if (AutoSetControlMode)
         {
-            _controller.SetControlMode(ControlMode);
+            _controller.SetControlModeFromEngine(ControlMode);
         }
     }
 
@@ -247,16 +264,14 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
         HasReachedDestination = reachedDestination;
         LastMoveIntent = Vector2.Zero;
 
-        if (_controller != null)
-        {
-            _controller.Stop();
-            if (RestoreControlModeOnComplete && _hasPreviousControlMode)
-            {
-                _controller.SetControlMode(_previousControlMode);
-            }
-        }
+        _controller?.Stop();
+        EndOrder();
+    }
 
-        _hasPreviousControlMode = false;
+    private void EndOrder()
+    {
+        _orderController?.EndMotionOrder(RestoreControlModeOnComplete);
+        _orderController = null;
     }
 
     private bool TryGetCurrentTarget(out Vector3 targetPosition)
@@ -283,7 +298,7 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
     }
 
     // True when the agent is on the far side of the current waypoint, seen along the segment that leads to it (the
-    // horizontal X and Z components only, like the move intent). The first waypoint has no incoming segment.
+    // horizontal components of the world only, like the move intent). The first waypoint has no incoming segment.
     private bool HasPassedCurrentWaypoint(Vector3 toTarget)
     {
         if (CurrentWaypointIndex <= 0)
@@ -292,7 +307,9 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
         }
 
         Vector3 segment = _waypoints[CurrentWaypointIndex] - _waypoints[CurrentWaypointIndex - 1];
-        return segment.X * toTarget.X + segment.Z * toTarget.Z <= 0f;
+        _controller.GetMotionAxes(out _, out Vector3 horizontal1, out Vector3 horizontal2);
+        return Vector3.Dot(segment, horizontal1) * Vector3.Dot(toTarget, horizontal1)
+            + Vector3.Dot(segment, horizontal2) * Vector3.Dot(toTarget, horizontal2) <= 0f;
     }
 
     private void ResolveController()
