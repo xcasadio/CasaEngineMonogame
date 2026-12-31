@@ -108,6 +108,8 @@ Aucune dans `openspec/specs/`. Le changement `unify-timeline-transport`, pas enc
 
 Le plan suit le conseil ; une autre réponse change les tâches citées.
 
+**Réponses de l'auteur (2026-12-31)** : « d'accord partout ». Q1 à Q5 suivent le conseil ; le plan est approuvé tel quel.
+
 - **Q1 — Que peut-on modifier dans l'Inspector d'un événement ?** Conseil : tout ce que le fichier contient, c'est-à-dire le temps, le nom, et le son avec son volume, son os, son suivi, son groupe et ses sons par surface. Sinon il faudrait encore ouvrir le fichier à la main. Tâche 3.2.
 - **Q2 — Root Motion et Blend Weight vont-ils au-dessus du viewport, à côté de « Mode » ?** Blend Weight ne s'y voit qu'en mode mélange. Conseil : oui. Ils ne règlent que l'aperçu et ne sont jamais enregistrés ; Ctrl+Z ne les annule donc plus, comme la boucle et la vitesse. Tâche 2.1.
 - **Q3 — Veux-tu entendre les sons des événements pendant la lecture ?** Conseil : oui, avec un haut-parleur dans la barre, barré quand le son est coupé, et coupé au départ comme pour la cutscene. Limites : un seul son à la fois, sans position dans l'espace, et le son par défaut, car l'aperçu n'a pas de sol. Rien ne sonne quand on déplace un événement ou la tête de lecture. Tâche 3.3.
