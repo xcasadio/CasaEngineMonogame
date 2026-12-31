@@ -222,6 +222,36 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
         });
     }
 
+    // An aura around an animated translucent model: the centre of the model comes and goes, the draw order holds the aura over it.
+    [GpuFact]
+    public void AnAuraOfDrawOrderOne_StaysOverAnAnimatedTranslucentModel_AtEachImage()
+    {
+        Run(rig =>
+        {
+            int covered = 0;
+            for (int image = 0; image < 12; image++)
+            {
+                float z = 0.5f * MathF.Sin(image * 1.7f);
+                foreach (int drawOrder in new[] { 0, 1 })
+                {
+                    rig.Mesh(Mesh.SkinnedAlpha, z);
+                    Submit(rig, drawOrder, Quad(SmokeColor, -0.2f), Quad(SmokeColor, 0.2f));
+                    Color aura = rig.Center(rig.Render());
+                    if (drawOrder == 1)
+                    {
+                        AssertNear(SmokeColor, aura, $"image {image}");
+                    }
+                    else if (aura != SmokeColor)
+                    {
+                        covered++;
+                    }
+                }
+            }
+
+            Assert.InRange(covered, 1, 11);
+        });
+    }
+
     // The three kinds alternate: each object is drawn once, and the effects that follow each other take one call.
     [GpuFact]
     public void SystemsMeshesAndSprites_ThatAlternate_AreAllDrawnOnce_InTheOrderOfTheirDepths()
