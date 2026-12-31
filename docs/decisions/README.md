@@ -535,6 +535,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0550](0550-one-playback-bar-and-one-set-of-keys-for-every-timeline.md) | One playback bar and one set of keys for every timeline | Accepted | 2026-12-26 |
 | [ADR-0551](0551-a-document-shows-its-timeline-and-leaves-a-detached-one-alone.md) | A document shows its timeline when it opens, and a detached timeline stays where the user put it | Accepted | 2026-12-26 |
 | [ADR-0552](0552-a-preview-document-does-not-repeat-what-its-playback-bar-shows.md) | A preview document does not repeat what its playback bar shows | Accepted | 2026-12-27 |
+| [ADR-0557](0557-the-events-of-a-skeletal-clip-are-edited-in-its-timeline.md) | The events of a skeletal clip are edited in its timeline, and only they are saved | Accepted | 2026-12-31 |
 | [ADR-0558](0558-the-clip-preview-settings-are-view-settings-above-the-viewport.md) | The clip preview settings are view settings above the viewport | Accepted | 2026-12-31 |
 | [ADR-0568](0568-an-effect-captures-the-scene-and-the-view-as-named-images.md) | An effect captures the scene and the view as named images | Proposed | 2026-12-24 |
 

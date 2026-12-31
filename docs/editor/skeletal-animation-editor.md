@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `cc50101d0`; the direction of the root motion and the last event against `93f59cb71` with the changes that fix them; the warnings for missing asset values against `dadaad7cc` with the change that adds them; the warning for an unreadable model against `7ad7b1181` with the change that adds it; the warning for a clip that does not open (D23) against `b16bd4010` + this change
 > **Verification:** code, build, tests, editor, manual check missing
-> **Summary:** The document of a `.skeletonAnim` asset: the clip plays on a skinned character in the standard viewport, with Mode (clip or blend with a second clip), Root Motion and Blend Weight above the view, the playback controls in the read-only Clip Timeline and the information of the clip in the Inspector. The tool previews; it edits nothing in the asset and saves nothing.
+> **Summary:** The document of a `.skeletonAnim` asset: the clip plays on a skinned character in the standard viewport, with Mode (clip or blend with a second clip), Root Motion and Blend Weight above the view, the playback controls in the read-only Clip Timeline and the information of the clip in the Inspector. Of the asset, only the events can change and be saved; no gesture of the editor changes them yet.
 > **Code:** `CasaEngine.Editor/Controls/AnimationClipPreviewPanel.cs`, `CasaEngine.Editor/Inspector/DocumentInspectorHistory.cs`, `CasaEngine.Editor/EditorAutomationOptions.cs` (`AnimationClipBlend`), `CasaEngine.Editor/GameEditor.cs` (`TryOpenAnimationClipAsset`, `TryLoadAnimationClipAsset`, `ActivateAnimationClipDocument`, `TryApplyAutomationAnimationClipBlend`)
 
 ## Objective
@@ -23,16 +23,17 @@ Look at an animation clip on a character before using it in a game. A `.skeleton
 - Startup option: `CasaEngine.Editor.exe --project <project>.json --open-asset <path of the .skeletonAnim>`. A file that does not open is logged as a warning, "Unable to open startup asset ...".
 - The remote-control command `asset.open` refuses a `.skeletonAnim`: "only material, particle, uiscreen, sound and entity assets open here" (answer seen from the editor). See [editor-remote-control.md](editor-remote-control.md).
 
-There is one tab per clip. Opening a clip that is already open activates its tab and loads the clip again (`AnimationClipPreviewPanel.LoadAsset`): the preview settings go back to their defaults (see "Preview settings"). No question is asked, because nothing of the tab is saved.
+There is one tab per clip. Opening a clip that is already open activates its tab. A clip without unsaved changes is loaded again (`AnimationClipPreviewPanel.LoadAsset`): the preview settings go back to their defaults (see "Preview settings"). A modified one keeps its changes.
 
 ## Interface
 
-The clip opens as a document tab in the central dock group, next to the **World Viewport** tab. The tab is titled with the name of the asset in the asset catalog (the file name when the clip has no name) and never shows ` *`: the title of this tab is not marked as modified (`GameEditor.GetAnimationClipDocumentTitle`).
+The clip opens as a document tab in the central dock group, next to the **World Viewport** tab. The tab is titled with the name of the asset in the asset catalog (the file name when the clip has no name) and shows ` *` while its events have unsaved changes (`GameEditor.GetAnimationClipDocumentTitle`).
 
 - Central tab: a toolbar above the viewport, with the **Mode: Clip** (or **Mode: Blend**) button, the **Root Motion** check box and, in the blend mode, **Blend Weight** with its value. The toolbar wraps when it lacks room.
 - The viewport is the standard one of the editor (ADR-0307): the editor camera, the grid, and the preview world of the tool with default lights, which have no icon and no helper. The character is framed when the tab opens, on the posed joints widened by a margin. The character cannot be moved with a gizmo. The code comment says a click selects it so that `F` frames it again; this was not driven here.
 - Right side, **Inspector** tab, while the clip tab is the active document:
   - the title line, **Animation Clip Preview**, followed by the name of the clip;
+  - the **Save** and **Reload** buttons;
   - the source line: the project-relative path of the file, then `Preview mesh: <name>` (or `<no compatible mesh>`);
   - the status line;
   - the metrics line, which shows only what the playback bar does not;
@@ -109,11 +110,18 @@ The tool has no shortcut of its own, besides the keys of the playback bar ([time
 
 ## Saving
 
-Not applicable: the tool writes nothing. It does not change the asset, so `GameEditor.SaveCurrentProject` has no step for the animation clip tab, and a clip tab never asks a question when it is closed or when the editor quits ([editor-message-boxes.md](editor-message-boxes.md)). `File > Save` leaves the `.skeletonAnim` file as it is.
+The clip is saved like the other documents: **Save** in its Inspector, `File > Save`, and the question asked when its tab is closed, when the editor quits or when the project changes ([editor-message-boxes.md](editor-message-boxes.md)).
+
+- Only the `events` key of the `.skeletonAnim` is replaced. The file is read again first, so the motion and the keys the editor does not know stay, even when the file changed since it was opened ([ADR-0557](../decisions/0557-the-events-of-a-skeletal-clip-are-edited-in-its-timeline.md)).
+- Every event is checked as the game loads it: a name, a sound with its asset, a volume of zero or more, a bone of the skeleton of the clip, surfaces that differ. When one is refused, nothing is written and the message names the event and the key.
+- The file is the one the catalogue names at the time of the save, so a renamed asset is followed. A deleted file is not written back.
+- After a save, the models open in the editor take the new events; during Play, they take them when the session ends.
+- **Reload** reads the events of the file again and drops the changes of the tab and their history.
+- A reimport of the model is refused while the clip is modified; it keeps the saved events.
 
 ## Undo and redo
 
-Nothing of this document is in the editor history: the preview settings, the playback bar, **Mode** and the camera are view settings ([ADR-0558](../decisions/0558-the-clip-preview-settings-are-view-settings-above-the-viewport.md)).
+An edit of the events is one entry of the editor history, in the context of the clip tab; undo and redo put back the events and the selection. No gesture of the editor makes such an edit yet. The preview settings, the playback bar, **Mode** and the camera are view settings and are not in the history ([ADR-0558](../decisions/0558-the-clip-preview-settings-are-view-settings-above-the-viewport.md)).
 
 ## Limitations
 

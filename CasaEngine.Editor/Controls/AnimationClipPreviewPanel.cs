@@ -81,6 +81,9 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
 
     private AnimationClipAsset _animationClipAsset;
     private string _loadedRelativePath;
+
+    // Changes the editor history could not record (no history context, or a Play session): they also mark the document.
+    private bool _hasUnrecordedChanges;
     private AssetInfo _resolvedPreviewMeshAssetInfo;
     private AnimationClip _selectedClip;
     private AnimationClip _blendReferenceClip;
@@ -142,6 +145,101 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(historyContextId);
         _history.ContextId = historyContextId;
+    }
+
+    /// <summary>True when the events hold a change that the editor history does not know about.</summary>
+    internal bool HasUnrecordedChanges => _hasUnrecordedChanges;
+
+    /// <summary>Raised when <see cref="HasUnrecordedChanges"/> changes.</summary>
+    internal event Action<AnimationClipPreviewPanel> DirtyStateChanged;
+
+    /// <summary>The Save button of the Inspector: the editor saves the document, as File &gt; Save does.</summary>
+    internal event Action<AnimationClipPreviewPanel> SaveRequested;
+
+    /// <summary>
+    /// Writes the events of the working list to the file of the clip (ADR-0557), and nothing else. The file is the one the
+    /// catalogue names now, so a renamed asset is followed and a deleted one is not written back.
+    /// </summary>
+    internal bool TrySaveDocument(out string errorMessage)
+    {
+        _inspector?.CommitPendingEdit();
+        if (_animationClipAsset == null || _selectedClip == null)
+        {
+            errorMessage = "No animation clip is loaded.";
+            return false;
+        }
+
+        if (!AnimationClipEventsWriter.TrySave(GetClipFullPath(), _clipEvents, _selectedClip.Skeleton, _animationClipAsset.Name, out errorMessage))
+        {
+            SetStatusMessage(errorMessage);
+            return false;
+        }
+
+        _animationClipAsset.Events.Clear();
+        _animationClipAsset.Events.AddRange(_clipEvents);
+        SetUnrecordedChanges(false);
+        SetStatusMessage($"Saved {_loadedRelativePath}");
+        return true;
+    }
+
+    /// <summary>Reads the events of the file again, dropping the changes of the document and its history.</summary>
+    internal bool ReloadFromDisk()
+    {
+        if (!TryReadFileEvents(out IReadOnlyList<AnimationEventAsset> events))
+        {
+            SetStatusMessage($"Cannot reload {_loadedRelativePath}");
+            return false;
+        }
+
+        ReplaceEventsFromFile(events);
+        SetStatusMessage($"Reloaded {_loadedRelativePath}");
+        return true;
+    }
+
+    private Guid ClipAssetId => _animationClipAsset.AssetId != Guid.Empty ? _animationClipAsset.AssetId : _animationClipAsset.Id;
+
+    private string GetClipFullPath()
+    {
+        string relativePath = AssetCatalog.Get(ClipAssetId)?.FileName;
+        return Path.Combine(EngineEnvironment.ProjectPath,
+            string.IsNullOrWhiteSpace(relativePath) ? _loadedRelativePath : relativePath);
+    }
+
+    private bool TryReadFileEvents(out IReadOnlyList<AnimationEventAsset> events)
+    {
+        events = null;
+        if (_animationClipAsset == null)
+        {
+            return false;
+        }
+
+        try
+        {
+            var asset = new AnimationClipAsset();
+            asset.Load(JsonHelper.ParseObject(File.ReadAllText(GetClipFullPath())));
+            events = asset.Events;
+            return true;
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+            return false;
+        }
+    }
+
+    private void ReplaceEventsFromFile(IReadOnlyList<AnimationEventAsset> events)
+    {
+        _animationClipAsset.Events.Clear();
+        _animationClipAsset.Events.AddRange(events);
+        ShowClipEvents(_animationClipAsset.Events);
+        _history.ClearAndMarkSaved();
+        SetUnrecordedChanges(false);
+    }
+
+    private void SetUnrecordedChanges(bool value)
+    {
+        _hasUnrecordedChanges = value;
+        DirtyStateChanged?.Invoke(this);
     }
 
     /// <summary>The Root Motion check box of the toolbar, created by <see cref="CreateContent"/>. For tests.</summary>
@@ -267,6 +365,14 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
             VerticalAlignment = VerticalAlignment.Stretch,
         };
         root.TryAddChild(_titleText, Dock.Top);
+        var documentBar = new MGStackPanel(_window, Orientation.Horizontal)
+        {
+            Spacing = 4,
+            Margin = new Thickness(4, 4, 4, 4),
+        };
+        documentBar.TryAddChild(CreateButton("Save", () => SaveRequested?.Invoke(this)));
+        documentBar.TryAddChild(CreateButton("Reload", () => ReloadFromDisk()));
+        root.TryAddChild(documentBar, Dock.Top);
         root.TryAddChild(_sourceText, Dock.Top);
         root.TryAddChild(_statusText, Dock.Top);
         root.TryAddChild(_metricsText, Dock.Top);
@@ -346,6 +452,11 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
             RestoreEvents,
             EventsSnapshotComparer.Instance,
             false);
+        if (outcome == DocumentChangeOutcome.Untracked)
+        {
+            SetUnrecordedChanges(true);
+        }
+
         if (edit.Message != null)
         {
             SetStatusMessage(edit.Message);
@@ -622,6 +733,7 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
         // A value typed but not validated belongs to the clip being replaced.
         _inspector?.CommitPendingEdit();
         _animationClipAsset = animationClipAsset;
+        _hasUnrecordedChanges = false;
         ShowClipEvents(animationClipAsset.Events);
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         _resolvedPreviewMeshAssetInfo = null;
@@ -690,6 +802,7 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
             return;
         }
 
+        float time = _selectedClipNode?.TimeSeconds ?? 0f;
         ClearPreviewMesh();
         ReleaseClipHandles();
         _selectedClipNode = null;
@@ -712,7 +825,16 @@ internal sealed class AnimationClipPreviewPanel : ITimelineTransport, IDisposabl
             SetStatusMessage($"Preview reload failed: {exception.Message}");
         }
 
+        // The preview keeps its time, its playback and its mode over the reload.
         ApplyPreviewPlaybackConfiguration(resetTime: true);
+        SetClipTime(time);
+
+        // A document without changes follows its file; a saved one finds there what it already shows and keeps its history.
+        if (!_hasUnrecordedChanges && !_history.IsModified && TryReadFileEvents(out IReadOnlyList<AnimationEventAsset> events)
+            && !events.SequenceEqual(_clipEvents))
+        {
+            ReplaceEventsFromFile(events);
+        }
     }
 
     private bool IsPreviewMadeOf(IReadOnlyCollection<Guid> assetIds)

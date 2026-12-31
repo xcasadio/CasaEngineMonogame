@@ -76,7 +76,7 @@ cp -r Projects/SkinnedAnimationSample <copy>/
 
    ![The same tab in the blend mode: the button reads Mode: Blend and Blend Weight is shown](../images/editor/skeletal-animation-blend-mode.png)
 
-9. Close the editor. The clip tab saves nothing and asks nothing: the preview never changes the `.skeletonAnim`. Closing was not replayed with the window: the replay ended each editor by its process id.
+9. Close the editor. Nothing of the steps above changes the `.skeletonAnim`, so the clip tab asks nothing. Closing was not replayed with the window: the replay ended each editor by its process id.
 10. Run the sample in the Launcher, on the same copy:
 
     ```bash
