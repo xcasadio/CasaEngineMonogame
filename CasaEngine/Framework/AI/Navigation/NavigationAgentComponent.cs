@@ -84,18 +84,10 @@ public sealed class NavigationAgentComponent : EntityComponent, IWorldSystemDriv
         _needsPath = false;
         ResolveDriver();
 
-        if (!HasDestination || NavigationMap == null || Owner?.RootComponent == null)
+        if (!HasDestination || NavigationMap == null || Owner?.RootComponent == null
+            || !NavigationMap.TryFindPath(Owner.RootComponent.Position, Destination, Query, out NavigationPath path) || path == null)
         {
-            HasPath = false;
-            CurrentPath = null;
-            return false;
-        }
-
-        if (!NavigationMap.TryFindPath(Owner.RootComponent.Position, Destination, Query, out NavigationPath path) || path == null)
-        {
-            HasPath = false;
-            CurrentPath = null;
-            ReachedDestination = false;
+            EndWithoutArrival();
             return false;
         }
 
@@ -121,12 +113,28 @@ public sealed class NavigationAgentComponent : EntityComponent, IWorldSystemDriv
         }
 
         ResolveDriver();
-        if (HasPath && _driver != null && !_driver.IsMoving && _driver.HasReachedDestination)
+        if (HasPath && _driver != null && !_driver.IsMoving)
         {
-            HasPath = false;
-            HasDestination = false;
-            ReachedDestination = true;
+            if (_driver.HasReachedDestination)
+            {
+                HasPath = false;
+                HasDestination = false;
+                ReachedDestination = true;
+            }
+            else
+            {
+                EndWithoutArrival();
+            }
         }
+    }
+
+    //  The agent is not on its way any more: neither a path nor a destination, and not arrived.
+    private void EndWithoutArrival()
+    {
+        HasDestination = false;
+        HasPath = false;
+        ReachedDestination = false;
+        CurrentPath = null;
     }
 
     // The navigation map is not shifted with the entity (ADR-0323): the path in progress was found from a position the

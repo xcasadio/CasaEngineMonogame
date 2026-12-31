@@ -52,7 +52,7 @@ Other features:
 - A play that touches the game (`OpenScreen`, `PlayVideo`, `ChangeWorld`, `ExitOnInput`) needs a running game: without `World.Game` the play fails.
 - Audio actions need the audio service of the game, or one supplied by the effect host. Without a service they do nothing.
 - Entity actions find their entity by exact `Entity.Name` in the world (the first match), or through a role.
-- `MoveTo` needs a `CharacterControllerComponent` on the entity. `NavigateTo` needs a `NavigationAgentComponent` with its map set, a `CharacterControllerNavigationDriverComponent` and a `CharacterControllerComponent`. The entity gestures refuse an entity that has a dynamic physics body or a character controller.
+- `MoveTo` needs a `CharacterControllerComponent` on the entity. `NavigateTo` needs a `NavigationAgentComponent` with its map set, a `CharacterControllerNavigationDriverComponent` and a `CharacterControllerComponent`. A `NavigateTo` whose driver stops without arriving, or whose path is lost, ends with the reason `Cancelled` and the play goes on. The entity gestures refuse an entity that has a dynamic physics body or a character controller.
 
 ## Configuration
 

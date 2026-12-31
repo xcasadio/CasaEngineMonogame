@@ -78,7 +78,7 @@ The review used CodeGraph for four symbols; for this document the evidence is th
 
 - **Grid.** Created by game code, never disposed. Cells are mutable through `SetCell`; a path already given to a driver keeps the points it had.
 - **Agent.** `Attach` and `InitializeWithWorld` look up the driver (`ResolveDriver`); the lookup is repeated in `RequestPath`, `Update` and `Cancel`. `Clear()` of the motion system empties the registration lists.
-- **Request.** `MoveTo` sets `_needsPath`. `RequestPath()` clears it, so a request is made once. States: no destination; destination with a pending request; path; reached or failed.
+- **Request.** `MoveTo` sets `_needsPath`. `RequestPath()` clears it, so a request is made once. States: no destination; destination with a pending request; path; reached. A failed request, and a driver that stops without arriving, go back to no destination (`EndWithoutArrival`).
 - **Driver.** `SetPath`, `MoveTo` and `FollowTarget` call `BeginNavigation`, which throws if the entity has no controller, memorises the control mode and sets the driver's mode. `Complete` stops the controller and restores the mode if asked.
 - **Cutscene.** `CutsceneDirector` keeps the agents of its active `NavigateTo` actions and cancels them when the play stops or the world clears.
 - **Steering agent.** `Update` invalidates its neighbour cache, refreshes its kinematics from the root component and the `PhysicsBaseComponent`, and computes `CurrentCommand`.
@@ -170,8 +170,7 @@ The system has no asset type. The grid comes from `TileMapData` and `TileSetData
 - Constructors and setters check their arguments and throw `ArgumentOutOfRangeException` (grid size, cell size, cell cost, cell index, path index, debug budget) or `ArgumentNullException`.
 - A tile map property that does not parse, an unknown layer name, an out-of-range tileset index and a missing tile id throw `InvalidOperationException` with the key or the id, but not the map name.
 - The driver throws `InvalidOperationException` from `BeginNavigation` when the entity has no controller.
-- A failed search is a return value: `TryFindPath` returns `false`, `RequestPath()` returns `false` and clears the path. No message is logged: the folder contains no logging call. For `NavigateTo`, the cutscene factory builds the failure reason ([the cutscene review](../audits/retrodoc-review-cutscenes.md), D6, notes that it is not logged).
-- A driver that stops without arriving leaves the agent waiting (D19).
+- A failed search is a return value: `TryFindPath` returns `false`, `RequestPath()` returns `false` and drops the path and the destination. No message is logged: the folder contains no logging call. For `NavigateTo`, the cutscene factory builds the failure reason ([the cutscene review](../audits/retrodoc-review-cutscenes.md), D6, notes that it is not logged).
 
 ## Extension points
 
