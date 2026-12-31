@@ -30,7 +30,7 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 
 ## Points ouverts
 
-- Q1 de `proposal.md`.
+- Aucun. Q1 de `proposal.md` répondue le 2026-12-31 : une poignée du gizmo garde la priorité. Plan approuvé le même jour.
 
 ## Workflow follow-up
 

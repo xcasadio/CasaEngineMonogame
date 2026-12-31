@@ -57,6 +57,8 @@ Aucune.
 
 - **Q1.** Après un premier clic au centre d'un objet, le gizmo apparaît sous la souris. Un second clic sur une de ses poignées la saisit et ne passe pas derrière. Garder cette priorité ? **Conseil : oui.** Sinon, un appui destiné à déplacer changerait la sélection ; il suffit de cliquer un peu à côté.
 
+**Réponse de l'auteur (2026-12-31)** : oui, une poignée du gizmo garde la priorité. Plan approuvé.
+
 ## Documentation Impact
 
 - **Engine** : aucun.

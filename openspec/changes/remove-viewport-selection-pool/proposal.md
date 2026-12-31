@@ -46,6 +46,8 @@ Aucune.
 
 - **Q1.** Après avoir déplacé plusieurs objets ensemble, garder toute la sélection, au lieu d'un seul objet aujourd'hui ? **Conseil : oui.** Sinon une sélection multiple se perd à chaque commande, même sans la liste.
 
+**Réponse de l'auteur (2026-12-31)** : oui, toute la sélection est gardée après une commande sur plusieurs objets. Plan approuvé.
+
 ## Documentation Impact
 
 - **Engine** : aucun.

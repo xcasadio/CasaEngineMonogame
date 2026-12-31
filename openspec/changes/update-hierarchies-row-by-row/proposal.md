@@ -72,6 +72,8 @@ Aucune.
 
 - **Q1.** MGUI doit changer pour que retirer une entité du haut de la liste soit rapide. Accord pour l'insertion et le décalage, avec une cible de 10 ms à 1 000 entités au lieu de 60 ? **Conseil : oui.** Ne construire que les lignes visibles irait plus loin (coût indépendant du nombre d'entités), mais c'est réécrire l'arbre de MGUI, partagé par une dizaine de panneaux : à garder pour le jour où un projet dépasse quelques milliers d'entités.
 
+**Réponse de l'auteur (2026-12-31)** : oui, MGUI peut changer (insertion d'une ligne et décalage, cible de 10 ms à 1 000 entités). Plan approuvé.
+
 ## Documentation Impact
 
 - **Engine** : aucun.

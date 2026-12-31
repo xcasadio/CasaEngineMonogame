@@ -2,7 +2,7 @@
 
 Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt).
 
-- **Avant de commencer** : accord de l'auteur sur ce plan et réponse à Q1. Branche `feat/hierarchy-rows` depuis `main`, après la fusion de `fix/protect-editor-documents`.
+- **Avant de commencer** : accord de l'auteur sur ce plan et réponse à Q1. Branche `feat/hierarchy-rows` depuis `main`. Ordre adapté le 2026-12-31 : 1.1, 1.2, 2.1, 2.2, 3.1 ; la tâche 2.3, qui touche `GameEditor.cs`, attend la fin de `fix/protect-editor-documents`.
 - **Test rouge d'abord** : le test cité est écrit et échoue avant le code.
 - **Builds** : `CasaEngine.Editor.MonoGame.sln` à chaque tâche ; aussi `CasaEngine.MonoGame.sln` et `MGUI/MGUI.sln` quand MGUI change. Builds en `-m:2`.
 - **Tests ciblés** seulement, par classe ; suites complètes en 4.1, sous le chien de garde.
@@ -36,7 +36,7 @@ Chaque tâche fait un commit dans le sous-module (branche `feat/tree-rows`, depu
 
 ## Points ouverts
 
-- Q1 de `proposal.md`.
+- Aucun. Q1 de `proposal.md` répondue le 2026-12-31 : MGUI peut changer (insertion d'une ligne et décalage, cible de 10 ms à 1 000 entités). Plan approuvé le même jour.
 
 ## Workflow follow-up
 
