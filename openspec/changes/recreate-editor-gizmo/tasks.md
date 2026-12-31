@@ -18,7 +18,7 @@ Dossier `CasaEngine.Editor/Runtime/TransformGizmo/`, tests `CasaEngine.Tests/Edi
 - [x] ✅ 1.3 Calculer une échelle en facteur (D2). Fichiers : `GizmoScaling.cs`. Test rouge : `GizmoScalingTests` : caméra de 5 à 2 000 unités, échelles 100 et 0,01, miroir, zéro au départ, très loin sous zéro et retour, 20 allers et retours, uniforme en 3D et en 2D, objet tourné, plusieurs objets écartés du pivot. Docs : aucune. Commit : `feat(editor): scale an object by a ratio of its starting size`
 - [x] ✅ 1.4 Accrocher au départ ou à la grille (D2). Fichiers : `GizmoSnap.cs`, les trois calculs. Test rouge : `GizmoSnapTests` : 1,3 donne 6,3 en relatif et 5 sur la grille, sens négatif, plusieurs objets, Local sans grille, angle, facteur jamais nul, Maj. Docs : aucune. Commit : `feat(editor): snap a gizmo gesture to steps or to the world grid`
 - [x] ✅ 1.5 Placer et attraper les poignées en pixels (D3). Fichiers : `GizmoLayout.cs`. Test rouge : `GizmoLayoutTests` : les mesures de l'audit rejouées (600 directions sur chaque axe, carrés vus des quatre côtés, objet en (8, 0, 0) sans poignée ailleurs), taille à quatre hauteurs de vue, trois champs de vision et tout le zoom 2D, bord de la vue, axe pointé vers la caméra, carré par la tranche, avant et arrière d'un anneau, centre, gizmo derrière la caméra, matrice de vue identité, poignées de la vue 2D, zéro allocation. Docs : ADR-0597 (une seule description, en pixels ; ADR-0433 tenue) et index. Commit : `feat(editor): lay out and pick the gizmo handles in pixels`
-- [ ] ⏳ 1.6 Dessiner les poignées et les crochets de sélection (D4). Fichiers : `GizmoRenderer.cs`, `SelectionBracketRenderer.cs`. Test rouge : `GizmoRendererGpuTests` : états rendus, bord lisse, poignée survolée entière, autres atténuées, axe estompé, arrière d'anneau, ordre de profondeur, mêmes couleurs dans les deux chaînes (ADR-0106), deux appels au plus, zéro allocation. Validation : images des trois modes et de la 2D regardées ; si la transparence est fausse dans une chaîne, ⚠️. Docs : aucune. Commit : `feat(editor): draw the gizmo with smooth thick handles`
+- [ ] ⚠️ 1.6 Dessiner les poignées et les crochets de sélection (D4). Fichiers : `GizmoRenderer.cs`, `SelectionBracketRenderer.cs`. Test rouge : `GizmoRendererGpuTests` : états rendus, bord lisse, poignée survolée entière, autres atténuées, axe estompé, arrière d'anneau, ordre de profondeur, mêmes couleurs dans les deux chaînes (ADR-0106), deux appels au plus, zéro allocation. Validation : images des trois modes et de la 2D regardées ; si la transparence est fausse dans une chaîne, ⚠️. Docs : aucune. Commit : `feat(editor): draw the gizmo with smooth thick handles`
 
 ## 2. Bascule
 
@@ -49,7 +49,8 @@ Dossier `CasaEngine.Editor/Runtime/TransformGizmo/`, tests `CasaEngine.Tests/Edi
 
 ## Points ouverts
 
-- Aucun. Q1, Q2 et Q3 de `proposal.md` répondues le 2026-12-31, toutes selon le conseil. Plan approuvé le même jour.
+- **1.6, couleurs en chaîne linéaire (ouvert).** Code, tests et images faits. La transparence est juste dans les deux chaînes. Les couleurs sont décodées selon l'ADR-0106, mais une surimpression passe ensuite par le tonemapping (ACES par défaut), comme la grille : mesuré par le vrai pipeline, X vaut (244, 97, 92) en Legacy et (228, 111, 103) en LinearHdr, Y (116, 201, 79) et (139, 212, 83), le centre (232, 232, 234) et (224, 224, 225). Question : ces écarts sont-ils acceptés (conseil : oui), ou faut-il les mêmes valeurs à l'écran, ce qui demande de dessiner le gizmo après le tonemapping (changement du pipeline, hors de ce plan) ?
+- Q1, Q2 et Q3 de `proposal.md` répondues le 2026-12-31, toutes selon le conseil. Plan approuvé le même jour.
 
 ## Workflow follow-up
 
