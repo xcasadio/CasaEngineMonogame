@@ -1366,6 +1366,9 @@ public class WorldViewportPanel : IDisposable
         return selection.Count > 0 && ReferenceEquals(selection[0], component);
     }
 
+    /// <summary>Adds to <paramref name="target"/> the entities of the objects the view holds selected.</summary>
+    internal void FillSelectedEntities(HashSet<Entity> target) => _gizmoController.FillSelectedEntities(target);
+
     public void SetSelectedEntity(Entity entity)
     {
         _selectedEntity = entity;

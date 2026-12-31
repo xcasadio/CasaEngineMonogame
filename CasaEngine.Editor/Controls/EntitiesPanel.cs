@@ -32,6 +32,11 @@ public sealed class EntitiesPanel
 
     private readonly MGWindow _window;
     private readonly Func<World> _getCurrentWorld;
+    private readonly Action<HashSet<Entity>> _fillViewSelection;
+    // What the view holds selected, read once per frame, and the rows highlighted for it; the collections are reused.
+    private readonly HashSet<Entity> _viewSelection = [];
+    private readonly List<MGTreeViewItem> _highlightedItems = [];
+    private int _highlightedCount;
 
     private readonly Dictionary<MGTreeViewItem, Entity> _itemToEntity = new();
     private readonly Dictionary<Entity, MGTreeViewItem> _entityToItem = new();
@@ -63,10 +68,12 @@ public sealed class EntitiesPanel
     // Set by what the rows cannot follow one at a time (a cleared world); the next Update builds the tree again, once.
     private bool _isTreeDirty;
 
-    public EntitiesPanel(MGWindow window, Func<World> getCurrentWorld)
+    /// <param name="fillViewSelection">Adds to the set, cleared by the caller, the entities the view holds selected.</param>
+    public EntitiesPanel(MGWindow window, Func<World> getCurrentWorld, Action<HashSet<Entity>> fillViewSelection = null)
     {
         _window = window;
         _getCurrentWorld = getCurrentWorld;
+        _fillViewSelection = fillViewSelection;
     }
 
     /// <summary>How many times the tree was built again, read by the tests.</summary>
@@ -134,6 +141,53 @@ public sealed class EntitiesPanel
         else
         {
             ApplyPendingChanges();
+        }
+
+        ShowViewSelection();
+    }
+
+    /// <summary>
+    /// Highlights and counts the other entities the view holds selected, when it holds the one the editor edits.
+    /// </summary>
+    private void ShowViewSelection()
+    {
+        if (_fillViewSelection == null || _treeView == null)
+        {
+            return;
+        }
+
+        _viewSelection.Clear();
+        _fillViewSelection(_viewSelection);
+        var holdsEdited = _selectedEntity != null && _viewSelection.Contains(_selectedEntity);
+        var count = holdsEdited ? _viewSelection.Count : 0;
+
+        for (var i = _highlightedItems.Count - 1; i >= 0; i--)
+        {
+            var item = _highlightedItems[i];
+            if (!holdsEdited || !_itemToEntity.TryGetValue(item, out var entity) || ReferenceEquals(entity, _selectedEntity)
+                || !_viewSelection.Contains(entity))
+            {
+                item.IsExtraSelected = false;
+                _highlightedItems.RemoveAt(i);
+            }
+        }
+
+        if (holdsEdited)
+        {
+            foreach (var entity in _viewSelection)
+            {
+                if (!ReferenceEquals(entity, _selectedEntity) && _entityToItem.TryGetValue(entity, out var item) && !item.IsExtraSelected)
+                {
+                    item.IsExtraSelected = true;
+                    _highlightedItems.Add(item);
+                }
+            }
+        }
+
+        if (_highlightedCount != count)
+        {
+            _highlightedCount = count;
+            UpdateSummary();
         }
     }
 
@@ -1017,9 +1071,11 @@ public sealed class EntitiesPanel
             return;
         }
 
-        if (_selectedEntityCount > 0)
+        // The view may hold more than the one entity the editor edits.
+        var selectedCount = Math.Max(_selectedEntityCount, _highlightedCount);
+        if (selectedCount > 0)
         {
-            _summaryText.SetText($"{entityCount} entit{(entityCount == 1 ? "y" : "ies")} - {_selectedEntityCount} selected");
+            _summaryText.SetText($"{entityCount} entit{(entityCount == 1 ? "y" : "ies")} - {selectedCount} selected");
             return;
         }
 

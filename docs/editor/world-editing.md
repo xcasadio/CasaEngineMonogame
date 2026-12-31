@@ -1,7 +1,7 @@
 # World editing
 
 > **Status:** Implemented
-> **Verified against:** `93c158860`; the gameplay mode and its class against `c981ecd8a` + this change; the Add Component dialog against `fdb89c8ca` + this change; the refusal of a component under a generated Sub Mesh against `96cb93a06` + this change (tests, not tried in the editor); the removed Spatial Policy row against `05d9ed2a9` + this change (code, tests)
+> **Verified against:** `93c158860`; the gameplay mode and its class against `c981ecd8a` + this change; the Add Component dialog against `fdb89c8ca` + this change; the refusal of a component under a generated Sub Mesh against `96cb93a06` + this change (tests, not tried in the editor); the removed Spatial Policy row against `05d9ed2a9` + this change (code, tests); the rows of a multiple selection against `4c36d975b` + this change (code, tests)
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How to edit the world that is open in the editor: the World Viewport with its toolbar and gizmo, the Hierarchy, the Inspector of the world, of an entity and of a component, undo and redo, dropping assets, saving, and the remote commands that do the same edits.
 > **Code:** `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine.Editor/Controls/EntitiesPanel.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/Controls/ComponentEditors/`, `CasaEngine.Editor/Runtime/EditorViewportGizmoController.cs`, `CasaEngine.Editor/Runtime/EditorViewportGizmoInput.cs`, `CasaEngine.Editor/Runtime/EditorWorldOperations.cs`, `CasaEngine.Editor/GameEditor.cs` (`SaveCurrentProject`, `ExecuteUndo`), `GizmoTool/Gizmo.cs`
@@ -62,7 +62,7 @@ The three mode buttons and the two space buttons behave as radio buttons: clicki
 
 ### Hierarchy
 
-- The summary line reads `<n> entity - ...` or `<n> entities - ...`: `0 entities` for an empty world, `1 entity - 1 selected` with an entity selected, `<n> entities - world selected` when the world row is selected, and `No world loaded` without a world. The count includes child entities. It never counts more than one selected entity (D14).
+- The summary line reads `<n> entity - ...` or `<n> entities - ...`: `0 entities` for an empty world, `1 entity - 1 selected` with an entity selected, `<n> entities - world selected` when the world row is selected, and `No world loaded` without a world. The count includes child entities. With several entities selected in the viewport, their rows are all highlighted and the line counts them; the Inspector still edits one of them.
 - Typing in `Search` keeps the entities whose name contains the text, ignoring case, and their ancestors, all expanded.
 - An entity the game does not draw (it or an ancestor has `Visible in game` off) has a dimmed name.
 - The tree only lists entities: their components are in the Inspector.

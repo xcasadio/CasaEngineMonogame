@@ -344,6 +344,9 @@ internal sealed class EditorViewportGizmoController : IDisposable
     /// <summary>Everything selected in the gizmo, which may be more than the editor selection names.</summary>
     public IReadOnlyList<ITransformableObject> Selection => _gizmo?.CurrentSelection ?? [];
 
+    /// <summary>Adds to <paramref name="target"/> the entities of the selected objects; it allocates nothing of its own.</summary>
+    internal void FillSelectedEntities(HashSet<Entity> target) => _gizmo?.FillSelectedEntities(target);
+
     /// <summary>Selects <paramref name="items"/> in the gizmo again, without telling the editor selection.</summary>
     public void RestoreSelection(IReadOnlyList<ITransformableObject> items)
     {
