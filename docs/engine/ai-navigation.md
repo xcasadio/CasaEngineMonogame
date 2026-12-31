@@ -94,7 +94,7 @@ The three are looked up on the owner entity by type, so they must be on the same
 4. When the driver reaches the last point, it stops the controller and, with `RestoreControlModeOnComplete`, puts the previous control mode back. The agent then sets `ReachedDestination` to true and clears `HasDestination` and `HasPath`.
 5. `Cancel()` drops the request and the path, and cancels the driver.
 
-Several paths can follow one another on the same entity; see D17 in [Limitations](#limitations) for what that does to the control mode.
+Several paths can follow one another on the same entity: a path ordered while another is being walked keeps the control mode of before the first one, which is the one restored at the end.
 
 ## C# usage
 
@@ -158,12 +158,13 @@ There is no navigation tool, panel or asset type in the editor. The inspector ha
 
 ## Constraints
 
-- **Plane and units.** The grid is in the X/Z plane, Y is ignored when a position is looked up, and the driver builds its intent from X and Z. Cell size and the stopping distance are in world units; the demo uses cells of 1 and a stopping distance of 0.12.
-- **Map and query on the component.** An agent without `NavigationMap` has no path: `RequestPath()` returns `false`.
+- **Plane and units.** The grid is in the X/Z plane, Y is ignored when a position is looked up, and the driver builds its intent from the horizontal axes of the world (X and Z with Y up, X and Y with Z up), while the grid itself stays in X/Z. The steering bridge reads the steering plane X/Y when `SteeringUsesXYPlane` is true, and the horizontal plane of the world when it is false. Cell size and the stopping distance are in world units; the demo uses cells of 1 and a stopping distance of 0.12.
+- **Map and query on the component.** An agent without `NavigationMap` has no path: `RequestPath()` returns `false` and drops the destination.
 - **Layers.** A search enters a cell only if the query's `LayerMask` and the cell's layers share a flag. A grid created by `new NavigationGrid2D(...)` blocks every cell until you set it.
 - **Authority.** The driver's moves carry `CharacterMotionAuthority.Navigation` (60). When several sources submit a move to the same controller in a step, the one with the higher authority wins (`CharacterMotionSystem.Submit`); `Player` (80), `Script` (90) and `Cutscene` (100) are above it. No engine code emits `Player` or `Script`; today only the `MoveTo` of a cutscene (`Cutscene`) can take precedence over navigation. See [the architecture page](../architecture/ai-navigation.md).
 - **No automatic repath.** The path is searched once per `MoveTo`. Nothing watches the grid afterwards.
-- **No dynamic obstacles.** The grid cells are read at the time of the search.
+- **No dynamic obstacles on the navigation grid.** The grid cells are read at the time of the search.
+- **Steering obstacles may move.** `SteeringObstacleComponent` and `SteeringWallComponent` can be moved or resized: the spatial index compares them once per world update and reads them again when one changed, so agents avoid the new place from the next update on.
 
 ## Limitations
 
@@ -171,8 +172,9 @@ The defects below come from [the review](../audits/retrodoc-review-ai-navigation
 
 - **Settings are saved, the map and behaviours are not.** `NavigationAgentComponent`, `CharacterControllerNavigationDriverComponent` and the steering components write their settings ([ADR-0491](../decisions/0491-navigation-and-steering-components-save-their-settings.md)), but not `NavigationMap`, the steering behaviours or the destination of an agent. A navigation agent still gets its map from code, so a `NavigateTo` action needs an agent that code has configured.
 - **The path starts at the centre of the first cell and ends at the centre of the last (D20, open question).** The agent first walks to the centre of its own cell, possibly backwards, then stops at the centre of the arrival cell, not on the requested destination: `ReachedDestination` becomes true within half a cell of it. The test `GridPathfinder2D_PrefersLowerTotalCostOverShortestCellCount` expects the centre of the start cell as the first point. Whether the agent should replace the first and last points is not decided.
-- **A stopped driver leaves the agent "on its way" (D19).** If the character controller or its root disappears while the driver walks, or a followed entity loses its root, the driver stops without reaching the destination, and the agent keeps `HasPath` true and `ReachedDestination` false. A `NavigateTo` with `TimeoutSeconds` 0 (the default, which disables the delay) then waits for ever. The same happens when other code calls `MoveTo` on the driver while the agent has a path: the agent takes the driver's arrival for its own.
-- **Two overlapping walks leave the controller in `AI` mode (D17).** A second `MoveTo`, `SetPath` or `FollowTarget` while the driver is moving stores `AI`, set by the first, as the mode to restore.
+- **The end of a navigation.** When the driver stops without reaching the destination (cancelled, character controller or root gone, followed entity without root), or when no path is found, the agent has neither a path nor a destination and is not arrived; a `NavigateTo` then ends with the reason `Cancelled`. A failed `RequestPath()` drops the destination and stops the walk toward the former one: call `MoveTo` again to retry. An order given in the same update is kept. The navigation also ends this way when the entity leaves the world, or when the driver the agent walks with, or the agent itself, is removed; the character stops ([ADR-0593](../decisions/0593-a-disabled-character-pauses-its-orders-and-the-last-order-gives-the-mode-back.md)). An agent that never had a driver keeps its path.
+- **A disabled entity pauses its navigation.** The walk waits and goes on when the entity is enabled again, as a `MoveTo` does. A cutscene `NavigateTo` on a character left disabled keeps waiting, until its `TimeoutSeconds` if it has one.
+- **Another order on the driver (D19).** When other code calls `MoveTo` on the driver while the agent has a path, the agent takes the driver's arrival for its own.
 - **A cost below 1 can give a non-optimal path (D21).** The estimate assumes a minimum cell cost of 1, but a cell may have any positive cost (`navigation.cost` of 0.5, for example).
 - **The query's `AgentSettings` is not read (D22).** `Radius`, `Height`, `MaxSpeed` and the second `LayerMask` have no effect on a search: the agent keeps no margin from walls, and only `NavigationQuery.LayerMask` is used.
 - **A `NavigateTo` failure is not logged (D6 of [the cutscene review](../audits/retrodoc-review-cutscenes.md)).** See [cutscenes.md](cutscenes.md).

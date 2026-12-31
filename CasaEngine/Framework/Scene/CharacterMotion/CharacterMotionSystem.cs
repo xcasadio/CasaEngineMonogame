@@ -105,7 +105,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
             throw new InvalidOperationException($"MoveTo target entity '{entity.Name}' has no root component.");
         }
 
-        var request = new CharacterMoveToRequest(this, owner, entity, controller, destination, null, options);
+        var request = new CharacterMoveToRequest(owner, entity, controller, destination, null, options);
         _moveToRequests.Add(request);
         request.Begin();
         return request;
@@ -134,7 +134,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
             throw new InvalidOperationException($"MoveTo followed entity '{target.Name}' has no root component.");
         }
 
-        var request = new CharacterMoveToRequest(this, owner, entity, controller, target.RootComponent.Position, target, options);
+        var request = new CharacterMoveToRequest(owner, entity, controller, target.RootComponent.Position, target, options);
         _moveToRequests.Add(request);
         request.Begin();
         return request;
@@ -561,17 +561,13 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
 
     private sealed class CharacterMoveToRequest : ICharacterMotionHandle
     {
-        private readonly CharacterMotionSystem _system;
         private readonly Entity _entity;
         private readonly CharacterControllerComponent _controller;
         private readonly CharacterMoveToOptions _options;
         private readonly Entity _followedEntity;
-        private CharacterControlMode _previousControlMode;
         private float _elapsedSeconds;
-        private bool _hasPreviousControlMode;
 
         public CharacterMoveToRequest(
-            CharacterMotionSystem system,
             object owner,
             Entity entity,
             CharacterControllerComponent controller,
@@ -579,7 +575,6 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
             Entity followedEntity,
             CharacterMoveToOptions options)
         {
-            _system = system;
             Owner = owner;
             _entity = entity;
             _controller = controller;
@@ -618,10 +613,9 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
             HasCompleted = false;
             HasReachedDestination = false;
             HasTimedOut = false;
+            _controller.BeginMotionOrder();
             IsActive = true;
-            _previousControlMode = _controller.ControlMode;
-            _hasPreviousControlMode = true;
-            _controller.SetControlMode(_options.ControlMode);
+            _controller.SetControlModeFromEngine(_options.ControlMode);
         }
 
         public void Cancel()
@@ -724,12 +718,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
             HasTimedOut = timedOut;
             _controller.Stop();
 
-            if (_hasPreviousControlMode)
-            {
-                _controller.SetControlMode(_previousControlMode);
-            }
-
-            _hasPreviousControlMode = false;
+            _controller.EndMotionOrder(restores: true);
         }
     }
 }

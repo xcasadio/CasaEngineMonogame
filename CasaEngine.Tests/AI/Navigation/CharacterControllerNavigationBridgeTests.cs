@@ -1,3 +1,7 @@
+using System.Reflection;
+using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Application.Components.Physics;
+using CasaEngine.Framework.Physics;
 using CasaEngine.Core.Time;
 using CasaEngine.Framework.AI.Navigation;
 using CasaEngine.Framework.Scene.Entities;
@@ -50,6 +54,18 @@ public sealed class CharacterControllerNavigationBridgeTests
         Assert.Equal(CharacterControlMode.Player, controller.ControlMode);
         Assert.Equal(Vector2.Zero, controller.MoveIntent);
         Assert.InRange(entity.RootComponent!.Position.X, 0.95f, 1.05f);
+    }
+
+    [Fact]
+    public void NavigationDriver_OrderedTwice_GivesBackTheModeOfThePlayer()
+    {
+        CreateControlledEntity(out CharacterControllerComponent controller, out CharacterControllerNavigationDriverComponent driver);
+
+        driver.MoveTo(new Vector3(5f, 0f, 0f));
+        driver.SetPath([new Vector3(0f, 0f, 5f)]);
+        driver.Cancel();
+
+        Assert.Equal(CharacterControlMode.Player, controller.ControlMode);
     }
 
     [Fact]
@@ -248,6 +264,54 @@ public sealed class CharacterControllerNavigationBridgeTests
         Assert.Equal(CharacterControlMode.AI, controller.ControlMode);
         Assert.Equal(new Vector2(0.5f, -0.25f), bridge.LastMoveIntent);
         Assert.True(entity.RootComponent!.Position.X > 0f);
+    }
+
+    [Fact]
+    public void NavigationDriver_InAWorldWhoseUpAxisIsZ_DrivesAlongXAndY_AndPassesAWaypoint()
+    {
+        using var physicsWorld = new PhysicsWorld(useExternalViewManagement: false, spacePolicy: new Identity3dZUpSimulationSpacePolicy());
+        Entity entity = CreateControlledEntity(out CharacterControllerComponent controller, out CharacterControllerNavigationDriverComponent driver);
+        SetZUpWorld(entity, physicsWorld);
+        entity.RootComponent!.Position = new Vector3(0f, 0f, 2f);
+
+        driver.SetPath([new Vector3(0f, 1f, 7f), new Vector3(0f, 2f, 7f), new Vector3(2f, 2f, 7f)], stoppingDistance: 0.05f);
+        driver.Update(0.1f);
+
+        Assert.Equal(new Vector2(0f, -1f), controller.MoveIntent);
+
+        // Beyond the second waypoint along Y, outside its radius: the driver goes on to the third one.
+        entity.RootComponent.Position = new Vector3(0f, 1f, 2f);
+        driver.Update(0.1f);
+        entity.RootComponent.Position = new Vector3(0f, 2.5f, 2f);
+        driver.Update(0.1f);
+
+        Assert.Equal(2, driver.CurrentWaypointIndex);
+        Assert.True(controller.MoveIntent.Y > 0f);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SteeringBridge_InAWorldWhoseUpAxisIsZ_NeverTurnsTheHeightIntoADirection(bool steeringUsesXYPlane)
+    {
+        using var physicsWorld = new PhysicsWorld(useExternalViewManagement: false, spacePolicy: new Identity3dZUpSimulationSpacePolicy());
+        Entity entity = CreateControlledEntity(out CharacterControllerComponent controller);
+        SetZUpWorld(entity, physicsWorld);
+        var bridge = new CharacterControllerSteeringBridgeComponent { SteeringUsesXYPlane = steeringUsesXYPlane };
+        entity.AddComponent(bridge);
+
+        bridge.ApplyCommand(new SteeringCommand(Vector3.Zero, new Vector3(0.5f, 0.25f, 0.75f), Vector3.Right, SteeringOutputMode.DesiredVelocity));
+
+        Assert.Equal(new Vector2(0.5f, -0.25f), controller.MoveIntent);
+    }
+
+    private static void SetZUpWorld(Entity entity, PhysicsWorld physicsWorld)
+    {
+        var world = new CasaEngine.Framework.Scene.World.World();
+        typeof(CasaEngine.Framework.Scene.World.World)
+            .GetProperty("PhysicsWorld", BindingFlags.Instance | BindingFlags.Public)!
+            .SetValue(world, physicsWorld);
+        typeof(Entity).GetProperty(nameof(Entity.World), BindingFlags.Instance | BindingFlags.Public)!.SetValue(entity, world);
     }
 
     private static Entity CreateControlledEntity(out CharacterControllerComponent controller)

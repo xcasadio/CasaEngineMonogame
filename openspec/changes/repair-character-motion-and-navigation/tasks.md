@@ -6,23 +6,35 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile ; te
 
 ## 1. Personnage
 
-- [ ] ⏳ 1.1 Root motion sur walk mesh (S06-D1, D1).
+- [x] ✅ 1.1 Root motion sur walk mesh (S06-D1, D1).
   Fichiers : `CharacterControllerComponent.cs`, `CharacterControllerComponent.WalkMesh.cs`. Test rouge : `Physics/CharacterControllerRootMotionBridgeTests` (mur, triangle verrouillé, grand pas). Docs : `docs/engine/walk-mesh.md`, `character-motion.md`, ADR-0582 et index. Commit : `fix(character-motion): keep root motion on the walk mesh`.
-- [ ] ⏳ 1.2 Refuser le dash sur walk mesh (S06-D9, D4).
+- [x] ✅ 1.2 Refuser le dash sur walk mesh (S06-D9, D4).
   Fichiers : `CharacterControllerComponent.cs`. Test rouge : `Physics/CharacterControllerWalkMeshTests`. Docs : `docs/engine/character-controller-features.md`. Commit : `fix(character-motion): refuse a dash on a walk mesh`.
-- [ ] ⏳ 1.3 Axes du monde pour le dash et les pilotes (S06-D2, D2).
+- [x] ✅ 1.3 Axes du monde pour le dash et les pilotes (S06-D2, D2).
   Fichiers : `CharacterControllerComponent.cs`, `CharacterControllerMoveToDriverComponent.cs`, `CharacterControllerNavigationDriverComponent.cs`, pont de steering. Test rouge : `Physics/CharacterControllerMoveToDriverTests`, `AI/Navigation/CharacterControllerNavigationBridgeTests`, monde Z ; monde Y inchangé. Docs : `docs/engine/character-motion.md`. Commit : `fix(character-motion): drive a character along the horizontal axes of its world`.
-- [ ] ⏳ 1.4 Axes du monde pour la vitesse d'animation (S06-D2, D2).
+- [x] ✅ 1.4 Axes du monde pour la vitesse d'animation (S06-D2, D2).
   Fichiers : `CharacterControllerLocomotionAnimationData.cs` et son pont. Test rouge : `Physics/CharacterControllerAnimationBridgeTests`. Docs : même page. Commit : `fix(character-motion): measure the animation speed along the horizontal axes`.
-- [ ] ⏳ 1.5 Rendre le mode du joueur après des ordres qui se remplacent (S06-D3, S25-D17, D3).
+- [x] ✅ 1.5 Rendre le mode du joueur après des ordres qui se remplacent (S06-D3, S25-D17, D3).
   Fichiers : `CharacterMotionSystem.cs`, `CharacterControllerNavigationDriverComponent.cs`. Test rouge : nouveau `CharacterMotion/ControlModeRestoreTests.cs`, `CharacterControllerNavigationBridgeTests`. Docs : même page. Commit : `fix(character-motion): give the control mode back after replaced orders`.
 
 ## 2. Navigation
 
-- [ ] ⏳ 2.1 Suivre un obstacle déplacé (S25-D16, D5).
+- [x] ✅ 2.1 Suivre un obstacle déplacé (S25-D16, D5). Mesure : 1 000 obstacles immobiles, 0,15 ms par mise à jour (comparaison et requête, build Debug).
   Fichiers : `UniformGridSteeringSpatialIndex.cs`. Test rouge : nouveau `AI/Navigation/SteeringMovedObstacleTests.cs`, et zéro allocation quand rien ne bouge. Docs : `docs/engine/ai-navigation.md`. Commit : `fix(ai): avoid a moved obstacle at its new place`.
-- [ ] ⏳ 2.2 Terminer une navigation arrêtée ou sans chemin (S25-D19, D6).
+- [x] ✅ 2.2 Terminer une navigation arrêtée ou sans chemin (S25-D19, D6). Démo lancée : le cube atteint la destination.
   Fichiers : `NavigationAgentComponent.cs`. Test rouge : nouveau `AI/Navigation/NavigationAgentEndTests.cs`, et une cinématique sans délai. Docs : `docs/engine/ai-navigation.md`, `cutscenes.md`. Sample : lancer la démo `CutsceneNavigateToDemo`. Commit : `fix(ai): end a navigation that was cancelled or found no path`.
+
+## Retours de relecture
+
+- [x] ✅ R.1 Une navigation finit quand l'entité quitte le monde ou que le pilote ou l'agent est retiré, et attend quand l'entité est désactivée ; un ordre sans chemin arrête la marche en cours. ADR-0593. Commit : `fix(ai): end a navigation that lost its entity or its driver`.
+
+- [x] ✅ R.2 Navigation et `MoveTo` croisés : le contrôleur compte les ordres, le dernier rend le mode d'avant le premier. ADR-0593. Commit : `fix(character-motion): give the mode back when the last order ends`.
+
+- [x] ✅ R.3 Mineurs de la relecture : commentaire de doc replacé, renvoi mort retiré, limite « Crossed » écrite, tests du glissement, de l'absence d'allocation de `Move` et de la direction du dash. Commit : `test(character-motion): prove the slide of root motion and the direction of a dash`.
+
+- [x] ✅ R.4 Surcharge publique `From(snapshot, maxHorizontalSpeed)` supprimée (accord de l'auteur du 2026-12-31). Rupture d'API, ADR-0594. Aucun jeu ne l'appelle. Commit : `refactor(character-motion)!: build the locomotion animation data from the controller`.
+
+- [x] ✅ R.5 Seconde lecture : un mode posé par le jeu pendant un ordre est celui rendu à la fin ; tests des combinaisons citées ; BOM retiré. ADR-0593. Commit : `fix(character-motion): keep the mode the game sets during an order`.
 
 ## 3. Fin
 
