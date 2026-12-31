@@ -23,7 +23,7 @@ Pour chaque tâche : test rouge d'abord, qui compare 30, 60 et 144 mises à jour
 
 - [x] ✅ 3.1 Donner une durée au saut (S06-H1, D4).
   Fichiers : `JumpMove.cs`, `Projects/CasaEngine.WalkMeshSample/WalkMeshSampleScript.cs`. Test rouge : `CharacterMotion/ExternalMoveTests` (positions d'avant à pas fixe, durée à trois cadences). Docs : `docs/engine/walk-mesh.md`, avec la conversion « durée = pas × durée du pas », ADR-0588 et index. Commit : `feat(character-motion)!: give a jump a duration in seconds`.
-- [ ] ⏳ 3.2 Appliquer la force du steering selon le temps écoulé (S25-H1, D5).
+- [x] ✅ 3.2 Appliquer la force du steering selon le temps écoulé (S25-H1, D5).
   Fichiers : `SteeringAgentComponent.cs`. Test rouge : nouveau `AI/Navigation/SteeringRateTests.cs`. Docs : `docs/engine/ai-navigation.md`. Commit : `fix(ai): apply the steering force over the elapsed time`.
 - [ ] ⏳ 3.3 Faire varier l'errance selon le temps écoulé (S25-H2, D6).
   Fichiers : `WanderSteeringBehaviorRuntime.cs`. Test rouge : `SteeringRateTests`, nombre de tirages par seconde. Docs : même page. Commit : `fix(ai): change the wander direction at a constant rate`.

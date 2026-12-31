@@ -23,8 +23,9 @@ public sealed class CharacterControllerNavigationBridgeTests
         entity.AddComponent(agent);
         entity.AddComponent(bridge);
 
-        agent.Update(0.1f);
-        bridge.Update(0.1f);
+        // At 1/60 s the desired velocity of an agent at rest is the force itself (ADR-0589).
+        agent.Update(1f / 60f);
+        bridge.Update(1f / 60f);
 
         Assert.Equal(CharacterControlMode.AI, controller.ControlMode);
         Assert.Equal(new Vector2(0.5f, -0.25f), controller.MoveIntent);
@@ -243,7 +244,7 @@ public sealed class CharacterControllerNavigationBridgeTests
         entity.AddComponent(controller);
         AddEntityToWorld(world, entity);
 
-        AdvanceWorld(world, frameCount: 1);
+        AdvanceWorld(world, frameCount: 1, elapsedTime: 1f / 60f);
 
         Assert.Equal(CharacterControlMode.AI, controller.ControlMode);
         Assert.Equal(new Vector2(0.5f, -0.25f), bridge.LastMoveIntent);
@@ -321,11 +322,11 @@ public sealed class CharacterControllerNavigationBridgeTests
         world.Update(FrameTime.FromElapsedTime(0f));
     }
 
-    private static void AdvanceWorld(World world, int frameCount)
+    private static void AdvanceWorld(World world, int frameCount, float elapsedTime = 0.1f)
     {
         for (int frameIndex = 1; frameIndex <= frameCount; frameIndex++)
         {
-            world.Update(FrameTime.FromElapsedTime(0.1f, frameIndex));
+            world.Update(FrameTime.FromElapsedTime(elapsedTime, frameIndex));
         }
     }
 

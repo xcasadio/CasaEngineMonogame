@@ -1,7 +1,7 @@
 # AI navigation and steering architecture
 
 > **Status:** Partial
-> **Verified against:** `b26a2a1c8`
+> **Verified against:** `b26a2a1c8`; the force of the steering over the elapsed time against `c8eb3e76f + this change` (tests)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the two parts of `CasaEngine/Framework/AI/Navigation/` are built and how little links them: the grid route that the engine uses and the steering route that only tests exercise. Who moves an agent, in what order it is updated, what is rebuilt every frame, and what the components save.
 > **Code:** `CasaEngine/Framework/AI/Navigation/` (grid: `NavigationGrid2D`, `GridPathfinder2D`, `NavigationAgentComponent`, `CharacterControllerNavigationDriverComponent`; steering: `SteeringAgentComponent`, `SteeringBehaviorRuntime`, `SteeringPhysicsBridgeComponent`, `CharacterControllerSteeringBridgeComponent`, `UniformGridSteeringSpatialIndex`, `UniformGridSteeringNeighborhoodService`), `CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs`, `CasaEngine/Framework/Scene/World/WorldSpatialServices.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
@@ -128,7 +128,7 @@ flowchart TD
 7. `ApplyCommands` calls `CharacterControllerComponent.SetControlMode` and `SetMoveIntent`; the controller moves the root component (see [character-motion.md](character-motion.md)).
 8. The agent reads `driver.IsMoving` and `driver.HasReachedDestination` and sets `ReachedDestination`.
 
-**Steering route.** The agent reads the root component's position, the `PhysicsBaseComponent` velocity and the neighbour, obstacle and wall snapshots; it sums the weighted forces of its behaviours (with an optional prioritised accumulation, `Settings.UsePrioritizedAccumulation`, off by default) and stores `CurrentCommand`. Either bridge then reads that command.
+**Steering route.** The agent reads the root component's position, the `PhysicsBaseComponent` velocity and the neighbour, obstacle and wall snapshots; it sums the weighted forces of its behaviours (with an optional prioritised accumulation, `Settings.UsePrioritizedAccumulation`, off by default) and stores `CurrentCommand`. With a mass above 0, the desired velocity is the current velocity plus the force over the mass times the elapsed time times 60 ([ADR-0589](../decisions/0589-sixty-updates-per-second-is-the-reference-of-per-update-settings.md)), then limited to `MaxSpeed`; without a mass the force is the desired velocity itself. Either bridge then reads that command.
 
 **Who drives the transform.** The rule of `AGENTS.md` section 9.6 is that one source is named for each entity. The code gives the answer for the grid route: the driver submits an intent, and the controller is the only writer of the position. For the steering route it gives two writers:
 

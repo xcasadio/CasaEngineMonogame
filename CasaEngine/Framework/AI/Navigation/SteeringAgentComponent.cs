@@ -63,6 +63,9 @@ public readonly struct SteeringNeighborSnapshot
 
 public sealed class SteeringAgentComponent : EntityComponent, IWorldSystemDrivenComponent
 {
+    // The force settings were chosen at this rate: it is the reference of the accumulation (ADR-0589).
+    private const float ReferenceUpdatesPerSecond = 60f;
+
     private readonly List<SteeringBehaviorRuntime> _behaviors = [];
     private readonly List<Entity> _neighborCache = [];
     private readonly List<SteeringNeighborSnapshot> _neighborSnapshotCache = [];
@@ -552,10 +555,12 @@ public sealed class SteeringAgentComponent : EntityComponent, IWorldSystemDriven
         SteeringForceVector desiredVelocity = totalForce;
         if (Settings.Mass > 0.0f)
         {
+            // The force is what one sixtieth of a second adds to the velocity (ADR-0589).
+            double impulseScale = Math.Max(0.0f, elapsedTime) * (double)ReferenceUpdatesPerSecond / Settings.Mass;
             desiredVelocity = new SteeringForceVector(
-                Kinematics.Velocity.X + totalForce.X / Settings.Mass,
-                Kinematics.Velocity.Y + totalForce.Y / Settings.Mass,
-                Kinematics.Velocity.Z + totalForce.Z / Settings.Mass).Truncate(Settings.MaxSpeed);
+                Kinematics.Velocity.X + totalForce.X * impulseScale,
+                Kinematics.Velocity.Y + totalForce.Y * impulseScale,
+                Kinematics.Velocity.Z + totalForce.Z * impulseScale).Truncate(Settings.MaxSpeed);
         }
         else
         {
