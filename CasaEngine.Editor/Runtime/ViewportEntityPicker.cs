@@ -39,7 +39,7 @@ internal static class ViewportEntityPicker
     /// <paramref name="ray"/>: nearest first, the background layer after everything else, and at the same distance as they are
     /// drawn, the last entity of the world first. The sprites that write no depth are listed among themselves as the renderer
     /// sorts them, ahead of the first opaque thing under the ray. An entity is listed once, by what it shows on top. With <paramref name="includeHiddenEntities"/> false, a hidden entity and
-    /// everything under it are left out. Nothing farther than <paramref name="maxDistance"/> is met.
+    /// everything under it are left out. A disabled entity and everything under it are always left out. Nothing farther than <paramref name="maxDistance"/> is met.
     /// <paramref name="cameraRotation"/> turns the sprites that face the camera.
     /// </summary>
     public static void Pick(
@@ -168,7 +168,8 @@ internal static class ViewportEntityPicker
 
     private static void PickEntity(Entity entity, ref Search search, bool includeHiddenEntities, List<Hit> hits)
     {
-        if (!includeHiddenEntities && !entity.IsVisible)
+        // A disabled entity is not drawn: it is chosen in the Hierarchy, never by a click in the view.
+        if (!entity.IsEnabledInHierarchy || !includeHiddenEntities && !entity.IsVisible)
         {
             return;
         }

@@ -215,6 +215,38 @@ public sealed class ViewportEntityPickerTests
         Assert.Equal([child], Pick(Down(103f)));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ADisabledEntity_IsNotTaken_UntilItIsEnabledAgain(bool includeHidden)
+    {
+        var front = Add(Model(0f), new Vector3(0, 0, 10), "front");
+        var behind = Add(Model(0f), name: "behind");
+        front.IsEnabled = false;
+
+        Assert.Equal([behind], Pick(Down(0f), includeHidden));
+
+        front.IsEnabled = true;
+
+        Assert.Equal([front, behind], Pick(Down(0f), includeHidden));
+    }
+
+    [Fact]
+    public void AChildOfADisabledEntity_IsNotTaken()
+    {
+        var parent = Add(new TransformComponent(), new Vector3(100, 0, 0), "parent");
+        var child = new Entity { Name = "child", RootComponent = Model(0f) };
+        parent.AddChild(child);
+        child.RootComponent.LocalPosition = new Vector3(3, 0, 0);
+        parent.IsEnabled = false;
+
+        Assert.Empty(Pick(Down(103f)));
+
+        parent.IsEnabled = true;
+
+        Assert.Equal([child], Pick(Down(103f)));
+    }
+
     [Fact]
     public void AnOrthographicRay_FindsWhatIsUnderThePointer()
     {

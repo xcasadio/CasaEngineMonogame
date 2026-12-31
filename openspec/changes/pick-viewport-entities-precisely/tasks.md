@@ -25,6 +25,7 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 - [x] ✅ R1 (S1) À distance égale, l'ordre du rendu ; sprite testé sur son plan. Test : `Editor/ViewportEntityPickerTests`.
 - [x] ✅ R4 (S4) La couche `Background` vient après tout, dans les deux choix.
 - [x] ✅ Rm (m1 à m5) Modèle aplati, ensemble au lieu d'une liste, plan lointain, sprite face à la caméra, commentaires.
+- [x] ✅ R3 (S3) Une entité désactivée ne se choisit pas dans la vue, icône comprise ; ses poignées marchent quand elle est choisie dans la Hierarchy. Tests : `Editor/ViewportEntityPickerTests`, `Editor/ViewportClickSelectionTests`.
 - [x] ✅ Rt Tests d'Échap et du clic par `Update` (`Editor/ViewportUpdateClickTests`), limite du feuillage, question S3.
 
 - **Temps d'un clic remesuré après ces corrections (2026-12-31, Debug, hors dépôt, médiane de 101, deux passes, calcul de la liste seul)** : 10 000 entités vides 3,2 à 3,3 ms ; 10 000 modèles d'un quad 9,1 à 9,5 ms (maximum 18,2 ms ; premier appel 15,5 à 17,0 ms) ; `waving-grid.staticModel` 0,07 ms ; `kid_walk.glb` 0,02 ms. Cas ajouté, 10 000 modèles **tous sous le pointeur** : 17,3 à 17,4 ms (maximum 38,7 ms, 2,1 Mo par clic), au-dessus de la limite de 16 ms dans ce cas rare.
@@ -46,7 +47,7 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
 ## Points ouverts
 
 - Q1 de `proposal.md` répondue le 2026-12-31 : une poignée du gizmo garde la priorité. Plan approuvé le même jour.
-- **S3 de la relecture, à décider par l'auteur** : une entité désactivée n'est jamais dessinée (`Entity.Draw`), mais elle prend encore le clic (`ViewportEntityPicker` ne lit que `IsVisible`), même devant un objet visible. Faut-il encore pouvoir la choisir dans la vue ? Choix : non (lire `IsEnabledInHierarchy`), la ranger après toutes les autres, ou garder. Rien n'est corrigé tant que la réponse manque.
+- S3 de la relecture répondue par l'auteur le 2026-12-31 : une entité désactivée ne se choisit pas par un clic dans la vue, elle se choisit dans la Hierarchy ; une entité cachée reste cliquable quand l'éditeur la montre. Corrigé (R3).
 
 ## Workflow follow-up
 

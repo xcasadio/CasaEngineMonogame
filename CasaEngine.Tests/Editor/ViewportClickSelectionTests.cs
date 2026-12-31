@@ -117,8 +117,11 @@ public sealed class ViewportClickSelectionTests : IDisposable
         _rig.AssertSelection(aside);
     }
 
-    [Fact]
-    public void AComponentHandleUnderThePointer_TakesTheClick()
+    // A disabled entity is chosen in the Hierarchy; its handles then work as those of any selected entity.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AComponentHandleUnderThePointer_TakesTheClick(bool enabled)
     {
         var component = new FakeHandleComponent { Asset = new FakeHandleAsset() };
         component.Asset.Points.AddRange([Vector3.Zero]);
@@ -141,12 +144,27 @@ public sealed class ViewportClickSelectionTests : IDisposable
             TimeProvider.System);
         ViewportSelectionRig.Set(_rig.Panel, "_handles", handles);
         _rig.Controller.Handles = handles;
+        curve.IsEnabled = enabled;
         _rig.Select(curve);
         handles.Refresh(isAvailable: true);
         _rig.Click();
 
         Assert.True(selection.HasHandle);
         _rig.Controller.Handles = null;
+    }
+
+    // The icons are those of the last drawn frame: the entity may have been disabled since.
+    [Fact]
+    public void AnIconOfADisabledEntity_DoesNotTakeTheClick()
+    {
+        var box = Add("Box", 10);
+        var light = Add("Light", -10);
+        ShowLightIcons(light);
+        light.IsEnabled = false;
+
+        _rig.Click();
+
+        _rig.AssertSelection(box);
     }
 
     // Characterization, V9 of the audit: Ctrl and Shift only add, and a click on a selected object adds the one behind.

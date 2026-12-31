@@ -1327,8 +1327,8 @@ internal sealed class EditorViewportGizmoController : IDisposable
     {
         for (int index = 0; index < entities.Count; index++)
         {
-            // The icons are those of the last drawn frame: the entity may have gone since.
-            if (entities[index] is { ToBeRemoved: false, RootComponent: { } root } && listed.Add(root))
+            // The icons are those of the last drawn frame: the entity may have gone or been disabled since.
+            if (entities[index] is { ToBeRemoved: false, IsEnabledInHierarchy: true, RootComponent: { } root } && listed.Add(root))
             {
                 roots.Add(root);
             }

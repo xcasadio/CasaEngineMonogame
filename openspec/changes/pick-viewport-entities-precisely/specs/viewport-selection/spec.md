@@ -31,6 +31,20 @@ Un clic simple dans la vue d'un monde SHALL choisir l'entité dont le dessin est
 - **WHEN** l'utilisateur clique sur un maillage placé loin de la racine de son entité, ou sous un corps physique
 - **THEN** cette entité est choisie
 
+### Requirement: Une entité désactivée ne se choisit pas dans la vue
+
+Un clic dans la vue SHALL ignorer une entité désactivée et tout ce qui est sous elle, dessin, repère et icône compris. Elle SHALL rester choisissable dans la Hierarchy, et une entité cachée SHALL rester cliquable quand la vue la montre.
+
+#### Scenario: Désactivée devant une visible
+
+- **WHEN** une entité désactivée est devant une entité activée et l'utilisateur clique sur elles
+- **THEN** l'entité activée est choisie
+
+#### Scenario: Parent désactivé
+
+- **WHEN** l'utilisateur clique sur l'enfant d'une entité désactivée
+- **THEN** il n'est pas choisi
+
 ### Requirement: Les entités sans dessin restent cliquables
 
 Une entité qui ne dessine rien SHALL rester cliquable par sa boîte de repère, et une caméra ou une lumière par son icône quand la vue la montre.
