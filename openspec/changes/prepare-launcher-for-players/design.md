@@ -23,7 +23,7 @@ La recherche part d'`AppContext.BaseDirectory`, jamais du dossier courant. La d�
 
 ### 2. Journal à côté des sauvegardes (ADR-0601)
 
-Dossier : `LocalApplicationData/<ProjectName>/Logs/`. Un joueur trouve tout au même endroit.
+Dossier : `LocalApplicationData/<ProjectName>/Logs/`. Un joueur trouve tout au même endroit. Choix confirmé par l'auteur le 2026-12-31 : le journal du jeu va dans `AppData/Local/<nom du jeu>/Logs`, à côté des sauvegardes.
 
 `ProjectSettingsHelper` reçoit une lecture du seul `ProjectName`, sans toucher aux réglages globaux. Le launcher l'appelle avant de créer le journal. Si le fichier est absent ou invalide, le journal va sous `CasaEngine` ; l'erreur elle-même est signalée ensuite par le chargement normal. Le nom suit la même règle de dossier que `SaveGameFileStorage`, extraite pour servir aux deux.
 
