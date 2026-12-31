@@ -70,6 +70,8 @@ public sealed class TimelineBarHeightTests
                 // The extras of a cutscene, as the panel makes them.
                 typeof(CutsceneTimelinePanel).GetMethod("AddSoundButton", Members)!
                     .Invoke(cutscene, [new Func<bool>(() => true)]);
+                typeof(CutsceneTimelinePanel).GetMethod("AddRestartButton", Members)!
+                    .Invoke(cutscene, [new Action(() => { })]);
                 typeof(CutsceneTimelinePanel).GetMethod("AddExtraButton", Members)!
                     .Invoke(cutscene, ["Press \"attack\"", new Func<bool>(() => true)]);
                 return (content, cutscene.Bar!);

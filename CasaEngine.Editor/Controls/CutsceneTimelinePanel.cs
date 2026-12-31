@@ -64,10 +64,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
     private MGTextBlock? _emptyText;
     private TimelineControl? _timeline;
     private TimelineTransportBar? _bar;
-    private MGButton? _soundButton;
-    private MGTextBlock? _soundToolTip;
-    private MGElement? _soundOnIcon;
-    private MGElement? _soundOffIcon;
+    private TimelineSoundButton? _soundButton;
     private bool _shownSoundOn;
     private CutsceneAssetInspectorPanel? _extrasDocument;
     private int _lastArmedInputVersion = -1;
@@ -936,12 +933,8 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
 
             _shownSoundOn = soundOn;
             _soundButton = AddSoundButton(() => document.SetPreviewSound(!document.IsPreviewSoundOn));
-            ShowSound(soundOn);
-            AddExtraButton("Restart", () =>
-            {
-                document.RestartPreview();
-                return true;
-            });
+            _soundButton.Show(soundOn);
+            AddRestartButton(document.RestartPreview);
             var names = preview.ArmedInputNames;
             for (int index = 0; index < names.Count; index++)
             {
@@ -960,48 +953,32 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
         else if (_soundButton != null && soundOn != _shownSoundOn)
         {
             _shownSoundOn = soundOn;
-            ShowSound(soundOn);
+            _soundButton.Show(soundOn);
         }
     }
 
-    /// <summary>A speaker button, the size of the playback buttons; its icon and its tool tip say the state of the sound.</summary>
-    private MGButton AddSoundButton(Func<bool> onClick)
+    private TimelineSoundButton AddSoundButton(Func<bool> onClick)
     {
-        _soundOnIcon ??= CreateSoundIcon(EditorIcons.Volume, "on");
-        _soundOffIcon ??= CreateSoundIcon(EditorIcons.VolumeOff, "off");
-        var button = new MGButton(_window, _ =>
+        var button = new TimelineSoundButton(_window, () =>
         {
             onClick();
             _timeline?.Focus();
-        })
-        {
-            Padding = new Thickness(6, 2, 6, 2),
-        };
-        _soundToolTip = new MGTextBlock(_window, string.Empty);
-        var toolTip = new MGToolTip(_window, button, 0, 0);
-        toolTip.SetContent(_soundToolTip);
-        button.ToolTip = toolTip;
-        _bar!.AddExtra(button);
+        });
+        _bar!.AddExtra(button.Element);
         return button;
     }
 
-    private void ShowSound(bool soundOn)
+    // Unlike Start, which goes back to time 0 with the same draws, Restart draws the random branches and delays again (ADR-0544).
+    private void AddRestartButton(Action restart)
     {
-        _soundButton!.SetContent(soundOn ? _soundOnIcon! : _soundOffIcon!);
-        _soundToolTip!.Text = soundOn ? CutsceneAssetInspectorPanel.SoundOnToolTip : CutsceneAssetInspectorPanel.SoundOffToolTip;
-    }
-
-    private MGElement CreateSoundIcon(Texture2D? texture, string fallback)
-    {
-        var image = EditorIcons.AsImage(texture);
-        return image == null
-            ? new MGTextBlock(_window, fallback)
-            : new MGImage(_window, image, Stretch: Stretch.Uniform)
-            {
-                PreferredWidth = 14,
-                PreferredHeight = 14,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
+        var button = (MGButton)AddExtraButton("Restart", () =>
+        {
+            restart();
+            return true;
+        }).Parent;
+        var toolTip = new MGToolTip(_window, button, 0, 0);
+        toolTip.SetContent(new MGTextBlock(_window, "Restart: play from the start with new random draws"));
+        button.ToolTip = toolTip;
     }
 
     private MGTextBlock AddExtraButton(string label, Func<bool> onClick)

@@ -35,9 +35,9 @@ internal sealed class EditorAudioPreviewPlayer
 
     /// <summary>
     /// Stops the preview playing, then plays <paramref name="asset"/> on a voice of the Editor bus with priority 0, so it never steals
-    /// a game voice. <paramref name="ownerStopped"/> is called if another preview replaces this one. False when no voice was given.
+    /// a game voice. <paramref name="volume"/> replaces the volume of the asset when given. <paramref name="ownerStopped"/> is called if another preview replaces this one. False when no voice was given.
     /// </summary>
-    public bool PlaySound(object owner, SoundAsset asset, Action ownerStopped)
+    public bool PlaySound(object owner, SoundAsset asset, Action ownerStopped, float? volume = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(asset);
@@ -48,7 +48,7 @@ internal sealed class EditorAudioPreviewPlayer
         }
 
         StopCurrent(owner);
-        _voice = audioService.PlaySound(asset, new SoundPlaybackOverrides(busName: AudioBusNames.Editor) { Priority = 0 });
+        _voice = audioService.PlaySound(asset, new SoundPlaybackOverrides(volume: volume, busName: AudioBusNames.Editor) { Priority = 0 });
         return Take(owner, ownerStopped, _voice.IsValid);
     }
 

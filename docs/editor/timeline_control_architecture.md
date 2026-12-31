@@ -88,6 +88,11 @@ The zoom changes `PixelsPerSecond`, bounded by `MinimumPixelsPerSecond` (48) and
 - On release of the left button in the time area (outside a drag), the viewport selects the track under the cursor and the item hit; with no item hit, it also moves the playhead to the click time (`TimeScrubbed` or `Adapter.OnCurrentTimeChanged`, with no item selection notification).
 - Selection API: `SetSelectedItemId(id, notify)`, `SetSelectedTrackId(id, notify)`, events `SelectedItemChanged(TimelineItem?)` and `SelectedTrackChanged(TimelineTrack?)`. Selecting an item also selects its track. Without the `multiSelect` option there is one selected item and one selected track; with it, `ExtraSelectedItemIds` holds the other items and `SelectedItemsChanged` reports them (see `timeline-generic.md`, ADR-0314). There is no public `SelectedEvent` property: the identifier is in `ViewState`.
 - A hover updates the hovered item and its tooltip (`TimelineItem.ToolTipText`).
+- With `InsertOnDoubleClick`, `TimelineViewport` handles `LMBDoubleClickedInside`: on the empty part of an editable track it asks for an insertion at the cursor (see `timeline-generic.md`). The first click of the double-click still selects and moves the playhead.
+
+## Time label of a drag
+
+With `DragTimeLabelEnabled`, `TimelineViewport` draws a label after the items: `TimelineDragLabel` (`Rendering/`) keeps the text while the shown milliseconds and image number stay the same, so an unchanged value allocates nothing, and places the label above and to the right of the cursor, on the other side or clamped at the edges of the view. The text is measured only when it changes.
 
 ## Integration with an inspection surface
 
@@ -107,4 +112,4 @@ No other allocation was seen in these paths. The MGUI drawing calls (`StrokeLine
 
 ## Tests
 
-`CasaEngine.Tests/Editor/`: `TimelineViewTransformTests`, `TimelineEditingTests` (hit test, time format), `TimelinePreciseHitTestTests`, `TimelineVerticalScrollTests`, `TimelineRulerDragTests`, `TimelineGrabOffsetTests`, `TimelinePlayheadFollowTests`, `TimelineTimeTextWidthTests`, `TimelineEndGrabTests`, `TimelineMultiSelectTests`, `TimelineTrackChangeTests`, `TimelineTrackHeaderReuseTests`.
+`CasaEngine.Tests/Editor/`: `TimelineViewTransformTests`, `TimelineEditingTests` (hit test, time format), `TimelinePreciseHitTestTests`, `TimelineVerticalScrollTests`, `TimelineRulerDragTests`, `TimelineGrabOffsetTests`, `TimelinePlayheadFollowTests`, `TimelineTimeTextWidthTests`, `TimelineEndGrabTests`, `TimelineMultiSelectTests`, `TimelineTrackChangeTests`, `TimelineTrackHeaderReuseTests`, `TimelineDoubleClickInsertTests`, `TimelineDragLabelTests`.

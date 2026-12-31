@@ -66,6 +66,8 @@ int current = mesh.CurrentAnimationIndex; // -1 when no clip is current
 
 ## Animation event sounds
 
+The events and their sounds are written in the editor, in the clip document ([skeletal-animation-editor.md](../editor/skeletal-animation-editor.md)), or by hand in the file.
+
 An event of a `.skeletonAnim` can carry a `sound` the engine plays itself, with no game code (ADR-0444):
 
 ```json
@@ -100,7 +102,7 @@ An event sound can play another `.sound` on another ground, as the footsteps of 
 - Choice: when a queued sound has surfaces, the component reads the surface tag of the ground under its entity once each time it plays its queued sounds, that is once per update, or per driven or advanced step (`EntityGroundSurface`, internal): the ground of the entity's `CharacterControllerComponent` (`LastContact.GroundSurfaceTag`) when it has one, no tag when that controller is not grounded; otherwise the tag of `World.CollisionField` sampled under the root of the entity (from 1e-3 above it, down to 0.5 below). The entry whose `surface` equals the tag without case plays; with no tag, or no entry for it, the default plays. No ray is cast. Nothing is read when no queued sound has surfaces, or when nothing plays (no audio service, `IsEditorPreview`, disabled entity). Choosing allocates nothing.
 - The queue, the one-sound-per-update rule, the position, `follow` and `group` are those of the default sound: two steps of the group `feet` on two surfaces still stop each other.
 - Where the tags come from: the `SurfaceTag` of the triangles of a `.collisionMesh` (`usemtl` of the OBJ importer, or written by a converter) or of the cells of a height grid; see [walk-mesh.md](walk-mesh.md). The `Flags` of a triangle are never read as a surface.
-- Limits: the ground is the one under the root, not under the bone of the sound. A controller on physics bodies (sweep path) reports no tag, so its steps play the default. The `.skeletonAnim` document of the editor lists each entry on its own line under the event, read only (`on wood`, then its sound); there is no editing.
+- Limits: the ground is the one under the root, not under the bone of the sound. A controller on physics bodies (sweep path) reports no tag, so its steps play the default. The `.skeletonAnim` document of the editor shows the entries under **Surfaces** in the Inspector of the selected event, where they are added, changed and removed (ADR-0557).
 
 ### Events added by a `.model`
 

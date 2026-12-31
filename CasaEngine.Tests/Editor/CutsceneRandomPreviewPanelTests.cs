@@ -134,6 +134,16 @@ public sealed class CutsceneRandomPreviewPanelTests : IDisposable
     }
 
     [Fact]
+    public void TheRestartButton_HasTheHeightOfThePlayButton_AndSaysThatItDrawsAgain()
+    {
+        var button = _timeline.Bar!.Extras.Children.OfType<MGButton>().Single(child => child.Content is MGTextBlock { Text: "Restart" });
+
+        Assert.Equal(_timeline.Bar.PlayButton.ActualLayoutBounds.Height, button.ActualLayoutBounds.Height);
+        var toolTip = Assert.IsType<MGTextBlock>(button.ToolTip?.Content);
+        Assert.Contains("new random draws", toolTip.Text);
+    }
+
+    [Fact]
     public void AnEditWhileThePreviewPlays_PlaysAgainWithTheSameDraws()
     {
         Click("Restart");

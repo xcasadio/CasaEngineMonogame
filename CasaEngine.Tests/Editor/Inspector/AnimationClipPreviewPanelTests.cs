@@ -19,9 +19,8 @@ using Xunit;
 namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
-/// The Inspector of an animation clip shows the playback settings (Apply Root Motion, Blend Weight) in one
-/// <see cref="MGInspector"/> (ADR-0315, plan T1.4, D7); each validated value is an entry of the editor history, in the history context of the
-/// document, and undo and redo put it back. The panel is built without a clip and without a runtime: only the settings are exercised.
+/// The Inspector of an animation clip is one <see cref="MGInspector"/> (ADR-0315); the preview settings are in the toolbar
+/// of the document (ADR-0558). The panel is built without a clip and without a runtime.
 /// The editor history is global state, hence the serialized collection.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
@@ -54,7 +53,7 @@ public sealed class AnimationClipPreviewPanelTests : IDisposable
     }
 
     [Fact]
-    public void The_Inspector_Shows_The_Playback_Settings_In_An_Inspector_Control()
+    public void The_Inspector_Holds_No_Preview_Setting()
     {
         var (panel, content) = OpenPanel();
 
@@ -62,44 +61,7 @@ public sealed class AnimationClipPreviewPanelTests : IDisposable
         Assert.Same(panel.Inspector, inspector);
         InspectorAdoptionAssert.NoHandMadeRowsOutsideTheInspector(content);
         Assert.True(inspector.IsSearchBoxVisible);
-        Assert.Equal(new[] { "playback" }, InspectorAdoptionAssert.CategoryIds(inspector));
-
-        Assert.False(InspectorAdoptionAssert.Property<bool>(inspector, "playback/rootmotion").GetValue());
-
-        // Loop and speed belong to the playback bar of the clip timeline (ADR-0550).
-        Assert.False(inspector.Tree.TryFind("playback/loop", out _));
-        Assert.False(inspector.Tree.TryFind("playback/speed", out _));
-
-        var weight = InspectorAdoptionAssert.Property<float>(inspector, "playback/blendweight");
-        Assert.Equal(0.5f, weight.GetValue());
-        Assert.Equal("slider", weight.EditorKey);
-        Assert.Equal(0d, weight.Metadata.Minimum);
-        Assert.Equal(1d, weight.Metadata.Maximum);
-
-        // The blend weight is only live in the blend mode, which needs a second clip.
-        Assert.False(weight.IsEnabled);
-    }
-
-    [Fact]
-    public void Each_Setting_Is_One_History_Entry_That_Undo_And_Redo_Put_Back()
-    {
-        var (panel, _) = OpenPanel();
-        MGInspector inspector = panel.Inspector;
-
-        Assert.True(InspectorAdoptionAssert.Property<bool>(inspector, "playback/rootmotion").TrySetValue(true));
-        Assert.True(InspectorAdoptionAssert.Property<float>(inspector, "playback/blendweight").TrySetValue(0.25f));
-
-        EditorHistoryService.Current.SetActiveContext(Context);
-        Assert.True(EditorHistoryService.Current.Undo());
-        Assert.Equal(0.5f, InspectorAdoptionAssert.Property<float>(inspector, "playback/blendweight").GetValue());
-        Assert.True(EditorHistoryService.Current.Undo());
-        Assert.False(InspectorAdoptionAssert.Property<bool>(inspector, "playback/rootmotion").GetValue());
-        Assert.False(EditorHistoryService.Current.Undo());
-
-        Assert.True(EditorHistoryService.Current.Redo());
-        Assert.True(InspectorAdoptionAssert.Property<bool>(inspector, "playback/rootmotion").GetValue());
-        Assert.True(EditorHistoryService.Current.Redo());
-        Assert.Equal(0.25f, InspectorAdoptionAssert.Property<float>(inspector, "playback/blendweight").GetValue());
+        Assert.Equal(new[] { "clip" }, InspectorAdoptionAssert.CategoryIds(inspector));
     }
 
     [Theory]
@@ -133,75 +95,6 @@ public sealed class AnimationClipPreviewPanelTests : IDisposable
         });
 
         Assert.Equal(expected, AnimationClipPreviewPanel.FindLastCrossedEvent(events, previousTime, currentTime));
-    }
-
-    [Fact]
-    public void The_Same_Value_Adds_No_Entry()
-    {
-        var (panel, _) = OpenPanel();
-
-        Assert.True(InspectorAdoptionAssert.Property<bool>(panel.Inspector, "playback/rootmotion").TrySetValue(false));
-        Assert.True(InspectorAdoptionAssert.Property<float>(panel.Inspector, "playback/blendweight").TrySetValue(0.5f));
-
-        EditorHistoryService.Current.SetActiveContext(Context);
-        Assert.False(EditorHistoryService.Current.Undo());
-    }
-
-    [Fact]
-    public void The_Events_Of_The_Clip_Are_Listed_Read_Only_With_Their_Sound()
-    {
-        var (panel, _) = OpenPanel();
-        Guid soundId = Guid.NewGuid();
-
-        panel.ShowClipEvents(new[]
-        {
-            new AnimationEventAsset(0.25f, "Mark"),
-            new AnimationEventAsset(0.42f, "Footstep") { Sound = new AnimationEventSoundAsset(soundId, BoneName: "LeftFoot", Follow: true, Group: "feet") },
-        });
-
-        Assert.Equal(new[] { "playback", "events" }, InspectorAdoptionAssert.CategoryIds(panel.Inspector));
-        var mark = InspectorAdoptionAssert.Property<string>(panel.Inspector, "events/event0");
-        var footstep = InspectorAdoptionAssert.Property<string>(panel.Inspector, "events/event1");
-        Assert.True(mark.IsReadOnly);
-        Assert.True(footstep.IsReadOnly);
-        Assert.Equal("No sound", mark.GetValue());
-        Assert.Equal($"{soundId:D}, bone LeftFoot, follow, group feet", footstep.GetValue());
-
-        panel.ShowClipEvents(Array.Empty<AnimationEventAsset>());
-        Assert.Equal(new[] { "playback" }, InspectorAdoptionAssert.CategoryIds(panel.Inspector));
-    }
-
-    [Fact]
-    public void Each_Surface_Of_An_Event_Has_Its_Own_Read_Only_Line_Under_The_Event_In_The_Order_Of_The_File()
-    {
-        var (panel, _) = OpenPanel();
-        Guid defaultId = Guid.NewGuid();
-        Guid woodId = Guid.NewGuid();
-        Guid grassId = Guid.NewGuid();
-
-        panel.ShowClipEvents(new[]
-        {
-            new AnimationEventAsset(0.42f, "Footstep")
-            {
-                Sound = new AnimationEventSoundAsset(defaultId, BoneName: "LeftFoot", Group: "feet")
-                {
-                    Surfaces = new[] { new AnimationEventSurfaceSoundAsset("wood", woodId), new AnimationEventSurfaceSoundAsset("grass", grassId) },
-                },
-            },
-        });
-
-        var footstep = InspectorAdoptionAssert.Property<string>(panel.Inspector, "events/event0");
-        Assert.True(footstep.IsReadOnly);
-        Assert.Equal($"{defaultId:D}, bone LeftFoot, group feet", footstep.GetValue());
-
-        Assert.True(panel.Inspector.Tree.TryFind("events/event0", out InspectorNode footstepNode));
-        Assert.Equal(new[] { "on wood", "on grass" }, footstepNode.Children.Select(node => node.DisplayName));
-        var wood = InspectorAdoptionAssert.Property<string>(panel.Inspector, "events/event0/surface0");
-        var grass = InspectorAdoptionAssert.Property<string>(panel.Inspector, "events/event0/surface1");
-        Assert.True(wood.IsReadOnly);
-        Assert.True(grass.IsReadOnly);
-        Assert.Equal(woodId.ToString("D"), wood.GetValue());
-        Assert.Equal(grassId.ToString("D"), grass.GetValue());
     }
 
     [Fact]
