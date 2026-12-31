@@ -1,7 +1,7 @@
 # Particles
 
 > **Status:** Partial
-> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`; the loading of an invalid effect against `76fc251fb` + this change; the warning of a missing particle texture against `59674e243` + this change; the loading of an unreadable effect against `2c0093922` + this change
+> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`; the loading of an invalid effect against `76fc251fb` + this change; the warning of a missing particle texture against `59674e243` + this change; the loading of an unreadable effect against `2c0093922` + this change; the shared order of the particle effects (ADR-0590) against `7488816f8` + this change (tests)
 > **Verification:** code, manual check missing
 > **Summary:** How to make a game play CPU billboard particle effects: the `.particle` asset (emitters, modules, curves, gradients, bursts, flipbook), the simulation space, `ParticleSystemComponent`, and the `.particle` file format with its versions. Several authored fields are stored but have no effect at runtime; they are listed under Limitations.
 > **Code:** `CasaEngine/Framework/Particles/` (`Authoring/`, `Runtime/`, `Rendering/`, `Serialization/`), `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs`, `CasaEngine/Framework/Application/Components/ParticleRendererComponent.cs`, `CasaEngine/Framework/Assets/Loaders/ParticleEffectAssetLoader.cs`
@@ -69,7 +69,7 @@ Defaults and validation of every module are listed in [particle-system-features.
 | `Simulation.SimulationSpace` | `Local` or `World` | `Local` |
 | `Renderer.BlendMode` | `Alpha`, `Additive`, `Multiply`, `Subtractive` (takes its colour away from what is behind) | `Alpha` |
 | `Renderer.SortMode` | `None` or `Distance` (far to near) | `None` |
-| `Renderer.RenderQueue` | Orders whole emitters against each other (lower first) | 3000 |
+| `Renderer.RenderQueue` | Orders the emitters of one effect against each other (lower first); no effect on the order of two effects | 3000 |
 
 ### Simulation space
 
@@ -95,6 +95,7 @@ The editor presets and the demo use `World`.
 | `SimulationSpeed` | `simulation_speed` | 1 (finite, not negative) |
 | `EmissionScale` | `emission_scale` | 1 (finite, not negative) |
 | `ColorTint` | `color_tint` | white |
+| `DrawOrder` | `draw_order` | 0 (an integer; written only when it is not 0) |
 
 `Looping` of the component overrides `Looping` of every emitter when the runtime is built (D7). The asset also has a `Seed` (default 1), used to build the runtime.
 
@@ -125,7 +126,7 @@ This is a version number, not a transformation: in memory every loaded asset rep
 1. The entity enters the world: `InitializeWithWorld` finds the renderer and, if `ParticleEffectAssetId` is set, acquires the asset and builds the runtime. It does not play.
 2. `OnEnable` restarts the effect from the beginning when `PlayOnStart` is true (ADR-0257, see [ADR-0257](../decisions/0257-components-register-in-onenable-and-ondisable.md)). Without `PlayOnStart` the effect stays stopped until your code calls `Play` or `Restart`.
 3. Each world update, an active component advances its runtime (at most once per world update), unless it is owner-driven (`OwnerDriven`). In an editor preview world nothing advances when `SimulateInEditor` is false.
-4. Each draw, the component extracts one packet per living particle and submits them; the renderer sorts and draws all of them once per view.
+4. Each draw, the component extracts one packet per living particle and submits them; the renderer sorts each effect as one object and draws all of them once per view.
 5. Disabling the entity stops the effect and clears its particles. Detaching the component releases the asset.
 
 A non-looping emitter goes to `Stopped` once its duration is over; living particles keep fading out. `Stop` resets the playback and re-seeds the random generator, so a restart replays the same sequence.
@@ -196,7 +197,27 @@ Set `Looping` on the component before `SetParticleEffectAsset`: the component wr
 - Curve and gradient times are normalized to 0..1.
 - Bursts and rates scale with `EmissionScale`; the whole simulation scales with `SimulationSpeed` (0 freezes it).
 - Rotation and angular velocity are authored in degrees in the file, stored in radians at spawn. A start `Lifetime` is floored at 0.0001 s.
-- Particles are flushed by their own renderer, after the sprite renderer and before the 3D line renderer in the order listed in `CasaEngineGame`. The particle sorter orders only particles, not other transparent objects.
+- An effect is one object among the translucent sprites and meshes of the view: see [Order among the translucent objects](#order-among-the-translucent-objects).
+
+## Order among the translucent objects
+
+[ADR-0590](../decisions/0590-a-particle-effect-is-sorted-as-one-object-among-translucent-ones.md). A `ParticleSystemComponent`, with all its emitters and ribbons, is drawn as one object, sorted with the translucent sprites, the transparent meshes and the other effects of the view.
+
+- **The order**: the smaller `DrawOrder` first, then the farthest in the view. The distance is that of the middle of the particles drawn in the view, not that of the entity. At equal values a mesh comes first, then a sprite, then an effect.
+- **Inside an effect** nothing else changes the order: `RenderQueue`, then `Layer`, then the distance for `SortMode.Distance`. These settings do not order two effects against each other.
+- **`DrawOrder`** forces the place of the whole effect. An aura of 1 always stays over the translucent model it surrounds, and one of -1 behind it. Set it in the **Properties** of the component in the Inspector; for a visual effect, set the **Draw order** of the [`.vfx`](visual-effects.md#asset). Around an opaque model it is not needed: the depth hides the particles behind the model.
+- **From code**, one call to `ParticleRendererComponent.Submit` is one object of `DrawOrder` 0. Submit a list in one call to keep it together.
+
+```json
+{ "type": "ParticleSystemComponent", "particle_effect_asset_id": "…", "draw_order": 1 }
+```
+
+Limits:
+
+- An effect is wholly in front of another object or wholly behind it. For a rain or a fog around an object, use two effects or `DrawOrder`.
+- The middle moves with the births and the deaths. Two objects at the same distance can swap from one frame to the next: use `DrawOrder`.
+- A translucent sprite with a sort key above the default one, which a default `DepthSortable2DComponent` gives, covers every effect, even a nearer one of a large `DrawOrder`.
+- In front of a film, see [render-pipeline.md](render-pipeline.md#limitations).
 
 ## Limitations
 
@@ -216,7 +237,7 @@ Set `Looping` on the component before `SetParticleEffectAsset`: the component wr
 
 - Simulation uses fixed pools, arrays and `for` loops; the review, made before the merge of `main`, found no allocation in `Update` of the runtime (see [the architecture document](../architecture/particles.md)).
 - Drawing groups consecutive packets that share blend mode, depth state and texture into one draw call, so fewer distinct textures and blend modes mean fewer calls. `ParticleRendererComponent` exposes per-frame counters (`FrameDrawCallCount`, `FrameTextureBindCount`, `FrameStateChangeCount`, `FrameFlushedParticleCount`, `FrameFlushCpuMilliseconds`) and feeds `RenderStats`.
-- The packet sort is an insertion sort over all packets of the frame (D10); keep the total particle count moderate and prefer `SortMode.None` when order does not matter. No timing was measured for this document.
+- The packet sort is an insertion sort over the packets of each effect (D10); keep the particle count of an effect moderate and prefer `SortMode.None` when order does not matter. No timing was measured for this document.
 
 ## Common errors
 

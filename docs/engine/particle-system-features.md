@@ -1,7 +1,7 @@
 # CasaEngine — Particle system
 
 > **Status:** Partial
-> **Verified against:** `008bbaffc`, plus the demo and documentation task of the same plan and [discrete spawn sampling](../tasks/particle-events-tasks.md)
+> **Verified against:** `008bbaffc`, plus the demo and documentation task of the same plan and [discrete spawn sampling](../tasks/particle-events-tasks.md); the shared order of the particle effects (ADR-0590) against `7488816f8` + this change (tests)
 > **Verification:** manual check missing
 > **Summary:** The CPU billboard particle system: `.particle` effect assets, fixed authoring modules, runtime pools, render packets, `ParticleSystemComponent`, the additions used by visual effects (seed, random flip, camera offset, exact step playback driven by an owner, shape arc and orientation, per-axis start velocity and damping, uniform start size), and the editor tools around them. Stackable modules, GPU simulation and the other roadmap items are in the design notes.
 > **Code:** `CasaEngine/Framework/Particles/`, `ParticleSystemComponent`, `ParticleRendererComponent`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`
@@ -17,7 +17,7 @@ ParticleRuntimeInstance -> one ParticleEmitterRuntime per emitter (fixed Particl
         | ParticleRenderPacketExtractor.Extract (per Draw)
 List<ParticleRenderPacket>  -> ParticleRendererComponent.Submit
         | IViewFlushableRenderer.Flush(in RenderFrame)
-sort, camera-facing quads, DrawUserIndexedPrimitives per state run
+sort, camera-facing quads sent once per view, one draw call per state run
 ```
 
 The asset never holds live particles: several components can share one asset (held through an `AssetHandle<ParticleEffectAsset>`, ADR-0037) and each builds its own `ParticleRuntimeInstance`.
@@ -214,7 +214,7 @@ If the target pool is full, existing children are left alive and extra births ar
 
 `ParticleRenderPacketExtractor.Extract(instance, cameraPosition, colorTint, destination)` clears `destination` and adds one `ParticleRenderPacket` per living particle: position, size, rotation, colour (particle colour multiplied by `ColorTint`), alpha, texture id, flipbook columns/rows/frame, blend mode, sort mode, render mode, depth test/write, render queue, layer, emitter and particle index, and squared camera distance.
 
-`ParticleRendererComponent` (`DrawableGameComponent`, `IViewFlushableRenderer`) collects packets with `Submit` and draws them in `Flush(in RenderFrame, RenderStats)`. `ParticleRenderPacketSorter` (insertion sort) orders by `RenderQueue`, then `Layer`, then, when either packet has `SortMode.Distance`, far to near. `ParticleSortMode.Layer` has no behaviour of its own: queue and layer always apply.
+`ParticleRendererComponent` (`DrawableGameComponent`, `IViewFlushableRenderer`) collects packets with `Submit` and draws them in `Flush(in RenderFrame, RenderStats)`. `ParticleRenderPacketSorter` (insertion sort) orders by `RenderQueue`, then `Layer`, then, when either packet has `SortMode.Distance`, far to near. `ParticleSortMode.Layer` has no behaviour of its own: queue and layer always apply. This order holds inside one component; the components are sorted as whole objects with the translucent sprites and meshes ([ADR-0590](../decisions/0590-a-particle-effect-is-sorted-as-one-object-among-translucent-ones.md)).
 
 ### HDR colour
 
@@ -285,6 +285,7 @@ Counters on the component (reset each `Update`): `FrameFlushedParticleCount`, `F
 | `SimulationSpeed` | `simulation_speed` | 1 (finite, not negative) |
 | `EmissionScale` | `emission_scale` | 1 (finite, not negative) |
 | `ColorTint` | `color_tint` | white |
+| `DrawOrder` | `draw_order` | 0; the order of the whole effect among the translucent objects of the view ([particles.md](particles.md#order-among-the-translucent-objects)) |
 
 Read-only: `ParticleEffectAsset`, `RuntimeInstance`, `LastEmittedCount`, `LastExtractedPacketCount`, `LastExtractionCpuMilliseconds`, `AlwaysVisible` (true when any emitter has `Renderer.AlwaysVisible`; no culling code reads it). Methods: `Play`, `Pause`, `Stop(clearParticles = true)`, `Restart(clearParticles = true)`, `Emit(count)`, `SetParticleEffectAsset(asset)` (the caller keeps ownership; plays with the seed of the asset), `SetParticleEffectAsset(asset, randomSeed)` (the same with another seed, so that an effect that plays one asset in several places draws a different, reproducible sequence for each), `ClearParticleEffectAsset`.
 

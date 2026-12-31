@@ -694,13 +694,15 @@ panel of the interface. Space restarts the effect.
 
 Launch it with `CASAENGINE_START_DEMO="Translucent meshes among sprites"`, from `CasaEngine.Demos/`. Three translucent blue plates
 go back and forth in 4 s through three sprites, in front of a large checkerboard that is one opaque sprite
-([render-pipeline.md](render-pipeline.md#visible-lifecycle), ADR-0570, ADR-0571).
+([render-pipeline.md](render-pipeline.md#visible-lifecycle), ADR-0570, ADR-0571). Below, a smoke goes back and forth through a blended
+sprite and another one through a translucent plate (ADR-0590).
 
 - `CASAENGINE_TRANSLUCENT_ORDER_DEMO_TIME` (seconds, invariant culture) freezes the plates at that time, for a capture with
   `CASAENGINE_CAPTURE_SCREENSHOT_PATH` and `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`: 1 is the nearest place, 3 the farthest.
 - Check: the plates never disappear over the checkerboard. Left (opaque) and middle (cut-out), the plate is over the sprite at
   1 s; at 3 s it is hidden by the opaque texels and seen around them, through the transparent texels of the character too. Right
-  (blended), the blue plate is over the green sprite at 1 s and under it at 3 s: the overlap is bluer, then greener.
+  (blended), the blue plate is over the green sprite at 1 s and under it at 3 s: the overlap is bluer, then greener. Below, each
+  smoke is over the sprite and the plate at 1 s; at 3 s it is seen through them, tinted green and blue.
 
 ## Entity transform track
 

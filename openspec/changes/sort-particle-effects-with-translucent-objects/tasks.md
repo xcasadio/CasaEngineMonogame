@@ -22,7 +22,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Edi
 
 ## 3. Documentation
 
-- [ ] ⏳ 3.1 (petite) Mettre à jour les pages de « Documentation Impact » et le suivi ; retirer la limite « une fumée derrière un sprite mélangé s'affiche devant ». Validation : `python -I Tools/check_docs.py --strict`, `openspec validate sort-particle-effects-with-translucent-objects --strict`.
+- [x] ✅ 3.1 (petite) Mettre à jour les pages de « Documentation Impact » et le suivi ; retirer la limite « une fumée derrière un sprite mélangé s'affiche devant ». Validation : `python -I Tools/check_docs.py --strict`, `openspec validate sort-particle-effects-with-translucent-objects --strict`.
 
 ## 4. Intégration
 
