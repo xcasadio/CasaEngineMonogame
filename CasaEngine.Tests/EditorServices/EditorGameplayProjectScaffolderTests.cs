@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using CasaEngine.EditorServices.Scaffolding;
 using CasaEngine.EditorServices.Scripting;
 using Xunit;
@@ -96,6 +97,34 @@ public class EditorGameplayProjectScaffolderTests
         {
             DeleteDirectory(projectPath);
             DeleteDirectory(engineDirectory);
+        }
+    }
+
+    [Theory]
+    [InlineData("Jeux & outils")]
+    [InlineData("L'éditeur")]
+    [InlineData("Dépôt d'été & co")]
+    public void EnsureEnginePathProps_WritesAValidFileWithTheExactEnginePath(string folderName)
+    {
+        string gameplayDirectory = CreateTempDirectory();
+        string root = CreateTempDirectory();
+        try
+        {
+            string engineDirectory = Path.Combine(root, folderName);
+            Directory.CreateDirectory(engineDirectory);
+            File.WriteAllText(Path.Combine(engineDirectory, "CasaEngine.dll"), "not a real assembly");
+
+            Assert.True(EditorGameplayProjectScaffolder.EnsureEnginePathProps(gameplayDirectory, engineDirectory));
+
+            var document = XDocument.Load(Path.Combine(gameplayDirectory, "CasaEngine.EnginePath.props"));
+            Assert.Equal(engineDirectory, document.Descendants("CasaEnginePath").Last().Value);
+            // Read back exactly: the file is not written again while the folder is there.
+            Assert.False(EditorGameplayProjectScaffolder.EnsureEnginePathProps(gameplayDirectory, engineDirectory));
+        }
+        finally
+        {
+            DeleteDirectory(gameplayDirectory);
+            DeleteDirectory(root);
         }
     }
 
