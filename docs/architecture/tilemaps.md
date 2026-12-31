@@ -1,7 +1,7 @@
 # Tile maps architecture
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`; the tileset of a breakable tile against `78332cc40` + this change; an auto tile in a dynamically sorted layer against `ccb9be537` + this change; the imported layer offsets against `e249e3dc2` + this change; the rollback of a failed import against `6e8019811 + this change`
+> **Verified against:** `3488c77ec`; the collision bodies of breakable tiles against `6f76fd28f`; the tileset of a breakable tile against `78332cc40` + this change; an auto tile in a dynamically sorted layer against `ccb9be537` + this change; the imported layer offsets against `e249e3dc2` + this change; the rollback of a failed import against `6e8019811 + this change`; the collisions of a moved map against `073ebea5a` + this change (tests)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a `.tileMap` asset becomes pixels and bodies: the data classes, the runtime tile objects, the chunked draw paths, the order of the layers, the collision chunks and their merged rectangles, the offscreen surface, the Tiled import and the asset JSON, with the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/TileMap/`, `CasaEngine/Framework/Scene/Entities/Components/TileMapComponent.cs`, `CasaEngine/Framework/Rendering/TileMapSurfaceComponent.cs`, `CasaEngine/Framework/Rendering/Depth/RenderPassDepthOffset.cs`, `CasaEngine/Framework/Assets/AssetLoaderRegistry.cs`, `CasaEngine.EditorServices/Tiled/TiledMapImporter.cs`, `CasaEngine.EditorServices/EditorAssetImportService.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, `CasaEngine.Editor/Controls/TileMapEditorPanel.cs`, `TileMapHierarchyPanel.cs`, `TileMapInspectorPanel.cs`
@@ -84,6 +84,8 @@ flowchart LR
 2. `OnEnable`: `RebuildLayerCollisionChunks` for every layer. `RebuildCollisionChunk` creates nothing unless a physics world exists and `IsActiveInWorld`.
 3. `Update`: `AnimatedTile.Update` for each registered tile; each dirty auto tile is updated, the dirty list cleared, `TileRevision++`; then `base.Update`.
 4. `OnDisable`: `ReleaseCollisionObjects` (bodies removed, collision chunks marked dirty).
+
+A map with bodies registers with its world (`World.RegisterTileMapBodies`). At the end of `World.Update`, `FollowMovedCollisions` compares the map's `WorldMatrixWithScale` with the one the bodies were placed with; when it differs, each body takes the pose computed from its `TileBodyPlacement` (the same code as at creation) and its broad phase bounds are refreshed, or, when the body scale changed, the bodies are released and built again ([ADR-0585](../decisions/0585-bodies-follow-changes-made-in-play.md)). `ReleaseCollisionObjects` unregisters.
 5. `Detach`: `DisposeChunkGraphicsResources`, `ReleaseCollisionObjects`, `ReleaseTileMapAssetHandles`.
 
 `AnimatedTile.Update` adds `elapsedTime * 1000` to a millisecond counter and loops over the frame durations. `AutoTile.Update` recomputes an 8-neighbour mask (same tile id and same tileset index in the left, right, top, bottom and four diagonal cells) and chooses up to four quarter sub-quads from the six rectangles of its `AutoTileData`.

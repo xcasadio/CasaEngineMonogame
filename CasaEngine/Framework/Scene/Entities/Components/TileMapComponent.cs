@@ -134,6 +134,14 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     private bool _hasAnimatedTiles;
     private bool _needsAutoTileRefresh;
     private IPhysicsWorld _physicsWorldContext;
+
+    // Where each tile body stands in the map, to place it again when the map moves (ADR-0585).
+    private readonly Dictionary<PhysicsBody, TileBodyPlacement> _placementsByBody = new();
+
+    // The transform the bodies were placed with, and the world that follows the map while it has bodies.
+    private Matrix _placedWorldMatrix;
+    private Vector3 _placedBodyScale;
+    private CasaEngine.Framework.Scene.World.World _followingWorld;
     private SpriteRendererComponent _spriteRendererComponent;
     private Texture2D _tileSetTexture;
     private BoundingFrustum _cullingFrustum;
@@ -1427,14 +1435,8 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         var tileSize = TileSetData.TileSize;
         var width = tileBounds.Width * tileSize.Width;
         var height = tileBounds.Height * tileSize.Height;
-        var worldMatrixWithScale = WorldMatrixWithScale;
-        var worldMatrix = GetTileBodyOrientation(in worldMatrixWithScale);
-        worldMatrix.Translation = ComputeCollisionWorldPosition(
-            ref worldMatrixWithScale,
-            tileBounds.X * tileSize.Width,
-            tileBounds.Y * tileSize.Height,
-            width,
-            height);
+        var placement = new TileBodyPlacement(tileBounds, null, TileCellFlags.None);
+        GetTileBodyPose(in placement, out var worldMatrix, out var bodyScale);
         var box = new Box { Size = new Vector3(width, height, 1f) };
 
         var tileCollisionManager = new TileCollisionManager(this, layerIndex, tileBounds.X, tileBounds.Y);
@@ -1455,8 +1457,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
                 physicsDefinition, GameSettings.PhysicsEngineSettings.CollisionProfiles.ResolveProfileId(physicsDefinition));
         }
 
-        _collisionObjects.Add(collisionObject);
-        _collisionManagersByBody[collisionObject] = tileCollisionManager;
+        ListTileBody(collisionObject, tileCollisionManager, in placement);
         return collisionObject;
     }
 
@@ -1499,25 +1500,12 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
             return null;
         }
 
-        var worldMatrixWithScale = WorldMatrixWithScale;
-        var worldMatrix = GetTileBodyOrientation(in worldMatrixWithScale);
         // An auto tile is drawn without the flags of its cell.
         var layer = Layers[layerIndex];
         var tileIndex = TileMapData.GetTileIndex(tileX, tileY);
         var drawnFlags = layer.Tiles[tileIndex] is AutoTile ? TileCellFlags.None : layer.TileMapLayerData.GetTileFlags(tileIndex);
-        var bodyScale = GetTileBodyScale();
-        if (collision2d.Rotation != 0f)
-        {
-            var degrees = collision2d.GetDrawnRotation((drawnFlags & TileCellFlags.FlipHorizontal) != 0,
-                (drawnFlags & TileCellFlags.FlipVertical) != 0);
-            if (SpriteCollisionHelper.TryGetTurnedBox(in worldMatrixWithScale, LocalScale, degrees, out var turned, out var turnedScale))
-            {
-                worldMatrix = turned;
-                bodyScale = turnedScale;
-            }
-        }
-
-        worldMatrix.Translation = ComputeTileCollisionWorldPosition(ref worldMatrixWithScale, collision2d, tileX, tileY, tileSize, drawnFlags);
+        var placement = new TileBodyPlacement(new Rectangle(tileX, tileY, 1, 1), collision2d, drawnFlags);
+        GetTileBodyPose(in placement, out var worldMatrix, out var bodyScale);
         var box = new Box { Size = new Vector3(width, height, 1f) };
 
         var tileCollisionManager = new TileCollisionManager(this, layerIndex, tileX, tileY);
@@ -1538,10 +1526,107 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
                 physicsDefinition, GameSettings.PhysicsEngineSettings.CollisionProfiles.ResolveProfileId(physicsDefinition));
         }
 
-        _collisionObjects.Add(collisionObject);
-        _collisionManagersByBody[collisionObject] = tileCollisionManager;
+        ListTileBody(collisionObject, tileCollisionManager, in placement);
         return collisionObject;
     }
+
+    //  The pose and the size of the body that stands for this placement, with the map where it is now.
+    private void GetTileBodyPose(in TileBodyPlacement placement, out Matrix pose, out Vector3 bodyScale)
+    {
+        var tileSize = TileSetData.TileSize;
+        var worldMatrixWithScale = WorldMatrixWithScale;
+        var bounds = placement.Bounds;
+        pose = GetTileBodyOrientation(in worldMatrixWithScale);
+        bodyScale = GetTileBodyScale();
+
+        if (placement.Shape is not { } shape)
+        {
+            pose.Translation = ComputeCollisionWorldPosition(
+                ref worldMatrixWithScale,
+                bounds.X * tileSize.Width,
+                bounds.Y * tileSize.Height,
+                bounds.Width * tileSize.Width,
+                bounds.Height * tileSize.Height);
+            return;
+        }
+
+        if (shape.Rotation != 0f)
+        {
+            var degrees = shape.GetDrawnRotation((placement.DrawnFlags & TileCellFlags.FlipHorizontal) != 0,
+                (placement.DrawnFlags & TileCellFlags.FlipVertical) != 0);
+            if (SpriteCollisionHelper.TryGetTurnedBox(in worldMatrixWithScale, LocalScale, degrees, out var turned, out var turnedScale))
+            {
+                pose = turned;
+                bodyScale = turnedScale;
+            }
+        }
+
+        pose.Translation = ComputeTileCollisionWorldPosition(ref worldMatrixWithScale, shape, bounds.X, bounds.Y, tileSize,
+            placement.DrawnFlags);
+    }
+
+    //  A new body is listed with its place in the map; with the first one, the world starts to follow the map.
+    private void ListTileBody(PhysicsBody body, TileCollisionManager manager, in TileBodyPlacement placement)
+    {
+        if (_collisionObjects.Count == 0)
+        {
+            _placedWorldMatrix = WorldMatrixWithScale;
+            _placedBodyScale = GetTileBodyScale();
+        }
+
+        _collisionObjects.Add(body);
+        _collisionManagersByBody[body] = manager;
+        _placementsByBody[body] = placement;
+
+        if (Owner?.World is { } world)
+        {
+            _followingWorld = world;
+            world.RegisterTileMapBodies(this);
+        }
+    }
+
+    private void StopFollowing()
+    {
+        _followingWorld?.UnregisterTileMapBodies(this);
+        _followingWorld = null;
+    }
+
+    /// <summary>
+    /// Puts the static bodies where the map is now, when it moved, turned or was scaled since they were placed. They are
+    /// moved, so their contacts go on; a change of size builds them again, since a body keeps the size it was made with.
+    /// </summary>
+    internal void FollowMovedCollisions()
+    {
+        var world = WorldMatrixWithScale;
+        if (world == _placedWorldMatrix || _physicsWorldContext == null)
+        {
+            return;
+        }
+
+        var scale = GetTileBodyScale();
+        if (scale != _placedBodyScale)
+        {
+            ReleaseCollisionObjects();
+            for (var layerIndex = 0; layerIndex < Layers.Count; layerIndex++)
+            {
+                RebuildLayerCollisionChunks(layerIndex);
+            }
+
+            return;
+        }
+
+        _placedWorldMatrix = world;
+        for (var index = 0; index < _collisionObjects.Count; index++)
+        {
+            var body = _collisionObjects[index];
+            var placement = _placementsByBody[body];
+            GetTileBodyPose(in placement, out var pose, out _);
+            body.WorldTransform = pose;
+            _physicsWorldContext.RefreshBodyAabb(body);
+        }
+    }
+
+    private readonly record struct TileBodyPlacement(Rectangle Bounds, Collision2d Shape, TileCellFlags DrawnFlags);
 
     private void ReplaceRuntimeTile(TileMapLayer layerRuntime, TileMapLayerData layerData, int layerIndex, int x, int y, int tileIndex)
     {
@@ -2284,6 +2369,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
     {
         _collisionsAwaitSize = false;
         RemoveAllCollisionObjects();
+        StopFollowing();
 
         for (var layerIndex = 0; layerIndex < Layers.Count; layerIndex++)
         {
@@ -2342,6 +2428,7 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         }
 
         _collisionObjects.Remove(collisionObject);
+        _placementsByBody.Remove(collisionObject);
         collisionObject.Dispose();
     }
 

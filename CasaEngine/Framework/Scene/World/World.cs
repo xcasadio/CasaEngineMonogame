@@ -65,6 +65,9 @@ public sealed class World : ObjectBase
     private readonly HashSet<ParticleSystemComponent> _alwaysVisibleEffects = [];
     private readonly HashSet<Entity> _alwaysDrawnEntities = [];
 
+    // ADR-0585: the tile maps that have collision bodies, to follow the ones that move.
+    private readonly List<TileMapComponent> _tileMapsWithBodies = [];
+
     //  The root entities whose bounds were marked since their last move in the spatial index (ADR-0572).
     private readonly List<Entity> _spatialRefreshQueue = new();
 
@@ -1425,6 +1428,9 @@ public sealed class World : ObjectBase
         // ADR-0323: a shift asked from the code that ran above lands here, after the entity loop and the proxy, so it never
         // cuts an update in two; the physics step and the render that follow see the entities at their new place.
         ApplyPendingEntityShifts();
+
+        // ADR-0585: what moved a tile map during this update is done moving; the physics steps after the world.
+        FollowMovedTileMaps();
     }
 
     /// <summary>A dynamic component updated in this frame: its pose is written again after the step (ADR-0499).</summary>
@@ -2246,6 +2252,26 @@ public sealed class World : ObjectBase
                 FrameProfiler.Count(FrameCounter.AddedForShadows, 1);
                 entity.SubmitShadowCasters(drawHiddenEntities);
             }
+        }
+    }
+
+    internal void RegisterTileMapBodies(TileMapComponent map)
+    {
+        if (!_tileMapsWithBodies.Contains(map))
+        {
+            _tileMapsWithBodies.Add(map);
+        }
+    }
+
+    internal void UnregisterTileMapBodies(TileMapComponent map) => _tileMapsWithBodies.Remove(map);
+
+    /// <summary>Puts the collision bodies of the tile maps that moved since they were placed where the maps are (ADR-0585).</summary>
+    internal void FollowMovedTileMaps()
+    {
+        // Backwards: a map that builds its bodies again leaves the list and joins its end.
+        for (int index = _tileMapsWithBodies.Count - 1; index >= 0; index--)
+        {
+            _tileMapsWithBodies[index].FollowMovedCollisions();
         }
     }
 
