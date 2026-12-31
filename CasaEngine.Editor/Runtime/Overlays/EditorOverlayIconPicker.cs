@@ -102,4 +102,56 @@ public static class EditorOverlayIconPicker
 
         return best;
     }
+
+    /// <summary>
+    /// Fills <paramref name="owners"/> with the entities of every icon the pointer touches, the closest to the view first
+    /// (the cameras, then the lights, on a tie).
+    /// </summary>
+    internal static void PickAll(
+        Vector2 pointer,
+        Viewport viewport,
+        in Matrix view,
+        in Matrix projection,
+        Vector3 viewPosition,
+        IReadOnlyList<EditorCameraOverlayItem> cameras,
+        IReadOnlyList<EditorLightOverlayItem> lights,
+        List<Entity> owners)
+    {
+        owners.Clear();
+        var distances = new List<float>();
+
+        if (cameras != null)
+        {
+            for (int index = 0; index < cameras.Count; index++)
+            {
+                if (IsHit(pointer, viewport, in view, in projection, viewPosition, cameras[index].Position, out float distance))
+                {
+                    Insert(owners, distances, cameras[index].Owner, distance);
+                }
+            }
+        }
+
+        if (lights != null)
+        {
+            for (int index = 0; index < lights.Count; index++)
+            {
+                if (IsHit(pointer, viewport, in view, in projection, viewPosition, lights[index].Position, out float distance))
+                {
+                    Insert(owners, distances, lights[index].Owner, distance);
+                }
+            }
+        }
+    }
+
+    private static void Insert(List<Entity> owners, List<float> distances, Entity owner, float distance)
+    {
+        int at = distances.Count;
+        while (at > 0 && distances[at - 1] > distance)
+        {
+            at--;
+        }
+
+        distances.Insert(at, distance);
+        owners.Insert(at, owner);
+    }
 }

@@ -322,35 +322,14 @@ public class Gizmo : IDisposable
         ActivePivot = (PivotType)(((int)ActivePivot + 1) % Enum.GetValues<PivotType>().Length);
     }
 
+    /// <summary>The ray under a pointer of <see cref="ActiveViewport"/>, for the host that picks what it selects.</summary>
+    public Ray GetPointerRay(Vector2 mousePosition) => ConvertMouseToRay(mousePosition);
+
     /// <summary>
-    /// Selects with the pointer among <paramref name="candidates"/>, the objects that can be taken at this moment. The gizmo
-    /// does not keep them.
+    /// Forgets the deltas of the last drag. A host calls it when a press selects: the press may come right after the start of
+    /// a drag.
     /// </summary>
-    public void SelectEntities(Vector2 mouseloc, IEnumerable<ITransformable> candidates, bool addToSelection, bool removeFromSelection)
-    {
-        ArgumentNullException.ThrowIfNull(candidates);
-
-        bool selectionChanged = false;
-
-        if (ActiveAxis == GizmoAxis.None)
-        {
-            if (!addToSelection && !removeFromSelection)
-            {
-                _selection.Clear();
-                selectionChanged = true;
-            }
-
-            selectionChanged |= PickObject(mouseloc, candidates, removeFromSelection);
-
-            // Only without an axis: the 2D views pick on the press, right after the start of a drag.
-            ResetDeltas();
-        }
-
-        if (selectionChanged)
-        {
-            RaiseSelectionChanged();
-        }
-    }
+    public void ForgetDragDeltas() => ResetDeltas();
 
     /// <summary>
     /// Clears selection of Gizmo.
@@ -990,42 +969,6 @@ public class Gizmo : IDisposable
         {
             ActiveAxis = GizmoAxis.None;
         }
-    }
-
-    /// <summary>
-    /// Select objects inside the scene.
-    /// </summary>
-    protected bool PickObject(Vector2 mousePosition, IEnumerable<ITransformable> candidates, bool removeFromSelection)
-    {
-        var selectionChanged = false;
-        var ray = ConvertMouseToRay(mousePosition);
-        var closest = float.MaxValue;
-        ITransformable obj = null;
-        foreach (var entity in candidates)
-        {
-            var intersection = ray.Intersects(entity.BoundingBox);
-
-            if (intersection < closest)
-            {
-                if (!_selection.Contains(entity))
-                {
-                    obj = entity;
-                    closest = intersection.Value;
-                }
-                if (removeFromSelection)
-                {
-                    _selection.Remove(entity);
-                    selectionChanged = true;
-                }
-            }
-        }
-        if (obj != null)
-        {
-            _selection.Add(obj);
-            selectionChanged = true;
-        }
-
-        return selectionChanged;
     }
 
     /// <summary>

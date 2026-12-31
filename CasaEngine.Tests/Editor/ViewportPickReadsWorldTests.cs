@@ -5,7 +5,6 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Input;
 using Xunit;
 
 namespace CasaEngine.Tests.Editor;
@@ -29,20 +28,11 @@ public sealed class ViewportPickReadsWorldTests : IDisposable
         return entity;
     }
 
-    private void Click(bool add = false, bool remove = false)
-    {
-        var mouse = new MouseState(
-            (int)ViewportSelectionRig.Middle.X, (int)ViewportSelectionRig.Middle.Y, 0,
-            ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released);
-        ViewportSelectionRig.Call(
-            _rig.Controller, "PickSelection",
-            default(KeyboardState), mouse, new ViewportSelectionRequest(ViewportSelectionPick.OnPress, add, remove), null, null);
-    }
+    private void Click(bool add = false, bool remove = false) => _rig.Click(add, remove);
 
     private int WorldWalks => (int)ViewportSelectionRig.Get(_rig.Controller, "_candidateListsBuilt")!;
 
-    private void AssertSelection(params Entity[] expected)
-        => Assert.Equal(expected.Select(entity => (object)entity.RootComponent!), _rig.Selection);
+    private void AssertSelection(params Entity[] expected) => _rig.AssertSelection(expected);
 
     [Fact]
     public void AClick_TakesTheNearestObject_AndReplacesTheSelection()

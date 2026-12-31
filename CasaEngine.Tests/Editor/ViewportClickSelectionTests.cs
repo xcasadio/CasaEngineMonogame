@@ -1,0 +1,195 @@
+#nullable enable
+using CasaEngine.Editor.Runtime.Overlays;
+using CasaEngine.Editor.ViewportHandles;
+using CasaEngine.EditorServices.History;
+using CasaEngine.EditorServices.ViewportHandles;
+using CasaEngine.Editor.History;
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.World;
+using CasaEngine.Tests.Editor.ViewportHandles;
+using GizmoTools;
+using Microsoft.Xna.Framework;
+using Xunit;
+
+namespace CasaEngine.Tests.Editor;
+
+/// <summary>ADR-0592: what each click selects, through the real panel and controller.</summary>
+[Collection(ProjectEnvironmentCollection.Name)]
+public sealed class ViewportClickSelectionTests : IDisposable
+{
+    private readonly World _world = new() { Name = "Level" };
+    private readonly ViewportSelectionRig _rig;
+    private int _announcements;
+
+    public ViewportClickSelectionTests()
+    {
+        _rig = new ViewportSelectionRig(_world);
+        _rig.Controller.SelectedEntityChanged += _ => _announcements++;
+    }
+
+    public void Dispose() => _rig.Dispose();
+
+    // On the line of the middle of the view: the camera is at z = 50.
+    private Entity Add(string name, float z = 0, float x = 0)
+    {
+        var entity = ViewportSelectionRig.NewEntity(name, new Vector3(x, 0, z));
+        _rig.Add(entity);
+        return entity;
+    }
+
+    [Fact]
+    public void AClick_SelectsWhatIsDrawn_NotTheBoxAroundTheModel()
+    {
+        // Two quads, two units on each side of the middle: the box of the model covers the hole between them.
+        var model = new StaticModelComponent { StaticModel = new StaticModel() };
+        foreach (float x in new[] { -2f, 2f })
+        {
+            var mesh = ViewportEntityPickerTests.Quad(x);
+            model.StaticModel.Meshes.Add(mesh);
+            model.AddChildComponent(new StaticModelSubMeshComponent { ModelMesh = mesh, IsGeneratedFromModel = true });
+        }
+
+        _world.Entities.Add(new Entity { Name = "Frame", RootComponent = model });
+        var behind = Add("Behind", -10);
+
+        _rig.Click();
+
+        _rig.AssertSelection(behind);
+    }
+
+    [Fact]
+    public void AClickOnNothing_EmptiesTheSelection_AndAnnouncesItOnce()
+    {
+        var aside = Add("Aside", 0, 10);
+        _rig.Select(aside);
+        _announcements = 0;
+
+        _rig.Click();
+
+        Assert.Empty(_rig.Selection);
+        Assert.Equal(1, _announcements);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EachClick_AnnouncesTheSelectionOnce(bool add)
+    {
+        var aside = Add("Aside", 0, 10);
+        Add("Near", 10);
+        _rig.Select(aside);
+        _announcements = 0;
+
+        _rig.Click(add);
+
+        Assert.Equal(1, _announcements);
+    }
+
+    [Fact]
+    public void AnIcon_TakesTheClickBeforeTheEntityInFrontOfIt()
+    {
+        var box = Add("Box", 10);
+        var light = Add("Light", -10);
+        ShowLightIcons(light);
+
+        _rig.Click();
+
+        _rig.AssertSelection(light);
+        Assert.NotNull(box);
+    }
+
+    [Fact]
+    public void AGizmoAxisUnderThePointer_KeepsTheSelection()
+    {
+        var aside = Add("Aside", 0, 10);
+        Add("Near", 10);
+        _rig.Select(aside);
+        _rig.Gizmo.ActiveAxis = GizmoAxis.X;
+
+        _rig.Click();
+
+        _rig.AssertSelection(aside);
+    }
+
+    [Fact]
+    public void AComponentHandleUnderThePointer_TakesTheClick()
+    {
+        var component = new FakeHandleComponent { Asset = new FakeHandleAsset() };
+        component.Asset.Points.AddRange([Vector3.Zero]);
+        var curve = new Entity { Name = "Curve", RootComponent = component };
+        _rig.Add(curve);
+        Add("Near", 10);
+
+        var registry = new ViewportHandleProviderRegistry();
+        using var registration = registry.Register(typeof(FakeHandleComponent), new FakeHandleProvider());
+        var selection = new ViewportHandleSelection(
+            () => (Entity?)ViewportSelectionRig.Get(_rig.Panel, "_selectedEntity"),
+            _rig.Panel.SetSelectedComponent);
+        using var handles = new ViewportHandleController(
+            registry,
+            new EditorHistoryService(),
+            new EditorHistoryContext(EditorHistoryContextKind.World, "click-handle-test"),
+            new PendingSharedAssetEdits(),
+            selection,
+            (Vector3 point, out Vector2 screen) => { screen = new Vector2(point.X, point.Y); return true; },
+            TimeProvider.System);
+        ViewportSelectionRig.Set(_rig.Panel, "_handles", handles);
+        _rig.Controller.Handles = handles;
+        _rig.Select(curve);
+        handles.Refresh(isAvailable: true);
+        _rig.Click();
+
+        Assert.True(selection.HasHandle);
+        _rig.Controller.Handles = null;
+    }
+
+    // Characterization, V9 of the audit: Ctrl and Shift only add, and a click on a selected object adds the one behind.
+    [Fact]
+    public void AClickWithControl_OnASelectedObject_AddsTheOneBehindIt_AndRemovesNothing()
+    {
+        var far = Add("Far", 0);
+        var near = Add("Near", 10);
+        _rig.Select(near);
+
+        _rig.Click(add: true);
+
+        _rig.AssertSelection(near, far);
+
+        _rig.Click(add: true);
+
+        _rig.AssertSelection(near, far);
+    }
+
+    [Fact]
+    public void AClickWithControl_OnNothing_KeepsTheSelection()
+    {
+        var aside = Add("Aside", 0, 10);
+        _rig.Select(aside);
+
+        _rig.Click(add: true);
+
+        _rig.AssertSelection(aside);
+    }
+
+    [Fact]
+    public void AClickWithControl_OnASelectedIcon_DoesNotReachTheObjectBehind()
+    {
+        Add("Behind", -20);
+        var light = Add("Light", -10);
+        ShowLightIcons(light);
+        _rig.Select(light);
+
+        _rig.Click(add: true);
+
+        _rig.AssertSelection(light);
+    }
+
+    private void ShowLightIcons(params Entity[] entities)
+        => _rig.Controller.SetPickableIcons(
+            null!,
+            entities.Select(entity => new EditorLightOverlayItem(
+                entity, null!, default, entity.RootComponent!.Position, default, 0f, 0f, 0f, Color.White, false)).ToList());
+}

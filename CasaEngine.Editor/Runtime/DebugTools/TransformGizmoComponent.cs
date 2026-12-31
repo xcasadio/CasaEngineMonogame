@@ -110,22 +110,6 @@ public class TransformGizmoComponent : DrawableGameComponent
 
     public IReadOnlyList<ITransformableObject> CurrentSelection => UnwrapSelection(Gizmo.Selection);
 
-    /// <summary>
-    /// Selects with the pointer among <paramref name="candidates"/>. An adapter is kept for the selected objects only: those
-    /// of the other candidates live for the time of the call.
-    /// </summary>
-    public void SelectEntities(Vector2 pointer, IReadOnlyList<ITransformableObject> candidates, bool addToSelection, bool removeFromSelection)
-    {
-        var adapters = new List<ITransformable>(candidates.Count);
-        for (int index = 0; index < candidates.Count; index++)
-        {
-            var candidate = candidates[index];
-            adapters.Add(_selectionAdapters.TryGetValue(candidate, out var adapter) ? adapter : new GizmoTransformableAdapter(candidate));
-        }
-
-        Gizmo.SelectEntities(pointer, adapters, addToSelection, removeFromSelection);
-    }
-
     public void ClearSelection()
     {
         Gizmo.Clear();

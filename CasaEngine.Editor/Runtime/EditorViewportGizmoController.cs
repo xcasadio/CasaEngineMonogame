@@ -101,7 +101,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
     public bool AllowSelectionPicking { get; set; } = true;
 
-    // The candidate lists read in the world, one per click: the tests count the walks.
+    // The lists of what is under the pointer, one per click: the tests count the walks.
     private int _candidateListsBuilt;
 
     /// <summary>
@@ -583,7 +583,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
         if (selection.Pick == ViewportSelectionPick.OnPress)
         {
-            PickSelection(keyboardState, mouseState, selection, camera, surface);
+            PickSelection(keyboardState, mouseState, selection, ViewportPickView.Of(camera, surface));
         }
 
         if (leftJustReleased && (_isDraggingHandle || _activeManipulation != null))
@@ -598,7 +598,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
         if (selection.Pick == ViewportSelectionPick.OnClickRelease)
         {
-            PickSelection(keyboardState, mouseState, selection, camera, surface);
+            PickSelection(keyboardState, mouseState, selection, ViewportPickView.Of(camera, surface));
         }
 
         if (leftJustReleased)
@@ -625,52 +625,106 @@ internal sealed class EditorViewportGizmoController : IDisposable
     }
 
     /// <summary>
-    /// The first of these under the pointer takes the click: an axis of the gizmo, a handle of the selected component, an icon,
-    /// the bounds of an entity, which the gizmo tests by ray.
+    /// The first of these under the pointer takes the click: an axis of the gizmo, a handle of the selected component, then
+    /// the icons and the entities drawn there (ADR-0592).
     /// </summary>
     private void PickSelection(
         in KeyboardState keyboardState,
         MouseState mouseState,
         ViewportSelectionRequest selection,
-        CameraComponent camera,
-        RenderTargetSurface surface)
+        in ViewportPickView pickView)
     {
-        var pointer = new Vector2(mouseState.X, mouseState.Y);
-
-        if (_gizmo.Gizmo.ActiveAxis == GizmoAxis.None)
+        if (_gizmo.Gizmo.ActiveAxis != GizmoAxis.None)
         {
-            if (TrySelectHandle(keyboardState, pointer, camera, surface))
-            {
-                return;
-            }
-
-            // The click is for the entities: the selected object takes the place of the handle in the gizmo first, so that the
-            // click changes the selection it always changed.
-            _handles?.Selection.Clear();
-
-            if (TrySelectIcon(pointer, selection, camera, surface))
-            {
-                return;
-            }
+            return;
         }
 
-        if (_gizmo.Gizmo.ActiveAxis == GizmoAxis.None)
+        var pointer = new Vector2(mouseState.X, mouseState.Y);
+        if (TrySelectHandle(keyboardState, pointer, in pickView))
         {
-            _gizmo.SelectEntities(pointer, ReadSelectableObjects(), selection.AddToSelection, selection.RemoveFromSelection);
+            return;
+        }
+
+        // The click is for the entities: the selected object takes the place of the handle in the gizmo first, so that the
+        // click changes the selection it always changed.
+        _handles?.Selection.Clear();
+
+        var under = ReadObjectsUnderPointer(pointer, in pickView, out int iconCount);
+        bool changed = false;
+        ApplySelectionUpdate(() => changed = ApplyClick(under, iconCount, selection));
+
+        // Only without an axis: the 2D views pick on the press, right after the start of a drag.
+        _gizmo.Gizmo.ForgetDragDeltas();
+
+        // Once for a click, whatever it changed.
+        if (changed)
+        {
+            AnnounceSelection(_gizmo.CurrentSelection);
         }
     }
 
-    private bool TrySelectHandle(in KeyboardState keyboardState, Vector2 pointer, CameraComponent camera, RenderTargetSurface surface)
+    // What is under the pointer, the objects of the icons first. True when the selection changed, and after a plain click.
+    private bool ApplyClick(List<ITransformableObject> under, int iconCount, ViewportSelectionRequest selection)
+    {
+        if (!selection.AddToSelection && !selection.RemoveFromSelection)
+        {
+            _gizmo.ClearSelection();
+            if (under.Count > 0)
+            {
+                _gizmo.AddToSelection(under[0]);
+            }
+
+            return true;
+        }
+
+        // An icon takes the click, even when its entity is already selected.
+        int count = iconCount > 0 ? 1 : under.Count;
+        bool changed = false;
+        for (int index = 0; index < count; index++)
+        {
+            bool isSelected = IsSelected(under[index]);
+            if (selection.RemoveFromSelection && (isSelected || iconCount > 0))
+            {
+                if (isSelected)
+                {
+                    _gizmo.RemoveFromSelection(under[index]);
+                    changed = true;
+                }
+            }
+            else if (!isSelected)
+            {
+                _gizmo.AddToSelection(under[index]);
+                return true;
+            }
+        }
+
+        return changed;
+    }
+
+    private bool IsSelected(ITransformableObject transformable)
+    {
+        var selection = _gizmo.CurrentSelection;
+        for (int index = 0; index < selection.Count; index++)
+        {
+            if (ReferenceEquals(selection[index], transformable))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool TrySelectHandle(in KeyboardState keyboardState, Vector2 pointer, in ViewportPickView pickView)
     {
         if (_handles == null || _handles.Items.Count == 0 || !ViewportHandleRules.CanClickPickHandle(keyboardState))
         {
             return false;
         }
 
-        var viewport = new Viewport(0, 0, surface.ViewportRect.Width, surface.ViewportRect.Height);
-        Matrix view = camera.ViewMatrix;
-        Matrix projection = camera.ProjectionMatrix;
-        int index = ViewportHandlePicker.Pick(pointer, viewport, in view, in projection, _handles.Items);
+        Matrix view = pickView.View;
+        Matrix projection = pickView.Projection;
+        int index = ViewportHandlePicker.Pick(pointer, pickView.Viewport, in view, in projection, _handles.Items);
         if (index < 0)
         {
             return false;
@@ -678,56 +732,6 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
         ViewportHandleItem item = _handles.Items[index];
         _handles.Selection.Select(item.Target.Component, item.Handle.Id);
-        return true;
-    }
-
-    private bool TrySelectIcon(Vector2 pointer, ViewportSelectionRequest selection, CameraComponent camera, RenderTargetSurface surface)
-    {
-        if (_pickableCameraIcons == null && _pickableLightIcons == null)
-        {
-            return false;
-        }
-
-        var viewport = new Viewport(0, 0, surface.ViewportRect.Width, surface.ViewportRect.Height);
-        Matrix view = camera.ViewMatrix;
-        Matrix projection = camera.ProjectionMatrix;
-        Entity owner = EditorOverlayIconPicker.Pick(
-            pointer,
-            viewport,
-            in view,
-            in projection,
-            camera.WorldMatrixNoScale.Translation,
-            _pickableCameraIcons,
-            _pickableLightIcons);
-
-        // The icons are those of the last drawn frame: the entity may have gone since.
-        SceneComponent root = owner != null && !owner.ToBeRemoved ? owner.RootComponent : null;
-        if (root == null)
-        {
-            return false;
-        }
-
-        if (selection.RemoveFromSelection)
-        {
-            _gizmo.RemoveFromSelection(root);
-            return true;
-        }
-
-        if (!selection.AddToSelection)
-        {
-            // Same as the bounds pick: the selection starts empty, and the change is reported once, with the new entity.
-            _suppressSelectionChanged = true;
-            try
-            {
-                _gizmo.ClearSelection();
-            }
-            finally
-            {
-                _suppressSelectionChanged = false;
-            }
-        }
-
-        _gizmo.AddToSelection(root);
         return true;
     }
 
@@ -750,11 +754,14 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
     private void OnGizmoSelectionChanged(object sender, List<ITransformableObject> selection)
     {
-        if (_suppressSelectionChanged)
+        if (!_suppressSelectionChanged)
         {
-            return;
+            AnnounceSelection(selection);
         }
+    }
 
+    private void AnnounceSelection(IReadOnlyList<ITransformableObject> selection)
+    {
         _selectedTransformable = selection.Count > 0 ? selection[0] : null;
 
         var selectedEntity = selection
@@ -1232,59 +1239,43 @@ internal sealed class EditorViewportGizmoController : IDisposable
         return false;
     }
 
-    // What a click can take, read in the world at the click and kept no longer (ADR-0591): the root of each entity and of
-    // its descendants, then what is already selected.
-    private List<ITransformableObject> ReadSelectableObjects()
+    // What a click can take, read in the world at the click and kept no longer (ADR-0591): the roots of the entities of the
+    // touched icons, the nearest first, then those of the entities drawn under the pointer (ADR-0592). An entity is listed once.
+    private List<ITransformableObject> ReadObjectsUnderPointer(Vector2 pointer, in ViewportPickView pickView, out int iconCount)
     {
         _candidateListsBuilt++;
-        var selectables = new List<ITransformableObject>();
-        if (_gizmo.SelectionWorld is not { } world)
+        var under = new List<ITransformableObject>();
+        var entities = new List<Entity>();
+
+        if (_pickableCameraIcons != null || _pickableLightIcons != null)
         {
-            return selectables;
+            Matrix view = pickView.View;
+            Matrix projection = pickView.Projection;
+            EditorOverlayIconPicker.PickAll(
+                pointer, pickView.Viewport, in view, in projection, pickView.Eye, _pickableCameraIcons, _pickableLightIcons, entities);
+            AddRoots(entities, under);
         }
 
-        foreach (var entity in world.Entities)
+        iconCount = under.Count;
+        if (_gizmo.SelectionWorld is { } world)
         {
-            AddSelectableRoots(entity, selectables, PicksHiddenEntities);
+            var ray = _gizmo.Gizmo.GetPointerRay(pointer);
+            ViewportEntityPicker.Pick(world, in ray, PicksHiddenEntities, entities);
+            AddRoots(entities, under);
         }
 
-        if (_selectedTransformable != null && !selectables.Contains(_selectedTransformable))
-        {
-            selectables.Add(_selectedTransformable);
-        }
-
-        var selection = _gizmo.CurrentSelection;
-        for (int index = 0; index < selection.Count; index++)
-        {
-            if (!selectables.Contains(selection[index]))
-            {
-                selectables.Add(selection[index]);
-            }
-        }
-
-        return selectables;
+        return under;
     }
 
-    /// <summary>
-    /// Adds the root component of <paramref name="entity"/> and of its descendants. When
-    /// <paramref name="includeHiddenEntities"/> is false, an entity whose <c>IsVisible</c> is false and everything under
-    /// it are left out: the game does not draw them.
-    /// </summary>
-    internal static void AddSelectableRoots(Entity entity, List<ITransformableObject> selectables, bool includeHiddenEntities)
+    private static void AddRoots(List<Entity> entities, List<ITransformableObject> roots)
     {
-        if (!includeHiddenEntities && !entity.IsVisible)
+        for (int index = 0; index < entities.Count; index++)
         {
-            return;
-        }
-
-        if (entity.RootComponent != null)
-        {
-            selectables.Add(entity.RootComponent);
-        }
-
-        foreach (var child in entity.Children)
-        {
-            AddSelectableRoots(child, selectables, includeHiddenEntities);
+            // The icons are those of the last drawn frame: the entity may have gone since.
+            if (entities[index] is { ToBeRemoved: false, RootComponent: { } root } && !roots.Contains(root))
+            {
+                roots.Add(root);
+            }
         }
     }
 }

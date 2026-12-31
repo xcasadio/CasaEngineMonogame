@@ -40,7 +40,7 @@ public sealed class ViewportEntityPickerTests
     }
 
     // A unit quad facing +Z, centred on (x, 0, 0).
-    private static StaticModelMesh Quad(float x)
+    internal static StaticModelMesh Quad(float x)
     {
         var vertices = new[] { (-0.5f, -0.5f), (0.5f, -0.5f), (0.5f, 0.5f), (-0.5f, 0.5f) }
             .Select(corner => new VertexPositionNormalTexture(new Vector3(x + corner.Item1, corner.Item2, 0f), Vector3.UnitZ, Vector2.Zero))
