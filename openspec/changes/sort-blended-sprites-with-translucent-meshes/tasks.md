@@ -16,7 +16,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Edi
 
 ## 2. Démo
 
-- [ ] ⏳ 2.1 (petite) Compléter `TranslucentDrawOrderDemo` : la plaque de droite passe devant puis derrière le sprite mélangé. Validation : captures de la démo aux deux instants ; captures avant et après de `ColorPipelineDemo` et des mondes des cinq premières lignes du relevé (`design.md`, § 7), identiques ou comparées à l'œil quand ils sont animés. Reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] 🧪 2.1 (petite) Compléter `TranslucentDrawOrderDemo` : la plaque de droite passe devant puis derrière le sprite mélangé. Validation : captures de la démo aux deux instants ; captures avant et après de `ColorPipelineDemo` et des mondes des cinq premières lignes du relevé (`design.md`, § 7), identiques ou comparées à l'œil quand ils sont animés. Reste 🧪 jusqu'à la recette de l'auteur. Validation du 2026-12-31 : à 1 s la plaque de droite est devant le sprite mélangé et passe par-dessus ; à 3 s elle est derrière et passe dessous. Avant et après, au même pas de temps fixe : `ColorPipelineDemo`, `DrawOrderWorld` (2 instants), `CameraWorld` (2), `SpriteWorld` (4), `LiveWorld` (24) et `VideoSpriteWorld` (3) sans un pixel différent. `RandomWorld` tire ses délais au hasard : comparé à l'œil, même aspect. Reste la recette de l'auteur.
 
 ## 3. Documentation
 

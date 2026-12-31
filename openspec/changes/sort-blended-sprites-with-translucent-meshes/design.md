@@ -128,7 +128,7 @@ Pour les films, le remède moderne n'est pas dans le tri. Un film est une image 
 | `SpriteDrawOrderSample/DrawOrderWorld` : trois disques `AlphaBlend`, même Z, `draw_order` 0, 1, 2 | `draw_order` décide avant et après |
 | `PerspectiveCameraSample/CameraWorld` : un fond `AlphaBlend` au Z 0, une boîte opaque au Z 15 | un seul sprite, dessiné après la boîte opaque dans les deux cas ; il n'écrit plus la profondeur, et rien n'est dessiné après lui qui en dépende |
 | `SpriteCutsceneSample/SpriteWorld` et `RandomWorld` : lueurs additives et soustractives | tous les sprites sont au Z 0 et mélangés : même ordre entre eux |
-| `SpriteCutsceneSample/LiveWorld` : `Marker`, soustractif, avec deux sprites opaques au même Z | **peut changer** : `Marker` se déplace et croise la boîte tombée. Au même Z, leur ordre suit aujourd'hui la soumission, qui n'est pas fixe d'une image à l'autre ; `Marker` sera toujours par-dessus. Ce monde a aussi des particules au même Z : la capture vérifie leur ordre avec `Marker` |
+| `SpriteCutsceneSample/LiveWorld` : `Marker`, soustractif, avec deux sprites opaques au même Z | identique : 24 instants des 480 premières images comparés, 0 pixel différent. `Marker` passe sous la boîte avant sa chute et s'arrête à côté d'elle : ils ne se croisent pas. S'ils se croisaient au même Z, `Marker` serait toujours par-dessus, au lieu de suivre la soumission |
 | `VideoSpriteSample` : une lueur additive au Z 0 devant un film au Z 1 | elle est après le film dans les deux cas |
 | `BufferedResolutionSample`, `OrientedSpriteSample` | sprites `Opaque` ou sans `blend_mode` |
 | `VideoSpriteExitSample`, `VideoCameraTrackSample` | un film, aucun sprite |
@@ -136,7 +136,7 @@ Pour les films, le remède moderne n'est pas dans le tri. Un film est une image 
 | `ColorPipelineDemo` | sprite opaque, deux sphères de verre |
 | Voiles et fondus des écrans et des cinématiques | sans profondeur, à clé `ScreenEffects` |
 
-Les mondes des cinq premières lignes sont comparés par capture (tâche 2.1). À part `LiveWorld`, seule la démo `TranslucentDrawOrderDemo` change, et c'est le but.
+Les mondes des cinq premières lignes sont comparés par capture (tâche 2.1). Seule la démo `TranslucentDrawOrderDemo` change, et c'est le but.
 
 **Dans un jeu**, l'image change quand :
 

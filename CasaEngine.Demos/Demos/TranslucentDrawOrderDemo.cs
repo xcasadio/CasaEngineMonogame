@@ -18,9 +18,9 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// Translucent meshes among sprites (ADR-0570). A large opaque sprite is the scenery. In front of it stand an opaque sprite, a cut-out one
-/// and a blended one marked <c>translucent</c>. A translucent plate goes back and forth through each of them, always in front of
-/// the scenery: the scenery never hides it.
+/// Translucent meshes among sprites (ADR-0570, ADR-0571). A large opaque sprite is the scenery. In front of it stand an opaque
+/// sprite, a cut-out one and a blended one. A translucent plate goes back and forth through each of them, always in front of the
+/// scenery: the scenery never hides it. The plate and the blended sprite are drawn in the order of their distances.
 /// <para/>
 /// <c>CASAENGINE_TRANSLUCENT_ORDER_DEMO_TIME</c> (seconds) freezes the plates at that time, for a capture: 1 is the nearest
 /// place, 3 the farthest one.
@@ -49,14 +49,14 @@ public sealed class TranslucentDrawOrderDemo : Demo
 
     public override string Description =>
         "Three translucent plates go back and forth through three sprites, in front of a large opaque sprite: they are drawn after " +
-        "the opaque sprites and before the blended ones.";
+        "the opaque sprites, and sorted by distance with the blended one.";
 
     public override IReadOnlyList<string> Highlights { get; } = new[]
     {
         "The checkerboard behind everything is one opaque sprite: the plates are always seen in front of it.",
         "Left, an opaque sprite: the plate is seen over it when it is nearer, and only around it when it is farther.",
         "Middle, a cut-out sprite: when the plate is behind the character, it is seen around it, through the transparent texels.",
-        "Right, a blended sprite marked translucent: it is drawn over the plate, behind it or in front of it. The two are not sorted together.",
+        "Right, a blended sprite: the nearer of the two is drawn over the other, so the colour of their overlap turns from blue to green.",
     };
 
     public override string DocumentationPath => "docs/engine/render-pipeline.md";
@@ -74,12 +74,11 @@ public sealed class TranslucentDrawOrderDemo : Demo
 
         // The hotspot of the character is near its feet.
         AddSprite(world, "Cut-out sprite", CutOutSpriteFileName, new Vector3(Columns[1], -0.8f, 0f), 3.2f / CutOutPixels, Color.White);
-        StaticSpriteComponent glass = AddSprite(world, "Translucent sprite", PanelSpriteFileName, new Vector3(Columns[2], 0f, 0f), 1.8f / PanelPixels,
+        StaticSpriteComponent glass = AddSprite(world, "Blended sprite", PanelSpriteFileName, new Vector3(Columns[2], 0f, 0f), 1.8f / PanelPixels,
             new Color(90, 255, 120, 130));
         if (glass != null)
         {
             glass.BlendMode = SpriteBlendMode.AlphaBlend;
-            glass.Translucent = true;
         }
 
         foreach (float x in Columns)
@@ -116,7 +115,7 @@ public sealed class TranslucentDrawOrderDemo : Demo
 
         var font = game.FontSystem.GetFont(16);
         spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
-        font.DrawText(spriteBatch, "opaque (left)   cut-out (middle)   translucent (right)", new Vector2(10f, 10f), Color.White);
+        font.DrawText(spriteBatch, "opaque (left)   cut-out (middle)   blended (right)", new Vector2(10f, 10f), Color.White);
         font.DrawText(spriteBatch, PlateZ() >= 0f ? "plates: in front of the three sprites" : "plates: behind the three sprites", new Vector2(10f, 32f), Color.White);
         spriteBatch.End();
     }
