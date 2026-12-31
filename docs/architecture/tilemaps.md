@@ -84,9 +84,9 @@ flowchart LR
 2. `OnEnable`: `RebuildLayerCollisionChunks` for every layer. `RebuildCollisionChunk` creates nothing unless a physics world exists and `IsActiveInWorld`.
 3. `Update`: `AnimatedTile.Update` for each registered tile; each dirty auto tile is updated, the dirty list cleared, `TileRevision++`; then `base.Update`.
 4. `OnDisable`: `ReleaseCollisionObjects` (bodies removed, collision chunks marked dirty).
+5. `Detach`: `DisposeChunkGraphicsResources`, `ReleaseCollisionObjects`, `ReleaseTileMapAssetHandles`.
 
 A map with bodies registers with its world (`World.RegisterTileMapBodies`). At the end of `World.Update`, `FollowMovedCollisions` compares the map's `WorldMatrixWithScale` with the one the bodies were placed with; when it differs, each body takes the pose computed from its `TileBodyPlacement` (the same code as at creation) and its broad phase bounds are refreshed, or, when the body scale changed, the bodies are released and built again ([ADR-0585](../decisions/0585-bodies-follow-changes-made-in-play.md)). `ReleaseCollisionObjects` unregisters.
-5. `Detach`: `DisposeChunkGraphicsResources`, `ReleaseCollisionObjects`, `ReleaseTileMapAssetHandles`.
 
 `AnimatedTile.Update` adds `elapsedTime * 1000` to a millisecond counter and loops over the frame durations. `AutoTile.Update` recomputes an 8-neighbour mask (same tile id and same tileset index in the left, right, top, bottom and four diagonal cells) and chooses up to four quarter sub-quads from the six rectangles of its `AutoTileData`.
 
