@@ -750,6 +750,48 @@
       "name": "CaptureGroup",
       "file_name": "Cutscenes\\CaptureGroup.cutscene",
       "asset_type": "cutscene"
+    },
+    {
+      "id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+      "name": "GroundBox",
+      "file_name": "Models\\GroundBox.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "7a1f0b01-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "ground_wood-image",
+      "file_name": "Textures\\ground_wood.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "7a1f0b02-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "ground_wood-texture",
+      "file_name": "Textures\\ground_wood.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "7a1f0b03-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "ground_wood-material",
+      "file_name": "Models\\ground_wood.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "7a1f0b05-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "ground_grass-image",
+      "file_name": "Textures\\ground_grass.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "7a1f0b06-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "ground_grass-texture",
+      "file_name": "Textures\\ground_grass.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "7a1f0b07-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "ground_grass-material",
+      "file_name": "Models\\ground_grass.material",
+      "asset_type": "material"
     }
   ]
 }
