@@ -1439,6 +1439,26 @@ public sealed class FileOperationServiceTests : IDisposable
         });
     }
 
+    [Fact]
+    public void ACopyOfAJsonThatIsNotUtf8_HasTheBytesOfTheOriginal()
+    {
+        WithProject(() =>
+        {
+            var id = Guid.NewGuid();
+            // Latin-1: the last letter of the name is the single byte E9, which UTF-8 does not accept.
+            byte[] original = System.Text.Encoding.Latin1.GetBytes($$"""{ "id": "{{id}}", "name": "hé" }""");
+            string path = Path.Combine(_rootPath, "hero.sprite");
+            File.WriteAllBytes(path, original);
+            EditorAssetCatalogService.Add(id, "hero", "hero.sprite");
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+
+            Assert.True(_service.TryCopyOperation(new[] { path }, _rootPath, out _));
+
+            var copy = Assert.Single(AssetCatalog.AssetInfos, info => info.Id != id);
+            Assert.Equal(original, File.ReadAllBytes(Path.Combine(_rootPath, copy.FileName)));
+        });
+    }
+
     private string WriteFont(string name, params string[] pages)
     {
         var text = new System.Text.StringBuilder("info face=\"Test\" size=16\ncommon lineHeight=18\n");

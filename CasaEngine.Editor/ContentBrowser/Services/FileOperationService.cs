@@ -1938,7 +1938,9 @@ public sealed class FileOperationService : IDisposable
         }
     }
 
-    // False for a file that is not a JSON object with a GUID under "id": it carries no identity of its own.
+    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    // False for a file that is not a UTF-8 JSON object with a GUID under "id": it carries no identity of its own.
     private static bool TryReadOwnId(string path, out string text, out string ownId)
     {
         text = string.Empty;
@@ -1958,8 +1960,18 @@ public sealed class FileOperationService : IDisposable
             }
         }
 
-        // Decoded with its byte order mark, if any, so that writing the text back keeps it.
-        text = Encoding.UTF8.GetString(File.ReadAllBytes(path));
+        // Decoded with its byte order mark, if any, so that writing the text back keeps it. Strictly: writing back a text
+        // that replaced bytes it could not read would alter the copy.
+        try
+        {
+            text = StrictUtf8.GetString(File.ReadAllBytes(path));
+        }
+        catch (DecoderFallbackException exception)
+        {
+            Logs.WriteWarning($"'{path}' is not UTF-8: the copy keeps the id of the original. {exception.Message}");
+            return false;
+        }
+
         try
         {
             var id = JsonHelper.ParseObject(text.TrimStart('\uFEFF'))["id"];
