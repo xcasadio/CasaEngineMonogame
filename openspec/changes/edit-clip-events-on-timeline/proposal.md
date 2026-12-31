@@ -100,7 +100,7 @@ Aucune dans `openspec/specs/`. Le changement `unify-timeline-transport`, pas enc
 - **Architecture** : `skeletal-animation.md`, là où il cite l'aperçu.
 - **Tutorials** : `skinned-character.md` : ajouter un événement de pas dans la timeline ; Playback n'est plus dans l'Inspector.
 - **ADR** : 0557 (événements modifiés dans la timeline, seuls les événements sont écrits), 0558 (Root Motion et Blend Weight sont des réglages de vue ; amende ADR-0315).
-- **Screenshots** : refaire `skeletal-animation-clip-preview.png` et `skeletal-animation-blend-mode.png` ; ajouter `skeletal-animation-event-selected.png`.
+- **Screenshots** : refaire `skeletal-animation-clip-preview.png` et `skeletal-animation-blend-mode.png` ; ajouter `skeletal-animation-event-selected.png` (reste à prendre à la main, voir `tasks.md` 4.1).
 - **Examples** : aucun nouveau ; `Projects/SkinnedAnimationSample` suffit, sur une copie.
 - **Documentation validation** : `python -I Tools/check_docs.py --strict`, relecture par `doc-verifier`, ligne S14 de `docs/documentation-coverage.md`.
 
