@@ -287,6 +287,26 @@ public class AssetCatalogTests
         }
     }
 
+    [Fact]
+    public void Load_TextThatIsNotUtf8_NamesTheFile()
+    {
+        string path = WriteCatalogFile("{}");
+        try
+        {
+            // Latin-1: the single byte E9 is not UTF-8.
+            File.WriteAllBytes(path, System.Text.Encoding.Latin1.GetBytes(
+                "{ \"asset_infos\": [ { \"id\": \"11111111-2222-3333-4444-555555555555\", \"name\": \"h\u00e9\", \"file_name\": \"h.entity\" } ] }"));
+
+            var exception = Assert.Throws<InvalidDataException>(() => AssetCatalog.Load(path));
+
+            Assert.Contains(path, exception.Message);
+        }
+        finally
+        {
+            CleanUp(path);
+        }
+    }
+
     private const string DuplicatedId = "11111111-2222-3333-4444-555555555555";
 
     [Fact]

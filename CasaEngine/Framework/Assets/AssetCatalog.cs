@@ -56,7 +56,9 @@ public static class AssetCatalog
         {
             count = ParseAssetInfos(File.ReadAllBytes(fileName), fileName, read);
         }
-        catch (JsonException exception)
+        // InvalidOperationException: the reader cannot transcode a text that is not UTF-8. The errors of the file system
+        // name the file themselves.
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
             throw new InvalidDataException($"Asset catalog {fileName} is not valid JSON: {exception.Message}", exception);
         }
