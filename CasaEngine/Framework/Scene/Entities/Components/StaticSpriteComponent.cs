@@ -94,8 +94,8 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     public int DrawOrder { get; set; }
 
     /// <summary>
-    /// A sprite that blends over what lies behind it (ADR-0170): it is drawn after the sprites that are not, the farthest
-    /// first, and tests depth without writing it. False by default. No effect on a sprite sorted by a sort key.
+    /// A sprite that blends over what lies behind it (ADR-0170): it tests depth without writing it, and is drawn after the
+    /// sprites that are not translucent. A sprite sorted by a sort key keeps the place of its key (ADR-0571). False by default.
     /// </summary>
     public bool Translucent { get; set; }
 
@@ -534,7 +534,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         {
             var sortKey = _depthSortable2DComponent.BuildSortKey(Position, Owner.World.CurrentRenderFrame);
             _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, in sortKey, BlendMode, scissorRectangle,
-                drawDebug: true, ScreenTexelSnap ? this : null, faceCamera, mirrorX, mirrorY);
+                drawDebug: true, ScreenTexelSnap ? this : null, faceCamera, mirrorX, mirrorY, Translucent);
             return;
         }
 

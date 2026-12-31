@@ -313,6 +313,22 @@ public sealed class SpriteComponentDrawOrderTests : IDisposable
         Assert.False((bool)Field(harness.Queue[1]!, "Translucent"));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Static_WithADepthSort_QueuesItsTranslucentFlag_AndKeepsItsKey(bool translucent)
+    {
+        var harness = new Harness();
+        var node = SpriteNode(drawOrder: 0, blendMode: "AlphaBlend", withDepthSort: true);
+        node["root_component"]!["translucent"] = translucent;
+
+        harness.Submit(harness.NewSprite(node, z: 1f));
+
+        var entry = Assert.Single(harness.Queue)!;
+        Assert.True((bool)Field(entry, "HasSortKey"));
+        Assert.Equal(translucent, (bool)Field(entry, "Translucent"));
+    }
+
     // ---- Colour scale (ADR-0171) ----
 
     [Fact]

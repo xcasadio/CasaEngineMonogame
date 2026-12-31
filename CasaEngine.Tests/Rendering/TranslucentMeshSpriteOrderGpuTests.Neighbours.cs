@@ -107,28 +107,33 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
     }
 
     [GpuFact]
-    public void TheFlagOfASpriteWithASortKey_HasNoEffect_SoItHidesTheMeshBehindIt()
+    public void ASpriteWithASortKey_WritesDepth_UnlessItHasTheFlag()
     {
         Run(rig =>
         {
-            var sprite = new StaticSpriteComponent { BlendMode = SpriteBlendMode.AlphaBlend, Translucent = true };
-            var entity = new Entity { Name = "Glass", RootComponent = sprite };
-            sprite.LocalPosition = new Vector3(0f, 0f, 4f);
-            rig.Scene.Harness.AddToWorld(entity);
-            var picture = CreateSprite(rig.Solid(GlassColor));
-            SetField(sprite, "_sprite", picture);
-            SetField(sprite, "_spriteData", picture.SpriteData);
-            SetField(sprite, "_spriteRendererComponent", rig.Scene.Sprites);
-
-            // Without a key the flag keeps the sprite after the mesh; with one the sprite is drawn before, and writes depth.
-            foreach (bool keyed in new[] { false, true })
+            foreach (bool translucent in new[] { false, true })
             {
-                SetField(sprite, "_depthSortable2DComponent", keyed ? new DepthSortable2DComponent() : null);
-                sprite.Submit(rig.Scene.Device.Viewport.Bounds);
+                // A sprite of a larger key, behind the first one, is drawn after it.
+                rig.Component(rig.Solid(GlassColor), 4f, SpriteBlendMode.AlphaBlend, translucent, keyed: true);
+                rig.Sprite(rig.Solid(SpriteColor), z: 1f, key: Key(RenderPass2D.Foreground));
+                AssertNear(translucent ? SpriteColor : Glass(Background), rig.Center(rig.Render()), $"translucent: {translucent}");
+            }
+        });
+    }
+
+    // With the flag, a keyed sprite drawn before an opaque one no longer hides the mesh behind it.
+    [GpuFact]
+    public void AKeyedSpriteWithTheFlag_DoesNotHideTheMeshBehindIt()
+    {
+        Run(rig =>
+        {
+            foreach (bool translucent in new[] { false, true })
+            {
+                rig.Component(rig.Solid(GlassColor), 4f, SpriteBlendMode.AlphaBlend, translucent, keyed: true);
                 rig.Mesh(Mesh.StaticAlpha, InFront);
-                rig.Sprite(rig.Solid(SpriteColor), z: Behind, key: keyed ? Key(RenderPass2D.Foreground) : null);
-                Color expected = keyed ? Glass(Background) : Glass(Over(Mesh.StaticAlpha, SpriteColor));
-                AssertNear(expected, rig.Center(rig.Render()), $"keyed: {keyed}");
+                rig.Sprite(rig.HalfCut(SpriteColor), z: Behind, key: Key(RenderPass2D.Foreground));
+                Color expected = translucent ? Over(Mesh.StaticAlpha, Glass(Background)) : Glass(Background);
+                AssertNear(expected, CaptureTestScene.At(rig.Render(), -2f, 0f), $"translucent: {translucent}");
             }
         });
     }

@@ -1759,15 +1759,19 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
             faceCamera: false);
     }
 
-    /// <summary>The overload above, drawn facing the camera of each view (ADR-0452) when <paramref name="faceCamera"/> is true.</summary>
+    /// <summary>
+    /// The overload above, drawn facing the camera of each view (ADR-0452) when <paramref name="faceCamera"/> is true. A
+    /// <paramref name="translucent"/> entry keeps the place of its key and tests depth without writing it (ADR-0571).
+    /// </summary>
     internal void DrawSprite(Sprite sprite, in Matrix worldTransform, Color color, float colorScale, in RenderSortKey2D sortKey,
         SpriteBlendMode blendMode, Rectangle scissorRectangle, bool drawDebug, object screenTexelOwner, bool faceCamera,
-        bool faceCameraMirrorX = false, bool faceCameraMirrorY = false)
+        bool faceCameraMirrorX = false, bool faceCameraMirrorY = false, bool translucent = false)
     {
         ValidateColorScale(colorScale);
         DrawSprite(sprite.Texture.Resource, sprite.SpriteData.PositionInTexture, sprite.SpriteData.Origin, Vector2.Zero, 0f, Vector2.One,
             color, 0f, SpriteEffects.None, scissorRectangle, drawDebug, hasSortKey: true, in sortKey,
-            hasWorldTransform: true, in worldTransform, blendMode: blendMode, colorScale: colorScale, screenTexelOwner: screenTexelOwner,
+            hasWorldTransform: true, in worldTransform, blendMode: blendMode, translucent: translucent, colorScale: colorScale,
+            screenTexelOwner: screenTexelOwner,
             faceCamera: faceCamera, faceCameraMirrorX: faceCameraMirrorX, faceCameraMirrorY: faceCameraMirrorY);
 
         if (drawDebug && IsDrawCollisionsEnabled)

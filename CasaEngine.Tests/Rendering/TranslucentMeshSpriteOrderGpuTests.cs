@@ -6,6 +6,8 @@ using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.Rendering.Captures;
 using CasaEngine.Tests.UI.Backend;
 using CasaEngine.Tests.Video;
@@ -259,6 +261,21 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
             }
 
             Scene.Sprites.DrawSprite(sprite, world, Color.White, blendMode, 0, translucent, WholeTarget, drawDebug: false);
+        }
+
+        /// <summary>A sprite component of 12 units centred on the view, with a default sort key when <paramref name="keyed"/>.</summary>
+        public void Component(Texture2D texture, float z, SpriteBlendMode blendMode, bool translucent, bool keyed)
+        {
+            var sprite = new StaticSpriteComponent { BlendMode = blendMode, Translucent = translucent };
+            var entity = new Entity { Name = "Sprite", RootComponent = sprite };
+            sprite.LocalPosition = new Vector3(0f, 0f, z);
+            Scene.Harness.AddToWorld(entity);
+            Sprite picture = CreateSprite(texture);
+            SetField(sprite, "_sprite", picture);
+            SetField(sprite, "_spriteData", picture.SpriteData);
+            SetField(sprite, "_spriteRendererComponent", Scene.Sprites);
+            SetField(sprite, "_depthSortable2DComponent", keyed ? new DepthSortable2DComponent() : null);
+            sprite.Submit(WholeTarget);
         }
 
         /// <summary>A square of 12 units that neither tests nor writes depth: a veil or a film.</summary>
