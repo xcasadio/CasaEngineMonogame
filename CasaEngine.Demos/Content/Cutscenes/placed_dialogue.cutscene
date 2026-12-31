@@ -1,0 +1,55 @@
+{
+  "id": "8dc3eef3-d86c-496b-a6e7-40a0ed1234a3",
+  "name": "Placed Dialogue Demo",
+  "type": "CutsceneAsset",
+  "version": 2,
+  "schema_version": 2,
+  "root_action": {
+    "type": "Parallel",
+    "actions": [
+      {
+        "type": "At",
+        "seconds": 0,
+        "actions": [
+          {
+            "type": "ShowDialogue",
+            "box": "clock",
+            "text": "The gate closes in [value=clock format=time/]",
+            "x": 176,
+            "y": 8,
+            "width": 136,
+            "height": 78,
+            "accepts_input": false,
+            "blocks_player": false
+          }
+        ]
+      },
+      {
+        "type": "At",
+        "seconds": 0.5,
+        "actions": [
+          {
+            "type": "ShowDialogue",
+            "box": "talk",
+            "text": "Guide: You can walk while I talk. [pause=0.4/]The clock does not wait for us.",
+            "x": 8,
+            "y": 114,
+            "width": 190,
+            "height": 102,
+            "blocks_player": false
+          },
+          {
+            "type": "ShowDialogue",
+            "box": "talk",
+            "text": "Guide: [value=clock format=time/] left, and this line stays where it is. Go on!",
+            "x": 8,
+            "y": 114,
+            "width": 190,
+            "height": 102,
+            "blocks_player": false
+          }
+        ]
+      }
+    ]
+  }
+}

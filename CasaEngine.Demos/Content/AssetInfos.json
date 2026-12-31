@@ -1161,6 +1161,12 @@
       "file_name": "Cutscenes\\move_to_direct.cutscene"
     },
     {
+      "id": "8dc3eef3-d86c-496b-a6e7-40a0ed1234a3",
+      "name": "Placed Dialogue Demo",
+      "file_name": "Cutscenes\\placed_dialogue.cutscene",
+      "asset_type": "cutscene"
+    },
+    {
       "id": "c61ab6e8-1c4f-44b2-a674-0c50fa526a5d",
       "file_name": "Cutscenes\\navigate_to_grid.cutscene"
     },

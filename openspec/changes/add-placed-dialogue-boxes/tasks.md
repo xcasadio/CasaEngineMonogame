@@ -34,7 +34,7 @@ Corrections après la seconde relecture : suspension de Submit selon l'écran qu
 
 ## 4. Exemple et fin
 
-- [ ] ⏳ 4.1 Ajouter la démo (M). `CasaEngine.Demos`, catégorie UI : un personnage marche ; une cutscene ouvre deux boîtes placées, l'une avec un décompte ; un script ouvre une troisième boîte avec un choix ; une touche bloque ou libère le joueur ; une autre passe la cutscene. Clavier et manette. Docs : pages des démos, une capture. Commit : `feat(demos): add placed dialogue boxes with a running clock`
+- [x] ✅ 4.1 Ajouter la démo (M). `CasaEngine.Demos`, catégorie UI : un personnage marche ; une cutscene ouvre deux boîtes placées, l'une avec un décompte ; un script ouvre une troisième boîte avec un choix ; une touche bloque ou libère le joueur ; une autre passe la cutscene. Clavier et manette. Docs : pages des démos, une capture. Commit : `feat(demos): add placed dialogue boxes with a running clock`
 - [ ] ⏳ 4.2 Valider l'ensemble (S). Deux solutions, suite complète par groupes sous le chien de garde, tests de MGUI, `openspec validate add-placed-dialogue-boxes --strict`, `python -I Tools/check_docs.py --strict`, lignes S22 à S24 de la couverture, relecture indépendante. 🧪 tant que l'essai de l'auteur manque. Commit : `docs(openspec): record the validation of the dialogue boxes`
 
 ### Essai de l'auteur

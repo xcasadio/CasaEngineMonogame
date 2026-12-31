@@ -589,4 +589,5 @@ runner.Start(asset);
   The runner stops when the box is gone, whatever took it away: `Close`, the player, another world, a cleared world (§10). It
   goes on when `Show` gives another line to the box.
 
-Tests: `CasaEngine.Tests/Dialogue/DialogueBoxesTests.cs`.
+Demo: "Placed dialogue boxes demo" (`CasaEngine.Demos/Demos/PlacedDialogueDemo.cs`), with what to look at in
+[demos-check-notes.md](demos-check-notes.md#placed-dialogue-boxes-demo). Tests: `CasaEngine.Tests/Dialogue/DialogueBoxesTests.cs`.
