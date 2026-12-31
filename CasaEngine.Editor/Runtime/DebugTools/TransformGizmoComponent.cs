@@ -127,6 +127,7 @@ public class TransformGizmoComponent : DrawableGameComponent
         var runtimeSelection = selectables.ToList();
         var adapterSelection = runtimeSelection.Select(GetOrCreateAdapter).Cast<ITransformable>().ToList();
         var liveKeys = runtimeSelection.ToHashSet();
+        liveKeys.UnionWith(CurrentSelection);
 
         foreach (var staleKey in _selectionAdapters.Keys.Where(key => !liveKeys.Contains(key)).ToList())
         {

@@ -332,6 +332,60 @@ internal sealed class EditorViewportGizmoController : IDisposable
         SetSelectedTransformable(selectedEntity?.RootComponent, world);
     }
 
+    /// <summary>
+    /// An entity entered the world. The selection, a selected handle and a move in progress stay as they are (docs/architecture/world-editing.md);
+    /// only the picking pool follows.
+    /// </summary>
+    public void OnEntityEnteredWorld(World world)
+    {
+        if (_gizmo == null)
+        {
+            return;
+        }
+
+        _gizmo.SelectionWorld = world;
+        RefreshSelectionPool();
+    }
+
+    /// <summary>
+    /// An entity that is not the primary one left the world: what it owns leaves the selection, the rest stays (docs/architecture/world-editing.md).
+    /// A move in progress is cancelled when it was moving that entity, and goes on otherwise.
+    /// </summary>
+    public void OnEntityLeftWorld(World world, Entity entity)
+    {
+        if (_gizmo == null)
+        {
+            return;
+        }
+
+        _gizmo.SelectionWorld = world;
+
+        bool deselected = false;
+        var selection = _gizmo.CurrentSelection;
+        for (int index = 0; index < selection.Count; index++)
+        {
+            if (selection[index] is not SceneComponent component || !ReferenceEquals(component.Owner, entity))
+            {
+                continue;
+            }
+
+            if (!deselected)
+            {
+                // Before the object leaves the selection: the poses of the press no longer hold.
+                CancelManipulation();
+                deselected = true;
+            }
+
+            ApplySelectionUpdate(() => _gizmo.RemoveFromSelection(component));
+        }
+
+        RefreshSelectionPool();
+        if (deselected)
+        {
+            RefreshPresentation();
+        }
+    }
+
     /// <summary>Everything selected in the gizmo, which may be more than the editor selection names.</summary>
     public IReadOnlyList<ITransformableObject> Selection => _gizmo?.CurrentSelection ?? [];
 

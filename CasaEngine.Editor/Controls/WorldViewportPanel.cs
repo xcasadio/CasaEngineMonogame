@@ -3140,13 +3140,15 @@ public class WorldViewportPanel : IDisposable
     {
         if (sender is World world)
         {
-            _gizmoController.RefreshWorldSelection(world, _selectedEntity);
+            _gizmoController.OnEntityEnteredWorld(world);
         }
     }
 
+    // The world raises this for each entity of a removed tree, parent first.
     private void OnWorldEntityRemoved(object sender, Entity entity)
     {
-        if (ReferenceEquals(_selectedEntity, entity))
+        bool isPrimary = ReferenceEquals(_selectedEntity, entity);
+        if (isPrimary)
         {
             _selectedEntity = null;
             _selectedComponent = null;
@@ -3155,9 +3157,18 @@ public class WorldViewportPanel : IDisposable
             SelectedEntityChanged?.Invoke(null);
         }
 
-        if (sender is World world)
+        if (sender is not World world)
         {
-            _gizmoController.RefreshWorldSelection(world, _selectedEntity);
+            return;
+        }
+
+        if (isPrimary)
+        {
+            _gizmoController.RefreshWorldSelection(world, null);
+        }
+        else
+        {
+            _gizmoController.OnEntityLeftWorld(world, entity);
         }
     }
 
