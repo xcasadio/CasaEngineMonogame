@@ -8,6 +8,7 @@ using CasaEngine.Engine.Geometry;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Assets.TileMap;
+using CasaEngine.Framework.Physics;
 using CasaEngine.Framework.Physics.Bepu;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -121,6 +122,50 @@ public sealed class TileMapMovedCollisionTests
         world.Update(0.02f);
 
         Assert.NotEqual(poses, Poses(fixture));
+    }
+
+    // The body is woken, not carried: nothing holds it to the map it rested on.
+    [Fact]
+    public void ASleepingBodyRestingOnAMovedMap_WakesUpAndFalls()
+    {
+        var fixture = TileMapBreakableTileTests.BuildTileMapFixture();
+        var engine = (BepuPhysicsEngine)typeof(PhysicsWorld)
+            .GetField("_physicsEngine", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(fixture.PhysicsWorld)!;
+        var highest = Bodies(fixture)
+            .Select(tile => engine.Simulation.Statics[((BepuBodyBackend)tile.Backend).StaticHandleOrNull!.Value].BoundingBox)
+            .OrderByDescending(bounds => bounds.Max.Y)
+            .First();
+        var middle = (highest.Min + highest.Max) * 0.5f;
+        var matrix = Matrix.CreateTranslation(middle.X, highest.Max.Y + 0.5f, middle.Z);
+        var definition = new PhysicsDefinition
+        {
+            PhysicsType = PhysicsType.Dynamic,
+            Mass = 1f,
+            ApplyGravity = true,
+            Friction = 0.8f,
+            SleepThreshold = 0.01f,
+        };
+        using var box = fixture.PhysicsWorld.AddRigidBody(
+            new Box(), Vector3.One, ref matrix, new object(), definition, CollisionProfileIds.WorldDynamic);
+        var backend = (BepuBodyBackend)box.Backend;
+        for (var step = 0; step < 300; step++)
+        {
+            fixture.PhysicsWorld.Update(1f / 60f);
+        }
+
+        Assert.False(backend.IsAwake);
+        float restingY = box.WorldTransform.Translation.Y;
+
+        fixture.Component.LocalPosition = new Vector3(1000f, 0f, 0f);
+        Follow(fixture);
+
+        Assert.True(backend.IsAwake);
+        for (var step = 0; step < 30; step++)
+        {
+            fixture.PhysicsWorld.Update(1f / 60f);
+        }
+
+        Assert.True(box.WorldTransform.Translation.Y < restingY - 0.5f);
     }
 
     // A measure, not a limit: the time of one update of a map of a thousand bodies, at rest and moving.
