@@ -1,7 +1,7 @@
 # Debug tools
 
 > **Status:** Partial
-> **Verified against:** `6a99fc656`; a game driven from outside against `ff657028c` + this change
+> **Verified against:** `6a99fc656`; a game driven from outside against `ff657028c` + this change; the text of `draw.spatial_index` against `911b1e7cf` + this change (code)
 > **Verification:** code, build, tests, demo
 > **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. Built-in tools for the physics volumes, time, measures, the free camera and the effects of the picture, and an in-game menu; the same content in a panel of the editor, and remote commands of the editor and of a game run alone.
 > **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/DebugTools/Internal/FreeCamera.cs`, `CasaEngine/Framework/DebugTools/Internal/RenderDebugTools.cs`, `CasaEngine/Framework/Rendering/RenderDebugState.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsMenu.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsPanel.cs`, `CasaEngine.Launcher/Program.cs`, `CasaEngine.Remote/GameRemoteHost.cs`, `CasaEngine.Remote/GamePicture.cs`, `CasaEngine.Remote/RemoteCompareCommands.cs`, `CasaEngine.Remote/RemoteReportCommands.cs`, `CasaEngine.Remote/DebugLogBuffer.cs`, `Directory.Build.props`, `Tools/publish-launcher.sh`
@@ -291,7 +291,7 @@ The drawings the engine already had, as tools of the categories `Physics` and `D
 | Tool | Kind | What it draws or does |
 |---|---|---|
 | `physics.debug_mode` | choice | What `physics.debug_draw` shows: `Volumes`, `Volumes and contacts` (the default) or `Boxes`. It writes `PhysicsDebugViewRendererComponent.DebugMode`. |
-| `draw.spatial_index` | toggle | The cells of the spatial index (`World.DisplaySpacePartitioning`). |
+| `draw.spatial_index` | toggle | The box the spatial index keeps for each entity (`World.DisplaySpacePartitioning`). |
 | `draw.camera_occluders` | toggle | What the camera occlusion tests (`World.DisplayCameraOccluders`). |
 | `draw.skeletons` | toggle | The bones and axes of the visible skinned meshes, over the mesh that holds them. |
 | `draw.navigation` | toggle | The path each `NavigationAgentComponent` follows, in cyan. |

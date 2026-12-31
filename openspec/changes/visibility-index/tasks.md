@@ -57,12 +57,15 @@ Validation commune, non répétée :
   - Reprendre les cas utiles d'`OctreeSplitPlaneTests`.
   - Documentation impact: None, l'index n'est pas encore utilisé.
   - **Résultat** : les tests de `FlatWorldSpatialIndexTests` sont verts. L'entité garde son index et son rang dans deux propriétés internes ; l'ajouter une seconde fois au même index est aussi refusé. Des cas d'`OctreeSplitPlaneTests`, seules les boîtes plates ont un sens sans découpage : elles sont reprises.
-- [ ] ⏳ 2.2 Brancher le nouvel index, avec ADR-0574. Commit : `feat(world): use the flat spatial index`.
+- [x] ✅ 2.2 Brancher le nouvel index, avec ADR-0574. Commit : `feat(world): use the flat spatial index`.
   - Fichiers : `WorldSpatialServices.cs`, `IWorldSpatialIndex3D.cs` (`Count`), texte de `draw.spatial_index`, textes de `SceneManagementDemo`.
   - Tests rouges avant, à travers `World` : la chute à plus de 400 millions d'unités avec 200 objets fixes ; 65 objets d'échelle nulle en (10, 10, 10), lancé seul.
   - Tests à garder verts : dossiers `Scene`, `Effects`, `DebugTools`, `AI`, puis les tests graphiques de culling, d'ombres et de sprites.
   - Démos : captures avant et après de `SceneManagementDemo`, d'une démo 2D et d'une démo avec ombres. Toute différence est expliquée ici.
   - Docs : `docs/engine/world-and-entities.md`, `docs/engine/debug-tools.md`, `docs/engine/demos-and-samples.md`, `docs/architecture/world-and-entities.md`, suivi de couverture.
+  - **Résultat** : avant le branchement, la chute lointaine cachait les 200 objets fixes et les 65 boîtes nulles faisaient un `Stack overflow` (chacun lancé seul) ; après, verts. Groupes Scene, Effects, DebugTools, AI, Rendering (tests graphiques compris) et Editor verts. Une boîte « vide » (inversée) est rangée comme un point, puisque l'index ne prend que des boîtes finies. L'octree reçoit `Count` jusqu'à sa suppression.
+  - **Démos** : `SceneManagementDemo` dessine une boîte par objet au lieu des cellules de l'octree (dont une boîte au centre, autour d'une entité qui ne dessine rien) ; les cubes sont les mêmes. Démo des couches 2D : même image au décalage du défilement près (capture prise à un instant un peu différent). Démo des occulteurs de caméra, avec ombres : même image.
+  - Docs : aussi `docs/engine/static-sprite-component.md` (ordre à profondeur égale) et `docs/architecture/render-pipeline.md`. Suivi de couverture inchangé : même système, mêmes vérifications.
 - [ ] ⏳ 2.3 Supprimer l'octree. Commit : `refactor(world)!: remove the octree`.
   - Dossier `Scene/Spatial/Octree`, `OctreeWorldSpatialIndex.cs`, `OctreeVisualizer.cs`, `OctreeSplitPlaneTests.cs`, `ApplyPendingMoves` et ses appels, y compris dans `VisualEffectCullingTests`.
   - Refaire avant la recherche dans les dépôts de jeux, en lecture seule. Un usage trouvé : ⚠️ et arrêt.

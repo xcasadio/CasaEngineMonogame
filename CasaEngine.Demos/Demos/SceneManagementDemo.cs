@@ -11,7 +11,7 @@ namespace CasaEngine.Demos.Demos;
 
 /// <summary>
 /// Stress-tests the world with many entities (two grids of 21 by 21 cubes) that move every frame, and turns on the
-/// drawing of the world's space partitioning so you can see how the entities are indexed.
+/// drawing of the world's spatial index so you can see the box it keeps for each entity.
 /// <para/>
 /// Types to look at: <see cref="Entity"/> and <see cref="StaticModelComponent"/> (one cube is one entity whose root
 /// component is the mesh), and <c>World.DisplaySpacePartitioning</c>. Every entity shares one model and one material.
@@ -25,11 +25,11 @@ public class SceneManagementDemo : Demo
     public override string Title => "Scene management demo";
     public override string Description =>
         "A world holding several hundred entities: one grid of cubes turns around the vertical axis, another " +
-        "moves away, and the world's space partitioning is drawn over them.";
+        "moves away, and the boxes of the world's spatial index are drawn over them.";
 
     public override IReadOnlyList<string> Highlights { get; } = new[]
     {
-        "The drawn boxes are the cells of the world's space partitioning.",
+        "The drawn boxes are the ones the world's spatial index keeps for each entity.",
         "Every cube is an entity whose position the demo writes each frame.",
     };
 

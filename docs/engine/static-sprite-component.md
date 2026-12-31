@@ -1,7 +1,7 @@
 # Static sprite component
 
 > **Status:** Implemented
-> **Verified against:** `be615027a`; `billboard` against `084e17dd3`
+> **Verified against:** `be615027a`; `billboard` against `084e17dd3`; the order of the spatial index against `911b1e7cf` + this change (code, tests)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** `StaticSpriteComponent` draws one `.sprite` asset in the world; the document covers its JSON keys (colour, blend mode, draw order, translucent, colour scale, screen texel snap, billboard), loading rules, draw ordering, motion and tint driven by cutscenes.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `SpriteRendererComponent.DrawSprite`
@@ -72,7 +72,7 @@ Setting `SpriteAssetId` (the image picker of the Inspector, its undo and redo, a
 * **Field.** `draw_order` is an optional JSON integer on the component node, 0 when absent. `StaticSpriteComponent.DrawOrder` holds it and the copy constructor carries it. The editor save path writes it only when it is not 0. The value is passed to the renderer as `drawOrder` (0 gives the plain order).
 * **Comparator rule** for two entries without a sort key: the larger Z is drawn first (as above); at an equal Z, the smaller `draw_order` is drawn first, so the sprite drawn later is on top; at an equal `draw_order`, the smaller submission rank is drawn first. The submission rank is the position of the entry in the queue of the frame, which makes each frame deterministic instead of left to the sort.
 * **Sprites with a sort key are unaffected.** With a `DepthSortable2DComponent`, the entries are compared by their keys and the `draw_order` has no effect, whatever its value. An order for keyed sprites is outside the scope of ADR-0131.
-* **Limit (O1).** At an equal Z and an equal `draw_order`, the submission rank comes from the world, which submits its visible entities in the order of a query on its octree. That order depends on the cells and can change when a sprite moves, so such sprites are ordered the same way within a frame but not necessarily from one frame to the next. Data that needs a fixed order gives the overlapping sprites different `draw_order` values.
+* **Limit (O1).** At an equal Z and an equal `draw_order`, the submission rank comes from the world, which submits its visible entities in the order of the places of its spatial index ([ADR-0574](../decisions/0574-the-world-sorts-its-entities-in-a-flat-array-tested-with-simd.md)). Entities that stay in the world keep their order when they move; an entity added later can take the place of a removed one, so it is not necessarily drawn after the older ones. Data that needs a fixed order gives the overlapping sprites different `draw_order` values.
 * **Depth.** Sorted sprites still test and write depth with `LessEqual`, so the order only matters for sprites of the same Z, which blend over each other in the order above.
 
 ## Translucent sprites

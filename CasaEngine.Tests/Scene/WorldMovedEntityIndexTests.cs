@@ -338,6 +338,8 @@ public sealed class WorldMovedEntityIndexTests
 
         public int CountOf(Entity entity) => _moves.GetValueOrDefault(entity);
 
+        public int Count => index.Count;
+
         public void Clear() => index.Clear();
 
         public void Add(Entity entity, BoundingBox bounds) => index.Add(entity, bounds);

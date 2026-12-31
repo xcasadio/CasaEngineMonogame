@@ -6,6 +6,9 @@ namespace CasaEngine.Framework.Scene.World;
 
 public interface IWorldSpatialIndex3D
 {
+    /// <summary>The number of entities in the index.</summary>
+    int Count { get; }
+
     void Clear();
 
     void Add(Entity entity, BoundingBox bounds);

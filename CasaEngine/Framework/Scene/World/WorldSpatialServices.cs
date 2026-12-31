@@ -25,7 +25,7 @@ public sealed class WorldSpatialServices
         float resolvedNeighborhoodCellSize = steeringNeighborhoodCellSize ?? steeringCellSize;
 
         return new WorldSpatialServices(
-            new OctreeWorldSpatialIndex(new BoundingBox(Vector3.One * -100000, Vector3.One * 100000), 64),
+            new FlatWorldSpatialIndex(),
             new UniformGridSteeringSpatialIndex(world, steeringCellSize),
             new UniformGridSteeringNeighborhoodService(world, resolvedNeighborhoodCellSize));
     }

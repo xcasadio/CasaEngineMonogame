@@ -1,7 +1,7 @@
 # World, entities and components
 
 > **Status:** Implemented
-> **Verified against:** `81ab6c5be`; the named reads of world files against `19c4742bc` + this change; the `components` key against `2c0093922` + this change; the warning of the old `updates_enabled` key against `e0e2d1ec8` + this change (tests); the text of the `updates_enabled` warning against `5d37d7f79` + this change (tests); position and scale under a bone attachment against `551a0447a` + this change (tests); the re-indexing of moved entities against `05d9ed2a9` + this change (tests, editor); entities without finite bounds against `d66ecb7d7` + this change (tests)
+> **Verified against:** `81ab6c5be`; the named reads of world files against `19c4742bc` + this change; the `components` key against `2c0093922` + this change; the warning of the old `updates_enabled` key against `e0e2d1ec8` + this change (tests); the text of the `updates_enabled` warning against `5d37d7f79` + this change (tests); position and scale under a bone attachment against `551a0447a` + this change (tests); the re-indexing of moved entities against `05d9ed2a9` + this change (tests, editor); entities without finite bounds against `d66ecb7d7` + this change (tests); the flat spatial index against `911b1e7cf` + this change (tests)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a game is built from a `World`, its entities and their components: what each one is, how entities and components are placed in a hierarchy, the update and draw policies of an entity, the `.world` and `.entity` keys, the gameplay mode and player start, and the limits of the transform properties.
 > **Code:** `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Entity.cs`, `CasaEngine/Framework/Scene/Entities/EntityPolicies.cs`, `EntityPolicyResolver.cs`, `EntityPolicyState.cs`, `EntityReference.cs`, `CasaEngine/Framework/Scene/Entities/Components/EntityComponent.cs`, `SceneComponent.cs`, `TransformComponent.cs`, `UnresolvedComponent.cs`, `PlayerStartComponent.cs`, `ChildActorComponent.cs`, `CasaEngine/Core/Math/LocalTransform.cs`, `CasaEngine/Framework/Gameplay/`
@@ -286,7 +286,8 @@ Remove: `entity.Destroy()` (or `world.RemoveEntity(entity)`, which calls it). Th
 - `World.Update` allocates every frame: a `List<Entity>` for the removals (D4). See [the review](../audits/retrodoc-review-world-and-entities.md). `AGENTS.md` section 9.3 forbids these in hot paths.
 - `SceneComponent.WorldMatrixWithScale` is not cached: each read multiplies the local matrices up the parent chain, and `SceneComponent.Update` reads it once per frame, and a second time when the matrix changed. Keep component trees shallow when many entities move.
 - `TickPolicy` is the lever that the user controls: `TickPolicy.Never` removes an entity from the update. An entity that does not move is not visited by the spatial index upkeep, whatever its policies; a moved one is moved in the index once per update.
-- `World.DisplaySpacePartitioning` draws the boxes of the spatial index; it is a debug option.
+- The spatial index is a flat array of boxes ([ADR-0574](../decisions/0574-the-world-sorts-its-entities-in-a-flat-array-tested-with-simd.md)): a search reads every entity of the world, and moving one searches nothing.
+- `World.DisplaySpacePartitioning` draws the box the spatial index keeps for each entity; it is a debug option.
 - `Entity.GetComponent<T>` walks the trees; keep the result in a field instead of calling it each frame.
 - `World.QueryEntities` fills a list you give it: reuse the list.
 

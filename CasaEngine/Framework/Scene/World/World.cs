@@ -580,11 +580,12 @@ public sealed class World : ObjectBase
     //  The index only ever receives boxes it can place; an entity without one waits in _unboundedEntities (ADR-0573).
     private void SetSpatialBounds(Entity entity, in BoundingBox bounds, bool isUnusable)
     {
+        BoundingBox placed = Placeable(in bounds);
         if (!entity.IsSpatiallyUnbounded)
         {
             if (!isUnusable)
             {
-                SpatialServices.WorldIndex.Move(entity, bounds);
+                SpatialServices.WorldIndex.Move(entity, placed);
             }
             else if (SpatialServices.WorldIndex.Remove(entity))
             {
@@ -595,11 +596,15 @@ public sealed class World : ObjectBase
         {
             entity.IsSpatiallyUnbounded = false;
             _unboundedEntities.Remove(entity);
-            SpatialServices.WorldIndex.Add(entity, bounds);
+            SpatialServices.WorldIndex.Add(entity, placed);
         }
 
         entity.ClearBoundingBoxDirty();
     }
+
+    //  An inverted box means "empty" and is no defect, but the index takes finite boxes only: it is stored as a point.
+    private static BoundingBox Placeable(in BoundingBox bounds)
+        => bounds.Min.X <= bounds.Max.X && bounds.Min.Y <= bounds.Max.Y && bounds.Min.Z <= bounds.Max.Z ? bounds : new BoundingBox();
 
     private void AddUnbounded(Entity entity)
     {
@@ -1941,7 +1946,7 @@ public sealed class World : ObjectBase
         }
         else
         {
-            SpatialServices.WorldIndex.Add(actor, bounds);
+            SpatialServices.WorldIndex.Add(actor, Placeable(in bounds));
         }
 
         actor.ClearBoundingBoxDirty();

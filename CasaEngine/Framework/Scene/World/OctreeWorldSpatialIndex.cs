@@ -10,6 +10,8 @@ public sealed class OctreeWorldSpatialIndex : IWorldSpatialIndex3D
 {
     private readonly Octree<Entity> _octree;
 
+    public int Count { get; private set; }
+
     public OctreeWorldSpatialIndex(BoundingBox bounds, int maxChildren)
     {
         _octree = new Octree<Entity>(bounds, maxChildren);
@@ -18,16 +20,24 @@ public sealed class OctreeWorldSpatialIndex : IWorldSpatialIndex3D
     public void Clear()
     {
         _octree.Clear();
+        Count = 0;
     }
 
     public void Add(Entity entity, BoundingBox bounds)
     {
         _octree.AddItem(bounds, entity);
+        Count++;
     }
 
     public bool Remove(Entity entity)
     {
-        return _octree.RemoveItem(entity);
+        if (!_octree.RemoveItem(entity))
+        {
+            return false;
+        }
+
+        Count--;
+        return true;
     }
 
     public bool Move(Entity entity, BoundingBox newBounds)
