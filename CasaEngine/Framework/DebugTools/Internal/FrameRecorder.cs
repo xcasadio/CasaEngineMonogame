@@ -22,6 +22,8 @@ internal sealed class FrameRecorder
     public const int MaxDepth = 16;
     public const int FrameCapacity = 600;
 
+    private static readonly int CounterCount = Enum.GetValues<FrameCounter>().Length;
+
     private readonly Func<long> _timestamp;
 
     // The steps met so far.
@@ -44,6 +46,8 @@ internal sealed class FrameRecorder
     // The frames kept, as a ring.
     private readonly FrameStepSample[] _history = new FrameStepSample[FrameCapacity * MaxSteps];
     private readonly long[] _frameTicks = new long[FrameCapacity];
+    private readonly int[] _currentCounts = new int[CounterCount];
+    private readonly int[] _countHistory = new int[FrameCapacity * CounterCount];
     private int _next;
 
     public FrameRecorder()
@@ -91,6 +95,10 @@ internal sealed class FrameRecorder
     /// <param name="step">Index of the step, below <see cref="StepCount"/>.</param>
     public FrameStepSample GetStep(int age, int step) => _history[Slot(age) * MaxSteps + CheckStep(step)];
 
+    /// <param name="age">0 for the last frame recorded.</param>
+    /// <param name="counter">The count to read.</param>
+    public int GetCount(int age, FrameCounter counter) => _countHistory[Slot(age) * CounterCount + (int)counter];
+
     public bool IsInFrame => _isInFrame;
 
     /// <summary>A step was opened and not closed.</summary>
@@ -106,6 +114,7 @@ internal sealed class FrameRecorder
     public void BeginFrame()
     {
         Array.Clear(_current);
+        Array.Clear(_currentCounts);
         _depth = 0;
         _skipped = 0;
         _isBroken = false;
@@ -136,6 +145,7 @@ internal sealed class FrameRecorder
         }
 
         Array.Copy(_current, 0, _history, _next * MaxSteps, MaxSteps);
+        Array.Copy(_currentCounts, 0, _countHistory, _next * CounterCount, CounterCount);
         _frameTicks[_next] = end - _frameStart;
         _next = (_next + 1) % FrameCapacity;
         FrameCount = Math.Min(FrameCount + 1, FrameCapacity);
@@ -192,6 +202,16 @@ internal sealed class FrameRecorder
         {
             _openChildren[_depth - 1] += elapsed;
         }
+    }
+
+    /// <summary>A world size is kept as the largest given, so two views of one world do not count it twice; the other
+    /// counts add up.</summary>
+    public void Count(FrameCounter counter, int value)
+    {
+        var index = (int)counter;
+        _currentCounts[index] = counter is FrameCounter.IndexedEntities or FrameCounter.UnboundedEntities
+            ? Math.Max(_currentCounts[index], value)
+            : _currentCounts[index] + value;
     }
 
     private int FindOrAdd(string name, int parent)

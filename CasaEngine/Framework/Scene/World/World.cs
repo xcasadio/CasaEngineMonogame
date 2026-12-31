@@ -586,6 +586,7 @@ public sealed class World : ObjectBase
             if (!isUnusable)
             {
                 SpatialServices.WorldIndex.Move(entity, placed);
+                FrameProfiler.Count(FrameCounter.ReindexedEntities, 1);
             }
             else if (SpatialServices.WorldIndex.Remove(entity))
             {
@@ -2024,6 +2025,7 @@ public sealed class World : ObjectBase
 
             // The depth warp (ADR-0322) draws a point lower or higher than it is stored: with it active, the frustum would
             // cull an entity that the warp brings into view, so the volume tested is the horizontal extent of the frustum.
+            FrameProfiler.Begin("visibility");
             if (DepthWarpView.Create(in frame).IsActive)
             {
                 _warpCullingCorners ??= new Vector3[BoundingFrustum.CornerCount];
@@ -2033,6 +2035,12 @@ public sealed class World : ObjectBase
             {
                 SpatialServices.WorldIndex.Query(_viewFrustum, _entitiesVisible);
             }
+
+            FrameProfiler.End();
+            FrameProfiler.Count(FrameCounter.Views, 1);
+            FrameProfiler.Count(FrameCounter.KeptForViews, _entitiesVisible.Count);
+            FrameProfiler.Count(FrameCounter.IndexedEntities, SpatialServices.WorldIndex.Count);
+            FrameProfiler.Count(FrameCounter.UnboundedEntities, _unboundedEntities.Count);
 
             foreach (var entityBase in _entitiesVisible)
             {
@@ -2115,6 +2123,7 @@ public sealed class World : ObjectBase
         ShadowCasterQueryCount++;
 
         // Same widening as the camera volume: the depth warp draws a caster elsewhere than where it is stored.
+        FrameProfiler.Begin("shadow_visibility");
         if (DepthWarpView.Create(in frame).IsActive)
         {
             _warpCullingCorners ??= new Vector3[BoundingFrustum.CornerCount];
@@ -2124,6 +2133,8 @@ public sealed class World : ObjectBase
         {
             SpatialServices.WorldIndex.Query(_shadowFrustum, _shadowCandidates);
         }
+
+        FrameProfiler.End();
 
         for (int i = 0; i < _entitiesVisible.Count; i++)
         {
@@ -2135,6 +2146,7 @@ public sealed class World : ObjectBase
             Entity entity = _shadowCandidates[i];
             if (entity.RootComponent != null && !_drawnEntities.Contains(entity))
             {
+                FrameProfiler.Count(FrameCounter.AddedForShadows, 1);
                 entity.SubmitShadowCasters(drawHiddenEntities);
             }
         }

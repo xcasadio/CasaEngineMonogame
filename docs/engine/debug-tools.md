@@ -1,7 +1,7 @@
 # Debug tools
 
 > **Status:** Partial
-> **Verified against:** `6a99fc656`; a game driven from outside against `ff657028c` + this change; the text of `draw.spatial_index` against `911b1e7cf` + this change (code)
+> **Verified against:** `6a99fc656`; a game driven from outside against `ff657028c` + this change; the text of `draw.spatial_index` against `911b1e7cf` + this change (code); `perf.visibility` against `9fc711df5` + this change (build, tests)
 > **Verification:** code, build, tests, demo
 > **Summary:** The debug tool registry of a game: what a tool is, how a game adds its own, and how a build leaves the tools out. Built-in tools for the physics volumes, time, measures, the free camera and the effects of the picture, and an in-game menu; the same content in a panel of the editor, and remote commands of the editor and of a game run alone.
 > **Code:** `CasaEngine/Framework/DebugTools/` (`DebugToolRegistry`, `DebugTool` and its six kinds), `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/DebugTools/Internal/FreeCamera.cs`, `CasaEngine/Framework/DebugTools/Internal/RenderDebugTools.cs`, `CasaEngine/Framework/Rendering/RenderDebugState.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsMenu.cs`, `CasaEngine/Framework/DebugTools/Internal/DebugToolsPanel.cs`, `CasaEngine.Launcher/Program.cs`, `CasaEngine.Remote/GameRemoteHost.cs`, `CasaEngine.Remote/GamePicture.cs`, `CasaEngine.Remote/RemoteCompareCommands.cs`, `CasaEngine.Remote/RemoteReportCommands.cs`, `CasaEngine.Remote/DebugLogBuffer.cs`, `Directory.Build.props`, `Tools/publish-launcher.sh`
@@ -257,6 +257,7 @@ It does nothing while the tools are off or left out of the build.
 | `perf.overlay` | toggle, off | Draws the work of the last 150 frames as a curve in the lower left corner of the window, the newest on the right, with the hitch limit as a yellow line and the frames per second, the work of the last frame and the draws of the game above. Turns the measure on; turning the measure off turns the curve off. It does not use `RenderView.ShowDebugOverlay`. Unavailable under the editor. |
 | `perf.frame` | readout | Frames per second; median, 95th percentile and worst work of the kept frames (at most 600). |
 | `perf.steps` | readout | The steps of a frame as a tree: average total time, own time and calls per frame. |
+| `perf.visibility` | readout | The search for the visible entities in the last frame: entities indexed, kept for the views, added for the shadow maps, moves in the spatial index, and entities without finite bounds. |
 | `perf.gpu` | readout | Average time of the graphics card in each drawn step, over the last 60 frames read. |
 | `perf.draws` | readout | Draws, primitives, sprites and target changes of the last frame, the game and the tools apart. |
 | `perf.memory` | readout | Managed memory, bytes allocated per frame by the game thread, collections since the measure began. |
@@ -267,6 +268,8 @@ It does nothing while the tools are off or left out of the build.
 | `perf.comparison` | readout | A and B: frames, median and 95th percentile; the change of the frame and of each step whose difference is proven. |
 | `perf.export` | action | Writes the kept frames, and A and B, as one CSV file and one JSON file. |
 | `perf.last_export` | readout | The paths of the files the last export wrote. |
+
+`perf.visibility` writes for instance `512 indexed, 87 kept for 1 view, 14 more for shadows, 3 re-indexed, 0 without usable bounds`. With several views, the entities kept and added for shadows are summed over them; the indexed entities and those without finite bounds are those of the largest world drawn. The times of the two searches are the steps `visibility` and `shadow_visibility` of `perf.steps`. With the measure off, the readout says so and shows no figure.
 
 The work of a frame goes from its first `Update` to the end of its `Draw`: the presentation, and the wait for the vertical blank, are not in it; frames per second counts from one frame to the next. The steps are wide (the entities are one step, scripts and animations included) and listed in [../architecture/debug-tools.md](../architecture/debug-tools.md#frame-steps). A frame cut by an exception is left out and counted. Off, the measure costs nothing and allocates nothing; on, a frame costs a few hundred nanoseconds more (about 60 ns for one step) and no allocation, except when a readout is read, which happens at most four times a second. The engine allocates on its own in some frames: `perf.memory` shows the total of the game thread, engine included.
 

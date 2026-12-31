@@ -63,6 +63,7 @@ internal sealed partial class MeasurementTools
     private readonly CachedText _drawsText;
     private readonly CachedText _memoryText;
     private readonly CachedText _hitchesText;
+    private readonly CachedText _visibilityText;
 
     public MeasurementTools(CasaEngineGame game)
         : this(game, Stopwatch.GetTimestamp, Stopwatch.Frequency, () => DateTime.Now)
@@ -81,6 +82,7 @@ internal sealed partial class MeasurementTools
         _drawsText = new CachedText(this, BuildDrawsText);
         _memoryText = new CachedText(this, BuildMemoryText);
         _hitchesText = new CachedText(this, BuildHitchesText);
+        _visibilityText = new CachedText(this, BuildVisibilityText);
         _curveText = new CachedText(this, BuildCurveText);
     }
 
@@ -112,6 +114,9 @@ internal sealed partial class MeasurementTools
             "perf.frame", "Frame", "Performance", "Frames per second and time of a frame.", () => _frameText.Read()));
         registry.Register(new DebugReadout(
             "perf.steps", "Steps", "Performance", "Average time of each step of a frame.", () => _stepsText.Read()));
+        registry.Register(new DebugReadout(
+            "perf.visibility", "Visibility", "Performance", "What the search for the visible entities kept in the last frame.",
+            () => IsOn ? _visibilityText.Read() : Off));
         registry.Register(new DebugReadout(
             "perf.draws", "Draws", "Performance", "What the last frame drew, the game and the tools apart.", () => _drawsText.Read()));
         registry.Register(new DebugReadout(
@@ -251,6 +256,7 @@ internal sealed partial class MeasurementTools
         _drawsText.Forget();
         _memoryText.Forget();
         _hitchesText.Forget();
+        _visibilityText.Forget();
         _curveText.Forget();
     }
 
@@ -299,6 +305,13 @@ internal sealed partial class MeasurementTools
         }
 
         return text.ToString();
+    }
+
+    private string BuildVisibilityText()
+    {
+        int views = Recorder.GetCount(0, FrameCounter.Views);
+        return string.Create(CultureInfo.InvariantCulture,
+            $"{Recorder.GetCount(0, FrameCounter.IndexedEntities)} indexed, {Recorder.GetCount(0, FrameCounter.KeptForViews)} kept for {views} {(views == 1 ? "view" : "views")}, {Recorder.GetCount(0, FrameCounter.AddedForShadows)} more for shadows, {Recorder.GetCount(0, FrameCounter.ReindexedEntities)} re-indexed, {Recorder.GetCount(0, FrameCounter.UnboundedEntities)} without usable bounds");
     }
 
     private string BuildStepsText()

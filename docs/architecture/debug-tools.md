@@ -1,7 +1,7 @@
 # Debug tools architecture
 
 > **Status:** Partial
-> **Verified against:** `91be35efb`
+> **Verified against:** `91be35efb`; the visibility steps and counts against `9fc711df5` + this change (build, tests)
 > **Verification:** code, build, tests
 > **Summary:** How the debug tool registry of a game is built: ownership, the single write path, the session scope, the free camera, the in-game menu and the build without tools.
 > **Code:** `CasaEngine/Framework/DebugTools/`, `CasaEngine/Framework/Application/CasaEngineGame.DebugTools.cs`, `CasaEngine/Framework/Application/GameSession.cs`, `CasaEngine/Framework/Input/InputComponent.cs`, `Directory.Build.props`, `CasaEngine/CasaEngine.csproj`
@@ -61,7 +61,10 @@ With a recorder, a frame goes from its first `Update` to the end of the next `Dr
 | `update` > `physics` | `PhysicsSystemComponent` | the physics step |
 | `draw` | `CasaEngineGame.Draw` | the whole drawing; `ui` inside it is the interface of the window |
 | `draw` > `clear`, `world`, `scene`, `ssao`, `bloom`, `tonemap`, `fxaa`, `ui`, `present` | `RenderPipeline`, `DefaultViewPipeline` | one view: each call adds to the same step |
+| `draw` > `world` > `visibility`, `shadow_visibility` | `World.Draw` | the search of the spatial index for the camera of the view, and for its shadow map when it has one |
 | `draw` > `scene` > `shadows` | `ForwardRenderPipeline` | the shadow pass and the skinned shadow casters |
+
+`FrameProfiler.Count(FrameCounter, int)` records counts of the frame, removed at compile time like the steps: `World` gives them for `perf.visibility`, and `FrameRecorder` keeps them with the frame. The sizes of a world (`IndexedEntities`, `UnboundedEntities`) keep the largest value of the frame, so two views of one world do not count it twice; the others add up.
 
 Recording costs about 60 ns for one `Begin` and `End` pair, and a drawn view marks about ten steps. Measured on 2026-12-25 on an AMD Radeon RX 9060 XT with a temporary test, not committed: 2000 renders of an empty world at 1280 x 720 averaged 4.5 us with the recorder and 4.2 us without.
 

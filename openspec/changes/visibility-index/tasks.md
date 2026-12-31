@@ -74,10 +74,11 @@ Validation commune, non répétée :
 
 ## 3. Outils de mesure
 
-- [ ] ⏳ 3.1 Mesurer le temps des recherches et ajouter `perf.visibility` (design D5). Commit : `feat(debug-tools): show what the visibility search keeps`.
+- [x] ✅ 3.1 Mesurer le temps des recherches et ajouter `perf.visibility` (design D5). Commit : `feat(debug-tools): show what the visibility search keeps`.
   - Fichiers : `FrameProfiler.cs`, `FrameRecorder.cs`, `MeasurementTools.cs`, `World.cs`.
   - Tests : comptes exacts pour une vue, deux vues, ombres allumées et coupées ; zéro réindexé quand rien ne bouge ; mesure éteinte ; aucune allocation. Preuve de `Tools/publish-launcher.sh` : rien de cela dans un jeu publié sans les outils.
   - Docs : `docs/engine/debug-tools.md`, `docs/architecture/debug-tools.md`, suivi de couverture.
+  - **Résultat** : `VisibilityCountsTests` et le test de `perf.visibility` sont verts ; `Tools/publish-launcher.sh` réussit et le `CasaEngine.dll` publié ne contient ni `perf.visibility` ni `shadow_visibility`. Le test GPU qui liste les étapes d'une image attend désormais `visibility`. Les « objets indexés » et « sans place utilisable » sont, avec plusieurs mondes dessinés, ceux du plus grand. Suivi de couverture inchangé : même système, mêmes vérifications.
 - [ ] ⏳ 3.2 Montrer les boîtes de l'index. Commit : `test(debug-tools): check the boxes of the spatial index`.
   - Tests : `draw.spatial_index` dessine 12 lignes par objet, à la place gardée par l'index, bornes tenues comprises ; `draw.lost_lines` compte le reste.
   - Dans `DebugToolsDemo`, capture avec l'outil allumé et `perf.visibility` lu ; corriger le dessin si les boîtes se lisent mal.
