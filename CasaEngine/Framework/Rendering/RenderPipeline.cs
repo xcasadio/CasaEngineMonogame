@@ -2,6 +2,7 @@ using CasaEngine.Framework.DebugTools;
 using System.Diagnostics;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Rendering.Captures;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.FrozenFrames;
 using CasaEngine.Framework.Rendering.PostProcess;
@@ -164,6 +165,15 @@ public sealed class RenderPipeline : IDisposable
     /// </summary>
     internal ScreenFeedbackPass ScreenFeedback { get; set; }
 
+    private readonly SceneCapturePass _sceneCapturePass;
+
+    // The views drawn by the render in progress, in their order.
+    private readonly List<RenderView> _redrawnViews = new();
+    private readonly List<RenderView> _heldBackViews = new();
+
+    /// <summary>The images of chosen entities (ADR-0568), taken at the start of <see cref="Render"/>, before any view.</summary>
+    internal SceneCaptureService SceneCaptures { get; }
+
     /// <summary>
     /// Optional debug overlay drawn on views that have <see cref="RenderView.ShowDebugOverlay"/> = true.
     /// Assign from the game's Initialize method (requires a FontSystem).
@@ -218,6 +228,9 @@ public sealed class RenderPipeline : IDisposable
         // 1×1 white pixel used to fill viewport areas with the clear color.
         _pixel = new Texture2D(graphicsDevice, 1, 1);
         _pixel.SetData([Color.White]);
+
+        _sceneCapturePass = new SceneCapturePass(graphicsDevice, renderers, spriteBatch, _pixel);
+        SceneCaptures = new SceneCaptureService(_sceneCapturePass);
     }
 
     /// <summary>
@@ -305,15 +318,26 @@ public sealed class RenderPipeline : IDisposable
         _iblCubeGenerator = new IblCubeGenerator(_graphicsDevice, effect);
     }
 
+    /// <summary>
+    /// Gives the pipeline the compiled <c>CaptureCoverage</c> effect (<see cref="BuiltInShaderCatalog.CaptureCoverageContentName"/>)
+    /// used by the scene captures with a transparent background (ADR-0568). Called once by the game after its content root is set.
+    /// </summary>
+    public void SetCaptureCoverageEffect(Effect effect)
+    {
+        ArgumentNullException.ThrowIfNull(effect);
+        _sceneCapturePass.SetCoverageEffect(effect);
+    }
+
     /// <summary>The generator of the IBL cubes, or null until <see cref="SetIblConvolutionEffect"/> has been called.</summary>
     public IblCubeGenerator IblCubeGenerator => _iblCubeGenerator;
 
     /// <summary>The cache of the IBL textures; the binders request through it and <see cref="Render"/> executes the requests (ADR-0110).</summary>
     public IblCache IblCache => _iblCache;
 
-    /// <summary>Releases the scene targets, the IBL textures, the BRDF table and the generator.</summary>
+    /// <summary>Releases the captured images, the scene targets, the IBL textures, the BRDF table and the generator.</summary>
     public void Dispose()
     {
+        SceneCaptures.Dispose();
         foreach (var entry in _sceneTargets.Values)
         {
             entry.Target.Dispose();
@@ -327,7 +351,7 @@ public sealed class RenderPipeline : IDisposable
     }
 
     /// <summary>
-    /// Hot reload of the tonemapping, bloom, FXAA and IBL convolution shaders: takes <paramref name="effect"/> when <paramref name="contentName"/>
+    /// Hot reload of the tonemapping, bloom, FXAA, SSAO, IBL convolution and capture coverage shaders: takes <paramref name="effect"/> when <paramref name="contentName"/>
     /// names one of them.
     /// </summary>
     public bool TryReloadBuiltInShader(string contentName, Effect effect)
@@ -362,6 +386,12 @@ public sealed class RenderPipeline : IDisposable
         if (string.Equals(normalizedName, BuiltInShaderCatalog.IblConvolutionContentName, StringComparison.OrdinalIgnoreCase))
         {
             SetIblConvolutionEffect(effect);
+            return true;
+        }
+
+        if (string.Equals(normalizedName, BuiltInShaderCatalog.CaptureCoverageContentName, StringComparison.OrdinalIgnoreCase))
+        {
+            SetCaptureCoverageEffect(effect);
             return true;
         }
 
@@ -414,6 +444,10 @@ public sealed class RenderPipeline : IDisposable
             }
         }
 
+        // After the textures above, which the captured entities may show, and before the views, which may show the images.
+        CollectRedrawnViews(views, deltaSeconds);
+        SceneCaptures.Serve(views, _redrawnViews, _tonemapShader != null, _iblCache);
+
         // Capture the render target that is active when Render() is entered.
         // Standalone : null  (real backbuffer)
         // WPF editor : _cachedRenderTarget  (off-screen WPF texture)
@@ -426,9 +460,15 @@ public sealed class RenderPipeline : IDisposable
         int viewCursor = 0;
         while (NextViewToRender(views, ref viewCursor) is { } view)
         {
-            if (!ShouldRenderThisFrame(view, deltaSeconds))
+            // Asked again right before the draw: the views drawn before may have disabled, removed or invalidated this one.
+            if (!IsRedrawnNow(view, deltaSeconds))
             {
                 continue;
+            }
+
+            if (!_redrawnViews.Contains(view))
+            {
+                SceneCaptures.TakeDue(view.World, views, _tonemapShader != null, _iblCache);
             }
 
             ApplyResolutionScale(view);
@@ -485,9 +525,7 @@ public sealed class RenderPipeline : IDisposable
 
             // The colour pipeline is read ahead, like the shadow settings, because it decides how the view's target is
             // bound. Legacy (the default) never takes the HDR path: every line below behaves as before it existed.
-            var colorMode = debug is { HideTonemap: true } or { ReplacesShaders: true }
-                ? ColorPipelineMode.Legacy
-                : ResolveColorPipelineMode(view);
+            var colorMode = ResolveDrawnColorPipelineMode(view);
             var colorPlan = ColorPipelinePlanner.Plan(new ColorPipelineInputs(
                 colorMode,
                 view.ClearColorBuffer,
@@ -872,6 +910,14 @@ public sealed class RenderPipeline : IDisposable
     }
 
     // ---- Linear HDR colour pipeline (ADR-0105) ----
+
+    /// <summary>
+    /// The colour pipeline a view is drawn with: the one it asks for, unless its debug tools cut it (ADR-0508, ADR-0509).
+    /// </summary>
+    internal static ColorPipelineMode ResolveDrawnColorPipelineMode(RenderView view)
+        => view.DebugState is { HideTonemap: true } or { ReplacesShaders: true }
+            ? ColorPipelineMode.Legacy
+            : ResolveColorPipelineMode(view);
 
     /// <summary>
     /// The colour pipeline a view asks for, except for a view drawn in two resolutions (ADR-0333 D9): it renders with the legacy
@@ -1530,6 +1576,68 @@ public sealed class RenderPipeline : IDisposable
 
     // ---- Throttle / update mode ----
 
+    /// <summary>
+    /// Decides once per render which views are drawn: <see cref="ShouldRenderThisFrame"/> moves the clock of a throttled view, and the
+    /// scene captures need the answer before the views (ADR-0568).
+    /// Their order is the one of <see cref="NextViewToRender"/>.
+    /// </summary>
+    private void CollectRedrawnViews(IReadOnlyList<RenderView> views, float deltaSeconds)
+    {
+        _redrawnViews.Clear();
+        _heldBackViews.Clear();
+        int cursor = 0;
+        while (NextViewToRender(views, ref cursor) is { } view)
+        {
+            if (ShouldRenderThisFrame(view, deltaSeconds))
+            {
+                _redrawnViews.Add(view);
+            }
+            else if (view.UpdateMode == ViewUpdateMode.Throttled)
+            {
+                _heldBackViews.Add(view);
+            }
+        }
+    }
+
+    // The clock of a throttled view moved when the views were collected: it is not asked twice in a render.
+    private bool IsRedrawnNow(RenderView view, float deltaSeconds)
+    {
+        if (view.UpdateMode == ViewUpdateMode.Throttled)
+        {
+            if (_redrawnViews.Contains(view))
+            {
+                return true;
+            }
+
+            if (_heldBackViews.Contains(view))
+            {
+                return false;
+            }
+        }
+
+        return ShouldRenderThisFrame(view, deltaSeconds);
+    }
+
+    /// <summary>
+    /// Takes the images drawn once that wait for the state <paramref name="world"/> is in now (ADR-0568). A caller that makes several steps
+    /// of a world before the next render, such as a preview that seeks, asks for it before each step. The world is not drawn, only the
+    /// entities of the images; nothing happens when none is due. Not called while the views are drawn.
+    /// </summary>
+    internal void TakeDueSceneCaptures(IReadOnlyList<RenderView> views, Scene.World.World world)
+    {
+        if (!SceneCaptures.HasDue(world, views))
+        {
+            return;
+        }
+
+        // As at the start of a render: what the images may show is made first.
+        _iblCache.ViewLoopActive = false;
+        _iblCache.Flush(_iblCubeGenerator);
+        world.DrawWorldUIToTextures();
+        world.DrawTileMapSurfacesToTextures();
+        SceneCaptures.TakeDue(world, views, _tonemapShader != null, _iblCache);
+    }
+
     private static bool ShouldRenderThisFrame(RenderView view, float deltaSeconds)
     {
         switch (view.UpdateMode)
@@ -1627,7 +1735,7 @@ public sealed class RenderPipeline : IDisposable
         return true;
     }
 
-    private static bool IsViewPresented(RenderView view)
+    internal static bool IsViewPresented(RenderView view)
     {
         return view.Host?.IsVisible ?? view.IsVisible;
     }

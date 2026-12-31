@@ -91,6 +91,25 @@ public sealed class VisualEffectRenderClockTests
         scene.Drawn(() => Assert.Equal(birth, element.RootComponent.WorldMatrixWithScale.Translation));
     }
 
+    [Fact]
+    public void AnElementAnchoredOnAnEntityPlacedByABoneAttachment_IsDrawnOnTheClockOfTheAttachment()
+    {
+        // ADR-0547: the climb to the render clock goes through the parent space of the entity, the attachment it names, and
+        // not straight to the root of the parent entity, which carries no clock here.
+        var scene = new TrackedScene(attachBody: false);
+        var grip = new BoneAttachmentComponent { Name = "Grip", BoneName = "Hand" };
+        scene.Body.AddChildComponent(grip);
+        grip.AttachRenderInterpolation(scene.Clock);
+        scene.Body.Owner!.AddChild(new Entity { Name = "Held", RootComponent = new TransformComponent(), ParentAttachmentName = "Grip" });
+        // A child path is read only from entities that have entered their world; the fixture lists the body without entering it.
+        CasaEngine.Tests.Physics.ManualEntityEntry.Enter(scene.Body.Owner, scene.Fixture.World);
+        scene.Clock.Commit();
+
+        Entity element = scene.PlayOneMesh(start: 0, end: null, new EffectAnchorData { Target = "Body", ChildPath = "Held" });
+
+        Assert.Same(scene.Clock, element.RootComponent!.RenderInterpolationClock);
+    }
+
     // ---- States by step ---------------------------------------------------------------------------------------
 
     [Theory]

@@ -549,6 +549,35 @@ public sealed class DialogueScreenLiveBoxesTests
     }
 
     [Fact]
+    public void ADataDrivenMenu_GetsTheCancel_UnlessTheBoxAboveItTakesTheKeys()
+    {
+        string root = Directory.CreateTempSubdirectory("dialogue-cancel-command-").FullName;
+        try
+        {
+            int quits = 0;
+            _navigation.CancelNotHandled = () => UIRoot.ReportCancelToTopScreen(_stack);
+            var menu = DataDrivenMenu(root, () => quits++, cancelCommand: "Quit");
+            _desktop.Windows.Add(menu.BuildWindow(_desktop));
+            _stack.PushBuilt(menu);
+            Frames(4);
+            var box = Open(acceptsInput: false);
+            Frames(4);
+
+            Tap(Keys.X);
+            Assert.Equal(1, quits);
+
+            box.Screen.AcceptsInput = true;
+            Frames(2);
+            Tap(Keys.X);
+            Assert.Equal(1, quits);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void AClick_ChoosesInTheBoxUnderTheCursor_WhateverTakesTheKeys()
     {
         var below = Open(choices: new[] { "Yes", "No" });
@@ -661,7 +690,7 @@ public sealed class DialogueScreenLiveBoxesTests
         return hud;
     }
 
-    private DataDrivenScreen DataDrivenMenu(string root, Action quit)
+    private DataDrivenScreen DataDrivenMenu(string root, Action quit, string cancelCommand = null)
     {
         File.WriteAllText(Path.Combine(root, "screen.xaml"), """
             <Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core" Left="0" Top="0" Width="100" Height="80">
@@ -681,6 +710,7 @@ public sealed class DialogueScreenLiveBoxesTests
             ["input_commands"] = new JArray(new JObject { ["input"] = "start", ["command"] = "Quit" }),
         });
         asset.SourceXamlFile = "screen.xaml";
+        asset.CancelCommand = cancelCommand;
         return new DataDrivenScreen(asset, Path.Combine(root, "Menu.uiscreen"), new UIScreenActionContext
         {
             ScreenExists = _ => false,

@@ -92,7 +92,8 @@ internal static class ParticleRibbonExtractor
         }
     }
 
-    private static float GetPeakIntensity(ColorGradient gradient)
+    /// <summary>The strongest intensity of a gradient, 1 without a colour key.</summary>
+    internal static float GetPeakIntensity(ColorGradient gradient)
     {
         if (gradient.ColorKeys.Count == 0)
         {

@@ -6,6 +6,7 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.EditorServices.Cutscenes;
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Cutscenes.Serialization;
 using CasaEngine.Framework.Rendering.ScreenEffects;
@@ -98,6 +99,12 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     /// cutscene, an invalid asset included. A stop and a world that fails to load are not counted. Read by the automation.
     /// </summary>
     public int LaunchCount { get; private set; }
+
+    /// <summary>
+    /// Raised in a launch, before the steps that a companion of negative start needs: the new world is loaded and nobody shows it yet. Who
+    /// draws the preview gives its view this world, so that the images taken in those steps have a view (ADR-0568).
+    /// </summary>
+    public event Action? PrerollStarting;
 
     /// <summary>The preview world, or null when none is loaded.</summary>
     public World? World => _driver.World;
@@ -648,6 +655,11 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         // ADR-0383: the companions are prepared on directors of their own; those of a negative start play their steps before
         // the edited cutscene (O2), then those of start 0 are started before it, in their order (P6).
         _companions.Launch(_driver.World!, binding.Companions, _loadCompanion, RandomSeed);
+        if (_companions.PrerollStepCount > 0)
+        {
+            PrerollStarting?.Invoke();
+        }
+
         _companions.RunUntilEditedStart(this);
 
         _director!.RandomSeed = RandomSeed;
@@ -724,6 +736,12 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
     void ICutscenePreviewStepper.Step(float seconds)
     {
+        // ADR-0568: an image of an effect is the one of its own step, although the steps of a seek are not drawn.
+        if (_driver.World != null)
+        {
+            PreviewSceneCaptures.TakeDue(_driver.World);
+        }
+
         // ADR-0383, P5: a companion starts before the first step at which the clock of the edited cutscene reached its start.
         if (_director != null && _director.IsPlaying)
         {

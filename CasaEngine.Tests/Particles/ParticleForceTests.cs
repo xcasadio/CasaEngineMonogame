@@ -339,8 +339,10 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
     {
         double plain = Measure(0, out _);
         double four = Measure(4, out long allocated);
-        output.WriteLine($"1000 particles, one step: {plain:0.000} ms without a force, {four:0.000} ms with an attraction, a vortex, an orbit and a radial with curves");
+        double five = Measure(5, out long allocatedWithDirectional);
+        output.WriteLine($"1000 particles, one step: {plain:0.000} ms without a force, {four:0.000} ms with an attraction, a vortex, an orbit and a radial with curves, {five:0.000} ms with a directional force too");
         Assert.Equal(0, allocated);
+        Assert.Equal(0, allocatedWithDirectional);
 
         static double Measure(int forces, out long allocated)
         {

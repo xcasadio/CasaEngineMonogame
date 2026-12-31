@@ -1,0 +1,1230 @@
+{
+  "id": "6594da37-902f-596f-bb33-6399ffde43d6",
+  "name": "LightningStrikes",
+  "type": "VisualEffectAsset",
+  "version": 15,
+  "schema_version": 15,
+  "duration_seconds": 2.0,
+  "random_seed": true,
+  "elements": [
+    {
+      "type": "beam",
+      "name": "Strike 1",
+      "end_seconds": 0.6,
+      "anchor": {
+        "position": {
+          "x": -0.8,
+          "y": 9.0,
+          "z": 1.4
+        }
+      },
+      "end_anchor": {
+        "position": {
+          "x": -1.6,
+          "y": 0.0,
+          "z": 1.4
+        }
+      },
+      "segments": 18,
+      "width": 0.3,
+      "width_over_length": {
+        "keys": [
+          {
+            "time": 0.0,
+            "value": 1.0
+          },
+          {
+            "time": 1.0,
+            "value": 0.5
+          }
+        ]
+      },
+      "color_over_length": {
+        "color_keys": [
+          {
+            "time": 0.0,
+            "color": {
+              "r": 120,
+              "g": 150,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 2.0
+          },
+          {
+            "time": 1.0,
+            "color": {
+              "r": 210,
+              "g": 225,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 4.0
+          }
+        ],
+        "alpha_keys": [
+          {
+            "time": 0.0,
+            "alpha": 1.0
+          },
+          {
+            "time": 1.0,
+            "alpha": 1.0
+          }
+        ]
+      },
+      "jitter": 0.4,
+      "branches": {
+        "count": 3,
+        "length_max": 0.35,
+        "angle_degrees": 35.0
+      },
+      "texture": "6e827509-47e5-56de-a332-3986591e5162",
+      "texture_mode": "tile",
+      "texture_tile_length": 4.0,
+      "blend": "additive",
+      "tracks": {
+        "visible_length": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 0.0
+            },
+            {
+              "t": 0.2,
+              "v": 1.0
+            }
+          ]
+        },
+        "uv_offset": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            {
+              "t": 0.6,
+              "v": {
+                "x": -2.0,
+                "y": 0.0
+              }
+            }
+          ]
+        },
+        "opacity": {
+          "keys": [
+            {
+              "t": 0.35,
+              "v": 1.0
+            },
+            {
+              "t": 0.6,
+              "v": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "beam",
+      "name": "Strike 2",
+      "start_seconds": 0.12,
+      "end_seconds": 0.72,
+      "anchor": {
+        "position": {
+          "x": 2.7,
+          "y": 9.0,
+          "z": 0.9
+        }
+      },
+      "end_anchor": {
+        "position": {
+          "x": 1.9,
+          "y": 0.0,
+          "z": 0.9
+        }
+      },
+      "segments": 18,
+      "width": 0.3,
+      "width_over_length": {
+        "keys": [
+          {
+            "time": 0.0,
+            "value": 1.0
+          },
+          {
+            "time": 1.0,
+            "value": 0.5
+          }
+        ]
+      },
+      "color_over_length": {
+        "color_keys": [
+          {
+            "time": 0.0,
+            "color": {
+              "r": 120,
+              "g": 150,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 2.0
+          },
+          {
+            "time": 1.0,
+            "color": {
+              "r": 210,
+              "g": 225,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 4.0
+          }
+        ],
+        "alpha_keys": [
+          {
+            "time": 0.0,
+            "alpha": 1.0
+          },
+          {
+            "time": 1.0,
+            "alpha": 1.0
+          }
+        ]
+      },
+      "jitter": 0.4,
+      "branches": {
+        "count": 3,
+        "length_max": 0.35,
+        "angle_degrees": 35.0
+      },
+      "texture": "6e827509-47e5-56de-a332-3986591e5162",
+      "texture_mode": "tile",
+      "texture_tile_length": 4.0,
+      "blend": "additive",
+      "tracks": {
+        "visible_length": {
+          "keys": [
+            {
+              "t": 0.12,
+              "v": 0.0
+            },
+            {
+              "t": 0.32,
+              "v": 1.0
+            }
+          ]
+        },
+        "uv_offset": {
+          "keys": [
+            {
+              "t": 0.12,
+              "v": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            {
+              "t": 0.72,
+              "v": {
+                "x": -2.0,
+                "y": 0.0
+              }
+            }
+          ]
+        },
+        "opacity": {
+          "keys": [
+            {
+              "t": 0.47,
+              "v": 1.0
+            },
+            {
+              "t": 0.72,
+              "v": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "beam",
+      "name": "Strike 3",
+      "start_seconds": 0.24,
+      "end_seconds": 0.84,
+      "anchor": {
+        "position": {
+          "x": 1.1,
+          "y": 9.0,
+          "z": 2.6
+        }
+      },
+      "end_anchor": {
+        "position": {
+          "x": 0.3,
+          "y": 0.0,
+          "z": 2.6
+        }
+      },
+      "segments": 18,
+      "width": 0.3,
+      "width_over_length": {
+        "keys": [
+          {
+            "time": 0.0,
+            "value": 1.0
+          },
+          {
+            "time": 1.0,
+            "value": 0.5
+          }
+        ]
+      },
+      "color_over_length": {
+        "color_keys": [
+          {
+            "time": 0.0,
+            "color": {
+              "r": 120,
+              "g": 150,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 2.0
+          },
+          {
+            "time": 1.0,
+            "color": {
+              "r": 210,
+              "g": 225,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 4.0
+          }
+        ],
+        "alpha_keys": [
+          {
+            "time": 0.0,
+            "alpha": 1.0
+          },
+          {
+            "time": 1.0,
+            "alpha": 1.0
+          }
+        ]
+      },
+      "jitter": 0.4,
+      "branches": {
+        "count": 3,
+        "length_max": 0.35,
+        "angle_degrees": 35.0
+      },
+      "texture": "6e827509-47e5-56de-a332-3986591e5162",
+      "texture_mode": "tile",
+      "texture_tile_length": 4.0,
+      "blend": "additive",
+      "tracks": {
+        "visible_length": {
+          "keys": [
+            {
+              "t": 0.24,
+              "v": 0.0
+            },
+            {
+              "t": 0.44,
+              "v": 1.0
+            }
+          ]
+        },
+        "uv_offset": {
+          "keys": [
+            {
+              "t": 0.24,
+              "v": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            {
+              "t": 0.84,
+              "v": {
+                "x": -2.0,
+                "y": 0.0
+              }
+            }
+          ]
+        },
+        "opacity": {
+          "keys": [
+            {
+              "t": 0.59,
+              "v": 1.0
+            },
+            {
+              "t": 0.84,
+              "v": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "beam",
+      "name": "Strike 4",
+      "start_seconds": 0.36,
+      "end_seconds": 0.96,
+      "anchor": {
+        "position": {
+          "x": -2.3,
+          "y": 9.0,
+          "z": 0.2
+        }
+      },
+      "end_anchor": {
+        "position": {
+          "x": -3.1,
+          "y": 0.0,
+          "z": 0.2
+        }
+      },
+      "segments": 18,
+      "width": 0.3,
+      "width_over_length": {
+        "keys": [
+          {
+            "time": 0.0,
+            "value": 1.0
+          },
+          {
+            "time": 1.0,
+            "value": 0.5
+          }
+        ]
+      },
+      "color_over_length": {
+        "color_keys": [
+          {
+            "time": 0.0,
+            "color": {
+              "r": 120,
+              "g": 150,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 2.0
+          },
+          {
+            "time": 1.0,
+            "color": {
+              "r": 210,
+              "g": 225,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 4.0
+          }
+        ],
+        "alpha_keys": [
+          {
+            "time": 0.0,
+            "alpha": 1.0
+          },
+          {
+            "time": 1.0,
+            "alpha": 1.0
+          }
+        ]
+      },
+      "jitter": 0.4,
+      "branches": {
+        "count": 3,
+        "length_max": 0.35,
+        "angle_degrees": 35.0
+      },
+      "texture": "6e827509-47e5-56de-a332-3986591e5162",
+      "texture_mode": "tile",
+      "texture_tile_length": 4.0,
+      "blend": "additive",
+      "tracks": {
+        "visible_length": {
+          "keys": [
+            {
+              "t": 0.36,
+              "v": 0.0
+            },
+            {
+              "t": 0.56,
+              "v": 1.0
+            }
+          ]
+        },
+        "uv_offset": {
+          "keys": [
+            {
+              "t": 0.36,
+              "v": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            {
+              "t": 0.96,
+              "v": {
+                "x": -2.0,
+                "y": 0.0
+              }
+            }
+          ]
+        },
+        "opacity": {
+          "keys": [
+            {
+              "t": 0.71,
+              "v": 1.0
+            },
+            {
+              "t": 0.96,
+              "v": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "beam",
+      "name": "Strike 5",
+      "start_seconds": 0.48,
+      "end_seconds": 1.08,
+      "anchor": {
+        "position": {
+          "x": 4.2,
+          "y": 9.0,
+          "z": 2.0
+        }
+      },
+      "end_anchor": {
+        "position": {
+          "x": 3.4,
+          "y": 0.0,
+          "z": 2.0
+        }
+      },
+      "segments": 18,
+      "width": 0.3,
+      "width_over_length": {
+        "keys": [
+          {
+            "time": 0.0,
+            "value": 1.0
+          },
+          {
+            "time": 1.0,
+            "value": 0.5
+          }
+        ]
+      },
+      "color_over_length": {
+        "color_keys": [
+          {
+            "time": 0.0,
+            "color": {
+              "r": 120,
+              "g": 150,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 2.0
+          },
+          {
+            "time": 1.0,
+            "color": {
+              "r": 210,
+              "g": 225,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 4.0
+          }
+        ],
+        "alpha_keys": [
+          {
+            "time": 0.0,
+            "alpha": 1.0
+          },
+          {
+            "time": 1.0,
+            "alpha": 1.0
+          }
+        ]
+      },
+      "jitter": 0.4,
+      "branches": {
+        "count": 3,
+        "length_max": 0.35,
+        "angle_degrees": 35.0
+      },
+      "texture": "6e827509-47e5-56de-a332-3986591e5162",
+      "texture_mode": "tile",
+      "texture_tile_length": 4.0,
+      "blend": "additive",
+      "tracks": {
+        "visible_length": {
+          "keys": [
+            {
+              "t": 0.48,
+              "v": 0.0
+            },
+            {
+              "t": 0.68,
+              "v": 1.0
+            }
+          ]
+        },
+        "uv_offset": {
+          "keys": [
+            {
+              "t": 0.48,
+              "v": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            {
+              "t": 1.08,
+              "v": {
+                "x": -2.0,
+                "y": 0.0
+              }
+            }
+          ]
+        },
+        "opacity": {
+          "keys": [
+            {
+              "t": 0.83,
+              "v": 1.0
+            },
+            {
+              "t": 1.08,
+              "v": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "beam",
+      "name": "Strike 6",
+      "start_seconds": 0.6,
+      "end_seconds": 1.2,
+      "anchor": {
+        "position": {
+          "x": -0.1,
+          "y": 9.0,
+          "z": 3.4
+        }
+      },
+      "end_anchor": {
+        "position": {
+          "x": -0.9,
+          "y": 0.0,
+          "z": 3.4
+        }
+      },
+      "segments": 18,
+      "width": 0.3,
+      "width_over_length": {
+        "keys": [
+          {
+            "time": 0.0,
+            "value": 1.0
+          },
+          {
+            "time": 1.0,
+            "value": 0.5
+          }
+        ]
+      },
+      "color_over_length": {
+        "color_keys": [
+          {
+            "time": 0.0,
+            "color": {
+              "r": 120,
+              "g": 150,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 2.0
+          },
+          {
+            "time": 1.0,
+            "color": {
+              "r": 210,
+              "g": 225,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 4.0
+          }
+        ],
+        "alpha_keys": [
+          {
+            "time": 0.0,
+            "alpha": 1.0
+          },
+          {
+            "time": 1.0,
+            "alpha": 1.0
+          }
+        ]
+      },
+      "jitter": 0.4,
+      "branches": {
+        "count": 3,
+        "length_max": 0.35,
+        "angle_degrees": 35.0
+      },
+      "texture": "6e827509-47e5-56de-a332-3986591e5162",
+      "texture_mode": "tile",
+      "texture_tile_length": 4.0,
+      "blend": "additive",
+      "tracks": {
+        "visible_length": {
+          "keys": [
+            {
+              "t": 0.6,
+              "v": 0.0
+            },
+            {
+              "t": 0.8,
+              "v": 1.0
+            }
+          ]
+        },
+        "uv_offset": {
+          "keys": [
+            {
+              "t": 0.6,
+              "v": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            {
+              "t": 1.2,
+              "v": {
+                "x": -2.0,
+                "y": 0.0
+              }
+            }
+          ]
+        },
+        "opacity": {
+          "keys": [
+            {
+              "t": 0.95,
+              "v": 1.0
+            },
+            {
+              "t": 1.2,
+              "v": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "beam",
+      "name": "Strike 7",
+      "start_seconds": 0.72,
+      "end_seconds": 1.32,
+      "anchor": {
+        "position": {
+          "x": 3.4,
+          "y": 9.0,
+          "z": -1.3
+        }
+      },
+      "end_anchor": {
+        "position": {
+          "x": 2.6,
+          "y": 0.0,
+          "z": -1.3
+        }
+      },
+      "segments": 18,
+      "width": 0.3,
+      "width_over_length": {
+        "keys": [
+          {
+            "time": 0.0,
+            "value": 1.0
+          },
+          {
+            "time": 1.0,
+            "value": 0.5
+          }
+        ]
+      },
+      "color_over_length": {
+        "color_keys": [
+          {
+            "time": 0.0,
+            "color": {
+              "r": 120,
+              "g": 150,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 2.0
+          },
+          {
+            "time": 1.0,
+            "color": {
+              "r": 210,
+              "g": 225,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 4.0
+          }
+        ],
+        "alpha_keys": [
+          {
+            "time": 0.0,
+            "alpha": 1.0
+          },
+          {
+            "time": 1.0,
+            "alpha": 1.0
+          }
+        ]
+      },
+      "jitter": 0.4,
+      "branches": {
+        "count": 3,
+        "length_max": 0.35,
+        "angle_degrees": 35.0
+      },
+      "texture": "6e827509-47e5-56de-a332-3986591e5162",
+      "texture_mode": "tile",
+      "texture_tile_length": 4.0,
+      "blend": "additive",
+      "tracks": {
+        "visible_length": {
+          "keys": [
+            {
+              "t": 0.72,
+              "v": 0.0
+            },
+            {
+              "t": 0.92,
+              "v": 1.0
+            }
+          ]
+        },
+        "uv_offset": {
+          "keys": [
+            {
+              "t": 0.72,
+              "v": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            {
+              "t": 1.32,
+              "v": {
+                "x": -2.0,
+                "y": 0.0
+              }
+            }
+          ]
+        },
+        "opacity": {
+          "keys": [
+            {
+              "t": 1.07,
+              "v": 1.0
+            },
+            {
+              "t": 1.32,
+              "v": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "beam",
+      "name": "Strike 8",
+      "start_seconds": 0.84,
+      "end_seconds": 1.44,
+      "anchor": {
+        "position": {
+          "x": -1.6,
+          "y": 9.0,
+          "z": -1.1
+        }
+      },
+      "end_anchor": {
+        "position": {
+          "x": -2.4,
+          "y": 0.0,
+          "z": -1.1
+        }
+      },
+      "segments": 18,
+      "width": 0.3,
+      "width_over_length": {
+        "keys": [
+          {
+            "time": 0.0,
+            "value": 1.0
+          },
+          {
+            "time": 1.0,
+            "value": 0.5
+          }
+        ]
+      },
+      "color_over_length": {
+        "color_keys": [
+          {
+            "time": 0.0,
+            "color": {
+              "r": 120,
+              "g": 150,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 2.0
+          },
+          {
+            "time": 1.0,
+            "color": {
+              "r": 210,
+              "g": 225,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 4.0
+          }
+        ],
+        "alpha_keys": [
+          {
+            "time": 0.0,
+            "alpha": 1.0
+          },
+          {
+            "time": 1.0,
+            "alpha": 1.0
+          }
+        ]
+      },
+      "jitter": 0.4,
+      "branches": {
+        "count": 3,
+        "length_max": 0.35,
+        "angle_degrees": 35.0
+      },
+      "texture": "6e827509-47e5-56de-a332-3986591e5162",
+      "texture_mode": "tile",
+      "texture_tile_length": 4.0,
+      "blend": "additive",
+      "tracks": {
+        "visible_length": {
+          "keys": [
+            {
+              "t": 0.84,
+              "v": 0.0
+            },
+            {
+              "t": 1.04,
+              "v": 1.0
+            }
+          ]
+        },
+        "uv_offset": {
+          "keys": [
+            {
+              "t": 0.84,
+              "v": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            {
+              "t": 1.44,
+              "v": {
+                "x": -2.0,
+                "y": 0.0
+              }
+            }
+          ]
+        },
+        "opacity": {
+          "keys": [
+            {
+              "t": 1.19,
+              "v": 1.0
+            },
+            {
+              "t": 1.44,
+              "v": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "beam",
+      "name": "Strike 9",
+      "start_seconds": 0.96,
+      "end_seconds": 1.56,
+      "anchor": {
+        "position": {
+          "x": 5.1,
+          "y": 9.0,
+          "z": 0.3
+        }
+      },
+      "end_anchor": {
+        "position": {
+          "x": 4.3,
+          "y": 0.0,
+          "z": 0.3
+        }
+      },
+      "segments": 18,
+      "width": 0.3,
+      "width_over_length": {
+        "keys": [
+          {
+            "time": 0.0,
+            "value": 1.0
+          },
+          {
+            "time": 1.0,
+            "value": 0.5
+          }
+        ]
+      },
+      "color_over_length": {
+        "color_keys": [
+          {
+            "time": 0.0,
+            "color": {
+              "r": 120,
+              "g": 150,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 2.0
+          },
+          {
+            "time": 1.0,
+            "color": {
+              "r": 210,
+              "g": 225,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 4.0
+          }
+        ],
+        "alpha_keys": [
+          {
+            "time": 0.0,
+            "alpha": 1.0
+          },
+          {
+            "time": 1.0,
+            "alpha": 1.0
+          }
+        ]
+      },
+      "jitter": 0.4,
+      "branches": {
+        "count": 3,
+        "length_max": 0.35,
+        "angle_degrees": 35.0
+      },
+      "texture": "6e827509-47e5-56de-a332-3986591e5162",
+      "texture_mode": "tile",
+      "texture_tile_length": 4.0,
+      "blend": "additive",
+      "tracks": {
+        "visible_length": {
+          "keys": [
+            {
+              "t": 0.96,
+              "v": 0.0
+            },
+            {
+              "t": 1.16,
+              "v": 1.0
+            }
+          ]
+        },
+        "uv_offset": {
+          "keys": [
+            {
+              "t": 0.96,
+              "v": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            {
+              "t": 1.56,
+              "v": {
+                "x": -2.0,
+                "y": 0.0
+              }
+            }
+          ]
+        },
+        "opacity": {
+          "keys": [
+            {
+              "t": 1.31,
+              "v": 1.0
+            },
+            {
+              "t": 1.56,
+              "v": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "beam",
+      "name": "Strike 10",
+      "start_seconds": 1.08,
+      "end_seconds": 1.68,
+      "anchor": {
+        "position": {
+          "x": -3.4,
+          "y": 9.0,
+          "z": 2.3
+        }
+      },
+      "end_anchor": {
+        "position": {
+          "x": -4.2,
+          "y": 0.0,
+          "z": 2.3
+        }
+      },
+      "segments": 18,
+      "width": 0.3,
+      "width_over_length": {
+        "keys": [
+          {
+            "time": 0.0,
+            "value": 1.0
+          },
+          {
+            "time": 1.0,
+            "value": 0.5
+          }
+        ]
+      },
+      "color_over_length": {
+        "color_keys": [
+          {
+            "time": 0.0,
+            "color": {
+              "r": 120,
+              "g": 150,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 2.0
+          },
+          {
+            "time": 1.0,
+            "color": {
+              "r": 210,
+              "g": 225,
+              "b": 255,
+              "a": 255
+            },
+            "intensity": 4.0
+          }
+        ],
+        "alpha_keys": [
+          {
+            "time": 0.0,
+            "alpha": 1.0
+          },
+          {
+            "time": 1.0,
+            "alpha": 1.0
+          }
+        ]
+      },
+      "jitter": 0.4,
+      "branches": {
+        "count": 3,
+        "length_max": 0.35,
+        "angle_degrees": 35.0
+      },
+      "texture": "6e827509-47e5-56de-a332-3986591e5162",
+      "texture_mode": "tile",
+      "texture_tile_length": 4.0,
+      "blend": "additive",
+      "tracks": {
+        "visible_length": {
+          "keys": [
+            {
+              "t": 1.08,
+              "v": 0.0
+            },
+            {
+              "t": 1.28,
+              "v": 1.0
+            }
+          ]
+        },
+        "uv_offset": {
+          "keys": [
+            {
+              "t": 1.08,
+              "v": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            {
+              "t": 1.68,
+              "v": {
+                "x": -2.0,
+                "y": 0.0
+              }
+            }
+          ]
+        },
+        "opacity": {
+          "keys": [
+            {
+              "t": 1.43,
+              "v": 1.0
+            },
+            {
+              "t": 1.68,
+              "v": 0.0
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

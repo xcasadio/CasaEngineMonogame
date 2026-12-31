@@ -1,6 +1,7 @@
 using CasaEngine.Framework.Application.Components.DebugTools;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.Animation;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -281,6 +282,180 @@ public class SceneComponentWorldScaleTests
         }
 
         Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
+    public void WithoutAnAttachment_AnUnturnedChainGivesTheExactProduct()
+    {
+        var child = Chain(Part(new Vector3(-2f, 3f, 0.1f), 30f), Part(new Vector3(0.3f, 5f, 6f)));
+
+        Assert.Equal(new Vector3(0.3f, 5f, 6f) * new Vector3(-2f, 3f, 0.1f), child.Scale);
+    }
+
+    // ---- Under a bone attachment (ADR-0547) ------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(ParentKind.Component, true, 2f)]
+    [InlineData(ParentKind.Component, false, 1f)]
+    [InlineData(ParentKind.Entity, true, 2f)]
+    [InlineData(ParentKind.Entity, false, 1f)]
+    public void TheScaleOfTheBone_CountsWhenItIsFollowed(ParentKind kind, bool followScale, float expected)
+    {
+        var (_, attachment, child) = Held(kind, Vector3.One, new BoneAttachmentComponent { FollowScale = followScale }, new Vector3(2f));
+
+        AssertClose(new Vector3(expected), attachment.Scale);
+        AssertClose(new Vector3(expected), child.Scale);
+        AssertClose(DrawnSize(attachment), attachment.Scale);
+        AssertClose(DrawnSize(child), child.Scale);
+    }
+
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public void UnderAnAttachment_TheScaleIsTheDrawnSize_AndAWrittenOneReadsBack(bool absoluteRotation, bool absoluteScale, bool followRotation)
+    {
+        var (mesh, attachment, child) = Held(ParentKind.Entity, new Vector3(2f, 1f, 0.5f), new BoneAttachmentComponent
+        {
+            AbsoluteRotation = absoluteRotation, AbsoluteScale = absoluteScale, FollowRotation = followRotation,
+            LocalScale = new Vector3(1f, 3f, 1.5f), LocalOrientation = AroundZ(20f),
+        }, new Vector3(2f, 1f, 3f));
+        mesh.LocalOrientation = AroundZ(40f);
+        child.LocalOrientation = AroundZ(70f);
+
+        // The child first: the mirror written into the attachment then changes the sign of the child.
+        foreach (var component in new SceneComponent[] { child, attachment })
+        {
+            AssertClose(DrawnSize(component), component.Scale);
+
+            component.Scale = new Vector3(5f, -6f, 7f);
+
+            AssertClose(new Vector3(5f, -6f, 7f), component.Scale);
+            AssertClose(new Vector3(5f, 6f, 7f), DrawnSize(component));
+        }
+    }
+
+    [Theory]
+    [InlineData(ParentKind.Component)]
+    [InlineData(ParentKind.Entity)]
+    public void AWorldScale_HoldsForTheAttachmentAndForWhatIsUnderIt(ParentKind kind)
+    {
+        var (mesh, attachment, child) = Held(kind, new Vector3(0.01f), new BoneAttachmentComponent { AbsoluteScale = true }, new Vector3(2f));
+
+        Assert.Equal(Vector3.One, attachment.Scale);
+        AssertClose(Vector3.One, child.Scale);
+
+        attachment.Scale = new Vector3(-0.5f, 4f, 1.25f);
+        Assert.Equal(new Vector3(-0.5f, 4f, 1.25f), attachment.LocalScale);
+        Assert.Equal(new Vector3(-0.5f, 4f, 1.25f), attachment.Scale);
+        AssertClose(new Vector3(-0.5f, 4f, 1.25f), child.Scale);
+
+        // The scale above does not enter it, even a zero one.
+        mesh.LocalScale = Vector3.Zero;
+        attachment.Scale = new Vector3(3f);
+        Assert.Equal(new Vector3(3f), attachment.LocalScale);
+        AssertClose(new Vector3(3f), child.Scale);
+    }
+
+    // The mirrors that reach what is under the attachment are those of its matrix: a world scale or a world rotation cuts those
+    // above it, and a world rotation alone drops that of the attachment too.
+    [Theory]
+    [InlineData(false, false, 1f, -1f, -1f)]
+    [InlineData(false, false, -1f, 1f, 1f)]
+    [InlineData(true, false, 1f, 1f, 1f)]
+    [InlineData(true, false, -1f, -1f, 1f)]
+    [InlineData(false, true, 1f, 1f, 1f)]
+    [InlineData(false, true, -1f, -1f, -1f)]
+    [InlineData(true, true, 1f, 1f, 1f)]
+    [InlineData(true, true, -1f, -1f, -1f)]
+    public void UnderAMirroredMesh_TheSignIsTheOneTheMatrixCarries(bool absoluteRotation, bool absoluteScale, float own,
+        float attachmentSign, float childSign)
+    {
+        var (_, attachment, child) = Held(ParentKind.Entity, new Vector3(-1f, 1f, 1f), new BoneAttachmentComponent
+        {
+            AbsoluteRotation = absoluteRotation, AbsoluteScale = absoluteScale, LocalScale = new Vector3(own, 1f, 1f),
+        });
+
+        AssertClose(new Vector3(attachmentSign, 1f, 1f), attachment.Scale);
+        AssertClose(new Vector3(childSign, 1f, 1f), child.Scale);
+        Assert.Equal(MathF.Sign(child.WorldMatrixWithScale.Determinant()), MathF.Sign(childSign));
+    }
+
+    [Fact]
+    public void ANegativeScaleOfTheBone_CountsForTheSize_NotForTheSign()
+    {
+        var (_, attachment, child) = Held(ParentKind.Component, Vector3.One, new BoneAttachmentComponent(), new Vector3(-2f, 1f, 1f));
+
+        AssertClose(new Vector3(2f, 1f, 1f), attachment.Scale);
+        AssertClose(new Vector3(2f, 1f, 1f), child.Scale);
+    }
+
+    [Fact]
+    public void UnderAFlatBone_TheCrushedAxisIsLeftAsItIs()
+    {
+        var (_, _, child) = Held(ParentKind.Component, Vector3.One, new BoneAttachmentComponent(), new Vector3(0f, 1f, 2f));
+        child.LocalScale = new Vector3(4f);
+
+        AssertClose(new Vector3(0f, 4f, 8f), child.Scale);
+
+        child.Scale = new Vector3(6f);
+
+        AssertClose(new Vector3(4f, 6f, 3f), child.LocalScale);
+    }
+
+    [Fact]
+    public void ReadingAndWritingAScaleUnderAnAttachment_AllocatesNothing()
+    {
+        var (_, attachment, child) = Held(ParentKind.Entity, new Vector3(2f, 1f, 1f), new BoneAttachmentComponent(), new Vector3(2f));
+        child.Scale = child.Scale;
+        attachment.AbsoluteRotation = true;
+        child.Scale = child.Scale;
+        attachment.FollowRotation = false;
+        child.Scale = child.Scale;
+
+        long before = AllocationWindow.Start();
+        for (int i = 0; i < 1000; i++)
+        {
+            attachment.AbsoluteRotation = (i & 1) == 0;
+            attachment.AbsoluteScale = (i & 2) == 0;
+            attachment.FollowRotation = (i & 4) == 0;
+            attachment.Scale = attachment.Scale;
+            child.Scale = child.Scale;
+        }
+
+        Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    /// <summary>A child of scale one held by the hand of a mesh at the end of its clip: the hand is moved and turned.</summary>
+    private static (SkinnedMeshComponent Mesh, BoneAttachmentComponent Attachment, TransformComponent Child) Held(ParentKind kind,
+        Vector3 meshScale, BoneAttachmentComponent attachment, Vector3? boneScale = null)
+    {
+        var world = CasaEngine.Tests.Application.EntityLeavesWorldDetachTests.CreateWorld();
+        var mesh = new SkinnedMeshComponent { SkinnedMesh = BoneAttachmentTestRig.CreateSkinnedMesh(boneScale), LocalScale = meshScale };
+        attachment.Name = "Grip";
+        attachment.BoneName = BoneAttachmentTestRig.HandBone;
+        mesh.AddChildComponent(attachment);
+        var actor = new Entity { Name = "Actor", RootComponent = mesh };
+        var child = new TransformComponent();
+        if (kind == ParentKind.Component)
+        {
+            attachment.AddChildComponent(child);
+        }
+        else
+        {
+            actor.AddChild(new Entity { Name = "Held", RootComponent = child, ParentAttachmentName = "Grip" });
+        }
+
+        world.AddEntity(actor);
+        world.Update(0f);
+        Assert.True(mesh.PlayAnimation(BoneAttachmentTestRig.ClipName, false));
+        world.Update(1f);
+        _ = attachment.WorldMatrixWithScale;
+        Assert.Equal(BoneAttachmentStatus.FollowingBone, attachment.Status);
+        return (mesh, attachment, child);
     }
 
     private static void AssertClose(Vector3 expected, Vector3 actual)

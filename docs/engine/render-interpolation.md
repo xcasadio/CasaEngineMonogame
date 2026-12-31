@@ -1,7 +1,7 @@
 # Render interpolation (ADR-0350)
 
 > **Status:** Partial
-> **Verified against:** `1a7eb76cf`; the position a drawn camera track is read at (ADR-0393) against `5a4351c74`; bone attachments against `10e1c82d7`
+> **Verified against:** `1a7eb76cf`; the position a drawn camera track is read at (ADR-0393) against `5a4351c74`; bone attachments against `10e1c82d7`; their `Scale` against `551a0447a` with the change of ADR-0547 (tests)
 > **Verification:** manual check missing
 > **Summary:** `RenderInterpolationClock` draws entities between their two last steps. The render scope exposes drawn joints, supports draw-only skinned child placement and can sample a camera track at the presented time.
 > **Code:** `CasaEngine/Framework/Scene/Interpolation/RenderInterpolationClock.cs`, `CasaEngine/Core/Math/LocalTransform.cs` (`LocalTransformRenderState`), `CasaEngine/Core/Math/IRenderScope.cs`, `CasaEngine/Core/Math/TransformWriteGuard.cs`, `SceneComponent.AttachRenderInterpolation`, `WorldRuntimeSystems` (clocks of a world), `CasaEngineGame.Draw` (scope)
@@ -130,7 +130,8 @@ the scope, it falls back to the logic bone without a warning. See
 
 Resolve the joint index on the source's current skeleton. Call `child.BindDrawnJointXZ(source, jointIndex)` once both
 components have their place in the scene graph. The source must be the child's direct spatial parent: either its parent
-component, or the root of its parent entity if the child is itself an entity root.
+component, or the root of its parent entity if the child is itself an entity root that names no bone attachment (a child
+placed by an attachment of the source is refused).
 
 In the draw scope, the child replaces its local X and Z in the submitted matrix with the composed joint's **model-space**
 translation. The parent transform is then applied once. The child's own Y, rotation, scale and blend settings are
@@ -158,7 +159,7 @@ its own track time rather than repeating the latest logic position.
 
 - Culling stays on the logic bounding boxes, at most one step away from what is drawn. Exception: the elements of a visual effect on a clock
   hold the box of their two last steps in the spatial index, which the updates of the world leave alone ([visual effects](visual-effects.md#render-clock-adr-0378)).
-- Bone attachments: inside the scope their world matrices, `Position` and `Orientation` give the drawn bone, so a getter
+- Bone attachments: inside the scope their world matrices, `Position`, `Orientation` and `Scale` give the drawn bone, so a getter
   read in `Draw` (an editor gizmo, for instance) shows the drawn place; code that needs the logic bone reads it outside the
   scope. Bounding boxes used by the spatial index are computed in update, on the logic pose.
 - Except for the optics of an opted-in camera track, interpolation applies to transforms: opacity, colours and material
@@ -174,8 +175,9 @@ its own track time rather than repeating the latest logic position.
   [visual-effects.md](visual-effects.md#render-clock-adr-0378)).
 - Render groups: the tint of a group that belongs to a director with a render clock (`TintGroup`, `group_tint`) is drawn by step,
   with the bodies of the same step ([ADR-0436](../decisions/0436-render-groups-carry-a-tint.md),
-  [render-groups.md](render-groups.md)). So is the hide of a group by `SetVisible`, and the visibility of an entity `SetVisible`
-  names: it alone is attached, the transform and the poses of the entity are not ([ADR-0463](../decisions/0463-a-cutscene-hides-a-render-group-and-shows-it-with-its-step.md)).
+  [render-groups.md](render-groups.md)). So is the hide of a group by `SetVisible`, and the visibility of an entity `SetVisible`,
+  `ShowSprite` or `HideSprite` names, and the opacity and the blending of a mesh `FadeEntity` fades: they alone are attached, the
+  transform and the poses of the entity are not ([ADR-0463](../decisions/0463-a-cutscene-hides-a-render-group-and-shows-it-with-its-step.md)).
 - Screen veils: the `screen_veil` elements of an effect on a director with a render clock are drawn by step in the same way
   ([ADR-0434](../decisions/0434-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md)). A `FadeScreen` is not: it
   is drawn as posed, one step ahead of the interpolated bodies.

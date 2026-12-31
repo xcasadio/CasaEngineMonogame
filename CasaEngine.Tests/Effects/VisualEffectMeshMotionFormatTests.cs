@@ -172,13 +172,26 @@ public sealed class VisualEffectMeshMotionFormatTests
         AssertError(result, "elements[0].flipbook", "requires visual effect version 6");
     }
 
+    // The number belongs to a feature this engine does not have: a key it does not know would be lost without a message.
     [Fact]
-    public void Version13_IsNewerThanTheReader()
+    public void TheVersionOfAnotherFeature_IsRefusedWithItsReason()
+    {
+        const int version = 13;
+        Assert.False(VisualEffectAssetJsonSerializer.CanMigrate(version));
+        string message = Assert.Throws<InvalidOperationException>(() => Load(FullMesh(version: version))).Message;
+        Assert.Contains($"version {version} is not supported", message, StringComparison.Ordinal);
+        Assert.Contains("a feature this engine does not have", message, StringComparison.Ordinal);
+        Assert.Contains("up to 12, 14 and 15", message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Version16_IsNewerThanTheReader()
     {
         Assert.True(VisualEffectAssetJsonSerializer.CanMigrate(9));
-        Assert.True(VisualEffectAssetJsonSerializer.CanMigrate(12));
-        Assert.False(VisualEffectAssetJsonSerializer.CanMigrate(13));
-        Assert.Contains("supported version 12", Assert.Throws<InvalidOperationException>(() => Load(FullMesh(version: 13))).Message);
+        Assert.True(VisualEffectAssetJsonSerializer.CanMigrate(14));
+        Assert.True(VisualEffectAssetJsonSerializer.CanMigrate(15));
+        Assert.False(VisualEffectAssetJsonSerializer.CanMigrate(16));
+        Assert.Contains("supported version 15", Assert.Throws<InvalidOperationException>(() => Load(FullMesh(version: 16))).Message);
     }
 
     [Fact]

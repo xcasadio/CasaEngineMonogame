@@ -43,6 +43,9 @@ public sealed class GizmoParentChildGpuTests
 
         /// <summary>The root component of one entity, its child component and its grandchild component.</summary>
         Components,
+
+        /// <summary>A bone attachment, the root of the entity it places and a component under that root.</summary>
+        Attachment,
     }
 
     /// <summary>The entities selected, in the order of their selection: 0 is the top one, 1 its child, 2 its grandchild.</summary>
@@ -70,6 +73,9 @@ public sealed class GizmoParentChildGpuTests
             data.Add(mode, Layout.Components, "01", PivotType.SelectionCenter, false);
             data.Add(mode, Layout.Components, "10", PivotType.SelectionCenter, false);
             data.Add(mode, Layout.Components, "20", PivotType.SelectionCenter, false);
+            data.Add(mode, Layout.Attachment, "01", PivotType.SelectionCenter, false);
+            data.Add(mode, Layout.Attachment, "10", PivotType.SelectionCenter, false);
+            data.Add(mode, Layout.Attachment, "20", PivotType.SelectionCenter, false);
             data.Add(mode, Layout.Chain, "01", PivotType.ObjectCenter, false);
             data.Add(mode, Layout.Chain, "10", PivotType.ObjectCenter, false);
             data.Add(mode, Layout.Chain, "10", PivotType.WorldOrigin, false);
@@ -191,7 +197,7 @@ public sealed class GizmoParentChildGpuTests
         private readonly PerspectiveCameraComponent _camera;
         private readonly OrbitCameraComponent _orbit;
         private readonly GameTime _frameTime = new(TimeSpan.Zero, TimeSpan.FromSeconds(1.0 / 30));
-        private readonly World _world = new() { Name = "Level" };
+        private readonly World _world;
         private readonly EditorViewportGizmoController _controller;
         private readonly SceneComponent[] _roots;
         private readonly GizmoMode _mode;
@@ -212,8 +218,25 @@ public sealed class GizmoParentChildGpuTests
                 Root(new Vector3(1f, 0f, 0.5f), Quaternion.CreateFromYawPitchRoll(-0.3f, 0.5f, 0.2f), new Vector3(1.25f, 0.8f, 1.5f)),
                 Root(new Vector3(0f, 1f, -0.5f), Quaternion.CreateFromYawPitchRoll(0.2f, -0.4f, 0.3f), new Vector3(0.9f, 1.1f, 1.2f)),
             ];
+            if (layout == Layout.Attachment)
+            {
+                _roots[0] = new BoneAttachmentComponent { Name = "Grip", BoneName = CasaEngine.Tests.Animation.BoneAttachmentTestRig.HandBone };
+            }
+
+            _world = layout == Layout.Attachment
+                ? CasaEngine.Tests.Application.EntityLeavesWorldDetachTests.CreateWorld()
+                : new World { Name = "Level" };
             var entities = new Entity[_roots.Length];
-            for (int index = 0; index < _roots.Length; index++)
+            if (layout == Layout.Attachment)
+            {
+                var mesh = new SkinnedMeshComponent { SkinnedMesh = CasaEngine.Tests.Animation.BoneAttachmentTestRig.CreateSkinnedMesh() };
+                mesh.AddChildComponent(_roots[0]);
+                _roots[1].AddChildComponent(_roots[2]);
+                entities[0] = new Entity { Name = "Level0", RootComponent = mesh };
+                entities[0].AddChild(new Entity { Name = "Level1", RootComponent = _roots[1], ParentAttachmentName = "Grip" });
+            }
+
+            for (int index = 0; layout != Layout.Attachment && index < _roots.Length; index++)
             {
                 if (layout == Layout.Components && index > 0)
                 {

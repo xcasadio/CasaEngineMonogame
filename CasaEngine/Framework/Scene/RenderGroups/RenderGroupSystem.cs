@@ -39,6 +39,12 @@ public sealed class RenderGroupSystem
     public bool HasHides => _hides.Count > 0;
 
     /// <summary>
+    /// True while an image that must not hold the tints of the moment is drawn: a capture by a camera of its own (ADR-0568). Whoever
+    /// sets it gives back the value it had.
+    /// </summary>
+    internal bool AreTintsLeftOut { get; set; }
+
+    /// <summary>
     /// Tints the models of <paramref name="group"/> until the handle is given to <see cref="RemoveTint"/> or the world is cleared.
     /// The new tint applies after those the group already has. The group needs no member yet.
     /// </summary>
@@ -228,9 +234,7 @@ public sealed class RenderGroupSystem
 
         for (int index = 0; index < _markers.Count; index++)
         {
-            RenderGroupComponent marker = _markers[index];
-            if (string.Equals(marker.Group, group, StringComparison.Ordinal)
-                && ReferenceEquals(_markerByEntity.GetValueOrDefault(marker.Owner), marker))
+            if (IsMarkerOf(_markers[index], group))
             {
                 return true;
             }
@@ -239,11 +243,15 @@ public sealed class RenderGroupSystem
         return false;
     }
 
+    /// <summary>True when <paramref name="marker"/> is the one that counts on its entity and names <paramref name="group"/>.</summary>
+    internal bool IsMarkerOf(RenderGroupComponent marker, string group)
+        => string.Equals(marker.Group, group, StringComparison.Ordinal) && ReferenceEquals(_markerByEntity.GetValueOrDefault(marker.Owner), marker);
+
     /// <summary>
     /// The tint to draw the models of <paramref name="entity"/> with: inside the render scope of a clock, a tint on this clock is
-    /// the one of the drawn step (ADR-0436 D5).
+    /// the one of the drawn step (ADR-0436 D5). None while <see cref="AreTintsLeftOut"/> is true.
     /// </summary>
-    internal RenderGroupTint GetDrawnTint(Entity entity) => HasTints ? ComposeTint(GetGroup(entity), drawn: true) : RenderGroupTint.None;
+    internal RenderGroupTint GetDrawnTint(Entity entity) => HasTints && !AreTintsLeftOut ? ComposeTint(GetGroup(entity), drawn: true) : RenderGroupTint.None;
 
     /// <summary>
     /// True when the group of <paramref name="entity"/> is hidden at the drawn step: inside the render scope of a clock, a hide on

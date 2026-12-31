@@ -63,7 +63,7 @@ namespace CasaEngine.Demos.Demos;
 /// second, or at CASAENGINE_VFX_TRAIL_STEPS_PER_SECOND (15 or 30), for the effect and for the clip director that drives the run.
 /// CASAENGINE_VFX_SAMPLE_EFFECT names another catalogued effect of the same project to play in its place on the same running
 /// body (its <c>$actor</c>); the log then gives the position and the scale of each element at each step. AnchorPath (ADR-0411) also
-/// gets three posts in front of the body, its <c>$first</c>, <c>$second</c> and <c>$third</c>.
+/// gets three posts in front of the body, its <c>$first</c>, <c>$second</c> and <c>$third</c>. LightningStrikes and HandArc show the beams of ADR-0416.
 /// <para/>
 /// For any sample, CASAENGINE_EFFECT_DEMO_CAMERA (six numbers, invariant culture, separated by commas or spaces: eye x, y, z,
 /// then target x, y, z) places the camera instead of the framing of the sample. CASAENGINE_EFFECT_DEMO_SPLIT=1 adds a second view
@@ -75,10 +75,14 @@ namespace CasaEngine.Demos.Demos;
 /// holds the three at that amount instead of playing the effect, with the edge, the noise size and the seed the effect gives, so
 /// that an amount between two steps can be captured.
 /// <para/>
+/// Use CASAENGINE_VFX_CAPTURE_SAMPLE for effects that show an image of the scene (ADR-0568): the same effect raises two tiles of the
+/// ground, a soldier is cut in two, and two animated soldiers are shown on a waving surface. A cutscene plays each effect and hides
+/// what it shows at the same step.
+/// <para/>
 /// Types to look at: <see cref="VisualEffectAsset"/>, <see cref="VisualEffectMeshElement"/>, <see cref="VisualEffectParticlesElement"/>,
 /// <see cref="VisualEffectBoundMeshesElement"/>, <see cref="VisualEffectTrailElement"/>, <see cref="EffectTrack"/>, <see cref="EffectAnchorData"/>.
 /// </summary>
-public sealed class EffectAssetDemo : Demo
+public sealed partial class EffectAssetDemo : Demo
 {
     private const int StepsPerSecond = 15;
     private const int RestartDelaySteps = 20;
@@ -251,7 +255,12 @@ public sealed class EffectAssetDemo : Demo
         string renderClockSample = Environment.GetEnvironmentVariable(RenderClockSampleVariable);
         string trailSample = Environment.GetEnvironmentVariable(TrailSampleVariable);
         string dissolveSample = Environment.GetEnvironmentVariable(DissolveSampleVariable);
-        if (!string.IsNullOrWhiteSpace(dissolveSample))
+        string captureSample = Environment.GetEnvironmentVariable(CaptureSampleVariable);
+        if (!string.IsNullOrWhiteSpace(captureSample))
+        {
+            SetUpCaptures(Path.GetFullPath(captureSample));
+        }
+        else if (!string.IsNullOrWhiteSpace(dissolveSample))
         {
             _dissolveEffect = LoadSample(Path.GetFullPath(dissolveSample), "SoldierDissolve");
             _dissolveHeldAmount = float.TryParse(Environment.GetEnvironmentVariable(DissolveAmountVariable), NumberStyles.Float, CultureInfo.InvariantCulture, out float held)
@@ -375,7 +384,11 @@ public sealed class EffectAssetDemo : Demo
 
     public override void InitializeCamera(CameraComponent camera)
     {
-        if (_renderClockEffect != null)
+        if (_captureShows.Count > 0)
+        {
+            camera.SetPositionAndTarget(new Vector3(0.5f, 4.8f, -11f), new Vector3(0.1f, 0.6f, 0f));
+        }
+        else if (_renderClockEffect != null)
         {
             camera.SetPositionAndTarget(new Vector3(-2.6f, 1.35f, -2.4f), new Vector3(0f, 0.85f, 0f));
         }
@@ -485,7 +498,7 @@ public sealed class EffectAssetDemo : Demo
         }
 
         if (_fadeEffect == null && _contactEffect == null && _spawnFrameEffect == null && _anchorPoseEffect == null && _renderClockEffect == null
-            && _trailEffect == null && _dissolveEffect == null)
+            && _trailEffect == null && _dissolveEffect == null && _captureShows.Count == 0)
         {
             return;
         }
@@ -541,7 +554,11 @@ public sealed class EffectAssetDemo : Demo
         _traceText.Clear();
         _traceText.Append("=== Visual effects, ").Append(_stepsPerSecond).Append(" steps per second, play ").Append(_playCount)
             .Append(", step ").Append(_playStep).Append(_paused ? " (paused)" : string.Empty).AppendLine(" ===");
-        if (_renderClockEffect != null)
+        if (_captureShows.Count > 0)
+        {
+            _traceText.AppendLine("An effect shows an image of what a cutscene hides at the same step");
+        }
+        else if (_renderClockEffect != null)
         {
             AppendRenderClockLines();
         }
@@ -634,6 +651,9 @@ public sealed class EffectAssetDemo : Demo
             _renderClock = null;
         }
 
+        bool usedCaptures = _captureShows.Count > 0;
+        CleanCaptures();
+
         // The assets made by the demo are given back: the asset manager frees them when the world changes.
         for (int index = 0; index < _holds.Count; index++)
         {
@@ -641,7 +661,7 @@ public sealed class EffectAssetDemo : Demo
         }
 
         _holds.Clear();
-        if (_usingContactSample || _spawnFrameEffect != null || _anchorPoseEffect != null || _renderClockEffect != null || _trailEffect != null || _dissolveEffect != null)
+        if (_usingContactSample || _spawnFrameEffect != null || _anchorPoseEffect != null || _renderClockEffect != null || _trailEffect != null || _dissolveEffect != null || usedCaptures)
         {
             _game.AssetContentManager.RuntimeContext.ResolveAssetInfo = _previousAssetResolver;
         }
@@ -711,6 +731,11 @@ public sealed class EffectAssetDemo : Demo
     private void Setup()
     {
         AssetContentManager assets = _game!.AssetContentManager;
+        if (_captureShows.Count > 0)
+        {
+            return;
+        }
+
         if (_renderClockEffect != null)
         {
             if (!_character.AnimationClips.Any(clip => clip.Name == RenderClockIdleClip)
@@ -973,7 +998,7 @@ public sealed class EffectAssetDemo : Demo
     private void PlayFromStart()
     {
         if (_director == null || (_fadeEffect == null && _contactEffect == null && _spawnFrameEffect == null && _anchorPoseEffect == null && _renderClockEffect == null
-            && _trailEffect == null && _dissolveEffect == null))
+            && _trailEffect == null && _dissolveEffect == null && _captureShows.Count == 0))
         {
             return;
         }
@@ -996,6 +1021,12 @@ public sealed class EffectAssetDemo : Demo
         }
 
         _playStep = 0;
+        if (_captureShows.Count > 0)
+        {
+            PlayCaptures();
+            return;
+        }
+
         PoseCharacterPair();
         _sparkComparison = _firstPlayDone ? "comparing with the first play" : "first play";
         _sparksSame = true;
@@ -1153,6 +1184,12 @@ public sealed class EffectAssetDemo : Demo
                 PlayFromStart();
             }
 
+            return;
+        }
+
+        if (_captureShows.Count > 0)
+        {
+            StepCaptures();
             return;
         }
 
@@ -1368,7 +1405,8 @@ public sealed class EffectAssetDemo : Demo
             info.FileName = Path.Combine(directory, relative);
             sample.Add(info.Id, info);
             if (info.Name == standInName) standIn = info.Id;
-            if (info.Name == effectName) effect = info.Id;
+            // A cutscene may have the name of the effect it plays.
+            if (info.Name == effectName && relative.EndsWith(".vfx", StringComparison.OrdinalIgnoreCase)) effect = info.Id;
         }
 
         if (standIn == Guid.Empty || effect == Guid.Empty)

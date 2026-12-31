@@ -5,6 +5,7 @@ using CasaEngine.Framework.Common;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Engine.Geometry;
 using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Captures;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -14,7 +15,7 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Application.Components;
 
-public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRenderer
+public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRenderer, IIsolatedSubmissions
 {
     /// <summary>
     /// Which entries of the queue a flush draws (ADR-0333). <see cref="All"/> everywhere but in a view drawn in two resolutions,
@@ -135,7 +136,11 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     /// <summary>Test seam (ADR-0051): when set, receives the raw-alpha window instead of the effect parameter.</summary>
     internal Action<float, float> AlphaWindowWriter;
     private VertexPositionTexture[] _vertices = new VertexPositionTexture[NbSprites * 4];
-    private readonly List<SpriteDisplayData> _spriteDatas = new(NbSprites);
+    private List<SpriteDisplayData> _spriteDatas = new(NbSprites);
+
+    // The pending submissions while an off-screen capture draws (ADR-0568); an empty list otherwise.
+    private List<SpriteDisplayData> _asideSpriteDatas = new();
+    private bool _submissionsIsolated;
     private readonly Stack<SpriteDisplayData> _freeSpriteDatas = new(NbSprites);
     private VertexBuffer _vertexBuffer;
     private IndexBuffer _indexBuffer;
@@ -1854,6 +1859,34 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     private void GetSpriteDisplayData(out SpriteDisplayData spriteDisplayData)
     {
         spriteDisplayData = _freeSpriteDatas.Count > 0 ? _freeSpriteDatas.Pop() : new SpriteDisplayData();
+    }
+
+    /// <inheritdoc/>
+    void IIsolatedSubmissions.BeginIsolatedSubmissions()
+    {
+        if (_submissionsIsolated)
+        {
+            throw new InvalidOperationException("The submissions of this renderer are already isolated.");
+        }
+
+        _submissionsIsolated = true;
+        SwapAsideSubmissions();
+    }
+
+    /// <inheritdoc/>
+    void IIsolatedSubmissions.EndIsolatedSubmissions()
+    {
+        Clear();
+        SwapAsideSubmissions();
+        _submissionsIsolated = false;
+    }
+
+    private void SwapAsideSubmissions()
+    {
+        (_spriteDatas, _asideSpriteDatas) = (_asideSpriteDatas, _spriteDatas);
+
+        // The vertex buffer holds the other queue: it is filled again before the next draw, even with the same number of entries.
+        _filledEntryCount = -1;
     }
 
     private void Clear()

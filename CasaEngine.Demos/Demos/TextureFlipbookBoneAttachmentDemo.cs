@@ -171,9 +171,7 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
         _first.AddChildComponent(_rightHandWorld);
 
         var firstEntity = new Entity { Name = "BlinkingCharacter", RootComponent = _first };
-        // The child entity is a small copy of the character, held by its head under the left hand. Its model is drawn by its root
-        // component: a component nested under the root of a child entity would be placed twice by the parent space (see the
-        // documentation of bone attachments).
+        // The child entity is a small copy of the character, held by its head under the left hand.
         _puppet = new SkinnedMeshComponent { SkinnedMesh = skinnedMesh, LocalPosition = new Vector3(0f, -PuppetHeight, 0f), LocalScale = new Vector3(PuppetScale) };
         var puppetEntity = new Entity { Name = "HeldPuppet", RootComponent = _puppet, ParentAttachmentName = LeftHandAttachment };
         firstEntity.AddChild(puppetEntity);

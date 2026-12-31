@@ -204,7 +204,7 @@ director.Play(asset);
 
 - **What a draw depends on.** The seed, the place of the action among those that draw, and how many times it has run. The update rate, the clock and the other branches of a `Parallel` change nothing. Adding or removing an action that draws changes the draws of the ones after it in the file.
 - **Every branch is checked at the start**: a missing role or play parameter makes the play `Invalid`, even in a branch that is seldom picked.
-- **Effects are apart.** The visual effects that `PlayEffect` starts take their own seeds: `RandomSeed` does not make their particles the same.
+- **Effects follow the same seed.** A visual effect with `random_seed` that `PlayEffect` starts draws its seed from the one of the play, so a replay shows the same bolts and the same particles. An effect without `random_seed` keeps the seed of its file. Adding a `PlayEffect` changes no branch and no delay, only the seeds of the effects after it in the file. See [visual-effects.md](visual-effects.md#parameters-seed-and-failures).
 - **An endless `Repeat` needs a lap that takes time in every branch.** When a branch that can be picked makes the lap instant, the validator refuses the file: put a `Wait` after the `RandomChoice`, or one in that branch.
 
 ## Editor integration

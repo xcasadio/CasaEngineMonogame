@@ -119,7 +119,8 @@ public sealed class UINavigationInput
 
     /// <summary>
     /// Called with no argument when <see cref="InputAction.Cancel"/> went through the desktop and nothing consumed it,
-    /// such as an open combo box. What it means is up to the owner.
+    /// such as an open combo box. What it means is up to the owner: <see cref="UIRoot"/> tells a data-driven top screen or a
+    /// screen written in code that is an <see cref="IUIScreenCancelHandler"/> (ADR-0420).
     /// </summary>
     public Action CancelNotHandled { get; set; }
 

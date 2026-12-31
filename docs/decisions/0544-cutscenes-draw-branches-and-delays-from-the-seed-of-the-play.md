@@ -32,6 +32,6 @@ Rejected:
 
 - Adding, removing or moving an action that draws changes the draws of the ones after it in the tree. An action that does not draw changes nothing.
 - An older engine refuses `RandomChoice` as an unknown type, but ignores `random_extra_seconds` without a message. An older editor that saves the file erases that field; a `Wait` of 0 seconds alone in an endless loop then fails the play.
-- `PlayRandomSeed` does not cover the visual effects a `PlayEffect` action starts: they take their own seeds.
+- `PlayRandomSeed` also gives the seeds of the visual effects a `PlayEffect` action starts, when they ask for a new one at each play ([ADR-0416](0416-visual-effect-beam-element.md)). The `PlayEffect` actions have ranks of their own, so an effect changes neither a branch nor a delay.
 - After the first lap of a loop, the timeline no longer shows what plays.
 - Two directors given the same seed draw the same values for the same cutscene.

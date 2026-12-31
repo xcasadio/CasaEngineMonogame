@@ -79,7 +79,10 @@ public class FogShaderCoverageTests
         // The fog reads the world position the vertex shader outputs: the one the depth warp has moved (ADR-0322, no warp: the world position).
         Assert.Contains("float3 positionWS = mul(float4(input.Position, 1.0f), World).xyz;", source);
         Assert.Contains("output.PositionWS = positionWS + float3(0.0f, warpDeltaY, 0.0f);", source);
-        Assert.Equal(2, CountOccurrences(source, "ApplyFog("));
+        Assert.Equal(3, CountOccurrences(source, "ApplyFog("));
+
+        // The opaque meshes of an effect are fogged as the scenery, the blended ones are not (ADR-0568).
+        Assert.Contains("return float4(ApplyFog(rgb, input.PositionWS, 1.0f), 1.0f);", ExtractFunctionBody(source, "float4 ShadeOpaqueEffect("));
 
         foreach (string pixelShader in new[] { "PS_Textured", "PS_Colored" })
         {

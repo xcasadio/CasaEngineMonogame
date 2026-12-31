@@ -21,10 +21,30 @@ public readonly struct GraphicsStateSnapshot
     /// <summary>
     /// Captures the current render state of <paramref name="gd"/>.
     /// </summary>
-    public static GraphicsStateSnapshot Capture(GraphicsDevice gd) =>
+    public static GraphicsStateSnapshot Capture(GraphicsDevice gd) => Capture(gd, gd.GetRenderTargets());
+
+    /// <summary>
+    /// Captures the current render state of <paramref name="gd"/> without allocating when at most one target is bound, which
+    /// <paramref name="singleTarget"/>, an array of one kept by the caller, then holds until the state is restored.
+    /// </summary>
+    internal static GraphicsStateSnapshot CaptureInto(GraphicsDevice gd, RenderTargetBinding[] singleTarget)
+    {
+        switch (gd.RenderTargetCount)
+        {
+            case 0:
+                return Capture(gd, []);
+            case 1:
+                gd.GetRenderTargets(singleTarget);
+                return Capture(gd, singleTarget);
+            default:
+                return Capture(gd);
+        }
+    }
+
+    private static GraphicsStateSnapshot Capture(GraphicsDevice gd, RenderTargetBinding[] renderTargets) =>
         new()
         {
-            RenderTargets     = gd.GetRenderTargets(),
+            RenderTargets     = renderTargets,
             Viewport          = gd.Viewport,
             ScissorRectangle  = gd.ScissorRectangle,
             BlendState        = gd.BlendState,

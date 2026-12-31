@@ -20,6 +20,7 @@ public static class BuiltInShaderCatalog
     public const string SceneDepthContentName = "Shaders\\SceneDepth";
     public const string SsaoContentName = "Shaders\\Ssao";
     public const string IblConvolutionContentName = "Shaders\\IblConvolution";
+    public const string CaptureCoverageContentName = "Shaders\\CaptureCoverage";
     /// <summary>The effect of the debug views (ADR-0509). Absent from <see cref="RuntimeShaders"/> while nothing rebinds it on a
     /// source change.</summary>
     public const string DebugViewContentName = "Shaders\\DebugView";
@@ -58,6 +59,7 @@ public static class BuiltInShaderCatalog
         new("Shaders/SceneDepth.fx", SceneDepthContentName),
         new("Shaders/Ssao.fx", SsaoContentName),
         new("Shaders/IblConvolution.fx", IblConvolutionContentName),
+        new("Shaders/CaptureCoverage.fx", CaptureCoverageContentName),
     ];
 
     private static readonly Dictionary<string, BuiltInShaderDescriptor> DescriptorsByContentName = BuildDescriptorsByContentName();

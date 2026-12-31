@@ -1,7 +1,7 @@
 # 2D / 3D render spaces
 
 > **Status:** Implemented
-> **Verified against:** `cdb36a13e`
+> **Verified against:** `cdb36a13e`; the texel grid under a bone attachment against `551a0447a` + this change (tests)
 > **Verification:** manual check missing
 > **Summary:** How 2D data (tilemaps, sprites) reaches the screen: screen-space UI, orthographic `Camera2dComponent`, rotated 3D tilemaps, render-to-texture surfaces, pixel-perfect checks and virtual resolutions.
 > **Code:** `Camera2dComponent`, `TileMapComponent`, `TileMapSurfaceComponent`, `PixelPerfectDiagnostics`, `VirtualResolutionLayout`, `VirtualResolutionPresenter`, `LayeredViewPipeline`, `LayeredViewTargets`
@@ -466,7 +466,7 @@ A backdrop made of `StaticSpriteComponent` layers at different depths, each scal
 { "type": "StaticSpriteComponent", "spriteDataName": "backdrop-layer-1", "screen_texel_snap": true }
 ```
 
-- The grid is recomputed at each frame from the world matrix of the entry, the view, the projection and the viewport: it follows the size of the window. For a component, the chain of local matrices (quad, component, then each spatial parent: the parent component, else the root of the parent entity) is multiplied in double precision, and the view is redone in double precision from the camera of the frame (`RenderFrame.Camera`): far from the origin of the world, the view inverted in single precision shifted the grid of a layer close to the camera by a quarter of a pixel.
+- The grid is recomputed at each frame from the world matrix of the entry, the view, the projection and the viewport: it follows the size of the window. For a component, the chain of local matrices (quad, component, then each spatial parent: the parent component, else the bone attachment the entity names, else the root of the parent entity; a bone attachment adds its bone) is multiplied in double precision, and the view is redone in double precision from the camera of the frame (`RenderFrame.Camera`): far from the origin of the world, the view inverted in single precision shifted the grid of a layer close to the camera by a quarter of a pixel. A bone attachment that takes its rotation or its scale in world space enters as one matrix in single precision, with all that is above it ([ADR-0547](../decisions/0547-position-and-scale-under-a-bone-attachment-follow-its-world-matrix.md)).
 - Origin rounded to a quarter of a pixel, texel size to 1/1024: the image can move by an eighth of a pixel.
 - A sprite turned around the view axis, tilted or behind the camera has no grid: it is drawn without the snap, with a single warning.
 

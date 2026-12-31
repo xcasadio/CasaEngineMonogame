@@ -49,6 +49,7 @@ public static class ShaderParameterNames
     public const string EffectBaseTintColor = "EffectBaseTintColor";
     public const string EffectBaseTintAmount = "EffectBaseTintAmount";
     public const string EffectUvTransform = "EffectUvTransform";
+    public const string EffectImage = "EffectImage";
     public const string EffectColorIntensity = "EffectColorIntensity";
     public const string NormalTexture = "NormalTexture";
     public const string DetailTexture = "DetailTexture";
@@ -99,6 +100,9 @@ public static class ShaderParameterNames
     // --- FXAA (ADR-0114) ---
     public const string FxaaTexelSize = "FxaaTexelSize";
     public const string FxaaSourceTexture = "FxaaSourceTexture";
+
+    // --- Transparent background of a scene capture (ADR-0568) ---
+    public const string CaptureOnWhiteTexture = "CaptureOnWhiteTexture";
 
     // --- Screen-space ambient occlusion (ADR-0116) ---
     public const string SsaoTexelSize = "SsaoTexelSize";

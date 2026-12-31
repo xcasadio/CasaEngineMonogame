@@ -196,8 +196,7 @@ public class TransformGizmoComponent : DrawableGameComponent
         var ancestor = adapter.Transformable as SceneComponent;
         while (ancestor != null)
         {
-            // The component it is placed under: its parent component, else the root of the parent entity (ADR-0432).
-            ancestor = ancestor.Parent ?? ancestor.Owner?.Parent?.RootComponent;
+            ancestor = EditorSpatialParent.Of(ancestor);
             for (int index = 0; ancestor != null && index < Gizmo.Selection.Count; index++)
             {
                 if (Gizmo.Selection[index] is GizmoTransformableAdapter selected && ReferenceEquals(selected.Transformable, ancestor))

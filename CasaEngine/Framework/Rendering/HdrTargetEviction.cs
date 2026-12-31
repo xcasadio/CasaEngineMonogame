@@ -48,13 +48,15 @@ internal static class HdrTargetEviction
     /// with the number disposed. A key without free target (still acquired) costs nothing. <paramref name="staleScratch"/> is a
     /// reused list: nothing is allocated when it has room.
     /// </summary>
+    /// <param name="mipMap">True when the tracked targets have mipmaps (<see cref="RenderTargetPool.Acquire"/>).</param>
     public static void Sweep(
         Dictionary<(int, int, SurfaceFormat, DepthFormat), long> lastUsed,
         long currentRender,
         List<(int, int, SurfaceFormat, DepthFormat)> staleScratch,
         List<((int, int, SurfaceFormat, DepthFormat) Key, int Disposed)> released,
         RenderTargetPool pool,
-        int maxIdleRenders = MaxIdleRenders)
+        int maxIdleRenders = MaxIdleRenders,
+        bool mipMap = false)
     {
         staleScratch.Clear();
         CollectStale(lastUsed, currentRender, staleScratch, maxIdleRenders);
@@ -63,7 +65,7 @@ internal static class HdrTargetEviction
         {
             var key = staleScratch[i];
             lastUsed.Remove(key);
-            int disposed = pool.TrimFree(key.Item1, key.Item2, key.Item3, key.Item4);
+            int disposed = pool.TrimFree(key.Item1, key.Item2, key.Item3, key.Item4, mipMap);
             if (disposed > 0)
             {
                 released.Add((key, disposed));
