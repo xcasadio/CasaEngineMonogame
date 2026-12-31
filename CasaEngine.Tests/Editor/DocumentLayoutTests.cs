@@ -1,4 +1,7 @@
 using System.Collections;
+using System.Reflection;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor;
 using CasaEngine.Editor.Controls;
@@ -162,6 +165,49 @@ public sealed class DocumentLayoutTests : IDisposable
         Assert.Same(content, node.GetOrCreateContent());
         Assert.EndsWith(" *", node.Title);
         Assert.True(mixer.IsDirty);
+    }
+
+    [Fact]
+    public void A_Folder_That_Cannot_Be_Listed_Does_Not_Stop_The_Search_Of_A_Document()
+    {
+        var locked = new DirectoryInfo(Path.Combine(_directory, "Locked"));
+        locked.Create();
+        var rule = new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.ListDirectory, AccessControlType.Deny);
+        var security = locked.GetAccessControl();
+        security.AddAccessRule(rule);
+        locked.SetAccessControl(security);
+        try
+        {
+            Assert.Throws<UnauthorizedAccessException>(() => locked.GetFiles());
+
+            Assert.Equal(_fullPath, FindDocumentFile(_fullPath));
+        }
+        finally
+        {
+            security.RemoveAccessRule(rule);
+            locked.SetAccessControl(security);
+        }
+    }
+
+    [Theory]
+    [InlineData(".git")]
+    [InlineData(".casaeditor")]
+    public void The_Search_Of_A_Document_Does_Not_Enter_The_Folders_Of_Tools(string folder)
+    {
+        string file = Path.Combine(_directory, folder, "Hidden.audioMixer");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "{}");
+
+        Assert.Null(FindDocumentFile(file));
+    }
+
+    /// <summary>The file of a document whose panel is keyed by its path.</summary>
+    private static string? FindDocumentFile(string file)
+    {
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+        var key = (string)typeof(GameEditor).GetMethod("CreateAssetPreviewDocumentKey", flags)!.Invoke(null, [file])!;
+        return (string?)typeof(GameEditor).GetMethod("FindDocumentFile", flags)!
+            .Invoke(null, BindingFlags.DoNotWrapExceptions, null, [EditorPanelIds.TextureAssetDocumentPrefix + key, null], null);
     }
 
     private EditorPanelRegistry CreateDefaultLayoutRegistry()

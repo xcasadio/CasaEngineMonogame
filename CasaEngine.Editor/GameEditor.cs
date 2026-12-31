@@ -63,6 +63,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Enumeration;
 using System.Linq;
 using System.Text;
 using CasaEngine.Editor.Runtime.Rendering.Environment;
@@ -4110,7 +4111,7 @@ public partial class GameEditor : Game, IObservableUpdate
         if (filesByDocumentKey == null)
         {
             filesByDocumentKey = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (string file in Directory.EnumerateFiles(projectPath, "*", SearchOption.AllDirectories))
+            foreach (string file in EnumerateProjectFiles(projectPath))
             {
                 filesByDocumentKey[CreateAssetPreviewDocumentKey(file)] = file;
             }
@@ -4126,6 +4127,17 @@ public partial class GameEditor : Game, IObservableUpdate
 
         return null;
     }
+
+    /// <summary>The files of a project, without the folders of Git and of the editor, and without those that cannot be
+    /// listed.</summary>
+    private static IEnumerable<string> EnumerateProjectFiles(string projectPath)
+        => new FileSystemEnumerable<string>(projectPath, (ref FileSystemEntry entry) => entry.ToFullPath(),
+            new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0, IgnoreInaccessible = true })
+        {
+            ShouldIncludePredicate = (ref FileSystemEntry entry) => !entry.IsDirectory,
+            ShouldRecursePredicate = (ref FileSystemEntry entry)
+                => !entry.FileName.SequenceEqual(".git") && !entry.FileName.SequenceEqual(".casaeditor"),
+        };
 
     private void ResetDockLayoutToDefault()
     {
