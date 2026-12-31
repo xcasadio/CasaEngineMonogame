@@ -26,7 +26,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Edi
 
 ## 4. Intégration
 
-- [ ] 🧪 4.1 Relecture indépendante, les deux builds, puis la suite complète par `Tools/test-resources/run-test-groups.sh`. Validation : résultats notés ici. **Résultat :** les deux solutions compilent sans erreur. Suite complète par groupes : 23 155 tests réussis après la fusion de `9be6164be`, puis 23 569 après celle de `c5570e411`, aucun échec, un test ignoré par `origin/main` lui-même. Après la fusion de `533b96177`, qui ne change aucun code du moteur, les douze groupes concernés sont repassés : 16 382 tests réussis. Commits 1.1 à 1.7 compilés et testés un par un. Reste à faire : la relecture indépendante ; le code n'a été relu que par son auteur.
+- [x] ✅ 4.1 Relecture indépendante, les deux builds, puis la suite complète par `Tools/test-resources/run-test-groups.sh`. Validation : résultats notés ici. **Résultat :** les deux solutions compilent sans erreur. Suite complète par groupes : 23 155 tests réussis après la fusion de `9be6164be`, puis 23 569 après celle de `c5570e411`, aucun échec, un test ignoré par `origin/main` lui-même. Après la fusion de `533b96177`, qui ne change aucun code du moteur, les douze groupes concernés sont repassés : 16 382 tests réussis. Commits 1.1 à 1.7 compilés et testés un par un. Relecture indépendante faite, retours au § 5. Après les corrections, les deux solutions et les tests recompilés sans erreur, et les douze groupes concernés repassés : 16 648 tests réussis, aucun échec, le même test ignoré.
 
 ## 5. Retours de la relecture
 
