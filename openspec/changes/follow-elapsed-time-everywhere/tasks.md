@@ -30,7 +30,7 @@ Pour chaque tâche : test rouge d'abord, qui compare 30, 60 et 144 mises à jour
 
 ## 4. Démo
 
-- [ ] ⏳ 4.1 Faire défiler la démo des calques selon le temps écoulé (S18-H3, D7).
+- [x] ✅ 4.1 Faire défiler la démo des calques selon le temps écoulé (S18-H3, D7).
   Fichiers : `Layers2dDemo.cs`. Test rouge : nouveau test du compteur de ticks à trois cadences. Docs : `docs/engine/scrolling-layers.md`. Sample : lancer la démo. Commit : `fix(demos): scroll the 2D layers over the elapsed time`.
 
 ## 5. Fin

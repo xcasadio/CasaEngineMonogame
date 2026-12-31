@@ -1,7 +1,7 @@
 # CasaEngine scrolling layers (mechanism)
 
 > **Status:** Implemented
-> **Verified against:** `4696b8f74`; the loader failures of the backdrop layers against `447c438ed` with the change that catches them; the scrolling layers without a configuration against `99874affb` with the change that holds them
+> **Verified against:** `4696b8f74`; the loader failures of the backdrop layers against `447c438ed` with the change that catches them; the scrolling layers without a configuration against `99874affb` with the change that holds them; the ticks of the demo over the elapsed time against `c8eb3e76f + this change` (tests)
 > **Verification:** code, build, tests, demo
 > **Summary:** `ScrollingLayerService` and `ScrollingLayerComponent` implement scrolling background layers (camera parallax, auto-scroll, frame animation per integer logic tick, optional full-screen tint); the document covers the push contract, placement, depth, blending and limits.
 > **Code:** `CasaEngine/Framework/Rendering/ScrollingLayers/ScrollingLayerService.cs`, `CasaEngine/Framework/Application/Components/ScrollingLayerComponent.cs`
@@ -34,7 +34,7 @@ service.SetFrame(scrollX, scrollY, ticks, cameraTarget);
 
 `SetFrame` **arms** a pending frame (`HasPendingFrame`, `PendingTicks`) without advancing anything; a second push before the next `Advance()` **overwrites** the first (never accumulated: the last push counts). `Advance()` **consumes** the pending frame: for each of the `PendingTicks` ticks, for each layer, in the order of the original, the V cadence (`++AnimFrameTimer > AnimTimer` then `++AnimFrameCounter`) then the accumulated auto-scroll (`OffsetX += Speed`, `+= Dir` every `|Period|` ticks); then it sets `PendingTicks` back to 0. The final offset of each layer (`LayerOffsetX/Y`, read by `TryGetLayerState`) is recomputed after every `Advance()`, **even for zero ticks**: a new push must show at once, as the original recomputes every frame whatever the number of ticks.
 
-One integer clock, no closed form: `ticks = 0` advances nothing, `ticks = 4` advances four times, identical bit for bit to four nominal frames. The conversion from elapsed time to ticks is the game's: the engine never does it. `Layers2dDemo.Update` pushes one tick per `Update` (`SetFrame(_scrollX, 0, 1, _cameraTarget)`), so its layers advance one step per call of `Update`, whatever the duration of the frame.
+One integer clock, no closed form: `ticks = 0` advances nothing, `ticks = 4` advances four times, identical bit for bit to four nominal frames. The conversion from elapsed time to ticks is the game's: the engine never does it. `Layers2dDemo.Update` turns the elapsed time into 60 ticks per second with `Layers2dTickClock` (`SetFrame(_scrollX, 0, ticks, _cameraTarget)`), keeping the part of a tick for the next update, so its layers and its camera scroll the same at every frame rate.
 
 ## 3. Placement formula and covering origins
 
