@@ -668,7 +668,7 @@ public sealed partial class VisualEffectRuntime
         }
 
         ParticleEffectAsset particleAsset = state.ParticleHandle.Asset;
-        var component = new ParticleSystemComponent { OwnerDriven = true, PlayOnStart = true };
+        var component = new ParticleSystemComponent { OwnerDriven = true, PlayOnStart = true, DrawOrder = _asset.DrawOrder };
         component.SetParticleEffectAsset(particleAsset, _seed + (uint)state.Index);
 
         // The component gives its own looping flag to every emitter: an emitter keeps the one its definition says.
@@ -736,7 +736,7 @@ public sealed partial class VisualEffectRuntime
         state.TrailSamples = new EffectTrailSamples(trail.MaxSamples, trail.SegmentLifetimeSeconds);
 
         // The entity of the element stays at the identity: the corners of the ribbon are in world coordinates (C2).
-        var component = new EffectTrailComponent(trail, state.TrailSamples);
+        var component = new EffectTrailComponent(trail, state.TrailSamples) { DrawOrder = _asset.DrawOrder };
         state.TrailComponent = component;
         state.Root = component;
         if (!CreateEntity(state, component, path, out failure))
@@ -771,7 +771,7 @@ public sealed partial class VisualEffectRuntime
         }
 
         end.Description = $"end_anchor, {end.Description}";
-        var component = new EffectBeamComponent(beam, EffectBeamShape.GetElementSeed(_seed, state.Index), end.Up);
+        var component = new EffectBeamComponent(beam, EffectBeamShape.GetElementSeed(_seed, state.Index), end.Up) { DrawOrder = _asset.DrawOrder };
         state.Beam = new BeamState(component, end);
         state.Root = component;
         if (!CreateEntity(state, component, path, out failure))

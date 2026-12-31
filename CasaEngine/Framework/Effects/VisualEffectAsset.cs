@@ -11,13 +11,13 @@ namespace CasaEngine.Framework.Effects;
 /// meshes of an entity (ADR-0386); version 9 the axes source of an anchor and the position track of a mesh (ADR-0396); version 10
 /// the colour track of a particles element (ADR-0397); version 11 the tint of a render group (ADR-0436) and
 /// the screen veil (ADR-0434); version 12 the background layer of a mesh (ADR-0415); version 14 the named images and the opaque
-/// surface of a mesh (ADR-0568); version 15 the beam (ADR-0416). The effect lives from 0 inclusive to
+/// surface of a mesh (ADR-0568); version 15 the beam (ADR-0416); version 16 the draw order (ADR-0590). The effect lives from 0 inclusive to
 /// <see cref="DurationSeconds"/> exclusive.
 /// An editor opens, previews and edits it; a game only triggers it.
 /// </summary>
 public sealed class VisualEffectAsset : ObjectBase
 {
-    public const int CurrentVersion = 15;
+    public const int CurrentVersion = 16;
     internal const int LegacyWriteVersion = 1;
     internal const int ExtendedAnchorVersion = 2;
     internal const int VelocityFrameVersion = 3;
@@ -34,6 +34,7 @@ public sealed class VisualEffectAsset : ObjectBase
     internal const int ElementViewVersion = 12;
     internal const int CaptureVersion = 14;
     internal const int BeamVersion = 15;
+    internal const int DrawOrderVersion = 16;
 
     /// <summary>The seed an effect has when its file does not say: the default seed of a particle instance.</summary>
     public const uint DefaultSeed = 1u;
@@ -56,6 +57,12 @@ public sealed class VisualEffectAsset : ObjectBase
     /// The new seed is drawn from the one of the cutscene that plays the effect, or of the director (<see cref="CasaEngine.Framework.Cutscenes.CutsceneDirector.RandomSeed"/>).
     /// </summary>
     public bool RandomSeed { get; set; }
+
+    /// <summary>
+    /// The order of the particles, trails and beams of the effect among the translucent objects of the view (ADR-0590), compared
+    /// before the distance: the smaller value is drawn first. 0 by default. The meshes of the effect do not read it.
+    /// </summary>
+    public int DrawOrder { get; set; }
 
     /// <summary>The play parameters the effect reads, with the value each takes when the player does not supply it.</summary>
     public List<VisualEffectParameter> Parameters { get; } = new();

@@ -45,7 +45,7 @@ public static partial class VisualEffectAssetJsonSerializer
         int version = node["version"]?.GetInt32() ?? VisualEffectAsset.LegacyWriteVersion;
         if (IsVersionOfAnotherFeature(version))
         {
-            throw new InvalidOperationException($"Visual effect asset version {version} is not supported: it belongs to a feature this engine does not have, and reading the file would lose part of it. This engine reads the versions up to {VisualEffectAsset.ElementViewVersion}, {VisualEffectAsset.CaptureVersion} and {VisualEffectAsset.BeamVersion}.");
+            throw new InvalidOperationException($"Visual effect asset version {version} is not supported: it belongs to a feature this engine does not have, and reading the file would lose part of it. This engine reads the versions up to {VisualEffectAsset.ElementViewVersion} and from {VisualEffectAsset.CaptureVersion} to {VisualEffectAsset.CurrentVersion}.");
         }
 
         if (!CanMigrate(version))
@@ -68,6 +68,12 @@ public static partial class VisualEffectAssetJsonSerializer
         if (version < VisualEffectAsset.BeamVersion && node.ContainsKey("random_seed"))
         {
             AddError(errors, "random_seed", "requires visual effect version 15.");
+        }
+
+        asset.DrawOrder = ReadInteger(node, "draw_order", string.Empty, errors) ?? 0;
+        if (version < VisualEffectAsset.DrawOrderVersion && node.ContainsKey("draw_order"))
+        {
+            AddError(errors, "draw_order", "requires visual effect version 16.");
         }
 
         LoadParameters(asset, node, errors);

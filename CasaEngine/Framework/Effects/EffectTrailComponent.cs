@@ -32,6 +32,9 @@ internal sealed class EffectTrailComponent : SceneComponent
     /// <summary>The samples of the trail.</summary>
     public EffectTrailSamples Samples { get; }
 
+    /// <summary>The draw order of the effect (<see cref="VisualEffectAsset.DrawOrder"/>).</summary>
+    internal int DrawOrder { get; init; }
+
     /// <summary>The time of the effect at the last update of the logic.</summary>
     public double LogicTime { get; set; }
 
@@ -57,6 +60,7 @@ internal sealed class EffectTrailComponent : SceneComponent
         Blend = other.Blend;
         ColorMultiplier = other.ColorMultiplier;
         Opacity = other.Opacity;
+        DrawOrder = other.DrawOrder;
     }
 
     /// <summary>A copy without samples: only the runtime of the effect feeds a trail, so a copy draws nothing.</summary>
@@ -135,7 +139,7 @@ internal sealed class EffectTrailComponent : SceneComponent
             drawn = stepState;
         }
 
-        using (renderer.OpenGroup(0))
+        using (renderer.OpenGroup(DrawOrder))
         {
             LastSubmittedSegmentCount = Submit(renderer, Samples.Readable(drawn.View), drawn.Time, drawn.ColorMultiplier, drawn.Opacity,
                 drawn.Blend, frame.CameraPosition);

@@ -38,6 +38,9 @@ internal sealed class EffectBeamComponent : SceneComponent
         Blend = beam.Blend;
     }
 
+    /// <summary>The draw order of the effect (<see cref="VisualEffectAsset.DrawOrder"/>).</summary>
+    internal int DrawOrder { get; init; }
+
     /// <summary>The way from the first end, where the root is, to the second one.</summary>
     public Vector3 Span { get; set; }
 
@@ -78,6 +81,7 @@ internal sealed class EffectBeamComponent : SceneComponent
         _wrapsTexture = other._wrapsTexture;
         _maxQuads = other._maxQuads;
         Blend = other.Blend;
+        DrawOrder = other.DrawOrder;
     }
 
     /// <summary>A copy without its second end: only the runtime of the effect places a beam, so a copy draws nothing.</summary>
@@ -148,7 +152,7 @@ internal sealed class EffectBeamComponent : SceneComponent
         ParticleRendererComponent renderer = _reservedRenderer ?? Owner.World.Game?.GetGameComponent<ParticleRendererComponent>();
         if (renderer != null)
         {
-            using (renderer.OpenGroup(0))
+            using (renderer.OpenGroup(DrawOrder))
             {
                 LastSubmittedQuadCount = Submit(renderer, new ParticleView(in frame));
             }
