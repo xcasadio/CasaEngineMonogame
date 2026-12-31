@@ -1,4 +1,5 @@
 ﻿using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Common;
@@ -71,9 +72,11 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         public int DrawOrder;
         public int Submission;
 
-        // ADR-0170: an entry without a sort key that blends over what lies behind it. It is drawn after every other entry
-        // without a sort key, the farthest first, testing depth without writing it. Assigned on every entry, like DrawOrder.
+        // ADR-0170: an entry that blends over what lies behind it. It is drawn after every other entry of its sort key, by draw
+        // order then the farthest in the view first (ADR-0571), testing depth without writing it. Assigned on every entry, like
+        // DrawOrder. ViewDepth is only read, and computed before the sort, for such an entry.
         public bool Translucent;
+        public float ViewDepth;
 
         // ADR-0171: factor of the red, green and blue channels of Color when it is posed on the shader, from 0 to 2. 1 for
         // every caller that gives none. Assigned on every entry, like DrawOrder.
@@ -317,7 +320,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
             return 0;
         }
 
-        FillBuffer();
+        FillBuffer(frame.View);
         if (_opaqueEntryEnd > 0)
         {
             DrawEntries(in frame, EntryPass.All, depthOnly: false, 0, _opaqueEntryEnd);
@@ -331,7 +334,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     {
         if (start < _spriteDatas.Count)
         {
-            FillBuffer();
+            FillBuffer(frame.View);
             DrawEntries(in frame, EntryPass.All, depthOnly: false, start, _spriteDatas.Count);
         }
 
@@ -345,7 +348,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
             return;
         }
 
-        FillBuffer();
+        FillBuffer(frame.View);
         DrawEntries(in frame, pass, depthOnly, 0, _spriteDatas.Count);
 
         if (pass != EntryPass.DepthWriting)
@@ -354,11 +357,11 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         }
     }
 
-    private void FillBuffer()
+    private void FillBuffer(in Matrix view)
     {
         if (_filledEntryCount != _spriteDatas.Count)
         {
-            UpdateBuffer();
+            UpdateBuffer(in view);
         }
     }
 
@@ -491,11 +494,8 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
                 continue;
             }
 
-            // The matrix every path below poses as World: the plain one, or the one that faces the camera of this view.
-            var drawWorld = spriteDisplayData.FaceCamera
-                ? GetFaceCameraWorld(in spriteDisplayData.QuadMatrix, spriteDisplayData.FaceCameraScale, in cameraRotation,
-                    spriteDisplayData.FaceCameraPosition)
-                : spriteDisplayData.WorldMatrix;
+            // The matrix every path below poses as World.
+            var drawWorld = GetDrawnWorld(in spriteDisplayData, in cameraRotation);
 
             // The depth draw keeps the opaque blend of the start: a floating-point target is not blended.
             if (!depthOnly && spriteDisplayData.BlendMode != currentBlendMode)
@@ -787,9 +787,9 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         }
     }
 
-    private void UpdateBuffer()
+    private void UpdateBuffer(in Matrix view)
     {
-        var vertexCount = FillVertices();
+        var vertexCount = FillVertices(in view);
 
         // The queue can hold more than NbSprites entries (ADR-0051): the vertex buffer follows the staging array.
         if (_vertices.Length > _vertexBuffer.VertexCount)
@@ -803,14 +803,15 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     }
 
     /// <summary>
-    /// Sorts the queue and writes the four vertices of every entry into the staging array, which grows when the queue
+    /// Sorts the queue for a view and writes the four vertices of every entry into the staging array, which grows when the queue
     /// outgrows it (ADR-0051), and finds where the translucent meshes cut the queue (ADR-0570). Returns the number of vertices
     /// written. The step of <see cref="UpdateBuffer"/> that needs no graphics device.
     /// </summary>
-    internal int FillVertices()
+    internal int FillVertices(in Matrix view)
     {
         var nbVertices = 4;
 
+        ComputeViewDepths(in view);
         _spriteDatas.Sort(SpriteDisplayDataComparison);
 
         var vertexCount = _spriteDatas.Count * nbVertices;
@@ -846,35 +847,70 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         return _spriteDatas.Count * 4;
     }
 
+    // ADR-0571: one sequence of criteria for the whole queue, so the entries have a total order whatever the mix of entries with
+    // and without a sort key (these carry the default key). CompareTo also gives a place to a position that is not a number.
     private static int CompareSpriteDisplayData(SpriteDisplayData x, SpriteDisplayData y)
     {
         if (x.HasSortKey || y.HasSortKey)
         {
-            return x.SortKey.CompareTo(y.SortKey);
+            var key = x.SortKey.CompareTo(y.SortKey);
+            if (key != 0)
+            {
+                return key;
+            }
         }
 
-        // ADR-0170: translucent entries come after the others, and among them the smaller z (the farther) is drawn first.
+        // ADR-0170: at an equal key the translucent entries come after the others.
         if (x.Translucent != y.Translucent)
         {
             return x.Translucent ? 1 : -1;
         }
 
-        var xZ = x.WorldMatrix.Translation.Z;
-        var yZ = y.WorldMatrix.Translation.Z;
-
-        if (xZ != yZ)
+        int order;
+        if (x.Translucent)
         {
-            return (xZ > yZ) != x.Translucent ? -1 : 1;
+            // The draw order is a priority; then the farthest in the view first, as for the translucent meshes.
+            order = x.DrawOrder.CompareTo(y.DrawOrder);
+            if (order == 0)
+            {
+                order = x.ViewDepth.CompareTo(y.ViewDepth);
+            }
+        }
+        else
+        {
+            // ADR-0131: the larger z first, then the smaller draw order.
+            order = y.WorldMatrix.Translation.Z.CompareTo(x.WorldMatrix.Translation.Z);
+            if (order == 0)
+            {
+                order = x.DrawOrder.CompareTo(y.DrawOrder);
+            }
         }
 
-        // ADR-0131: at equal z, the smaller draw order first, then the earlier submission, so the order never depends on the
-        // (unstable) sort.
-        if (x.DrawOrder != y.DrawOrder)
-        {
-            return x.DrawOrder < y.DrawOrder ? -1 : 1;
-        }
+        // The earlier submission first, so the order never depends on the (unstable) sort.
+        return order != 0 ? order : x.Submission.CompareTo(y.Submission);
+    }
 
-        return x.Submission.CompareTo(y.Submission);
+    // The depth in the view of the centre of each translucent entry as it is drawn, the measure of the translucent meshes.
+    private void ComputeViewDepths(in Matrix view)
+    {
+        var cameraRotation = GetCameraRotation(in view);
+        foreach (ref var entry in CollectionsMarshal.AsSpan(_spriteDatas))
+        {
+            if (entry.Translucent)
+            {
+                var centre = GetDrawnWorld(in entry, in cameraRotation).Translation;
+                entry.ViewDepth = Vector3.Transform(centre, view).Z;
+            }
+        }
+    }
+
+    // The matrix an entry is drawn with: the plain one, or the one that faces the camera of the view (ADR-0452).
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Matrix GetDrawnWorld(in SpriteDisplayData entry, in Matrix cameraRotation)
+    {
+        return entry.FaceCamera
+            ? GetFaceCameraWorld(in entry.QuadMatrix, entry.FaceCameraScale, in cameraRotation, entry.FaceCameraPosition)
+            : entry.WorldMatrix;
     }
 
 
