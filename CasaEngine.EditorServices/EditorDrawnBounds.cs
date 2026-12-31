@@ -30,6 +30,17 @@ internal static class EditorDrawnBounds
         return box.Contains(ray.Position) == ContainmentType.Disjoint ? ray.Intersects(box) : null;
     }
 
+    /// <summary>
+    /// True when the component puts something on screen that a click can take. A static model is not drawn by itself: its
+    /// parts are.
+    /// </summary>
+    public static bool DrawsSomething(SceneComponent component) => component.DrawsContent && component switch
+    {
+        StaticModelSubMeshComponent part => part.ModelMesh != null,
+        SkinnedMeshComponent skinned => skinned.SkinnedMesh?.RiggedModel?.Meshes != null,
+        _ => !HasNothingToDraw(component),
+    };
+
     // A component without its asset has a box of one unit all the same.
     private static bool HasNothingToDraw(SceneComponent component) => component switch
     {

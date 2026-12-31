@@ -158,6 +158,22 @@ public static class StaticModelPartPicker
         }
     }
 
+    /// <summary>
+    /// The distance at which <paramref name="ray"/> meets a triangle of one part of a model, else
+    /// <paramref name="nearest"/> when it meets none closer.
+    /// </summary>
+    internal static float IntersectPart(StaticModelComponent model, StaticModelSubMeshComponent part, in Ray ray, float nearest)
+    {
+        if (part.ModelMesh is not { } mesh)
+        {
+            return nearest;
+        }
+
+        var hit = new StaticModelPartHit(null, null, -1, nearest);
+        PickMesh(model, part, mesh, in ray, ref hit);
+        return hit.Distance;
+    }
+
     private static void PickMesh(StaticModelComponent model, StaticModelSubMeshComponent component, StaticModelMesh mesh,
         in Ray ray, ref StaticModelPartHit hit)
     {
