@@ -24,7 +24,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 4. Démo
 
-- [ ] ⏳ 4.1 (petite) Ajouter `ParallaxLayersDemo` : ciel qui avance seul, collines à 0,3, brume additive fixe, premier plan à 1,5, un modèle entre deux couches ; caméra 2D, puis perspective à image décalée ; une cutscene arrête le ciel en douceur, puis secoue la caméra perspective. Validation : démo lancée et capturée à deux tailles de fenêtre. Reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] 🧪 4.1 (petite) Ajouter `ParallaxLayersDemo` : ciel qui avance seul, collines à 0,3, brume additive fixe, premier plan à 1,5, un modèle entre deux couches ; caméra 2D, puis perspective à image décalée ; une cutscene arrête le ciel en douceur, puis secoue la caméra perspective. Validation : démo lancée et capturée à deux tailles de fenêtre. Reste 🧪 jusqu'à la recette de l'auteur. **Fait le 2027-01-01** : images dessinées dans le code, aucun fichier ajouté ; trois boîtes ordinaires au lieu d'un seul modèle, pour en voir toujours une. Capturée à 1024 × 768 et 1600 × 500, en 2D et en perspective, pendant la secousse aussi. Manque la recette de l'auteur.
 
 ## 5. Documentation
 
