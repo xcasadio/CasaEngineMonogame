@@ -9,8 +9,9 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
 - [x] ✅ 1.1 Libérer les surfaces des anciennes tailles (S03-D6, D1, D2).
   Fichiers : `RenderTargetPool.cs`, `RenderTargetSurface.cs`. Mesure avant et après écrite ici. Test rouge : cent tailles ; surface temporaire réutilisée. Docs : les deux `render-pipeline.md`, ADR et index. Commit : `fix(rendering): release the render targets of old sizes`.
   Mesure (test `RenderTargetPoolIdleGpuTests`, surface de 300×200 à 399×200) : avant, 100 surfaces vivantes (~60,9 Mo de couleur et profondeur calculés) ; après, 1 (~0,6 Mo). Le gain annoncé existe. Délai retenu : 5 s.
-- [ ] ⏳ 1.2 Borner les ciels générés (S11-D4, D3, Q1).
+- [x] ✅ 1.2 Borner les ciels générés (S11-D4, D3, Q1).
   Fichiers : `GeneratedAssetHandleCache` et ses appelants. Test rouge : deux cents réglages ; ciel affiché gardé. Docs : les deux `environment-and-sky.md`, même ADR. Commit : `fix(sky): bound the generated skies kept in memory`.
+  Mesure (test `GeneratedSkyLimitGpuTests`, cube de 16) : avant, 200 réglages = 200 cubes vivants (~300 Mo à la taille par défaut de 128) ; après, 4 (~6 Mo à 128). Limite retenue : 4, plus tout ciel affiché au dernier dessin.
 - [x] ✅ 1.3 ▶ Rendre la place d'un son en erreur (S20-D3, D4).
   Fichiers : `MonoGameAudioBackend.cs`. Commit : `fix(audio): give the voice back after any playback error`.
   Fait : test `MonoGameAudioBackendPlayErrorTests` rouge (les deux places perdues) puis vert ; tests audio 1486/1486. Seul `Play` oubliait la place, le chemin en flux la rendait déjà. Point d'injection interne `StartInstance` pour le test.

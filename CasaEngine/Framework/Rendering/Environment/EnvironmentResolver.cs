@@ -17,6 +17,7 @@ public static class EnvironmentResolver
 
         if (view.EnvironmentCache.TryGet(view, out var cachedEnvironment))
         {
+            MarkDisplayed(view, in cachedEnvironment);
             // The cached value depends neither on the position of the camera nor on the probes of the world, but the probe blend
             // does: it is recomputed on every call, without allocation, whenever probes are involved. A world that never had a
             // probe keeps the cached value as it is.
@@ -158,8 +159,18 @@ public static class EnvironmentResolver
         };
 
         view.EnvironmentCache.Store(view, in resolvedEnvironment);
+        MarkDisplayed(view, in resolvedEnvironment);
         source.MarkClean();
         return resolvedEnvironment;
+    }
+
+    private static void MarkDisplayed(RenderView view, in ResolvedEnvironmentSettings environment)
+    {
+        // A view of a world no game holds (tests) has no asset manager, and so no generated sky.
+        if (view.World.Game?.AssetContentManager is { } assetContentManager)
+        {
+            GeneratedSkies.MarkDisplayed(assetContentManager, in environment);
+        }
     }
 
     private static bool HasReflectionProbeData(in ResolvedEnvironmentSettings environment)

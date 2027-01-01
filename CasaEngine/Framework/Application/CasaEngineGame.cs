@@ -1274,6 +1274,12 @@ public partial class CasaEngineGame : Game, IObservableUpdate
             // attached to the render interpolation clocks of the drawn worlds. The scopes are open before the render frames
             // are built, so the cameras follow too.
             OpenRenderScopes();
+            // Before any view draws: the skies shown by the previous drawing are kept (ADR-0630).
+            if (AssetContentManager != null)
+            {
+                GeneratedSkies.Trim(AssetContentManager);
+            }
+
             BeginCameraOcclusionFrame(SimulationClock.TakeDrawElapsedSeconds((float)gameTime.ElapsedGameTime.TotalSeconds));
             if (_renderPipeline != null)
             {

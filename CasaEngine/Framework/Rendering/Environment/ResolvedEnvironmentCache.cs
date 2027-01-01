@@ -30,7 +30,10 @@ internal sealed class ResolvedEnvironmentCache
             && ReferenceEquals(_overrideSettings, view.EnvironmentOverride)
             && _worldVersion == view.World.EnvironmentSettings.Version
             && _overrideVersion == overrideVersion
-            && _clearColor == view.ClearColor)
+            && _clearColor == view.ClearColor
+            // A generated sky the view has not shown for a while may have been freed (ADR-0630): resolve it again.
+            && _resolvedEnvironment.BackgroundCubemap is not { IsDisposed: true }
+            && _resolvedEnvironment.SpecularEnvironmentCubemap is not { IsDisposed: true })
         {
             resolvedEnvironment = _resolvedEnvironment;
             return true;
