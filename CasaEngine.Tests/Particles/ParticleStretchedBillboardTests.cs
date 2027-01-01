@@ -26,8 +26,7 @@ public sealed class ParticleStretchedBillboardTests
         emitter.Initial.Lifetime = FloatRange.Constant(2f);
         emitter.Initial.Speed = FloatRange.Constant(0f);
         emitter.Initial.Size = Vector2Range.Constant(new Vector2(0.1f, 0.2f));
-        emitter.Simulation.SimulationSpace = space;
-        emitter.Simulation.Gravity = Vector3.Zero;
+        emitter.SimulationSpace = space;
         emitter.Renderer.RenderMode = ParticleRenderMode.StretchedBillboard;
         var asset = new ParticleEffectAsset();
         asset.Emitters.Add(emitter);
@@ -100,9 +99,9 @@ public sealed class ParticleStretchedBillboardTests
         emitter.Renderer.LengthScale = 1.5f;
         emitter.Renderer.SpeedScale = 0.1f;
         emitter.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(-4f, 0f, 0f));
-        emitter.Simulation.VelocityOverLifetime = new FloatCurve();
-        emitter.Simulation.VelocityOverLifetime.AddKey(0f, 1f);
-        emitter.Simulation.VelocityOverLifetime.AddKey(0.5f, 0f);
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = new FloatCurve();
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve.AddKey(0f, 1f);
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve.AddKey(0.5f, 0f);
         ParticleRuntimeInstance instance = Born(asset);
         Assert.Equal(0.3f + 0.4f, Draw(instance).Length, 1e-5f);
         for (int step = 0; step < 45; step++)
@@ -142,12 +141,12 @@ public sealed class ParticleStretchedBillboardTests
         emitter.Renderer.SpeedScale = 0.5f;
         var center = new Vector3(3f, -1f, 2f);
         Matrix world = Matrix.CreateRotationX(0.7f) * Matrix.CreateTranslation(center);
-        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Radial, Strength = FloatRange.Constant(-2f) });
+        emitter.Modules.Add(new RadialModule { Strength = FloatRange.Constant(-2f) });
         Drawn converging = Draw(Born(asset, world));
         Near(Vector3.Normalize(center - converging.Center), converging.Axis, 1e-3f);
         Assert.Equal(0.2f + 1f, converging.Length, 1e-4f);
 
-        emitter.Simulation.Forces[0] = new ParticleForce { Type = ParticleForceType.Orbit, Strength = FloatRange.Constant(90f) };
+        emitter.Modules[emitter.Modules.FindIndex(module => module is ForceModule)] = new OrbitModule { Strength = FloatRange.Constant(90f) };
         Drawn ring = Draw(Born(asset, world));
         Vector3 axis = Vector3.TransformNormal(Vector3.Up, world);
         Vector3 radius = ring.Center - center;
@@ -267,7 +266,7 @@ public sealed class ParticleStretchedBillboardTests
         ParticleEffectAsset asset = Asset();
         ParticleEmitterDefinition emitter = asset.Emitters[0];
         emitter.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(3f, -3f, 0f));
-        emitter.Collision = new ParticleGroundCollisionModule { Restitution = 1f };
+        emitter.Modules.Add(new GroundModule { Restitution = 1f });
         ParticleRuntimeInstance instance = Born(asset, Matrix.CreateTranslation(0f, 0.05f, 0f));
         Near(Vector3.Normalize(new Vector3(1f, -1f, 0f)), Draw(instance).Axis);
         instance.Step(30);
@@ -280,7 +279,7 @@ public sealed class ParticleStretchedBillboardTests
         ParticleEffectAsset asset = Asset(ParticleSimulationSpace.Local);
         asset.Emitters[0].Renderer.SpeedScale = 0.1f;
         asset.Emitters[0].Initial.VelocityAdd = Vector3Range.Constant(new Vector3(0f, 2f, 0f));
-        asset.Emitters[0].Simulation.Drag = 5f;
+        asset.Emitters[0].GetOrAddModule<DragModule>().Drag = 5f;
         ParticleRuntimeInstance instance = Born(asset);
         Drawn before = Draw(instance);
         var snapshot = new ParticleRenderSnapshot(instance);

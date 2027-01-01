@@ -410,7 +410,7 @@ public class ParticleStepPlaybackTests
         ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 5.0f, lifetime: 100.0f);
         definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
         definition.Initial.VelocityAdd = Vector3Range.Constant(v0);
-        definition.Simulation.Damping = new Vector3(k, 0.0f, k);
+        definition.GetOrAddModule<DampingModule>().Damping = new Vector3(k, 0.0f, k);
         var emitter = new ParticleEmitterRuntime(definition);
         emitter.Play();
 
@@ -444,7 +444,7 @@ public class ParticleStepPlaybackTests
             definition.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1.0f, 2.0f, 3.0f));
         }
 
-        zero.Simulation.Damping = Vector3.Zero;
+        zero.GetOrAddModule<DampingModule>().Damping = Vector3.Zero;
         var a = new ParticleEmitterRuntime(plain);
         var b = new ParticleEmitterRuntime(zero);
         a.Play();
@@ -476,13 +476,10 @@ public class ParticleStepPlaybackTests
         definition.Initial.Rotation = FloatRange.Constant(0.0f);
         definition.Initial.AngularVelocity = FloatRange.Constant(0.0f);
         definition.Initial.StartColor = ColorGradient.Constant(Color.White);
-        definition.Simulation.Gravity = Vector3.Zero;
-        definition.Simulation.GravityScale = 0.0f;
-        definition.Simulation.Drag = 0.0f;
-        definition.Simulation.SizeOverLifetime = FloatCurve.Constant(1.0f);
-        definition.Simulation.AlphaOverLifetime = FloatCurve.Constant(1.0f);
-        definition.Simulation.VelocityOverLifetime = FloatCurve.Constant(1.0f);
-        definition.Simulation.ColorOverLifetime = ColorGradient.Constant(Color.White);
+        definition.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        definition.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        definition.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        definition.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Constant(Color.White);
         return definition;
     }
 }

@@ -201,8 +201,8 @@ public sealed class TranslucentDrawOrderDemo : Demo
         emitter.Initial.StartColor = ColorGradient.White;
 
         // In the space of the entity: the whole smoke goes back and forth with it.
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.Local;
-        emitter.Simulation.ColorOverLifetime = ColorGradient.Smoke();
+        emitter.SimulationSpace = ParticleSimulationSpace.Local;
+        emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Smoke();
         emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
         emitter.Renderer.BlendMode = ParticleBlendMode.Alpha;
         emitter.Renderer.SortMode = ParticleSortMode.Distance;

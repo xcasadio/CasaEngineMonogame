@@ -22,7 +22,7 @@ public static class ParticleEffectAssetJsonWriter
         node["type"] = nameof(ParticleEffectAsset);
         var subEmitterTargets = GetSubEmitterTargets(asset);
         int version = ParticleEffectAsset.LegacyWriteVersion;
-        if (asset.Emitters.Exists(static emitter => emitter.Simulation.Forces.Exists(static force => force.Type == ParticleForceType.Directional)))
+        if (asset.Emitters.Exists(static emitter => emitter.Modules.OfType<DirectionalModule>().Any()))
         {
             version = ParticleEffectAsset.DirectionalForceVersion;
         }
@@ -30,7 +30,7 @@ public static class ParticleEffectAssetJsonWriter
         {
             version = ParticleEffectAsset.MotionModulesVersion;
         }
-        else if (asset.Emitters.Exists(static emitter => emitter.Initial.StartColor.HasIntensity || emitter.Simulation.ColorOverLifetime.HasIntensity))
+        else if (asset.Emitters.Exists(static emitter => emitter.Initial.StartColor.HasIntensity || emitter.Modules.OfType<ColorOverLifeModule>().Any(static color => color.Gradient.HasIntensity)))
         {
             version = ParticleEffectAsset.HdrColorVersion;
         }
@@ -42,13 +42,13 @@ public static class ParticleEffectAssetJsonWriter
         {
             version = ParticleEffectAssetJsonSerializer.BillboardPivotVersion;
         }
-        else if (asset.Emitters.Exists(static emitter => emitter.Collision?.RestSpeed is not null))
+        else if (asset.Emitters.Exists(static emitter => emitter.FindModule<GroundModule>()?.RestSpeed is not null))
         {
             version = ParticleEffectAssetJsonSerializer.RestSpeedVersion;
         }
         else if (subEmitterTargets != null || preserveEditorIds || asset.Emitters.Exists(static emitter => emitter.Initial.MeshYawDegrees != null
             || emitter.Initial.HasVelocityAddGrid || emitter.Renderer.RenderMode == ParticleRenderMode.Mesh
-            || emitter.Renderer.ModelAssetId != Guid.Empty || emitter.Collision != null))
+            || emitter.Renderer.ModelAssetId != Guid.Empty || emitter.FindModule<GroundModule>() != null))
         {
             version = ParticleEffectAssetJsonSerializer.ExtendedModulesVersion;
         }
@@ -79,7 +79,7 @@ public static class ParticleEffectAssetJsonWriter
 
     /// <summary>True when the emitter uses a value that only version 8 reads.</summary>
     private static bool UsesMotionModules(ParticleEmitterDefinition emitter)
-        => emitter.Renderer.BlendMode == ParticleBlendMode.Subtractive || emitter.Simulation.Forces.Count > 0
+        => emitter.Renderer.BlendMode == ParticleBlendMode.Subtractive || emitter.Modules.OfType<ForceModule>().Any()
             || emitter.FirstMeshRotationKey != null
             || emitter.Renderer.RenderMode == ParticleRenderMode.StretchedBillboard || emitter.Renderer.FirstStretchKey != null
             || emitter.Trail != null;
@@ -105,8 +105,8 @@ public static class ParticleEffectAssetJsonWriter
             };
         }
 
-        node["simulation"] = SaveSimulation(emitter.Simulation);
-        if (emitter.Collision is { } collision)
+        node["simulation"] = SaveSimulation(emitter);
+        if (emitter.FindModule<GroundModule>() is { } collision)
         {
             node["collision"] = SaveCollision(collision);
         }
@@ -276,54 +276,72 @@ public static class ParticleEffectAssetJsonWriter
             ["count"] = grid.Count,
         };
 
-    private static JObject SaveSimulation(ParticleSimulationModule simulation)
+    // The current format holds one value of each setting and no switched-off module: a stack it cannot hold is not written.
+    private static void RequireWritableStack(ParticleEmitterDefinition emitter)
     {
+        var types = new HashSet<EmitterModuleType>();
+        foreach (EmitterModule module in emitter.Modules)
+        {
+            if (!module.Enabled || (module is not ForceModule && !types.Add(module.Type)))
+            {
+                throw new InvalidOperationException(
+                    $"Emitter '{emitter.Name}': the particle format cannot hold a switched-off or repeated {module.Type.Key} module.");
+            }
+        }
+    }
+
+    private static JObject SaveSimulation(ParticleEmitterDefinition emitter)
+    {
+        RequireWritableStack(emitter);
+        GravityModule gravity = emitter.FindModule<GravityModule>();
         var node = new JObject
         {
-            ["simulation_space"] = simulation.SimulationSpace.ToString(),
-            ["gravity"] = SaveVector3(simulation.Gravity),
-            ["gravity_scale"] = simulation.GravityScale,
-            ["drag"] = simulation.Drag,
-            ["size_over_lifetime"] = SaveFloatCurve(simulation.SizeOverLifetime),
-            ["alpha_over_lifetime"] = SaveFloatCurve(simulation.AlphaOverLifetime),
-            ["velocity_over_lifetime"] = SaveFloatCurve(simulation.VelocityOverLifetime),
-            ["color_over_lifetime"] = SaveColorGradient(simulation.ColorOverLifetime),
+            ["simulation_space"] = emitter.SimulationSpace.ToString(),
+            ["gravity"] = SaveVector3(gravity?.Vector ?? new Vector3(0.0f, -9.81f, 0.0f)),
+            ["gravity_scale"] = gravity?.Factor ?? 0.0f,
+            ["drag"] = emitter.FindModule<DragModule>()?.Drag ?? 0.0f,
+            ["size_over_lifetime"] = SaveFloatCurve(emitter.FindModule<SizeOverLifeModule>()?.Curve ?? FloatCurve.Constant(1.0f)),
+            ["alpha_over_lifetime"] = SaveFloatCurve(emitter.FindModule<AlphaOverLifeModule>()?.Curve ?? FloatCurve.Constant(1.0f)),
+            ["velocity_over_lifetime"] = SaveFloatCurve(emitter.FindModule<SpeedOverLifeModule>()?.Curve ?? FloatCurve.Constant(1.0f)),
+            ["color_over_lifetime"] = SaveColorGradient(emitter.FindModule<ColorOverLifeModule>()?.Gradient ?? ColorGradient.White),
         };
 
         // Additive key (ADR-0356): written only when it differs from its default.
-        if (simulation.Damping != Vector3.Zero)
+        if (emitter.FindModule<DampingModule>() is { } damping && damping.Damping != Vector3.Zero)
         {
-            node["damping"] = SaveVector3(simulation.Damping);
+            node["damping"] = SaveVector3(damping.Damping);
         }
 
         // ADR-0408.
-        if (simulation.MeshAngularDamping != 0f)
+        MeshRotationModule rotation = emitter.FindModule<MeshRotationModule>();
+        if (rotation != null && rotation.AngularDamping != 0f)
         {
-            node["mesh_angular_damping"] = simulation.MeshAngularDamping;
+            node["mesh_angular_damping"] = rotation.AngularDamping;
         }
 
-        if (!simulation.MeshAngularVelocityOverLifetime.IsOne)
+        if (rotation != null && !rotation.AngularVelocityOverLife.IsOne)
         {
-            node["mesh_angular_velocity_over_lifetime"] = SaveFloatCurve(simulation.MeshAngularVelocityOverLifetime);
+            node["mesh_angular_velocity_over_lifetime"] = SaveFloatCurve(rotation.AngularVelocityOverLife);
         }
 
-        if (simulation.Forces.Count > 0)
+        var forces = new JArray();
+        foreach (ForceModule force in emitter.Modules.OfType<ForceModule>())
         {
-            var forces = new JArray();
-            foreach (ParticleForce force in simulation.Forces)
-            {
-                forces.Add(SaveForce(force));
-            }
+            forces.Add(SaveForce(force));
+        }
+
+        if (forces.Count > 0)
+        {
             node["forces"] = forces;
         }
 
         return node;
     }
 
-    private static JObject SaveForce(ParticleForce force)
+    private static JObject SaveForce(ForceModule force)
     {
-        var node = new JObject { ["type"] = force.Type.ToString().ToLowerInvariant() };
-        bool isDirectional = force.Type == ParticleForceType.Directional;
+        var node = new JObject { ["type"] = force.ForceType.ToString().ToLowerInvariant() };
+        bool isDirectional = force.ForceType == ParticleForceType.Directional;
         if (!isDirectional && force.Center != Vector3.Zero)
         {
             node["center"] = SaveVector3(force.Center);
@@ -348,7 +366,7 @@ public static class ParticleEffectAssetJsonWriter
         return node;
     }
 
-    private static JObject SaveCollision(ParticleGroundCollisionModule collision)
+    private static JObject SaveCollision(GroundModule collision)
     {
         var node = new JObject { ["ground_height"] = collision.GroundHeight };
         if (collision.Restitution != 0f)

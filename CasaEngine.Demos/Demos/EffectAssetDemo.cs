@@ -944,8 +944,7 @@ public sealed partial class EffectAssetDemo : Demo
         emitter.Initial.AngularVelocity = new FloatRange(0f, 0f);
         emitter.Initial.Size = Vector2Range.Constant(new Vector2(2.4f, 2.4f));
         emitter.Initial.StartColor = ColorGradient.White;
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Simulation.Gravity = Vector3.Zero;
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
         emitter.Renderer.TextureAssetId = ImpactTextureId;
         emitter.Renderer.Flipbook.Columns = 5;
         emitter.Renderer.Flipbook.Rows = 1;
@@ -981,11 +980,10 @@ public sealed partial class EffectAssetDemo : Demo
         emitter.Initial.StartColor = ColorGradient.Constant(new Color(255, 225, 140));
         emitter.Flip.XProbability = 0.5f;
         emitter.Flip.YProbability = 0.5f;
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Simulation.Gravity = new Vector3(0f, -9.8f, 0f);
-        emitter.Simulation.GravityScale = 0.3f;
-        emitter.Simulation.Drag = 0.1f;
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.FadeOut();
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0f, -9.8f, 0f) * 0.3f;
+        emitter.GetOrAddModule<DragModule>().Drag = 0.1f;
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.FadeOut();
         emitter.Renderer.TextureAssetId = SparkTextureId;
         emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
         emitter.Renderer.RenderQueue = 3200;
@@ -1627,7 +1625,7 @@ public sealed partial class EffectAssetDemo : Demo
 
             if (newborns != 0)
             {
-                float height = casing.Definition.Collision.GroundHeight;
+                float height = casing.Definition.FindModule<GroundModule>().GroundHeight;
                 bool contact = MathF.Abs(position.Y - height) < 1e-5f;
                 if (contact)
                 {

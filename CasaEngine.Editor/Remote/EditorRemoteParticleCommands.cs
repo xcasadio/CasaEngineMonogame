@@ -139,7 +139,7 @@ internal static class EditorRemoteParticleCommands
                         rate = emitter.Emission.RateOverTime,
                         shape = emitter.Shape.ShapeType.ToString(),
                         blend = emitter.Renderer.BlendMode.ToString(),
-                        simulation_space = emitter.Simulation.SimulationSpace.ToString(),
+                        simulation_space = emitter.SimulationSpace.ToString(),
                         texture = emitter.Renderer.TextureAssetId,
                     }).ToList(),
                     keys = Keys.Keys.OrderBy(key => key, StringComparer.Ordinal).ToList(),

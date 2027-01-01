@@ -296,14 +296,11 @@ public class ParticleRuntimeBoundsTests
         definition.Initial.Rotation = FloatRange.Constant(0.0f);
         definition.Initial.AngularVelocity = FloatRange.Constant(0.0f);
         definition.Initial.StartColor = ColorGradient.Constant(Color.White);
-        definition.Simulation.SimulationSpace = simulationSpace;
-        definition.Simulation.Gravity = Vector3.Zero;
-        definition.Simulation.GravityScale = 0.0f;
-        definition.Simulation.Drag = 0.0f;
-        definition.Simulation.SizeOverLifetime = FloatCurve.Constant(1.0f);
-        definition.Simulation.AlphaOverLifetime = FloatCurve.Constant(1.0f);
-        definition.Simulation.VelocityOverLifetime = FloatCurve.Constant(1.0f);
-        definition.Simulation.ColorOverLifetime = ColorGradient.Constant(Color.White);
+        definition.SimulationSpace = simulationSpace;
+        definition.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        definition.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        definition.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        definition.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Constant(Color.White);
         return definition;
     }
 }

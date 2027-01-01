@@ -243,8 +243,6 @@ public class ParticleFlipbookRowTests
         definition.Initial.StartColor = ColorGradient.Constant(Color.White);
         definition.Initial.MeshYawDegrees = new DiscreteFloatRange(0.0f, 45.0f, 8);
         definition.Flip = new ParticleFlipModule { XProbability = 0.5f, YProbability = 0.5f };
-        definition.Simulation.Gravity = Vector3.Zero;
-        definition.Simulation.GravityScale = 0.0f;
         definition.Renderer.Flipbook = new ParticleFlipbookModule
         {
             Columns = Columns,

@@ -53,9 +53,9 @@ public class ParticleEffectAssetJsonSerializerTests
         Assert.Equal(new Vector3(1.0f, 2.0f, 3.0f), emitter.Shape.Size);
         Assert.Equal(new FloatRange(0.25f, 0.75f), emitter.Initial.Lifetime);
         Assert.Equal(new Vector2(0.5f, 0.5f), emitter.Initial.Size.Min);
-        Assert.Equal(ParticleSimulationSpace.World, emitter.Simulation.SimulationSpace);
-        Assert.Equal(0.5f, emitter.Simulation.Drag);
-        Assert.Equal(0.25f, emitter.Simulation.AlphaOverLifetime.Evaluate(0.75f));
+        Assert.Equal(ParticleSimulationSpace.World, emitter.SimulationSpace);
+        Assert.Equal(0.5f, emitter.GetOrAddModule<DragModule>().Drag);
+        Assert.Equal(0.25f, emitter.GetOrAddModule<AlphaOverLifeModule>().Curve.Evaluate(0.75f));
         Assert.Equal(textureAssetId, emitter.Renderer.TextureAssetId);
         Assert.Equal(4, emitter.Renderer.Flipbook.Columns);
         Assert.Equal(2, emitter.Renderer.Flipbook.Rows);
@@ -173,8 +173,8 @@ public class ParticleEffectAssetJsonSerializerTests
         var asset = new ParticleEffectAsset();
         var emitter = new ParticleEmitterDefinition();
         asset.Emitters.Add(emitter);
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Collision = new ParticleGroundCollisionModule { RestSpeed = 0f };
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.Modules.Add(new GroundModule { RestSpeed = 0f });
         emitter.Renderer.BillboardPivot = new Vector2(0.25f, -0.5f);
 
         JObject document = Save(asset);
@@ -183,7 +183,7 @@ public class ParticleEffectAssetJsonSerializerTests
         var loaded = new ParticleEffectAsset();
         loaded.Load(document);
         Assert.Equal(emitter.Renderer.BillboardPivot, loaded.Emitters[0].Renderer.BillboardPivot);
-        Assert.Equal(0f, loaded.Emitters[0].Collision.RestSpeed);
+        Assert.Equal(0f, loaded.Emitters[0].FindModule<GroundModule>().RestSpeed);
 
         loaded.Emitters[0].Renderer.BillboardPivot = new Vector2(BitConverter.Int32BitsToSingle(int.MinValue), 0f);
         JObject cleared = Save(loaded);
@@ -275,8 +275,8 @@ public class ParticleEffectAssetJsonSerializerTests
     public void GroundRestSpeed_UsesVersionFourOnlyForAnExplicitValue(float speed)
     {
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition { Collision = new ParticleGroundCollisionModule { RestSpeed = speed } };
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        var emitter = new ParticleEmitterDefinition { Modules = { new GroundModule { RestSpeed = speed } } };
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
         asset.Emitters.Add(emitter);
 
         JObject document = Save(asset);
@@ -285,12 +285,12 @@ public class ParticleEffectAssetJsonSerializerTests
         Assert.Equal(speed, (float)document["emitters"]![0]!["collision"]!["rest_speed"]!);
         var loaded = new ParticleEffectAsset();
         loaded.Load(document);
-        Assert.Equal(speed, loaded.Emitters[0].Collision.RestSpeed);
+        Assert.Equal(speed, loaded.Emitters[0].FindModule<GroundModule>().RestSpeed);
 
-        loaded.Emitters[0].Collision.RestSpeed = null;
+        loaded.Emitters[0].FindModule<GroundModule>().RestSpeed = null;
         Assert.Equal(3, (int)Save(loaded)["version"]!);
         Assert.Null(Save(loaded)["emitters"]![0]!["collision"]!["rest_speed"]);
-        loaded.Emitters[0].Collision = null;
+        loaded.Emitters[0].Modules.RemoveAll(module => module is GroundModule);
         Assert.Equal(3, (int)Save(loaded, preserveEditorIds: true)["version"]!);
         JObject legacy = Save(loaded);
         Assert.Equal(2, (int)legacy["version"]!);
@@ -418,9 +418,9 @@ public class ParticleEffectAssetJsonSerializerTests
         emitter.Shape.AngleDegrees = 20.0f;
         emitter.Initial.Lifetime = new FloatRange(0.25f, 0.75f);
         emitter.Initial.Size = new Vector2Range(new Vector2(0.5f, 0.5f), new Vector2(2.0f, 2.0f));
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Simulation.Drag = 0.5f;
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.FadeOut();
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.GetOrAddModule<DragModule>().Drag = 0.5f;
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.FadeOut();
         emitter.Renderer.TextureAssetId = textureAssetId;
         emitter.Renderer.Flipbook.Columns = 4;
         emitter.Renderer.Flipbook.Rows = 2;

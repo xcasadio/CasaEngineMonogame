@@ -613,10 +613,7 @@ public sealed class ScreenEffectCoverageDemo : Demo
         emitter.Initial.AngularVelocity = FloatRange.Constant(0f);
         emitter.Initial.Size = Vector2Range.Constant(new Vector2(size, size));
         emitter.Initial.StartColor = ColorGradient.Constant(ParticleColor);
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Simulation.Gravity = Vector3.Zero;
-        emitter.Simulation.GravityScale = 0f;
-        emitter.Simulation.Drag = 0f;
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
         emitter.Renderer.BlendMode = ParticleBlendMode.Alpha;
         asset.Emitters.Add(emitter);
 

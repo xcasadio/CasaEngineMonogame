@@ -788,7 +788,7 @@ public sealed class VisualEffectPreviewPlaybackTests
         var emitter = NewSpawnEmitter();
         if (fault == "local")
         {
-            emitter.Simulation.SimulationSpace = ParticleSimulationSpace.Local;
+            emitter.SimulationSpace = ParticleSimulationSpace.Local;
         }
 
         var particles = new ParticleEffectAsset();
@@ -842,8 +842,7 @@ public sealed class VisualEffectPreviewPlaybackTests
         emitter.Emission.RateOverTime = Rate;
         emitter.Initial.Lifetime = FloatRange.Constant(2);
         emitter.Initial.Speed = FloatRange.Constant(1);
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Simulation.GravityScale = 0;
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
         return emitter;
     }
 

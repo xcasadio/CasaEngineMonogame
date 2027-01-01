@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Particles;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.ContentBrowser.Services;
@@ -197,12 +198,12 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         using var panel = rig.Panel;
 
         Assert.True(panel.TryApplyPropertyValue("emitter0.simulation_space", "World", EditorRemoteParticleCommands.Validate, out var error), error);
-        Assert.Equal(ParticleSimulationSpace.World, panel.LoadedAsset.Emitters[0].Simulation.SimulationSpace);
+        Assert.Equal(ParticleSimulationSpace.World, panel.LoadedAsset.Emitters[0].SimulationSpace);
         Assert.False(panel.TryApplyPropertyValue("emitter0.simulationspace", "1", EditorRemoteParticleCommands.Validate, out _));
 
         EditorHistoryService.Current.SetActiveContext(Context);
         Assert.True(EditorHistoryService.Current.Undo());
-        Assert.Equal(ParticleSimulationSpace.Local, panel.LoadedAsset.Emitters[0].Simulation.SimulationSpace);
+        Assert.Equal(ParticleSimulationSpace.Local, panel.LoadedAsset.Emitters[0].SimulationSpace);
     }
 
     [Fact]
@@ -659,7 +660,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         source.Emission.Bursts.Add(new ParticleBurst { CountMin = 1, CountMax = 1 });
         source.SubEmitters.Add(new ParticleSubEmitterRule(ParticleEventKind.Birth, targetId, 1));
         var target = new ParticleEmitterDefinition { EmitterId = targetId };
-        target.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        target.SimulationSpace = ParticleSimulationSpace.World;
         var asset = new ParticleEffectAsset { Emitters = { source, target } };
         panel.LoadAsset(asset, Path.Combine(_projectDirectory, "events.particle"));
         var preview = panel.Preview;
@@ -888,17 +889,17 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Contains("finite", restSpeed.ErrorMessage);
         Assert.True(restSpeed.TrySetValue(0.05f));
         Stack().Undo();
-        Assert.Equal(0f, rig.Emitter(0).Collision.RestSpeed);
+        Assert.Equal(0f, rig.Emitter(0).FindModule<GroundModule>().RestSpeed);
         Stack().Redo();
-        Assert.Equal(0.05f, rig.Emitter(0).Collision.RestSpeed);
+        Assert.Equal(0.05f, rig.Emitter(0).FindModule<GroundModule>().RestSpeed);
 
         AssertSaved(4, 0.05f);
         Assert.True(panel.ReloadFromDisk());
         Assert.Equal(0.05f, Prop<float>(rig, prefix + "restspeed").GetValue());
         Assert.True(Prop<bool>(rig, prefix + "overriderestspeed").TrySetValue(false));
-        Assert.Null(rig.Emitter(0).Collision.RestSpeed);
+        Assert.Null(rig.Emitter(0).FindModule<GroundModule>().RestSpeed);
         Stack().Undo();
-        Assert.Equal(0.05f, rig.Emitter(0).Collision.RestSpeed);
+        Assert.Equal(0.05f, rig.Emitter(0).FindModule<GroundModule>().RestSpeed);
         Stack().Redo();
         AssertSaved(3, null);
         Assert.True(panel.ReloadFromDisk());
@@ -1003,9 +1004,9 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
             ParticleEmitterDefinition emitter = Emitter();
             Assert.Equal(set, !emitter.Initial.MeshRotationDegrees.IsZero);
             Assert.Equal(set ? new Vector3Range(new Vector3(-360, -180, 0), new Vector3(360, 180, 0)) : default, emitter.Initial.MeshAngularVelocity);
-            Assert.Equal(set ? 0.5f : 0f, emitter.Simulation.MeshAngularDamping);
-            Assert.Equal(set ? 0f : 1f, emitter.Simulation.MeshAngularVelocityOverLifetime.Evaluate(1f));
-            Assert.Equal(set ? 0.6f : 1f, emitter.Collision!.AngularRetention);
+            Assert.Equal(set ? 0.5f : 0f, emitter.GetOrAddModule<MeshRotationModule>().AngularDamping);
+            Assert.Equal(set ? 0f : 1f, emitter.GetOrAddModule<MeshRotationModule>().AngularVelocityOverLife.Evaluate(1f));
+            Assert.Equal(set ? 0.6f : 1f, emitter.FindModule<GroundModule>().AngularRetention);
             Assert.Equal(set ? ParticleMeshAlignment.Velocity : ParticleMeshAlignment.Emitter, emitter.Renderer.MeshAlignment);
         }
 
@@ -1304,7 +1305,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         const string group = "emitters/emitter0/forces";
         Assert.True(panel.Selection.Select(panel.Selection.GetId(group)));
         Click(rig, CustomRow(rig, group + "/add"));
-        Assert.Equal(ParticleForceType.Attraction, Assert.Single(Forces()).Type);
+        Assert.Equal(ParticleForceType.Attraction, Assert.Single(Forces()).ForceType);
         AssertVersion(8);
         Stack().Undo();
         Assert.Empty(Forces());
@@ -1340,7 +1341,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Guid orbit = panel.Selection.GetId(first);
         Assert.True(panel.Selection.Select(orbit));
         panel.MoveForce(0, 0, 1);
-        Assert.Equal(new[] { ParticleForceType.Attraction, ParticleForceType.Orbit }, Forces().Select(force => force.Type));
+        Assert.Equal(new[] { ParticleForceType.Attraction, ParticleForceType.Orbit }, Forces().Select(force => force.ForceType));
         Assert.Equal(orbit, panel.Selection.GetId(group + "/force1"));
         Assert.Equal(orbit, panel.Selection.SelectedId);
         Assert.Same(Forces()[1], panel.SelectedForce);
@@ -1350,20 +1351,20 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Null(panel.SelectedForce);
         panel.MoveForce(0, 1, 1);
         Stack().Undo();
-        Assert.Equal(new[] { ParticleForceType.Orbit, ParticleForceType.Attraction }, Forces().Select(force => force.Type));
+        Assert.Equal(new[] { ParticleForceType.Orbit, ParticleForceType.Attraction }, Forces().Select(force => force.ForceType));
         Stack().Redo();
 
         panel.Selection.Select(panel.Selection.GetId(first));
         Click(rig, CustomRow(rig, first + "/remove"));
-        Assert.Equal(ParticleForceType.Orbit, Assert.Single(Forces()).Type);
+        Assert.Equal(ParticleForceType.Orbit, Assert.Single(Forces()).ForceType);
         Assert.Equal(orbit, panel.Selection.GetId(first));
         AssertVersion(8);
         Assert.True(panel.ReloadFromDisk());
-        ParticleForce saved = Assert.Single(Forces());
-        Assert.Equal((ParticleForceType.Orbit, new Vector3(1, 2, 3), new Vector3(0, 0, -2)), (saved.Type, saved.Center, saved.Axis));
+        ForceModule saved = Assert.Single(Forces());
+        Assert.Equal((ParticleForceType.Orbit, new Vector3(1, 2, 3), new Vector3(0, 0, -2)), (saved.ForceType, saved.Center, saved.Axis));
         Assert.Equal(0f, saved.OverLifetime.Evaluate(1f));
 
-        List<ParticleForce> Forces() => rig.Emitter(0).Simulation.Forces;
+        List<ForceModule> Forces() => rig.Emitter(0).Modules.OfType<ForceModule>().ToList();
 
         void Edit<T>(string row, T value)
         {
@@ -1425,10 +1426,10 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         SavedForce();
         Assert.True(panel.ReloadFromDisk());
         Assert.Equal((ParticleForceType.Directional, ParticleSimulationSpace.World, new Vector3(0, 0, -2), new FloatRange(4f, 6f)),
-            (Force().Type, Force().Space, Force().Axis, Force().Strength));
+            (Force().ForceType, Force().Space, Force().Axis, Force().Strength));
         Assert.Equal(0f, Force().OverLifetime.Evaluate(1f));
 
-        ParticleForce Force() => Assert.Single(rig.Emitter(0).Simulation.Forces);
+        ForceModule Force() => Assert.Single(rig.Emitter(0).Modules.OfType<ForceModule>());
 
         void Edit<T>(string row, T value)
         {
@@ -1654,7 +1655,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.True(edited.Shape.DirectionFromAngle);
         Assert.Equal(new Vector3Range(new Vector3(0f, 0.5f, 0f), new Vector3(0f, 1.5f, 0f)), edited.Initial.VelocityAdd);
         // A damping stays at zero or more, as the validation of the asset wants.
-        Assert.Equal(new Vector3(2.5f, 0f, 2.5f), edited.Simulation.Damping);
+        Assert.Equal(new Vector3(2.5f, 0f, 2.5f), edited.GetOrAddModule<DampingModule>().Damping);
         Assert.True(edited.Initial.UniformSize);
         Assert.Empty(rig.Asset.Validate());
         Assert.True(rig.Panel.IsDirty);
@@ -1670,7 +1671,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Equal(Vector3.Zero, restored.Shape.RotationDegrees);
         Assert.False(restored.Shape.DirectionFromAngle);
         Assert.True(restored.Initial.VelocityAdd.IsZero);
-        Assert.Equal(Vector3.Zero, restored.Simulation.Damping);
+        Assert.Equal(Vector3.Zero, restored.GetOrAddModule<DampingModule>().Damping);
         Assert.False(restored.Initial.UniformSize);
         Assert.False(rig.Panel.IsDirty);
     }
@@ -1687,7 +1688,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Click(rig, fadeOut);
 
         Assert.Equal("Set Size Curve", Stack().UndoDescription);
-        var curveAfter = rig.Emitter(0).Simulation.SizeOverLifetime;
+        var curveAfter = new ParticleUpdateSettings(rig.Emitter(0)).SizeOverLifetime;
         Assert.Equal(FloatCurve.FadeOut().Keys.Count, curveAfter.Keys.Count);
 
         Assert.True(rig.Panel.Selection.Select(rig.Panel.Selection.GetId("emitters/emitter0/curves/colorlifetime")));
@@ -1697,7 +1698,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         MGButton fire = Buttons(gradientEditor).ElementAt(1);
         Click(rig, fire);
         Assert.Equal("Set Color Lifetime", Stack().UndoDescription);
-        Assert.Equal(ColorGradient.Fire().ColorKeys.Count, rig.Emitter(0).Simulation.ColorOverLifetime.ColorKeys.Count);
+        Assert.Equal(ColorGradient.Fire().ColorKeys.Count, new ParticleUpdateSettings(rig.Emitter(0)).ColorOverLifetime.ColorKeys.Count);
 
         Assert.Equal(2, UndoAll());
         Assert.False(rig.Panel.IsDirty);
@@ -1833,7 +1834,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         gradient.AddColorKey(0.0f, new Color(255, 0, 0, 200), 2.0f);
         gradient.AddColorKey(1.0f, Color.White, 4.0f);
         gradient.AddAlphaKey(0.0f, 1.0f);
-        rig.Emitter(0).Simulation.ColorOverLifetime = gradient;
+        new ParticleUpdateSettings(rig.Emitter(0)).ColorOverLifetime = gradient;
         panel.LoadAsset(rig.Asset, Path.Combine(_projectDirectory, "fire.particle"));
         const string row = "emitters/emitter0/curves/colorlifetime/editor";
 
@@ -1845,24 +1846,24 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
 
         // An edited value is split by its largest channel; the alpha of the key stays.
         pickers[0].Value = new Vector3(3f, 1.5f, 0f);
-        ColorGradientKey edited = rig.Emitter(0).Simulation.ColorOverLifetime.ColorKeys[0];
+        ColorGradientKey edited = new ParticleUpdateSettings(rig.Emitter(0)).ColorOverLifetime.ColorKeys[0];
         Assert.Equal(3f, edited.Intensity);
         Assert.Equal(new Color(255, 128, 0, 200), edited.Color);
         Assert.Equal(0f, edited.Time);
 
         // Moving a key and adding one keep the intensity.
         Descendants<NumericField>(CustomRow(rig, row)).First(field => field.Label == "T").Value = 0.25f;
-        ColorGradientKey moved = rig.Emitter(0).Simulation.ColorOverLifetime.ColorKeys[0];
+        ColorGradientKey moved = new ParticleUpdateSettings(rig.Emitter(0)).ColorOverLifetime.ColorKeys[0];
         Assert.Equal((0.25f, 3f, edited.Color), (moved.Time, moved.Intensity, moved.Color));
         rig.Panel.Inspector!.SearchText = "Color Lifetime";
         Layout(rig);
         Click(rig, Buttons(CustomRow(rig, row)).First(button => button.Content is MGTextBlock { Text: "Add Color" }));
-        Assert.Equal(3, rig.Emitter(0).Simulation.ColorOverLifetime.ColorKeys.Count);
-        Assert.Equal(4f, rig.Emitter(0).Simulation.ColorOverLifetime.ColorKeys[2].Intensity);
+        Assert.Equal(3, new ParticleUpdateSettings(rig.Emitter(0)).ColorOverLifetime.ColorKeys.Count);
+        Assert.Equal(4f, new ParticleUpdateSettings(rig.Emitter(0)).ColorOverLifetime.ColorKeys[2].Intensity);
 
         // Each edit is one entry of the history.
         Assert.Equal(3, UndoAll());
-        ColorGradientKey restored = rig.Emitter(0).Simulation.ColorOverLifetime.ColorKeys[0];
+        ColorGradientKey restored = new ParticleUpdateSettings(rig.Emitter(0)).ColorOverLifetime.ColorKeys[0];
         Assert.Equal((0f, 2f, new Color(255, 0, 0, 200)), (restored.Time, restored.Intensity, restored.Color));
     }
 

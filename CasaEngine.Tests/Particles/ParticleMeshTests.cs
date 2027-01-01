@@ -176,7 +176,7 @@ public sealed class ParticleMeshTests
             ConfigureCatalog(assets, new ModelLoader(model));
             var asset = CreateParticleAsset();
             var definition = asset.Emitters[0];
-            definition.Simulation.SimulationSpace = ParticleSimulationSpace.Local;
+            definition.SimulationSpace = ParticleSimulationSpace.Local;
             definition.Initial.Size = Vector2Range.Constant(new Vector2(2f, 10f));
             var runtime = new ParticleRuntimeInstance(asset);
             using var resources = new ParticleMeshResources(definition, assets);
@@ -223,7 +223,7 @@ public sealed class ParticleMeshTests
             ConfigureCatalog(assets, new ModelLoader(model));
             var asset = CreateParticleAsset();
             var definition = asset.Emitters[0];
-            definition.Simulation.SimulationSpace = space;
+            definition.SimulationSpace = space;
             definition.Initial.Size = Vector2Range.Constant(new Vector2(4f));
             definition.Initial.MeshAngularVelocity = Vector3Range.Constant(new Vector3(0f, 0f, 90f));
             var runtime = new ParticleRuntimeInstance(asset) { WorldMatrix = Matrix.CreateTranslation(3f, 2f, 1f) };
@@ -265,7 +265,7 @@ public sealed class ParticleMeshTests
             var asset = CreateParticleAsset();
             var definition = asset.Emitters[0];
             definition.Initial.Size = Vector2Range.Constant(new Vector2(4f));
-            definition.Simulation.SizeOverLifetime = FloatCurve.Constant(0.5f);
+            definition.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Constant(0.5f);
             var runtime = new ParticleRuntimeInstance(asset);
             using var resources = new ParticleMeshResources(definition, assets);
             runtime.Emitters[0].MeshResources = resources;
@@ -614,7 +614,7 @@ public sealed class ParticleMeshTests
     {
         var asset = new ParticleEffectAsset();
         var emitter = new ParticleEmitterDefinition { Name = "Trail Strip", MaxParticles = 1, Looping = false };
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
         emitter.Initial.Lifetime = FloatRange.Constant(2f);
         emitter.Initial.Speed = FloatRange.Constant(0f);
         emitter.Initial.Rotation = FloatRange.Constant(0f);

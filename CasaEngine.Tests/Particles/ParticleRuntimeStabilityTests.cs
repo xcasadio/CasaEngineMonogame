@@ -140,14 +140,11 @@ public class ParticleRuntimeStabilityTests
         emitter.Initial.Speed = FloatRange.Constant(0.1f);
         emitter.Initial.Size = Vector2Range.Constant(Vector2.One * 0.1f);
         emitter.Initial.StartColor = ColorGradient.White;
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Simulation.Gravity = Vector3.Zero;
-        emitter.Simulation.GravityScale = 0.0f;
-        emitter.Simulation.Drag = 0.0f;
-        emitter.Simulation.SizeOverLifetime = FloatCurve.Constant(1.0f);
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.FadeOut();
-        emitter.Simulation.VelocityOverLifetime = FloatCurve.Constant(1.0f);
-        emitter.Simulation.ColorOverLifetime = ColorGradient.White;
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.FadeOut();
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.White;
         asset.Emitters.Add(emitter);
         return asset;
     }

@@ -416,7 +416,7 @@ public class ParticleStartVelocityTests
         definition.Initial.Rotation = FloatRange.Constant(0.0f);
         definition.Initial.AngularVelocity = FloatRange.Constant(0.0f);
         definition.Initial.Size = Vector2Range.Constant(Vector2.One);
-        definition.Simulation.SimulationSpace = space;
+        definition.SimulationSpace = space;
         return definition;
     }
 

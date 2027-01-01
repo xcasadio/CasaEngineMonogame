@@ -427,7 +427,7 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
         var source = new ParticleEmitterDefinition
         {
             EmitterId = Guid.NewGuid(), MaxParticles = capacity, Duration = 1,
-            Collision = new ParticleGroundCollisionModule { Restitution = 0.65f, ContactLimit = 2 },
+            Modules = { new GroundModule { Restitution = 0.65f, ContactLimit = 2 } },
         };
         source.Emission.RateOverTime = 6000;
         source.Shape.ShapeType = ParticleShapeType.Sphere;
@@ -435,16 +435,15 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
         source.Initial.Lifetime = FloatRange.Constant(1);
         source.Initial.Speed = new FloatRange(0.1f, 0.3f);
         source.Initial.Size = Vector2Range.Constant(new Vector2(0.04f));
-        source.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        source.Simulation.Gravity = new Vector3(0, -9.8f, 0);
-        source.Simulation.GravityScale = 1;
+        source.SimulationSpace = ParticleSimulationSpace.World;
+        source.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0, -9.8f, 0) * 1;
         source.Renderer.RenderMode = ParticleRenderMode.Mesh;
         source.Renderer.ModelAssetId = modelId;
         source.Renderer.SortMode = ParticleSortMode.Distance;
         source.SubEmitters.Add(new ParticleSubEmitterRule(ParticleEventKind.Birth, target, 8));
         source.SubEmitters.Add(new ParticleSubEmitterRule(ParticleEventKind.Contact, target, 8));
         var children = new ParticleEmitterDefinition { EmitterId = target, MaxParticles = capacity, Duration = 1 };
-        children.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        children.SimulationSpace = ParticleSimulationSpace.World;
         children.Renderer.BlendMode = ParticleBlendMode.Additive;
         children.Renderer.SortMode = ParticleSortMode.Distance;
         children.Renderer.Layer = 1;
@@ -464,9 +463,9 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
         Assert.Equal(0.24f, burst.Time);
         Assert.Equal(1, burst.CountMin);
         Assert.Equal(3, burst.CountMax);
-        Assert.Equal(ParticleSimulationSpace.World, emitter.Simulation.SimulationSpace);
-        Assert.Equal(new Vector3(0, -4, 0), emitter.Simulation.Gravity);
-        Assert.Equal(0.5f, emitter.Simulation.GravityScale);
+        Assert.Equal(ParticleSimulationSpace.World, emitter.SimulationSpace);
+        Assert.Equal(new Vector3(0, -4, 0), new ParticleUpdateSettings(emitter).Gravity);
+        Assert.Equal(0.5f, new ParticleUpdateSettings(emitter).GravityScale);
         Assert.Equal(ParticleRenderMode.Sprite, emitter.Renderer.RenderMode);
         Assert.Equal(ParticleBlendMode.Additive, emitter.Renderer.BlendMode);
         Assert.Equal(4, emitter.Renderer.Flipbook.FrameCount);
@@ -503,7 +502,7 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
             emitter.Initial.Lifetime = FloatRange.Constant(1);
             emitter.Initial.Speed = new FloatRange(0.1f, 0.2f);
             emitter.Initial.Size = new Vector2Range(new Vector2(0.03f), new Vector2(0.06f));
-            emitter.Simulation.SimulationSpace = index == 0 ? ParticleSimulationSpace.Local : ParticleSimulationSpace.World;
+            emitter.SimulationSpace = index == 0 ? ParticleSimulationSpace.Local : ParticleSimulationSpace.World;
             emitter.Renderer.RenderMode = index == 0 ? ParticleRenderMode.Billboard : ParticleRenderMode.Sprite;
             emitter.Renderer.BlendMode = index == 0 ? ParticleBlendMode.Alpha : ParticleBlendMode.Additive;
             emitter.Renderer.SortMode = ParticleSortMode.Distance;

@@ -5,7 +5,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Particles;
 
-/// <summary>A setting that changes nothing when the emitter is built is still read once it is changed while it plays.</summary>
+/// <summary>A setting of a module that changes nothing when the emitter is built is still read once it is changed while it plays.</summary>
 public sealed class ParticleLiveDefinitionTests
 {
     [Theory]
@@ -19,14 +19,19 @@ public sealed class ParticleLiveDefinitionTests
         definition.Initial.Speed = FloatRange.Constant(2f);
         definition.Initial.Size = Vector2Range.Constant(Vector2.One);
         definition.Renderer.Flipbook.Columns = 4;
+        // The stack is read when the runtime is built: the modules are there, with neutral values.
+        definition.GetOrAddModule<SizeOverLifeModule>();
+        definition.GetOrAddModule<AlphaOverLifeModule>();
+        definition.GetOrAddModule<ColorOverLifeModule>();
+        definition.GetOrAddModule<DampingModule>();
         var emitter = new ParticleEmitterRuntime(definition);
         emitter.Play();
         Assert.Equal(1, emitter.Emit(1));
 
-        definition.Simulation.SizeOverLifetime = FloatCurve.Constant(3f);
-        definition.Simulation.AlphaOverLifetime = FloatCurve.Constant(0.5f);
-        definition.Simulation.ColorOverLifetime = ColorGradient.Constant(Color.Red);
-        definition.Simulation.Damping = new Vector3(1f);
+        definition.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Constant(3f);
+        definition.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(0.5f);
+        definition.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Constant(Color.Red);
+        definition.GetOrAddModule<DampingModule>().Damping = new Vector3(1f);
         definition.Renderer.Flipbook.FrameCount = 4;
         definition.Renderer.Flipbook.FramesPerSecond = 4f;
         if (stepped)
@@ -46,9 +51,9 @@ public sealed class ParticleLiveDefinitionTests
         Assert.Equal(2, particle.FlipbookFrame);
 
         // Changed back to values that change nothing, the particle follows too.
-        definition.Simulation.SizeOverLifetime = FloatCurve.Constant(1f);
-        definition.Simulation.AlphaOverLifetime = FloatCurve.Constant(1f);
-        definition.Simulation.ColorOverLifetime = ColorGradient.White;
+        definition.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Constant(1f);
+        definition.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(1f);
+        definition.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.White;
         if (stepped)
         {
             emitter.Step(2);

@@ -1,4 +1,5 @@
-﻿using CasaEngine.Framework.Particles;
+﻿using CasaEngine.EditorServices.Particles;
+using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using Microsoft.Xna.Framework;
 
@@ -28,11 +29,12 @@ internal static class ParticleEmitterPresets
 
     private static ParticleEmitterDefinition CreateDefaultEmitterPreset()
     {
-        return new ParticleEmitterDefinition
+        var emitter = new ParticleEmitterDefinition
         {
             Name = "Emitter",
             Duration = 5.0f,
             Looping = true,
+            SimulationSpace = ParticleSimulationSpace.World,
             MaxParticles = 256,
             Emission = new ParticleEmissionModule
             {
@@ -50,24 +52,23 @@ internal static class ParticleEmitterPresets
                 Size = new Vector2Range(new Vector2(0.12f, 0.12f), new Vector2(0.24f, 0.24f)),
                 StartColor = ColorGradient.White,
             },
-            Simulation = new ParticleSimulationModule
-            {
-                SimulationSpace = ParticleSimulationSpace.World,
-                Gravity = Vector3.Up,
-                GravityScale = 0.15f,
-                Drag = 0.1f,
-                ColorOverLifetime = ColorGradient.MagicBlue(),
-            },
         };
+        var settings = new ParticleUpdateSettings(emitter);
+        settings.Gravity = Vector3.Up;
+        settings.GravityScale = 0.15f;
+        settings.Drag = 0.1f;
+        settings.ColorOverLifetime = ColorGradient.MagicBlue();
+        return emitter;
     }
 
     private static ParticleEmitterDefinition CreateFireLoopEmitterPreset()
     {
-        return new ParticleEmitterDefinition
+        var emitter = new ParticleEmitterDefinition
         {
             Name = "Fire Loop",
             Duration = 1.2f,
             Looping = true,
+            SimulationSpace = ParticleSimulationSpace.World,
             MaxParticles = 128,
             Emission = new ParticleEmissionModule
             {
@@ -88,16 +89,6 @@ internal static class ParticleEmitterPresets
                 Size = new Vector2Range(new Vector2(0.14f, 0.2f), new Vector2(0.28f, 0.42f)),
                 StartColor = ColorGradient.White,
             },
-            Simulation = new ParticleSimulationModule
-            {
-                SimulationSpace = ParticleSimulationSpace.World,
-                Gravity = new Vector3(0.0f, 1.6f, 0.0f),
-                GravityScale = 0.45f,
-                Drag = 0.2f,
-                SizeOverLifetime = FloatCurve.Pop(),
-                ColorOverLifetime = ColorGradient.Fire(),
-                VelocityOverLifetime = FloatCurve.FadeOut(),
-            },
             Renderer = new ParticleRendererModule
             {
                 BlendMode = ParticleBlendMode.Additive,
@@ -105,6 +96,14 @@ internal static class ParticleEmitterPresets
                 RenderQueue = 3050,
             },
         };
+        var settings = new ParticleUpdateSettings(emitter);
+        settings.Gravity = new Vector3(0.0f, 1.6f, 0.0f);
+        settings.GravityScale = 0.45f;
+        settings.Drag = 0.2f;
+        settings.SizeOverLifetime = FloatCurve.Pop();
+        settings.ColorOverLifetime = ColorGradient.Fire();
+        settings.VelocityOverLifetime = FloatCurve.FadeOut();
+        return emitter;
     }
 
     private static ParticleEmitterDefinition CreateSmokePuffEmitterPreset()
@@ -114,6 +113,7 @@ internal static class ParticleEmitterPresets
             Name = "Smoke Puff",
             Duration = 1.25f,
             Looping = false,
+            SimulationSpace = ParticleSimulationSpace.World,
             MaxParticles = 64,
             Emission = new ParticleEmissionModule(),
             Shape = new ParticleShapeModule
@@ -131,16 +131,6 @@ internal static class ParticleEmitterPresets
                 Size = new Vector2Range(new Vector2(0.15f, 0.15f), new Vector2(0.35f, 0.35f)),
                 StartColor = ColorGradient.White,
             },
-            Simulation = new ParticleSimulationModule
-            {
-                SimulationSpace = ParticleSimulationSpace.World,
-                Gravity = new Vector3(0.0f, -0.15f, 0.0f),
-                GravityScale = 0.2f,
-                Drag = 0.15f,
-                SizeOverLifetime = FloatCurve.EaseOut(),
-                ColorOverLifetime = ColorGradient.Smoke(),
-                VelocityOverLifetime = FloatCurve.FadeOut(),
-            },
             Renderer = new ParticleRendererModule
             {
                 BlendMode = ParticleBlendMode.Alpha,
@@ -148,6 +138,13 @@ internal static class ParticleEmitterPresets
                 RenderQueue = 3000,
             },
         };
+        var settings = new ParticleUpdateSettings(emitter);
+        settings.Gravity = new Vector3(0.0f, -0.15f, 0.0f);
+        settings.GravityScale = 0.2f;
+        settings.Drag = 0.15f;
+        settings.SizeOverLifetime = FloatCurve.EaseOut();
+        settings.ColorOverLifetime = ColorGradient.Smoke();
+        settings.VelocityOverLifetime = FloatCurve.FadeOut();
         emitter.Emission.Bursts.Add(new ParticleBurst
         {
             Time = 0.0f,
@@ -164,6 +161,7 @@ internal static class ParticleEmitterPresets
             Name = "Spark Burst",
             Duration = 0.85f,
             Looping = false,
+            SimulationSpace = ParticleSimulationSpace.World,
             MaxParticles = 96,
             Emission = new ParticleEmissionModule(),
             Shape = new ParticleShapeModule
@@ -182,16 +180,6 @@ internal static class ParticleEmitterPresets
                 Size = new Vector2Range(new Vector2(0.035f, 0.035f), new Vector2(0.08f, 0.08f)),
                 StartColor = ColorGradient.Spark(),
             },
-            Simulation = new ParticleSimulationModule
-            {
-                SimulationSpace = ParticleSimulationSpace.World,
-                Gravity = new Vector3(0.0f, -9.8f, 0.0f),
-                GravityScale = 0.18f,
-                Drag = 0.08f,
-                SizeOverLifetime = FloatCurve.FadeOut(),
-                AlphaOverLifetime = FloatCurve.FadeOut(),
-                VelocityOverLifetime = FloatCurve.EaseOut(),
-            },
             Renderer = new ParticleRendererModule
             {
                 BlendMode = ParticleBlendMode.Additive,
@@ -200,6 +188,13 @@ internal static class ParticleEmitterPresets
                 Layer = 1,
             },
         };
+        var settings = new ParticleUpdateSettings(emitter);
+        settings.Gravity = new Vector3(0.0f, -9.8f, 0.0f);
+        settings.GravityScale = 0.18f;
+        settings.Drag = 0.08f;
+        settings.SizeOverLifetime = FloatCurve.FadeOut();
+        settings.AlphaOverLifetime = FloatCurve.FadeOut();
+        settings.VelocityOverLifetime = FloatCurve.EaseOut();
         emitter.Emission.Bursts.Add(new ParticleBurst
         {
             Time = 0.0f,

@@ -23,13 +23,18 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
   - Commit : `refactor(particles): run an emitter as compiled passes`
   - Résultat (2027-01-01) : `ParticleEmitterProgram`. Références identiques ; 2352 tests `Particles` et `Effects`. Les passes de taille, couleur, opacité et flipbook dorment tant que leur réglage n'a rien changé, puis restent éveillées : un réglage modifié pendant le jeu est suivi (test `ParticleLiveDefinitionTests`, rouge puis vert). Les passes de forces, de mouvement, d'orientation et de maillage sont décidées à la construction, comme avant. Coût du correctif : à 2,5 % près des chiffres ci-dessous.
   - Mesure en Release contre 1.1, trois alternances avant/après, sans compilation étagée (`DOTNET_TieredCompilation=0` : avec elle la première mesure est bimodale), médiane en µs par pas, 0 octet alloué : simple 48,23 → 19,46 ; courbes 59,39 → 47,82 ; quatre forces 104,53 → 67,48 ; sol 56,26 → 27,55 ; rubans 57,48 → 43,71 ; 10 000 particules 529,46 → 231,55. Aucun seuil franchi.
-- [ ] ⏳ 1.3 Créer la liste `Modules` et la description des types ; y passer les modules de mise à jour ; retirer `Simulation` et `Collision`, avec leurs appels (moteur, éditeur, démos, tests). L'écriture garde le format actuel.
+- [x] ✅ 1.3 Créer la liste `Modules` et la description des types ; y passer les modules de mise à jour ; retirer `Simulation` et `Collision`, avec leurs appels (moteur, éditeur, démos, tests). L'écriture garde le format actuel.
   - Dépend de : 1.2.
   - Fichiers : `Authoring/`, `Serialization/`, `Runtime/`, `ParticleEffectAssetJsonWriter.cs`, appelants.
   - Validation : références et octets identiques ; tests de l'ordre par groupe, des doubles et des modules coupés.
   - Commit : `feat(particles): hold the update settings in a module stack`
   - Q6 tranché (option A) : les forces sont tirées dans l'ordre de la pile, tous types mêlés ; la conversion et l'écriture gardent leur ordre relatif d'un groupe à l'autre (l'éditeur aussi, en 2.1). Un rang par tirage et non par type : `flipbook` et `mesh_rotation` tirent à deux rangs (D2).
   - Seuil de 5 % : pour 1.3 et les suivantes, la base est la mesure de 1.2 ci-dessus.
+  - Résultat (2027-01-01) : `EmitterModule`, `EmitterModuleType`, les modules de mise à jour et `MeshRotationModule` (ses deux réglages de `simulation` ; les autres arrivent en 1.4) ; `SimulationSpace` sur l'émetteur. Références de jeu et octets écrits identiques (`ParticleStackReferences.txt`, octets capturés sur l'ancienne écriture avant la tâche) ; 2479 tests ciblés puis 8 tests de pile (`ParticleModuleStackTests`). Deux solutions sans erreur. Éditeur non lancé : les lignes de l'Inspector sont couvertes par ses tests.
+  - La description d'un type couvre clé, libellé, groupe et nombre. La description de ses réglages (D6) arrivera avec son premier lecteur, en 1.6.
+  - Jusqu'au format N : `GravityModule` garde en interne le couple gravité et facteur ; `ParticleUpdateSettings` (`EditorServices`) présente la pile à l'Inspector comme avant ; l'écriture refuse un module coupé ou répété hors forces.
+  - La présence des modules est lue à la construction : un réglage changé pendant le jeu n'est suivi que si son module est déjà là.
+  - Mesure en Release contre 1.2, trois alternances, médiane en µs par pas, 0 octet alloué : simple 20,18 → 18,14 ; courbes 48,82 → 50,57 (+3,6 %) ; quatre forces 69,46 → 66,98 ; sol 28,41 → 25,95 ; rubans 44,84 → 43,55 ; 10 000 particules 237,64 → 213,91. Une première version par particule coûtait +23 % sur les courbes : les passes bouclent maintenant sur les modules autour des particules.
 - [ ] ⏳ 1.4 Même travail pour l'émission et la naissance : retirer `Emission`, `Shape`, `Initial` et `Flip`.
   - Dépend de : 1.3.
   - Fichiers : les mêmes, `ParticleShapeSampler.cs`, `ParticleMeshMotion.cs`.

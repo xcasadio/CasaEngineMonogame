@@ -12,15 +12,15 @@ internal sealed class ParticleForceField
     /// <summary>Closer than this to the centre or the axis (world units), a particle has no direction to them: the force does nothing.</summary>
     private const float MinimumDistance = 1e-6f;
 
-    private readonly struct Placed(ParticleForce force)
+    private readonly struct Placed(ForceModule force)
     {
-        public readonly ParticleForceType Type = force.Type;
+        public readonly ParticleForceType Type = force.ForceType;
         public readonly bool FromAxis = !force.ReadsFrom || force.From == ParticleForceOrigin.Axis;
         public readonly FloatRange Strength = force.Strength;
         public readonly FloatCurve OverLifetime = force.OverLifetime;
         public readonly Vector3 LocalCenter = force.Center;
         public readonly Vector3 LocalAxis = Vector3.Normalize(force.Axis);
-        public readonly bool IsWorldDirection = force.Type == ParticleForceType.Directional && force.Space == ParticleSimulationSpace.World;
+        public readonly bool IsWorldDirection = force.ForceType == ParticleForceType.Directional && force.Space == ParticleSimulationSpace.World;
     }
 
     private readonly Placed[] _forces;
@@ -37,12 +37,12 @@ internal sealed class ParticleForceField
     /// <summary>True when a force moves the particles without changing their velocity (orbit, radial).</summary>
     public bool HasMotions { get; }
 
-    public ParticleForceField(List<ParticleForce> forces, int capacity)
+    public ParticleForceField(ForceModule[] forces, int capacity)
     {
-        _forces = new Placed[forces.Count];
-        _centers = new Vector3[forces.Count];
-        _axes = new Vector3[forces.Count];
-        _strengths = new float[forces.Count * capacity];
+        _forces = new Placed[forces.Length];
+        _centers = new Vector3[forces.Length];
+        _axes = new Vector3[forces.Length];
+        _strengths = new float[forces.Length * capacity];
         for (int index = 0; index < _forces.Length; index++)
         {
             _forces[index] = new Placed(forces[index]);

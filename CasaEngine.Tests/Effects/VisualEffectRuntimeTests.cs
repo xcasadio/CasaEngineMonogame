@@ -1015,7 +1015,7 @@ public sealed partial class VisualEffectRuntimeTests
         var emitter = Emitter(rate: 4f);
         emitter.Shape.ShapeType = ParticleShapeType.Point;
         emitter.Shape.RotationDegrees = new Vector3(0, 0, -45);
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
         emitter.Initial.Speed = FloatRange.Constant(MathF.Sqrt(2));
         emitter.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1, 2, 3));
         var element = fixture.Particles(emitter);
@@ -1314,7 +1314,7 @@ public sealed partial class VisualEffectRuntimeTests
         var fixture = new Fixture();
         fixture.AddActor("Aim");
         var definition = DirectedEmitter();
-        definition.Simulation.SimulationSpace = space;
+        definition.SimulationSpace = space;
         var element = fixture.Particles(definition);
         element.Name = "Muzzle";
         element.VelocityFrame = new EffectVelocityFrameData { Target = target, Bone = bone };
@@ -1900,7 +1900,7 @@ public sealed partial class VisualEffectRuntimeTests
         if (velocityFrame)
         {
             particles.VelocityFrame = new EffectVelocityFrameData { Target = "Hero", ChildPath = childPath };
-            definition.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+            definition.SimulationSpace = ParticleSimulationSpace.World;
         }
         var bound = new VisualEffectBoundMeshesElement { Target = "Hero", ChildPath = childPath };
         bound.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.TintAmount, Number(EffectTrackInterpolation.Linear, (0.0, 0f), (100.0, 1f))));
@@ -1936,7 +1936,7 @@ public sealed partial class VisualEffectRuntimeTests
         var emitter = Emitter(Rate);
         emitter.Shape.ShapeType = ParticleShapeType.Point;
         emitter.Shape.RotationDegrees = new Vector3(0, 0, -90);
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
         emitter.Initial.Speed = FloatRange.Constant(2);
         emitter.Initial.VelocityAdd = Vector3Range.Constant(Vector3.UnitZ * 3);
         return emitter;
@@ -2024,8 +2024,6 @@ public sealed partial class VisualEffectRuntimeTests
         emitter.Initial.Speed = FloatRange.Constant(0f);
         emitter.Initial.Size = Vector2Range.Constant(Vector2.One);
         emitter.Initial.StartColor = ColorGradient.Constant(Microsoft.Xna.Framework.Color.White);
-        emitter.Simulation.Gravity = Vector3.Zero;
-        emitter.Simulation.GravityScale = 0f;
         return emitter;
     }
 

@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.Particles;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Particles;
@@ -67,9 +68,9 @@ public sealed class ParticleBirthCurvesTests
     public void TheBirthAndTheUpdate_GiveTheSameValues_OnAFlatStart(bool stepped)
     {
         ParticleEmitterDefinition definition = Emitter("none", ParticleSimulationSpace.Local);
-        definition.Simulation.SizeOverLifetime = Curve((0f, 0.3f), (0.5f, 0.3f), (1f, 2f));
-        definition.Simulation.AlphaOverLifetime = Curve((0f, 0.7f), (0.5f, 0.7f), (1f, 0f));
-        definition.Simulation.ColorOverLifetime = Gradient((0f, new Color(130, 77, 211), 1.7f), (0.5f, new Color(130, 77, 211), 1.7f), (1f, Color.Red, 0f));
+        definition.GetOrAddModule<SizeOverLifeModule>().Curve = Curve((0f, 0.3f), (0.5f, 0.3f), (1f, 2f));
+        definition.GetOrAddModule<AlphaOverLifeModule>().Curve = Curve((0f, 0.7f), (0.5f, 0.7f), (1f, 0f));
+        definition.GetOrAddModule<ColorOverLifeModule>().Gradient = Gradient((0f, new Color(130, 77, 211), 1.7f), (0.5f, new Color(130, 77, 211), 1.7f), (1f, Color.Red, 0f));
         var instance = new ParticleRuntimeInstance(Asset(definition), 7u);
         instance.Emit(5);
         Particle[] born = Alive(instance.Emitters[0]);
@@ -201,7 +202,7 @@ public sealed class ParticleBirthCurvesTests
         definition.Shape.ShapeType = ParticleShapeType.Point;
         definition.Initial.Speed = FloatRange.Constant(0f);
         definition.Initial.Size = Vector2Range.Constant(new Vector2(startSize));
-        definition.Simulation.SizeOverLifetime = Curve((0f, first), (1f, last));
+        definition.GetOrAddModule<SizeOverLifeModule>().Curve = Curve((0f, first), (1f, last));
         definition.Emission.Bursts.Add(new ParticleBurst { CountMin = 1, CountMax = 1 });
         var instance = new ParticleRuntimeInstance(Asset(definition), 7u) { WorldMatrix = Matrix.CreateTranslation(10f, 20f, 30f) };
         instance.Play();
@@ -236,10 +237,10 @@ public sealed class ParticleBirthCurvesTests
             {
                 Particle particle = Alive(emitter)[index];
                 float life = particle.Age / particle.Lifetime;
-                Color color = Multiply(definition.Initial.StartColor.Evaluate(0f), definition.Simulation.ColorOverLifetime.Evaluate(life));
+                Color color = Multiply(definition.Initial.StartColor.Evaluate(0f), definition.GetOrAddModule<ColorOverLifeModule>().Gradient.Evaluate(life));
                 Assert.Equal(color, ribbons.Items[index].Color);
-                Assert.Equal(color.A / 255f * definition.Simulation.AlphaOverLifetime.Evaluate(life), ribbons.Items[index].Alpha);
-                Assert.Equal(3f * definition.Simulation.ColorOverLifetime.EvaluateIntensity(life), ribbons.Items[index].Intensity);
+                Assert.Equal(color.A / 255f * definition.GetOrAddModule<AlphaOverLifeModule>().Curve.Evaluate(life), ribbons.Items[index].Alpha);
+                Assert.Equal(3f * definition.GetOrAddModule<ColorOverLifeModule>().Gradient.EvaluateIntensity(life), ribbons.Items[index].Intensity);
             }
         }
     }
@@ -252,7 +253,7 @@ public sealed class ParticleBirthCurvesTests
         definition.Initial.Rotation = FloatRange.Constant(30f);
         definition.Initial.AngularVelocity = FloatRange.Constant(90f);
         definition.Initial.Speed = FloatRange.Constant(2f);
-        definition.Simulation.VelocityOverLifetime = Curve((0f, 0.5f), (1f, 0f));
+        definition.GetOrAddModule<SpeedOverLifeModule>().Curve = Curve((0f, 0.5f), (1f, 0f));
         definition.Renderer.RenderMode = ParticleRenderMode.StretchedBillboard;
         definition.Renderer.Flipbook.Columns = 4;
         definition.Renderer.Flipbook.FrameCount = 4;
@@ -286,26 +287,25 @@ public sealed class ParticleBirthCurvesTests
         emitter.Initial.Size = new Vector2Range(new Vector2(1f, 2f), new Vector2(3f, 4f));
         emitter.Initial.StartColor = Gradient((0f, new Color(200, 100, 50), 3f), (1f, Color.Black, 9f));
         emitter.Initial.StartColor.AddAlphaKey(0f, 0.8f);
-        emitter.Simulation.SimulationSpace = space;
-        emitter.Simulation.GravityScale = 0f;
+        emitter.SimulationSpace = space;
         bool all = curve == "all";
         if (all || curve == "size")
         {
-            emitter.Simulation.SizeOverLifetime = Curve((0f, 0.25f), (1f, 1.25f));
+            emitter.GetOrAddModule<SizeOverLifeModule>().Curve = Curve((0f, 0.25f), (1f, 1.25f));
         }
 
         if (all || curve == "alpha")
         {
-            emitter.Simulation.AlphaOverLifetime = Curve((0f, 0.5f), (1f, 1f));
+            emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = Curve((0f, 0.5f), (1f, 1f));
         }
 
         if (all || curve is "color" or "intensity")
         {
             float intensity = curve == "color" ? 1f : 2f;
             Color color = curve == "intensity" ? Color.White : new Color(128, 255, 64);
-            emitter.Simulation.ColorOverLifetime = Gradient((0f, color, intensity), (1f, Color.White, 1f));
-            emitter.Simulation.ColorOverLifetime.AddAlphaKey(0f, curve == "intensity" ? 1f : 0.5f);
-            emitter.Simulation.ColorOverLifetime.AddAlphaKey(1f, 1f);
+            emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = Gradient((0f, color, intensity), (1f, Color.White, 1f));
+            emitter.GetOrAddModule<ColorOverLifeModule>().Gradient.AddAlphaKey(0f, curve == "intensity" ? 1f : 0.5f);
+            emitter.GetOrAddModule<ColorOverLifeModule>().Gradient.AddAlphaKey(1f, 1f);
         }
 
         return emitter;
@@ -366,7 +366,7 @@ public sealed class ParticleBirthCurvesTests
 
     private static void AssertCurves(ParticleEmitterDefinition definition, in Particle particle, float life)
     {
-        ParticleSimulationModule simulation = definition.Simulation;
+        var simulation = new ParticleUpdateSettings(definition);
         Color color = Multiply(definition.Initial.StartColor.Evaluate(0f), simulation.ColorOverLifetime.Evaluate(life));
         Assert.Equal(particle.StartSize * simulation.SizeOverLifetime.Evaluate(life), particle.Size);
         Assert.Equal(color, particle.Color);
@@ -430,9 +430,9 @@ public sealed class ParticleBirthCurvesInAnEffectTests
         var scene = new VisualEffectRenderClockTests.TrackedScene(attachBody: false, directorHasClock: onAClock);
         VisualEffectParticlesElement element = scene.Particles(new EffectAnchorData { Position = Vector3.Zero }, space);
         ParticleEmitterDefinition emitter = VisualEffectRenderClockBaselineTests.BaselineFixture.Emitter();
-        emitter.Simulation.SimulationSpace = space;
-        emitter.Simulation.SizeOverLifetime = ParticleBirthCurvesTests.Curve((0f, 0f), (1f, 1f));
-        emitter.Simulation.AlphaOverLifetime = ParticleBirthCurvesTests.Curve((0f, 0f), (1f, 1f));
+        emitter.SimulationSpace = space;
+        emitter.GetOrAddModule<SizeOverLifeModule>().Curve = ParticleBirthCurvesTests.Curve((0f, 0f), (1f, 1f));
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = ParticleBirthCurvesTests.Curve((0f, 0f), (1f, 1f));
         var asset = new ParticleEffectAsset();
         asset.Emitters.Add(emitter);
         element.ParticleAssetId = scene.Fixture.Add(asset, "growing");

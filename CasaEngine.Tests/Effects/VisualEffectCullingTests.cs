@@ -1029,10 +1029,9 @@ public sealed class VisualEffectCullingRenderClockTests
             VisualEffectParticlesElement element = Scene.Particles(anchor, space);
             var asset = new ParticleEffectAsset();
             ParticleEmitterDefinition cloud = VisualEffectRenderClockBaselineTests.BaselineFixture.Emitter();
-            cloud.Simulation.SimulationSpace = space;
+            cloud.SimulationSpace = space;
             ParticleEmitterDefinition shell = VisualEffectRenderClockBaselineTests.BaselineFixture.Emitter();
-            shell.Simulation.SimulationSpace = space;
-            shell.Simulation.GravityScale = 0f;
+            shell.SimulationSpace = space;
             shell.Emission.RateOverTime = 0f;
             shell.Emission.Bursts.Add(new ParticleBurst { Time = 4f / 15f, CountMax = 64, CountMin = 64 });
             shell.Shape.Radius = 40f;

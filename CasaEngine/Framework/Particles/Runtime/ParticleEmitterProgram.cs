@@ -39,6 +39,19 @@ internal sealed class ParticleEmitterProgram
     /// <summary>The motion of each particle, by slot, or null for an emitter that does not draw its particles along it.</summary>
     internal ParticleHeading[] Headings { get; }
 
+    // The enabled modules of the stack, read once here.
+    private readonly GravityModule[] _gravities;
+    private readonly DragModule _drag;
+    private readonly SpeedOverLifeModule[] _speeds;
+    private readonly GroundModule _ground;
+    private readonly DampingModule _damping;
+    private readonly SizeOverLifeModule[] _sizes;
+    private readonly ColorOverLifeModule[] _colors;
+    private readonly AlphaOverLifeModule[] _alphas;
+
+    // What a step accelerates by without a gravity: -0 on Y, as the product of the default gravity and factor of a file.
+    private static readonly Vector3 NoGravity = new(0.0f, -0.0f, 0.0f);
+
     private readonly ParticlePass[] _forcePasses;
     private readonly ParticlePass[] _laterPasses;
 
@@ -56,9 +69,18 @@ internal sealed class ParticleEmitterProgram
     {
         ArgumentNullException.ThrowIfNull(definition);
         _definition = definition;
-        if (definition.Simulation.Forces.Count > 0)
+        _gravities = definition.GetEnabled<GravityModule>();
+        _drag = definition.FindEnabled<DragModule>();
+        _speeds = definition.GetEnabled<SpeedOverLifeModule>();
+        _ground = definition.FindEnabled<GroundModule>();
+        _damping = definition.FindEnabled<DampingModule>();
+        _sizes = definition.GetEnabled<SizeOverLifeModule>();
+        _colors = definition.GetEnabled<ColorOverLifeModule>();
+        _alphas = definition.GetEnabled<AlphaOverLifeModule>();
+        ForceModule[] forces = definition.GetEnabled<ForceModule>();
+        if (forces.Length > 0)
         {
-            _forces = new ParticleForceField(definition.Simulation.Forces, definition.MaxParticles);
+            _forces = new ParticleForceField(forces, definition.MaxParticles);
         }
         MeshMotion = ParticleMeshMotion.Create(definition);
         if (definition.Renderer is { RenderMode: ParticleRenderMode.Mesh, MeshAlignment: ParticleMeshAlignment.Velocity }
@@ -69,7 +91,7 @@ internal sealed class ParticleEmitterProgram
 
         _fromLife = new float[definition.MaxParticles];
         _toLife = new float[definition.MaxParticles];
-        _forcePasses = CompileForcePasses();
+        _forcePasses = CompileForcePasses(forces);
         if (_forcePasses.Length > 0)
         {
             _accelerations = new Vector3[definition.MaxParticles];
@@ -83,13 +105,12 @@ internal sealed class ParticleEmitterProgram
         _laterPasses = CompileLaterPasses();
     }
 
-    private ParticlePass[] CompileForcePasses()
+    private static ParticlePass[] CompileForcePasses(ForceModule[] forces)
     {
         var passes = new List<ParticlePass>();
-        List<ParticleForce> forces = _definition.Simulation.Forces;
-        for (int index = 0; index < forces.Count; index++)
+        for (int index = 0; index < forces.Length; index++)
         {
-            if (forces[index].Type is not (ParticleForceType.Orbit or ParticleForceType.Radial))
+            if (!forces[index].IsMotion)
             {
                 passes.Add(new ForcePass(index));
             }
@@ -107,7 +128,11 @@ internal sealed class ParticleEmitterProgram
             passes.Add(new MotionPass());
         }
 
-        passes.Add(new DampingPass());
+        if (_damping != null)
+        {
+            passes.Add(new DampingPass());
+        }
+
         if (Headings != null)
         {
             passes.Add(new HeadingPass());
@@ -118,9 +143,21 @@ internal sealed class ParticleEmitterProgram
             passes.Add(new MeshPass());
         }
 
-        passes.Add(new SizePass());
-        passes.Add(new ColorPass());
-        passes.Add(new AlphaPass());
+        if (_sizes.Length > 0)
+        {
+            passes.Add(new SizePass());
+        }
+
+        if (_colors.Length > 0)
+        {
+            passes.Add(new ColorPass());
+        }
+
+        if (_alphas.Length > 0 || _colors.Length > 0)
+        {
+            passes.Add(new AlphaPass());
+        }
+
         passes.Add(new FlipbookPass());
 
         return passes.ToArray();
@@ -129,7 +166,7 @@ internal sealed class ParticleEmitterProgram
     /// <summary>Places what a step reads from the matrix of the emitter; called once before the particles of the step.</summary>
     internal void BeginStep(Matrix worldMatrix, Quaternion? worldEmissionRotation)
     {
-        if (_forces != null && _definition.Simulation.SimulationSpace == ParticleSimulationSpace.World)
+        if (_forces != null && _definition.SimulationSpace == ParticleSimulationSpace.World)
         {
             _forces.Place(worldMatrix, worldEmissionRotation);
         }
@@ -159,7 +196,7 @@ internal sealed class ParticleEmitterProgram
             return;
         }
 
-        Vector3 velocity = particle.Velocity * _definition.Simulation.VelocityOverLifetime.Evaluate(life);
+        Vector3 velocity = particle.Velocity * SpeedFactor(life);
         if (_forces is { HasMotions: true })
         {
             Vector3 motion = _forces.GetMotionVelocity(particleIndex, particle.Position, life);
@@ -201,7 +238,7 @@ internal sealed class ParticleEmitterProgram
         Color startColor = _definition.Initial.StartColor.Evaluate(0.0f);
 
         Quaternion? velocityRotation = worldInitialVelocityRotation ?? worldEmissionRotation;
-        if (_definition.Simulation.SimulationSpace == ParticleSimulationSpace.World)
+        if (_definition.SimulationSpace == ParticleSimulationSpace.World)
         {
             localPosition = Vector3.Transform(localPosition, worldMatrix);
             direction = velocityRotation is { } rotation
@@ -246,7 +283,7 @@ internal sealed class ParticleEmitterProgram
                     initial.VelocityAddYGrid?.Sample(ref random) ?? random.NextFloat(velocityAdd.Min.Y, velocityAdd.Max.Y),
                     initial.VelocityAddZGrid?.Sample(ref random) ?? random.NextFloat(velocityAdd.Min.Z, velocityAdd.Max.Z))
                 : velocityAdd.Sample(ref random);
-            if (_definition.Simulation.SimulationSpace == ParticleSimulationSpace.World)
+            if (_definition.SimulationSpace == ParticleSimulationSpace.World)
             {
                 added = velocityRotation is { } rotation
                     ? Vector3.Transform(added, rotation)
@@ -259,7 +296,7 @@ internal sealed class ParticleEmitterProgram
 
         particle.MeshYawDegrees = initial.MeshYawDegrees?.Sample(ref random) ?? 0.0f;
         if (_definition.Renderer.RenderMode == ParticleRenderMode.Mesh
-            && _definition.Simulation.SimulationSpace == ParticleSimulationSpace.World)
+            && _definition.SimulationSpace == ParticleSimulationSpace.World)
         {
             Quaternion emitterOrientation = worldEmissionRotation ?? ParticleMeshResources.EmitterOrientation(worldMatrix);
             // The yaw of a particle that keeps its own rotation is the start of that rotation.
@@ -382,7 +419,16 @@ internal sealed class ParticleEmitterProgram
     {
         float previousNormalizedLifetime = _fromLife[particleIndex];
         float normalizedLifetime = _toLife[particleIndex];
-        Vector3 acceleration = _definition.Simulation.Gravity * _definition.Simulation.GravityScale;
+        Vector3 acceleration = NoGravity;
+        if (_gravities.Length > 0)
+        {
+            acceleration = _gravities[0].Acceleration;
+            for (int index = 1; index < _gravities.Length; index++)
+            {
+                acceleration += _gravities[index].Acceleration;
+            }
+        }
+
         if (_accelerations != null)
         {
             // Kept out of the sum of the forces: g + (f1 + f2) and (g + f1) + f2 do not have the same bits.
@@ -392,7 +438,7 @@ internal sealed class ParticleEmitterProgram
         Vector3 velocityBeforeForces = particle.Velocity;
         particle.Velocity += acceleration * elapsedSeconds;
 
-        float drag = _definition.Simulation.Drag;
+        float drag = _drag?.Drag ?? 0.0f;
         float kept = 1.0f;
         if (drag > 0.0f)
         {
@@ -400,9 +446,9 @@ internal sealed class ParticleEmitterProgram
             particle.Velocity *= kept;
         }
 
-        float velocityScale = _definition.Simulation.VelocityOverLifetime.Evaluate(normalizedLifetime);
+        float velocityScale = SpeedFactor(normalizedLifetime);
         contact = default;
-        if (_definition.Collision is not { } collision)
+        if (_ground is not { } collision)
         {
             particle.Position += particle.Velocity * velocityScale * elapsedSeconds;
             if (_forces is { HasDirections: true })
@@ -466,7 +512,7 @@ internal sealed class ParticleEmitterProgram
             {
                 ref Particle particle = ref context.Particles[particleIndex];
                 Vector3 moved = program._forces.Move(particleIndex, particle.Position, context.Seconds, program._fromLife[particleIndex], program._toLife[particleIndex]);
-                if (program._definition.Collision is { } ground)
+                if (program._ground is { } ground)
                 {
                     // A particle on the ground slides on it; another one stops at the ground and touches it at the next step.
                     moved.Y = particle.Grounded || particle.PendingGroundImpactVelocity != null
@@ -484,7 +530,7 @@ internal sealed class ParticleEmitterProgram
     {
         public override void Run(ParticleEmitterProgram program, in ParticlePassContext context)
         {
-            Vector3 damping = program._definition.Simulation.Damping;
+            Vector3 damping = program._damping.Damping;
             if (damping == Vector3.Zero)
             {
                 return;
@@ -530,15 +576,35 @@ internal sealed class ParticleEmitterProgram
     private sealed class SizePass : LifetimePass
     {
         protected override bool ChangesNothing(ParticleEmitterProgram program)
-            => program._definition.Simulation.SizeOverLifetime is { IsOne: true };
+        {
+            foreach (SizeOverLifeModule size in program._sizes)
+            {
+                if (size.Curve is not { IsOne: true })
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
 
         protected override void Apply(ParticleEmitterProgram program, in ParticlePassContext context)
         {
-            FloatCurve curve = program._definition.Simulation.SizeOverLifetime;
+            float[] lives = program._toLife;
+            FloatCurve curve = program._sizes[0].Curve;
             foreach (int particleIndex in context.Indices)
             {
                 ref Particle particle = ref context.Particles[particleIndex];
-                particle.Size = particle.StartSize * curve.Evaluate(program._toLife[particleIndex]);
+                particle.Size = particle.StartSize * curve.Evaluate(lives[particleIndex]);
+            }
+
+            for (int module = 1; module < program._sizes.Length; module++)
+            {
+                curve = program._sizes[module].Curve;
+                foreach (int particleIndex in context.Indices)
+                {
+                    context.Particles[particleIndex].Size *= curve.Evaluate(lives[particleIndex]);
+                }
             }
         }
     }
@@ -546,18 +612,31 @@ internal sealed class ParticleEmitterProgram
     private sealed class ColorPass : LifetimePass
     {
         protected override bool ChangesNothing(ParticleEmitterProgram program)
-            => program._definition.Simulation.ColorOverLifetime is { IsWhite: true };
+            => program.ColorsAreWhite();
 
         protected override void Apply(ParticleEmitterProgram program, in ParticlePassContext context)
         {
-            ColorGradient gradient = program._definition.Simulation.ColorOverLifetime;
             float startIntensity = program._definition.Initial.StartColor.EvaluateIntensity(0.0f);
+            float[] lives = program._toLife;
+            ColorGradient gradient = program._colors[0].Gradient;
             foreach (int particleIndex in context.Indices)
             {
                 ref Particle particle = ref context.Particles[particleIndex];
-                float life = program._toLife[particleIndex];
+                float life = lives[particleIndex];
                 particle.Color = MultiplyColors(particle.StartColor, gradient.Evaluate(life));
                 particle.ColorIntensity = startIntensity * gradient.EvaluateIntensity(life);
+            }
+
+            for (int module = 1; module < program._colors.Length; module++)
+            {
+                gradient = program._colors[module].Gradient;
+                foreach (int particleIndex in context.Indices)
+                {
+                    ref Particle particle = ref context.Particles[particleIndex];
+                    float life = lives[particleIndex];
+                    particle.Color = MultiplyColors(particle.Color, gradient.Evaluate(life));
+                    particle.ColorIntensity *= gradient.EvaluateIntensity(life);
+                }
             }
         }
     }
@@ -566,16 +645,36 @@ internal sealed class ParticleEmitterProgram
     private sealed class AlphaPass : LifetimePass
     {
         protected override bool ChangesNothing(ParticleEmitterProgram program)
-            => program._definition.Simulation.AlphaOverLifetime is { IsOne: true }
-                && program._definition.Simulation.ColorOverLifetime is { IsWhite: true };
+        {
+            foreach (AlphaOverLifeModule alpha in program._alphas)
+            {
+                if (alpha.Curve is not { IsOne: true })
+                {
+                    return false;
+                }
+            }
+
+            return program.ColorsAreWhite();
+        }
 
         protected override void Apply(ParticleEmitterProgram program, in ParticlePassContext context)
         {
-            FloatCurve curve = program._definition.Simulation.AlphaOverLifetime;
+            float[] lives = program._toLife;
+            // Without an alpha module the opacity is that of the colour.
+            FloatCurve curve = program._alphas.Length > 0 ? program._alphas[0].Curve : null;
             foreach (int particleIndex in context.Indices)
             {
                 ref Particle particle = ref context.Particles[particleIndex];
-                particle.Alpha = (particle.Color.A / 255.0f) * curve.Evaluate(program._toLife[particleIndex]);
+                particle.Alpha = (particle.Color.A / 255.0f) * (curve?.Evaluate(lives[particleIndex]) ?? 1.0f);
+            }
+
+            for (int module = 1; module < program._alphas.Length; module++)
+            {
+                curve = program._alphas[module].Curve;
+                foreach (int particleIndex in context.Indices)
+                {
+                    context.Particles[particleIndex].Alpha *= curve.Evaluate(lives[particleIndex]);
+                }
             }
         }
     }
@@ -605,15 +704,79 @@ internal sealed class ParticleEmitterProgram
     /// </summary>
     private void ApplyLifetimeCurves(ref Particle particle, float normalizedLifetime)
     {
-        ParticleSimulationModule simulation = _definition.Simulation;
-        particle.Size = particle.StartSize * simulation.SizeOverLifetime.Evaluate(normalizedLifetime);
-        particle.Color = MultiplyColors(particle.StartColor, simulation.ColorOverLifetime.Evaluate(normalizedLifetime));
-        particle.ColorIntensity = _definition.Initial.StartColor.EvaluateIntensity(0.0f)
-            * simulation.ColorOverLifetime.EvaluateIntensity(normalizedLifetime);
-        particle.Alpha = (particle.Color.A / 255.0f) * simulation.AlphaOverLifetime.Evaluate(normalizedLifetime);
+        particle.Size = particle.StartSize * SizeFactor(normalizedLifetime);
+        ApplyColors(ref particle, _definition.Initial.StartColor.EvaluateIntensity(0.0f), normalizedLifetime);
+        particle.Alpha = (particle.Color.A / 255.0f) * AlphaFactor(normalizedLifetime);
     }
 
-    private static bool MoveAgainstGround(ref Particle particle, ParticleGroundCollisionModule collision, float elapsedSeconds,
+    // The curves of one type multiply; without a module the factor is 1.
+    private float SpeedFactor(float life)
+    {
+        if (_speeds.Length == 1)
+        {
+            return _speeds[0].Curve.Evaluate(life);
+        }
+
+        float factor = 1.0f;
+        for (int index = 0; index < _speeds.Length; index++)
+        {
+            factor *= _speeds[index].Curve.Evaluate(life);
+        }
+
+        return factor;
+    }
+
+    private float SizeFactor(float life)
+    {
+        float factor = 1.0f;
+        for (int index = 0; index < _sizes.Length; index++)
+        {
+            factor *= _sizes[index].Curve.Evaluate(life);
+        }
+
+        return factor;
+    }
+
+    private float AlphaFactor(float life)
+    {
+        float factor = 1.0f;
+        for (int index = 0; index < _alphas.Length; index++)
+        {
+            factor *= _alphas[index].Curve.Evaluate(life);
+        }
+
+        return factor;
+    }
+
+    private void ApplyColors(ref Particle particle, float startIntensity, float life)
+    {
+        Color color = particle.StartColor;
+        float intensity = startIntensity;
+        for (int index = 0; index < _colors.Length; index++)
+        {
+            ColorGradient gradient = _colors[index].Gradient;
+            color = MultiplyColors(color, gradient.Evaluate(life));
+            intensity *= gradient.EvaluateIntensity(life);
+        }
+
+        particle.Color = color;
+        particle.ColorIntensity = intensity;
+    }
+
+    private bool ColorsAreWhite()
+    {
+        foreach (ColorOverLifeModule color in _colors)
+        {
+            if (color.Gradient is not { IsWhite: true })
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool MoveAgainstGround(ref Particle particle, GroundModule collision, float elapsedSeconds,
         float velocityScale, Vector3 acceleration, float drag, Vector3 velocityBeforeForces, ref ParticleRandom random,
         out ParticleGroundContact contact)
     {
@@ -711,7 +874,7 @@ internal sealed class ParticleEmitterProgram
         return true;
     }
 
-    private static bool RegisterGroundContact(ref Particle particle, ParticleGroundCollisionModule collision, Vector3 point,
+    private static bool RegisterGroundContact(ref Particle particle, GroundModule collision, Vector3 point,
         out ParticleGroundContact contact)
     {
         if (particle.GroundContactCount < int.MaxValue)
@@ -729,7 +892,7 @@ internal sealed class ParticleEmitterProgram
         return true;
     }
 
-    private static Vector3 ReflectGroundVelocity(Vector3 velocity, ParticleGroundCollisionModule collision, ref ParticleRandom random)
+    private static Vector3 ReflectGroundVelocity(Vector3 velocity, GroundModule collision, ref ParticleRandom random)
     {
         velocity.X = velocity.X * collision.TangentialRetention + (collision.JitterX?.Sample(ref random) ?? 0f);
         velocity.Y = MathF.Max(0f, -collision.Restitution * velocity.Y + (collision.JitterY?.Sample(ref random) ?? 0f));
@@ -737,7 +900,7 @@ internal sealed class ParticleEmitterProgram
         return velocity;
     }
 
-    private static bool ResolveExplicitImpact(ref Particle particle, ParticleGroundCollisionModule collision, float restSpeed,
+    private static bool ResolveExplicitImpact(ref Particle particle, GroundModule collision, float restSpeed,
         Vector3 point, Vector3 impactVelocity, float remainingSeconds, float velocityScale, Vector3 acceleration, float drag,
         ref ParticleRandom random, out ParticleGroundContact contact)
     {

@@ -46,10 +46,7 @@ public class ParticleEffectAssetTests
                 AngleDegrees = 270.0f,
                 Size = new Vector3(-1.0f, 1.0f, 1.0f),
             },
-            Simulation = new ParticleSimulationModule
-            {
-                Drag = -0.5f,
-            },
+            Modules = { new DragModule { Drag = -0.5f } },
             Renderer = new ParticleRendererModule
             {
                 RenderQueue = -1,

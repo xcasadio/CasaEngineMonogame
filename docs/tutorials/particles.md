@@ -122,7 +122,7 @@ var emitter = new ParticleEmitterDefinition
 
 emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 28, CountMax = 40 });
 emitter.Shape.ShapeType = ParticleShapeType.Cone;
-emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+emitter.SimulationSpace = ParticleSimulationSpace.World;
 emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
 ```
 

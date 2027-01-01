@@ -14,19 +14,18 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
     public static TheoryData<int, bool> Clocks => new() { { 15, false }, { 30, false }, { 60, false }, { 15, true }, { 30, true }, { 60, true } };
 
     /// <summary>One particle that lives <paramref name="lifetime"/> seconds, born still at <paramref name="position"/>, without gravity.</summary>
-    private static ParticleEmitterDefinition Definition(params ParticleForce[] forces)
+    private static ParticleEmitterDefinition Definition(params ForceModule[] forces)
     {
         var definition = new ParticleEmitterDefinition { Duration = 100f, MaxParticles = 4 };
         definition.Emission.RateOverTime = 0f;
         definition.Initial.Lifetime = FloatRange.Constant(100f);
         definition.Initial.Speed = FloatRange.Constant(0f);
-        definition.Simulation.Gravity = Vector3.Zero;
-        definition.Simulation.Forces.AddRange(forces);
+        definition.Modules.AddRange(forces);
         return definition;
     }
 
-    private static ParticleForce Force(ParticleForceType type, float strength, ParticleForceOrigin from = ParticleForceOrigin.Point)
-        => new() { Type = type, Strength = FloatRange.Constant(strength), From = from };
+    private static ForceModule Force(ParticleForceType type, float strength, ParticleForceOrigin from = ParticleForceOrigin.Point)
+        => TestForces.Of(type, force => { force.Strength = FloatRange.Constant(strength); force.From = from; });
 
     private static ParticleEmitterRuntime Born(ParticleEmitterDefinition definition, Vector3 position, Vector3 velocity = default)
     {
@@ -87,8 +86,8 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
     public void Accelerations_AreSlowedByTheDragAndTheVelocityCurve_LikeTheGravity()
     {
         ParticleEmitterDefinition definition = Definition(Force(ParticleForceType.Attraction, 4f));
-        definition.Simulation.Drag = 2f;
-        definition.Simulation.VelocityOverLifetime = FloatCurve.Constant(0.5f);
+        definition.GetOrAddModule<DragModule>().Drag = 2f;
+        definition.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(0.5f);
         ParticleEmitterRuntime runtime = Born(definition, new Vector3(2, 0, 0));
         Play(runtime, 1, 4, stepped: true);
         Assert.Equal(new Vector3(-0.5f, 0, 0), runtime.GetParticle(0).Velocity);
@@ -104,7 +103,7 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
     {
         foreach (Vector3 position in new[] { new Vector3(1, 2, 3), new Vector3(1, 9, 3) })
         {
-            ParticleForce force = Force(type, 5f, type is ParticleForceType.Vortex or ParticleForceType.Orbit ? default : ParticleForceOrigin.Axis);
+            ForceModule force = Force(type, 5f, type is ParticleForceType.Vortex or ParticleForceType.Orbit ? default : ParticleForceOrigin.Axis);
             force.Center = new Vector3(1, 2, 3);
             ParticleEmitterRuntime runtime = Born(Definition(force), position);
             Play(runtime, 3, 15, stepped: true);
@@ -127,7 +126,7 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
     [MemberData(nameof(Clocks))]
     public void Orbit_WithARisingCurve_TurnsByTheMeanOfTheCurve(int cadence, bool stepped)
     {
-        ParticleForce orbit = Force(ParticleForceType.Orbit, 100f);
+        ForceModule orbit = Force(ParticleForceType.Orbit, 100f);
         orbit.OverLifetime = FloatCurve.FadeIn();
         ParticleEmitterDefinition definition = Definition(orbit);
         definition.Initial.Lifetime = FloatRange.Constant(2f);
@@ -157,7 +156,7 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
     [MemberData(nameof(Clocks))]
     public void Radial_ReachesTheCentreAndStaysThere(int cadence, bool stepped)
     {
-        ParticleForce radial = Force(ParticleForceType.Radial, -2f);
+        ForceModule radial = Force(ParticleForceType.Radial, -2f);
         radial.Center = new Vector3(1000, 0, 0);
         ParticleEmitterRuntime runtime = Born(Definition(radial), new Vector3(1000, 0, 1));
         Play(runtime, cadence, cadence, stepped);
@@ -186,7 +185,7 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
     public void OrbitAndRadial_MakeASpiral_ThatClimbsWithTheStartVelocity(int cadence, bool stepped)
     {
         // The radius grows by 2 m/s for the first half of a life of 2 s, then shrinks as fast.
-        ParticleForce radial = Force(ParticleForceType.Radial, 2f, ParticleForceOrigin.Axis);
+        ForceModule radial = Force(ParticleForceType.Radial, 2f, ParticleForceOrigin.Axis);
         radial.OverLifetime = new FloatCurve();
         radial.OverLifetime.AddKey(0f, 1f);
         radial.OverLifetime.AddKey(1f, -1f);
@@ -225,7 +224,7 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
         Assert.Equal(first.RandomState, second.RandomState);
         Assert.Equal(first.Particles, second.Particles);
 
-        constant.Simulation.Forces[0].Strength = new FloatRange(30f, 90f);
+        constant.Modules.OfType<ForceModule>().ElementAt(0).Strength = new FloatRange(30f, 90f);
         var drawn = new ParticleEmitterRuntime(constant, 3u);
         drawn.Emit(1);
         Assert.Equal(first.Particles[0], drawn.Particles[0]);
@@ -257,11 +256,11 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
     [InlineData(ParticleSimulationSpace.World)]
     public void CentreAndAxis_AreInTheAxesOfTheEmitter_AndTheScaleDoesNotTiltTheAxis(ParticleSimulationSpace space)
     {
-        ParticleForce orbit = Force(ParticleForceType.Orbit, 90f);
+        ForceModule orbit = Force(ParticleForceType.Orbit, 90f);
         orbit.Center = new Vector3(1, 0, 0);
         orbit.Axis = new Vector3(1, 1, 0);
         ParticleEmitterDefinition definition = Definition(orbit);
-        definition.Simulation.SimulationSpace = space;
+        definition.SimulationSpace = space;
         Matrix matrix = Matrix.CreateScale(3f, 1f, 1f) * Matrix.CreateRotationY(MathHelper.PiOver2) * Matrix.CreateTranslation(0, 10, 0);
         bool world = space == ParticleSimulationSpace.World;
         Vector3 center = world ? Vector3.Transform(orbit.Center, matrix) : orbit.Center;
@@ -277,9 +276,9 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
     [Fact]
     public void TheEmissionRotationOfAnElement_TurnsTheAxis()
     {
-        ParticleForce orbit = Force(ParticleForceType.Orbit, 90f);
+        ForceModule orbit = Force(ParticleForceType.Orbit, 90f);
         ParticleEmitterDefinition definition = Definition(orbit);
-        definition.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        definition.SimulationSpace = ParticleSimulationSpace.World;
         ParticleEmitterRuntime runtime = Born(definition, new Vector3(1, 0, 0));
         runtime.WorldEmissionRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathHelper.PiOver2);
         Play(runtime, 15, 15, stepped: true);
@@ -291,7 +290,7 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
     public void AWorldEmitterThatMoves_CarriesTheCentre()
     {
         ParticleEmitterDefinition definition = Definition(Force(ParticleForceType.Orbit, 180f));
-        definition.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        definition.SimulationSpace = ParticleSimulationSpace.World;
         ParticleEmitterRuntime runtime = Born(definition, new Vector3(1, 0, 0));
         runtime.WorldMatrix = Matrix.CreateTranslation(2, 0, 0);
         Play(runtime, 1, 1, stepped: true);
@@ -302,7 +301,7 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
     public void AnOriginShift_ChangesNothingRelativeToTheEmitter()
     {
         ParticleEmitterDefinition definition = Definition(Force(ParticleForceType.Orbit, 90f), Force(ParticleForceType.Attraction, 1f));
-        definition.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        definition.SimulationSpace = ParticleSimulationSpace.World;
         ParticleEmitterRuntime still = Born(definition, new Vector3(1, 0, 0));
         ParticleEmitterRuntime shifted = Born(definition, new Vector3(1, 0, 0));
         var offset = new Vector3(-64, 0, 32);
@@ -321,7 +320,7 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
         definition.MaxParticles = 64;
         definition.Emission.RateOverTime = 20f;
         definition.Shape.ShapeType = ParticleShapeType.Sphere;
-        definition.Simulation.Forces[1].Strength = new FloatRange(-90f, 90f);
+        definition.Modules.OfType<ForceModule>().ElementAt(1).Strength = new FloatRange(-90f, 90f);
         var runtime = new ParticleEmitterRuntime(definition, 9u);
         runtime.Play();
         Play(runtime, 20, 15, stepped: true);
@@ -349,10 +348,10 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
             ParticleEmitterDefinition definition = Definition();
             for (int index = 0; index < forces; index++)
             {
-                definition.Simulation.Forces.Add(new ParticleForce { Type = (ParticleForceType)index, Strength = new FloatRange(-1f, 1f), OverLifetime = FloatCurve.Pulse() });
+                definition.Modules.Add(TestForces.Of((ParticleForceType)index, force => { force.Strength = new FloatRange(-1f, 1f); force.OverLifetime = FloatCurve.Pulse(); }));
             }
             definition.MaxParticles = 1000;
-            definition.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+            definition.SimulationSpace = ParticleSimulationSpace.World;
             definition.Shape.ShapeType = ParticleShapeType.Sphere;
             var runtime = new ParticleEmitterRuntime(definition);
             runtime.Emit(1000);

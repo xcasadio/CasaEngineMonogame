@@ -42,7 +42,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     /// <summary>What a new emitter and a new burst hold: the value a row goes back to when it is reset.</summary>
     private static readonly ParticleEmitterDefinition Defaults = new();
     private static readonly ParticleBurst DefaultBurst = new();
-    private static readonly ParticleForce DefaultForce = new();
+    private static readonly ForceModule DefaultForce = new AttractionModule();
 
     private readonly MGWindow _window;
     private readonly CurveAndGradientEditors _keyEditors;
@@ -413,8 +413,9 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             var emitter = _particleAsset.Emitters[emitterIndex];
             result.Add(string.Create(CultureInfo.InvariantCulture,
                     $"Emitter[{emitterIndex}]: {emitter.Name}, enabled={emitter.Enabled}, duration={emitter.Duration:0.###}, looping={emitter.Looping}, max={emitter.MaxParticles}, rate={emitter.Emission.RateOverTime:0.###}, shape={emitter.Shape.ShapeType}, blend={emitter.Renderer.BlendMode}, flipbook={emitter.Renderer.Flipbook.Columns}x{emitter.Renderer.Flipbook.Rows}/{emitter.Renderer.Flipbook.FrameCount} fps={emitter.Renderer.Flipbook.FramesPerSecond:0.###}"));
-            result.Add($"Emitter[{emitterIndex}] Curves: size={DescribeCurve(emitter.Simulation.SizeOverLifetime)}, alpha={DescribeCurve(emitter.Simulation.AlphaOverLifetime)}, velocity={DescribeCurve(emitter.Simulation.VelocityOverLifetime)}");
-            result.Add($"Emitter[{emitterIndex}] Gradients: start={DescribeGradient(emitter.Initial.StartColor)}, color={DescribeGradient(emitter.Simulation.ColorOverLifetime)}");
+            var settings = new ParticleUpdateSettings(emitter);
+            result.Add($"Emitter[{emitterIndex}] Curves: size={DescribeCurve(settings.SizeOverLifetime)}, alpha={DescribeCurve(settings.AlphaOverLifetime)}, velocity={DescribeCurve(settings.VelocityOverLifetime)}");
+            result.Add($"Emitter[{emitterIndex}] Gradients: start={DescribeGradient(emitter.Initial.StartColor)}, color={DescribeGradient(settings.ColorOverLifetime)}");
         }
 
         var previewStates = _particlePreview?.GetAutomationStateSnapshot() ?? Array.Empty<string>();
@@ -656,11 +657,13 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             }
 
             AddKeyPaths(path + BurstPath, "burst", emitter.Emission.Bursts.Count);
-            for (int force = 0; force < emitter.Simulation.Forces.Count; force++)
+            var settings = new ParticleUpdateSettings(emitter);
+            IReadOnlyList<ForceModule> forces = settings.Forces;
+            for (int force = 0; force < forces.Count; force++)
             {
                 string forcePath = GetForcePath(index, force);
                 Selection.Add(forcePath);
-                AddKeyPaths(forcePath + "/" + ForceCurveId, "key", emitter.Simulation.Forces[force].OverLifetime?.Keys.Count ?? 0);
+                AddKeyPaths(forcePath + "/" + ForceCurveId, "key", forces[force].OverLifetime?.Keys.Count ?? 0);
             }
 
             if (emitter.Trail is { } trail)
@@ -671,16 +674,16 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
             string curvesPath = path + "/" + CurvesId;
             AddKeyPaths(curvesPath + "/flipbookcurve", "key", emitter.Renderer.Flipbook.FrameOverLifetime?.Keys.Count ?? 0);
-            AddKeyPaths(curvesPath + "/sizecurve", "key", emitter.Simulation.SizeOverLifetime?.Keys.Count ?? 0);
-            AddKeyPaths(curvesPath + "/alphacurve", "key", emitter.Simulation.AlphaOverLifetime?.Keys.Count ?? 0);
-            AddKeyPaths(curvesPath + "/velocitycurve", "key", emitter.Simulation.VelocityOverLifetime?.Keys.Count ?? 0);
+            AddKeyPaths(curvesPath + "/sizecurve", "key", settings.SizeOverLifetime?.Keys.Count ?? 0);
+            AddKeyPaths(curvesPath + "/alphacurve", "key", settings.AlphaOverLifetime?.Keys.Count ?? 0);
+            AddKeyPaths(curvesPath + "/velocitycurve", "key", settings.VelocityOverLifetime?.Keys.Count ?? 0);
             if (emitter.Renderer.RenderMode == ParticleRenderMode.Mesh)
             {
-                AddKeyPaths(curvesPath + "/" + MeshAngularVelocityCurveId, "key", emitter.Simulation.MeshAngularVelocityOverLifetime?.Keys.Count ?? 0);
+                AddKeyPaths(curvesPath + "/" + MeshAngularVelocityCurveId, "key", settings.MeshAngularVelocityOverLifetime?.Keys.Count ?? 0);
             }
 
             AddGradientPaths(curvesPath + "/startgradient", emitter.Initial.StartColor);
-            AddGradientPaths(curvesPath + "/colorlifetime", emitter.Simulation.ColorOverLifetime);
+            AddGradientPaths(curvesPath + "/colorlifetime", settings.ColorOverLifetime);
         }
 
         Selection.EndProjection();
@@ -769,19 +772,20 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                 emitter.Initial.StartColor = ColorGradient.Constant(value);
             }, GetGradientPreviewColor(Defaults.Initial.StartColor), refreshInspector: true),
             "Color");
+        var settings = new ParticleUpdateSettings(emitter);
         var simulation = group.Group(SimulationGroup.Id, SimulationGroup.Label);
-        simulation.Property("damping", CreateVector3("Damping", () => emitter.Simulation.Damping, value => emitter.Simulation.Damping = value, Defaults.Simulation.Damping, 0f, 100000f, 0.1d), "Damping");
-        simulation.Property("gravity", CreateVector3("Gravity", () => emitter.Simulation.Gravity, value => emitter.Simulation.Gravity = value,
-            Defaults.Simulation.Gravity, -float.MaxValue, float.MaxValue, 0.1), "Gravity (m/s²)");
-        simulation.Property("gravityscale", CreateFloat("Gravity Factor", () => emitter.Simulation.GravityScale, -float.MaxValue, float.MaxValue, 0.1f,
-            value => emitter.Simulation.GravityScale = value, Defaults.Simulation.GravityScale), "Gravity Factor", "Unitless. Zero disables gravity.");
-        simulation.Property("space", CreateProperty("Simulation Space", () => emitter.Simulation.SimulationSpace,
-            value => emitter.Simulation.SimulationSpace = value, Defaults.Simulation.SimulationSpace, refreshInspector: true),
+        simulation.Property("damping", CreateVector3("Damping", () => settings.Damping, value => settings.Damping = value, Vector3.Zero, 0f, 100000f, 0.1d), "Damping");
+        simulation.Property("gravity", CreateVector3("Gravity", () => settings.Gravity, value => settings.Gravity = value,
+            new Vector3(0f, -9.81f, 0f), -float.MaxValue, float.MaxValue, 0.1), "Gravity (m/s²)");
+        simulation.Property("gravityscale", CreateFloat("Gravity Factor", () => settings.GravityScale, -float.MaxValue, float.MaxValue, 0.1f,
+            value => settings.GravityScale = value, 0f), "Gravity Factor", "Unitless. Zero disables gravity.");
+        simulation.Property("space", CreateProperty("Simulation Space", () => emitter.SimulationSpace,
+            value => emitter.SimulationSpace = value, Defaults.SimulationSpace, refreshInspector: true),
             "Simulation Space", "World is required for ground collision and for sub-emitter targets.");
         if (isMesh)
         {
-            simulation.Property("meshangulardamping", CreateFloat("Mesh Angular Damping", () => emitter.Simulation.MeshAngularDamping, 0f, 100000f, 0.1f,
-                value => emitter.Simulation.MeshAngularDamping = value, 0f), "Mesh Angular Damping", "Per second. Zero keeps the angular velocity.");
+            simulation.Property("meshangulardamping", CreateFloat("Mesh Angular Damping", () => settings.MeshAngularDamping, 0f, 100000f, 0.1f,
+                value => settings.MeshAngularDamping = value, 0f), "Mesh Angular Damping", "Per second. Zero keeps the angular velocity.");
         }
 
         BuildForces(group.Group(ForcesGroup.Id, ForcesGroup.Label), emitter, emitterIndex);
@@ -871,16 +875,16 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         var curves = group.Group(CurvesGroup.Id, CurvesGroup.Label);
         AddCurveRow(curves, curvesPath, "flipbookcurve", "Flipbook Curve", emitter.Renderer.Flipbook.FrameOverLifetime, value => emitter.Renderer.Flipbook.FrameOverLifetime = value);
         AddGradientRow(curves, curvesPath, "startgradient", "Start Gradient", emitter.Initial.StartColor, value => emitter.Initial.StartColor = value, atBirth: true);
-        AddCurveRow(curves, curvesPath, "sizecurve", "Size Curve", emitter.Simulation.SizeOverLifetime, value => emitter.Simulation.SizeOverLifetime = value);
-        AddCurveRow(curves, curvesPath, "alphacurve", "Alpha Curve", emitter.Simulation.AlphaOverLifetime, value => emitter.Simulation.AlphaOverLifetime = value);
-        AddCurveRow(curves, curvesPath, "velocitycurve", "Velocity Curve", emitter.Simulation.VelocityOverLifetime, value => emitter.Simulation.VelocityOverLifetime = value);
+        AddCurveRow(curves, curvesPath, "sizecurve", "Size Curve", settings.SizeOverLifetime, value => settings.SizeOverLifetime = value);
+        AddCurveRow(curves, curvesPath, "alphacurve", "Alpha Curve", settings.AlphaOverLifetime, value => settings.AlphaOverLifetime = value);
+        AddCurveRow(curves, curvesPath, "velocitycurve", "Velocity Curve", settings.VelocityOverLifetime, value => settings.VelocityOverLifetime = value);
         if (isMesh)
         {
-            AddCurveRow(curves, curvesPath, MeshAngularVelocityCurveId, "Mesh Angular Velocity Curve", emitter.Simulation.MeshAngularVelocityOverLifetime,
-                value => emitter.Simulation.MeshAngularVelocityOverLifetime = value);
+            AddCurveRow(curves, curvesPath, MeshAngularVelocityCurveId, "Mesh Angular Velocity Curve", settings.MeshAngularVelocityOverLifetime,
+                value => settings.MeshAngularVelocityOverLifetime = value);
         }
 
-        AddGradientRow(curves, curvesPath, "colorlifetime", "Color Lifetime", emitter.Simulation.ColorOverLifetime, value => emitter.Simulation.ColorOverLifetime = value);
+        AddGradientRow(curves, curvesPath, "colorlifetime", "Color Lifetime", settings.ColorOverLifetime, value => settings.ColorOverLifetime = value);
     }
 
     // ADR-0384: one row of the sheet per particle, fixed or drawn at birth. Leaving single_row clears the row keys, which the format
@@ -991,17 +995,18 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     /// <summary>The forces of an emitter (ADR-0439), in the order the simulation applies them.</summary>
     private void BuildForces(InspectorNodeBuilder group, ParticleEmitterDefinition emitter, int emitterIndex)
     {
-        var forces = emitter.Simulation.Forces;
-        group.CustomRow("add", CreateButton("Add Force", () => ApplyChange(() => forces.Add(new ParticleForce()), "Add Force", refreshInspector: true)), spansRow: true);
+        var settings = new ParticleUpdateSettings(emitter);
+        IReadOnlyList<ForceModule> forces = settings.Forces;
+        group.CustomRow("add", CreateButton("Add Force", () => ApplyChange(() => settings.AddForce(new AttractionModule()), "Add Force", refreshInspector: true)), spansRow: true);
         for (int index = 0; index < forces.Count; index++)
         {
             int forceIndex = index;
-            ParticleForce force = forces[index];
-            var (unit, meaning) = DescribeStrength(force.Type);
-            var forceGroup = group.Group($"force{index}", $"{index + 1}. {force.Type}");
-            forceGroup.Property("type", CreateProperty("Force Type", () => force.Type, value => force.Type = value, DefaultForce.Type, refreshInspector: true), "Type",
+            ForceModule force = forces[index];
+            var (unit, meaning) = DescribeStrength(force.ForceType);
+            var forceGroup = group.Group($"force{index}", $"{index + 1}. {force.ForceType}");
+            forceGroup.Property("type", CreateProperty("Force Type", () => force.ForceType, value => settings.SetForceType(forceIndex, value), DefaultForce.ForceType, refreshInspector: true), "Type",
                 "Attraction, Vortex and Directional accelerate; Orbit and Radial move the particle and leave its velocity alone.");
-            bool isDirectional = force.Type == ParticleForceType.Directional;
+            bool isDirectional = force.ForceType == ParticleForceType.Directional;
             if (isDirectional)
             {
                 forceGroup.Property("space", CreateProperty("Force Space", () => force.Space, value => force.Space = value, DefaultForce.Space, refreshInspector: true), "Space",
@@ -1040,13 +1045,13 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             forceGroup.CustomRow("remove", CreateCompactButton("Remove", () => ApplyChange(() =>
             {
                 Selection.Remove(GetForcePath(emitterIndex, 0)[..^1], forces.Count, forceIndex);
-                forces.RemoveAt(forceIndex);
+                settings.RemoveForceAt(forceIndex);
             }, "Remove Force", refreshInspector: true)), spansRow: true);
         }
     }
 
     /// <summary>The force that is selected, or that holds the selected row; the preview marks it.</summary>
-    internal ParticleForce SelectedForce
+    internal ForceModule SelectedForce
     {
         get
         {
@@ -1057,13 +1062,20 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
             for (int emitterIndex = 0; emitterIndex < _particleAsset.Emitters.Count; emitterIndex++)
             {
-                var forces = _particleAsset.Emitters[emitterIndex].Simulation.Forces;
-                for (int forceIndex = 0; forceIndex < forces.Count; forceIndex++)
+                int forceIndex = 0;
+                foreach (EmitterModule module in _particleAsset.Emitters[emitterIndex].Modules)
                 {
+                    if (module is not ForceModule force)
+                    {
+                        continue;
+                    }
+
                     if (Selection.IsSelectedOrAncestor(Selection.GetId(GetForcePath(emitterIndex, forceIndex))))
                     {
-                        return forces[forceIndex];
+                        return force;
                     }
+
+                    forceIndex++;
                 }
             }
 
@@ -1082,7 +1094,8 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
     internal void MoveForce(int emitterIndex, int forceIndex, int delta)
     {
-        var forces = _particleAsset.Emitters[emitterIndex].Simulation.Forces;
+        var settings = new ParticleUpdateSettings(_particleAsset.Emitters[emitterIndex]);
+        IReadOnlyList<ForceModule> forces = settings.Forces;
         int nextIndex = forceIndex + delta;
         if (nextIndex < 0 || nextIndex >= forces.Count)
         {
@@ -1091,9 +1104,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
         ApplyChange(() =>
         {
-            ParticleForce force = forces[forceIndex];
-            forces.RemoveAt(forceIndex);
-            forces.Insert(nextIndex, force);
+            settings.SwapForces(forceIndex, nextIndex);
             Selection.Move(GetForcePath(emitterIndex, 0)[..^1], forceIndex, nextIndex);
         }, "Move Force", refreshInspector: true);
     }
@@ -1170,10 +1181,20 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
     private void BuildCollision(InspectorNodeBuilder group, ParticleEmitterDefinition emitter)
     {
-        group.Property("enabled", CreateProperty("Ground Collision", () => emitter.Collision != null,
-            value => emitter.Collision = value ? emitter.Collision ?? new ParticleGroundCollisionModule() : null, false, refreshInspector: true),
+        group.Property("enabled", CreateProperty("Ground Collision", () => emitter.FindModule<GroundModule>() != null,
+            value =>
+            {
+                if (value)
+                {
+                    emitter.GetOrAddModule<GroundModule>();
+                }
+                else
+                {
+                    emitter.Modules.RemoveAll(static module => module is GroundModule);
+                }
+            }, false, refreshInspector: true),
             "Enabled", "Off: no contact with the plane. On: requires World simulation space and a nonnegative velocity curve.");
-        if (emitter.Collision is not { } collision)
+        if (emitter.FindModule<GroundModule>() is not { } collision)
         {
             return;
         }
@@ -1227,7 +1248,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         for (int index = 0; index < _particleAsset.Emitters.Count; index++)
         {
             var candidate = _particleAsset.Emitters[index];
-            if (candidate != source && candidate.Simulation.SimulationSpace == ParticleSimulationSpace.World && candidate.SubEmitters.Count == 0)
+            if (candidate != source && candidate.SimulationSpace == ParticleSimulationSpace.World && candidate.SubEmitters.Count == 0)
             {
                 choices.Add(new SubEmitterChoice(candidate, EmitterTitle(candidate, index)));
             }
@@ -1839,6 +1860,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
         var emitter = _particleAsset.Emitters[emitterIndex];
         string path = $"{EmitterPrefix}{emitterIndex}/{CurvesId}";
+        var settings = new ParticleUpdateSettings(emitter);
         switch (normalizedProperty)
         {
             case "name":
@@ -1857,7 +1879,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                 return TryApplyFloat(rawValue, 0.0f, value => emitter.Emission.RateOverTime = value, "Rate", out statusMessage);
             case "simulationspace":
                 // The rows shown depend on the space.
-                return TryApplyEnum<ParticleSimulationSpace>(rawValue, value => emitter.Simulation.SimulationSpace = value, "Simulation Space", out statusMessage, refreshInspector: true);
+                return TryApplyEnum<ParticleSimulationSpace>(rawValue, value => emitter.SimulationSpace = value, "Simulation Space", out statusMessage, refreshInspector: true);
             case "shape":
                 return TryApplyEnum<ParticleShapeType>(rawValue, value => emitter.Shape.ShapeType = value, "Shape", out statusMessage);
             case "lifetimemin":
@@ -1923,24 +1945,24 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             case "sizecurve":
             case "sizeoverlifetime":
             case "sizecurvepreset":
-                return TryApplyFloatCurvePreset(rawValue, path + "/sizecurve", emitter.Simulation.SizeOverLifetime,
-                    value => emitter.Simulation.SizeOverLifetime = value, "Size Curve", out statusMessage);
+                return TryApplyFloatCurvePreset(rawValue, path + "/sizecurve", settings.SizeOverLifetime,
+                    value => settings.SizeOverLifetime = value, "Size Curve", out statusMessage);
             case "alphacurve":
             case "alphaoverlifetime":
             case "alphacurvepreset":
-                return TryApplyFloatCurvePreset(rawValue, path + "/alphacurve", emitter.Simulation.AlphaOverLifetime,
-                    value => emitter.Simulation.AlphaOverLifetime = value, "Alpha Curve", out statusMessage);
+                return TryApplyFloatCurvePreset(rawValue, path + "/alphacurve", settings.AlphaOverLifetime,
+                    value => settings.AlphaOverLifetime = value, "Alpha Curve", out statusMessage);
             case "velocitycurve":
             case "velocityoverlifetime":
             case "velocitycurvepreset":
-                return TryApplyFloatCurvePreset(rawValue, path + "/velocitycurve", emitter.Simulation.VelocityOverLifetime,
-                    value => emitter.Simulation.VelocityOverLifetime = value, "Velocity Curve", out statusMessage);
+                return TryApplyFloatCurvePreset(rawValue, path + "/velocitycurve", settings.VelocityOverLifetime,
+                    value => settings.VelocityOverLifetime = value, "Velocity Curve", out statusMessage);
             case "colorlifetime":
             case "coloroverlifetime":
             case "colorgradient":
             case "colorgradientpreset":
-                return TryApplyGradientPreset(rawValue, path + "/colorlifetime", emitter.Simulation.ColorOverLifetime,
-                    value => emitter.Simulation.ColorOverLifetime = value, "Color Lifetime", out statusMessage);
+                return TryApplyGradientPreset(rawValue, path + "/colorlifetime", settings.ColorOverLifetime,
+                    value => settings.ColorOverLifetime = value, "Color Lifetime", out statusMessage);
             default:
                 statusMessage = $"Unknown particle property '{propertyKey}'.";
                 return false;

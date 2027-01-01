@@ -17,8 +17,7 @@ public sealed class ParticleMeshRotationTests
         definition.Emission.RateOverTime = 0f;
         definition.Initial.Lifetime = FloatRange.Constant(2f);
         definition.Initial.Speed = FloatRange.Constant(0f);
-        definition.Simulation.SimulationSpace = space;
-        definition.Simulation.Gravity = Vector3.Zero;
+        definition.SimulationSpace = space;
         definition.Renderer.RenderMode = ParticleRenderMode.Mesh;
         definition.Renderer.ModelAssetId = new Guid("9362ae40-4662-4088-b112-b986ad9fa1d0");
         return definition;
@@ -48,7 +47,7 @@ public sealed class ParticleMeshRotationTests
     /// <summary>The orientation the particle is drawn with, as the extraction composes it.</summary>
     internal static Quaternion Drawn(ParticleEmitterRuntime runtime, int index = 0, Quaternion? camera = null)
     {
-        bool local = runtime.Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
+        bool local = runtime.Definition.SimulationSpace == ParticleSimulationSpace.Local;
         return ParticleMeshMotion.GetOrientation(in runtime.MeshStates[index], in runtime.GetParticle(index), runtime.Definition.Renderer.MeshAlignment, local,
             ParticleMeshResources.EmitterOrientation(runtime.WorldMatrix), runtime.Headings?[index].GetWorldDirection(local, runtime.WorldMatrix) ?? default,
             camera ?? Quaternion.Identity);
@@ -80,7 +79,7 @@ public sealed class ParticleMeshRotationTests
     {
         ParticleEmitterDefinition definition = Definition(space);
         definition.Initial.MeshAngularVelocity = Constant(0, 108, 144);
-        definition.Simulation.MeshAngularVelocityOverLifetime = FloatCurve.FadeOut();
+        definition.GetOrAddModule<MeshRotationModule>().AngularVelocityOverLife = FloatCurve.FadeOut();
         ParticleEmitterRuntime runtime = Born(definition);
         for (int step = 0; step < cadence; step++)
         {
@@ -101,7 +100,7 @@ public sealed class ParticleMeshRotationTests
         // 2.01 s is not a whole number of steps: the curve is read over the life rounded to whole steps.
         definition.Initial.Lifetime = FloatRange.Constant(2.01f);
         definition.Initial.MeshAngularVelocity = Constant(0, 0, 180);
-        definition.Simulation.MeshAngularVelocityOverLifetime = FloatCurve.FadeOut();
+        definition.GetOrAddModule<MeshRotationModule>().AngularVelocityOverLife = FloatCurve.FadeOut();
         ParticleEmitterRuntime runtime = Born(definition);
         for (int step = 1; step < cadence * 2; step++)
         {
@@ -116,7 +115,7 @@ public sealed class ParticleMeshRotationTests
     {
         ParticleEmitterDefinition definition = Definition();
         definition.Initial.MeshAngularVelocity = Constant(0, 100, 0);
-        definition.Simulation.MeshAngularDamping = 2f;
+        definition.GetOrAddModule<MeshRotationModule>().AngularDamping = 2f;
         ParticleEmitterRuntime runtime = Born(definition);
         runtime.Step(10);
         Same(Around(Vector3.UnitY, 10f), Drawn(runtime));
@@ -143,7 +142,7 @@ public sealed class ParticleMeshRotationTests
         // A World particle keeps the emitter of its birth, a Local one follows it.
         runtime.WorldMatrix = Matrix.Identity;
         Same(Quaternion.Concatenate(own, Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.7f)), Drawn(runtime));
-        definition.Simulation.SimulationSpace = ParticleSimulationSpace.Local;
+        definition.SimulationSpace = ParticleSimulationSpace.Local;
         runtime = Born(definition, emitter);
         runtime.WorldMatrix = Matrix.Identity;
         Same(own, Drawn(runtime));
@@ -153,7 +152,7 @@ public sealed class ParticleMeshRotationTests
     public void OnlyAnAxisWithARange_DrawsANumber_AfterTheForces()
     {
         ParticleEmitterDefinition plain = Definition();
-        plain.Simulation.Forces.Add(new ParticleForce { Strength = new FloatRange(1f, 2f) });
+        plain.Modules.Add(new AttractionModule { Strength = new FloatRange(1f, 2f) });
         ParticleEmitterRuntime without = Born(plain);
         Assert.Null(without.MeshStates);
         plain.Initial.MeshAngularVelocity = Constant(10, 20, 30);
@@ -177,9 +176,8 @@ public sealed class ParticleMeshRotationTests
         ParticleEmitterDefinition definition = Definition();
         definition.Initial.Lifetime = FloatRange.Constant(100f);
         definition.Initial.MeshAngularVelocity = Constant(400, 0, 0);
-        definition.Simulation.Gravity = new Vector3(0, -10, 0);
-        definition.Simulation.GravityScale = 1f;
-        definition.Collision = new ParticleGroundCollisionModule { Restitution = restitution, RestSpeed = restSpeed, AngularRetention = 0.5f };
+        definition.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0, -10, 0);
+        definition.Modules.Add(new GroundModule { Restitution = restitution, RestSpeed = restSpeed, AngularRetention = 0.5f });
         return definition;
     }
 
@@ -232,8 +230,8 @@ public sealed class ParticleMeshRotationTests
     public void TheDefaultRetention_KeepsTheWholeRate_AndTheContactLimitStillEndsTheParticle()
     {
         ParticleEmitterDefinition definition = Bouncing(null, 0.9f);
-        definition.Collision.AngularRetention = 1f;
-        definition.Collision.ContactLimit = 3;
+        definition.FindModule<GroundModule>().AngularRetention = 1f;
+        definition.FindModule<GroundModule>().ContactLimit = 3;
         ParticleEmitterRuntime runtime = Born(definition, Matrix.CreateTranslation(0, 1, 0));
         int contacts = 0;
         while (runtime.AliveCount == 1)
@@ -260,7 +258,7 @@ public sealed class ParticleMeshRotationTests
         definition.Shape.ShapeType = ParticleShapeType.Circle;
         definition.Shape.EmitFromShell = true;
         definition.Shape.RotationDegrees = new Vector3(90, 0, 0);
-        definition.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Orbit, Strength = FloatRange.Constant(200f) });
+        definition.Modules.Add(new OrbitModule { Strength = FloatRange.Constant(200f) });
         var center = new Vector3(5, 1, -2);
         ParticleEmitterRuntime runtime = Born(definition, Matrix.CreateRotationY(1f) * Matrix.CreateTranslation(center));
         for (int step = 0; step <= cadence; step++)
@@ -279,19 +277,19 @@ public sealed class ParticleMeshRotationTests
         ParticleEmitterDefinition definition = Definition();
         definition.Renderer.MeshAlignment = ParticleMeshAlignment.Velocity;
         definition.Initial.VelocityAdd = Constant(0, 0, 3);
-        definition.Simulation.VelocityOverLifetime = FloatCurve.FadeOut();
+        definition.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.FadeOut();
         ParticleEmitterRuntime runtime = Born(definition);
         Near(Vector3.UnitZ, Front(runtime));
         // The curve is at 0 from the half of the life: the particle stops there.
-        definition.Simulation.VelocityOverLifetime = new FloatCurve();
-        definition.Simulation.VelocityOverLifetime.AddKey(0.5f, 0f);
+        definition.GetOrAddModule<SpeedOverLifeModule>().Curve = new FloatCurve();
+        definition.GetOrAddModule<SpeedOverLifeModule>().Curve.AddKey(0.5f, 0f);
         runtime.Step(10);
         Assert.Equal(Vector3.Zero, runtime.Headings[0].Velocity);
         Near(Vector3.UnitZ, Front(runtime));
 
         definition = Definition();
         definition.Renderer.MeshAlignment = ParticleMeshAlignment.Velocity;
-        definition.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Radial, Center = new Vector3(-1, 0, 0) });
+        definition.Modules.Add(new RadialModule { Center = new Vector3(-1, 0, 0) });
         runtime = Born(definition);
         Near(Vector3.UnitX, Front(runtime));
         Near(Vector3.UnitX, runtime.Headings[0].Velocity);
@@ -328,7 +326,7 @@ public sealed class ParticleMeshRotationTests
     {
         ParticleEmitterDefinition definition = Definition();
         definition.Renderer.MeshAlignment = ParticleMeshAlignment.Velocity;
-        definition.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Orbit, Strength = FloatRange.Constant(90f) });
+        definition.Modules.Add(new OrbitModule { Strength = FloatRange.Constant(90f) });
         var runtime = new ParticleEmitterRuntime(definition);
         Assert.Equal(1, runtime.EmitAtEvent(new Vector3(2, 0, 0), 1));
         Near(new Vector3(0, 0, -1), Front(runtime));
@@ -364,8 +362,7 @@ public sealed class ParticleMeshRotationTests
         asset.Emitters.Add(Definition());
         asset.Emitters[0].Initial.MeshAngularVelocity = Constant(90, 0, 0);
         asset.Emitters[0].Renderer.MeshAlignment = ParticleMeshAlignment.Velocity;
-        asset.Emitters[0].Simulation.Gravity = Vector3.One;
-        asset.Emitters[0].Simulation.GravityScale = 1f;
+        asset.Emitters[0].GetOrAddModule<GravityModule>().Acceleration = Vector3.One;
         asset.Emitters.Add(new ParticleEmitterDefinition());
         var instance = new ParticleRuntimeInstance(asset);
         instance.Emitters[0].Emit(1);
@@ -389,10 +386,10 @@ public sealed class ParticleMeshRotationTests
         ParticleEmitterDefinition definition = Definition(capacity: 256);
         definition.Initial.Lifetime = FloatRange.Constant(100f);
         definition.Initial.MeshAngularVelocity = new Vector3Range(new Vector3(-90), new Vector3(90));
-        definition.Simulation.MeshAngularDamping = 0.1f;
-        definition.Simulation.MeshAngularVelocityOverLifetime = FloatCurve.EaseOut();
+        definition.GetOrAddModule<MeshRotationModule>().AngularDamping = 0.1f;
+        definition.GetOrAddModule<MeshRotationModule>().AngularVelocityOverLife = FloatCurve.EaseOut();
         definition.Renderer.MeshAlignment = ParticleMeshAlignment.Velocity;
-        definition.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Orbit, Strength = new FloatRange(10f, 90f) });
+        definition.Modules.Add(new OrbitModule { Strength = new FloatRange(10f, 90f) });
         var runtime = new ParticleEmitterRuntime(definition);
         runtime.Emit(256);
         runtime.Step(60);

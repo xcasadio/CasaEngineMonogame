@@ -17,7 +17,7 @@ public sealed partial class VisualEffectRuntimeTests
     {
         ParticleEmitterDefinition emitter = Emitter(Rate);
         emitter.Name = "Dust";
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.Local;
+        emitter.SimulationSpace = ParticleSimulationSpace.Local;
         return emitter;
     }
 
@@ -93,10 +93,10 @@ public sealed partial class VisualEffectRuntimeTests
     {
         var fixture = new Fixture();
         ParticleEmitterDefinition emitter = LocalEmitter();
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
         if (collides)
         {
-            emitter.Collision = new ParticleGroundCollisionModule();
+            emitter.Modules.Add(new GroundModule());
         }
 
         CutsceneDirector director = fixture.Director();

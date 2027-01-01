@@ -1,3 +1,4 @@
+using CasaEngine.Tests.Particles;
 using CasaEngine.Editor.Runtime.Overlays;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
@@ -16,7 +17,7 @@ public sealed class ParticleForceOverlayTests
 
     private static readonly Matrix World = Matrix.CreateScale(1, 5, 2) * Matrix.CreateRotationZ(-MathHelper.PiOver2) * Matrix.CreateTranslation(10, 0, 0);
 
-    private static VertexPositionColor[] Fill(ParticleForce force, Matrix world)
+    private static VertexPositionColor[] Fill(ForceModule force, Matrix world)
     {
         var vertices = new VertexPositionColor[512];
         int count = EditorParticleWireOverlayRenderer.FillForce(force, world, 1f, vertices);
@@ -32,12 +33,12 @@ public sealed class ParticleForceOverlayTests
     [InlineData(ParticleForceType.Vortex, ParticleForceOrigin.Point, CrossVertices + AxisVertices + TurnVertices)]
     [InlineData(ParticleForceType.Orbit, ParticleForceOrigin.Point, CrossVertices + AxisVertices + TurnVertices)]
     public void A_Force_Shows_Only_What_It_Reads(ParticleForceType type, ParticleForceOrigin from, int expected)
-        => Assert.Equal(expected, Fill(new ParticleForce { Type = type, From = from }, Matrix.Identity).Length);
+        => Assert.Equal(expected, Fill(TestForces.Of(type, force => { force.From = from; }), Matrix.Identity).Length);
 
     [Fact]
     public void The_Center_And_The_Axis_Follow_The_Emitter_And_Its_Scale_Does_Not_Tilt_The_Axis()
     {
-        var vertices = Fill(new ParticleForce { Type = ParticleForceType.Orbit, Center = Vector3.Up, Axis = new Vector3(0, 3, 0) }, World);
+        var vertices = Fill(new OrbitModule { Center = Vector3.Up, Axis = new Vector3(0, 3, 0) }, World);
         // Up, 5 times longer, turned to +X, from an emitter at x = 10.
         Near(new Vector3(15, 0, 0), (vertices[0].Position + vertices[1].Position) / 2f);
         Near(new Vector3(14, 0, 0), vertices[CrossVertices].Position);
@@ -49,7 +50,7 @@ public sealed class ParticleForceOverlayTests
     [InlineData(-90f, -1f)]
     public void The_Arrows_Turn_As_The_Simulation_Does(float strength, float direction)
     {
-        var vertices = Fill(new ParticleForce { Type = ParticleForceType.Orbit, Strength = FloatRange.Constant(strength) }, Matrix.Identity);
+        var vertices = Fill(new OrbitModule { Strength = FloatRange.Constant(strength) }, Matrix.Identity);
         for (int arrow = CrossVertices + AxisVertices + 96; arrow < vertices.Length; arrow += 4)
         {
             Vector3 tip = vertices[arrow].Position;
@@ -61,8 +62,8 @@ public sealed class ParticleForceOverlayTests
     [Fact]
     public void A_Force_Without_A_Turn_Or_An_Axis_Draws_No_False_Mark()
     {
-        Assert.Equal(CrossVertices + AxisVertices, Fill(new ParticleForce { Type = ParticleForceType.Vortex, Strength = new FloatRange(-2f, 2f) }, Matrix.Identity).Length);
-        Assert.Equal(CrossVertices, Fill(new ParticleForce { Type = ParticleForceType.Vortex, Axis = Vector3.Zero }, Matrix.Identity).Length);
+        Assert.Equal(CrossVertices + AxisVertices, Fill(new VortexModule { Strength = new FloatRange(-2f, 2f) }, Matrix.Identity).Length);
+        Assert.Equal(CrossVertices, Fill(new VortexModule { Axis = Vector3.Zero }, Matrix.Identity).Length);
     }
 
     [Theory]
@@ -73,13 +74,13 @@ public sealed class ParticleForceOverlayTests
     {
         // The emitter is turned from +Y to +X and mirrored along its Y, so its own up is -X of the world; the hidden centre is not read.
         Matrix mirrored = Matrix.CreateScale(1, -5, 2) * Matrix.CreateRotationZ(-MathHelper.PiOver2) * Matrix.CreateTranslation(10, 0, 0);
-        var vertices = Fill(new ParticleForce { Type = ParticleForceType.Directional, Space = space, Center = Vector3.One, Strength = FloatRange.Constant(strength) }, mirrored);
+        var vertices = Fill(new DirectionalModule { Space = space, Center = Vector3.One, Strength = FloatRange.Constant(strength) }, mirrored);
         Assert.Equal(6, vertices.Length);
         Near(new Vector3(10, 0, 0), vertices[0].Position);
         Near(new Vector3(10 + x, y, 0), vertices[1].Position);
         Near(vertices[1].Position, vertices[2].Position);
-        Assert.Empty(Fill(new ParticleForce { Type = ParticleForceType.Directional, Space = space, Strength = new FloatRange(-2f, 2f) }, mirrored));
-        Assert.Empty(Fill(new ParticleForce { Type = ParticleForceType.Directional, Space = space, Axis = Vector3.Zero }, mirrored));
+        Assert.Empty(Fill(new DirectionalModule { Space = space, Strength = new FloatRange(-2f, 2f) }, mirrored));
+        Assert.Empty(Fill(new DirectionalModule { Space = space, Axis = Vector3.Zero }, mirrored));
     }
 
     private static void Near(Vector3 expected, Vector3 actual)

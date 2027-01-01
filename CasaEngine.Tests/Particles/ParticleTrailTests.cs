@@ -19,7 +19,7 @@ public sealed class ParticleTrailTests
         emitter.Initial.Lifetime = FloatRange.Constant(life);
         emitter.Initial.Speed = FloatRange.Constant(speed);
         emitter.Initial.Size = Vector2Range.Constant(new Vector2(0.01f));
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
         return emitter;
     }
 
@@ -375,7 +375,7 @@ public sealed class ParticleTrailTests
     public void AChangeOfOrigin_MovesThePointsOfAWorldRibbon_AndLeavesAnOlderCopyWhereItWas(ParticleSimulationSpace space)
     {
         ParticleEmitterDefinition definition = Emitter(Trail());
-        definition.Simulation.SimulationSpace = space;
+        definition.SimulationSpace = space;
         ParticleEmitterRuntime runtime = Play(definition);
         Advance(runtime, 60, 20, true);
         RibbonPoint[] before = Read(runtime);
@@ -400,7 +400,7 @@ public sealed class ParticleTrailTests
         ParticleTrailModule trail = Trail();
         trail.Jitter = 0.3f;
         ParticleEmitterDefinition definition = Emitter(trail);
-        definition.Simulation.SimulationSpace = ParticleSimulationSpace.Local;
+        definition.SimulationSpace = ParticleSimulationSpace.Local;
         ParticleEmitterRuntime runtime = Play(definition);
         Advance(runtime, 60, 20, true);
         Matrix world = Matrix.CreateTranslation(0f, 10f, 0f);

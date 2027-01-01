@@ -15,7 +15,7 @@ namespace CasaEngine.Demos.Demos;
 /// The motion and drawing modules of a particle emitter, one state per module, each effect built in code. State 1 is the
 /// subtractive blend (<see cref="ParticleBlendMode.Subtractive"/>, ADR-0438): a smoke of quads and a column of boxes that
 /// take light away from a light background, with a colour that differs per channel. States 2 and 3 are the forces
-/// (<see cref="ParticleForce"/>, ADR-0439): the ones that accelerate, then the ones that move. State 4 is the rotation of mesh
+/// (<see cref="ForceModule"/>, ADR-0439): the ones that accelerate, then the ones that move. State 4 is the rotation of mesh
 /// particles (ADR-0408): a tumble that the ground slows down, a model along its velocity, a model facing the camera. State 5 is
 /// the stretched billboard and state 6 the ribbon behind each particle (<see cref="ParticleTrailModule"/>, ADR-0409). State 7 is
 /// the directional force (ADR-0548) in two emitters that turn: in their axes, then in those of the world.
@@ -215,8 +215,7 @@ public sealed class ParticleModulesDemo : Demo
         emitter.Initial.UniformSize = true;
         emitter.Initial.Size = Vector2Range.Constant(new Vector2(size));
         emitter.Initial.StartColor = ColorGradient.Constant(color);
-        emitter.Simulation.Gravity = Vector3.Zero;
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.Pulse();
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Pulse();
         emitter.Renderer.TextureAssetId = SoftParticle;
         emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
         return emitter;
@@ -228,7 +227,7 @@ public sealed class ParticleModulesDemo : Demo
         ParticleEmitterDefinition emitter = CreateSpark("Inhale", new Color(255, 170, 70), 90f, 0.85f, 0.16f);
         emitter.Shape.ShapeType = ParticleShapeType.Sphere;
         emitter.Shape.Radius = 1.3f;
-        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Attraction, Strength = new FloatRange(3f, 3.5f) });
+        emitter.Modules.Add(new AttractionModule { Strength = new FloatRange(3f, 3.5f) });
         return emitter;
     }
 
@@ -240,10 +239,9 @@ public sealed class ParticleModulesDemo : Demo
         emitter.Shape.Radius = 0.7f;
         emitter.Shape.RotationDegrees = new Vector3(90f, 0f, 0f);
         emitter.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(0f, 0.9f, 0f));
-        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Vortex, Strength = FloatRange.Constant(1.8f) });
-        emitter.Simulation.Forces.Add(new ParticleForce
+        emitter.Modules.Add(new VortexModule { Strength = FloatRange.Constant(1.8f) });
+        emitter.Modules.Add(new AttractionModule
         {
-            Type = ParticleForceType.Attraction,
             From = ParticleForceOrigin.Axis,
             Strength = FloatRange.Constant(9f),
         });
@@ -258,9 +256,8 @@ public sealed class ParticleModulesDemo : Demo
         emitter.Shape.Radius = 0.9f;
         emitter.Shape.ArcDegrees = 40f;
         emitter.Shape.RotationDegrees = new Vector3(-45f, 0f, 0f);
-        emitter.Simulation.Forces.Add(new ParticleForce
+        emitter.Modules.Add(new OrbitModule
         {
-            Type = ParticleForceType.Orbit,
             Axis = new Vector3(0f, 1f, 1f),
             Strength = FloatRange.Constant(200f),
         });
@@ -274,9 +271,8 @@ public sealed class ParticleModulesDemo : Demo
         emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 120, CountMax = 120 });
         emitter.Shape.ShapeType = ParticleShapeType.Sphere;
         emitter.Shape.Radius = 1f;
-        emitter.Simulation.Forces.Add(new ParticleForce
+        emitter.Modules.Add(new RadialModule
         {
-            Type = ParticleForceType.Radial,
             Strength = FloatRange.Constant(-1.4f),
             OverLifetime = FloatCurve.FadeIn(),
         });
@@ -292,13 +288,12 @@ public sealed class ParticleModulesDemo : Demo
         emitter.Shape.ArcDegrees = 1f;
         emitter.Shape.RotationDegrees = new Vector3(90f, 0f, 0f);
         emitter.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(0f, 1.1f, 0f));
-        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Orbit, Strength = FloatRange.Constant(420f) });
+        emitter.Modules.Add(new OrbitModule { Strength = FloatRange.Constant(420f) });
         var openThenClose = new FloatCurve();
         openThenClose.AddKey(0f, 1f);
         openThenClose.AddKey(1f, -1f);
-        emitter.Simulation.Forces.Add(new ParticleForce
+        emitter.Modules.Add(new RadialModule
         {
-            Type = ParticleForceType.Radial,
             From = ParticleForceOrigin.Axis,
             Strength = FloatRange.Constant(1.2f),
             OverLifetime = openThenClose,
@@ -320,10 +315,9 @@ public sealed class ParticleModulesDemo : Demo
         emitter.Initial.Size = new Vector2Range(new Vector2(0.16f), new Vector2(0.34f));
         emitter.Initial.MeshRotationDegrees = new Vector3Range(new Vector3(-180f), new Vector3(180f));
         emitter.Initial.MeshAngularVelocity = new Vector3Range(new Vector3(-540f), new Vector3(540f));
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Simulation.Gravity = new Vector3(0f, -9.81f, 0f);
-        emitter.Simulation.GravityScale = 1f;
-        emitter.Collision = new ParticleGroundCollisionModule { GroundHeight = 0f, Restitution = 0.45f, TangentialRetention = 0.7f, AngularRetention = 0.5f };
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0f, -9.81f, 0f);
+        emitter.Modules.Add(new GroundModule { GroundHeight = 0f, Restitution = 0.45f, TangentialRetention = 0.7f, AngularRetention = 0.5f });
         emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
         emitter.Renderer.ModelAssetId = Debris;
         return emitter;
@@ -340,8 +334,7 @@ public sealed class ParticleModulesDemo : Demo
         emitter.Initial.UniformSize = true;
         emitter.Initial.Size = Vector2Range.Constant(new Vector2(0.5f));
         emitter.Initial.MeshAngularVelocity = Vector3Range.Constant(new Vector3(0f, 0f, 360f));
-        emitter.Simulation.Gravity = new Vector3(0f, -9.81f, 0f);
-        emitter.Simulation.GravityScale = 1f;
+        emitter.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0f, -9.81f, 0f);
         emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
         emitter.Renderer.ModelAssetId = Dart;
         emitter.Renderer.MeshAlignment = ParticleMeshAlignment.Velocity;
@@ -359,10 +352,9 @@ public sealed class ParticleModulesDemo : Demo
         emitter.Initial.Size = Vector2Range.Constant(new Vector2(1.6f));
         emitter.Initial.StartColor = ColorGradient.Constant(new Color(110, 200, 255));
         emitter.Initial.MeshAngularVelocity = Vector3Range.Constant(new Vector3(0f, 0f, 220f));
-        emitter.Simulation.Gravity = Vector3.Zero;
-        emitter.Simulation.SizeOverLifetime = FloatCurve.FadeIn();
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.FadeOut();
-        emitter.Simulation.MeshAngularVelocityOverLifetime = FloatCurve.FadeOut();
+        emitter.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.FadeIn();
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.FadeOut();
+        emitter.GetOrAddModule<MeshRotationModule>().AngularVelocityOverLife = FloatCurve.FadeOut();
         emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
         emitter.Renderer.ModelAssetId = Halo;
         emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
@@ -382,8 +374,7 @@ public sealed class ParticleModulesDemo : Demo
         emitter.Initial.VelocityAdd = new Vector3Range(new Vector3(-0.9f, -6.5f, 0f), new Vector3(-0.7f, -5f, 0f));
         emitter.Initial.Size = Vector2Range.Constant(new Vector2(0.03f, 0.05f));
         emitter.Initial.StartColor = ColorGradient.Constant(new Color(170, 200, 235));
-        emitter.Simulation.Gravity = Vector3.Zero;
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.Constant(0.8f);
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(0.8f);
         emitter.Renderer.RenderMode = ParticleRenderMode.StretchedBillboard;
         emitter.Renderer.TextureAssetId = SoftParticle;
         emitter.Renderer.SpeedScale = 0.05f;
@@ -396,7 +387,7 @@ public sealed class ParticleModulesDemo : Demo
         ParticleEmitterDefinition emitter = CreateSpark("Converging lines", new Color(150, 215, 255), 110f, 0.55f, 0.05f);
         emitter.Shape.ShapeType = ParticleShapeType.Sphere;
         emitter.Shape.Radius = 1.3f;
-        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Radial, Strength = new FloatRange(-2.6f, -2.2f) });
+        emitter.Modules.Add(new RadialModule { Strength = new FloatRange(-2.6f, -2.2f) });
         emitter.Renderer.RenderMode = ParticleRenderMode.StretchedBillboard;
         emitter.Renderer.SpeedScale = 0.2f;
         emitter.Renderer.StretchBackColor = new Color(40, 80, 255, 0);
@@ -411,10 +402,9 @@ public sealed class ParticleModulesDemo : Demo
         emitter.Shape.EmitFromShell = false;
         emitter.Shape.AngleDegrees = 16f;
         emitter.Initial.Speed = new FloatRange(5f, 6.5f);
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Simulation.Gravity = new Vector3(0f, -9.81f, 0f);
-        emitter.Simulation.GravityScale = 1f;
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.Constant(1f);
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0f, -9.81f, 0f);
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(1f);
 
         var color = new ColorGradient();
         color.AddColorKey(0f, new Color(255, 200, 110), 3f);
@@ -444,8 +434,8 @@ public sealed class ParticleModulesDemo : Demo
         emitter.Shape.ShapeType = ParticleShapeType.Circle;
         emitter.Shape.Radius = 1f;
         emitter.Shape.RotationDegrees = new Vector3(90f, 0f, 0f);
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.Constant(1f);
-        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Orbit, Strength = FloatRange.Constant(260f) });
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(1f);
+        emitter.Modules.Add(new OrbitModule { Strength = FloatRange.Constant(260f) });
         emitter.Trail = new ParticleTrailModule
         {
             LifetimeSeconds = 1f,
@@ -465,10 +455,9 @@ public sealed class ParticleModulesDemo : Demo
         ParticleEmitterDefinition emitter = CreateSpark("Jets", new Color(255, 190, 90), 110f, 1.1f, 0.14f);
         emitter.Shape.ShapeType = ParticleShapeType.Sphere;
         emitter.Shape.Radius = 0.04f;
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Simulation.Forces.Add(new ParticleForce
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.Modules.Add(new DirectionalModule
         {
-            Type = ParticleForceType.Directional,
             Axis = Vector3.Right,
             Strength = new FloatRange(1.8f, 2.2f),
         });
@@ -482,10 +471,9 @@ public sealed class ParticleModulesDemo : Demo
         emitter.Shape.ShapeType = ParticleShapeType.Circle;
         emitter.Shape.Radius = 0.3f;
         emitter.Shape.ArcDegrees = 200f;
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Simulation.Forces.Add(new ParticleForce
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.Modules.Add(new DirectionalModule
         {
-            Type = ParticleForceType.Directional,
             Axis = new Vector3(1f, 0.6f, 0f),
             Space = ParticleSimulationSpace.World,
             Strength = FloatRange.Constant(2.4f),
@@ -503,8 +491,8 @@ public sealed class ParticleModulesDemo : Demo
         emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 1, CountMax = 1 });
         emitter.Shape.ShapeType = ParticleShapeType.Circle;
         emitter.Shape.Radius = 1f;
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.Constant(1f);
-        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Orbit, Axis = Vector3.UnitZ, Strength = FloatRange.Constant(600f) });
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(1f);
+        emitter.Modules.Add(new OrbitModule { Axis = Vector3.UnitZ, Strength = FloatRange.Constant(600f) });
         emitter.Trail = new ParticleTrailModule
         {
             LifetimeSeconds = 0.5f,
@@ -527,8 +515,7 @@ public sealed class ParticleModulesDemo : Demo
         emitter.Initial.UniformSize = true;
         emitter.Initial.Size = new Vector2Range(new Vector2(0.6f), new Vector2(1f));
         emitter.Initial.StartColor = ColorGradient.Constant(new Color(70, 56, 38, 255));
-        emitter.Simulation.Gravity = Vector3.Zero;
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.FadeOut();
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.FadeOut();
         emitter.Renderer.BlendMode = ParticleBlendMode.Subtractive;
         return emitter;
     }

@@ -34,10 +34,84 @@ public sealed class ParticleEmitterDefinition
     /// <summary>The chance, drawn when a particle is born, that it is mirrored (default: never).</summary>
     public ParticleFlipModule Flip { get; set; } = new();
 
-    public ParticleSimulationModule Simulation { get; set; } = new();
+    public ParticleSimulationSpace SimulationSpace { get; set; } = ParticleSimulationSpace.Local;
 
-    /// <summary>Optional point collision against a world Y plane. Null disables collision.</summary>
-    public ParticleGroundCollisionModule Collision { get; set; }
+    /// <summary>
+    /// The modules of the emitter (ADR-0656), which so far are those of the update of its particles and the rotation of mesh
+    /// particles. Read when the runtime is built. The groups run in a fixed order; within a group, in the order of the list.
+    /// </summary>
+    public List<EmitterModule> Modules { get; } = new() { new MoveModule() };
+
+    /// <summary>The first module of type <typeparamref name="T"/>, enabled or not, or null.</summary>
+    public T FindModule<T>() where T : EmitterModule
+    {
+        foreach (EmitterModule module in Modules)
+        {
+            if (module is T found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The first module of type <typeparamref name="T"/>, added to the stack when there is none.</summary>
+    public T GetOrAddModule<T>() where T : EmitterModule, new()
+    {
+        if (FindModule<T>() is { } found)
+        {
+            return found;
+        }
+
+        var added = new T();
+        Modules.Add(added);
+        return added;
+    }
+
+    /// <summary>The first enabled module of type <typeparamref name="T"/>, or null.</summary>
+    internal T FindEnabled<T>() where T : EmitterModule
+    {
+        foreach (EmitterModule module in Modules)
+        {
+            if (module is T { Enabled: true } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The enabled modules of type <typeparamref name="T"/>, in the order of the stack.</summary>
+    internal T[] GetEnabled<T>() where T : EmitterModule
+        => Modules.OfType<T>().Where(static module => module.Enabled).ToArray();
+
+    /// <summary>What the stack itself does not accept, or null.</summary>
+    internal string GetStackError()
+    {
+        var types = new HashSet<EmitterModuleType>();
+        for (int index = 0; index < Modules.Count; index++)
+        {
+            EmitterModule module = Modules[index];
+            if (module == null)
+            {
+                return $"modules[{index}] is missing.";
+            }
+
+            if (!types.Add(module.Type) && !module.Type.AllowsMany)
+            {
+                return $"modules[{index}]: an emitter takes one {module.Type.Key} module.";
+            }
+
+            if (module.Type.IsFixed && !module.Enabled)
+            {
+                return $"modules[{index}]: the {module.Type.Key} module cannot be switched off.";
+            }
+        }
+
+        return types.Contains(EmitterModuleType.Move) ? null : "modules: the move module is missing.";
+    }
 
     public ParticleRendererModule Renderer { get; set; } = new();
 
@@ -97,13 +171,19 @@ public sealed class ParticleEmitterDefinition
             Flip.Validate(errors, label);
         }
 
-        if (Simulation == null)
+        if (GetStackError() is { } stackError)
         {
-            errors.Add($"{label} simulation module is missing.");
+            errors.Add($"{label} {stackError}");
         }
-        else
+
+        foreach (EmitterModule module in Modules)
         {
-            Simulation.Validate(errors, label);
+            module?.Validate(errors, label);
+        }
+
+        if (ForceModule.GetConfigurationError(Modules.OfType<ForceModule>().ToList()) is { } forceError)
+        {
+            errors.Add($"{label} {forceError}");
         }
 
         if (GetCollisionConfigurationError() is { } collisionError)
@@ -132,11 +212,11 @@ public sealed class ParticleEmitterDefinition
 
     internal string GetCollisionConfigurationError()
     {
-        if (Collision is not { } collision)
+        if (FindEnabled<GroundModule>() is not { } collision)
         {
             return null;
         }
-        if (Simulation?.SimulationSpace != ParticleSimulationSpace.World)
+        if (SimulationSpace != ParticleSimulationSpace.World)
         {
             return "ground collision requires World simulation space.";
         }
@@ -165,16 +245,19 @@ public sealed class ParticleEmitterDefinition
             return "rest_speed must be finite and non-negative.";
         }
 
-        var curve = Simulation.VelocityOverLifetime;
-        if (curve == null)
+        foreach (SpeedOverLifeModule speed in GetEnabled<SpeedOverLifeModule>())
         {
-            return "velocity_over_lifetime must be present for ground collision.";
-        }
-        for (int index = 0; index < curve.Count; index++)
-        {
-            if (curve.Keys[index].Value < 0f)
+            FloatCurve curve = speed.Curve;
+            if (curve == null)
             {
-                return "velocity_over_lifetime cannot have negative values with ground collision.";
+                return "velocity_over_lifetime must be present for ground collision.";
+            }
+            for (int index = 0; index < curve.Count; index++)
+            {
+                if (curve.Keys[index].Value < 0f)
+                {
+                    return "velocity_over_lifetime cannot have negative values with ground collision.";
+                }
             }
         }
 
@@ -218,9 +301,9 @@ public sealed class ParticleEmitterDefinition
     internal string FirstMeshRotationKey
         => Initial is { MeshRotationDegrees.IsZero: false } ? "mesh_rotation_degrees"
             : Initial is { MeshAngularVelocity.IsZero: false } ? "mesh_angular_velocity"
-            : Simulation != null && Simulation.MeshAngularDamping != 0f ? "mesh_angular_damping"
-            : Simulation is { MeshAngularVelocityOverLifetime: not { IsOne: true } } ? "mesh_angular_velocity_over_lifetime"
-            : Collision != null && Collision.AngularRetention != 1f ? "angular_retention"
+            : FindEnabled<MeshRotationModule>() is { } rotation && rotation.AngularDamping != 0f ? "mesh_angular_damping"
+            : FindEnabled<MeshRotationModule>() is { AngularVelocityOverLife: not { IsOne: true } } ? "mesh_angular_velocity_over_lifetime"
+            : FindEnabled<GroundModule>() is { } ground && ground.AngularRetention != 1f ? "angular_retention"
             : Renderer != null && Renderer.MeshAlignment != ParticleMeshAlignment.Emitter ? "mesh_alignment"
             : null;
 
@@ -234,13 +317,16 @@ public sealed class ParticleEmitterDefinition
         {
             return $"{key} requires Mesh render mode.";
         }
-        if (!float.IsFinite(Simulation.MeshAngularDamping) || Simulation.MeshAngularDamping < 0f)
+        if (FindEnabled<MeshRotationModule>() is { } rotation)
         {
-            return "mesh_angular_damping must be finite and non-negative.";
-        }
-        if (Simulation.MeshAngularVelocityOverLifetime == null)
-        {
-            return "mesh_angular_velocity_over_lifetime is missing.";
+            if (!float.IsFinite(rotation.AngularDamping) || rotation.AngularDamping < 0f)
+            {
+                return "mesh_angular_damping must be finite and non-negative.";
+            }
+            if (rotation.AngularVelocityOverLife == null)
+            {
+                return "mesh_angular_velocity_over_lifetime is missing.";
+            }
         }
 
         return Enum.IsDefined(Renderer.MeshAlignment) ? null : "mesh_alignment must be emitter, velocity or camera_plane.";
@@ -251,12 +337,18 @@ public sealed class ParticleEmitterDefinition
     {
         Initial.MeshRotationDegrees = default;
         Initial.MeshAngularVelocity = default;
-        Simulation.MeshAngularDamping = 0f;
-        Simulation.MeshAngularVelocityOverLifetime = FloatCurve.Constant(1f);
         Renderer.MeshAlignment = ParticleMeshAlignment.Emitter;
-        if (Collision is { } collision)
+        foreach (EmitterModule module in Modules)
         {
-            collision.AngularRetention = 1f;
+            if (module is MeshRotationModule rotation)
+            {
+                rotation.AngularDamping = 0f;
+                rotation.AngularVelocityOverLife = FloatCurve.Constant(1f);
+            }
+            else if (module is GroundModule ground)
+            {
+                ground.AngularRetention = 1f;
+            }
         }
     }
 
@@ -275,28 +367,6 @@ public enum ParticleEventKind
 public readonly record struct ParticleSubEmitterRule(ParticleEventKind Event, Guid TargetEmitterId, int Count);
 
 internal readonly record struct ResolvedParticleSubEmitter(ParticleEventKind Event, int TargetIndex, int Count);
-
-/// <summary>Collision settings for the horizontal plane <c>Y = GroundHeight</c> in World simulation space.</summary>
-public sealed class ParticleGroundCollisionModule
-{
-    public float GroundHeight { get; set; }
-    public float Restitution { get; set; }
-    public float TangentialRetention { get; set; } = 1f;
-
-    /// <summary>What a mesh particle keeps of its angular velocity at each contact, in [0, 1] (ADR-0408). At rest it stops turning.</summary>
-    public float AngularRetention { get; set; } = 1f;
-
-    /// <summary>The number of contacts that ends the particle, or zero for no limit.</summary>
-    public int ContactLimit { get; set; }
-
-    /// <summary>Outgoing normal speed in world m/s at or below which the particle rests; null uses the automatic threshold.</summary>
-    public float? RestSpeed { get; set; }
-
-    /// <summary>Optional signed velocity perturbations in world units per second, sampled in X, Y, Z order on nonterminal contacts.</summary>
-    public DiscreteFloatRange JitterX { get; set; }
-    public DiscreteFloatRange JitterY { get; set; }
-    public DiscreteFloatRange JitterZ { get; set; }
-}
 
 /// <summary>
 /// Authoring data for continuous and burst emission.
@@ -494,99 +564,6 @@ public sealed class ParticleFlipModule
 
     private static bool IsProbability(float value)
         => !float.IsNaN(value) && value >= 0.0f && value <= 1.0f;
-}
-
-/// <summary>
-/// Authoring data for particle integration over lifetime.
-/// </summary>
-public sealed class ParticleSimulationModule
-{
-    public ParticleSimulationSpace SimulationSpace { get; set; } = ParticleSimulationSpace.Local;
-
-    public Vector3 Gravity { get; set; } = new(0.0f, -9.81f, 0.0f);
-
-    public float GravityScale { get; set; }
-
-    public float Drag { get; set; }
-
-    /// <summary>
-    /// An exponential damping per axis, in 1/s, in the axes of the simulation (default zero): after a particle has moved, its velocity
-    /// is multiplied by <c>exp(-k * dt)</c> on each axis. At a step clock of <c>c</c> steps per second, that is the exact factor
-    /// <c>exp(-k / c)</c> per step. <see cref="Drag"/> is unchanged: it is applied before the move, on the three axes together.
-    /// </summary>
-    public Vector3 Damping { get; set; }
-
-    /// <summary>
-    /// The forces of the emitter, applied in the order of the list (ADR-0439): attractions, vortices and directional forces accelerate a
-    /// particle like the gravity does, orbits and radials then move it without changing its velocity. Read when the runtime is built.
-    /// </summary>
-    public List<ParticleForce> Forces { get; } = new();
-
-    public FloatCurve SizeOverLifetime { get; set; } = FloatCurve.Constant(1.0f);
-
-    public FloatCurve AlphaOverLifetime { get; set; } = FloatCurve.Constant(1.0f);
-
-    public FloatCurve VelocityOverLifetime { get; set; } = FloatCurve.Constant(1.0f);
-
-    public ColorGradient ColorOverLifetime { get; set; } = ColorGradient.White;
-
-    /// <summary>An exponential damping of the angular velocity of a mesh particle, in 1/s (ADR-0408): <c>exp(-k * dt)</c> after each turn.</summary>
-    public float MeshAngularDamping { get; set; }
-
-    /// <summary>Multiplies the angular velocity of a mesh particle over its life (ADR-0408).</summary>
-    public FloatCurve MeshAngularVelocityOverLifetime { get; set; } = FloatCurve.Constant(1.0f);
-
-    internal void Validate(List<string> errors, string label)
-    {
-        if (!IsFinite(Gravity.X) || !IsFinite(Gravity.Y) || !IsFinite(Gravity.Z))
-        {
-            errors.Add($"{label} gravity must be finite.");
-        }
-
-        if (!IsFinite(GravityScale))
-        {
-            errors.Add($"{label} gravity scale must be finite.");
-        }
-
-        if (!IsFinite(Drag) || Drag < 0.0f)
-        {
-            errors.Add($"{label} drag must be finite and non-negative.");
-        }
-
-        if (!IsFinite(Damping.X) || !IsFinite(Damping.Y) || !IsFinite(Damping.Z)
-            || Damping.X < 0.0f || Damping.Y < 0.0f || Damping.Z < 0.0f)
-        {
-            errors.Add($"{label} damping must be finite and non-negative on every axis.");
-        }
-
-        if (ParticleForce.GetConfigurationError(Forces) is { } forceError)
-        {
-            errors.Add($"{label} {forceError}");
-        }
-
-        if (SizeOverLifetime == null)
-        {
-            errors.Add($"{label} size over lifetime curve is missing.");
-        }
-
-        if (AlphaOverLifetime == null)
-        {
-            errors.Add($"{label} alpha over lifetime curve is missing.");
-        }
-
-        if (VelocityOverLifetime == null)
-        {
-            errors.Add($"{label} velocity over lifetime curve is missing.");
-        }
-
-        if (ColorOverLifetime == null)
-        {
-            errors.Add($"{label} color over lifetime gradient is missing.");
-        }
-    }
-
-    private static bool IsFinite(float value)
-        => !float.IsNaN(value) && !float.IsInfinity(value);
 }
 
 /// <summary>

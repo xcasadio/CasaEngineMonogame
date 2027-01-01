@@ -21,9 +21,7 @@ public sealed class ParticleHdrColorTests
         emitter.Initial.Speed = new FloatRange(1.0f, 3.0f);
         emitter.Initial.Size = Vector2Range.Constant(Vector2.One);
         emitter.Initial.StartColor = start;
-        emitter.Simulation.Gravity = Vector3.Zero;
-        emitter.Simulation.GravityScale = 0.0f;
-        emitter.Simulation.ColorOverLifetime = lifetime;
+        emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = lifetime;
         asset.Emitters.Add(emitter);
         return asset;
     }

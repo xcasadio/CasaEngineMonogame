@@ -78,11 +78,11 @@ public sealed class ParticleContactSampleTests(ITestOutputHelper output)
     {
         var definition = Load("CasingContacts").Emitters[0];
         definition.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1, -1, 0));
-        definition.Simulation.Gravity = new Vector3(0, -4, 0);
-        definition.Collision.GroundHeight = 0;
-        definition.Collision.Restitution = 0.25f;
-        definition.Collision.TangentialRetention = 1;
-        definition.Collision.JitterX = new DiscreteFloatRange(-0.25f, 0.25f, 3);
+        new ParticleUpdateSettings(definition).Gravity = new Vector3(0, -4, 0);
+        definition.FindModule<GroundModule>().GroundHeight = 0;
+        definition.FindModule<GroundModule>().Restitution = 0.25f;
+        definition.FindModule<GroundModule>().TangentialRetention = 1;
+        definition.FindModule<GroundModule>().JitterX = new DiscreteFloatRange(-0.25f, 0.25f, 3);
         // Captured on bd9c7e853 with the same emitter, encoding and serializer options.
         string[] expectedTrace =
         [
@@ -166,7 +166,7 @@ public sealed class ParticleContactSampleTests(ITestOutputHelper output)
         Assert.Equal(birth, events[0]);
         // Variable updates already move the parent during its birth step.
         Assert.Equal(cadence == 0 ? spawnPoint : birth.Position, birth.ChildPosition);
-        float height = fixture.Emitters[0].Collision!.GroundHeight;
+        float height = fixture.Emitters[0].FindModule<GroundModule>().GroundHeight;
         Assert.Equal(height, events[1].ChildPosition.Y);
         Assert.Equal(height, events[2].ChildPosition.Y);
         Assert.True(events[1].Position.Y >= height);
@@ -242,7 +242,7 @@ public sealed class ParticleContactSampleTests(ITestOutputHelper output)
             var fixture = new ParticleEffectAsset();
             fixture.Load(ReadAsset(entry));
             Assert.Empty(fixture.Validate());
-            Assert.Equal(explicitSpeed ? 0.05f : (float?)null, fixture.Emitters[0].Collision.RestSpeed);
+            Assert.Equal(explicitSpeed ? 0.05f : (float?)null, fixture.Emitters[0].FindModule<GroundModule>().RestSpeed);
 
             JToken position = element["anchor"]!["position"]!;
             var origin = new Vector3((float)position["x"]!, (float)position["y"]!, (float)position["z"]!);

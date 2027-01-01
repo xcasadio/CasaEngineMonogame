@@ -39,7 +39,8 @@ The asset never holds live particles: several components can share one asset (he
 | `Emission` (`ParticleEmissionModule`) | | module present |
 | `Shape` (`ParticleShapeModule`) | | module present |
 | `Initial` (`ParticleInitialModule`) | | module present |
-| `Simulation` (`ParticleSimulationModule`) | | module present |
+| `SimulationSpace` | `Local` | |
+| `Modules` (list of `EmitterModule`) | a `MoveModule` | see [The module stack](#the-module-stack) |
 | `Renderer` (`ParticleRendererModule`) | | module present |
 | `Flip` (`ParticleFlipModule`) | never flips | module present, both probabilities between 0 and 1 |
 | `Trail` (`ParticleTrailModule`) | null: no ribbon | see [Ribbons](#ribbons) |
@@ -53,7 +54,6 @@ A disabled emitter (`Enabled` false) keeps its place in the effect but gives bir
 | `ParticleEmissionModule` | `RateOverTime` 10 (finite, not negative); `Bursts` (`ParticleBurst`: `Time` in seconds, `CountMin`/`CountMax` default 1, the setters keep `Min <= Max`) |
 | `ParticleShapeModule` | `ShapeType` `Point`; `Size` (`Vector3.One`, finite, not negative); `Radius` 1; `AngleDegrees` 25 (0 to 180); `EmitFromShell` false; `ArcDegrees` 360 (in ]0, 360], the part of a `Circle` that is used: the angle is drawn in `[0, ArcDegrees[` from the circle's own start); `RotationDegrees` `(0, 0, 0)` (finite; X pitch, Y yaw, Z roll in degrees, turns the sampled position and direction of any shape); `DirectionFromAngle` false (a `Circle` direction follows the angle instead of the position, so a radius of 0 still has a direction) |
 | `ParticleInitialModule` | `Lifetime` 1 to 2 s; `Speed` 1 to 3; `Rotation` 0 to 360 degrees; `AngularVelocity` -90 to 90 degrees/s; `Size` (`Vector2Range`) constant `(1, 1)`; `StartColor` (`ColorGradient`) white; `VelocityAdd` (`Vector3Range`) zero, a velocity added to the one from `Speed` and the shape direction (in world space when the simulation space is `World`, rotated by the emitter matrix without scale, so a rise stays vertical); `UniformSize` false (one number drawn for both axes of `Size`); `MeshRotationDegrees` and `MeshAngularVelocity` (`Vector3Range`) zero, for `Mesh` only (see [Mesh rotation](#mesh-rotation)) |
-| `ParticleSimulationModule` | `SimulationSpace` `Local`; `Gravity` `(0, -9.81, 0)`; `GravityScale` 0; `Drag` 0 (not negative); `Damping` `(0, 0, 0)` (per axis, in 1/s, finite and not negative: after the move the velocity is multiplied by `exp(-Damping * dt)` on each axis, so an axis at 0 keeps its speed); `SizeOverLifetime`, `AlphaOverLifetime`, `VelocityOverLifetime` (`FloatCurve`, constant 1); `ColorOverLifetime` (`ColorGradient`, white); `Forces` (a list of `ParticleForce`, empty; see [Forces](#forces)); `MeshAngularDamping` 0 and `MeshAngularVelocityOverLifetime` (constant 1), for `Mesh` only (see [Mesh rotation](#mesh-rotation)) |
 | `ParticleRendererModule` | `RenderMode` `Billboard`; `ModelAssetId` (`Guid.Empty`, required for `Mesh`); `TextureAssetId` (`Guid.Empty`); `Flipbook`; `BlendMode` `Alpha`; `SortMode` `None`; `DepthTest` true; `DepthWrite` false; `RenderQueue` 3000 (not negative); `Layer` 0; `AlwaysVisible` false; `CameraOffset` 0 (finite, in world units: the particle is drawn that far closer to the eye along the line from the eye to the particle; a negative value moves it away; the sort by distance is unchanged); `MeshAlignment` `Emitter` (`Mesh` only); `LengthScale` 1, `SpeedScale` 0, `StretchFrontColor` and `StretchBackColor` white (`StretchedBillboard` only, see [Stretched billboards](#stretched-billboards)) |
 | `ParticleFlipModule` | `XProbability` 0, `YProbability` 0: the chance, between 0 and 1, that a particle is mirrored along X or Y; drawn once, at its birth (`Particle.FlipX`, `FlipY`, carried by the packet, which inverts the texture coordinates when drawing). A probability of 0 draws no random number, so an emitter without this module keeps its sequence |
 | `ParticleFlipbookModule` | `Columns` 1, `Rows` 1, `FrameCount` 1 (between 1 and columns times rows), `RandomStartFrame` false, `FramesPerSecond` 0 (finite, not negative), `FrameOverLifetime` (`FloatCurve`, constant 0), `Animation` `WholeSheet` (or `SingleRow`), `RowMode` `Fixed` (or `Random`), `Row` 0 (ADR-0384); `EffectiveFrameCount` clamps `FrameCount` to the atlas capacity, or to `Columns` in `SingleRow` |
@@ -115,9 +115,28 @@ Then `RotationDegrees`, when not zero, turns the position and the direction (the
 
 For each living particle: `Age += dt`; at `Age >= Lifetime` it is killed. Otherwise `Velocity += (Gravity * GravityScale + attractions, vortices and directional forces) * dt`; when `Drag > 0`, `Velocity *= max(0, 1 - Drag * dt)`; `Position += Velocity * VelocityOverLifetime(t) * dt`, less the excess of the [directional forces](#directional-force), then the orbits and the radial forces move it; when `Damping` is not zero, `Velocity.{X,Y,Z} *= exp(-Damping.{X,Y,Z} * dt)` after the move; `Rotation += AngularVelocity * dt`; `Size = StartSize * SizeOverLifetime(t)`; `Color = StartColor * ColorOverLifetime(t)` (per channel product); `Alpha = Color.A / 255 * AlphaOverLifetime(t)`; the flipbook frame is resolved. `t` is `Age / Lifetime`. The size, the colour, the intensity, the alpha and the frame of a particle that is born are given by the same formulas at `t = 0` ([ADR-0460](../decisions/0460-a-particle-is-born-with-its-curves.md)).
 
+### The module stack
+
+`ParticleEmitterDefinition.Modules` ([ADR-0656](../decisions/0656-a-particle-emitter-is-a-stack-of-modules.md)) holds the settings of the update of the particles, and the rotation of mesh particles. The groups run in a fixed order (forces, move, after the move, look), and a group in the order of the list. A module with `Enabled` false behaves as if it were absent. Which modules are there is read when the runtime is built; their values are read at each step, except those of a force. `FindModule<T>()` and `GetOrAddModule<T>()` reach a module.
+
+| Module | Members (default) | Per emitter |
+|---|---|---|
+| `GravityModule` | `Acceleration` `(0, -9.81, 0)`, in m/s² | any, added up |
+| `AttractionModule`, `VortexModule`, `DirectionalModule`, `OrbitModule`, `RadialModule` | see [Forces](#forces) | any |
+| `DragModule` | `Drag` 0 (not negative), applied before the move | one |
+| `MoveModule` | none; always there | one |
+| `SpeedOverLifeModule` | `Curve` (constant 1): multiplies the move, not the velocity | any, multiplied |
+| `GroundModule` | see [Ground collision](#ground-collision) | one |
+| `DampingModule` | `Damping` `(0, 0, 0)` (per axis, in 1/s, finite and not negative: after the move the velocity is multiplied by `exp(-Damping * dt)` on each axis) | one |
+| `SizeOverLifeModule`, `AlphaOverLifeModule` | `Curve` (constant 1) | any, multiplied |
+| `ColorOverLifeModule` | `Gradient` (white) | any, multiplied |
+| `MeshRotationModule` | `AngularDamping` 0, `AngularVelocityOverLife` (constant 1), for `Mesh` only (see [Mesh rotation](#mesh-rotation)) | one |
+
+Limit: the particle format and the editor still hold one value of each setting and no switched-off module. Saving a stack with two gravities, two curves of one type or a disabled module is refused with an error.
+
 ### Forces
 
-`ParticleSimulationModule.Forces` ([ADR-0439](../decisions/0439-particle-forces.md)) is an ordered list, applied to every particle. A force has a `Type`, a `Center`, an `Axis` through it, a `Strength` range drawn once per particle at its birth and an `OverLifetime` curve that multiplies the strength.
+A force ([ADR-0439](../decisions/0439-particle-forces.md)) is one module of the stack: `AttractionModule`, `VortexModule`, `OrbitModule`, `RadialModule` or `DirectionalModule`, all `ForceModule`, applied to every particle in the order of the stack. It has a `Center`, an `Axis` through it, a `Strength` range drawn once per particle at its birth and an `OverLifetime` curve that multiplies the strength.
 
 | Type | Strength | Effect |
 |---|---|---|
@@ -127,7 +146,7 @@ For each living particle: `Age += dt`; at `Age >= Lifetime` it is killed. Otherw
 | `Radial` | m/s | Moves away from the centre or the axis; a negative strength brings closer and stops there, without overshooting. |
 | `Directional` | m/s² | Accelerates along `Axis`, the same everywhere; a negative strength pushes the other way. See [Directional force](#directional-force). |
 
-`Attraction`, `Vortex` and `Directional` change the velocity, like gravity: drag, damping and `VelocityOverLifetime` act on them. `Orbit` and `Radial` move the position and leave the stored velocity alone; their angle and distance use the exact mean of the curve over the step, so they do not depend on the step rate. The centre and the axis are in the axes of the emitter: in `World` space they follow its current matrix, and its scale never tilts the axis. An emitter without a force keeps its particles bit for bit.
+`Attraction`, `Vortex` and `Directional` change the velocity, like gravity: drag, damping and the speed over life act on them. `Orbit` and `Radial` move the position and leave the stored velocity alone; their angle and distance use the exact mean of the curve over the step, so they do not depend on the step rate. The centre and the axis are in the axes of the emitter: in `World` space they follow its current matrix, and its scale never tilts the axis. An emitter without a force keeps its particles bit for bit.
 
 Shapes and forces combine into the usual motions: a circle and an `Orbit` give a turning ring, a sphere shell and a negative `Radial` a convergence, an `Orbit`, a `Radial` with a curve and a start velocity along the axis a rising spiral whose radius changes.
 
@@ -148,9 +167,8 @@ A `Directional` force ([ADR-0548](../decisions/0548-a-directional-force-pushes-p
 | `Local` | Fixed in the emitter: push, positions and velocities turn together, and the scale and the mirror of the emitter apply when it is drawn. | Fixed in the world, with the written strength, under any rotation, scale or mirror. The velocity already gained turns and grows with the emitter. |
 
 ```csharp
-emitter.Simulation.Forces.Add(new ParticleForce
+emitter.Modules.Add(new DirectionalModule
 {
-    Type = ParticleForceType.Directional,
     Axis = Vector3.Right,
     Space = ParticleSimulationSpace.World,
     Strength = new FloatRange(4f, 6f),
@@ -158,7 +176,7 @@ emitter.Simulation.Forces.Add(new ParticleForce
 });
 ```
 
-The velocity and the position do not depend on the step rate. `Gravity`, `Attraction` and `Vortex` keep their own integration, which moves a particle by its velocity at the end of the step: a gravity and a directional force of the same value do **not** end at exactly the same place at a low step rate. Under 10 m/s² for 1 s, the directional force gives 5 m at any rate; the gravity gives 5.33 m at 15 steps per second and 5.08 m at 60.
+The velocity and the position do not depend on the step rate. Gravity, `Attraction` and `Vortex` keep their own integration, which moves a particle by its velocity at the end of the step: a gravity and a directional force of the same value do **not** end at exactly the same place at a low step rate. Under 10 m/s² for 1 s, the directional force gives 5 m at any rate; the gravity gives 5.33 m at 15 steps per second and 5.08 m at 60.
 
 Limits:
 
@@ -174,15 +192,15 @@ In `Mesh` render mode ([ADR-0408](../decisions/0408-mesh-particles-rotate-on-thr
 - **Base orientation** (`Renderer.MeshAlignment`): `Emitter` keeps the axes of the emitter, as without these settings. `Velocity` points the front of the model (`Vector3.Forward`, -Z) along the motion of the particle, orbits and radial forces included, from its birth on; a particle that stops keeps its last direction, and one that never moved has its launch direction. `CameraPlane` gives the model the orientation of the camera of each view: every model is parallel to the screen, its +Z side towards the viewer.
 - **Own rotation**, in the axes of the base: `Initial.MeshRotationDegrees` is drawn per axis at birth, on top of the yaw, with the convention of a `mesh` element of a visual effect (Z, then X, then Y). `Initial.MeshAngularVelocity` is one vector drawn per axis, in degrees per second: its direction is the axis of the turn, its length the speed. A dart can thus spin around its own length and a halo turn while it faces the camera.
 
-Each step turns the particle by its angular velocity times the exact mean of `Simulation.MeshAngularVelocityOverLifetime` over the step, then `Simulation.MeshAngularDamping` slows it by `exp(-damping * dt)`. Without damping or contact, the orientation does not depend on the step rate. `Collision.AngularRetention` (0 to 1, 1 by default) multiplies the angular velocity at each contact, and a particle at rest stops turning. The turn of the step of a contact uses the angular velocity before it.
+Each step turns the particle by its angular velocity times the exact mean of `MeshRotationModule.AngularVelocityOverLife` over the step, then `MeshRotationModule.AngularDamping` slows it by `exp(-damping * dt)`. Without damping or contact, the orientation does not depend on the step rate. `GroundModule.AngularRetention` (0 to 1, 1 by default) multiplies the angular velocity at each contact, and a particle at rest stops turning. The turn of the step of a contact uses the angular velocity before it.
 
 This is not a rigid body: the collision stays the one of a point, so a tumbling model can cross the ground plane; a slightly higher plane hides it. With any of these settings, the bounds hold the sphere that contains the model in every orientation. Another render mode refuses them.
 
 ### Ground collision
 
-With optional `ParticleEmitterDefinition.Collision` ([ADR-0371](../decisions/0371-particle-meshes-and-contact-events.md)), the position is a point moving against `Y = GroundHeight` in world units, independent of world physics and its up axis. Collision requires `World` space and a non-negative velocity curve. The segment after gravity, drag and the velocity curve determines the first entering contact. Subtract the remaining time's vertical gravity change from the end-of-step vertical velocity before reflecting it by restitution. Scale tangential velocity by retention, add the optional signed X/Y/Z grid samples in world units/s, and clamp outgoing vertical velocity to zero or more. If the particle does not enter support, apply vertical gravity for the remaining time before moving. The remaining move still uses the same curve multiplier, with no second drag application; per-axis damping comes last.
+With an optional `GroundModule` ([ADR-0371](../decisions/0371-particle-meshes-and-contact-events.md)), the position is a point moving against `Y = GroundHeight` in world units, independent of world physics and its up axis. Collision requires `World` space and a non-negative velocity curve. The segment after gravity, drag and the velocity curve determines the first entering contact. Subtract the remaining time's vertical gravity change from the end-of-step vertical velocity before reflecting it by restitution. Scale tangential velocity by retention, add the optional signed X/Y/Z grid samples in world units/s, and clamp outgoing vertical velocity to zero or more. If the particle does not enter support, apply vertical gravity for the remaining time before moving. The remaining move still uses the same curve multiplier, with no second drag application; per-axis damping comes last.
 
-A point below the plane starts its move at the plane. By default, an outgoing vertical speed at most `abs(Gravity.Y * GravityScale) * dt` enters support with zero vertical velocity. With an explicit `rest_speed` ([ADR-0374](../decisions/0374-configurable-particle-ground-rest-speed.md)), the finite non-negative threshold in world m/s replaces that automatic comparison. It applies to the stored outgoing Y speed before the remaining gravity and before `VelocityOverLifetime`; zero only settles a zero-speed rebound. The explicit path keeps the discrete move if it ends above the plane, otherwise it checks the analytical flight. A return within the remainder is held at the landing point and delivered on the next live step; lifetime expiry still wins.
+A point below the plane starts its move at the plane. By default, an outgoing vertical speed at most `abs(gravity.Y) * dt` enters support with zero vertical velocity. With an explicit `rest_speed` ([ADR-0374](../decisions/0374-configurable-particle-ground-rest-speed.md)), the finite non-negative threshold in world m/s replaces that automatic comparison. It applies to the stored outgoing Y speed before the remaining gravity and before the speed over life; zero only settles a zero-speed rebound. The explicit path keeps the discrete move if it ends above the plane, otherwise it checks the analytical flight. A return within the remainder is held at the landing point and delivered on the next live step; lifetime expiry still wins.
 
 A supported point slides or rests without further impacts until it leaves the plane. A positive `ContactLimit` kills the particle at that numbered contact, without sampling a bounce; zero means unlimited. The update records the contact point and one-based ordinal before recycling. Both elapsed and fixed-step playback use this contact law; there is no rigid body or world query.
 

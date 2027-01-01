@@ -26,7 +26,7 @@ public class ParticleSampleDustTrailTests
         Assert.True(emitter.Shape.DirectionFromAngle);
         Assert.True(emitter.Initial.UniformSize);
         Assert.False(emitter.Initial.VelocityAdd.IsZero);
-        Assert.Equal(new Vector3(3.0f, 0.0f, 3.0f), emitter.Simulation.Damping);
+        Assert.Equal(new Vector3(3.0f, 0.0f, 3.0f), emitter.GetOrAddModule<DampingModule>().Damping);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public class ParticleSampleDustTrailTests
         Assert.True(JToken.DeepEquals(rewritten, again));
         Assert.Equal(asset.Emitters[0].Shape.ArcDegrees, reloaded.Emitters[0].Shape.ArcDegrees);
         Assert.Equal(asset.Emitters[0].Initial.VelocityAdd.Max, reloaded.Emitters[0].Initial.VelocityAdd.Max);
-        Assert.Equal(asset.Emitters[0].Simulation.Damping, reloaded.Emitters[0].Simulation.Damping);
+        Assert.Equal(asset.Emitters[0].GetOrAddModule<DampingModule>().Damping, reloaded.Emitters[0].GetOrAddModule<DampingModule>().Damping);
     }
 
     [Fact]

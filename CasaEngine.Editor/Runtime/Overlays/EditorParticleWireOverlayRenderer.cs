@@ -77,7 +77,7 @@ public sealed class EditorParticleWireOverlayRenderer : IDisposable
     /// Draws where a force of the emitter placed by <paramref name="worldMatrix"/> acts (ADR-0439): its centre, its axis when it has
     /// one, and the direction it turns in.
     /// </summary>
-    public void DrawForce(GraphicsDevice graphicsDevice, in RenderFrame frame, ParticleForce force, Matrix worldMatrix)
+    public void DrawForce(GraphicsDevice graphicsDevice, in RenderFrame frame, ForceModule force, Matrix worldMatrix)
     {
         ArgumentNullException.ThrowIfNull(graphicsDevice);
         ArgumentNullException.ThrowIfNull(force);
@@ -94,13 +94,13 @@ public sealed class EditorParticleWireOverlayRenderer : IDisposable
     /// direction of the mean strength. A directional force has only an arrow from the emitter, the way its mean strength pushes.
     /// Nothing for an axis without a direction.
     /// </summary>
-    internal static int FillForce(ParticleForce force, Matrix worldMatrix, float size, VertexPositionColor[] vertices)
+    internal static int FillForce(ForceModule force, Matrix worldMatrix, float size, VertexPositionColor[] vertices)
     {
         int count = 0;
         Vector3 center = GetCenter(force, worldMatrix);
         float cross = size * 0.2f;
         float strength = force.Strength.Min + force.Strength.Max;
-        if (force.Type == ParticleForceType.Directional)
+        if (force.ForceType == ParticleForceType.Directional)
         {
             Vector3 push = force.GetWorldAxis(worldMatrix) * MathF.Sign(strength);
             if (push.LengthSquared() > 0f)
@@ -169,8 +169,8 @@ public sealed class EditorParticleWireOverlayRenderer : IDisposable
     }
 
     // A directional force acts everywhere: its mark is on the emitter.
-    private static Vector3 GetCenter(ParticleForce force, Matrix worldMatrix)
-        => force.Type == ParticleForceType.Directional ? worldMatrix.Translation : Vector3.Transform(force.Center, worldMatrix);
+    private static Vector3 GetCenter(ForceModule force, Matrix worldMatrix)
+        => force.ForceType == ParticleForceType.Directional ? worldMatrix.Translation : Vector3.Transform(force.Center, worldMatrix);
 
     private static Vector3 GetSide(Vector3 axis)
         => Vector3.Normalize(Vector3.Cross(axis, MathF.Abs(axis.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX));

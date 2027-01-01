@@ -136,8 +136,8 @@ public class ParticlePlaybackIdentityTests
         definition.Initial.Lifetime = new FloatRange(0.5f, 1.5f);
         definition.Initial.Speed = new FloatRange(0.5f, 2.0f);
         definition.Initial.Size = new Vector2Range(new Vector2(0.1f, 0.2f), new Vector2(0.3f, 0.5f));
-        definition.Simulation.SimulationSpace = space;
-        definition.Simulation.Drag = 0.5f;
+        definition.SimulationSpace = space;
+        definition.GetOrAddModule<DragModule>().Drag = 0.5f;
         return definition;
     }
 

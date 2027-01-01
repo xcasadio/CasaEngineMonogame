@@ -343,8 +343,7 @@ public sealed class VisualEffectRenderClockBaselineTests(ITestOutputHelper outpu
             emitter.Initial.Speed = new FloatRange(0.5f, 1.5f);
             emitter.Initial.Size = Vector2Range.Constant(Vector2.One);
             emitter.Initial.StartColor = ColorGradient.Constant(Microsoft.Xna.Framework.Color.White);
-            emitter.Simulation.Gravity = new Vector3(0f, -1f, 0f);
-            emitter.Simulation.GravityScale = 1f;
+            emitter.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0f, -1f, 0f);
             return emitter;
         }
 

@@ -20,12 +20,12 @@ public sealed class ParticleForceFormatTests
         return node;
     }
 
-    private static ParticleEffectAsset Asset(params ParticleForce[] forces)
+    private static ParticleEffectAsset Asset(params ForceModule[] forces)
     {
         var asset = new ParticleEffectAsset();
         asset.Emitters.Add(new ParticleEmitterDefinition());
         asset.Emitters.Add(new ParticleEmitterDefinition { Name = "Ring" });
-        asset.Emitters[1].Simulation.Forces.AddRange(forces);
+        asset.Emitters[1].Modules.AddRange(forces);
         return asset;
     }
 
@@ -37,11 +37,7 @@ public sealed class ParticleForceFormatTests
     public void EachType_WithEveryKey_IsReadBack(ParticleForceType type, string name)
     {
         bool from = type is ParticleForceType.Attraction or ParticleForceType.Radial;
-        JObject saved = Save(Asset(new ParticleForce
-        {
-            Type = type, Center = new Vector3(1, 2, 3), Axis = new Vector3(0, 0, -2), Strength = new FloatRange(-3f, 4f),
-            From = from ? ParticleForceOrigin.Axis : ParticleForceOrigin.Point, OverLifetime = FloatCurve.EaseOut(),
-        }));
+        JObject saved = Save(Asset(TestForces.Of(type, force => { force.Center = new Vector3(1, 2, 3); force.Axis = new Vector3(0, 0, -2); force.Strength = new FloatRange(-3f, 4f); force.From = from ? ParticleForceOrigin.Axis : ParticleForceOrigin.Point; force.OverLifetime = FloatCurve.EaseOut(); })));
         Assert.Equal(8, (int)saved["version"]!);
         JToken node = saved.SelectToken("emitters[1].simulation.forces[0]")!;
         Assert.Equal(name, (string)node["type"]!);
@@ -49,8 +45,8 @@ public sealed class ParticleForceFormatTests
 
         var loaded = new ParticleEffectAsset();
         loaded.Load(saved);
-        ParticleForce force = Assert.Single(loaded.Emitters[1].Simulation.Forces);
-        Assert.Equal(type, force.Type);
+        ForceModule force = Assert.Single(loaded.Emitters[1].Modules.OfType<ForceModule>());
+        Assert.Equal(type, force.ForceType);
         Assert.Equal(new Vector3(1, 2, 3), force.Center);
         Assert.Equal(new Vector3(0, 0, -2), force.Axis);
         Assert.Equal(new FloatRange(-3f, 4f), force.Strength);
@@ -62,8 +58,8 @@ public sealed class ParticleForceFormatTests
     [Fact]
     public void DefaultValues_AreNotWritten_AndTheOrderIsKept()
     {
-        JObject saved = Save(Asset(new ParticleForce { Type = ParticleForceType.Orbit, Strength = FloatRange.Constant(90f) },
-            new ParticleForce { Type = ParticleForceType.Radial }));
+        JObject saved = Save(Asset(new OrbitModule { Strength = FloatRange.Constant(90f) },
+            new RadialModule { }));
 
         var forces = (JArray)saved.SelectToken("emitters[1].simulation.forces")!;
         Assert.Equal(new[] { "type", "strength" }, ((JObject)forces[0]).Properties().Select(property => property.Name));
@@ -88,7 +84,7 @@ public sealed class ParticleForceFormatTests
     [InlineData("axis", "emitters[1].simulation.forces[0] (orbit) axis cannot be zero.")]
     public void ABadForce_IsRefusedWithItsPath(string change, string message)
     {
-        JObject node = Save(Asset(new ParticleForce { Type = ParticleForceType.Orbit, Center = Vector3.One }));
+        JObject node = Save(Asset(new OrbitModule { Center = Vector3.One }));
         var simulation = (JObject)node.SelectToken("emitters[1].simulation")!;
         JToken force = simulation["forces"]![0]!;
         switch (change)
@@ -114,9 +110,9 @@ public sealed class ParticleForceFormatTests
     [InlineData(ParticleSimulationSpace.World, "world")]
     public void ADirectionalForce_WritesVersion10_AndIsReadBack(ParticleSimulationSpace space, string? name)
     {
-        JObject saved = Save(Asset(new ParticleForce { Type = ParticleForceType.Orbit, Center = Vector3.One }, new ParticleForce
+        JObject saved = Save(Asset(new OrbitModule { Center = Vector3.One }, new DirectionalModule
         {
-            Type = ParticleForceType.Directional, Center = Vector3.One, From = ParticleForceOrigin.Axis, Axis = new Vector3(0, 0, -2), Space = space,
+            Center = Vector3.One, From = ParticleForceOrigin.Axis, Axis = new Vector3(0, 0, -2), Space = space,
             Strength = new FloatRange(4f, 6f), OverLifetime = FloatCurve.EaseOut(),
         }));
         Assert.Equal(10, (int)saved["version"]!);
@@ -128,13 +124,13 @@ public sealed class ParticleForceFormatTests
 
         var loaded = new ParticleEffectAsset();
         loaded.Load(saved);
-        ParticleForce force = loaded.Emitters[1].Simulation.Forces[1];
-        Assert.Equal((ParticleForceType.Directional, space, new Vector3(0, 0, -2), new FloatRange(4f, 6f)), (force.Type, force.Space, force.Axis, force.Strength));
+        ForceModule force = loaded.Emitters[1].Modules.OfType<ForceModule>().ElementAt(1);
+        Assert.Equal((ParticleForceType.Directional, space, new Vector3(0, 0, -2), new FloatRange(4f, 6f)), (force.ForceType, force.Space, force.Axis, force.Strength));
         Assert.Equal(FloatCurve.EaseOut().Keys, force.OverLifetime.Keys);
         Assert.Empty(loaded.Validate());
         Assert.True(JToken.DeepEquals(saved, Save(loaded)));
 
-        loaded.Emitters[1].Simulation.Forces.RemoveAt(1);
+        loaded.Emitters[1].Modules.Remove(loaded.Emitters[1].Modules.OfType<ForceModule>().ElementAt(1));
         Assert.Equal(8, (int)Save(loaded)["version"]!);
     }
 
@@ -147,7 +143,7 @@ public sealed class ParticleForceFormatTests
     [InlineData("axis", "emitters[1].simulation.forces[0] (directional) axis cannot be zero.")]
     public void ABadDirectionalForce_IsRefusedWithItsPath(string change, string message)
     {
-        JObject node = Save(Asset(new ParticleForce { Type = ParticleForceType.Directional, Space = ParticleSimulationSpace.World }));
+        JObject node = Save(Asset(new DirectionalModule { Space = ParticleSimulationSpace.World }));
         JToken force = node.SelectToken("emitters[1].simulation.forces[0]")!;
         switch (change)
         {
@@ -165,7 +161,7 @@ public sealed class ParticleForceFormatTests
     [Fact]
     public void AZeroAxis_IsNamedByTheValidation_AndRefusedByTheRuntime()
     {
-        ParticleEffectAsset asset = Asset(new ParticleForce(), new ParticleForce { Type = ParticleForceType.Orbit, Axis = Vector3.Zero });
+        ParticleEffectAsset asset = Asset(new AttractionModule(), new OrbitModule { Axis = Vector3.Zero });
 
         Assert.Equal("Emitter 'Ring' forces[1] (orbit) axis cannot be zero.", Assert.Single(asset.Validate()));
         Assert.Contains("forces[1] (orbit) axis cannot be zero.",

@@ -81,12 +81,10 @@ public class ParticleRenderPacketExtractorTests
         emitter.Initial.Speed = FloatRange.Constant(0.0f);
         emitter.Initial.Size = Vector2Range.Constant(Vector2.One);
         emitter.Initial.StartColor = ColorGradient.Constant(Color.White);
-        emitter.Simulation.Gravity = Vector3.Zero;
-        emitter.Simulation.GravityScale = 0.0f;
-        emitter.Simulation.SizeOverLifetime = FloatCurve.Constant(1.0f);
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.Constant(1.0f);
-        emitter.Simulation.VelocityOverLifetime = FloatCurve.Constant(1.0f);
-        emitter.Simulation.ColorOverLifetime = ColorGradient.Constant(Color.White);
+        emitter.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Constant(Color.White);
         asset.Emitters.Add(emitter);
         return new ParticleRuntimeInstance(asset);
     }

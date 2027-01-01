@@ -631,13 +631,12 @@ public sealed class EntityShiftDemo : Demo
 
         // World space: a particle keeps its absolute position once it is born, so it does not follow the entity. A shift of the
         // entity has to move the live particles by hand, which is what the shift does.
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Simulation.Gravity = new Vector3(0.0f, 1.2f, 0.0f);
-        emitter.Simulation.GravityScale = 0.5f;
-        emitter.Simulation.Drag = 0.1f;
-        emitter.Simulation.SizeOverLifetime = FloatCurve.FadeOut();
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.FadeOut();
-        emitter.Simulation.VelocityOverLifetime = FloatCurve.Constant(0.8f);
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0.0f, 1.2f, 0.0f) * 0.5f;
+        emitter.GetOrAddModule<DragModule>().Drag = 0.1f;
+        emitter.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.FadeOut();
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.FadeOut();
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(0.8f);
         emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
         emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
         emitter.Renderer.SortMode = ParticleSortMode.Distance;

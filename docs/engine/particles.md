@@ -17,12 +17,12 @@ This guide is for people who make a game. The internals (runtime pools, packet e
 ## Concepts
 
 - **Effect asset** (`ParticleEffectAsset`, `CasaEngine/Framework/Particles/Authoring/ParticleEffectAsset.cs`): a named list of emitters. It holds no live particle.
-- **Emitter** (`ParticleEmitterDefinition`): one source of particles with a duration, a looping flag, a start delay, a pool size (`MaxParticles`), five fixed modules, a flip module and an optional ground collision.
+- **Emitter** (`ParticleEmitterDefinition`): one source of particles with a duration, a looping flag, a start delay, a pool size (`MaxParticles`), a simulation space, four fixed modules (emission, shape, initial values, renderer), a flip module and a stack of update modules.
 - **Modules** (all in `ParticleEmitterDefinition.cs`):
   - `ParticleEmissionModule`: `RateOverTime` and `Bursts`.
   - `ParticleShapeModule`: where particles are born and in which direction (`Point`, `Circle`, `Box`, `Sphere`, `Cone`).
   - `ParticleInitialModule`: starting lifetime, speed, rotation, angular velocity, size (each a min/max range) and start colour.
-  - `ParticleSimulationModule`: simulation space, gravity, drag, the forces and the four over-lifetime curves and gradient.
+  - The module stack (`Modules`, [features](particle-system-features.md#the-module-stack)): gravity, drag, forces, ground collision, damping and the curves and gradient over life.
   - `ParticleRendererModule`: texture, blend mode, sort mode, depth state, render queue, layer, and the `ParticleFlipbookModule` for sprite sheets.
 - **Curve** (`FloatCurve`) and **gradient** (`ColorGradient`): values over a particle's normalized life (0 at birth, 1 at death), applied from the birth on ([ADR-0460](../decisions/0460-a-particle-is-born-with-its-curves.md)). Linear between keys; the first and last key are held outside them. A curve with no key evaluates to 0.
 - **Simulation space** (`ParticleSimulationSpace`): `Local` or `World`. See [Simulation space](#simulation-space).
@@ -66,7 +66,7 @@ Defaults and validation of every module are listed in [particle-system-features.
 | `Emission.RateOverTime` | Particles per second | 10 |
 | `Emission.Bursts` | `Time` (seconds in the cycle), `CountMin`, `CountMax` | none |
 | `Shape.ShapeType` | `Point`, `Circle`, `Box`, `Sphere`, `Cone` | `Point` |
-| `Simulation.SimulationSpace` | `Local` or `World` | `Local` |
+| `SimulationSpace` | `Local` or `World` | `Local` |
 | `Renderer.BlendMode` | `Alpha`, `Additive`, `Multiply`, `Subtractive` (takes its colour away from what is behind) | `Alpha` |
 | `Renderer.SortMode` | `None` or `Distance` (far to near) | `None` |
 | `Renderer.RenderQueue` | Orders the emitters of one effect against each other (lower first); no effect on the order of two effects | 3000 |
@@ -154,8 +154,8 @@ emitter.Shape.ShapeType = ParticleShapeType.Cone;
 emitter.Shape.AngleDegrees = 38.0f;
 emitter.Initial.Lifetime = new FloatRange(0.25f, 0.65f);
 emitter.Initial.Speed = new FloatRange(2.0f, 4.5f);
-emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-emitter.Simulation.SizeOverLifetime = FloatCurve.FadeOut();
+emitter.SimulationSpace = ParticleSimulationSpace.World;
+emitter.Modules.Add(new SizeOverLifeModule { Curve = FloatCurve.FadeOut() });
 emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
 emitter.Renderer.SortMode = ParticleSortMode.Distance;
 asset.Emitters.Add(emitter);

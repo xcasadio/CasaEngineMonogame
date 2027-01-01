@@ -19,9 +19,9 @@ public sealed class ParticleMeshRotationFormatTests
     {
         ("initial.mesh_rotation_degrees", emitter => emitter.Initial.MeshRotationDegrees = Range),
         ("initial.mesh_angular_velocity", emitter => emitter.Initial.MeshAngularVelocity = Range),
-        ("simulation.mesh_angular_damping", emitter => emitter.Simulation.MeshAngularDamping = 0.5f),
-        ("simulation.mesh_angular_velocity_over_lifetime", emitter => emitter.Simulation.MeshAngularVelocityOverLifetime = FloatCurve.FadeOut()),
-        ("collision.angular_retention", emitter => emitter.Collision.AngularRetention = 0.25f),
+        ("simulation.mesh_angular_damping", emitter => emitter.GetOrAddModule<MeshRotationModule>().AngularDamping = 0.5f),
+        ("simulation.mesh_angular_velocity_over_lifetime", emitter => emitter.GetOrAddModule<MeshRotationModule>().AngularVelocityOverLife = FloatCurve.FadeOut()),
+        ("collision.angular_retention", emitter => emitter.FindModule<GroundModule>().AngularRetention = 0.25f),
         ("renderer.mesh_alignment", emitter => emitter.Renderer.MeshAlignment = ParticleMeshAlignment.CameraPlane),
     };
 
@@ -30,8 +30,8 @@ public sealed class ParticleMeshRotationFormatTests
     private static ParticleEffectAsset Asset()
     {
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition { Name = "Debris", Collision = new ParticleGroundCollisionModule() };
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        var emitter = new ParticleEmitterDefinition { Name = "Debris", Modules = { new GroundModule() } };
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
         emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
         emitter.Renderer.ModelAssetId = new Guid("9362ae40-4662-4088-b112-b986ad9fa1d0");
         asset.Emitters.Add(emitter);

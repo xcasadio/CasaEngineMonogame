@@ -139,7 +139,7 @@ public sealed class ParticleEffectAsset : ObjectBase
                 {
                     return $"{path}.target_emitter_id: a target cannot also be a sub-emitter source.";
                 }
-                if (target.Simulation?.SimulationSpace != ParticleSimulationSpace.World)
+                if (target.SimulationSpace != ParticleSimulationSpace.World)
                 {
                     return $"{path}.target_emitter_id: a target requires World simulation space.";
                 }

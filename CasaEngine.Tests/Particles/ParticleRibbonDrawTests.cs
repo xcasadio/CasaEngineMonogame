@@ -29,7 +29,7 @@ public sealed class ParticleRibbonDrawTests
         emitter.Initial.Lifetime = FloatRange.Constant(50f);
         emitter.Initial.Speed = FloatRange.Constant(4f);
         emitter.Initial.Size = Vector2Range.Constant(new Vector2(0.1f));
-        emitter.Simulation.SimulationSpace = space;
+        emitter.SimulationSpace = space;
         emitter.Trail = new ParticleTrailModule { LifetimeSeconds = 0.5f, MaxPoints = 32, Width = 0.4f };
         var asset = new ParticleEffectAsset();
         asset.Emitters.Add(emitter);
@@ -138,7 +138,7 @@ public sealed class ParticleRibbonDrawTests
         emitter.Shape.ShapeType = ParticleShapeType.Circle;
         emitter.Shape.Radius = 2f;
         emitter.Shape.EmitFromShell = true;
-        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Orbit, Axis = Vector3.UnitZ, Strength = FloatRange.Constant(180f) });
+        emitter.Modules.Add(new OrbitModule { Axis = Vector3.UnitZ, Strength = FloatRange.Constant(180f) });
         emitter.Trail.Alignment = RibbonAlignment.Axis;
         emitter.Trail.WidthAxis = new Vector3(0f, 0f, 3f);
         // The circle of the shape turns around Z; the emitter lays it on the ground, three times as large.
@@ -163,7 +163,7 @@ public sealed class ParticleRibbonDrawTests
         ParticleEmitterDefinition emitter = asset.Emitters[0];
         emitter.Initial.StartColor = new ColorGradient();
         emitter.Initial.StartColor.AddColorKey(0f, new Color(255, 51, 255), 2f);
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.Constant(0.4f);
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(0.4f);
         emitter.Trail.ColorOverTrail = new ColorGradient();
         emitter.Trail.ColorOverTrail.AddColorKey(0f, new Color(255, 255, 102), 4f);
         emitter.Trail.ColorOverTrail.AddColorKey(1f, new Color(255, 255, 102), 1f);
@@ -359,7 +359,7 @@ public sealed class ParticleRibbonDrawTests
             emitter.Shape.ShapeType = ParticleShapeType.Circle;
             emitter.Shape.Radius = 2f;
             emitter.Shape.EmitFromShell = true;
-            emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Orbit, Axis = Vector3.UnitZ, Strength = FloatRange.Constant(180f) });
+            emitter.Modules.Add(new OrbitModule { Axis = Vector3.UnitZ, Strength = FloatRange.Constant(180f) });
             emitter.Trail.MinVertexDistance = 0.5f;
             emitter.Trail.Smoothing = smoothing;
             return Draw(Played(asset));
@@ -459,7 +459,7 @@ public sealed class ParticleRibbonDrawTests
         velocity.AddKey(0.005f, 1f);
         velocity.AddKey(0.0051f, speedLeft);
         velocity.AddKey(1f, speedLeft);
-        emitter.Simulation.VelocityOverLifetime = velocity;
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = velocity;
         emitter.Trail.LifetimeSeconds = 2f;
         emitter.Trail.Jitter = 2f;
 

@@ -21,7 +21,7 @@ internal static class ParticleRibbonExtractor
 
         ParticleTrailModule trail = emitter.Definition.Trail;
         ParticleRendererModule renderer = emitter.Definition.Renderer;
-        bool localSpace = emitter.Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
+        bool localSpace = emitter.Definition.SimulationSpace == ParticleSimulationSpace.Local;
         Vector3? widthAxis = trail.Alignment == RibbonAlignment.Axis
             ? Vector3.Normalize(Vector3.Transform(trail.WidthAxis, ParticleMeshResources.EmitterOrientation(worldMatrix)))
             : null;

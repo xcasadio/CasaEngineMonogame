@@ -133,7 +133,6 @@ public sealed class BackgroundLayerDemo : Demo
         emitter.Initial.Rotation = new FloatRange(0f, 0f);
         emitter.Initial.AngularVelocity = new FloatRange(0f, 0f);
         emitter.Initial.Size = Vector2Range.Constant(new Vector2(0.12f));
-        emitter.Simulation.Gravity = Vector3.Zero;
         emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
         emitter.Renderer.DepthTest = true;
         emitter.Renderer.Flipbook.Columns = 2;

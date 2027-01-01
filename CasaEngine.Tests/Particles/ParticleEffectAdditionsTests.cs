@@ -185,7 +185,7 @@ public class ParticleEffectAdditionsTests
     public void Extract_LocalSpace_DrawsTheWorldPosition_AndOffsetsAndSortsFromIt()
     {
         ParticleEffectAsset asset = CreateAsset(flipX: 0.0f);
-        asset.Emitters[0].Simulation.SimulationSpace = ParticleSimulationSpace.Local;
+        asset.Emitters[0].SimulationSpace = ParticleSimulationSpace.Local;
         asset.Emitters[0].Renderer.CameraOffset = 1.0f;
         var instance = new ParticleRuntimeInstance(asset) { WorldMatrix = Matrix.CreateTranslation(0.0f, 0.0f, 20.0f) };
         instance.Emit(1);
@@ -203,7 +203,7 @@ public class ParticleEffectAdditionsTests
     public void Extract_WorldSpace_IgnoresTheWorldMatrixOfTheInstance()
     {
         ParticleEffectAsset asset = CreateAsset(flipX: 0.0f);
-        asset.Emitters[0].Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        asset.Emitters[0].SimulationSpace = ParticleSimulationSpace.World;
         var instance = new ParticleRuntimeInstance(asset) { WorldMatrix = Matrix.CreateTranslation(0.0f, 0.0f, 20.0f) };
         instance.Emit(1);
         PlaceFirstParticle(instance, new Vector3(0.0f, 0.0f, 5.0f));
@@ -421,7 +421,7 @@ public class ParticleEffectAdditionsTests
         Assert.True(emitter.Shape.DirectionFromAngle);
         Assert.Equal(new Vector3Range(new Vector3(0.0f, 0.5f, 0.0f), new Vector3(0.0f, 1.5f, 0.0f)), emitter.Initial.VelocityAdd);
         Assert.True(emitter.Initial.UniformSize);
-        Assert.Equal(new Vector3(2.5f, 0.0f, 2.5f), emitter.Simulation.Damping);
+        Assert.Equal(new Vector3(2.5f, 0.0f, 2.5f), emitter.GetOrAddModule<DampingModule>().Damping);
         Assert.Empty(asset.Validate());
 
         var written = new JObject();
@@ -458,8 +458,8 @@ public class ParticleEffectAdditionsTests
         definition.Initial.Size = new Vector2Range(new Vector2(0.2f, 0.2f), new Vector2(0.6f, 0.6f));
         definition.Initial.UniformSize = true;
         definition.Initial.VelocityAdd = new Vector3Range(new Vector3(0.0f, 0.5f, 0.0f), new Vector3(0.0f, 1.5f, 0.0f));
-        definition.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        definition.Simulation.Damping = new Vector3(2.5f, 0.0f, 2.5f);
+        definition.SimulationSpace = ParticleSimulationSpace.World;
+        definition.GetOrAddModule<DampingModule>().Damping = new Vector3(2.5f, 0.0f, 2.5f);
         var asset = new ParticleEffectAsset();
         asset.Emitters.Add(definition);
         var instance = new ParticleRuntimeInstance(asset, 5u)
@@ -592,8 +592,6 @@ public class ParticleEffectAdditionsTests
         emitter.Initial.Speed = FloatRange.Constant(0.0f);
         emitter.Initial.Size = Vector2Range.Constant(Vector2.One);
         emitter.Initial.StartColor = ColorGradient.Constant(Color.White);
-        emitter.Simulation.Gravity = Vector3.Zero;
-        emitter.Simulation.GravityScale = 0.0f;
         emitter.Flip.XProbability = flipX;
         asset.Emitters.Add(emitter);
         return asset;

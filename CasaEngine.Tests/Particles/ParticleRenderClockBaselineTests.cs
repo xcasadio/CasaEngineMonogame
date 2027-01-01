@@ -532,9 +532,8 @@ public sealed class ParticleRenderClockBaselineTests(ITestOutputHelper output)
             source.Emission.RateOverTime = 30f;
             source.Initial.Lifetime = new FloatRange(0.2f, 0.35f);
             source.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1f, -4f, 0f));
-            source.Simulation.Gravity = new Vector3(0f, -2f, 0f);
-            source.Simulation.GravityScale = 1f;
-            source.Collision = new ParticleGroundCollisionModule { Restitution = 0.5f, ContactLimit = 2, GroundHeight = 1.5f };
+            source.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0f, -2f, 0f);
+            source.Modules.Add(new GroundModule { Restitution = 0.5f, ContactLimit = 2, GroundHeight = 1.5f });
             var children = Emitter(ParticleSimulationSpace.World);
             children.Emission.RateOverTime = 0f;
             children.Initial.Lifetime = FloatRange.Constant(0.2f);
@@ -597,7 +596,7 @@ public sealed class ParticleRenderClockBaselineTests(ITestOutputHelper output)
             emitter.Initial.Speed = FloatRange.Constant(0f);
             emitter.Initial.Size = Vector2Range.Constant(Vector2.One);
             emitter.Initial.StartColor = ColorGradient.Constant(Color.White);
-            emitter.Simulation.SimulationSpace = space;
+            emitter.SimulationSpace = space;
             return emitter;
         }
     }

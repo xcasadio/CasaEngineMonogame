@@ -82,29 +82,28 @@ public sealed class ParticleEffectWriterReferenceTests
         emitter.Flip.XProbability = 0.25f;
         emitter.Flip.YProbability = 0.75f;
 
-        emitter.Simulation.SimulationSpace = (ParticleSimulationSpace)1;
-        emitter.Simulation.Gravity = new Vector3(1f, -2f, 3f);
-        emitter.Simulation.GravityScale = 0.5f;
-        emitter.Simulation.Drag = 0.125f;
-        emitter.Simulation.Damping = new Vector3(0.25f, 0.5f, 0.75f);
-        emitter.Simulation.SizeOverLifetime = FloatCurve.FadeIn();
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.FadeOut();
-        emitter.Simulation.VelocityOverLifetime = FloatCurve.Constant(2f);
-        emitter.Simulation.ColorOverLifetime = ColorGradient.Constant(new Color(9, 10, 11, 12));
-        emitter.Simulation.MeshAngularDamping = 0.5f;
-        emitter.Simulation.MeshAngularVelocityOverLifetime = FloatCurve.Constant(0.5f);
-        emitter.Simulation.Forces.Add(new ParticleForce
+        emitter.SimulationSpace = (ParticleSimulationSpace)1;
+        new ParticleUpdateSettings(emitter).Gravity = new Vector3(1f, -2f, 3f);
+        new ParticleUpdateSettings(emitter).GravityScale = 0.5f;
+        emitter.GetOrAddModule<DragModule>().Drag = 0.125f;
+        emitter.GetOrAddModule<DampingModule>().Damping = new Vector3(0.25f, 0.5f, 0.75f);
+        emitter.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.FadeIn();
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.FadeOut();
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(2f);
+        emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Constant(new Color(9, 10, 11, 12));
+        emitter.GetOrAddModule<MeshRotationModule>().AngularDamping = 0.5f;
+        emitter.GetOrAddModule<MeshRotationModule>().AngularVelocityOverLife = FloatCurve.Constant(0.5f);
+        emitter.Modules.Add(new AttractionModule
         {
-            Type = ParticleForceType.Attraction,
             Center = new Vector3(1f, 2f, 3f),
             Axis = new Vector3(1f, 0f, 0f),
             From = ParticleForceOrigin.Axis,
             Strength = new FloatRange(1f, 2f),
             OverLifetime = FloatCurve.Constant(0.5f),
         });
-        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Vortex, From = ParticleForceOrigin.Axis });
+        emitter.Modules.Add(new VortexModule { From = ParticleForceOrigin.Axis });
 
-        emitter.Collision = new ParticleGroundCollisionModule
+        emitter.Modules.Add(new GroundModule
         {
             GroundHeight = 1.5f,
             Restitution = 0.5f,
@@ -115,7 +114,7 @@ public sealed class ParticleEffectWriterReferenceTests
             JitterX = new DiscreteFloatRange(1f, 1f, 2),
             JitterY = new DiscreteFloatRange(2f, 1f, 2),
             JitterZ = new DiscreteFloatRange(3f, 1f, 2),
-        };
+        });
 
         var renderer = emitter.Renderer;
         renderer.RenderMode = ParticleRenderMode.Mesh;

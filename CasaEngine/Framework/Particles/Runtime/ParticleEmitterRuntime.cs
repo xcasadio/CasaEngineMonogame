@@ -134,12 +134,17 @@ public sealed class ParticleEmitterRuntime
             throw new ArgumentOutOfRangeException(nameof(definition), "Emitter max particles must be greater than zero.");
         }
 
+        if (definition.GetStackError() is { } stackError)
+        {
+            throw new ArgumentException($"Emitter '{definition.Name}' {stackError}", nameof(definition));
+        }
+
         if (definition.GetCollisionConfigurationError() is { } collisionError)
         {
             throw new ArgumentException($"Emitter '{definition.Name}' collision: {collisionError}", nameof(definition));
         }
 
-        if (ParticleForce.GetConfigurationError(definition.Simulation.Forces) is { } forceError)
+        if (ForceModule.GetConfigurationError(definition.GetEnabled<ForceModule>()) is { } forceError)
         {
             throw new ArgumentException($"Emitter '{definition.Name}' {forceError}", nameof(definition));
         }
@@ -490,7 +495,7 @@ public sealed class ParticleEmitterRuntime
 
         float extent = Trails.GetExtent();
         BoundingBox localBounds = Inflate(line, extent);
-        BoundingBox worldLine = Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local ? line.Transform(worldMatrix) : line;
+        BoundingBox worldLine = Definition.SimulationSpace == ParticleSimulationSpace.Local ? line.Transform(worldMatrix) : line;
         BoundingBox worldBounds = Inflate(worldLine, extent + MathF.Abs(cameraOffsetOverride ?? Definition.Renderer.CameraOffset));
         local = hasBounds ? BoundingBox.CreateMerged(local, localBounds) : localBounds;
         world = hasBounds ? BoundingBox.CreateMerged(world, worldBounds) : worldBounds;
@@ -518,7 +523,7 @@ public sealed class ParticleEmitterRuntime
                 return false;
             }
 
-            bool local = Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
+            bool local = Definition.SimulationSpace == ParticleSimulationSpace.Local;
             BoundingBox localBounds = BoundingBoxHelper.Create();
             Quaternion rotation = local ? ParticleMeshResources.EmitterOrientation(worldMatrix) : Quaternion.Identity;
             bool turns = MeshStates != null;
@@ -561,7 +566,7 @@ public sealed class ParticleEmitterRuntime
         ParticleRendererModule renderer = Definition.Renderer;
         bool stretched = renderer.RenderMode == ParticleRenderMode.StretchedBillboard;
         bool hasOwnWorldBounds = pivot != Vector2.Zero || stretched;
-        bool localSimulation = Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
+        bool localSimulation = Definition.SimulationSpace == ParticleSimulationSpace.Local;
         float cameraBias = hasOwnWorldBounds ? MathF.Abs(cameraOffsetOverride ?? Definition.Renderer.CameraOffset) : 0f;
         BoundingBox billboardWorldBounds = BoundingBoxHelper.Create();
         for (int aliveIndex = 0; aliveIndex < aliveIndices.Length; aliveIndex++)
@@ -605,7 +610,7 @@ public sealed class ParticleEmitterRuntime
     /// </summary>
     internal void TranslateWorldSpaceParticles(Vector3 offset)
     {
-        if (Definition.Simulation.SimulationSpace != ParticleSimulationSpace.World)
+        if (Definition.SimulationSpace != ParticleSimulationSpace.World)
         {
             return;
         }
@@ -973,7 +978,7 @@ public sealed class ParticleEmitterRuntime
     }
 
     private Vector3 ToWorld(Vector3 position)
-        => Definition.Simulation.SimulationSpace == ParticleSimulationSpace.World ? position : Vector3.Transform(position, WorldMatrix);
+        => Definition.SimulationSpace == ParticleSimulationSpace.World ? position : Vector3.Transform(position, WorldMatrix);
 
     /// <summary>
     /// The cell of the sheet a particle shows at <paramref name="ageSeconds"/>: the frame of the sequence, after

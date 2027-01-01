@@ -35,14 +35,11 @@ public class ParticleEntityShiftTests
         emitter.Initial.Rotation = FloatRange.Constant(0.0f);
         emitter.Initial.AngularVelocity = FloatRange.Constant(0.0f);
         emitter.Initial.StartColor = ColorGradient.Constant(Color.White);
-        emitter.Simulation.SimulationSpace = space;
-        emitter.Simulation.Gravity = Vector3.Zero;
-        emitter.Simulation.GravityScale = 0.0f;
-        emitter.Simulation.Drag = 0.0f;
-        emitter.Simulation.SizeOverLifetime = FloatCurve.Constant(1.0f);
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.Constant(1.0f);
-        emitter.Simulation.VelocityOverLifetime = FloatCurve.Constant(1.0f);
-        emitter.Simulation.ColorOverLifetime = ColorGradient.Constant(Color.White);
+        emitter.SimulationSpace = space;
+        emitter.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Constant(Color.White);
         asset.Emitters.Add(emitter);
         return asset;
     }

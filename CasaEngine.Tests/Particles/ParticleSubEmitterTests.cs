@@ -70,8 +70,8 @@ public class ParticleSubEmitterTests
         var (asset, source, _) = CreateEffect(ParticleEventKind.Contact, 1);
         AddGround(source, limit: 0);
         source.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1, -2, 0));
-        source.Collision.Restitution = 0.5f;
-        source.Collision.TangentialRetention = 0.5f;
+        source.FindModule<GroundModule>().Restitution = 0.5f;
+        source.FindModule<GroundModule>().TangentialRetention = 0.5f;
         var runtime = new ParticleRuntimeInstance(asset) { WorldMatrix = Matrix.CreateTranslation(0, 0.75f, 0) };
 
         Assert.Equal(1, runtime.Emit(1));
@@ -89,9 +89,9 @@ public class ParticleSubEmitterTests
     {
         var (asset, source, _) = CreateEffect(ParticleEventKind.Contact, 1);
         AddGround(source, limit: 2);
-        source.Collision.RestSpeed = 0.25f;
-        source.Collision.Restitution = 0.25f;
-        source.Simulation.Gravity = new Vector3(0, -4, 0);
+        source.FindModule<GroundModule>().RestSpeed = 0.25f;
+        source.FindModule<GroundModule>().Restitution = 0.25f;
+        new ParticleUpdateSettings(source).Gravity = new Vector3(0, -4, 0);
         source.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1, -1, 0));
         var runtime = new ParticleRuntimeInstance(asset) { WorldMatrix = Matrix.CreateTranslation(0, height, 0) };
         var parent = runtime.Emitters[0];
@@ -117,9 +117,9 @@ public class ParticleSubEmitterTests
         var (_, source, _) = CreateEffect(ParticleEventKind.Contact, 1);
         AddGround(source, limit: 2);
         source.MaxParticles = 1;
-        source.Collision.RestSpeed = 0.25f;
-        source.Collision.Restitution = 0.25f;
-        source.Simulation.Gravity = new Vector3(0, -4, 0);
+        source.FindModule<GroundModule>().RestSpeed = 0.25f;
+        source.FindModule<GroundModule>().Restitution = 0.25f;
+        new ParticleUpdateSettings(source).Gravity = new Vector3(0, -4, 0);
         source.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1, -1, 0));
         source.Initial.Lifetime = FloatRange.Constant(0.5f);
         var captured = new ParticleEventBuffer(1);
@@ -145,7 +145,7 @@ public class ParticleSubEmitterTests
     public void BirthFromALocalSourceUsesItsWorldPosition()
     {
         var (asset, source, _) = CreateEffect(ParticleEventKind.Birth, 1);
-        source.Simulation.SimulationSpace = ParticleSimulationSpace.Local;
+        source.SimulationSpace = ParticleSimulationSpace.Local;
         var runtime = new ParticleRuntimeInstance(asset)
         {
             WorldMatrix = Matrix.CreateScale(2f) * Matrix.CreateTranslation(5, 1, 3),
@@ -183,7 +183,7 @@ public class ParticleSubEmitterTests
     public void NaturalDeathUsesTheLastPositionInWorldAndClearingDoesNotDispatchDeath(bool stepped)
     {
         var (asset, source, _) = CreateEffect(ParticleEventKind.Death, 1);
-        source.Simulation.SimulationSpace = ParticleSimulationSpace.Local;
+        source.SimulationSpace = ParticleSimulationSpace.Local;
         source.Initial.Lifetime = FloatRange.Constant(0.75f);
         source.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(2, 0, 0));
         var instance = new ParticleRuntimeInstance(asset) { WorldMatrix = Matrix.CreateTranslation(10, 2, 3) };
@@ -415,7 +415,7 @@ public class ParticleSubEmitterTests
                 target.SubEmitters.Add(new(ParticleEventKind.Death, third.EmitterId, 1));
                 asset.Emitters.Add(third);
                 break;
-            case "local": target.Simulation.SimulationSpace = ParticleSimulationSpace.Local; break;
+            case "local": target.SimulationSpace = ParticleSimulationSpace.Local; break;
             case "id": source.EmitterId = Guid.Empty; break;
             case "duplicate": source.EmitterId = target.EmitterId; break;
             case "count": source.SubEmitters[0] = original with { Count = 0 }; break;
@@ -458,7 +458,7 @@ public class ParticleSubEmitterTests
         var emitter = new ParticleEmitterDefinition { EmitterId = Guid.NewGuid(), MaxParticles = 16 };
         emitter.Emission.RateOverTime = 0f;
         emitter.Shape.ShapeType = ParticleShapeType.Point;
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
         emitter.Initial.Speed = FloatRange.Constant(0f);
         emitter.Initial.Lifetime = FloatRange.Constant(20f);
         return emitter;
@@ -467,9 +467,8 @@ public class ParticleSubEmitterTests
     private static void AddGround(ParticleEmitterDefinition source, int limit)
     {
         source.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(2, -1, 0));
-        source.Simulation.Gravity = new Vector3(0, -2, 0);
-        source.Simulation.GravityScale = 1;
-        source.Collision = new ParticleGroundCollisionModule { Restitution = 1, ContactLimit = limit };
+        source.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0, -2, 0) * 1;
+        source.Modules.Add(new GroundModule { Restitution = 1, ContactLimit = limit });
     }
 
     private static ref Particle Child(ParticleEmitterRuntime emitter, int slot)

@@ -104,11 +104,14 @@ public static class ParticleEffectAssetJsonSerializer
             Shape = LoadShape(node["shape"] as JObject),
             Initial = LoadInitial(node["initial"] as JObject, version, emitterIndex),
             Flip = LoadFlip(node["flip"] as JObject),
-            Simulation = LoadSimulation(node["simulation"] as JObject, version, emitterIndex),
-            Collision = node["collision"] is { } collision ? LoadCollision(collision, version, emitterIndex) : null,
             Renderer = LoadRenderer(node["renderer"] as JObject, version, emitterIndex),
             Trail = node["trail"] is { } trail ? LoadTrail(trail, version, $"emitters[{emitterIndex}].trail") : null,
         };
+        LoadSimulation(emitter, node["simulation"] as JObject, version, emitterIndex);
+        if (node["collision"] is { } collision)
+        {
+            emitter.Modules.Add(LoadCollision(collision, version, emitterIndex));
+        }
         if (version < MeshRenderingVersion && (emitter.Renderer.RenderMode == ParticleRenderMode.Mesh
             || emitter.Renderer.ModelAssetId != Guid.Empty))
         {
@@ -122,7 +125,7 @@ public static class ParticleEffectAssetJsonSerializer
         {
             throw new JsonSerializationException($"emitters[{emitterIndex}].collision: {collisionError}");
         }
-        if (!allowIncompleteConfiguration && ParticleForce.GetConfigurationError(emitter.Simulation.Forces) is { } forceError)
+        if (!allowIncompleteConfiguration && ForceModule.GetConfigurationError(emitter.GetEnabled<ForceModule>()) is { } forceError)
         {
             throw new JsonSerializationException($"emitters[{emitterIndex}].simulation.{forceError}");
         }
@@ -355,7 +358,7 @@ public static class ParticleEffectAssetJsonSerializer
         return flip;
     }
 
-    private static void LoadForces(List<ParticleForce> forces, JToken token, int version, string path)
+    private static void LoadForces(List<EmitterModule> modules, JToken token, int version, string path)
     {
         RequireMotionModules(version, path);
         if (token is not JArray entries)
@@ -382,13 +385,10 @@ public static class ParticleEffectAssetJsonSerializer
                 throw new JsonSerializationException($"{forcePath}.center: is not read by directional, which acts the same way everywhere.");
             }
 
-            var force = new ParticleForce
-            {
-                Type = type,
-                Center = node["center"] is { } center ? ReadFiniteVector3(center, $"{forcePath}.center") : Vector3.Zero,
-                Axis = node["axis"] is { } axis ? ReadFiniteVector3(axis, $"{forcePath}.axis") : Vector3.Up,
-                Strength = ReadFiniteRange(node["strength"], $"{forcePath}.strength"),
-            };
+            ForceModule force = ForceModule.Create(type);
+            force.Center = node["center"] is { } center ? ReadFiniteVector3(center, $"{forcePath}.center") : Vector3.Zero;
+            force.Axis = node["axis"] is { } axis ? ReadFiniteVector3(axis, $"{forcePath}.axis") : Vector3.Up;
+            force.Strength = ReadFiniteRange(node["strength"], $"{forcePath}.strength");
             if (node["from"] is { } from)
             {
                 if (!force.ReadsFrom)
@@ -409,7 +409,7 @@ public static class ParticleEffectAssetJsonSerializer
             {
                 force.OverLifetime = ReadFiniteCurve(curve, $"{forcePath}.over_lifetime");
             }
-            forces.Add(force);
+            modules.Add(force);
         }
     }
 
@@ -517,43 +517,97 @@ public static class ParticleEffectAssetJsonSerializer
                 : throw new JsonSerializationException($"{path}.{channel}: expected an integer from 0 to 255.");
     }
 
-    private static ParticleSimulationModule LoadSimulation(JObject node, int version, int emitterIndex)
+    // Turns the simulation object of the current format into modules. A module is added only for a value the writer would not
+    // write for its absence, so that a saved file keeps its bytes.
+    private static void LoadSimulation(ParticleEmitterDefinition emitter, JObject node, int version, int emitterIndex)
     {
-        var simulation = new ParticleSimulationModule();
         if (node == null)
         {
-            return simulation;
+            return;
         }
 
-        simulation.SimulationSpace = node["simulation_space"] is { } spaceToken ? spaceToken.GetEnum<ParticleSimulationSpace>() : simulation.SimulationSpace;
-        simulation.Gravity = node["gravity"] is { } gravityToken ? gravityToken.GetVector3() : simulation.Gravity;
-        simulation.GravityScale = node["gravity_scale"]?.GetSingle() ?? simulation.GravityScale;
-        simulation.Drag = node["drag"]?.GetSingle() ?? simulation.Drag;
-        simulation.Damping = node["damping"] is { } dampingToken ? dampingToken.GetVector3() : simulation.Damping;
-        simulation.SizeOverLifetime = LoadFloatCurve(node["size_over_lifetime"] as JObject, simulation.SizeOverLifetime);
-        simulation.AlphaOverLifetime = LoadFloatCurve(node["alpha_over_lifetime"] as JObject, simulation.AlphaOverLifetime);
-        simulation.VelocityOverLifetime = LoadFloatCurve(node["velocity_over_lifetime"] as JObject, simulation.VelocityOverLifetime);
-        simulation.ColorOverLifetime = LoadColorGradient(node["color_over_lifetime"] as JObject, simulation.ColorOverLifetime, version, $"emitters[{emitterIndex}].simulation.color_over_lifetime");
+        emitter.SimulationSpace = node["simulation_space"] is { } spaceToken ? spaceToken.GetEnum<ParticleSimulationSpace>() : emitter.SimulationSpace;
+        var gravity = new GravityModule { Factor = 0f };
+        gravity.Vector = node["gravity"] is { } gravityToken ? gravityToken.GetVector3() : gravity.Vector;
+        gravity.Factor = node["gravity_scale"]?.GetSingle() ?? gravity.Factor;
+        if (!HasBits(gravity.Vector, 0f, -9.81f, 0f) || !HasBits(gravity.Factor, 0f))
+        {
+            emitter.Modules.Add(gravity);
+        }
+
+        float drag = node["drag"]?.GetSingle() ?? 0f;
+        if (!HasBits(drag, 0f))
+        {
+            emitter.Modules.Add(new DragModule { Drag = drag });
+        }
+
+        Vector3 damping = node["damping"] is { } dampingToken ? dampingToken.GetVector3() : Vector3.Zero;
+        if (damping != Vector3.Zero)
+        {
+            emitter.Modules.Add(new DampingModule { Damping = damping });
+        }
+
+        FloatCurve size = LoadFloatCurve(node["size_over_lifetime"] as JObject, null);
+        if (size != null && !IsDefaultCurve(size))
+        {
+            emitter.Modules.Add(new SizeOverLifeModule { Curve = size });
+        }
+
+        FloatCurve alpha = LoadFloatCurve(node["alpha_over_lifetime"] as JObject, null);
+        if (alpha != null && !IsDefaultCurve(alpha))
+        {
+            emitter.Modules.Add(new AlphaOverLifeModule { Curve = alpha });
+        }
+
+        FloatCurve speed = LoadFloatCurve(node["velocity_over_lifetime"] as JObject, null);
+        if (speed != null && !IsDefaultCurve(speed))
+        {
+            emitter.Modules.Add(new SpeedOverLifeModule { Curve = speed });
+        }
+
+        ColorGradient color = LoadColorGradient(node["color_over_lifetime"] as JObject, null, version, $"emitters[{emitterIndex}].simulation.color_over_lifetime");
+        if (color != null && !IsDefaultGradient(color))
+        {
+            emitter.Modules.Add(new ColorOverLifeModule { Gradient = color });
+        }
+
         if (node["forces"] is { } forces)
         {
-            LoadForces(simulation.Forces, forces, version, $"emitters[{emitterIndex}].simulation.forces");
+            LoadForces(emitter.Modules, forces, version, $"emitters[{emitterIndex}].simulation.forces");
         }
-        if (node["mesh_angular_damping"] is { } damping)
+
+        var rotation = new MeshRotationModule();
+        if (node["mesh_angular_damping"] is { } angularDamping)
         {
             string path = $"emitters[{emitterIndex}].simulation.mesh_angular_damping";
             RequireMotionModules(version, path);
-            simulation.MeshAngularDamping = ReadFiniteFloat(damping, path);
+            rotation.AngularDamping = ReadFiniteFloat(angularDamping, path);
         }
         if (node["mesh_angular_velocity_over_lifetime"] is { } curve)
         {
             string path = $"emitters[{emitterIndex}].simulation.mesh_angular_velocity_over_lifetime";
             RequireMotionModules(version, path);
-            simulation.MeshAngularVelocityOverLifetime = ReadFiniteCurve(curve, path);
+            rotation.AngularVelocityOverLife = ReadFiniteCurve(curve, path);
         }
-        return simulation;
+        if (rotation.AngularDamping != 0f || !rotation.AngularVelocityOverLife.IsOne)
+        {
+            emitter.Modules.Add(rotation);
+        }
     }
 
-    private static ParticleGroundCollisionModule LoadCollision(JToken token, int version, int emitterIndex)
+    private static bool HasBits(float value, float expected)
+        => BitConverter.SingleToInt32Bits(value) == BitConverter.SingleToInt32Bits(expected);
+
+    private static bool HasBits(Vector3 value, float x, float y, float z)
+        => HasBits(value.X, x) && HasBits(value.Y, y) && HasBits(value.Z, z);
+
+    private static bool IsDefaultCurve(FloatCurve curve)
+        => curve.Keys.SequenceEqual(FloatCurve.Constant(1f).Keys);
+
+    private static bool IsDefaultGradient(ColorGradient gradient)
+        => gradient.ColorKeys.SequenceEqual(ColorGradient.White.ColorKeys) && gradient.AlphaKeys.SequenceEqual(ColorGradient.White.AlphaKeys);
+
+    private static GroundModule LoadCollision(JToken token, int version, int emitterIndex)
     {
         string path = $"emitters[{emitterIndex}].collision";
         var node = token as JObject;
@@ -571,7 +625,7 @@ public static class ParticleEffectAssetJsonSerializer
             throw new JsonSerializationException($"{path}: expected a ground collision object.");
         }
 
-        var collision = new ParticleGroundCollisionModule
+        var collision = new GroundModule
         {
             GroundHeight = ReadFiniteFloat(node["ground_height"], $"{path}.ground_height"),
             Restitution = node["restitution"] is { } restitution ? ReadFiniteFloat(restitution, $"{path}.restitution") : 0f,

@@ -77,7 +77,7 @@ public static class ParticleRenderPacketExtractor
             return;
         }
 
-        bool localSpace = emitter.Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
+        bool localSpace = emitter.Definition.SimulationSpace == ParticleSimulationSpace.Local;
         ParticleRendererModule renderer = emitter.Definition.Renderer;
         bool mesh = renderer.RenderMode == ParticleRenderMode.Mesh;
         if (mesh && aliveParticleIndices.Length != 0 && emitter.MeshResources == null)

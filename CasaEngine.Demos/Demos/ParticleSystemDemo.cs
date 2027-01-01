@@ -185,14 +185,13 @@ public sealed class ParticleSystemDemo : Demo
         // World space: a particle's position is transformed by the entity's world matrix when it is born and simulated in
         // world coordinates afterwards, so it does not follow the entity. Each frame the velocity gains Gravity times
         // GravityScale; here that is upward (positive Y), which makes the flames rise.
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Simulation.Gravity = new Vector3(0.0f, 1.6f, 0.0f);
-        emitter.Simulation.GravityScale = 0.45f;
-        emitter.Simulation.Drag = 0.2f;
-        emitter.Simulation.SizeOverLifetime = CreateFireLoopSizeOverLifetime();
-        emitter.Simulation.AlphaOverLifetime = CreateFireLoopAlphaOverLifetime();
-        emitter.Simulation.VelocityOverLifetime = CreateFireLoopVelocityOverLifetime();
-        emitter.Simulation.ColorOverLifetime = CreateFireLoopColorOverLifetime();
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0.0f, 1.6f, 0.0f) * 0.45f;
+        emitter.GetOrAddModule<DragModule>().Drag = 0.2f;
+        emitter.GetOrAddModule<SizeOverLifeModule>().Curve = CreateFireLoopSizeOverLifetime();
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = CreateFireLoopAlphaOverLifetime();
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = CreateFireLoopVelocityOverLifetime();
+        emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = CreateFireLoopColorOverLifetime();
         // Additive blending adds the colour to what is behind it, which suits light. Sorting by distance orders the quads
         // of this effect from far to near. RenderQueue orders the emitters of one effect only: two effects are drawn from the
         // farthest to the nearest, each as one object, and ParticleSystemComponent.DrawOrder comes before that distance (ADR-0590).
@@ -287,13 +286,12 @@ public sealed class ParticleSystemDemo : Demo
         emitter.Initial.StartColor = ColorGradient.White;
         // Gravity points down here (negative Y), reduced by GravityScale, so the sparks are pulled down gently. Queue 3100
         // is the highest of the three effects, so the sparks are drawn last.
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Simulation.Gravity = new Vector3(0.0f, -9.8f, 0.0f);
-        emitter.Simulation.GravityScale = 0.18f;
-        emitter.Simulation.Drag = 0.08f;
-        emitter.Simulation.SizeOverLifetime = FloatCurve.FadeOut();
-        emitter.Simulation.ColorOverLifetime = ColorGradient.Fire();
-        emitter.Simulation.VelocityOverLifetime = FloatCurve.Constant(0.7f);
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0.0f, -9.8f, 0.0f) * 0.18f;
+        emitter.GetOrAddModule<DragModule>().Drag = 0.08f;
+        emitter.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.FadeOut();
+        emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Fire();
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(0.7f);
         emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
         emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
         emitter.Renderer.SortMode = ParticleSortMode.Distance;
@@ -333,15 +331,13 @@ public sealed class ParticleSystemDemo : Demo
         emitter.Initial.UniformSize = true;
         emitter.Initial.VelocityAdd = new Vector3Range(new Vector3(0.0f, 0.6f, 0.0f), new Vector3(0.0f, 1.0f, 0.0f));
         emitter.Initial.StartColor = ColorGradient.Constant(new Color(176, 156, 128, 204));
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Simulation.Gravity = Vector3.Zero;
-        emitter.Simulation.GravityScale = 0.0f;
-        emitter.Simulation.Damping = new Vector3(3.0f, 0.0f, 3.0f);
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.GetOrAddModule<DampingModule>().Damping = new Vector3(3.0f, 0.0f, 3.0f);
         var size = new FloatCurve();
         size.AddKey(0.0f, 0.5f);
         size.AddKey(1.0f, 1.4f);
-        emitter.Simulation.SizeOverLifetime = size;
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.FadeOut();
+        emitter.GetOrAddModule<SizeOverLifeModule>().Curve = size;
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.FadeOut();
         emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
         emitter.Renderer.BlendMode = ParticleBlendMode.Alpha;
         emitter.Renderer.SortMode = ParticleSortMode.Distance;
@@ -372,13 +368,12 @@ public sealed class ParticleSystemDemo : Demo
         emitter.Initial.AngularVelocity = new FloatRange(-0.45f, 0.45f);
         emitter.Initial.Size = new Vector2Range(new Vector2(0.18f), new Vector2(0.42f));
         emitter.Initial.StartColor = ColorGradient.White;
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Simulation.Gravity = new Vector3(0.0f, 0.55f, 0.0f);
-        emitter.Simulation.GravityScale = 0.3f;
-        emitter.Simulation.Drag = 0.25f;
-        emitter.Simulation.SizeOverLifetime = FloatCurve.Pulse();
-        emitter.Simulation.ColorOverLifetime = ColorGradient.Smoke();
-        emitter.Simulation.VelocityOverLifetime = FloatCurve.Constant(0.45f);
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0.0f, 0.55f, 0.0f) * 0.3f;
+        emitter.GetOrAddModule<DragModule>().Drag = 0.25f;
+        emitter.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Pulse();
+        emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Smoke();
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(0.45f);
         emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
         emitter.Renderer.BlendMode = ParticleBlendMode.Alpha;
         emitter.Renderer.SortMode = ParticleSortMode.Distance;

@@ -38,7 +38,7 @@ public sealed class ParticleHdrColorFormatTests
         var lifetime = new ColorGradient();
         lifetime.AddColorKey(0f, Color.White, 4f);
         lifetime.AddColorKey(1f, Color.White, 0.5f);
-        emitter.Simulation.ColorOverLifetime = lifetime;
+        emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = lifetime;
         asset.Emitters.Add(emitter);
         return asset;
     }
@@ -59,7 +59,7 @@ public sealed class ParticleHdrColorFormatTests
         ParticleEffectAsset loaded = Load(saved);
         Assert.Equal(2f, loaded.Emitters[0].Initial.StartColor.ColorKeys[0].Intensity);
         Assert.Equal(1f, loaded.Emitters[0].Initial.StartColor.ColorKeys[1].Intensity);
-        Assert.Equal(0.5f, loaded.Emitters[0].Simulation.ColorOverLifetime.ColorKeys[1].Intensity);
+        Assert.Equal(0.5f, loaded.Emitters[0].GetOrAddModule<ColorOverLifeModule>().Gradient.ColorKeys[1].Intensity);
         JObject again = Save(loaded);
         Assert.True(JToken.DeepEquals(saved, again), saved + "\n----\n" + again);
     }
@@ -69,7 +69,7 @@ public sealed class ParticleHdrColorFormatTests
     {
         var asset = new ParticleEffectAsset();
         var emitter = new ParticleEmitterDefinition();
-        emitter.Simulation.ColorOverLifetime = ColorGradient.Fire();
+        emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Fire();
         asset.Emitters.Add(emitter);
         JObject saved = Save(asset);
         Assert.Equal(ParticleEffectAsset.LegacyWriteVersion, (int)saved["version"]!);
@@ -101,7 +101,7 @@ public sealed class ParticleHdrColorFormatTests
     [Fact]
     public void TheIntensity_IsInterpolatedLinearlyBetweenTheColourKeys_AndTheColourIsUnchanged()
     {
-        ColorGradient lifetime = HdrAsset().Emitters[0].Simulation.ColorOverLifetime;
+        ColorGradient lifetime = HdrAsset().Emitters[0].GetOrAddModule<ColorOverLifeModule>().Gradient;
         Assert.Equal(4f, lifetime.EvaluateIntensity(0f));
         Assert.Equal(2.25f, lifetime.EvaluateIntensity(0.5f), 5);
         Assert.Equal(0.5f, lifetime.EvaluateIntensity(1f));
