@@ -207,6 +207,7 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         Assert.Equal(0, rig.Document.IssueCount);
         Assert.DoesNotContain(Texts(rig.Details.Content), text => text.Contains("Load loss"));
         Assert.Null(CutsceneClipboard.GetCopyRefusal(rig.Session, path));
+        Assert.Null(InsertCutsceneActionCommand.GetDuplicateRefusal(rig.Session, path));
         rig.Document.SelectAction(null);
         Assert.DoesNotContain(Texts(rig.Details.Content), text => text.Contains("Load loss"));
     }

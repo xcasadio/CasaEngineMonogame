@@ -69,7 +69,7 @@ public sealed class InsertCutsceneActionCommand : IEditorCommand
         for (int index = 0; index < session.LoadLosses.Count; index++)
         {
             var loss = session.LoadLosses[index];
-            if (loss.Action != null && CutsceneActionTree.Contains(action, loss.Action))
+            if (loss.Action != null && loss.IsInForce && CutsceneActionTree.Contains(action, loss.Action))
             {
                 return "This action holds a value of the file that a copy would lose: edit that field first.";
             }
