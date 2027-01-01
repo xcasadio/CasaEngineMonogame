@@ -26,11 +26,13 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
   - Commit : `feat(fonts): replace Tahoma and Arial with Liberation Sans`
   - Fait : référence MGUI sur `5ea8a487`. Test rouge (2 échecs) puis vert. Builds jeu et éditeur sans erreur ; tests `UI`, `Assets.BitmapFontLoaderTests`, `Assets.ShippedFontsTests`, `DebugTools`, `Video`, `Rendering.DebugOverlay` et aperçu de dialogue : 1763 tests, 1756 verts et 7 rouges, tous sur les empreintes de pixels (`ReferenceDesktopFramePixels`), relevées en 2.2. Gizmos regardés dans l'éditeur sur une copie de SampleProject. Publication sur des dossiers de compilation vides : seules Liberation Sans et JetBrains Mono.
   - Trouvé : les sorties de contenu d'une compilation antérieure restent et sont publiées (Tahoma et Arial d'un dépôt déjà compilé) ; `Tools/publish-launcher.sh` refuse désormais une telle publication.
-- [ ] ⏳ 2.2 Contrôler les écrans cités dans `proposal.md` : capture avant et après de chacun, correction de la mise en page seulement où un texte est coupé ou déborde. Relever de nouveau les empreintes de pixels après avoir regardé les images.
+- [x] ✅ 2.2 Contrôler les écrans cités dans `proposal.md` : capture avant et après de chacun, correction de la mise en page seulement où un texte est coupé ou déborde. Relever de nouveau les empreintes de pixels après avoir regardé les images.
   - Dépend de : 2.1. Les captures « avant » se prennent sur le commit qui précède 2.1.
   - Fichiers : les `.xaml` qui en ont besoin, `ReferenceDesktopFramePixels.cs`, guide de l'interface de jeu, `docs/documentation-coverage.md`.
   - Validation : planche de captures comparées ; tests graphiques concernés ; `python -I Tools/check_docs.py --strict`.
   - Commit : `fix(ui): adjust the screens to the new default font`
+  - Fait : 38 planches avant/après (écrans de SampleProject et de RPGDemo, démos, gizmo) regardées une par une : aucun texte coupé ni débordant avec la nouvelle police, aucun `.xaml` modifié, d'où le commit `test(ui)`. Empreintes de cette machine relevées après avoir regardé l'image ; les 42 tests de `DesktopFrameGpuAllocationTests` et `DrawTransactionRearmGpuTests` sont verts. Guide `data-driven-screens.md` et `documentation-coverage.md` mis à jour ; `check_docs.py --strict` sans violation.
+  - Trouvé : les quatre écrans de SampleProject ont une racine XAML qui n'est pas une `Window` et ne s'ouvrent pas en jeu (antérieur à ce changement ; capturés en les enveloppant dans une copie). L'autre machine doit relever ses propres empreintes.
 
 ## 3. Essai de l'auteur (3 minutes)
 
