@@ -576,6 +576,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0606](0606-an-asset-dropped-in-the-view-goes-under-the-pointer.md) | An asset dropped in the view goes under the pointer | Accepted, amended by ADR-0614 | 2027-01-01 |
 | [ADR-0614](0614-what-is-dropped-in-the-view-stands-on-the-surface.md) | What is dropped in the view stands on the surface, by its bounds | Accepted | 2027-01-01 |
 | [ADR-0620](0620-the-editor-builds-scripts-in-the-background.md) | The editor builds the scripts in the background | Accepted | 2027-01-01 |
+| [ADR-0627](0627-a-file-changed-elsewhere-is-read-again-or-asked-about.md) | An open file changed by another program is read again, or asked about before it is overwritten | Accepted | 2027-01-01 |
 
 Renumbering of 2026-12-31: the hierarchy rows record was numbered ADR-0590 until origin/main, which had published the particle effect decision under that number, was merged. It is now ADR-0595.
 

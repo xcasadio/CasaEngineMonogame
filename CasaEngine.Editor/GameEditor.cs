@@ -3517,8 +3517,8 @@ public partial class GameEditor : Game, IObservableUpdate
         RunProjectAction(action, () => _playModeService?.IsPlaySessionActive == true || _playSessionController?.Host != null, StopPlayMode);
     }
 
-    /// <summary>File &gt; Save and Ctrl+S: asks before overwriting the screens another program changed, then saves.
-    /// Under automation nothing is asked, and those screens are refused by their save.</summary>
+    /// <summary>File &gt; Save and Ctrl+S: asks before overwriting the screens and entity assets another program changed,
+    /// then saves. Under automation nothing is asked, and those documents are refused by their save.</summary>
     private void RequestSaveProject()
     {
         bool canSave = _playModeService?.IsPlaySessionActive != true
@@ -3529,22 +3529,34 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
-        AskBeforeOverwritingScreens(_screenPreviewPanels.Keys, () => SaveCurrentProject());
+        AskBeforeOverwriting(OverwritableDocumentIds(), () => SaveCurrentProject());
     }
 
-    /// <summary>Whether this screen is modified and another program changed its files.</summary>
-    private bool IsScreenInConflict(string panelId)
-        => TryGetUIScreenPreviewPanel(panelId, out var previewPanel)
-           && IsScreenDocumentModified(panelId)
-           && previewPanel.HasExternalConflict();
+    /// <summary>The documents whose save asks before overwriting what another program wrote.</summary>
+    private IEnumerable<string> OverwritableDocumentIds()
+        => _screenPreviewPanels.Keys.Concat(_entityAssetEditorPanels.Keys);
 
-    /// <summary>One question per screen in conflict, then <paramref name="proceed"/>. A "No" leaves the conflict: the
-    /// save that follows refuses that screen, which cancels a close that needed it.</summary>
-    private void AskBeforeOverwritingScreens(IEnumerable<string> panelIds, Action proceed)
-        => ScreenOverwriteQuestions.Run(panelIds, IsScreenInConflict, AskToOverwriteScreen, proceed);
+    /// <summary>Whether this screen or entity asset is modified and another program changed its files.</summary>
+    private bool IsDocumentInConflict(string panelId)
+        => _entityAssetEditorPanels.TryGetValue(panelId, out var entityPanel)
+            ? IsEntityDocumentModified(panelId, entityPanel) && entityPanel.HasExternalConflict()
+            : TryGetUIScreenPreviewPanel(panelId, out var previewPanel)
+              && IsScreenDocumentModified(panelId)
+              && previewPanel.HasExternalConflict();
 
-    private void AskToOverwriteScreen(string panelId, Action<bool> answered)
+    /// <summary>One question per document in conflict, then <paramref name="proceed"/>. A "No" leaves the conflict: the
+    /// save that follows refuses that document, which cancels a close that needed it.</summary>
+    private void AskBeforeOverwriting(IEnumerable<string> panelIds, Action proceed)
+        => ScreenOverwriteQuestions.Run(panelIds, IsDocumentInConflict, AskToOverwrite, proceed);
+
+    private void AskToOverwrite(string panelId, Action<bool> answered)
     {
+        if (_entityAssetEditorPanels.TryGetValue(panelId, out var entityPanel))
+        {
+            AskToOverwriteEntityAsset(entityPanel, answered);
+            return;
+        }
+
         if (!TryGetUIScreenPreviewPanel(panelId, out var previewPanel))
         {
             answered(false);
@@ -3569,7 +3581,26 @@ public partial class GameEditor : Game, IObservableUpdate
             });
     }
 
-    /// <summary>Passes the answer of a save question on, asking about the screens to overwrite first when it saves.</summary>
+    private void AskToOverwriteEntityAsset(EntityAssetEditorPanel entityPanel, Action<bool> answered)
+    {
+        // Taken when the question is asked, as for a screen.
+        var version = entityPanel.ReadExternalVersion();
+        _messageBoxes.Show("Asset changed on disk",
+            $"{Path.GetFileName(entityPanel.LoadedRelativePath)} changed on disk since it was loaded. Save the asset anyway?",
+            new[] { "Yes", "No" }, defaultButtonIndex: 1, cancelButtonIndex: 1,
+            answeredButton =>
+            {
+                bool overwrite = answeredButton == 0;
+                if (overwrite)
+                {
+                    entityPanel.AcceptExternalVersion(version);
+                }
+
+                answered(overwrite);
+            });
+    }
+
+    /// <summary>Passes the answer of a save question on, asking about the documents to overwrite first when it saves.</summary>
     private void AnswerAfterOverwriteQuestions(EditorSaveAnswer answer, IEnumerable<string> panelIds,
         Action<EditorSaveAnswer> answered)
     {
@@ -3579,7 +3610,7 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
-        AskBeforeOverwritingScreens(panelIds, () => answered(answer));
+        AskBeforeOverwriting(panelIds, () => answered(answer));
     }
 
     private bool SaveCurrentProject() =>
@@ -4400,7 +4431,7 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         string list = string.Join("\n", titles.Select(title => $"- {title}"));
         _messageBoxes.AskSave("Quit", $"Save changes to the modified documents before quitting?\n\n{list}",
-            answer => AnswerAfterOverwriteQuestions(answer, _screenPreviewPanels.Keys,
+            answer => AnswerAfterOverwriteQuestions(answer, OverwritableDocumentIds(),
                 confirmed => answered(ToModifiedScreenCloseAnswer(confirmed))));
     }
 
@@ -4424,7 +4455,7 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         string list = string.Join("\n", titles.Select(title => $"- {title}"));
         _messageBoxes.AskSave("Open Project", $"Save changes to the modified documents before opening another project?\n\n{list}",
-            answer => AnswerAfterOverwriteQuestions(answer, _screenPreviewPanels.Keys,
+            answer => AnswerAfterOverwriteQuestions(answer, OverwritableDocumentIds(),
                 confirmed => answered(ToModifiedScreenCloseAnswer(confirmed))));
     }
 
@@ -6744,7 +6775,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _messageBoxes.AskSave(
             "Open World",
             $"The current world has unsaved changes.\n\nSave the project before opening '{worldName}'?",
-            answer => AnswerAfterOverwriteQuestions(answer, _screenPreviewPanels.Keys, confirmed =>
+            answer => AnswerAfterOverwriteQuestions(answer, OverwritableDocumentIds(), confirmed =>
             {
                 _worldOpenQuestionPending = false;
                 var result = ModifiedScreenCloseDecision.ApplyAnswer(
@@ -7750,6 +7781,27 @@ public partial class GameEditor : Game, IObservableUpdate
         return true;
     }
 
+    // The entity of the history commands is gone with the former content.
+    private void OnEntityAssetReadAgain(string panelId, EntityAssetEditorPanel entityPanel)
+    {
+        var historyContext = new EditorHistoryContext(EditorHistoryContextKind.Entity, panelId);
+        _editorHistory.Clear(historyContext);
+        _editorDirtyState.MarkSaved(historyContext);
+
+        if (!string.IsNullOrWhiteSpace(entityPanel.LoadedEntity?.Name))
+        {
+            _entityAssetEditorPanelTitles[panelId] = entityPanel.LoadedEntity.Name;
+        }
+
+        UpdateDockPanelTitle(panelId, GetEntityDocumentTitle(panelId));
+        if (ReferenceEquals(_activeEntityAssetEditorPanel, entityPanel))
+        {
+            RefreshEntityAssetViews();
+        }
+
+        Logs.WriteInfo($"Entity asset read again, changed on disk: {entityPanel.LoadedRelativePath}");
+    }
+
     private bool TryOpenEntityAsset(string fullPath)
     {
         if (!EntityAssetEditorPanel.TryLoadAsset(fullPath, out var entityAsset, out string loadError))
@@ -7768,6 +7820,9 @@ public partial class GameEditor : Game, IObservableUpdate
             entityAssetEditorPanel = new EntityAssetEditorPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             entityAssetEditorPanel.DropFailed += error => ShowWorldPersistenceError("Drop Texture", error);
             entityAssetEditorPanel.HasUnsavedChanges = HasUnsavedMaterial;
+            var reloadable = entityAssetEditorPanel;
+            entityAssetEditorPanel.ExternalChangeRead += () => OnEntityAssetReadAgain(panelId, reloadable);
+            entityAssetEditorPanel.ExternalChangeKept += Logs.WriteWarning;
             _entityAssetEditorPanels.Add(panelId, entityAssetEditorPanel);
             createdPanel = true;
         }

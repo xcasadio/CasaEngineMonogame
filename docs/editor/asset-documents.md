@@ -119,6 +119,16 @@ A tool that builds entities in code, without a running game, writes a `.world` f
 
 The `.sprite` document (ADR-0307) shows the sprite in the standard front 2D viewport (the mouse wheel zooms, by a factor of 1.1 per step; there is no pan and no F in this front 2D view), on the preview world of an `EditorSpritePreviewComponent`, framed when the tab opens and when the sprite is reloaded (not on each edit of a field). Two check boxes above the view, "Collisions" and "Hotspot", switch on the outlines of the collision shapes and the cross of the hotspot, which `EditorSpriteOverlayRenderer` draws on the MGUI layer of the viewport (`WorldViewportPanel.SetUiOverlay`), placed from the front 2D camera (`WorldViewportPanel.TryGetFront2dView`). The texture rectangle, origin, sockets and collisions are edited in the Inspector.
 
+## Files changed by another program
+
+Entity asset documents and read-only previews watch their file while their tab is open, and compare its content, not its date ([ADR-0627](../decisions/0627-a-file-changed-elsewhere-is-read-again-or-asked-about.md)). A write made by the editor is not an external change.
+
+- A preview reads the file again. A bitmap font watches its descriptor only, not its page images.
+- An unmodified entity document reads the file again; its undo history is cleared.
+- A modified entity document keeps its edits and logs a warning. File > Save, and the save questions of closing, ask "Asset changed on disk" (Yes / No, default "No"). Without a Yes the file is not written: under automation, under remote control (`project.save` names the document) and after a "No".
+
+UI screen documents follow the same rule with their own question.
+
 ## Save errors
 
 When the world or the project file cannot be saved, whatever the error, the editor shows a message and keeps the world modified; it does not close. Only an out-of-memory or stack-overflow error is not caught.
