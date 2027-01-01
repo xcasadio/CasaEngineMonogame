@@ -1153,6 +1153,14 @@
       "file_name": "SkinnedMesh\\flipbook_character.model"
     },
     {
+      "id": "cfa12cb5-4801-4398-890b-81b73995dbd6",
+      "file_name": "SkinnedMesh\\flipbook_character_unlit.gltf"
+    },
+    {
+      "id": "c8faa51f-39b6-4c04-97a5-5ce82c84d0bf",
+      "file_name": "SkinnedMesh\\flipbook_character_unlit.model"
+    },
+    {
       "id": "97f4f8cc-82d7-4f79-912b-a2d76f8b8c71",
       "file_name": "SkinnedMesh\\blend_discs.gltf"
     },
