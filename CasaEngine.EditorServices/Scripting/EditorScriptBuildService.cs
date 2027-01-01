@@ -166,33 +166,13 @@ public static class EditorScriptBuildService
             ChildProcess.KeepFromBuildServers(startInfo);
         }
 
-        var output = new StringBuilder();
-        var errorOutput = new StringBuilder();
-        var standardOutput = new StringBuilder();
-        void Receive(StringBuilder stream, string? line)
-        {
-            if (line != null)
-            {
-                lock (output)
-                {
-                    output.AppendLine(line);
-                    stream.AppendLine(line);
-                }
-            }
-        }
-
-        void ReceiveOutput(object sender, DataReceivedEventArgs line) => Receive(standardOutput, line.Data);
-        void ReceiveError(object sender, DataReceivedEventArgs line) => Receive(errorOutput, line.Data);
+        var output = new ProcessOutput();
 
         Process compilation;
         try
         {
             // Bounded, and cancellable: Windows may never finish creating a process (ADR-0636).
-            compilation = (starter ?? ProcessStarter.Shared).Start(startInfo, cancellation, prepared =>
-            {
-                prepared.OutputDataReceived += ReceiveOutput;
-                prepared.ErrorDataReceived += ReceiveError;
-            });
+            compilation = (starter ?? ProcessStarter.Shared).Start(startInfo, cancellation, output.Collect);
         }
         catch (Exception ex) when (ex is Win32Exception or ProcessStartTimeoutException)
         {
@@ -237,14 +217,7 @@ public static class EditorScriptBuildService
         }
 
         ReadLastOutput(process);
-        string received;
-        // The two outputs are read apart, so their lines arrive in no fixed order: the errors are described first.
-        string errorsFirst;
-        lock (output)
-        {
-            received = output.ToString();
-            errorsFirst = errorOutput.ToString() + standardOutput;
-        }
+        string received = output.Received;
 
         var errors = ExtractErrors(received);
 
@@ -252,7 +225,7 @@ public static class EditorScriptBuildService
         {
             if (errors.Count == 0)
             {
-                errors.Add(DescribeExit(process.ExitCode, errorsFirst));
+                errors.Add(DescribeExit(process.ExitCode, output.ErrorsFirst));
             }
 
             foreach (var error in errors)

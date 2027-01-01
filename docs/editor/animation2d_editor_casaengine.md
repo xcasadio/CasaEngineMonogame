@@ -79,7 +79,7 @@ The preview (`RebuildPreviewState`) rebuilds a composition from the animation, r
 | Edit a field | Inspector | Changes the value; see "Editable properties". |
 | Search | Inspector search box | The search box of the Inspector control, described in [editor-inspector.md](editor-inspector.md); its filtering was not driven here. |
 
-An insert that cannot proceed, or an identical event at the same time, is refused with a message of the panel; see "Limitations" (the message is not shown).
+Two events are identical when name, sprite, part and sound are equal and their times are within 0.0001 s. Identical events make one: a move, or a change of type or sprite, that makes an event identical to another one keeps the other one; events that differ, even by the sound alone, all stay. An insert that cannot proceed, or the insert, duplication or paste of an identical event, is refused with a message of the panel; see "Limitations" (the message is not shown).
 
 ## Editable properties
 

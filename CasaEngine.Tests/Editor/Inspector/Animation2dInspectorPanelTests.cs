@@ -389,6 +389,7 @@ public sealed class Animation2dInspectorPanelTests : IDisposable
 
     // Keys A, B and C at 0, 1 and 2 seconds: the moved key replaces the one at its new time, and no other is lost.
     [Theory]
+    [InlineData(Animation2dTrackProperty.Sprite)]
     [InlineData(Animation2dTrackProperty.Position)]
     [InlineData(Animation2dTrackProperty.Visible)]
     [InlineData(Animation2dTrackProperty.DrawOrder)]
@@ -436,6 +437,9 @@ public sealed class Animation2dInspectorPanelTests : IDisposable
     {
         switch (track.Property)
         {
+            case Animation2dTrackProperty.Sprite:
+                track.SpriteKeyframes.Add(new Animation2dGuidKeyframeData(key, new Guid(key + 1, 0, 0, new byte[8])));
+                break;
             case Animation2dTrackProperty.Position:
                 track.PositionKeyframes.Add(new Animation2dVector2KeyframeData(key, new Vector2(10 + key, 0f)));
                 break;
@@ -456,12 +460,175 @@ public sealed class Animation2dInspectorPanelTests : IDisposable
 
     private static string[] Keys(Animation2dTrackData track) => track.Property switch
     {
+        Animation2dTrackProperty.Sprite => track.SpriteKeyframes.Select(key => $"{key.TimeSeconds}:{key.Value}").ToArray(),
         Animation2dTrackProperty.Position => track.PositionKeyframes.Select(key => $"{key.TimeSeconds}:{key.Value.X}").ToArray(),
         Animation2dTrackProperty.Visible => track.VisibleKeyframes.Select(key => $"{key.TimeSeconds}:{key.Value}").ToArray(),
         Animation2dTrackProperty.DrawOrder => track.DrawOrderKeyframes.Select(key => $"{key.TimeSeconds}:{key.Value}").ToArray(),
         Animation2dTrackProperty.Rotation => track.RotationKeyframes.Select(key => $"{key.TimeSeconds}:{key.Value}").ToArray(),
         _ => track.FlipKeyframes.Select(key => $"{key.TimeSeconds}:{key.Value}").ToArray(),
     };
+
+    [Fact]
+    public void An_Event_Moved_Onto_An_Identical_One_Leaves_One_And_One_Undo_Puts_Both_Back()
+    {
+        var sound = new AnimationEventSoundAsset(Guid.NewGuid(), 0.5f);
+        var rig = OpenEvents(
+            new AnimationEventAsset(0f, "Step", Guid.Empty, "hero") { Sound = sound },
+            new AnimationEventAsset(1f, "Step", Guid.Empty, "hero") { Sound = sound with { } });
+        Invoke(rig, "SelectEvent", 0);
+
+        Assert.True(Prop<float>(rig, "event/time").TrySetValue(1f));
+
+        var kept = Assert.Single(rig.Animation.Events);
+        Assert.Equal(1f, kept.TimeSeconds);
+        Assert.Equal(sound, kept.Sound);
+        Assert.Equal(1f, Prop<float>(rig, "event/time").GetValue());
+
+        Stack().Undo();
+        Assert.Equal(new[] { 0f, 1f }, rig.Animation.Events.Select(animationEvent => animationEvent.TimeSeconds));
+        Assert.False(Stack().CanUndo);
+    }
+
+    [Theory]
+    [InlineData("Jump", 1f)]
+    [InlineData("Step", 0.25f)]
+    public void Two_Different_Events_Moved_To_The_Same_Time_Both_Stay(string name, float volume)
+    {
+        var soundId = Guid.NewGuid();
+        var moved = new AnimationEventAsset(0f, name, Guid.Empty, "hero") { Sound = new AnimationEventSoundAsset(soundId, volume) };
+        var other = new AnimationEventAsset(1f, "Step", Guid.Empty, "hero") { Sound = new AnimationEventSoundAsset(soundId, 1f) };
+        var rig = OpenEvents(moved, other);
+        Invoke(rig, "SelectEvent", 0);
+
+        Assert.True(Prop<float>(rig, "event/time").TrySetValue(1f));
+
+        Assert.Equal(2, rig.Animation.Events.Count);
+        Assert.Contains(moved with { TimeSeconds = 1f }, rig.Animation.Events);
+        Assert.Contains(other, rig.Animation.Events);
+    }
+
+    private static object DisplayItem(Rig rig, int index)
+        => ((System.Collections.IList)typeof(Animation2dAssetInspectorPanel)
+            .GetField("_timelineDisplayEvents", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(rig.Panel)!)[index]!;
+
+    private static AnimationEventAsset SelectedEvent(Rig rig)
+    {
+        var index = (int)typeof(Animation2dAssetInspectorPanel)
+            .GetField("_selectedEventIndex", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(rig.Panel)!;
+        object item = DisplayItem(rig, index);
+        return (AnimationEventAsset)item.GetType().GetProperty("Event")!.GetValue(item)!;
+    }
+
+    private static AnimationEventAsset Step(float time, float? volume = null, string name = "Step", Guid sprite = default)
+        => new(time, name, sprite, "hero")
+        {
+            Sound = volume == null ? null : new AnimationEventSoundAsset(new Guid("11111111-1111-1111-1111-111111111111"), volume.Value),
+        };
+
+    [Theory]
+    [InlineData("paste")]
+    [InlineData("duplicate")]
+    public void A_Copy_That_Differs_By_Its_Sound_Alone_Is_Added_And_An_Identical_One_Is_Not(string gesture)
+    {
+        var rig = OpenEvents(Step(0f, 0.5f), Step(1f, 1f));
+
+        void Copy(float time)
+        {
+            if (gesture == "paste")
+            {
+                Invoke(rig, "OnTimelineEventCopied", 0);
+                Invoke(rig, "OnTimelineEventPasted", 0, 0, time);
+            }
+            else
+            {
+                Invoke(rig, "DuplicateTimelineDisplayEvent", DisplayItem(rig, 0), time);
+            }
+        }
+
+        Copy(0.00005f);
+        Assert.Equal(2, rig.Animation.Events.Count);
+
+        Copy(1f);
+        Assert.Equal(3, rig.Animation.Events.Count);
+        Assert.Contains(Step(1f, 0.5f), rig.Animation.Events);
+        Assert.Contains(Step(1f, 1f), rig.Animation.Events);
+    }
+
+    [Fact]
+    public void A_New_Event_Is_Added_Beside_One_That_Has_A_Sound_But_Not_Twice()
+    {
+        var rig = OpenEvents(Step(1f, 0.5f, "NewEvent"));
+
+        Invoke(rig, "InsertPersistedEvent", 0, 1f);
+        Assert.Equal(2, rig.Animation.Events.Count);
+
+        Invoke(rig, "InsertPersistedEvent", 0, 1.00005f);
+        Assert.Equal(2, rig.Animation.Events.Count);
+    }
+
+    [Fact]
+    public void An_Event_Moved_Within_The_Same_Instant_As_Its_Twin_Leaves_The_Twin()
+    {
+        var rig = OpenEvents(Step(0f), Step(1f));
+        Invoke(rig, "SelectEvent", 0);
+
+        Assert.True(Prop<float>(rig, "event/time").TrySetValue(1.00005f));
+
+        Assert.Equal(Step(1f), Assert.Single(rig.Animation.Events));
+        Assert.Equal(Step(1f), SelectedEvent(rig));
+    }
+
+    [Theory]
+    [InlineData("type", null, 1)]
+    [InlineData("type", 0.5f, 2)]
+    [InlineData("sprite", null, 1)]
+    [InlineData("sprite", 0.5f, 2)]
+    public void A_Type_Or_Sprite_Change_That_Makes_A_Twin_Keeps_One(string field, float? volume, int expected)
+    {
+        var sprite = Guid.NewGuid();
+        var other = Step(1f);
+        var changed = field == "type" ? Step(1f, volume, "Jump") : Step(1f, volume, sprite: sprite);
+        var rig = OpenEvents(other, changed);
+        Invoke(rig, "SelectEvent", 1);
+
+        if (field == "type")
+        {
+            Invoke(rig, "ApplyPersistedSelectedEventName", DisplayItem(rig, 1), "Step");
+        }
+        else
+        {
+            Invoke(rig, "ApplySelectedEventSprite", DisplayItem(rig, 1), Guid.Empty);
+        }
+
+        Assert.Equal(expected, rig.Animation.Events.Count);
+        Assert.Equal(Step(1f, volume), SelectedEvent(rig));
+
+        Stack().Undo();
+        Assert.Equal(2, rig.Animation.Events.Count);
+        Assert.Contains(other, rig.Animation.Events);
+        Assert.Contains(changed, rig.Animation.Events);
+        Assert.False(Stack().CanUndo);
+    }
+
+    [Fact]
+    public void The_Selection_Stays_On_The_Moved_Event_When_Another_Differs_By_Its_Sound_Alone()
+    {
+        var rig = OpenEvents(Step(1f, 1f), Step(2f, 0.5f));
+        Invoke(rig, "SelectEvent", 1);
+
+        Assert.True(Prop<float>(rig, "event/time").TrySetValue(1f));
+
+        Assert.Equal(2, rig.Animation.Events.Count);
+        Assert.Equal(Step(1f, 0.5f), SelectedEvent(rig));
+    }
+
+    private Rig OpenEvents(params AnimationEventAsset[] events)
+    {
+        var animation = new Animation2dData { Name = "walk" };
+        animation.Parts.Add(new Animation2dPartData { Id = "hero", Name = "Hero" });
+        animation.Events.AddRange(events);
+        return Open(animation, Path.Combine(_projectDirectory, "walk.anim2d"));
+    }
 
     [Fact]
     public void An_Empty_Animation_Offers_Add_Track_As_A_Row_Of_The_Host_And_Adding_It_Is_Undoable()
