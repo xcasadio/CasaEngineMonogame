@@ -202,7 +202,7 @@ Subscribers in this repository: the demos (`CutsceneGesturesDemo`, `CutsceneManu
 
 Duplicates found by the review, stated as facts:
 
-- The loop over the children of a container is written three times (X1): `CutsceneDirector.ReportMissingParameters`, `CutsceneDirector.ReportWorldTimeActions` and `CutsceneLoadFidelity.GetChildren`.
+- The list of the children of a container is written twice (X1): `CutsceneValidator.GetChildren`, which the runtime uses (`CutsceneDirector` included), and `CutsceneLoadFidelity.GetChildren` in the editor tooling.
 - The "catalogued as this asset type" test exists twice (X2): in `ShowSprite` and in `GameManager.IsCataloguedAs`.
 - `FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform` and `AnimateTransform` repeat one interpolation loop (X3).
 - `MoveToCutsceneActionData` and `NavigateToCutsceneActionData` have the same four properties, and their reading, writing and validation are copied (X4).
