@@ -119,8 +119,7 @@ public sealed class GamePublisher
                 File.Delete(symbols);
             }
 
-            var written = PublicationFolder.ListEntries(game);
-            PublicationFolder.WriteMarker(game, plan.Settings.Name, written);
+            PublicationFolder.WriteMarker(game, plan.Settings.Name);
 
             if (request.RunSeconds > 0)
             {
@@ -264,7 +263,7 @@ public sealed class GamePublisher
     }
 
     /// <returns>A warning when something of the previous publication could not be removed.</returns>
-    private string? Replace(string publication, string output, IReadOnlySet<string> previousEntries)
+    private string? Replace(string publication, string output, IReadOnlyDictionary<string, string> previousEntries)
     {
         var previous = output + PreviousSuffix;
         var movedAside = false;

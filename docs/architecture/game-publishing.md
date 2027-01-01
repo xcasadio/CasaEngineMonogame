@@ -61,7 +61,7 @@ No events: progress is a callback of `Publish`.
 
 ## Serialization
 
-`project.json` keeps the JSON of the author without `GameplayCsprojName`, `ExternalToolsDirectory` and `ProjectFileOpened`; `GameplayDllName` becomes a file name. The catalogue keeps ids and names, sorted by id; a compiled effect changes `file_name` only. `publication.json` is `{ "Name", "FormatVersion": 2, "Files": [...] }`: relative paths, folders ending with `/`, sorted; no date and no machine path, so two publications stay identical. `PublicationFolder` replaces a folder only when it is empty, or when the marker names the same game and every entry is listed; a link stops it. The old folder steps aside as `<output>.previous`, and only its listed entries are deleted, one by one. The trial of the game runs on a copy, so nothing it writes or rewrites goes out.
+`project.json` keeps the JSON of the author without `GameplayCsprojName`, `ExternalToolsDirectory` and `ProjectFileOpened`; `GameplayDllName` becomes a file name. The catalogue keeps ids and names, sorted by id; a compiled effect changes `file_name` only. `publication.json` is `{ "Name", "FormatVersion": 3, "Files": { path: SHA-256 } }`: relative paths, folders ending with `/` and an empty hash, sorted; no date and no machine path, so two publications stay identical. `PublicationFolder` replaces a folder only when it is empty, or when the marker names the same game and every entry is listed and unchanged; a link stops it. The old folder steps aside as `<output>.previous`, and only its listed entries are deleted, one by one. The trial of the game runs on a copy, so nothing it writes or rewrites goes out.
 
 ## Asset pipeline
 

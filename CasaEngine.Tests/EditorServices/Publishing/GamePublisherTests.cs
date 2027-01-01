@@ -46,7 +46,7 @@ public sealed partial class GamePublisherTests : IDisposable
         var marker = JObject.Parse(File.ReadAllText(Path.Combine(output, "publication.json")));
         Assert.Equal(["Name", "FormatVersion", "Files"], marker.Properties().Select(property => property.Name));
         Assert.Equal("Sample", (string?)marker["Name"]);
-        var listed = marker["Files"]!.Values<string>().ToList();
+        var listed = ((JObject)marker["Files"]!).Properties().Select(property => property.Name).ToList();
         Assert.Contains("Sample.exe", listed);
         Assert.Contains("Game/project.json", listed);
         Assert.Contains("Licences/LICENSE", listed);
@@ -172,6 +172,25 @@ public sealed partial class GamePublisherTests : IDisposable
         Assert.Contains(added.Split('/')[0], error.Message);
         Assert.Equal("mine", File.ReadAllText(file));
         Assert.True(File.Exists(Path.Combine(output, "Sample.exe")));
+    }
+
+    // The marker records what each file held: a name alone would let a retouched file be overwritten.
+    [Theory]
+    [InlineData("Game/project.json", "retouched by hand")]
+    [InlineData("Sample.exe", "EXE")]
+    public void APublishedFileChangedSinceIsNamedAndNothingIsErased(string file, string content)
+    {
+        var output = Path.Combine(_folder, "out");
+        var request = new GamePublishRequest(_project.ProjectFile, output, Engine);
+        Publisher().Publish(request);
+        File.WriteAllText(Path.Combine(output, file), content);
+
+        var error = Assert.Throws<PublishException>(() => Publisher().Publish(request));
+
+        Assert.Contains(file, error.Message);
+        Assert.Contains("changed", error.Message);
+        Assert.Equal(content, File.ReadAllText(Path.Combine(output, file)));
+        Assert.True(File.Exists(Path.Combine(output, "publication.json")));
     }
 
     [Fact]

@@ -122,7 +122,7 @@ L'outil SHALL travailler à côté de la sortie et ne donner son nom définitif 
 
 ### Requirement: Rien d'étranger n'est effacé
 
-L'outil MUST ne remplacer un dossier non vide que s'il est une publication du même jeu et ne contient que ce que cette publication a écrit, d'après la liste de son marqueur ; sinon il nomme ce qui est en trop. Il MUST ne supprimer que les entrées de cette liste et ne jamais passer par un lien.
+L'outil MUST ne remplacer un dossier non vide que s'il est une publication du même jeu et ne contient que ce que cette publication a écrit, inchangé, d'après la liste et les empreintes de son marqueur ; sinon il nomme ce qui est en trop ou modifié. Il MUST ne supprimer que les entrées de cette liste et ne jamais passer par un lien.
 
 #### Scenario: Fichier ajouté à une publication
 
