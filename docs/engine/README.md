@@ -156,7 +156,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 <!-- docs-restructure: T4.8 -->
 
 - [asset-handles-and-bitmap-fonts.md](asset-handles-and-bitmap-fonts.md) — Partial. Reference-counted `AssetHandle<T>` holds on shared assets with deferred release at world change, `LoadCopy` for templates, and BMFont bitmap fonts handed to every UI text engine through `UIFontRegistry`.
-- [asset-handles-and-bitmap-fonts-design-notes.md](asset-handles-and-bitmap-fonts-design-notes.md) — Design only. Planned follow-ups of the counted asset handles: per-map freeing of audio and environment assets, a UI root that survives world changes, and asynchronous loading.
+- [asset-handles-and-bitmap-fonts-design-notes.md](asset-handles-and-bitmap-fonts-design-notes.md) — Design only. Planned follow-ups of the counted asset handles: per-map freeing of environment assets, a UI root that survives world changes, and asynchronous loading.
 - [save-games.md](save-games.md) — Implemented. The runtime `SaveGameService` that writes a game's `ISaveGameData` to named slots in a per-user folder, as JSON or binary, with defensive loading and typed results.
 - [component-persistence.md](component-persistence.md) — Implemented. How a component's data is loaded from a `.world` or `.entity` file, how `[SerializedProperty]` marks the properties of a game component, and how unresolved component types are kept.
 - [demos-main-menu.md](demos-main-menu.md) — Implemented. The main screen of `CasaEngine.Demos` (themed demo tree, one fresh world per demo), how to add a demo, the demo input mapping and the environment variables that automate a run.
