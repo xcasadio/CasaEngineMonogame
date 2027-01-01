@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using CasaEngine.Editor.Remote.Protocol;
 using CasaEngine.Editor.Runtime;
@@ -38,7 +39,8 @@ internal static class EditorRemoteInputCommands
                 + "{\"op\":\"wheel\",\"notches\":-1}; {\"op\":\"keydown\"|\"keyup\"|\"press\",\"key\":\"LeftControl\"} (Control, Shift and Alt mean the left ones); "
                 + "{\"op\":\"wait\",\"frames\":10}; {\"op\":\"capture\",\"kind\":\"window\"|\"viewport\"} takes a picture in the middle of a gesture. "
                 + "Move before the first button or wheel step. Every button and key still held is released at the end. "
-                + "While it plays, the mouse and keyboard of the computer are ignored; they are never moved.",
+                + "While it plays, the mouse and keyboard of the computer are ignored, except its Escape key which stops it; they are never "
+                + "moved. Refused while a button or a key of the computer is held.",
             Schema,
             readOnly: false,
             destructive: true,
@@ -55,15 +57,19 @@ internal static class EditorRemoteInputCommands
         List<EditorInputFrame> frames = BuildFrames(call.GetArgument("steps"), replay.Pointer);
         if (!replay.TryStart(frames))
         {
-            throw new RemoteRefusedException(RemoteErrorReasons.Failed, "An input replay is already running.");
+            throw new RemoteRefusedException(RemoteErrorReasons.Failed, replay.IsRunning
+                ? "An input replay is already running."
+                : "A button or a key of the computer is held: release it and try again.");
         }
+
+        EditorInputReplay.Run run = replay.Current;
 
         var captures = new List<object>();
         string capturePath = null;
         call.Defer(
             c =>
             {
-                if (replay.PendingCapture is { } kind)
+                if (replay.Current == run && replay.PendingCapture is { } kind)
                 {
                     if (capturePath == null)
                     {
@@ -92,16 +98,29 @@ internal static class EditorRemoteInputCommands
                     return false;
                 }
 
-                if (replay.IsRunning)
+                if (replay.Current == run && replay.IsRunning)
                 {
                     return false;
+                }
+
+                if (run.StopReason != null)
+                {
+                    c.Fail(RemoteError.Refused(RemoteErrorReasons.Failed, run.StopReason));
+                    return true;
                 }
 
                 c.Succeed(new { frames = frames.Count, captures });
                 return true;
             },
             TimeoutSeconds,
-            replay.Cancel);
+            // The call is gone without its replay: release everything, unless another replay took its place.
+            () =>
+            {
+                if (replay.Current == run)
+                {
+                    replay.Cancel();
+                }
+            });
     }
 
     /// <summary>The frames of the steps; <paramref name="pointer"/> is where the pointer is before the first move.</summary>
@@ -278,8 +297,8 @@ internal static class EditorRemoteInputCommands
                 _ => name,
             };
 
-            // A number parses as an enum value: only the names are keys here.
-            if (full.Length == 0 || !char.IsAsciiLetter(full[0]) || !Enum.TryParse(full, out Keys key) || !Enum.IsDefined(key) || key == Keys.None)
+            // A number parses as an enum value, and "A,B" as two values combined: only one name is a key here.
+            if (full.Length == 0 || !char.IsAsciiLetter(full[0]) || !full.All(char.IsAsciiLetterOrDigit) || !Enum.TryParse(full, out Keys key) || !Enum.IsDefined(key) || key == Keys.None)
             {
                 throw Invalid(number, $"'{name}' is not a key name");
             }

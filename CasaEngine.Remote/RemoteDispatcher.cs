@@ -95,7 +95,13 @@ internal sealed class RemoteDispatcher
         for (int i = _deferred.Count - 1; i >= 0; i--)
         {
             RemoteCall call = _deferred[i];
-            if (!call.IsCompleted && Refusal != null && _registry.TryGet(call.Method, out var command)
+            if (call.IsCompleted)
+            {
+                // Answered by someone else (the pipe thread timed it out): the command is told, so that nothing it started
+                // outlives the call.
+                call.Abandoned?.Invoke();
+            }
+            else if (Refusal != null && _registry.TryGet(call.Method, out var command)
                 && Refusal(command) is { } refused)
             {
                 call.Fail(refused);
@@ -228,6 +234,7 @@ internal sealed class RemoteDispatcher
         catch (Exception ex)
         {
             FailWith(call, ex);
+            call.Abandoned?.Invoke();
         }
     }
 

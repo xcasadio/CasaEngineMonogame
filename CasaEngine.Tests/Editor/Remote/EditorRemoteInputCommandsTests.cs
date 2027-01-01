@@ -96,7 +96,7 @@ public sealed class EditorRemoteInputCommandsTests : IDisposable
             Step("down", button: "right"));
         List<WindowInputSnapshot> frames = RunUntilAnswered(call);
 
-        Assert.Null(call.Completion.Result.Error);
+        Assert.Null(Answer(call).Error);
         var seen = frames.Select(f => $"{f.MouseState.X},{f.MouseState.Y} {Buttons(f.MouseState)} {string.Join(' ', f.KeyboardState.GetPressedKeys())}")
             .Distinct().ToArray();
         Assert.Equal(
@@ -112,12 +112,13 @@ public sealed class EditorRemoteInputCommandsTests : IDisposable
     [Fact]
     public void TheDevices_AreIgnoredWhileItPlays_AndReadAgainAfter()
     {
-        _devices.Mouse = new MouseState(1, 2, 0, ButtonState.Pressed, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released);
-        _devices.Keyboard = new KeyboardState(Keys.Delete);
-        _devices.Text = "x";
+        _devices.Mouse = Device(1, 2);
         _input.CaptureFrameInput();
 
         RemoteCall call = Start(Step("move", x: 30, y: 40), Step("wait", frames: 3));
+        _devices.Mouse = Device(1, 2, left: true);
+        _devices.Keyboard = new KeyboardState(Keys.Delete);
+        _devices.Text = "x";
         WindowInputSnapshot first = _input.CaptureFrameInput();
         var typed = new TextSink();
         _input.DrainTextInput(typed);
@@ -128,6 +129,11 @@ public sealed class EditorRemoteInputCommandsTests : IDisposable
         Assert.Empty(typed.Text);
 
         RunUntilAnswered(call);
+        _devices.Mouse = Device(1, 2);
+        _devices.Keyboard = new KeyboardState();
+        _input.CaptureFrameInput();
+        _devices.Keyboard = new KeyboardState(Keys.Delete);
+        _input.CaptureFrameInput();
         Assert.Equal(1, _input.GetSnapshot().MouseState.X);
         Assert.True(_input.GetKeyboardState().IsKeyDown(Keys.Delete));
     }
@@ -164,7 +170,7 @@ public sealed class EditorRemoteInputCommandsTests : IDisposable
         List<WindowInputSnapshot> frames = RunUntilAnswered(call);
 
         Assert.Contains(frames, f => f.MouseState.X == 90 && f.MouseState.LeftButton == ButtonState.Pressed);
-        Assert.Equal(path, call.Completion.Result.Result!.Value.GetProperty("captures")[0].GetProperty("file").GetString());
+        Assert.Equal(path, Answer(call).Result!.Value.GetProperty("captures")[0].GetProperty("file").GetString());
     }
 
     [Fact]
@@ -193,7 +199,7 @@ public sealed class EditorRemoteInputCommandsTests : IDisposable
         RemoteCall first = Start(Step("move", x: 5, y: 5), Step("wait", frames: 10));
         RemoteCall second = Start(Step("move", x: 6, y: 6));
 
-        Assert.Equal(RemoteErrorReasons.Failed, second.Completion.Result.Error!.Data!.Reason);
+        Assert.Equal(RemoteErrorReasons.Failed, Answer(second).Error!.Data!.Reason);
         RunUntilAnswered(first);
     }
 
@@ -204,6 +210,7 @@ public sealed class EditorRemoteInputCommandsTests : IDisposable
     [InlineData("""[{"op":"move","x":1,"y":1},{"op":"click","button":"side"}]""")]
     [InlineData("""[{"op":"press","key":"65"}]""")]
     [InlineData("""[{"op":"press","key":"Nope"}]""")]
+    [InlineData("""[{"op":"press","key":"A,B"}]""")]
     [InlineData("""[{"op":"wait","frames":601}]""")]
     [InlineData("""[{"op":"wait","frames":1,"x":2}]""")]
     [InlineData("""[{"op":"jump"}]""")]
@@ -218,8 +225,158 @@ public sealed class EditorRemoteInputCommandsTests : IDisposable
         _control.Dispatcher.Enqueue(call);
         _control.Pump();
 
-        Assert.Equal(RemoteErrorReasons.InvalidArgument, call.Completion.Result.Error!.Data!.Reason);
+        Assert.Equal(RemoteErrorReasons.InvalidArgument, Answer(call).Error!.Data!.Reason);
         Assert.False(_replay.IsRunning);
+    }
+
+    // Reading the answer of an unanswered call would wait for ever: fail instead.
+    private static RemoteResponse Answer(RemoteCall call)
+    {
+        Assert.True(call.IsCompleted, "The call got no answer.");
+        return call.Completion.Result;
+    }
+
+    private static MouseState Device(int x, int y, int wheel = 0, int horizontal = 0, bool left = false)
+        => new(x, y, wheel, left ? ButtonState.Pressed : ButtonState.Released, ButtonState.Released, ButtonState.Released,
+            ButtonState.Released, ButtonState.Released, horizontal);
+
+    private void Frames(int count, bool pump = true)
+    {
+        for (int frame = 0; frame < count; frame++)
+        {
+            _input.CaptureFrameInput();
+            if (pump)
+            {
+                _control.Pump();
+            }
+        }
+    }
+
+    private void AssertReleased()
+    {
+        Assert.False(_replay.IsRunning);
+        Assert.Equal("", Buttons(_input.GetSnapshot().MouseState));
+        Assert.Empty(_input.GetKeyboardState().GetPressedKeys());
+    }
+
+    private RemoteCall StartAHeldCapture()
+    {
+        RemoteCall call = Start(Step("move", x: 5, y: 5), Step("keydown", key: "Shift"), Step("down", button: "left"), Step("capture", kind: "window"));
+        return call;
+    }
+
+    [Fact]
+    public void AnExceptionWhileCapturing_ReleasesEverything()
+    {
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(Path.Combine(_directory, "captures"), "a file where the folder of the captures goes");
+        RemoteCall call = StartAHeldCapture();
+
+        Frames(20);
+
+        Assert.NotNull(Answer(call).Error);
+        AssertReleased();
+    }
+
+    [Fact]
+    public void ACallAnsweredElsewhere_ReleasesEverything()
+    {
+        RemoteCall call = StartAHeldCapture();
+        Frames(10);
+
+        // What the pipe thread does when the editor does not answer in time.
+        call.Fail(RemoteError.Refused(RemoteErrorReasons.Timeout, "too late"));
+        Frames(4);
+
+        AssertReleased();
+    }
+
+    [Fact]
+    public void ACaptureNeverTaken_IsGivenUpQuickly()
+    {
+        RemoteCall call = StartAHeldCapture();
+
+        Frames(EditorInputReplay.MaxCapturePauseFrames + 20);
+
+        Assert.Contains("capture", Answer(call).Error!.Message);
+        AssertReleased();
+    }
+
+    [Fact]
+    public void AReplayNobodyFollows_EndsByItself()
+    {
+        StartAHeldCapture();
+
+        Frames(EditorInputReplay.MaxCapturePauseFrames + 20, pump: false);
+
+        AssertReleased();
+    }
+
+    [Fact]
+    public void TheWheelsOfTheDevices_AreIgnored_NotDelayed()
+    {
+        _devices.Mouse = Device(0, 0, wheel: 600, horizontal: 240);
+        Frames(1);
+        RemoteCall call = Start(Step("move", x: 5, y: 5), Step("wheel", notches: -1), Step("wait", frames: 5));
+        _devices.Mouse = Device(0, 0, wheel: 1800, horizontal: 960);
+
+        List<WindowInputSnapshot> frames = RunUntilAnswered(call);
+        Frames(2);
+
+        Assert.All(frames, f => Assert.Equal(240, f.MouseState.HorizontalScrollWheelValue));
+        Assert.Equal(480, _input.GetSnapshot().MouseState.ScrollWheelValue);
+        Assert.Equal(240, _input.GetSnapshot().MouseState.HorizontalScrollWheelValue);
+        _devices.Mouse = Device(0, 0, wheel: 1920, horizontal: 960);
+        Frames(1);
+        Assert.Equal(600, _input.GetSnapshot().MouseState.ScrollWheelValue);
+    }
+
+    [Fact]
+    public void WhatTheDevicesStillHold_IsNotReadBeforeItIsReleased()
+    {
+        RemoteCall call = Start(Step("move", x: 5, y: 5), Step("wait", frames: 3));
+        _devices.Mouse = Device(9, 9, left: true);
+        _devices.Keyboard = new KeyboardState(Keys.Delete);
+        RunUntilAnswered(call);
+
+        Frames(5);
+        AssertReleased();
+
+        _devices.Mouse = Device(9, 9);
+        _devices.Keyboard = new KeyboardState();
+        Frames(1);
+        _devices.Keyboard = new KeyboardState(Keys.Delete);
+        Frames(1);
+        Assert.True(_input.GetKeyboardState().IsKeyDown(Keys.Delete));
+        Assert.Equal(9, _input.GetSnapshot().MouseState.X);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AReplay_IsRefused_DuringAGestureOfTheDevices(bool button)
+    {
+        _devices.Mouse = Device(3, 4, left: button);
+        _devices.Keyboard = button ? new KeyboardState() : new KeyboardState(Keys.LeftControl);
+        Frames(1);
+
+        RemoteCall call = Start(Step("move", x: 5, y: 5));
+
+        Assert.Equal(RemoteErrorReasons.Failed, Answer(call).Error!.Data!.Reason);
+        Assert.False(_replay.IsRunning);
+    }
+
+    [Fact]
+    public void TheEscapeKeyOfTheDevices_StopsTheReplay()
+    {
+        RemoteCall call = Start(Step("move", x: 5, y: 5), Step("down", button: "left"), Step("wait", frames: 100));
+        Frames(8);
+        _devices.Keyboard = new KeyboardState(Keys.Escape);
+
+        Frames(4);
+
+        Assert.Contains("Escape", Answer(call).Error!.Message);
+        AssertReleased();
     }
 
     private sealed class FakeDevices : IWindowInputSource, IWindowTextInputSource

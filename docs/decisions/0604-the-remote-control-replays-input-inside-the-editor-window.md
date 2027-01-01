@@ -13,7 +13,12 @@ The remote control (ADR-0092) reads and changes the world but cannot click, drag
 - One command, `input.replay`, takes a sequence of steps (pointer moves, left, right and middle buttons, wheel, keys, waits, captures) and answers once it has played. No new protocol message.
 - The steps are played by `EditorInputReplay`, the window input source that wraps the devices. `--dock-input-drag` uses it too.
 - While it plays, the devices of the computer are ignored (pointer, buttons, wheel, keys, typed text, dropped files). They are never written: no `SendInput`, no cursor move.
-- Every button and key is released at the end of the sequence, when the replay times out and when the remote control stops. No held state outlives a call.
+- Every button and key is released at the end of the sequence. No held state outlives a call: the remote dispatcher tells a deferred command
+  whenever its call ends without it (time out, refusal, exception, answer given by the pipe thread), and the replay bounds itself: a capture
+  not taken within 600 frames ends it.
+- The Escape key of the computer stops a replay, and the call answers that it did.
+- A replay is refused while a button or a key of the computer is held, and after it the devices are read again only once they hold none.
+  Both wheels of the devices, vertical and horizontal, are ignored while it plays, not delayed.
 
 ## Consequences
 
