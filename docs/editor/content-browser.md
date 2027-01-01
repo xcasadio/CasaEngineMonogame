@@ -1,7 +1,7 @@
 # Content Browser
 
 > **Status:** Implemented
-> **Verified against:** `463c8f54e`; right-click in Details view and a failed move or copy and Delete on the root and thumbnail eviction, read warnings and open screens against `e249e3dc2 + this change`; a catalog that cannot be saved against `01c35f232 + this change`; the sound, mixer and particle creations against `c41fcd8ff` + this change; the gameplay mode creation against `c981ecd8a` + this change; the tooltip preview against `a3728cc58` + this change; the reimport of a model against the change that adds it (tests, not replayed in the editor); the question about a model that is already there against the change that adds it (tests, not replayed in the editor); a selection with a file that fails against the change that adds it (tests, not replayed in the editor); the search, the hidden folders, the watcher and the import of a dropped folder against the change that adds them (tests)
+> **Verified against:** `463c8f54e`; right-click in Details view and a failed move or copy and Delete on the root and thumbnail eviction, read warnings and open screens against `e249e3dc2 + this change`; a catalog that cannot be saved against `01c35f232 + this change`; the sound, mixer and particle creations against `c41fcd8ff` + this change; the gameplay mode creation against `c981ecd8a` + this change; the tooltip preview against `a3728cc58` + this change; the reimport of a model against the change that adds it (tests, not replayed in the editor); the question about a model that is already there against the change that adds it (tests, not replayed in the editor); a selection with a file that fails against the change that adds it (tests, not replayed in the editor); the search, the hidden folders, the watcher and the import of a dropped folder against the change that adds them (tests); the drag of a multiple selection against the change that adds it (code, build, tests; in the editor with `input.replay`)
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The Content Browser panel: a folder tree and a grid or details list of the project files, search, the file and folder menus, file operations that the editor can undo, thumbnails, drag and drop out of the panel, and what opening a file does.
 > **Code:** `CasaEngine.Editor/Controls/ContentBrowserPanel.cs`, `CasaEngine.Editor/ContentBrowser/` (`ContentBrowserConfig`, `ContentBrowserItemQuery`, `ContentItemDisplay`, `Controls/ContentContextMenu`, `Controls/InlineRenameOverlay`, `Models/ContentItem`, `Services/FileOperationService`, `Services/ContentBrowserTrashService`, `Services/RestoredScreenReferences`, `Services/ThumbnailCache`, `Services/SpriteSceneThumbnailRenderer`, `Services/ParticleSceneThumbnailRenderer`, `Views/GridView`, `Views/DetailView`), `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `CasaEngine.Editor/GameEditor.cs` (`GetOrCreateContentBrowserContent`, `OnContentBrowserFileOpened`, `TryOpenEditorAsset`, `TryOpenAssetPreview`)
@@ -81,7 +81,7 @@ The message boxes are the editor's shared queue ([editor-message-boxes.md](edito
 
 ### Selection
 
-- **Grid view:** a click selects one card; Ctrl held while clicking adds or removes a card; a click on the background clears the selection; a right-click on an unselected card selects it first.
+- **Grid view:** a click selects one card; Ctrl held while clicking adds or removes a card; a click on the background clears the selection; a right-click on an unselected card selects it first. With several cards selected, pressing one of them without Ctrl keeps the selection, so that it can be dragged; releasing the button without having dragged reduces the selection to that card. Shift has no role of its own.
 - **Details view:** one row at a time. The list has no multiple selection (`DetailView.SelectedItems`). Per the code, a left click or a right-click selects the row under the pointer, a right-click outside any row leaves the selection and opens the menu of the folder, and once a row is selected no click clears the selection: a click on the selected row keeps it, a click outside the cells changes nothing. The selection is cleared only when the list is rebuilt or the view is switched and the selected row is no longer found: a change of folder, a search that hides the row, the deletion of the row, or a switch to Grid view followed by a click on the background (`DetailView.SelectRowAt`, `MGGrid` of MGUI).
 - A double-click opens a file or enters a folder. In the tree, a click selects and shows a folder.
 - The first selected item is the one the menu, Enter and F2 act on.
@@ -174,13 +174,13 @@ The grid cards, the tooltips and nothing else use thumbnails (the list shows typ
 
 ### Drag and drop out of the panel
 
-Dragging a card or a row picks up the selection (or the item under the pointer when it is not selected), offered for copy and for move.
+Dragging a card or a row picks up the selection (or the item under the pointer when it is not selected), offered for copy and for move. In Grid view, dragging any card of a multiple selection takes the whole selection, with no key held. Escape cancels the drag in progress: nothing is dropped and the selection stays. Details view holds one row, so it drags one item.
 
 - Onto a folder of the panel (a node of the tree, a folder card of Grid view, the list background for the current folder): the items move; with Ctrl held, they are copied. History entries **Move Items** and **Copy Items**. A folder is refused as a target when it is the item itself, the item's own parent, or one of the item's descendants. The breadcrumb segments and the rows of Details view take only files dropped from Windows Explorer, not items dragged inside the panel.
 - A `.material` or a `.texture` onto a part of a Static Model, in the World Viewport or the view of an entity asset (see [world-editing.md](world-editing.md)).
-- Onto the **World Viewport** and onto the name of an entity in the **Hierarchy**: the receivers read the dragged items themselves. What they accept and create is in [world-editing.md](world-editing.md) (viewport) and [particles-editor.md](particles-editor.md) (particle onto an entity).
+- Onto the **World Viewport** and onto the name of an entity in the **Hierarchy**: the receivers read the dragged items themselves. What they accept and create is in [world-editing.md](world-editing.md) (viewport) and [particles-editor.md](particles-editor.md) (particle onto an entity). The viewport takes every dragged item it can create from; a material or a texture is applied only when it is dragged alone. The Hierarchy row takes one asset: the first particle of the dragged items.
 
-The drops were not driven in the editor (see "Limitations").
+Seen in the editor with `input.replay`, on a copy of a sample: two selected models dragged into the viewport made two entities, a click without a drag reduced the selection, and Escape dropped nothing. A drop onto a folder node below the root of the tree moved the files to the root of the project instead (see "Limitations"). The other drops were not driven in the editor.
 
 ### Remote control
 
@@ -216,6 +216,7 @@ Not applicable: the panel edits files and folders, not properties. The name in t
 | Backspace | List | Goes to the parent folder. | same |
 | Ctrl + click | Grid | Adds or removes a card from the selection. | `GridView.OnCardPressed` |
 | Ctrl while dropping | Drops in the panel | Copies instead of moving. | `ContentBrowserPanel.GetCurrentDropEffect` |
+| Escape | While dragging from the list | Cancels the drag. | `ContentBrowserPanel.OnAssetListKeyPressed` |
 | Enter, Escape | Rename box | Commits, cancels. | `InlineRenameOverlay.OnTextBoxKeyPressed` |
 | Ctrl + Z, Ctrl + Y, Ctrl + Shift + Z | Editor | Undo and redo of the active history. | `GameEditor` |
 
@@ -262,13 +263,17 @@ These are defects of the code as read, described in the review [retrodoc-review-
 - The editor trash is never emptied ([D8](../audits/retrodoc-review-content-browser.md)), except the copies of the reimports in `.editor-trash/reimport/` ([assets-editor.md](assets-editor.md)). The trash was seen at `.editor-trash/content-browser/<id>/<folder>/` in the copy.
 - A file or folder the panel cannot read is reported in the log as a warning, once, and again only after it has changed: an image with no thumbnail, a thumbnail that cannot be rendered, a particle effect that cannot be read, a protected folder skipped by the scan (`ContentBrowserWarnings`). **Show in Explorer** failing and a rename with no anchor write a warning each time.
 
+### Drag and drop
+
+- A drop onto a folder node below the root of the tree goes to the root folder of the project (seen with `input.replay`, with one file and with two).
+
 ### Menus, selection and keys
 
 - Every command of the tree menu (**Open**, **New Folder**, **Rename**, **Copy**, **Cut**, **Copy Path**, **Paste**, **Delete** and the **Create ...** entries of plugins) acts on the folder that was right-clicked; the right-click does not select it, and the panel keeps showing the current folder, except for **Open**. A right-click beside the folders acts on the current folder.
 - Enter on a file raises the panel's `FileOpened` event but not the event of `ContentBrowserEvents` that a double-click and **Open** raise ([D10](../audits/retrodoc-review-content-browser.md)).
 - In Details view, once a row is selected, no click clears the selection; a right-click outside any row still opens the menu of the folder (**New Folder**, **Import File...**, **Paste**). Grid view clears the selection on a background click. Nothing was tried in the editor (`DetailView.SelectRowAt`, `ContentBrowserPanel.OnAssetListRightClick`).
 - Ctrl for the multiple selection and for the copy drop is read from the keyboard state of the operating system, not from the input MGUI routes. Details view holds one selection only, so **Delete Items**, multi-copy and multi-cut exist in Grid view only; there is no Shift range and no Ctrl + A ([D13](../audits/retrodoc-review-content-browser.md)).
-- Not checked in the editor: the Delete, F2, Enter and Backspace keys of the panel (a key sent to the window by the capture script did not open the rename box, while the menu entry did; this does not tell a defect from a limit of the script), the rename commit by Enter (a click outside the box committed it), **Copy**, **Cut**, **Paste**, **Duplicate**, **Import File...**, **Copy Path**, **Show in Explorer**, the search and Ctrl + click, **New Folder**, the toolbar buttons, the tooltips, the six **Create ...** entries, the drag and drop, a file dropped from Windows Explorer, the preview tab and its **Play** button, and a double-click that opens a file.
+- Not checked in the editor: the Delete, F2, Enter and Backspace keys of the panel (a key sent to the window by the capture script did not open the rename box, while the menu entry did; this does not tell a defect from a limit of the script), the rename commit by Enter (a click outside the box committed it), **Copy**, **Cut**, **Paste**, **Duplicate**, **Import File...**, **Copy Path**, **Show in Explorer**, the search, **New Folder**, the toolbar buttons, the tooltips, the six **Create ...** entries, the drops named as not driven above, a file dropped from Windows Explorer, the preview tab and its **Play** button, and a double-click that opens a file.
 
 ### Thumbnails, preview and cost
 
