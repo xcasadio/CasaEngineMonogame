@@ -34,8 +34,9 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
 - [x] ✅ 2.3 Découpage et pixel blanc des calques, retournement des tuiles, générateurs de cubes d'environnement.
   Validation : tests des calques, des tuiles et de l'éclairage, tests graphiques à l'image identique. Commit : `refactor(rendering): share the scissor, tile flip and cube helpers`.
   Note : EffectQuadComponent garde son chargement de texture (il ne charge que si besoin : différence réelle, 5 tests rouges sinon) ; NormalizeCubemapSize du panorama garde ses valeurs 256/1024 ; ajout public TileCellFlagsExtensions.ToSpriteEffects.
-- [ ] ⏳ 2.4 Petites aides identiques : `IsFinite(Vector3)`, `Clamp01` des courbes, `AxisIndexOf` du même contrat, chemin relatif au projet, chemin du XAML d'un écran, enfants des actions de cutscene (lire d'abord les trois copies de `CutsceneActionCatalog.cs:150` et `CutsceneDirector.cs:915,969`).
+- [x] ✅ 2.4 Petites aides identiques : `IsFinite(Vector3)`, `Clamp01` des courbes, `AxisIndexOf` du même contrat, chemin relatif au projet, chemin du XAML d'un écran, enfants des actions de cutscene (lire d'abord les trois copies de `CutsceneActionCatalog.cs:150` et `CutsceneDirector.cs:915,969`).
   Le repli sur Y de `CharacterControllerComponent.cs:853` reste. Validation : tests de chaque système touché. Commit : `refactor: remove the copies of six small helpers`.
+  Note : IsFinite : VisualEffectValidator et VisualEffectRuntime gardent leur copie (feat/finish-trails) ; enfants de cutscene : CutsceneLoadFidelity et CutsceneActionCatalog non touchés (feat/cutscene-movement-editing), CutsceneDirector réuni sur CutsceneValidator ; XAML d'écran : le panneau d'aperçu prend la recherche du runtime, avec ses messages et son avertissement de chemin absolu ; ajout public MathUtils.IsFinite(Vector3).
 
 ## 3. MGUI
 

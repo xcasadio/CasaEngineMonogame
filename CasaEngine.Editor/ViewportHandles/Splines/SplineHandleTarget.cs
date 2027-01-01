@@ -5,6 +5,7 @@ using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Splines;
 using Microsoft.Xna.Framework;
+using static CasaEngine.Core.Math.Extensions.MathUtils;
 
 namespace CasaEngine.Editor.ViewportHandles.Splines;
 
@@ -347,6 +348,4 @@ internal sealed partial class SplineHandleTarget : IViewportHandleTarget
         inverse = Matrix.Invert(matrix);
         return IsFinite(inverse.Right) && IsFinite(inverse.Up) && IsFinite(inverse.Backward);
     }
-
-    private static bool IsFinite(Vector3 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
 }

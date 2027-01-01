@@ -150,7 +150,7 @@ public static class UIScreenLoader
     /// otherwise relative to the project. Every candidate must exist on disk to be returned, so this either
     /// hands back a readable file or says which paths it tried.
     /// </summary>
-    private static string ResolveSourceXamlPath(UIScreenAsset asset, string assetFilePath)
+    internal static string ResolveSourceXamlPath(UIScreenAsset asset, string assetFilePath)
     {
         if (string.IsNullOrWhiteSpace(asset.SourceXamlFile))
         {

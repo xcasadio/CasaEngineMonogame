@@ -9,6 +9,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 using CasaEngine.Remote;
 using static CasaEngine.Editor.Remote.EditorRemoteGuards;
+using static CasaEngine.Core.Math.Extensions.MathUtils;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -250,8 +251,6 @@ internal static class EditorRemoteHandleCommands
 
         return number;
     }
-
-    private static bool IsFinite(Vector3 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
 
     private static float[] ToJson(Vector3 value) => [value.X, value.Y, value.Z];
 

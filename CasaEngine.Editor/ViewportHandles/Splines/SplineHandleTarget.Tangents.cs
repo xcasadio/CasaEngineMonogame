@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Framework.Splines;
 using Microsoft.Xna.Framework;
+using static CasaEngine.Core.Math.Extensions.MathUtils;
 
 namespace CasaEngine.Editor.ViewportHandles.Splines;
 

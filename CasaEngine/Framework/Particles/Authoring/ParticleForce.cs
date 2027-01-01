@@ -1,5 +1,6 @@
 using CasaEngine.Framework.Particles.Runtime;
 using Microsoft.Xna.Framework;
+using static CasaEngine.Core.Math.Extensions.MathUtils;
 
 namespace CasaEngine.Framework.Particles.Authoring;
 
@@ -97,7 +98,4 @@ public sealed class ParticleForce
 
         return null;
     }
-
-    private static bool IsFinite(Vector3 value)
-        => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
 }

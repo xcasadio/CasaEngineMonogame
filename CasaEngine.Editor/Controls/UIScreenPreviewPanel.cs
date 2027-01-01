@@ -1121,7 +1121,7 @@ public sealed class UIScreenPreviewPanel
         bool documentParsed = false;
         try
         {
-            var sourceXamlPath = ResolveSourceXamlPath(asset, assetFilePath);
+            var sourceXamlPath = UIScreenSourceXaml.Resolve(asset, assetFilePath);
 
             // A newly opened asset starts at its own preview resolution (ADR-0277); a reload of the same asset keeps the
             // resolution the user chose. The asset is never written from here.
@@ -1277,7 +1277,7 @@ public sealed class UIScreenPreviewPanel
             // Parsed before anything is replaced: a file being written keeps the shown document, and the next change retries.
             if (_currentDocument != null)
             {
-                _xamlParser.ParseFile(ResolveSourceXamlPath(asset, _loadedAssetFilePath));
+                _xamlParser.ParseFile(UIScreenSourceXaml.Resolve(asset, _loadedAssetFilePath));
             }
 
             LoadAsset(asset, _loadedAssetFilePath);
@@ -1323,7 +1323,7 @@ public sealed class UIScreenPreviewPanel
         {
             // The XAML is the one the asset names where it is now: a file left or put back at the old place is not its own.
             // A screen that did not open has no asset yet: it is read there.
-            sourceXamlPath = ResolveSourceXamlPath(_currentAsset ?? ReadAssetFromFile(assetFilePath), assetFilePath);
+            sourceXamlPath = UIScreenSourceXaml.Resolve(_currentAsset ?? ReadAssetFromFile(assetFilePath), assetFilePath);
         }
         catch (FileNotFoundException) when (File.Exists(_loadedSourceXamlPath))
         {
@@ -1497,42 +1497,6 @@ public sealed class UIScreenPreviewPanel
         asset.Load(document);
         asset.FileName = Path.GetRelativePath(EngineEnvironment.ProjectPath, assetFilePath);
         return asset;
-    }
-
-    private static string ResolveSourceXamlPath(UIScreenAsset asset, string assetFilePath)
-    {
-        if (string.IsNullOrWhiteSpace(asset.SourceXamlFile))
-        {
-            throw new InvalidOperationException("UIScreen asset is missing 'SourceXamlFile'.");
-        }
-
-        if (Path.IsPathRooted(asset.SourceXamlFile))
-        {
-            if (!File.Exists(asset.SourceXamlFile))
-            {
-                throw new FileNotFoundException("UIScreen XAML file not found.", asset.SourceXamlFile);
-            }
-
-            return asset.SourceXamlFile;
-        }
-
-        var assetDirectory = Path.GetDirectoryName(assetFilePath);
-        if (!string.IsNullOrWhiteSpace(assetDirectory))
-        {
-            var relativeToAsset = Path.GetFullPath(Path.Combine(assetDirectory, asset.SourceXamlFile));
-            if (File.Exists(relativeToAsset))
-            {
-                return relativeToAsset;
-            }
-        }
-
-        var relativeToProject = Path.GetFullPath(Path.Combine(EngineEnvironment.ProjectPath, asset.SourceXamlFile));
-        if (File.Exists(relativeToProject))
-        {
-            return relativeToProject;
-        }
-
-        throw new FileNotFoundException("UIScreen XAML file not found.", asset.SourceXamlFile);
     }
 
     // ─────────────────────────────────────────────────────────────────────
