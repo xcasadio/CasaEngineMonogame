@@ -1,0 +1,193 @@
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace CasaEngine.EditorServices.Publishing;
+
+/// <param name="EngineFolder">The root of the engine sources.</param>
+public sealed record GamePublishRequest(string ProjectFile, string OutputFolder, string EngineFolder);
+
+/// <summary>What the launcher publication must produce: the executable of the game and the engine, in <paramref name="OutputFolder"/>.</summary>
+public sealed record LauncherPublication(
+    string EngineFolder, string GameName, string? IconPath, string WorkFolder, string OutputFolder);
+
+/// <summary>What a publication did, for the author of the game.</summary>
+public sealed record GamePublishReport(string OutputFolder, PublishPlan Plan, IReadOnlyList<string> Warnings);
+
+/// <summary>
+/// Publishes a project into a folder that runs on its own (ADR-0602). The work is done in <c>&lt;output&gt;.work</c>; the folder
+/// takes its name only when it is complete, so a previous publication stays until the new one is ready. Only an empty folder
+/// or a previous publication is ever replaced.
+/// </summary>
+public sealed class GamePublisher
+{
+    public const string MarkerFileName = "publication.json";
+
+    private const string WorkMarkerFileName = ".casaengine-publication-work";
+    private const int FormatVersion = 1;
+
+    private readonly Func<string, CompiledEffect>? _compileEffect;
+    private readonly Action<LauncherPublication> _publishLauncher;
+
+    /// <param name="compileEffect">Compiles an effect source; required when the project has one.</param>
+    /// <param name="publishLauncher">Replaces <c>dotnet publish</c> in the tests.</param>
+    public GamePublisher(
+        Func<string, CompiledEffect>? compileEffect = null, Action<LauncherPublication>? publishLauncher = null)
+    {
+        _compileEffect = compileEffect;
+        _publishLauncher = publishLauncher ?? LauncherPublisher.Publish;
+    }
+
+    /// <exception cref="PublishException">The publication cannot be made; nothing of the previous one changed.</exception>
+    public GamePublishReport Publish(GamePublishRequest request, Action<string>? progress = null)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var plan = PublishPlan.Create(request.ProjectFile);
+        var output = Path.TrimEndingDirectorySeparator(Path.GetFullPath(request.OutputFolder));
+        var engine = Path.GetFullPath(request.EngineFolder);
+        ThrowIfOutputNotReplaceable(plan, output);
+
+        var work = output + ".work";
+        CreateWorkFolder(work);
+        try
+        {
+            var game = Path.Combine(work, "publication");
+
+            progress?.Invoke($"Publishing the launcher as '{plan.Settings.Name}'...");
+            _publishLauncher(new LauncherPublication(
+                engine, plan.Settings.Name, plan.Settings.IconPath, Path.Combine(work, "launcher"), game));
+
+            progress?.Invoke("Writing the Game folder...");
+            var gameFolder = Path.Combine(game, "Game");
+            PublishGameFolder.Write(plan, gameFolder, _compileEffect);
+
+            progress?.Invoke("Building the scripts and plugins...");
+            var warnings = PublishScripts.Build(
+                plan, gameFolder, new PublishScriptsOptions(Path.Combine(work, "scripts"), game, engine));
+
+            CopyLicences(engine, Path.Combine(game, "Licences"));
+            foreach (var symbols in Directory.GetFiles(game, "*.pdb", SearchOption.AllDirectories))
+            {
+                File.Delete(symbols);
+            }
+
+            var marker = new JObject { ["Name"] = plan.Settings.Name, ["FormatVersion"] = FormatVersion };
+            File.WriteAllText(Path.Combine(game, MarkerFileName), marker.ToString(Formatting.Indented));
+
+            progress?.Invoke("Replacing the output folder...");
+            Replace(game, output, Path.Combine(work, "previous"));
+            return new GamePublishReport(output, plan, warnings);
+        }
+        finally
+        {
+            DeleteIfPossible(work);
+        }
+    }
+
+    private static void ThrowIfOutputNotReplaceable(PublishPlan plan, string output)
+    {
+        if (IsSameOrInside(output, plan.ProjectFolder) || IsSameOrInside(plan.ProjectFolder, output))
+        {
+            throw new PublishException($"The output folder must be apart from the project folder: {output}");
+        }
+
+        if (File.Exists(output))
+        {
+            throw new PublishException($"The output is a file: {output}");
+        }
+
+        if (Directory.Exists(output)
+            && Directory.EnumerateFileSystemEntries(output).Any()
+            && !File.Exists(Path.Combine(output, MarkerFileName)))
+        {
+            throw new PublishException($"The output folder is not empty and is not a previous publication: {output}");
+        }
+    }
+
+    private static bool IsSameOrInside(string path, string folder)
+    {
+        var parent = Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar;
+        return (Path.TrimEndingDirectorySeparator(path) + Path.DirectorySeparatorChar)
+            .StartsWith(parent, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void CreateWorkFolder(string work)
+    {
+        if (Directory.Exists(work))
+        {
+            // Left by a run that was stopped: only such a folder is removed.
+            if (!File.Exists(Path.Combine(work, WorkMarkerFileName)))
+            {
+                throw new PublishException($"'{work}' exists and is not the work folder of a publication: remove or rename it.");
+            }
+
+            Directory.Delete(work, recursive: true);
+        }
+
+        Directory.CreateDirectory(work);
+        File.WriteAllText(Path.Combine(work, WorkMarkerFileName), string.Empty);
+    }
+
+    private static void CopyLicences(string engine, string target)
+    {
+        Directory.CreateDirectory(target);
+        var licence = Path.Combine(engine, "LICENSE");
+        if (File.Exists(licence))
+        {
+            File.Copy(licence, Path.Combine(target, "LICENSE"), overwrite: true);
+        }
+
+        var folder = Path.Combine(engine, "Licences");
+        foreach (var file in Directory.Exists(folder) ? Directory.GetFiles(folder) : [])
+        {
+            File.Copy(file, Path.Combine(target, Path.GetFileName(file)), overwrite: true);
+        }
+
+        foreach (var library in new[] { "MGUI", "NvgSharp" })
+        {
+            var file = Path.Combine(engine, library, "LICENSE.txt");
+            if (File.Exists(file))
+            {
+                File.Copy(file, Path.Combine(target, library + ".txt"), overwrite: true);
+            }
+        }
+    }
+
+    private static void Replace(string publication, string output, string previous)
+    {
+        try
+        {
+            if (Directory.Exists(output))
+            {
+                Directory.Move(output, previous);
+            }
+
+            try
+            {
+                Directory.Move(publication, output);
+            }
+            catch when (Directory.Exists(previous))
+            {
+                Directory.Move(previous, output);
+                throw;
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new PublishException(
+                $"The output folder cannot be replaced; is the game still running? {exception.Message}", exception);
+        }
+    }
+
+    private static void DeleteIfPossible(string folder)
+    {
+        try
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The next publication removes it: it holds the marker of a work folder.
+        }
+    }
+}

@@ -31,7 +31,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
 
 ## 2. Outil en ligne de commande
 
-- [ ] ⏳ 2.1 Créer `casa-publish` : publication du launcher avec nom et icône, assemblage, licences, remplacement protégé du dossier de sortie. Tests rouges d'abord : sortie dans le projet, dossier étranger refusé, ancienne publication gardée après un échec.
+- [x] ✅ 2.1 Créer `casa-publish` : publication du launcher avec nom et icône, assemblage, licences, remplacement protégé du dossier de sortie. Tests rouges d'abord : sortie dans le projet, dossier étranger refusé, ancienne publication gardée après un échec.
   - Dépend de : 1.3 et 1.4.
   - Fichiers : `Tools/CasaEngine.Publish/`, `CasaEngine.Editor.MonoGame.sln`, `CasaEngine.EditorServices/Publishing/`, `Projects/RPGDemo/publish.json`.
   - Validation : builds jeu et éditeur ; RPGDemo publié puis ouvert par un double-clic.
