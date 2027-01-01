@@ -1240,6 +1240,44 @@ public sealed class FileOperationServiceTests : IDisposable
         return errors;
     }
 
+    [Fact]
+    public void Import_ADroppedFolder_ImportsItsFiles()
+    {
+        string external = Path.Combine(Path.GetTempPath(), "CasaEngineMonogame_ContentBrowserExternal", Guid.NewGuid().ToString("N"));
+        string pack = Path.Combine(external, "Pack");
+        Directory.CreateDirectory(Path.Combine(pack, "sub"));
+        File.WriteAllBytes(Path.Combine(pack, "sub", "hero.png"), new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+        File.WriteAllText(Path.Combine(pack, "notes.dat"), "not an asset");
+        File.WriteAllText(Path.Combine(pack, ".secret"), "hidden");
+
+        try
+        {
+            WithProject(() =>
+            {
+                Directory.CreateDirectory(Path.Combine(_rootPath, "Pack"));
+                var warnings = new List<string>();
+                _service.WarningOccurred += warnings.Add;
+
+                Assert.True(_service.TryImportOperation([pack], _rootPath, out var operation));
+
+                string imported = Path.Combine("Pack (1)", "sub", "hero.png");
+                Assert.True(File.Exists(Path.Combine(_rootPath, imported)));
+                Assert.NotNull(AssetCatalog.GetByFileName(imported));
+                Assert.True(File.Exists(Path.Combine(_rootPath, "Pack (1)", "notes.dat")));
+                Assert.False(File.Exists(Path.Combine(_rootPath, "Pack (1)", ".secret")));
+                Assert.Contains("Folder 'Pack': 1 imported, 1 copied without import (notes.dat), 0 refused.", warnings);
+
+                Assert.True(operation.Undo(_service));
+                Assert.False(Directory.Exists(Path.Combine(_rootPath, "Pack (1)")));
+                Assert.Null(AssetCatalog.GetByFileName(imported));
+            });
+        }
+        finally
+        {
+            Directory.Delete(external, true);
+        }
+    }
+
     private Guid Register(string path)
     {
         Assert.True(EditorAssetImportService.EnsureFileAssetRegistered(path));
@@ -1760,6 +1798,12 @@ public sealed class FileOperationServiceTests : IDisposable
             // What another program does while the import runs.
             void OnAssetAdded(object? sender, AssetInfo info)
             {
+                // The files of the dropped folder come first: the other program acts once the file on its own is in.
+                if (Path.GetFileName(info.FileName) != "note.txt")
+                {
+                    return;
+                }
+
                 if (change == "renamed")
                 {
                     File.Move(Path.Combine(folder, "old.txt"), expected);

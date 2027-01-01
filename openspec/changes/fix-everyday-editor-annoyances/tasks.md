@@ -10,7 +10,7 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
   Fichiers : `GameEditor.cs`. Docs : `editor-shell.md`. Commit : `fix(editor): keep the clipboard shortcuts in the active document`.
 - [ ] ⏳ 1.2 Relire ou demander quand un fichier a changé ailleurs (S02-D22, S31-D16, D2, Q2).
   Fichiers : `EntityAssetEditorPanel.cs`, `AssetPreviewPanel.cs`, `GameEditor.cs`. Docs : `asset-documents.md`, ADR et index. Commit : `fix(editor): ask before overwriting an asset changed outside`.
-- [ ] ⏳ 1.3 Importer un dossier déposé (S09-D22, D3, Q1).
+- [x] ✅ 1.3 Importer un dossier déposé (S09-D22, D3, Q1). 200 images importées en 1,5 s.
   Fichiers : `FileOperationService.cs`. Test rouge : `FileOperationServiceTests`, sous-dossier, nom déjà pris, fichier inconnu. Docs : `content-browser.md`. Commit : `feat(content-browser): import the files of a dropped folder`.
 - [x] ✅ 1.4 ▶ Une seule annulation par nom saisi (S29-D10, D4).
   Fichiers : `EntityDetailsPanel.cs`. Docs : `editor-history.md`. Commit : `fix(editor): record one undo for a typed entity name`.
