@@ -59,6 +59,7 @@ public sealed class ParticleProjectFilesFormatTests(ITestOutputHelper output)
         "SampleProject/Particles/Comets_Trail.particle",
         "SampleProject/Particles/OrbitRibbon_AxisTrail.particle",
         "SampleProject/Particles/Wind_Directional.particle",
+        "SampleProject/Particles/FastArc_Smoothed.particle",
     ];
 
     [Fact]

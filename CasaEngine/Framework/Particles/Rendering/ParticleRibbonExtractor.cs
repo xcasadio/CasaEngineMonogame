@@ -66,8 +66,25 @@ internal static class ParticleRibbonExtractor
                 point.Color = new Color(new Vector4(color.X * part, color.Y * part, color.Z * part, color.W));
             }
 
-            RibbonGeometry.Orient(points, in view, widthAxis);
-            RibbonGeometry.WriteQuads(points, trail.TextureMode == RibbonTextureMode.RepeatPerSegment, lastSegmentPart, quads.Add(count - 1, out int first));
+            bool repeat = trail.TextureMode == RibbonTextureMode.RepeatPerSegment;
+            int first;
+            if (trail.Smoothing is { } smoothing)
+            {
+                if (trail.Jitter > 0f)
+                {
+                    // The curve goes through the samples where the jitter puts them.
+                    RibbonGeometry.Orient(points, in view, widthAxis);
+                }
+                points = emitter.Trails.Curve.AsSpan(0, RibbonGeometry.Smooth(points, smoothing, emitter.Trails.Curve));
+                count = points.Length;
+                RibbonGeometry.Orient(points, in view, widthAxis);
+                RibbonGeometry.WriteCurveQuads(points, repeat, quads.Add(count - 1, out first));
+            }
+            else
+            {
+                RibbonGeometry.Orient(points, in view, widthAxis);
+                RibbonGeometry.WriteQuads(points, repeat, lastSegmentPart, quads.Add(count - 1, out first));
+            }
             var packet = new ParticleRenderPacket
             {
                 Position = points[count / 2].Position,

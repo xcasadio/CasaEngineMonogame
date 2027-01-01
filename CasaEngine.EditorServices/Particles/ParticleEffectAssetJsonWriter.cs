@@ -471,6 +471,10 @@ public static class ParticleEffectAssetJsonWriter
         WriteUnless(trail.InheritParticleColor, "inherit_particle_color", trail.InheritParticleColor);
         WriteUnless(trail.DieWithParticle, "die_with_particle", trail.DieWithParticle);
         WriteUnless(trail.DrawParticle, "draw_particle", trail.DrawParticle);
+        if (trail.Smoothing is { } smoothing)
+        {
+            node["smoothing"] = new JObject { ["max_segment_length"] = smoothing.MaxSegmentLength, ["max_subdivisions"] = smoothing.MaxSubdivisions };
+        }
         return node;
 
         void WriteUnless(bool isDefault, string key, JToken value)

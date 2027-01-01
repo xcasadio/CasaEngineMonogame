@@ -169,8 +169,8 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
     [Fact]
     public void VersionNewerThanTheReader_Throws()
     {
-        Assert.Equal(16, VisualEffectAsset.CurrentVersion);
-        Assert.Throws<InvalidOperationException>(() => Load(FullTrail(17)));
+        Assert.Equal(17, VisualEffectAsset.CurrentVersion);
+        Assert.Throws<InvalidOperationException>(() => Load(FullTrail(18)));
     }
 
     [Theory]
@@ -268,8 +268,8 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
     [InlineData("\"max_samples\": 257", "max_samples", "from 2 to 256")]
     [InlineData("\"max_samples\": 16.5", "max_samples", "must be an integer")]
     [InlineData("\"max_samples\": \"16\"", "max_samples", "must be an integer")]
-    [InlineData("\"blend\": \"subtractive\"", "blend", "one of alpha, additive")]
-    [InlineData("\"blend\": \"multiply\"", "blend", "one of alpha, additive")]
+    [InlineData("\"blend\": \"subtractive\"", "blend", "requires visual effect version 17")]
+    [InlineData("\"blend\": \"multiply\"", "blend", "one of alpha, additive, subtractive")]
     [InlineData("\"texture\": \"00000000-0000-0000-0000-000000000000\"", "texture", "must name a texture")]
     [InlineData("\"texture\": \"not a guid\"", "texture", "asset id")]
     [InlineData("\"uv_rect\": { \"u0\": 0, \"v0\": 0, \"u1\": 1 }", "uv_rect", "four finite numbers")]
@@ -302,7 +302,7 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
     {
         VisualEffectTrailElement trail = ValidTrail();
         trail.Base = new Vector3(float.NaN, 0f, 0f);
-        trail.Blend = RiggedMaterialBlendMode.Subtractive;
+        trail.Blend = (RiggedMaterialBlendMode)7;
         trail.UvRect = new VisualEffectUvRect(float.PositiveInfinity, 0f, 1f, 1f);
         trail.TextureMode = (VisualEffectTrailTextureMode)7;
         trail.SegmentLifetimeSeconds = double.NaN;
@@ -310,7 +310,7 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
 
         VisualEffectValidationResult result = AssetWith(trail).Validate();
         AssertError(result, "elements[0].base", "three finite numbers");
-        AssertError(result, "elements[0].blend", "alpha or additive");
+        AssertError(result, "elements[0].blend", "not a blend mode");
         AssertError(result, "elements[0].uv_rect", "four finite numbers");
         AssertError(result, "elements[0].texture_mode", "not a texture mode");
         AssertError(result, "elements[0].segment_lifetime_seconds", "greater than zero");
@@ -318,7 +318,7 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void TrailTracks_TakeColorOpacityBlendAndVisibleOnly_AndRefuseSubtractive()
+    public void TrailTracks_TakeColorOpacityBlendAndVisibleOnly_AndSubtractiveNeedsVersion17()
     {
         VisualEffectAsset asset = Load(OneTrail(MinimalKeys + """
             , "tracks": {
@@ -334,7 +334,7 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
             """));
 
         VisualEffectValidationResult result = asset.Validate();
-        AssertError(result, "elements[0].tracks.blend.keys[1].v", "alpha or additive");
+        AssertError(result, "elements[0].tracks.blend", "requires visual effect version 17");
         AssertError(result, "elements[0].tracks.scale", "a trail element cannot animate scale");
         AssertError(result, "elements[0].tracks.tint_color", "cannot animate tint_color");
         AssertError(result, "elements[0].tracks.tint_amount", "cannot animate tint_amount");

@@ -57,8 +57,14 @@ public sealed class ParticleTrailModule
     /// <summary>Draws the particle too, at the head of its ribbon.</summary>
     public bool DrawParticle { get; set; } = true;
 
+    /// <summary>Draws a curve through the points instead of straight segments, or null (ADR-0418).</summary>
+    public RibbonSmoothing Smoothing { get; set; }
+
     /// <summary>The ribbons an emitter of <paramref name="maxParticles"/> keeps: two per particle when they outlive it.</summary>
     public long GetRibbonCount(int maxParticles) => DieWithParticle ? maxParticles : 2L * maxParticles;
+
+    /// <summary>The points an emitter of <paramref name="maxParticles"/> can draw, those of the curves included; <see cref="PointBudget"/> at most.</summary>
+    public long GetPointCount(int maxParticles) => GetRibbonCount(maxParticles) * MaxPoints * (Smoothing?.MaxSubdivisions ?? 1);
 
     /// <summary>The first setting that is not accepted, beginning with its key, or null.</summary>
     internal string GetConfigurationError(int maxParticles)
@@ -78,6 +84,8 @@ public sealed class ParticleTrailModule
             : WidthAxis == Vector3.Zero ? "width_axis cannot be zero."
             : !IsFiniteOrZero(Jitter) ? "jitter must be finite and non-negative."
             : !IsFiniteOrZero(JitterIntervalSeconds) ? "jitter_interval_seconds must be finite and non-negative."
+            : Smoothing?.GetConfigurationError() is { } smoothingError ? $"smoothing.{smoothingError}"
+            : GetPointCount(maxParticles) > PointBudget ? $"smoothing.max_subdivisions: {ribbons} ribbons of {MaxPoints} points in {Smoothing.MaxSubdivisions} pieces make {GetPointCount(maxParticles)} points, above the limit of {PointBudget} for an emitter."
             : null;
     }
 
