@@ -357,6 +357,12 @@ internal sealed class CutsceneDetailsPanel
         }
 
         RebuildIfJointChoicesChanged(document);
+
+        // The orientation refusal depends on the entity of the preview world.
+        if (document.SelectedAction is FollowPathCutsceneActionData path && ReferenceEquals(path, _builtFor) && document.Session is { } session)
+        {
+            FillMessages(session, path);
+        }
     }
 
     /// <summary>
@@ -1232,6 +1238,13 @@ internal sealed class CutsceneDetailsPanel
                 AddMessage(_messagesStack, $"Load loss: {loss.Key} - {loss.Message}");
                 any = true;
             }
+        }
+
+        if (_document != null && action is FollowPathCutsceneActionData followPath
+            && CutsceneFollowPathChecks.GetOrientationRefusal(_document.PreviewWorld, _document.PreviewBinding, followPath) is { } refusal)
+        {
+            AddMessage(_messagesStack, refusal);
+            any = true;
         }
 
         if (!any)

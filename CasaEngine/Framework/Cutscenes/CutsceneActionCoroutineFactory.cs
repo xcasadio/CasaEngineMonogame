@@ -3547,18 +3547,32 @@ internal static class CutsceneActionCoroutineFactory
             return false;
         }
 
-        Vector3 up = ResolveUp(world);
-        Vector3 forward = Vector3.Transform(Vector3.Forward, entity.RootComponent.Orientation);
-        forward -= up * Vector3.Dot(forward, up);
-        if (action.Orient == FollowPathOrientation.Path && forward.LengthSquared() < PlanarEpsilonSquared)
+        if (action.Orient == FollowPathOrientation.Path && GetPathOrientationRefusal(world, entity, action.EntityName) is { } refusal)
         {
-            failure = $"FollowPath: the forward axis of entity '{action.EntityName}' is parallel to the vertical axis of the world, so no turn about it can orient the entity along the path.";
+            failure = refusal;
             return false;
         }
 
+        Vector3 up = ResolveUp(world);
+        Vector3 forward = GetHorizontalForward(entity, up);
         drive = new FollowPathDrive(action, entity.RootComponent, entity.GetComponent<CharacterControllerComponent>(), up, forward);
         failure = null;
         return true;
+    }
+
+    /// <summary>
+    /// Why <paramref name="entity"/> cannot be turned along a path, or null. Its turns about the vertical axis keep the answer,
+    /// so an editor can tell it before the action starts. The entity must have a root component.
+    /// </summary>
+    internal static string GetPathOrientationRefusal(World world, Entity entity, string entityName)
+        => GetHorizontalForward(entity, ResolveUp(world)).LengthSquared() < PlanarEpsilonSquared
+            ? $"FollowPath: the forward axis of entity '{entityName}' is parallel to the vertical axis of the world, so no turn about it can orient the entity along the path."
+            : null;
+
+    private static Vector3 GetHorizontalForward(Entity entity, Vector3 up)
+    {
+        Vector3 forward = Vector3.Transform(Vector3.Forward, entity.RootComponent.Orientation);
+        return forward - up * Vector3.Dot(forward, up);
     }
 
     /// <summary>
