@@ -22,12 +22,17 @@ La timeline du clip SHALL toujours montrer une piste Events modifiable. Un évé
 
 ### Requirement: Choisir et déplacer
 
-Un clic SHALL choisir un événement, et Ctrl+clic SHALL en ajouter un au choix ou l'en retirer. Glisser un événement choisi SHALL déplacer tout le choix en gardant les écarts. Pendant le glisser, le temps et le numéro d'image SHALL être affichés. L'événement SHALL se poser sur une image de 1/60 s et être attiré par la tête de lecture et par les autres événements proches. À la souris, il MUST NOT aller avant la première image ni après la fin du clip. Échap SHALL annuler le glisser.
+Un clic SHALL choisir un événement, et Ctrl+clic SHALL en ajouter un au choix ou l'en retirer. Glisser un événement choisi SHALL déplacer tout le choix en gardant les écarts. Pendant le glisser, le temps et le numéro d'image SHALL être affichés. L'événement SHALL se poser sur une image de 1/60 s et être attiré par la tête de lecture et par les autres événements proches. À la souris, il MUST NOT aller avant 0 s ni après la fin du clip, et il SHALL pouvoir être posé à 0 s. Échap SHALL annuler le glisser.
 
 #### Scenario: Déplacer un groupe contre la fin
 
 - **WHEN** deux événements séparés de 0,2 s sont glissés au-delà de la fin
 - **THEN** le second s'arrête à la fin du clip, et le premier reste 0,2 s avant
+
+#### Scenario: Poser au début
+
+- **WHEN** un événement est glissé avant le début du clip
+- **THEN** il se pose à 0 s, et l'enregistrement garde ce temps
 
 #### Scenario: Abandonner
 

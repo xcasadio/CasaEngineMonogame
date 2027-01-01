@@ -9,7 +9,6 @@ namespace CasaEngine.Tests.EditorServices.Animations;
 public sealed class AnimationEventListEditsTests
 {
     private const float Duration = 1f;
-    private const float First = AnimationEventListEdits.FirstImageSeconds;
 
     private static IReadOnlyList<EditableAnimationEvent> List(params (float Time, string Name)[] events)
         => AnimationEventListEdits.FromAssets(events.Select(item => new AnimationEventAsset(item.Time, item.Name)).ToList());
@@ -29,10 +28,10 @@ public sealed class AnimationEventListEditsTests
     }
 
     [Theory]
-    [InlineData(0f, First)]
-    [InlineData(-3f, First)]
+    [InlineData(0f, 0f)]
+    [InlineData(-3f, 0f)]
     [InlineData(7f, Duration)]
-    public void Add_OutsideTheClip_StaysBetweenTheFirstImageAndTheEnd(float asked, float expected)
+    public void Add_AtOrOutsideTheLimits_StaysBetweenTheStartAndTheEnd(float asked, float expected)
     {
         var edit = AnimationEventListEdits.Add(List(), asked, Duration);
 
@@ -42,9 +41,20 @@ public sealed class AnimationEventListEditsTests
     [Fact]
     public void Add_InAClipShorterThanAnImage_GoesToItsEnd()
     {
-        var edit = AnimationEventListEdits.Add(List(), 0f, 0.005f);
+        var edit = AnimationEventListEdits.Add(List(), 1f, 0.005f);
 
         Assert.Equal(0.005f, Assert.Single(Times(edit)), 5);
+    }
+
+    // An event at 0 s fires when the clip starts (ADR-0617): it can be placed there.
+    [Fact]
+    public void Move_BeforeTheStart_LandsAtTimeZero_TheGroupAsABlock()
+    {
+        var events = List((0.2f, "a"), (0.4f, "b"));
+
+        var edit = AnimationEventListEdits.Move(events, [events[0].Id, events[1].Id], -5f, Duration);
+
+        Assert.Equal([0f, 0.2f], Times(edit), (x, y) => Math.Abs(x - y) < 0.0001f);
     }
 
     [Fact]

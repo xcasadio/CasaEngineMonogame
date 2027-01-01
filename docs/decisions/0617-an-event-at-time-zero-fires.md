@@ -28,5 +28,6 @@ The 2D fix of `d74579341` was taken over by hand, not merged.
 
 - **Breaking for content** that has an event at 0 s: it now fires, sounds included.
 - A one-shot clip faded in by a cross-fade still does not raise its start event.
-- The skeletal clip editor no longer warns about a time of 0. A dragged or added event still stops at the first image (1/60 s):
-  whether the editor should let it go to 0 is not decided.
+- The skeletal clip editor no longer warns about a time of 0. A dragged, added or pasted event can be placed at 0 (decided
+  2027-01-01); it used to stop at the first image (1/60 s) because such an event never fired. The Animation2D editor never had that
+  limit.
