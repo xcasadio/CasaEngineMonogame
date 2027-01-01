@@ -33,7 +33,8 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
   - surface de vue (`RenderTargetSurface`, le cas du viewport de l'éditeur) redimensionnée cent fois : 981 → 981 ; quinze secondes plus tard, 981 sans le correctif, 162 avec.
   - deux cents ciels : +401 Mo sans le correctif, +12 Mo avec.
   - quatre captures (départ, après redimensionnement, ciel 100, ciel 200) : identiques au pixel entre les deux moteurs.
-- [ ] ⏳ 3.2 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the graphics memory`.
+- [ ] 🧪 3.2 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the graphics memory`.
+  Fait le 2027-01-01 : relecture indépendante (aucun usage après libération ; surplus du pool, deux tests et des phrases de documentation corrigés) ; tests de rendu 2905/2905 ; les deux solutions compilent ; `openspec validate --all` 113/113 ; `check_docs.py --strict` 0 violation. **Reste** : la suite complète par groupes, écartée de cette session par le coordinateur.
 
 ## Points ouverts
 
