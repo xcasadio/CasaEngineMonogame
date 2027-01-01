@@ -159,6 +159,9 @@ internal sealed class SceneCapturePass
         return new RenderFrame(
             shot.View, shot.Projection, shot.Eye, viewport, in environment, _lighting) with
         {
+            UnshakenView = shot.UnshakenView,
+            UnshakenCameraPosition = shot.LightEye,
+            PictureProjection = shot.PictureProjection,
             Ibl = ibl,
             // Both say that the background is already there: the renderers draw no sky.
             ViewSkyDrawn = true,

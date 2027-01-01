@@ -4,7 +4,9 @@ using CasaEngine.Core.Serialization;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Sprites;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
+using CasaEngine.Framework.Rendering.ParallaxLayers;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Application.Components.Physics;
@@ -486,7 +488,8 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// scale, parents included (ADR-0151). A sprite sorted by a <see cref="DepthSortable2DComponent"/> goes through its
     /// sort key; any other goes through the z of its transform, then its draw order. In <see cref="SpriteBillboardMode.FaceCamera"/>
     /// the renderer replaces the rotation by the one of the camera of each view at its flush, the mirrors kept (ADR-0452). A
-    /// mirrored sprite is drawn two sided (ADR-0457).
+    /// mirrored sprite is drawn two sided (ADR-0457). The root sprite of an entity with a <see cref="ParallaxLayerComponent"/>
+    /// is queued where the view being drawn shows the layer, and not at all when that view cannot show it (ADR-0612).
     /// </summary>
     internal void Submit(Rectangle scissorRectangle)
     {
@@ -499,12 +502,25 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             GetScaleMirrors(out mirrorX, out mirrorY);
         }
 
+        bool isMoved = false;
+        if (Owner?.ParallaxLayer is { IsNeutral: false } layer
+            && ReferenceEquals(Owner.RootComponent, this)
+            && Owner.World?.CurrentRenderFrame is { } frame)
+        {
+            if (!TryPlaceLayer(layer, in frame, ref worldTransform))
+            {
+                return;
+            }
+
+            isMoved = true;
+        }
+
         // As for a tile map (ADR-0440): a negative determinant winds the quad the other way. Facing the camera, the drawn
         // matrix keeps the X and Y mirrors only: one of them alone winds the quad the other way.
         _spriteRendererComponent.SubmissionTwoSided = faceCamera ? mirrorX != mirrorY : worldTransform.Determinant() < 0f;
         try
         {
-            Queue(in worldTransform, scissorRectangle, faceCamera, mirrorX, mirrorY);
+            Queue(in worldTransform, scissorRectangle, faceCamera, mirrorX, mirrorY, isMoved);
         }
         finally
         {
@@ -530,20 +546,77 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         }
     }
 
-    private void Queue(in Matrix worldTransform, Rectangle scissorRectangle, bool faceCamera, bool mirrorX, bool mirrorY)
+    // Moves the sprite where the view shows the layer. False when there is nothing to draw in this view.
+    private bool TryPlaceLayer(ParallaxLayerComponent layer, in RenderFrame frame, ref Matrix worldTransform)
     {
+        // The place is measured without the shakes of the camera, and so is the plane of a sprite that faces it.
+        Vector3 axisX;
+        Vector3 axisY;
+        if (_billboard == SpriteBillboardMode.FaceCamera)
+        {
+            GetCameraAxes(frame.UnshakenView, out axisX, out axisY);
+        }
+        else
+        {
+            // The axes of the sprite as it is drawn; a mirror turns the image over, not the settings of the layer.
+            Matrix turned = WorldMatrixNoScale;
+            axisX = worldTransform.Right * MathF.Sign(Vector3.Dot(worldTransform.Right, turned.Right));
+            axisY = worldTransform.Up * MathF.Sign(Vector3.Dot(worldTransform.Up, turned.Up));
+        }
+
+        if (!LayerPlane.TryCreate(worldTransform.Translation, axisX, axisY, out LayerPlane plane)
+            || !layer.TryGetShift(in plane, in frame, out Vector3 shift))
+        {
+            return false;
+        }
+
+        worldTransform.Translation += shift;
+        GetDrawnAxes(in frame, in worldTransform, out Vector3 texelX, out Vector3 texelY);
+        Rectangle source = _spriteData.PositionInTexture;
+        Point origin = _spriteData.Origin;
+        Vector3 corner = worldTransform.Translation - texelX * origin.X + texelY * origin.Y;
+        return !LayerPlacement.IsOutOfView(corner, texelX * source.Width, -texelY * source.Height, frame.ViewProjection);
+    }
+
+    // The movement, in the world, for one texel to the right and one to the top of the image, as the view draws it.
+    private void GetDrawnAxes(in RenderFrame frame, in Matrix worldTransform, out Vector3 texelX, out Vector3 texelY)
+    {
+        texelX = worldTransform.Right;
+        texelY = worldTransform.Up;
+        if (_billboard == SpriteBillboardMode.FaceCamera)
+        {
+            float width = texelX.Length();
+            float height = texelY.Length();
+            GetScaleMirrors(out bool mirrorX, out bool mirrorY);
+            GetCameraAxes(frame.View, out texelX, out texelY);
+            texelX *= mirrorX ? -width : width;
+            texelY *= mirrorY ? -height : height;
+        }
+    }
+
+    // The right and the top of a view are the first two columns of its matrix.
+    private static void GetCameraAxes(in Matrix view, out Vector3 right, out Vector3 up)
+    {
+        right = new Vector3(view.M11, view.M21, view.M31);
+        up = new Vector3(view.M12, view.M22, view.M32);
+    }
+
+    private void Queue(in Matrix worldTransform, Rectangle scissorRectangle, bool faceCamera, bool mirrorX, bool mirrorY, bool isMoved)
+    {
+        // The screen grid of a sprite is computed from its component, which does not know where its layer is shown.
+        object screenTexelOwner = ScreenTexelSnap && !isMoved ? this : null;
         if (_depthSortable2DComponent != null)
         {
-            var sortKey = _depthSortable2DComponent.BuildSortKey(Position, Owner.World.CurrentRenderFrame);
+            var sortKey = _depthSortable2DComponent.BuildSortKey(isMoved ? worldTransform.Translation : Position, Owner.World.CurrentRenderFrame);
             _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, in sortKey, BlendMode, scissorRectangle,
-                drawDebug: true, ScreenTexelSnap ? this : null, faceCamera, mirrorX, mirrorY, Translucent);
+                drawDebug: true, screenTexelOwner, faceCamera, mirrorX, mirrorY, Translucent);
             return;
         }
 
         // A blended sprite is translucent without having to say so (ADR-0571); with a sort key it keeps its flag alone.
         bool translucent = Translucent || BlendMode != SpriteBlendMode.Opaque;
         _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, BlendMode, DrawOrder, translucent, scissorRectangle,
-            drawDebug: true, ScreenTexelSnap ? this : null, faceCamera, mirrorX, mirrorY);
+            drawDebug: true, screenTexelOwner, faceCamera, mirrorX, mirrorY);
     }
 
     protected override void OnEnable()

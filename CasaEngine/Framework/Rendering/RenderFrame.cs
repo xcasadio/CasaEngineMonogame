@@ -23,6 +23,12 @@ public readonly struct RenderFrame
     /// </summary>
     internal Matrix UnshakenView { get; init; }
 
+    /// <summary>
+    /// The projection of the whole picture of the view; <see cref="Projection"/> but for a capture of a part of the view
+    /// (ADR-0568). For what is placed from the middle of the picture (ADR-0612).
+    /// </summary>
+    internal Matrix PictureProjection { get; init; }
+
     /// <summary>The eye of <see cref="UnshakenView"/>; <see cref="CameraPosition"/> without a shake.</summary>
     internal Vector3 UnshakenCameraPosition { get; init; }
 
@@ -108,6 +114,7 @@ public readonly struct RenderFrame
     {
         View = view;
         Projection = projection;
+        PictureProjection = projection;
         ViewProjection = view * projection;
         CameraPosition = cameraPosition;
         UnshakenView = view;

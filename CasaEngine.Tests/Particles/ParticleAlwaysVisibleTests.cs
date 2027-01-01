@@ -144,8 +144,8 @@ public sealed class ParticleAlwaysVisibleTests : IDisposable
         Assert.Contains(effect, Registered());
     }
 
-    private HashSet<ParticleSystemComponent> Registered()
-        => (HashSet<ParticleSystemComponent>)typeof(World).GetField("_alwaysVisibleEffects", BindingFlags.Instance | BindingFlags.NonPublic)!
+    private HashSet<EntityComponent> Registered()
+        => (HashSet<EntityComponent>)typeof(World).GetField("_alwaysDrawnComponents", BindingFlags.Instance | BindingFlags.NonPublic)!
             .GetValue(_world)!;
 
     [Theory]

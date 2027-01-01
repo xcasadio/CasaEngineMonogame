@@ -35,8 +35,8 @@ internal readonly record struct SceneCaptureCamera(
                 Position,
                 Position + Vector3.Transform(Vector3.Forward, Rotation),
                 Vector3.Transform(Vector3.Up, Rotation));
-            shot = new SceneCaptureShot(
-                declared, Matrix.CreateOrthographic(Width, Height, NearPlane, FarPlane), Position, CreateFrame(in declared, Position), Position);
+            var volume = Matrix.CreateOrthographic(Width, Height, NearPlane, FarPlane);
+            shot = new SceneCaptureShot(declared, volume, Position, CreateFrame(in declared, Position), Position, declared, volume);
             return true;
         }
 
@@ -60,7 +60,9 @@ internal readonly record struct SceneCaptureCamera(
         crop.M22 = 2f / (max.Y - min.Y);
         crop.M41 = -(max.X + min.X) / (max.X - min.X);
         crop.M42 = -(max.Y + min.Y) / (max.Y - min.Y);
-        shot = new SceneCaptureShot(view, source.Projection * crop, source.CameraPosition, CreateFrame(in view, center), source.UnshakenCameraPosition);
+        shot = new SceneCaptureShot(
+            view, source.Projection * crop, source.CameraPosition, CreateFrame(in view, center), source.UnshakenCameraPosition,
+            source.UnshakenView, source.PictureProjection);
         return true;
     }
 
