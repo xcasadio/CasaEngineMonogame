@@ -36,7 +36,7 @@ internal sealed partial class EffectTrailComponent
 
     /// <summary>The number of quads the component draws at most.</summary>
     private int QuadCapacity => _trail.Smoothing is { } smoothing ? _trail.MaxSamples * smoothing.MaxSubdivisions
-        : IsLine ? _trail.MaxSamples - 1 : _trail.MaxSamples;
+        : _trail.MaxSamples;
 
     // A line, and a smoothed ribbon, are one packet.
     private int PacketCapacity => IsLine || _trail.Smoothing != null ? 1 : _trail.MaxSamples;
@@ -137,7 +137,8 @@ internal sealed partial class EffectTrailComponent
         for (int index = 0; index < view.Count && count < points.Length; index++)
         {
             Samples.Get(view, index, out Vector3 position, out _, out double pointTime);
-            if (count == 1 && pointTime == head.Time && position == read)
+            // The point left at the head of the step is that head, unless the drawn one went on between two steps.
+            if (count == 1 && pointTime == head.Time && position == read && headPosition == read)
             {
                 continue;
             }
@@ -201,7 +202,7 @@ internal sealed partial class EffectTrailComponent
         }
 
         // Smoothed, the expired point and the one behind it follow the head and the kept points.
-        Span<RibbonPoint> buffer = stackalloc RibbonPoint[_trail.Smoothing != null ? _trail.MaxSamples + 2 : _trail.MaxSamples];
+        Span<RibbonPoint> buffer = stackalloc RibbonPoint[_trail.Smoothing != null ? _trail.MaxSamples + 2 : _trail.MaxSamples + 1];
         int count = ReadLine(Samples.Readable(drawn.View), drawn.Time, in head, headPosition, buffer, out float lastSegmentPart);
         if (count < 2)
         {

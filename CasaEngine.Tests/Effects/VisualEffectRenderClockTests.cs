@@ -793,6 +793,39 @@ public sealed class VisualEffectRenderClockTests
         Assert.True(Vector3.Distance(followed, headCentre) <= 1e-4f, $"Expected the head at {followed}, got {headCentre}.");
     }
 
+    // T-1: between two steps the head has left the place of the drawn step; the line still goes through it.
+    [Fact]
+    public void ALine_BetweenTwoSteps_StillGoesThroughThePlaceOfTheStepItDraws()
+    {
+        var scene = new TrackedScene();
+        var line = new VisualEffectTrailElement
+        {
+            Mode = VisualEffectTrailMode.Line,
+            SegmentLifetimeSeconds = 100.0,
+            MinVertexDistance = 0f,
+            Anchor = new EffectAnchorData { Target = "Body" },
+        };
+        var renderer = new ParticleRendererComponent(scene.Fixture.Game);
+        var component = (EffectTrailComponent)scene.PlayOne(line).RootComponent!;
+        scene.Fixture.World.SetCurrentRenderFrame(new RenderFrame(Matrix.Identity, Matrix.Identity, new Vector3(0f, 10f, 0f), new Rectangle(0, 0, 64, 64)));
+        scene.Frame();
+        scene.Frame();
+        scene.Frame();
+        Vector3 ofTheStep = default;
+        scene.Drawn(() => ofTheStep = scene.Body.WorldMatrixWithScale.Translation);
+        scene.Clock.Advance(StepSeconds / 2d);
+
+        scene.Drawn(() =>
+        {
+            Assert.NotEqual(ofTheStep, scene.Body.WorldMatrixWithScale.Translation);
+            component.Draw(0f);
+        });
+
+        ReadOnlySpan<VertexPositionColorTexture> head = renderer.ExplicitQuads.Get(0);
+        Vector3 second = (head[1].Position + head[2].Position) * 0.5f;
+        Assert.True(Vector3.Distance(ofTheStep, second) <= 1e-4f, $"Expected the line through {ofTheStep}, got {second}.");
+    }
+
     private static StaticModelEffectDraw Draw(Entity element) => ((StaticModelComponent)element.RootComponent!).EffectDraw!;
 
     private static float DrawnOpacity(TrackedScene scene, Entity element)
