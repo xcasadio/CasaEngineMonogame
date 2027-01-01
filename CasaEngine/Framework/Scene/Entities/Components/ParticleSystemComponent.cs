@@ -169,7 +169,7 @@ public class ParticleSystemComponent : SceneComponent
     //  setting changed while the game runs is followed.
     private void RefreshAlwaysVisible()
     {
-        CasaEngine.Framework.Scene.World.World world = Owner?.World != null && AlwaysVisible ? Owner.World : null;
+        CasaEngine.Framework.Scene.World.World world = IsActiveInWorld && AlwaysVisible ? Owner.World : null;
         if (!ReferenceEquals(_alwaysVisibleWorld, world))
         {
             _alwaysVisibleWorld?.UnregisterAlwaysVisibleEffect(this);
@@ -214,6 +214,9 @@ public class ParticleSystemComponent : SceneComponent
     {
         base.OnEnable();
 
+        // ADR-0257: registered while the component is active, and only then.
+        RefreshAlwaysVisible();
+
         // ADR-0257: the effect starts here, from the beginning, and not when the runtime is built. Without PlayOnStart it
         // stays stopped: what the game started by hand does not come back after a disable.
         if (PlayOnStart && _runtimeInstance != null)
@@ -227,6 +230,9 @@ public class ParticleSystemComponent : SceneComponent
     protected override void OnDisable()
     {
         base.OnDisable();
+
+        _alwaysVisibleWorld?.UnregisterAlwaysVisibleEffect(this);
+        _alwaysVisibleWorld = null;
 
         // ADR-0257: no particle is left alive and nothing is submitted (an inactive component is not drawn).
         _runtimeInstance?.Stop(clearParticles: true);

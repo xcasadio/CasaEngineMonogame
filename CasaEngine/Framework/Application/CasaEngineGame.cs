@@ -1492,6 +1492,8 @@ public partial class CasaEngineGame : Game, IObservableUpdate
         if (disposing)
         {
             _renderPipeline?.Dispose();
+            // After the pipeline, which gives targets back; those still acquired stay their owners' (ADR-0244).
+            RenderTargetPool?.DisposeAll();
             GameSettings.PluginAssets.Detach(AssetContentManager);
         }
 

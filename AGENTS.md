@@ -126,7 +126,7 @@ Les formats d'assets restent stables : pas de renommage de champ sérialisé san
 
 ### 9.8 API publique
 
-Ne pas casser une API publique sans demande explicite ; préférer les changements additifs ; ne pas renommer un type, un membre ou un champ sérialisé public sans demande. Si une rupture est demandée ou inévitable : préférer une voie de compatibilité (`[Obsolete]`, surcharge) quand c'est raisonnable, et la signaler clairement dans le rapport. Ajouter une courte doc XML quand c'est utile.
+Ne pas casser une API publique sans demande explicite ; préférer les changements additifs ; ne pas renommer un type, un membre ou un champ sérialisé public sans demande. Pas de `[Obsolete]` ni de voie de compatibilité gardée : ce qui est remplacé est supprimé dans la même tâche, et la rupture est signalée clairement dans le rapport. Une rupture d'API publique reste soumise à une demande explicite. Ajouter une courte doc XML quand c'est utile.
 
 ### 9.9 Séparation runtime et éditeur
 
