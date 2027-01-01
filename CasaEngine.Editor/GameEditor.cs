@@ -4869,18 +4869,40 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
-        foreach (var group in _dockHost.LayoutModel.GetAllTabGroups())
+        var layout = _dockHost.LayoutModel;
+        foreach (var group in layout.GetAllTabGroups())
         {
-            foreach (var panel in group.Panels)
+            if (FollowPressedPanel(group.Panels, pressed))
             {
-                // The logs have no history: a press there leaves it where it is.
-                if (panel.Id != EditorPanelIds.Output && panel.GetCachedContent()?.IsSelfOrAncestorOf(pressed) == true)
-                {
-                    RefreshActiveHistoryContext(panel.Id);
-                    return;
-                }
+                return;
             }
         }
+
+        // Floating or hidden at a side, a panel is in none of the tab groups above.
+        foreach (var floating in layout.FloatingGroups)
+        {
+            if (FollowPressedPanel(floating.Group.Panels, pressed))
+            {
+                return;
+            }
+        }
+
+        FollowPressedPanel(layout.GetAllAutoHidePanels(), pressed);
+    }
+
+    private bool FollowPressedPanel(IEnumerable<DockPanelNode> panels, MGElement pressed)
+    {
+        foreach (var panel in panels)
+        {
+            // The logs have no history: a press there leaves it where it is.
+            if (panel.Id != EditorPanelIds.Output && panel.GetCachedContent()?.IsSelfOrAncestorOf(pressed) == true)
+            {
+                RefreshActiveHistoryContext(panel.Id);
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void RefreshActiveHistoryContext(string activePanelId = null)

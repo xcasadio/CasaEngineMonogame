@@ -31,7 +31,12 @@ public sealed class PressedPanelHistoryTests : IDisposable
         bottom.AddPanel(Panel(EditorPanelIds.ContentBrowser), -1);
         bottom.AddPanel(Panel(EditorPanelIds.Output), -1);
         var root = new DockSplitNode { Orientation = Orientation.Vertical, FirstChild = documents, SecondChild = bottom };
-        var dockHost = new MGDockHost(_window) { LayoutModel = new DockLayoutModel(root) };
+        var layout = new DockLayoutModel(root);
+        var floating = new DockTabGroupNode();
+        floating.AddPanel(Panel(EditorPanelIds.Hierarchy), -1);
+        layout.AddFloatingGroup(new DockFloatingGroup(floating, 10, 10, 200, 200));
+        layout.AddToAutoHide(Panel(EditorPanelIds.Inspector), AutoHideSide.Right);
+        var dockHost = new MGDockHost(_window) { LayoutModel = layout };
         _window.SetContent(dockHost);
 
         _editor.Set("_dockHost", dockHost);
@@ -48,6 +53,18 @@ public sealed class PressedPanelHistoryTests : IDisposable
         Assert.Equal(EditorHistoryContext.ContentBrowser, EditorHistoryService.Current.ActiveContext);
 
         Press(EditorPanelIds.WorldViewport);
+        Assert.Equal(World, EditorHistoryService.Current.ActiveContext);
+    }
+
+    [Theory]
+    [InlineData(EditorPanelIds.Hierarchy)]
+    [InlineData(EditorPanelIds.Inspector)]
+    public void APressInAFloatingOrHiddenPanel_GivesTheHistoryBackToTheWorld(string panelId)
+    {
+        Press(EditorPanelIds.ContentBrowser);
+
+        Press(panelId);
+
         Assert.Equal(World, EditorHistoryService.Current.ActiveContext);
     }
 
