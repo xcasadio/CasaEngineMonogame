@@ -125,7 +125,8 @@ public sealed class FileOperationService : IDisposable
 
         bool isDirectory = Directory.Exists(sourcePath);
         string targetPath = GetRenameTargetPath(sourcePath, isDirectory, newName);
-        if (string.Equals(sourcePath, targetPath, StringComparison.OrdinalIgnoreCase))
+        // A change of case alone is a rename: only the same name is not.
+        if (string.Equals(sourcePath, targetPath, StringComparison.Ordinal))
         {
             return false;
         }
@@ -1865,6 +1866,30 @@ public sealed class FileOperationService : IDisposable
             Directory.CreateDirectory(destinationDirectory);
         }
 
+        // Windows compares the two names without their case and may refuse the move: it goes through a free name.
+        if (!string.Equals(sourcePath, destinationPath, StringComparison.Ordinal)
+            && string.Equals(sourcePath, destinationPath, StringComparison.OrdinalIgnoreCase))
+        {
+            string temporaryPath = sourcePath + "." + Guid.NewGuid().ToString("N") + ".renaming";
+            MovePath(sourcePath, temporaryPath, isDirectory);
+            try
+            {
+                MovePath(temporaryPath, destinationPath, isDirectory);
+            }
+            catch
+            {
+                MovePath(temporaryPath, sourcePath, isDirectory);
+                throw;
+            }
+
+            return;
+        }
+
+        MovePath(sourcePath, destinationPath, isDirectory);
+    }
+
+    private static void MovePath(string sourcePath, string destinationPath, bool isDirectory)
+    {
         if (isDirectory)
         {
             Directory.Move(sourcePath, destinationPath);

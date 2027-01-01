@@ -37,7 +37,7 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 
 - [x] ✅ 4.1 ▶ Recherche sans dossiers cachés (S31-D7).
   Fichiers : `ContentBrowserItemQuery.cs`. Test rouge : `ContentBrowserItemQueryTests`. Commit : `fix(content-browser): keep the trash out of the search`.
-- [ ] ⏳ 4.2 Renommage, infobulles et dimensions (S31-D11, S31-D20, S31-D23).
+- [x] ✅ 4.2 Renommage, infobulles et dimensions (S31-D11, S31-D20, S31-D23).
   Fichiers : `FileOperationService.cs`, `ContentBrowserPanel.cs`. Docs : `content-browser.md`. Commit : `fix(content-browser): explain a refused rename and allow a case change`.
 - [ ] ⏳ 4.3 Textes d'état, champs et aperçu (S16-D23, S09-D25, S15-D33, S29-D19, S24-D28). S09-D25 et S15-D33 : reproduire d'abord, retirer le point s'il n'est plus vrai.
   Fichiers : `Animation2dAssetInspectorPanel.cs`, `TextureAssetDocumentPanel.cs`, `SpriteAssetInspectorPanel.cs`, `CameraComponentEditor.cs`, `UIScreenPreviewBuilder.cs`. Commit : `fix(editor): show the state texts and refuse an inverted camera range`.

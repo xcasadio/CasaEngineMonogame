@@ -54,6 +54,41 @@ public sealed class FileOperationServiceTests : IDisposable
     }
 
     [Fact]
+    public void Rename_ThatOnlyChangesTheCase_MovesTheFile_KeepsTheCatalogId_AndCanBeUndone()
+    {
+        WithProject(() =>
+        {
+            string path = CreateItem("hero.txt", false, "A");
+            Guid id = Register(path);
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+
+            Assert.True(_service.TryRenameOperation(path, "Hero.txt", out var rename));
+
+            Assert.Equal("Hero.txt", Path.GetFileName(Assert.Single(Directory.GetFiles(_rootPath, "*.txt"))));
+            Assert.Equal("Hero.txt", AssetCatalog.Get(id).FileName);
+
+            Assert.True(rename.Undo(_service));
+            Assert.Equal("hero.txt", Path.GetFileName(Assert.Single(Directory.GetFiles(_rootPath, "*.txt"))));
+            Assert.Equal("hero.txt", AssetCatalog.Get(id).FileName);
+        });
+    }
+
+    [Fact]
+    public void Rename_OfAFolder_ThatOnlyChangesTheCase_MovesIt()
+    {
+        string folder = Path.Combine(_rootPath, "textures");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "a.txt"), "A");
+        _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+
+        Assert.True(_service.TryRenameOperation(folder, "Textures", out _));
+
+        string renamed = Assert.Single(Directory.GetDirectories(_rootPath));
+        Assert.Equal("Textures", Path.GetFileName(renamed));
+        Assert.True(File.Exists(Path.Combine(renamed, "a.txt")));
+    }
+
+    [Fact]
     public void CreateDirectory_Rename_Move_And_Delete_UpdateDiskAndModel()
     {
         File.WriteAllText(Path.Combine(_rootPath, "hero.png"), "seed");

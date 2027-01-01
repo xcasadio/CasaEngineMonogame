@@ -17,7 +17,6 @@ namespace CasaEngine.Editor.ContentBrowser.Controls;
 public sealed class InlineRenameOverlay
 {
     private static readonly IBorderBrush DefaultBorderBrush = new MGSolidFillBrush(EditorThemePalette.InlineRenameBorder).AsUniformBorderBrush();
-    private static readonly IBorderBrush InvalidBorderBrush = EditorThemePalette.InlineRenameInvalidBorder.AsFillBrush().AsUniformBorderBrush();
     private static readonly VisualStateFillBrush PopupBackgroundBrush = new(new MGSolidFillBrush(EditorThemePalette.OverlayPopupBackground));
 
     private readonly MGWindow _parentWindow;
@@ -30,6 +29,9 @@ public sealed class InlineRenameOverlay
     private MGElement _focusAfterClose;
 
     public bool IsOpen => _popupWindow != null;
+
+    /// <summary>Why a typed name was refused. The field is already closed.</summary>
+    public Action<string> Refused { get; set; }
 
     public InlineRenameOverlay(MGWindow parentWindow)
     {
@@ -164,10 +166,10 @@ public sealed class InlineRenameOverlay
         switch (e.Key)
         {
             case Keys.Enter:
-                if (TryCommit())
-                {
-                    e.SetHandledBy(_textBox, true);
-                }
+                // Enter is used up whatever the outcome: the field closes, with a message when the name is refused.
+                var textBox = _textBox;
+                TryCommit();
+                e.SetHandledBy(textBox, true);
                 break;
 
             case Keys.Escape:
@@ -188,29 +190,31 @@ public sealed class InlineRenameOverlay
         var validationError = ValidateName(_item, proposedName);
         if (validationError != null)
         {
-            _textBox.BorderBrush = InvalidBorderBrush.Copy();
-            _textBox.RequestFocus();
+            // The field closes before the message opens: a press on its button would otherwise commit the name again.
+            ClosePopup();
+            Refused?.Invoke(validationError);
             return false;
         }
 
-        _textBox.BorderBrush = DefaultBorderBrush.Copy();
         if (string.Equals(proposedName, _item.Name, StringComparison.Ordinal))
         {
             ClosePopup();
             return true;
         }
 
-        if (!_commitRename(_item, proposedName))
+        var item = _item;
+        var commitRename = _commitRename;
+        // Closed first for the same reason: what the file system refuses is said by the service.
+        ClosePopup();
+        if (!commitRename(item, proposedName))
         {
-            _textBox.RequestFocus();
             return false;
         }
 
-        ClosePopup();
         return true;
     }
 
-    private static string ValidateName(ContentItem item, string proposedName)
+    internal static string ValidateName(ContentItem item, string proposedName)
     {
         if (string.IsNullOrWhiteSpace(proposedName))
         {
@@ -226,6 +230,12 @@ public sealed class InlineRenameOverlay
         if (string.IsNullOrWhiteSpace(parentDirectory))
         {
             return "Cannot rename this item.";
+        }
+
+        // The name the service will write: a file typed without an extension keeps its own.
+        if (!item.IsDirectory && string.IsNullOrEmpty(Path.GetExtension(proposedName)))
+        {
+            proposedName += item.Extension;
         }
 
         var candidatePath = Path.Combine(parentDirectory, proposedName);

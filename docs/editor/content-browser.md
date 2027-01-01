@@ -29,7 +29,7 @@ The panel has a toolbar on top, the folder tree on the left, a splitter, and the
 
 Toolbar, from left to right:
 
-- four icon buttons: Back, Forward, Parent folder and Refresh. They show icons only: the names are used as text only when an icon is missing, and no tooltip is attached, so the buttons carry no label on screen;
+- four icon buttons: Back, Forward, Parent folder and Refresh. They show their icon, and their name in a tooltip;
 - the breadcrumb of the current folder: one button per folder from the project root, separated by `>`. A click on a segment goes to that folder;
 - a search box with the placeholder **Search...** (200 characters at most);
 - a drop-down with two choices, **Grid** (the default) and **Details**.
@@ -117,7 +117,7 @@ On a **folder**, the menu ends with seven more entries, after a separator (`Game
 ### File operations
 
 - **New Folder.** Creates `New Folder`, or `New Folder (1)`, `New Folder (2)` when taken, in the current folder and selects it. History entry: **Create Folder**.
-- **Rename.** An inline box. Enter or a click outside the box commits, Escape cancels. A name that is empty, holds an invalid character, or is already taken changes the border colour of the box and keeps it open. A name typed without an extension keeps the extension of the file. The root folder cannot be renamed. History entry: **Rename**.
+- **Rename.** An inline box. Enter or a click outside the box commits, Escape cancels. A refused name closes the box and a message says why: empty, invalid character, already taken, or refused by the file system. A name typed without an extension keeps the extension of the file. A change of case alone is accepted and keeps the catalog id. The root folder cannot be renamed. History entry: **Rename**.
 - **Duplicate.** Copies the item into its own folder; a taken name gets ` (1)`, ` (2)` before the extension. A copied asset (by **Duplicate**, **Paste** or Ctrl + drag) is another asset: it has its own catalog id, also written in the `"id"` of its file ([ADR-0577](../decisions/0577-a-copied-asset-gets-its-own-id.md)). History entry: **Duplicate**.
 - **Copy, Cut, Paste.** The clipboard belongs to the panel (it is not the system clipboard) and stores paths. **Paste**, in the current folder, copies after **Copy** (history **Copy Items**, the clipboard stays) and moves after **Cut** (history **Move Items**, the clipboard is emptied). A folder cannot be pasted into itself or into one of its descendants; a move into the folder that already holds the item is refused.
 - **Delete.** One item: "Delete '<name>'?"; several items (Delete key in the grid): "Delete <n> items?". After Yes the items are moved, not erased, to `<project>/.editor-trash/content-browser/<id>/…`. History entries **Delete** and **Delete Items**. Undoing a delete never replaces anything: it restores under a free name when the original one is taken (see "Undo and redo").
@@ -169,7 +169,7 @@ The grid cards, the tooltips and nothing else use thumbnails (the list shows typ
 
 - **Textures** (`.png`, `.jpg`, `.jpeg`, `.bmp`): the image scaled to fit a 96 x 96 square. `.tga` and `.dds` show the icon of their type.
 - **Sprites** and **particles**: a small scene is rendered offscreen with the real renderer, one request at a time (`SpriteSceneThumbnailRenderer.Update` keeps one active request). A sprite is rendered from its own copy of the file, so the loaded sprite that the world and the sprite document use is not replaced. A sprite is cropped to its non-transparent part; a particle effect is advanced for 0.45 s before it is captured.
-- Everything else, and any thumbnail not ready yet or that failed, shows the icon of its type on its card and no preview in its tooltip.
+- Everything else, and any thumbnail not ready yet or that failed, shows the icon of its type on its card and no preview in its tooltip. The tooltip of a texture gives its dimensions, "loading..." while the image is read, and "unknown" when it cannot be read.
 - The cache keeps at most 500 thumbnails. A thumbnail is dropped when its file is renamed, deleted, or saved from its editor (a sprite saved in its document refreshes its card), and all of them are dropped when a change made outside the panel is detected.
 
 ### Drag and drop out of the panel
@@ -264,7 +264,6 @@ These are defects of the code as read, described in the review [retrodoc-review-
 
 ### Menus, selection and keys
 
-- The four toolbar buttons have no label and no tooltip on screen; the names Back, Forward, Parent folder and Refresh appear only when an icon is missing ([D20](../audits/retrodoc-review-content-browser.md)). The captures show the icons without text.
 - Every command of the tree menu (**Open**, **New Folder**, **Rename**, **Copy**, **Cut**, **Copy Path**, **Paste**, **Delete** and the **Create ...** entries of plugins) acts on the folder that was right-clicked; the right-click does not select it, and the panel keeps showing the current folder, except for **Open**. A right-click beside the folders acts on the current folder.
 - Enter on a file raises the panel's `FileOpened` event but not the event of `ContentBrowserEvents` that a double-click and **Open** raise ([D10](../audits/retrodoc-review-content-browser.md)).
 - In Details view, once a row is selected, no click clears the selection; a right-click outside any row still opens the menu of the folder (**New Folder**, **Import File...**, **Paste**). Grid view clears the selection on a background click. Nothing was tried in the editor (`DetailView.SelectRowAt`, `ContentBrowserPanel.OnAssetListRightClick`).
