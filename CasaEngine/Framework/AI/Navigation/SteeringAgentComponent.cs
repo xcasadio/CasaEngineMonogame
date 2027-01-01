@@ -830,6 +830,18 @@ public sealed class SteeringAgentComponent : EntityComponent, IWorldSystemDriven
         if (NavigationSettingsJson.TryRead(block, "neighborhood_participation_mask", owner, out uint mask)) Settings.NeighborhoodParticipationMask = mask;
     }
 
+    // The target and the path points are fixed places of the scenery the entity leaves, which the game duplicates: they
+    // go with it, like the destination of a MoveTo request (ADR-0323).
+    internal override void OnEntityShifted(Vector3 offset)
+    {
+        TargetPosition += offset;
+
+        for (int index = 0; index < _behaviors.Count; index++)
+        {
+            (_behaviors[index] as FollowPathSteeringBehaviorRuntime)?.ShiftWaypoints(offset);
+        }
+    }
+
     public override EntityComponent Clone()
     {
         SteeringAgentComponent clone = new();

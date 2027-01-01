@@ -122,6 +122,8 @@ public partial class GameEditor : Game, IObservableUpdate
         public string TargetKey { get; }
         public MGDockSplitContainer SplitContainer { get; }
         public MouseState[] MouseStates { get; }
+        public bool IsStarted { get; set; }
+
         public int NextFrameIndex { get; set; }
         public int LastLoggedFrameIndex { get; set; }
     }
@@ -171,6 +173,7 @@ public partial class GameEditor : Game, IObservableUpdate
     private readonly EditorDirtyStateService _editorDirtyState = EditorDirtyStateService.Current;
     private HostedEditorGameAdapter _editorRuntime;
     private EditorPlayModeService _playModeService;
+    private readonly PlaySelectionKeeper _playSelection = new();
 
     // The choice of the author for the open project. F5 and the toolbar follow it, a script or a remote client does not.
     private EditorPlayOptions _playOptions = EditorPlayOptions.Default;
@@ -307,6 +310,9 @@ public partial class GameEditor : Game, IObservableUpdate
     private EditorPreferencesPanel _editorPreferencesPanel;
     private Action _pendingProjectLauncherAction;
     private FrameCachedWindowInputSource _windowInputSource;
+
+    // Between the devices and the frame cache: what the automation and the remote control replay (ADR-0604).
+    private EditorInputReplay _inputReplay;
     private string _editorInputProbePath;
     private int _editorInputProbeFrameIndex;
     private string _lastEditorInputProbeSignature;
@@ -447,11 +453,11 @@ public partial class GameEditor : Game, IObservableUpdate
         EditorIcons.Load(Content);
 
         _spriteBatch = new SpriteBatch(GraphicsDevice);
-        _windowInputSource = new FrameCachedWindowInputSource(new MonoGameWindowInputSource(
+        _inputReplay = new EditorInputReplay(new MonoGameWindowInputSource(
             () => IsActive,
             () => Window,
-            suppressKeyboardWhenInactive: false),
-            captureAutomatically: false);
+            suppressKeyboardWhenInactive: false));
+        _windowInputSource = new FrameCachedWindowInputSource(_inputReplay, captureAutomatically: false);
         InitializeEditorInputProbe();
         const string familyName = "JetBrainsMono";
         string ttfDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, @"Content\fonts\JetBrainsMono"));
@@ -636,6 +642,9 @@ public partial class GameEditor : Game, IObservableUpdate
             {
                 tileMapEditorPanel.Dispose();
             }
+
+            // The hosted runtime is never disposed, so its pool is released here, after the panels (ADR-0244).
+            _editorRuntime?.RenderTargetPool?.DisposeAll();
         }
 
         base.Dispose(disposing);
@@ -660,6 +669,7 @@ public partial class GameEditor : Game, IObservableUpdate
             item.Submenu.AddButton("Save", _ => RequestSaveProject());
             item.Submenu.AddSeparator();
             item.Submenu.AddButton("Build Scripts", _ => RebuildScriptsNow());
+            item.Submenu.AddButton("Publish Game…", _ => RequestPublishGame());
             item.Submenu.AddSeparator();
             item.Submenu.AddButton("Exit", _ => Exit());
         });
@@ -1360,7 +1370,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _editorRuntime.Preferences.Load();
 
         // ADR-0092: remote control for the casa-editor CLI and the MCP server, off unless --remote or the Tools menu.
-        _remoteControl = new EditorRemoteControl(new GameEditorRemoteHost(this), handles: new GameEditorRemoteHandleHost(this));
+        _remoteControl = new EditorRemoteControl(new GameEditorRemoteHost(this), handles: new GameEditorRemoteHandleHost(this), inputReplay: _inputReplay);
         _remoteControl.RunningChanged += UpdateWindowTitle;
         if (_automationOptions.StartRemoteControl)
         {
@@ -1469,6 +1479,8 @@ public partial class GameEditor : Game, IObservableUpdate
         // First: a look-through in progress records its gesture, which the suspended history would refuse.
         _worldViewportPanel?.StopCameraPilot();
         _editorHistory.IsSuspended = true;
+        // Before the view leaves the edited world, which empties the selection.
+        _playSelection.Capture(_editorSelection, _worldViewportPanel?.ViewSelection ?? []);
         _worldViewportPanel?.EnterPlayMode();
     }
 
@@ -1476,6 +1488,8 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         _editorHistory.IsSuspended = false;
         _worldViewportPanel?.ExitPlayMode();
+        _playSelection.Restore(_editorSelection, _editorRuntime?.GameManager.CurrentWorld,
+            items => _worldViewportPanel?.RestoreViewSelection(items));
         if (_clipsToReloadAfterPlay.Count > 0)
         {
             ReloadModelAssets(_clipsToReloadAfterPlay.ToArray());
@@ -1949,7 +1963,8 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         if (_entitiesPanel == null)
         {
-            _entitiesPanel = new EntitiesPanel(_mainWindow, () => _editorRuntime?.GameManager.CurrentWorld);
+            _entitiesPanel = new EntitiesPanel(_mainWindow, () => _editorRuntime?.GameManager.CurrentWorld,
+                target => _worldViewportPanel?.FillSelectedEntities(target));
             _entitiesPanel.SelectedEntityChanged += OnEntitiesPanelSelectionChanged;
             _entitiesPanel.SelectedWorldChanged += OnEntitiesPanelWorldSelectionChanged;
             _entitiesPanel.EntityDoubleClicked += OnEntitiesPanelEntityDoubleClicked;
@@ -9129,9 +9144,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         if (!_automationOptions.HasAutomation)
         {
-            var selectedEntity = GetSelectedWorldEntity();
-            _worldViewportPanel?.SetSelectedEntity(selectedEntity);
-            _worldViewportPanel?.SetSelectedComponent(_editorSelection.SelectedComponent);
+            _worldViewportPanel?.ShowSelection(GetSelectedWorldEntity(), _editorSelection.SelectedComponent);
         }
     }
 
@@ -9324,6 +9337,8 @@ public partial class GameEditor : Game, IObservableUpdate
         EntityDetailsPanel.SaveSharedInspectorSettingsWhenDue(System.Environment.TickCount64);
         // ADR-0406: old plugin code can be collected only some frames after a reload; a count test when idle.
         _pluginReload?.UpdateReleaseCheck();
+        _loggerEditor?.AppendPending();
+        UpdatePublication();
 
         using (EditorPerformanceProbe.BeginPhase("Input.CaptureAndPreview"))
         {
@@ -10146,6 +10161,13 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        if (_automationOptions.PublishGameFolder != null)
+        {
+            // Self-contained too: the publication of File > Publish Game, without the folder question.
+            ProcessAutomationPublication(totalGameTime);
+            return;
+        }
+
         if (_automationOptions.PlaySmoke)
         {
             // Self-contained scenario: it never depends on the selection/panel stages
@@ -10781,9 +10803,19 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
-        MouseState nextMouseState = _automationDockInputDragState.MouseStates[_automationDockInputDragState.NextFrameIndex];
-        _windowInputSource.QueueNextSnapshot(new WindowInputSnapshot(new KeyboardState(), nextMouseState));
-        _automationDockInputDragState.NextFrameIndex++;
+        // The whole drag is one replay; it waits for a replay of a remote client to end.
+        MouseState[] dragStates = _automationDockInputDragState.MouseStates;
+        if (!_automationDockInputDragState.IsStarted)
+        {
+            _automationDockInputDragState.IsStarted = _inputReplay.TryStart(
+                Array.ConvertAll(dragStates, state => new EditorInputFrame(new KeyboardState(), state)));
+        }
+
+        if (_automationDockInputDragState.IsStarted)
+        {
+            // The frames read once this one is: the replay also holds the release that ends it.
+            _automationDockInputDragState.NextFrameIndex = Math.Min(dragStates.Length, dragStates.Length + 2 - _inputReplay.Remaining);
+        }
     }
 
     private bool CanStartAutomationDockInputDrag()

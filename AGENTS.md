@@ -40,7 +40,7 @@ Source unique des règles pour tous les agents IA qui travaillent dans ce dépô
 
 ## 6. Build, tests, samples
 
-- Solutions : `CasaEngine.MonoGame.sln` (moteur, démos, launcher, jeux d'exemple) et `CasaEngine.Editor.MonoGame.sln` (éditeur, services d'édition, compilateurs, shaders, GizmoTool). Build obligatoire avant de marquer une tâche ✅ dès que du code est touché ; si le build est impossible, la tâche reste 🧪 avec la raison écrite.
+- Solutions : `CasaEngine.MonoGame.sln` (moteur, démos, launcher, jeux d'exemple) et `CasaEngine.Editor.MonoGame.sln` (éditeur, services d'édition, compilateurs, shaders). Build obligatoire avant de marquer une tâche ✅ dès que du code est touché ; si le build est impossible, la tâche reste 🧪 avec la raison écrite.
 - Tests : dès qu'une tâche touche du code testé, lancer les tests ciblés de `CasaEngine.Tests/CasaEngine.Tests.csproj` selon les règles « Lancer les tests sans épuiser la machine » ci-dessous. Ajouter ou mettre à jour des tests quand un projet de test existe pour le système touché, quand la tâche change une logique, corrige un bug, change la sérialisation, ajoute un importeur ou un exporteur, ou change le layout, l'input ou le rendu de façon testable. Validation préférée : tests unitaires pour la logique pure, fichiers golden pour l'import et l'export, petite démo ou écran pour une feature éditeur, build complet pour un changement transverse. Si un test ne peut pas être ajouté, dire pourquoi.
 - Samples : un sample ou une démo minimal est obligatoire pour toute feature visible non triviale. Si un sample existe pour la zone touchée, le lancer au moins une fois avant de rendre la tâche.
 
@@ -126,7 +126,7 @@ Les formats d'assets restent stables : pas de renommage de champ sérialisé san
 
 ### 9.8 API publique
 
-Ne pas casser une API publique sans demande explicite ; préférer les changements additifs ; ne pas renommer un type, un membre ou un champ sérialisé public sans demande. Si une rupture est demandée ou inévitable : préférer une voie de compatibilité (`[Obsolete]`, surcharge) quand c'est raisonnable, et la signaler clairement dans le rapport. Ajouter une courte doc XML quand c'est utile.
+Ne pas casser une API publique sans demande explicite ; préférer les changements additifs ; ne pas renommer un type, un membre ou un champ sérialisé public sans demande. Pas de `[Obsolete]` ni de voie de compatibilité gardée : ce qui est remplacé est supprimé dans la même tâche, et la rupture est signalée clairement dans le rapport. Une rupture d'API publique reste soumise à une demande explicite. Ajouter une courte doc XML quand c'est utile.
 
 ### 9.9 Séparation runtime et éditeur
 

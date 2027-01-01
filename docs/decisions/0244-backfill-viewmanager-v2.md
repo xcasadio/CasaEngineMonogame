@@ -1,6 +1,6 @@
 # ADR-0244: ViewManager v2 multi-view evolution, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan undated)
 - **Source**: `docs/tasks/archive/viewmanager-v2-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/viewmanager-v2-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-10.md`
 
@@ -36,3 +36,12 @@ The plan evolved the multi-view `ViewManager` (PR 7 to PR 14) for the editor and
 - Ownership is fixed: the Host owns the surface and the `ViewManager` owns the View; `ViewManager.Remove(view)` and `Clear()` do not dispose the surfaces.
 - Several choices are given with alternatives (RT pool strategy by bucket or "closest fit", debounced resize or `_resizeDirty` flag, depth option B preferred over A); the plan states them as such.
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/viewmanager-v2-tasks.md`.
+
+## Amendment (2027-01-01): what was applied, renamed or abandoned
+
+- **E8, applied.** `CasaEngineGame.Dispose(bool)` calls `RenderTargetPool.DisposeAll()` after the render pipeline is disposed; `GameEditor.Dispose(bool)` does the same for the hosted runtime, which is never disposed. Targets still acquired are left to their owners: in the editor, the world view and the thumbnail renderers are not disposed by `GameEditor.Dispose`, so their targets are not released by this call; the graphics device frees them at close. Test: `CasaEngine.Tests/Application/GameCloseReleasesRenderTargetPoolGpuTests.cs` (the game's path; the editor's call is not tested).
+- **E9.** `GraphicsStateSnapshot` captures the samplers 0 to 2.
+- **E10, applied.** `RenderPipeline.ValidateStatePerView` exists in Debug builds only; nothing in the repository sets it.
+- **E12.** The editor pipeline is `OverlayViewPipeline` (`CasaEngine.Editor/Runtime/Rendering/`), formerly `EditorViewPipeline`. `PreviewPipeline` is abandoned (removed by commit `9d73f9460`).
+- **E13, E14, abandoned.** No `PickingBuffer`, no "EntityId" effect and no `DepthPass` in the editor pipeline (`PickingBuffer` removed by commit `9d73f9460`).
+- **E4.** `BackBufferPresenter` and `PresentMode` are removed by [ADR-0502](0502-the-unused-back-buffer-presenter-is-removed.md).

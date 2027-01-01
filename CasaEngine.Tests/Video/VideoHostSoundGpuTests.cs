@@ -116,7 +116,7 @@ public sealed class VideoHostSoundGpuTests : IDisposable
 
     private static CasaUIAssetProvider NewProvider(AssetContentManager manager, AudioService? service)
         => new(new ContentManager(NullServiceProvider.Instance),
-            new FontManager(new ContentManager(NullServiceProvider.Instance), "Arial"), manager, service);
+            new FontManager(new ContentManager(NullServiceProvider.Instance), "Sans"), manager, service);
 
     private static AssetContentManager NewManager(string path)
     {

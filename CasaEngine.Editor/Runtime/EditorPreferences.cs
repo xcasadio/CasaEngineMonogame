@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace CasaEngine.Editor.Runtime;
 
@@ -47,6 +48,21 @@ internal sealed record ViewportPreferences
     public bool ShowJoints { get; init; }
 }
 
+/// <summary>The gizmo of the viewports (ADR-0599): its size on the screen and the steps of its snapping.</summary>
+internal sealed record GizmoPreferences
+{
+    /// <summary>The length of an axis on the screen, in pixels.</summary>
+    public float Size { get; init; } = 100f;
+
+    public float TranslationStep { get; init; } = 5f;
+
+    /// <summary>In degrees.</summary>
+    public float RotationStep { get; init; } = 30f;
+
+    /// <summary>Of the scale factor.</summary>
+    public float ScaleStep { get; init; } = 0.5f;
+}
+
 /// <summary>Per-user editor preferences, saved in <c>%APPDATA%/CasaEngine/editor.preferences.json</c> (ADR-0091).</summary>
 internal sealed record EditorPreferences
 {
@@ -57,6 +73,7 @@ internal sealed record EditorPreferences
     public Camera3dPreferences Camera3d { get; init; } = new();
     public Camera2dPreferences Camera2d { get; init; } = new();
     public ViewportPreferences Viewport { get; init; } = new();
+    public GizmoPreferences Gizmo { get; init; } = new();
 
     /// <summary>Returns a copy with every value inside its bounds; <paramref name="warn"/> receives one message per clamped value.</summary>
     public EditorPreferences Clamp(Action<string> warn = null)
@@ -64,6 +81,7 @@ internal sealed record EditorPreferences
         Camera3dPreferences c3 = Camera3d ?? new Camera3dPreferences();
         Camera2dPreferences c2 = Camera2d ?? new Camera2dPreferences();
         ViewportPreferences viewport = Viewport ?? new ViewportPreferences();
+        GizmoPreferences gizmo = Gizmo ?? new GizmoPreferences();
 
         return new EditorPreferences
         {
@@ -84,6 +102,13 @@ internal sealed record EditorPreferences
                 ZoomStepsPerNotch = (int)EditorPreferenceBounds.ZoomStepsPerNotch2d.Clamp(c2.ZoomStepsPerNotch, warn),
             },
             Viewport = viewport,
+            Gizmo = gizmo with
+            {
+                Size = EditorPreferenceBounds.GizmoSize.Clamp(gizmo.Size, warn),
+                TranslationStep = EditorPreferenceBounds.TranslationStep.Clamp(gizmo.TranslationStep, warn),
+                RotationStep = EditorPreferenceBounds.RotationStep.Clamp(gizmo.RotationStep, warn),
+                ScaleStep = EditorPreferenceBounds.ScaleStep.Clamp(gizmo.ScaleStep, warn),
+            },
         };
     }
 }
@@ -128,4 +153,14 @@ internal static class EditorPreferenceBounds
     public static readonly EditorPreferenceRange NearPlane = new("near_plane", 0.01f, 10f);
     public static readonly EditorPreferenceRange PanSpeed2d = new("pan_speed", 0.1f, 10f);
     public static readonly EditorPreferenceRange ZoomStepsPerNotch2d = new("zoom_steps_per_notch", 1f, 5f);
+    public static readonly EditorPreferenceRange GizmoSize = new("size", 50f, 200f);
+
+    /// <summary>The steps the toolbar offers; a preference stays between the first and the last.</summary>
+    public static readonly IReadOnlyList<float> TranslationSteps = [0.1f, 0.25f, 0.5f, 1f, 5f, 10f, 50f];
+    public static readonly IReadOnlyList<float> RotationSteps = [1f, 5f, 10f, 15f, 30f, 45f, 90f];
+    public static readonly IReadOnlyList<float> ScaleSteps = [0.1f, 0.25f, 0.5f];
+
+    public static readonly EditorPreferenceRange TranslationStep = new("translation_step", 0.1f, 50f);
+    public static readonly EditorPreferenceRange RotationStep = new("rotation_step", 1f, 90f);
+    public static readonly EditorPreferenceRange ScaleStep = new("scale_step", 0.1f, 0.5f);
 }

@@ -12,7 +12,7 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Tests.Editor.ViewportHandles;
-using GizmoTools;
+using CasaEngine.Editor.Runtime.TransformGizmos;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Xunit;
@@ -105,14 +105,12 @@ public sealed class ViewportClickSelectionTests : IDisposable
     }
 
     [Fact]
-    public void AGizmoAxisUnderThePointer_KeepsTheSelection()
+    public void AGizmoHandleUnderThePointer_KeepsTheSelection()
     {
         var aside = Add("Aside", 0, 10);
         Add("Near", 10);
         _rig.Select(aside);
-        _rig.Gizmo.ActiveAxis = GizmoAxis.X;
-
-        _rig.Click();
+        _rig.Click(at: _rig.OnGizmoHandle());
 
         _rig.AssertSelection(aside);
     }

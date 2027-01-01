@@ -26,6 +26,14 @@ public sealed class FollowPathSteeringBehaviorRuntime : SteeringBehaviorRuntime
         CurrentWaypointIndex = 0;
     }
 
+    internal void ShiftWaypoints(Vector3 offset)
+    {
+        for (int index = 0; index < _waypoints.Count; index++)
+        {
+            _waypoints[index] += offset;
+        }
+    }
+
     protected override Vector3 Calculate(SteeringAgentKinematics kinematics, SteeringAgentComponent agent, float elapsedTime)
     {
         if (_waypoints.Count == 0)

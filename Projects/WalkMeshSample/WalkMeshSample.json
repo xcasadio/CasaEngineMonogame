@@ -7,6 +7,7 @@
   "IsMouseVisible": true,
   "FirstWorldLoaded": "WalkMeshWorld.world",
   "GameplayDllName": "CasaEngine.WalkMeshSample.dll",
+  "GameplayCsprojName": "../CasaEngine.WalkMeshSample/CasaEngine.WalkMeshSample.csproj",
   "ExternalToolsDirectory": "ExternalTools",
   "DebugIsFullScreen": false,
   "DebugHeight": 540,

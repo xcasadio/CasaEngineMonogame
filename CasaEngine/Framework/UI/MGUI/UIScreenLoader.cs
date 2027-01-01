@@ -1,3 +1,5 @@
+using System.Xml;
+using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Environment;
 using MGUI.Core.UI;
 using MGUI.Core.UI.XAML;
@@ -83,6 +85,20 @@ public static class UIScreenLoader
         {
             window = XAMLParser.LoadRootWindow(desktop, source, XamlLoaderMode.Strict);
         }
+        catch (XamlLoaderException exception) when (exception.InnerException is InvalidCastException
+            && ReadRootName(source) is { } rootName && rootName != nameof(Window))
+        {
+            // MGUI says only that a cast failed, without the file or what to change.
+            throw new XamlLoaderException(
+                new XamlLoaderDiagnostic(
+                    XamlLoaderDiagnosticCode.UnsupportedDocumentRoot,
+                    DocumentKind,
+                    source.DisplayName,
+                    source.FilePath,
+                    $"UIScreen '{source.FilePath ?? source.DisplayName}' has a '{rootName}' root: the root of a screen must be " +
+                    "a 'Window'. Put the content inside a Window element."),
+                exception);
+        }
         catch (XamlLoaderException)
         {
             // Already describes this document, with its own position. Let it through unchanged.
@@ -102,6 +118,21 @@ public static class UIScreenLoader
         }
 
         return window;
+    }
+
+    // The local name of the root element, or null when the document cannot be read.
+    private static string ReadRootName(XamlDocumentSource source)
+    {
+        try
+        {
+            using var reader = XmlReader.Create(new StringReader(source.LoadContent()));
+            reader.MoveToContent();
+            return reader.LocalName;
+        }
+        catch (Exception exception) when (exception is XmlException or IOException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -125,6 +156,9 @@ public static class UIScreenLoader
                     asset.SourceXamlFile);
             }
 
+            Logs.WriteWarning(
+                $"UIScreen asset '{assetFilePath}' names its XAML file by an absolute path, '{asset.SourceXamlFile}': " +
+                "the screen only loads on this machine.");
             return asset.SourceXamlFile;
         }
 

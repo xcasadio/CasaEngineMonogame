@@ -12,7 +12,7 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Tests.Editor.ViewportHandles;
-using GizmoTools;
+using CasaEngine.Editor.Runtime.TransformGizmos;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -26,55 +26,10 @@ public sealed class ViewportUpdateClickTests : IDisposable
 {
     private readonly World _world = new() { Name = "Level" };
     private readonly ViewportSelectionRig _rig;
-    private readonly CameraComponent _camera = new FixedCamera();
-    private readonly RenderTargetSurface _surface = Surface(800, 600);
 
     public ViewportUpdateClickTests() => _rig = new ViewportSelectionRig(_world);
 
     public void Dispose() => _rig.Dispose();
-
-    // The camera of the rig: at z = 50, looking down -Z.
-    private sealed class FixedCamera : CameraComponent
-    {
-        public FixedCamera() => LocalPosition = new Vector3(0, 0, 50);
-
-        public override EntityComponent Clone() => throw new NotSupportedException();
-
-        public override void SetPositionAndTarget(Vector3 position, Vector3 target) => throw new NotSupportedException();
-
-        protected override void ComputeViewMatrix()
-            => _viewMatrix = Matrix.CreateLookAt(new Vector3(0, 0, 50), Vector3.Zero, Vector3.Up);
-
-        protected override void ComputeProjectionMatrix()
-            => _projectionMatrix = Matrix.CreatePerspectiveFieldOfView(1f, 800f / 600f, 0.1f, 10000f);
-    }
-
-    // A surface of that size without its render target on a device.
-    private static RenderTargetSurface Surface(int width, int height)
-    {
-        var target = (RenderTarget2D)RuntimeHelpers.GetUninitializedObject(typeof(RenderTarget2D));
-        GC.SuppressFinalize(target);
-        SetInherited(target, "width", width);
-        SetInherited(target, "height", height);
-        var surface = (RenderTargetSurface)RuntimeHelpers.GetUninitializedObject(typeof(RenderTargetSurface));
-        GC.SuppressFinalize(surface);
-        ViewportSelectionRig.Set(surface, "_renderTarget", target);
-        return surface;
-    }
-
-    private static void SetInherited(object target, string name, object value)
-    {
-        for (var type = target.GetType(); type != null; type = type.BaseType)
-        {
-            if (type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic) is { } field)
-            {
-                field.SetValue(target, value);
-                return;
-            }
-        }
-
-        throw new MissingFieldException(name);
-    }
 
     private Entity Add(string name, float z)
     {
@@ -95,8 +50,8 @@ public sealed class ViewportUpdateClickTests : IDisposable
             },
             receivesInput: true,
             isKeyboardFocused: true,
-            _camera,
-            _surface,
+            _rig.Camera,
+            _rig.Surface,
             _world,
             navigation);
 
@@ -163,7 +118,7 @@ public sealed class ViewportUpdateClickTests : IDisposable
         _rig.AssertSelection(curve);
         handles.Refresh(isAvailable: true);
         var point = new Viewport(0, 0, 800, 600).Project(
-            handles.Items[0].Handle.WorldPosition, _camera.ProjectionMatrix, _camera.ViewMatrix, Matrix.Identity);
+            handles.Items[0].Handle.WorldPosition, _rig.Camera.ProjectionMatrix, _rig.Camera.ViewMatrix, Matrix.Identity);
         ClickIn3d(new Vector2(point.X, point.Y));
         Assert.True(selection.HasHandle);
 
@@ -171,7 +126,7 @@ public sealed class ViewportUpdateClickTests : IDisposable
         Assert.False(selection.HasHandle);
         _rig.AssertSelection(curve);
         Frame(beside, ButtonState.Released, new ViewportNavigationResult());
-        Assert.Equal(GizmoAxis.None, _rig.Gizmo.ActiveAxis);
+        Assert.False(_rig.Controller.IsHoveringHandle);
         ClickIn3d(beside);
 
         _rig.AssertSelection(curve);

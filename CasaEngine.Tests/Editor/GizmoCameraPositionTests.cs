@@ -1,103 +1,91 @@
+#nullable enable
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.Runtime;
-using CasaEngine.Framework.Application.Components.DebugTools;
+using CasaEngine.Editor.Runtime.TransformGizmos;
+using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
-using GizmoTools;
+using CasaEngine.Framework.Scene.World;
+using CasaEngine.Tests.UI.Backend;
+using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using Xunit;
 
 namespace CasaEngine.Tests.Editor;
 
 /// <summary>
-/// The camera position given to the gizmo with a view matrix is the eye of that matrix: under a scaled parent it is not where
-/// the camera component is (ADR-0432).
+/// Under a scaled parent, the eye of the view matrix is not where the camera component is (ADR-0432): the handle is held where
+/// that view draws it.
 /// </summary>
+[Collection(GpuDeviceCollection.Name)]
 public sealed class GizmoCameraPositionTests
 {
-    private static readonly Vector3 Eye = new(10f, 0f, 0f);
+    private const int Width = 800;
+    private const int Height = 600;
 
-    private static Camera2dComponent CreateCamera()
-    {
-        var camera = new Camera2dComponent { LocalPosition = Eye };
-        var parent = new TransformComponent { LocalScale = new Vector3(3f) };
-        _ = new Entity { RootComponent = parent };
-        parent.AddChildComponent(camera);
-        return camera;
-    }
+    private static readonly Vector3 Eye = new(0f, 0f, 20f);
 
-    private static (EditorViewportGizmoController Controller, TransformGizmoComponent Component, Gizmo Gizmo) CreateGizmo()
-    {
-        // The constructors need a graphics device; handing the camera over does not.
-        var controller = Uninitialized<EditorViewportGizmoController>();
-        var component = Uninitialized<TransformGizmoComponent>();
-        var gizmo = Uninitialized<Gizmo>();
-        SetField(gizmo, "_selection", new List<ITransformable>());
-        SetField(gizmo, "_axisColors", new Color[3]);
-        SetField(gizmo, "_translationLineVertices", new Microsoft.Xna.Framework.Graphics.VertexPositionColor[18]);
-        SetField(component, "<Gizmo>k__BackingField", gizmo);
-        SetField(controller, "_gizmo", component);
-        return (controller, component, gizmo);
-    }
+    [GpuFact]
+    public void UnderAScaledParent_TheHandleIsHeldWhereTheViewDrawsIt()
+        => GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var host = GpuDeviceHost.Instance;
+            using var surface = new RenderTargetSurface(host.GraphicsDevice, Width, Height);
+            var world = new World { Name = "Level" };
+            var target = new Entity { Name = "Target", RootComponent = new TransformComponent() };
+            var parent = new TransformComponent { LocalScale = new Vector3(3f) };
+            var camera = new PerspectiveCameraComponent
+            {
+                LocalPosition = Eye, FieldOfView = MathHelper.PiOver4, NearPlane = 0.1f, FarPlane = 1000f,
+            };
+            var holder = new Entity { Name = "Holder", RootComponent = parent };
+            parent.AddChildComponent(camera);
+            world.AddEntity(target);
+            world.AddEntity(holder);
+            world.Update(0f);
+            var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
+            game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
+            SetField(game, "_screenSizeWidth", Width);
+            SetField(game, "_screenSizeHeight", Height);
+            typeof(World).GetField("<Game>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(world, game);
+            camera.OnScreenResized(Width, Height);
+            using var controller = new EditorViewportGizmoController(GizmoParentChildGpuTests.Scene.CreateRuntime(host));
+            controller.EnsureInitialized(new RenderView(world, null, null), camera, surface, world);
+            controller.SetSelectedTransformable(target.RootComponent, world);
 
-    [Fact]
-    public void TheControllerOfAViewport_GivesTheEyeOfTheViewMatrix()
-    {
-        var (controller, _, gizmo) = CreateGizmo();
+            bool IsHeldAt(Vector3 point)
+            {
+                var projected = new Microsoft.Xna.Framework.Graphics.Viewport(0, 0, Width, Height)
+                    .Project(point, camera.ProjectionMatrix, camera.ViewMatrix, Matrix.Identity);
+                var mouse = new MouseState(
+                    (int)MathF.Round(projected.X), (int)MathF.Round(projected.Y), 0, ButtonState.Released, ButtonState.Released,
+                    ButtonState.Released, ButtonState.Released, ButtonState.Released);
+                var input = new ViewInputContext(
+                    ViewId.Empty, 0, new KeyboardState(), mouse, new Rectangle(0, 0, Width, Height), mouse.Position, mouse.Position, 0, 0,
+                    InputRoutingState.Empty);
+                for (var frame = 0; frame < 2; frame++)
+                {
+                    controller.ReadHover(mouse, receivesInput: true, camera, surface);
+                    controller.Update(new GameTime(), input, receivesInput: true, isKeyboardFocused: true, camera, surface, world);
+                    controller.Synchronize(camera, surface, world);
+                }
 
-        controller.Update(
-            new GameTime(),
-            default(ViewInputContext),
-            receivesInput: false,
-            isKeyboardFocused: false,
-            CreateCamera(),
-            Uninitialized<RenderTargetSurface>(),
-            world: null!);
+                return controller.IsHoveringHandle;
+            }
 
-        AssertEye(gizmo);
-    }
+            var view = new GizmoCamera(
+                camera.ViewMatrix, camera.ProjectionMatrix, new Microsoft.Xna.Framework.Graphics.Viewport(0, 0, Width, Height));
+            var layout = new GizmoLayout();
+            controller.Gizmo.Build(layout, in view);
+            Assert.True(IsHeldAt(Vector3.UnitX * layout.AxisLength * 0.7f));
+            // Where the handle would reach with the eye taken from the place of the component, three times as far.
+            Assert.False(IsHeldAt(Vector3.UnitX * layout.AxisLength * 2.1f));
+        });
 
-    [Fact]
-    public void ARefreshedPresentation_GivesTheEyeOfTheViewMatrix()
-    {
-        var (controller, component, gizmo) = CreateGizmo();
-        component.ActiveCamera = CreateCamera();
-
-        typeof(EditorViewportGizmoController).GetMethod("RefreshPresentation", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(controller, null);
-
-        AssertEye(gizmo);
-    }
-
-    [Fact]
-    public void TheGizmoComponent_GivesTheEyeOfTheViewMatrix()
-    {
-        var (_, component, gizmo) = CreateGizmo();
-        component.ActiveCamera = CreateCamera();
-        component.IsActiveViewport = true;
-
-        component.Update(new GameTime());
-
-        AssertEye(gizmo);
-    }
-
-    private static void AssertEye(Gizmo gizmo)
-    {
-        var position = (Vector3)Field(gizmo, "_cameraPosition").GetValue(gizmo)!;
-        Assert.True(Vector3.Distance(Eye, position) < 1e-3f, $"Expected {Eye}, got {position}.");
-    }
-
-    private static T Uninitialized<T>() => (T)RuntimeHelpers.GetUninitializedObject(typeof(T));
-
-    private static FieldInfo Field(object target, string name)
-    {
-        FieldInfo? field = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return field;
-    }
-
-    private static void SetField(object target, string name, object value) => Field(target, name).SetValue(target, value);
+    private static void SetField(CasaEngineGame game, string name, object value)
+        => typeof(CasaEngineGame).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(game, value);
 }

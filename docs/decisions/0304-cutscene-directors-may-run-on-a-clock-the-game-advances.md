@@ -1,6 +1,6 @@
 # ADR-0304: Cutscene directors may run on a clock the game advances
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-11
 - **Source**: this chantier: `docs/tasks/sequence-manual-clock-tasks.md` (decisions D1 to D4, choices P1 to P6 approved by the author on 2026-12-11)
 
@@ -36,3 +36,7 @@ Facts of the code at `7a023b7ba`:
 - The three differences of D1 are the price of exactness. A cutscene written for both kinds of director should avoid world-time actions.
 - The editor preview keeps using the world's director: a step-by-step preview is separate work.
 - Other systems (physics, particles, sprites) keep the world's time.
+
+## Amendment (2027-01-01): FadeMusic ends on the step of P2
+
+`FadeMusic` added the step deltas in `float`, so a fade of N steps could end on step N + 1 (seen with 59 and 100 steps at 15 steps per second). On a game-driven director it now counts its steps and ends on `StepsFor(duration_seconds)`, as the other durations do, and ramps by one of those steps at each of them (a duration of 4.5 steps lasts 5, each moving a fifth of the way); on the world's director it is unchanged. Test: `CasaEngine.Tests/Cutscenes/ManualClockMusicFadeTests.cs`.

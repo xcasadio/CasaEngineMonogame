@@ -84,7 +84,7 @@ What the system depends on: MonoGame (`Game`, `GameComponent`, `GraphicsDeviceMa
 
 ## Entry points
 
-- `CasaEngine.Launcher/Program.cs`, `Program.Main`: `Logs.AddLogger` for `DebugLogger` and `FileLogger("log.txt")`, `Logs.Verbosity = Trace`, `EngineEnvironment.ProjectPath`, `GameSettings.CreateRuntimeContext()`, `new CasaEngineGame(projectFileName, runtimeContext: ...)`, `Run()`.
+- `CasaEngine.Launcher/Program.cs`, `Program.Main`: `LauncherCommandLine.Resolve` (`Game/project.json` beside the executable, else the first argument, ADR-0601), `Logs.AddLogger` for `DebugLogger` and for a `FileLogger` on the file `LauncherLogFile.Resolve` gives (the user's folder of the game, or `CASAENGINE_LOG_FILE`; `ProjectSettingsHelper.ReadProjectName` reads the name before anything is loaded, ADR-0601), `Logs.Verbosity = Trace` (`Info` without the debug tools), `EngineEnvironment.ProjectPath`, `GameSettings.CreateRuntimeContext()`, `new CasaEngineGame(projectFileName, runtimeContext: ...)`, `Run()`.
 - `CasaEngineGame(string projectFileName, IGraphicsDeviceService graphicsDeviceService, EngineRuntimeContext runtimeContext)`: creates its own `GraphicsDeviceManager` unless a device service is given (the hosted case).
 - `Initialize()` loads the project file when the name is not blank (`ProjectSettingsHelper.Load`).
 - `LoadContent()` ends with `GameManager.EndLoadContent()`, which requests `FirstWorldLoaded`.
@@ -131,9 +131,9 @@ Initialisation (`Initialize`), in the order of the code:
 6. The `RenderTargetPool` is created and shared; `ViewManager.ViewAdded` and `ViewRemoved` are wired to create and dispose each view's UI runtime; `InputComponent.InputRouter` and the window input source (wrapped in a `FrameCachedWindowInputSource`) are set.
 7. The content path is resolved (`Environment.GetCommandLineArgs()`, index 2, else `Content` next to the executable, in the non-`FINAL` build), `AssetContentManager` and MonoGame's `Content` are pointed at it, and the five built-in effects (tonemap, bloom, FXAA, SSAO, image-based-lighting convolution) are loaded into the pipeline.
 8. Unless external view management: window title, user resizing, `ClientSizeChanged` handler, fixed step, mouse visibility.
-9. `AssetLoaderRegistry.RegisterLoaders`, `AudioSystemComponent.ApplyProjectMixerAsset`, `UIInputMapping` (a copy loaded by `LoadUIInputMapping`, null under external view management), the default font bytes (`Fonts/tahoma.ttf` of the content folder), the `DebugOverlay`, and `base.Initialize()`.
+9. `AssetLoaderRegistry.RegisterLoaders`, `AudioSystemComponent.ApplyProjectMixerAsset`, `UIInputMapping` (a copy loaded by `LoadUIInputMapping`, null under external view management), the default font bytes (`Fonts/LiberationSans-Regular.ttf` of the content folder), the `DebugOverlay`, and `base.Initialize()`.
 
-Disposal: `UnloadContent` clears `GameManager.CurrentWorld` once and logs a failure ([ADR-0253](../decisions/0253-the-engine-clears-the-current-world-when-the-game-closes.md)). `Dispose(bool)` disposes the render pipeline, then MonoGame disposes the components. A hosted editor game never goes through `UnloadContent` (the comment says the editor clears its worlds itself). The `UnhandledException` handler is never removed ([D13](../audits/retrodoc-review-application-and-game-loop.md)).
+Disposal: `UnloadContent` clears `GameManager.CurrentWorld` once and logs a failure ([ADR-0253](../decisions/0253-the-engine-clears-the-current-world-when-the-game-closes.md)). `Dispose(bool)` disposes the render pipeline, then the free targets of the `RenderTargetPool` (ADR-0244), then MonoGame disposes the components. A hosted editor game never goes through `UnloadContent` (the comment says the editor clears its worlds itself). The `UnhandledException` handler is never removed ([D13](../audits/retrodoc-review-application-and-game-loop.md)).
 
 ### The world change
 
@@ -184,7 +184,7 @@ Which component takes which value (set in each constructor):
 | `AudioSystemComponent` | `Audio` | not a drawable |
 | `ScreenEffectComponent`, `ScrollingLayerComponent`, `CellularLayerComponent`, `EffectQuadComponent`, `FrozenFrameComponent`, `ScreenFeedbackComponent` | `ScreenEffects`, `ScrollingLayers`, `CellularLayers`, `EffectQuads`, `FrozenFrames`, `ScreenFeedback` | not drawables |
 | `ViewBackgroundRendererComponent` | not set (MonoGame default) | not set (MonoGame default) |
-| editor `TransformGizmoComponent`, `AxisComponent` | `Manipulator` | `Manipulator` |
+| editor `AxisComponent` | `Manipulator` | `Manipulator` |
 
 ### Update
 
@@ -248,7 +248,7 @@ flowchart TD
 
 ## Threading
 
-No thread, task, `async` or lock is used in `GameManager`, `CasaEngineGame`, the settings, the plugin classes or the logging classes. The frame runs on the thread that MonoGame calls `Update` and `Draw` from. `AppDomain.UnhandledException` can be raised from any thread, and its handler writes to `Logs`. `Logs` keeps a `List<ILogger>` and `FileLogger` a `StreamWriter`, neither guarded ([D20](../audits/retrodoc-review-application-and-game-loop.md)); the review did not look for journal writes from other threads. `ScriptAssemblyHost.Unload` blocks the caller while it collects. Five renderer components of `Application/Components/` use `lock (this)`; they belong to other systems and were not read for this document.
+No thread, task, `async` or lock is used in `GameManager`, `CasaEngineGame`, the settings or the plugin classes. The frame runs on the thread that MonoGame calls `Update` and `Draw` from. `AppDomain.UnhandledException` can be raised from any thread, and its handler writes to `Logs`. `Logs` replaces its array of loggers under a lock, and `FileLogger` writes each line under a lock of its own; the review did not look for journal writes from other threads. `ScriptAssemblyHost.Unload` blocks the caller while it collects. Five renderer components of `Application/Components/` use `lock (this)`; they belong to other systems and were not read for this document.
 
 ## Events
 

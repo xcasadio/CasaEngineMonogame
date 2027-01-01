@@ -27,7 +27,6 @@ The build and test commands are in [AGENTS.md](../../AGENTS.md) section 6.
 | `CasaEngine.Editor.Extensibility/CasaEngine.Editor.Extensibility.csproj` | Library | `net9.0-windows` | The contract of an editor plugin: `IEditorPlugin`, `IEditorPluginContext` and the registries of asset types, component editors, menus, panels and viewport handles ([ADR-0407](../decisions/0407-editor-plugins-use-a-separate-contract.md)). | editor |
 | `CasaEngine.Shaders/CasaEngine.Shaders.csproj` | not declared | `net9.0` | Shader compilation (`ShaderCompiler`, `ProjectEffectCache`). | editor |
 | `CasaEngine.Compiler/CasaEngine.Compiler.csproj` | not declared | `net9.0` | The Yarn dialogue compiler (`YarnDialogueCompiler`). | editor |
-| `GizmoTool/GizmoTools.csproj` | Library | `net9.0-windows` | The transform gizmo (`Gizmo`, `GizmoMode`, `ITransformable`). | editor |
 | `Tools/CasaEngine.Editor.Remote.Protocol/CasaEngine.Editor.Remote.Protocol.csproj` | Library | `net9.0` | The wire protocol of the remote control (`RemoteEditorClient`, `RemoteProtocol` and the other message types of `RemoteMessages.cs`, `RemoteMessageCodec`, `RemoteDiscovery`). | editor |
 | `CasaEngine.Remote/CasaEngine.Remote.csproj` | Library | `net9.0-windows` | The remote server and the commands shared by the editor and a running game (`RemoteAccess`, `RemoteDebugCommands`; [ADR-0504](../decisions/0504-one-remote-server-shared-by-the-editor-and-a-game.md)). | both |
 | `Tools/CasaEngine.Editor.Cli/CasaEngine.Editor.Cli.csproj` | Exe | `net9.0` | The `casa-editor` command line (`CliApp.RunAsync`). | editor |
@@ -91,7 +90,7 @@ What the project files and the sources show:
 
 The reviews record places where the line is not where the rule puts it. They are facts of the code; the page links them instead of repeating them.
 
-- Editor code in a runtime namespace: five files of `CasaEngine.Editor/Runtime/DebugTools/` (`TransformGizmoComponent`, `GizmoTransformableAdapter`, `GridComponent`, `GridPlacement`, `AxisComponent`) declare `CasaEngine.Framework.Application.Components.DebugTools`, and `CasaEngine.Editor/Runtime/Rendering/OverlayViewPipeline.cs` declares `CasaEngine.Framework.Rendering`. The world editing review names the first ([section 5](../audits/retrodoc-review-world-editing.md)).
+- Editor code in a runtime namespace: three files of `CasaEngine.Editor/Runtime/DebugTools/` (`GridComponent`, `GridPlacement`, `AxisComponent`) declare `CasaEngine.Framework.Application.Components.DebugTools`, and `CasaEngine.Editor/Runtime/Rendering/OverlayViewPipeline.cs` declares `CasaEngine.Framework.Rendering`. The world editing review names the first ([section 5](../audits/retrodoc-review-world-editing.md)).
 - Editor features housed in the runtime: the hot reload of materials, particles, sprites and built-in shaders in `CasaEngineGame` that only the editor calls (D6 of [the application review](../audits/retrodoc-review-application-and-game-loop.md)); `CutsceneBindingComponent`, editor data kept as a runtime component (D11 of [the cutscenes review](../audits/retrodoc-review-cutscenes.md), decided by [ADR-0313](../decisions/0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md)); the JSON writing of cutscene and dialogue assets (D14 of the same review, D4 of [the dialogue review](../audits/retrodoc-review-dialogue-and-fonts.md)); `MaterialDependencyIndex` and `MaterialAuthoringAssetCache`, used only by the editor hot reload ([the materials review](../audits/retrodoc-review-materials-and-shaders.md)).
 - A stale comment on this boundary: the summary of `EditorWorldSleepService` says the world sleep state is internal to the engine, while it is public (D12 of [the play in editor review](../audits/retrodoc-review-play-in-editor-guide.md), [ADR-0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md)).
 
@@ -119,7 +118,6 @@ flowchart LR
   subgraph Tooling["Editor side"]
     Services[CasaEngine.EditorServices]
     Shaders[CasaEngine.Shaders]
-    Gizmo[GizmoTools]
     Proto[Editor.Remote.Protocol]
     Remote[CasaEngine.Remote]
     Comp[CasaEngine.Compiler]
@@ -143,7 +141,6 @@ flowchart LR
   Editor --> Services
   Editor --> Ext
   Editor --> Shaders
-  Editor --> Gizmo
   Editor --> Proto
   Editor --> Remote
   Remote --> Proto
@@ -199,7 +196,7 @@ flowchart LR
 | `CasaEngine` | `MGUI.FontStashSharp`, `MGUI.Core`, `MGUI.Shared` |
 | `CasaEngine.EditorServices` | `CasaEngine`, `MGUI.Core`, `MGUI.Shared` |
 | `CasaEngine.Editor.Extensibility` | `CasaEngine`, `CasaEngine.EditorServices`, `MGUI.Core` |
-| `CasaEngine.Editor` | `CasaEngine`, `CasaEngine.EditorServices`, `CasaEngine.Editor.Extensibility`, `CasaEngine.Shaders`, `GizmoTools`, `MGUI.Core`, `MGUI.FontStashSharp`, `MGUI.Shared`, `NvgSharp.MonoGame`, `NvgSharp.Text.MonoGame`, `CasaEngine.Editor.Remote.Protocol`, `CasaEngine.Remote` |
+| `CasaEngine.Editor` | `CasaEngine`, `CasaEngine.EditorServices`, `CasaEngine.Editor.Extensibility`, `CasaEngine.Shaders`, `MGUI.Core`, `MGUI.FontStashSharp`, `MGUI.Shared`, `NvgSharp.MonoGame`, `NvgSharp.Text.MonoGame`, `CasaEngine.Editor.Remote.Protocol`, `CasaEngine.Remote` |
 | `CasaEngine.Remote` | `CasaEngine`, `CasaEngine.Editor.Remote.Protocol` |
 | `CasaEngine.Launcher` | `CasaEngine`; `CasaEngine.Remote` when `CasaEngineDebugTools` is `true` |
 | `CasaEngine.Demos`, `SandBoxGame`, `CasaEngine.RPGDemo`, `CasaEngine.PerspectiveCameraSample`, `CasaEngine.WalkMeshSample`, `CasaEngine.GameInstanceSample`, `CasaEngine.AposShapes` | `CasaEngine` |
@@ -207,7 +204,7 @@ flowchart LR
 | `Spinner.Editor` | `Spinner.Runtime`, `CasaEngine`, `CasaEngine.EditorServices`, `CasaEngine.Editor.Extensibility`, `MGUI.Core`, `MGUI.Shared` |
 | `CasaEngine.Editor.Cli`, `CasaEngine.Editor.Mcp` | `CasaEngine.Editor.Remote.Protocol` |
 | `CasaEngine.Tests` | `CasaEngine.Compiler`, `CasaEngine`, `CasaEngine.Editor`, `CasaEngine.Editor.Extensibility`, `CasaEngine.EditorServices`, `CasaEngine.Shaders`, `CasaEngine.Editor.Remote.Protocol`, `CasaEngine.Remote`, `CasaEngine.Editor.Cli`, `CasaEngine.Editor.Mcp`, `CasaEngine.RPGDemo`, `CasaEngine.GameInstanceSample`, `Spinner.Editor` (built only, `ReferenceOutputAssembly` false); plus linked sources (`Compile Include`) of `CasaEngine.Demos` and `MGUI.Tests`, not project references |
-| `CasaEngine.Compiler`, `CasaEngine.Shaders`, `GizmoTools`, `CasaEngine.Editor.Remote.Protocol` | none |
+| `CasaEngine.Compiler`, `CasaEngine.Shaders`, `CasaEngine.Editor.Remote.Protocol` | none |
 | `MGUI.Core` | `MGUI.MonoGame.Integration`, `MGUI.Rendering.Abstractions`, `MGUI.Shared` |
 | `MGUI.Shared` | `MGUI.Rendering.Abstractions` |
 | `MGUI.MonoGame.Integration` | `MGUI.Rendering.Abstractions`, `MGUI.Shared` |
@@ -224,7 +221,7 @@ flowchart LR
 
 The 34 systems of the retrodocumentation (S01 to S34), the splines added later (S35), and where each one is documented. A document is in one folder only: an architecture page here, a guide for someone who makes a game in [`docs/engine/`](../engine/README.md), a guide for someone who uses the editor in [`docs/editor/`](../editor/README.md). `n/a` means the coverage tracker records no document of that kind for the system. S27 and S34 were reviewed only for duplicates and imitations and have no guide.
 
-The code column gives the main folders. A path that starts with a project name (`CasaEngine.Editor/`, `CasaEngine.EditorServices/`, `CasaEngine.Shaders/`, `CasaEngine.Compiler/`, `CasaEngine.AposShapes/`, `CasaEngine.Demos/`, `CasaEngine.Launcher/`, `GizmoTool/`, `Projects/`, `Tools/`) is relative to the repository root; any other path is relative to `CasaEngine/`. The source of the folders is the system sheets of [the systems inventory](../audits/retrodoc-audit-systems.md), checked against the directory listing.
+The code column gives the main folders. A path that starts with a project name (`CasaEngine.Editor/`, `CasaEngine.EditorServices/`, `CasaEngine.Shaders/`, `CasaEngine.Compiler/`, `CasaEngine.AposShapes/`, `CasaEngine.Demos/`, `CasaEngine.Launcher/`, `Projects/`, `Tools/`) is relative to the repository root; any other path is relative to `CasaEngine/`. The source of the folders is the system sheets of [the systems inventory](../audits/retrodoc-audit-systems.md), checked against the directory listing.
 
 | Id | System | Main code | Architecture | Engine guide | Editor guide | Review |
 |---|---|---|---|---|---|---|
@@ -256,7 +253,7 @@ The code column gives the main folders. A path that starts with a project name (
 | S26 | AI: decision and learning | `Framework/AI/Messaging/`, `Framework/AI/StateMachines/` | n/a | [ai-decision](../engine/ai-decision.md) | n/a | [review](../audits/retrodoc-review-ai-decision.md) |
 | S27 | Core utilities | `Core/Collections/`, `Core/Packing/`, `Core/Math/`, `Core/Design/`, `Core/Inspection/`, `Core/Randomization/`, `Core/Text/`, `Core/Time/`, `Engine/Geometry/`, `Engine/Primitives/`, `Framework/Common/`, `Framework/Debug/` | n/a | n/a | n/a | [review](../audits/retrodoc-review-core-utilities.md) |
 | S28 | Editor shell | `CasaEngine.Editor/` (`GameEditor.cs`, menus, log, preferences, layouts, launcher, history) | [editor-shell](editor-shell.md) | n/a | [editor-shell](../editor/editor-shell.md) | [review](../audits/retrodoc-review-editor-shell.md) |
-| S29 | World editing | `CasaEngine.Editor/Controls/`, `CasaEngine.Editor/Runtime/`, `GizmoTool/` | [world-editing](world-editing.md) | n/a | [world-editing](../editor/world-editing.md) | [review](../audits/retrodoc-review-world-editing.md) |
+| S29 | World editing | `CasaEngine.Editor/Controls/`, `CasaEngine.Editor/Runtime/` | [world-editing](world-editing.md) | n/a | [world-editing](../editor/world-editing.md) | [review](../audits/retrodoc-review-world-editing.md) |
 | S30 | Play in editor | `CasaEngine.Editor/PlayMode/` | [play-in-editor-guide](play-in-editor-guide.md) | n/a | [play-in-editor](../editor/play-in-editor.md) | [review](../audits/retrodoc-review-play-in-editor-guide.md) |
 | S31 | Content Browser | `CasaEngine.Editor/ContentBrowser/`, `CasaEngine.Editor/Controls/ContentBrowserPanel.cs` | n/a | n/a | [content-browser](../editor/content-browser.md) | [review](../audits/retrodoc-review-content-browser.md) |
 | S32 | Remote control and automation | `CasaEngine.Remote/`, `CasaEngine.Editor/Remote/`, `Tools/CasaEngine.Editor.*`, `Tools/automation-smokes.sh` | [remote-control-and-automation](remote-control-and-automation.md) | n/a | [editor-remote-control](../editor/editor-remote-control.md) | [review](../audits/retrodoc-review-remote-control-and-automation.md) |

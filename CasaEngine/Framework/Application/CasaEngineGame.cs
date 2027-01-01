@@ -779,7 +779,7 @@ public partial class CasaEngineGame : Game, IObservableUpdate
         UIInputMapping = LoadUIInputMapping();
 
         // Keep the raw TTF bytes so MGUI can share the same FontSystem instance and sizing calibration.
-        DefaultFontSystemTtfData = File.ReadAllBytes(Path.Combine(Content.RootDirectory, "Fonts", "tahoma.ttf"));
+        DefaultFontSystemTtfData = File.ReadAllBytes(Path.Combine(Content.RootDirectory, "Fonts", "LiberationSans-Regular.ttf"));
         FontSystem.AddFont(DefaultFontSystemTtfData);
 
         // Wire optional debug overlay into the render pipeline.
@@ -1492,6 +1492,8 @@ public partial class CasaEngineGame : Game, IObservableUpdate
         if (disposing)
         {
             _renderPipeline?.Dispose();
+            // After the pipeline, which gives targets back; those still acquired stay their owners' (ADR-0244).
+            RenderTargetPool?.DisposeAll();
             GameSettings.PluginAssets.Detach(AssetContentManager);
         }
 

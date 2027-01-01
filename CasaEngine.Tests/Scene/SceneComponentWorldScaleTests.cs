@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Scene.Transform;
 using CasaEngine.Framework.Application.Components.DebugTools;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -250,7 +251,7 @@ public class SceneComponentWorldScaleTests
         foreach (var parentScale in new[] { new Vector3(0f, 1f, 1f), new Vector3(-2f, 1f, 1f) })
         {
             var child = Chain(Part(parentScale), Part(new Vector3(4f, 5f, 6f), 30f));
-            var adapter = new GizmoTransformableAdapter(child);
+            ITransformableObject adapter = child;
 
             adapter.Scale = adapter.Scale;
 
@@ -262,7 +263,7 @@ public class SceneComponentWorldScaleTests
     public void GrowingAnAxisByTheGizmo_GrowsItsDrawnSizeByThatMuch()
     {
         var child = Chain(Part(new Vector3(2f, 1f, 1f)), Part(Vector3.One, 90f));
-        var adapter = new GizmoTransformableAdapter(child);
+        ITransformableObject adapter = child;
 
         adapter.Scale += new Vector3(1f, 0f, 0f);
 

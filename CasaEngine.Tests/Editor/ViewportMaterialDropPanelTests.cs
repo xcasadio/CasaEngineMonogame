@@ -59,7 +59,7 @@ public sealed class ViewportMaterialDropPanelTests : IDisposable
         Set("_window", _window);
         Set("_viewportOverlay", new MGOverlayPanel(_window));
         Set("_materialDrop", _drop);
-        Set("_gizmoController", Uninitialized<EditorViewportGizmoController>());
+        Set("_gizmoController", new EditorViewportGizmoController(null!));
         Set("_renderWorldOverride", _world);
         _panel.AcceptsMaterialDrop = true;
         _panel.GizmoHistoryContext = ViewContext;

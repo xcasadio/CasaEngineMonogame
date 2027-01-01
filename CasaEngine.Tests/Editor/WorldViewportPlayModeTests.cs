@@ -35,7 +35,9 @@ public sealed class WorldViewportPlayModeTests
         SetField(typeof(CasaEngineGame), runtime, "<InputComponent>k__BackingField", Uninitialized<InputComponent>());
         Set("_editorRuntime", runtime);
         Set("_renderView", _view);
-        Set("_gizmoController", Uninitialized<EditorViewportGizmoController>());
+        var gizmoController = Uninitialized<EditorViewportGizmoController>();
+        SetField(typeof(EditorViewportGizmoController), gizmoController, "_gizmo", new CasaEngine.Editor.Runtime.TransformGizmos.TransformGizmo());
+        Set("_gizmoController", gizmoController);
         Set("_cameraController", new EditorViewportCameraController());
     }
 

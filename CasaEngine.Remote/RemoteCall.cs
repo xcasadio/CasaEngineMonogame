@@ -55,7 +55,8 @@ internal sealed class RemoteCall
     /// <summary>
     /// Answers later: <paramref name="poll"/> runs once per editor frame on the game thread and returns true once it
     /// has completed the call. After <paramref name="timeoutSeconds"/> the call fails with
-    /// <see cref="RemoteErrorReasons.Timeout"/> and <paramref name="abandoned"/> cleans up what the command left.
+    /// <see cref="RemoteErrorReasons.Timeout"/>. <paramref name="abandoned"/> cleans up what the command left whenever the
+    /// call ends without <paramref name="poll"/> completing it: time out, refusal, exception, or an answer given elsewhere.
     /// </summary>
     public void Defer(Func<RemoteCall, bool> poll, double timeoutSeconds, Action abandoned = null)
     {
