@@ -55,7 +55,7 @@ Aucune : `openspec/specs/` ne contient encore aucune capacité de dialogue.
 - **Editor** : `docs/editor/ui-screen-editor/screen-authoring-conventions.md`, une phrase et un lien.
 - **Architecture** : `docs/architecture/dialogue-and-fonts.md`.
 - **Tutorials** : aucun.
-- **ADR** : ADR-0613 et son index ; un ADR dans `MGUI/Docs/decisions/`, numéro à réserver au début du code.
+- **ADR** : ADR-0613 et son index ; MGUI ADR-0067 dans `MGUI/Docs/decisions/`.
 - **Screenshots** : une capture de la démo.
 - **Examples** : `PlacedDialogueDemo`, avec sa description.
 - **Documentation validation** : `python -I Tools/check_docs.py --strict` et la ligne S23 de `docs/documentation-coverage.md`.

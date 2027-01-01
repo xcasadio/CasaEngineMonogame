@@ -44,7 +44,7 @@ Pages lues le 2027-01-01. Pour Unreal, ce sont celles de l'API Python, version 5
 ```
 
 - Le bouton est retiré du balisage lu avant la construction de la fenêtre, puis copié pour chaque réponse. Il ne se voit donc jamais dans le jeu. L'éditeur d'écrans le montre.
-- **Le texte.** Sans contenu, ou avec un `TextBlock` pour contenu direct, le moteur y écrit la réponse : « Sample answer » est un texte d'exemple. Avec un autre contenu (une image et un texte, par exemple), les liaisons lisent la réponse, comme dans un `ItemTemplate` : `Text="{MGBinding Path=Text, Mode=OneTime}"`. La donnée porte `Text` et `Index`.
+- **Le texte.** Sans contenu, ou avec un `TextBlock` pour contenu direct, le moteur y écrit la réponse : « Sample answer » est un texte d'exemple. Avec un autre contenu (une image et un texte, par exemple), les liaisons lisent la réponse, comme dans un `ItemTemplate` : `Text="{dataBinding:MGBinding Path=Text, Mode=OneTime}"`. La donnée porte `Text` et `Index`.
 - **Ce que le moteur n'impose plus** quand le modèle existe : l'alignement à gauche et la marge de 3 pixels. Le modèle les donne.
 - **La police de la boîte** (`FontFamily`) s'applique au texte que le moteur écrit, comme aujourd'hui.
 - **Le nom `btnChoice` est retiré avant la copie** : MGUI refuse deux éléments du même nom dans une fenêtre (MGUI ADR-0013).

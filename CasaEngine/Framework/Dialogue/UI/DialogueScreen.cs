@@ -28,7 +28,8 @@ namespace CasaEngine.Framework.Dialogue.UI;
 /// -- a <c>StackPanel</c> <c>pnlContent</c>, a <c>TextBlock</c> <c>lblLine</c>, a <c>StackPanel</c>
 /// <c>pnlChoices</c>, and (only when <see cref="ShowCloseButton"/> is true) a <c>Button</c> <c>btnClose</c> --
 /// are looked up tolerantly. A missing or mistyped element is simply not shown: the line, the choices, the close
-/// button, or the content panel's preferred width, whichever depends on it. Each such problem is logged as one
+/// button, or the content panel's preferred width, whichever depends on it. It may also declare the look of the answers, a
+/// <c>Button</c> <c>btnChoice</c> in <c>pnlChoices</c> that each answer copies (ADR-0613). Each such problem is logged as one
 /// warning per window build, naming the setting and every problem found. Only a load failure (unresolvable id or
 /// name, missing file, unreadable envelope, markup that fails to load) falls back to the embedded markup, which
 /// declares every element and so never has a problem to report.
@@ -40,6 +41,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     private const string ContentPanelName = "pnlContent";
     private const string LineTextName = "lblLine";
     private const string ChoicesPanelName = "pnlChoices";
+    private const string ChoiceTemplateName = "btnChoice";
     private const string CloseButtonName = "btnClose";
     private const string TailLeftName = "imgTailLeft";
     private const string TailRightName = "imgTailRight";
@@ -63,6 +65,9 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     private string _blockLineText = string.Empty;
     private MGStackPanel _choicesPanel;
     private readonly List<MGButton> _choiceButtons = new();
+
+    // The button of the replacement markup each answer copies, or null: the answers then have the look made in code.
+    private ContentTemplate _choiceTemplate;
     private MGButton _closeButton;
     private bool _subscribed;
     private bool _blocksPlayer = true;
@@ -934,7 +939,8 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         {
             try
             {
-                MGWindow window = UIScreenLoader.Load(desktop, _replacementHandle.Asset, _replacementFilePath);
+                MGWindow window = UIScreenLoader.Load(desktop, _replacementHandle.Asset, _replacementFilePath, TakeChoiceTemplate);
+                HideChoiceTemplateLeftInWindow(window);
                 IReadOnlyList<string> problems = FindContractProblems(window, ShowCloseButton);
                 if (problems.Count > 0)
                 {
@@ -951,6 +957,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         }
 
         UsesReplacementMarkupForTests = false;
+        _choiceTemplate = null;
         MGWindow embedded = base.LoadWindow(desktop);
         if (HidesTitleBar)
         {
@@ -959,6 +966,71 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
 
         return embedded;
     }
+
+    /// <summary>Takes <c>btnChoice</c> out of the parsed replacement markup, so that the window never shows it, and keeps it as the
+    /// template of the answers when it can be one (ADR-0613).</summary>
+    private void TakeChoiceTemplate(Window document)
+    {
+        _choiceTemplate = null;
+        if (!document.TryTakeDescendant(ChoiceTemplateName, out Element found, out Element parent))
+        {
+            return;
+        }
+
+        string problem = FindChoiceTemplateProblem(found, parent);
+        if (problem != null)
+        {
+            ReportChoiceTemplate(problem);
+            return;
+        }
+
+        // Its copies live in one window, which refuses two elements of the same name (MGUI ADR-0013).
+        found.Name = null;
+        _choiceTemplate = new ContentTemplate { Content = found };
+    }
+
+    private static string FindChoiceTemplateProblem(Element found, Element parent)
+    {
+        if (parent.Name != ChoicesPanelName)
+        {
+            return $"it is not directly inside '{ChoicesPanelName}'";
+        }
+
+        if (found is not Button)
+        {
+            return $"it is a {found.GetType().Name}, not a Button";
+        }
+
+        if (found.GetDescendants().FirstOrDefault(x => x.Name != null) is { } named)
+        {
+            return $"it holds an element named '{named.Name}', and an answer is a copy: a name can only be used once";
+        }
+
+        foreach (string property in new[] { nameof(Element.IsEnabled), nameof(Element.Visibility), nameof(Element.IsHitTestVisible) })
+        {
+            if (found.IsSetByBindingOrResource(property))
+            {
+                return $"a binding or a resource sets its {property}, which could take an answer away from the player";
+            }
+        }
+
+        return null;
+    }
+
+    // An element held otherwise than as a child, such as a header, cannot be taken out of the document.
+    private void HideChoiceTemplateLeftInWindow(MGWindow window)
+    {
+        if (window.TryGetElementByName(ChoiceTemplateName, out MGElement left))
+        {
+            left.Visibility = Visibility.Collapsed;
+            ReportChoiceTemplate($"it is not directly inside '{ChoicesPanelName}'");
+        }
+    }
+
+    private void ReportChoiceTemplate(string problem)
+        => Logs.WriteWarning(
+            $"DialogueScreen: '{ChoiceTemplateName}' of the project's dialogue screen '{_replacementName}' (ProjectSettings.DialogueScreenAsset) "
+            + $"is not used: {problem}. The answers keep the built-in look.");
 
     /// <summary>Gives back the project's replacement markup, then what the base class holds.</summary>
     public override void Dispose()
@@ -1667,7 +1739,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
             _choicesPanel.TryRemoveChild(button);
         }
 
-        _choiceButtons.Clear();
+        ForgetChoiceButtons();
 
         if (!_presenter.HasChoices)
         {
@@ -1676,18 +1748,21 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         }
 
         IReadOnlyList<string> labels = _presenter.Choices;
-        for (int i = 0; i < labels.Count; i++)
+        if (_choiceTemplate != null)
         {
-            int choiceIndex = i;
-            var button = new MGButton(Window, _ => SelectChoice(choiceIndex))
+            CreateButtonsFromTemplate(labels);
+        }
+
+        if (_choiceTemplate == null)
+        {
+            for (int i = 0; i < labels.Count; i++)
             {
-                HorizontalAlignment = HorizontalAlignment.Left,
-            };
-            button.Padding = new(button.Padding.Left, Math.Max(ChoiceVerticalPadding, button.Padding.Top),
-                button.Padding.Right, Math.Max(ChoiceVerticalPadding, button.Padding.Bottom));
-            MGTextBlock buttonText = button.SetContent(labels[i]);
-            ApplyFontFamily(buttonText);
-            _choiceButtons.Add(button);
+                _choiceButtons.Add(CreateButton(labels[i], i));
+            }
+        }
+
+        foreach (MGButton button in _choiceButtons)
+        {
             _choicesPanel.TryAddChild(button);
         }
 
@@ -1699,6 +1774,59 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
 
         // A new list marks an answer, whatever the player used to open it.
         _isChoiceFocusShown = true;
+    }
+
+    // The bindings of a template live in a table of the interface, which would keep the buttons for ever.
+    private void ForgetChoiceButtons()
+    {
+        foreach (MGButton button in _choiceButtons)
+        {
+            button.RemoveDataBindings(IncludeChildren: true);
+        }
+
+        _choiceButtons.Clear();
+    }
+
+    private MGButton CreateButton(string label, int index)
+    {
+        var button = new MGButton(Window, _ => SelectChoice(index))
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        button.Padding = new(button.Padding.Left, Math.Max(ChoiceVerticalPadding, button.Padding.Top),
+            button.Padding.Right, Math.Max(ChoiceVerticalPadding, button.Padding.Bottom));
+        ApplyFontFamily(button.SetContent(label));
+        return button;
+    }
+
+    /// <summary>One copy of the template per answer. A list the player could not answer is never shown: a copy that is disabled, hidden
+    /// or out of the reach of the mouse or the focus gives up the template, for the whole list and the next ones, with one warning.
+    /// The own state of the button is read, not the one it takes from its parents: the panel is still collapsed here.</summary>
+    private void CreateButtonsFromTemplate(IReadOnlyList<string> labels)
+    {
+        for (int i = 0; i < labels.Count; i++)
+        {
+            int choiceIndex = i;
+            var button = (MGButton)_choiceTemplate.GetContent(Window, _choicesPanel, new DialogueChoiceItem(labels[i], i));
+            if (!button.IsEnabled || button.Visibility != Visibility.Visible || !button.IsHitTestVisible || !button.CanHandleKeyboardInput)
+            {
+                ReportChoiceTemplate("an answer made with it is disabled, hidden, or out of the reach of the mouse or the focus");
+                _choiceTemplate = null;
+                button.RemoveDataBindings(IncludeChildren: true);
+                ForgetChoiceButtons();
+                return;
+            }
+
+            MGTextBlock text = button.Content == null ? button.SetContent(labels[i]) : button.Content as MGTextBlock;
+            if (text != null)
+            {
+                text.Text = labels[i];
+                ApplyFontFamily(text);
+            }
+
+            button.AddCommandHandler((_, _) => SelectChoice(choiceIndex));
+            _choiceButtons.Add(button);
+        }
     }
 
     private void ApplyFontFamily(MGTextBlock textBlock)
