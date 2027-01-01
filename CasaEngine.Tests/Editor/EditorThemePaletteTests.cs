@@ -1,3 +1,4 @@
+using System.Reflection;
 using CasaEngine.Editor.Styling;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -7,6 +8,17 @@ namespace CasaEngine.Tests.Editor;
 /// <summary>The editor UI is blended with premultiplied alpha: a translucent colour must be premultiplied.</summary>
 public sealed class EditorThemePaletteTests
 {
+    [Theory]
+    [InlineData(nameof(EditorThemePalette.AccentSelection), 58, 110, 182, 185)]
+    [InlineData(nameof(EditorThemePalette.GridItemSelectedBackground), 52, 96, 156, 180)]
+    [InlineData(nameof(EditorThemePalette.GridItemHoverBackground), 50, 50, 58, 180)]
+    public void ATranslucentColour_IsThePremultipliedFormOfItsTint(string name, int red, int green, int blue, int alpha)
+    {
+        var colour = (Color)typeof(EditorThemePalette).GetField(name, BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
+
+        Assert.Equal(Color.FromNonPremultiplied(red, green, blue, alpha), colour);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(255)]
