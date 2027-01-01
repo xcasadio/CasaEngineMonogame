@@ -573,8 +573,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0602](0602-a-published-game-is-a-folder-assembled-from-its-project.md) | A published game is a folder assembled from its project | Accepted | 2026-12-31 |
 | [ADR-0604](0604-the-remote-control-replays-input-inside-the-editor-window.md) | The remote control replays mouse and keyboard input inside the editor window | Accepted | 2027-01-01 |
 | [ADR-0605](0605-undoing-a-deletion-gives-the-entity-its-place-back.md) | Undoing a deletion gives the entity its place back | Accepted | 2027-01-01 |
-| [ADR-0606](0606-an-asset-dropped-in-the-view-goes-under-the-pointer.md) | An asset dropped in the view goes under the pointer | Accepted, amended by ADR-0611 | 2027-01-01 |
-| [ADR-0611](0611-what-is-dropped-in-the-view-stands-on-the-surface.md) | What is dropped in the view stands on the surface, by its bounds | Accepted | 2027-01-01 |
+| [ADR-0606](0606-an-asset-dropped-in-the-view-goes-under-the-pointer.md) | An asset dropped in the view goes under the pointer | Accepted, amended by ADR-0614 | 2027-01-01 |
+| [ADR-0614](0614-what-is-dropped-in-the-view-stands-on-the-surface.md) | What is dropped in the view stands on the surface, by its bounds | Accepted | 2027-01-01 |
 
 Renumbering of 2026-12-31: the hierarchy rows record was numbered ADR-0590 until origin/main, which had published the particle effect decision under that number, was merged. It is now ADR-0595.
 

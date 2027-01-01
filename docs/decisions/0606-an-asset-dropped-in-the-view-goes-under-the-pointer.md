@@ -1,6 +1,6 @@
 # ADR-0606: An asset dropped in the view goes under the pointer
 
-- **Status**: Accepted (first decision amended by ADR-0611)
+- **Status**: Accepted (first decision amended by ADR-0614)
 - **Date**: 2027-01-01
 - **Source**: this chantier: defect (b) of the trial of the viewport selection, asked by the author
 

@@ -2448,7 +2448,7 @@ public class WorldViewportPanel : IDisposable
         SelectedEntityChanged?.Invoke(entity);
     }
 
-    // The entity was created with its origin on the point: it is moved so that what it draws stands there (ADR-0611).
+    // The entity was created with its origin on the point: it is moved so that what it draws stands there (ADR-0614).
     private static void StandOnDropPoint(Entity entity, Vector3 up)
     {
         if (entity.RootComponent is { } root && EditorDrawnBounds.TryGetSolidBounds(entity, out BoundingBox bounds))
