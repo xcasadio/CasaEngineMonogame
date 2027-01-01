@@ -108,7 +108,7 @@ The three mode buttons and the two space buttons behave as radio buttons: clicki
 
 ### The handles of the gizmo
 
-The gizmo keeps the same size on the screen (100 pixels per axis, smaller in a very low view) at any distance and zoom. The handle under the pointer turns yellow; during a drag the held handle stays yellow and the others fade.
+The gizmo keeps the same size on the screen (100 pixels per axis) at any distance and zoom. In a view lower than four times the size setting, only the length of the axes, rings and squares is reduced: lines, centre and heads keep their thickness. The handle under the pointer turns yellow; during a drag the held handle stays yellow and the others fade.
 
 | Mode | Handles | A drag |
 |---|---|---|

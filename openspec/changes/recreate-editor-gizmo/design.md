@@ -66,7 +66,7 @@ Voir `proposal.md` pour les faits, le tri « première version » ou « plus tar
 
 `GizmoLayout` projette le gizmo et donne des formes 2D : traits épais, pointes, carrés, arcs, cubes. Le dessin les remplit ; la prise mesure la distance du pointeur à ces mêmes formes. Dessin et prise ne peuvent plus diverger (G3, G6).
 
-**Taille.** 100 pixels par axe par défaut, réglable de 50 à 200. La longueur dans le monde vient de la profondeur dans la vue et de la projection, perspective ou orthographique (G7). Une vue de moins de quatre fois cette taille en hauteur réduit le gizmo en proportion. Rien n'est dessiné ni attrapé si le gizmo est derrière la caméra. Une caméra à matrice identité est valable (G18).
+**Taille.** 100 pixels par axe par défaut, réglable de 50 à 200. La longueur dans le monde vient de la profondeur dans la vue et de la projection, perspective ou orthographique (G7). Une vue de moins de quatre fois cette taille en hauteur réduit la longueur en proportion (axes, anneaux, carrés) ; l'épaisseur des traits, le centre et la largeur des têtes ne changent pas (décision de l'auteur, 2027-01-01). Rien n'est dessiné ni attrapé si le gizmo est derrière la caméra. Une caméra à matrice identité est valable (G18).
 
 **Prise**, pour la taille de 100 pixels :
 

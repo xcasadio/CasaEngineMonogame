@@ -146,7 +146,7 @@ La poignée prise à un appui SHALL être celle qui est sous le pointeur dans ce
 
 ### Requirement: Taille constante à l'écran
 
-La longueur d'un axe SHALL être celle du réglage, en pixels, à toute distance, à tout champ de vision et à tout zoom, en perspective comme en orthographique. Une vue moins haute que quatre fois ce réglage SHALL réduire le gizmo en proportion.
+La longueur d'un axe SHALL être celle du réglage, en pixels, à toute distance, à tout champ de vision et à tout zoom, en perspective comme en orthographique. Une vue moins haute que quatre fois ce réglage SHALL réduire la longueur du gizmo en proportion, et MUST NOT affiner les traits, le centre ni la largeur des têtes.
 
 #### Scenario: Zoom de la vue 2D
 
