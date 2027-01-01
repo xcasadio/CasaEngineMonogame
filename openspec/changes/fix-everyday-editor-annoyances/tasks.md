@@ -19,7 +19,7 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 
 - [x] ✅ 2.1 ▶ Ne plus relire tout le projet après une suppression (S31-D6, D5).
   Fichiers : `FileOperationService.cs`. Test rouge : nombre de relectures après une suppression. Commit : `fix(content-browser): delete a file without rescanning the project`.
-- [ ] ⏳ 2.2 ▶ Activer l'onglet d'une carte déjà ouverte (S17-D23, D6).
+- [x] ✅ 2.2 ▶ Activer l'onglet d'une carte déjà ouverte (S17-D23, D6).
   Fichiers : `GameEditor.cs`. Commit : `fix(tilemap): activate the open tile map instead of reloading it`.
 - [x] ✅ 2.3 Redessiner une carte seulement quand elle change (S17-D17, D6).
   Fichiers : `TileMapEditorPanel.cs`. Test rouge : nombre de dessins en une seconde simulée. Docs : `tilemaps-editor.md`. Commit : `perf(tilemap): redraw the editor only when a tile changes`.

@@ -7797,32 +7797,26 @@ public partial class GameEditor : Game, IObservableUpdate
 
         Guid documentId = tileMapAsset.AssetId != Guid.Empty ? tileMapAsset.AssetId : tileMapAsset.Id;
         string panelId = $"{EditorPanelIds.TileMapAssetDocumentPrefix}{documentId:N}";
+        // An open document keeps its layer, its zoom and its position: only its tab is shown.
         if (!_tileMapEditorPanels.TryGetValue(panelId, out var tileMapEditorPanel))
         {
             tileMapEditorPanel = new TileMapEditorPanel(_mainWindow, GraphicsDevice, _editorRuntime);
-            _tileMapEditorPanels.Add(panelId, tileMapEditorPanel);
-        }
-
-        try
-        {
-            tileMapEditorPanel.LoadAsset(tileMapAsset, fullPath);
-        }
-        catch (Exception exception)
-        {
-            Logs.WriteWarning($"Failed to open TileMap asset '{fullPath}': {exception.Message}");
-            if (FindDocumentPanelNode(panelId) == null)
+            try
             {
+                tileMapEditorPanel.LoadAsset(tileMapAsset, fullPath);
+            }
+            catch (Exception exception)
+            {
+                Logs.WriteWarning($"Failed to open TileMap asset '{fullPath}': {exception.Message}");
                 tileMapEditorPanel.Dispose();
-                _tileMapEditorPanels.Remove(panelId);
+                return false;
             }
 
-            return false;
+            _tileMapEditorPanels.Add(panelId, tileMapEditorPanel);
+            _tileMapEditorPanelTitles[panelId] = string.IsNullOrWhiteSpace(tileMapAsset.Name)
+                ? Path.GetFileNameWithoutExtension(fullPath)
+                : tileMapAsset.Name;
         }
-
-        string panelTitle = string.IsNullOrWhiteSpace(tileMapAsset.Name)
-            ? Path.GetFileNameWithoutExtension(fullPath)
-            : tileMapAsset.Name;
-        _tileMapEditorPanelTitles[panelId] = panelTitle;
 
         var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
