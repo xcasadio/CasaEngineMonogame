@@ -666,7 +666,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _menuBar.AddItem("File", item =>
         {
             item.Submenu = new MGContextMenu(_mainWindow, null);
-            item.Submenu.AddButton("New Project", _ => OpenProjectLauncher());
+            item.Submenu.AddButton("New Project", _ => OpenProjectLauncher(newProject: true));
             item.Submenu.AddButton("Open Project", _ => OpenProjectLauncher());
             item.Submenu.AddSeparator();
             item.Submenu.AddButton("Save", _ => RequestSaveProject());
@@ -708,7 +708,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _menuBar.AddItem("Help", item =>
         {
             item.Submenu = new MGContextMenu(_mainWindow, null);
-            item.Submenu.AddButton("About CasaEngine", _ => { });
+            item.Submenu.AddButton("About CasaEngine", _ => ShowAbout());
         });
     }
 
@@ -3355,7 +3355,13 @@ public partial class GameEditor : Game, IObservableUpdate
         }
     }
 
-    private void OpenProjectLauncher()
+    private void ShowAbout()
+        => _messageBoxes.ShowMessage("About CasaEngine",
+            $"CasaEngine Editor\nVersion {typeof(GameEditor).Assembly.GetName().Version}");
+
+    private void OpenProjectLauncher() => OpenProjectLauncher(newProject: false);
+
+    private void OpenProjectLauncher(bool newProject)
     {
         if (_playModeService?.IsPlaySessionActive == true)
         {
@@ -3363,14 +3369,26 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
-        ShowProjectLauncher();
+        ShowProjectLauncher(newProject);
     }
 
-    private void ShowProjectLauncher()
+    private void ShowProjectLauncher(bool newProject = false)
     {
         var launcher = new ProjectLauncherWindow(_mainWindow, QueueProjectOpen, QueueProjectCreate, _messageBoxes,
-            RecentProjectsStore.DirectoryFor(_editorRuntime?.Preferences, _automationOptions.HasAutomation));
-        launcher.Show();
+            RecentProjectsFolder, ExitWithoutProject);
+        launcher.Show(newProject);
+    }
+
+    private string RecentProjectsFolder
+        => RecentProjectsStore.DirectoryFor(_editorRuntime?.Preferences, _automationOptions.HasAutomation);
+
+    // The menus come with the first project: without one the window has nothing left to offer.
+    private void ExitWithoutProject()
+    {
+        if (_menuBar == null)
+        {
+            Exit();
+        }
     }
 
     private void HookViewportInputCoordination()
@@ -3454,6 +3472,8 @@ public partial class GameEditor : Game, IObservableUpdate
             try
             {
                 EditorProjectAuthoringService.CreateProject(projectName, path, _editorRuntimeContext ??= GameSettings.CreateRuntimeContext());
+                new RecentProjectsStore(Path.Combine(RecentProjectsFolder, RecentProjectsStore.FileName))
+                    .Remember(Path.Combine(path, projectName + Constants.FileNameExtensions.Project));
             }
             catch (Exception ex)
             {
