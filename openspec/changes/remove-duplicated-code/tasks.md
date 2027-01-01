@@ -61,8 +61,10 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
 - [x] ✅ 4.2 MGUI : découpage dans le repère de la vue ; ADR 0071 de MGUI.
   Validation : test d'une vue décalée, rouge avant ; pixels identiques pour une vue en 0, 0. Commit MGUI : `fix(rendering): clip in the space of the view`.
   Fait : MGUI `04be13f5` et ADR MGUI 0071 ; test d'une vue décalée rouge avant (2 échecs sur 3, la vue en 0, 0 passait), vert après ; tests Integration, Architecture et Rendering de MGUI verts (2594).
-- [ ] ⏳ 4.3 MGUI : rendre les ressources de dessin du `MainRenderer` utilisables sans ses entrées ni sa liste de vues. Moteur : ADR 0639 et sa ligne d'index, statut de l'ADR-0017 mis à jour.
+- [x] ✅ 4.3 MGUI : rendre les ressources de dessin du `MainRenderer` utilisables sans ses entrées ni sa liste de vues. Moteur : ADR 0639 et sa ligne d'index, statut de l'ADR-0017 mis à jour.
   Validation : tests MGUI, exemples MGUI lancés. Commit MGUI : `refactor(rendering): let a host use the renderer with its own input`.
+  Fait : MGUI `b25025a6`, `MainRenderer.CreateForDrawingOnly` (aucun abonnement à l'hôte, aucune entrée lue), ADR MGUI 0073, ADR 0639. Tests Integration, Architecture et Rendering de MGUI : 2598 verts et un échec du test nouveau, corrigé, puis sa classe verte (16). Exemples MGUI lancés : la fenêtre s'ouvre et dessine.
+  Pour 4.4 : le moteur donne au renderer son moteur de texte ; `IUIRenderContext.Renderer` sera le `MainRenderer` et non `CasaDesktopRuntime` (aucune lecture dans MGUI).
 - [ ] ⏳ 4.4 Moteur : `CasaDesktopRuntime` dessine avec MGUI ; retrait de la transaction, des tables d'états, de la réserve, du découpage, du cache de textures et du registre copiés.
   Les tests de propriété du dessin et les deux documents du moteur suivent. Validation : pixels de 4.1 identiques, aucune allocation, éditeur et démo d'interface lancés. Commit : `refactor(ui)!: draw with the transaction of MGUI`.
 - [ ] ⏳ 4.5 Retrait d'`IShapeRenderer2D`, de ses options et de `CasaEngine.AposShapes`, après une recherche dans les projets qui utilisent le moteur.
