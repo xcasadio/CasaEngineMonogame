@@ -9,8 +9,9 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 - [x] ✅ 1.1 Monde et composants (S02-D14, S02-D11, S01-D17, D1, D2).
   Fichiers : `World.cs`, `Entity.cs`, `GameManager.cs`. Docs : `world-and-entities.md`. Commit : `fix(world): clear every entity and find the listed components`.
   Fait : trois tests rouges puis verts. `GetComponent` regarde aussi sous les composants de scène de la liste ; `SetWorldToLoad(World)` refuse null à l'appel.
-- [ ] ⏳ 1.2 Caméra de départ (S03-D17, D3).
+- [x] ✅ 1.2 Caméra de départ (S03-D17, D3).
   Fichiers : `DefaultRuntimeViewBootstrapper.cs`. Docs : `cameras-and-views.md`. Commit : `fix(cameras): start with an active camera, children included`.
+  Fait : une caméra active seulement, racines d'abord puis enfants (`ActiveCameraSearch`). Sans caméra active, une caméra par défaut est créée, avec l'avertissement existant « No camera found », que les démos cherchent.
 - [ ] ⏳ 1.3 Messages et chemins (S26-D4, S26-D7, S22-D6, S25-D21, D5).
   Fichiers : `WorldMessageBus.cs`, `Message.cs`, `CutsceneActionCoroutineFactory.cs`, `GridPathfinder2D.cs`. Docs : `ai-navigation.md`. Commit : `fix(ai): log lost messages and return the cheapest path`.
 - [ ] ⏳ 1.4 ▶ Événement d'animation coupé avec les notifications (S14-D25).

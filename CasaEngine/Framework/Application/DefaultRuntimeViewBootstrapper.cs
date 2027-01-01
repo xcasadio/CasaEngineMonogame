@@ -48,8 +48,10 @@ public sealed class DefaultRuntimeViewBootstrapper : IRuntimeViewBootstrapper
             return;
         }
 
+        // The camera of a root entity comes first, then any active camera of the hierarchy.
         var camera = world.Entities.Select(static entity => entity.GetComponent<CameraComponent>())
-            .FirstOrDefault(static cameraComponent => cameraComponent != null);
+            .FirstOrDefault(static cameraComponent => cameraComponent is { IsActiveInWorld: true })
+            ?? ActiveCameraSearch.FindFirstActiveCamera(world);
 
         if (camera == null)
         {
