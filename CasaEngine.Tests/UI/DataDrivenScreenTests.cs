@@ -666,11 +666,11 @@ public sealed class DataDrivenScreenTests : IDisposable
         Assert.Equal(new[] { "sound:Confirm" }, _calls);
     }
 
-    private DataDrivenScreen BuildNothingToFocus(UIScreenAsset asset)
+    private DataDrivenScreen BuildNothingToFocus(UIScreenAsset asset, int left = 400, int top = 400)
     {
         string xaml = Path.Combine(_root, "menu.xaml");
         string markup = File.ReadAllText(xaml);
-        File.WriteAllText(xaml, NothingToFocus);
+        File.WriteAllText(xaml, NothingToFocus.Replace("Left=\"400\" Top=\"400\"", $"Left=\"{left}\" Top=\"{top}\""));
         var screen = Build(asset);
         File.WriteAllText(xaml, markup);
         return screen;
@@ -2251,6 +2251,71 @@ public sealed class DataDrivenScreenTests : IDisposable
         RootStep(stack);
 
         Assert.Equal(new[] { StartedFade, "open:Options", "quit" }, _calls);
+    }
+
+    /// <summary>Same rule with no wait: the tracker repeats a held A, and the press began on the first screen (MGUI ADR-0064).</summary>
+    [Fact]
+    public void AButtonHeld_DoesNotConfirmTheScreenItOpens_UntilItIsPressedAgain()
+    {
+        var title = Build(new UIScreenAsset { DefaultFocus = "btnPlay" }, PlayCommand(("open_screen", "Options")));
+        var stack = StackOf(title);
+        _onOpen = _ => stack.PushBuilt(Build(new UIScreenAsset { IsModal = true, DefaultFocus = "btnPlay" }, PlayCommand(("quit", null))));
+
+        RootSteps(stack, 2 * FramesPastARepeat, HoldingA);
+
+        Assert.Equal(new[] { "open:Options" }, _calls);
+
+        RootStep(stack);
+        RootStep(stack, gamePad: HoldingA);
+        RootStep(stack);
+
+        Assert.Equal(new[] { "open:Options", "quit" }, _calls);
+    }
+
+    /// <summary>The mouse rests on a button, and a modal screen opens over it with nothing to focus.</summary>
+    [Fact]
+    public void AConfirm_OverAButtonCoveredByAModalScreen_NeitherMarksNorRunsIt()
+    {
+        var below = Build(new UIScreenAsset(), PlayCommand(("quit", null)));
+        var stack = StackOf(below);
+        var centre = ButtonCentre(below, "btnPlay");
+        RootStep(stack, mouse: centre);
+        RootStep(stack, mouse: centre);
+        var modal = BuildNothingToFocus(new UIScreenAsset { IsModal = true }, left: 50, top: 50);
+        stack.PushBuilt(modal);
+        RootStep(stack, mouse: centre);
+        RootStep(stack, mouse: centre);
+
+        for (int i = 0; i < 2; i++)
+        {
+            RootStep(stack, new KeyboardState(Keys.Enter), mouse: centre);
+            RootStep(stack, mouse: centre);
+            Assert.Null(_desktop.FocusedKeyboardHandler);
+        }
+
+        Assert.Empty(_calls);
+    }
+
+    /// <summary>A new world has a new interface: what is held when it starts was pressed on the world before.</summary>
+    [Fact]
+    public void AButtonHeldThroughAChangeOfWorld_DoesNotConfirmTheFirstScreenOfTheNextWorld_UntilItIsPressedAgain()
+    {
+        var nextDesktop = NewDesktop(out var nextRuntime);
+        var screen = BuildOn(nextDesktop, nextRuntime, new UIScreenAsset { DefaultFocus = "btnPlay" }, PlayCommand(("quit", null)));
+        var stack = new ScreenStack(null);
+        _stack = stack;
+        stack.PushBuilt(screen);
+
+        RootSteps(stack, 2 * FramesPastARepeat, HoldingA);
+
+        Assert.Same(Button(screen, "btnPlay"), nextDesktop.FocusedKeyboardHandler);
+        Assert.Empty(_calls);
+
+        RootStep(stack);
+        RootStep(stack, gamePad: HoldingA);
+        RootStep(stack);
+
+        Assert.Equal(new[] { "quit" }, _calls);
     }
 
     /// <summary>A frozen screen runs nothing, so nothing it would do at the end of its wait can give the input back.</summary>
