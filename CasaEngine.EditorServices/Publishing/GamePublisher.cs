@@ -284,7 +284,7 @@ public sealed class GamePublisher
                 throw new PublishException($"A publication into this output is already running: {work}", exception);
             }
 
-            Directory.Delete(work, recursive: true);
+            DeleteTree(work);
         }
 
         Directory.CreateDirectory(work);
@@ -331,11 +331,24 @@ public sealed class GamePublisher
         }
     }
 
+    // A copy keeps the read-only mark of its source, and a publication that failed left them so: they would stop the removal
+    // half way. Nothing is changed or removed through a link.
+    private static void DeleteTree(string folder)
+    {
+        var everything = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", everything))
+        {
+            file.IsReadOnly = false;
+        }
+
+        Directory.Delete(folder, recursive: true);
+    }
+
     private static void DeleteIfPossible(string folder)
     {
         try
         {
-            Directory.Delete(folder, recursive: true);
+            DeleteTree(folder);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
