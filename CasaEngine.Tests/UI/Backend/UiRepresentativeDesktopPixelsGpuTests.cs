@@ -20,16 +20,17 @@ namespace CasaEngine.Tests.UI.Backend;
 
 /// <summary>
 /// The pixels of a representative desktop, drawn in a view that does not start at the corner of its target: text, rounded borders, a scroll viewer
-/// (rectangle clip), nested rectangle and stencil clips, textured triangles, an image, translucency and a transform. It holds the picture still while
-/// the drawing code of the engine changes. The mask clip is not drawn: the clip resolver only picks it without a stencil buffer, which the product
-/// always has. Everything is drawn through <see cref="IUIDrawTransaction"/>; see <see cref="ReferenceDesktopFramePixels"/> for the expected hashes.
+/// (rectangle clip), nested rectangle and stencil clips, textured triangles, an image, translucency, a transform, ellipses, rotated and flipped
+/// textures, the blend modes, linear sampling, shadowed text, an effect and a temporary render target. It holds the picture still while the drawing
+/// code of the engine changes. The mask clip is not drawn: the clip resolver only picks it when the device reports no stencil, which it never does.
+/// See <see cref="ReferenceDesktopFramePixels"/> for the expected hashes.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]
 public class UiRepresentativeDesktopPixelsGpuTests
 {
-    private const int TargetWidth = 640;
+    private const int TargetWidth = 800;
     private const int TargetHeight = 360;
-    private static readonly Rectangle ViewBounds = new(64, 32, 480, 300);
+    private static readonly Rectangle ViewBounds = new(64, 32, 660, 300);
 
     private sealed class TestRenderHost : IRenderHost, IRawInputSource
     {
@@ -88,7 +89,16 @@ public class UiRepresentativeDesktopPixelsGpuTests
 
         BuildDesktop(desktop, image);
 
-        using RenderTarget2D target = new(device, TargetWidth, TargetHeight, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
+        using RenderTarget2D target = new(device, TargetWidth, TargetHeight, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8,
+            0, RenderTargetUsage.PreserveContents);
+        using RenderTarget2D temporaryTarget = new(device, 100, 60, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
+        using BasicEffect tint = new(device)
+        {
+            TextureEnabled = true,
+            VertexColorEnabled = true,
+            DiffuseColor = new Vector3(0.4f, 1f, 0.6f),
+            Projection = Matrix.CreateOrthographicOffCenter(0, ViewBounds.Width, ViewBounds.Height, 0, 0, 1),
+        };
         try
         {
             device.SetRenderTarget(target);
@@ -104,6 +114,7 @@ public class UiRepresentativeDesktopPixelsGpuTests
 
             desktop.Draw();
             DrawShapes(runtime, image);
+            DrawStates(runtime, image, tint, temporaryTarget);
         }
         finally
         {
@@ -211,5 +222,57 @@ public class UiRepresentativeDesktopPixelsGpuTests
             dt.FillRectangle(Vector2.Zero, new RectangleF(340, 260, 60, 20), Color.Navy);
             dt.DrawTextViaEngine(font, "Scaled", new Vector2(344, 262), Color.White, font.DrawOrigin, font.ExactScale);
         }
+    }
+
+    // The parts of the drawing the interface of a transaction does not offer, in the column right of the other shapes.
+    private static void DrawStates(CasaDesktopRuntime runtime, CasaMonoGameImageResource image, Effect tint, RenderTarget2D temporaryTarget)
+    {
+        using CasaDrawTransaction dt = (CasaDrawTransaction)runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
+        ResolvedFont font = runtime.TextEngine.ResolveFont(FontSpec.Normal(runtime.DefaultFontFamily, 14));
+
+        dt.FillEllipse(new Vector2(505, 30), 25, 14, Color.Tomato);
+        dt.StrokeEllipse(new Vector2(565, 30), 25, 14, Color.Black, 3);
+        dt.StrokeAndFillEllipse(new Vector2(622, 30), 14, 24, Color.White, Color.Indigo * 0.6f, 2);
+
+        dt.DrawTextureTo(image, null, new Rectangle(505, 80, 32, 32), Color.White, new Vector2(2, 2), 0.6f, 0f, UIDrawFlip.None);
+        dt.DrawTextureTo(image, new Rectangle(0, 0, 3, 2), new Rectangle(535, 65, 30, 20), Color.White, Vector2.Zero, 0f, 0f, UIDrawFlip.Horizontal);
+        dt.DrawTextureAt(image, new Rectangle(0, 0, 3, 2), new Vector2(600, 90), Color.White, new Vector2(1, 1), -0.4f, 9, 11, 0f, UIDrawFlip.Vertical);
+
+        BlendType[] blends = { BlendType.Additive, BlendType.NonPremultiplied, BlendType.Opaque };
+        for (int i = 0; i < blends.Length; i++)
+        {
+            using (dt.SetDrawSettingsTemporary(dt.CurrentSettings with { BlendType = blends[i] }))
+            {
+                dt.DrawTextureTo(image, null, new Rectangle(485 + 50 * i, 120, 36, 24), Color.White * 0.5f);
+                dt.FillRectangle(Vector2.Zero, new RectangleF(497 + 50 * i, 130, 36, 24), Color.Orange * 0.5f);
+            }
+        }
+
+        using (dt.SetDrawSettingsTemporary(dt.CurrentSettings with { SamplerType = SamplerType.LinearClamp }))
+        {
+            dt.DrawTextureTo(image, null, new Rectangle(485, 165, 48, 48), Color.White);
+        }
+
+        using (dt.SetDrawSettingsTemporary(dt.CurrentSettings with { SamplerType = SamplerType.LinearWrap }))
+        {
+            dt.DrawTextureTo(image, new Rectangle(0, 0, 8, 8), new Rectangle(540, 165, 48, 48), Color.White);
+        }
+
+        dt.DrawShadowedText(runtime.DefaultFontFamily, "Shadowed", new Vector2(485, 216), Color.White, Color.Black, 14, 2, 2);
+
+        using (dt.SetEffectTemporary(tint))
+        {
+            dt.DrawTextureTo(image, null, new Rectangle(595, 165, 48, 48), Color.White);
+        }
+
+        // A change of target gives the whole target as viewport, so the view is set again and nothing else of the frame follows.
+        using (dt.SetRenderTargetTemporary(temporaryTarget, Color.Maroon))
+        {
+            dt.FillCircle(new Vector2(30, 30), Color.Yellow, 22);
+            dt.DrawTextViaEngine(font, "Temp".AsSpan(), new Vector2(52, 10), Color.White, font.DrawOrigin, font.ExactScale);
+        }
+
+        dt.GraphicsDevice.Viewport = new Viewport(ViewBounds);
+        dt.DrawTextureTo(new CasaMonoGameImageResource(temporaryTarget), null, new Rectangle(485, 238, 100, 60), Color.White);
     }
 }
