@@ -117,8 +117,14 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
     /// </param>
     /// <exception cref="InvalidOperationException">No screen asset of that id or name can be resolved.</exception>
     protected XamlUIScreenBase(AssetContentManager assetContentManager, string assetIdOrName)
+        : this(assetContentManager, assetIdOrName, readFromProjectFile: false)
     {
-        _assetHandle = AcquireScreenAsset(assetContentManager, assetIdOrName, out _assetFilePath);
+    }
+
+    // A name read from a file of the project is not a lookup by game code (AssetCatalog.ReportNameLookups).
+    private protected XamlUIScreenBase(AssetContentManager assetContentManager, string assetIdOrName, bool readFromProjectFile)
+    {
+        _assetHandle = AcquireScreenAsset(assetContentManager, assetIdOrName, out _assetFilePath, readFromProjectFile);
         _asset = _assetHandle.Asset;
     }
 
@@ -128,7 +134,7 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
     /// </summary>
     /// <exception cref="InvalidOperationException">No screen asset of that id or name can be resolved.</exception>
     internal static AssetHandle<UIScreenAsset> AcquireScreenAsset(
-        AssetContentManager assetContentManager, string assetIdOrName, out string assetFilePath)
+        AssetContentManager assetContentManager, string assetIdOrName, out string assetFilePath, bool readFromProjectFile)
     {
         ArgumentNullException.ThrowIfNull(assetContentManager);
 
@@ -142,7 +148,7 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
         // looked up in the catalogue, the manager having no lookup by name.
         if (!Guid.TryParse(assetIdOrName, out var assetId))
         {
-            var assetInfo = AssetCatalog.Get(assetIdOrName)
+            var assetInfo = (readFromProjectFile ? AssetCatalog.Find(assetIdOrName) : AssetCatalog.Get(assetIdOrName))
                 ?? throw new InvalidOperationException($"No screen asset '{assetIdOrName}' is registered in this project.");
             assetId = assetInfo.Id;
         }

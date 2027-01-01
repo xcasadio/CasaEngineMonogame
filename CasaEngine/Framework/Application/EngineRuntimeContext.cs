@@ -75,7 +75,7 @@ public sealed class EngineRuntimeContext
         ProjectSettings = projectSettings;
         ProjectPath = projectPath;
         ResolveAssetInfo = resolveAssetInfo;
-        ResolveAssetInfoByFileName = resolveAssetInfoByFileName ?? AssetCatalog.GetByFileName;
+        ResolveAssetInfoByFileName = resolveAssetInfoByFileName ?? AssetCatalog.FindByFileName;
         UIViewRuntimeFactory = uiViewRuntimeFactory ?? new MguiViewRuntimeFactory();
         UICompositionService = uiCompositionService ?? DefaultUICompositionService.Instance;
     }
@@ -86,7 +86,7 @@ public sealed class EngineRuntimeContext
             GameSettings.ProjectSettings,
             EngineEnvironment.ResolveProjectPath(EngineEnvironment.ProjectPath),
             AssetCatalog.Get,
-            AssetCatalog.GetByFileName);
+            AssetCatalog.FindByFileName);
     }
 
     public string GetAssetPath(string relativeFileName)

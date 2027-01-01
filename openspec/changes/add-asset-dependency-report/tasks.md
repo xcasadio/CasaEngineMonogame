@@ -39,7 +39,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
 
 ## 3. Recherches par nom
 
-- [ ] ⏳ 3.1 Avertir une fois par nom cherché par du code de jeu. Classer chaque appel du moteur : nom lu dans un fichier, sans avertissement ; nom donné par un script, avec. Tests rouges d'abord : une seule ligne pour dix recherches, même résultat, rien pour le premier monde, rien par défaut, aucune allocation quand c'est inactif.
+- [x] ✅ 3.1 Avertir une fois par nom cherché par du code de jeu. Classer chaque appel du moteur : nom lu dans un fichier, sans avertissement ; nom donné par un script, avec. Tests rouges d'abord : une seule ligne pour dix recherches, même résultat, rien pour le premier monde, rien par défaut, aucune allocation quand c'est inactif.
   - Dépend de : rien.
   - Fichiers : `AssetCatalog.cs`, appels par nom dans `CasaEngine/`, `CasaEngine.Launcher/Program.cs`, document des assets, ligne S09 de `docs/documentation-coverage.md`.
   - Validation : tests ciblés `Assets`, `UI`, `Cutscenes`, `Application` ; RPGDemo lancé : `weapon_sword` est signalé une fois ; builds jeu et éditeur ; `python -I Tools/check_docs.py --strict`.

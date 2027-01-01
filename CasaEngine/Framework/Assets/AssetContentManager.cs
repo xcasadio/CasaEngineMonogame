@@ -571,7 +571,7 @@ public class AssetContentManager
         var catalogFileName = Fonts.BitmapFontDescriptor.CatalogFileNameNextTo(ProjectRoot, fullFileName, relativeFileName);
         return RuntimeContext?.ResolveAssetInfoByFileName != null
             ? RuntimeContext.ResolveAssetInfoByFileName(catalogFileName)
-            : AssetCatalog.GetByFileName(catalogFileName);
+            : AssetCatalog.FindByFileName(catalogFileName);
     }
 
     internal void OnDeviceReset(object sender, EventArgs e)

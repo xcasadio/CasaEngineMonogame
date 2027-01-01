@@ -39,7 +39,7 @@ flowchart LR
 
 - `AssetContentManager` depends on: the `IAssetLoader` registry it is given, `AssetCatalog` or the `EngineRuntimeContext` resolvers (`ResolveAssetInfo`, `ResolveAssetInfoByFileName`), `EngineEnvironment` for the global project path, the `GraphicsDevice` (device reset event), `Logs`.
 - Used by: `CasaEngineGame` (creates and initialises it), `GameManager` (`CollectUnreferenced` at a world change), components that hold assets (`StaticModelComponent`, `StaticSpriteComponent`, materials, audio), `Texture`, `BitmapFontLoader` and `UIFontRegistry`.
-- `EngineRuntimeContext` carries the resolvers and the project path. `FromGlobals` uses `AssetCatalog.Get` and `AssetCatalog.GetByFileName`; a caller can inject its own (the handle tests do).
+- `EngineRuntimeContext` carries the resolvers and the project path. `FromGlobals` uses `AssetCatalog.Get(Guid)` and `AssetCatalog.FindByFileName`, the silent form of the lookup by file name: the engine reads names from project files with `Find` and `FindByFileName`, and only the public `Get(string)` and `GetByFileName` report a lookup when `ReportNameLookups` is on (ADR-0603); a caller can inject its own (the handle tests do).
 - Graph limits: the structure above comes from reading `.csproj` files and from `rg` on the symbols. CodeGraph was not used for this document; the lists of callers are those of `rg`, and the absence of a caller is not proof.
 
 ## Responsibilities

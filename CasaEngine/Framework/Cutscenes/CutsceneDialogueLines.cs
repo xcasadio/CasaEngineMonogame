@@ -25,7 +25,7 @@ internal static class CutsceneDialogueLines
             return null;
         }
 
-        AssetInfo named = Guid.TryParse(nameOrId, out Guid id) ? AssetCatalog.Get(id) : AssetCatalog.Get(nameOrId);
+        AssetInfo named = Guid.TryParse(nameOrId, out Guid id) ? AssetCatalog.Get(id) : AssetCatalog.Find(nameOrId);
         if (named == null || IsDialogue(named))
         {
             return named;

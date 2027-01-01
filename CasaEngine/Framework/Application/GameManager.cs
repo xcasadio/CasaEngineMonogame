@@ -288,7 +288,7 @@ public class GameManager
                 throw new InvalidOperationException("FirstWorldLoaded is undefined");
             }
 
-            SetWorldToLoad(GameSettings.ProjectSettings.FirstWorldLoaded);
+            RequestWorld(GameSettings.ProjectSettings.FirstWorldLoaded);
         }
     }
 
@@ -336,7 +336,7 @@ public class GameManager
 
         if (!string.IsNullOrEmpty(_worldToLoad))
         {
-            var assetInfo = AssetCatalog.GetByFileName(_worldToLoad);
+            var assetInfo = AssetCatalog.FindByFileName(_worldToLoad);
 
             // ADR-0313: read before the current world is cleared, so a refused demo world leaves it as it is.
             if (assetInfo != null && RefusesDemoWorlds && IsDemoWorldFile(assetInfo))
@@ -652,7 +652,7 @@ public class GameManager
             return $"ChangeWorld: no world asset '{worldFileName}' is registered in this project.";
         }
 
-        SetWorldToLoad(worldFileName);
+        RequestWorld(worldFileName);
         return null;
     }
 
@@ -689,7 +689,7 @@ public class GameManager
     }
 
     private DataDrivenScreen CreateDataDrivenScreen(string assetIdOrName, IUIViewRuntime view)
-        => new(_game.AssetContentManager, assetIdOrName, CreateScreenActionContext(view, ReadScreenGameServices()));
+        => new(_game.AssetContentManager, assetIdOrName, CreateScreenActionContext(view, ReadScreenGameServices()), readFromProjectFile: true);
 
     private ScreenGameServices ReadScreenGameServices()
         => new(
@@ -713,7 +713,7 @@ public class GameManager
             IsTopScreen = screen => view is UIRoot root && ReferenceEquals(root.ScreenStack.InputScreen, screen),
             OpenScreen = assetIdOrName => PushNewScreen(view, CreateDataDrivenScreen(assetIdOrName, view)),
             CloseScreen = view.RemoveScreen,
-            ChangeWorld = SetWorldToLoad,
+            ChangeWorld = RequestWorld,
             PlaySound = PlaySound,
             Quit = game.Quit,
             StartFade = action => StartScreenFade(game.ScreenEffects(), action),
@@ -750,7 +750,7 @@ public class GameManager
 
     internal static bool IsScreenAsset(string assetIdOrName) => IsCataloguedAs(FindAsset(assetIdOrName), ScreenAssetType);
 
-    internal static bool IsWorldAsset(string fileName) => IsCataloguedAs(AssetCatalog.GetByFileName(fileName), WorldAssetType);
+    internal static bool IsWorldAsset(string fileName) => IsCataloguedAs(AssetCatalog.FindByFileName(fileName), WorldAssetType);
 
     /// <summary>
     /// The sound the name or id designates. The type is checked here because <c>SoundAssetLoader</c> would read any
@@ -821,7 +821,7 @@ public class GameManager
     }
 
     private static AssetInfo FindAsset(string assetIdOrName)
-        => Guid.TryParse(assetIdOrName, out var assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Get(assetIdOrName);
+        => Guid.TryParse(assetIdOrName, out var assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Find(assetIdOrName);
 
     private static bool IsCataloguedAs(AssetInfo assetInfo, string assetType)
         => assetInfo != null && string.Equals(assetInfo.AssetType, assetType, StringComparison.OrdinalIgnoreCase);
@@ -846,6 +846,13 @@ public class GameManager
     /// the manager would clear it and it could no longer be resumed (ADR-0293). Install the other world with
     /// <see cref="SetWorldToLoad(Scene.World.World)"/> instead.</exception>
     public void SetWorldToLoad(string worldNameToLoad)
+    {
+        AssetCatalog.ReportNameLookup(worldNameToLoad);
+        RequestWorld(worldNameToLoad);
+    }
+
+    /// <summary><see cref="SetWorldToLoad(string)"/> for a name read from a file of the project: never reported.</summary>
+    internal void RequestWorld(string worldNameToLoad)
     {
         if (_currentWorld is { IsAsleep: true })
         {
