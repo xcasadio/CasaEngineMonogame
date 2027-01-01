@@ -370,13 +370,5 @@ public sealed partial class SplineComponentEditor : TransformComponentEditor
     }
 
     private MGButton CreateButton(string label, Action onClick)
-    {
-        var button = new MGButton(Window, _ => onClick());
-        button.SetContent(new MGTextBlock(Window, label)
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        return button;
-    }
+        => EditorPanelControls.CreateTextButton(Window, label, onClick);
 }

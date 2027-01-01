@@ -27,7 +27,7 @@ public readonly struct ColorGradientKey : IEquatable<ColorGradientKey>
             throw new ArgumentOutOfRangeException(nameof(intensity), intensity, "Gradient key intensity must be a finite number, 0 or more.");
         }
 
-        Time = Clamp01(time);
+        Time = Microsoft.Xna.Framework.MathHelper.Clamp(time, 0.0f, 1.0f);
         Color = color;
         _intensityOffset = intensity - 1.0f;
     }
@@ -56,16 +56,6 @@ public readonly struct ColorGradientKey : IEquatable<ColorGradientKey>
 
     public static bool operator !=(ColorGradientKey left, ColorGradientKey right)
         => !left.Equals(right);
-
-    private static float Clamp01(float value)
-    {
-        if (value < 0.0f)
-        {
-            return 0.0f;
-        }
-
-        return value > 1.0f ? 1.0f : value;
-    }
 }
 
 /// <summary>
@@ -85,8 +75,8 @@ public readonly struct AlphaGradientKey : IEquatable<AlphaGradientKey>
             throw new ArgumentOutOfRangeException(nameof(alpha), alpha, "Gradient alpha must be finite.");
         }
 
-        Time = Clamp01(time);
-        Alpha = Clamp01(alpha);
+        Time = Microsoft.Xna.Framework.MathHelper.Clamp(time, 0.0f, 1.0f);
+        Alpha = Microsoft.Xna.Framework.MathHelper.Clamp(alpha, 0.0f, 1.0f);
     }
 
     public float Time { get; }
@@ -107,16 +97,6 @@ public readonly struct AlphaGradientKey : IEquatable<AlphaGradientKey>
 
     public static bool operator !=(AlphaGradientKey left, AlphaGradientKey right)
         => !left.Equals(right);
-
-    private static float Clamp01(float value)
-    {
-        if (value < 0.0f)
-        {
-            return 0.0f;
-        }
-
-        return value > 1.0f ? 1.0f : value;
-    }
 }
 
 /// <summary>
@@ -133,7 +113,7 @@ public sealed class ColorGradient
 
     public Color Evaluate(float time)
     {
-        float normalizedTime = Clamp01(time);
+        float normalizedTime = CurveMath.Clamp01(time);
         Color color = EvaluateColor(normalizedTime);
 
         if (_alphaKeys.Count == 0)
@@ -183,7 +163,7 @@ public sealed class ColorGradient
             return 1.0f;
         }
 
-        float normalizedTime = Clamp01(time);
+        float normalizedTime = CurveMath.Clamp01(time);
         ColorGradientKey firstKey = _colorKeys[0];
         if (normalizedTime <= firstKey.Time)
         {
@@ -444,20 +424,5 @@ public sealed class ColorGradient
         }
 
         keys.Add(key);
-    }
-
-    private static float Clamp01(float value)
-    {
-        if (float.IsNaN(value) || float.IsInfinity(value))
-        {
-            return 0.0f;
-        }
-
-        if (value < 0.0f)
-        {
-            return 0.0f;
-        }
-
-        return value > 1.0f ? 1.0f : value;
     }
 }

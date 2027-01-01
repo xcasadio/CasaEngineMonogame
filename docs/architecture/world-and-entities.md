@@ -295,7 +295,7 @@ Duplicates listed by the review, stated as facts:
 
 - X1: `LoadCopy<Entity>(id).Clone()` is written in `World.SpawnEntity<T>` (twice), `EntityReference.Load(AssetContentManager)` and `EntityReference.CreateFromAssetInfo`: the copy is cloned and discarded.
 - X2: the entry sequence exists in `InternalAddEntities`, `AddEntityReferenceImmediate` and `OnEntityChildAdded`; the exit sequence in the `toRemove` loop of `Update`, `ClearEntitiesCore`, `RemoveEntityImmediate`, `OnEntityChildRemoved` and `RollBackFailedEntry`, with different orders and differences (`ClearEntitiesCore` raises no `EntityRemoved`; the child entry does not index the child, as ADR-0152 states).
-- X3: `SegmentTriggerSystem` and `GroundRegionSystem` (character systems, named only) share an event mechanism and a binary search written twice, and `IsFinite(Vector3)` appears in `GroundRegionSystem` and in `SolidRegistry`.
+- X3: `SegmentTriggerSystem` and `GroundRegionSystem` (character systems, named only) share an event mechanism and a binary search written twice; their `IsFinite(Vector3)` test is `MathUtils.IsFinite`.
 - X4: `EntityPolicySet.DynamicTransformAnimated` and `DynamicGeometryAnimated` hold the same four values (used by `CharacterControllerComponent` and `SkinnedMeshComponent`).
 - X5: `Entity._componentsForUpdate` is written together with `_components` and holds the same elements in the same order.
 - X6: the walk over the drawable descendants for the bounds, in `TransformComponent` and in `SceneComponent.ExpandByDrawableDescendants`.

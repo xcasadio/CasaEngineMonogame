@@ -1,4 +1,6 @@
-﻿namespace CasaEngine.Core.Math.Extensions;
+﻿using Microsoft.Xna.Framework;
+
+namespace CasaEngine.Core.Math.Extensions;
 
 public static class MathUtils
 {
@@ -14,6 +16,10 @@ public static class MathUtils
 
     public static bool NearEqual(float a, float b, float epsilon = Epsilon)
         => MathF.Abs(a - b) <= epsilon;
+
+    /// <summary>True when no component is a NaN or an infinity.</summary>
+    public static bool IsFinite(Vector3 value)
+        => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
 
     public static bool IsOne(float a)
     {

@@ -736,16 +736,8 @@ internal sealed class AssetPreviewPanel : IDisposable
 
     private MGButton CreateButton(string label, Action onClick)
     {
-        var button = new MGButton(_window, _ => onClick())
-        {
-            PreferredWidth = 72,
-            PreferredHeight = 26,
-        };
-        button.SetContent(new MGTextBlock(_window, label)
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
+        MGButton button = EditorPanelControls.CreateTextButton(_window, label, onClick, 72);
+        button.PreferredHeight = 26;
         return button;
     }
 
@@ -1065,11 +1057,7 @@ internal sealed class AssetPreviewPanel : IDisposable
 
     private void SetStatus(string message)
     {
-        _statusMessage = message ?? string.Empty;
-        if (_statusText != null)
-        {
-            _statusText.Text = FTTokenizer.EscapeMarkdown(message);
-        }
+        _statusMessage = EditorPanelControls.ShowStatus(_statusText, message);
 
         _inspector?.RefreshValues();
     }

@@ -13,12 +13,12 @@ internal static class PhysicalAtmosphereSettingsJsonWriter
 
         return new JObject
         {
-            ["sun_direction"] = SaveVector3(settings.SunDirection),
-            ["space_color"] = SaveColor(settings.SpaceColor),
-            ["rayleigh_color"] = SaveColor(settings.RayleighColor),
-            ["mie_color"] = SaveColor(settings.MieColor),
-            ["sunset_color"] = SaveColor(settings.SunsetColor),
-            ["ground_color"] = SaveColor(settings.GroundColor),
+            ["sun_direction"] = JsonValueWriter.SaveVector3(settings.SunDirection),
+            ["space_color"] = JsonValueWriter.SaveColor(settings.SpaceColor),
+            ["rayleigh_color"] = JsonValueWriter.SaveColor(settings.RayleighColor),
+            ["mie_color"] = JsonValueWriter.SaveColor(settings.MieColor),
+            ["sunset_color"] = JsonValueWriter.SaveColor(settings.SunsetColor),
+            ["ground_color"] = JsonValueWriter.SaveColor(settings.GroundColor),
             ["atmosphere_density"] = settings.AtmosphereDensity,
             ["rayleigh_density"] = settings.RayleighDensity,
             ["mie_density"] = settings.MieDensity,
@@ -28,27 +28,6 @@ internal static class PhysicalAtmosphereSettingsJsonWriter
             ["ground_falloff"] = settings.GroundFalloff,
             ["space_falloff"] = settings.SpaceFalloff,
             ["cubemap_size"] = settings.CubemapSize,
-        };
-    }
-
-    private static JObject SaveColor(Color value)
-    {
-        return new JObject
-        {
-            ["r"] = value.R,
-            ["g"] = value.G,
-            ["b"] = value.B,
-            ["a"] = value.A,
-        };
-    }
-
-    private static JObject SaveVector3(Vector3 value)
-    {
-        return new JObject
-        {
-            ["x"] = value.X,
-            ["y"] = value.Y,
-            ["z"] = value.Z,
         };
     }
 }

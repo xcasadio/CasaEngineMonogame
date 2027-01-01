@@ -81,7 +81,7 @@ public class AnimatedTile : Tile
         var uvOffset = sourceRectangle;
         uvOffset.X = 0;
         uvOffset.Y = 0;
-        base.Draw(_texture, sourceRectangle, x, y, z, uvOffset, scale, GetSpriteEffects(flags));
+        base.Draw(_texture, sourceRectangle, x, y, z, uvOffset, scale, flags.ToSpriteEffects());
     }
 
     public override void Draw(float x, float y, float z, Vector2 scale, TileCellFlags flags, in Matrix worldTransform)
@@ -95,7 +95,7 @@ public class AnimatedTile : Tile
         var uvOffset = sourceRectangle;
         uvOffset.X = 0;
         uvOffset.Y = 0;
-        base.Draw(_texture, sourceRectangle, x, y, z, uvOffset, scale, GetSpriteEffects(flags), in worldTransform);
+        base.Draw(_texture, sourceRectangle, x, y, z, uvOffset, scale, flags.ToSpriteEffects(), in worldTransform);
     }
 
     public override void Draw(float x, float y, float z, Rectangle uvOffset, Vector2 scale)
@@ -111,21 +111,5 @@ public class AnimatedTile : Tile
     public override Rectangle GetCurrentSourceRectangle()
     {
         return _frameSources[_currentFrameIndex];
-    }
-
-    private static SpriteEffects GetSpriteEffects(TileCellFlags flags)
-    {
-        var effects = SpriteEffects.None;
-        if ((flags & TileCellFlags.FlipHorizontal) != 0)
-        {
-            effects |= SpriteEffects.FlipHorizontally;
-        }
-
-        if ((flags & TileCellFlags.FlipVertical) != 0)
-        {
-            effects |= SpriteEffects.FlipVertically;
-        }
-
-        return effects;
     }
 }

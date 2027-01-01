@@ -6251,7 +6251,10 @@ public partial class GameEditor : Game, IObservableUpdate
         TryOpenEditorAsset(item.FullPath);
     }
 
-    private void CreateSoundAssetInFolder(ContentItem folderItem)
+    private delegate bool AssetFileCreation(string folderPath, out string fullPath, out string relativePath, out string errorMessage);
+
+    // What the Content Browser does after it asked for a new asset file: it shows the file and opens it, or says why not.
+    private void CreateAssetInFolder(ContentItem folderItem, string kind, AssetFileCreation create)
     {
         if (folderItem == null || !folderItem.IsDirectory)
         {
@@ -6260,15 +6263,15 @@ public partial class GameEditor : Game, IObservableUpdate
 
         if (string.IsNullOrWhiteSpace(EngineEnvironment.ProjectPath))
         {
-            Logs.WriteWarning("Cannot create sound asset because no project path is configured.");
+            Logs.WriteWarning($"Cannot create {kind} because no project path is configured.");
             return;
         }
 
-        if (TryCreateSoundAssetInFolder(folderItem.FullPath, out var fullPath, out var relativePath, out var errorMessage))
+        if (create(folderItem.FullPath, out var fullPath, out var relativePath, out var errorMessage))
         {
             _contentBrowserPanel?.Refresh();
             TryOpenEditorAsset(fullPath);
-            Logs.WriteInfo($"Sound asset created: {relativePath}");
+            Logs.WriteInfo($"{char.ToUpperInvariant(kind[0])}{kind.Substring(1)} created: {relativePath}");
             return;
         }
 
@@ -6281,8 +6284,31 @@ public partial class GameEditor : Game, IObservableUpdate
         }
     }
 
+    private void CreateSoundAssetInFolder(ContentItem folderItem)
+        => CreateAssetInFolder(folderItem, "sound asset", TryCreateSoundAssetInFolder);
+
     internal static bool TryCreateSoundAssetInFolder(
         string folderPath,
+        out string fullPath,
+        out string relativePath,
+        out string errorMessage)
+        => TryCreateAssetFile(
+            folderPath,
+            "sound asset",
+            static folder => CreateUniqueAssetPath(folder, "NewSound", Constants.FileNameExtensions.Sound),
+            static (assetName, relativeName) => new SoundAsset { Name = assetName, FileName = relativeName },
+            EditorAssetSaveSource.SoundEditorPanel,
+            out fullPath,
+            out relativePath,
+            out errorMessage);
+
+    // The common part of every creation: the folder must be there, the file gets a free name, then it is written.
+    private static bool TryCreateAssetFile(
+        string folderPath,
+        string what,
+        Func<string, string> freePath,
+        Func<string, string, ObjectBase> createAsset,
+        EditorAssetSaveSource saveSource,
         out string fullPath,
         out string relativePath,
         out string errorMessage)
@@ -6293,23 +6319,17 @@ public partial class GameEditor : Game, IObservableUpdate
 
         if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
         {
-            errorMessage = $"Cannot create sound asset because folder '{folderPath}' does not exist.";
+            errorMessage = $"Cannot create {what} because folder '{folderPath}' does not exist.";
             return false;
         }
 
         try
         {
-            fullPath = CreateUniqueSoundAssetPath(folderPath);
+            fullPath = freePath(folderPath);
             relativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
-            string assetName = Path.GetFileNameWithoutExtension(fullPath);
+            var asset = createAsset(Path.GetFileNameWithoutExtension(fullPath), relativePath);
 
-            var soundAsset = new SoundAsset
-            {
-                Name = assetName,
-                FileName = relativePath,
-            };
-
-            SaveNewAssetFile(fullPath, relativePath, soundAsset, EditorAssetSaveSource.SoundEditorPanel);
+            SaveNewAssetFile(fullPath, relativePath, asset, saveSource);
 
             return true;
         }
@@ -6319,6 +6339,17 @@ public partial class GameEditor : Game, IObservableUpdate
             errorMessage = exception.Message;
             return false;
         }
+    }
+
+    private static string CreateUniqueAssetPath(string folderPath, string baseName, string extension)
+    {
+        string candidate = Path.Combine(folderPath, baseName + extension);
+        for (int suffix = 2; File.Exists(candidate); suffix++)
+        {
+            candidate = Path.Combine(folderPath, $"{baseName}_{suffix}{extension}");
+        }
+
+        return candidate;
     }
 
     /// <summary>
@@ -6361,102 +6392,28 @@ public partial class GameEditor : Game, IObservableUpdate
         }
     }
 
-    private static string CreateUniqueSoundAssetPath(string folderPath)
-    {
-        const string baseName = "NewSound";
-
-        string candidate = Path.Combine(folderPath, baseName + Constants.FileNameExtensions.Sound);
-        int suffix = 2;
-        while (File.Exists(candidate))
-        {
-            candidate = Path.Combine(folderPath, $"{baseName}_{suffix}{Constants.FileNameExtensions.Sound}");
-            suffix++;
-        }
-
-        return candidate;
-    }
-
     private void CreateAudioMixerAssetInFolder(ContentItem folderItem)
-    {
-        if (folderItem == null || !folderItem.IsDirectory)
-        {
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(EngineEnvironment.ProjectPath))
-        {
-            Logs.WriteWarning("Cannot create audio mixer asset because no project path is configured.");
-            return;
-        }
-
-        if (TryCreateAudioMixerAssetInFolder(folderItem.FullPath, out var fullPath, out var relativePath, out var errorMessage))
-        {
-            _contentBrowserPanel?.Refresh();
-            TryOpenEditorAsset(fullPath);
-            Logs.WriteInfo($"Audio mixer asset created: {relativePath}");
-            return;
-        }
-
-        // The panel rebuilt itself on the entry that the failed creation took back without an event.
-        _contentBrowserPanel?.Refresh();
-
-        if (!string.IsNullOrWhiteSpace(errorMessage))
-        {
-            Logs.WriteWarning(errorMessage);
-        }
-    }
+        => CreateAssetInFolder(folderItem, "audio mixer asset", TryCreateAudioMixerAssetInFolder);
 
     internal static bool TryCreateAudioMixerAssetInFolder(
         string folderPath,
         out string fullPath,
         out string relativePath,
         out string errorMessage)
-    {
-        fullPath = string.Empty;
-        relativePath = string.Empty;
-        errorMessage = null;
-
-        if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
-        {
-            errorMessage = $"Cannot create audio mixer asset because folder '{folderPath}' does not exist.";
-            return false;
-        }
-
-        try
-        {
-            fullPath = CreateUniqueAudioMixerAssetPath(folderPath);
-            relativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
-            string assetName = Path.GetFileNameWithoutExtension(fullPath);
-
-            var mixerAsset = AudioMixerAsset.CreateDefault(assetName);
-            mixerAsset.FileName = relativePath;
-
-            SaveNewAssetFile(fullPath, relativePath, mixerAsset, EditorAssetSaveSource.AudioMixerEditorPanel);
-
-            return true;
-        }
-        catch (Exception exception)
-        {
-            Logs.WriteException(exception);
-            errorMessage = exception.Message;
-            return false;
-        }
-    }
-
-    private static string CreateUniqueAudioMixerAssetPath(string folderPath)
-    {
-        const string baseName = "NewAudioMixer";
-
-        string candidate = Path.Combine(folderPath, baseName + Constants.FileNameExtensions.AudioMixer);
-        int suffix = 2;
-        while (File.Exists(candidate))
-        {
-            candidate = Path.Combine(folderPath, $"{baseName}_{suffix}{Constants.FileNameExtensions.AudioMixer}");
-            suffix++;
-        }
-
-        return candidate;
-    }
+        => TryCreateAssetFile(
+            folderPath,
+            "audio mixer asset",
+            static folder => CreateUniqueAssetPath(folder, "NewAudioMixer", Constants.FileNameExtensions.AudioMixer),
+            static (assetName, relativeName) =>
+            {
+                var mixerAsset = AudioMixerAsset.CreateDefault(assetName);
+                mixerAsset.FileName = relativeName;
+                return mixerAsset;
+            },
+            EditorAssetSaveSource.AudioMixerEditorPanel,
+            out fullPath,
+            out relativePath,
+            out errorMessage);
 
     private void CreateGameplayModeAssetInFolder(ContentItem folderItem)
     {
@@ -6492,39 +6449,15 @@ public partial class GameEditor : Game, IObservableUpdate
         out string fullPath,
         out string relativePath,
         out string errorMessage)
-    {
-        fullPath = string.Empty;
-        relativePath = string.Empty;
-        errorMessage = null;
-
-        if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
-        {
-            errorMessage = $"Cannot create gameplay mode because folder '{folderPath}' does not exist.";
-            return false;
-        }
-
-        try
-        {
-            fullPath = CreateUniqueGameplayModeAssetPath(folderPath);
-            relativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
-
-            var mode = new GameplayModeAsset
-            {
-                Name = Path.GetFileNameWithoutExtension(fullPath),
-                FileName = relativePath,
-            };
-
-            SaveNewAssetFile(fullPath, relativePath, mode, EditorAssetSaveSource.WorldInspector);
-
-            return true;
-        }
-        catch (Exception exception)
-        {
-            Logs.WriteException(exception);
-            errorMessage = exception.Message;
-            return false;
-        }
-    }
+        => TryCreateAssetFile(
+            folderPath,
+            "gameplay mode",
+            CreateUniqueGameplayModeAssetPath,
+            static (assetName, relativeName) => new GameplayModeAsset { Name = assetName, FileName = relativeName },
+            EditorAssetSaveSource.WorldInspector,
+            out fullPath,
+            out relativePath,
+            out errorMessage);
 
     // A name is taken by a file, or by a catalog entry of any folder and type: a world refers to a mode by what the pickers show.
     private static string CreateUniqueGameplayModeAssetPath(string folderPath)
@@ -6548,34 +6481,11 @@ public partial class GameEditor : Game, IObservableUpdate
         => CreateParticleAssetInFolder(folderItem, ParticleEffectPresetKind.Default);
 
     private void CreateParticleAssetInFolder(ContentItem folderItem, ParticleEffectPresetKind presetKind)
-    {
-        if (folderItem == null || !folderItem.IsDirectory)
-        {
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(EngineEnvironment.ProjectPath))
-        {
-            Logs.WriteWarning("Cannot create particle asset because no project path is configured.");
-            return;
-        }
-
-        if (TryCreateParticleAssetInFolder(folderItem.FullPath, presetKind, out var fullPath, out var relativePath, out var errorMessage))
-        {
-            _contentBrowserPanel?.Refresh();
-            TryOpenEditorAsset(fullPath);
-            Logs.WriteInfo($"Particle asset created: {relativePath}");
-            return;
-        }
-
-        // The panel rebuilt itself on the entry that the failed creation took back without an event.
-        _contentBrowserPanel?.Refresh();
-
-        if (!string.IsNullOrWhiteSpace(errorMessage))
-        {
-            Logs.WriteWarning(errorMessage);
-        }
-    }
+        => CreateAssetInFolder(
+            folderItem,
+            "particle asset",
+            (string folder, out string fullPath, out string relativePath, out string errorMessage)
+                => TryCreateParticleAssetInFolder(folder, presetKind, out fullPath, out relativePath, out errorMessage));
 
     internal static bool TryCreateParticleAssetInFolder(string folderPath, out string fullPath, out string relativePath, out string errorMessage)
         => TryCreateParticleAssetInFolder(folderPath, ParticleEffectPresetKind.Default, out fullPath, out relativePath, out errorMessage);
@@ -6586,53 +6496,21 @@ public partial class GameEditor : Game, IObservableUpdate
         out string fullPath,
         out string relativePath,
         out string errorMessage)
-    {
-        fullPath = string.Empty;
-        relativePath = string.Empty;
-        errorMessage = null;
-
-        if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
-        {
-            errorMessage = $"Cannot create particle asset because folder '{folderPath}' does not exist.";
-            return false;
-        }
-
-        try
-        {
-            fullPath = CreateUniqueParticleAssetPath(folderPath, presetKind);
-            relativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
-            string assetName = Path.GetFileNameWithoutExtension(fullPath);
-            var particleAsset = CreateParticleEffectAsset(assetName, relativePath, presetKind);
-
-            SaveNewAssetFile(fullPath, relativePath, particleAsset, EditorAssetSaveSource.ParticleEffectEditorPanel);
-
-            return true;
-        }
-        catch (Exception exception)
-        {
-            Logs.WriteException(exception);
-            errorMessage = exception.Message;
-            return false;
-        }
-    }
+        => TryCreateAssetFile(
+            folderPath,
+            "particle asset",
+            folder => CreateUniqueParticleAssetPath(folder, presetKind),
+            (assetName, relativeName) => CreateParticleEffectAsset(assetName, relativeName, presetKind),
+            EditorAssetSaveSource.ParticleEffectEditorPanel,
+            out fullPath,
+            out relativePath,
+            out errorMessage);
 
     private static string CreateUniqueParticleAssetPath(string folderPath)
         => CreateUniqueParticleAssetPath(folderPath, ParticleEffectPresetKind.Default);
 
     private static string CreateUniqueParticleAssetPath(string folderPath, ParticleEffectPresetKind presetKind)
-    {
-        string baseName = GetParticlePresetBaseName(presetKind);
-
-        string candidate = Path.Combine(folderPath, baseName + Constants.FileNameExtensions.Particle);
-        int suffix = 2;
-        while (File.Exists(candidate))
-        {
-            candidate = Path.Combine(folderPath, $"{baseName}_{suffix}{Constants.FileNameExtensions.Particle}");
-            suffix++;
-        }
-
-        return candidate;
-    }
+        => CreateUniqueAssetPath(folderPath, GetParticlePresetBaseName(presetKind), Constants.FileNameExtensions.Particle);
 
     private static ParticleEffectAsset CreateParticleEffectAsset(string assetName, string relativePath, ParticleEffectPresetKind presetKind)
     {
@@ -7010,7 +6888,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private bool TryOpenMaterialAsset(string fullPath)
     {
-        if (!TryLoadMaterialAsset(fullPath, out var materialAsset))
+        if (!MaterialAssetInspectorPanel.TryLoadMaterialAsset(fullPath, out var materialAsset))
         {
             return false;
         }
@@ -9237,48 +9115,6 @@ public partial class GameEditor : Game, IObservableUpdate
         catch (Exception exception)
         {
             Logs.WriteWarning($"'{fullPath}' could not be loaded: {exception.Message}");
-            return false;
-        }
-    }
-
-    internal static bool TryLoadMaterialAsset(string fullPath, out MaterialAsset materialAsset)
-    {
-        materialAsset = new MaterialAsset();
-
-        if (!File.Exists(fullPath))
-        {
-            return false;
-        }
-
-        try
-        {
-            var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
-            if (document["definition_id"] == null && document["type"] == null)
-            {
-                return false;
-            }
-
-            materialAsset.Load(document);
-            materialAsset.FileName = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
-
-            var assetInfo = AssetCatalog.GetByFileName(materialAsset.FileName)
-                            ?? AssetCatalog.GetByFileName(materialAsset.FileName.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-            if (assetInfo != null)
-            {
-                materialAsset.Name = assetInfo.Name;
-                materialAsset.AssetId = assetInfo.Id;
-                materialAsset.FileName = assetInfo.FileName;
-            }
-            else
-            {
-                materialAsset.AssetId = materialAsset.Id;
-            }
-
-            return true;
-        }
-        catch (Exception exception)
-        {
-            Logs.WriteWarning($"Material '{fullPath}' cannot be loaded: {exception.Message}");
             return false;
         }
     }
