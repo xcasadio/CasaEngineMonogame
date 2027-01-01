@@ -75,6 +75,26 @@ public class UIScreenLoaderTests
     }
 
     [Fact]
+    public void Load_NamesTheFileAndBothRoots_WhenTheRootIsNotAWindow()
+    {
+        using var project = new TempProject();
+        var assetPath = project.WriteAsset("Popup.uiscreen", "Popup.xaml");
+        var xamlPath = project.WriteXaml("Popup.xaml", """
+            <Border xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core">
+              <TextBlock Text="Hello" />
+            </Border>
+            """);
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+
+        var exception = Assert.Throws<XamlLoaderException>(() => UIScreenLoader.Load(desktop, ReadAsset(assetPath), assetPath));
+
+        Assert.Equal(XamlLoaderDiagnosticCode.UnsupportedDocumentRoot, exception.Diagnostic.Code);
+        Assert.Contains(Path.GetFullPath(xamlPath), exception.Message);
+        Assert.Contains("'Border'", exception.Message);
+        Assert.Contains("'Window'", exception.Message);
+    }
+
+    [Fact]
     public void Load_Warns_AboutAScreenTiedToThisMachine()
     {
         using var project = new TempProject();

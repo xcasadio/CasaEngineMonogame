@@ -110,6 +110,32 @@ public class ProjectScreenAssetTests
     }
 
     /// <summary>
+    /// Every screen SampleProject ships opens in a game: its window shows all of its content, inside the screen.
+    /// </summary>
+    [Theory]
+    [InlineData("main-menu")]
+    [InlineData("menu-popup")]
+    [InlineData("sample-inventory")]
+    [InlineData("sample-main-menu")]
+    [InlineData("sample-options")]
+    [InlineData("sample-popup")]
+    public void EverySampleProjectScreen_LoadsAndShowsItsContent(string screenName)
+    {
+        var (desktop, runtime) = HeadlessUiTestHarness.NewDesktop(1280, 720);
+        var envelopePath = Path.Combine(FindRepositoryRoot(), "Projects", "SampleProject", "Screens", screenName + ".uiscreen");
+
+        var window = UIScreenLoader.Load(desktop, ReadEnvelope(envelopePath), envelopePath);
+        desktop.Windows.Add(window);
+        HeadlessUiTestHarness.AdvanceFrame(runtime, desktop, 16);
+        HeadlessUiTestHarness.AdvanceFrame(runtime, desktop, 32);
+
+        Assert.True(window.Content.LayoutBounds.Width > 0 && window.Content.LayoutBounds.Height > 0);
+        Assert.True(window.LayoutBounds.Contains(window.Content.LayoutBounds),
+            $"content {window.Content.LayoutBounds} in window {window.LayoutBounds}");
+        Assert.True(new Microsoft.Xna.Framework.Rectangle(0, 0, 1280, 720).Contains(window.LayoutBounds), $"window {window.LayoutBounds}");
+    }
+
+    /// <summary>
     /// The menu of SampleProject is valid against that project's own catalogue, the checks being those a game runs
     /// when it opens the screen (ADR-0078).
     /// </summary>

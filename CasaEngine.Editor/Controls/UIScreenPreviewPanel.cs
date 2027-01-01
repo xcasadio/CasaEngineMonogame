@@ -1180,6 +1180,11 @@ public sealed class UIScreenPreviewPanel
                 loaded += $" {repeated}";
             }
 
+            foreach (string rootError in RootErrors())
+            {
+                Logs.WriteWarning($"'{sourceXamlPath}': {rootError}");
+            }
+
             ReportDesignTimeDataOutcome(loaded, designTimeDataError);
         }
         catch (Exception ex)
@@ -1592,8 +1597,26 @@ public sealed class UIScreenPreviewPanel
     /// <summary>The refused animations and attachments to the world, each named, as a suffix of the status line; empty when there are none.</summary>
     private string ScreenErrorsStatus()
     {
-        string errors = string.Join(" ", _animations.Errors.Concat(WorldAttachmentErrors()));
+        string errors = string.Join(" ", _animations.Errors.Concat(WorldAttachmentErrors()).Concat(RootErrors()));
         return errors.Length == 0 ? string.Empty : $" {FTTokenizer.EscapeMarkdown(errors)}";
+    }
+
+    // The game opens a Window and what derives from it, such as a ToolTip.
+    private static bool IsWindowType(string controlType)
+    {
+        var window = typeof(MGUI.Core.UI.XAML.Window);
+        var type = window.Assembly.GetType($"{window.Namespace}.{controlType}");
+        return type != null && window.IsAssignableFrom(type);
+    }
+
+    // The preview wraps another root in a window of its own, so it shows a screen the game cannot open.
+    private IEnumerable<string> RootErrors()
+    {
+        string rootType = _currentDocument?.Root?.ControlType;
+        if (rootType != null && !IsWindowType(rootType))
+        {
+            yield return $"The root is '{rootType}': the game cannot open this screen, its root must be a 'Window'.";
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────────

@@ -1313,7 +1313,7 @@ public class WorldViewportPanel : IDisposable
             Margin = new Thickness(6, 4, 6, 4),
         };
         toolTip.SetContent(textBlock);
-        toolTip.ApplySizeToContent(SizeToContent.WidthAndHeight, 40, 24, 520, 360, false);
+        toolTip.ApplySizeToContent(SizeToContent.WidthAndHeight, 40, 24, 720, 360, false);
         button.ToolTip = toolTip;
         return textBlock;
     }
@@ -2859,13 +2859,22 @@ public class WorldViewportPanel : IDisposable
         _playArgumentsBox = new MGTextBox(_window, CharacterLimit: 1024)
         {
             PlaceholderText = "Arguments",
-            MinWidth = 90,
+            MinWidth = 110,
             MaxWidth = 160,
             VerticalAlignment = VerticalAlignment.Center,
+            // One line, scrolled to the caret: a long text must not make the toolbar taller.
+            AcceptsReturn = false,
+            WrapText = false,
+            EnableScrolling = true,
         };
         _playArgumentsBox.TextChanged += OnPlayOptionsEdited;
         AttachToolbarToolTip(_playArgumentsBox, "The launch arguments the game receives; quotes keep spaces");
-        toolbar.TryAddChild(_playArgumentsBox);
+        // On the second row: the first one has no room left for the whole box, and loses it in a narrow view.
+        gizmoRow.TryAddChild(new MGSeparator(_window, Orientation.Vertical)
+        {
+            Margin = new Thickness(4, 2, 4, 2),
+        });
+        gizmoRow.TryAddChild(_playArgumentsBox);
         SetPlayOptions(_playOptions);
 
         var surface = new MGBorder(
