@@ -1,0 +1,153 @@
+# Tasks
+
+**Plan non approuvé : aucun code avant l'accord de l'auteur, ni avant la fusion de `cutscene-movement-editing`.**
+
+Branche : `feat/material-graph`, depuis `48f0779c1`, à mettre à jour avec `main` avant 0.1.
+
+Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked. Une tâche, un commit, qui contient la mise à jour de ce fichier et les documents cités. Après chaque tâche de code : build des solutions touchées et tests ciblés. Tests graphiques en série. Essais : sur une copie de projet hors du dépôt, sans la souris ni les préférences de l'auteur, captures regardées.
+
+Tailles : S petite, M moyenne, L grande.
+
+## 0. Preuve (arrêt si 0.2 échoue)
+
+- [ ] ⏳ 0.1 (M) Écrire le gabarit Unlit pour modèles statiques et le remplir à la main : équivalent d'`UnlitTexture`, puis surface lourde (D1, D4, D5).
+  - Fichiers : `CasaEngine.EditorServices/MaterialGraphs/Templates/`, tests.
+  - Tests : image identique dans chaque cas de D1 (`[GpuFact]`) ; `sampler_state` réellement appliqué sous OpenGL ; les deux surfaces compilent.
+  - Documentation : aucune, rien n'est encore utilisable.
+  - Commit : `feat(materials): add the unlit surface template`
+- [ ] ⏳ 0.2 (S) Mesurer et décider. Ajouter le compteur d'instructions et la mesure du temps, à lancer à la main ; noter ici machine, chiffres et verdict de chaque ligne de D1. Un seuil manqué : ⚠️, question dans « Points ouverts », arrêt complet.
+  - Dépend de : 0.1. Machine au repos, aucune suite en cours.
+  - Fichiers : `CasaEngine.Shaders/` (compteur), tests, ce fichier.
+  - Tests : même compte pour deux compilations ; compte exact sur un petit GLSL écrit pour le test.
+  - Commit : `test(materials): measure the surface template against its limits`
+- [ ] ⏳ 0.3 (S) Relire et essayer `MGGraphView` avec 30 puis 60 nœuds dans un panneau d'essai non livré (D12). Noter ici les mesures, les défauts et l'effet sur l'étape 3.
+  - Dépend de : 0.2 réussie.
+  - Tests : suite `Graph` de MGUI ; allocation et temps par image mesurés ; rejeu d'entrées et captures.
+  - Commit : `docs(openspec): record the trial of the graph control`
+
+## 1. Réglages de matériau sans C#
+
+- [ ] ⏳ 1.1 (M) Lire, valider et enregistrer les types de projet : `.matdef`, chargement à la demande par le registre, clés ignorées avec avertissement (D2, D3). ADR-0658 en `Accepted`.
+  - Dépend de : 0.2 réussie.
+  - Fichiers : `Framework/Materials/Definitions/`, `Serialization/MaterialAssetJsonSerializer.cs`, `Constants.cs` ; écriture dans `CasaEngine.EditorServices/Materials/`.
+  - Tests : scénarios « Fichier de définition », « Matériaux existants inchangés », « Réglage retiré ou changé de type » ; zéro réglage ; changement de projet ; aller-retour.
+  - Documentation : nouveau guide `material-definitions.md` dans `docs/engine/`, index.
+  - Commit : `feat(materials): define a material type in a project file`
+- [ ] ⏳ 1.2 (M) Dessiner ces matériaux : `ParameterMaterial`, mode de surface, temps du monde, textures vides, filtrage, valeurs par objet (D5, D6).
+  - Dépend de : 1.1.
+  - Fichiers : `Framework/Materials/Runtime/`, `Compilation/MaterialCompiler.cs`, `MaterialRenderStateResolver.cs`, `MaterialInstancePropertyBlockMapper.cs`, `Framework/Rendering/Draw/`, `StaticMeshRendererComponent.cs`.
+  - Tests : scénarios « Mode de surface », « Valeurs isolées », « Valeur par objet », « Temps du monde » ; images des matériaux intégrés inchangées ; zéro allocation par dessin.
+  - Documentation : `material-definitions.md`, `docs/engine/materials-and-shaders.md`, `docs/architecture/materials-and-shaders.md`.
+  - Commit : `feat(materials): draw the materials of a project type`
+- [ ] ⏳ 1.3 (M) Recharger dans l'éditeur un `.matdef` modifié et un `.fx` ou `.matdef` ajouté, sans rouvrir le projet ; garder la dernière définition valide.
+  - Dépend de : 1.2.
+  - Fichiers : `EditorProjectEffectService.cs`, `ProjectEffectSet.cs`, `MaterialDependencyIndex.cs`, `CasaEngineGame.cs`.
+  - Tests : scénarios « Réglage ajouté » et « Fichier cassé » ; effet ajouté puis retiré ; matériaux enfants redessinés.
+  - Documentation : `docs/engine/material-hot-reload-flow.md`, `docs/engine/project-effect-cache.md`, dont la limite sur un effet ajouté.
+  - Commit : `feat(editor): reload project material types`
+- [ ] ⏳ 1.4 (M) Éditer et créer : lignes de l'Inspector dans l'ordre du fichier, états fixés par le type en lecture seule, temps qui avance dans l'aperçu, « Create Material » sur un `.matdef`, `material.create` et `material.set_render_states` (D15).
+  - Dépend de : 1.3.
+  - Fichiers : `MaterialDefinitionEditorRegistry.cs`, `MaterialAssetInspectorPanel.cs`, `MaterialPreviewViewport.cs`, menu du Content Browser, `EditorRemoteMaterialCommands.cs`.
+  - Tests : lignes, bornes, annulation, enregistrement ; création sans écraser un fichier ; refus à distance ; `cast_shadows` à la création (D13).
+  - Documentation : `docs/editor/materials-and-shaders-editor.md`, `docs/editor/content-browser.md`, `docs/editor/editor-remote-control.md`.
+  - Commit : `feat(editor): create and edit materials of a project type`
+- [ ] ⏳ 1.5 (S) Publier et suivre les dépendances (D14). Les deux extensions sont déclarées dès maintenant.
+  - Dépend de : 1.1.
+  - Fichiers : `PublishExclusions.cs`, `AssetFileFormats.cs`.
+  - Tests : contenu du dossier publié, catalogue sans graphe, avertissement à la suppression d'un `.matdef` utilisé.
+  - Documentation : `docs/engine/publishing-a-game.md`.
+  - Commit : `feat(publishing): ship project material types`
+- [ ] ⏳ 1.6 (S) Créer `Projects/MaterialGraphSample` avec un `.fx` écrit à la main, son `.matdef` et trois matériaux. L'essayer dans l'éditeur et publié.
+  - Dépend de : 1.4, 1.5.
+  - Tests : chargement de l'exemple ; essai complet, captures ; jeu publié lancé.
+  - Documentation : README de l'exemple, `docs/engine/materials-workflow.md`, `docs/engine/materials-sources-of-truth.md`, ligne S12, `check_docs --strict`.
+  - Commit : `docs(materials): demonstrate materials without code`
+
+**Point de livraison** : l'étape 1 sert seule.
+
+## 2. Traducteur, sans écran
+
+- [ ] ⏳ 2.1 (M) Modèle du graphe, lecture et écriture de `.materialgraph`, lecture seule d'un fichier inconnu (D7).
+  - Dépend de : 1.2.
+  - Fichiers : `CasaEngine.EditorServices/MaterialGraphs/`.
+  - Tests : scénarios « Fichier du graphe » ; culture française ; un fichier par erreur.
+  - Documentation : nouveau guide `material-graphs.md` dans `docs/engine/`, avec le format, index.
+  - Commit : `feat(materials): read and write material graphs`
+- [ ] ⏳ 2.2 (M) Décrire les 20 types de nœuds une seule fois (ports, types, défauts, libellés) et valider un graphe : liaisons, boucles, limites (D7, D10).
+  - Dépend de : 2.1.
+  - Tests : table de toutes les liaisons permises et refusées ; boucle ; 16 et 17 textures ; nœud non relié non compté.
+  - Commit : `feat(materials): describe and validate material graph nodes`
+- [ ] ⏳ 2.3 (L) Traduire en `.fx` et `.matdef` : ordre stable, gabarit recopié, lignes nommées, correspondance entre ligne et nœud (D8). ADR-0659 en `Accepted`.
+  - Dépend de : 2.2.
+  - Tests : fichiers de référence pour chaque nœud et pour les deux graphes de l'exemple ; mêmes octets en culture française ; scénario « Contrôle automatique » ; image de chaque nœud comparée à une valeur calculée (`[GpuFact]`) ; graphe équivalent à `UnlitTexture` identique au pixel.
+  - Documentation : `docs/architecture/materials-and-shaders.md`, liste des nœuds dans `material-graphs.md`.
+  - Commit : `feat(materials): generate an effect from a material graph`
+- [ ] ⏳ 2.4 (M) Enregistrer sans risque : compiler d'abord, empreintes, fichier modifié à la main, gabarit ancien, erreur ramenée au nœud, coût (D8 à D10).
+  - Dépend de : 2.3.
+  - Tests : chaque ligne du tableau de D8 ; scénarios « Enregistrement sûr » et « Ligne fautive » ; erreur dans le gabarit ; coût égal à celui de 0.2.
+  - Commit : `feat(materials): save a material graph with its generated files`
+- [ ] ⏳ 2.5 (S) Ajouter à l'exemple le bouclier (trois matériaux) et la dissolution, sous forme de fichiers.
+  - Dépend de : 2.4.
+  - Tests : les fichiers générés du dépôt sont ceux que le traducteur produit ; trois variantes pour une compilation ; captures.
+  - Documentation : README de l'exemple, limite des ombres.
+  - Commit : `feat(samples): add a shield and a dissolve material graph`
+
+**Point de livraison** : un graphe écrit en JSON, ou par un agent, fonctionne.
+
+## 3. Éditeur
+
+- [ ] ⏳ 3.1 (M) Ajouter à MGUI les quatre points de D11, et les correctifs trouvés en 0.3. Commit dans le sous-module, puis mise à jour de la référence.
+  - Dépend de : 0.3, 2.5.
+  - Fichiers : `MGUI/MGUI.Core/UI/MGGraphControls.cs`, `MGUI/MGUI.Core/UI/Graph/`.
+  - Tests : suite `Graph` de MGUI, comportement par défaut inchangé, un test par ajout. Guide `graph-view-v1-guide.md` à jour.
+  - Commit : `feat(graph): let a host supply type rules and history` (MGUI), `chore(mgui): update the graph control` (ici)
+- [ ] ⏳ 3.2 (L) Ouvrir, créer et enregistrer un graphe comme document : palette des 20 nœuds, commentaires, copier-coller, historique de l'éditeur, question à la fermeture, lecture seule (D11).
+  - Dépend de : 3.1.
+  - Fichiers : `CasaEngine.Editor/Controls/MaterialGraphPanel.cs` et `GameEditor.MaterialGraph.cs`, nouveaux ; menu du Content Browser.
+  - Tests : scénario « Annulation du graphe » pour chaque geste ; raccourcis de l'éditeur non pris ; deux graphes ouverts ; ouvrir sans modifier n'écrit rien.
+  - Documentation : nouveau guide `material-graph-editor.md` dans `docs/editor/`, index ; `docs/editor/graph_node_architecture_recommendation.md` et ses notes.
+  - Commit : `feat(editor): edit material graphs`
+- [ ] ⏳ 3.3 (M) Inspector du nœud choisi et de la surface : valeurs, nom, bornes et défaut d'un réglage, filtrage d'une texture, mode de surface.
+  - Dépend de : 3.2.
+  - Tests : une entrée par modification ; texte en cours validé avant d'enregistrer ; renommer garde les valeurs des matériaux.
+  - Documentation : `material-graph-editor.md`.
+  - Commit : `feat(editor): edit the values of a material graph node`
+- [ ] ⏳ 3.4 (M) Aperçu, Apply, forme de l'aperçu, erreurs sur les nœuds, code généré en lecture seule, compteur et limites, avertissement d'ombre (D9, D10, D13). Apply automatique seulement si 0.2 l'autorise.
+  - Dépend de : 3.3.
+  - Fichiers : `MaterialGraphPanel.cs`, `MaterialPreviewViewport.cs`, `MaterialAssetInspectorPanel.cs` (forme).
+  - Tests : scénarios « Aperçu », « Erreur montrée sur le nœud », « Limites de coût », « Ombre annoncée » ; compilation terminée après la fermeture ignorée ; deux Apply rapprochés gardent le dernier.
+  - Documentation : `material-graph-editor.md`, `docs/editor/materials-and-shaders-editor.md`.
+  - Commit : `feat(editor): preview a material graph with its errors and cost`
+- [ ] ⏳ 3.5 (S) **Tools > Regenerate material graphs** et message à l'ouverture (D8).
+  - Dépend de : 3.4.
+  - Tests : scénario « Gabarit plus récent » ; fichier modifié à la main laissé et nommé ; bilan affiché.
+  - Documentation : `material-graph-editor.md`.
+  - Commit : `feat(editor): regenerate material graphs on demand`
+- [ ] ⏳ 3.6 (M) Commandes à distance du graphe (D15).
+  - Dépend de : 3.4.
+  - Fichiers : `CasaEngine.Editor/Remote/`.
+  - Tests : chaque commande, ses refus et son annulation ; scénario « Construire le bouclier ».
+  - Documentation : `docs/editor/editor-remote-control.md`.
+  - Commit : `feat(remote): edit material graphs`
+- [ ] ⏳ 3.7 (M) Essayer et expliquer : bouclier construit de zéro par rejeu d'entrées, trois variantes, une erreur corrigée, annulation complète, publication. Tutoriel et captures.
+  - Dépend de : 3.5, 3.6.
+  - Documentation : nouveau tutoriel `material-graph.md` dans `docs/tutorials/`, captures et leur table, ligne S12, `check_docs --strict`, relecture indépendante.
+  - Commit : `docs(materials): teach the material graph`
+
+## 4. Validation
+
+- [ ] ⏳ 4.1 (S) Build des deux solutions ; suite complète par groupes sous le chien de garde ; tests de MGUI ; revue indépendante du code ; `openspec validate --all`. Noter les résultats ici.
+  - Dépend de : toutes.
+  - Commit : `docs(openspec): record the validation of the material graph`
+
+## Points ouverts
+
+1. **Étape 1 : écrire le `.matdef` à la main suffit-il ?** Conseil : oui. L'étape 3 l'écrit toute seule ; un écran dédié servirait peu.
+2. **Gabarit amélioré par une mise à jour du moteur : régénérer tous les graphes à l'ouverture, ou sur demande ?** Conseil : sur demande. Sinon ouvrir un projet modifierait des fichiers suivis par git. Cela corrige l'étude, qui proposait de le faire à l'ouverture.
+3. **Seuils d'arrêt de l'étape 0 : 5 s de compilation, +10 % d'instructions, 0 pixel ?** Conseil : oui.
+4. **Dans un groupe teinté, la teinte multiplie la couleur du graphe (D5) : accepté ?** Conseil : oui. La règle actuelle ne peut pas s'appliquer telle quelle à un graphe.
+
+## Workflow follow-up
+
+- Après 4.1, l'auteur essaie et juge. S'il continue, ordre conseillé : ombres (4), éclairage (5), nœud de code (6), modèles animés (7), particules ; un changement chacun.
+- Archivage après son accord.
