@@ -469,6 +469,53 @@ public sealed class Animation2dInspectorPanelTests : IDisposable
     };
 
     [Fact]
+    public void An_Event_Moved_Onto_An_Identical_One_Leaves_One_And_One_Undo_Puts_Both_Back()
+    {
+        var sound = new AnimationEventSoundAsset(Guid.NewGuid(), 0.5f);
+        var rig = OpenEvents(
+            new AnimationEventAsset(0f, "Step", Guid.Empty, "hero") { Sound = sound },
+            new AnimationEventAsset(1f, "Step", Guid.Empty, "hero") { Sound = sound with { } });
+        Invoke(rig, "SelectEvent", 0);
+
+        Assert.True(Prop<float>(rig, "event/time").TrySetValue(1f));
+
+        var kept = Assert.Single(rig.Animation.Events);
+        Assert.Equal(1f, kept.TimeSeconds);
+        Assert.Equal(sound, kept.Sound);
+        Assert.Equal(1f, Prop<float>(rig, "event/time").GetValue());
+
+        Stack().Undo();
+        Assert.Equal(new[] { 0f, 1f }, rig.Animation.Events.Select(animationEvent => animationEvent.TimeSeconds));
+        Assert.False(Stack().CanUndo);
+    }
+
+    [Theory]
+    [InlineData("Jump", 1f)]
+    [InlineData("Step", 0.25f)]
+    public void Two_Different_Events_Moved_To_The_Same_Time_Both_Stay(string name, float volume)
+    {
+        var soundId = Guid.NewGuid();
+        var moved = new AnimationEventAsset(0f, name, Guid.Empty, "hero") { Sound = new AnimationEventSoundAsset(soundId, volume) };
+        var other = new AnimationEventAsset(1f, "Step", Guid.Empty, "hero") { Sound = new AnimationEventSoundAsset(soundId, 1f) };
+        var rig = OpenEvents(moved, other);
+        Invoke(rig, "SelectEvent", 0);
+
+        Assert.True(Prop<float>(rig, "event/time").TrySetValue(1f));
+
+        Assert.Equal(2, rig.Animation.Events.Count);
+        Assert.Contains(moved with { TimeSeconds = 1f }, rig.Animation.Events);
+        Assert.Contains(other, rig.Animation.Events);
+    }
+
+    private Rig OpenEvents(params AnimationEventAsset[] events)
+    {
+        var animation = new Animation2dData { Name = "walk" };
+        animation.Parts.Add(new Animation2dPartData { Id = "hero", Name = "Hero" });
+        animation.Events.AddRange(events);
+        return Open(animation, Path.Combine(_projectDirectory, "walk.anim2d"));
+    }
+
+    [Fact]
     public void An_Empty_Animation_Offers_Add_Track_As_A_Row_Of_The_Host_And_Adding_It_Is_Undoable()
     {
         var rig = Open(withContent: false);

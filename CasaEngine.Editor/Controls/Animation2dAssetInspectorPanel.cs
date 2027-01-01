@@ -3126,8 +3126,17 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         }
 
         var updatedEvent = animationEvent with { TimeSeconds = timeSeconds };
-        _animationData.Events[selectedEvent.EventIndex] = updatedEvent;
-        SortAnimationEvents(_animationData.Events);
+        // Moved onto an identical event, sound included, it would only be raised twice: one is kept.
+        if (_animationData.Events.Contains(updatedEvent))
+        {
+            _animationData.Events.RemoveAt(selectedEvent.EventIndex);
+        }
+        else
+        {
+            _animationData.Events[selectedEvent.EventIndex] = updatedEvent;
+            SortAnimationEvents(_animationData.Events);
+        }
+
         FinalizeSelectedEventEdit("Updated event time.", CreateLocator(selectedEvent, updatedEvent.TimeSeconds, updatedEvent.SpriteAssetId, selectedEvent.Vector2Value, selectedEvent.BoolValue, selectedEvent.IntValue, selectedEvent.FloatValue));
     }
 
