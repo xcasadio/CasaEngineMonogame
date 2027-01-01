@@ -1,0 +1,42 @@
+# Tasks
+
+> **Règle moderne.** Toute décision suit cette règle : le moteur implémente les features comme un moteur de jeu moderne (Unity, Unreal, Godot). On ne reproduit pas le fonctionnement interne d'une plateforme d'origine ; on n'ajoute pas d'exception de feature qui ne soit pas « moderne » ; un jeu ne doit pas avoir à contourner les features du moteur dans son code de gameplay.
+
+Plan écrit le 2027-01-01, branche `feat/parallax-layer-plan`. Rien ne démarre sans l'accord de l'auteur, ni avant la fusion de `feat/night-engine`. Un commit par tâche, qui contient la mise à jour de ce fichier.
+
+Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests graphiques en série.
+
+## 1. Runtime
+
+- [ ] ⏳ 1.1 (petite) Écrire le calcul seul, sans dessin : pied de la caméra, décalage de la projection, part de la vue, coupe du volume de la vue par le plan. Validation : tests « Place » de `design.md`, écrits d'abord, sans carte graphique ; aucune allocation.
+- [ ] ⏳ 1.2 (moyenne) Ajouter `ParallaxLayerComponent` avec ses quatre réglages, et le faire lire par le sprite statique, sans répétition : lecture, écriture, copie, inspecteur, ajout et retrait sans `Update`, second composant, entité toujours candidate, image coupée hors de la vue. Validation : tests « Données », « Deux vues », « Élagage » et « Ordre », écrits d'abord ; garde-fous de `design.md` ; les deux builds.
+- [ ] ⏳ 1.3 (moyenne) Ajouter la répétition : `LayerSprite.fx` et sa technique `Depth`, l'entrée répétée, la coordonnée ramenée dans la case, l'avertissement d'une case trop petite. Validation : tests « Répétition, en pixels » et cas limites hors calage, écrits d'abord ; aucune allocation avec 50 couches ; coût mesuré et noté ici.
+- [ ] ⏳ 1.4 (petite) Ajouter le calage sur les pixels à une couche répétée ou déplacée. Validation : une couche calée et un décor calé choisissent les mêmes texels, aux échelles non entières ; `ScreenTexelSnapGpuTests` inchangés.
+- [ ] ⏳ 1.5 (petite) Ajouter le défilement : avance, `ScrollSpeed`, `StartScrollSpeed`, `Scroll`, `ResetScroll`. Validation : tests « Défilement », écrits d'abord.
+
+## 2. Cutscene
+
+- [ ] ⏳ 2.1 (moyenne) Ajouter l'action `ScrollLayer` : type, lecture, écriture, validation, exécution, rôle, horloge du jeu, boucle instantanée, et sa présence dans l'éditeur de cutscene (catalogue, propriétés, résumé, document en lecture seule, timeline). Validation : tests « Action », écrits d'abord, retour en arrière compris ; tests existants du catalogue ; les deux builds.
+
+## 3. Éditeur
+
+- [ ] ⏳ 3.1 (moyenne) Montrer la couche à sa place dans la vue d'édition, et ajouter le bouton « Parallax » avec sa préférence ; les vues du jeu montrent toujours le mouvement. Désigner la copie posée, `offset` compris. Validation : tests « Éditeur », écrits d'abord, bouton des entités cachées allumé et éteint ; capture. Reste 🧪 jusqu'à la recette de l'auteur.
+
+## 4. Démo
+
+- [ ] ⏳ 4.1 (petite) Ajouter `ParallaxLayersDemo` : ciel qui avance seul, collines à 0,3, brume additive fixe, premier plan à 1,5, un modèle entre deux couches ; caméra 2D, puis perspective à image décalée ; une cutscene arrête le ciel en douceur. Validation : démo lancée et capturée à deux tailles de fenêtre. Reste 🧪 jusqu'à la recette de l'auteur.
+
+## 5. Documentation
+
+- [ ] ⏳ 5.1 (petite) Écrire la page `parallax-layers.md` dans `docs/engine/`, avec ses limites, et mettre à jour les pages citées dans « Documentation Impact » et le suivi. Validation : `python -I Tools/check_docs.py --strict`, `openspec validate add-parallax-layer --strict`.
+
+## 6. Intégration
+
+- [ ] ⏳ 6.1 Relecture indépendante, les deux builds, puis la suite complète par `Tools/test-resources/run-test-groups.sh`. Validation : résultats notés ici.
+
+## Points ouverts
+
+- **O1** à **O5** de `design.md` attendent la réponse de l'auteur. Le plan applique la recommandation : composant à part, couche à sa place quand la vue passe sur elle, vue d'édition sans mouvement avec un bouton, ancien service gardé, vitesse seule en cutscene.
+- Si O1 est refusée, les réglages et le défilement passent dans `StaticSpriteComponent` ; les tâches 1.2 et 1.5 changent, le calcul et le shader restent.
+- Si O2 est refusée, seul le repère du calcul de 1.1 change.
+- Si O3 est refusée, la tâche 3.1 garde la désignation et le bouton disparaît.
