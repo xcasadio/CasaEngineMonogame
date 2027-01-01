@@ -8,7 +8,7 @@ Poser dans un monde des couches d'image qui avancent seules, suivent une part du
 
 ### Requirement: Composant de couche de parallaxe
 
-Le moteur SHALL fournir `ParallaxLayerComponent`, qui agit sur tous les sprites statiques de son entité par `view_share`, `scroll_speed`, `offset` et `repeat_size`, chacun en x et en y le long des axes du sprite. Les trois derniers SHALL être en unités du monde, sans l'échelle du sprite. L'image, le mélange, la teinte et l'ordre MUST rester ceux du sprite.
+Le moteur SHALL fournir `ParallaxLayerComponent`, qui agit sur le sprite statique racine de son entité par `view_share`, `scroll_speed`, `offset` et `repeat_size`, en x et en y le long des axes du sprite. Les trois derniers SHALL être en unités du monde, sans l'échelle du sprite. L'image, le mélange, la teinte et l'ordre MUST rester ceux du sprite.
 
 Source : ADR-0612
 
@@ -19,8 +19,8 @@ Source : ADR-0612
 
 #### Scenario: Deux images d'une même couche
 
-- **WHEN** une entité porte une image opaque et une image additive, et une couche qui avance
-- **THEN** les deux images bougent ensemble
+- **WHEN** deux entités posées au même point portent, l'une une image opaque, l'autre une image additive, avec les mêmes réglages de couche
+- **THEN** les deux images bougent ensemble et restent superposées, après un changement de vitesse aussi
 
 #### Scenario: Monde ouvert dans l'éditeur
 
@@ -36,6 +36,22 @@ Source : ADR-0612
 
 - **WHEN** une entité porte deux `ParallaxLayerComponent`
 - **THEN** le premier est appliqué et un avertissement nomme l'entité
+
+### Requirement: Un seul sprite par couche
+
+Le composant MUST ne déplacer aucun autre sprite que la racine de son entité. Quand la racine n'est pas un sprite statique, il MUST n'avoir aucun effet sur le dessin. L'inspecteur SHALL afficher un message quand la racine n'est pas un sprite statique, quand l'entité a un autre sprite statique, et quand elle a un second `ParallaxLayerComponent`.
+
+Source : ADR-0612
+
+#### Scenario: Racine neutre et deux sprites
+
+- **WHEN** la racine de l'entité n'est pas un sprite et que deux sprites sont placés dessous
+- **THEN** les deux sprites restent à leur place dans le monde, et l'inspecteur dit que la racine doit être un sprite statique
+
+#### Scenario: Images écartées
+
+- **WHEN** deux entités écartées de 20 unités ont la part 0,3 et aucun décalage
+- **THEN** leurs images sont dessinées à 6 unités l'une de l'autre
 
 ### Requirement: Part du mouvement de la vue
 
@@ -71,7 +87,7 @@ Source : ADR-0612
 
 #### Scenario: Caméra fixe, image décalée
 
-- **WHEN** une caméra perspective immobile décale son image de 100 pixels et que `view_share` vaut 0,3
+- **WHEN** une caméra perspective immobile décale son image de 100 pixels, et qu'une couche parallèle à l'image a une `view_share` de 0,3
 - **THEN** la couche se déplace de 30 pixels, quelle que soit sa distance
 
 #### Scenario: Coupe
@@ -84,9 +100,36 @@ Source : ADR-0612
 - **WHEN** deux vues montrent le même monde avec deux caméras
 - **THEN** chacune montre la couche à la place que donne sa propre caméra
 
+### Requirement: Image capturée depuis la vue
+
+Une image capturée depuis la caméra d'une vue (ADR-0568) SHALL montrer la couche au même endroit que cette vue, quel que soit le rectangle capturé.
+
+Source : ADR-0612, ADR-0568
+
+#### Scenario: Rectangle décentré
+
+- **WHEN** une capture prend un coin de la vue et que `view_share` vaut 0
+- **THEN** la couche y est au même endroit que dans ce coin de la vue
+
+### Requirement: Secousses de caméra
+
+La place d'une couche MUST ne pas dépendre des secousses de la caméra (ADR-0417). Pendant une secousse, la vue secouée SHALL dessiner la couche comme un sprite ordinaire posé à cette place, quelle que soit `view_share`. La répétition SHALL couvrir la vue secouée.
+
+Source : ADR-0612, ADR-0417
+
+#### Scenario: Couche fixe pendant une secousse
+
+- **WHEN** la caméra est secouée et que `view_share` vaut 0
+- **THEN** la couche tremble à l'écran comme un sprite ordinaire à la même distance
+
+#### Scenario: Fin de la secousse
+
+- **WHEN** la secousse se termine
+- **THEN** la couche est exactement là où elle serait sans la secousse
+
 ### Requirement: Répétition sans couture
 
-Quand `repeat_size` est au-dessus de 0 sur un axe, le moteur SHALL répéter l'image à cette distance sur toute la partie visible du plan, à toute taille de fenêtre et à tout zoom. Une valeur de 0 ou moins SHALL laisser l'image seule sur cet axe. Le rendu MUST ne montrer ni trait, ni recouvrement, ni texel voisin dans une planche.
+Quand `repeat_size` est au-dessus de 0 sur un axe, le moteur SHALL répéter l'image à cette distance sur toute la partie visible d'un plan parallèle à l'image, à toute taille de fenêtre et à tout zoom. Une valeur de 0 ou moins SHALL laisser l'image seule sur cet axe. Le rendu MUST ne montrer ni trait, ni recouvrement, ni texel voisin dans une planche.
 
 Source : ADR-0612
 
@@ -110,6 +153,27 @@ Source : ADR-0612
 - **WHEN** `repeat_size` est plus petit que l'image
 - **THEN** l'image est coupée à la case, et un avertissement le dit une fois
 
+### Requirement: Étendue bornée de la répétition
+
+Le rectangle répété MUST être fini dans toute vue, y compris avec un plan lointain infini. En perspective, la répétition SHALL s'arrêter à la plus petite de deux profondeurs : le plan lointain, ou 1 000 fois la distance de la caméra au plan du sprite. Un plan vu par la tranche, ou un résultat non fini, MUST ne rien mettre en file.
+
+Source : ADR-0612
+
+#### Scenario: Vue 3D de l'éditeur, de face
+
+- **WHEN** la caméra de l'éditeur, au plan lointain infini, regarde de face une couche répétée
+- **THEN** toute la vue est couverte
+
+#### Scenario: Vue 3D de l'éditeur, de biais
+
+- **WHEN** la même caméra voit la ligne d'horizon du plan de la couche
+- **THEN** la répétition s'arrête juste avant cette ligne, et le rectangle dessiné est fini
+
+#### Scenario: Plan vu par la tranche
+
+- **WHEN** la caméra est dans le plan de la couche
+- **THEN** rien n'est mis en file
+
 ### Requirement: Coût d'une couche
 
 Une couche SHALL coûter une seule entrée de dessin par sprite et par vue, quel que soit le nombre de copies. Son dessin et sa mise à jour MUST ne rien allouer. Une vue qui ne peut pas montrer la couche MUST ne rien mettre en file.
@@ -128,7 +192,7 @@ Source : ADR-0612
 
 ### Requirement: Ordre et mélange d'une couche
 
-Une couche SHALL suivre le tri commun des sprites et des modèles translucides (ADR-0571), avec la clé de tri, `draw_order`, `translucent` et `blend_mode` de son sprite. Le moteur MUST ne pas lui donner d'ordre propre.
+Une couche SHALL suivre le tri commun des sprites et des modèles translucides (ADR-0571), avec la clé de tri, `draw_order`, `translucent` et `blend_mode` de son sprite. Le moteur MUST ne pas lui donner d'ordre propre. Une couche répétée SHALL être triée par la place de sa copie posée.
 
 Source : ADR-0612, ADR-0571
 
@@ -187,7 +251,7 @@ Source : ADR-0612
 #### Scenario: Retour en arrière dans l'aperçu
 
 - **WHEN** l'aperçu revient avant l'action
-- **THEN** la couche a la vitesse écrite dans le monde
+- **THEN** la couche a la vitesse écrite dans le monde, et l'avance que donne une lecture depuis le début jusqu'à cet instant
 
 ### Requirement: Couche dans l'éditeur
 
