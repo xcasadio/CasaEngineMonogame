@@ -126,8 +126,11 @@ public sealed class CasaEditorCliTests : IDisposable
     }
 
     /// <summary>A command that does not finish within the editor's own limit is not something a longer wait would fix.</summary>
-    [Fact]
-    public async Task Run_WhenACommandReachesTheEditorsOwnLimit_IsARefusal()
+    // The second limit is close to the asked wait: a longer one would still not move it.
+    [Theory]
+    [InlineData(0.2, "60")]
+    [InlineData(5.75, "6")]
+    public async Task Run_WhenACommandReachesTheEditorsOwnLimit_IsARefusal(double editorLimit, string timeout)
     {
         string token = RemoteDiscovery.CreateToken();
         string pipeName = RemoteDiscovery.CreatePipeName();
@@ -135,7 +138,7 @@ public sealed class CasaEditorCliTests : IDisposable
         registry.Register(new CasaEngine.Remote.RemoteCommand(RemoteProtocol.HelloMethod, "test", null, true, false,
             call => call.Succeed(new RemoteHelloResult { ProtocolVersion = RemoteProtocol.Version, Token = token })));
         registry.Register(new CasaEngine.Remote.RemoteCommand("slow.command", "test", null, true, false,
-            call => call.Defer(_ => false, timeoutSeconds: 0.2)));
+            call => call.Defer(_ => false, editorLimit)));
         var dispatcher = new CasaEngine.Remote.RemoteDispatcher(registry);
         using var server = new CasaEngine.Remote.RemoteServer(dispatcher, pipeName, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(10));
         server.Start();
@@ -160,7 +163,7 @@ public sealed class CasaEditorCliTests : IDisposable
         pump.Start();
         var error = new StringWriter();
 
-        int code = await CliApp.RunAsync(new[] { "call", "slow.command", "--timeout", "60" }, new StringWriter(), error, _directory);
+        int code = await CliApp.RunAsync(new[] { "call", "slow.command", "--timeout", timeout }, new StringWriter(), error, _directory);
 
         stopPump.Cancel();
         pump.Join();
