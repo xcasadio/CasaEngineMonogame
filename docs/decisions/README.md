@@ -567,6 +567,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0596](0596-a-gizmo-gesture-is-computed-from-the-press.md) | A gizmo gesture is computed from the press | Accepted | 2026-12-31 |
 | [ADR-0597](0597-the-gizmo-handles-have-one-description-in-pixels.md) | The gizmo handles have one description, in pixels | Accepted | 2026-12-31 |
 | [ADR-0598](0598-the-gizmo-is-part-of-the-editor-project.md) | The gizmo is part of the editor project | Accepted | 2027-01-01 |
+| [ADR-0599](0599-the-gizmo-settings-live-in-the-preferences-and-the-toolbar.md) | The gizmo settings live in the preferences and the toolbar | Accepted | 2027-01-01 |
 
 Renumbering of 2026-12-31: the hierarchy rows record was numbered ADR-0590 until origin/main, which had published the particle effect decision under that number, was merged. It is now ADR-0595.
 

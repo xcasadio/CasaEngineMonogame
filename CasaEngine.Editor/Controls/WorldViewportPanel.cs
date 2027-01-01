@@ -258,6 +258,7 @@ public class WorldViewportPanel : IDisposable
     private MGDockPanel _viewportHost = null!;
     private MGImage _viewportImage = null!;
     private MGToggleButton _translateToggleButton;
+    private GizmoSettingsToolbar _gizmoSettings;
     private MGToggleButton _rotateToggleButton;
     private MGToggleButton _scaleToggleButton;
     private MGToggleButton _worldSpaceToggleButton;
@@ -391,6 +392,7 @@ public class WorldViewportPanel : IDisposable
         _gizmoController.SelectedEntityChanged += OnGizmoSelectedEntityChanged;
         _gizmoController.DeleteEntitiesRequested += OnGizmoDeleteEntitiesRequested;
         _gizmoController.ActiveModeChanged += OnGizmoActiveModeChanged;
+        _gizmoController.SettingsChanged += OnGizmoSettingsChanged;
         _gizmoController.ActiveSpaceChanged += OnGizmoActiveSpaceChanged;
 
         // ADR-0091: every viewport follows the one preferences store, and leaves it in Dispose.
@@ -407,6 +409,7 @@ public class WorldViewportPanel : IDisposable
     {
         _cameraController.ApplyPreferences(preferences.Camera3d);
         _gizmoController.ClickThresholdPixels = preferences.Camera3d.DragThresholdPixels;
+        _gizmoController.ApplyPreferences(preferences.Gizmo);
         if (_camera != null)
         {
             EditorCameraFactory.ApplySettings(_camera, _cameraController.NearPlane);
@@ -2674,6 +2677,25 @@ public class WorldViewportPanel : IDisposable
 
         toolbar.TryAddChild(_worldSpaceToggleButton);
         toolbar.TryAddChild(_localSpaceToggleButton);
+        // The settings of the gizmo have a row of their own, so that the tools and the Play controls stay visible (ADR-0599).
+        var gizmoRow = new MGStackPanel(_window, Orientation.Horizontal)
+        {
+            Spacing = 4,
+            Margin = new Thickness(6, 0, 6, 4),
+        };
+        _gizmoSettings = new GizmoSettingsToolbar(_window, _gizmoController, CreateGizmoToggleButton, EditorIcons.Magnet, KeepGizmoStep);
+        AttachToolbarToolTip(_gizmoSettings.SnapButton, "Snap the gizmo to the steps (I)");
+        AttachToolbarToolTip(_gizmoSettings.GridButton, "Snap a move to the world grid (World space)");
+        AttachToolbarToolTip(_gizmoSettings.MoveStep, "Move step, in units");
+        AttachToolbarToolTip(_gizmoSettings.RotateStep, "Rotate step, in degrees");
+        AttachToolbarToolTip(_gizmoSettings.ScaleStep, "Scale step, of the factor");
+        AttachToolbarToolTip(_gizmoSettings.Pivot, "Pivot (P)");
+        gizmoRow.TryAddChild(_gizmoSettings.SnapButton);
+        gizmoRow.TryAddChild(_gizmoSettings.GridButton);
+        gizmoRow.TryAddChild(_gizmoSettings.MoveStep);
+        gizmoRow.TryAddChild(_gizmoSettings.RotateStep);
+        gizmoRow.TryAddChild(_gizmoSettings.ScaleStep);
+        gizmoRow.TryAddChild(_gizmoSettings.Pivot);
         toolbar.TryAddChild(new MGSeparator(_window, Orientation.Vertical)
         {
             Margin = new Thickness(4, 2, 4, 2),
@@ -2746,7 +2768,10 @@ public class WorldViewportPanel : IDisposable
         {
             BackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(EditorThemePalette.ToolbarBackground)),
         };
-        surface.SetContent(toolbar);
+        var rows = new MGStackPanel(_window, Orientation.Vertical);
+        rows.TryAddChild(toolbar);
+        rows.TryAddChild(gizmoRow);
+        surface.SetContent(rows);
         return surface;
     }
 
@@ -2944,13 +2969,17 @@ public class WorldViewportPanel : IDisposable
                     || _gizmoController.ActiveMode == GizmoMode.UniformScale;
             }
 
+            // A scale always follows the axes of the first object (ADR-0596): the space has no effect on it.
+            bool hasSpace = _gizmoController.ActiveMode is not (GizmoMode.NonUniformScale or GizmoMode.UniformScale);
             if (_worldSpaceToggleButton != null)
             {
+                _worldSpaceToggleButton.IsEnabled = hasSpace;
                 _worldSpaceToggleButton.IsChecked = _gizmoController.ActiveSpace == TransformSpace.World;
             }
 
             if (_localSpaceToggleButton != null)
             {
+                _localSpaceToggleButton.IsEnabled = hasSpace;
                 _localSpaceToggleButton.IsChecked = _gizmoController.ActiveSpace == TransformSpace.Local;
             }
         }
@@ -2958,6 +2987,8 @@ public class WorldViewportPanel : IDisposable
         {
             _suspendToolbarCallbacks = false;
         }
+
+        _gizmoSettings?.Synchronize();
     }
 
     public void ReleaseInputIfOutside(Point screenPosition)
@@ -3203,6 +3234,30 @@ public class WorldViewportPanel : IDisposable
     private void OnGizmoActiveModeChanged(GizmoMode mode)
     {
         SynchronizeGizmoToolbarState();
+    }
+
+    private void OnGizmoSettingsChanged()
+    {
+        _gizmoSettings?.Synchronize();
+    }
+
+    // Kept in the preferences, which give it back to every view; a view without preferences keeps it for itself.
+    private void KeepGizmoStep(Func<GizmoPreferences, GizmoPreferences> change)
+    {
+        if (_preferences != null)
+        {
+            EditorPreferences current = _preferences.Current;
+            _preferences.Update(current with { Gizmo = change(current.Gizmo) });
+            return;
+        }
+
+        _gizmoController.ApplyPreferences(change(new GizmoPreferences
+        {
+            Size = _gizmoController.Gizmo.Size,
+            TranslationStep = _gizmoController.TranslationStep,
+            RotationStep = _gizmoController.RotationStep,
+            ScaleStep = _gizmoController.ScaleStep,
+        }));
     }
 
     private void OnGizmoActiveSpaceChanged(TransformSpace space)
@@ -3784,6 +3839,7 @@ public class WorldViewportPanel : IDisposable
         _gizmoController.DeleteEntitiesRequested -= OnGizmoDeleteEntitiesRequested;
         _gizmoController.SelectedEntityChanged -= OnGizmoSelectedEntityChanged;
         _gizmoController.ActiveModeChanged -= OnGizmoActiveModeChanged;
+        _gizmoController.SettingsChanged -= OnGizmoSettingsChanged;
         _gizmoController.ActiveSpaceChanged -= OnGizmoActiveSpaceChanged;
 
         if (_preferences != null)

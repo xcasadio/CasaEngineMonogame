@@ -45,6 +45,9 @@ internal sealed class TransformGizmo
 
     public float ScaleStep { get; set; } = 0.5f;
 
+    /// <summary>The length of an axis on the screen, in pixels.</summary>
+    public float Size { get; set; } = GizmoLayout.DefaultSize;
+
     /// <summary>The 2D view: X, Y, XY and one ring around Z.</summary>
     public bool Is2d { get; set; }
 
@@ -148,7 +151,7 @@ internal sealed class TransformGizmo
 
     /// <summary>The picture of the gizmo for a camera. The selection is not empty.</summary>
     public void Build(GizmoLayout layout, in GizmoCamera camera)
-        => layout.Build(in camera, PivotPosition, Axes, EffectiveMode, Is2d);
+        => layout.Build(in camera, PivotPosition, Axes, EffectiveMode, Is2d, Size);
 
     /// <summary>Starts a gesture on the handle under the pointer. False when there is none.</summary>
     public bool TryBeginGesture(in GizmoCamera camera, Vector2 pointer)

@@ -180,6 +180,65 @@ internal sealed class EditorViewportGizmoController : IDisposable
         }
     }
 
+    public bool SnapEnabled
+    {
+        get => _gizmo.SnapEnabled;
+        set
+        {
+            if (_gizmo.SnapEnabled != value)
+            {
+                _gizmo.SnapEnabled = value;
+                SettingsChanged?.Invoke();
+            }
+        }
+    }
+
+    public bool SnapToGrid
+    {
+        get => _gizmo.SnapToGrid;
+        set
+        {
+            if (_gizmo.SnapToGrid != value)
+            {
+                _gizmo.SnapToGrid = value;
+                SettingsChanged?.Invoke();
+            }
+        }
+    }
+
+    public PivotType Pivot
+    {
+        get => _gizmo.Pivot;
+        set
+        {
+            if (_gizmo.Pivot != value)
+            {
+                _gizmo.Pivot = value;
+                SettingsChanged?.Invoke();
+            }
+        }
+    }
+
+    public float TranslationStep => _gizmo.TranslationStep;
+
+    /// <summary>In degrees.</summary>
+    public float RotationStep => _gizmo.RotationStep;
+
+    public float ScaleStep => _gizmo.ScaleStep;
+
+    /// <summary>Applies the size and the steps of the preferences; a gesture in progress keeps the steps of its press.</summary>
+    public void ApplyPreferences(GizmoPreferences preferences)
+    {
+        _gizmo.Size = preferences.Size;
+        _gizmo.TranslationStep = preferences.TranslationStep;
+        _gizmo.RotationStep = preferences.RotationStep;
+        _gizmo.ScaleStep = preferences.ScaleStep;
+        SettingsChanged?.Invoke();
+    }
+
+    /// <summary>Raised when snapping, the grid, the pivot, a step or the size changes, by the toolbar, a key or a preference.</summary>
+    public event Action SettingsChanged;
+
     /// <summary>
     /// The handles this view edits, or null (the default) for a view without handles. The source belongs to the caller.
     /// </summary>
@@ -525,12 +584,12 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
         if (EditorViewportGizmoInput.ReadToggleKey(keyboardState, _previousKeyboardState, keysEnabled, Keys.I))
         {
-            _gizmo.SnapEnabled = !_gizmo.SnapEnabled;
+            SnapEnabled = !SnapEnabled;
         }
 
         if (EditorViewportGizmoInput.ReadToggleKey(keyboardState, _previousKeyboardState, keysEnabled, Keys.P))
         {
-            _gizmo.Pivot = (PivotType)(((int)_gizmo.Pivot + 1) % Enum.GetValues<PivotType>().Length);
+            Pivot = (PivotType)(((int)Pivot + 1) % Enum.GetValues<PivotType>().Length);
         }
 
         if (escape == ViewportEscapeStep.ClearSelection)

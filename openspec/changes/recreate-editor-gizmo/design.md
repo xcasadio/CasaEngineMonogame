@@ -134,7 +134,7 @@ Demande de l'auteur du 2026-12-31, détails acceptés le même jour.
 
 Pas proposés : 0,1 · 0,25 · 0,5 · 1 · 5 · 10 · 50 unités ; 1 · 5 · 10 · 15 · 30 · 45 · 90 degrés ; 0,1 · 0,25 · 0,5 pour l'échelle. Les valeurs de départ restent 5, 30 et 0,5. I et P restent, et la barre montre l'effet ; O, P et I sont ignorées avec Ctrl, 4 aussi (G19). ADR-0599 l'inscrit.
 
-La barre est déjà longue : les nouveaux boutons vont après World et Local, et la tâche 3.1 vérifie la largeur de 1 280 pixels.
+La barre est déjà longue : les réglages du gizmo (accrochage, grille, pas, pivot) ont une **seconde rangée** ; les outils et les contrôles de Play restent sur la première, entièrement visibles à 1600×900 et dans une fenêtre de 1 280 pixels de large (décision du coordinateur, 2027-01-01, en l'absence de l'auteur, qui jugera sur capture ; choix réversible).
 
 ## Choix validés à garder
 

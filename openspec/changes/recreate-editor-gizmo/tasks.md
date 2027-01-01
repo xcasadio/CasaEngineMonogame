@@ -49,7 +49,8 @@ Dossier `CasaEngine.Editor/Runtime/TransformGizmo/`, tests `CasaEngine.Tests/Edi
 
 ## 3. Autour du gizmo
 
-- [ ] ⏳ 3.1 Montrer et régler l'accrochage, la grille, le pivot et la taille (D6). Fichiers : `EditorPreferences.cs`, `EditorPreferencesSerializer.cs`, `EditorPreferencesPanel.cs`, `WorldViewportPanel.cs`. Test rouge : `EditorPreferences*Tests` (bloc absent, valeurs hors bornes, aller et retour) et `GizmoToolbarTests` (I et P changent la barre, un pas choisi sert au geste suivant, boutons grisés). Validation : barre entière à 1 280 pixels de large. Docs : ADR-0599 et index, `editor-preferences.md`, `world-editing.md`. Commit : `feat(editor): show and set the snap, the pivot and the size of the gizmo`
+- [ ] 🧪 3.1 Montrer et régler l'accrochage, la grille, le pivot et la taille (D6). Fichiers : `EditorPreferences.cs`, `EditorPreferencesSerializer.cs`, `EditorPreferencesPanel.cs`, `WorldViewportPanel.cs`. Test rouge : `EditorPreferences*Tests` (bloc absent, valeurs hors bornes, aller et retour) et `GizmoToolbarTests` (I et P changent la barre, un pas choisi sert au geste suivant, boutons grisés). Validation : première rangée (outils et Play) entière à 1600×900 et dans une fenêtre de 1 280 pixels de large ; réglages du gizmo sur une seconde rangée. Docs : ADR-0599 et index, `editor-preferences.md`, `world-editing.md`. Commit : `feat(editor): show and set the snap, the pivot and the size of the gizmo`
+  - Fait : 3973 tests ciblés verts (espace de noms `CasaEngine.Tests.Editor` et garde des fenêtres sans allocation), build de l'éditeur, captures à 1600×900 et à 1280×720. Reste le jugement de l'auteur sur capture (et Q-3.1a). Le double de contrôleur de `WorldViewportPlayModeTests`, rouge depuis la 2.2 (le filtre de la 2.2 ne le couvrait pas), reçoit un gizmo.
 - [ ] ⏳ 3.2 Montrer les informations pendant le geste (D5). Fichiers : `GizmoReadout.cs`, `GizmoRenderer.cs`, `WorldViewportPanel.cs`. Test rouge : `GizmoReadoutTests` : chaque texte du tableau de D5, culture française, valeur arrondie à zéro, plus d'un tour dans les deux sens, plusieurs objets, valeur accrochée et repères, pas trop serrés, quatre coins et vue trop petite, étiquette hors de la poignée, zéro allocation sans changement de valeur ; et par le contrôleur : relâchement, Échap, pause en 2D, seconde vue sans texte. Validation : images sur fond clair et sombre. Docs : `world-editing.md`, `editor-2d-viewport.md`. Commit : `feat(editor): show the distance, the angle and the ratio of a gizmo gesture`
 - [ ] ⏳ 3.3 Tourner dans le bon sens sous un parent en miroir (D2, G14). Fichiers : `TransformGizmo.cs`. Test rouge : `GizmoMirroredParentTests` : miroir sur un et trois axes, parent tourné, deux miroirs qui s'annulent, attache à un os, parent simple inchangé, annulation exacte. Docs : `world-editing.md` (limite d'un parent étiré inégalement). Commit : `fix(editor): turn an object the way of the hand under a mirrored parent`
 
@@ -67,6 +68,9 @@ Dossier `CasaEngine.Editor/Runtime/TransformGizmo/`, tests `CasaEngine.Tests/Edi
   - **E7** Taille du gizmo dans les préférences : garder 100 pixels ou non.
 
 ## Points ouverts
+
+- **Q-3.1** (2027-01-01, résolue) : réglages du gizmo sur une seconde rangée (choix du coordinateur, réversible ; l'auteur juge sur capture).
+- **Q-3.1a (à juger sur capture).** À 1280 pixels de large, le champ des arguments de Play, au bout de la première rangée, reste coupé. La rangée contient exactement ce qu'elle contenait avant la 3.1 : la corriger demande de changer les contrôles de Play, hors de cette tâche.
 
 - **1.6, couleurs en chaîne linéaire (répondu le 2026-12-31).** Écart dû au tonemapping accepté (mesuré : X (244, 97, 92) en Legacy, (228, 111, 103) en LinearHdr).
 - **M3, grille et poignée centrale (répondu le 2026-12-31).** Un axe ne s'accroche que si la main l'a déplacé d'au moins un demi-pas depuis l'appui ; sinon il garde sa valeur de départ. Appliqué à l'axe, au plan et au centre.
