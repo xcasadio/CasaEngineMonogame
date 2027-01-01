@@ -179,7 +179,8 @@ public class AssetSelector : MGStackPanel
         var width = HorizontalAlignment == HorizontalAlignment.Stretch ? LayoutBounds.Width : 0;
         var available = width <= 0 ? -1
             : Math.Max(0, width - HorizontalPadding - BorderThickness.Width - Spacing
-                - Math.Max(ButtonWidth, _browseButton.LayoutBounds.Width) - _browseButton.Margin.Width);
+                - Math.Max(ButtonWidth, _browseButton.LayoutBounds.Width) - _browseButton.Margin.Width
+                - _assetNameBlock.HorizontalPadding);
         if (_fittedWidth == available)
         {
             return;

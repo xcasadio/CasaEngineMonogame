@@ -167,6 +167,26 @@ public sealed class AssetSelectorNarrowTests : IDisposable
     }
 
     [Fact]
+    public void AtEveryWidth_TheButtonKeepsItsWholeWidth()
+    {
+        var field = Create(LongId);
+        var buttonWidth = field.Button.LayoutBounds.Width;
+        var narrowed = new List<string>();
+
+        // Every pixel: the name can end anywhere against the room it is given.
+        for (var width = 420; width >= NarrowWidth; width--)
+        {
+            field.Resize(width);
+            if (field.Button.LayoutBounds.Width != buttonWidth)
+            {
+                narrowed.Add($"{width}: {field.Button.LayoutBounds.Width}");
+            }
+        }
+
+        Assert.Empty(narrowed);
+    }
+
+    [Fact]
     public void ANarrowField_AtRest_AllocatesNothingOfItsOwn()
     {
         var field = Create(LongId, NarrowWidth);
