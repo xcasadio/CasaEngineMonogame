@@ -148,7 +148,7 @@ These scenes check the engine rather than teach a feature. Two of them (`FrozenF
 
 > **PSX imitation:** this content was made for demos that showed PlayStation semi-transparency and free quads (`BackdropLayersPsxSemiTransparencyDemo`, `BackgroundTintPsxMode0Demo`, `PsxFreeQuadDemo`). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), entry S33-P3.
 
-`CasaEngine.Demos/Content/PsxBackdropLayers/` holds five PNG files (`background.png`, `cellsheet.png`, `mode0.png`, `mode1.png`, `none.png`) copied to the output by `CasaEngine.Demos.csproj`. The demos that read them were removed (commit `07e354d0b`): no demo of the menu shows them today (D11).
+`CasaEngine.Demos/Content/PsxBackdropLayers/` holds five PNG files (`background.png`, `cellsheet.png`, `mode0.png`, `mode1.png`, `none.png`) that are not copied to the output. The demos that read them were removed (commit `07e354d0b`): no demo of the menu shows them today.
 
 ### Projects of `Projects/`
 
@@ -331,10 +331,8 @@ The defects below come from [the review of this system](../audits/retrodoc-revie
 - **D1.** The Launcher reads `args[0]` with no check: without an argument it throws `IndexOutOfRangeException` (seen: exit code 127, `Program.cs:line 18`) and does not check that the file exists. A commented line of `Program.cs` keeps a local development path.
 - **D2.** `DemosGame` takes its project file from the folder of the executable, but `log.txt` is still created in the current folder of the launch.
 - **D4.** `SandBoxGame` loads `Content\checkboard.png` from the current folder and has no README; its box shows no checkerboard when it is run (seen 2026-12-25, cause not looked for).
-- **D6.** `TileMapDemo.LoadSprites` loads a copy of every sprite of the catalogue and drops it.
 - **D8.** Five demos have no documentation page, so their sheet shows no Documentation line: Static model demo, Scene management demo, Colour pipeline demo, Screen feedback demo and ViewManager v2 Sandbox. The Guide column names the nearest page.
 - Related defects of other systems: D24 of [the materials review](../audits/retrodoc-review-materials-and-shaders.md) (the cutout panel and the glass cube of the Material system demo), D26 of [the skeletal animation review](../audits/retrodoc-review-skeletal-animation.md) (the event of the Animation blend demo never fires).
-- **D11.** The demos that used `CasaEngine.Demos/Content/PsxBackdropLayers/` were removed and the files and their copy rule stayed.
 - **D12.** If the map `Maps\map_1_1.tileMap` is missing from the catalogue, the Tile map, Tile map 3d and Tile map surface screen demos throw a `NullReferenceException` with no message that names the file (the host's `DemoInput.Load` names its file).
 - X2. The Cutscene gestures demo and the Cutscene manual clock demo each build their own attack asset, with two differences: the turn lasts 0.3 s in the first and 0.2 s in the second, and the first plays its sound on the head bone of the target while the second plays it on the target without a bone.
 - Not verified: the README claims of the samples were not checked by running them, except `VideoSample` (started, picture not looked at); `RPGDemo` was not started; the buttons of the gamepad were not checked.

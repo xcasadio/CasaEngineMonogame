@@ -844,22 +844,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             });
     }
 
-    private void SaveLoadedAsset()
-    {
-        if (!TrySaveLoadedAsset(out string errorMessage) && !string.IsNullOrWhiteSpace(errorMessage))
-        {
-            SetStatus(errorMessage);
-        }
-    }
-
-    private void ReloadLoadedAsset()
-    {
-        if (!ReloadFromDisk())
-        {
-            SetStatus("Unable to reload Animation2D asset.");
-        }
-    }
-
     private void ApplyAnimationType(AnimationType animationType)
     {
         ExecuteHistoryMutation("Update animation type", () => ApplyAnimationTypeCore(animationType));
@@ -874,18 +858,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         _animationData.AnimationType = animationType;
         MarkEdited("Updated animation type.");
-    }
-
-    private void AddAnimationEvent()
-    {
-        if (_animationData == null)
-        {
-            return;
-        }
-
-        _animationData.Events.Add(new AnimationEventAsset(0f, "NewEvent", Guid.Empty, ResolveSelectedLaneTargetPartId()));
-        MarkEdited("Added animation event.");
-        RefreshInspector();
     }
 
     private void ApplyPartName(Animation2dPartData part, string value)
@@ -1539,23 +1511,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         }
 
         return false;
-    }
-
-    private string ResolveSelectedLaneTargetPartId()
-    {
-        if (TryGetSelectedLane(out TimelineDisplayLane lane)
-            && lane.SourceKind == TimelineDisplayLaneSourceKind.TrackKeyframes
-            && !string.IsNullOrWhiteSpace(lane.TargetPartId))
-        {
-            return lane.TargetPartId;
-        }
-
-        if (_animationData != null && _animationData.Parts.Count == 1)
-        {
-            return _animationData.Parts[0].Id;
-        }
-
-        return string.Empty;
     }
 
     private bool TryGetSelectedEvent(out TimelineDisplayEventItem animationEvent)

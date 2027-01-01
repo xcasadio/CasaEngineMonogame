@@ -157,9 +157,6 @@ public class RenderToTextureDemo : Demo
             thumbSize,
             thumbSize);
 
-        // Draw a dark border
-        var border = new Rectangle(dest.X - 2, dest.Y - 2, dest.Width + 4, dest.Height + 4);
-
         var sb = game.SpriteBatch!;
         // Use BlendState.Opaque so the thumbnail is always fully opaque regardless of
         // the alpha channel content of the RT (3D effects may write alpha != 1).

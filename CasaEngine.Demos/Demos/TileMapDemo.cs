@@ -102,7 +102,6 @@ public class TileMapDemo : Demo
         entity.RootComponent = animatedSprite;
         entity.RootComponent.Position = new Vector3(100, 550, 0.3f);
         //ressources
-        LoadSprites(game.AssetContentManager, game.GraphicsDevice);
         var animations = LoadAnimations(game.AssetContentManager, game.GraphicsDevice);
         foreach (var animation in animations)
         {
@@ -123,17 +122,6 @@ public class TileMapDemo : Demo
         entity.AddComponent(new PlayerComponent());
 
         world.AddEntity(entity);
-    }
-
-    private void LoadSprites(AssetContentManager assetContentManager, GraphicsDevice graphicsDevice)
-    {
-        var spriteAssetInfos = AssetCatalog.AssetInfos
-            .Where(x => x.FileName.EndsWith(Constants.FileNameExtensions.Sprite));
-
-        foreach (var assetInfo in spriteAssetInfos)
-        {
-            var spriteData = assetContentManager.LoadCopy<SpriteData>(assetInfo.Id);
-        }
     }
 
     private List<Animation2dData> LoadAnimations(AssetContentManager assetContentManager, GraphicsDevice graphicsDevice)
