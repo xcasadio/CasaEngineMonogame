@@ -1279,7 +1279,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
         return filteredEntities;
     }
 
-    private static bool HasSelectedAncestor(Entity entity, HashSet<Entity> selectedEntities)
+    internal static bool HasSelectedAncestor(Entity entity, HashSet<Entity> selectedEntities)
     {
         for (var parent = entity.Parent; parent != null; parent = parent.Parent)
         {

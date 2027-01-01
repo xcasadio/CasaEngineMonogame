@@ -57,6 +57,7 @@ public sealed class EntitiesPanel
     private MGDockPanel _root;
     private MGTreeView _treeView;
     private MGTreeViewItem _worldRootItem;
+    private MGTreeViewItem _rightClickedItem;
     private MGTextBox _searchBox;
     private MGTextBlock _summaryText;
     private World _currentWorld;
@@ -108,6 +109,7 @@ public sealed class EntitiesPanel
         _treeView.ItemExpanded += OnTreeItemExpanded;
         _treeView.ItemCollapsed += OnTreeItemCollapsed;
         _treeView.ItemDoubleClicked += OnTreeItemDoubleClicked;
+        _treeView.ItemRightClicked += OnTreeItemRightClicked;
         _treeView.MouseHandler.RMBReleasedInside += OnTreeRightClick;
 
         var toolbar = BuildToolbar();
@@ -406,6 +408,17 @@ public sealed class EntitiesPanel
         }
     }
 
+    // Raised by the row before the tree handles the same release: a row outside the selection is selected before its menu
+    // opens, one inside it keeps the selection whole.
+    private void OnTreeItemRightClicked(object sender, MGTreeViewItem item)
+    {
+        _rightClickedItem = item;
+        if (!ReferenceEquals(item, _treeView.SelectedItem) && !item.IsExtraSelected)
+        {
+            _treeView.SelectItem(item);
+        }
+    }
+
     private void OnTreeRightClick(object sender, BaseMouseReleasedEventArgs e)
     {
         EnsureTreeUpToDate();
@@ -413,15 +426,22 @@ public sealed class EntitiesPanel
         var selectedEntity = _treeView?.SelectedItem != null && _itemToEntity.TryGetValue(_treeView.SelectedItem, out var entity)
             ? entity
             : null;
+        // Adding a child and renaming are about one entity: the one of the row clicked.
+        if (_rightClickedItem != null && _itemToEntity.TryGetValue(_rightClickedItem, out var clicked))
+        {
+            selectedEntity = clicked;
+        }
+
+        _rightClickedItem = null;
 
         menu.AddButton("Add Entity", _ => AddEntity(selectedEntity));
 
         if (selectedEntity != null)
         {
             menu.AddButton("Rename", _ => RenameEntity(selectedEntity));
-            menu.AddButton("Duplicate", _ => DuplicateEntity(selectedEntity));
+            menu.AddButton("Duplicate", _ => DuplicateSelectedEntity());
             menu.AddSeparator();
-            menu.AddButton("Delete", _ => DeleteEntity(selectedEntity));
+            menu.AddButton("Delete", _ => DeleteSelectedEntity());
         }
 
         menu.AddSeparator();
@@ -1120,54 +1140,92 @@ public sealed class EntitiesPanel
         }
     }
 
-    private void DuplicateSelectedEntity()
+    // What the buttons and the menu act on, in the order of the world: every entity shown as selected, less those under another
+    // of them, which goes where its parent goes. The edited one alone when the view does not hold it.
+    private List<Entity> GetEntitiesToActOn()
     {
-        if (_selectedEntity != null)
+        var entities = new List<Entity>();
+        if (_selectedEntity == null || _currentWorld == null)
         {
-            DuplicateEntity(_selectedEntity);
+            return entities;
         }
+
+        _viewSelection.Clear();
+        _fillViewSelection?.Invoke(_viewSelection);
+        if (!_viewSelection.Contains(_selectedEntity))
+        {
+            entities.Add(_selectedEntity);
+            return entities;
+        }
+
+        foreach (var entity in EnumerateEntities(_currentWorld.Entities))
+        {
+            if (_viewSelection.Contains(entity) && !EditorViewportGizmoController.HasSelectedAncestor(entity, _viewSelection))
+            {
+                entities.Add(entity);
+            }
+        }
+
+        return entities;
     }
 
-    private void DuplicateEntity(Entity entity)
+    private void DuplicateSelectedEntity()
     {
-        if (_currentWorld == null)
+        var entities = GetEntitiesToActOn();
+        if (entities.Count == 0)
         {
             return;
         }
 
-        var duplicate = entity.Clone();
-        duplicate.Name = GenerateUniqueEntityName($"{entity.Name} Copy");
-
+        var edited = _selectedEntity;
+        var followed = entities.Contains(edited) ? edited : entities[0];
         try
         {
-            if (!EditorWorldOperations.DuplicateEntity(WorldHistoryContext, _currentWorld, duplicate, entity.Parent, _selectedEntity ?? entity, ApplySelectionAfterMutation, entity))
+            if (entities.Count == 1)
             {
-                ShowHierarchyRefusal();
+                if (!DuplicateEntity(followed, edited, ApplySelectionAfterMutation))
+                {
+                    ShowHierarchyRefusal();
+                }
+
+                return;
             }
+
+            // One entry for all of them; leaving without the commit undoes the copies already made.
+            using var transaction = EditorHistoryService.Current.OpenTransaction(WorldHistoryContext, $"Duplicate {entities.Count} Entities");
+            foreach (var entity in entities)
+            {
+                // Only the copy of the edited entity takes the selection, and only its undo gives it back.
+                if (!DuplicateEntity(entity, edited, ReferenceEquals(entity, followed) ? ApplySelectionAfterMutation : null))
+                {
+                    transaction.Cancel();
+                    ShowHierarchyRefusal();
+                    return;
+                }
+            }
+
+            transaction.Commit();
         }
         catch (Exception exception) when (exception is InvalidOperationException or System.IO.IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException)
         {
-            Logs.WriteError($"Could not duplicate '{entity.Name}': {exception.Message}");
+            Logs.WriteError($"Could not duplicate '{followed.Name}': {exception.Message}");
             new EditorMessageBoxes(_window.Desktop).ShowMessage("Duplicate Entity", exception.Message);
         }
     }
 
-    private void DeleteSelectedEntity()
+    private bool DuplicateEntity(Entity entity, Entity selectionAfterUndo, Action<Entity> select)
     {
-        if (_selectedEntity != null)
-        {
-            DeleteEntity(_selectedEntity);
-        }
+        var duplicate = entity.Clone();
+        duplicate.Name = GenerateUniqueEntityName($"{entity.Name} Copy");
+        return EditorWorldOperations.DuplicateEntity(WorldHistoryContext, _currentWorld, duplicate, entity.Parent, selectionAfterUndo, select, entity);
     }
 
-    private void DeleteEntity(Entity entity)
+    // The same path as the Delete key of the view: one entry, and every entity back at its place by its undo.
+    private void DeleteSelectedEntity()
     {
-        if (_currentWorld == null)
-        {
-            return;
-        }
-
-        if (!EditorWorldOperations.DeleteEntity(WorldHistoryContext, _currentWorld, entity, ApplySelectionAfterMutation))
+        var entities = GetEntitiesToActOn();
+        if (entities.Count > 0
+            && !WorldViewportPanel.DeleteEntities(WorldHistoryContext, _currentWorld, entities, ApplySelectionAfterMutation))
         {
             ShowHierarchyRefusal();
         }
