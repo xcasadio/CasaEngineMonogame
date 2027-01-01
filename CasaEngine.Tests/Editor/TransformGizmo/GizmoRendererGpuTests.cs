@@ -1,4 +1,5 @@
 #nullable enable
+using System.Linq;
 using CasaEngine.Editor.Runtime.TransformGizmos;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
@@ -236,6 +237,43 @@ public sealed class GizmoRendererGpuTests
         }
 
         Assert.Equal(GizmoHandle.Center, layout.Shapes[order[^1]].Handle);
+    });
+
+    [GpuFact]
+    public void ALargeSelection_IsBracketedWithPlainLines() => OnTheGpu(() =>
+    {
+        using var canvas = new Canvas();
+        RenderFrame frame = Frame(new Vector3(3f, 4f, 5f));
+        var boxes = new BoundingBox[1000];
+        Array.Fill(boxes, new BoundingBox(-Vector3.One, Vector3.One));
+
+        canvas.Brackets.Draw(canvas.Device, in frame, boxes);
+
+        // Twenty-four segments of two vertices for a box: nothing is projected or widened on the processor.
+        Assert.Equal(boxes.Length * 48, canvas.Brackets.Vertices.Length);
+
+        long before = AllocationWindow.Start();
+        canvas.Brackets.Draw(canvas.Device, in frame, boxes);
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+
+        // The plain lines are on the screen: half way along the bracket that leaves the nearest corner.
+        using var target = new RenderTarget2D(canvas.Device, Width, Height, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
+        canvas.Device.SetRenderTarget(target);
+        canvas.Device.Clear(Background);
+        canvas.Brackets.Draw(canvas.Device, in frame, boxes);
+        canvas.Device.SetRenderTarget(null);
+        var pixels = new Color[Width * Height];
+        target.GetData(pixels);
+        Vector2 onBracket = Pixel(in frame, new Vector3(0.8f, 1f, 1f));
+        Assert.Contains(
+            from x in Enumerable.Range(-1, 3)
+            from y in Enumerable.Range(-1, 3)
+            select At(pixels, onBracket + new Vector2(x, y)),
+            colour => colour == Color.White);
+
+        // A small selection keeps its thick brackets.
+        canvas.Brackets.Draw(canvas.Device, in frame, boxes.AsSpan(0, 100).ToArray());
+        Assert.Equal(100 * 432, canvas.Brackets.Vertices.Length);
     });
 
     [GpuFact]

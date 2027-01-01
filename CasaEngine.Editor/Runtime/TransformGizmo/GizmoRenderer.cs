@@ -138,6 +138,30 @@ internal sealed class GizmoTriangles : IDisposable
             return;
         }
 
+        Rectangle area = frame.ViewportRect;
+        Matrix pixels = Matrix.CreateOrthographicOffCenter(area.X, area.X + area.Width, area.Y + area.Height, area.Y, 0f, 1f);
+        Submit(device, in frame, pixels, PrimitiveType.TriangleList, _vertices, _count / 3);
+    }
+
+    /// <summary>One draw of lines given in the world, one pixel wide. The states of the device are given back.</summary>
+    public void DrawWorldLines(GraphicsDevice device, in RenderFrame frame, VertexPositionColor[] vertices, int count)
+    {
+        if (count == 0)
+        {
+            return;
+        }
+
+        Submit(device, in frame, frame.View * frame.Projection, PrimitiveType.LineList, vertices, count / 2);
+    }
+
+    private void Submit(
+        GraphicsDevice device,
+        in RenderFrame frame,
+        Matrix transform,
+        PrimitiveType type,
+        VertexPositionColor[] vertices,
+        int primitives)
+    {
         // By hand: GraphicsStateGuard allocates, and the render target is not changed here.
         BlendState blend = device.BlendState;
         DepthStencilState depthStencil = device.DepthStencilState;
@@ -146,15 +170,13 @@ internal sealed class GizmoTriangles : IDisposable
         device.RasterizerState = RasterizerState.CullNone;
         device.BlendState = Blend;
 
-        Rectangle area = frame.ViewportRect;
-        Matrix pixels = Matrix.CreateOrthographicOffCenter(area.X, area.X + area.Width, area.Y + area.Height, area.Y, 0f, 1f);
-        _effect.Parameters[ShaderParameterNames.WorldViewProj]?.SetValue(pixels);
+        _effect.Parameters[ShaderParameterNames.WorldViewProj]?.SetValue(transform);
         _effect.Parameters[ShaderParameterNames.ColorMultiplier]?.SetValue(Vector4.One);
         _effect.Parameters[ShaderParameterNames.ColorPipelineIsLinear]?.SetValue(frame.Environment.LinearColorActive ? 1f : 0f);
         for (int index = 0; index < _effect.CurrentTechnique.Passes.Count; index++)
         {
             _effect.CurrentTechnique.Passes[index].Apply();
-            device.DrawUserPrimitives(PrimitiveType.TriangleList, _vertices, 0, _count / 3);
+            device.DrawUserPrimitives(type, vertices, 0, primitives);
         }
 
         device.BlendState = blend;
