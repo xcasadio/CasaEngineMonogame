@@ -1,7 +1,7 @@
 # CasaEngine audio system — V1
 
 > **Status:** Partial
-> **Verified against:** `4696b8f74`; link to the sounds per surface of animation events against `05448a848`
+> **Verified against:** `4696b8f74`; link to the sounds per surface of animation events against `05448a848`; the loading of a wrongly typed setting and of an unreadable clip against `8b9a8692f` + this change (tests)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** The engine audio runtime: sound assets, voices, streamed music, mixing buses with effects, spatial sound, the software mixer backend and the audio demo. What is not built (persisted player volumes, a PSX sequencer) is in the design notes.
 > **Code:** `CasaEngine/Framework/Audio/` (`AudioService`, `SoundAsset`, `MusicPlayer`, `SoftwareAudioBackend`, `AudioMixer`), `AudioSystemComponent`, `SoundEmitterComponent`, `AudioListenerComponent`
@@ -358,13 +358,10 @@ is added to the pitch. The draw is uniform; an inverted range is sorted at the d
 degenerate range (min = max) draws nothing. The file is drawn uniformly among the main file and
 the non-empty variations, without anti-repetition (the same file can come out twice in a row).
 
-**Loading is tolerant for most keys, not all.** The keys `priority`, `exclusion_group`, `exclusion_fade_seconds`,
-the variation ranges, the spatial settings and the bindings are read by checking the type: an unexpected value (text,
-`null`, object) keeps the default with a warning that names the asset and the key; a list entry that is not a
-GUID is ignored in the same way. Six keys are read without a type check: `audio_file_asset_id`, `volume`, `pitch`, `is_looped`,
-`bus_name` and `is_streaming` (`SoundAsset.Load`). The read goes through `Value<T>()` of Newtonsoft with no type test, so a value that cannot be converted throws, from Newtonsoft or, for `audio_file_asset_id`, from the `Guid.Parse` of `JsonHelper.GetGuid` (which values Newtonsoft converts is not established by any test of the repository); `SoundAssetLoader` catches the exception, logs the file
-name and returns null: the whole sound is lost (D2 of [the review](../audits/retrodoc-review-audio.md)). `SoundEmitterComponent.Load` reads six keys the same way: `sound_asset_id`, `play_on_start`,
-`bus_name`, `volume_override`, `pitch_override` and `is_looped_override` (D2 and D13 of the review). An asset marked streaming is refused by `PlaySound` (throttled log, `AudioVoiceHandle.None`): it is played by
+**Loading is tolerant.** An unexpected value (text, `null`, object) of a key keeps its default with a warning that names the asset and the key; a list entry that is not a
+GUID is ignored in the same way. `audio_file_asset_id`, `volume`, `pitch`, `is_looped`, `bus_name` and `is_streaming` still accept any value Newtonsoft converts to their type (`SoundAsset.ReadSetting`).
+`SoundEmitterComponent.Load` reads six keys without a type test: `sound_asset_id`, `play_on_start`,
+`bus_name`, `volume_override`, `pitch_override` and `is_looped_override` (D13 of [the review](../audits/retrodoc-review-audio.md)). An asset marked streaming is refused by `PlaySound` (throttled log, `AudioVoiceHandle.None`): it is played by
 `MusicPlayer.Play` (§5), which applies neither variations, nor priority, nor exclusion group.
 
 **Loop point** (`loop_start_sample`, ADR-0074, [ADR-0419](../decisions/0419-cutscenes-hold-named-sounds-and-resident-sounds-loop-a-region.md)). `SoundAsset.LoopStartSample` is a `long`, read as an exact JSON integer
@@ -408,9 +405,8 @@ audio.StopWithFade(voice, 1f);
 
 `PlaySound` returns `AudioVoiceHandle.None` when the asset is broken, the file not found or
 the backend saturated: it is a throttled log, never an exception. **Gameplay code does not have to
-guard against a broken sound asset.** A clip that fails to load is not cached: each `PlaySound` of that sound asks the
-clip provider again, which repeats the `Acquire` and the logged exception (the log line of the provider is throttled, the call is not;
-D4 of [the review](../audits/retrodoc-review-audio.md)).
+guard against a broken sound asset.** A clip that fails to load is not read again until its file changes
+(`AssetContentManagerAudioClipProvider`); a clip that is not in the catalog is not asked again.
 
 The `owner` parameter carries the lifetime: a voice belonging to a world is stopped by
 `World.Clear()`, a voice without an owner (UI, editor preview) survives world changes.
@@ -822,7 +818,7 @@ The editor and the game share the same process and the same device. The rule:
 
 ## 9. Known limits (V1)
 
-Defects found by [the review](../audits/retrodoc-review-audio.md) that touch the behaviour described in this page are in the sections that describe it: D2 (§3), D4 (§4), D8 (§5), D6 and D9 (§2 bis, §2 ter), D7 (§5 quater), C1 (§5 bis). The others are here.
+Defects found by [the review](../audits/retrodoc-review-audio.md) that touch the behaviour described in this page are in the sections that describe it: D8 (§5), D6 and D9 (§2 bis, §2 ter), D7 (§5 quater), C1 (§5 bis). The others are here.
 
 - **No MP3, FLAC or Opus.** These would be new dependencies (open question O13 of the
   plan). `.mp3` is not advertised as playable in the Content Browser. Convert to `.wav` or

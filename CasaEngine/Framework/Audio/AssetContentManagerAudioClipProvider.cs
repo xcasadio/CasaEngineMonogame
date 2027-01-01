@@ -14,6 +14,9 @@ public sealed class AssetContentManagerAudioClipProvider : IAudioClipProvider, I
     private readonly AudioLogThrottle _log = new();
     private readonly Dictionary<Guid, AssetHandle<IAudioClip>> _clipHandles = new();
 
+    // The clips that could not be read, with the file and its date then: not read again while the file has not changed.
+    private readonly Dictionary<Guid, (string Path, DateTime Written)> _unreadable = new();
+
     public AssetContentManagerAudioClipProvider(AssetContentManager assetContentManager)
     {
         _assetContentManager = assetContentManager ?? throw new ArgumentNullException(nameof(assetContentManager));
@@ -31,15 +34,25 @@ public sealed class AssetContentManagerAudioClipProvider : IAudioClipProvider, I
             return existingHandle.Asset;
         }
 
+        if (_unreadable.TryGetValue(audioFileAssetId, out var failure)
+            && (failure.Path == null || File.GetLastWriteTimeUtc(failure.Path) == failure.Written))
+        {
+            return null;
+        }
+
         try
         {
             var clipHandle = _assetContentManager.Acquire<IAudioClip>(audioFileAssetId);
+            _unreadable.Remove(audioFileAssetId);
             _clipHandles.Add(audioFileAssetId, clipHandle);
             return clipHandle.Asset;
         }
         catch (Exception exception)
         {
             _log.WriteError($"Audio: cannot load audio file asset '{audioFileAssetId}'. {exception.Message}");
+            var assetInfo = ResolveAssetInfo(audioFileAssetId);
+            string path = assetInfo == null ? null : _assetContentManager.ResolveAssetFullPath(assetInfo.FileName);
+            _unreadable[audioFileAssetId] = (path, path == null ? default : File.GetLastWriteTimeUtc(path));
             return null;
         }
     }
@@ -53,6 +66,7 @@ public sealed class AssetContentManagerAudioClipProvider : IAudioClipProvider, I
         }
 
         _clipHandles.Clear();
+        _unreadable.Clear();
     }
 
     public Stream OpenStream(Guid audioFileAssetId)

@@ -28,10 +28,16 @@ public class AssetContentManagerAudioClipProviderHandleTests
     private sealed class ClipLoader : IAssetLoader
     {
         public int Loads;
+        public bool Unreadable;
 
         public object LoadAsset(string fileName, AssetContentManager assetContentManager)
         {
             Loads++;
+            if (Unreadable)
+            {
+                throw new InvalidDataException($"'{fileName}' is not a sound.");
+            }
+
             return new FakeAudioClip();
         }
 
@@ -93,5 +99,38 @@ public class AssetContentManagerAudioClipProviderHandleTests
 
         Assert.Equal(1, manager.CollectUnreferenced());
         Assert.True(((FakeAudioClip)clip).IsDisposed);
+    }
+
+    [Fact]
+    public void AnUnreadableClip_IsNotReadAgain_UntilItsFileChanges()
+    {
+        string directory = Directory.CreateTempSubdirectory("casa-clip-").FullName;
+        try
+        {
+            string file = Path.Combine(directory, "clip.wav");
+            File.WriteAllText(file, "broken");
+            var info = new AssetInfo(ClipAssetId) { Name = "clip", FileName = "clip.wav" };
+            var manager = new AssetContentManager
+            {
+                RuntimeContext = new EngineRuntimeContext(null, directory, id => id == ClipAssetId ? info : null),
+            };
+            var loader = new ClipLoader { Unreadable = true };
+            manager.RegisterAssetLoader(typeof(IAudioClip), loader);
+            var provider = new AssetContentManagerAudioClipProvider(manager);
+
+            Assert.Null(provider.GetClip(ClipAssetId));
+            Assert.Null(provider.GetClip(ClipAssetId));
+            Assert.Equal(1, loader.Loads);
+
+            loader.Unreadable = false;
+            File.SetLastWriteTimeUtc(file, File.GetLastWriteTimeUtc(file).AddSeconds(2));
+
+            Assert.NotNull(provider.GetClip(ClipAssetId));
+            Assert.Equal(2, loader.Loads);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 }
