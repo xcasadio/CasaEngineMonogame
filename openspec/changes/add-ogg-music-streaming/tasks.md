@@ -41,7 +41,16 @@ Conseil : faire 2.3 seule. Attendre qu'un jeu demande une fin de boucle pour 2.1
   - Limite connue : le backend MonoGame ne sait pas répéter une partie d'un son chargé en entier (`MonoGameAudioBackend.cs`, `ApplyParameters`). La fin de boucle y est sans effet, comme le début aujourd'hui. Les musiques en flux ne sont pas concernées.
   - Validation : WAV et Ogg, en flux et en entier ; valeurs impossibles ; un ancien `.sound` s'enregistre à l'identique. Docs : `audio-system.md`. Commit : `feat(audio): add an optional loop end to sounds`
 - [ ] ⏳ 2.2 Fin de boucle dans l'éditeur (S, après 2.1). `SoundAssetInspectorPanel.cs`, aperçu, et commande `sound_set_property` (`EditorRemoteSoundCommands.cs`). Validation : modifier, annuler, enregistrer, rouvrir ; essai joué par l'agent dans l'éditeur sur une copie, avec captures ; 🧪 écoute de l'auteur, une minute. Docs : `audio-editor.md` et sa capture. Commit : `feat(editor): edit the loop end of a sound`
-- [ ] ⏳ 2.3 Forme d'onde d'un long Ogg (S, après 1.2, indépendante de 2.1 et 2.2). `AudioWaveformBuilder` décode aujourd'hui le fichier entier, environ 50 Mo pour cinq minutes, puis le jette. Le lire par morceaux avec `OggStreamReader`. Validation : même dessin qu'avant sur les fichiers courts ; mémoire bornée sur un Ogg de cinq minutes fabriqué par le test ; capture de l'éditeur avant et après. Docs : `audio-editor.md`. Commit : `perf(editor): draw the waveform of a long Ogg without loading it`
+- [x] ✅ 2.3 Forme d'onde d'un long Ogg (S, après 1.2, indépendante de 2.1 et 2.2). `AudioWaveformBuilder` décode aujourd'hui le fichier entier, environ 50 Mo pour cinq minutes, puis le jette. Le lire par morceaux avec `OggStreamReader`. Validation : même dessin qu'avant sur les fichiers courts ; mémoire bornée sur un Ogg de cinq minutes fabriqué par le test ; capture de l'éditeur avant et après. Docs : `audio-editor.md`. Commit : `perf(editor): draw the waveform of a long Ogg without loading it`
+  Fait le 2027-01-01. Mesure en Release, 3 processus par cas, Ogg stéréo de qualité 10 :
+
+  | | Ogg de 5 min, 44 100 Hz (synthétique) | Musique de la démo, 4 min 40, 22 050 Hz |
+  |---|---|---|
+  | Mémoire allouée, avant puis après | 307 Mo puis 1,0 Mo | 172 Mo puis 0,9 Mo |
+  | Hausse du pic de mémoire du processus | 138 Mo puis 2,5 Mo | 88 Mo puis 2,3 à 2,9 Mo |
+  | Temps médian de 7 appels | 571 à 690 ms puis 178 à 200 ms | 346 à 458 ms puis 143 à 187 ms |
+
+  Essai joué dans l'éditeur sur une copie de projet : les captures avant et après sont identiques pour les deux fichiers. Un Ogg abîmé se dessine maintenant jusqu'où le décodeur de lecture va (l'ancien décodeur sautait le passage), avec un avertissement. Écart : le test de mémoire utilise l'Ogg de 3 minutes du dépôt, le test ne pouvant pas encoder ; les cinq minutes sont mesurées à part, avec ffmpeg.
 
 ## 3. Démo et fin
 
