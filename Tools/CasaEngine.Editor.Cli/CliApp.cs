@@ -11,6 +11,11 @@ public static class CliApp
     public const int UsageError = 2;
     public const int NoEditor = 3;
 
+    /// <summary>The editor is there but did not answer within <c>--timeout</c> (ADR-0624).</summary>
+    public const int NotAnsweredInTime = 4;
+
+    private const string WaitLonger = "Use --timeout <seconds> to wait longer.";
+
     /// <summary>Longest wait for the pipe and the handshake; <c>--timeout</c> below it shortens it.</summary>
     public static readonly TimeSpan MaxConnectTimeout = TimeSpan.FromSeconds(30);
 
@@ -82,7 +87,12 @@ public static class CliApp
             TimeSpan connectTimeout = arguments.Timeout < MaxConnectTimeout ? arguments.Timeout : MaxConnectTimeout;
             client = await RemoteEditorClient.ConnectAsync(editor!, connectTimeout, cancellationToken);
         }
-        catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException or UnauthorizedAccessException or RemoteEditorException)
+        catch (Exception ex) when (ex is TimeoutException or OperationCanceledException || ex is RemoteEditorException { Error.Data.Reason: RemoteErrorReasons.Timeout })
+        {
+            await error.WriteLineAsync($"The {editor!.Kind} {editor.ProcessId} did not answer in time, nothing was sent to it. {WaitLonger}");
+            return NotAnsweredInTime;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or RemoteEditorException)
         {
             await error.WriteLineAsync($"Cannot connect to the {editor!.Kind} {editor.ProcessId}: {ex.Message}");
             return NoEditor;
@@ -102,7 +112,19 @@ public static class CliApp
                 {
                     results.Add(new { command = step.Command, error = ex.Error });
                     await WriteResultsAsync(output, arguments.Verb, results);
-                    return CommandFailed;
+                    if (ex.Error.Data?.Reason != RemoteErrorReasons.Timeout)
+                    {
+                        return CommandFailed;
+                    }
+
+                    await error.WriteLineAsync($"{ex.Error.Message} {WaitLonger}");
+                    return NotAnsweredInTime;
+                }
+                catch (TimeoutException ex)
+                {
+                    await WriteResultsAsync(output, arguments.Verb, results);
+                    await error.WriteLineAsync($"{ex.Message} {WaitLonger}");
+                    return NotAnsweredInTime;
                 }
                 catch (Exception ex) when (ex is IOException or OperationCanceledException)
                 {

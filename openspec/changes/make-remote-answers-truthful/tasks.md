@@ -10,7 +10,7 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
   Fichiers : `GameEditor.Remote.cs`. Test rouge : cinématique, matériau et son refusés. Commit : `fix(remote): fail project.save when a document was not saved`.
 - [x] ✅ 1.2 ▶ Refuser les arguments inconnus (S32-D11, D2).
   Fichiers : `RemoteDispatcher.cs`, `RemoteCommandRegistry.cs`, `EditorRemoteReadCommands.cs`. Test rouge : `EditorRemoteDispatcherTests`, et un test qui compare arguments lus et schémas. Commit : `fix(remote): refuse unknown arguments of the editor commands`.
-- [ ] ⏳ 1.3 Transmettre le délai du client (S32-D7, D3).
+- [x] ✅ 1.3 Transmettre le délai du client (S32-D7, D3).
   Fichiers : `RemoteMessages.cs`, `CliApp.cs`, client MCP, hôte distant. Test rouge : `CasaEditorCliTests`, `RemoteProtocolTests`, `EditorRemoteServerTests` (champ absent compris). Docs : aussi la page d'architecture, ADR et index. Commit : `fix(remote): never run a command its client gave up on`.
 - [ ] ⏳ 1.4 Garder le même éditeur (S32-D10, D4, Q1).
   Fichiers : `EditorConnection.cs`. Test rouge : `EditorMcpServerTests`, deux éditeurs puis fermeture du premier. Docs : même ADR. Commit : `fix(mcp): keep the editor of the session until it closes`.

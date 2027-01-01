@@ -148,7 +148,7 @@ internal sealed class RemoteDispatcher
 
     private void Execute(RemoteCall call)
     {
-        if (call.IsCompleted)
+        if (call.IsCompleted || !call.TryStart())
         {
             // Answered already (the pipe thread timed it out): never run it late.
             return;

@@ -110,6 +110,21 @@ public sealed class CasaEditorCliTests : IDisposable
         Assert.Contains("--remote", error.ToString());
     }
 
+    /// <summary>ADR-0624: an editor that is there but busy is not reported as absent.</summary>
+    [Fact]
+    public async Task Run_WhenTheEditorDoesNotAnswerInTime_SaysSo_WithItsOwnExitCode()
+    {
+        using var control = new CasaEngine.Editor.Remote.EditorRemoteControl(new RemoteTestHost(), _directory);
+        Assert.True(control.Start(refuseWhenElevated: false));
+        var error = new StringWriter();
+
+        // Nothing pumps: the editor's game thread is busy.
+        int code = await CliApp.RunAsync(new[] { "call", "editor.status", "--timeout", "1" }, new StringWriter(), error, _directory);
+
+        Assert.True(code == 4, $"exit {code}: {error}");
+        Assert.Contains("in time", error.ToString());
+    }
+
     [Fact]
     public async Task Run_UsageError_ExitsWithUsage()
     {

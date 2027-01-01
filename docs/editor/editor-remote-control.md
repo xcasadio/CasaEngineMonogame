@@ -49,7 +49,7 @@ casa-editor call entity.create '{"name":"Player"}'   # one command
 casa-editor run steps.json                           # several commands, stops at the first error
 ```
 
-Options: `--target editor|game` (`editor` by default: a command never reaches a game unless it asks for one), `--pid <id>` (required when several programs of that kind serve; a process id that serves nothing exits with 3), `--timeout <seconds>` (above 0, at most 3600, default 120; it is the wait for each answer, and for the connection at most 30). Output is JSON on stdout. Exit codes: 0 success, 1 the editor refused a command, 2 usage error, 3 no editor or lost connection (a wait that ended during a call also gives 3, see Limitations).
+Options: `--target editor|game` (`editor` by default: a command never reaches a game unless it asks for one), `--pid <id>` (required when several programs of that kind serve; a process id that serves nothing exits with 3), `--timeout <seconds>` (above 0, at most 3600, default 120; it is the wait for each answer, and for the connection at most 30). Output is JSON on stdout. Exit codes: 0 success, 1 the editor refused a command, 2 usage error, 3 no editor or lost connection, 4 the editor did not answer within `--timeout`. The editor does not run a command that had not started when that time ran out; one already started is not interrupted and may still complete, and the message says which ([ADR-0624](../decisions/0624-a-remote-command-is-not-run-after-its-client-gave-up.md)).
 
 A script is a JSON array of at most 1000 steps:
 
@@ -351,7 +351,7 @@ Defects of [the review](../audits/retrodoc-review-remote-control-and-automation.
 - **D4.** The roll-back of a failed asset creation differs by family: particle and sound remove the entry on a disk error and can raise again, `entity_asset.create` undoes every step, `material.create` has none.
 - **D5.** The flags `readOnly` and `destructive` do not follow their definition: the five save commands are not marked destructive; `material.get`, `particle.get`, `screen.get`, `sound.get` ([D11 of the audio review](../audits/retrodoc-review-audio.md)) and `entity_asset.get` are marked read-only and open a panel, the last one running the asset's script in a preview world. The MCP hints copy the flags.
 - **D6.** `logs.read` with `source: diagnostics` has no cursor: `from_sequence` is ignored. Seen in the editor: `from_sequence: 5` returned the entry of sequence 0.
-- **D7.** A client that gives up does not remove its command: if it was still queued, the editor runs it later. `casa-editor` returns exit code 3, documented as "no editor or lost connection", also when its `--timeout` expired.
+- A client that closes its connection before its timeout (an interrupted process, a cancelled MCP request) leaves its command queued until that timeout.
 - **D10.** Without `--pid`, the MCP server chooses the editor again at every call.
 - **D12.** `--keep-open` sets no exit code from the outcome, and leaves the particle asset that `--create-particle-asset` made while the edited files are restored.
 - **D13.** The diagnostics file is written before the restore and the delete, so it does not say whether they happened.

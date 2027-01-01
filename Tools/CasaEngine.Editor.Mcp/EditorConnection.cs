@@ -88,6 +88,10 @@ public sealed class EditorConnection : IAsyncDisposable
             {
                 return new EditorCallResult(EditorCallStatus.Failed, null, $"The editor refused '{command}': {ex.Error}");
             }
+            catch (TimeoutException ex)
+            {
+                return new EditorCallResult(EditorCallStatus.Failed, null, ex.Message);
+            }
             catch (Exception ex) when (ex is IOException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
             {
                 return new EditorCallResult(EditorCallStatus.Failed, null, $"The connection to the editor was lost during '{command}': {ex.Message}");
