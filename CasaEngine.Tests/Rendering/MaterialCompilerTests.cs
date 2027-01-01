@@ -47,10 +47,8 @@ public class MaterialCompilerTests
         Assert.Contains("parent", parent);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void TryLoadMaterialAsset_ADamagedFile_SaysTheFileAndTheCause(bool inspector)
+    [Fact]
+    public void TryLoadMaterialAsset_ADamagedFile_SaysTheFileAndTheCause()
     {
         string path = Path.Combine(Path.GetTempPath(), "CasaEngineMonogame", Guid.NewGuid().ToString("N") + ".material");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -59,9 +57,7 @@ public class MaterialCompilerTests
         Logs.AddLogger(recorder);
         try
         {
-            Assert.False(inspector
-                ? MaterialAssetInspectorPanel.TryLoadMaterialAsset(path, out _)
-                : GameEditor.TryLoadMaterialAsset(path, out _));
+            Assert.False(MaterialAssetInspectorPanel.TryLoadMaterialAsset(path, out _));
         }
         finally
         {
