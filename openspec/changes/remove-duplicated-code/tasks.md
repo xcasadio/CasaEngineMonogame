@@ -8,7 +8,7 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
 
 ## 1. Éditeur
 
-- [ ] ⏳ 1.1 Un seul parcours d'entités pour les trois collecteurs de la vue (D2).
+- [x] ✅ 1.1 Un seul parcours d'entités pour les trois collecteurs de la vue (D2).
   Validation : tests des collecteurs, un test par type (entité enfant, composant seul, caméra exclue, particule non sélectionnée). Commit : `refactor(editor): share the entity walk of the overlay collectors`.
 - [ ] ⏳ 1.2 Un seul squelette de création d'asset et une seule lecture de matériau dans `GameEditor`.
   Validation : tests de création (nom déjà pris, dossier absent, échec d'écriture). Commit : `refactor(editor): create every asset file through one helper`.
