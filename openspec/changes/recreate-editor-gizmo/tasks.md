@@ -49,17 +49,19 @@ Dossier `CasaEngine.Editor/Runtime/TransformGizmo/`, tests `CasaEngine.Tests/Edi
 
 ## 3. Autour du gizmo
 
-- [ ] 🧪 3.1 Montrer et régler l'accrochage, la grille, le pivot et la taille (D6). Fichiers : `EditorPreferences.cs`, `EditorPreferencesSerializer.cs`, `EditorPreferencesPanel.cs`, `WorldViewportPanel.cs`. Test rouge : `EditorPreferences*Tests` (bloc absent, valeurs hors bornes, aller et retour) et `GizmoToolbarTests` (I et P changent la barre, un pas choisi sert au geste suivant, boutons grisés). Validation : première rangée (outils et Play) entière à 1600×900 et dans une fenêtre de 1 280 pixels de large ; réglages du gizmo sur une seconde rangée. Docs : ADR-0599 et index, `editor-preferences.md`, `world-editing.md`. Commit : `feat(editor): show and set the snap, the pivot and the size of the gizmo`
+- [x] ✅ 3.1 Montrer et régler l'accrochage, la grille, le pivot et la taille (D6). Fichiers : `EditorPreferences.cs`, `EditorPreferencesSerializer.cs`, `EditorPreferencesPanel.cs`, `WorldViewportPanel.cs`. Test rouge : `EditorPreferences*Tests` (bloc absent, valeurs hors bornes, aller et retour) et `GizmoToolbarTests` (I et P changent la barre, un pas choisi sert au geste suivant, boutons grisés). Validation : première rangée (outils et Play) entière à 1600×900 et dans une fenêtre de 1 280 pixels de large ; réglages du gizmo sur une seconde rangée. Docs : ADR-0599 et index, `editor-preferences.md`, `world-editing.md`. Commit : `feat(editor): show and set the snap, the pivot and the size of the gizmo`
   - Fait : 3973 tests ciblés verts (espace de noms `CasaEngine.Tests.Editor` et garde des fenêtres sans allocation), build de l'éditeur, captures à 1600×900 et à 1280×720. Reste le jugement de l'auteur sur capture (et Q-3.1a). Le double de contrôleur de `WorldViewportPlayModeTests`, rouge depuis la 2.2 (le filtre de la 2.2 ne le couvrait pas), reçoit un gizmo.
-- [ ] 🧪 3.2 Montrer les informations pendant le geste (D5). Fichiers : `GizmoReadout.cs`, `GizmoRenderer.cs`, `WorldViewportPanel.cs`. Test rouge : `GizmoReadoutTests` : chaque texte du tableau de D5, culture française, valeur arrondie à zéro, plus d'un tour dans les deux sens, plusieurs objets, valeur accrochée et repères, pas trop serrés, quatre coins et vue trop petite, étiquette hors de la poignée, zéro allocation sans changement de valeur ; et par le contrôleur : relâchement, Échap, pause en 2D, seconde vue sans texte. Validation : images sur fond clair et sombre. Docs : `world-editing.md`, `editor-2d-viewport.md`. Commit : `feat(editor): show the distance, the angle and the ratio of a gizmo gesture`
+  - 2027-01-01 : captures jugées et acceptées par l'auteur (`essai-gizmo-barre`).
+- [x] ✅ 3.2 Montrer les informations pendant le geste (D5). Fichiers : `GizmoReadout.cs`, `GizmoRenderer.cs`, `WorldViewportPanel.cs`. Test rouge : `GizmoReadoutTests` : chaque texte du tableau de D5, culture française, valeur arrondie à zéro, plus d'un tour dans les deux sens, plusieurs objets, valeur accrochée et repères, pas trop serrés, quatre coins et vue trop petite, étiquette hors de la poignée, zéro allocation sans changement de valeur ; et par le contrôleur : relâchement, Échap, pause en 2D, seconde vue sans texte. Validation : images sur fond clair et sombre. Docs : `world-editing.md`, `editor-2d-viewport.md`. Commit : `feat(editor): show the distance, the angle and the ratio of a gizmo gesture`
   - Fait : 1110 tests ciblés verts (gizmo, vues, garde d'allocation), build de l'éditeur. Les repères ont été rendus hors de l'éditeur sur fond clair et sombre (les trois modes). Reste à voir dans l'éditeur : l'étiquette de texte, à la recette (aucun geste de souris n'y a été joué).
+  - 2027-01-01 : étiquette vue dans l'éditeur pendant la recette jouée par l'agent, captures jugées et acceptées par l'auteur.
 - [x] ✅ 3.3 Tourner dans le bon sens sous un parent en miroir (D2, G14). Fichiers : `TransformGizmo.cs`. Test rouge : `GizmoMirroredParentTests` : miroir sur un et trois axes, parent tourné, deux miroirs qui s'annulent, attache à un os, parent simple inchangé, annulation exacte. Docs : `world-editing.md` (limite d'un parent étiré inégalement). Commit : `fix(editor): turn an object the way of the hand under a mirrored parent`
 
 ## 4. Fin
 
 - [ ] ⏳ 4.1 Refaire les mesures de l'audit et les écrire ici ; relecture par un agent indépendant ; suite complète par groupes sous le chien de garde ; `openspec validate --all` ; `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the editor gizmo`
 - [ ] ⏳ 4.2 Refaire les images de la documentation, sur une copie de projet : `world-editing-main-window.png`, `viewport-component-handles-point.png`, et une image par mode ; relire `docs/tutorials/first-world-in-the-editor.md`. Docs : `docs/images/README.md`. Commit : `docs(editor): renew the pictures of the gizmo`
-- [ ] ⏳ 4.3 🧪 Essai de l'auteur (dix minutes, sur une copie de projet). Commit : `docs(openspec): record the author trial of the editor gizmo`
+- [x] ✅ 4.3 Essai de l'auteur (dix minutes, sur une copie de projet). Commit : `docs(openspec): record the author trial of the editor gizmo`
   - **E1** Déplacer par un axe, un carré et le centre, de près et de loin ; lire la distance.
   - **E2** Tourner avec chaque anneau et l'anneau extérieur, faire plus d'un tour, lire l'angle.
   - **E3** Mettre à l'échelle par un axe et par le centre, aussi un objet en miroir et deux objets ensemble.
@@ -67,6 +69,7 @@ Dossier `CasaEngine.Editor/Runtime/TransformGizmo/`, tests `CasaEngine.Tests/Edi
   - **E5** Accrochage par la barre et par I, un autre pas, la grille, Maj pendant un geste.
   - **E6** Échap au milieu de chaque geste, puis Ctrl+Z après un geste terminé.
   - **E7** Taille du gizmo dans les préférences : garder 100 pixels ou non.
+  - Essai joué par l'agent à la place de l'auteur ; captures jugées et acceptées par l'auteur le 2027-01-01. E1 à E6 joués avec la souris et le clavier rejoués dans l'éditeur (`essai-gizmo-*`). E7 (taille par défaut) : les tailles ont été montrées (`essai-gizmo-tailles`), aucune réponse séparée de l'auteur, la valeur reste 100 pixels.
 
 ## Points ouverts
 

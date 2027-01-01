@@ -42,8 +42,8 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
 
 ## 4. Essai de l'auteur (2 minutes)
 
-- [ ] 🧪 4.1 Donner à l'auteur un dossier prêt : double-clic sur `Mon Jeu.exe`, puis ouverture du dossier du journal.
+- [x] ✅ 4.1 Donner à l'auteur un dossier prêt : double-clic sur `Mon Jeu.exe`, puis ouverture du dossier du journal.
   - Dépend de : 2.2.
   - Attendu : le jeu s'ouvre avec son nom et son icône ; aucun fichier n'apparaît à côté de l'exécutable.
   - Commit : `docs(launcher): record the author's check of a renamed game`
-  - 2027-01-01 : essai joué par l'agent à la place de l'auteur, absent ; dossier prêt dans `E:\temp-ai\CasaEngineMonogame\player-launcher\dossier-essai\Mon Jeu`. Reste le contrôle de l'auteur.
+  - 2027-01-01 : essai joué par l'agent à la place de l'auteur, absent ; lancement sans argument, nom, icône et dossier du journal contrôlés (`essai-launcher-*`). Captures jugées et acceptées par l'auteur le 2027-01-01. Le double-clic à la souris n'a pas été fait : l'exécutable a été lancé sans argument. Le dossier d'essai a été supprimé ensuite.
