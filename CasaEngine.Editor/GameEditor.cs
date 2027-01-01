@@ -663,6 +663,7 @@ public partial class GameEditor : Game, IObservableUpdate
             item.Submenu.AddButton("Save", _ => RequestSaveProject());
             item.Submenu.AddSeparator();
             item.Submenu.AddButton("Build Scripts", _ => RebuildScriptsNow());
+            item.Submenu.AddButton("Publish Game…", _ => RequestPublishGame());
             item.Submenu.AddSeparator();
             item.Submenu.AddButton("Exit", _ => Exit());
         });
@@ -9327,6 +9328,8 @@ public partial class GameEditor : Game, IObservableUpdate
         EntityDetailsPanel.SaveSharedInspectorSettingsWhenDue(System.Environment.TickCount64);
         // ADR-0406: old plugin code can be collected only some frames after a reload; a count test when idle.
         _pluginReload?.UpdateReleaseCheck();
+        _loggerEditor?.AppendPending();
+        UpdatePublication();
 
         using (EditorPerformanceProbe.BeginPhase("Input.CaptureAndPreview"))
         {
@@ -10146,6 +10149,13 @@ public partial class GameEditor : Game, IObservableUpdate
 
         if (!_automationWorldLoaded)
         {
+            return;
+        }
+
+        if (_automationOptions.PublishGameFolder != null)
+        {
+            // Self-contained too: the publication of File > Publish Game, without the folder question.
+            ProcessAutomationPublication(totalGameTime);
             return;
         }
 

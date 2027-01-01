@@ -33,7 +33,7 @@ Publication is tooling: the runtime reads the published folder as it reads any p
 
 ## Entry points
 
-`GamePublisher.Publish`, called by `Tools/CasaEngine.Publish/Program.cs`.
+`GamePublisher.Publish`, called by `Tools/CasaEngine.Publish/Program.cs` and, through `BackgroundPublication`, by `CasaEngine.Editor/GameEditor.Publishing.cs`.
 
 ## Lifecycles
 
@@ -53,7 +53,7 @@ Not applicable: a tool that runs once.
 
 ## Threading
 
-Each `dotnet` process is read asynchronously. The caller chooses the thread of `Publish`.
+Each `dotnet` process is read asynchronously. The editor runs `Publish` on a task and polls it from `Update`; `LoggerEditor` queues what another thread logs until its owner appends it.
 
 ## Events
 

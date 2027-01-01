@@ -92,7 +92,7 @@ A publication of PluginSample also started with `DOTNET_ROOT` empty and `dotnet`
 
 ## Editor integration
 
-See the editor guide for the `Publish Game…` button.
+`File > Publish Game…` makes the same publication: [../editor/publish-game.md](../editor/publish-game.md).
 
 ## Constraints
 

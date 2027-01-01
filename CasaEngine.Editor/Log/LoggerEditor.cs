@@ -1,3 +1,4 @@
+﻿using System.Collections.Concurrent;
 using System;
 using System.Collections.Generic;
 using CasaEngine.Core.Logging;
@@ -30,7 +31,8 @@ public sealed class LogEntry
 /// Retention is bounded by <see cref="MaxEntries"/>.
 /// Register via <c>Logs.AddLogger(new LoggerEditor())</c> at editor startup.
 /// <para/>
-/// Not thread-safe: entries must be appended from a single thread, and both events are raised on the calling thread.
+/// Entries belong to the thread that created the logger, and both events are raised on it. What another thread writes, as a
+/// publication running in the background, waits until that thread calls <see cref="AppendPending"/>.
 /// </summary>
 public sealed class LoggerEditor : ILogger
 {
@@ -44,6 +46,8 @@ public sealed class LoggerEditor : ILogger
     private const int TrimBatchDivisor = 10;
 
     private readonly List<LogEntry> _entries = new();
+    private readonly ConcurrentQueue<LogEntry> _pending = new();
+    private readonly int _ownerThread = Environment.CurrentManagedThreadId;
     private int _maxEntries = DefaultMaxEntries;
 
     /// <summary>All stored entries in insertion order.</summary>
@@ -82,6 +86,15 @@ public sealed class LoggerEditor : ILogger
 
     public void Close() { }
 
+    /// <summary>Appends what other threads wrote; called by the owner, a test of an empty queue when there is nothing.</summary>
+    public void AppendPending()
+    {
+        while (_pending.TryDequeue(out var entry))
+        {
+            Add(entry);
+        }
+    }
+
     public void WriteTrace(string msg)   => Append(LogVerbosity.Trace,   msg);
     public void WriteDebug(string msg)   => Append(LogVerbosity.Debug,   msg);
     public void WriteInfo(string msg)    => Append(LogVerbosity.Info,    msg);
@@ -105,6 +118,17 @@ public sealed class LoggerEditor : ILogger
     private void Append(LogVerbosity verbosity, string message)
     {
         var entry = new LogEntry(verbosity, message);
+        if (Environment.CurrentManagedThreadId != _ownerThread)
+        {
+            _pending.Enqueue(entry);
+            return;
+        }
+
+        Add(entry);
+    }
+
+    private void Add(LogEntry entry)
+    {
         _entries.Add(entry);
 
         //  Announce the new entry before trimming so listeners can append incrementally, then resynchronize

@@ -49,7 +49,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
 
 ## 3. Éditeur
 
-- [ ] ⏳ 3.1 Ajouter `Publish Game…` près de `Build Scripts`, avec le refus des modifications non enregistrées. Tests rouges d'abord sur ce refus et sur l'exécution hors du fil de l'interface.
+- [x] ✅ 3.1 Ajouter `Publish Game…` près de `Build Scripts`, avec le refus des modifications non enregistrées. Tests rouges d'abord sur ce refus et sur l'exécution hors du fil de l'interface.
   - Dépend de : 2.2.
   - Fichiers : `CasaEngine.Editor/`, guide de l'éditeur, capture d'écran.
   - Validation : build éditeur ; publication de PixelUiSample depuis l'éditeur, identique octet pour octet à celle de la commande.
