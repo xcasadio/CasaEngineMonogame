@@ -88,3 +88,9 @@
   the setting of a project opened later.
 - Later slices may change public APIs additively and touch the parent repository under their own approval; a slice
   that extends `IAudioBackend` also updates the parent repository's fake audio backend in its tests.
+
+## Amendment of 2027-01-01: obsolete member removed
+
+- **Source**: the author's request, see [ADR-0610](0610-the-obsolete-members-are-removed.md).
+
+`SoundEffectLoader`, which the record kept as obsolete and unregistered, is removed. `AudioClipLoader` is the only loader of sound files.

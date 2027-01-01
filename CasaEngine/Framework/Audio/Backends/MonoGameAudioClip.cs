@@ -7,8 +7,8 @@ namespace CasaEngine.Framework.Audio.Backends;
 /// resident in memory. Streamed sounds do not go through this type: see the streaming voices.
 /// </summary>
 /// <remarks>
-/// Also implements <see cref="IAudioClipSamples"/>: when <see cref="SoundEffectLoader"/> decoded
-/// the source wav as 16 bit PCM mono, the samples are kept here too, so
+/// Also implements <see cref="IAudioClipSamples"/>: when the clip was made from
+/// 16 bit PCM mono samples, those samples are kept here too, so
 /// <see cref="AudioService.PlayClipStereo"/> can feed them on a software stereo voice (ADR-0039).
 /// The constructor without samples leaves <see cref="MonoSamples"/> empty, exactly as before.
 /// </remarks>
