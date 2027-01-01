@@ -1,7 +1,7 @@
 # Editor shell
 
 > **Status:** Implemented
-> **Verified against:** `354bcf49c`; the history of a closed Animation2D document against `93f59cb71` with the change that drops it; the recent projects list, the start-up options and the clipboard warnings against `e249e3dc2 + this change`; floating and hidden documents against the change that finds them again; layout loading and reset against the change that keeps the open documents
+> **Verified against:** `354bcf49c`; the history of a closed Animation2D document against `93f59cb71` with the change that drops it; the recent projects list, the start-up options and the clipboard warnings against `e249e3dc2 + this change`; floating and hidden documents against the change that finds them again; layout loading and reset against the change that keeps the open documents; the Logs filter and scrolling against `ad7dfab38 + this change` (tests, not seen in the editor); About and New Project against `2bf2f85dc + this change` (tests and editor); closing the launcher against the same (tests, not seen in the editor)
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The main window of the editor: the project launcher, the default panel layout, the File, Edit, Windows, Tools and Help menus, the global shortcuts, undo and redo, saving, saved layouts, the Logs panel, the Editor Preferences panel and the start-up options a user needs.
 > **Code:** `CasaEngine.Editor/GameEditor.cs` (`GameEditor`), `CasaEngine.Editor/Program.cs`, `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/ProjectLauncher/ProjectLauncherWindow.cs`, `CasaEngine.Editor/Docking/EditorShellLayoutBuilder.cs`, `CasaEngine.Editor/Workspaces/`, `CasaEngine.Editor/History/EditorHistoryService.cs`, `CasaEngine.EditorServices/History/EditorHistoryStack.cs`, `CasaEngine.Editor/Controls/LogsPanel.cs`, `CasaEngine.Editor/Log/LoggerEditor.cs`, `CasaEngine.Editor/Controls/EditorPreferencesPanel.cs`, `CasaEngine.Editor/Runtime/EditorPreferencesStore.cs`
@@ -49,8 +49,8 @@ The launcher is a modal window titled "Open a project", 700 by 480 pixels, centr
 - A project that fails to open or to create shows the box "Error" with "Failed to open project:" or "Failed to create project:" and the reason. The launcher comes back once the box is dismissed.
 - When documents or the world are modified, the choice is first confirmed by the question "Open Project" ([editor-message-boxes.md](editor-message-boxes.md)); every open document of the old project is then closed before the new one loads.
 - The recent list is the file `%APPDATA%/CasaEngine/mostRecentProjects.json`, next to the editor preferences, so it is the same from any folder the editor is started from. When that file does not exist, a `mostRecentProjects.json` found in the working folder is read and written there; the old file is left as it is. A file that cannot be read or written gives a warning in the log with its path.
-- "New Project" under the File menu does not open this form: it opens the launcher on the recent list, like "Open Project" (D12). Each click on the "New Project" button adds another copy of the form under the first one, and the project is added to the recent list before it is created (D10).
-- Closing the launcher with its close button when no project is open leaves an editor without menu bar and without any way to open a project; the editor has to be restarted (D9).
+- "New Project" under the File menu opens the launcher on this form; "Open Project" opens it on the recent list. While the form is shown the list is shorter, so that the form fits the window. A new project is added to the recent list once it is created.
+- Closing the launcher (close button or Escape) while no project was opened closes the editor.
 - The launcher is refused during a Play session: the Logs panel gets the warning "Play mode is active: stop the play session before switching project."
 
 Not observed in the editor: the launcher and its boxes were not reachable by remote control. Everything above comes from the code.
@@ -97,13 +97,13 @@ The Logs panel shows the messages the editor and the engine write through `Logs`
 
 | Control | Effect |
 |---|---|
-| Filter box, default "All" | "All", "Trace", "Debug", "Info", "Warning" or "Error". One exact level is shown: "Warning" does not show the errors (D21). |
+| Filter box, default "All" | "All", "Trace", "Debug", "Info", "Warning" or "Error". "All" shows every line; a level shows that level and the worse ones ("Warning" shows the warnings and the errors). Choosing a filter goes to the last line. |
 | "Copy all" | Copies the visible lines to the clipboard, one per line. Disabled while no line is visible. |
 | Trash button | Empties the log. The button shows the text "Clear" instead if the trash icon is missing. |
 | Right-click a line, "Copy line" | Copies that line. |
 
 - The log keeps the last 10 000 messages. Past that limit the oldest 1 000 are dropped at once (`LoggerEditor`). The filtered view is rebuilt on every such cut.
-- The list jumps to the bottom each time a line is added, even while the user reads higher up (D21).
+- A new line scrolls the list down only when it already shows the last lines; a list scrolled up stays where it is.
 - A clipboard failure of "Copy all" or "Copy line" writes a warning in the log.
 - Observed in the editor: after `panel.activate` on `panel_output`, the capture shows the panel with "All", "Copy all" and the trash icon, and the lines of the start-up (asset loading, "Entity added", audio output).
 
@@ -119,7 +119,7 @@ Not observed in the editor: no remote command opens this panel, and the preferen
 
 | Entry | What it does |
 |---|---|
-| New Project | Opens the project launcher on the recent list (same as Open Project, D12). |
+| New Project | Opens the project launcher on the new project form. |
 | Open Project | Opens the project launcher. |
 | Save | Saves the project (see Saving). |
 | Build Scripts | Rebuilds the gameplay scripts and the plugins of the project and reloads them. Refused during Play: the log gets "Stop the play session before rebuilding the gameplay scripts." |
@@ -133,10 +133,10 @@ The menu is built each time it opens.
 |---|---|
 | Undo, or "Undo <description>" | Undoes the last entry of the active history. Greyed when there is nothing to undo. |
 | Redo, or "Redo <description>" | Redoes the last undone entry. Greyed when there is nothing to redo. |
-| Duplicate | In a cutscene document: duplicates the selected action. Otherwise: duplicates the selected node of the last screen opened. |
+| Duplicate | In a cutscene document: duplicates the selected action. In a screen document: duplicates the selected node. In any other document: nothing. |
 | Cut, Copy, Paste | In a cutscene document: act on the selected action. Otherwise: act on the selected node of the last screen opened, through a text clipboard private to the editor. |
 
-Duplicate, Cut, Copy and Paste are never greyed, and they do nothing when no screen has been opened (D12). The entries act on "the last screen opened", not on the document in front: with the world active, Ctrl+C and Ctrl+X (and Edit > Cut) replace the editor's node clipboard with a node of that last screen, without cutting anything (D23), and Duplicate and Paste do nothing. The entities of the world have their own duplicate command (`EntitiesPanel`), which neither this menu nor Ctrl+D reaches (D12).
+Duplicate, Cut, Copy and Paste are never greyed (D12). They act on the document in front, and only when it is a screen or a cutscene: with the world active they do nothing and the node clipboard keeps what it held. The entities of the world have their own duplicate command (`EntitiesPanel`), which neither this menu nor Ctrl+D reaches (D12), and they cannot be copied yet.
 
 ### Windows menu
 
@@ -160,7 +160,7 @@ Duplicate, Cut, Copy and Paste are never greyed, and they do nothing when no scr
 
 | Entry | What it does |
 |---|---|
-| About CasaEngine | Nothing: its handler is empty (D12). |
+| About CasaEngine | A message box with the name and the version of the editor. |
 
 ## Editable properties
 
@@ -215,7 +215,7 @@ A document with unsaved changes shows " *" at the end of its tab title. Closing 
 
 ## Undo and redo
 
-The shell keeps one history per authoring context: the world, and one per open document. Undo and Redo act on the history of the active document (World Viewport active: the world). The structure, the contexts and the plug-in of a new panel are in [editor-history.md](editor-history.md); the values written by the Inspector are in [editor-inspector.md](editor-inspector.md).
+The shell keeps one history per authoring context: the world, and one per open document. Undo and Redo act on the history of the active document (World Viewport active: the world), or on the Content Browser history once the author has pressed in that panel, until a press in the viewport, the Hierarchy or the Inspector. The structure, the contexts and the plug-in of a new panel are in [editor-history.md](editor-history.md); the values written by the Inspector are in [editor-inspector.md](editor-inspector.md).
 
 - The menu label is "Undo <description>" or "Redo <description>" with the description of the entry (`BuildHistoryMenuLabel`). Observed in the editor: adding an entity with `entity.create`, then `history.undo`, answered the description "Add Entity" (so the menu reads "Undo Add Entity"); the status went from `unsaved_changes: true` to `false` and back to `true` after `history.redo`.
 - Each history keeps 100 entries (`EditorHistoryStack`); the oldest is dropped beyond that.
@@ -251,19 +251,19 @@ Defects of [the review](../audits/retrodoc-review-editor-shell.md) that touch th
 - **D6** (fixed) A floating or hidden document is found again: one tab per asset, and its title is updated.
 - **D7** (fixed) A loaded layout gives every kind of document its content back.
 - **D8** (fixed for documents) Reset Layout keeps the open documents. A floating or auto-hidden tool panel is still left where it is.
-- **D9** Closing the launcher at start-up leaves the editor unusable until restarted.
-- **D10** A new project is listed before it is created; the name is not validated; the path is inserted without escaping in the formatted text of the list.
+- **D9** (fixed) Closing the launcher while no project was opened closes the editor.
+- **D10** (fixed for the listing; the list escapes the path) The name of a new project is not validated.
 - **D11** Without a project, layout and viewport state are written in the working folder.
-- **D12** About CasaEngine does nothing; New Project opens the same window as Open Project; Duplicate, Cut, Copy and Paste are always enabled and act on the last screen opened.
-- **D23** Edit > Cut and Ctrl+X outside a screen or cutscene document call the copy first (`GameEditor.ExecuteCut` calls `ExecuteCopy` before the check of the active screen), so they replace the node clipboard with the selected node of the last screen opened and cut nothing. D12 states that Duplicate, Cut and Paste do nothing outside a screen; for Cut, D23 shows the clipboard is overwritten.
+- **D12** (fixed for About and New Project) Duplicate, Cut, Copy and Paste are always enabled, and act only in a screen or cutscene document.
+- **D23** (fixed) Outside a screen or cutscene document, Copy, Cut, Paste and Duplicate do nothing and leave the node clipboard as it was.
 - **D13** Undo reports success during a text transaction without undoing; Ctrl+Z during Play does nothing and says nothing; Clear on a history undoes an open transaction.
 - **D14** The global shortcuts read the raw keyboard, also when the window is inactive (a question of the review, not a confirmed defect).
 - **D18** (fixed for an unreadable file) A preferences file that cannot be read is copied to `<name>.invalid`; the keys of a newer version are still dropped by the first change, without a copy.
-- **D21** The Logs filter shows one exact level, the list scrolls to the bottom on every line, and the view is rebuilt on every cut of the log.
+- **D21** (fixed for the filter and the scrolling) The Logs view is still rebuilt on every cut of the log.
 
 Other limits:
 
-- A crash writes `editor-automation-error.txt` in the working folder, or in the folder of `--diagnostics-out`, even outside an automated run (D16).
+- A crash writes `editor-automation-error.txt` in the working folder, or the file given by `--diagnostics-out`, even outside an automated run. When that place refuses the write, the report goes to `%APPDATA%/CasaEngine`; the original error is rethrown in every case.
 - The shell has no status bar.
 - Not seen in the editor: the menus, the launcher, the message boxes, the Editor Preferences panel, Save Layout, Load Layout and Reset Layout, and the keyboard shortcuts (the automation cannot click or press keys). They are described from the code. The unit tests cover the logic of the preferences, the questions and the history, not the clicks.
 

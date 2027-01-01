@@ -86,7 +86,7 @@ internal static class CutsceneActionCoroutineFactory
             case NavigateToCutsceneActionData navigateToAction:
                 if (!TryStartNavigateTo(navigateToAction, world, owner, out NavigationAgentComponent navigationAgent, out string failureReason))
                 {
-                    owner.MarkRuntimeFailure(failureReason, playToken);
+                    FailPlay(owner, failureReason, playToken);
                     yield break;
                 }
 
@@ -98,7 +98,7 @@ internal static class CutsceneActionCoroutineFactory
                     owner.UpdateNavigationAction(navigationAgent, navigationInstruction.State, navigationInstruction.StopReason);
                     if (!navigationInstruction.ReachedDestination)
                     {
-                        owner.MarkRuntimeFailure(navigationInstruction.StopReason, playToken);
+                        FailPlay(owner, navigationInstruction.StopReason, playToken);
                         yield break;
                     }
                 }
@@ -3665,7 +3665,8 @@ internal static class CutsceneActionCoroutineFactory
         {
             mapping = game.AssetContentManager.LoadCopy<ButtonsMapping>(GameManager.FindButtonsMappingAsset(action.Mapping).Id);
         }
-        catch (InvalidOperationException exception)
+        // Whatever the damaged file throws, the action says so and the cutscene goes on.
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             return (null, $"ExitOnInput: mapping '{action.Mapping}' cannot be used. {exception.Message}");
         }
@@ -3696,7 +3697,7 @@ internal static class CutsceneActionCoroutineFactory
             // ADR-0037: a cutscene is read as a copy that the director's play owns.
             next = game.AssetContentManager.LoadCopy<CutsceneAsset>(GameManager.FindCutsceneAsset(action.NextCutscene).Id);
         }
-        catch (InvalidOperationException exception)
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             return (null, $"ExitOnInput: next_cutscene '{action.NextCutscene}' cannot be used. {exception.Message}");
         }

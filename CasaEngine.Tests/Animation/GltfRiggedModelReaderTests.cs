@@ -46,6 +46,24 @@ public class GltfRiggedModelReaderTests
     }
 
     [Fact]
+    public void LoadAsset_BoundsAMeshFarFromTheOriginWithoutTheOrigin()
+    {
+        string modelPath = CreateMinimalGltfProbe(CreateTriangleBuffer([10f, 10f, 10f, 12f, 10f, 11f, 10f, 12f, 12f]));
+
+        try
+        {
+            var mesh = Assert.Single(new GltfRiggedModelReader().LoadAsset(modelPath).Meshes);
+
+            Assert.Equal(new Vector3(10f), mesh.Min);
+            Assert.Equal(new Vector3(12f), mesh.Max);
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    [Fact]
     public void LoadAsset_BuildsRiggedModelAndRuntimeSkeletonFromUnskinnedGltf()
     {
         string modelPath = CreateMinimalGltfProbe();
@@ -1913,12 +1931,12 @@ public class GltfRiggedModelReaderTests
         }
     }
 
-    private static string CreateMinimalGltfProbe()
+    private static string CreateMinimalGltfProbe(byte[]? triangle = null)
     {
         string directory = Path.Combine(Path.GetTempPath(), "CasaEngineTests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
 
-        byte[] buffer = CreateTriangleBuffer();
+        byte[] buffer = triangle ?? CreateTriangleBuffer();
         string encodedBuffer = Convert.ToBase64String(buffer);
         string gltfPath = Path.Combine(directory, "rig.gltf");
 
@@ -2003,10 +2021,10 @@ public class GltfRiggedModelReaderTests
         return gltfPath;
     }
 
-    private static byte[] CreateTriangleBuffer()
+    private static byte[] CreateTriangleBuffer(float[]? corners = null)
     {
         byte[] buffer = new byte[42];
-        float[] positions = [0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f];
+        float[] positions = corners ?? [0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f];
         ushort[] indices = [0, 1, 2];
 
         for (int i = 0; i < positions.Length; i++)

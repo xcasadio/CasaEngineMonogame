@@ -72,6 +72,38 @@ public sealed class EditorDropPlacementTests
         Near(new Vector3(30, 40, 2), EditorDropPlacement.InPlane(ray, 2f));
     }
 
+    [Fact]
+    public void InA2dView_AssetsDroppedTogether_StandSideBySide_ByTheirSize()
+    {
+        var point = new Vector3(100, 20, 2);
+        float? right = null;
+
+        // 64 wide around the origin, then 32 wide with its origin at the left corner.
+        var first = EditorDropPlacement.InRow(point, Box(point, -32, 32), ref right);
+        var second = EditorDropPlacement.InRow(point, Box(point, 0, 32), ref right);
+        var third = EditorDropPlacement.InRow(point, Box(point, -16, 16), ref right);
+
+        Near(point, first);
+        Near(new Vector3(132 + 3.2f, 20, 2), second);
+        Near(new Vector3(167.2f + 3.2f + 16, 20, 2), third);
+    }
+
+    [Fact]
+    public void InA2dView_WhatDrawsNothing_StillTakesARoomInTheRow()
+    {
+        var point = new Vector3(100, 20, 2);
+        float? right = null;
+
+        var first = EditorDropPlacement.InRow(point, null, ref right);
+        var second = EditorDropPlacement.InRow(point, null, ref right);
+
+        Near(point, first);
+        Near(point + new Vector3(35.2f, 0, 0), second);
+    }
+
+    private static BoundingBox Box(Vector3 origin, float left, float right)
+        => new(origin + new Vector3(left, -1, 0), origin + new Vector3(right, 1, 0));
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

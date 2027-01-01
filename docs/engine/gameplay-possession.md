@@ -59,7 +59,7 @@ world.AddPlayerController(_controller);
 
 ## Serialization
 
-`PlayerStartComponent.PlayerIndex` is read from the JSON key `player_index` if present (`element.ContainsKey("player_index")`); otherwise the default value `PlayerIndex.One` applies. The value is cast to `PlayerIndex` without a range check (D5, see [Limitations](#limitations)). `PlayerStartupSettings.DefaultPawnAssetId` uses the key `default_pawn_asset_id`; the collision profile `"Pawn"` (`CollisionProfiles.Pawn`) is independent of possession.
+`PlayerStartComponent.PlayerIndex` is read from the JSON key `player_index` if present (`element.ContainsKey("player_index")`); otherwise the default value `PlayerIndex.One` applies. A value that is not a member of `PlayerIndex` or not a number is reported in the log, and `One` is kept. `PlayerStartupSettings.DefaultPawnAssetId` uses the key `default_pawn_asset_id`; the collision profile `"Pawn"` (`CollisionProfiles.Pawn`) is independent of possession.
 
 ## Tests
 
@@ -73,6 +73,5 @@ world.AddPlayerController(_controller);
 - No `ControlRotation`: unlike the original Unreal model, nothing separates the aim from the orientation of the possessed body.
 - `AIController` stays minimal: it applies `CharacterControlMode.AI` on possession but still has no decision logic (no AI brain); navigation and steering stay in dedicated components (`CharacterControllerNavigationDriverComponent`, `CharacterControllerSteeringBridgeComponent`).
 - **Player controllers leave with the world.** `World.Clear` removes every controller, as `ClearPlayerControllers` does: the pawn is released and the input and view are given back. A `World.Load` over a loaded world removes the controllers whose pawn is in the replaced content; a controller added by code without such a pawn stays. A game that keeps its controller object adds it again to the next world.
-- **Unchecked `player_index` (D5).** `PlayerStartComponent.Load` casts the integer to `PlayerIndex` without a range check, so a corrupted value gives an index that is not a member of the enum. See [the review](../audits/retrodoc-review-world-and-entities.md), D5.
 
 Origin: [docs/audits/analysis-possession-gameplay-framework.md](../audits/analysis-possession-gameplay-framework.md), points 2, 4, 5 and 6 of the recommendations.

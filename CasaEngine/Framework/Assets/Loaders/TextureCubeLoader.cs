@@ -32,7 +32,15 @@ public sealed class TextureCubeLoader : IAssetLoader
 
         using var stream = File.OpenRead(fileName);
         using var reader = new BinaryReader(stream);
-        var header = ReadHeader(reader);
+        DdsHeader header;
+        try
+        {
+            header = ReadHeader(reader);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or NotSupportedException or EndOfStreamException or OverflowException)
+        {
+            throw new InvalidDataException($"DDS file '{fileName}': {exception.Message}", exception);
+        }
 
         if (!header.IsCubeMap)
         {
@@ -52,22 +60,30 @@ public sealed class TextureCubeLoader : IAssetLoader
         var textureCube = new XnaTextureCube(graphicsDevice, header.Width, mipMap: false, header.SurfaceFormat);
         int faceSize = header.GetFaceByteSize();
 
-        for (int faceIndex = 0; faceIndex < Faces.Length; faceIndex++)
+        try
         {
-            byte[] faceData = reader.ReadBytes(faceSize);
-            if (faceData.Length != faceSize)
+            for (int faceIndex = 0; faceIndex < Faces.Length; faceIndex++)
             {
-                throw new EndOfStreamException($"DDS cubemap '{fileName}' ended before face {faceIndex} was fully read.");
-            }
+                byte[] faceData = reader.ReadBytes(faceSize);
+                if (faceData.Length != faceSize)
+                {
+                    throw new EndOfStreamException($"DDS cubemap '{fileName}' ended before face {faceIndex} was fully read.");
+                }
 
-            if (header.IsCompressed)
-            {
-                textureCube.SetData(Faces[faceIndex], faceData);
+                if (header.IsCompressed)
+                {
+                    textureCube.SetData(Faces[faceIndex], faceData);
+                }
+                else
+                {
+                    textureCube.SetData(Faces[faceIndex], ConvertUncompressedFace(faceData, header));
+                }
             }
-            else
-            {
-                textureCube.SetData(Faces[faceIndex], ConvertUncompressedFace(faceData, header));
-            }
+        }
+        catch
+        {
+            textureCube.Dispose();
+            throw;
         }
 
         textureCube.Name = Path.GetFileName(fileName);

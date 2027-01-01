@@ -11,6 +11,7 @@ using CasaEngine.Editor.PlayMode;
 using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices.Plugins;
+using CasaEngine.EditorServices.Scripting;
 using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Scene.World;
@@ -36,6 +37,19 @@ public partial class GameEditor
 
     // Set until the frame that loads it.
     private string _firstWorldToOpen;
+
+    // The world still shown when the last project was closed: never a world of the project opened since.
+    private WeakReference<World> _worldLeftByProject;
+
+    private bool ShowsWorldLeftByProject => _worldLeftByProject != null && _worldLeftByProject.TryGetTarget(out var world)
+        && ReferenceEquals(world, _editorRuntime?.GameManager.CurrentWorld);
+
+    /// <summary>True while the first world of the open project is still to come: saving would write another world over it.</summary>
+    private bool IsProjectWorldNotLoaded => _firstWorldToOpen != null
+        || (ShowsWorldLeftByProject && !string.IsNullOrWhiteSpace(GameSettings.ProjectSettings.FirstWorldLoaded));
+
+    private void RememberWorldLeftByProject()
+        => _worldLeftByProject = _editorRuntime?.GameManager.CurrentWorld is { } world ? new WeakReference<World>(world) : null;
 
     // The assets opened by a plugin, by id of their panel.
     private readonly Dictionary<string, PluginAssetDocumentPanel> _pluginDocuments = new(StringComparer.Ordinal);
@@ -115,23 +129,33 @@ public partial class GameEditor
     }
 
     /// <summary>
-    /// The plugins are unloaded once this returns: nothing of the project may still be shown or held. A project without plugin is
-    /// closed as before, when the next world replaces its own.
+    /// The code of the project, plugins and gameplay scripts, is unloaded after this returns: nothing of the project may still be
+    /// shown or held. A project without any has its world closed too: left in place, it could be saved into the next project.
     /// </summary>
     private void OnProjectClosedStopPlugins(object sender, EventArgs e)
     {
         _reloadedWorld.Forget();
-        if (GameSettings.PluginManager.Plugins.Count == 0)
+
+        // What the left project could still undo or save goes now: a next project that fails to open would not empty it.
+        _handleEditing.DiscardAssets();
+        _pendingGameModeEdits.DiscardAll();
+        _editorHistory.ClearAll();
+        _contentBrowserPanel?.ForgetHistoryState();
+        _editorDirtyState.ClearAll();
+
+        if (GameSettings.PluginManager.Plugins.Count == 0 && EditorScriptAssemblyService.LoadedSourcePath == null)
         {
+            CloseEditWorld();
+            RememberWorldLeftByProject();
             return;
         }
 
-        // Their states may be of a type of a plugin.
-        _handleEditing.DiscardAssets();
-        _editorHistory.ClearAll();
-        _editorDirtyState.ClearAll();
+        var world = _editorRuntime?.GameManager.CurrentWorld;
         CloseEditWorld();
+        // Panels and renderers may hold that world until their next update, and the scripts are unloaded before it.
+        EditorScriptAssemblyService.ReleaseWorldScript(world);
         StopEditorPlugins();
+        RememberWorldLeftByProject();
     }
 
     /// <summary>Clears the edited world and shows an empty one, so that no view, tree or selection keeps an object of the old one.</summary>

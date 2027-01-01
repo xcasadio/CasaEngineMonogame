@@ -110,6 +110,67 @@ public sealed class CasaEditorCliTests : IDisposable
         Assert.Contains("--remote", error.ToString());
     }
 
+    /// <summary>ADR-0624: an editor that is there but busy is not reported as absent.</summary>
+    [Fact]
+    public async Task Run_WhenTheEditorDoesNotAnswerInTime_SaysSo_WithItsOwnExitCode()
+    {
+        using var control = new CasaEngine.Editor.Remote.EditorRemoteControl(new RemoteTestHost(), _directory);
+        Assert.True(control.Start(refuseWhenElevated: false));
+        var error = new StringWriter();
+
+        // Nothing pumps: the editor's game thread is busy.
+        int code = await CliApp.RunAsync(new[] { "call", "editor.status", "--timeout", "1" }, new StringWriter(), error, _directory);
+
+        Assert.True(code == 4, $"exit {code}: {error}");
+        Assert.Contains("in time", error.ToString());
+    }
+
+    /// <summary>A command that does not finish within the editor's own limit is not something a longer wait would fix.</summary>
+    // The second limit is close to the asked wait: a longer one would still not move it.
+    [Theory]
+    [InlineData(0.2, "60")]
+    [InlineData(5.5, "6")]
+    public async Task Run_WhenACommandReachesTheEditorsOwnLimit_IsARefusal(double editorLimit, string timeout)
+    {
+        string token = RemoteDiscovery.CreateToken();
+        string pipeName = RemoteDiscovery.CreatePipeName();
+        var registry = new CasaEngine.Remote.RemoteCommandRegistry();
+        registry.Register(new CasaEngine.Remote.RemoteCommand(RemoteProtocol.HelloMethod, "test", null, true, false,
+            call => call.Succeed(new RemoteHelloResult { ProtocolVersion = RemoteProtocol.Version, Token = token })));
+        registry.Register(new CasaEngine.Remote.RemoteCommand("slow.command", "test", null, true, false,
+            call => call.Defer(_ => false, editorLimit)));
+        var dispatcher = new CasaEngine.Remote.RemoteDispatcher(registry);
+        using var server = new CasaEngine.Remote.RemoteServer(dispatcher, pipeName, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(10));
+        server.Start();
+        using var current = System.Diagnostics.Process.GetCurrentProcess();
+        RemoteDiscovery.Write(_directory, new RemoteDiscoveryRecord
+        {
+            ProcessId = Environment.ProcessId,
+            ProcessStartUtcTicks = current.StartTime.ToUniversalTime().Ticks,
+            PipeName = pipeName,
+            Token = token,
+        });
+        using var stopPump = new CancellationTokenSource();
+        var pump = new Thread(() =>
+        {
+            while (!stopPump.IsCancellationRequested)
+            {
+                dispatcher.Pump();
+                Thread.Sleep(5);
+            }
+        })
+        { IsBackground = true };
+        pump.Start();
+        var error = new StringWriter();
+
+        int code = await CliApp.RunAsync(new[] { "call", "slow.command", "--timeout", timeout }, new StringWriter(), error, _directory);
+
+        stopPump.Cancel();
+        pump.Join();
+        Assert.True(code == CliApp.CommandFailed, $"exit {code}: {error}");
+        Assert.DoesNotContain("--timeout", error.ToString());
+    }
+
     [Fact]
     public async Task Run_UsageError_ExitsWithUsage()
     {

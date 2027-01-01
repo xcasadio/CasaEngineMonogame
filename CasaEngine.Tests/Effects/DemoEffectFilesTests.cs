@@ -11,6 +11,8 @@ public sealed class DemoEffectFilesTests
     [InlineData("character_fade.vfx", "CharacterFade", 2)]
     [InlineData("expanding_glow.vfx", "ExpandingGlow", 1)]
     [InlineData("impact_sparks.vfx", "ImpactSparks", 3)]
+    [InlineData("projectile_ribbon.vfx", "ProjectileRibbon", 2)]
+    [InlineData("arc_smoothing.vfx", "ArcSmoothing", 4)]
     public void AShippedEffect_LoadsAndIsValid(string fileName, string name, int elements)
     {
         var effect = new VisualEffectAsset();

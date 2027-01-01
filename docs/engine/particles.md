@@ -80,7 +80,7 @@ The editor presets and the demo use `World`.
 
 ### Bursts
 
-`ParticleBurst.Time` is in seconds inside the emitter cycle, and must be between 0 and `Duration` to fire (the XML comment of the type says "normalized"; the runtime compares it with seconds, D11). A burst fires once per cycle when the playback crosses its time. A burst at time 0 fires on the first active update. The count is drawn between `CountMin` and `CountMax` and multiplied by the component's `EmissionScale`.
+`ParticleBurst.Time` is in seconds inside the emitter cycle, and must be between 0 and `Duration` to fire. A burst fires once per cycle when the playback crosses its time. A burst at time 0 fires on the first active update. The count is drawn between `CountMin` and `CountMax` and multiplied by the component's `EmissionScale`.
 
 ### The component
 
@@ -110,8 +110,10 @@ Every missing key falls back to the default of the matching property, silently.
 `ParticleEffectAsset.CurrentVersion` is 8 (the motion and drawing modules of 2026-12: see the key table). Saving writes the lowest version that holds the content, from 2 to 8; which keys need which version is listed in [particle-system-features.md](particle-system-features.md#serialization). Only `version` is read; `schema_version` is written with the same value and never read. Loading:
 
 - a file with `version` from 1 to 8 loads. A version 1 file is converted by nothing: `version` and `schema_version` are rewritten to 2 in memory, and it gets the default flipbook (1 by 1, one frame), which is the same as having none. A key that needs a higher version than the file declares is refused;
+- an entry of `emitters` that is not an object is refused with its rank (`emitters[1]: expected an object.`), so that saving cannot remove it;
+- an entry of `bursts` or of a curve or gradient key list that is not an object is ignored with a warning that names it, and the next save drops it;
 - a file with no `version` key is read as version 2 (`ParticleEffectAsset.LegacyWriteVersion`);
-- a file with a `version` above 8 (or 0 or negative) is refused with `InvalidOperationException` "Particle effect asset version N is newer than supported version 8." (the same message for a version of 0 or below: D18, [the review](../audits/retrodoc-review-particles.md)). That message only reaches the log, wrapped with the file name by the loader; the entity then fails to enter the world with a different exception (D15, see [Limitations](#limitations));
+- a file with a `version` above 8 is refused with `InvalidOperationException` "Particle effect asset version N is newer than supported version 8.", and a version of 0 or below with "Particle effect asset version N is not valid: versions start at 1.". That message only reaches the log, wrapped with the file name by the loader; the entity then fails to enter the world with a different exception (D15, see [Limitations](#limitations));
 - nothing is logged when a version 1 file is read. `Projects/SampleProject/Particles/SmokePuff_Minimal.particle` and `SparkBurst_Additive.particle` are version 1 files that load this way.
 
 This is a version number, not a transformation: in memory every loaded asset reports version 8. See D12 in [the review](../audits/retrodoc-review-particles.md) (written before the version-less case changed) and, for the meaning of the "V1" and "V2" words in the older documents, [particle-system-v1-v2-migration.md](particle-system-v1-v2-migration.md).

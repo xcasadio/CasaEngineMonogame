@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using CasaEngine.Editor.ContentBrowser.Models;
 using CasaEngine.Editor.ContentBrowser.Services;
 using CasaEngine.Editor.Controls;
@@ -29,6 +31,63 @@ public sealed class FileOperationServiceTests : IDisposable
     {
         _rootPath = Path.Combine(Path.GetTempPath(), "CasaEngineMonogame_ContentBrowserOps", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_rootPath);
+    }
+
+    [Theory]
+    [InlineData("a.txt")]
+    [InlineData("sub/a.txt")]
+    public void Delete_OfACataloguedFile_AsksForNoRescan(string name)
+    {
+        WithProject(() =>
+        {
+            Directory.CreateDirectory(Path.Combine(_rootPath, "sub"));
+            string path = CreateItem(name.Replace(Convert.ToChar(47), Path.DirectorySeparatorChar), false, "A");
+            Register(path);
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+            System.Threading.Thread.Sleep(300);
+            _service.ConsumePendingExternalChanges();
+
+            Assert.True(_service.TryDeleteOperation([path], out _));
+
+            // The watcher raises its events on another thread: they are given the time to arrive.
+            System.Threading.Thread.Sleep(500);
+            Assert.False(_service.HasPendingExternalChanges);
+        });
+    }
+
+    [Fact]
+    public void Rename_ThatOnlyChangesTheCase_MovesTheFile_KeepsTheCatalogId_AndCanBeUndone()
+    {
+        WithProject(() =>
+        {
+            string path = CreateItem("hero.txt", false, "A");
+            Guid id = Register(path);
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+
+            Assert.True(_service.TryRenameOperation(path, "Hero.txt", out var rename));
+
+            Assert.Equal("Hero.txt", Path.GetFileName(Assert.Single(Directory.GetFiles(_rootPath, "*.txt"))));
+            Assert.Equal("Hero.txt", AssetCatalog.Get(id).FileName);
+
+            Assert.True(rename.Undo(_service));
+            Assert.Equal("hero.txt", Path.GetFileName(Assert.Single(Directory.GetFiles(_rootPath, "*.txt"))));
+            Assert.Equal("hero.txt", AssetCatalog.Get(id).FileName);
+        });
+    }
+
+    [Fact]
+    public void Rename_OfAFolder_ThatOnlyChangesTheCase_MovesIt()
+    {
+        string folder = Path.Combine(_rootPath, "textures");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "a.txt"), "A");
+        _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+
+        Assert.True(_service.TryRenameOperation(folder, "Textures", out _));
+
+        string renamed = Assert.Single(Directory.GetDirectories(_rootPath));
+        Assert.Equal("Textures", Path.GetFileName(renamed));
+        Assert.True(File.Exists(Path.Combine(renamed, "a.txt")));
     }
 
     [Fact]
@@ -1218,6 +1277,44 @@ public sealed class FileOperationServiceTests : IDisposable
         return errors;
     }
 
+    [Fact]
+    public void Import_ADroppedFolder_ImportsItsFiles()
+    {
+        string external = Path.Combine(Path.GetTempPath(), "CasaEngineMonogame_ContentBrowserExternal", Guid.NewGuid().ToString("N"));
+        string pack = Path.Combine(external, "Pack");
+        Directory.CreateDirectory(Path.Combine(pack, "sub"));
+        File.WriteAllBytes(Path.Combine(pack, "sub", "hero.png"), new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+        File.WriteAllText(Path.Combine(pack, "notes.dat"), "not an asset");
+        File.WriteAllText(Path.Combine(pack, ".secret"), "hidden");
+
+        try
+        {
+            WithProject(() =>
+            {
+                Directory.CreateDirectory(Path.Combine(_rootPath, "Pack"));
+                var warnings = new List<string>();
+                _service.WarningOccurred += warnings.Add;
+
+                Assert.True(_service.TryImportOperation([pack], _rootPath, out var operation));
+
+                string imported = Path.Combine("Pack (1)", "sub", "hero.png");
+                Assert.True(File.Exists(Path.Combine(_rootPath, imported)));
+                Assert.NotNull(AssetCatalog.GetByFileName(imported));
+                Assert.True(File.Exists(Path.Combine(_rootPath, "Pack (1)", "notes.dat")));
+                Assert.False(File.Exists(Path.Combine(_rootPath, "Pack (1)", ".secret")));
+                Assert.Contains("Folder 'Pack': 1 imported, 1 copied without import (notes.dat), 0 refused.", warnings);
+
+                Assert.True(operation.Undo(_service));
+                Assert.False(Directory.Exists(Path.Combine(_rootPath, "Pack (1)")));
+                Assert.Null(AssetCatalog.GetByFileName(imported));
+            });
+        }
+        finally
+        {
+            Directory.Delete(external, true);
+        }
+    }
+
     private Guid Register(string path)
     {
         Assert.True(EditorAssetImportService.EnsureFileAssetRegistered(path));
@@ -1738,6 +1835,12 @@ public sealed class FileOperationServiceTests : IDisposable
             // What another program does while the import runs.
             void OnAssetAdded(object? sender, AssetInfo info)
             {
+                // The files of the dropped folder come first: the other program acts once the file on its own is in.
+                if (Path.GetFileName(info.FileName) != "note.txt")
+                {
+                    return;
+                }
+
                 if (change == "renamed")
                 {
                     File.Move(Path.Combine(folder, "old.txt"), expected);
@@ -1771,6 +1874,119 @@ public sealed class FileOperationServiceTests : IDisposable
             Assert.Equal(change == "modified", File.Exists(imported));
             Assert.Equal(change == "modified", errors.Exists(error => error.Contains(imported)));
         });
+    }
+
+    [Fact]
+    public void ADroppedFolderThatCannotBeListed_IsRefusedAlone()
+    {
+        string project = Directory.CreateTempSubdirectory("casa-drop-denied-").FullName;
+        string outside = Directory.CreateTempSubdirectory("casa-drop-denied-source-").FullName;
+        var locked = new DirectoryInfo(Path.Combine(outside, "locked"));
+        locked.Create();
+        string note = Path.Combine(outside, "note.txt");
+        File.WriteAllText(note, "kept");
+        var rule = new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.ListDirectory,
+            AccessControlType.Deny);
+        var security = locked.GetAccessControl();
+        security.AddAccessRule(rule);
+        locked.SetAccessControl(security);
+        string previous = EngineEnvironment.ProjectPath;
+        EngineEnvironment.ProjectPath = project;
+        try
+        {
+            Assert.True(_service.Import(new[] { note, locked.FullName }, new ContentItem(project, true)));
+
+            Assert.True(File.Exists(Path.Combine(project, "note.txt")));
+        }
+        finally
+        {
+            EngineEnvironment.ProjectPath = previous;
+            security.RemoveAccessRule(rule);
+            locked.SetAccessControl(security);
+            Directory.Delete(project, recursive: true);
+            Directory.Delete(outside, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void AFolderDroppedIntoItsOwnSubfolder_IsRefused()
+    {
+        string project = Directory.CreateTempSubdirectory("casa-drop-itself-").FullName;
+        var assets = Directory.CreateDirectory(Path.Combine(project, "Assets"));
+        var sub = assets.CreateSubdirectory("Sub");
+        File.WriteAllText(Path.Combine(assets.FullName, "note.txt"), "kept");
+        string previous = EngineEnvironment.ProjectPath;
+        EngineEnvironment.ProjectPath = project;
+        try
+        {
+            _service.Import(new[] { assets.FullName }, new ContentItem(sub.FullName, true));
+
+            Assert.Empty(Directory.GetFileSystemEntries(sub.FullName));
+        }
+        finally
+        {
+            EngineEnvironment.ProjectPath = previous;
+            Directory.Delete(project, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ALinkInADroppedFolder_IsNotFollowed_AndIsNamed()
+    {
+        WithJunction((outside, link) =>
+        {
+            Directory.CreateDirectory(Path.Combine(outside, "elsewhere"));
+            File.WriteAllText(Path.Combine(outside, "elsewhere", "other.txt"), "other");
+            link(Path.Combine(outside, "pack", "link"), Path.Combine(outside, "elsewhere"));
+        }, (project, warnings) =>
+        {
+            Assert.True(File.Exists(Path.Combine(project, "pack", "note.txt")));
+            Assert.False(Directory.Exists(Path.Combine(project, "pack", "link")));
+            Assert.Contains(warnings, warning => warning.Contains("link"));
+        });
+    }
+
+    [Fact]
+    public void ALinkToAParentInADroppedFolder_ImportsTheFilesOnce()
+    {
+        WithJunction((outside, link) => link(Path.Combine(outside, "pack", "up"), outside),
+            (project, _) => Assert.Single(Directory.GetFiles(project, "note.txt", SearchOption.AllDirectories)));
+    }
+
+    // "pack/note.txt" outside a project, with the junctions the arrangement makes, dropped at the root of the project.
+    private void WithJunction(Action<string, Action<string, string>> arrange, Action<string, List<string>> assert)
+    {
+        string project = Directory.CreateTempSubdirectory("casa-drop-link-").FullName;
+        string outside = Directory.CreateTempSubdirectory("casa-drop-link-source-").FullName;
+        var links = new List<string>();
+        var warnings = new List<string>();
+        string previous = EngineEnvironment.ProjectPath;
+        EngineEnvironment.ProjectPath = project;
+        _service.WarningOccurred += warnings.Add;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(outside, "pack"));
+            File.WriteAllText(Path.Combine(outside, "pack", "note.txt"), "kept");
+            arrange(outside, (link, target) =>
+            {
+                using var command = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                    "cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"") { CreateNoWindow = true })!;
+                Assert.True(command.WaitForExit(10000));
+                Assert.Equal(0, command.ExitCode);
+                links.Add(link);
+            });
+
+            Assert.True(_service.Import(new[] { Path.Combine(outside, "pack") }, new ContentItem(project, true)));
+
+            assert(project, warnings);
+        }
+        finally
+        {
+            EngineEnvironment.ProjectPath = previous;
+            links.ForEach(link => Directory.Delete(link));
+            Directory.Delete(project, recursive: true);
+            Directory.Delete(outside, recursive: true);
+        }
     }
 
     [Fact]

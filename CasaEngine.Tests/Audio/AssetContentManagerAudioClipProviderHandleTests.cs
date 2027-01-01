@@ -28,10 +28,22 @@ public class AssetContentManagerAudioClipProviderHandleTests
     private sealed class ClipLoader : IAssetLoader
     {
         public int Loads;
+        public bool Unreadable;
+        public bool Locked;
 
         public object LoadAsset(string fileName, AssetContentManager assetContentManager)
         {
             Loads++;
+            if (Locked)
+            {
+                throw new IOException($"'{fileName}' is used by another process.");
+            }
+
+            if (Unreadable)
+            {
+                throw new InvalidDataException($"'{fileName}' is not a sound.");
+            }
+
             return new FakeAudioClip();
         }
 
@@ -93,5 +105,93 @@ public class AssetContentManagerAudioClipProviderHandleTests
 
         Assert.Equal(1, manager.CollectUnreferenced());
         Assert.True(((FakeAudioClip)clip).IsDisposed);
+    }
+
+    [Fact]
+    public void AClipLockedByAnotherProcess_IsReadAgain()
+    {
+        string directory = Directory.CreateTempSubdirectory("casa-clip-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "clip.wav"), "sound");
+            var info = new AssetInfo(ClipAssetId) { Name = "clip", FileName = "clip.wav" };
+            var manager = new AssetContentManager
+            {
+                RuntimeContext = new EngineRuntimeContext(null, directory, id => id == ClipAssetId ? info : null),
+            };
+            var loader = new ClipLoader { Locked = true };
+            manager.RegisterAssetLoader(typeof(IAudioClip), loader);
+            var provider = new AssetContentManagerAudioClipProvider(manager);
+
+            Assert.Null(provider.GetClip(ClipAssetId));
+            loader.Locked = false;
+
+            Assert.NotNull(provider.GetClip(ClipAssetId));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void AnUnreadableClip_IsReadAgain_WhenItsCatalogEntryNamesAnotherFile()
+    {
+        string directory = Directory.CreateTempSubdirectory("casa-clip-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "fixed.wav"), "sound");
+            AssetInfo info = null;
+            var manager = new AssetContentManager
+            {
+                RuntimeContext = new EngineRuntimeContext(null, directory, id => id == ClipAssetId ? info : null),
+            };
+            var loader = new ClipLoader { Unreadable = true };
+            manager.RegisterAssetLoader(typeof(IAudioClip), loader);
+            var provider = new AssetContentManagerAudioClipProvider(manager);
+
+            Assert.Null(provider.GetClip(ClipAssetId));
+            loader.Unreadable = false;
+            info = new AssetInfo(ClipAssetId) { Name = "clip", FileName = "fixed.wav" };
+
+            Assert.NotNull(provider.GetClip(ClipAssetId));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void AnUnreadableClip_IsNotReadAgain_UntilItsFileChanges()
+    {
+        string directory = Directory.CreateTempSubdirectory("casa-clip-").FullName;
+        try
+        {
+            string file = Path.Combine(directory, "clip.wav");
+            File.WriteAllText(file, "broken");
+            var info = new AssetInfo(ClipAssetId) { Name = "clip", FileName = "clip.wav" };
+            var manager = new AssetContentManager
+            {
+                RuntimeContext = new EngineRuntimeContext(null, directory, id => id == ClipAssetId ? info : null),
+            };
+            var loader = new ClipLoader { Unreadable = true };
+            manager.RegisterAssetLoader(typeof(IAudioClip), loader);
+            var provider = new AssetContentManagerAudioClipProvider(manager);
+
+            Assert.Null(provider.GetClip(ClipAssetId));
+            Assert.Null(provider.GetClip(ClipAssetId));
+            Assert.Equal(1, loader.Loads);
+
+            loader.Unreadable = false;
+            File.SetLastWriteTimeUtc(file, File.GetLastWriteTimeUtc(file).AddSeconds(2));
+
+            Assert.NotNull(provider.GetClip(ClipAssetId));
+            Assert.Equal(2, loader.Loads);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 }

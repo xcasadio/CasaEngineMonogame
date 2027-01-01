@@ -158,7 +158,6 @@
       },
       "path": {
         "speed": 4.0,
-        "at_arrival": "end",
         "arc": {
           "side": 1.0,
           "up": 0.5

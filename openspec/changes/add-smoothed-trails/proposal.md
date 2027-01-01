@@ -14,7 +14,7 @@ Un ruban relie ses échantillons par des segments droits, un échantillon par pa
 - Le ruban suit alors une **courbe lisse qui passe par chaque échantillon**, découpée pour qu'aucun segment ne dépasse une longueur donnée.
 - **Formats** : les mêmes versions que `add-particle-ribbons-and-stretch`, `.particle` 8 et la nouvelle version de `.vfx`.
 - **Éditeur** : le réglage dans les deux inspecteurs, avec annulation, sauvegarde et aperçu.
-- **Démonstration** : dans `EffectAssetDemo`, le même arc rapide avec et sans lissage.
+- **Démonstration** : le même arc rapide avec et sans lissage, dans `ParticleModulesDemo` pour une particule et dans `EffectAssetDemo` pour un effet.
 
 Sans ce réglage, aucun ruban ne change.
 
@@ -48,9 +48,9 @@ Aucune.
 
 - **Engine** : `docs/engine/visual-effects.md`, `docs/engine/particle-system-features.md`.
 - **Editor** : `docs/editor/particles-editor.md`.
-- **Architecture** : aucun changement.
+- **Architecture** : `docs/architecture/particles.md` (courbe faite au dessin).
 - **Tutorials** : aucun changement.
 - **ADR** : [ADR-0418](../../../docs/decisions/0418-smoothed-trails.md), `Proposed`, qui amende l'ADR-0380.
 - **Screenshots** : l'arc avec et sans lissage.
-- **Examples** : `EffectAssetDemo`, `Projects/SkinnedAnimationSample/Effects`.
+- **Examples** : `ParticleModulesDemo`, `Projects/SampleProject/Particles`, `EffectAssetDemo`, `Projects/SkinnedAnimationSample/Effects`.
 - **Documentation validation** : `docs/documentation-coverage.md` et les contrôles de `Tools/check_docs.py`.

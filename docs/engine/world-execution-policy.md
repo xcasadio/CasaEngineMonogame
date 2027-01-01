@@ -35,7 +35,7 @@ The fourth named policy (after `Runtime`, `EditorPreview` and `EditorSimulation`
 
 ### `RaiseGameplayNotifications`
 
-A boolean, true in `Runtime`, `EditorPreview` and `EditorSimulation`. When false, the simulation calls no game code: `BepuPhysicsEngine` does not call `OnHit` or `OnHitEnded` of the gameplay proxies of the two entities of a collision, `AnimatedSpriteComponent` does not raise `AnimationFinished`, `AnimationLooped` or `AnimationEventTriggered`, and `SkinnedMeshComponent` does not raise `AnimationFinished` or `AnimationLooped` (its `AnimationEventTriggered` is raised regardless). The collision lists of the components are still kept up to date. The boolean is read on the world of the entity; an entity without a world, or a world without a policy, notifies as before.
+A boolean, true in `Runtime`, `EditorPreview` and `EditorSimulation`. When false, the simulation calls no game code: `BepuPhysicsEngine` does not call `OnHit` or `OnHitEnded` of the gameplay proxies of the two entities of a collision, `AnimatedSpriteComponent` does not raise `AnimationFinished`, `AnimationLooped` or `AnimationEventTriggered`, and `SkinnedMeshComponent` does not either (the sound of a clip event still plays). The collision lists of the components are still kept up to date. The boolean is read on the world of the entity; an entity without a world, or a world without a policy, notifies as before.
 
 ### `UpdatePhysicsEngine` per world
 

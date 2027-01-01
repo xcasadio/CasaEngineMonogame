@@ -34,7 +34,7 @@ cp -r CasaEngine.Demos/bin/Debug/net9.0-windows <copy>/demos
 
 The slot file is then `<copy>/demos/SaveGames/demo.sav`. If you run the executable of the repository instead, it is `CasaEngine.Demos/bin/Debug/net9.0-windows/SaveGames/demo.sav`; delete it when you are done (step 11).
 
-Start the demo from its own folder (`<copy>/demos`, or `CasaEngine.Demos/bin/Debug/net9.0-windows` for the repository build). `DemosGame` reads its project file `Content/DemosGame.json` from the current directory (`Path.Combine(Environment.CurrentDirectory, "Content", "DemosGame.json")` in `CasaEngine.Demos/DemosGame.cs`), and `Program` does not change the directory. Started from the repository root, the demo cannot find that file and fails at start-up (read in the code, not run). The replay script started each launch with the working directory set to the folder of the executable (`-WorkingDirectory (Split-Path $Exe)`).
+Start the demo from its own folder (`<copy>/demos`, or `CasaEngine.Demos/bin/Debug/net9.0-windows` for the repository build), so that `log.txt` stays there. `DemosGame` reads its project file `Content/DemosGame.json` from the folder of the executable, whatever the current directory. The replay script started each launch with the working directory set to the folder of the executable (`-WorkingDirectory (Split-Path $Exe)`).
 
 ## Ordered steps
 
@@ -54,7 +54,7 @@ Start the demo from its own folder (`<copy>/demos`, or `CasaEngine.Demos/bin/Deb
 7. Open `<copy>/demos/SaveGames/demo.sav` in a text editor. It is readable JSON: `data` holds `x` and `z`, the two values `CubeSave.Serialize` writes. Do not edit it yet.
 8. Close the window and start the demo again with the command of step 1. The cube is already on the marker, the lamp is green: `SaveGameDemo.Initialize` calls `Exists` and, when the slot is there, `LoadGame`.
 9. Press Delete (`SaveGame.Delete`): the lamp turns grey, the marker disappears, and `demo.sav` is gone from the folder. The cube stays where it is: deleting a slot does not move it. F9 would now change nothing (`LoadGame` returns on `NotFound`; read in the code, not run).
-10. Optional, the trust rule. Press F5 again, close the window, and in `demo.sav` change `"x"` to `99.0`. Start the demo again. The cube stays at its starting place and no marker is shown: `LoadGame` refuses a position outside the ground (the ground is 16 units wide, `GroundHalfSize` is 8). The lamp stays grey, although the file exists (see [Verification method](#verification-method)).
+10. Optional, the trust rule. Press F5 again, close the window, and in `demo.sav` change `"x"` to `99.0`. Start the demo again. The cube stays at its starting place and no marker is shown: `LoadGame` refuses a position outside the ground (the ground is 16 units wide, `GroundHalfSize` is 8). The lamp is green, since the file exists.
 11. Clean up: press Delete in the demo, or remove `demo.sav`, then remove the copy.
 
 Slots in a list: the demo has one slot, `demo`, and does not list slots. The listing call, `ListSlots`, is shown in the [engine guide](../engine/save-games.md#c-usage); this tutorial did not run it.
@@ -69,7 +69,7 @@ Replay journal, four launches:
 - Launch 1: no `SaveGames` folder. Keys: Right 800 ms, F5, Down 800 ms. Result: `demo.sav` written, lamp green, marker at the saved position, cube moved below it (steps 3 to 5). The file held `"x": 4.08089542388916`, `"z": 0.0`.
 - Launch 2: same copy, the file of launch 1 present. Keys: Up 800 ms, F9. Result: cube on the marker, lamp green (step 6). The start-up load of step 8 is shown by launch 3.
 - Launch 3: same file. Keys: Delete. Result: no movement key was sent, and the cube is at the saved position at the capture, which shows the file was loaded at start (step 8); lamp grey, marker hidden, `SaveGames` folder empty (step 9).
-- Launch 4: a `demo.sav` written by hand with `"x": 99.0`, no keys. Result: cube at the centre, lamp grey, no marker, file still there (step 10).
+- Launch 4: a `demo.sav` written by hand with `"x": 99.0`, no keys. Result: cube at the centre, no marker, file still there (step 10); the lamp was grey then, before the lamp read the file.
 
 ## Editor actions
 
@@ -143,7 +143,7 @@ The file written by the first launch, `SaveGames/demo.sav` (UTF-8, JSON, indente
 ## Verification method
 
 - After a save, look for `SaveGames/demo.sav` beside the executable and read it. After a delete, the file is gone (launch 3: the folder was empty).
-- The lamp is green when the demo has loaded or saved a slot, grey after a delete. It is not a reading of the file: at start, `Initialize` only changes it when `LoadGame` succeeds. With a file that exists but is refused (a position outside the ground in step 10, a corrupted file, a file written by a newer version), the lamp stays grey and the marker hidden while the file exists, which contradicts the text of the demo ("The lamp at the back is green while the slot file exists"). This is defect D4 of [the review](../audits/retrodoc-review-save-games-guide.md). Step 10 was replayed (launch 4) and showed it for the case of a position outside the ground; the corrupted and newer-version cases were read in the code, not run.
+- The lamp is green while the slot file exists: at start, `Initialize` calls `Exists`, also when `LoadGame` then refuses the file (a position outside the ground in step 10, a corrupted file, a file written by a newer version), and the marker stays hidden.
 - A refused load is logged by the service. A refusal of content or version reads `Save-game slot '<path>' load refused: …` (`SaveGameService`). A slot file that is too large reads `Save-game read refused for '<path>'`, and an input-output failure reads `Save-game read failed for '<path>'` (`SaveGameFileStorage`). A missing slot (`NotFound`) is not logged. The refusal of an out-of-ground position by the demo itself is silent. The replay did not read the log for launch 4 beyond searching it for `Save-game`, which found nothing.
 - Change a value in the JSON to a text (for example `"x": "a"`): the service answers `InvalidData`; the demo then leaves the cube where it is. Not run.
 

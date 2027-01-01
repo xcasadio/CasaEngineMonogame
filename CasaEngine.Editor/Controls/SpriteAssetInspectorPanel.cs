@@ -346,11 +346,6 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
         }
     }
 
-    private void ReloadLoadedAsset()
-    {
-        ReloadFromDisk();
-    }
-
     private void RefreshInspector()
     {
         if (_inspector == null)
@@ -449,13 +444,14 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
     private void BuildCollisionsCategory(InspectorBuilder builder)
     {
         var collisions = builder.Category("collisions", $"Collisions ({_spriteData!.CollisionShapes.Count})");
-        var tools = new MGStackPanel(_window, Orientation.Horizontal)
+        // Wraps: a narrow Inspector puts the second button under the first.
+        var tools = new MGWrapPanel(_window, Orientation.Horizontal)
         {
             Spacing = 4,
         };
         tools.TryAddChild(CreateButton("Add Rectangle", AddRectangleCollision));
         tools.TryAddChild(CreateButton("Add Circle", AddCircleCollision));
-        collisions.CustomRow("tools", tools, "Collision Tools", spansRow: false);
+        collisions.CustomRow("tools", tools, "Collision Tools", spansRow: true);
         if (_spriteData.CollisionShapes.Count == 0)
         {
             collisions.Header("none", "No collision shapes in asset.");

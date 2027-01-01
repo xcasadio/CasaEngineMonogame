@@ -33,12 +33,16 @@ namespace CasaEngine.Demos.Demos;
 
 /// <summary>
 /// Visual effect assets (<c>.vfx</c>, ADR-0351) played by a director on a game-driven clock of 15 steps per second. Three effects
-/// are shipped as <c>.vfx</c> files in <c>Content/Effects/</c>, read from the project folder and played:
+/// and two more, a projectile and a fast arc, are shipped as <c>.vfx</c> files in <c>Content/Effects/</c>, read from the project folder and played:
 /// <list type="number">
 /// <item>a skinned child takes a red tint and fades while a marker follows it; its parent stays opaque (<c>child_path</c>);</item>
 /// <item>an additive mesh with vertex colours grows from 0 to 3 times its size in 14 steps while its opacity falls to 0 (<c>mesh</c>);</item>
 /// <item>a textured mesh grows and fades, an impact flipbook plays 5 images of 2 steps each, and one spark is born at every step from
-/// step 2 to step 15, lives 8 steps and is flipped at random (<c>mesh</c> and two <c>particles</c> elements).</item>
+/// step 2 to step 15, lives 8 steps and is flipped at random (<c>mesh</c> and two <c>particles</c> elements);</item>
+/// <item>a small glowing ball crosses the top of the view, followed by a ribbon that jitters (<c>trail</c> in mode <c>line</c>,
+/// ADR-0409);</item>
+/// <item>two small balls describe half a circle in six steps in front of the ground, each followed by a line: straight segments on
+/// the left, smoothed on the right (ADR-0418).</item>
 /// </list>
 /// The effects are started by <see cref="CutsceneDirector.PlayEffect(VisualEffectAsset, EffectAnchorData, IReadOnlyDictionary{string, Entity}, IReadOnlyDictionary{string, float})"/>
 /// and advance only when the demo calls <see cref="CutsceneDirector.Step"/>; the world never advances them. The log and the screen
@@ -131,6 +135,8 @@ public sealed partial class EffectAssetDemo : Demo
     private static readonly Vector3 ChildPosition = new(1.7f, 0f, 0f);
     private static readonly Vector3 GlowPosition = new(0f, 1.4f, 0f);
     private static readonly Vector3 ImpactPosition = new(4.2f, 1.2f, 0f);
+    private static readonly Vector3 ProjectilePosition = new(0f, 2.8f, 0f);
+    private static readonly Vector3 ArcPosition = new(0f, 0.1f, 4f);
     private static readonly Vector3 CameraEye = new(0f, 2.6f, 12.5f);
     private static readonly Vector3 CameraFocus = new(0f, 1.2f, 0f);
     private static readonly (string Role, Vector3 Position)[] PathPosts =
@@ -157,6 +163,8 @@ public sealed partial class EffectAssetDemo : Demo
     private VisualEffectAsset _fadeEffect;
     private VisualEffectAsset _glowEffect;
     private VisualEffectAsset _impactEffect;
+    private VisualEffectAsset _projectileEffect;
+    private VisualEffectAsset _arcEffect;
     private Vector3 _initialBaseTint;
     private float _initialBaseTintAmount;
     private Entity _markerEntity;
@@ -204,9 +212,11 @@ public sealed partial class EffectAssetDemo : Demo
     public override string Title => "Visual effect asset demo";
 
     public override string Description =>
-        "Three visual effect asset files (.vfx) played by a director on a clock the demo " +
+        "Visual effect asset files (.vfx) played by a director on a clock the demo " +
         "advances at 15 steps per second: a child that tints and fades while a marker follows it, an additive mesh that grows and fades, " +
-        "and a textured mesh with an impact flipbook and random sparks. The log gives the values of each step.";
+        "and a textured mesh with an impact flipbook and random sparks. Above them, a projectile is followed by a ribbon that jitters. " +
+        "In front, two ribbons follow a fast arc, without and with smoothing. " +
+        "The log gives the values of each step.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
@@ -220,6 +230,8 @@ public sealed partial class EffectAssetDemo : Demo
         "Left: the child tints and fades to zero opacity by step 14 while the parent remains opaque. The marker follows the child's world position.",
         "Centre: a mesh with vertex colours, in additive blend and without lighting, grows from 0 to 3 times its size in 14 steps while its opacity falls to 0.",
         "Right: a textured box grows and fades, an impact ring plays 5 images of 2 steps each, and a spark is born at every step from step 2 to step 15, lives 8 steps and may be flipped.",
+        "Top: a small glowing ball crosses the view; its ribbon starts on the ball, thins out, jitters and fades from yellow to red.",
+        "Front: the same fast arc twice, six samples each; the ribbon on the left is a polygon, the one on the right is round.",
         "The effects move by whole steps (15 per second): a key at k/15 s is reached exactly at step k, and nothing moves when the clock is paused.",
         "Every play uses the seed 7: the sparks are the same at every play, and the screen says so.",
     };
@@ -704,6 +716,8 @@ public sealed partial class EffectAssetDemo : Demo
         _fadeEffect = null;
         _glowEffect = null;
         _impactEffect = null;
+        _projectileEffect = null;
+        _arcEffect = null;
         _markerEntity = null;
         _glowEntity = null;
         _blockEntity = null;
@@ -814,6 +828,8 @@ public sealed partial class EffectAssetDemo : Demo
         _fadeEffect = LoadEffect("character_fade.vfx");
         _glowEffect = LoadEffect("expanding_glow.vfx");
         _impactEffect = LoadEffect("impact_sparks.vfx");
+        _projectileEffect = LoadEffect("projectile_ribbon.vfx");
+        _arcEffect = LoadEffect("arc_smoothing.vfx");
 
         _initialBaseTint = _child.BaseTintColor;
         _initialBaseTintAmount = _child.BaseTintAmount;
@@ -1159,6 +1175,8 @@ public sealed partial class EffectAssetDemo : Demo
         _director.PlayEffect(_fadeEffect, roles: new Dictionary<string, Entity> { [CharacterRole] = _characterEntity });
         _director.PlayEffect(_glowEffect, glowAnchor);
         _director.PlayEffect(_impactEffect, impactAnchor, null, sparkParameters);
+        _director.PlayEffect(_projectileEffect, new EffectAnchorData { Position = ProjectilePosition });
+        _director.PlayEffect(_arcEffect, new EffectAnchorData { Position = ArcPosition });
 
         _markerEntity = FindElementEntity(_fadeEffect, 1);
         _glowEntity = FindElementEntity(_glowEffect, 0);

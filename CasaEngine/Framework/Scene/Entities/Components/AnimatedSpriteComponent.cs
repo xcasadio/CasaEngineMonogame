@@ -206,9 +206,17 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
         foreach (var assetId in _animationAssetIds)
         {
-            var animationDataHandle = Owner.World.Game.AssetContentManager.Acquire<Animation2dData>(assetId);
-            _animationDataHandles.Add(animationDataHandle);
-            RegisterAnimation(new Animation2d(animationDataHandle.Asset));
+            try
+            {
+                var animationDataHandle = Owner.World.Game.AssetContentManager.Acquire<Animation2dData>(assetId);
+                _animationDataHandles.Add(animationDataHandle);
+                RegisterAnimation(new Animation2d(animationDataHandle.Asset));
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                // The rest of the entity still starts, like with a missing sprite.
+                Logs.WriteError($"The entity '{Owner.Name}' starts without its animation {assetId}: {exception.Message}");
+            }
         }
 
         foreach (var animation2d in _animationsAddedByCode)
@@ -239,11 +247,17 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
     public override void Update(float elapsedTime)
     {
-        if (!Owner.World.ExecutionPolicy.UpdateAnimatedSprites)
+        // A policy that stops the sprites stops this one, not the components below it.
+        if (Owner.World.ExecutionPolicy.UpdateAnimatedSprites)
         {
-            return;
+            UpdateAnimation(elapsedTime);
         }
 
+        base.Update(elapsedTime);
+    }
+
+    private void UpdateAnimation(float elapsedTime)
+    {
         if (CurrentAnimation != null && !IsPlaybackPaused)
         {
             var wasFinished = _currentCompositionSampler?.IsFinished == true;
@@ -279,8 +293,6 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         {
             UpdateCollisionTimeline();
         }
-
-        base.Update(elapsedTime);
     }
 
     public bool SeekCurrentAnimation(float timeSeconds)
@@ -1202,10 +1214,12 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     {
         base.Load(element);
 
-        Color = element["color"].GetColor();
-        SpriteEffect = element["sprite_effect"].GetEnum<SpriteEffects>();
+        string owner = $"animated sprite component '{Name}'";
+        Color = element.ReadOptional("color", owner, token => token.GetColor(), Color);
+        SpriteEffect = element.ReadOptionalEnum("sprite_effect", owner, SpriteEffect);
 
-        foreach (var animationNode in element["animations"])
+        _animationAssetIds.Clear();
+        foreach (var animationNode in element.ReadOptionalList("animations", owner))
         {
             _animationAssetIds.Add(animationNode.GetGuid());
         }

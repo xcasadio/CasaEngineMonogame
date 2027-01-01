@@ -89,7 +89,11 @@ public class TileSetData : ObjectBase
     {
         ArgumentNullException.ThrowIfNull(tileData);
 
+        if (!_tileById.TryAdd(tileData.Id, tileData))
+        {
+            throw new InvalidDataException($"Tile set '{Name}' has two tiles numbered {tileData.Id}.");
+        }
+
         Tiles.Add(tileData);
-        _tileById.Add(tileData.Id, tileData);
     }
 }

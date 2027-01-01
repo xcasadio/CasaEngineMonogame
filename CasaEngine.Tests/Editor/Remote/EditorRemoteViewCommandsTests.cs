@@ -123,6 +123,19 @@ public sealed class EditorRemoteViewCommandsTests : IDisposable
     }
 
     [Fact]
+    public void PlayStart_DroppedWhileItWaits_SaysWhy()
+    {
+        _host.PlayWaits = true;
+        RemoteCall call = Start("play.start");
+
+        _host.PlayRefusal = "Play mode canceled: the project was closed.";
+        _host.IsPlayPending = false;
+        _control.Pump();
+
+        Assert.Contains("the project was closed", call.Completion.Result.Error!.Message);
+    }
+
+    [Fact]
     public void PlayStop_TakesBackAWaitingPlay()
     {
         _host.PlayWaits = true;

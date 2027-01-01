@@ -30,7 +30,7 @@ internal sealed class GameRemoteHost : IRemoteReportSource, IDisposable
         Access.Dispatcher.Refusal = Refusal;
         RemoteDebugCommands.Register(Access.Registry, this);
         RemoteGameCommands.Register(Access.Registry, this);
-        RemoteEntityCommands.Register(Access.Registry, () => game.GameManager.CurrentWorld, () => null, refusesUnknownArguments: true);
+        RemoteEntityCommands.Register(Access.Registry, () => game.GameManager.CurrentWorld, () => null);
         RemoteReportCommands.Register(Access.Registry, this, () => _pictureDirectory);
         RemoteCompareCommands.Register(
             Access.Registry, () => DebugOutputFolder.NewFile(_pictureDirectory, "difference", DateTime.Now, ".png") + ".png");

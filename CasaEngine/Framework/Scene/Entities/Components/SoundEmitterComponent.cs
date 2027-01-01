@@ -288,16 +288,19 @@ public class SoundEmitterComponent : SceneComponent
     {
         base.Load(element);
 
-        SoundAssetId = element.ContainsKey("sound_asset_id") ? element["sound_asset_id"].GetGuid() : Guid.Empty;
-        PlayOnStart = element["play_on_start"]?.GetBoolean() ?? PlayOnStart;
-        BusName = element["bus_name"]?.GetString() ?? string.Empty;
-        VolumeOverride = element["volume_override"]?.GetSingle() ?? 1f;
-        PitchOverride = element["pitch_override"]?.GetSingle() ?? 0f;
-
-        IsLoopedOverride = element.ContainsKey("is_looped_override") && element["is_looped_override"].Type != JTokenType.Null
-            ? element["is_looped_override"].GetBoolean()
-            : null;
+        SoundAssetId = ReadSetting(element, "sound_asset_id", Guid.Empty, token => token.GetGuid());
+        PlayOnStart = ReadSetting(element, "play_on_start", PlayOnStart, token => token.GetBoolean());
+        BusName = ReadSetting(element, "bus_name", string.Empty, token => token.GetString());
+        VolumeOverride = ReadSetting(element, "volume_override", 1f, token => token.GetSingle());
+        PitchOverride = ReadSetting(element, "pitch_override", 0f, token => token.GetSingle());
+        IsLoopedOverride = ReadSetting<bool?>(element, "is_looped_override", null, token => token.GetBoolean());
     }
+
+    // An absent key or a null takes its default without a word; a value that cannot be read takes it with a warning.
+    private T ReadSetting<T>(JObject element, string key, T defaultValue, Func<JToken, T> read)
+        => element[key] is { Type: not JTokenType.Null }
+            ? element.ReadOptional(key, $"sound emitter component '{Name}'", read, defaultValue)
+            : defaultValue;
 
     private SoundPlaybackOverrides CreateOverrides()
     {

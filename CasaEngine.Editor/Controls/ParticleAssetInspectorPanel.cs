@@ -464,7 +464,16 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             return false;
         }
 
-        if (!TryApplyAutomationProperty(propertyKey, rawValue ?? string.Empty, out string statusMessage))
+        _lastChangeFailure = null;
+        bool parsed = TryApplyAutomationProperty(propertyKey, rawValue ?? string.Empty, out string statusMessage);
+        // A value that parses may still be refused while it is applied, by a range for instance.
+        if (_lastChangeFailure != null)
+        {
+            error = _lastChangeFailure;
+            return false;
+        }
+
+        if (!parsed)
         {
             error = string.IsNullOrEmpty(statusMessage) ? $"Unable to apply '{propertyKey}'." : statusMessage;
             return false;
@@ -1107,7 +1116,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             value => trail.MaxPoints = value, DefaultTrail.MaxPoints), "Max Points", "At this number of points, a ribbon loses its oldest one and gets shorter: the preview says when it happens.");
         group.Property("totalpoints", new InspectorProperty<int>(GetTotalPoints)
                 .WithErrorMessage(() => GetTotalPoints() > ParticleTrailModule.PointBudget ? TrailBudgetError : null),
-            "Total Points", $"Ribbons times Max Points, {ParticleTrailModule.PointBudget} at most. An emitter has one ribbon per possible particle, two when a ribbon outlives its particle.");
+            "Total Points", $"Ribbons times Max Points, and times Max Subdivisions with smoothing, {ParticleTrailModule.PointBudget} at most. An emitter has one ribbon per possible particle, two when a ribbon outlives its particle.");
         group.Property("width", CreateFloat("Trail Width", () => trail.Width, 0.001f, 100000f, 0.05f, value => trail.Width = value, DefaultTrail.Width), "Width (m)");
         AddCurveRow(group, path, TrailWidthCurveId, "Width Over Trail", trail.WidthOverTrail, value => trail.WidthOverTrail = value);
         AddGradientRow(group, path, TrailGradientId, "Color Over Trail", trail.ColorOverTrail, value => trail.ColorOverTrail = value);
@@ -1125,6 +1134,16 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                 "Width Axis", "In the axes of the emitter. Its length is not used.");
         }
 
+        group.Property("smoothing", CreateProperty("Trail Smoothing", () => trail.Smoothing != null, value => trail.Smoothing = value ? trail.Smoothing ?? CreateSmoothing(emitter, trail) : null, false, refreshInspector: true),
+            "Smoothing", "Draws a curve through the points instead of straight segments.");
+        if (trail.Smoothing is { } smoothing)
+        {
+            group.Property("smoothinglength", CreateFloat("Trail Max Segment Length", () => smoothing.MaxSegmentLength, 0.001f, 100000f, 0.01f,
+                value => smoothing.MaxSegmentLength = value, DefaultSmoothing.MaxSegmentLength), "Max Segment Length (m)", "The length a piece of the curve should not exceed. Smaller is rounder and draws more quads.");
+            group.Property("smoothingsubdivisions", CreateInt("Trail Max Subdivisions", () => smoothing.MaxSubdivisions, RibbonSmoothing.MinSubdivisions, RibbonSmoothing.MaxSubdivisionsLimit,
+                value => smoothing.MaxSubdivisions = value, DefaultSmoothing.MaxSubdivisions), "Max Subdivisions", "The pieces between two points at most. They count in Total Points.");
+        }
+
         group.Property("jitter", CreateFloat("Trail Jitter", () => trail.Jitter, 0f, 100000f, 0.01f, value => trail.Jitter = value, 0f),
             "Jitter (m)", "How far each point but the head can be moved sideways.");
         group.Property("jitterinterval", CreateFloat("Trail Jitter Interval", () => trail.JitterIntervalSeconds, 0f, 100000f, 0.01f, value => trail.JitterIntervalSeconds = value, 0f),
@@ -1134,11 +1153,16 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         group.Property("drawparticle", CreateProperty("Trail Draws Particle", () => trail.DrawParticle, value => trail.DrawParticle = value, true),
             "Draw Particle", "Off: only the ribbon is drawn.");
 
-        int GetTotalPoints() => (int)Math.Min(int.MaxValue, trail.GetRibbonCount(emitter.MaxParticles) * trail.MaxPoints);
+        int GetTotalPoints() => (int)Math.Min(int.MaxValue, trail.GetPointCount(emitter.MaxParticles));
     }
 
     private static readonly ParticleTrailModule DefaultTrail = new();
-    private static readonly string TrailBudgetError = $"Above the limit of {ParticleTrailModule.PointBudget}: lower Max Points or Max Particles.";
+    private static readonly RibbonSmoothing DefaultSmoothing = new();
+    private static readonly string TrailBudgetError = $"Above the limit of {ParticleTrailModule.PointBudget}: lower Max Points, Max Subdivisions or Max Particles.";
+
+    /// <summary>A new smoothing, with fewer pieces than the default when the ribbons have too many points for them.</summary>
+    private static RibbonSmoothing CreateSmoothing(ParticleEmitterDefinition emitter, ParticleTrailModule trail)
+        => new() { MaxSubdivisions = (int)Math.Clamp(ParticleTrailModule.PointBudget / Math.Max(1L, trail.GetPointCount(emitter.MaxParticles)), RibbonSmoothing.MinSubdivisions, DefaultSmoothing.MaxSubdivisions) };
 
     /// <summary>A new module, with fewer points than the default when the emitter has too many particles for them.</summary>
     private static ParticleTrailModule CreateTrail(ParticleEmitterDefinition emitter)
@@ -1572,6 +1596,9 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         return button;
     }
 
+    // Why the last change was not applied, null when it was.
+    private string _lastChangeFailure;
+
     private void ApplyChange(Action change, string label, bool refreshInspector = false)
     {
         if (_particleAsset == null)
@@ -1620,7 +1647,8 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         catch (Exception exception)
         {
             Logs.WriteException(exception);
-            SetStatus($"Failed to update {label}: {exception.Message}");
+            _lastChangeFailure = $"Failed to update {label}: {exception.Message}";
+            SetStatus(_lastChangeFailure);
         }
     }
 
@@ -1827,6 +1855,9 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             case "rate":
             case "rateovertime":
                 return TryApplyFloat(rawValue, 0.0f, value => emitter.Emission.RateOverTime = value, "Rate", out statusMessage);
+            case "simulationspace":
+                // The rows shown depend on the space.
+                return TryApplyEnum<ParticleSimulationSpace>(rawValue, value => emitter.Simulation.SimulationSpace = value, "Simulation Space", out statusMessage, refreshInspector: true);
             case "shape":
                 return TryApplyEnum<ParticleShapeType>(rawValue, value => emitter.Shape.ShapeType = value, "Shape", out statusMessage);
             case "lifetimemin":
@@ -1958,7 +1989,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         return true;
     }
 
-    private bool TryApplyEnum<TEnum>(string rawValue, Action<TEnum> setter, string label, out string statusMessage)
+    private bool TryApplyEnum<TEnum>(string rawValue, Action<TEnum> setter, string label, out string statusMessage, bool refreshInspector = false)
         where TEnum : struct, Enum
     {
         if (!Enum.TryParse(rawValue, ignoreCase: true, out TEnum value))
@@ -1967,7 +1998,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             return false;
         }
 
-        ApplyChange(() => setter(value), label);
+        ApplyChange(() => setter(value), label, refreshInspector);
         statusMessage = string.Empty;
         return true;
     }

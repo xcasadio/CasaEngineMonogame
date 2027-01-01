@@ -72,14 +72,14 @@ After a Debug build the executables are:
 
 ## Start a demo
 
-`DemosGame` builds the path of its project file from the current folder: `Path.Combine(Environment.CurrentDirectory, "Content", "DemosGame.json")`. The build copies `Content\DemosGame.json` next to the executable. Start the demos with the current folder set to the output folder:
+`DemosGame` builds the path of its project file from the folder of the executable: `Path.Combine(AppContext.BaseDirectory, "Content", "DemosGame.json")`. The build copies `Content\DemosGame.json` next to the executable. Start the demos with the current folder set to the output folder, so that the log stays there:
 
 ```text
 cd CasaEngine.Demos/bin/Debug/net9.0-windows
 ./CasaEngine.Demos.exe
 ```
 
-The log is written to `log.txt` in the current folder (`new FileLogger("log.txt")` in `DemosGame.Initialize`). Started from another folder, the demos stop with a `DirectoryNotFoundException` on `Content\DemosGame.json` (defect D2 of [the review](../audits/retrodoc-review-demos-and-samples.md); tried for [demos-and-samples.md](demos-and-samples.md)).
+The log is written to `log.txt` in the current folder (`new FileLogger("log.txt")` in `DemosGame.Initialize`), whatever folder the demos are started from.
 
 The application opens on its main screen: a tree of themes and demos on the left, the sheet of the selected demo on the right, and the Launch and Quit buttons at the bottom. It opens on the first demo, `Hello world`. Enter or a double click launches a demo; Esc returns to the main screen. The keys, the themes and the environment variables that start a given demo directly are in [demos-main-menu.md](demos-main-menu.md). What to look at in each demo is in [demos-check-notes.md](demos-check-notes.md) and the catalogue [demos-and-samples.md](demos-and-samples.md).
 

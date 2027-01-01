@@ -191,6 +191,21 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void A_Command_Sets_The_Simulation_Space_As_One_Undoable_Entry()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+
+        Assert.True(panel.TryApplyPropertyValue("emitter0.simulation_space", "World", EditorRemoteParticleCommands.Validate, out var error), error);
+        Assert.Equal(ParticleSimulationSpace.World, panel.LoadedAsset.Emitters[0].Simulation.SimulationSpace);
+        Assert.False(panel.TryApplyPropertyValue("emitter0.simulationspace", "1", EditorRemoteParticleCommands.Validate, out _));
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(ParticleSimulationSpace.Local, panel.LoadedAsset.Emitters[0].Simulation.SimulationSpace);
+    }
+
+    [Fact]
     public void Replacing_A_Gradient_By_Preset_Does_Not_Retarget_A_Selected_Key()
     {
         var rig = Open();
@@ -1208,6 +1223,20 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.False(Prop<Vector3>(rig, group + "/widthaxis").TrySetValue(Vector3.Zero));
         Edit("jitter", 0.1f);
         Edit("jitterinterval", 0.05f);
+        Assert.False(panel.Inspector!.Tree.TryFind(group + "/smoothinglength", out _));
+        Edit("smoothing", true);
+        // 8 points for 5000 particles leave no place for two pieces between them.
+        Assert.Equal(2, Trail().Smoothing.MaxSubdivisions);
+        Assert.Contains("65536", Prop<int>(rig, group + "/totalpoints").ErrorMessage);
+        Stack().Undo();
+        Assert.Null(Trail().Smoothing);
+        Assert.Equal(40000, Prop<int>(rig, group + "/totalpoints").GetValue());
+        Assert.True(Prop<int>(rig, "emitters/emitter0/emission/maxparticles").TrySetValue(1000));
+        Edit("smoothing", true);
+        Assert.Equal(8, Trail().Smoothing.MaxSubdivisions);
+        Assert.Equal(64000, Prop<int>(rig, group + "/totalpoints").GetValue());
+        Edit("smoothinglength", 0.02f);
+        Edit("smoothingsubdivisions", 4);
         Edit("inheritcolor", false);
         Edit("drawparticle", false);
         Assert.True(Prop<float>(rig, group + "/width").TrySetValue(-1f));
@@ -1235,6 +1264,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
             Assert.Equal((0.25f, 0.2f, 8, 0.4f), (trail.LifetimeSeconds, trail.MinVertexDistance, trail.MaxPoints, trail.Width));
             Assert.Equal((RibbonTextureMode.RepeatPerSegment, RibbonAlignment.Axis, Vector3.UnitX), (trail.TextureMode, trail.Alignment, trail.WidthAxis));
             Assert.Equal((0.1f, 0.05f, false, true, false), (trail.Jitter, trail.JitterIntervalSeconds, trail.InheritParticleColor, trail.DieWithParticle, trail.DrawParticle));
+            Assert.Equal((0.02f, 4), (trail.Smoothing.MaxSegmentLength, trail.Smoothing.MaxSubdivisions));
             Assert.Equal((1f, 0f), (trail.WidthOverTrail.Evaluate(0f), trail.WidthOverTrail.Evaluate(1f)));
             Assert.Equal(Guid.Parse("6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b0003"), trail.TextureAssetId);
         }

@@ -292,16 +292,17 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
         RefreshEvaluatedPose();
     }
 
+    // Neither samples the clip, so neither refreshes the pose: post processing would run again on a pose it already changed.
     public void PauseAnimation()
     {
         AnimationController.Pause();
-        RefreshEvaluatedPose();
+        AnimationRunning = AnimationController.IsPlaying;
     }
 
     public void ResumeAnimation()
     {
         AnimationController.Resume();
-        RefreshEvaluatedPose();
+        AnimationRunning = AnimationController.IsPlaying;
     }
 
     public void SeekAnimation(float timeSeconds)

@@ -1,7 +1,7 @@
 # Dialogue choices and bitmap fonts (engine)
 
 > **Status:** Implemented
-> **Verified against:** `724ba94b7`; the typed reveal, the anchored box and its animations against `088fd33f0`
+> **Verified against:** `724ba94b7`; the typed reveal, the anchored box and its animations against `088fd33f0`; the font errors against `762349751` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** Generic choice state of the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), registration of fixed-size bitmap fonts in the MGUI text engine, replacement of the dialogue box markup by a project asset, the typed reveal of a line (`CharactersPerSecond`, `[speed]`, `[pause]`, `[space]`), a box anchored on a world point with a tail (`Anchor`, `TailSide`), and its opening and closing animations (`OpenAnimation`, `CloseAnimation`).
 > **Code:** `CasaEngine/Framework/Dialogue/` (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`, `DialogueRevealSchedule`, `DialogueAnchor`, `DialogueWindowAnimation`), `CasaEngine/Framework/UI/UIWorldProjection.cs`, `MGUI/MGUI.FontStashSharp/FontStashSharpTextEngine.cs`, `ProjectSettings.DialogueScreenAsset`
@@ -240,7 +240,7 @@ These come from [the review](../audits/retrodoc-review-dialogue-and-fonts.md) an
 - **Labels (D9).** `ShowChoices` rejects a `null` or empty list, not a `null` entry; the entry reaches `MGButton.SetContent`, which was not read.
 - **Speaker and text (D13, open question).** `DialogueScreen` builds `[b]speaker[/b]` and the text into one string for MGUI, which was not read: a bracket that Yarn let through as plain text may be read as MGUI formatting.
 - **Two event argument types (X1).** `DialogueStateChangedEventArgs` and `DialoguePresentationChangedEventArgs` are identical.
-- **Fonts (D10).** The `.fnt` loader checks the `face`, the `page` lines and the catalogue; the other lines are left to FontStashSharp, whose errors do not name the file.
+- **Fonts (D10).** The `.fnt` loader checks the `face`, the `page` lines and the catalogue; the other lines are left to FontStashSharp, whose errors reach the caller with the file name.
 - **Not checked from this repository.** The claims of section 5 about decompiling FontStashSharp.MonoGame 1.5.6 come from the header comment of `FontStashSharpBitmapFontRegistrationTests.cs`; the library was not read here. The DLL of section 3 is not in the repository.
 
 ---

@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using CasaEngine.Editor.Remote.Protocol;
 
@@ -27,6 +28,12 @@ internal sealed class RemoteCall
 
     public string Method => Request.Method;
 
+    private const int Waiting = 0;
+    private const int Started = 1;
+    private const int GivenUp = 2;
+
+    private int _state;
+
     public Task<RemoteResponse> Completion => _completion.Task;
 
     public bool IsCompleted => _completion.Task.IsCompleted;
@@ -40,6 +47,12 @@ internal sealed class RemoteCall
     internal Action Abandoned { get; private set; }
 
     public bool IsDeferred => DeferredPoll != null;
+
+    /// <summary>Game thread, before the command runs: false when it was given up, so it must not run.</summary>
+    internal bool TryStart() => Interlocked.CompareExchange(ref _state, Started, Waiting) != GivenUp;
+
+    /// <summary>Pipe thread, when the client stops waiting: true when the command had not started, and now never will.</summary>
+    internal bool TryGiveUp() => Interlocked.CompareExchange(ref _state, GivenUp, Waiting) != Started;
 
     public void Succeed<T>(T result)
     {

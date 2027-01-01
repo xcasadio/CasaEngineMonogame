@@ -150,6 +150,8 @@ public class SaveGameDemo : Demo
         HideMarker();
         if (_saves.Exists(SlotName))
         {
+            // The lamp says the file is there, also when it cannot be read.
+            _lampMaterial!.DiffuseColor = LampHasSave;
             LoadGame();
         }
     }

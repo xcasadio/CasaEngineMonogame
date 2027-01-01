@@ -13,6 +13,12 @@ internal static class EditorDropPlacement
     // would be too small to be seen.
     private const float SurfaceReach = 20f;
 
+    // The gap before an asset of a row, as a part of its width, so that it does not depend on the unit of the world.
+    private const float RowGap = 0.1f;
+
+    // The width a row gives to what draws nothing, as a light: a small tile.
+    private const float RoomOfTheUndrawn = 32f;
+
     /// <summary>
     /// In a 3D view: the surface under the pointer, at <paramref name="surfaceDistance"/> along the ray; else the grid, the
     /// plane through the origin across <paramref name="up"/>; else the point of the ray at
@@ -48,6 +54,26 @@ internal static class EditorDropPlacement
     /// </summary>
     public static Vector3 Standing(Vector3 position, in BoundingBox bounds, Vector3 up)
         => position + up * Vector3.Dot(position - bounds.Min, up);
+
+    /// <summary>
+    /// In a 2D view, several assets dropped together form a row along X: where the next one goes, its origin being at
+    /// <paramref name="position"/> with <paramref name="bounds"/> around it. The first one, <paramref name="right"/> null,
+    /// stays there. <paramref name="right"/> is left at the right edge of what is placed.
+    /// </summary>
+    public static Vector3 InRow(Vector3 position, BoundingBox? bounds, ref float? right)
+    {
+        float left = bounds?.Min.X ?? position.X - RoomOfTheUndrawn * 0.5f;
+        float end = bounds?.Max.X ?? position.X + RoomOfTheUndrawn * 0.5f;
+        if (right is { } edge)
+        {
+            float shift = edge + (end - left) * RowGap - left;
+            position.X += shift;
+            end += shift;
+        }
+
+        right = end;
+        return position;
+    }
 
     /// <summary>In a 2D view: the point under the pointer in the plane of <paramref name="depth"/>.</summary>
     public static Vector3 InPlane(in Ray ray, float depth)

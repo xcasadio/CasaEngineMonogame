@@ -332,6 +332,8 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };
+        // Above the inspector: the refusals and results of the document are read there.
+        _inspectorRoot.TryAddChild(_statusText, Dock.Top);
         _inspectorRoot.TryAddChild(_inspector, Dock.Top);
 
         RefreshInspector();
@@ -477,8 +479,8 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         _previewWorldDriver?.Tick(gameTime);
 
-        // Le monde de preview tourne sous GameplayExecutionPolicies.EditorPreview : les
-        // AnimatedSpriteComponent ne s'auto-avancent pas. La lecture est donc pilotee ici.
+        // The preview world runs under GameplayExecutionPolicies.EditorPreview, where the
+        // AnimatedSpriteComponent components do not advance by themselves. Playback is driven here.
         if (_transport.IsPlaying)
         {
             if (_previewSpriteComponent == null)
@@ -656,6 +658,22 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         ClampSelectedLaneIndex();
         ClampSelectedEventIndex();
 
+        ShowSelectionInspector();
+        RefreshTimelineText();
+        RefreshTimelineData();
+    }
+
+    /// <summary>
+    /// The Inspector tree of the selected lane or item. A selection shows it alone: rebuilding the timeline model there would replace the
+    /// item and the lane the pointer has just pressed, and the drag that follows would move nothing.
+    /// </summary>
+    private void ShowSelectionInspector()
+    {
+        if (_inspector == null || _animationData == null)
+        {
+            return;
+        }
+
         var builder = new InspectorBuilder();
         var animation = builder.Category("animation", "Animation");
         animation.Property(
@@ -697,8 +715,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         }
 
         ShowInspectorTree(builder);
-        RefreshTimelineText();
-        RefreshTimelineData();
     }
 
     private void ShowInspectorTree(InspectorBuilder builder)
@@ -828,22 +844,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             });
     }
 
-    private void SaveLoadedAsset()
-    {
-        if (!TrySaveLoadedAsset(out string errorMessage) && !string.IsNullOrWhiteSpace(errorMessage))
-        {
-            SetStatus(errorMessage);
-        }
-    }
-
-    private void ReloadLoadedAsset()
-    {
-        if (!ReloadFromDisk())
-        {
-            SetStatus("Unable to reload Animation2D asset.");
-        }
-    }
-
     private void ApplyAnimationType(AnimationType animationType)
     {
         ExecuteHistoryMutation("Update animation type", () => ApplyAnimationTypeCore(animationType));
@@ -858,18 +858,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         _animationData.AnimationType = animationType;
         MarkEdited("Updated animation type.");
-    }
-
-    private void AddAnimationEvent()
-    {
-        if (_animationData == null)
-        {
-            return;
-        }
-
-        _animationData.Events.Add(new AnimationEventAsset(0f, "NewEvent", Guid.Empty, ResolveSelectedLaneTargetPartId()));
-        MarkEdited("Added animation event.");
-        RefreshInspector();
     }
 
     private void ApplyPartName(Animation2dPartData part, string value)
@@ -1119,7 +1107,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             MaximumPixelsPerSecond = TimelineBasePixelsPerSecond * TimelineMaximumZoomFactor,
         };
         _timelineControl.EditPolicy = new Animation2dTimelineEditPolicy();
-        // Snapping reste desactive par defaut pour conserver le comportement time-based actuel.
+        // Snapping stays off by default to keep the current time-based behaviour.
         _timelineControl.SnapSettings.IsEnabled = false;
         _timelineControl.Transport = _transport;
         _transportBar.Timeline = _timelineControl;
@@ -1414,7 +1402,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
                 : "Timeline selection cleared.");
             RefreshTimelineText();
             RefreshTimelinePlaybackState();
-            RefreshInspector();
+            ShowSelectionInspector();
             return;
         }
 
@@ -1433,7 +1421,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         SetStatus($"Selected {DescribeEvent(_timelineDisplayEvents[eventIndex].Event)}.");
         RefreshTimelineText();
         RefreshTimelinePlaybackState();
-        RefreshInspector();
+        ShowSelectionInspector();
     }
 
     private void SelectLane(int laneIndex)
@@ -1457,7 +1445,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         SetStatus($"Selected lane {_timelineDisplayLanes[laneIndex].Label}.");
         RefreshTimelineText();
         RefreshTimelinePlaybackState();
-        RefreshInspector();
+        ShowSelectionInspector();
     }
 
     private void ClampSelectedLaneIndex()
@@ -1523,23 +1511,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         }
 
         return false;
-    }
-
-    private string ResolveSelectedLaneTargetPartId()
-    {
-        if (TryGetSelectedLane(out TimelineDisplayLane lane)
-            && lane.SourceKind == TimelineDisplayLaneSourceKind.TrackKeyframes
-            && !string.IsNullOrWhiteSpace(lane.TargetPartId))
-        {
-            return lane.TargetPartId;
-        }
-
-        if (_animationData != null && _animationData.Parts.Count == 1)
-        {
-            return _animationData.Parts[0].Id;
-        }
-
-        return string.Empty;
     }
 
     private bool TryGetSelectedEvent(out TimelineDisplayEventItem animationEvent)

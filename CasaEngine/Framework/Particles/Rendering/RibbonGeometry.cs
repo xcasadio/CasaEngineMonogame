@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Particles.Authoring;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -19,6 +20,9 @@ internal struct RibbonPoint
 
     /// <summary>How far the point is moved along its side before it is drawn, in world units.</summary>
     public float Offset;
+
+    /// <summary>On a curve (ADR-0418), the place of the point between two samples of the ribbon: above 0, and 1 on the older one.</summary>
+    public float Part;
 
     /// <summary>The direction of the width, of length 1, written by <see cref="RibbonGeometry.Orient"/>.</summary>
     public Vector3 Side;
@@ -109,14 +113,109 @@ internal static class RibbonGeometry
             ref readonly RibbonPoint older = ref points[segment + 1];
             float newerU = repeatPerSegment ? 0f : newer.Age;
             float olderU = !repeatPerSegment ? older.Age : segment + 2 == points.Length ? lastSegmentPart : 1f;
-            Vector3 newerHalf = newer.Side * (newer.Width * 0.5f);
-            Vector3 olderHalf = older.Side * (older.Width * 0.5f);
-            Span<VertexPositionColorTexture> quad = vertices.Slice(segment * 4, 4);
-            quad[0] = new VertexPositionColorTexture(newer.Position - newerHalf, newer.Color, new Vector2(newerU, 0f));
-            quad[1] = new VertexPositionColorTexture(older.Position - olderHalf, older.Color, new Vector2(olderU, 0f));
-            quad[2] = new VertexPositionColorTexture(older.Position + olderHalf, older.Color, new Vector2(olderU, 1f));
-            quad[3] = new VertexPositionColorTexture(newer.Position + newerHalf, newer.Color, new Vector2(newerU, 1f));
+            WriteQuad(in newer, in older, newerU, olderU, vertices.Slice(segment * 4, 4));
         }
+    }
+
+    /// <summary>
+    /// Writes the quads between the points of a curve made by <see cref="Smooth"/>. A texture that repeats does so between two
+    /// samples of the ribbon, not on each piece, so smoothing does not change its scale.
+    /// </summary>
+    public static void WriteCurveQuads(ReadOnlySpan<RibbonPoint> curve, bool repeatPerSegment, Span<VertexPositionColorTexture> vertices)
+    {
+        for (int piece = 0; piece + 1 < curve.Length; piece++)
+        {
+            ref readonly RibbonPoint newer = ref curve[piece];
+            ref readonly RibbonPoint older = ref curve[piece + 1];
+            float newerU = !repeatPerSegment ? newer.Age : newer.Part < 1f ? newer.Part : 0f;
+            WriteQuad(in newer, in older, newerU, repeatPerSegment ? older.Part : older.Age, vertices.Slice(piece * 4, 4));
+        }
+    }
+
+    /// <summary>
+    /// The points of a centripetal Catmull-Rom curve through the samples of a ribbon (ADR-0418), the head first: it passes through
+    /// each of them and makes no loop between two. At an end, the missing neighbour is the mirror of the other sample. The first
+    /// sample of age 1 or more ends the ribbon: the curve is cut where the age reaches 1, and the sample after it, if any, only
+    /// gives its direction. The age is linear between two samples, and the width and the colour are so up to the cut.
+    /// </summary>
+    /// <remarks>A tangent is shorter than twice its segment, so the curve stays within half the length of a segment around it.</remarks>
+    /// <param name="guide">The samples of the other edge of a ribbon of two edges: a segment takes the number of pieces of the longer
+    /// of its two chords, so that both edges are cut alike. Empty for a ribbon of one line.</param>
+    /// <param name="drawnSegments">0 or more: that many segments are drawn whole, whatever the ages, and the samples after them only
+    /// give the direction. Below 0, the ribbon ends where the age reaches 1.</param>
+    /// <returns>The number of points written in <paramref name="curve"/>.</returns>
+    public static int Smooth(ReadOnlySpan<RibbonPoint> samples, RibbonSmoothing smoothing, Span<RibbonPoint> curve,
+        ReadOnlySpan<RibbonPoint> guide = default, int drawnSegments = -1)
+    {
+        curve[0] = samples[0];
+        int count = 1;
+        int segments = drawnSegments < 0 ? samples.Length - 1 : Math.Min(drawnSegments, samples.Length - 1);
+        for (int index = 0; index < segments; index++)
+        {
+            ref readonly RibbonPoint newer = ref samples[index];
+            ref readonly RibbonPoint older = ref samples[index + 1];
+            Vector3 chord = older.Position - newer.Position;
+            Vector3 newerTangent = Tangent(chord, index > 0 ? newer.Position - samples[index - 1].Position : chord);
+            Vector3 olderTangent = Tangent(chord, index + 2 < samples.Length ? samples[index + 2].Position - older.Position : chord);
+            bool last = drawnSegments < 0 && older.Age >= 1f;
+            float cut = last && older.Age > newer.Age ? Math.Clamp((1f - newer.Age) / (older.Age - newer.Age), 0f, 1f) : 1f;
+            float length = chord.Length();
+            if (!guide.IsEmpty)
+            {
+                length = MathF.Max(length, Vector3.Distance(guide[index].Position, guide[index + 1].Position));
+            }
+
+            int pieces = Math.Max(1, (int)MathF.Min(MathF.Ceiling(length / smoothing.MaxSegmentLength), smoothing.MaxSubdivisions));
+            for (int piece = 1; piece <= pieces; piece++)
+            {
+                float part = MathF.Min(piece / (float)pieces, cut);
+                float shown = cut > 0f ? part / cut : 1f;
+                curve[count++] = new RibbonPoint
+                {
+                    Position = part < 1f ? Vector3.Hermite(newer.Position, newerTangent, older.Position, olderTangent, part) : older.Position,
+                    Width = MathHelper.Lerp(newer.Width, older.Width, shown),
+                    Age = MathF.Min(MathHelper.Lerp(newer.Age, older.Age, part), 1f),
+                    Color = Color.Lerp(newer.Color, older.Color, shown),
+                    Part = part,
+                };
+                if (part >= cut)
+                {
+                    break;
+                }
+            }
+
+            if (last)
+            {
+                break;
+            }
+        }
+
+        return count;
+    }
+
+    // The derivative at an end of a segment, over that segment, of the centripetal curve that goes on with a neighbour segment.
+    private static Vector3 Tangent(Vector3 chord, Vector3 neighbour)
+    {
+        float neighbourLength = neighbour.Length();
+        if (neighbourLength < 1e-6f)
+        {
+            return chord;
+        }
+
+        float chordLength = chord.Length();
+        float chordRoot = MathF.Sqrt(chordLength);
+        float neighbourRoot = MathF.Sqrt(neighbourLength);
+        return (chord * neighbourRoot + neighbour * (chordLength / neighbourRoot)) / (neighbourRoot + chordRoot);
+    }
+
+    private static void WriteQuad(in RibbonPoint newer, in RibbonPoint older, float newerU, float olderU, Span<VertexPositionColorTexture> quad)
+    {
+        Vector3 newerHalf = newer.Side * (newer.Width * 0.5f);
+        Vector3 olderHalf = older.Side * (older.Width * 0.5f);
+        quad[0] = new VertexPositionColorTexture(newer.Position - newerHalf, newer.Color, new Vector2(newerU, 0f));
+        quad[1] = new VertexPositionColorTexture(older.Position - olderHalf, older.Color, new Vector2(olderU, 0f));
+        quad[2] = new VertexPositionColorTexture(older.Position + olderHalf, older.Color, new Vector2(olderU, 1f));
+        quad[3] = new VertexPositionColorTexture(newer.Position + newerHalf, newer.Color, new Vector2(newerU, 1f));
     }
 
     /// <summary>

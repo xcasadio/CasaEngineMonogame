@@ -44,8 +44,7 @@ internal static class EditorRemoteInputCommands
             Schema,
             readOnly: false,
             destructive: true,
-            call => Run(call, host, replay, newCapturePath),
-            refusesUnknownArguments: true));
+            call => Run(call, host, replay, newCapturePath)));
     }
 
     private const string Schema = """

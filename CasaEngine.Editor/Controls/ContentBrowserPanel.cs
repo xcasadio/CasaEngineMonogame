@@ -373,7 +373,10 @@ public class ContentBrowserPanel
             assetThumbnailRenderers);
         ConfigureThumbnailCacheInteractions(_thumbnailCache);
         _contextMenu = new ContentContextMenu(window);
-        _inlineRenameOverlay = new InlineRenameOverlay(window);
+        _inlineRenameOverlay = new InlineRenameOverlay(window)
+        {
+            Refused = reason => _messageBoxes.ShowMessage("Content Browser", reason),
+        };
         _fileOperationService.ErrorOccurred += OnFileOperationError;
         _fileOperationService.WarningOccurred += OnFileOperationWarning;
         _runtime.EndUpdate += OnRuntimeEndUpdate;
@@ -813,6 +816,7 @@ public class ContentBrowserPanel
     private void ConfigureThumbnailCacheInteractions(ThumbnailCache cache)
     {
         cache.ThumbnailReady += OnThumbnailReady;
+        cache.ThumbnailFailed += OnThumbnailFailed;
         cache.ThumbnailEvicted += OnThumbnailEvicted;
         cache.ThumbnailsCleared += OnThumbnailsCleared;
     }
@@ -892,6 +896,9 @@ public class ContentBrowserPanel
             btn.SetContent(new MGTextBlock(_window, tooltip));
         }
 
+        var toolTip = new MGToolTip(_window, btn, 0, 0);
+        toolTip.SetContent(new MGTextBlock(_window, tooltip));
+        btn.ToolTip = toolTip;
         return btn;
     }
 
@@ -1643,6 +1650,15 @@ public class ContentBrowserPanel
     {
         if (e.IsHandled)
         {
+            return;
+        }
+
+        // A drag of items is given up: nothing is dropped at the release.
+        var dragDrop = _window.GetDesktop()?.DragDropManager;
+        if (e.Key == Keys.Escape && dragDrop?.IsDragging == true)
+        {
+            dragDrop.CancelDrag();
+            e.SetHandledBy(sender as MGElement ?? _contentViewHost, true);
             return;
         }
 
@@ -2754,6 +2770,28 @@ public class ContentBrowserPanel
         }
     }
 
+    //  No picture will come: a tooltip shown while it was loading says so instead of waiting for ever.
+    private void OnThumbnailFailed(string path)
+    {
+        if (_tooltipDimensionTexts.TryGetValue(path, out var dimensionLabels))
+        {
+            foreach (var dimensionLabel in dimensionLabels)
+            {
+                dimensionLabel.SetText(DescribeDimensions(default), MGTextInvalidationMode.ReflowLocal);
+            }
+        }
+    }
+
+    internal static string DescribeDimensions(ThumbnailCacheResult preview)
+    {
+        if (preview.SourceSize.HasValue)
+        {
+            return $"Dimensions: {preview.SourceSize.Value.X} x {preview.SourceSize.Value.Y}";
+        }
+
+        return preview.IsPending ? "Dimensions: loading..." : "Dimensions: unknown";
+    }
+
     //  The texture is about to be released: nothing may keep drawing it. The preview is requested again when the item is shown.
     private void OnThumbnailEvicted(string path)
     {
@@ -2842,9 +2880,7 @@ public class ContentBrowserPanel
 
         if (item.Type == ContentItemType.Texture)
         {
-            string dimensions = previewResult.SourceSize.HasValue
-                ? $"Dimensions: {previewResult.SourceSize.Value.X} x {previewResult.SourceSize.Value.Y}"
-                : "Dimensions: loading...";
+            string dimensions = DescribeDimensions(previewResult);
             binding.DimensionsText.Visibility = Visibility.Visible;
             SetToolTipText(binding.DimensionsText, dimensions);
             UpdateTooltipDimensionsRegistration(binding, item.FullPath);

@@ -12,6 +12,11 @@ public static class DialogueAssetJsonSerializer
         ArgumentNullException.ThrowIfNull(node);
 
         int version = node["version"]?.GetInt32() ?? DialogueAsset.CurrentVersion;
+        if (version <= 0)
+        {
+            throw new InvalidOperationException($"Dialogue asset version {version} is not valid: versions start at 1.");
+        }
+
         if (!CanMigrate(version))
         {
             throw new InvalidOperationException($"Dialogue asset version {version} is newer than supported version {DialogueAsset.CurrentVersion}.");

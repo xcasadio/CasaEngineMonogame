@@ -99,58 +99,6 @@ public class KeyboardManager
         return true;
     }
 
-    public string KeyToString(Keys key, bool shift, bool caps)
-    {
-        var uppercase = caps && !shift || !caps && shift;
-
-        var keyNum = (int)key;
-        if (keyNum >= (int)Keys.A && keyNum <= (int)Keys.Z)
-        {
-            return uppercase ? key.ToString() : key.ToString().ToLower();
-        }
-
-        return key switch
-        {
-            Keys.Space => " ",
-            Keys.D1 => shift ? "!" : "1",
-            Keys.D2 => shift ? "@" : "2",
-            Keys.D3 => shift ? "#" : "3",
-            Keys.D4 => shift ? "$" : "4",
-            Keys.D5 => shift ? "%" : "5",
-            Keys.D6 => shift ? "^" : "6",
-            Keys.D7 => shift ? "&" : "7",
-            Keys.D8 => shift ? "*" : "8",
-            Keys.D9 => shift ? "(" : "9",
-            Keys.D0 => shift ? ")" : "0",
-            Keys.OemTilde => shift ? "~" : "`",
-            Keys.OemMinus => shift ? "_" : "-",
-            Keys.OemPipe => shift ? "|" : "\\",
-            Keys.OemOpenBrackets => shift ? "{" : "[",
-            Keys.OemCloseBrackets => shift ? "}" : "]",
-            Keys.OemSemicolon => shift ? ":" : ";",
-            Keys.OemQuotes => shift ? "\"" : "\\",
-            Keys.OemComma => shift ? "<" : ".",
-            Keys.OemPeriod => shift ? ">" : ",",
-            Keys.OemQuestion => shift ? "?" : "/",
-            Keys.OemPlus => shift ? "+" : "=",
-            Keys.NumPad0 => shift ? "" : "0",
-            Keys.NumPad1 => shift ? "" : "1",
-            Keys.NumPad2 => shift ? "" : "2",
-            Keys.NumPad3 => shift ? "" : "3",
-            Keys.NumPad4 => shift ? "" : "4",
-            Keys.NumPad5 => shift ? "" : "5",
-            Keys.NumPad6 => shift ? "" : "6",
-            Keys.NumPad7 => shift ? "" : "7",
-            Keys.NumPad8 => shift ? "" : "8",
-            Keys.NumPad9 => shift ? "" : "9",
-            Keys.Divide => "/",
-            Keys.Multiply => "*",
-            Keys.Subtract => "-",
-            Keys.Add => "+",
-            _ => ""
-        };
-    }
-
     /// <summary>Takes the hidden keys out of what was read already, as if they had never been pressed.</summary>
     internal void Hide(HiddenPresses hidden)
     {

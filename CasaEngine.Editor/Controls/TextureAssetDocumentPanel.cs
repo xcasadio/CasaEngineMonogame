@@ -75,6 +75,7 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
         _editorRuntime = editorRuntime;
         _windowInputSource = windowInputSource;
         _history = new DocumentInspectorHistory(EditorHistoryContextKind.Texture, OnDocumentChanged);
+        EditorDirtyStateService.Current.DirtyStateChanged += OnDirtyStateChanged;
     }
 
     public TextureAssetDocument Document => _document;
@@ -378,6 +379,7 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
             return;
         }
 
+        EditorDirtyStateService.Current.DirtyStateChanged -= OnDirtyStateChanged;
         _disposed = true;
 
         // The viewport goes first: it stops showing the preview world before the world and the texture are released.
@@ -512,6 +514,15 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
         if (rebuildInspector)
         {
             RefreshInspector();
+        }
+    }
+
+    // The modified state follows the history after the command ran: an undo or a redo is described only then.
+    private void OnDirtyStateChanged(object sender, EditorDirtyStateChangedEventArgs e)
+    {
+        if ((e.ChangeKind == EditorDirtyStateChangeKind.Undo || e.ChangeKind == EditorDirtyStateChangeKind.Redo)
+            && e.Context == _history.Context)
+        {
             SetStatus(IsModified ? "Sampler changed (not saved)" : "Sampler is as saved");
         }
     }

@@ -92,6 +92,9 @@ public sealed class GridView : IContentView
     private readonly Dictionary<string, GridItemCard> _cardsByPath = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<MGElement, GridItemCard> _cardsByElement = new();
     private readonly HashSet<string> _selectedPaths = new(StringComparer.OrdinalIgnoreCase);
+
+    // An item of a selection pressed without Control: the selection is reduced to it at the release, unless it was dragged.
+    private string _reduceOnReleaseTo;
     private readonly List<ContentItem> _items = new();
     private readonly int _thumbnailSize;
     private readonly int _previewSize;
@@ -176,6 +179,7 @@ public sealed class GridView : IContentView
         _cardsByPath.Clear();
         _selectedPaths.Clear();
         PressedItem = null;
+        _reduceOnReleaseTo = null;
         _itemsPanel.InvalidateData();
 
         if (items != null)
@@ -438,6 +442,13 @@ public sealed class GridView : IContentView
                 OnCardPressed(card.Item);
             }
         };
+        border.MouseHandler.LMBReleasedInside += (_, _) =>
+        {
+            if (card.Item != null)
+            {
+                OnCardReleased(card.Item);
+            }
+        };
         border.MouseHandler.LMBDoubleClickedInside += (_, _) =>
         {
             if (card.Item != null)
@@ -517,7 +528,15 @@ public sealed class GridView : IContentView
         //  Moves keyboard focus away from the folder tree so shortcuts apply to the selected item.
         _root.Focus(KeyboardFocusSource.Pointer);
 
+        _reduceOnReleaseTo = null;
         bool isControlDown = IsControlDown();
+        if (!isControlDown && _selectedPaths.Count > 1 && _selectedPaths.Contains(item.FullPath))
+        {
+            // The press can start a drag of the whole selection.
+            _reduceOnReleaseTo = item.FullPath;
+            return;
+        }
+
         if (isControlDown)
         {
             if (_selectedPaths.Contains(item.FullPath))
@@ -535,6 +554,21 @@ public sealed class GridView : IContentView
             _selectedPaths.Add(item.FullPath);
         }
 
+        UpdateAllCardVisualStates();
+        SelectionChanged?.Invoke(GetSelectedItems());
+    }
+
+    private void OnCardReleased(ContentItem item)
+    {
+        string pressed = _reduceOnReleaseTo;
+        _reduceOnReleaseTo = null;
+        if (!string.Equals(pressed, item.FullPath, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _selectedPaths.Clear();
+        _selectedPaths.Add(item.FullPath);
         UpdateAllCardVisualStates();
         SelectionChanged?.Invoke(GetSelectedItems());
     }
@@ -561,6 +595,7 @@ public sealed class GridView : IContentView
     private void OnCardDragStart(ContentItem item, MGUI.Shared.Input.Mouse.BaseMouseDragStartEventArgs e)
     {
         PressedItem = item;
+        _reduceOnReleaseTo = null;
     }
 
     private void OnCardRightClicked(ContentItem item, Point position)

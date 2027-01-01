@@ -259,18 +259,20 @@ Counters on the component (reset each `Update`): `FrameFlushedParticleCount`, `F
 | `TextureAssetId`, `TextureMode` | none, `Stretch` | its own texture; `Stretch` lays it once over the lifetime, `RepeatPerSegment` once between two points |
 | `Alignment`, `WidthAxis` | `Camera`, (0, 1, 0) | the ribbon faces the camera of each view, or keeps its width along an axis of the emitter |
 | `Jitter`, `JitterIntervalSeconds` | 0, 0 | each point but the head moves sideways by up to `Jitter` metres, drawn again at each interval (0: once). The draw comes from the seed, so a replay gives the same ribbon |
+| `Smoothing` (`RibbonSmoothing`) | null: straight segments | `MaxSegmentLength` 0.05, `MaxSubdivisions` 8 (2 to 16): draws a curve through the points, see below |
 | `InheritParticleColor` | true | multiplies by the colour, the alpha and the intensity of the particle |
 | `DieWithParticle` | true | false: the ribbon stays where the particle died and runs out over its own lifetime |
 | `DrawParticle` | true | false: only the ribbon is drawn |
 
 - Curves and gradients read the age of a point over the lifetime: 0 at the head, 1 at the tail. The width thus follows the time, not the length; both are the same at a constant speed.
 - The head is always on the particle. The ribbon of a particle at rest runs out, then starts again when it moves.
+- **Smoothing** ([ADR-0418](../decisions/0418-smoothed-trails.md)). A fast particle leaves few points and its ribbon is a broken line. With `Smoothing`, the ribbon follows a curve that passes through every point; each stretch between two points is cut in pieces of `MaxSegmentLength` metres, `MaxSubdivisions` at most. Points, lifetime and the scale of a repeated texture do not change. The stretch next to the head moves a little when the next point comes, since its shape depends on it. A curve through three points for half a turn is smooth, not a true circle.
 - The points follow the simulation space: a `Local` ribbon moves with the emitter, a `World` one stays where it was drawn, and a shift of the world origin moves it with the particles.
 - The blend mode, depth, queue, layer, sorting and camera offset are those of the emitter. A ribbon is sorted as a whole, by its middle, and drawn before the particles of its emitter when nothing else orders them.
 - An emitter whose last particle is dead stays alive while a ribbon is still seen.
-- **Budget.** An emitter reserves `MaxParticles * MaxPoints` points, twice that with `DieWithParticle` off, and refuses more than 65,536. Set `MaxParticles` to what the effect needs before adding a trail.
+- **Budget.** An emitter reserves `MaxParticles * MaxPoints` points, twice that with `DieWithParticle` off, and refuses more than 65,536. With smoothing, that number is multiplied by `MaxSubdivisions`. Set `MaxParticles` to what the effect needs before adding a trail.
 - **Cost**, measured on one machine in Release for 500 ribbons of about 30 segments: 1.1 ms to build the quads and 0.9 ms to draw them in one call. When ribbons and particles alternate under two textures, each change is a draw call: 1,000 calls took 4.4 ms. Sort by distance only when the blend mode needs it.
-- **Limits.** A wide ribbon folds in a tight turn; it is not smoothed. No tube, and no ribbon that links particles to each other.
+- **Limits.** A wide ribbon folds in a tight turn, smoothed or not. No tube, and no ribbon that links particles to each other.
 
 ## ParticleSystemComponent
 
@@ -307,7 +309,7 @@ Owner-driven playback (ADR-0351): `OwnerDriven` (runtime value, not saved nor co
 | `subemitters` | optional ordered array; each rule has `event` (`Birth`, `Contact` or `Death`), `target_emitter_id` (GUID of a dedicated `World` emitter in the asset), and `count` (positive 32-bit integer) |
 | `renderer` | `render_mode`, `model_asset_id` (static model GUID for `Mesh`), `texture_asset_id`, `flipbook` (`columns`, `rows`, `frame_count`, `random_start_frame`, `frames_per_second`, `frame_over_lifetime`; v6: `animation` `whole_sheet` or `single_row`, `row_mode` `fixed` or `random`, `row`, written only when not at their default, `row_mode` and `row` refused outside `single_row` and `row` refused with `random`), `blend_mode`, `sort_mode`, `depth_test`, `depth_write`, `render_queue`, `layer`, `always_visible`, `camera_offset` (only when not 0), `billboard_pivot` (v5; finite numeric `x` and `y`, omitted at `(0, 0)`), `mesh_alignment` (v8: `emitter`, `velocity` or `camera_plane`, only when not `emitter`), `length_scale`, `speed_scale`, `stretch_front_color` and `stretch_back_color` (v8, with `StretchedBillboard` only, written when not 1, 0 and white) |
 | `flip` | `x_probability`, `y_probability` (the object is written only when one is above 0) |
-| `trail` | optional (v8); `lifetime_seconds` and `width` (always written), then only when not at their default: `min_vertex_distance`, `max_points`, `width_over_trail`, `color_over_trail`, `texture_asset_id`, `texture_mode` (`stretch`, `repeat_per_segment`), `alignment` (`camera`, `axis`), `width_axis` (`x`,`y`,`z`), `jitter`, `jitter_interval_seconds`, `inherit_particle_color`, `die_with_particle`, `draw_particle` |
+| `trail` | optional (v8); `lifetime_seconds` and `width` (always written), then only when not at their default: `min_vertex_distance`, `max_points`, `width_over_trail`, `color_over_trail`, `texture_asset_id`, `texture_mode` (`stretch`, `repeat_per_segment`), `alignment` (`camera`, `axis`), `width_axis` (`x`,`y`,`z`), `jitter`, `jitter_interval_seconds`, `inherit_particle_color`, `die_with_particle`, `draw_particle`, `smoothing` (`max_segment_length`, `max_subdivisions`) |
 
 A gradient is `color_keys` (`time`, `color` as `r`,`g`,`b`,`a`, `intensity` written only when not 1, v7) and `alpha_keys` (`time`, `alpha`). Enums are written by name. Textures are referenced by asset GUID (`texture_asset_id`), never by object. The keys `seed`, `flip` and `camera_offset` (ADR-0351) and the keys `arc_degrees`, `rotation_degrees`, `direction_from_angle`, `velocity_add`, `uniform_size` and `damping` (ADR-0356) are additive: a `.particle` that does not use them is read and written back with no new key and no changed value.
 
@@ -335,7 +337,7 @@ A discrete range is an object such as `{ "origin": -0.5, "step": 0.25, "count": 
 
 ## Limits
 
-- `ParticleRenderMode.Sprite` uses the billboard path. No skeletal meshes, no smoothing of a ribbon and no ribbon between particles.
+- `ParticleRenderMode.Sprite` uses the billboard path. No skeletal meshes and no ribbon between particles.
 - Collision is point-to-ground only. Sub-emission is one level within the same effect, with no public callbacks. No vector fields, soft particles, lighting, GPU simulation or instancing.
 - Modules are fixed properties; curves and gradients are linear and normalized to 0..1. An HDR colour is an 8-bit colour and an intensity per key, not a float colour; the tint of a `ParticleSystemComponent` has no intensity.
 - No prewarm and no parameters or overrides on the asset itself; a visual effect ([visual-effects.md](visual-effects.md)) passes a seed and a camera offset per play. The `Seed` of a `.particle` is used when a `ParticleSystemComponent` plays the asset alone.

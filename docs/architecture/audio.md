@@ -159,14 +159,14 @@ Device loss in callback mode: the output thread reads `ALC_CONNECTED` on each pa
 
 ## Serialization
 
-- `.sound`: JSON read by `SoundAsset.Load`. Six keys are read with unchecked getters (`JsonHelper.GetSingle` is `Value<float>()` of Newtonsoft, with no type test), the other keys through `ReadNumber`, `ReadInteger`, `ReadText`, `ReadEnum`, which keep the default and warn. A value that cannot be converted (by Newtonsoft, or by `Guid.Parse` for an id key) throws in the first group and `SoundAssetLoader.LoadAsset` returns null with the file name; which values are converted is not established by a test. `SoundEmitterComponent.Load` reads six keys the same unchecked way. The keys and the effect are listed in [../engine/audio.md](../engine/audio.md), Limitations: see [the review](../audits/retrodoc-review-audio.md) (D2, D13).
+- `.sound`: JSON read by `SoundAsset.Load`. A setting with a wrong value is logged by name and takes its default, and the rest of the sound is read. `SoundEmitterComponent.Load` does the same for its own keys.
 - `.audioMixer`: `AudioMixerAssetJsonSerializer` (keys, `version`, `schema_version`, `CurrentVersion = 1`); validation by `AudioMixerAssetValidator`, application by `AudioMixerAssetApplier`. The validator does not see sends or duckings added by game code on a live bus; `AudioBus` itself refuses the cycle (`AudioMixer.Reaches`). See [the review](../audits/retrodoc-review-audio.md) (D9) and [../engine/audio.md](../engine/audio.md), Limitations.
 - Project settings keys: `AudioBackend`, `AudioMixerAsset`, `IsAudioMuted`, `IsMasterLimiterEnabled` in `ProjectSettings` (`Framework/Configuration/Project/ProjectSettings.cs`).
 - Formats are specified by the field tables of [../engine/audio-system.md](../engine/audio-system.md); there is no OpenSpec spec for audio under `openspec/specs/`.
 
 ## Asset pipeline
 
-Catalog entry (`AssetInfos.json`) → `AssetContentManager.Acquire<T>` → loader by type: `AudioClipLoader` (`.wav`, `.ogg`, returns `PcmAudioClip` or null with a logged exception), `SoundAssetLoader`, `AudioMixerAssetLoader`. `AssetContentManagerAudioClipProvider.GetClip` caches only the success, so a clip that fails to load repeats the `Acquire` at each `PlaySound` (`AudioClipLoader.LoadAsset` logs without a throttle). See [the review](../audits/retrodoc-review-audio.md) (D4) and [../engine/audio.md](../engine/audio.md), Limitations. `SoundEffectLoader` is an obsolete loader (`[Obsolete]`, not registered in `AssetLoaderRegistry`), see the assets review.
+Catalog entry (`AssetInfos.json`) → `AssetContentManager.Acquire<T>` → loader by type: `AudioClipLoader` (`.wav`, `.ogg`, returns `PcmAudioClip` or null with a logged exception), `SoundAssetLoader`, `AudioMixerAssetLoader`. `AssetContentManagerAudioClipProvider.GetClip` keeps the successes, and remembers a clip that could not be read until the catalog names another file or the file is written; a file that another process holds is tried again at each play and logged once. `SoundEffectLoader` is an obsolete loader (`[Obsolete]`, not registered in `AssetLoaderRegistry`), see the assets review.
 
 ## Errors
 

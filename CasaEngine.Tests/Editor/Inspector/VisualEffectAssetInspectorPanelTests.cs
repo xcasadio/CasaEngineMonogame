@@ -1484,9 +1484,6 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
 
         Assert.False(InspectorAdoptionAssert.Property<Vector3>(panel.Inspector!, $"{TrailNode}/ribbon/tip").TrySetValue(Vector3.Zero));
         Assert.Contains("must differ from base", panel.StatusMessage);
-        Assert.False(InspectorAdoptionAssert.Property<RiggedMaterialBlendMode>(panel.Inspector!, $"{TrailNode}/appearance/blend")
-            .TrySetValue(RiggedMaterialBlendMode.Subtractive));
-        Assert.Contains("alpha or additive", panel.StatusMessage);
         Assert.False(InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{TrailNode}/binding/target").TrySetValue(string.Empty));
 
         Assert.Equal(before, VisualEffectAssetEditing.Capture(panel.Asset!));

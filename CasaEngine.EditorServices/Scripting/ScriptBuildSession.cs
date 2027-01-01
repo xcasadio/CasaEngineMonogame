@@ -37,6 +37,9 @@ public sealed class ScriptBuildSession
 
     public bool IsPlayPending => _play != null;
 
+    /// <summary>Why the last Play that was asked for did not follow its build; null otherwise.</summary>
+    public string? PlayRefusal { get; private set; }
+
     /// <summary>
     /// Starts a build, unless one runs already. With <paramref name="play"/>, Play starts once the build is loaded.
     /// </summary>
@@ -47,7 +50,12 @@ public sealed class ScriptBuildSession
     /// </param>
     public void Request(Func<ScriptBuildWork?> prepare, EditorPlayOptions? play = null)
     {
-        _play = play ?? _play;
+        if (play != null)
+        {
+            _play = play;
+            PlayRefusal = null;
+        }
+
         if (!IsBuilding)
         {
             _prepare = prepare;
@@ -57,12 +65,17 @@ public sealed class ScriptBuildSession
     }
 
     /// <summary>The build goes on and is loaded; Play does not follow it.</summary>
-    public void WithdrawPlay() => _play = null;
+    public void WithdrawPlay() => Refuse("Play mode canceled: the request was withdrawn.", Logs.WriteInfo);
 
     /// <summary>The project is left: what is being built is never loaded.</summary>
     public void Abandon()
     {
-        _play = null;
+        Refuse("Play mode canceled: the project was closed while its scripts were being built.", Logs.WriteError);
+        Drop();
+    }
+
+    private void Drop()
+    {
         _prepare = null;
         _built?.Discard();
         _built = null;
@@ -73,7 +86,8 @@ public sealed class ScriptBuildSession
     public void Close()
     {
         _closing.Cancel();
-        Abandon();
+        Refuse("Play mode canceled: the editor is closing.", Logs.WriteInfo);
+        Drop();
     }
 
     public void Update()
@@ -171,12 +185,16 @@ public sealed class ScriptBuildSession
         });
     }
 
-    private void Cancel()
+    private void Cancel() => Refuse("Play mode canceled: the gameplay code or the world is not ready.", Logs.WriteError);
+
+    /// <summary>Drops the Play that waits, if there is one, and says why both in the log and to whoever asked.</summary>
+    private void Refuse(string reason, Action<string> log)
     {
         if (_play != null)
         {
             _play = null;
-            Logs.WriteError("Play mode canceled: the gameplay code or the world is not ready.");
+            PlayRefusal = reason;
+            log(reason);
         }
     }
 }

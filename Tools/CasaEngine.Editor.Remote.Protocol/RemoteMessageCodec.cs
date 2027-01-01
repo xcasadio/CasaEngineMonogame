@@ -80,7 +80,13 @@ public static class RemoteMessageCodec
                 parameters = paramsElement.Clone();
             }
 
-            request = new RemoteRequest { Id = id.Value, Method = method.GetString()!, Params = parameters };
+            double? timeout = root.TryGetProperty("timeout_seconds", out JsonElement timeoutElement)
+                && timeoutElement.ValueKind == JsonValueKind.Number
+                && timeoutElement.TryGetDouble(out double seconds)
+                    ? seconds
+                    : null;
+
+            request = new RemoteRequest { Id = id.Value, Method = method.GetString()!, Params = parameters, TimeoutSeconds = timeout };
             return true;
         }
     }

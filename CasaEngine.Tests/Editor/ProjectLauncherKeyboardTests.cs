@@ -19,6 +19,7 @@ public sealed class ProjectLauncherKeyboardTests : IDisposable
     private int _clock;
     private string? _openedProject;
     private (string Name, string Path)? _created;
+    private int _closedWithoutProject;
 
     public ProjectLauncherKeyboardTests()
     {
@@ -65,6 +66,62 @@ public sealed class ProjectLauncherKeyboardTests : IDisposable
         Assert.Equal(_projects[1], _openedProject);
     }
 
+    [Fact]
+    public void AProjectToCreate_IsNotListedBeforeItExists()
+    {
+        var launcher = Show(1);
+        Click(Center(Button(launcher, "New Project")));
+        var boxes = launcher.TraverseVisualTree<MGTextBox>().ToList();
+        boxes[0].SetText("Fresh");
+        boxes[1].SetText(_root);
+        Frames(2);
+
+        Press(Keys.Enter);
+
+        Assert.Equal(("Fresh", _root), _created);
+        Assert.Equal(_projects, new RecentProjectsStore(Path.Combine(_root, RecentProjectsStore.FileName)).Load());
+    }
+
+    [Fact]
+    public void ClosingItWithoutAChoice_IsTold_AndChoosingIsNot()
+    {
+        Show(2);
+        Press(Keys.Escape);
+        Assert.Equal(1, _closedWithoutProject);
+
+        Show(0);
+        Press(Keys.Down);
+        Press(Keys.Enter);
+
+        Assert.NotNull(_openedProject);
+        Assert.Equal(1, _closedWithoutProject);
+    }
+
+    [Fact]
+    public void AskedForANewProject_ItOpensOnTheForm()
+    {
+        new ProjectLauncherWindow(_harness.Window, _ => { }, (_, _) => { }, null, _root).Show(newProject: true);
+        Frames(4);
+
+        var launcher = Assert.IsType<MGWindow>(_harness.Window.ModalWindow);
+        Assert.Equal(2, launcher.TraverseVisualTree<MGTextBox>().Count());
+        var create = Button(launcher, "Create");
+        var bounds = create.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.Screen, create.LayoutBounds);
+        // Squeezed by the window, the button was a few pixels high.
+        Assert.True(bounds.Height == Button(launcher, "Open Selected").LayoutBounds.Height && bounds.Bottom <= launcher.Top + launcher.WindowHeight, $"Create at {bounds}");
+    }
+
+    [Fact]
+    public void ARememberedProject_ComesFirstOnce()
+    {
+        var store = new RecentProjectsStore(Path.Combine(_root, RecentProjectsStore.FileName));
+        store.Save(["a", "b"]);
+
+        store.Remember("b");
+
+        Assert.Equal(["b", "a"], store.Load());
+    }
+
     [Theory]
     [InlineData(30)]
     [InlineData(150)]
@@ -107,7 +164,8 @@ public sealed class ProjectLauncherKeyboardTests : IDisposable
         }
 
         new RecentProjectsStore(Path.Combine(_root, RecentProjectsStore.FileName)).Save(_projects);
-        new ProjectLauncherWindow(_harness.Window, file => _openedProject = file, (name, path) => _created = (name, path), null, _root).Show();
+        new ProjectLauncherWindow(_harness.Window, file => _openedProject = file, (name, path) => _created = (name, path), null, _root,
+            () => _closedWithoutProject++).Show();
         Frames(4);
         return Assert.IsType<MGWindow>(_harness.Window.ModalWindow);
     }

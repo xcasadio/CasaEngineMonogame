@@ -23,6 +23,9 @@ public sealed class RemoteEditorClient : IAsyncDisposable
         Record = record;
     }
 
+    /// <summary>How much longer than it told the editor the client waits, so that the editor's own answer arrives.</summary>
+    public static readonly TimeSpan AnswerGrace = TimeSpan.FromSeconds(5);
+
     public RemoteDiscoveryRecord Record { get; }
 
     public RemoteHelloResult? Hello { get; private set; }
@@ -67,7 +70,10 @@ public sealed class RemoteEditorClient : IAsyncDisposable
         }
     }
 
-    /// <summary>Calls a method and returns its result; an error response throws <see cref="RemoteEditorException"/>.</summary>
+    /// <summary>
+    /// Calls a method and returns its result; an error response throws <see cref="RemoteEditorException"/>, and no
+    /// response at all in time throws <see cref="TimeoutException"/>.
+    /// </summary>
     public async Task<JsonElement> CallAsync(string method, JsonElement? parameters, TimeSpan timeout, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(method);
@@ -75,12 +81,21 @@ public sealed class RemoteEditorClient : IAsyncDisposable
         try
         {
             using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeoutSource.CancelAfter(timeout);
+            timeoutSource.CancelAfter(timeout + AnswerGrace);
 
             long id = Interlocked.Increment(ref _nextId);
-            await RemoteMessageCodec.WriteAsync(_pipe, new RemoteRequest { Id = id, Method = method, Params = parameters }, timeoutSource.Token).ConfigureAwait(false);
+            var request = new RemoteRequest { Id = id, Method = method, Params = parameters, TimeoutSeconds = timeout.TotalSeconds };
+            RemoteLine line;
+            try
+            {
+                await RemoteMessageCodec.WriteAsync(_pipe, request, timeoutSource.Token).ConfigureAwait(false);
+                line = await _reader.ReadLineAsync(timeoutSource.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new TimeoutException($"The editor did not answer '{method}' in time: the command may still run, or may have run.");
+            }
 
-            RemoteLine line = await _reader.ReadLineAsync(timeoutSource.Token).ConfigureAwait(false);
             if (line.Status != RemoteLineStatus.Line)
             {
                 throw new IOException(line.Status == RemoteLineStatus.EndOfStream

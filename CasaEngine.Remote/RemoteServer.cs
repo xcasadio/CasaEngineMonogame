@@ -297,7 +297,11 @@ internal sealed class RemoteServer : IDisposable
         var call = new RemoteCall(request);
         _dispatcher.Enqueue(call);
 
-        Task finished = await Task.WhenAny(call.Completion, Task.Delay(_answerTimeout, stop)).ConfigureAwait(false);
+        // A client that says how long it waits shortens the wait, never lengthens it (ADR-0624).
+        bool clientWaitsLess = request.TimeoutSeconds is > 0 and { } seconds && seconds < _answerTimeout.TotalSeconds;
+        TimeSpan wait = clientWaitsLess ? TimeSpan.FromSeconds(request.TimeoutSeconds.Value) : _answerTimeout;
+
+        Task finished = await Task.WhenAny(call.Completion, Task.Delay(wait, stop)).ConfigureAwait(false);
         if (finished == call.Completion)
         {
             return await call.Completion.ConfigureAwait(false);
@@ -305,9 +309,20 @@ internal sealed class RemoteServer : IDisposable
 
         stop.ThrowIfCancellationRequested();
 
-        // Complete the call so the dispatcher drops it instead of running it after the client was told it timed out
-        // (verifier finding A1). A handler already running on the game thread finishes, but its answer is ignored.
-        call.Fail(RemoteError.Refused(RemoteErrorReasons.Timeout, $"The editor did not answer '{request.Method}' in time."));
+        // Give up before completing the call, so that the dispatcher cannot start it after the client was told it was not
+        // run (verifier finding A1).
+        bool notRun = call.TryGiveUp();
+        RemoteError late = RemoteError.Refused(RemoteErrorReasons.Timeout, notRun
+            ? $"The editor did not answer '{request.Method}' in time: the command was not run."
+            : $"The editor did not answer '{request.Method}' in time: the command had started and may still complete.");
+
+        // A started command is not interrupted for a client that waits less than the editor does.
+        if (!notRun && clientWaitsLess && !call.IsCompleted)
+        {
+            return RemoteResponse.Failure(request.Id, late);
+        }
+
+        call.Fail(late);
         return await call.Completion.ConfigureAwait(false);
     }
 }

@@ -26,8 +26,7 @@ internal static class RemoteGameCommands
             null,
             readOnly: true,
             destructive: false,
-            call => Status(call, host),
-            refusesUnknownArguments: true));
+            call => Status(call, host)));
 
         registry.Register(new RemoteCommand(
             "capture.game",
@@ -35,8 +34,7 @@ internal static class RemoteGameCommands
             CaptureSchema,
             readOnly: true,
             destructive: false,
-            call => Capture(call, host),
-            refusesUnknownArguments: true));
+            call => Capture(call, host)));
 
         registry.Register(new RemoteCommand(
             "logs.read",
@@ -46,8 +44,7 @@ internal static class RemoteGameCommands
             destructive: false,
             call => call.Succeed(host.Logs.Read(
                 call.HasArgument("from_sequence") ? call.GetLong("from_sequence", 0, long.MaxValue) : null,
-                call.GetOptionalInt("max_entries", 50, 1, DebugLogBuffer.MaxEntriesPerRead))),
-            refusesUnknownArguments: true));
+                call.GetOptionalInt("max_entries", 50, 1, DebugLogBuffer.MaxEntriesPerRead)))));
     }
 
     private static void Status(RemoteCall call, GameRemoteHost host)

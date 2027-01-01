@@ -869,13 +869,11 @@ Defects of the [review of the cutscenes system](../audits/retrodoc-review-cutsce
 - **A `FadeScreen` with an unknown `blend_mode` loads as `Additive` (D1).** `CutsceneAssetJsonSerializer.ParseBlendMode` falls back to `SpriteBlendMode.Additive` and keeps no format error, unlike the other enumerations read by `ReadEnum`; no message is given.
 - **A malformed value in the first actions fails the load of the whole asset (D2).** `Wait`, `MoveTo`, `NavigateTo`, `StopMusic`, `FadeMusic` and `FadeScreen`, plus `sound_asset_id`, `volume` and `bus_name` of `PlaySound` and `sound_asset_id`, `fade_in_seconds` and `crossfade` of `PlayMusic`, read their fields with `JsonHelper` (`GetSingle`, `GetByte`, `GetGuid`, `GetVector3`), which keep no format error: a bad value throws out of `CutsceneAsset.Load`, `CutsceneAssetLoader` logs it with the file name and returns null, and the validator never sees the asset. The format errors kept by key (and shown by the validator) exist for the fields added since.
 - **An unknown action type is rewritten with its `type` only (D10).** `CutsceneAssetJsonWriter.SaveAction` writes nothing else for an `UnknownCutsceneActionData`. The editor refuses to save such a tree (`CutsceneSaveGuard`).
-- **`NavigateTo` failures are not logged (D6).** The play goes to `Failed` with the reason in the debug snapshot, but the other actions also write `Cutscene action failed: ...` to the log.
 - **`FadeMusic` advances with the scaled delta (D7).** A time scale of 0 stops the fade; the comment of `FadeMusicBusInstruction` says it uses the real delta.
 - **Version messages (D3, fixed).** A `version` above 2 is refused as "newer than supported"; a `version` of 0 or less is refused as invalid ("the first version is 1"). `schema_version` is written, and read only when `version` is absent (ADR-0392).
 - **Silent tolerances (D4).** An element of `actions` that is not an object is dropped at load, and a `root_action` that is not an object reads as absent.
 - **Allocations (D5).** A `Repeat` allocates a stack for each child of each lap and a `Parallel` allocates a list and a name per branch each time it starts.
 - **A missing sound or a world without a game does not fail a play (D8).** `PlaySound` and `PlayMusic` log a sound asset that cannot be loaded and go on; without a game or an audio service they do nothing and log nothing.
-- **`ExitOnInput` catches only `InvalidOperationException` (D9)** when it reads its mapping and its next cutscene.
 
 Other limits:
 

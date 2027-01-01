@@ -32,6 +32,9 @@ internal static class EditorRemoteSoundCommands
     private enum ValueKind
     {
         Number,
+
+        /// <summary>A number, or null for no limit (stored as <see cref="float.MaxValue"/>).</summary>
+        Distance,
         Integer,
         SampleIndex,
         Boolean,
@@ -65,7 +68,7 @@ internal static class EditorRemoteSoundCommands
         new("spatial_mode", ValueKind.SpatialMode, 0f, 0f, (s, v) => s.SpatialMode = Enum.Parse<AudioSpatialMode>(v.GetString(), ignoreCase: true)),
         new("distance_model", ValueKind.DistanceModel, 0f, 0f, (s, v) => s.DistanceModel = Enum.Parse<AudioDistanceModel>(v.GetString(), ignoreCase: true)),
         new("reference_distance", ValueKind.Number, 0f, MaxDistanceRange, (s, v) => s.ReferenceDistance = v.GetSingle()),
-        new("max_distance", ValueKind.Number, 0f, MaxDistanceRange, (s, v) => s.MaxDistance = v.GetSingle()),
+        new("max_distance", ValueKind.Distance, 0f, MaxDistanceRange, (s, v) => s.MaxDistance = v.ValueKind == JsonValueKind.Null ? float.MaxValue : v.GetSingle()),
         new("rolloff_factor", ValueKind.Number, 0f, MaxFactorRange, (s, v) => s.RolloffFactor = v.GetSingle()),
         new("doppler_factor", ValueKind.Number, 0f, MaxFactorRange, (s, v) => s.DopplerFactor = v.GetSingle()),
     };
@@ -147,7 +150,7 @@ internal static class EditorRemoteSoundCommands
             "sound.set_property",
             "Sets one sound setting through its panel. NOT undoable by history.undo (the editor undoes it): the panel is marked modified until sound.save. " +
             "property = a name of the .sound file (see sound.get keys); value = a typed JSON value inside the inspector bounds: numbers, " +
-            "integers, true/false, a .wav/.ogg asset id of the catalog (or the empty GUID), an array of them, a bus of the project, an enum name.",
+            "integers, true/false, a .wav/.ogg asset id of the catalog (or the empty GUID), an array of them, a bus of the project, an enum name; null for an unlimited max_distance.",
             "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + ",\"property\":{\"type\":\"string\"},\"value\":{}},\"required\":[\"asset\",\"property\",\"value\"],\"additionalProperties\":false}",
             readOnly: false,
             destructive: false,
@@ -156,7 +159,10 @@ internal static class EditorRemoteSoundCommands
                 RequireEditable(host);
                 RemoteAssetReference asset = OpenSound(call, host);
                 string property = call.GetString("property", 128);
-                JsonElement value = call.GetArgument("value");
+                // Null is a value here: the unlimited distance.
+                JsonElement value = call.Request.Params is { } parameters && parameters.TryGetProperty("value", out JsonElement given)
+                    ? given
+                    : call.GetArgument("value");
                 string error = Validate(property, value);
                 if (error != null)
                 {
@@ -206,6 +212,9 @@ internal static class EditorRemoteSoundCommands
 
         switch (key.Kind)
         {
+            case ValueKind.Distance when value.ValueKind == JsonValueKind.Null:
+                return null;
+            case ValueKind.Distance:
             case ValueKind.Number:
                 if (value.ValueKind != JsonValueKind.Number || !value.TryGetSingle(out float number) || !float.IsFinite(number))
                 {

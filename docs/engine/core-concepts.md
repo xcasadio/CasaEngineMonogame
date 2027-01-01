@@ -128,7 +128,7 @@ flowchart TD
 2. `Initialize` loads the project settings and the catalog, creates the engine components and the render pipeline, and registers the asset loaders.
 3. `LoadContent` ends with `GameManager.EndLoadContent`, which asks for the world named by `FirstWorldLoaded` when there is no current world.
 4. The first `Update` reaches `GameManager.UpdateWorld`. It loads a copy of the world asset; `World.LoadContent` reads the entity references (an `.entity` asset is read with `AssetContentManager.LoadCopy<Entity>`; an inline entity is read from the `.world` itself), and each component acquires the assets it needs.
-5. The default view bootstrapper builds one view over the first camera component found on the entities of the world, or over a default camera.
+5. The default view bootstrapper builds one view over an active camera of the world, or over a default camera.
 6. `World.BeginPlay` runs, `WorldLoaded` is raised, and the first screen opens when the project names one.
 7. The same `Update` goes on to `World.Update`; the following `Draw` renders the view and draws the world for the first time.
 

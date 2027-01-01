@@ -79,4 +79,4 @@ Not done in this pass (`manual check missing`): the editor shell check was not r
 
 - Primitive rendering can be swapped without modifying `MGUI.Core`.
 - Backbuffer and render-target surfaces are explicit in CasaEngine code.
-- GPU state is not restored at the end of the transaction: a clip changes the scissor and the rasterizer type and restores them when it is pushed and popped, but `CasaDrawTransaction.Dispose` does not restore the device state, and the caller's `GraphicsStateGuard` does (`RenderPipeline` around each view, `CasaEngineGame` around the window UI). The earlier wording of this checkpoint, which gave the restoration to the backend services, did not match the code. Whether the transaction should restore it is an open question (see [UI screens architecture](../architecture/ui-screens.md)).
+- GPU state is restored at the end of the transaction: `CasaDrawTransaction.Dispose` gives back the render targets, viewport, scissor rectangle, rasterizer, blend, depth-stencil and sampler states (slots 0 to 2) the device had when the transaction was opened, also after a draw that throws (MGUI ADR-0069).

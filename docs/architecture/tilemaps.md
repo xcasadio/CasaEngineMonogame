@@ -153,7 +153,7 @@ flowchart TD
 - Bodies: `_collisionObjects`, `_collisionManagersByBody` and the per-chunk lists; `RemoveCollisionObject` detaches the manager (`IsAttached` false, so a collision still queued answers `null`), clears the physics world's data for it, removes the body and disposes it.
 - Sorted overlay: `_sortedOverlayTiles` (struct list), `_overlayTileCache` (one `Tile` per `TileMapTileReference`, reference-counted by live entries, never evicted except at initialisation). The cache is keyed by a struct with `IEquatable<T>` so lookups do not box.
 - Surface: owns its `RenderTargetSurface`, the list of texture bindings (`Action<Texture2D>`), and must be disposed by its creator; the maximum side is 4096.
-- Dead state in the area: `TileMapLayer.CollisionObjects` (receives only `null`), `TileMapChunk.ContainsAnimatedTiles`, `_tileSetTexture`, `PhysicsType`, `AutoTile.RemovedTileFromLayer`, `AutoTileSetData`, `AutoTileTileSetData`, `TileMapLayerData.IsInside` and the four-argument `GetTileIndex` (D11, X6, C2).
+- Dead state in the area: `TileMapLayer.CollisionObjects` (receives only `null`), `TileMapChunk.ContainsAnimatedTiles`, `_tileSetTexture`, `PhysicsType`, `AutoTile.RemovedTileFromLayer`, `TileMapLayerData.IsInside` and the four-argument `GetTileIndex` (D11, X6, C2).
 
 ## Threading
 
@@ -198,7 +198,7 @@ At run time the loaders (`AssetLoader<TileMapData>`, `AssetLoader<TileSetData>`)
 - Initialisation: unknown tile id in a layer, `InvalidOperationException` with the layer and cell; different tile sizes, `NotSupportedException`; no tileset, `InvalidOperationException`.
 - Draw: once-per-component warnings (`_loggedMissingStaticBatchResources`, `_loggedStaticBatchDrawRefused`) when a chunk batch cannot be drawn; once-per-layer warning for the rotated dynamic-sort case; `depth.*` parse warnings at load with the layer name; once-per-component warning for an auto tile in a dynamically sorted layer.
 - Runtime API: `EnsureTileMapLoaded` and `EnsureValidTileReference` throw `InvalidOperationException` and `ArgumentException`.
-- Import: `NotSupportedException` for unsupported formats, `InvalidDataException` for broken data, `FileNotFoundException` for a missing sheet image; skipped content goes to `Warnings`, except group layers and image layers, which are dropped silently (D14).
+- Import: `NotSupportedException` for unsupported formats, `InvalidDataException` for broken data, `FileNotFoundException` for a missing sheet image; skipped content goes to `Warnings`; group layers are imported flat, and image layers are named in a warning.
 - D13, corrected by D21 ([the review](../audits/retrodoc-review-tilemaps.md)): `ChunkTileSize` accepts any positive value while the chunk indices are 16 bits. A chunk of N x N cells of one tileset has 4 N² vertices; at 128 cells per side the highest index is 65 535, which fits if the indices are read as unsigned, and above 128 cells per side the indices overflow. That reading by MonoGame and the GPU is a hypothesis, not checked in the repository.
 - D14: the Tiled importer does not refuse a map of size 0; the editor import refuses it later, at `TileMapData.Validate` (`EditorAssetImportService.CreateTileMapData`), after the tilesets and textures are written, then taken back by the failed import (the review text of D14 says the error comes at load).
 - D15: the XML importer requires a `gid` on each `<tile>`; whether that matches Tiled is open.
@@ -235,7 +235,7 @@ At run time the loaders (`AssetLoader<TileMapData>`, `AssetLoader<TileSetData>`)
   - X4: the Tiled importer reads TMX and TMJ with parallel methods.
   - X5: tileset and texture loading is written in `TileMapComponent.LoadTileSets` and `TileMapEditorPanel.LoadTileSets`, with different checks.
   - X6: the cell index is computed by `TileMapData` and by `TileMapLayerData` (the latter has no caller).
-  - C1: two visible-range computations (component and editor panel). C2: `AutoTileSetData` and `AutoTileTileSetData` duplicate `TileSetData`'s role and have no caller.
+  - C1: two visible-range computations (component and editor panel).
 - Naming: `TileMapSurfaceComponent` is not a component of an entity (review part 4, point 3).
 
 ## Related ADRs

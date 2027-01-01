@@ -1,0 +1,92 @@
+{
+  "id": "2b0c6f4e-9d2a-4c57-8a61-3f5e7b1d9c40",
+  "name": "ProjectileRibbon",
+  "type": "VisualEffectAsset",
+  "version": 17,
+  "schema_version": 17,
+  "duration_seconds": 1.6,
+  "elements": [
+    {
+      "type": "mesh",
+      "name": "Projectile",
+      "end_seconds": 1.0666666666666667,
+      "model": "6d6f9a30-1c5b-4d3e-9a37-5be0c1d22a01",
+      "tracks": {
+        "position": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 5.5,
+                "y": 0.0,
+                "z": 0.0
+              }
+            },
+            {
+              "t": 0.5333333333333333,
+              "v": {
+                "x": 0.0,
+                "y": 0.8,
+                "z": 0.0
+              }
+            },
+            {
+              "t": 1.0666666666666667,
+              "v": {
+                "x": -5.5,
+                "y": 0.0,
+                "z": 0.0
+              }
+            }
+          ]
+        },
+        "scale": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 0.14
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "trail",
+      "name": "Ribbon",
+      "mode": "line",
+      "source_element": "Projectile",
+      "width": 0.22,
+      "width_over_trail": {
+        "keys": [
+          {
+            "time": 0.0,
+            "value": 1.0
+          },
+          {
+            "time": 1.0,
+            "value": 0.1
+          }
+        ]
+      },
+      "jitter": 0.05,
+      "jitter_interval_seconds": 0.13333334,
+      "segment_lifetime_seconds": 0.4,
+      "max_samples": 24,
+      "blend": "additive",
+      "age_color": {
+        "start": {
+          "r": 1.0,
+          "g": 0.85,
+          "b": 0.4,
+          "a": 1.0
+        },
+        "end": {
+          "r": 1.0,
+          "g": 0.2,
+          "b": 0.05,
+          "a": 0.0
+        }
+      }
+    }
+  ]
+}

@@ -1116,6 +1116,15 @@ public class Entity : ObjectBase
             }
         }
 
+        // Then what hangs under a listed scene component, so that a call that found one before still finds the same.
+        for (int i = 0; i < _components.Count; i++)
+        {
+            if (_components[i] is SceneComponent listed && FindSceneComponentRecursive(listed) is { } found)
+            {
+                return found;
+            }
+        }
+
         return null;
     }
 
