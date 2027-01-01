@@ -76,7 +76,8 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
   Validation : tests MGUI, exemples MGUI lancés. Commit MGUI : `refactor(rendering): let a host use the renderer with its own input`.
   Fait : MGUI `b25025a6`, `MainRenderer.CreateForDrawingOnly` (aucun abonnement à l'hôte, aucune entrée lue), ADR MGUI 0073, ADR 0639. Tests Integration, Architecture et Rendering de MGUI : 2598 verts et un échec du test nouveau, corrigé, puis sa classe verte (16). Exemples MGUI lancés : la fenêtre s'ouvre et dessine.
   Pour 4.4 : le moteur donne au renderer son moteur de texte ; `IUIRenderContext.Renderer` sera le `MainRenderer` et non `CasaDesktopRuntime` (aucune lecture dans MGUI).
-- [ ] ⏳ 4.4 Moteur : `CasaDesktopRuntime` dessine avec MGUI ; retrait de la transaction, des tables d'états, de la réserve, du découpage, du cache de textures et du registre copiés.
+  Décision de l'auteur (2027-01-01) : le moteur référence `MGUI.MonoGame.LegacyRenderer`, qui compile `MainRenderer` ; interdiction du test levée pour ce projet seulement, ADR 0639 à jour. Aucune licence à ajouter : l'entrée MGUI de `PublishLicences` couvre ses assemblys.
+- [ ] 🚧 4.4 Moteur : `CasaDesktopRuntime` dessine avec MGUI ; retrait de la transaction, des tables d'états, de la réserve, du découpage, du cache de textures et du registre copiés.
   Les tests de propriété du dessin et les deux documents du moteur suivent. Validation : pixels de 4.1 identiques, aucune allocation, éditeur et démo d'interface lancés. Commit : `refactor(ui)!: draw with the transaction of MGUI`.
 - [ ] ⏳ 4.5 Retrait d'`IShapeRenderer2D`, de ses options et de `CasaEngine.AposShapes`, après une recherche dans les projets qui utilisent le moteur.
   Validation : les deux solutions, `check_docs.py --strict`. Commit : `refactor(ui)!: remove the unused shape renderer contract`.

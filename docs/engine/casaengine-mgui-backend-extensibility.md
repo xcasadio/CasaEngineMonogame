@@ -46,6 +46,7 @@ The extensible UI backend keeps a single concrete MonoGame backend owned by Casa
 
 - The legacy upstream `MainRenderer` implementation lives in the dedicated `MGUI/MGUI.MonoGame.LegacyRenderer` project.
 - `MGUI.MonoGame.Integration` keeps only the MonoGame contracts and shared text/image infrastructure needed by `MGUI.Core`, `MGUI.FontStashSharp`, and CasaEngine.
+- `CasaEngine` references `MGUI.MonoGame.LegacyRenderer` to draw with that code ([ADR-0639](../decisions/0639-the-engine-draws-its-ui-with-the-drawing-code-of-mgui.md)); no MGUI project references the engine.
 - This keeps the main CasaEngine runtime free of a direct `Apos.Shapes` dependency, so the editor path does not inherit the `MonoGame.Extended` version required by the optional Apos backend.
 
 ## Surface target model

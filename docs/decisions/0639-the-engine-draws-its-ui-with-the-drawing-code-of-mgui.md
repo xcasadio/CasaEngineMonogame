@@ -11,6 +11,7 @@ The CasaEngine backend holds a copy of the drawing code of MGUI (`CasaDrawTransa
 ## Decision
 
 - `CasaDesktopRuntime` stays the UI runtime of the engine, with its own input and no list of views, and hands the drawing to a `MainRenderer` created with `MainRenderer.CreateForDrawingOnly` (MGUI ADR-0073).
+- `CasaEngine.csproj` references `MGUI.MonoGame.LegacyRenderer`, the project that compiles `MainRenderer` and `DrawTransaction` (author, 2027-01-01). The ban of `CasaMguiBackendOwnershipTests` on that reference is lifted for this project only. The dependency still points one way: no MGUI project references the engine.
 - The copied drawing code is removed, then `IShapeRenderer2D`, its options and the `CasaEngine.AposShapes` project, without a compatibility path.
 - Where the copies differ, the choice of design D3 applies: the clip conversion of the engine is ported into MGUI, and any other difference of pixels stops the work.
 

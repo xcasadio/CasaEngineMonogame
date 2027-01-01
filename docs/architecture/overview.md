@@ -56,7 +56,7 @@ Three facts about unused or unreachable projects, seen in the project files:
 
 `.gitmodules` declares two submodules, each a separate repository (`xcasadio/MGUI`, branch `develop`; `xcasadio/NvgSharp`, branch `master`). A change inside one follows the rules of that repository, is committed there, and then the reference is updated here ([AGENTS.md](../../AGENTS.md) section 1).
 
-- **`MGUI/`** is the UI framework of MonoGame used by the runtime and the editor. It carries its own rule files: `MGUI/CLAUDE.md`, `MGUI/.github/copilot-instructions.md` and `MGUI/.github/agents/`. Both CasaEngine solutions build five of its projects: `MGUI.Core`, `MGUI.Shared`, `MGUI.FontStashSharp` (referenced directly) and `MGUI.MonoGame.Integration`, `MGUI.Rendering.Abstractions` (reached through the first three). Its other projects (`MGUI.Editor`, `MGUI.Editor.Host`, `MGUI.MiniGame`, `MGUI.MonoGame.LegacyRenderer`, `MGUI.Samples`, `MGUI.Tests`) are in neither CasaEngine solution and no CasaEngine project references them. One link is not a `ProjectReference`: `CasaEngine.Tests` compiles two sources of `MGUI.Tests` as linked files (`MGUI/MGUI.Tests/Rendering/PolygonCorpus.cs` and `PrimitiveBatchProbe.cs`), so a change to those files can break the compilation of `CasaEngine.Tests`.
+- **`MGUI/`** is the UI framework of MonoGame used by the runtime and the editor. It carries its own rule files: `MGUI/CLAUDE.md`, `MGUI/.github/copilot-instructions.md` and `MGUI/.github/agents/`. Both CasaEngine solutions build six of its projects: `MGUI.Core`, `MGUI.Shared`, `MGUI.FontStashSharp`, `MGUI.MonoGame.LegacyRenderer` (referenced directly) and `MGUI.MonoGame.Integration`, `MGUI.Rendering.Abstractions` (reached through the others). Its other projects (`MGUI.Editor`, `MGUI.Editor.Host`, `MGUI.MiniGame`, `MGUI.Samples`, `MGUI.Tests`) are in neither CasaEngine solution and no CasaEngine project references them. One link is not a `ProjectReference`: `CasaEngine.Tests` compiles two sources of `MGUI.Tests` as linked files (`MGUI/MGUI.Tests/Rendering/PolygonCorpus.cs` and `PrimitiveBatchProbe.cs`), so a change to those files can break the compilation of `CasaEngine.Tests`.
 - **`NvgSharp/`** is a 2D vector graphics library (its `README.md`). Only the editor solution builds two of its projects: `NvgSharp/src/XNA/NvgSharp.MonoGame.csproj` (it compiles the sources of `NvgSharp/src/NvgSharp/` as linked files) and `NvgSharp/src/NvgSharp.Text/NvgSharp.Text.MonoGame.csproj` (it references the first). Only `CasaEngine.Editor` references them. No `AGENTS.md` or `CLAUDE.md` was found in `NvgSharp/`.
 
 ## Runtime and editor boundary
@@ -65,7 +65,7 @@ Three facts about unused or unreachable projects, seen in the project files:
 
 What the project files and the sources show:
 
-- The dependency points one way: `CasaEngine.Editor` references `CasaEngine.EditorServices` and `CasaEngine`, and `CasaEngine.EditorServices` references `CasaEngine`. `CasaEngine.csproj` references only `MGUI.FontStashSharp`, `MGUI.Core` and `MGUI.Shared`.
+- The dependency points one way: `CasaEngine.Editor` references `CasaEngine.EditorServices` and `CasaEngine`, and `CasaEngine.EditorServices` references `CasaEngine`. `CasaEngine.csproj` references only `MGUI.FontStashSharp`, `MGUI.MonoGame.LegacyRenderer`, `MGUI.Core` and `MGUI.Shared`.
 - No `using` and no project reference of `CasaEngine` names the editor (the only mentions are the `InternalsVisibleTo` file below and a doc comment of `SerializedProperties`). `rg -n -i "EditorServices|CasaEngine\.Editor" CasaEngine --glob "*.csproj"` finds nothing, no `.cs` file of `CasaEngine` has a `using CasaEngine.Editor` or `using CasaEngine.EditorServices`, and no `#if EDITOR` directive is left in it.
 - The runtime loads assets: `AssetCatalog`, `AssetContentManager`, `AssetLoaderRegistry` and the `Load` readers are in `CasaEngine/Framework/Assets/` and `CasaEngine/Core/Serialization/`. The editor writes them: file writers, the catalog writer and the importer are in `CasaEngine.EditorServices/` ([assets architecture](assets.md)).
 - Runtime code that writes files, seen with `rg` on `File.Write*`, `StreamWriter` and `FileMode.Create*`: the log (`FileLogger`), `DisplaySettingsPersistence.Save` and the save-game storage (`SaveGameFileStorage`, `JsonSaveGameArchive`).
@@ -132,6 +132,7 @@ flowchart LR
     MShared[MGUI.Shared]
     MFont[MGUI.FontStashSharp]
     MInt[MGUI.MonoGame.Integration]
+    MRen[MGUI.MonoGame.LegacyRenderer]
     MAbs[MGUI.Rendering.Abstractions]
   end
   subgraph Nvg["NvgSharp submodule"]
@@ -178,6 +179,8 @@ flowchart LR
   Cli --> Proto
   Mcp --> Proto
   Engine --> MFont
+  Engine --> MRen
+  MRen --> MInt
   Engine --> MCore
   Engine --> MShared
   MCore --> MInt
@@ -196,7 +199,7 @@ flowchart LR
 
 | Project | `ProjectReference` entries |
 |---|---|
-| `CasaEngine` | `MGUI.FontStashSharp`, `MGUI.Core`, `MGUI.Shared` |
+| `CasaEngine` | `MGUI.FontStashSharp`, `MGUI.MonoGame.LegacyRenderer`, `MGUI.Core`, `MGUI.Shared` |
 | `CasaEngine.EditorServices` | `CasaEngine`, `CasaEngine.Processes`, `MGUI.Core`, `MGUI.Shared` |
 | `CasaEngine.Editor.Extensibility` | `CasaEngine`, `CasaEngine.EditorServices`, `MGUI.Core` |
 | `CasaEngine.Editor` | `CasaEngine`, `CasaEngine.EditorServices`, `CasaEngine.Editor.Extensibility`, `CasaEngine.Shaders`, `MGUI.Core`, `MGUI.FontStashSharp`, `MGUI.Shared`, `NvgSharp.MonoGame`, `NvgSharp.Text.MonoGame`, `CasaEngine.Editor.Remote.Protocol`, `CasaEngine.Remote` |
@@ -213,6 +216,7 @@ flowchart LR
 | `MGUI.Shared` | `MGUI.Rendering.Abstractions` |
 | `MGUI.MonoGame.Integration` | `MGUI.Rendering.Abstractions`, `MGUI.Shared` |
 | `MGUI.FontStashSharp` | `MGUI.Rendering.Abstractions`, `MGUI.MonoGame.Integration`, `MGUI.Shared` |
+| `MGUI.MonoGame.LegacyRenderer` | `MGUI.MonoGame.Integration` |
 | `NvgSharp.Text.MonoGame` | `NvgSharp.MonoGame` |
 
 `MGUI.Rendering.Abstractions` and `NvgSharp.MonoGame` list no `ProjectReference` to another project of these two solutions.

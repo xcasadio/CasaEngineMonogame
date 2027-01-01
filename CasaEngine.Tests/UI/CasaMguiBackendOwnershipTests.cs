@@ -8,12 +8,13 @@ public class CasaMguiBackendOwnershipTests
     private static readonly string RepoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
 
     [Fact]
-    public void CasaEngineProject_DoesNotReference_MguiMonoGameProject()
+    public void CasaEngineProject_ReferencesTheDrawingCodeOfMgui_NotItsContractsProject()
     {
         string projectText = File.ReadAllText(Path.Combine(RepoRoot, "CasaEngine", "CasaEngine.csproj"));
 
         Assert.DoesNotContain("MGUI.MonoGame.Integration.csproj", projectText, StringComparison.Ordinal);
-        Assert.DoesNotContain("MGUI.MonoGame.LegacyRenderer.csproj", projectText, StringComparison.Ordinal);
+        //  The drawing code of MGUI lives there (ADR-0639); the contracts project comes with the MGUI projects that already reference it.
+        Assert.Contains("MGUI.MonoGame.LegacyRenderer.csproj", projectText, StringComparison.Ordinal);
     }
 
     [Fact]
