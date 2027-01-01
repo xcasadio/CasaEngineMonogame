@@ -7,6 +7,7 @@ using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.UI.Backend;
+using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Xunit;
@@ -119,7 +120,51 @@ public class GltfModelPreviewRuntimeParityGpuTests
         });
     }
 
-    private static Color[] Render(GraphicsDevice device, SkinnedMeshRendererComponent renderer, RenderTarget2D target, SkinnedMeshComponent component, Entity entity = null)
+    /// <summary>ADR-0607: in a world without light, a file marked unlit keeps its colours, in the preview as in the game.</summary>
+    [GpuTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ThePreview_FollowsTheUnlitMarkOfTheFile_AsTheGameDoes(bool unlit)
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var game = GpuDeviceHost.Instance.Game;
+            var device = GpuDeviceHost.Instance.GraphicsDevice;
+            using var scope = new GltfPreviewRuntimeScope(device, unlit);
+            var renderer = new SkinnedMeshRendererComponent(game);
+            using var target = new RenderTarget2D(device, Size, Size, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
+            RiggedModel previewModel = null;
+            try
+            {
+                renderer.Initialize();
+                renderer.MountShaders(new AssetContentManager());
+                scope.Game.Components.Add(renderer);
+                var runtimeComponent = new SkinnedMeshComponent { SkinnedMeshAssetId = GltfPreviewRuntimeScope.ModelId };
+                scope.Attach(runtimeComponent);
+                previewModel = GltfModelPreview.Load(scope.GlbFullPath, scope.Content);
+                var previewComponent = GltfModelPreview.CreateComponent(previewModel);
+                scope.Attach(previewComponent);
+
+                Color[] runtimePixels = Render(device, renderer, target, runtimeComponent, ambient: 0.0f);
+                Color[] previewPixels = Render(device, renderer, target, previewComponent, ambient: 0.0f);
+
+                Assert.Equal(runtimePixels, previewPixels);
+                Color left = previewPixels[(Size / 2) * Size + Size / 2 - Size / 8];
+                // The left texel, 255 in red, times the vertex colour.
+                Assert.True(unlit ? left.R > 200 : left.R == 0, $"{left}");
+            }
+            finally
+            {
+                scope.Game.Components.Remove(renderer);
+                game.Components.Remove(renderer);
+                renderer.Dispose();
+                previewModel?.Dispose();
+            }
+        });
+    }
+
+    private static Color[] Render(GraphicsDevice device, SkinnedMeshRendererComponent renderer, RenderTarget2D target, SkinnedMeshComponent component, Entity entity = null,
+        float ambient = 1.0f)
     {
         component.Position = new Vector3(0.0f, 0.0f, -Distance);
         component.Update(0.0f);
@@ -137,7 +182,7 @@ public class GltfModelPreviewRuntimeParityGpuTests
             Vector3.Zero,
             new Rectangle(0, 0, Size, Size))
         {
-            Lighting = new LightingContext { AmbientColor = Vector3.One },
+            Lighting = new LightingContext { AmbientColor = new Vector3(ambient) },
         };
 
         var stats = new RenderStats();
