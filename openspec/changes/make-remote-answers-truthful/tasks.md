@@ -24,7 +24,8 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
 
 ## 3. Fin
 
-- [ ] ⏳ 3.1 Essai joué par l'agent, sur une copie de `Projects/SampleProject` dans `E:/temp-ai` : deux éditeurs ouverts, `entity.create` avec `parent`, sauvegarde d'un son dont le fichier est verrouillé, commande plus longue que `--timeout`. Journal des réponses et captures gardés pour l'auteur.
+- [x] ✅ 3.1 Essai joué par l'agent, sur une copie de `Projects/SampleProject` dans `E:/temp-ai` : deux éditeurs ouverts, `entity.create` avec `parent`, sauvegarde d'un son dont le fichier est verrouillé, commande plus longue que `--timeout`. Journal des réponses et captures gardés pour l'auteur.
+  Joué le 2027-01-01 sur deux copies de `SampleProject` : `entity.create` avec `parent` refusé ; `project.save` en échec avec le fichier du son en lecture seule ; `--timeout 2` sur un `input.replay` de 600 images : sortie 4, « had started and may still complete » ; le serveur MCP garde le premier éditeur, puis dit qu'il s'est fermé. Non joué : une commande jetée avant d'avoir commencé (couverte par les tests) et le reflet en cube (pas de `.dds` dans ce projet).
 - [ ] ⏳ 3.2 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the remote answers`.
 
 ## Points ouverts
