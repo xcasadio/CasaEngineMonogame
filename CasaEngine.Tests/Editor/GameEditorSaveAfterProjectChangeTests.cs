@@ -1,8 +1,11 @@
+#nullable enable
+
 using CasaEngine.Editor;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
 using CasaEngine.EditorServices;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -72,10 +75,23 @@ public sealed class GameEditorSaveAfterProjectChangeTests : IDisposable
         Assert.False(_editor.MessageBoxes.HasPendingOrOpen);
     }
 
-    // What opening another project does before its first world is loaded.
-    private void CloseThenOpenProject(string firstWorld)
+    [Fact]
+    public void TheWorldOfALeftProjectWithoutCode_NeverOverwritesAFileOfTheNextOne()
     {
-        _editor.Manager.SetWorldToLoad(new World { Name = "Empty" });
+        var left = new World { Name = "First", FileName = FirstWorld };
+        left.AddEntity(new Entity { Name = "Of the left project" });
+
+        CloseThenOpenProject(string.Empty, left);
+        Save();
+
+        Assert.Equal(Untouched, File.ReadAllText(Path.Combine(_directory, FirstWorld)));
+        Assert.NotSame(left, _editor.Manager.CurrentWorld);
+    }
+
+    // What opening another project does before its first world is loaded.
+    private void CloseThenOpenProject(string firstWorld, World? left = null)
+    {
+        _editor.Manager.SetWorldToLoad(left ?? new World { Name = "Empty" });
         _editor.Manager.UpdateWorld(new GameTime());
         _editor.Call("OnProjectClosedStopPlugins", this, EventArgs.Empty);
 

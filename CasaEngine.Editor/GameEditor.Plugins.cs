@@ -130,13 +130,14 @@ public partial class GameEditor
 
     /// <summary>
     /// The code of the project, plugins and gameplay scripts, is unloaded after this returns: nothing of the project may still be
-    /// shown or held. A project without any is closed as before, when the next world replaces its own.
+    /// shown or held. A project without any has its world closed too: left in place, it could be saved into the next project.
     /// </summary>
     private void OnProjectClosedStopPlugins(object sender, EventArgs e)
     {
         _reloadedWorld.Forget();
         if (GameSettings.PluginManager.Plugins.Count == 0 && EditorScriptAssemblyService.LoadedSourcePath == null)
         {
+            CloseEditWorld();
             RememberWorldLeftByProject();
             return;
         }
