@@ -18,7 +18,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
   - Fichiers : `CasaEngine.EditorServices/Dependencies/`, document d'architecture des assets (mesure écrite).
   - Validation : tests ciblés ; premier calcul mesuré (accepté par l'auteur le 2027-01-01 : 1,2 à 1,4 s sur des fichiers déjà lus, 11 à 13 s sur des fichiers jamais lus, sans bloquer l'éditeur) ; projet fabriqué supprimé.
   - Commit : `perf(assets): read again only the files that changed`
-- [ ] ⏳ 1.3 Écrire le rapport, la clé `AlwaysInclude` et la commande `casa-publish report`. L'ajouter à la fin d'une publication, sans la faire échouer pour un simple avertissement. Tests rouges d'abord : chaque rubrique, ordre stable, codes de sortie.
+- [x] ✅ 1.3 Écrire le rapport, la clé `AlwaysInclude` et la commande `casa-publish report`. L'ajouter à la fin d'une publication, sans la faire échouer pour un simple avertissement. Tests rouges d'abord : chaque rubrique, ordre stable, codes de sortie.
   - Dépend de : 1.1 et `add-game-publishing` 2.2.
   - Fichiers : `CasaEngine.EditorServices/Dependencies/`, `CasaEngine.EditorServices/Publishing/`, `Tools/CasaEngine.Publish/`, `Projects/RPGDemo/publish.json`, `asset-dependencies.md` dans `docs/engine/`, `publishing-a-game.md` dans `docs/engine/`.
   - Validation : rapport de tous les projets de `Projects/` ; SampleProject nomme 14 fichiers absents et 6 noms en double.

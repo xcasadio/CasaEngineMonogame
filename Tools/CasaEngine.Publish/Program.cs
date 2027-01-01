@@ -1,7 +1,20 @@
+using CasaEngine.EditorServices.Dependencies;
 using CasaEngine.EditorServices.Publishing;
 using CasaEngine.Shaders;
 
-const string Usage = "Usage: casa-publish <project.json> <output-folder> [--no-run] [--run-seconds <n>] [--engine <engine-folder>]";
+const string Usage = "Usage: casa-publish <project.json> <output-folder> [--no-run] [--run-seconds <n>] [--engine <engine-folder>]\n"
+    + "       casa-publish report <project.json>";
+
+if (args.Length > 0 && args[0] == "report")
+{
+    if (args.Length != 2)
+    {
+        Console.Error.WriteLine(Usage);
+        return 2;
+    }
+
+    return AssetReportCommand.Run(args[1], Console.Out, Console.Error, ProjectEffectCache.ReadSources);
+}
 
 var paths = new List<string>();
 string? engine = null;
@@ -74,6 +87,11 @@ try
     Print("Removed from the catalogue", report.Plan.RemovedAssets);
     Print("Published but not in the catalogue", report.Plan.Unlisted);
     Print("Warnings", report.Warnings);
+    foreach (var line in report.Assets?.Lines() ?? [])
+    {
+        Console.WriteLine(line);
+    }
+
     Console.WriteLine($"Published in {report.OutputFolder}");
     return 0;
 }

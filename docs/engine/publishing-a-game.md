@@ -42,13 +42,14 @@ A publication that ships one of the two fonts without its licence text stops. Th
 An optional `publish.json` beside the project file. Every key is optional; an unknown key or an absent icon stops the publication.
 
 ```json
-{ "Name": "Mon Jeu", "Icon": "Publish/game.ico", "Include": ["Data/*.json"], "Exclude": ["Skins/**", "Models/sources/**"] }
+{ "Name": "Mon Jeu", "Icon": "Publish/game.ico", "Include": ["Data/*.json"], "Exclude": ["Skins/**", "Models/sources/**"], "AlwaysInclude": ["enemy_*"] }
 ```
 
 - `Name`: the name of the executable and of the publication. Default: `ProjectName`.
 - `Icon`: an `.ico` of the project. Default: the icon of the launcher, which is the MonoGame logo: the engine has no icon of its own.
 - `Include`: patterns of files to publish although the engine does not read their type and the catalogue does not name them: a data file your scripts read, a plugin dependency.
 - `Exclude`: patterns of files left out, with `/`, `*`, `**` and `?`, whatever the case. It wins over `Include`.
+- `AlwaysInclude`: patterns on the name or the path of assets that code finds by a name it builds. It publishes nothing more; it keeps them out of "No user found" in the [asset report](asset-dependencies.md), which ends a publication (ADR-0603).
 
 An `Include` that is not followed gets a warning: a pattern that publishes nothing, or a file it names that is left out all the same.
 

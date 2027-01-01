@@ -67,6 +67,9 @@ public sealed class AssetDependencyGraph
 
     public IReadOnlyCollection<AssetDependencyAsset> Assets => (IReadOnlyCollection<AssetDependencyAsset>)_assets.Values;
 
+    /// <summary>The project files that were read, as in <see cref="AssetUser.Path"/>.</summary>
+    public IEnumerable<string> Files => _nodes.Values.Where(node => !node.IsAssembly).Select(node => node.Path);
+
     /// <summary>What the search could not read: it is then incomplete.</summary>
     public IReadOnlyList<string> UnreadableFiles { get; }
 

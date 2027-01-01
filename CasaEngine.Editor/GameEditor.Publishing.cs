@@ -110,6 +110,11 @@ public partial class GameEditor
                 Logs.WriteDebug($"[Publish] Published but not in the catalogue: {file}");
             }
 
+            foreach (var line in report.Assets?.Lines() ?? [])
+            {
+                Logs.WriteInfo($"[Publish] {line}");
+            }
+
             Logs.WriteInfo($"[Publish] Published in {report.OutputFolder}");
             var folder = report.OutputFolder;
             _messageBoxes.Show(PublishTitle, report.Summary(), ["Open Folder", "Close"], 0, 1, index =>

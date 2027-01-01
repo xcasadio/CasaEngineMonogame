@@ -144,7 +144,7 @@ internal sealed class PublishExclusions
     }
 
     // ** crosses folders, * and ? stay inside one name.
-    private static Regex ToRegex(string pattern)
+    internal static Regex ToRegex(string pattern)
     {
         var expression = Regex.Escape(pattern.Replace('\\', '/'))
             .Replace(@"\*\*/", "(.*/)?")

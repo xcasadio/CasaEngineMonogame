@@ -393,5 +393,6 @@ The documents of each system, with their `Status` header: the 114 documents that
 ### S38 — Game publishing
 
 - [engine/publishing-a-game.md](engine/publishing-a-game.md) — Implemented, guide (written with the feature).
+- [engine/asset-dependencies.md](engine/asset-dependencies.md) — Implemented, guide (written with the feature).
 - [editor/publish-game.md](editor/publish-game.md) — Implemented, editor guide.
 - [architecture/game-publishing.md](architecture/game-publishing.md) — Implemented, architecture (written with the feature).
