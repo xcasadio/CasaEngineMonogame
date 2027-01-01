@@ -191,7 +191,7 @@ or until the application explicitly uses `Replace` for later acquisitions.
   dependencies (D14, open question). `Acquire<T>` on an id cached as another type throws an
   `InvalidCastException` without context (D13). See [the review](../audits/retrodoc-review-assets.md).
 - **Game-lifetime holders.** Audio clips (held by the audio service) and environment assets (held by the
-  environment lookup and the cubemap generators) are held for the whole game. They are not freed per map (see the design notes).
+  environment lookup) are held for the whole game. They are not freed per map (see the design notes).
 - **Resolved fonts.** Removing a font from a text engine only changes later resolutions. A text element
   that already resolved the family keeps the font it got, so whoever displays a font must hold it.
 - **Silent fallback.** MGUI ignores a XAML `FontFamily` it cannot resolve, without any message. A window
