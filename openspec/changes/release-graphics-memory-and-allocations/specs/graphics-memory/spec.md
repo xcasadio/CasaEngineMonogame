@@ -26,6 +26,13 @@ Le nombre de ciels créés à partir de réglages (ciel procédural, atmosphère
 - **WHEN** la caméra passe par un ciel et cinq sondes à panorama puis revient sur une sonde
 - **THEN** la sonde rend le même cube, sans relire son fichier
 
+### Requirement: Un modèle déchargé rend sa mémoire graphique
+Le gestionnaire d'assets SHALL libérer les tampons de sommets et d'indices d'un modèle statique qu'il libère, et MUST NOT libérer ceux d'un maillage qu'un autre modèle gardé possède aussi (source : `AssetContentManager.cs`).
+
+#### Scenario: Changements de monde
+- **WHEN** les modèles d'un monde quitté ne sont plus tenus et que le monde change encore
+- **THEN** leurs tampons sont libérés sans collecte forcée, et un modèle rechargé s'affiche comme avant
+
 ### Requirement: Une erreur audio rend sa place
 Une lecture qui échoue MUST rendre sa place, quelle que soit l'erreur (source : `MonoGameAudioBackend.cs`).
 

@@ -15,7 +15,7 @@ Voir `proposal.md`. `RenderTargetPool.TrimFree` existe déjà mais n'est pas uti
 - **D3. Ciels (même ADR).** Seuls les derniers ciels créés sont gardés, avec une petite limite fixe. Un ciel encore affiché n'est jamais libéré, même au-delà de la limite. Les cubes des panoramas du projet ne comptent pas (auteur, après relecture, 2027-01-01). Dépend de Q1.
 - **D4. Audio.** La place est rendue quelle que soit l'erreur ; l'erreur garde son chemin actuel.
 - **D5. Allocations.** Le texte est calculé quand le matériau change. Les gardes d'état deviennent des valeurs sans allocation, et l'état est toujours restauré, même après une erreur.
-- **D6. Modèles.** Si la mesure montre que la mémoire redescend seule en moins d'une minute, le point est retiré. Sinon, la tâche passe en ⚠️ avec la mesure : libérer un tampon partagé demande de savoir qui s'en sert.
+- **D6. Modèles.** Réponse à Q2 (auteur, 2027-01-01) : les tampons sont libérés à la collecte (ADR-0637). Texte d'origine : si la mesure montre que la mémoire redescend seule en moins d'une minute, le point est retiré. Sinon, la tâche passe en ⚠️ avec la mesure : libérer un tampon partagé demande de savoir qui s'en sert.
 
 ## Risks / Trade-offs
 

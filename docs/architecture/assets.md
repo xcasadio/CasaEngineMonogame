@@ -102,7 +102,7 @@ sequenceDiagram
 ```
 
 - **Catalog.** `Load` empties the three indexes, then reads, then sets `IsLoaded`. It is replaced as a whole at each project load.
-- **Instance.** Created by the first `Acquire<T>` of an id, or by `Register` or `Replace`. Alive while a lease exists. A lease with `HandleCount == 0` is pending. `CollectUnreferenced` removes the lease and the instance of every pending id, disposes the instance (`IDisposable`, otherwise `IAssetable`), and repeats while a pass freed something, because disposing an asset can give back holds on its dependencies.
+- **Instance.** Created by the first `Acquire<T>` of an id, or by `Register` or `Replace`. Alive while a lease exists. A lease with `HandleCount == 0` is pending. `CollectUnreferenced` removes the lease and the instance of every pending id, disposes the instance (`IDisposable`, otherwise `IAssetable`), releases the GPU buffers of a static model ([ADR-0637](../decisions/0637-a-freed-static-model-releases-its-gpu-buffers.md)), and repeats while a pass freed something, because disposing an asset can give back holds on its dependencies.
 - **Handle.** Created by `Acquire` or `Register`; `Dispose` sets its owner to `null` and calls `Release(id)`, which decrements the lease count (never below 0).
 - **Texture.** `Texture.Load` acquires its image through a handle (`_texture2dHold`), or builds an owned mipmapped copy (`_mipmappedTexture2d`). `Dispose` gives the hold back or disposes the owned copy. `OnDeviceReset` re-acquires the image if the cached instance was disposed, replacing it with a fresh `LoadCopy`.
 - **Device.** `Initialize` subscribes `OnDeviceReset` to `GraphicsDevice.DeviceReset`; nothing unsubscribes it.

@@ -383,14 +383,6 @@ public class AssetContentManager
                 try
                 {
                     DisposeFreedAsset(retired.Asset);
-                    // A replaced static model takes its GPU buffers with it: Dispose only gives back its textures.
-                    if (retired.Asset is StaticModel model)
-                    {
-                        foreach (var mesh in model.Meshes)
-                        {
-                            mesh.ReleaseGraphicsBuffers();
-                        }
-                    }
                 }
                 catch (Exception exception)
                 {
@@ -423,7 +415,7 @@ public class AssetContentManager
 
     // IAssetable declares its own Dispose without deriving from IDisposable (IAssetable.cs); a type that
     // implements both usually satisfies them with one method, so it is called once.
-    private static void DisposeFreedAsset(object asset)
+    private void DisposeFreedAsset(object asset)
     {
         if (asset is IDisposable disposable)
         {
@@ -433,6 +425,52 @@ public class AssetContentManager
         {
             assetable.Dispose();
         }
+
+        // ADR-0637: Dispose of a static model only gives back its textures; its GPU buffers go with it here.
+        if (asset is StaticModel model)
+        {
+            ReleaseBuffers(model);
+        }
+    }
+
+    // A mesh another model of this manager also holds keeps its buffers.
+    private void ReleaseBuffers(StaticModel model)
+    {
+        var released = false;
+        foreach (var mesh in model.Meshes)
+        {
+            if (!IsMeshOfAnotherModel(mesh, model))
+            {
+                mesh.ReleaseGraphicsBuffers();
+                released = true;
+            }
+        }
+
+        if (released)
+        {
+            model.ForgetGraphicsBuffers();
+        }
+    }
+
+    private bool IsMeshOfAnotherModel(StaticModelMesh mesh, StaticModel freed)
+    {
+        foreach (var other in _assets.Values)
+        {
+            if (other is StaticModel model && !ReferenceEquals(model, freed) && model.Meshes.Contains(mesh))
+            {
+                return true;
+            }
+        }
+
+        foreach (var retired in _retired)
+        {
+            if (retired.Asset is StaticModel model && !ReferenceEquals(model, freed) && model.Meshes.Contains(mesh))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     internal static void Release(AssetLease lease)
