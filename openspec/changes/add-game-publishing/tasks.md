@@ -13,7 +13,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
   - Fichiers : `CasaEngine.EditorServices/Publishing/`, ADR-0602 et son index.
   - Validation : tests ciblés ; extensions exclues comparées à celles des loaders enregistrés ; build éditeur.
   - Commit : `feat(publishing): decide which files a published game holds`
-- [ ] ⏳ 1.2 Écrire `Game/` dans un dossier de travail : copie, `project.json` nettoyé, catalogue trié. Tests rouges d'abord : identifiants et noms conservés, clés retirées, deux écritures identiques, projet intact.
+- [x] ✅ 1.2 Écrire `Game/` dans un dossier de travail : copie, `project.json` nettoyé, catalogue trié. Tests rouges d'abord : identifiants et noms conservés, clés retirées, deux écritures identiques, projet intact.
   - Dépend de : 1.1.
   - Fichiers : `CasaEngine.EditorServices/Publishing/`.
   - Validation : tests ciblés ; le `Game/` de PixelUiSample s'ouvre avec le launcher.
