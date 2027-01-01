@@ -583,6 +583,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0614](0614-what-is-dropped-in-the-view-stands-on-the-surface.md) | What is dropped in the view stands on the surface, by its bounds | Accepted | 2027-01-01 |
 | [ADR-0615](0615-the-engine-has-its-own-icon.md) | The engine has its own icon, built from one SVG | Accepted | 2027-01-01 |
 | [ADR-0620](0620-the-editor-builds-scripts-in-the-background.md) | The editor builds the scripts in the background | Accepted | 2027-01-01 |
+| [ADR-0627](0627-a-file-changed-elsewhere-is-read-again-or-asked-about.md) | An open file changed by another program is read again, or asked about before it is overwritten | Accepted | 2027-01-01 |
 | [ADR-0630](0630-idle-render-targets-and-old-generated-skies-are-freed.md) | Free the idle render targets and the old generated skies | Accepted | 2027-01-01 |
 | [ADR-0633](0633-the-asset-catalog-is-written-by-name.md) | The asset catalog is written sorted by name | Accepted | 2027-01-01 |
 | [ADR-0634](0634-sounds-a-whole-world-did-not-use-are-freed.md) | Sounds a whole world did not use are freed at the next world change | Accepted | 2027-01-01 |

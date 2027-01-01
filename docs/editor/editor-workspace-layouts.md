@@ -82,7 +82,7 @@ The layout is persisted per project in `.casaeditor/layout.editor.json` (`GameEd
 
 Loading a layout keeps the documents. Each document tab that the layout names is filled: a document that is open keeps its content and its changes, a document that is not open is opened again from its file. When the file is gone, or cannot be opened, its panel is removed and the Logs panel gets a warning that names it. A document that is open but not named by the layout keeps a tab in the document area. The layout stores the panel id and title only, so a closed document is found through the asset catalog (by asset id) or, for textures, static models, visual effects and previews, by the key of its path among the files of the project.
 
-The state of the world viewport view is in a companion file of the same folder (`viewport.editor.json`, written by Windows > Save Layout and when the editor is disposed, and read together with the layout file, at project load and by Windows > Load Layout): see [editor-2d-viewport.md](editor-2d-viewport.md).
+The state of the world viewport view is in a companion file of the same folder (`viewport.editor.json`, written by Windows > Save Layout and when the editor is disposed, and read at project load, with or without a saved layout, and by Windows > Load Layout): see [editor-2d-viewport.md](editor-2d-viewport.md).
 
 ## Extension points
 

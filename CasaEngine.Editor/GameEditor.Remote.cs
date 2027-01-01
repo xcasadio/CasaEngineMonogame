@@ -331,11 +331,14 @@ public partial class GameEditor
         {
             bool saved = _editor.SaveCurrentProject();
 
-            // A screen still modified was not written, whatever the cause (changed or locked file, invalid document):
-            // nobody is there to answer a question, so the caller is told which ones.
+            // A screen or entity asset still modified was not written, whatever the cause (changed or locked file, invalid
+            // document): nobody is there to answer a question, so the caller is told which ones.
             error = ScreenOverwriteQuestions.DescribeUnsaved(_editor._screenPreviewPanels.Keys
                 .Where(_editor.IsScreenDocumentModified)
                 .Select(panelId => _editor._screenPreviewPanelTitles[panelId])
+                .Concat(_editor._entityAssetEditorPanels
+                    .Where(pair => _editor.IsEntityDocumentModified(pair.Key, pair.Value))
+                    .Select(pair => _editor.GetEntityDocumentName(pair.Key)))
                 .ToList());
             if (error != null)
             {

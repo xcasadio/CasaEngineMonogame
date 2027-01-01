@@ -125,7 +125,8 @@ public sealed class FileOperationService : IDisposable
 
         bool isDirectory = Directory.Exists(sourcePath);
         string targetPath = GetRenameTargetPath(sourcePath, isDirectory, newName);
-        if (string.Equals(sourcePath, targetPath, StringComparison.OrdinalIgnoreCase))
+        // A change of case alone is a rename: only the same name is not.
+        if (string.Equals(sourcePath, targetPath, StringComparison.Ordinal))
         {
             return false;
         }
@@ -645,79 +646,140 @@ public sealed class FileOperationService : IDisposable
                         continue;
                     }
 
-                    // One file fails alone: what it wrote goes, and the other files are still imported.
-                    var mark = MarkFileImport(created);
-                    string refusal = null;
-                    try
+                    if (Directory.Exists(externalPath))
                     {
-                        if (Directory.Exists(externalPath))
+                        string folderName = Path.GetFileName(Path.TrimEndingDirectorySeparator(externalPath));
+                        // The copy would be found again by the walk of its own source.
+                        if (IsSameOrInside(targetDirectory.FullPath, externalPath))
                         {
-                            string destinationDirectory = GetUniqueDestinationPath(targetDirectory.FullPath, Path.GetFileName(externalPath), true);
-                            CopyDirectory(externalPath, destinationDirectory);
-                        }
-                        else if (File.Exists(externalPath))
-                        {
-                            // An image the folder already holds is not copied again.
-                            string identicalImage = Texture2DLoader.IsTextureFile(externalPath)
-                                ? EditorAssetImportService.FindIdenticalImage(targetDirectory.FullPath, externalPath)
-                                : null;
-                            if (identicalImage != null)
-                            {
-                                assetCatalogChanged |= EditorAssetImportService.EnsureFileAssetRegistered(identicalImage);
-                                reused.Add($"'{externalPath}' -> '{identicalImage}'");
-                                imported.Add(Path.GetFileName(externalPath));
-                                continue;
-                            }
-
-                            string destinationFile = GetUniqueDestinationPath(targetDirectory.FullPath, Path.GetFileName(externalPath), false);
-                            EditorCreatedPaths.Write(destinationFile, () => File.Copy(externalPath, destinationFile));
-                            bool added = EditorAssetImportService.ImportFile(externalPath, destinationFile);
-                            refusal = EditorAssetImportService.LastModelImportRefusal;
-                            if (refusal == null)
-                            {
-                                assetCatalogChanged |= added;
-                                // Now: a later file of this import may rewrite one of these.
-                                if (ImportSourceStore.CreateRecord(EngineEnvironment.ProjectPath, destinationFile,
-                                        DefaultMaterialTemplate, EditorAssetImportService.LastImportProducts) is { } record)
-                                {
-                                    sources.Add((record, externalPath));
-                                }
-
-                                if (EditorAssetImportService.LastModelImportWarning is { } warning)
-                                {
-                                    warnings.Add(warning);
-                                }
-
-                                ReportTiledMapImportWarnings(EditorAssetImportService.LastTiledMapImportResult);
-                            }
-                        }
-                        else
-                        {
+                            refused.Add($"Folder '{folderName}' is not imported: it holds the folder it is dropped into.");
+                            refusedNames.Add(folderName);
                             continue;
                         }
+
+                        var folderImported = new List<string>();
+                        var folderCopied = new List<string>();
+                        int refusedBefore = refused.Count;
+                        ImportFolder(externalPath, GetUniqueDestinationPath(targetDirectory.FullPath, folderName, true), folderImported, folderCopied);
+                        string copiedNames = folderCopied.Count == 0 ? string.Empty : $" ({string.Join(", ", folderCopied)})";
+                        warnings.Add($"Folder '{folderName}': {folderImported.Count} imported, {folderCopied.Count} copied without import{copiedNames}, "
+                                     + $"{refused.Count - refusedBefore} refused.");
                     }
-                    catch (Exception ex)
+                    else if (File.Exists(externalPath))
                     {
-                        refusal = $"'{Path.GetFileName(externalPath)}' is not imported: {DescribeImportFailure(ex)}.";
-                        Logs.WriteError($"{refusal}\n{ex}");
+                        ImportOne(externalPath, targetDirectory.FullPath);
+                    }
+                }
+            }
+
+            // Each file of a dropped folder goes through the import of a single dropped file. Hidden files are left out.
+            void ImportFolder(string sourceDirectory, string destinationDirectory, List<string> done, List<string> copied)
+            {
+                string[] files;
+                string[] directories;
+                try
+                {
+                    // The rest of a stopped write is hidden in the browser too.
+                    files = Directory.GetFiles(sourceDirectory)
+                        .Where(path => !IsHidden(path) && !SafeFileWrite.IsLeftover(path))
+                        .Order(StringComparer.OrdinalIgnoreCase).ToArray();
+                    directories = Directory.GetDirectories(sourceDirectory)
+                        .Where(path => !IsHidden(path))
+                        .Order(StringComparer.OrdinalIgnoreCase).ToArray();
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // One folder that cannot be listed fails alone, as one file does.
+                    string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(sourceDirectory));
+                    refused.Add($"Folder '{name}' is not imported: {DescribeImportFailure(ex)}.");
+                    refusedNames.Add(name);
+                    Logs.WriteError($"{refused[^1]}\n{ex}");
+                    return;
+                }
+
+                EditorCreatedPaths.CreateDirectory(destinationDirectory);
+
+                foreach (string filePath in files)
+                {
+                    // A file of a type the editor does not know is only copied: the author is told which ones.
+                    if (ImportOne(filePath, destinationDirectory) is { } destinationFile)
+                    {
+                        (new ContentItem(destinationFile, false).Type == ContentItemType.Unknown ? copied : done)
+                            .Add(Path.GetFileName(destinationFile));
+                    }
+                }
+
+                foreach (string directoryPath in directories)
+                {
+                    ImportFolder(directoryPath, Path.Combine(destinationDirectory, Path.GetFileName(directoryPath)), done, copied);
+                }
+            }
+
+            // The file the import left in the project, null when it is refused.
+            string ImportOne(string externalPath, string destinationDirectoryPath)
+            {
+                // One file fails alone: what it wrote goes, and the other files are still imported.
+                var mark = MarkFileImport(created);
+                string refusal = null;
+                string destinationFile = null;
+                try
+                {
+                    // An image the folder already holds is not copied again.
+                    string identicalImage = Texture2DLoader.IsTextureFile(externalPath)
+                        ? EditorAssetImportService.FindIdenticalImage(destinationDirectoryPath, externalPath)
+                        : null;
+                    if (identicalImage != null)
+                    {
+                        assetCatalogChanged |= EditorAssetImportService.EnsureFileAssetRegistered(identicalImage);
+                        reused.Add($"'{externalPath}' -> '{identicalImage}'");
+                        imported.Add(Path.GetFileName(externalPath));
+                        return identicalImage;
                     }
 
+                    destinationFile = GetUniqueDestinationPath(destinationDirectoryPath, Path.GetFileName(externalPath), false);
+                    EditorCreatedPaths.Write(destinationFile, () => File.Copy(externalPath, destinationFile));
+                    bool added = EditorAssetImportService.ImportFile(externalPath, destinationFile);
+                    refusal = EditorAssetImportService.LastModelImportRefusal;
                     if (refusal == null)
                     {
-                        imported.Add(Path.GetFileName(externalPath));
-                        continue;
-                    }
+                        assetCatalogChanged |= added;
+                        // Now: a later file of this import may rewrite one of these.
+                        if (ImportSourceStore.CreateRecord(EngineEnvironment.ProjectPath, destinationFile,
+                                DefaultMaterialTemplate, EditorAssetImportService.LastImportProducts) is { } record)
+                        {
+                            sources.Add((record, externalPath));
+                        }
 
-                    refused.Add(refusal);
-                    refusedNames.Add(Path.GetFileName(externalPath));
-                    // A step of the failed file may have saved the catalog with the entries it loses here.
-                    assetCatalogChanged |= DiscardFileImport(created, mark, targetDirectory.FullPath, stuck, modified);
+                        if (EditorAssetImportService.LastModelImportWarning is { } warning)
+                        {
+                            warnings.Add(warning);
+                        }
+
+                        ReportTiledMapImportWarnings(EditorAssetImportService.LastTiledMapImportResult);
+                    }
                 }
+                catch (Exception ex)
+                {
+                    refusal = $"'{Path.GetFileName(externalPath)}' is not imported: {DescribeImportFailure(ex)}.";
+                    Logs.WriteError($"{refusal}\n{ex}");
+                }
+
+                if (refusal == null)
+                {
+                    imported.Add(Path.GetFileName(externalPath));
+                    return destinationFile;
+                }
+
+                refused.Add(refusal);
+                refusedNames.Add(Path.GetFileName(externalPath));
+                // A step of the failed file may have saved the catalog with the entries it loses here.
+                assetCatalogChanged |= DiscardFileImport(created, mark, targetDirectory.FullPath, stuck, modified);
+                return null;
             }
 
             if (assetCatalogChanged)
             {
-                EditorAssetCatalogService.Save();
+                SaveCatalog();
             }
 
             // Last, once the import is kept: a failed one leaves no record.
@@ -1022,10 +1084,33 @@ public sealed class FileOperationService : IDisposable
         _rootItem.RefreshFileSystemMetadata();
     }
 
+    // The watcher is stopped, not only ignored: it raises its events later, on another thread, and those of a write made
+    // here must not arrive after the suspension and ask for a rescan.
     private IDisposable SuspendWatcherNotifications()
     {
-        Interlocked.Increment(ref _suspendWatcherNotifications);
+        if (Interlocked.Increment(ref _suspendWatcherNotifications) == 1 && _watcher != null)
+        {
+            _watcher.EnableRaisingEvents = false;
+        }
+
         return new WatcherNotificationScope(this);
+    }
+
+    private void ResumeWatcherNotifications()
+    {
+        // The root may be gone when the operation removed or renamed it.
+        if (Interlocked.Decrement(ref _suspendWatcherNotifications) == 0 && _watcher != null && Directory.Exists(_watcher.Path))
+        {
+            _watcher.EnableRaisingEvents = true;
+        }
+    }
+
+    private void SaveCatalog()
+    {
+        using (SuspendWatcherNotifications())
+        {
+            EditorAssetCatalogService.Save();
+        }
     }
 
     private void ResetWatcher(string rootPath)
@@ -1070,6 +1155,12 @@ public sealed class FileOperationService : IDisposable
     private void OnWatcherChanged(object sender, FileSystemEventArgs e)
     {
         if (Volatile.Read(ref _suspendWatcherNotifications) > 0)
+        {
+            return;
+        }
+
+        // A folder "changed" when Windows writes its date, often late; what happened inside it has its own event.
+        if (e.ChangeType == WatcherChangeTypes.Changed && Directory.Exists(e.FullPath))
         {
             return;
         }
@@ -1241,7 +1332,7 @@ public sealed class FileOperationService : IDisposable
 
             if (removed.Count > 0)
             {
-                EditorAssetCatalogService.Save();
+                SaveCatalog();
             }
 
             return true;
@@ -1276,7 +1367,7 @@ public sealed class FileOperationService : IDisposable
 
             if (added.Count > 0)
             {
-                EditorAssetCatalogService.Save();
+                SaveCatalog();
             }
 
             return true;
@@ -1309,7 +1400,7 @@ public sealed class FileOperationService : IDisposable
 
             if (previousAssetEntries.Count > 0 || nextAssetEntries.Count > 0)
             {
-                EditorAssetCatalogService.Save();
+                SaveCatalog();
             }
 
             return true;
@@ -1796,6 +1887,30 @@ public sealed class FileOperationService : IDisposable
             Directory.CreateDirectory(destinationDirectory);
         }
 
+        // Windows compares the two names without their case and may refuse the move: it goes through a free name.
+        if (!string.Equals(sourcePath, destinationPath, StringComparison.Ordinal)
+            && string.Equals(sourcePath, destinationPath, StringComparison.OrdinalIgnoreCase))
+        {
+            string temporaryPath = sourcePath + "." + Guid.NewGuid().ToString("N") + ".renaming";
+            MovePath(sourcePath, temporaryPath, isDirectory);
+            try
+            {
+                MovePath(temporaryPath, destinationPath, isDirectory);
+            }
+            catch
+            {
+                MovePath(temporaryPath, sourcePath, isDirectory);
+                throw;
+            }
+
+            return;
+        }
+
+        MovePath(sourcePath, destinationPath, isDirectory);
+    }
+
+    private static void MovePath(string sourcePath, string destinationPath, bool isDirectory)
+    {
         if (isDirectory)
         {
             Directory.Move(sourcePath, destinationPath);
@@ -1837,7 +1952,7 @@ public sealed class FileOperationService : IDisposable
             // A step of the import may have saved the catalog before another one failed.
             try
             {
-                EditorAssetCatalogService.Save();
+                SaveCatalog();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -1999,7 +2114,7 @@ public sealed class FileOperationService : IDisposable
 
         if (changed)
         {
-            EditorAssetCatalogService.Save();
+            SaveCatalog();
         }
     }
 
@@ -2158,6 +2273,16 @@ public sealed class FileOperationService : IDisposable
         return destinationPaths;
     }
 
+    private static bool IsSameOrInside(string path, string directory)
+    {
+        string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)) + Path.DirectorySeparatorChar;
+        return (Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)) + Path.DirectorySeparatorChar)
+            .StartsWith(root, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsHidden(string path)
+        => Path.GetFileName(path).StartsWith('.') || (File.GetAttributes(path) & FileAttributes.Hidden) != 0;
+
     private static void CopyDirectory(string sourceDirectory, string destinationDirectory)
     {
         EditorCreatedPaths.CreateDirectory(destinationDirectory);
@@ -2192,7 +2317,7 @@ public sealed class FileOperationService : IDisposable
 
         public void Dispose()
         {
-            Interlocked.Decrement(ref _owner._suspendWatcherNotifications);
+            _owner.ResumeWatcherNotifications();
         }
     }
 

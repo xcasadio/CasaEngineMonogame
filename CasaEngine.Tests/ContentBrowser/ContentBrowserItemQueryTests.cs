@@ -33,4 +33,18 @@ public sealed class ContentBrowserItemQueryTests
         var match = Assert.Single(filteredItems);
         Assert.Equal("hero.png", match.Name);
     }
+
+    [Fact]
+    public void GetVisibleItems_DoesNotSearchInsideAnExcludedDirectory()
+    {
+        var root = new ContentItem(@"C:\Project\Content", true);
+        var trash = new ContentItem(@"C:\Project\Content\.editor-trash", true, root);
+        var deleted = new ContentItem(@"C:\Project\Content\.editor-trash\ryu.png", false, trash);
+        trash.Children.Add(deleted);
+        root.Children.Add(trash);
+
+        List<ContentItem> matches = ContentBrowserItemQuery.GetVisibleItems(root, "ryu", item => !item.Name.StartsWith('.'));
+
+        Assert.Empty(matches);
+    }
 }
