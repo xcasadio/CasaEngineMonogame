@@ -128,6 +128,21 @@ public sealed class EditorDropPlacementTests
         Assert.Equal(0.5f, bounds.Max.Y, 3);
     }
 
+    // A model added while the entity is selected sits beside the root, and does not follow it: it must not move the root.
+    [Fact]
+    public void AModelBesideTheRoot_DoesNotCountInTheSolidBounds()
+    {
+        var entity = new Entity { Name = "two models", RootComponent = Model() };
+        var beside = Model();
+        entity.AddComponent(beside);
+        beside.LocalPosition = new Vector3(0, -10, 0);
+        Assert.Null(beside.Parent);
+
+        Assert.True(EditorDrawnBounds.TryGetSolidBounds(entity, out BoundingBox bounds));
+
+        Assert.Equal(-0.5f, bounds.Min.Y, 3);
+    }
+
     [Fact]
     public void AMarkerOrParticles_HaveNoSolidBounds()
     {

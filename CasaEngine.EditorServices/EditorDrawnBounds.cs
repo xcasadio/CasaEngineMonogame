@@ -86,8 +86,9 @@ internal static class EditorDrawnBounds
     }
 
     /// <summary>
-    /// The box around what <paramref name="entity"/> and its child entities draw, false when they draw nothing that has a
-    /// size: a marker (a light, a camera) has none, and neither have particles, whose box changes as they fly.
+    /// The box around what the root component of <paramref name="entity"/>, what is attached under it and the child
+    /// entities draw, false when they draw nothing that has a size: a marker (a light, a camera) has none, and neither have
+    /// particles, whose box changes as they fly.
     /// </summary>
     public static bool TryGetSolidBounds(Entity entity, out BoundingBox bounds)
     {
@@ -104,14 +105,7 @@ internal static class EditorDrawnBounds
             AddSolidBounds(root, ref bounds, ref found);
         }
 
-        foreach (EntityComponent component in entity.Components)
-        {
-            if (component is SceneComponent { Parent: null } scene && scene != entity.RootComponent)
-            {
-                AddSolidBounds(scene, ref bounds, ref found);
-            }
-        }
-
+        // A scene component beside the root does not follow it: counted, it would move the root away from the surface.
         foreach (Entity child in entity.Children)
         {
             AddSolidBounds(child, ref bounds, ref found);
