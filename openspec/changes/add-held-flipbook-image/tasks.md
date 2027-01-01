@@ -25,7 +25,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 4. Démo
 
-- [ ] ⏳ 4.1 (petite) Étendre la démo des flipbooks : un personnage cligne, tient une image, puis reprend, par une cutscene ; un second cligne sans changer. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] 🧪 4.1 (petite) Étendre la démo des flipbooks : un personnage cligne, tient une image, puis reprend, par une cutscene ; un second cligne sans changer. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur.
 
 ## 5. Documentation
 
