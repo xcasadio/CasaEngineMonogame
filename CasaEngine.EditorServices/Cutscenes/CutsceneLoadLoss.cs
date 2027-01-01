@@ -20,7 +20,7 @@ public sealed record CutsceneLoadLoss(CutsceneActionData? Action, string Key, st
     /// False once the point of the loss is no longer in its path as it was loaded: an undo puts it back and the loss with it.
     /// Edits of the other points leave it in force.
     /// </summary>
-    internal bool IsInForce
+    public bool IsInForce
     {
         get
         {

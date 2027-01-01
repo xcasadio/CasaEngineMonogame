@@ -126,7 +126,7 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
     }
 
     /// <summary>A cutscene with one Wait of 1.5 s, bound to a details panel; the history starts empty.</summary>
-    private Rig Open()
+    private Rig Open(JObject? action = null)
     {
         var document = new JObject
         {
@@ -138,7 +138,7 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
             ["root_action"] = new JObject
             {
                 ["type"] = "Sequence",
-                ["actions"] = new JArray { new JObject { ["type"] = "Wait", ["seconds"] = 1.5 } },
+                ["actions"] = new JArray { action ?? new JObject { ["type"] = "Wait", ["seconds"] = 1.5 } },
             },
         };
         string fullPath = Path.Combine(_projectDirectory, "Details.cutscene");
@@ -186,6 +186,30 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
 
     private static IEnumerable<string> Texts(MGElement? element)
         => element == null ? [] : element.TraverseVisualTree().OfType<MGTextBlock>().Select(text => text.Text ?? string.Empty);
+
+    // M-3: a loss of one point holds while that point is as loaded, for every reader of the losses.
+    [Fact]
+    public void TheLossOfAnEditedPoint_IsNoLongerReported_AndItsActionCanBeCopied()
+    {
+        var rig = Open(JObject.Parse("""
+            { "type": "FollowPath", "entity": "Walker", "points": [
+              { "time": 0, "position": { "x": 0, "y": 0, "z": 0 }, "speed": 3 },
+              { "time": 1, "position": { "x": 1, "y": 0, "z": 0 } } ] }
+            """));
+        var path = (FollowPathCutsceneActionData)rig.Root.Actions[0];
+        rig.Document.SelectAction(path);
+        Assert.Contains(Texts(rig.Details.Content), text => text.Contains("Load loss"));
+        Assert.Equal(1, rig.Document.IssueCount);
+
+        Assert.Null(rig.Document.SetFollowPathPoints(
+            path, FollowPathEditing.TrySetPosition(path.Points, 0, new Vector3(9f, 0f, 0f), out _)!, "Move"));
+
+        Assert.Equal(0, rig.Document.IssueCount);
+        Assert.DoesNotContain(Texts(rig.Details.Content), text => text.Contains("Load loss"));
+        Assert.Null(CutsceneClipboard.GetCopyRefusal(rig.Session, path));
+        rig.Document.SelectAction(null);
+        Assert.DoesNotContain(Texts(rig.Details.Content), text => text.Contains("Load loss"));
+    }
 
     [Fact]
     public void TheViewIsOneInspector_WithItsCategories_AndNoHandMadeRowOutsideIt()

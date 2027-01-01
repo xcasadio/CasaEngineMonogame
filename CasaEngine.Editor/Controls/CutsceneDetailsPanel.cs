@@ -569,6 +569,11 @@ internal sealed class CutsceneDetailsPanel
         for (int index = 0; index < session.LoadLosses.Count; index++)
         {
             var loss = session.LoadLosses[index];
+            if (!loss.IsInForce)
+            {
+                continue;
+            }
+
             AddMessage(validationStack, $"Load loss: {loss.Path} ({loss.Key}) - {loss.Message}");
             any = true;
         }
@@ -1219,7 +1224,7 @@ internal sealed class CutsceneDetailsPanel
         for (int index = 0; index < session.LoadLosses.Count; index++)
         {
             var loss = session.LoadLosses[index];
-            if (ReferenceEquals(loss.Action, action))
+            if (loss.IsInForce && ReferenceEquals(loss.Action, action))
             {
                 AddMessage(_messagesStack, $"Load loss: {loss.Key} - {loss.Message}");
                 any = true;
@@ -1256,7 +1261,7 @@ internal sealed class CutsceneDetailsPanel
         {
             for (int index = 0; index < losses.Count; index++)
             {
-                if (ReferenceEquals(losses[index].Action, action) && string.Equals(losses[index].Key, key, StringComparison.Ordinal))
+                if (losses[index].IsInForce && ReferenceEquals(losses[index].Action, action) && string.Equals(losses[index].Key, key, StringComparison.Ordinal))
                 {
                     return true;
                 }

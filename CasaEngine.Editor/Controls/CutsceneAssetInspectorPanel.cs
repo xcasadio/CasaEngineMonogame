@@ -2983,6 +2983,9 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         UpdateStatusText();
     }
 
+    /// <summary>The validation messages and the load losses that the status line counts.</summary>
+    internal int IssueCount => (_document?.ValidationMessages.Count ?? 0) + (_session?.LoadLosses.Count(loss => loss.IsInForce) ?? 0);
+
     private void UpdateStatusText()
     {
         if (_statusText == null || _document == null)
@@ -2990,7 +2993,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             return;
         }
 
-        int issueCount = _document.ValidationMessages.Count + (_session?.LoadLosses.Count ?? 0);
+        int issueCount = IssueCount;
         string validity = issueCount == 0
             ? "Validation OK."
             : $"{issueCount.ToString(CultureInfo.InvariantCulture)} validation issue(s).";
@@ -3030,7 +3033,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         {
             for (int index = 0; index < losses.Count; index++)
             {
-                if (ReferenceEquals(losses[index].Action, action) && string.Equals(losses[index].Key, key, StringComparison.Ordinal))
+                if (losses[index].IsInForce && ReferenceEquals(losses[index].Action, action) && string.Equals(losses[index].Key, key, StringComparison.Ordinal))
                 {
                     return true;
                 }
