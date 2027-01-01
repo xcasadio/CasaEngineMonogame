@@ -159,7 +159,7 @@ Device loss in callback mode: the output thread reads `ALC_CONNECTED` on each pa
 
 ## Serialization
 
-- `.sound`: JSON read by `SoundAsset.Load`. A setting with a wrong value is logged by name and takes its default, and the rest of the sound is read. `SoundEmitterComponent.Load` still reads six keys with unchecked getters: see [the review](../audits/retrodoc-review-audio.md) (D13).
+- `.sound`: JSON read by `SoundAsset.Load`. A setting with a wrong value is logged by name and takes its default, and the rest of the sound is read. `SoundEmitterComponent.Load` does the same for its own keys.
 - `.audioMixer`: `AudioMixerAssetJsonSerializer` (keys, `version`, `schema_version`, `CurrentVersion = 1`); validation by `AudioMixerAssetValidator`, application by `AudioMixerAssetApplier`. The validator does not see sends or duckings added by game code on a live bus; `AudioBus` itself refuses the cycle (`AudioMixer.Reaches`). See [the review](../audits/retrodoc-review-audio.md) (D9) and [../engine/audio.md](../engine/audio.md), Limitations.
 - Project settings keys: `AudioBackend`, `AudioMixerAsset`, `IsAudioMuted`, `IsMasterLimiterEnabled` in `ProjectSettings` (`Framework/Configuration/Project/ProjectSettings.cs`).
 - Formats are specified by the field tables of [../engine/audio-system.md](../engine/audio-system.md); there is no OpenSpec spec for audio under `openspec/specs/`.

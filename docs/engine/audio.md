@@ -155,7 +155,7 @@ The capture shows the HUD of the demo, not any sound. The key names in the HUD c
 
 Defects found by [the review](../audits/retrodoc-review-audio.md) that touch documented behaviour:
 
-- A wrongly typed value in a `.sound` takes the default of its key, with a warning that names the asset and the key; the rest of the sound is read. `SoundEmitterComponent.Load` still reads six keys without a type test (`sound_asset_id`, `play_on_start`, `bus_name`, `volume_override`, `pitch_override`, `is_looped_override`): a value that cannot be converted throws (D13).
+- A wrongly typed value in a `.sound` takes the default of its key, with a warning that names the asset and the key; the rest of the sound is read. The same holds for the keys of a `SoundEmitterComponent`.
 - A clip that fails to load is not read again until the catalog names another file or the file is written. A file that another process holds, or that cannot be opened for now, is tried again at each play and logged once.
 - A bus send added or removed changes level at once, with no ramp; a level change of an existing send is ramped (D6).
 - With the MonoGame backend, an unexpected exception while a voice starts leaves its slot taken (only two exceptions release it) (D3).
