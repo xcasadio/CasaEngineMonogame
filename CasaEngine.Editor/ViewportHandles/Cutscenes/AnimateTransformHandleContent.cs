@@ -17,7 +17,7 @@ namespace CasaEngine.Editor.ViewportHandles.Cutscenes;
 /// </summary>
 internal sealed class AnimateTransformHandleContent : ICutsceneMovementContent
 {
-    // Steps of a segment whose bounds can bend it; a segment without bounds is a straight line, whatever its curve.
+    // Steps of a segment that a smooth curve or bounds can bend; any other segment is a straight line, whatever its curve.
     private const int BentSegmentSteps = 16;
 
     // A conversion through a turned or scaled parent leaves noise on the components a drag does not move.
@@ -118,7 +118,7 @@ internal sealed class AnimateTransformHandleContent : ICutsceneMovementContent
             return;
         }
 
-        int steps = track!.Min.HasValue || track.Max.HasValue ? BentSegmentSteps : 1;
+        int steps = track!.Min.HasValue || track.Max.HasValue || HasSmoothCurve(track) ? BentSegmentSteps : 1;
         for (int index = 1; index < track.KeyCount; index++)
         {
             double from = track.Keys[index - 1].Time;
@@ -225,6 +225,24 @@ internal sealed class AnimateTransformHandleContent : ICutsceneMovementContent
 
     public void Dispose()
     {
+    }
+
+    private static bool HasSmoothCurve(EffectTrack track)
+    {
+        if (track.Interpolation == EffectTrackInterpolation.Smooth)
+        {
+            return true;
+        }
+
+        for (int index = 0; index < track.KeyCount; index++)
+        {
+            if (track.Keys[index].Interpolation == EffectTrackInterpolation.Smooth)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // Only a component that moved is rounded, as for a typed one: the two others keep the value of the file.

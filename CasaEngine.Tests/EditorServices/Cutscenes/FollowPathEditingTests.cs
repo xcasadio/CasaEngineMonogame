@@ -35,6 +35,58 @@ public sealed class FollowPathEditingTests
         return node.ToString();
     }
 
+    [Theory]
+    [InlineData(FollowPathShape.Linear)]
+    [InlineData(FollowPathShape.Smooth)]
+    public void DistributedTimes_GiveARegularSpeed_AndKeepTheEndsAndThePositions(FollowPathShape shape)
+    {
+        var action = Path(1f, 2f, 3f, 9f);
+        action.Points[1].Position = new Vector3(1f, 0f, 3f);
+        action.Points[2].Position = new Vector3(6f, 1f, 4f);
+        action.Points[3].Position = new Vector3(7f, 1f, -2f);
+
+        List<FollowPathPoint> points = FollowPathEditing.TryDistributeTimes(action.Points, shape, Vector3.Up, out string error)!;
+
+        Assert.Empty(error);
+        Assert.Equal(1f, points[0].Time);
+        Assert.Equal(9f, points[3].Time);
+        Assert.Equal(action.Points.Select(point => point.Position), points.Select(point => point.Position));
+        Assert.Equal(new[] { 1f, 2f, 3f, 9f }, Times(action.Points));
+        var path = new CutscenePath();
+        path.SetPoints(points, shape);
+        double speed = path.DistanceToPoint(3) / 8d;
+        for (int index = 1; index < points.Count; index++)
+        {
+            double segment = (path.DistanceToPoint(index) - path.DistanceToPoint(index - 1)) / (points[index].Time!.Value - points[index - 1].Time!.Value);
+            Assert.Equal(speed, segment, 4);
+        }
+
+        if (shape == FollowPathShape.Smooth)
+        {
+            // Equal distances in equal times, also inside a segment.
+            const double step = 0.01;
+            for (double time = 1d; time + step <= 9d; time += 0.5)
+            {
+                double played = Vector3.Distance(path.PositionAt(time), path.PositionAt(time + step)) / step;
+                Assert.True(Math.Abs(played - speed) < speed * 0.01, $"{played} instead of {speed} at {time}");
+            }
+        }
+    }
+
+    [Fact]
+    public void DistributingTwoPointsAtTheSamePlace_IsRefused()
+    {
+        var action = Path(0f, 1f, 2f);
+        action.Points[1].Position = action.Points[0].Position;
+
+        Assert.Null(FollowPathEditing.TryDistributeTimes(action.Points, FollowPathShape.Linear, Vector3.Up, out string error));
+        Assert.Contains("1 and 2", error);
+
+        action.Points[1].Position = action.Points[2].Position;
+        Assert.Null(FollowPathEditing.TryDistributeTimes(action.Points, FollowPathShape.Smooth, Vector3.Up, out error));
+        Assert.Contains("2 and 3", error);
+    }
+
     [Fact]
     public void AnUnknownFieldOfAPoint_KeepsBlockingTheSave_WhileThatPointIsNotEdited()
     {

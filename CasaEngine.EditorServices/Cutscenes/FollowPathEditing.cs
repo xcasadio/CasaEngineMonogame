@@ -178,6 +178,56 @@ public static class FollowPathEditing
         return result;
     }
 
+    /// <summary>
+    /// A new list where the times of the points between the first and the last one follow the distance travelled, so that the
+    /// path is walked at a regular speed (ADR-0638). Positions and the two end times are kept. <paramref name="up"/> is the
+    /// vertical axis of the world, which the shape of a smooth path depends on. Refused when two points in a row are at the
+    /// same position: they would get the same time.
+    /// </summary>
+    public static List<FollowPathPoint>? TryDistributeTimes(
+        IReadOnlyList<FollowPathPoint> points, FollowPathShape shape, Vector3 up, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(points);
+
+        error = string.Empty;
+        List<FollowPathPoint> result = Copy(points);
+        if (result.Exists(point => !point.Time.HasValue || !point.Position.HasValue))
+        {
+            error = "Every point needs a time and a position.";
+            return null;
+        }
+
+        if (result.Count < 3)
+        {
+            return result;
+        }
+
+        var path = new CutscenePath();
+        path.SetPoints(result, shape, FollowPathEase.None, up);
+        int last = result.Count - 1;
+        double length = path.DistanceToPoint(last);
+        double start = result[0].Time!.Value;
+        double duration = result[last].Time!.Value - start;
+        float previous = result[0].Time!.Value;
+        for (int index = 1; index <= last; index++)
+        {
+            bool waits = path.DistanceToPoint(index) <= path.DistanceToPoint(index - 1);
+            float time = index == last
+                ? result[last].Time!.Value
+                : MathF.Round((float)(start + duration * path.DistanceToPoint(index) / length), 6);
+            if (waits || !(time > previous))
+            {
+                error = $"The points {index.ToString(CultureInfo.InvariantCulture)} and {(index + 1).ToString(CultureInfo.InvariantCulture)} are at the same place: they would get the same time.";
+                return null;
+            }
+
+            result[index].Time = time;
+            previous = time;
+        }
+
+        return result;
+    }
+
     /// <summary>A new list with one more point after the last one: one second later and one unit further along X.</summary>
     public static List<FollowPathPoint> Append(IReadOnlyList<FollowPathPoint> points)
     {
@@ -192,10 +242,12 @@ public static class FollowPathEditing
     }
 
     /// <summary>
-    /// A new list with a point at <paramref name="time"/> where the path is at that time: on the line between two points, on the
-    /// first point before it, on the last point after it. A time that already has a point is refused.
+    /// A new list with a point at <paramref name="time"/> where the path is at that time: on <paramref name="path"/> when given,
+    /// which is the one of these points as the action plays it, else on the line between two points, on the first point before
+    /// it, on the last point after it. A time that already has a point is refused.
     /// </summary>
-    public static List<FollowPathPoint>? TryInsertAt(IReadOnlyList<FollowPathPoint> points, float time, out int index, out string error)
+    public static List<FollowPathPoint>? TryInsertAt(
+        IReadOnlyList<FollowPathPoint> points, float time, out int index, out string error, CutscenePath? path = null)
     {
         ArgumentNullException.ThrowIfNull(points);
 
@@ -218,7 +270,11 @@ public static class FollowPathEditing
         }
 
         Vector3 position = Vector3.Zero;
-        if (points.Count > 0)
+        if (path != null)
+        {
+            position = path.PositionAt(time);
+        }
+        else if (points.Count > 0)
         {
             if (index == 0)
             {

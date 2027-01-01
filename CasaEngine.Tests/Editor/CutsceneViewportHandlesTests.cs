@@ -343,6 +343,102 @@ public sealed class CutsceneViewportHandlesTests : IDisposable
         Assert.Equal(Key(0), _panel.SelectedKey);
     }
 
+    private void Set(string key, object value)
+    {
+        var property = CutsceneActionPropertyEditor.GetProperties(Path_).Single(candidate => candidate.Key == key);
+        Assert.Null(_panel.SetProperty(Path_, property, value));
+        _handles.Refresh(true);
+    }
+
+    // Every end of a drawn line is a place the game goes through: the path it plays is CutscenePath with the same settings.
+    private void AssertDrawnCurveIsThePlayedOne(IReadOnlyList<FollowPathPoint> points)
+    {
+        var played = new CutscenePath();
+        played.SetPoints(points, Path_.Shape, Path_.Ease, Vector3.Up, Path_.TurnSeconds);
+        const int steps = FollowPathHandleContent.CurveSteps;
+        Assert.Equal((points.Count - 1) * steps, _handles.Lines.Count);
+        for (int line = 0; line < _handles.Lines.Count; line++)
+        {
+            int segment = line / steps;
+            double from = points[segment].Time!.Value;
+            double span = points[segment + 1].Time!.Value - from;
+            Vector3 expected = played.PositionAt(from + span * (line % steps + 1) / steps);
+            Assert.True(Vector3.Distance(expected, _handles.Lines[line].End) < 1e-4f, $"line {line}");
+        }
+    }
+
+    [Theory]
+    [InlineData("shape", FollowPathShape.Smooth)]
+    [InlineData("ease", FollowPathEase.InOut)]
+    [InlineData("turn_seconds", 0.5f)]
+    public void AShapeOrSpeedField_IsWrittenAsOneEntryThatUndoes(string key, object value)
+    {
+        Show();
+        var property = CutsceneActionPropertyEditor.GetProperties(Path_).Single(candidate => candidate.Key == key);
+        object? before = property.GetValue(Path_);
+
+        Set(key, value);
+        Assert.Equal(value, property.GetValue(Path_));
+
+        EditorHistoryService.Current.Undo();
+        Assert.Equal(before, property.GetValue(Path_));
+        Assert.False(EditorHistoryService.Current.GetOrCreate(Context).CanUndo);
+    }
+
+    [Fact]
+    public void ASmoothPath_IsDrawnAsItIsPlayed_AlsoDuringADrag()
+    {
+        Show();
+        Set("ease", FollowPathEase.InOut);
+        Assert.Equal(2, _handles.Lines.Count);
+
+        Set("shape", FollowPathShape.Smooth);
+        AssertDrawnCurveIsThePlayedOne(Path_.Points);
+        // The curve leaves the chord of its first segment.
+        Assert.Contains(_handles.Lines, line => line.End.X < 2f && line.End.Z != 0f);
+
+        Assert.True(StartDrag(1));
+        Assert.True(_handles.Session.Move(new Vector3(0, 0, -3)));
+        _handles.Refresh(true);
+
+        var moved = FollowPathEditing.Copy(Path_.Points);
+        moved[1].Position = new Vector3(2, 0, -3);
+        AssertDrawnCurveIsThePlayedOne(moved);
+    }
+
+    [Fact]
+    public void AKeyAddedAtThePlayheadOfASmoothPath_IsOnTheDrawnCurve()
+    {
+        Show();
+        Set("shape", FollowPathShape.Smooth);
+        var before = new CutscenePath();
+        before.SetPoints(Path_.Points, FollowPathShape.Smooth);
+        _panel.SetPreviewSecondsForTests(2d);
+
+        Assert.Null(_handles.AddKeyAtPlayhead());
+
+        Assert.Equal(before.PositionAt(2d), Path_.Points[2].Position);
+        Assert.NotEqual(new Vector3(2, 0, 2), Path_.Points[2].Position);
+    }
+
+    [Fact]
+    public void DistributingTheTimes_IsOneEntry()
+    {
+        Show();
+
+        Assert.Null(_panel.DistributeTimes(Path_));
+        // Lengths 2 then 4 over 3 s.
+        Assert.Equal(new float?[] { 0f, 1f, 3f }, Path_.Points.Select(point => point.Time));
+        Assert.False(EditorHistoryService.Current.GetOrCreate(Context).CanUndo);
+
+        Set("shape", FollowPathShape.Smooth);
+        Assert.Null(_panel.DistributeTimes(Path_));
+        Assert.NotEqual(1f, Path_.Points[1].Time);
+
+        EditorHistoryService.Current.Undo();
+        Assert.Equal(1f, Path_.Points[1].Time);
+    }
+
     [Fact]
     public void WhenNothingChanges_ARefreshFillsNothing_AndAllocatesNothing()
     {

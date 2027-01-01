@@ -107,12 +107,21 @@ public sealed class CutscenePath
             BuildCurve();
         }
 
+        BuildDistances();
         if (_timed)
         {
             BuildSpeeds(ease);
         }
 
         BuildHeadings();
+    }
+
+    /// <summary>The distance travelled along the path from the first point to the point at <paramref name="index"/>.</summary>
+    public double DistanceToPoint(int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
+        return _distances[index];
     }
 
     /// <summary>The position at <paramref name="seconds"/> since the start of the action; zero without points.</summary>
@@ -262,9 +271,7 @@ public sealed class CutscenePath
         return Math.Clamp(distance, from, to);
     }
 
-    // Monotone cubic through the distances (weighted harmonic mean of the neighbouring speeds): it never goes back, it stops
-    // where the entity waits, and equal speeds on every segment give a constant speed.
-    private void BuildSpeeds(FollowPathEase ease)
+    private void BuildDistances()
     {
         if (Count == 0)
         {
@@ -278,6 +285,16 @@ public sealed class CutscenePath
                 ? Vector3.Distance(_positions[index - 1], _positions[index])
                 : _nodes[index] == _nodes[index - 1] ? 0.0 : _curve.GetSegmentLength(_nodes[index - 1]);
             _distances[index] = _distances[index - 1] + step;
+        }
+    }
+
+    // Monotone cubic through the distances (weighted harmonic mean of the neighbouring speeds): it never goes back, it stops
+    // where the entity waits, and equal speeds on every segment give a constant speed.
+    private void BuildSpeeds(FollowPathEase ease)
+    {
+        if (Count == 0)
+        {
+            return;
         }
 
         int last = Count - 1;

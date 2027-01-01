@@ -699,6 +699,7 @@ internal sealed class CutsceneDetailsPanel
             if (action is FollowPathCutsceneActionData started)
             {
                 preview.CustomRow("start_at", PathButton("Start at the entity", document => document.StartAtEntity(started)), spansRow: true);
+                preview.CustomRow("distribute", PathButton("Distribute times by distance", document => document.DistributeTimes(started)), spansRow: true);
             }
         }
 

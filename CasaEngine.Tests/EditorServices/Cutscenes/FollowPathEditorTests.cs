@@ -43,7 +43,7 @@ public sealed class FollowPathEditorTests
 
         var properties = CutsceneActionPropertyEditor.GetProperties(action);
 
-        Assert.Equal(["entity", "seconds", "orient", "yaw_offset_degrees"], properties.Select(property => property.Key).ToArray());
+        Assert.Equal(["entity", "seconds", "orient", "yaw_offset_degrees", "shape", "ease", "turn_seconds"], properties.Select(property => property.Key).ToArray());
         Assert.Equal(CutsceneActionPropertySemantic.Entity, properties[0].Semantic);
         Assert.Equal(CutsceneActionPropertyKind.Enum, properties[2].Kind);
         Assert.Null(CutsceneActionPropertyEditor.FindProperty(action, "points"));
