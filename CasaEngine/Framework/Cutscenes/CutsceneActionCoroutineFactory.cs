@@ -3165,9 +3165,9 @@ internal static class CutsceneActionCoroutineFactory
         }
 
         int flipbook = mesh.FindTextureFlipbook(action.Texture);
-        string what = action.Play ? "to play" : $"to show the image '{action.Image}'";
         if (flipbook < 0)
         {
+            string what = action.Play ? "to play" : $"to show the image '{action.Image}'";
             failure = $"SetTextureFlipbook: entity '{action.EntityName}' has no texture flipbook of texture '{action.Texture}' {what}.";
             return false;
         }

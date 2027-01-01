@@ -787,12 +787,11 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
             SkinnedMesh?.Initialize(Owner.World.Game.AssetContentManager);
         }
 
-        if (_textureFlipbooksAssetId != Guid.Empty)
+        // Only at the first entry: a component that enters again, as a model reload does, keeps its list and its playing
+        // states (ADR-0610), and a list set by code before the entry stays (ADR-0611).
+        if (_textureFlipbooksAssetId != Guid.Empty && _textureFlipbooksHandle == null && _textureFlipbooks.Count == 0)
         {
-            var handle = AcquireTextureFlipbooks(world.Game.AssetContentManager, _textureFlipbooksAssetId);
-            ReleaseTextureFlipbooksHandle();
-            ClearTextureFlipbooks();
-            TakeTextureFlipbooks(handle);
+            TakeTextureFlipbooks(AcquireTextureFlipbooks(world.Game.AssetContentManager, _textureFlipbooksAssetId));
         }
 
         EnsureAnimationRuntime();

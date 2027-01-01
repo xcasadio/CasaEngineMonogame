@@ -161,6 +161,38 @@ public sealed class TextureFlipbooksAssetTests
         Assert.Empty(component.TextureFlipbooks);
     }
 
+    [Fact]
+    public void EnteringAgain_AsAModelReloadDoes_KeepsTheHeldImageAndTheHold()
+    {
+        var fixture = new BaselineFixture();
+        var asset = new TextureFlipbooksAsset();
+        asset.SetFlipbooks(new[] { Flipbook("Eyes") });
+        var component = Component(fixture.Add(asset, "faces"), "Eyes");
+        Enter(fixture, component, "Hero");
+        component.ShowTextureFlipbookImage(0, "closed");
+        double hold = component.GetTextureFlipbookHoldSeconds(0);
+
+        component.InitializeWithWorld(fixture.World);
+
+        Assert.Equal("closed", component.GetTextureFlipbookImage(0));
+        Assert.Equal(hold, component.GetTextureFlipbookHoldSeconds(0));
+    }
+
+    [Fact]
+    public void AListSetByCodeBeforeEnteringAWorld_IsKept()
+    {
+        var fixture = new BaselineFixture();
+        var asset = new TextureFlipbooksAsset();
+        asset.SetFlipbooks(new[] { Flipbook("Eyes") });
+        var component = Component(fixture.Add(asset, "faces"), "Eyes");
+        var own = Flipbook("Eyes");
+        component.SetTextureFlipbooks(new[] { own });
+
+        Enter(fixture, component, "Hero");
+
+        Assert.Same(own, Assert.Single(component.TextureFlipbooks));
+    }
+
     private static SkinnedMeshTextureFlipbook Flipbook(string texture)
         => new(texture, new Rectangle(0, 0, 4, 4), Array.Empty<TextureFlipbookFrame>(),
             images: new TextureFlipbookImage[] { new("closed", new Point(4, 0)) });
