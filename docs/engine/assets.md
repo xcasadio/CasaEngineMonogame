@@ -137,7 +137,7 @@ Not applicable: the asset system has no component of its own. Components that us
 3. **Acquire.** `Acquire<T>(id)` returns the cached instance, or loads it: the loader of `T` is found, the catalog entry of the id is resolved, the full path is `project path + file_name`, and the loader reads the file. If the result is an `ObjectBase`, its `AssetId`, `Name` and `FileName` are set from the catalog entry.
 4. **Use.** Every holder keeps its `AssetHandle<T>`. Handles on one id share one instance.
 5. **Give back.** Disposing a handle gives the hold back. An asset nobody holds stays in memory, pending.
-6. **World change.** `GameManager.UpdateWorld` gives back the sounds the previous world did not use ([audio-system.md](audio-system.md), ADR-0634), then calls `CollectUnreferenced()` when a world change starts and logs `World change: N unreferenced asset(s) freed.` Pending assets are disposed and dropped from the cache. Details and the rules for dependencies: [asset-handles-and-bitmap-fonts.md](asset-handles-and-bitmap-fonts.md#lifetime-rules).
+6. **World change.** `GameManager.UpdateWorld` gives back the sounds the previous world did not use ([audio-system.md](audio-system.md), ADR-0634), then calls `CollectUnreferenced()` when a world change starts and logs `World change: N unreferenced asset(s) freed.` Pending assets are disposed and dropped from the cache, a static model with its vertex and index buffers. Details and the rules for dependencies: [asset-handles-and-bitmap-fonts.md](asset-handles-and-bitmap-fonts.md#lifetime-rules).
 7. **Device loss.** On `GraphicsDevice.DeviceReset` the manager calls `OnDeviceReset` on every cached `IAssetable` (`Texture` is one).
 
 ## C# usage

@@ -587,6 +587,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0633](0633-the-asset-catalog-is-written-by-name.md) | The asset catalog is written sorted by name | Accepted | 2027-01-01 |
 | [ADR-0634](0634-sounds-a-whole-world-did-not-use-are-freed.md) | Sounds a whole world did not use are freed at the next world change | Accepted | 2027-01-01 |
 | [ADR-0636](0636-starting-a-process-is-bounded.md) | Starting a process is bounded, in a project of its own | Accepted | 2027-01-01 |
+| [ADR-0637](0637-a-freed-static-model-releases-its-gpu-buffers.md) | A freed static model releases its GPU buffers | Accepted | 2027-01-01 |
 
 Renumbering of 2026-12-31: the hierarchy rows record was numbered ADR-0590 until origin/main, which had published the particle effect decision under that number, was merged. It is now ADR-0595.
 

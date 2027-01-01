@@ -98,6 +98,71 @@ public sealed class GeneratedSkyLimitGpuTests(ITestOutputHelper output)
         });
     }
 
+    [GpuFact]
+    public void APanoramaOfAProbe_IsReadOnce_AndDoesNotCountInTheLimit()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var directory = Directory.CreateTempSubdirectory("casaengine-probes-");
+            try
+            {
+                var panoramas = new Dictionary<Guid, AssetInfo>();
+                var assets = NewAssets(directory.FullName, panoramas);
+                var view = NewView(assets, out var world);
+                var files = new List<string>();
+                for (var i = 0; i < 5; i++)
+                {
+                    var panorama = new AssetInfo(Guid.NewGuid()) { Name = $"probe{i}", FileName = $"probe{i}.png" };
+                    panoramas.Add(panorama.Id, panorama);
+                    files.Add(Path.Combine(directory.FullName, panorama.FileName));
+                    WritePanorama(files[i]);
+
+                    var environmentId = Guid.NewGuid();
+                    using var registered = assets.Register(environmentId, new EnvironmentAsset { PanoramaAssetId = panorama.Id, PanoramaCubemapSize = CubemapSize });
+                    AcquiredAssetHandleCache<EnvironmentAsset>.Acquire(assets, environmentId);
+                    world.ReflectionProbes.Add(new ReflectionProbe { EnvironmentAssetId = environmentId, Position = new Vector3(1000 * i, 0, 0) });
+                }
+
+                SetSky(world, 0);
+                var first = new TextureCube[5];
+                for (var i = 0; i < 5; i++)
+                {
+                    first[i] = Display(assets, view, i);
+                    Assert.NotNull(first[i]);
+                }
+
+                // Nothing is left to read: a probe that builds its cube again gets none.
+                files.ForEach(File.Delete);
+                for (var i = 0; i < 5; i++)
+                {
+                    Assert.Same(first[i], Display(assets, view, i));
+                    Assert.False(first[i].IsDisposed);
+                }
+            }
+            finally
+            {
+                directory.Delete(recursive: true);
+            }
+        });
+    }
+
+    // One frame with the camera inside the probe: the cube the probe gives.
+    private static TextureCube Display(AssetContentManager assets, RenderView view, int probe)
+    {
+        GeneratedSkies.Trim(assets);
+        view.ViewpointOverride = new ViewpointOverride(Matrix.Identity, new Vector3(1000 * probe, 0, 0));
+        EnvironmentResolver.Resolve(view);
+        return ReflectionProbeResolver.Resolve(view).PrimaryCubemap;
+    }
+
+    private static void WritePanorama(string path)
+    {
+        using var texture = new Texture2D(GpuDeviceHost.Instance.GraphicsDevice, 4, 2);
+        texture.SetData(Enumerable.Repeat(Color.CornflowerBlue, 8).ToArray());
+        using var stream = File.Create(path);
+        texture.SaveAsPng(stream, 4, 2);
+    }
+
     private static void SetSky(World world, int index)
     {
         world.EnvironmentSettings.Type = EnvironmentType.Procedural;
@@ -108,11 +173,12 @@ public sealed class GeneratedSkyLimitGpuTests(ITestOutputHelper output)
         world.EnvironmentSettings.MarkDirty();
     }
 
-    private static AssetContentManager NewAssets()
+    private static AssetContentManager NewAssets(string projectPath = null, Dictionary<Guid, AssetInfo> infos = null)
     {
         var assets = new AssetContentManager();
         assets.Initialize(GpuDeviceHost.Instance.GraphicsDevice);
-        assets.RuntimeContext = new EngineRuntimeContext(new ProjectSettings(), Path.GetTempPath(), _ => null);
+        assets.RuntimeContext = new EngineRuntimeContext(new ProjectSettings(), projectPath ?? Path.GetTempPath(),
+            id => infos != null && infos.TryGetValue(id, out var info) ? info : null);
         return assets;
     }
 

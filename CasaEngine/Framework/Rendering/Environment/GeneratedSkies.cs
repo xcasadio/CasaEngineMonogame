@@ -4,8 +4,9 @@ using XnaTextureCube = Microsoft.Xna.Framework.Graphics.TextureCube;
 namespace CasaEngine.Framework.Rendering.Environment;
 
 /// <summary>
-/// ADR-0630: the sky cubemaps the three generators build are kept up to <see cref="Limit"/>, the most recently displayed
-/// first. A cube displayed since the last <see cref="Trim"/> is never freed, whatever the limit.
+/// ADR-0630: the cubemaps built from procedural sky and atmosphere settings are kept up to <see cref="Limit"/>, the most
+/// recently displayed first. A cube displayed since the last <see cref="Trim"/> is never freed, whatever the limit. The cubes of
+/// panorama files are kept, as there are no more of them than files and sizes in the project.
 /// </summary>
 internal static class GeneratedSkies
 {

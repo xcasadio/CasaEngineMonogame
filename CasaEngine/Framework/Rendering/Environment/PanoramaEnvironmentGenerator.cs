@@ -86,7 +86,9 @@ internal static class PanoramaEnvironmentGenerator
                     cubemap.Name = BuildGeneratedAssetName(panoramaPath, cubemapSize);
                     return cubemap;
                 },
-                IsCubemapDisposed);
+                IsCubemapDisposed,
+                // ADR-0630: the panoramas are files of the project, not skies a game creates, so their cubes are not trimmed.
+                kept: true);
         }
         catch (Exception exception)
         {
