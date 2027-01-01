@@ -889,6 +889,9 @@ public sealed class VisualEffectTrailElement : VisualEffectElement
     /// <summary>How the ribbon is made. <see cref="VisualEffectTrailMode.Band"/> by default.</summary>
     public VisualEffectTrailMode Mode { get; set; }
 
+    /// <summary>Draws the ribbon along a curve through its samples (ADR-0418, v17), in both modes; null draws straight segments.</summary>
+    public RibbonSmoothing Smoothing { get; set; }
+
     /// <summary>
     /// With <see cref="VisualEffectTrailMode.Line"/>, the name of the mesh or particles element of the effect the ribbon follows,
     /// in place of <see cref="Anchor"/>; null to follow the anchor.

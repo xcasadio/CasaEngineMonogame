@@ -413,8 +413,16 @@ public static partial class VisualEffectAssetJsonWriter
 
     private static bool UsesLineTrail(VisualEffectElement element)
         => element is VisualEffectTrailElement trail
-            && (trail.Mode == VisualEffectTrailMode.Line || trail.SourceElement != null || trail.Blend == RiggedMaterialBlendMode.Subtractive
+            && (trail.Mode == VisualEffectTrailMode.Line || trail.SourceElement != null || trail.Smoothing != null || trail.Blend == RiggedMaterialBlendMode.Subtractive
                 || VisualEffectAssetJsonSerializer.UsesSubtractiveKey(trail));
+
+    private static void SaveSmoothing(VisualEffectTrailElement trail, JObject node)
+    {
+        if (trail.Smoothing is { } smoothing)
+        {
+            node["smoothing"] = new JObject { ["max_segment_length"] = smoothing.MaxSegmentLength, ["max_subdivisions"] = smoothing.MaxSubdivisions };
+        }
+    }
 
     // A line writes its width and what differs from the defaults in place of base and tip (ADR-0409).
     private static void SaveTrailLine(VisualEffectTrailElement trail, JObject node)
@@ -525,6 +533,8 @@ public static partial class VisualEffectAssetJsonWriter
 
             node["age_color"] = ageColor;
         }
+
+        SaveSmoothing(trail, node);
     }
 
     private static void SaveBeam(VisualEffectBeamElement beam, JObject node)

@@ -1174,6 +1174,9 @@ public static partial class VisualEffectAssetEditing
         target.Tracks.AddRange(source.Tracks);
         target.Anchor = CopyAnchor(source.Anchor);
         target.Mode = source.Mode;
+        target.Smoothing = source.Smoothing is { } smoothing
+            ? new RibbonSmoothing { MaxSegmentLength = smoothing.MaxSegmentLength, MaxSubdivisions = smoothing.MaxSubdivisions }
+            : null;
         target.SourceElement = source.SourceElement;
         target.Width = source.Width;
         var widths = new FloatCurve();

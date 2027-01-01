@@ -12,7 +12,7 @@ Mêmes règles et builds que `add-subtractive-particle-blend`. **Cinquième** ch
 
 ## 2. Élément `trail` d'un `.vfx`
 
-- [ ] ⏳ 2.1 Ajouter `smoothing` à l'élément `trail`, avec sa validation et son format. Validation : aller-retour, refus de chaque erreur avec son chemin, octets inchangés pour chaque `.vfx` de `Projects/`.
+- [x] ✅ 2.1 Ajouter `smoothing` à l'élément `trail`, avec sa validation et son format. Validation : aller-retour, refus de chaque erreur avec son chemin, octets inchangés pour chaque `.vfx` de `Projects/`. Version 17, la même que le mode `line` (proposal : « les mêmes versions » qu'`add-particle-ribbons-and-stretch`).
 - [ ] ⏳ 2.2 Lisser les modes `band` et `line`. Validation : scénarios de la spec, pause et retour arrière, un paquet pour un ruban lissé, aucune allocation ; tests des rubans sans lissage verts sans modification. Build runtime.
 - [ ] ⏳ 2.3 Ajouter le réglage à l'inspecteur d'effet. Validation : tests de modification, d'annulation et de sauvegarde. Build éditeur.
 - [ ] ⏳ 2.4 Montrer l'arc avec et sans lissage dans `EffectAssetDemo`. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur.

@@ -461,6 +461,12 @@ public static partial class VisualEffectValidator
             }
         }
 
+        if (trail.Smoothing?.GetConfigurationError() is { } smoothingError)
+        {
+            int keyEnd = smoothingError.IndexOf(' ', StringComparison.Ordinal);
+            result.AddError($"{path}.smoothing.{smoothingError[..keyEnd]}", smoothingError[(keyEnd + 1)..]);
+        }
+
         if (trail.TextureAssetId == Guid.Empty)
         {
             result.AddError($"{path}.texture", "must name a texture, or be left out for a white ribbon.");

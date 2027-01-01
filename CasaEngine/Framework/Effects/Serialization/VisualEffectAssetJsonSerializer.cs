@@ -1,5 +1,6 @@
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Serialization;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
@@ -818,7 +819,7 @@ public static partial class VisualEffectAssetJsonSerializer
     private static void ValidateLineTrailKeys(VisualEffectTrailElement trail, JObject elementNode, string path, List<VisualEffectValidationMessage> errors)
     {
         string problem = $"requires visual effect version {VisualEffectAsset.LineTrailVersion}.";
-        foreach (string key in (string[])["mode", "source_element", .. LineTrailKeys])
+        foreach (string key in (string[])["mode", "source_element", "smoothing", .. LineTrailKeys])
         {
             if (elementNode[key] != null)
             {
@@ -943,7 +944,24 @@ public static partial class VisualEffectAssetJsonSerializer
         }
 
         ReadAgeColor(node, path, errors, trail);
+        trail.Smoothing = ReadSmoothing(node, path, errors);
         return trail;
+    }
+
+    // ADR-0418: the same two settings as the ribbon of a particle; their bounds are checked by the validator.
+    private static RibbonSmoothing? ReadSmoothing(JObject node, string path, List<VisualEffectValidationMessage> errors)
+    {
+        if (node["smoothing"] is not { } token
+            || ReadSettings(token, Join(path, "smoothing"), errors, "smoothing", "max_segment_length", "max_subdivisions") is not { } settings)
+        {
+            return null;
+        }
+
+        string smoothingPath = Join(path, "smoothing");
+        var smoothing = new RibbonSmoothing();
+        smoothing.MaxSegmentLength = ReadFloat(settings, "max_segment_length", smoothingPath, errors) ?? smoothing.MaxSegmentLength;
+        smoothing.MaxSubdivisions = ReadInteger(settings, "max_subdivisions", smoothingPath, errors) ?? smoothing.MaxSubdivisions;
+        return smoothing;
     }
 
     private static void ReadTrailLine(JObject node, string path, List<VisualEffectValidationMessage> errors, VisualEffectTrailElement trail)
