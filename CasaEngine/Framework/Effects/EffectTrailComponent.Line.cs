@@ -35,9 +35,11 @@ internal sealed partial class EffectTrailComponent
     private bool IsLine => _trail.Mode == VisualEffectTrailMode.Line;
 
     /// <summary>The number of quads the component draws at most.</summary>
-    private int QuadCapacity => IsLine ? _trail.MaxSamples - 1 : _trail.MaxSamples;
+    private int QuadCapacity => _trail.Smoothing is { } smoothing ? _trail.MaxSamples * smoothing.MaxSubdivisions
+        : IsLine ? _trail.MaxSamples - 1 : _trail.MaxSamples;
 
-    private int PacketCapacity => IsLine ? 1 : _trail.MaxSamples;
+    // A line, and a smoothed ribbon, are one packet.
+    private int PacketCapacity => IsLine || _trail.Smoothing != null ? 1 : _trail.MaxSamples;
 
     /// <summary>The head of the line at the last update of the logic.</summary>
     internal EffectTrailHead Head { get; private set; }
@@ -145,6 +147,24 @@ internal sealed partial class EffectTrailComponent
             float offset = jitter > 0f ? jitter * RibbonGeometry.GetJitter(JitterSeed, view.Serial - 1 - index, draw) : 0f;
             if (IsOver(age))
             {
+                if (_trail.Smoothing != null)
+                {
+                    // ADR-0418: the curve cuts itself; it needs the expired point in its place and the one behind it.
+                    points[count++] = new RibbonPoint { Position = position, Age = MathF.Max(1f, (float)(age / lifetime)), Offset = offset };
+                    if (index + 1 < view.Count && count < points.Length)
+                    {
+                        Samples.Get(view, index + 1, out Vector3 before, out _, out double beforeTime);
+                        points[count++] = new RibbonPoint
+                        {
+                            Position = before,
+                            Age = MathF.Max(1f, (float)((time - beforeTime) / lifetime)),
+                            Offset = jitter > 0f ? jitter * RibbonGeometry.GetJitter(JitterSeed, view.Serial - 2 - index, draw) : 0f,
+                        };
+                    }
+
+                    break;
+                }
+
                 lastSegmentPart = (float)Math.Clamp((lifetime - newerAge) / (age - newerAge), 0.0, 1.0);
                 ref readonly RibbonPoint newer = ref points[count - 1];
                 points[count++] = new RibbonPoint
@@ -180,7 +200,8 @@ internal sealed partial class EffectTrailComponent
             headPosition = followed;
         }
 
-        Span<RibbonPoint> buffer = stackalloc RibbonPoint[_trail.MaxSamples];
+        // Smoothed, the expired point and the one behind it follow the head and the kept points.
+        Span<RibbonPoint> buffer = stackalloc RibbonPoint[_trail.Smoothing != null ? _trail.MaxSamples + 2 : _trail.MaxSamples];
         int count = ReadLine(Samples.Readable(drawn.View), drawn.Time, in head, headPosition, buffer, out float lastSegmentPart);
         if (count < 2)
         {
@@ -197,9 +218,31 @@ internal sealed partial class EffectTrailComponent
             point.Color = CornerColor(_trail, point.Age, color, drawn.Opacity);
         }
 
-        RibbonGeometry.Orient(points, in view, _trail.Alignment == RibbonAlignment.Axis ? head.Axis : null);
-        Span<VertexPositionColorTexture> vertices = renderer.ExplicitQuads.Add(count - 1, out int first);
-        RibbonGeometry.WriteQuads(points, _trail.TextureMode == VisualEffectTrailTextureMode.RepeatPerSegment, lastSegmentPart, vertices);
+        Vector3? widthAxis = _trail.Alignment == RibbonAlignment.Axis ? head.Axis : null;
+        bool repeat = _trail.TextureMode == VisualEffectTrailTextureMode.RepeatPerSegment;
+        Span<VertexPositionColorTexture> vertices;
+        int first;
+        if (_trail.Smoothing is { } smoothing)
+        {
+            if (_trail.Jitter > 0f)
+            {
+                // The curve goes through the points where the jitter puts them.
+                RibbonGeometry.Orient(points, in view, widthAxis);
+            }
+
+            count = RibbonGeometry.Smooth(points, smoothing, _curve);
+            points = _curve.AsSpan(0, count);
+            RibbonGeometry.Orient(points, in view, widthAxis);
+            vertices = renderer.ExplicitQuads.Add(count - 1, out first);
+            RibbonGeometry.WriteCurveQuads(points, repeat, vertices);
+        }
+        else
+        {
+            RibbonGeometry.Orient(points, in view, widthAxis);
+            vertices = renderer.ExplicitQuads.Add(count - 1, out first);
+            RibbonGeometry.WriteQuads(points, repeat, lastSegmentPart, vertices);
+        }
+
         VisualEffectUvRect uv = _trail.UvRect;
         for (int index = 0; index < vertices.Length; index++)
         {
@@ -243,7 +286,7 @@ internal sealed partial class EffectTrailComponent
             }
         }
 
-        var extent = new Vector3(_trail.Width * widest * 0.5f + _trail.Jitter);
+        var extent = new Vector3(_trail.Width * widest * 0.5f + _trail.Jitter + GetCurveMargin(view));
         bounds.Min -= extent;
         bounds.Max += extent;
         return true;

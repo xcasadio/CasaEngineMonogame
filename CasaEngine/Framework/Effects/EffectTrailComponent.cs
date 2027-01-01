@@ -27,6 +27,7 @@ internal sealed partial class EffectTrailComponent : SceneComponent
         _trail = trail;
         Samples = samples;
         Blend = trail.Blend;
+        AllocateCurves();
     }
 
     /// <summary>The samples of the trail.</summary>
@@ -62,6 +63,7 @@ internal sealed partial class EffectTrailComponent : SceneComponent
         Opacity = other.Opacity;
         DrawOrder = other.DrawOrder;
         JitterSeed = other.JitterSeed;
+        AllocateCurves();
     }
 
     /// <summary>A copy without samples: only the runtime of the effect feeds a trail, so a copy draws nothing.</summary>
@@ -127,6 +129,13 @@ internal sealed partial class EffectTrailComponent : SceneComponent
             bounds.Max = Vector3.Max(bounds.Max, Vector3.Max(basePosition, tipPosition));
         }
 
+        if (_trail.Smoothing != null)
+        {
+            var margin = new Vector3(GetCurveMargin(view));
+            bounds.Min -= margin;
+            bounds.Max += margin;
+        }
+
         return true;
     }
 
@@ -158,8 +167,10 @@ internal sealed partial class EffectTrailComponent : SceneComponent
         {
             LastSubmittedSegmentCount = IsLine
                 ? SubmitLine(renderer, in drawn, new ParticleView(in frame))
-                : Submit(renderer, Samples.Readable(drawn.View), drawn.Time, drawn.ColorMultiplier, drawn.Opacity, drawn.Blend,
-                    frame.CameraPosition);
+                : _trail.Smoothing != null
+                    ? SubmitSmoothedBand(renderer, in drawn, frame.CameraPosition)
+                    : Submit(renderer, Samples.Readable(drawn.View), drawn.Time, drawn.ColorMultiplier, drawn.Opacity, drawn.Blend,
+                        frame.CameraPosition);
         }
     }
 

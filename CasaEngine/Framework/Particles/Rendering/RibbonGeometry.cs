@@ -139,21 +139,33 @@ internal static class RibbonGeometry
     /// gives its direction. The age is linear between two samples, and the width and the colour are so up to the cut.
     /// </summary>
     /// <remarks>A tangent is shorter than twice its segment, so the curve stays within half the length of a segment around it.</remarks>
+    /// <param name="guide">The samples of the other edge of a ribbon of two edges: a segment takes the number of pieces of the longer
+    /// of its two chords, so that both edges are cut alike. Empty for a ribbon of one line.</param>
+    /// <param name="drawnSegments">0 or more: that many segments are drawn whole, whatever the ages, and the samples after them only
+    /// give the direction. Below 0, the ribbon ends where the age reaches 1.</param>
     /// <returns>The number of points written in <paramref name="curve"/>.</returns>
-    public static int Smooth(ReadOnlySpan<RibbonPoint> samples, RibbonSmoothing smoothing, Span<RibbonPoint> curve)
+    public static int Smooth(ReadOnlySpan<RibbonPoint> samples, RibbonSmoothing smoothing, Span<RibbonPoint> curve,
+        ReadOnlySpan<RibbonPoint> guide = default, int drawnSegments = -1)
     {
         curve[0] = samples[0];
         int count = 1;
-        for (int index = 0; index + 1 < samples.Length; index++)
+        int segments = drawnSegments < 0 ? samples.Length - 1 : Math.Min(drawnSegments, samples.Length - 1);
+        for (int index = 0; index < segments; index++)
         {
             ref readonly RibbonPoint newer = ref samples[index];
             ref readonly RibbonPoint older = ref samples[index + 1];
             Vector3 chord = older.Position - newer.Position;
             Vector3 newerTangent = Tangent(chord, index > 0 ? newer.Position - samples[index - 1].Position : chord);
             Vector3 olderTangent = Tangent(chord, index + 2 < samples.Length ? samples[index + 2].Position - older.Position : chord);
-            bool last = older.Age >= 1f;
+            bool last = drawnSegments < 0 && older.Age >= 1f;
             float cut = last && older.Age > newer.Age ? Math.Clamp((1f - newer.Age) / (older.Age - newer.Age), 0f, 1f) : 1f;
-            int pieces = Math.Max(1, (int)MathF.Min(MathF.Ceiling(chord.Length() / smoothing.MaxSegmentLength), smoothing.MaxSubdivisions));
+            float length = chord.Length();
+            if (!guide.IsEmpty)
+            {
+                length = MathF.Max(length, Vector3.Distance(guide[index].Position, guide[index + 1].Position));
+            }
+
+            int pieces = Math.Max(1, (int)MathF.Min(MathF.Ceiling(length / smoothing.MaxSegmentLength), smoothing.MaxSubdivisions));
             for (int piece = 1; piece <= pieces; piece++)
             {
                 float part = MathF.Min(piece / (float)pieces, cut);
