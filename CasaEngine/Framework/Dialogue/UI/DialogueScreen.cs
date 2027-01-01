@@ -70,6 +70,9 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     // The focus of a non-modal box that shows choices (ADR-0569): it asks for it until it gets it, and gives it back.
     private bool _isSubmitScreen;
     private bool _isChoiceFocusWanted;
+
+    // A new list: the focus goes to its first marked answer, even when MGUI gave it to another button of the box.
+    private bool _isFirstMarkWanted;
     private bool _hasTakenFocus;
     private int _lastFocusedChoice;
     private bool _isChoiceFocusShown;
@@ -553,8 +556,8 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     }
 
     /// <summary>
-    /// Gives the focus to the first choice of a box that takes the keys, or to the choice it had when it takes them
-    /// again. MGUI gives a new window no focus while another
+    /// Gives the focus to the first marked choice of a box that takes the keys (<see cref="IDialoguePresenter.InitialChoiceIndex"/>),
+    /// or to the choice it had when it takes them again. MGUI gives a new window no focus while another
     /// one has it, and refuses it to a button it has not updated yet: asked at each update until the box has it. Allocates only
     /// while it asks.
     /// </summary>
@@ -565,9 +568,10 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
             return;
         }
 
-        if (HasFocusInside())
+        if (HasFocusInside() && !(_isFirstMarkWanted && IsFocusGivenByDefault()))
         {
             _isChoiceFocusWanted = false;
+            _isFirstMarkWanted = false;
             int focused = _choiceButtons.IndexOf(Window.GetDesktop().FocusedKeyboardHandler as MGButton);
             _lastFocusedChoice = Math.Max(0, focused);
             _isChoiceFocusShown = Window.GetDesktop().IsFocusShown;
@@ -587,6 +591,14 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         }
 
         _choiceButtons[_lastFocusedChoice].RestoreFocus(_isChoiceFocusShown);
+    }
+
+    // The focus MGUI gives a window by itself goes to its first button: the first answer, or another element of the box. On any other answer,
+    // the player or the game put it there, and it stays.
+    private bool IsFocusGivenByDefault()
+    {
+        int focused = _choiceButtons.IndexOf(Window.GetDesktop().FocusedKeyboardHandler as MGButton);
+        return focused <= 0 && focused != _lastFocusedChoice;
     }
 
     /// <summary>Takes the focus off choices that leave a non-modal box, and gives it back to what had it. A button only taken out
@@ -1642,10 +1654,11 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         }
 
         _choicesPanel.Visibility = Visibility.Visible;
-        _lastFocusedChoice = 0;
+        _lastFocusedChoice = Math.Clamp(_presenter.InitialChoiceIndex, 0, labels.Count - 1);
         _isChoiceFocusWanted = true;
+        _isFirstMarkWanted = true;
 
-        // The first answer of a new list is marked, whatever the player used to open it.
+        // A new list marks an answer, whatever the player used to open it.
         _isChoiceFocusShown = true;
     }
 
