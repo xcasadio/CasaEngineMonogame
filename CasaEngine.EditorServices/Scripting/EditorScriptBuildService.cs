@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
 using CasaEngine.Core.Logging;
+using CasaEngine.Processes;
 
 namespace CasaEngine.EditorServices.Scripting;
 
@@ -101,7 +102,8 @@ public static class EditorScriptBuildService
         string additionalArguments = "",
         CancellationToken cancellation = default,
         bool ownedByPublication = false,
-        Action<Process>? started = null)
+        Action<Process>? started = null,
+        ProcessStarter? starter = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(csprojPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputRootDirectory);
@@ -161,7 +163,6 @@ public static class EditorScriptBuildService
         }
 
         var output = new StringBuilder();
-        using var process = new Process { StartInfo = startInfo };
         void Receive(object sender, DataReceivedEventArgs line)
         {
             if (line.Data != null)
@@ -173,20 +174,24 @@ public static class EditorScriptBuildService
             }
         }
 
-        process.OutputDataReceived += Receive;
-        process.ErrorDataReceived += Receive;
-
+        Process compilation;
         try
         {
-            process.Start();
+            // Bounded, and cancellable: Windows may never finish creating a process (ADR-0636).
+            compilation = (starter ?? ProcessStarter.Shared).Start(startInfo, cancellation, prepared =>
+            {
+                prepared.OutputDataReceived += Receive;
+                prepared.ErrorDataReceived += Receive;
+            });
         }
-        catch (Win32Exception ex)
+        catch (Exception ex) when (ex is Win32Exception or ProcessStartTimeoutException)
         {
             string error = $"dotnet could not be started: {ex.Message}";
             Logs.WriteError(error);
             return new ScriptBuildResult { Success = false, BuildDirectory = buildDirectory, Errors = new[] { error }, CompilerNotStarted = true };
         }
 
+        using var process = compilation;
         turn?.Started(process);
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
