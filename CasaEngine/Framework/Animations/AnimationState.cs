@@ -5,18 +5,31 @@ public sealed class AnimationState
     public AnimationState(AnimationClip clip, bool loop, float speed = 1f)
     {
         Clip = clip ?? throw new ArgumentNullException(nameof(clip));
-        Loop = loop;
+        _loop = loop;
         Speed = speed;
         IsPlaying = true;
     }
 
     public AnimationClip Clip { get; }
 
+    private bool _loop;
+
     public float TimeSeconds { get; private set; }
 
     public float Speed { get; set; } = 1f;
 
-    public bool Loop { get; set; } = true;
+    public bool Loop
+    {
+        get => _loop;
+        set
+        {
+            LoopChanged |= _loop != value;
+            _loop = value;
+        }
+    }
+
+    /// <summary>Set when <see cref="Loop"/> changes during the playback, until the controller reads the next move.</summary>
+    internal bool LoopChanged { get; set; }
 
     public bool IsPlaying { get; private set; }
 

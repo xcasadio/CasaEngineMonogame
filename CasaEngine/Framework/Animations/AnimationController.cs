@@ -22,6 +22,7 @@ public sealed class AnimationController
     // The sway the character has been given by the last step read from the clips; null when a playback starts or the move was
     // measured on the pose, and the next step then takes the sway of the pose it starts from (ADR-0618).
     private Quaternion? _appliedSway;
+    private int _rootJointIndex;
     private readonly Dictionary<AnimationClip, bool> _swayingClips = new();
     // Per clip node of the playing graph, the root rotation the character takes as facing forward. Held here: a node can be shared.
     private readonly Dictionary<AnimationClipNode, Quaternion> _graphStartRotations = new();
@@ -45,7 +46,7 @@ public sealed class AnimationController
     public AnimationController(SkeletonDefinition skeleton)
     {
         Skeleton = skeleton ?? throw new ArgumentNullException(nameof(skeleton));
-        RootJointIndex = skeleton.RootIndex;
+        _rootJointIndex = skeleton.RootIndex;
         OutputPose = skeleton.CreateLocalBindPose();
         _sourcePose = skeleton.CreateLocalBindPose();
         _targetPose = skeleton.CreateLocalBindPose();
@@ -85,7 +86,16 @@ public sealed class AnimationController
 
     public SkeletonPoseLocal OutputPose { get; }
 
-    public int RootJointIndex { get; set; }
+    public int RootJointIndex
+    {
+        get => _rootJointIndex;
+        set
+        {
+            _rootJointIndex = value;
+            _swayingClips.Clear();
+            RestartSway();
+        }
+    }
 
     public RootMotionMode RootMotionMode { get; set; } = RootMotionMode.Observe;
 
@@ -751,6 +761,12 @@ public sealed class AnimationController
     /// <summary>A state plays its clip from time 0: the root rotation there is facing forward.</summary>
     private RootMotionStep ComputeStateRootMotion(AnimationState state, float previousTimeSeconds, float currentTimeSeconds)
     {
+        if (state.LoopChanged)
+        {
+            state.LoopChanged = false;
+            RestartSway();
+        }
+
         return ComputeClipRootMotionStep(state.Clip, state.Loop, previousTimeSeconds, currentTimeSeconds, ClipStartRotation(state.Clip));
     }
 
@@ -770,6 +786,12 @@ public sealed class AnimationController
     {
         return _graphStartRotations.TryGetValue(node, out var rotation) ? rotation : ClipStartRotation(node.Clip);
     }
+
+    /// <summary>
+    /// The next step takes the sway of the pose it starts from, without turning the character: a clip that stops or starts looping
+    /// stops or starts having a sway while its pose does not jump.
+    /// </summary>
+    internal void RestartSway() => _appliedSway = null;
 
     /// <summary>The move of a clip, with the sway of a looping clip set apart so that it can be blended like the pose (ADR-0618).</summary>
     internal RootMotionStep ComputeClipRootMotionStep(

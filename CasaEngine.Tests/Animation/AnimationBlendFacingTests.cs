@@ -103,6 +103,44 @@ public class AnimationBlendFacingTests
         Assert.InRange(walker.YawDegrees, 5f - Tolerance, 5f + Tolerance);
     }
 
+    // A game may stop a loop to let the cycle finish, or make a clip loop again: the clip played alone turns as its root does.
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public void ChangingLoopWhileAClipPlaysAlone_DoesNotTurnTheCharacter(bool loopFirst, bool graph)
+    {
+        var skeleton = CreateSkeleton();
+        var walk = CreateWalk(skeleton);
+        var walker = new Walker(skeleton, 60);
+        var node = new AnimationClipNode(walk, loopFirst);
+        if (graph)
+        {
+            walker.Controller.PlayGraph(node);
+        }
+        else
+        {
+            walker.Controller.Play(walk, loopFirst);
+        }
+
+        walker.Run(15);
+        if (graph)
+        {
+            node.Loop = !loopFirst;
+        }
+        else
+        {
+            walker.Controller.CurrentState!.Loop = !loopFirst;
+        }
+
+        walker.Run(1);
+        Assert.InRange(walker.YawDegrees, 4.5f, 5f + Tolerance);
+
+        walker.Run(loopFirst ? 60 : 44);
+        Assert.InRange(walker.YawDegrees, -Tolerance, Tolerance);
+    }
+
     [Fact]
     public void ATurnInterruptedByAFade_IsNotUndone()
     {

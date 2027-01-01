@@ -17,7 +17,8 @@ character turned. ADR-0579 accepted it as a limit of 5.7 degrees; repeated at so
 - A step is the move without the sway plus the sway before and after it. Blend nodes and fades weight both as they weight the poses.
 - The character is turned by the difference between the sway it was last given and the sway of the blend. The translation is blended
   without the sway and turned by the sway last given.
-- `Play`, `PlayGraph`, `Stop` and `Seek` start from the sway of the new pose without turning the character. A move measured on the
+- `Play`, `PlayGraph`, `Stop`, `Seek` and a change of `Loop` during the playback start from the sway of the new pose without turning the
+  character: what it was turned by stays. A move measured on the
   output pose (a layer that writes the root) does not use the sway.
 
 ## Alternatives considered
@@ -30,5 +31,7 @@ character turned. ADR-0579 accepted it as a limit of 5.7 degrees; repeated at so
 
 - **The result changes for a game that reads root motion during a blend**: a game that had compensated the drift must remove that.
 - A clip played alone, and a clip that really turns, give the same root motion as before.
-- A clip just over a threshold, and a walk in a circle that also sways, keep the drift.
+- A clip just over a threshold, a walk in a circle that also sways, and a clip that sways without looping keep the drift.
+- A fade interrupted by another one turns the character in one update by the sway the blend drops. With `Inertialize` the pose does
+  not jump then, but the facing does.
 - The classification samples the root at its keys and the middle of each interval, once per clip and controller.
