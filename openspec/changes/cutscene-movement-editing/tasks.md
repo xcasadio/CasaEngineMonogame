@@ -54,9 +54,10 @@ Une tâche cochée correspond à un commit qui inclut la mise à jour de ce fich
 ## Workflow follow-up
 
 - Recette de l'auteur, phase par phase, d'après les captures.
+  - Phase 2 : faite, captures acceptées par l'auteur le 2027-01-01.
 - Archivage après l'accord de l'auteur. Les changements `add-cutscene-timed-path-action` et `add-entity-transform-track` s'archivent avant celui-ci.
 - Étapes 4 (courbe de vitesse) et 5 (caméra, rail en asset `.spline`) : un changement chacune.
 
 ## Points ouverts
 
-- **Positions tronquées dans un Inspector étroit (-6,5 affiche -6).** La proposition « les trois axes sous le nom » n'est pas acceptée en l'état (auteur, 2027-01-01) : il veut d'abord savoir comment font les autres éditeurs, étude lancée à part. Ni `InspectorRow.cs` ni la disposition des vecteurs ne changent ici.
+Aucun. Les positions tronquées dans un Inspector étroit sont traitées à part par un autre worker (disposition des vecteurs étroits, solution 2, note du coordinateur du 2027-01-01).
