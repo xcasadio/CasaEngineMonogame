@@ -74,7 +74,7 @@ Aucune.
 - **Editor** : aucun changement de comportement.
 - **Architecture** : `docs/architecture/application-and-game-loop.md` cite `tahoma.ttf`.
 - **Tutorials** : aucun.
-- **ADR** : ADR-0600 (polices livrées et leurs licences) ; dans MGUI, ADR-0064 (famille intégrée `Sans`).
+- **ADR** : ADR-0600 (polices livrées et leurs licences) ; dans MGUI, ADR-0065 (famille intégrée `Sans`).
 - **Screenshots** : celles qui montrent du texte de jeu, si la tâche 2.2 constate un écart visible.
 - **Examples** : aucun nouveau sample ; les samples existants servent de contrôle.
 - **Documentation validation** : `python -I Tools/check_docs.py --strict`, ligne de l'interface de jeu dans `docs/documentation-coverage.md`.

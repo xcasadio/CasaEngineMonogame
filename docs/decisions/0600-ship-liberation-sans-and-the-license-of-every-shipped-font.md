@@ -10,7 +10,7 @@ Every published game held fonts of Microsoft, `tahoma.ttf` of the engine content
 
 ## Decision
 
-- The default font of game text and of the debug overlay is Liberation Sans 2.1.5 (SIL OFL 1.1), unmodified. MGUI ships the same font as its built-in family `Sans` (MGUI ADR-0064).
+- The default font of game text and of the debug overlay is Liberation Sans 2.1.5 (SIL OFL 1.1), unmodified. MGUI ships the same font as its built-in family `Sans` (MGUI ADR-0065).
 - The files come from <https://github.com/liberationfonts/liberation-fonts>, release archive `liberation-fonts-ttf-2.1.5.tar.gz`, SHA-256 `7191c669bf38899f73a2094ed00f7b800553364f90e2637010a69c0e268f25d0`. `LiberationSans-Regular.ttf` of the engine content has SHA-256 `76d04c18ea243f426b7de1f3ad208e927008f961dc5945e5aad352d0dfde8ee8`.
 - The license texts are `Licences/LiberationSans.txt` and `Licences/JetBrainsMono.txt`. The content projects copy them into the folder of each shipped font, so a publication carries them whatever tool made it.
 - A test refuses a font shipped by the engine or editor content without its license text in the same folder, or whose `name` table gives Microsoft or Monotype as the manufacturer.

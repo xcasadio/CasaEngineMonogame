@@ -23,7 +23,7 @@ Alternative : DejaVu Sans Condensed pour les jeux seulement, plus proche de Taho
 
 Alternative : JetBrains Mono, déjà présente. Écartée par l'auteur, qui veut une largeur variable.
 
-### 2. La famille s'appelle `Sans` (ADR-0064 de MGUI)
+### 2. La famille s'appelle `Sans` (ADR-0065 de MGUI)
 
 Garder « Arial » pour une police qui n'est pas Arial serait trompeur. L'appeler « Liberation Sans » obligerait à renommer au prochain changement. De plus, la licence OFL réserve ce nom aux versions non modifiées, et je ne veux pas trancher si une conversion en image en est une. `Sans` évite les deux problèmes.
 
