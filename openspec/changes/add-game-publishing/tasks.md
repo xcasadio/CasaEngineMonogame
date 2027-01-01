@@ -65,4 +65,5 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
 
 ## 5. Corrections après relecture (2027-01-01)
 
+- [x] ✅ 5.1 Majeur 1 : seul un dossier vide, ou une publication du même jeu ne contenant que ce qu'elle a écrit, est remplacé. Suppression fichier par fichier selon la liste de `publication.json` ; tout le reste arrête la publication en le nommant ; les liens ne sont jamais suivis.
 - [x] ✅ 5.7 Mineur 7 : une publication précédente n'est jamais perdue. Elle passe dans `<sortie>.previous`, hors du dossier de travail, et n'est supprimée qu'une fois la nouvelle en place ; si rien ne peut être remis, le message la nomme. La publication refuse de commencer si `<sortie>.previous` existe.

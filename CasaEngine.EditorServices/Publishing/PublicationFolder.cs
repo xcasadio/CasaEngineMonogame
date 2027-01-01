@@ -1,0 +1,188 @@
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace CasaEngine.EditorServices.Publishing;
+
+/// <summary>
+/// What a publication wrote, recorded in its <c>publication.json</c>, and the only things a later one removes (ADR-0602).
+/// Entries are relative to the folder, with <c>/</c>; a folder ends with <c>/</c>. Links are never followed.
+/// </summary>
+internal static class PublicationFolder
+{
+    public const string MarkerFileName = "publication.json";
+
+    private const int FormatVersion = 2;
+    private const int NamedAtMost = 10;
+
+    public static void WriteMarker(string folder, string gameName, IReadOnlyList<string> entries)
+    {
+        var marker = new JObject
+        {
+            ["Name"] = gameName, ["FormatVersion"] = FormatVersion, ["Files"] = new JArray(entries),
+        };
+        File.WriteAllText(Path.Combine(folder, MarkerFileName), marker.ToString(Formatting.Indented));
+    }
+
+    /// <summary>Every entry of <paramref name="folder"/> but the marker, in a stable order.</summary>
+    public static IReadOnlyList<string> ListEntries(string folder) =>
+        Walk(folder).Where(entry => entry != MarkerFileName).Order(StringComparer.Ordinal).ToList();
+
+    /// <summary>The entries the publication of <paramref name="gameName"/> in <paramref name="output"/> wrote.</summary>
+    /// <returns>Nothing when the folder is absent or empty.</returns>
+    /// <exception cref="PublishException">The folder holds anything a publication of this game did not write.</exception>
+    public static IReadOnlySet<string> ReadReplaceable(string output, string gameName)
+    {
+        ThrowIfLink(output);
+        if (!Directory.Exists(output) || !Directory.EnumerateFileSystemEntries(output).Any())
+        {
+            return new HashSet<string>();
+        }
+
+        var written = ReadMarker(Path.Combine(output, MarkerFileName), gameName)
+            ?? throw new PublishException(
+                $"The output folder is not empty and is not a publication of '{gameName}' made by this tool: {output}");
+
+        var unknown = Walk(output)
+            .Where(entry => entry != MarkerFileName && !written.Contains(entry))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        // A folder that is not known is named once, not with everything it holds.
+        var roots = unknown
+            .Where(entry => !unknown.Any(folder => folder != entry && folder.EndsWith('/') && entry.StartsWith(folder, StringComparison.Ordinal)))
+            .ToList();
+        if (roots.Count > 0)
+        {
+            var more = roots.Count > NamedAtMost ? $" (and {roots.Count - NamedAtMost} more)" : string.Empty;
+            throw new PublishException(
+                $"The output folder holds what the previous publication did not write; move it first: {string.Join(", ", roots.Take(NamedAtMost))}{more}. Folder: {output}");
+        }
+
+        return written;
+    }
+
+    /// <exception cref="PublishException"><paramref name="folder"/> is a junction or a symbolic link.</exception>
+    public static void ThrowIfLink(string folder)
+    {
+        if (new DirectoryInfo(folder).LinkTarget != null)
+        {
+            throw new PublishException($"'{folder}' is a link: the publication does not write through it.");
+        }
+    }
+
+    /// <summary>Removes from a folder being published what came after <paramref name="written"/> was listed.</summary>
+    public static void DiscardAllBut(string folder, IReadOnlyList<string> written)
+    {
+        var kept = written.ToHashSet(StringComparer.Ordinal);
+        foreach (var entry in ListEntries(folder).Where(entry => !kept.Contains(entry)).OrderByDescending(entry => entry.Length))
+        {
+            var path = Path.Combine(folder, entry);
+            if (entry.EndsWith('/'))
+            {
+                Directory.Delete(path);
+            }
+            else
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Removes from <paramref name="folder"/> the entries a publication wrote, and the folder if nothing else is left.
+    /// A folder that still holds something stays.
+    /// </summary>
+    /// <returns>True when the folder is gone.</returns>
+    public static bool Remove(string folder, IReadOnlySet<string> written)
+    {
+        try
+        {
+            ThrowIfLink(folder);
+            // Deepest first, so a folder is emptied before it is looked at.
+            foreach (var entry in Walk(folder).OrderByDescending(entry => entry.Length).ToList())
+            {
+                if (entry != MarkerFileName && !written.Contains(entry))
+                {
+                    continue;
+                }
+
+                var path = Path.Combine(folder, entry);
+                if (!entry.EndsWith('/'))
+                {
+                    File.Delete(path);
+                }
+                else if (!Directory.EnumerateFileSystemEntries(path).Any())
+                {
+                    Directory.Delete(path);
+                }
+            }
+
+            if (Directory.EnumerateFileSystemEntries(folder).Any())
+            {
+                return false;
+            }
+
+            Directory.Delete(folder);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or PublishException)
+        {
+            return false;
+        }
+    }
+
+    private static HashSet<string>? ReadMarker(string path, string gameName)
+    {
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        JObject marker;
+        try
+        {
+            marker = JObject.Parse(File.ReadAllText(path));
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        if (marker.Count != 3
+            || marker["Name"] is not { Type: JTokenType.String } name || (string)name! != gameName
+            || marker["FormatVersion"] is not { Type: JTokenType.Integer } version || (int)version != FormatVersion
+            || marker["Files"] is not JArray files || files.Any(file => file.Type != JTokenType.String))
+        {
+            return null;
+        }
+
+        return files.Values<string>().OfType<string>().ToHashSet(StringComparer.Ordinal);
+    }
+
+    private static IEnumerable<string> Walk(string folder)
+    {
+        var pending = new Stack<string>();
+        pending.Push(string.Empty);
+        while (pending.Count > 0)
+        {
+            var relative = pending.Pop();
+            foreach (var entry in new DirectoryInfo(Path.Combine(folder, relative)).EnumerateFileSystemInfos())
+            {
+                if (entry.LinkTarget != null)
+                {
+                    throw new PublishException($"'{entry.FullName}' is a link: the publication does not go through it.");
+                }
+
+                var path = relative + entry.Name;
+                if (entry is DirectoryInfo)
+                {
+                    pending.Push(path + "/");
+                    yield return path + "/";
+                }
+                else
+                {
+                    yield return path;
+                }
+            }
+        }
+    }
+}

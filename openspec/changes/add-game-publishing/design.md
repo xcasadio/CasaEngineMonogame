@@ -74,7 +74,7 @@ Choix confirmé par l'auteur le 2026-12-31 : les réglages de publication vont d
 
 ### 6. Remplacer une publication
 
-Le travail se fait dans `<sortie>.work`, sur le même disque. Après les contrôles, le dossier prend son nom définitif. Un fichier `publication.json`, qui contient seulement le nom du jeu et la version du format, permet de reconnaître une ancienne publication. Il ne contient ni date ni chemin.
+Le travail se fait dans `<sortie>.work`, sur le même disque. Après les contrôles, le dossier prend son nom définitif. Un fichier `publication.json` contient le nom du jeu, la version du format et la liste des fichiers et dossiers écrits (chemins relatifs). Une sortie n'est remplacée que si elle est vide, ou si ce marqueur nomme le même jeu et que tout ce qu'elle contient est dans la liste ; un lien arrête la publication. L'ancien dossier passe dans `<sortie>.previous` et seules ses entrées listées sont supprimées, une à une. Il ne contient ni date ni chemin de la machine.
 
 ### 7. Contrôles, et rôle de `publish-launcher.sh`
 

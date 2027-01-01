@@ -44,8 +44,13 @@ public sealed partial class GamePublisherTests : IDisposable
         Assert.True(File.Exists(Path.Combine(output, "Licences", "MonoGame.txt")));
         Assert.Empty(Directory.GetFiles(output, "*.pdb", SearchOption.AllDirectories));
         var marker = JObject.Parse(File.ReadAllText(Path.Combine(output, "publication.json")));
-        Assert.Equal(["Name", "FormatVersion"], marker.Properties().Select(property => property.Name));
+        Assert.Equal(["Name", "FormatVersion", "Files"], marker.Properties().Select(property => property.Name));
         Assert.Equal("Sample", (string?)marker["Name"]);
+        var listed = marker["Files"]!.Values<string>().ToList();
+        Assert.Contains("Sample.exe", listed);
+        Assert.Contains("Game/project.json", listed);
+        Assert.Contains("Licences/LICENSE", listed);
+        Assert.DoesNotContain("library.pdb", listed);
         Assert.False(Directory.Exists(output + ".work"));
     }
 
@@ -76,13 +81,129 @@ public sealed partial class GamePublisherTests : IDisposable
     {
         var output = Path.Combine(_folder, "out");
         var request = new GamePublishRequest(_project.ProjectFile, output, Engine);
-        Publisher().Publish(request);
-        File.WriteAllText(Path.Combine(output, "stale.dll"), "old");
+        Publisher(afterLauncher: game =>
+        {
+            Directory.CreateDirectory(Path.Combine(game, "old"));
+            File.WriteAllText(Path.Combine(game, "old", "library.dll"), "old");
+        }).Publish(request);
 
-        Publisher().Publish(request);
+        var report = Publisher().Publish(request);
 
-        Assert.False(File.Exists(Path.Combine(output, "stale.dll")));
+        Assert.False(Directory.Exists(Path.Combine(output, "old")));
         Assert.True(File.Exists(Path.Combine(output, "Sample.exe")));
+        Assert.False(Directory.Exists(output + ".previous"));
+        Assert.Empty(report.Warnings);
+    }
+
+    [Theory]
+    [InlineData("""{ "articles": [ 1 ] }""")]
+    [InlineData("""{ "Name": "Sample", "FormatVersion": 2 }""")]
+    [InlineData("""{ "Name": "Sample", "FormatVersion": 2, "Files": "chapter.docx" }""")]
+    [InlineData("""{ "Name": "Other", "FormatVersion": 2, "Files": [ "chapter.docx" ] }""")]
+    [InlineData("not json")]
+    public void AFolderWhosePublicationJsonDoesNotProveItIsRefused(string marker)
+    {
+        var output = Directory.CreateDirectory(Path.Combine(_folder, "documents")).FullName;
+        File.WriteAllText(Path.Combine(output, "publication.json"), marker);
+        File.WriteAllText(Path.Combine(output, "chapter.docx"), "mine");
+
+        Assert.Throws<PublishException>(() => Publisher().Publish(new GamePublishRequest(_project.ProjectFile, output, Engine)));
+
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(output, "chapter.docx")));
+        Assert.Equal(marker, File.ReadAllText(Path.Combine(output, "publication.json")));
+    }
+
+    [Theory]
+    [InlineData("README.txt")]
+    [InlineData(".git/HEAD")]
+    [InlineData("Game/save1.sav")]
+    public void AFileAddedToAPublicationIsNamedAndNothingIsErased(string added)
+    {
+        var output = Path.Combine(_folder, "out");
+        var request = new GamePublishRequest(_project.ProjectFile, output, Engine);
+        Publisher().Publish(request);
+        var file = Path.Combine(output, added);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "mine");
+
+        var error = Assert.Throws<PublishException>(() => Publisher().Publish(request));
+
+        Assert.Contains(added.Split('/')[0], error.Message);
+        Assert.Equal("mine", File.ReadAllText(file));
+        Assert.True(File.Exists(Path.Combine(output, "Sample.exe")));
+    }
+
+    [Fact]
+    public void AFileAddedWhileThePublicationIsMadeStopsTheReplacement()
+    {
+        var output = Path.Combine(_folder, "out");
+        var request = new GamePublishRequest(_project.ProjectFile, output, Engine);
+        Publisher().Publish(request);
+
+        var publisher = Publisher(afterLauncher: _ => File.WriteAllText(Path.Combine(output, "late.txt"), "mine"));
+        Assert.Throws<PublishException>(() => publisher.Publish(request));
+
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(output, "late.txt")));
+    }
+
+    [Theory]
+    [InlineData("inside")]
+    [InlineData("output")]
+    [InlineData("work")]
+    public void ALinkIsNeverReplacedNorFollowed(string where)
+    {
+        var target = Directory.CreateDirectory(Path.Combine(_folder, "target")).FullName;
+        File.WriteAllText(Path.Combine(target, "letter.txt"), "mine");
+        File.WriteAllText(Path.Combine(target, ".casaengine-publication-work"), "");
+        var output = Path.Combine(_folder, "out");
+        var request = new GamePublishRequest(_project.ProjectFile, output, Engine);
+        if (where == "inside")
+        {
+            Publisher().Publish(request);
+        }
+
+        var link = where switch { "inside" => Path.Combine(output, "link"), "output" => output, _ => output + ".work" };
+        CreateJunction(link, target);
+        try
+        {
+            Assert.Throws<PublishException>(() => Publisher().Publish(request));
+
+            Assert.Equal("mine", File.ReadAllText(Path.Combine(target, "letter.txt")));
+            Assert.True(Directory.Exists(link));
+        }
+        finally
+        {
+            Directory.Delete(link);
+        }
+    }
+
+    [Fact]
+    public void WhatTheTrialOfTheGameWritesIsNotPublished()
+    {
+        var output = Path.Combine(_folder, "out");
+        var publisher = Publisher(startGame: (executable, _, logFile) =>
+        {
+            File.WriteAllText(logFile, "[Info] started");
+            File.WriteAllText(Path.Combine(Path.GetDirectoryName(executable)!, "first-run.cfg"), "written by the game");
+            return null;
+        });
+
+        publisher.Publish(new GamePublishRequest(_project.ProjectFile, output, Engine, RunSeconds: 1));
+
+        Assert.False(File.Exists(Path.Combine(output, "first-run.cfg")));
+    }
+
+    private static void CreateJunction(string link, string target)
+    {
+        using var process = System.Diagnostics.Process.Start(
+            new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"")
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+            })!;
+        process.WaitForExit();
+        Assert.Equal(0, process.ExitCode);
     }
 
     [Fact]

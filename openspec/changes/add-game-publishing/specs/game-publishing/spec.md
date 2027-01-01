@@ -90,12 +90,12 @@ Deux publications du même projet, avec le même moteur et le même SDK, SHALL d
 
 ### Requirement: Dossier de sortie protégé
 
-L'outil SHALL travailler à côté de la sortie et ne donner son nom définitif au dossier qu'après les contrôles. Il MUST refuser une sortie placée dans le projet. Il MUST refuser de remplacer un dossier non vide qui n'est pas une publication précédente.
+L'outil SHALL travailler à côté de la sortie et ne donner son nom définitif au dossier qu'après les contrôles. Il MUST refuser une sortie placée dans le projet. Il MUST ne remplacer un dossier non vide que s'il est une publication du même jeu et ne contient que ce que cette publication a écrit, d'après la liste de son marqueur ; sinon il nomme ce qui est en trop. Il MUST ne supprimer que les entrées de cette liste et ne jamais passer par un lien. Une ancienne publication MUST rester sur le disque tant que la nouvelle n'est pas en place.
 
 #### Scenario: Dossier personnel
 
-- **WHEN** la sortie demandée contient des fichiers étrangers à une publication
-- **THEN** l'outil s'arrête sans rien supprimer
+- **WHEN** la sortie demandée contient un fichier que la publication précédente n'a pas écrit, même à côté d'un `publication.json`
+- **THEN** l'outil s'arrête sans rien supprimer et nomme ce fichier
 
 #### Scenario: Échec d'un contrôle
 

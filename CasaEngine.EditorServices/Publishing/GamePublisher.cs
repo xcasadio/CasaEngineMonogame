@@ -1,6 +1,3 @@
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
-
 namespace CasaEngine.EditorServices.Publishing;
 
 /// <param name="EngineFolder">The root of the engine sources.</param>
@@ -18,14 +15,13 @@ public sealed record GamePublishReport(string OutputFolder, PublishPlan Plan, IR
 /// Publishes a project into a folder that runs on its own (ADR-0602). The work is done in <c>&lt;output&gt;.work</c>; the folder
 /// takes its name only when it is complete, so a previous publication stays until the new one is in place; meanwhile it is
 /// <c>&lt;output&gt;.previous</c>. Only an empty folder
-/// or a previous publication is ever replaced.
+/// or a publication of the same game that holds nothing else is ever replaced.
 /// </summary>
 public sealed class GamePublisher
 {
-    public const string MarkerFileName = "publication.json";
+    public const string MarkerFileName = PublicationFolder.MarkerFileName;
 
     private const string WorkMarkerFileName = ".casaengine-publication-work";
-    private const int FormatVersion = 1;
     private const string PreviousSuffix = ".previous";
 
     private readonly Func<string, CompiledEffect>? _compileEffect;
@@ -93,20 +89,28 @@ public sealed class GamePublisher
                 File.Delete(symbols);
             }
 
-            var marker = new JObject { ["Name"] = plan.Settings.Name, ["FormatVersion"] = FormatVersion };
-            File.WriteAllText(Path.Combine(game, MarkerFileName), marker.ToString(Formatting.Indented));
+            var written = PublicationFolder.ListEntries(game);
+            PublicationFolder.WriteMarker(game, plan.Settings.Name, written);
 
             if (request.RunSeconds > 0)
             {
                 progress?.Invoke($"Starting the published game for {request.RunSeconds}s...");
                 PublishChecks.ThrowIfTheGameFails(
                     Path.Combine(game, plan.Settings.Name + ".exe"), request.RunSeconds, Path.Combine(work, "game-log.txt"), _startGame);
+                // The publication is what was published: what the game wrote while it was tried does not go out.
+                PublicationFolder.DiscardAllBut(game, written);
             }
 
             PublishChecks.ThrowIfChanged(before, PublishChecks.Snapshot(sources));
 
             progress?.Invoke("Replacing the output folder...");
-            Replace(game, output);
+            // Looked at again: a file may have been put there while the publication was made.
+            var previousEntries = PublicationFolder.ReadReplaceable(output, plan.Settings.Name);
+            if (Replace(game, output, previousEntries) is { } left)
+            {
+                warnings = [.. warnings, left];
+            }
+
             return new GamePublishReport(output, plan, warnings);
         }
         finally
@@ -133,12 +137,7 @@ public sealed class GamePublisher
                 $"'{output + PreviousSuffix}' holds an older publication, or something else: move or remove it.");
         }
 
-        if (Directory.Exists(output)
-            && Directory.EnumerateFileSystemEntries(output).Any()
-            && !File.Exists(Path.Combine(output, MarkerFileName)))
-        {
-            throw new PublishException($"The output folder is not empty and is not a previous publication: {output}");
-        }
+        PublicationFolder.ReadReplaceable(output, plan.Settings.Name);
     }
 
     private static bool IsSameOrInside(string path, string folder)
@@ -150,6 +149,7 @@ public sealed class GamePublisher
 
     private static void CreateWorkFolder(string work)
     {
+        PublicationFolder.ThrowIfLink(work);
         if (Directory.Exists(work))
         {
             // Left by a run that was stopped: only such a folder is removed.
@@ -191,7 +191,8 @@ public sealed class GamePublisher
     }
 
     // The previous publication steps aside, outside the work folder: nothing deletes it before the new one is in place.
-    private void Replace(string publication, string output)
+    /// <returns>A warning when something of the previous publication could not be removed.</returns>
+    private string? Replace(string publication, string output, IReadOnlySet<string> previousEntries)
     {
         var previous = output + PreviousSuffix;
         var movedAside = false;
@@ -212,10 +213,9 @@ public sealed class GamePublisher
                 $"The output folder cannot be replaced; is the game still running? {exception.Message}{kept}", exception);
         }
 
-        if (movedAside)
-        {
-            DeleteIfPossible(previous);
-        }
+        return movedAside && !PublicationFolder.Remove(previous, previousEntries)
+            ? $"Part of the previous publication could not be removed and is kept in {previous}: remove it before publishing again."
+            : null;
     }
 
     private bool TryMove(string from, string to)
@@ -239,7 +239,7 @@ public sealed class GamePublisher
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // A work folder is removed by the next publication; a previous one is reported by it.
+            // The next publication removes it: it holds the marker of a work folder.
         }
     }
 }

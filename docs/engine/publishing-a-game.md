@@ -13,7 +13,7 @@ Give a game to someone as one folder ([ADR-0602](../decisions/0602-a-published-g
 ## Concepts
 
 - The **publication** is the output folder. Its `Game/` sub-folder is a cleaned copy of the project; the launcher beside it starts it with no argument ([application-and-game-loop.md](application-and-game-loop.md)).
-- `publication.json` marks a folder as a publication, so that the next one may replace it. It holds the name of the game and a format version.
+- `publication.json` records what the publication wrote: the name of the game, a format version and the list of its files and folders. The next publication replaces and removes those, and nothing else.
 
 ## Features
 
@@ -53,7 +53,7 @@ casa-publish <project.json> <output-folder> [--no-run] [--run-seconds <n>] [--en
 
 Exit code 0: published. 1: refused or failed, and any previous publication is unchanged. 2: wrong usage.
 
-The work is done in `<output-folder>.work`, which is removed at the end. The previous publication steps aside as `<output-folder>.previous` while the new one takes its place; if it stays, the next publication is refused until you move or remove it. The output folder is replaced only when it is empty or holds `publication.json`, and it must be apart from the project folder. At the end the report lists the files left out, the assets removed from the catalogue, the published files the catalogue does not name, and the warnings.
+The work is done in `<output-folder>.work`, which is removed at the end. The previous publication steps aside as `<output-folder>.previous` while the new one takes its place; if it stays, the next publication is refused until you move or remove it. The output folder is replaced only when it is empty, or is a publication of the same game holding nothing but what that publication wrote. Anything else stops the publication, which names it: a file you added, a `.git` folder, a save game, another game, a junction or a symbolic link. Renaming the game therefore needs a new folder. The output folder must be apart from the project folder. At the end the report lists the files left out, the assets removed from the catalogue, the published files the catalogue does not name, and the warnings.
 
 ## C# usage
 
@@ -119,6 +119,7 @@ A publication rebuilds the engine in its work folder: 30 seconds to 2 minutes on
 - `The output folder is not empty and is not a previous publication`: choose another folder.
 - `The published game logged errors`: the `[Error]` lines follow; `--no-run` skips the check.
 - `The output folder cannot be replaced`: close the published game.
+- `The output folder holds what the previous publication did not write`: move the named files elsewhere, or publish into another folder.
 
 ## Links
 
