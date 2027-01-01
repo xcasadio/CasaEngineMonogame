@@ -567,6 +567,7 @@ public partial class GameEditor : Game, IObservableUpdate
         EditorProjectAuthoringService.ProjectClosed += OnProjectClosedShutdownProjectEffects;
         EditorProjectAuthoringService.ProjectClosed += OnProjectClosedStopPlugins;
         EditorAssetWriterService.AssetSaved += OnEditorAssetSaved;
+        Controls.ComponentEditors.SkinnedMeshComponentEditor.OpenRequested = OpenTextureFlipbooksWithPreview;
 
         if (_automationOptions.HasProjectPath)
         {
@@ -590,6 +591,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _playSessionController?.ReleaseDebugTools();
             RestoreAutomationEditedFilesIfNeeded();
             EditorAssetWriterService.AssetSaved -= OnEditorAssetSaved;
+            Controls.ComponentEditors.SkinnedMeshComponentEditor.OpenRequested = null;
             EditorProjectAuthoringService.ProjectClosed -= OnProjectClosedDetachAudioMixers;
             EditorProjectAuthoringService.ProjectClosed -= OnProjectClosedShutdownProjectEffects;
             EditorProjectAuthoringService.ProjectClosed -= OnProjectClosedStopPlugins;
@@ -896,6 +898,12 @@ public partial class GameEditor : Game, IObservableUpdate
         if (e.RelativePath.EndsWith(Constants.FileNameExtensions.Sprite, StringComparison.OrdinalIgnoreCase))
         {
             HandleSavedSpriteAsset(e);
+            return;
+        }
+
+        if (e.RelativePath.EndsWith(Constants.FileNameExtensions.TextureFlipbooks, StringComparison.OrdinalIgnoreCase))
+        {
+            HandleSavedTextureFlipbooksAsset(e);
             return;
         }
 

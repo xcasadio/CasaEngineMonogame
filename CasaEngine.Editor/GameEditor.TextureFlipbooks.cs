@@ -8,6 +8,7 @@ using CasaEngine.Editor.History;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices;
 using CasaEngine.Framework.Animations;
+using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Configuration;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
@@ -30,6 +31,43 @@ public partial class GameEditor
         panel = null!;
         return panelId.StartsWith(EditorPanelIds.TextureFlipbooksAssetDocumentPrefix, StringComparison.Ordinal)
             && _textureFlipbooksPanels.TryGetValue(panelId, out panel);
+    }
+
+    // "Open asset" of the inspector of a Skinned Mesh: the thumbnails come from the textures of that model.
+    private void OpenTextureFlipbooksWithPreview(Guid assetId, Guid previewModelId)
+    {
+        var assetInfo = Framework.Assets.AssetCatalog.Get(assetId);
+        if (assetInfo == null || string.IsNullOrWhiteSpace(EngineEnvironment.ProjectPath))
+        {
+            Logs.WriteWarning($"The texture flipbooks asset '{assetId}' is not in the catalog of the project.");
+            return;
+        }
+
+        TryOpenEditorAsset(Path.Combine(EngineEnvironment.ProjectPath, assetInfo.FileName));
+        if (previewModelId != Guid.Empty
+            && _textureFlipbooksPanels.TryGetValue($"{EditorPanelIds.TextureFlipbooksAssetDocumentPrefix}{assetId:N}", out var panel))
+        {
+            panel.SetPreviewModel(previewModelId);
+        }
+    }
+
+    // A saved asset reaches the cache, then the open worlds (ADR-0611). During Play, the worlds keep their list.
+    private void HandleSavedTextureFlipbooksAsset(EditorAssetSavedEventArgs e)
+    {
+        if (_editorRuntime == null || string.IsNullOrWhiteSpace(EngineEnvironment.ProjectPath))
+        {
+            return;
+        }
+
+        Guid assetId = Framework.Assets.AssetCatalog.GetByFileName(e.RelativePath)?.Id ?? e.AssetId;
+        if (assetId == Guid.Empty
+            || !TextureFlipbooksAssetInspectorPanel.TryLoadAsset(Path.Combine(EngineEnvironment.ProjectPath, e.RelativePath), out var asset))
+        {
+            return;
+        }
+
+        bool playing = _playModeService?.IsPlaySessionActive == true || _playSessionController?.Host != null;
+        _editorRuntime.ReloadTextureFlipbooksAsset(assetId, asset, refreshShownWorlds: !playing);
     }
 
     private bool TryOpenTextureFlipbooksAsset(string fullPath)
@@ -226,7 +264,19 @@ public partial class GameEditor
         Logs.WriteWarning(errorMessage);
     }
 
-    internal static bool TryCreateTextureFlipbooksAssetInFolder(string folderPath, out string fullPath, out string relativePath, out string errorMessage)
+    internal static bool TryCreateTextureFlipbooksAssetInFolder(
+        string folderPath,
+        out string fullPath,
+        out string relativePath,
+        out string errorMessage)
+        => TryCreateTextureFlipbooksAssetInFolder(folderPath, null, out fullPath, out relativePath, out errorMessage);
+
+    internal static bool TryCreateTextureFlipbooksAssetInFolder(
+        string folderPath,
+        IReadOnlyList<SkinnedMeshTextureFlipbook> flipbooks,
+        out string fullPath,
+        out string relativePath,
+        out string errorMessage)
     {
         fullPath = string.Empty;
         relativePath = string.Empty;
@@ -248,6 +298,11 @@ public partial class GameEditor
 
             relativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
             var asset = new TextureFlipbooksAsset { Name = Path.GetFileNameWithoutExtension(fullPath), FileName = relativePath };
+            if (flipbooks != null)
+            {
+                asset.SetFlipbooks(flipbooks);
+            }
+
             SaveNewAssetFile(fullPath, relativePath, asset, EditorAssetSaveSource.TextureFlipbooksEditorPanel);
             return true;
         }

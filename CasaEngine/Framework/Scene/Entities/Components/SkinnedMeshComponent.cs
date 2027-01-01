@@ -1622,6 +1622,27 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         }
     }
 
+    // The cached asset was replaced (ADR-0611): take the new list. Playing states start over and no image stays held.
+    internal void RefreshTextureFlipbooksAsset()
+    {
+        if (!_isInWorld || _textureFlipbooksAssetId == Guid.Empty)
+        {
+            return;
+        }
+
+        var handle = AcquireTextureFlipbooks(Owner.World.Game.AssetContentManager, _textureFlipbooksAssetId);
+        if (ReferenceEquals(handle.Asset, _textureFlipbooksHandle?.Asset))
+        {
+            handle.Dispose();
+            return;
+        }
+
+        ReleaseTextureFlipbooksHandle();
+        ClearTextureFlipbooks();
+        TakeTextureFlipbooks(handle);
+        BindTextureFlipbooks();
+    }
+
     private void ReleaseTextureFlipbooksHandle()
     {
         _textureFlipbooksHandle?.Dispose();
