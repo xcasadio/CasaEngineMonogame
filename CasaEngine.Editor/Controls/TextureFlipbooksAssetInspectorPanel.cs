@@ -1,20 +1,25 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
+using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.Animations;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Configuration;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities.Components;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
 using MGUI.Core.UI.Text;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Newtonsoft.Json.Linq;
 using Thickness = MonoGame.Extended.Thickness;
 
@@ -25,7 +30,7 @@ namespace CasaEngine.Editor.Controls;
 /// tab is the active document. Every change is an entry of the editor history; a refused value is not applied and its reason is
 /// shown in the status line.
 /// </summary>
-internal sealed class TextureFlipbooksAssetInspectorPanel
+internal sealed class TextureFlipbooksAssetInspectorPanel : IDisposable
 {
     internal const string InspectorSettingsKey = "textureflipbooks";
 
@@ -38,6 +43,14 @@ internal sealed class TextureFlipbooksAssetInspectorPanel
     private MGTextBlock _statusText;
     private MGInspector _inspector;
     private MGTextBox _newTextureName;
+    private MGStackPanel _previewList;
+    private AssetSelector _previewSelector;
+
+    // The preview model is a state of the tab, never saved (ADR-0611).
+    private readonly HostedEditorGameAdapter _editorRuntime;
+    private AssetHandle<SkinnedMesh> _previewHandle;
+    private readonly List<PreviewTextureSize> _previewTextures = new();
+    private readonly List<Texture2D> _previewImages = new();
 
     private TextureFlipbooksAsset _asset;
     private string _loadedRelativePath;
@@ -45,7 +58,13 @@ internal sealed class TextureFlipbooksAssetInspectorPanel
     private bool _isDirty;
 
     public TextureFlipbooksAssetInspectorPanel(MGWindow window)
+        : this(window, null)
     {
+    }
+
+    internal TextureFlipbooksAssetInspectorPanel(MGWindow window, HostedEditorGameAdapter editorRuntime)
+    {
+        _editorRuntime = editorRuntime;
         _window = window;
         _history = new DocumentInspectorHistory(EditorHistoryContextKind.TextureFlipbooks, OnDocumentChanged, CaptureSnapshot, RestoreSnapshot);
     }
@@ -114,7 +133,73 @@ internal sealed class TextureFlipbooksAssetInspectorPanel
         SetDirty(false);
         _history.MarkSaved();
         RefreshInspector();
+        RefreshPreview();
         SetStatus(string.Empty);
+    }
+
+    /// <summary>The textures of the preview model; empty without one.</summary>
+    internal IReadOnlyList<PreviewTextureSize> PreviewTextures => _previewTextures;
+
+    /// <summary>
+    /// Takes the textures of the <c>.model</c> asset <paramref name="modelAssetId"/> for the names and the thumbnails, or none
+    /// for an empty id. A state of the tab: nothing is saved and no history entry is made.
+    /// </summary>
+    internal void SetPreviewModel(Guid modelAssetId)
+    {
+        ReleasePreviewModel();
+        var textures = new List<(PreviewTextureSize, Texture2D)>();
+        if (modelAssetId != Guid.Empty && _editorRuntime != null)
+        {
+            try
+            {
+                _previewHandle = _editorRuntime.AssetContentManager.Acquire<SkinnedMesh>(modelAssetId);
+                _previewHandle.Asset.Initialize(_editorRuntime.AssetContentManager);
+                foreach (var mesh in _previewHandle.Asset.RiggedModel?.Meshes ?? Array.Empty<RiggedModel.RiggedModelMesh>())
+                {
+                    if (!string.IsNullOrEmpty(mesh.TextureName) && mesh.Texture != null)
+                    {
+                        textures.Add((new PreviewTextureSize(mesh.TextureName, mesh.Texture.Width, mesh.Texture.Height), mesh.Texture));
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                Logs.WriteException(exception);
+                SetStatus($"The preview model cannot be used: {exception.Message}");
+            }
+        }
+
+        SetPreviewTextures(textures);
+        if (_previewSelector != null)
+        {
+            _previewSelector.AssetId = modelAssetId;
+        }
+    }
+
+    /// <summary>Gives the textures of the preview model; without a texture there is no thumbnail. Also used by tests.</summary>
+    internal void SetPreviewTextures(IReadOnlyList<(PreviewTextureSize Size, Texture2D Image)> textures)
+    {
+        _previewTextures.Clear();
+        _previewImages.Clear();
+        for (int index = 0; index < textures.Count; index++)
+        {
+            if (TextureFlipbooksPreview.Find(_previewTextures, textures[index].Size.Name) == null)
+            {
+                _previewTextures.Add(textures[index].Size);
+                _previewImages.Add(textures[index].Image);
+            }
+        }
+
+        RefreshInspector();
+        RefreshPreview();
+    }
+
+    public void Dispose() => ReleasePreviewModel();
+
+    private void ReleasePreviewModel()
+    {
+        _previewHandle?.Dispose();
+        _previewHandle = null;
     }
 
     /// <summary>The tab: what the document is. The fields are in <see cref="CreateInspectorContent"/>.</summary>
@@ -126,13 +211,27 @@ internal sealed class TextureFlipbooksAssetInspectorPanel
         }
 
         var root = new MGDockPanel(_window);
-        root.TryAddChild(new MGTextBlock(_window, "Texture flipbooks: edit them in the Inspector.")
+        root.TryAddChild(new MGTextBlock(_window, "Edit the flipbooks in the Inspector. The preview model is not saved.")
         {
             Margin = new Thickness(8, 6, 8, 8),
             Opacity = 0.8f,
             WrapText = true,
         }, Dock.Top);
+
+        var model = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 8, Margin = new Thickness(8, 0, 8, 8) };
+        model.TryAddChild(new MGTextBlock(_window, "Preview model") { VerticalAlignment = VerticalAlignment.Center });
+        _previewSelector = new AssetSelector(_window);
+        _previewSelector.Filter = static info => info.FileName.EndsWith(Constants.FileNameExtensions.Model, StringComparison.OrdinalIgnoreCase);
+        _previewSelector.AssetChanged += (_, id) => SetPreviewModel(id);
+        model.TryAddChild(_previewSelector);
+        root.TryAddChild(model, Dock.Top);
+
+        _previewList = new MGStackPanel(_window, Orientation.Vertical) { Spacing = 6, Margin = new Thickness(8) };
+        var scroll = new MGScrollViewer(_window, ScrollBarVisibility.Auto, ScrollBarVisibility.Auto);
+        scroll.SetContent(_previewList);
+        root.TryAddChild(scroll, Dock.Top);
         _root = root;
+        RefreshPreview();
         return _root;
     }
 
@@ -180,8 +279,26 @@ internal sealed class TextureFlipbooksAssetInspectorPanel
     /// <summary>The inspector control, created by <see cref="CreateInspectorContent"/>. For tests.</summary>
     internal MGInspector Inspector => _inspector;
 
+    /// <summary>
+    /// Adds a flipbook of <paramref name="textureName"/>; with a preview model and no name, of the first texture no flipbook
+    /// takes, its whole size as the region.
+    /// </summary>
     internal bool AddFlipbook(string textureName)
-        => Apply("Add flipbook", asset => TextureFlipbooksAssetEditing.AddFlipbook(asset, textureName));
+        => Apply("Add flipbook", asset =>
+        {
+            string name = textureName;
+            if (string.IsNullOrWhiteSpace(name) && _previewTextures.Count > 0)
+            {
+                name = TextureFlipbooksAssetEditing.FindFreeTextureName(asset, _previewTextures.Select(texture => texture.Name));
+                if (name == null)
+                {
+                    return "Every texture of the preview model has a flipbook already.";
+                }
+            }
+
+            PreviewTextureSize? size = TextureFlipbooksPreview.Find(_previewTextures, name);
+            return TextureFlipbooksAssetEditing.AddFlipbook(asset, name, size is { } found ? new Point(found.Width, found.Height) : null);
+        });
 
     /// <summary>
     /// Runs one change of the asset as an entry of the editor history. False, with the reason in the status line, when it was
@@ -276,6 +393,78 @@ internal sealed class TextureFlipbooksAssetInspectorPanel
         {
             RefreshInspector();
         }
+
+        RefreshPreview();
+    }
+
+    /// <summary>The title of a flipbook: its texture, marked when the preview model lacks it.</summary>
+    internal string DescribeFlipbook(int index)
+    {
+        string name = At(index).TextureName;
+        bool missing = _previewTextures.Count > 0 && TextureFlipbooksPreview.Find(_previewTextures, name) == null;
+        return missing ? $"Flipbook {index + 1}: {name} (missing)" : $"Flipbook {index + 1}: {name}";
+    }
+
+    // One block per flipbook: its title, the rectangles outside the texture, and a thumbnail per named image.
+    private void RefreshPreview()
+    {
+        if (_previewList == null)
+        {
+            return;
+        }
+
+        _previewList.TryRemoveAll();
+        if (_asset == null)
+        {
+            return;
+        }
+
+        for (int index = 0; index < _asset.Flipbooks.Count; index++)
+        {
+            _previewList.TryAddChild(new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(DescribeFlipbook(index))));
+            PreviewTextureSize? size = TextureFlipbooksPreview.Find(_previewTextures, At(index).TextureName);
+            if (size is not { } texture)
+            {
+                continue;
+            }
+
+            var outside = TextureFlipbooksPreview.FindOutside(_asset, index, texture);
+            if (outside.Count > 0)
+            {
+                _previewList.TryAddChild(new MGTextBlock(_window,
+                    FTTokenizer.EscapeMarkdown($"Outside the {texture.Width} x {texture.Height} texture: {string.Join(", ", outside)}"))
+                {
+                    WrapText = true,
+                });
+            }
+
+            Texture2D image = _previewImages[_previewTextures.IndexOf(texture)];
+            if (image == null)
+            {
+                continue;
+            }
+
+            var row = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 8 };
+            foreach (var named in At(index).Images)
+            {
+                if (TextureFlipbooksPreview.IsOutside(At(index).Source, named.Origin, texture))
+                {
+                    continue;
+                }
+
+                var cell = new MGStackPanel(_window, Orientation.Vertical) { Spacing = 2 };
+                var region = new Rectangle(named.Origin.X, named.Origin.Y, At(index).Source.Width, At(index).Source.Height);
+                cell.TryAddChild(new MGImage(_window, new MGTextureData(EditorIcons.AsImage(image), region), Stretch: Stretch.Uniform)
+                {
+                    PreferredWidth = 64,
+                    PreferredHeight = 64,
+                });
+                cell.TryAddChild(new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(named.Name)));
+                row.TryAddChild(cell);
+            }
+
+            _previewList.TryAddChild(row);
+        }
     }
 
     private string CaptureSnapshot()
@@ -321,7 +510,7 @@ internal sealed class TextureFlipbooksAssetInspectorPanel
 
     private void BuildFlipbook(InspectorBuilder builder, int index)
     {
-        var category = builder.Category($"flipbook{index}", $"Flipbook {index + 1}: {At(index).TextureName}");
+        var category = builder.Category($"flipbook{index}", DescribeFlipbook(index));
         category.Property("texture", Field("Texture", () => At(index).TextureName,
             value => asset => TextureFlipbooksAssetEditing.SetTexture(asset, index, value), rebuild: true), "Texture");
 

@@ -45,7 +45,7 @@ public partial class GameEditor
         var panelId = $"{EditorPanelIds.TextureFlipbooksAssetDocumentPrefix}{documentId:N}";
         if (!_textureFlipbooksPanels.TryGetValue(panelId, out var panel))
         {
-            panel = new TextureFlipbooksAssetInspectorPanel(_mainWindow);
+            panel = new TextureFlipbooksAssetInspectorPanel(_mainWindow, _editorRuntime);
             panel.DirtyStateChanged += OnTextureFlipbooksDirtyStateChanged;
             panel.SetHistoryContextId(panelId);
             var reloadable = panel;
@@ -146,6 +146,7 @@ public partial class GameEditor
         }
 
         panel.DirtyStateChanged -= OnTextureFlipbooksDirtyStateChanged;
+        panel.Dispose();
         _textureFlipbooksPanels.Remove(panelId);
         _textureFlipbooksPanelTitles.Remove(panelId);
         _editorHistory.Remove(new EditorHistoryContext(EditorHistoryContextKind.TextureFlipbooks, panelId));

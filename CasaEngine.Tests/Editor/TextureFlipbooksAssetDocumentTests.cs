@@ -180,6 +180,65 @@ public sealed class TextureFlipbooksAssetDocumentTests : IDisposable
         Assert.NotNull(panel.Inspector);
     }
 
+    [Fact]
+    public void WithAPreviewModel_ANewFlipbookTakesAFreeTexture_AndItsSize_UntilAllAreTaken()
+    {
+        var panel = Open(out _);
+        panel.SetPreviewTextures([(new PreviewTextureSize("Eyes", 32, 16), null!), (new PreviewTextureSize("Mouth", 8, 8), null!)]);
+
+        Assert.True(panel.AddFlipbook(""));
+        Assert.True(panel.AddFlipbook(""));
+        Assert.False(panel.AddFlipbook(""));
+
+        Assert.Contains("already", panel.Status);
+        Assert.Equal(new Rectangle(0, 0, 32, 16), panel.LoadedAsset.Flipbooks[0].Source);
+        Assert.Equal("Mouth", panel.LoadedAsset.Flipbooks[1].TextureName);
+    }
+
+    [Fact]
+    public void AMissingTexture_IsKeptAndMarked_AndNotWithoutAPreviewModel()
+    {
+        var panel = Open(out _);
+        panel.AddFlipbook("Nose");
+        Assert.Equal("Flipbook 1: Nose", panel.DescribeFlipbook(0));
+
+        panel.SetPreviewTextures([(new PreviewTextureSize("Eyes", 32, 16), null!)]);
+
+        Assert.Equal("Flipbook 1: Nose (missing)", panel.DescribeFlipbook(0));
+        Assert.True(panel.Apply("source", asset => Editing.SetSource(asset, 0, new Rectangle(0, 0, 4, 4))));
+    }
+
+    [Fact]
+    public void ARectangleOutsideTheTexture_IsNamed()
+    {
+        var asset = Filled();
+        Editing.SetImage(asset, 0, 1, "far", new Point(30, 0));
+        Editing.SetFrame(asset, 0, 0, new Point(0, 12), 1f);
+
+        var outside = TextureFlipbooksPreview.FindOutside(asset, 0, new PreviewTextureSize("Eyes", 32, 16));
+
+        Assert.Equal(["frame 1", "image 'far'"], outside);
+    }
+
+    [Fact]
+    public void TheTab_IsBuiltWithAndWithoutAPreviewModel()
+    {
+        var harness = ContentBrowserViewTestHarness.Create(900, 900);
+        var panel = new TextureFlipbooksAssetInspectorPanel(harness.Window);
+        panel.LoadAsset(Filled(), Path.Combine(_directory, "face.textureFlipbooks"));
+        harness.Window.SetContent(panel.CreateContent());
+
+        var exception = Record.Exception(() =>
+        {
+            harness.AdvanceFrame(0);
+            panel.SetPreviewTextures([(new PreviewTextureSize("Eyes", 8, 8), null!)]);
+            harness.AdvanceFrame(16);
+            panel.Dispose();
+        });
+
+        Assert.Null(exception);
+    }
+
     private static TextureFlipbooksAsset Filled()
     {
         var asset = new TextureFlipbooksAsset();
