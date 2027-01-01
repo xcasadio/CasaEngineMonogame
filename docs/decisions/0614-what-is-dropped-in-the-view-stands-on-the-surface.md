@@ -13,7 +13,8 @@ half inside the surface.
 
 - In a 3D view, what is dropped on a drawn surface or on the grid is then moved along the up axis of the view so that the
   bottom of its bounds is at the height of the point under the pointer. This amends the first point of ADR-0606; the rest stands.
-- The bounds are those of what the entity and its child entities draw. Markers (light, camera, sound, volume) and particles
+- The bounds are those of what the root component, the components attached under it and the child entities draw. A scene
+  component beside the root does not follow it and is not counted. Markers (light, camera, sound, volume) and particles
   have none: their origin stays on the point.
 - The move is along the up axis only, whatever the normal of the surface: X and Z stay under the pointer.
 - Nothing moves when there is nothing to stand on (the fallback point at the distance of the target) nor in a 2D view.
