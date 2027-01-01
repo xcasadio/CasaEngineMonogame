@@ -1385,6 +1385,21 @@ public class WorldViewportPanel : IDisposable
         _gizmoController.SetSelectedTransformable(_selectedTransformable, TryGetSelectionWorld());
     }
 
+    /// <summary>Shows the selection of the editor: <paramref name="entity"/>, or its <paramref name="component"/> when one is chosen.</summary>
+    internal void ShowSelection(Entity entity, EntityComponent component)
+    {
+        // The component alone is given when there is one: choosing its entity first would choose the root, and drop the rest
+        // of a selection that starts at the component.
+        if (component != null)
+        {
+            SetSelectedComponent(component);
+        }
+        else
+        {
+            SetSelectedEntity(entity);
+        }
+    }
+
     public void SetSelectedComponent(EntityComponent component)
     {
         _selectedComponent = component;

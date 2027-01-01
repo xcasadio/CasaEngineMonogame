@@ -9135,9 +9135,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         if (!_automationOptions.HasAutomation)
         {
-            var selectedEntity = GetSelectedWorldEntity();
-            _worldViewportPanel?.SetSelectedEntity(selectedEntity);
-            _worldViewportPanel?.SetSelectedComponent(_editorSelection.SelectedComponent);
+            _worldViewportPanel?.ShowSelection(GetSelectedWorldEntity(), _editorSelection.SelectedComponent);
         }
     }
 
