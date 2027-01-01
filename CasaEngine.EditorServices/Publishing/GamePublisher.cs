@@ -153,6 +153,7 @@ public sealed class GamePublisher
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         return plan.Secrets
             .Select(file => $"Not published, it may hold a key or a password: {file}")
+            .Concat(plan.Links.Select(folder => $"Not published, a link is not followed: {folder}"))
             .Concat(plan.Unknown
                 .Where(file => !modules.Contains(Path.GetFullPath(Path.Combine(plan.ProjectFolder, file))))
                 .Select(file => $"Not published, the engine does not read this type (name it in 'Include' of publish.json to ship it): {file}"));

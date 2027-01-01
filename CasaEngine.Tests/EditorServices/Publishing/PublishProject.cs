@@ -6,6 +6,7 @@ namespace CasaEngine.Tests.EditorServices.Publishing;
 internal sealed class PublishProject : IDisposable
 {
     private readonly List<string> _catalogue = [];
+    private readonly List<string> _links = [];
 
     public PublishProject(string projectName = "Sample")
     {
@@ -26,6 +27,23 @@ internal sealed class PublishProject : IDisposable
         return path;
     }
 
+    /// <summary>Makes <paramref name="relativePath"/> a junction to a folder outside the project.</summary>
+    public void Link(string relativePath, string target)
+    {
+        var link = Path.Combine(Root, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(link)!);
+        using var process = System.Diagnostics.Process.Start(
+            new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"")
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+            })!;
+        process.WaitForExit();
+        Xunit.Assert.Equal(0, process.ExitCode);
+        _links.Add(link);
+    }
+
     public void Asset(string relativePath, bool write = true)
     {
         if (write)
@@ -37,7 +55,12 @@ internal sealed class PublishProject : IDisposable
         SaveCatalogue();
     }
 
-    public void Dispose() => Directory.Delete(Root, recursive: true);
+    public void Dispose()
+    {
+        // The links first: what they lead to stays.
+        _links.ForEach(Directory.Delete);
+        Directory.Delete(Root, recursive: true);
+    }
 
     private void SaveCatalogue()
     {

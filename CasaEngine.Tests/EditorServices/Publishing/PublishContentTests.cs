@@ -59,6 +59,32 @@ public sealed class PublishContentTests : IDisposable
         Assert.Equal(["Data/notes.txt"], plan.Unknown);
     }
 
+    // A linked folder is not followed: a game missing the assets behind it would start and then fail.
+    [Fact]
+    public void ACataloguedAssetBehindALinkStopsThePublicationNamingBoth()
+    {
+        var shared = Directory.CreateTempSubdirectory("casaengine-shared-").FullName;
+        File.WriteAllText(Path.Combine(shared, "hero.texture"), "x");
+        _project.Link("Art/Shared", shared);
+        _project.Asset("Art/Shared/hero.texture", write: false);
+
+        var error = Assert.Throws<PublishException>(() => PublishPlan.Create(_project.ProjectFile));
+
+        Assert.Contains("Art/Shared/hero.texture", error.Message);
+        Assert.Contains("link", error.Message);
+    }
+
+    [Fact]
+    public void ALinkTheCatalogueDoesNotGoThroughIsLeftOutAndSaid()
+    {
+        _project.Link("Reference", Directory.CreateTempSubdirectory("casaengine-shared-").FullName);
+
+        var plan = PublishPlan.Create(_project.ProjectFile);
+
+        Assert.Equal(["Reference/"], plan.Links);
+        Assert.Contains("Reference/", plan.Excluded);
+    }
+
     [Fact]
     public void ExcludeWinsOverInclude()
     {

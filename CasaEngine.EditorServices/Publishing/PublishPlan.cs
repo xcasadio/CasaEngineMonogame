@@ -35,6 +35,9 @@ public sealed class PublishPlan
     /// <summary>Catalogue files left out of the published catalogue.</summary>
     public required IReadOnlyList<string> RemovedAssets { get; init; }
 
+    /// <summary>Folders of the project that are junctions or symbolic links: they are not followed.</summary>
+    public required IReadOnlyList<string> Links { get; init; }
+
     /// <summary>Published files the catalogue does not name.</summary>
     public required IReadOnlyList<string> Unlisted { get; init; }
 
@@ -55,6 +58,7 @@ public sealed class PublishPlan
         var files = new List<string>();
         var excluded = new List<string>();
         var secrets = new List<string>();
+        var links = new List<string>();
         Walk(new DirectoryInfo(folder), string.Empty, parentName: string.Empty, parentIsPlugin: false, grandParentIsPlugin: false);
 
         var projectFileName = Path.GetFileName(projectFile);
@@ -74,6 +78,12 @@ public sealed class PublishPlan
         foreach (var asset in inCatalogue)
         {
             var path = Path.GetFullPath(Path.Combine(folder, asset));
+            if (links.Find(link => asset.StartsWith(link, StringComparison.OrdinalIgnoreCase)) is { } through)
+            {
+                throw new PublishException(
+                    $"The catalogue names '{asset}', which is behind the link '{through}': a publication does not follow links. Replace the link by a folder of the project.");
+            }
+
             if (!File.Exists(path))
             {
                 missing.Add(asset);
@@ -105,6 +115,7 @@ public sealed class PublishPlan
             Excluded = Sorted(excluded),
             Secrets = Sorted(secrets),
             Unknown = Sorted(unknown),
+            Links = Sorted(links),
             Effects = Sorted(effects),
             RemovedAssets = Sorted(removed),
             Unlisted = Sorted(files.Where(file => !catalogued.Contains(file))),
@@ -131,9 +142,13 @@ public sealed class PublishPlan
             foreach (var child in directory.EnumerateDirectories())
             {
                 var relative = prefix + child.Name + "/";
-                // A link could lead back into the project, or out of it.
-                if (child.Attributes.HasFlag(FileAttributes.ReparsePoint)
-                    || PublishExclusions.IsExcludedFolder(child.Name, isPlugin, directory.Name, parentIsPlugin))
+                // A link could lead back into the project, or out of it. A cloud placeholder is not one.
+                if (child.LinkTarget != null)
+                {
+                    links.Add(relative);
+                    excluded.Add(relative);
+                }
+                else if (PublishExclusions.IsExcludedFolder(child.Name, isPlugin, directory.Name, parentIsPlugin))
                 {
                     excluded.Add(relative);
                 }
