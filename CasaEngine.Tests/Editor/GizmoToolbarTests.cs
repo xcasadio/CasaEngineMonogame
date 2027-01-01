@@ -118,6 +118,8 @@ public sealed class GizmoToolbarTests : IDisposable
     [Fact]
     public void InLocalSpace_TheGridButtonIsDisabled()
     {
+        _rig.Controller.ActiveMode = GizmoMode.Translate;
+        _rig.Controller.SnapEnabled = true;
         _rig.Controller.ActiveSpace = TransformSpace.Local;
         _toolbar.Synchronize();
 
@@ -127,6 +129,31 @@ public sealed class GizmoToolbarTests : IDisposable
         _toolbar.Synchronize();
 
         Assert.True(_toolbar.GridButton.IsEnabled);
+    }
+
+    [Fact]
+    public void WithoutSnap_TheGridButtonIsDisabled()
+    {
+        _rig.Controller.ActiveMode = GizmoMode.Translate;
+        _toolbar.Synchronize();
+        Assert.False(_toolbar.GridButton.IsEnabled);
+
+        _rig.Controller.SnapEnabled = true;
+
+        Assert.True(_toolbar.GridButton.IsEnabled);
+    }
+
+    [Theory]
+    [InlineData(GizmoMode.Rotate)]
+    [InlineData(GizmoMode.NonUniformScale)]
+    [InlineData(GizmoMode.UniformScale)]
+    public void OutsideAMove_TheGridButtonIsDisabled(GizmoMode mode)
+    {
+        _rig.Controller.SnapEnabled = true;
+        _rig.Controller.ActiveMode = mode;
+        _toolbar.Synchronize();
+
+        Assert.False(_toolbar.GridButton.IsEnabled);
     }
 
     [Fact]

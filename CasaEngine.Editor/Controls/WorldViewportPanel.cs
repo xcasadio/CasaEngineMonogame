@@ -2744,7 +2744,7 @@ public class WorldViewportPanel : IDisposable
         };
         _gizmoSettings = new GizmoSettingsToolbar(_window, _gizmoController, CreateGizmoToggleButton, EditorIcons.Magnet, KeepGizmoStep);
         AttachToolbarToolTip(_gizmoSettings.SnapButton, "Snap the gizmo to the steps (I)");
-        AttachToolbarToolTip(_gizmoSettings.GridButton, "Snap a move to the world grid (World space)");
+        AttachToolbarToolTip(_gizmoSettings.GridButton, "Snap a move to the world grid (with Snap, Move mode, World space)");
         AttachToolbarToolTip(_gizmoSettings.MoveStep, "Move step, in units");
         AttachToolbarToolTip(_gizmoSettings.RotateStep, "Rotate step, in degrees");
         AttachToolbarToolTip(_gizmoSettings.ScaleStep, "Scale step, of the factor");

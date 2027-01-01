@@ -73,8 +73,11 @@ internal sealed class GizmoSettingsToolbar
         {
             SnapButton.IsChecked = _controller.SnapEnabled;
             GridButton.IsChecked = _controller.SnapToGrid;
-            // The grid is that of the world: it has no meaning along the axes of an object, nor for a turn or a scale.
-            GridButton.IsEnabled = _controller.ActiveSpace == TransformSpace.World;
+            // The grid is that of the world and a way to snap a move: without snapping, along the axes of an object, and for a
+            // turn or a scale, it has no effect.
+            GridButton.IsEnabled = _controller.SnapEnabled
+                && _controller.ActiveSpace == TransformSpace.World
+                && _controller.ActiveMode == GizmoMode.Translate;
             Show(MoveStep, EditorPreferenceBounds.TranslationSteps, _controller.TranslationStep);
             Show(RotateStep, EditorPreferenceBounds.RotationSteps, _controller.RotationStep);
             Show(ScaleStep, EditorPreferenceBounds.ScaleSteps, _controller.ScaleStep);
