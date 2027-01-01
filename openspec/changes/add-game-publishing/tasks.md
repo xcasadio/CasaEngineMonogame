@@ -57,7 +57,8 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
 
 ## 4. Essai de l'auteur (5 minutes)
 
-- [ ] ⏳ 4.1 L'auteur ouvre RPGDemo, clique sur `Publish Game…`, copie le dossier ailleurs et joue une minute.
+- [ ] 🧪 4.1 L'auteur ouvre RPGDemo, clique sur `Publish Game…`, copie le dossier ailleurs et joue une minute.
   - Dépend de : 3.1 et `replace-microsoft-fonts`.
   - Attendu : le jeu démarre par un double-clic, avec son nom ; `git status` reste vide. Un second essai sur un PC sans .NET est souhaitable.
+  - Essai de l'agent le 2027-01-01, sur une copie, avec `--publish-game` à la place du clic : publication en 84 s, 228 Mo, copie ailleurs, écran titre pendant 60 s sans erreur au journal, sources identiques octet pour octet. **Reste à l'auteur** : cliquer le menu, choisir le dossier, jouer une minute (l'agent n'envoie ni souris ni clavier), et `replace-microsoft-fonts`.
   - Commit : `docs(publishing): record the author's check`
