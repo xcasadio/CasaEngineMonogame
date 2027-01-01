@@ -112,8 +112,22 @@ Le jeu SHALL pouvoir changer la cible, le décalage et les bords à tout moment.
 
 #### Scenario: Le jeu fait défiler l'image, puis la rend
 
-- **WHEN** le jeu désactive le composant, déplace `PictureOffset`, puis réactive le composant, appelle `Follow` avec une durée et remet `PictureOffset` dans la même mise à jour
+- **WHEN** le jeu met `IsFollowing` à `false`, déplace `PictureOffset`, puis remet `IsFollowing` à `true`, appelle `Follow` avec une durée et remet `PictureOffset` dans la même mise à jour
 - **THEN** l'image part de celle qui était montrée et arrive sur la cible, sans saut ni double décalage
+
+### Requirement: Temps et bords d'une transition
+
+Une transition lancée pendant une mise à jour du monde SHALL compter tout le temps de cette mise à jour, quel que soit l'ordre des mises à jour. Les bords SHALL tenir à chaque image d'une transition partie de l'intérieur.
+
+#### Scenario: Transition lancée pendant un pas du jeu
+
+- **WHEN** un pas du jeu lance une transition et fait partir une entité à la même vitesse
+- **THEN** l'image et l'entité avancent ensemble dès cette mise à jour, que l'appel vienne avant ou après la mise à jour de la caméra
+
+#### Scenario: Fenêtre agrandie pendant une transition
+
+- **WHEN** une transition part d'un bord du décor et que la fenêtre passe de 4:3 à 21:9 en route
+- **THEN** aucune image ne montre l'extérieur du décor
 
 ### Requirement: Une cutscene tient l'image
 
@@ -166,6 +180,11 @@ Dans une portée de rendu, le décalage SHALL être calculé avec la place dessi
 
 - **WHEN** une transition entre deux entités immobiles joue à trente pas par seconde sur un écran à cent vingt images
 - **THEN** l'image avance à chaque image dessinée, et non par paliers de quatre
+
+#### Scenario: Écran dont la cadence n'est pas un multiple de la logique
+
+- **WHEN** une transition `Linear` joue à trente pas par seconde sur un écran à cent quarante-quatre images
+- **THEN** l'image avance du même écart à chaque image dessinée
 
 #### Scenario: Téléportation
 

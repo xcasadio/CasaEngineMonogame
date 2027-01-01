@@ -59,10 +59,14 @@ public class PictureFollowCameraComponent : EntityComponent, IPictureShift, IRen
     // middle of the window, with the offset of the author in it. Its number tells it from the ones it replaced.
     private int _blend;
     private Vector2 _blendFrom;
+    private Vector2 _blendOverrun;
     private double _blendSeconds;
     private double _blendElapsed;
     private CameraShotCurve _blendCurve;
-    private int _blendUpdate = -1;
+
+    // The last update of the world the blend was advanced in, and its time before: what starts later in that update counts it too.
+    private int _advancedUpdate = -1;
+    private double _elapsedBeforeUpdate;
 
     // The update the picture was given back to the follow in: a blend asked for in it leaves from the picture shown without the follow.
     private bool _isFollowing = true;
@@ -214,7 +218,15 @@ public class PictureFollowCameraComponent : EntityComponent, IPictureShift, IRen
     /// Goes from the picture shown now to the one of <paramref name="target"/>, in <paramref name="seconds"/> of the time of the world.
     /// The arrival is read again at each picture, so a target that walks is reached without a jump. Another call leaves from the
     /// picture shown at that moment. While <see cref="IsFollowing"/> is false, only the target changes.
+    /// <para/>
+    /// A call made during an update of the world counts the whole time of that update, wherever its caller is in the order of the
+    /// updates: the picture leaves with the entities that start to move in the same update. A call made between two updates counts from
+    /// the next one.
     /// </summary>
+    /// <remarks>
+    /// With <see cref="HasBounds"/>, the picture stays inside the bounds all the way, whatever the window becomes. When it leaves from
+    /// outside them, where a game scrolled it, it comes back in on the way.
+    /// </remarks>
     /// <param name="target">The entity to follow; null for the one named <see cref="TargetEntityName"/>.</param>
     /// <param name="targetOffset">The new <see cref="TargetOffset"/>.</param>
     /// <param name="seconds">How long the picture takes; 0 to frame the target at once.</param>
@@ -248,6 +260,13 @@ public class PictureFollowCameraComponent : EntityComponent, IPictureShift, IRen
             return;
         }
 
+        // A blend already advanced in this update leaves its place to the new one, which counts the same time.
+        float counted = _advancedUpdate == CurrentUpdate ? Owner?.World?.UpdatingSeconds ?? 0f : 0f;
+        if (counted > 0f)
+        {
+            _blendElapsed = _elapsedBeforeUpdate;
+        }
+
         // What is shown now keeps its own target in the steps already drawn.
         bool isGivenBack = _givenBackUpdate >= 0 && _givenBackUpdate == CurrentUpdate;
         Vector2 from = -(isGivenBack ? camera.PictureOffset : camera.ShownPictureOffset) / window;
@@ -264,10 +283,11 @@ public class PictureFollowCameraComponent : EntityComponent, IPictureShift, IRen
         _targetOffset = targetOffset;
         _blend++;
         _blendFrom = from;
+        _blendOverrun = HasBounds ? from - KeepInside(from, window) : Vector2.Zero;
         _blendSeconds = seconds;
-        _blendElapsed = 0d;
+        _blendElapsed = counted;
+        _elapsedBeforeUpdate = 0d;
         _blendCurve = curve;
-        _blendUpdate = CurrentUpdate;
         _givenBackUpdate = -1;
 
         if (_clock == null)
@@ -385,11 +405,13 @@ public class PictureFollowCameraComponent : EntityComponent, IPictureShift, IRen
             else if (FindCamera() is { } camera && TryGetWindow(camera, out Vector2 window))
             {
                 // Between two blends, the drawing is at a point of neither: it goes on from there.
-                _previous = new Framing(-1, null, default, default, false, Mix(camera, camera.PictureOffset, window, fromAlpha), 0f);
+                Vector2 drawn = Mix(camera, camera.PictureOffset, window, fromAlpha);
+                Vector2 overrun = HasBounds ? drawn - KeepInside(drawn, window) : Vector2.Zero;
+                _previous = new Framing(-1, null, default, default, false, drawn, overrun, 0f);
             }
         }
 
-        _current = Live;
+        _current = Live with { Weight = StepWeight };
     }
 
     public override void Load(JObject element)
@@ -404,25 +426,41 @@ public class PictureFollowCameraComponent : EntityComponent, IPictureShift, IRen
 
     /// <summary>
     /// What the picture is framed on: a target, and how far the picture is on its way to it (<paramref name="Weight"/>, 1 once there)
-    /// from a point of the picture. The one of the running blend reads the settings of the component, which may change on the way.
+    /// from a point of the picture, which was out of the bounds by <paramref name="Overrun"/>. The one of the running blend reads the
+    /// settings of the component, which may change on the way.
     /// </summary>
     private readonly record struct Framing(
-        int Blend, Entity Target, Vector3 TargetOffset, Vector2 LastPoint, bool HasLastPoint, Vector2 From, float Weight);
+        int Blend, Entity Target, Vector3 TargetOffset, Vector2 LastPoint, bool HasLastPoint, Vector2 From, Vector2 Overrun, float Weight);
 
-    private Framing Live => new(_blend, _givenTarget, _targetOffset, _lastPoint, _hasLastPoint, _blendFrom, BlendWeight);
+    private Framing Live => new(_blend, _givenTarget, _targetOffset, _lastPoint, _hasLastPoint, _blendFrom, _blendOverrun, WeightAt(_blendElapsed));
 
-    private float BlendWeight
+    /// <summary>
+    /// The weight of the blend at the instant of the step being committed: the clock has the time of the update that runs, which this
+    /// component may not have counted yet, and the step may be earlier. So the drawn speed does not depend on the rate of the pictures.
+    /// </summary>
+    private float StepWeight
     {
         get
         {
-            if (!IsBlending)
+            if (!IsBlending || _clock == null)
             {
-                return 1f;
+                return WeightAt(_blendElapsed);
             }
 
-            float progress = (float)(_blendElapsed / _blendSeconds);
-            return _blendCurve == CameraShotCurve.Ease ? CameraShotBlend.EaseWeight(progress) : progress;
+            double notCounted = _advancedUpdate == CurrentUpdate ? 0d : Owner?.World?.UpdatingSeconds ?? 0d;
+            return WeightAt(_blendElapsed + notCounted - (_clock.TimeSeconds - _clock.CaptureStepSeconds));
         }
+    }
+
+    private float WeightAt(double elapsed)
+    {
+        if (elapsed >= _blendSeconds)
+        {
+            return 1f;
+        }
+
+        float progress = (float)(Math.Max(0d, elapsed) / _blendSeconds);
+        return _blendCurve == CameraShotCurve.Ease ? CameraShotBlend.EaseWeight(progress) : progress;
     }
 
     private int CurrentUpdate => Owner?.World?.UpdateSequence ?? -1;
@@ -439,8 +477,9 @@ public class PictureFollowCameraComponent : EntityComponent, IPictureShift, IRen
 
     private void AdvanceBlend(float elapsedTime)
     {
-        // The update a blend is asked for in does not count, whether the game asks before or after this one.
-        if (IsBlending && elapsedTime > 0f && _blendUpdate != CurrentUpdate)
+        _advancedUpdate = CurrentUpdate;
+        _elapsedBeforeUpdate = _blendElapsed;
+        if (IsBlending && elapsedTime > 0f)
         {
             _blendElapsed += elapsedTime;
         }
@@ -532,7 +571,9 @@ public class PictureFollowCameraComponent : EntityComponent, IPictureShift, IRen
     private bool TryGetCentre(
         in Framing framing, PerspectiveCameraComponent camera, Vector2 pictureOffset, Vector2 window, out Vector2 centre)
     {
-        centre = framing.From;
+        // The window or the bounds may have changed since the start: what was inside stays inside.
+        Vector2 start = HasBounds ? KeepInside(framing.From - framing.Overrun, window) + framing.Overrun : framing.From;
+        centre = start;
         if (framing.Weight <= 0f)
         {
             return true;
@@ -554,8 +595,7 @@ public class PictureFollowCameraComponent : EntityComponent, IPictureShift, IRen
             arrival += point;
             if (HasBounds)
             {
-                arrival.X = KeepInside(arrival.X, 0.5f / window.X, _boundsMin.X, _boundsMax.X);
-                arrival.Y = KeepInside(arrival.Y, 0.5f / window.Y, _boundsMin.Y, _boundsMax.Y);
+                arrival = KeepInside(arrival, window);
             }
         }
 
@@ -565,9 +605,14 @@ public class PictureFollowCameraComponent : EntityComponent, IPictureShift, IRen
             return isFollowed;
         }
 
-        centre = Vector2.Lerp(framing.From, arrival, framing.Weight);
+        centre = Vector2.Lerp(start, arrival, framing.Weight);
         return true;
     }
+
+    /// <summary>The nearest point of the picture that leaves the whole window inside the bounds.</summary>
+    private Vector2 KeepInside(Vector2 centre, Vector2 window) => new(
+        KeepInside(centre.X, 0.5f / window.X, _boundsMin.X, _boundsMax.X),
+        KeepInside(centre.Y, 0.5f / window.Y, _boundsMin.Y, _boundsMax.Y));
 
     private static float KeepInside(float centre, float halfWindow, float minimum, float maximum)
     {

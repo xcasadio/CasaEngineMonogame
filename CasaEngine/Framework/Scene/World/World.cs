@@ -94,6 +94,7 @@ public sealed class World : ObjectBase
     // ADR-0323: the shifts asked during Update, applied at its end; true while Update runs its body.
     private readonly List<PendingEntityShift> _pendingEntityShifts = [];
     private bool _isUpdating;
+    private float _updatingSeconds;
 
     private readonly record struct PendingEntityShift(Entity[] Entities, Vector3 Offset);
 
@@ -240,6 +241,12 @@ public sealed class World : ObjectBase
     public GameplayModeRunner GameplayModeRunner { get; } = new();
     public GameplayEventBus GameplayEvents => GameplayModeRunner.Events;
     public int UpdateSequence { get; private set; }
+
+    /// <summary>
+    /// The scaled time of the update that runs now, and zero outside an update: what a component already updated in it has counted,
+    /// and the others still have to.
+    /// </summary>
+    internal float UpdatingSeconds => _isUpdating ? _updatingSeconds : 0f;
 
     /// <summary>
     /// Scaled time, in seconds, this world has been updated for: the sum of the <see cref="FrameTime.DeltaTime"/> of every
@@ -1602,8 +1609,10 @@ public sealed class World : ObjectBase
         _poseFollowers.Clear();
 
         float elapsedTime = frameTime.DeltaTime;
+        _updatingSeconds = 0.0f;
         if (float.IsFinite(elapsedTime) && elapsedTime > 0.0f)
         {
+            _updatingSeconds = elapsedTime;
             ScaledTime += elapsedTime;
         }
 

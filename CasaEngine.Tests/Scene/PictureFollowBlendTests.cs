@@ -1,6 +1,9 @@
 using CasaEngine.Core.Time;
+using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Scene.CharacterMotion;
 using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -342,6 +345,346 @@ public sealed class PictureFollowBlendTests
 
         rig.CameraEntity.RemoveComponent(rig.Follow);
         Assert.Equal(attached, clock.AttachedCount);
+    }
+
+    /// <summary>Where the code that starts a blend runs in an update of the world.</summary>
+    public enum Caller
+    {
+        /// <summary>A step of the character motion, before every entity.</summary>
+        Step,
+
+        /// <summary>An entity updated before the camera.</summary>
+        EntityBefore,
+
+        /// <summary>An entity updated after the camera.</summary>
+        EntityAfter,
+    }
+
+    [Theory]
+    [InlineData(Caller.Step)]
+    [InlineData(Caller.EntityBefore)]
+    [InlineData(Caller.EntityAfter)]
+    public void ABlendStartedDuringAnUpdate_MovesWithTheEntitiesOfThatUpdate(Caller caller)
+    {
+        using var rig = new PictureFollowTestRig();
+        rig.AddEntity("hero", 0f);
+        Entity friend = rig.AddEntity("friend", 1f);
+        Entity walker = rig.AddEntity("walker", 0f);
+        float x = 0f;
+        bool isStarted = false;
+        CallDuringUpdates(rig, caller, elapsed =>
+        {
+            if (!isStarted)
+            {
+                isStarted = true;
+                rig.Follow.Follow(friend, Vector3.Zero, 1f, CameraShotCurve.Linear);
+            }
+
+            walker.RootComponent.LocalPosition = At(x = MathF.Min(1f, x + elapsed));
+        });
+
+        for (int update = 1; update <= 11; update++)
+        {
+            rig.World.Update(0.1f);
+            AssertNear(MathF.Min(1f, update * 0.1f), rig.Centre.X);
+            AssertNear(Vector2.Zero, rig.Place(walker));
+        }
+
+        Assert.False(rig.Follow.IsBlending);
+    }
+
+    [Theory]
+    [InlineData(Caller.Step)]
+    [InlineData(Caller.EntityBefore)]
+    [InlineData(Caller.EntityAfter)]
+    public void ABlendReplacedDuringAnUpdate_NeitherWaitsNorMovesTwice(Caller caller)
+    {
+        using var rig = new PictureFollowTestRig();
+        Entity hero = rig.AddEntity("hero", 0f);
+        Entity friend = rig.AddEntity("friend", 1f);
+        int update = 0;
+        CallDuringUpdates(rig, caller, _ =>
+        {
+            if (update == 5)
+            {
+                // The last of two requests counts.
+                rig.Follow.Follow(friend, Vector3.Zero, 2f, CameraShotCurve.Linear);
+                rig.Follow.Follow(hero, Vector3.Zero, 1f, CameraShotCurve.Linear);
+            }
+        });
+        rig.World.Update(0.1f);
+        rig.Follow.Follow(friend, Vector3.Zero, 1f, CameraShotCurve.Linear);
+
+        for (update = 1; update < 5; update++)
+        {
+            rig.World.Update(0.1f);
+            AssertNear(update * 0.1f, rig.Centre.X);
+        }
+
+        for (; update <= 15; update++)
+        {
+            rig.World.Update(0.1f);
+            AssertNear(0.4f * MathF.Max(0f, 1f - (update - 4) * 0.1f), rig.Centre.X);
+        }
+    }
+
+    [Fact]
+    public void AStepThatReadsThePicture_FindsTheTimeOfTheUpdatesSinceTheBlendStarted()
+    {
+        using var rig = new PictureFollowTestRig();
+        rig.AddEntity("hero", 0f);
+        Entity friend = rig.AddEntity("friend", 1f);
+        var read = new List<float>();
+        CharacterMotionSystem motion = MotionOf(rig);
+        motion.FixedTimeStep = 0.125f;
+        motion.BeforeStep += _ =>
+        {
+            if (read.Count == 0)
+            {
+                rig.Follow.Follow(friend, Vector3.Zero, 1f, CameraShotCurve.Linear);
+            }
+
+            read.Add(rig.Centre.X);
+        };
+
+        // A logic at eight steps a second in a world at sixteen updates.
+        for (int update = 0; update < 20; update++)
+        {
+            rig.World.Update(0.0625f);
+        }
+
+        Assert.Equal(10, read.Count);
+        for (int step = 0; step < read.Count; step++)
+        {
+            AssertNear(MathF.Min(1f, step * 0.125f), read[step]);
+        }
+    }
+
+    [Fact]
+    public void APausedUpdate_StartsTheBlendWithoutMovingIt()
+    {
+        using var rig = new PictureFollowTestRig();
+        rig.AddEntity("hero", 0f);
+        Entity friend = rig.AddEntity("friend", 1f);
+        bool isAsked = false;
+        CallDuringUpdates(rig, Caller.EntityAfter, _ =>
+        {
+            if (isAsked)
+            {
+                isAsked = false;
+                rig.Follow.Follow(friend, Vector3.Zero, 1f, CameraShotCurve.Linear);
+            }
+        });
+        rig.World.Update(0.25f);
+
+        isAsked = true;
+        rig.World.Update(new FrameTime(0f, 0.25f, 0f, 0f, 0f, 2));
+        AssertNear(0f, rig.Centre.X);
+        Assert.True(rig.Follow.IsBlending);
+        rig.World.Update(0.25f);
+        AssertNear(0.25f, rig.Centre.X);
+    }
+
+    [Theory]
+    [InlineData(60)]
+    [InlineData(144)]
+    public void ABlendStartedInAStep_IsDrawnAtASteadySpeed_WhateverTheRateOfThePictures(int rate)
+    {
+        using var rig = new PictureFollowTestRig();
+        Entity hero = rig.AddEntity("hero", 0f);
+        Entity friend = rig.AddEntity("friend", 1f);
+        Entity walker = rig.AddEntity("walker", 0f);
+        var clock = CreateClock(rig, hero, friend, walker);
+        CharacterMotionSystem motion = MotionOf(rig);
+        motion.FixedTimeStep = 1f / 30f;
+        int steps = 0;
+        motion.AfterStep += _ =>
+        {
+            steps++;
+            if (steps == 3)
+            {
+                rig.Follow.Follow(friend, Vector3.Zero, 1f, CameraShotCurve.Linear);
+            }
+
+            if (steps >= 3)
+            {
+                walker.RootComponent.LocalPosition = At((steps - 2) / 30f);
+            }
+
+            clock.Commit(motion.CurrentStepLateSeconds);
+        };
+
+        float last = 0f;
+        for (int picture = 0; picture < rate; picture++)
+        {
+            rig.World.Update(1f / rate);
+            float centre = Drawn(clock, () => rig.Centre.X);
+            if (steps is > 6 and < 28)
+            {
+                // Like the walker that left in the same step, one step of the logic late at most.
+                AssertNear(1f / rate, centre - last, 0.02f / rate);
+                Assert.InRange(Drawn(clock, () => rig.Place(walker).X), -1e-3f, 1f / 30f + 1e-3f);
+            }
+
+            last = centre;
+        }
+
+        Assert.InRange(steps, 29, 30);
+    }
+
+    [Fact]
+    public void AWindowThatChangesDuringABlend_NeverShowsTheOutsideOfTheBounds()
+    {
+        using var rig = new PictureFollowTestRig(width: 120, height: 90);
+        rig.AddEntity("hero", -9f);
+        Entity friend = rig.AddEntity("friend", 0f);
+        rig.Follow.HasBounds = true;
+        rig.Follow.BoundsMin = new Vector2(-2f, -0.5f);
+        rig.Follow.BoundsMax = new Vector2(2f, 0.5f);
+        rig.World.Update(0.1f);
+        rig.Follow.Follow(friend, Vector3.Zero, 1f, CameraShotCurve.Linear);
+        rig.World.Update(0.1f);
+        AssertNear((-2f + 4f / 6f) * 0.9f, rig.Centre.X);
+
+        // From 4:3 to 21:9: half a window is 7/6 of a height.
+        rig.Camera.OnScreenResized(210, 90);
+
+        AssertNear((-2f + 7f / 6f) * 0.9f, rig.Centre.X);
+        for (int update = 0; update < 10; update++)
+        {
+            Assert.True(rig.Centre.X - 7f / 6f >= -2f - 1e-4f, $"{rig.Centre.X}");
+            rig.World.Update(0.1f);
+        }
+
+        AssertNear(0f, rig.Centre.X);
+    }
+
+    [Fact]
+    public void BoundsTightenedDuringABlend_HoldAtOnce()
+    {
+        using var rig = new PictureFollowTestRig(width: 90, height: 90);
+        rig.AddEntity("hero", -1.5f);
+        Entity friend = rig.AddEntity("friend", 0f);
+        rig.Follow.HasBounds = true;
+        rig.World.Update(0.1f);
+        rig.Follow.Follow(friend, Vector3.Zero, 1f);
+        rig.World.Update(0.1f);
+
+        rig.Follow.BoundsMin = new Vector2(-1f, -0.5f);
+
+        Assert.True(rig.Centre.X >= -0.5f - 1e-4f, $"{rig.Centre.X}");
+    }
+
+    [Fact]
+    public void AWindowThatChangesBetweenTwoBlends_NeverDrawsTheOutsideOfTheBounds()
+    {
+        using var rig = new PictureFollowTestRig(width: 120, height: 90);
+        Entity hero = rig.AddEntity("hero", -9f);
+        Entity friend = rig.AddEntity("friend", 9f);
+        rig.Follow.HasBounds = true;
+        var clock = CreateClock(rig, hero, friend);
+        clock.AdvancesWithWorld = false;
+        rig.World.Update(1f / 30f);
+        clock.Commit();
+        clock.Advance(1d / 30d);
+        rig.Follow.Follow(friend, Vector3.Zero, 1f);
+        Draw(rig, clock, 3);
+        rig.Follow.Follow(hero, Vector3.Zero, 1f);
+        rig.World.Update(1f / 30f);
+        clock.Commit();
+
+        // A step committed in the middle of the interval: the drawing is between two blends.
+        clock.Advance(1d / 60d);
+        rig.Follow.Follow(friend, Vector3.Zero, 1f);
+        rig.World.Update(1f / 30f);
+        clock.Commit();
+        rig.Camera.OnScreenResized(210, 90);
+
+        for (int picture = 0; picture < 5; picture++)
+        {
+            float centre = Drawn(clock, () => rig.Centre.X);
+            Assert.True(centre - 7f / 6f >= -2f - 1e-4f, $"picture {picture}: {centre}");
+            clock.Advance(1d / 240d);
+        }
+    }
+
+    [Fact]
+    public void AGameThatScrolledOutOfTheBounds_ComesBackWithoutAJump()
+    {
+        using var rig = new PictureFollowTestRig(width: 90, height: 90);
+        rig.AddEntity("hero", 0f);
+        rig.Follow.HasBounds = true;
+        rig.World.Update(0.1f);
+        rig.Follow.IsFollowing = false;
+        rig.Camera.PictureOffset = new Vector2(3f, 0f);
+        AssertNear(-3f, rig.Centre.X);
+
+        rig.Follow.IsFollowing = true;
+        rig.Follow.Follow(null, Vector3.Zero, 1f, CameraShotCurve.Linear);
+        rig.Camera.PictureOffset = Vector2.Zero;
+
+        AssertNear(-3f, rig.Centre.X);
+        rig.World.Update(0.5f);
+        AssertNear(-1.5f, rig.Centre.X);
+        rig.World.Update(0.5f);
+        AssertNear(0f, rig.Centre.X);
+    }
+
+    [Theory]
+    [InlineData("", 1f)]
+    [InlineData("hero", -1f)]
+    public void ATargetThatDiesDuringABlend_LeavesItsLastPoint_OrTheNamedEntity(string name, float arrival)
+    {
+        using var rig = new PictureFollowTestRig(targetName: name);
+        Entity hero = rig.AddEntity("hero", -1f);
+        Entity friend = rig.AddEntity("friend", 1f);
+        rig.Follow.Target = hero;
+        rig.World.Update(0.25f);
+        rig.Follow.Follow(friend, Vector3.Zero, 1f, CameraShotCurve.Linear);
+        rig.World.Update(0.25f);
+        AssertNear(-0.5f, rig.Centre.X);
+
+        friend.Destroy();
+        for (int update = 2; update <= 5; update++)
+        {
+            rig.World.Update(0.25f);
+            AssertNear(MathHelper.Lerp(-1f, arrival, MathF.Min(1f, update * 0.25f)), rig.Centre.X);
+        }
+
+        Assert.False(rig.Follow.IsBlending);
+    }
+
+    // The policy of the rig is the one of the editor, which moves no character.
+    private static CharacterMotionSystem MotionOf(PictureFollowTestRig rig)
+    {
+        rig.World.Game.ExecutionPolicy = GameplayExecutionPolicies.EditorLivePreview;
+        return rig.World.RuntimeSystems.CharacterMotion;
+    }
+
+    private static void CallDuringUpdates(PictureFollowTestRig rig, Caller caller, Action<float> call)
+    {
+        if (caller == Caller.Step)
+        {
+            MotionOf(rig).BeforeStep += call;
+            return;
+        }
+
+        rig.AddEntity("caller", 0f).AddComponent(new CallingComponent { Call = call });
+        if (caller == Caller.EntityBefore)
+        {
+            // The camera entered first: it goes to the end of the order of the updates.
+            rig.World.Entities.Remove(rig.CameraEntity);
+            rig.World.Entities.Add(rig.CameraEntity);
+        }
+    }
+
+    private sealed class CallingComponent : EntityComponent
+    {
+        public Action<float> Call { get; init; }
+
+        public override EntityComponent Clone() => new CallingComponent { Call = Call };
+
+        public override void Update(float elapsedTime) => Call(elapsedTime);
     }
 
     private static RenderInterpolationClock CreateClock(PictureFollowTestRig rig, params Entity[] entities)

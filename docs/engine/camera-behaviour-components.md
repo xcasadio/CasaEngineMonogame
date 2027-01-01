@@ -91,6 +91,8 @@ follow.Follow(hero, Vector3.Zero, 1.5f, CameraShotCurve.Ease);         // in 1.5
 ```
 
 - `Follow(target, targetOffset, seconds, curve)` goes from the picture shown now to the one of the target, which may walk meanwhile. Another call leaves from the picture shown at that moment. `CameraShotCurve.Linear` and `Ease` blend, `Cut` or 0 second cuts, `Damp` is refused. A null target is the named one. `IsBlending` tells whether the picture is on its way.
+- **Time of a blend.** A `Follow` called during an update of the world counts the whole time of that update, whether its caller runs before or after the camera: the picture leaves with the entities that start to move in the same update. Called between two updates, it counts from the next one. During an update, `CurrentOffset` is the picture of the updates already done until the component is updated, and the one of this update afterwards.
+- **Edges of a blend.** The picture stays inside the edges at every moment of a blend, even when the window or the edges change on the way. Only a blend that leaves from outside them, because the game scrolled there, shows the outside until it is back in.
 - A game that scrolls the picture itself takes it without a jump, then gives it back:
 
 ```csharp
