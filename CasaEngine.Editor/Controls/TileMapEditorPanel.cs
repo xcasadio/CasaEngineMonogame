@@ -290,7 +290,7 @@ internal sealed class TileMapEditorPanel : IDisposable
             return;
         }
 
-        if (!_needsRender && !HasAnimatedCells())
+        if (!_needsRender)
         {
             RefreshTextureBinding();
             return;
@@ -551,19 +551,6 @@ internal sealed class TileMapEditorPanel : IDisposable
                 _animatedCells[layerIndex * tileCount + tileIndex] = animatedCell;
             }
         }
-    }
-
-    private bool HasAnimatedCells()
-    {
-        for (var index = 0; index < _animatedCells.Length; index++)
-        {
-            if (_animatedCells[index] != null)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private void RenderTileMap()
