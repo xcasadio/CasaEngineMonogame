@@ -1,9 +1,9 @@
 # Cutscene editor
 
 > **Status:** Implemented
-> **Verified against:** `738f78376`; durations in seconds, the removed frame actions and the gap between a play and a seek (ADR-0392) against `5a4351c74`; the `FollowPath` action against `6d3ac4676`; the format errors of a malformed value against `e249e3dc2 + this change`; the random branches and delays (ADR-0544) against `a533e0905`; `SetTextureFlipbook` against `d3107dd65 with the change add-held-flipbook-image`
+> **Verified against:** `738f78376`; durations in seconds, the removed frame actions and the gap between a play and a seek (ADR-0392) against `5a4351c74`; the `FollowPath` action against `6d3ac4676`; the format errors of a malformed value against `e249e3dc2 + this change`; the random branches and delays (ADR-0544) against `a533e0905`; `SetTextureFlipbook` against `d3107dd65 with the change add-held-flipbook-image`; the editing of the points of a `FollowPath` and of the movement keys of the timeline (ADR-0638) against `fb082193e`
 > **Verification:** manual check missing
-> **Summary:** The editor for `.cutscene` assets: an action outliner, typed Inspector fields, structure editing, a timeline projection with a row per role, placement in time, row change, multiple selection, the roles, the `Event` and `WaitSignal` actions, the dialogue boxes, the entity gestures, the presence actions and the `FollowPath` action of a cutscene, and a transport-driven preview in an isolated world.
+> **Summary:** The editor for `.cutscene` assets: an action outliner, typed Inspector fields, structure editing, a timeline projection with a row per role, placement in time, row change, multiple selection, the roles, the `Event` and `WaitSignal` actions, the dialogue boxes, the entity gestures, the presence actions and the `FollowPath` action of a cutscene, the movement keys of the timeline, and a transport-driven preview in an isolated world.
 > **Code:** `CasaEngine.EditorServices/Cutscenes/`, `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs`, `CutsceneOutlinerPanel*.cs`, `CutsceneDetailsPanel.cs`, `CutsceneTimelinePanel.cs`, `Controls/Cutscenes/`, `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`, `CasaEngine.Editor/Controls/ComponentEditors/CutsceneBindingComponentEditor.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenCutsceneAsset`, `TrySaveCutsceneDocument`), `CutsceneSaveGuard`, `WorldViewportPanel.SetLookThroughCamera`, `CutsceneDirector`
 
 Decisions: see ADR-0134, ADR-0135, ADR-0136, ADR-0137, ADR-0138, ADR-0139, ADR-0140, ADR-0141, ADR-0142, ADR-0280, ADR-0302, ADR-0303, ADR-0310, ADR-0311, ADR-0313, ADR-0314, ADR-0346, ADR-0351, ADR-0381 and ADR-0401.
@@ -242,13 +242,14 @@ Five actions of the runtime act on an entity (see the entity gestures section of
 
 ### FollowPath
 
-`FollowPath` ([ADR-0401](../decisions/0401-a-cutscene-can-move-an-entity-along-a-timed-path.md)) moves an entity along timed points (see the FollowPath section of [cutscene_commandes_sequentielles_async_coroutine.md](../engine/cutscene_commandes_sequentielles_async_coroutine.md)). The editor creates, edits and saves it with no loss on a file that holds it, but **its points are read-only**: they are written in the file or by a tool, and the editor shows them.
+`FollowPath` ([ADR-0401](../decisions/0401-a-cutscene-can-move-an-entity-along-a-timed-path.md)) moves an entity along timed points (see the FollowPath section of [cutscene_commandes_sequentielles_async_coroutine.md](../engine/cutscene_commandes_sequentielles_async_coroutine.md)). The editor creates, edits and saves it with no loss on a file that holds it, but edits its points in the Inspector and their times in the timeline ([ADR-0638](../decisions/0638-cutscene-paths-are-edited-in-the-preview-and-can-be-smooth.md)).
 
-- **Add list.** `FollowPath` is in the `Movement` category, after `MoveBy`. A new one has no entity and no point, which the validator reports (`FollowPath.points must hold at least one point.`).
-- **Properties.** `entity` (an entity field: the `$role` choices, the entities of the preview world), `seconds` (a nullable number, 0 or more; empty means the time of the last point), `orient` (a nullable drop-down list, `None` or `Path`) and `yaw_offset_degrees` (a nullable number). There is no row for the points.
+- **Add list.** `FollowPath` is in the `Movement` category, after `MoveBy`. A new one has no entity and two points: the origin at 0 s and one unit along +X at 1 s.
+- **Properties.** `entity` (an entity field: the `$role` choices, the entities of the preview world), `seconds` (a nullable number, 0 or more; empty means the time of the last point), `orient` (a nullable drop-down list, `None` or `Path`) and `yaw_offset_degrees` (a nullable number), then a category **Points**.
+- **Points.** One group per point with `Time (s)`, `Position`, `Event` (empty: no event) and `Event payload` (refused with `Name the event first.` on a point with no event), and `Remove point`; `Add point` appends a point one second after the last one and one unit further along +X. Times stay strictly increasing and not negative: a time outside its neighbours is refused under its row. The last point cannot be removed (`A FollowPath keeps at least one point.`). Each change is one history entry. Points that the file holds malformed are not shown as rows (`The points cannot be edited: <reason>`).
 - **Summary.** `FollowPath  entity  3 points  2 s`, the duration being `seconds` or the time of the last point (`1 point` for a single one).
 - **Read-only document and load fidelity.** The read-only document shows `entity`, `points` (their number), `seconds` (the duration), `orient` and `yaw_offset_degrees`, then one line per point, `points[1]=0.5 s at 1, 0, -2.5  event step: left`. The points are compared like a field: a value of a point that a save would not write back (an unknown key, for example) is a load loss with the key `points`, `points [0] speed is 2 in the file, but a save writes nothing.`, which blocks the save. Integer times and coordinates are not losses.
-- **Declared duration.** The action declares its duration: `seconds`, or the time of the last point. The timeline draws a solid bar of that length on the row of its entity and the sequence waits for it. Dragging the right edge writes `seconds` (one history entry, aligned on 1/60 s), and is refused below the time of the last point: `A FollowPath lasts at least the time of its last point (2 s): move the points in the file to shorten the path.` A path whose last point is at 0 and has no `seconds` is a marker.
+- **Declared duration.** The action declares its duration: `seconds`, or the time of the last point. The timeline draws a solid bar of that length on the row of its entity and the sequence waits for it. Dragging the right edge writes `seconds` (one history entry, aligned on 1/60 s), and is refused below the time of the last point: `A FollowPath lasts at least the time of its last point (2 s): move its last point to shorten the path.` A path whose last point is at 0 and has no `seconds` is a marker.
 - **Preview.** The preview plays it like any action: the entity of the preview world follows the points, and the events of the points are raised.
 
 ### Timeline
@@ -357,7 +358,7 @@ Free placement is carried by one action of the format, **`At`**, and by nothing 
 
 ##### Resizing, snapping and keys
 
-- **What can be resized.** The bar of the main item of an action with a declared duration, by its **right edge** only: `Wait` (`seconds`), `FadeScreen` and `FadeMusic` (`duration_seconds`), `TintSprite` and `ScrollLayer` (`duration`), `PlayMusic` (`fade_in_seconds`), `StopMusic` and `StopSound` (`fade_out_seconds`), `FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`, `FadeEntity`, `TintGroup`, `CameraShake` and `FollowPath` (`seconds`, never below the time of the last point of a `FollowPath`), all in seconds. The bar of an `AnimateTransform` ends at its last key: its keys change it, not the mouse. The left edge cannot be dragged, since it would change the instant and the duration at once. Bars of a measured duration (`MoveSprite`, `MoveTo`, `NavigateTo`, `PlayVideo`, `PlayVideoSprite`), the open bar of an `ExitOnInput`, the ranges of a `Repeat` and markers (a zero duration) cannot be resized: set the duration in the Inspector first. A resizable bar shows a light band at its right edge.
+- **What can be resized.** The bar of the main item of an action with a declared duration, by its **right edge** only: `Wait` (`seconds`), `FadeScreen` and `FadeMusic` (`duration_seconds`), `TintSprite` and `ScrollLayer` (`duration`), `PlayMusic` (`fade_in_seconds`), `StopMusic` and `StopSound` (`fade_out_seconds`), `FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`, `FadeEntity`, `TintGroup`, `CameraShake` and `FollowPath` (`seconds`, never below the time of the last point of a `FollowPath`), all in seconds. The bar of an `AnimateTransform` ends at its last key: its keys change it, not a drag of its edge. The left edge cannot be dragged, since it would change the instant and the duration at once. Bars of a measured duration (`MoveSprite`, `MoveTo`, `NavigateTo`, `PlayVideo`, `PlayVideoSprite`), the open bar of an `ExitOnInput`, the ranges of a `Repeat` and markers (a zero duration) cannot be resized: set the duration in the Inspector first. A resizable bar shows a light band at its right edge.
 - **A clip.** The bar of a `PlayClip` that does not loop can also be stretched by its right edge, once the length of its clip is known (a preview world, a bound role): the released duration, aligned on 1/60 s, writes `speed` = (length of the clip minus `start_seconds`) / duration, as one entry. A looping clip has no right edge. A release before the length is known is refused (`The length of the clip is not known ...`) and changes nothing.
 - **What follows.** Resizing a `Wait`, `FadeScreen`, `FadeMusic`, `FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`, `FadeEntity` or `FollowPath` moves what follows it in the sequence; resizing a `TintSprite`, a `ScrollLayer`, a `PlayMusic`, a `StopMusic` or a `StopSound` does not.
 - **How the duration is written.** The released duration is aligned on 1/60 s, at least 1/60 s, and written in seconds (`CutsceneActionDuration`; 60 is a rate of snapping and display only). A duration that does not change after the alignment creates no history entry. One gesture is one entry, `Resize <type> to <s> s`, that an undo reverts. A refusal changes nothing and is kept for the diagnostics, as for a drop.
@@ -367,6 +368,18 @@ Free placement is carried by one action of the format, **`At`**, and by nothing 
 - **Keyboard focus.** The timeline of this panel takes the keyboard focus when it is clicked, and is a step of the Tab navigation of the interface. The Animation2D timeline does not.
 - **Keys.** With the timeline focused: Delete and Backspace delete the selected action, through the operation the tree uses (a refusal is kept for the diagnostics); Space plays or pauses; Home goes to 0; End goes to the end of the timeline; Right and Left move one frame forward and back, like **Next image** and **Previous image** (before any play, Right goes to the first frame); Home does what **Start** does; Escape also stops a seek in progress; Alt+Right and Alt+Left move the selected placed clip by one frame, by a placement, in one history entry (nothing is called, and the refusal is kept, if the start would go below the lowest instant or the action cannot be dragged). A key of this list is always taken, whether the document accepts or refuses the request, so the timeline keeps the focus; one press is one action, with no repeat while the key is held. The panel keeps the last request made by the keyboard (kind, target, accepted or refused with the reason) and writes it in the diagnostics.
 - **Global shortcuts.** F5, Shift+F5, Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, Ctrl+D, Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+S are unchanged: they still act whatever has the focus. The routing of the global keys did not change.
+
+##### Movement keys
+
+Under the row of an entity, the timeline has one row of diamonds per kind of movement key that its actions hold: **points** (the points of a `FollowPath`), **position**, **rotation** and **scale** (the keys of the tracks of an `AnimateTransform`). A key is drawn at its time in the cutscene; inside a `Repeat`, that of the first lap. The button **Keys: on / off** of the playback bar shows or hides these rows; they are shown when the editor starts.
+
+- **Choosing.** A click on a diamond selects its action and its point or key, whose group is open in the Inspector.
+- **Dragging** changes the time of that point or key only: on frames of 1/60 s counted from the start of its action, not before that start, and at least 1/60 s from the keys around it. One gesture is one history entry (`Move a point of FollowPath`, `Move a key of AnimateTransform.position`). Moving the last key changes the length of the action, so what follows moves; a `seconds` shorter than the new time of the last point is raised to it.
+- **Deleting.** Delete or Backspace with the key selected, or `Delete key` of its context menu.
+
+![A FollowPath and an AnimateTransform with their rows of keys, a key just dragged](../images/editor/cutscene-movement-keys.png)
+
+Replayed with `input.replay` on a copy of `Projects/WalkMeshSample`: adding a `FollowPath`, choosing its entity, changing a position, dragging a point in the timeline, undoing everything, redoing, saving, reopening, then dragging a key of an `AnimateTransform` and undoing it.
 
 ##### Limits of the placement
 
@@ -806,10 +819,11 @@ The key presses themselves were not tried on a real keyboard; the global shortcu
 - The categories of the add list are a prefix, not a menu: the drop-down list cannot group.
 - Long summaries in the Hierarchy panel are cut at the right edge; a horizontal scroll bar reads them.
 - An action of an unknown type cannot be edited, and blocks the save.
+- In a narrow Inspector the fields of a vector show only the start of a long value (`-6` for `-6.5`). All point groups are open, and the Inspector does not scroll to the group of the point chosen in the timeline.
 
 ## Screenshots
 
-All captures were taken with the editor on a temporary copy of `Projects/SpriteCutsceneSample`; each is listed in [../images/README.md](../images/README.md) with its commands.
+The captures were taken with the editor on a temporary copy of `Projects/SpriteCutsceneSample` (`cutscene-movement-keys.png`: of `Projects/WalkMeshSample`); each is listed in [../images/README.md](../images/README.md) with its commands.
 
 | Image | Shows |
 |---|---|
@@ -819,6 +833,7 @@ All captures were taken with the editor on a temporary copy of `Projects/SpriteC
 | [cutscenes-editor-random.png](../images/editor/cutscenes-editor-random.png) | `Cutscenes/random.cutscene` open: a picked and a dimmed branch in the timeline, and the `Weight` of a branch in the Inspector |
 | [cutscenes-editor-dialogue.png](../images/editor/cutscenes-editor-dialogue.png) | The preview paused on two dialogue boxes placed in a 320x180 design resolution, one with a live value that nothing sets, and their bars in the timeline |
 | [cutscenes-editor-preview.png](../images/editor/cutscenes-editor-preview.png) | The preview paused at 1.50 s (time field `1.500`): the playhead in the timeline, two orbs and two rings drawn in the preview, and the Inspector cutscene view (`Roles`, `Validation`, `Editor play mode`) |
+| [cutscene-movement-keys.png](../images/editor/cutscene-movement-keys.png) | A `FollowPath` and an `AnimateTransform` of `player`, the `points` and `position` rows of the timeline, and the key just dragged |
 
 Not captured: the real mouse drag, the typing in a field, the state with the sound on and the 3D view (manual captures to take).
 
