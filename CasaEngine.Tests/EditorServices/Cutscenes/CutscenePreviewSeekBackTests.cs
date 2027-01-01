@@ -56,6 +56,42 @@ public sealed class CutscenePreviewSeekBackTests
         }
     }
 
+    /// <summary>A smooth, eased path oriented along itself (ADR-0638).</summary>
+    [Fact]
+    public void ASmoothPath_SoughtBackThenPlayedAgain_GivesTheSamePose()
+    {
+        using CutscenePreviewSession session = Open(CreateLayer);
+        var action = new FollowPathCutsceneActionData
+        {
+            EntityName = "Sky",
+            Shape = FollowPathShape.Smooth,
+            Ease = FollowPathEase.InOut,
+            TurnSeconds = 0.2f,
+            Orient = FollowPathOrientation.Path,
+            Points =
+            {
+                new FollowPathPoint { Time = 0f, Position = Vector3.Zero },
+                new FollowPathPoint { Time = 0.4f, Position = new Vector3(2f, 0f, 0f) },
+                new FollowPathPoint { Time = 0.8f, Position = new Vector3(2f, 0f, -3f) },
+            },
+        };
+        CutsceneAsset asset = CutsceneWith(action);
+
+        (Vector3 position, Quaternion orientation) = PoseAt(1.0);
+        Assert.NotEqual(Vector3.Zero, position);
+        Assert.Equal(Vector3.Zero, PoseAt(0.2).Position);
+        (Vector3 again, Quaternion turnedAgain) = PoseAt(1.0);
+
+        Assert.Equal(position, again);
+        Assert.Equal(orientation, turnedAgain);
+
+        (Vector3 Position, Quaternion Orientation) PoseAt(double seconds)
+        {
+            SceneComponent root = EntityAt(session, asset, seconds).RootComponent!;
+            return (root.Position, root.Orientation);
+        }
+    }
+
     private static Entity CreateActor()
     {
         var mesh = new SkinnedMeshComponent();

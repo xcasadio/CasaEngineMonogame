@@ -184,6 +184,34 @@ public sealed class FollowPathCharacterControllerTests
 
     [Theory]
     [MemberData(nameof(Modes))]
+    public void ASmoothPathThatClimbsStraightUp_PosesTheControllerOnIt(CharacterFieldMoveMode mode)
+    {
+        (World world, Entity walker, CharacterControllerComponent controller) = CreateWalker(mode, new Vector3(2f, 0f, 5f));
+        FollowPathCutsceneActionData action = Path((0f, new Vector3(2f, 0f, 5f)), (0.5f, new Vector3(2f, 3f, 5f)), (1f, new Vector3(2f, 6f, 5f)));
+        action.Shape = FollowPathShape.Smooth;
+        action.Orient = FollowPathOrientation.Path;
+        Quaternion orientation = walker.RootComponent!.Orientation;
+
+        world.CutsceneDirector.Play(new CutsceneAsset { Name = "FollowPath", RootAction = action });
+        for (int update = 0; update < 5; update++)
+        {
+            Update(world, update == 0 ? 0f : Step);
+            var expected = new Vector3(2f, 6f * Math.Max(update - 1, 0) * Step, 5f);
+            Assert.True(Vector3.Distance(expected, walker.RootComponent.Position) < 1e-3f, $"update {update}: expected {expected}, got {walker.RootComponent.Position}");
+            Assert.Equal(orientation, walker.RootComponent.Orientation);
+        }
+
+        for (int update = 0; update < 20 && world.CutsceneDirector.GetDebugSnapshot().State == CutsceneRuntimeState.Playing; update++)
+        {
+            Update(world, Step);
+        }
+
+        Assert.Equal(CutsceneRuntimeState.Completed, world.CutsceneDirector.GetDebugSnapshot().State);
+        Assert.NotEqual(CharacterControlMode.Disabled, controller.ControlMode);
+    }
+
+    [Theory]
+    [MemberData(nameof(Modes))]
     public void TheFollowingUpdateOfAController_AllocatesNothing(CharacterFieldMoveMode mode)
     {
         (World world, Entity _, CharacterControllerComponent _) = CreateWalker(mode, new Vector3(1f, 0f, 1f));
