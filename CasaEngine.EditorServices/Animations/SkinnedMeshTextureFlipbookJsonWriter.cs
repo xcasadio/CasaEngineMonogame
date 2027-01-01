@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
@@ -6,7 +7,9 @@ namespace CasaEngine.EditorServices.Animations;
 
 public static class SkinnedMeshTextureFlipbookJsonWriter
 {
-    /// <summary>Writes the flipbooks only when there is one, and the seed only when it is set.</summary>
+    /// <summary>
+    /// Writes the cited asset, or the flipbooks when there is one and no asset (ADR-0611), and the seed only when it is set.
+    /// </summary>
     public static void Save(SkinnedMeshComponent component, JObject node)
     {
         ArgumentNullException.ThrowIfNull(component);
@@ -15,6 +18,12 @@ public static class SkinnedMeshTextureFlipbookJsonWriter
         if (component.TextureFlipbookSeed is int seed)
         {
             node[SkinnedMeshTextureFlipbookJsonSerializer.SeedKey] = seed;
+        }
+
+        if (component.TextureFlipbooksAssetId != Guid.Empty)
+        {
+            node[SkinnedMeshTextureFlipbookJsonSerializer.AssetIdKey] = component.TextureFlipbooksAssetId.ToString();
+            return;
         }
 
         var flipbooks = component.TextureFlipbooks;
@@ -27,6 +36,24 @@ public static class SkinnedMeshTextureFlipbookJsonWriter
         for (int index = 0; index < flipbooks.Count; index++)
         {
             array.Add(Write(flipbooks[index]));
+        }
+
+        node[SkinnedMeshTextureFlipbookJsonSerializer.FlipbooksKey] = array;
+    }
+
+    /// <summary>Writes a <c>.textureFlipbooks</c> asset (ADR-0611).</summary>
+    public static void Save(TextureFlipbooksAsset asset, JObject node)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(node);
+
+        node["id"] = asset.Id.ToString();
+        node["name"] = asset.Name;
+        node["type"] = nameof(TextureFlipbooksAsset);
+        var array = new JArray();
+        for (int index = 0; index < asset.Flipbooks.Count; index++)
+        {
+            array.Add(Write(asset.Flipbooks[index]));
         }
 
         node[SkinnedMeshTextureFlipbookJsonSerializer.FlipbooksKey] = array;

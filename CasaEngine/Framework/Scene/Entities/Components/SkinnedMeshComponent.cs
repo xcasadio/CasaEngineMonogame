@@ -57,6 +57,10 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     // (InitializeWithWorld's reset and Detach). A SkinnedMesh assigned directly by code, without an asset
     // id, has no handle here.
     private AssetHandle<SkinnedMesh> _skinnedMeshHandle;
+
+    // ADR-0611: the cited .textureFlipbooks asset, held while the component is in a world.
+    private Guid _textureFlipbooksAssetId;
+    private AssetHandle<Animations.TextureFlipbooksAsset> _textureFlipbooksHandle;
     private int _footLockFirstConstraintIndex;
     private float _footLockPendingDeltaSeconds;
     private bool _footLockApplyConstraints = true;
@@ -331,6 +335,35 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     /// </summary>
     [Browsable(false)]
     public IReadOnlyList<SkinnedMeshTextureFlipbook> TextureFlipbooks => _textureFlipbooks;
+
+    /// <summary>
+    /// The <c>.textureFlipbooks</c> asset whose list this component plays (ADR-0611), or empty. The asset is loaded when the
+    /// component enters a world: before that, <see cref="TextureFlipbooks"/> is empty. Setting it drops the current list; a
+    /// list set by code afterwards lasts for the session, and only the reference is saved.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">In a world, the asset cannot be loaded; nothing changes.</exception>
+    [Browsable(false)]
+    public Guid TextureFlipbooksAssetId
+    {
+        get => _textureFlipbooksAssetId;
+        set
+        {
+            if (value == _textureFlipbooksAssetId)
+            {
+                return;
+            }
+
+            var handle = _isInWorld && value != Guid.Empty ? AcquireTextureFlipbooks(Owner.World.Game.AssetContentManager, value) : null;
+            _textureFlipbooksAssetId = value;
+            ReleaseTextureFlipbooksHandle();
+            ClearTextureFlipbooks();
+            if (handle != null)
+            {
+                TakeTextureFlipbooks(handle);
+                BindTextureFlipbooks();
+            }
+        }
+    }
 
     /// <summary>
     /// Seed of the random generator that draws the holds of the flipbooks of this component (ADR-0451); null (the default)
@@ -628,7 +661,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         DissolveSeed = other.DissolveSeed;
         _animationPlaybackSpeed = other._animationPlaybackSpeed;
         TextureFlipbookSeed = other._textureFlipbookSeed;
-        for (var flipbookIndex = 0; flipbookIndex < other._textureFlipbooks.Count; flipbookIndex++)
+        // A copy of a component that cites an asset takes the reference, not a second list (ADR-0611).
+        _textureFlipbooksAssetId = other._textureFlipbooksAssetId;
+        for (var flipbookIndex = 0; _textureFlipbooksAssetId == Guid.Empty && flipbookIndex < other._textureFlipbooks.Count; flipbookIndex++)
         {
             AddTextureFlipbook(other._textureFlipbooks[flipbookIndex]);
         }
@@ -752,6 +787,14 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
             SkinnedMesh?.Initialize(Owner.World.Game.AssetContentManager);
         }
 
+        if (_textureFlipbooksAssetId != Guid.Empty)
+        {
+            var handle = AcquireTextureFlipbooks(world.Game.AssetContentManager, _textureFlipbooksAssetId);
+            ReleaseTextureFlipbooksHandle();
+            ClearTextureFlipbooks();
+            TakeTextureFlipbooks(handle);
+        }
+
         EnsureAnimationRuntime();
 
         // The children enter after the pose exists: a bone attachment under this mesh reads its bone at its entry (ADR-0413).
@@ -813,7 +856,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
             handle = assetContentManager.Acquire<SkinnedMesh>(skinnedMeshAssetId);
             handle.Asset.Initialize(assetContentManager);
             // Entering a world refuses such a model, so a component cannot be left holding it.
-            var missingTexture = FindMissingFlipbookTexture(handle.Asset.RiggedModel, _textureFlipbooks);
+            var missingTexture = FindMissingFlipbookTexture(handle.Asset.RiggedModel, OwnTextureFlipbooks());
             if (missingTexture != null)
             {
                 throw new InvalidDataException($"the texture flipbook of texture '{missingTexture}' names no mesh of the model");
@@ -856,6 +899,12 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         ClearDrawnJointXZ();
         DetachFadeRendering();
         DetachFlipbookRendering();
+        if (_textureFlipbooksHandle != null)
+        {
+            ReleaseTextureFlipbooksHandle();
+            ClearTextureFlipbooks();
+        }
+
         ReleaseSkinnedMeshHandle();
         ReleaseAnimationRuntime();
         base.Detach();
@@ -1493,6 +1542,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         _textureFlipbookBoundModel = riggedModel;
         var meshes = riggedModel?.Meshes ?? Array.Empty<RiggedModel.RiggedModelMesh>();
         string missingTexture = null;
+        bool hasAssetFlipbook = false;
+        bool assetTextureFound = false;
         for (int index = 0; index < _textureFlipbookPlayers.Count; index++)
         {
             var player = _textureFlipbookPlayers[index];
@@ -1506,10 +1557,22 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
             }
 
             player.Meshes = matches.ToArray();
-            if (riggedModel != null && matches.Count == 0)
+            if (player.FromAsset)
+            {
+                // A texture of a shared asset that this model lacks shows nothing on it (ADR-0611).
+                hasAssetFlipbook = true;
+                assetTextureFound |= matches.Count > 0;
+            }
+            else if (riggedModel != null && matches.Count == 0)
             {
                 missingTexture ??= player.Definition.TextureName;
             }
+        }
+
+        if (riggedModel != null && hasAssetFlipbook && !assetTextureFound)
+        {
+            Logs.WriteWarning(
+                $"[SkinnedMeshComponent] '{Name}' of entity '{Owner?.Name}': the model has none of the textures of the texture flipbooks asset '{_textureFlipbooksHandle?.Asset.Name}' ({_textureFlipbooksAssetId}).");
         }
 
         if (missingTexture != null)
@@ -1517,6 +1580,52 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
             throw new InvalidDataException(
                 $"Skinned mesh component '{Name}' of entity '{Owner?.Name}': the texture flipbook of texture '{missingTexture}' names no mesh of the model (a mesh's TextureName is its material name, or its mesh name when the material has none).");
         }
+    }
+
+    // The flipbooks this component must find in its model: those of a shared asset may name a texture it lacks (ADR-0611).
+    private IReadOnlyList<SkinnedMeshTextureFlipbook> OwnTextureFlipbooks()
+    {
+        var own = new List<SkinnedMeshTextureFlipbook>();
+        for (int index = 0; index < _textureFlipbookPlayers.Count; index++)
+        {
+            if (!_textureFlipbookPlayers[index].FromAsset)
+            {
+                own.Add(_textureFlipbooks[index]);
+            }
+        }
+
+        return own;
+    }
+
+    private AssetHandle<Animations.TextureFlipbooksAsset> AcquireTextureFlipbooks(Assets.AssetContentManager assetContentManager, Guid id)
+    {
+        try
+        {
+            return assetContentManager.Acquire<Animations.TextureFlipbooksAsset>(id);
+        }
+        catch (Exception exception)
+        {
+            throw new InvalidOperationException(
+                $"Skinned mesh component '{Name}' of entity '{Owner?.Name}': the texture flipbooks asset '{id}' cannot be loaded: {exception.Message}",
+                exception);
+        }
+    }
+
+    private void TakeTextureFlipbooks(AssetHandle<Animations.TextureFlipbooksAsset> handle)
+    {
+        _textureFlipbooksHandle = handle;
+        var flipbooks = handle.Asset.Flipbooks;
+        for (int index = 0; index < flipbooks.Count; index++)
+        {
+            AddTextureFlipbook(flipbooks[index]);
+            _textureFlipbookPlayers[^1].FromAsset = true;
+        }
+    }
+
+    private void ReleaseTextureFlipbooksHandle()
+    {
+        _textureFlipbooksHandle?.Dispose();
+        _textureFlipbooksHandle = null;
     }
 
     // The texture of the first flipbook that no mesh of the model has, or null.

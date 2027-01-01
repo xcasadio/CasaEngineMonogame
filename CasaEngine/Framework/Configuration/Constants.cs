@@ -35,6 +35,8 @@ public static class Constants
         public const string Particle = ".particle";
         /// <summary>A visual effect: timed elements (meshes, particles, bound meshes) with keyed property tracks. See ADR-0351.</summary>
         public const string VisualEffect = ".vfx";
+        /// <summary>The texture flipbooks shared by skinned meshes. See ADR-0611.</summary>
+        public const string TextureFlipbooks = ".textureFlipbooks";
         public const string Cutscene = ".cutscene";
         public const string Dialogue = ".dialogue";
         public const string Sound = ".sound";

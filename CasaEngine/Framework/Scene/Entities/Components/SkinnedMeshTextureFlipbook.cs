@@ -223,6 +223,9 @@ internal sealed class TextureFlipbookPlayer
         Frame = HasFrames ? 0 : -1;
     }
 
+    /// <summary>True for a flipbook of a shared asset: its model may lack the texture (ADR-0611).</summary>
+    public bool FromAsset { get; set; }
+
     public SkinnedMeshTextureFlipbook Definition { get; }
 
     /// <summary>A flipbook without frames never plays, and draws no random number (ADR-0610).</summary>
