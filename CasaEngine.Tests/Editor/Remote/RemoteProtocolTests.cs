@@ -19,6 +19,17 @@ public sealed class RemoteProtocolTests : IDisposable
     }
 
     [Fact]
+    public void TheWaitOfTheClient_IsOptional_AndReadBack()
+    {
+        string without = System.Text.Encoding.UTF8.GetString(RemoteMessageCodec.Encode(new RemoteRequest { Id = 1, Method = "editor.status" }));
+        Assert.DoesNotContain("timeout_seconds", without);
+
+        string line = System.Text.Encoding.UTF8.GetString(RemoteMessageCodec.Encode(new RemoteRequest { Id = 1, Method = "editor.status", TimeoutSeconds = 2.5 }));
+        Assert.True(RemoteMessageCodec.TryDecodeRequest(line.TrimEnd('\n'), out RemoteRequest request, out _));
+        Assert.Equal(2.5, request.TimeoutSeconds);
+    }
+
+    [Fact]
     public void Request_RoundTripsThroughALine()
     {
         var parameters = RemoteMessageCodec.ToElement(new { entity_id = "abc", value = 3 });

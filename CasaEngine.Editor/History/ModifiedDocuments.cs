@@ -33,6 +33,20 @@ internal static class ModifiedDocuments
     }
 
     /// <summary>
+    /// Why a save asked by remote control is not a success, null when it is one: nobody is there to read a message box,
+    /// so every document left modified, of any kind, is named to the caller.
+    /// </summary>
+    public static string DescribeSaveRefusal(bool saved, IReadOnlyList<string> modified)
+    {
+        if (modified.Count > 0)
+        {
+            return ScreenOverwriteQuestions.DescribeUnsaved(modified);
+        }
+
+        return saved ? null : "The project could not be saved: see logs.read for the reason.";
+    }
+
+    /// <summary>
     /// What a save of the project logs: <paramref name="modified"/> holds the documents it left modified, and only an
     /// empty list is a saved project.
     /// </summary>

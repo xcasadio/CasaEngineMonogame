@@ -221,6 +221,67 @@ public sealed class EditorRemoteServerTests : IDisposable
         Assert.Equal(0, runs);
     }
 
+    /// <summary>ADR-0624: the editor does not run a command whose client has stopped waiting for it.</summary>
+    [Fact]
+    public async Task ACommandNotStartedWhenItsClientGivesUp_IsNotRun()
+    {
+        (string response, RemoteDispatcher dispatcher, Func<int> runs, _) = await SendWithClientTimeout(deferred: false, pumpFirst: false);
+
+        Assert.Contains("was not run", response);
+        dispatcher.Pump();
+        Assert.Equal(0, runs());
+    }
+
+    [Fact]
+    public async Task ACommandStartedWhenItsClientGivesUp_GoesOn_AndTheAnswerSaysSo()
+    {
+        (string response, RemoteDispatcher dispatcher, Func<int> runs, RemoteServer _) = await SendWithClientTimeout(deferred: true, pumpFirst: true);
+
+        Assert.Contains("may still complete", response);
+        Assert.Equal(1, runs());
+        dispatcher.Pump();
+        Assert.Equal(1, dispatcher.DeferredCount);
+    }
+
+    // A server whose own timeout is long, and a request that says its client waits 0.5 second.
+    private async Task<(string Response, RemoteDispatcher Dispatcher, Func<int> Runs, RemoteServer Server)> SendWithClientTimeout(bool deferred, bool pumpFirst)
+    {
+        string name = RemoteDiscovery.CreatePipeName();
+        var registry = new RemoteCommandRegistry();
+        int runs = 0;
+        registry.Register(new RemoteCommand("slow.count", "test", null, true, false, call =>
+        {
+            runs++;
+            if (deferred)
+            {
+                call.Defer(_ => false, 60);
+            }
+            else
+            {
+                call.Succeed(runs);
+            }
+        }));
+        var dispatcher = new RemoteDispatcher(registry);
+        using var server = new RemoteServer(dispatcher, name, TimeSpan.FromSeconds(30), answerTimeout: TimeSpan.FromSeconds(8));
+        server.Start();
+
+        await using var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await client.ConnectAsync(5000);
+        await client.WriteAsync(System.Text.Encoding.UTF8.GetBytes("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"slow.count\",\"timeout_seconds\":0.5}\n"));
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        while (pumpFirst && runs == 0 && started.Elapsed < Timeout)
+        {
+            dispatcher.Pump();
+            await Task.Delay(5);
+        }
+
+        using var readTimeout = new CancellationTokenSource(Timeout);
+        RemoteLine line = await new RemoteLineReader(client).ReadLineAsync(readTimeout.Token);
+        Assert.True(RemoteMessageCodec.TryDecodeResponse(line.Text, out RemoteResponse response));
+        Assert.Equal(RemoteErrorReasons.Timeout, response.Error!.Data!.Reason);
+        return (response.Error.Message, dispatcher, () => runs, server);
+    }
+
     /// <summary>Verifier finding A2: an answer over the line limit becomes a clear error instead of a line the client refuses.</summary>
     [Fact]
     public async Task OversizedAnswer_IsReplacedByAnError()

@@ -583,6 +583,9 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0614](0614-what-is-dropped-in-the-view-stands-on-the-surface.md) | What is dropped in the view stands on the surface, by its bounds | Accepted | 2027-01-01 |
 | [ADR-0615](0615-the-engine-has-its-own-icon.md) | The engine has its own icon, built from one SVG | Accepted | 2027-01-01 |
 | [ADR-0620](0620-the-editor-builds-scripts-in-the-background.md) | The editor builds the scripts in the background | Accepted | 2027-01-01 |
+| [ADR-0623](0623-a-remote-command-refuses-the-arguments-it-does-not-declare.md) | A remote command refuses the arguments it does not declare | Accepted | 2027-01-01 |
+| [ADR-0624](0624-a-remote-command-is-not-run-after-its-client-gave-up.md) | A remote command is not run after its client gave up, and the MCP server keeps its editor | Accepted | 2027-01-01 |
+| [ADR-0625](0625-an-unknown-value-of-a-list-and-a-non-public-serialized-property-are-refused.md) | An unknown value of a list and a non-public serialized property are refused | Accepted | 2027-01-01 |
 | [ADR-0627](0627-a-file-changed-elsewhere-is-read-again-or-asked-about.md) | An open file changed by another program is read again, or asked about before it is overwritten | Accepted | 2027-01-01 |
 | [ADR-0630](0630-idle-render-targets-and-old-generated-skies-are-freed.md) | Free the idle render targets and the old generated skies | Accepted | 2027-01-01 |
 | [ADR-0633](0633-the-asset-catalog-is-written-by-name.md) | The asset catalog is written sorted by name | Accepted | 2027-01-01 |

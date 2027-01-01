@@ -90,7 +90,6 @@ internal static class EditorRemoteHandleCommands
 
     private static void List(RemoteCall call, IEditorRemoteHost host, IEditorRemoteHandleHost handles)
     {
-        RequireOnly(call, "entity_id", "component_id");
         EntityComponent component = RequireComponent(call, host);
         var handleList = new List<EditorRemoteHandle>();
         var actionList = new List<EditorRemoteHandleAction>();
@@ -118,7 +117,6 @@ internal static class EditorRemoteHandleCommands
     private static void Select(RemoteCall call, IEditorRemoteHost host, IEditorRemoteHandleHost handles)
     {
         RequireEditable(host);
-        RequireOnly(call, "entity_id", "component_id", "kind", "index");
         EntityComponent component = RequireComponent(call, host);
         ViewportHandleId? handle = ReadOptionalHandle(call);
         if (!handles.TrySelectHandle(component, handle, out string error))
@@ -132,7 +130,6 @@ internal static class EditorRemoteHandleCommands
     private static void Begin(RemoteCall call, IEditorRemoteHost host, IEditorRemoteHandleHost handles)
     {
         RequireEditable(host);
-        RequireOnly(call, "entity_id", "component_id", "kind", "index");
         EntityComponent component = RequireComponent(call, host);
         ViewportHandleId handle = ReadHandle(call);
         if (!handles.TryBeginHandleDrag(component, handle, out Vector3 start, out string error))
@@ -146,7 +143,6 @@ internal static class EditorRemoteHandleCommands
     private static void Move(RemoteCall call, IEditorRemoteHost host, IEditorRemoteHandleHost handles)
     {
         RequireEditable(host);
-        RequireOnly(call, "position", "delta");
         if (call.HasArgument("position") == call.HasArgument("delta"))
         {
             throw new RemoteArgumentException("Give either 'position' or 'delta'.");
@@ -172,7 +168,6 @@ internal static class EditorRemoteHandleCommands
     private static void End(RemoteCall call, IEditorRemoteHost host, IEditorRemoteHandleHost handles)
     {
         RequireEditable(host);
-        RequireOnly(call, "commit");
         call.GetArgument("commit");
         bool commit = call.GetOptionalBool("commit", false);
         RequireDrag(handles);
@@ -188,7 +183,6 @@ internal static class EditorRemoteHandleCommands
     private static void RunAction(RemoteCall call, IEditorRemoteHost host, IEditorRemoteHandleHost handles)
     {
         RequireEditable(host);
-        RequireOnly(call, "entity_id", "component_id", "action", "kind", "index");
         EntityComponent component = RequireComponent(call, host);
         string action = call.GetString("action", MaxNameLength);
         ViewportHandleId? handle = ReadOptionalHandle(call);
@@ -224,23 +218,6 @@ internal static class EditorRemoteHandleCommands
         if (!handles.IsRemoteHandleDragOpen)
         {
             throw Refused(RemoteErrorReasons.NotFound, $"No handle drag is open, or it was cancelled: call {BeginMethod} first.");
-        }
-    }
-
-    // A misspelt argument would otherwise be ignored, and 'delta' or 'kind' would silently take another meaning.
-    private static void RequireOnly(RemoteCall call, params string[] names)
-    {
-        if (call.Request.Params is not { ValueKind: JsonValueKind.Object } parameters)
-        {
-            return;
-        }
-
-        foreach (JsonProperty property in parameters.EnumerateObject())
-        {
-            if (Array.IndexOf(names, property.Name) < 0)
-            {
-                throw new RemoteArgumentException($"Unknown argument '{RemoteWorldModel.Truncate(property.Name)}'.");
-            }
         }
     }
 

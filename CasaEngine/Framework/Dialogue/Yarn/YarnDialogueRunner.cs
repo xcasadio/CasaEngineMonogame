@@ -10,6 +10,9 @@ public sealed class YarnDialogueRunner
     private readonly IDialoguePresenter _presenter;
     private readonly Dictionary<string, Action<IReadOnlyList<string>>> _commandHandlers = new(StringComparer.Ordinal);
     private readonly HashSet<string> _warnedUnhandledCommandNames = new(StringComparer.Ordinal);
+
+    // Unknown nodes and lines without text, each reported once.
+    private readonly HashSet<string> _warnedContent = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Delegate> _functions = new(StringComparer.Ordinal);
     private DialogueAsset _asset;
     private global::Yarn.Dialogue _dialogue;
@@ -119,6 +122,7 @@ public sealed class YarnDialogueRunner
         {
             // The requested node does not exist on this program: fail before touching the dialogue
             // currently running, or the (possibly shared) variable storage.
+            WarnOnce($"YarnDialogueRunner: the dialogue '{asset.Name}' has no node '{nodeName}'.");
             return false;
         }
 
@@ -265,11 +269,20 @@ public sealed class YarnDialogueRunner
         _presenter.Close();
     }
 
+    private void WarnOnce(string message)
+    {
+        if (_warnedContent.Add(message))
+        {
+            Logs.WriteWarning(message);
+        }
+    }
+
     private string ResolveLineText(global::Yarn.Line line)
     {
         if (_asset == null || !_asset.LineTexts.TryGetValue(line.ID, out string text))
         {
             text = line.ID;
+            WarnOnce($"YarnDialogueRunner: the dialogue '{_asset?.Name}' has no text for the line '{line.ID}'.");
         }
 
         return YarnLineTextParser.ExpandSubstitutions(text, line.Substitutions);

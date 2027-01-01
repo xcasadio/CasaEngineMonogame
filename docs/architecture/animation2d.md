@@ -1,7 +1,7 @@
 # Animation 2D architecture
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`; the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the warning for an unreadable animation against `c83ab91bc` with the change that adds it; the report of a missing part sprite against `3103c90a1` with the change that limits it; the sort of the track keyframes at load against `d91ee5848` with the change that adds it; the end of a `Once` clip on its exact duration against `89e086104` with the change that fixes it; the saved component settings against `221e27347` + this change; the lane of a track in the asset save against `7f6b0ec3e` + this change (tests)
+> **Verified against:** `3488c77ec`; a missing animation against `bd50ce40d` + this change (tests); the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the warning for an unreadable animation against `c83ab91bc` with the change that adds it; the report of a missing part sprite against `3103c90a1` with the change that limits it; the sort of the track keyframes at load against `d91ee5848` with the change that adds it; the end of a `Once` clip on its exact duration against `89e086104` with the change that fixes it; the saved component settings against `221e27347` + this change; the lane of a track in the asset save against `7f6b0ec3e` + this change (tests)
 > **Verification:** code, build, tests
 > **Summary:** How a `.anim2d` asset becomes a drawn, event-raising, collision-driving animation: the data types, the immutable composition snapshot, the sampler, `AnimatedSpriteComponent` and its two clocks, the collision timeline, the serializers and the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/Animations/Animation2d*.cs`, `AnimationType.cs`, `AnimationData.cs`, `AnimationClipAsset.cs`, `AnimationEventAssetJsonSerializer.cs`, `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Assets/AssetLoader.cs`, `AssetLoaderRegistry.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveAnimation2dData`), `EditorEntityJsonSerializer.cs` (`SaveAnimatedSpriteComponent`), `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`
@@ -137,7 +137,6 @@ Clip keys and rules: [animation2d-composed-format-v1.md](../engine/animation2d-c
 - Reading: `Animation2dData.Load`, `Animation2dPartData.Load`, `Animation2dTrackData.Load` (one `Load*Keyframes` per keyframe type), `Animation2dCollisionKeyframeData.Load` (builds a `ColliderFixture` and calls its `Load`, which reads `shape`, `local_position`, `local_rotation`, `collision_profile`, `tag`), `AnimationEventAssetJsonSerializer.Load`.
 - Writing: `EditorAssetJsonSerializer.SaveAnimation2dData`. Collision keyframes are written only when there is at least one; each keyframe array is written only when not empty; `lane_id` is written only when it is not blank and differs from `target_part_id`.
 - Component: `AnimatedSpriteComponent.Load` reads `color`, `sprite_effect`, `animations`; `SaveAnimatedSpriteComponent` writes those three. `CreatePhysicsForEachFrame` is saved as `create_physics_for_each_frame` through `[SerializedProperty]`.
-- A numeric `property` or `interpolation` value loads and fails later, at sampler construction (D13).
 - Versioning: there is no version field. The first version of `Animation2dData` in the history (commit `c33c2ab17`) was `Animation2dData : AnimationData` with a `Frames` list of `FrameData`; the current `Load` does not read frames, and no `.anim2d` file of the repository holds a `"frames"` key (search by `rg`).
 
 ## Asset pipeline
@@ -148,8 +147,8 @@ The extension `.anim2d` is `Constants.FileNameExtensions.Animation2d`. Assets re
 
 - Load of the asset: any exception is logged as `Can't load asset <file>` and null is returned (`AssetLoader<T>.LoadAsset`).
 - Editor open: `TryLoadAsset` catches every exception, logs a warning with the file and the cause, and returns false.
-- `InitializeWithWorld`: an animation id the manager cannot resolve throws `InvalidOperationException` (D7); a sprite id that cannot be resolved is logged (`can't resolve sprite`) and skipped.
-- Sampler: a track with an interpolation other than `Step`, or with an unknown property, throws `NotSupportedException` (reachable only through numeric enum values, D13).
+- `InitializeWithWorld`: an animation that cannot be acquired (unknown id, missing or unreadable file) is logged and skipped; a sprite id that cannot be resolved is logged (`can't resolve sprite`) and skipped.
+- Sampler: a track with an interpolation other than `Step`, or with an unknown property, throws `NotSupportedException` (a file cannot hold such a value: the reader refuses it, [ADR-0625](../decisions/0625-an-unknown-value-of-a-list-and-a-non-public-serialized-property-are-refused.md)).
 - Collision timeline: a fixture without a shape throws `InvalidOperationException` from `Update`, after the active-keyframe index was already stored, so it is not retried (D5; C1 for the duplicate with `PhysicsBaseComponent`). An unknown profile name gives `Trigger` and one warning for each animation and profile (`WarnUnknownCollisionProfile`).
 - Draw: a visible part without a sprite is skipped silently; a named sprite that is not in `_spriteById` is reported once, until the animation changes (`_reportedMissingSprites`).
 - `AdvanceLogicalTicks`: `InvalidOperationException` (rate 0), `ArgumentOutOfRangeException` (negative ticks). `SetLogicalTickRate` throws for a negative rate.

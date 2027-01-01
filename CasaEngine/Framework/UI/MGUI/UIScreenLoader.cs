@@ -144,7 +144,7 @@ public static class UIScreenLoader
     {
         if (string.IsNullOrWhiteSpace(asset.SourceXamlFile))
         {
-            throw new InvalidOperationException($"UIScreen asset '{assetFilePath}' is missing 'SourceXamlFile'.");
+            throw new InvalidOperationException($"UIScreen asset '{assetFilePath}' is missing 'source_xaml_file'.");
         }
 
         if (Path.IsPathRooted(asset.SourceXamlFile))

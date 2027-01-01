@@ -148,7 +148,7 @@ internal sealed class RemoteDispatcher
 
     private void Execute(RemoteCall call)
     {
-        if (call.IsCompleted)
+        if (call.IsCompleted || !call.TryStart())
         {
             // Answered already (the pipe thread timed it out): never run it late.
             return;
@@ -166,9 +166,9 @@ internal sealed class RemoteDispatcher
             return;
         }
 
-        if (command.RefusesUnknownArguments && FindUnknownArgument(command.InputSchema, call.Request.Params) is { } unknown)
+        if (FindUnknownArgument(command.InputSchema, call.Request.Params) is { } unknown)
         {
-            call.Fail(new RemoteError { Code = RemoteErrorCodes.InvalidParams, Message = $"'{command.Name}' takes no argument '{unknown}'.", Data = new RemoteErrorData { Reason = RemoteErrorReasons.InvalidArgument } });
+            call.Fail(new RemoteError { Code = RemoteErrorCodes.InvalidParams, Message = $"'{command.Name}' takes no argument '{unknown}'. {DescribeArguments(command.InputSchema)}", Data = new RemoteErrorData { Reason = RemoteErrorReasons.InvalidArgument } });
             return;
         }
 
@@ -219,6 +219,20 @@ internal sealed class RemoteDispatcher
         }
 
         return null;
+    }
+
+    private static string DescribeArguments(JsonElement schema)
+    {
+        var names = new List<string>();
+        if (schema.TryGetProperty("properties", out JsonElement properties))
+        {
+            foreach (JsonProperty property in properties.EnumerateObject())
+            {
+                names.Add(property.Name);
+            }
+        }
+
+        return names.Count == 0 ? "It takes no argument." : $"Its arguments are: {string.Join(", ", names)}.";
     }
 
     private void Poll(RemoteCall call, double now)

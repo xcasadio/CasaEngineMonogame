@@ -1,7 +1,7 @@
 # Component persistence
 
 > **Status:** Implemented
-> **Verified against:** `c954f81bd`; the disabled state of an entity against `cc11d9b38` + this change (tests)
+> **Verified against:** `c954f81bd`; the disabled state of an entity against `cc11d9b38` + this change (tests); the refused values and properties against `8b505069a` + this change (tests)
 > **Verification:** code, tests
 > **Summary:** How a component's data is loaded from a `.world` or `.entity` file, how `[SerializedProperty]` marks the properties of a game component, and how unresolved component types are kept.
 > **Code:** `ElementFactory.Load` / `LoadComponent`, `SerializedProperties`, `UnresolvedComponent`, `EditorEntityJsonSerializer`
@@ -49,9 +49,10 @@ public class RaceTrackRoadComponent : EntityComponent
 ```
 
 - Supported types: `bool`, `int`, `float`, `double`, `string`, `Guid`, enums (written by name), `Vector2`, `Vector3`, `Vector4`, `Quaternion` (`{x,y,z,w}`), `Color` (`{r,g,b,a}` bytes).
-- The property must be public with a public getter and setter, and its JSON key unique in the type.
+- The property must be public with a public getter and setter, and its JSON key unique in the type. A marked property that is not public is refused at the first use of the type ([ADR-0625](../decisions/0625-an-unknown-value-of-a-list-and-a-non-public-serialized-property-are-refused.md)).
 - A missing key keeps the property's default: adding a property needs no migration of existing files.
-- An unreadable value (wrong type, unknown enum name) is logged with the type, the key and the component, and the property keeps its value.
+- An enum is read by name or by number, only when the value is one of its list; a `[Flags]` enum accepts any combination of its values, and the empty one.
+- An unreadable value (wrong type, unknown enum name or number) is logged with the type, the key and the component, and the property keeps its value.
 - `Clone()` must copy the marked properties (`SerializedProperties.Copy`), otherwise entity templates and editor duplicates lose them.
 - The component needs a public parameterless constructor and a type name unique among the loaded assemblies, since `ElementFactory` resolves types by simple name, compared case-insensitively (`ElementFactory.FindTypeByName`).
 

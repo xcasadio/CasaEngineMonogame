@@ -71,17 +71,7 @@ public static class JsonHelper
     internal static TEnum ReadOptionalEnum<TEnum>(this JObject node, string key, string owner, TEnum defaultValue) where TEnum : struct, Enum
         => node.ReadOptional(key, owner, ReadDefinedEnum<TEnum>, defaultValue);
 
-    // A number or a name outside the list is as wrong as an unknown name.
-    internal static TEnum ReadDefinedEnum<TEnum>(JToken token) where TEnum : struct, Enum
-    {
-        var value = token.GetEnum<TEnum>();
-        if (!Enum.IsDefined(value) && !typeof(TEnum).IsDefined(typeof(FlagsAttribute), false))
-        {
-            throw new FormatException($"'{token}' is not a value of {typeof(TEnum).Name}.");
-        }
-
-        return value;
-    }
+    internal static TEnum ReadDefinedEnum<TEnum>(JToken token) where TEnum : struct, Enum => token.GetEnum<TEnum>();
 
     private static bool IsWrongValue(Exception exception)
         => exception is FormatException or InvalidCastException or ArgumentException or NullReferenceException
@@ -286,9 +276,39 @@ public static class JsonHelper
         return element[arrayName].Select(loadElementFunc);
     }
 
-    public static T GetEnum<T>(this JToken element) where T : struct
+    /// <summary>
+    /// Reads a value of a list, by name or by number. Only a value of the list is accepted: for a
+    /// <see cref="FlagsAttribute"/> type, any combination of its values, and the empty one (ADR-0625).
+    /// </summary>
+    /// <exception cref="FormatException">The value is not one of the list; the message names the field.</exception>
+    public static T GetEnum<T>(this JToken element) where T : struct => (T)element.GetEnum(typeof(T));
+
+    internal static object GetEnum(this JToken element, Type type)
     {
-        return Enum.Parse<T>(element.GetString(), true);
+        var text = element.GetString();
+        if (Enum.TryParse(type, text, true, out var value) && IsInTheList(type, value!))
+        {
+            return value!;
+        }
+
+        throw new FormatException($"The value '{text}' of '{element.Path}' is not a value of {type.Name}.");
+    }
+
+    private static bool IsInTheList(Type type, object value)
+    {
+        if (Enum.IsDefined(type, value))
+        {
+            return true;
+        }
+
+        if (!type.IsDefined(typeof(FlagsAttribute), false))
+        {
+            return false;
+        }
+
+        // A combination is written as names; a number that stays a number has a bit that no name covers.
+        var written = value.ToString()!;
+        return written == "0" || !(char.IsDigit(written[0]) || written[0] == '-');
     }
 
 }

@@ -331,28 +331,10 @@ public partial class GameEditor
         {
             bool saved = _editor.SaveCurrentProject();
 
-            // A screen or entity asset still modified was not written, whatever the cause (changed or locked file, invalid
-            // document): nobody is there to answer a question, so the caller is told which ones.
-            error = ScreenOverwriteQuestions.DescribeUnsaved(_editor._screenPreviewPanels.Keys
-                .Where(_editor.IsScreenDocumentModified)
-                .Select(panelId => _editor._screenPreviewPanelTitles[panelId])
-                .Concat(_editor._entityAssetEditorPanels
-                    .Where(pair => _editor.IsEntityDocumentModified(pair.Key, pair.Value))
-                    .Select(pair => _editor.GetEntityDocumentName(pair.Key)))
-                .ToList());
-            if (error != null)
-            {
-                return false;
-            }
-
-            if (!saved || _editor._editorDirtyState.IsDirty(EditorRemoteEditCommands.WorldContext))
-            {
-                error = "The project could not be saved: see logs.read for the reason.";
-                return false;
-            }
-
-            error = null;
-            return true;
+            // A document still modified was not written, whatever the cause (changed or locked file, invalid document).
+            // The list is the one of the editor window, world included.
+            error = ModifiedDocuments.DescribeSaveRefusal(saved, _editor.GetModifiedDocumentTitles());
+            return error == null;
         }
 
         public bool CreateWorld(string worldName, string fileName, out string error)
@@ -652,10 +634,10 @@ public partial class GameEditor
         public bool CreateParticleAsset(RemoteNewAssetFile file, string preset, out Guid assetId, out string error)
         {
             assetId = Guid.Empty;
+            // The only mistake of the caller; every other failure is a refusal.
             if (!TryParseParticlePreset(preset, out var presetKind))
             {
-                error = $"'{preset}' is not a particle preset.";
-                return false;
+                throw new RemoteArgumentException($"'{preset}' is not a particle preset.");
             }
 
             EditorRemoteAssetCreation.Reserve(file.FullPath);

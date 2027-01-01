@@ -32,7 +32,8 @@ public sealed class CliArguments
           --timeout <s>     Seconds to wait for each answer (default 120, 300 for input.replay).
 
         A script is a JSON array: [{"command": "entity.create", "params": {"name": "Player"}}, ...]
-        Output is JSON on stdout. Exit code: 0 success, 1 the editor refused a command, 2 usage error, 3 no editor.
+        Output is JSON on stdout. Exit code: 0 success, 1 the editor refused a command, 2 usage error, 3 no editor,
+        4 not answered within --timeout.
         """;
 
     public CliVerb Verb { get; private init; } = CliVerb.Help;

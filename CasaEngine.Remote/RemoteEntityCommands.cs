@@ -20,7 +20,7 @@ internal static class RemoteEntityCommands
 
     /// <param name="whyNotLive">Null while the game runs, otherwise why a running value cannot be changed now.</param>
     public static void Register(
-        RemoteCommandRegistry registry, Func<World?> currentWorld, Func<string?> whyNotLive, bool refusesUnknownArguments)
+        RemoteCommandRegistry registry, Func<World?> currentWorld, Func<string?> whyNotLive)
     {
         registry.Register(new RemoteCommand(
             "world.entities",
@@ -51,8 +51,7 @@ internal static class RemoteEntityCommands
                 }
 
                 call.Succeed(new { world_name = RemoteWorldModel.Truncate(world.Name), total, entities });
-            },
-            refusesUnknownArguments: refusesUnknownArguments));
+            }));
 
         registry.Register(new RemoteCommand(
             "entity.get",
@@ -78,8 +77,7 @@ internal static class RemoteEntityCommands
                     children = entity.Children.Select(child => child.Id).ToList(),
                     components,
                 });
-            },
-            refusesUnknownArguments: refusesUnknownArguments));
+            }));
 
         registry.Register(new RemoteCommand(
             "entity.set_live",
@@ -114,8 +112,7 @@ internal static class RemoteEntityCommands
 
                 var read = RemoteWorldModel.ReadProperty(property, component);
                 call.Succeed(new { value = read.Value, error = read.Error });
-            },
-            refusesUnknownArguments: refusesUnknownArguments));
+            }));
     }
 
     public static World RequireWorld(World? world)

@@ -64,6 +64,12 @@ public sealed class RemoteRequest
     public string Method { get; init; } = string.Empty;
 
     public JsonElement? Params { get; init; }
+
+    /// <summary>
+    /// How long the client waits for the answer (ADR-0624). The editor does not start the command after it; null or
+    /// longer than the editor's own answer timeout, the editor's applies.
+    /// </summary>
+    public double? TimeoutSeconds { get; init; }
 }
 
 public sealed class RemoteError

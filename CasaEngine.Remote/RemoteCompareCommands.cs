@@ -26,8 +26,7 @@ internal static class RemoteCompareCommands
             Schema,
             readOnly: true,
             destructive: false,
-            call => Compare(call, newDifferencePath),
-            refusesUnknownArguments: true));
+            call => Compare(call, newDifferencePath)));
 
     // The pictures are read, compared and written away from the game thread: two large ones take seconds.
     private static void Compare(RemoteCall call, Func<string> newDifferencePath)

@@ -133,5 +133,9 @@ internal static class EditorRemoteAssetCreation
         {
             throw new RemoteRefusedException(RemoteErrorReasons.InvalidArgument, $"'{fullPath}' already exists: {ex.Message}");
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new RemoteRefusedException(RemoteErrorReasons.Failed, $"'{fullPath}' could not be written: {ex.Message}");
+        }
     }
 }

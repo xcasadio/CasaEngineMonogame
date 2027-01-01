@@ -1,7 +1,7 @@
 # GameplayMode in CasaEngine
 
 > **Status:** Partial
-> **Verified against:** `81ab6c5be`; creating a mode and choosing its class against `c981ecd8a` + this change; the restarted and cancelled modes against `43c6d2288` + this change (tests)
+> **Verified against:** `81ab6c5be`; creating a mode and choosing its class against `c981ecd8a` + this change; the restarted and cancelled modes against `43c6d2288` + this change (tests); the missing class name against `3dadfc2d5` + this change
 > **Verification:** code, tests
 > **Summary:** `GameplayMode` holds the gameplay rules of a `World` (result, pause, restart, objectives, events) and `GameplayModeRunner` runs the active mode; the player startup settings (`.gameMode`) are a separate asset. The editor panel for the live mode state is design only.
 > **Code:** `CasaEngine/Framework/Gameplay/` (`GameplayMode`, `GameplayModeRunner`, `GameplayState`, `GameplayContext`, `ObjectiveGameplayMode`, `GameplayModeAsset`, `PlayerStartupSettings`), `World.SetGameplayMode`
@@ -29,7 +29,7 @@ All under `CasaEngine/Framework/Gameplay/`.
 | `ObjectiveGameplayMode` | Abstract mode whose result comes from objectives (`GameplayObjective`). |
 | `GameplayObjective` | `Id`, `DisplayName`, `IsCompleted`, `IsFailed`, `Initialize(context)`, `Reset()`, `Update(frameTime)`. Two implementations: `CollectItemsObjective`, `SurviveTimerObjective`. |
 | `GameplayEventBus` | `Register`/`Unregister` of `IGameplayEventListener`, `Publish(IGameplayEvent)` (direct call of the listeners, in registration order). Provided event: `ItemCollectedEvent` (`Entity`, `ItemId`). |
-| `GameplayModeAsset` | `.gameplayMode` asset: `ModeClassName` (JSON key `mode_class_name`) and `CreateMode()`. |
+| `GameplayModeAsset` | `.gameplayMode` asset: `ModeClassName` (JSON key `mode_class_name`; a file without it throws an `InvalidDataException` that names the mode and the key) and `CreateMode()`. |
 
 ### `GameplayModeRunner`
 

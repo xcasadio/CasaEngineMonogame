@@ -862,7 +862,6 @@ Defects of the [review of the cutscenes system](../audits/retrodoc-review-cutsce
 - **Silent tolerances (D4).** An element of `actions` that is not an object is dropped at load, and a `root_action` that is not an object reads as absent.
 - **Allocations (D5).** A `Repeat` allocates a stack for each child of each lap and a `Parallel` allocates a list and a name per branch each time it starts.
 - **A missing sound or a world without a game does not fail a play (D8).** `PlaySound` and `PlayMusic` log a sound asset that cannot be loaded and go on; without a game or an audio service they do nothing and log nothing.
-- **`ExitOnInput` catches only `InvalidOperationException` (D9)** when it reads its mapping and its next cutscene.
 
 Other limits:
 

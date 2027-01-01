@@ -44,8 +44,7 @@ internal static class RemoteReportCommands
             null,
             readOnly: true,
             destructive: false,
-            call => Report(call, source, folder()),
-            refusesUnknownArguments: true));
+            call => Report(call, source, folder())));
 
     private static void Report(RemoteCall call, IRemoteReportSource source, string parent)
     {
