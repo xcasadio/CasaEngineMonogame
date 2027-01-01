@@ -12,11 +12,13 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 
 ## 2. Fin
 
-- [ ] ⏳ 2.1 Essai joué par l'agent et validation.
+- [x] ✅ 2.1 Essai joué par l'agent et validation.
   Dépend de : 1.1.
   Fichiers : ce fichier.
   Validation : `AnimationBlendDemo` en mode root motion appliqué, captures avant et après plusieurs fondus, orientation notée ; relecture indépendante ; tests ciblés `Animation.` ; `openspec validate --all` ; `check_docs.py --strict`. L'auteur reçoit les captures et décide.
   Commit : `docs(openspec): record the validation of the facing in blends`
+  Fait le 2027-01-01. Le dépôt n'a aucune marche à root motion (la racine de `Soldier` ne bouge pas, et la page root motion de la démo passe par un calque) : essai avec un banc temporaire dans `AnimationBlendDemo`, non committé, où le lacet réel des hanches de la marche (5,5°) est reporté sur la racine et une avancée ajoutée. Huit allers-retours (0,35 s de marche, 0,25 s de repos, fondus de 0,2 s) : sans la correction 6,4° par aller-retour, 51,5° au bout de huit, marche déviée de 54° ; avec elle 0°, marche droite, même longueur (150).
+  Relecture indépendante : CONFIRMED, avec un défaut corrigé ensuite (un changement de `Loop` en cours de lecture tournait le personnage).
 
 ## Points ouverts
 
