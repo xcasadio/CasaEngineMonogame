@@ -18,10 +18,23 @@ public partial class GameEditor
     private BackgroundPublication _publication;
 
     private BackgroundPublication Publication => _publication ??= new BackgroundPublication(
-        (request, progress) => new GamePublisher(CompilePublishedEffect).Publish(request, progress));
+        (request, progress, cancellation) => new GamePublisher(CompilePublishedEffect).Publish(request, progress, cancellation));
 
     private void RequestPublishGame()
     {
+        // While one runs, the same entry is how it is stopped.
+        if (_publication?.IsRunning == true)
+        {
+            _messageBoxes.Show(PublishTitle, "A publication is running.", ["Cancel Publication", "Continue"], 1, 1, index =>
+            {
+                if (index == 0)
+                {
+                    _publication.Cancel();
+                }
+            });
+            return;
+        }
+
         if (!TryCheckPublication(out var engineFolder))
         {
             return;

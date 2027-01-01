@@ -10,7 +10,7 @@ public sealed class BackgroundPublicationTests
     [Fact]
     public void UnsavedDocumentsAreNamedAndRefused()
     {
-        var publication = new BackgroundPublication((_, _) => null!);
+        var publication = new BackgroundPublication((_, _, _) => null!);
 
         var refusal = publication.Refusal(["World: Level 1", "Material: Stone"], isPlaying: false);
 
@@ -25,7 +25,7 @@ public sealed class BackgroundPublicationTests
     {
         using var release = new ManualResetEventSlim();
         var thread = 0;
-        var publication = new BackgroundPublication((request, progress) =>
+        var publication = new BackgroundPublication((request, progress, _) =>
         {
             thread = Environment.CurrentManagedThreadId;
             progress("building");
@@ -52,7 +52,7 @@ public sealed class BackgroundPublicationTests
     [Fact]
     public void AFailureIsGivenAsItsMessage()
     {
-        var publication = new BackgroundPublication((_, _) => throw new PublishException("no SDK"));
+        var publication = new BackgroundPublication((_, _, _) => throw new PublishException("no SDK"));
 
         publication.Start(Request);
 

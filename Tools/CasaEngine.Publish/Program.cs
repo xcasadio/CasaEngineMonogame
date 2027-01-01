@@ -58,15 +58,29 @@ var publisher = new GamePublisher(source =>
     }
 });
 
+// Ctrl+C stops the builds and the game this started, and removes the work folder.
+using var cancellation = new CancellationTokenSource();
+Console.CancelKeyPress += (_, e) =>
+{
+    e.Cancel = true;
+    cancellation.Cancel();
+};
+
 try
 {
-    var report = publisher.Publish(new GamePublishRequest(paths[0], paths[1], engine, runSeconds), Console.WriteLine);
+    var report = publisher.Publish(
+        new GamePublishRequest(paths[0], paths[1], engine, runSeconds), Console.WriteLine, cancellation.Token);
     Print("Left out", report.Plan.Excluded);
     Print("Removed from the catalogue", report.Plan.RemovedAssets);
     Print("Published but not in the catalogue", report.Plan.Unlisted);
     Print("Warnings", report.Warnings);
     Console.WriteLine($"Published in {report.OutputFolder}");
     return 0;
+}
+catch (OperationCanceledException)
+{
+    Console.Error.WriteLine("Publication cancelled; any previous publication is unchanged.");
+    return 1;
 }
 catch (Exception exception) when (exception is PublishException or IOException or UnauthorizedAccessException)
 {

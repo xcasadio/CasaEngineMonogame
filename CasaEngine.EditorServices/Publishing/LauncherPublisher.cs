@@ -58,7 +58,7 @@ public static class LauncherPublisher
             arguments.Add("-p:CasaEngineGameIcon=" + Escape(publication.IconPath));
         }
 
-        Run(arguments, publication.EngineFolder);
+        Run(arguments, publication.EngineFolder, publication.Cancellation);
 
         var executable = Path.Combine(publication.OutputFolder, publication.GameName + ".exe");
         if (!File.Exists(executable))
@@ -70,7 +70,7 @@ public static class LauncherPublisher
     // On the command line ';' and ',' start another property, and "%xx" stands for a character.
     private static string Escape(string value) => value.Replace("%", "%25").Replace(";", "%3B").Replace(",", "%2C");
 
-    private static void Run(List<string> arguments, string workingDirectory)
+    private static void Run(List<string> arguments, string workingDirectory, CancellationToken cancellation)
     {
         var startInfo = new ProcessStartInfo("dotnet")
         {
@@ -97,9 +97,9 @@ public static class LauncherPublisher
 
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
-        if (!process.WaitForExit(TimeoutMilliseconds))
+        if (!ChildProcess.WaitForExit(process, TimeoutMilliseconds, cancellation))
         {
-            process.Kill(entireProcessTree: true);
+            ChildProcess.Kill(process);
             throw new PublishException($"The publication of the launcher took more than {TimeoutMilliseconds / 1000}s.");
         }
 

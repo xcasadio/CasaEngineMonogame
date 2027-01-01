@@ -10,7 +10,8 @@ namespace CasaEngine.EditorServices.Publishing;
 /// <param name="WorkFolder">Where everything the builds write goes, outside the project.</param>
 /// <param name="EngineFolder">The folder of the engine assemblies of the published game.</param>
 /// <param name="EngineSourceFolder">The sources of the engine, replaced by a fixed name in what the compiler records.</param>
-public sealed record PublishScriptsOptions(string WorkFolder, string EngineFolder, string? EngineSourceFolder = null);
+public sealed record PublishScriptsOptions(
+    string WorkFolder, string EngineFolder, string? EngineSourceFolder = null, CancellationToken Cancellation = default);
 
 /// <summary>
 /// Builds the scripts and the runtime modules of the plugins of a project into its <c>Game</c> folder (ADR-0602).
@@ -37,6 +38,7 @@ public static class PublishScripts
 
         for (var index = 0; index < modules.Count; index++)
         {
+            options.Cancellation.ThrowIfCancellationRequested();
             var module = modules[index];
             var target = PublishedPath(plan, gameFolder, module);
             var assemblyName = Path.GetFileName(module.AssemblyPath);
@@ -74,7 +76,8 @@ public static class PublishScripts
                 ? build(module.CsprojPath, buildFolder, assemblyName)
                 : EditorScriptBuildService.BuildForPublication(
                     module.CsprojPath, buildFolder, assemblyName,
-                    Path.Combine(options.WorkFolder, "artifacts"), options.EngineFolder, options.EngineSourceFolder);
+                    Path.Combine(options.WorkFolder, "artifacts"), options.EngineFolder, options.EngineSourceFolder,
+                    cancellation: options.Cancellation);
             if (!result.Success)
             {
                 throw new PublishException(

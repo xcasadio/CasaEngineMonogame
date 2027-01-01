@@ -6,11 +6,12 @@ namespace CasaEngine.EditorServices.Publishing;
 /// <summary>One publication at a time, away from the thread of the caller, which polls for what happens.</summary>
 public sealed class BackgroundPublication
 {
-    private readonly Func<GamePublishRequest, Action<string>, GamePublishReport> _publish;
+    private readonly Func<GamePublishRequest, Action<string>, CancellationToken, GamePublishReport> _publish;
+    private CancellationTokenSource? _cancellation;
     private readonly ConcurrentQueue<string> _messages = new();
     private Task<GamePublishReport>? _task;
 
-    public BackgroundPublication(Func<GamePublishRequest, Action<string>, GamePublishReport> publish)
+    public BackgroundPublication(Func<GamePublishRequest, Action<string>, CancellationToken, GamePublishReport> publish)
     {
         _publish = publish;
     }
@@ -44,8 +45,13 @@ public sealed class BackgroundPublication
             throw new InvalidOperationException("A publication is already running.");
         }
 
-        _task = Task.Run(() => _publish(request, _messages.Enqueue));
+        _cancellation = new CancellationTokenSource();
+        var token = _cancellation.Token;
+        _task = Task.Run(() => _publish(request, _messages.Enqueue, token));
     }
+
+    /// <summary>Asks the running publication to stop; its result says so.</summary>
+    public void Cancel() => _cancellation?.Cancel();
 
     public bool TryTakeMessage([NotNullWhen(true)] out string? message) => _messages.TryDequeue(out message);
 
@@ -60,6 +66,8 @@ public sealed class BackgroundPublication
         }
 
         _task = null;
+        _cancellation?.Dispose();
+        _cancellation = null;
         if (task.IsCompletedSuccessfully)
         {
             report = task.Result;
@@ -67,7 +75,8 @@ public sealed class BackgroundPublication
         else
         {
             // Whatever failed is shown to the author; the editor goes on.
-            error = task.Exception?.InnerException?.Message ?? "The publication was cancelled.";
+            var failure = task.Exception?.InnerException;
+            error = failure is null or OperationCanceledException ? "The publication was cancelled." : failure.Message;
         }
 
         return true;

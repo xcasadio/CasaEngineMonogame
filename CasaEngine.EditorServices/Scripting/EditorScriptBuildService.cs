@@ -42,7 +42,8 @@ public static class EditorScriptBuildService
         string artifactsDirectory,
         string engineDirectory,
         string? engineSourceDirectory = null,
-        int timeoutMilliseconds = 600000)
+        int timeoutMilliseconds = 600000,
+        CancellationToken cancellation = default)
     {
         // The compiler records paths; fixed names keep two publications identical.
         var maps = new List<string>
@@ -70,7 +71,7 @@ public static class EditorScriptBuildService
             + string.Concat(properties.Select(property => $" \"-p:{property}\""));
 
         return BuildWithCompiler(
-            "dotnet", csprojPath, outputRootDirectory, expectedAssemblyFileName, timeoutMilliseconds, "Release", arguments);
+            "dotnet", csprojPath, outputRootDirectory, expectedAssemblyFileName, timeoutMilliseconds, "Release", arguments, cancellation);
     }
 
     // Ends with '/': a '\' before the closing quote of an argument would escape it.
@@ -95,7 +96,8 @@ public static class EditorScriptBuildService
         string? expectedAssemblyFileName = null,
         int timeoutMilliseconds = 180000,
         string configuration = "Debug",
-        string additionalArguments = "")
+        string additionalArguments = "",
+        CancellationToken cancellation = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(csprojPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputRootDirectory);
@@ -159,7 +161,7 @@ public static class EditorScriptBuildService
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
 
-        if (!process.WaitForExit(timeoutMilliseconds))
+        if (!ChildProcess.WaitForExit(process, timeoutMilliseconds, cancellation))
         {
             try
             {

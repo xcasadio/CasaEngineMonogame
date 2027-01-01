@@ -29,6 +29,8 @@ The .NET SDK and the sources of the engine on the machine that publishes. The pl
 
 A folder of the project that is a junction or a symbolic link is not followed: it is named in a warning, and the publication stops if the catalogue names a file behind it.
 
+`Ctrl+C` cancels the publication: the builds and the game it started stop, and the previous publication is unchanged. Killing the command stops them too.
+
 ## Licences
 
 `Licences/` of the publication holds the licence of the engine, of MGUI, of the JetBrains Mono font, and one text per package and .NET runtime pack the launcher ships, from `Licences/ThirdParty/` of the engine. A dependency without its text stops the publication and is named; add the text taken from the package or from the official repository of the library.

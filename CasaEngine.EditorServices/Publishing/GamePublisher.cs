@@ -6,7 +6,8 @@ public sealed record GamePublishRequest(string ProjectFile, string OutputFolder,
 
 /// <summary>What the launcher publication must produce: the executable of the game and the engine, in <paramref name="OutputFolder"/>.</summary>
 public sealed record LauncherPublication(
-    string EngineFolder, string GameName, string? IconPath, string WorkFolder, string OutputFolder);
+    string EngineFolder, string GameName, string? IconPath, string WorkFolder, string OutputFolder,
+    CancellationToken Cancellation = default);
 
 /// <summary>What a publication did, for the author of the game.</summary>
 public sealed record GamePublishReport(string OutputFolder, PublishPlan Plan, IReadOnlyList<string> Warnings)
@@ -43,7 +44,7 @@ public sealed class GamePublisher
 
     private readonly Func<string, CompiledEffect>? _compileEffect;
     private readonly Action<LauncherPublication> _publishLauncher;
-    private readonly Func<string, int, string, int?> _startGame;
+    private readonly Func<string, int, string, CancellationToken, int?> _startGame;
     private readonly Action<string, string> _moveFolder;
 
     /// <param name="compileEffect">Compiles an effect source; required when the project has one.</param>
@@ -52,7 +53,7 @@ public sealed class GamePublisher
     /// <param name="moveFolder">Replaces <see cref="Directory.Move"/> in the tests.</param>
     public GamePublisher(
         Func<string, CompiledEffect>? compileEffect = null, Action<LauncherPublication>? publishLauncher = null,
-        Func<string, int, string, int?>? startGame = null, Action<string, string>? moveFolder = null)
+        Func<string, int, string, CancellationToken, int?>? startGame = null, Action<string, string>? moveFolder = null)
     {
         _moveFolder = moveFolder ?? Directory.Move;
         _compileEffect = compileEffect;
@@ -61,7 +62,9 @@ public sealed class GamePublisher
     }
 
     /// <exception cref="PublishException">The publication cannot be made; nothing of the previous one changed.</exception>
-    public GamePublishReport Publish(GamePublishRequest request, Action<string>? progress = null)
+    /// <exception cref="OperationCanceledException">It was cancelled before the output was replaced.</exception>
+    public GamePublishReport Publish(
+        GamePublishRequest request, Action<string>? progress = null, CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -93,7 +96,8 @@ public sealed class GamePublisher
 
             progress?.Invoke($"Publishing the launcher as '{plan.Settings.Name}'...");
             _publishLauncher(new LauncherPublication(
-                engine, plan.Settings.Name, plan.Settings.IconPath, Path.Combine(work, "launcher"), game));
+                engine, plan.Settings.Name, plan.Settings.IconPath, Path.Combine(work, "launcher"), game, cancellation));
+            cancellation.ThrowIfCancellationRequested();
 
             PublishChecks.ThrowIfDebugTools(game, engine);
 
@@ -108,7 +112,7 @@ public sealed class GamePublisher
             IReadOnlyList<string> warnings =
             [
                 .. LeftOutWarnings(plan),
-                .. PublishScripts.Build(plan, gameFolder, new PublishScriptsOptions(Path.Combine(work, "scripts"), game, engine)),
+                .. PublishScripts.Build(plan, gameFolder, new PublishScriptsOptions(Path.Combine(work, "scripts"), game, engine, cancellation)),
             ];
 
             PublishLicences.Copy(engine, game);
@@ -124,12 +128,15 @@ public sealed class GamePublisher
             {
                 progress?.Invoke($"Starting the published game for {request.RunSeconds}s...");
                 PublishChecks.ThrowIfTheGameFails(
-                    Path.Combine(game, plan.Settings.Name + ".exe"), request.RunSeconds, Path.Combine(work, "game-log.txt"), _startGame);
+                    Path.Combine(game, plan.Settings.Name + ".exe"), request.RunSeconds, Path.Combine(work, "game-log.txt"),
+                    (executable, seconds, logFile) => _startGame(executable, seconds, logFile, cancellation));
                 // The publication is what was published: what the game wrote while it was tried does not go out.
                 PublicationFolder.DiscardAllBut(game, written);
             }
 
             PublishChecks.ThrowIfChanged(before, PublishChecks.Snapshot(sources));
+            // The last moment: the replacement itself is not interrupted.
+            cancellation.ThrowIfCancellationRequested();
 
             progress?.Invoke("Replacing the output folder...");
             // Looked at again: a file may have been put there while the publication was made.

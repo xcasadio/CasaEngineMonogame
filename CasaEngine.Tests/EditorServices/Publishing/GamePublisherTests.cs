@@ -181,7 +181,7 @@ public sealed partial class GamePublisherTests : IDisposable
     public void WhatTheTrialOfTheGameWritesIsNotPublished()
     {
         var output = Path.Combine(_folder, "out");
-        var publisher = Publisher(startGame: (executable, _, logFile) =>
+        var publisher = Publisher(startGame: (executable, _, logFile, _) =>
         {
             File.WriteAllText(logFile, "[Info] started");
             File.WriteAllText(Path.Combine(Path.GetDirectoryName(executable)!, "first-run.cfg"), "written by the game");
@@ -292,7 +292,7 @@ public sealed partial class GamePublisherTests : IDisposable
     }
 
     private static GamePublisher Publisher(
-        Action<string>? afterLauncher = null, Func<string, int, string, int?>? startGame = null) => new(
+        Action<string>? afterLauncher = null, Func<string, int, string, CancellationToken, int?>? startGame = null) => new(
         publishLauncher: FakeLauncher(afterLauncher),
         startGame: startGame);
 

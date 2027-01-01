@@ -1,6 +1,7 @@
 using Newtonsoft.Json;
 using System.ComponentModel;
 using System.Diagnostics;
+using CasaEngine.EditorServices.Scripting;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
@@ -162,7 +163,7 @@ internal static class PublishChecks
         }
     }
 
-    public static int? StartGame(string executable, int seconds, string logFile)
+    public static int? StartGame(string executable, int seconds, string logFile, CancellationToken cancellation = default)
     {
         var startInfo = new ProcessStartInfo(executable)
         {
@@ -184,12 +185,12 @@ internal static class PublishChecks
         }
 
         using var process = started!;
-        if (process.WaitForExit(seconds * 1000))
+        if (ChildProcess.WaitForExit(process, seconds * 1000, cancellation))
         {
             return process.ExitCode;
         }
 
-        process.Kill(entireProcessTree: true);
+        ChildProcess.Kill(process);
         process.WaitForExit();
         return null;
     }

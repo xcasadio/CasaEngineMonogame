@@ -104,7 +104,7 @@ public sealed partial class GamePublisherTests
     [Fact]
     public void AGameThatStopsWithAnErrorFailsThePublication()
     {
-        var publisher = Publisher(startGame: (_, _, _) => 3);
+        var publisher = Publisher(startGame: (_, _, _, _) => 3);
 
         var error = AssertFails(publisher, Engine, runSeconds: 1);
 
@@ -114,7 +114,7 @@ public sealed partial class GamePublisherTests
     [Fact]
     public void AnErrorInTheLogOfTheGameIsShown()
     {
-        var publisher = Publisher(startGame: (_, _, log) =>
+        var publisher = Publisher(startGame: (_, _, log, _) =>
         {
             File.WriteAllText(log, "12:00:00 [Info] start\n12:00:01 [Error] the world is gone\n");
             return null;
@@ -129,7 +129,7 @@ public sealed partial class GamePublisherTests
     public void AGameStillRunningWithACleanLogPasses()
     {
         var started = string.Empty;
-        var publisher = Publisher(startGame: (executable, _, log) =>
+        var publisher = Publisher(startGame: (executable, _, log, _) =>
         {
             started = Path.GetFileName(executable);
             File.WriteAllText(log, "12:00:00 [Info] start\n");

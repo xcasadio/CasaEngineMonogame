@@ -59,7 +59,7 @@ Not applicable: nothing of the project changes.
 
 - The command is refused while a document is not saved, during play, and while a publication runs.
 - A file saved during a publication fails it: the project must not change while it is read.
-- There is no cancel button. Closing the editor leaves the work folder `<output>.work`, which the next publication removes.
+- To cancel, choose `Publish Game…` again, then `Cancel Publication`. Closing the editor stops the builds and the game too, and leaves the work folder `<output>.work`, which the next publication removes.
 - The folder dialog was not tried by hand.
 
 ## Screenshots

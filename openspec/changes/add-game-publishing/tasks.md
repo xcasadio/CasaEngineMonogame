@@ -72,4 +72,5 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
 - [x] ✅ 5.5 Mineur 2 : un asset du catalogue derrière une jonction ou un lien arrête la publication en le nommant ; un dossier lié que le catalogue n'utilise pas est signalé.
 - [x] ✅ 5.6 Mineur 4 : un fichier du catalogue absent est signalé avant toute compilation.
 - [x] ✅ 5.8 Mineur 3 : un fichier cassé (écran, catalogue, projet, manifeste de plugin) ou un exécutable qui ne démarre pas arrête la publication avec son nom ; la commande ne plante plus.
+- [x] ✅ 5.9 Mineur 5 : une publication s'annule (Ctrl+C dans la commande ; `Publish Game…` de nouveau dans l'éditeur) ; les compilations et le jeu d'essai s'arrêtent avec leurs enfants, aussi quand l'outil est tué (job Windows).
 - [x] ✅ 5.7 Mineur 7 : une publication précédente n'est jamais perdue. Elle passe dans `<sortie>.previous`, hors du dossier de travail, et n'est supprimée qu'une fois la nouvelle en place ; si rien ne peut être remis, le message la nomme. La publication refuse de commencer si `<sortie>.previous` existe.
