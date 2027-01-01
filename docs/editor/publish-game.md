@@ -26,7 +26,7 @@ A Windows folder dialog asks for the output folder, which must be empty or hold 
 
 ## Panels
 
-The steps, the warnings and the errors go to the Logs panel, prefixed `[Publish]`. The published files the catalogue does not name are logged at the Debug level.
+The steps, the warnings and the errors go to the Logs panel, prefixed `[Publish]`. The published files the catalogue does not name are logged there too, at the Info level.
 
 ## Actions
 

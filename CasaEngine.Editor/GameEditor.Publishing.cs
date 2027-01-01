@@ -100,15 +100,7 @@ public partial class GameEditor
         }
         else
         {
-            foreach (var warning in report.Warnings)
-            {
-                Logs.WriteWarning($"[Publish] {warning}");
-            }
-
-            foreach (var file in report.Plan.Unlisted)
-            {
-                Logs.WriteDebug($"[Publish] Published but not in the catalogue: {file}");
-            }
+            LogPublicationReport(report);
 
             Logs.WriteInfo($"[Publish] Published in {report.OutputFolder}");
             var folder = report.OutputFolder;
@@ -122,6 +114,19 @@ public partial class GameEditor
         }
 
         OnPublicationEnded(report != null);
+    }
+
+    internal static void LogPublicationReport(GamePublishReport report)
+    {
+        foreach (var warning in report.Warnings)
+        {
+            Logs.WriteWarning($"[Publish] {warning}");
+        }
+
+        foreach (var file in report.Plan.Unlisted)
+        {
+            Logs.WriteInfo($"[Publish] Published but not in the catalogue: {file}");
+        }
     }
 
     private bool _automationPublicationStarted;
