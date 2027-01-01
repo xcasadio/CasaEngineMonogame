@@ -64,6 +64,10 @@ The 3D view is open and the selection has a perspective camera that is the root 
 
 By the "Pilot" button or Esc (the view must have the keyboard focus), at the start of Play, at a change of world, when the view goes to 2D, when the entity is removed, and as soon as the camera is no longer eligible (a parent or an orbit added, the component removed or disabled). A stop during a gesture closes that gesture first, with its single history entry. On exit the view gets back its own camera state and the full size of the panel.
 
+## Parallax layers
+
+The "Parallax" toolbar button makes the [parallax layers](../engine/parallax-layers.md) of the world move with the camera of the view, as in the game. It is off by default: each layer is then shown at the place of its sprite, so that it can be posed. The corner preview, the piloted camera and Play always show the movement, whatever the button. Preference: `viewport.show_parallax`.
+
 ## Limits
 
 - Roll, and a pitch beyond plus or minus (pi/2 - 0.01), cannot be represented by the orbit of the view: they are lost at the first gesture. Undoing that gesture gives them back.

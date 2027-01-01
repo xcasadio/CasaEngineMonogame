@@ -221,6 +221,7 @@ The documents of each system, with their `Status` header: the 114 documents that
 - [architecture/sprites.md](architecture/sprites.md) — Implemented, architecture (written by the retrodocumentation).
 - [editor/sprites-editor.md](editor/sprites-editor.md) — Implemented, guide (written by the retrodocumentation).
 - [engine/sprites.md](engine/sprites.md) — Implemented, guide (written by the retrodocumentation).
+- [engine/parallax-layers.md](engine/parallax-layers.md) — Implemented, linked page.
 - [engine/static-sprite-component.md](engine/static-sprite-component.md) — Implemented, linked page.
 - [tutorials/sprites.md](tutorials/sprites.md) — Implemented, tutorial (written by the retrodocumentation).
 

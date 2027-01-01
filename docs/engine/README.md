@@ -6,7 +6,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 - [overview.md](overview.md) — Implemented. First page for a game maker: what the repository holds, prerequisites, build and test commands, how to start the demos, a sample project and the editor, and a map from each system to its engine guide, editor guide and tutorial.
 - [core-concepts.md](core-concepts.md) — Implemented. Entry point to the engine guides: project, world, entity, component, asset and the update and draw loop, each with its type, birth, death, registration and the guide that details it.
-- [demos-and-samples.md](demos-and-samples.md) — Implemented. Catalogue of the 74 demos of CasaEngine.Demos and the 23 projects of Projects/, how to start each, and the guide that explains what it shows.
+- [demos-and-samples.md](demos-and-samples.md) — Implemented. Catalogue of the 75 demos of CasaEngine.Demos and the 23 projects of Projects/, how to start each, and the guide that explains what it shows.
 
 ## Animation
 
@@ -62,6 +62,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 - [rendering-2d-3d-spaces.md](rendering-2d-3d-spaces.md) — Implemented. How 2D data (tilemaps, sprites) reaches the screen: screen-space UI, orthographic `Camera2dComponent`, rotated 3D tilemaps, render-to-texture surfaces, pixel-perfect checks and virtual resolutions.
 - [screen-effects.md](screen-effects.md) — Implemented. `ScreenEffectService` and `ScreenEffectComponent` draw a full-screen tint, a band anchored to an edge (wipe), or a transition through a greyscale mask, with an optional fade (seconds or frames, alpha, additive/subtractive blend, …
+- [parallax-layers.md](parallax-layers.md) — Implemented. `ParallaxLayerComponent` makes a layer of a static sprite: a share of the movement of the view, a scroll speed and a repetition over the whole view, in 2D and in perspective; to use for every new layer (ADR-0612).
 - [scrolling-layers.md](scrolling-layers.md) — Implemented. `ScrollingLayerService` and `ScrollingLayerComponent` implement scrolling background layers (camera parallax, auto-scroll, frame animation per integer logic tick, optional full-screen tint); the document covers the push …
 - [cellular-layers.md](cellular-layers.md) — Implemented. `CellularLayerService` and `CellularLayerComponent` implement cellular background layers (up to 200 independent sprite cells per layer with drift, period, parallax and wave motion); the document covers cell types, …
 - [perspective-camera-component.md](perspective-camera-component.md) — Implemented. `PerspectiveCameraComponent` is the engine's 3D camera, posed by its component transform, with a vertical field of view and an optional picture offset; the document covers view, projection, data keys, limits and …

@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `f041715a5`; `SandBoxGame` against `ec1ebf184 + this change`; the scene management demo against `911b1e7cf` + this change (demo)
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** Catalogue of what `CasaEngine.Demos` (74 demos, in 11 themes) and the 27 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
+> **Summary:** Catalogue of what `CasaEngine.Demos` (75 demos, in 11 themes) and the 27 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
 > **Code:** `CasaEngine.Demos/Program.cs`, `CasaEngine.Demos/DemosGame.cs` (`LoadContentPrivate`, `AddDemo`, `ResolveStartupDemoIndex`), `CasaEngine.Demos/Demo.cs`, `CasaEngine.Demos/DemoCycleAutomation.cs`, `CasaEngine.Demos/DemoFrameStats.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `CasaEngine.Launcher/Program.cs`, `Projects/`
 
 ## Objective
@@ -109,6 +109,7 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 | Tile map 3d demo | `TileMap3dDemo` | The same map placed twice in a 3D scene, as a ground plane and as a wall. | [rendering-2d-3d-spaces.md](rendering-2d-3d-spaces.md) |
 | Tile map surface screen demo | `TileMapSurfaceScreenDemo` | A tile map rendered off-screen in pixel-perfect space, shown on the screen of a 3D arcade cabinet. | [rendering-2d-3d-spaces.md](rendering-2d-3d-spaces.md) |
 | 2D layers demo | `Layers2dDemo` | Background layers with parallax, drifting clouds and a snow layer made of independent cells. | [scrolling-layers.md](scrolling-layers.md) |
+| Parallax layers | `ParallaxLayersDemo` | A sky that scrolls alone, far hills, a fixed additive mist and near bushes around ordinary boxes, with a 2D then a perspective camera; a cutscene stops the sky and shakes the camera. | [parallax-layers.md](parallax-layers.md) |
 
 ### UI
 
@@ -267,6 +268,7 @@ Read by one demo only (the exact effect is in the class summary of the demo; the
 | Colour pipeline demo | `CASAENGINE_COLOR_DEMO_LIGHT_INTENSITY`, `_BUFFERED`, `_PBR`, `_GLASS`, `_IBL`, `_IBL_FORCE_BASE_LEVEL`, `_IBL_CHANGE_ENVIRONMENT`, `_PROBES`, `_PROBE_CASE`, `_SSAO` |
 | Cutscene MoveTo demo | `CASAENGINE_CUTSCENE_RESTART_AT_MS` (restarts the cutscene after that delay) |
 | Render group tint, Screen veils, Entity transform track, Camera shake, Translucent meshes among sprites | `CASAENGINE_RENDER_GROUP_TINT_DEMO_TIME`, `CASAENGINE_SCREEN_VEILS_DEMO_TIME`, `CASAENGINE_ENTITY_TRANSFORM_TRACK_DEMO_TIME`, `CASAENGINE_CAMERA_SHAKE_DEMO_TIME`, `CASAENGINE_TRANSLUCENT_ORDER_DEMO_TIME` (seconds: freezes the demo at that time, for a capture; [demos-check-notes.md](demos-check-notes.md)) |
+| Parallax layers | `CASAENGINE_PARALLAX_LAYERS_DEMO_CAMERA` (`2D` or `Perspective`: keeps one camera; [demos-check-notes.md](demos-check-notes.md#parallax-layers)) |
 | PBR material demo | `CASAENGINE_PBR_DEMO_VALIDATION`, `_IBL`, `_BLOOM`, `_GLASS`, `_SKINNED`, `_CLEARCOAT`, `_AMBIENT` ([demos-check-notes.md](demos-check-notes.md#pbr-material-demo)) |
 | Screen feedback demo | `CASAENGINE_DEMO_VIEW`, `CASAENGINE_DEMO_SCOPE`, `CASAENGINE_SCREEN_FEEDBACK_REFERENCE_HASH` ([screen-feedback-pass.md](screen-feedback-pass.md)) |
 | Skinned mesh demo | `CASAENGINE_SKINNED_DEMO_FREEZE`, `_PBR`, `_SHADOWS` ([demos-check-notes.md](demos-check-notes.md#skinned-mesh-demo)) |
