@@ -1,6 +1,9 @@
 using System.ComponentModel;
 using CasaEngine.Core.Logging;
+using CasaEngine.Core.Math;
 using CasaEngine.Core.Serialization;
+using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Scene.Interpolation;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Newtonsoft.Json.Linq;
@@ -16,10 +19,17 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// The shift is derived each time the projection is read, from the view of the camera and the place of the target, drawn places
 /// inside a render scope; the shakes of the camera are left out. When the followed point cannot be computed (no target, or a target
 /// behind the camera), the picture stays on the last point <see cref="Update"/> kept.
+/// <para/>
+/// A game changes the target at once with <see cref="Target"/>, or over a duration with <see cref="Follow"/>. To scroll the picture
+/// itself, it reads <see cref="CurrentOffset"/>, clears <see cref="IsFollowing"/> and writes that value to
+/// <see cref="PerspectiveCameraComponent.PictureOffset"/>, then moves it.
 /// </summary>
-/// <remarks>Nothing is allocated by an update or a read.</remarks>
+/// <remarks>
+/// Nothing is allocated by an update or a read. With a render clock on the camera, or else on the target, a blend is drawn between
+/// its two last committed steps (ADR-0350); a cut never is.
+/// </remarks>
 [DisplayName("Follow Camera (picture)")]
-public class PictureFollowCameraComponent : EntityComponent, IPictureShift
+public class PictureFollowCameraComponent : EntityComponent, IPictureShift, IRenderInterpolated
 {
     // Under this depth a point is at the camera or behind it.
     private const float MinimumDepth = 1e-6f;
@@ -40,13 +50,39 @@ public class PictureFollowCameraComponent : EntityComponent, IPictureShift
     private Vector2 _lastPoint;
     private bool _hasLastPoint;
 
-    /// <summary>Name of the entity of the world to follow. Used when no <see cref="Target"/> is given by code.</summary>
+    // The blend of the logic. It leaves from a point of the picture, in heights from the axis of the camera: the one that was in the
+    // middle of the window, with the offset of the author in it. Its number tells it from the ones it replaced.
+    private int _blend;
+    private Vector2 _blendFrom;
+    private double _blendSeconds;
+    private double _blendElapsed;
+    private CameraShotCurve _blendCurve;
+    private int _blendUpdate = -1;
+
+    // The update the picture was given back to the follow in: a blend asked for in it leaves from the picture shown without the follow.
+    private bool _isFollowing = true;
+    private int _givenBackUpdate = -1;
+
+    // The framings of the two last steps of the clock, while a blend is drawn between them.
+    private RenderInterpolationClock _clock;
+    private Framing _previous;
+    private Framing _current;
+
+    /// <summary>
+    /// Name of the entity of the world to follow. Used when no <see cref="Target"/> is given by code. Another name frames its entity
+    /// at once.
+    /// </summary>
     [SerializedProperty("target_entity_name")]
     public string TargetEntityName
     {
         get => _targetEntityName;
         set
         {
+            if (!string.Equals(_targetEntityName, value ?? string.Empty, StringComparison.Ordinal))
+            {
+                Cut();
+            }
+
             _targetEntityName = value ?? string.Empty;
             _searchedUpdate = -1;
             _missingTargetReported = false;
@@ -108,13 +144,44 @@ public class PictureFollowCameraComponent : EntityComponent, IPictureShift
     public Entity Target
     {
         get => ResolveTarget(isUpdate: false);
-        set => _givenTarget = value;
+        set
+        {
+            _givenTarget = value;
+            Cut();
+        }
     }
+
+    /// <summary>
+    /// False to let the game place the picture with <see cref="PerspectiveCameraComponent.PictureOffset"/> alone: the picture is then
+    /// not shifted. True by default, not saved, not cloned. Back to true, the picture frames the target at once; to come back softly,
+    /// call <see cref="Follow"/> in the same update, then give <see cref="PerspectiveCameraComponent.PictureOffset"/> its value back.
+    /// </summary>
+    [Browsable(false)]
+    public bool IsFollowing
+    {
+        get => _isFollowing;
+        set
+        {
+            if (_isFollowing == value)
+            {
+                return;
+            }
+
+            _isFollowing = value;
+            Cut();
+            _givenBackUpdate = value ? CurrentUpdate : -1;
+        }
+    }
+
+    /// <summary>True while the picture is on its way to the target of the last <see cref="Follow"/>.</summary>
+    [Browsable(false)]
+    public bool IsBlending => _blendElapsed < _blendSeconds;
 
     /// <summary>
     /// The whole offset the picture is shown with, <see cref="PerspectiveCameraComponent.PictureOffset"/> included; zero without a
     /// perspective camera.
     /// </summary>
+    [Browsable(false)]
     public Vector2 CurrentOffset => FindCamera()?.ShownPictureOffset ?? Vector2.Zero;
 
     public PictureFollowCameraComponent()
@@ -134,6 +201,73 @@ public class PictureFollowCameraComponent : EntityComponent, IPictureShift
     public override PictureFollowCameraComponent Clone()
     {
         return new PictureFollowCameraComponent(this);
+    }
+
+    /// <summary>
+    /// Goes from the picture shown now to the one of <paramref name="target"/>, in <paramref name="seconds"/> of the time of the world.
+    /// The arrival is read again at each picture, so a target that walks is reached without a jump. Another call leaves from the
+    /// picture shown at that moment. While <see cref="IsFollowing"/> is false, only the target changes.
+    /// </summary>
+    /// <param name="target">The entity to follow; null for the one named <see cref="TargetEntityName"/>.</param>
+    /// <param name="targetOffset">The new <see cref="TargetOffset"/>.</param>
+    /// <param name="seconds">How long the picture takes; 0 to frame the target at once.</param>
+    /// <param name="curve">The law of the way: <see cref="CameraShotCurve.Damp"/> has no duration and is refused.</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// The offset is not finite, the duration is negative or not finite, or the curve is not one with a duration.
+    /// </exception>
+    public void Follow(Entity target, Vector3 targetOffset, float seconds, CameraShotCurve curve = CameraShotCurve.Ease)
+    {
+        if (!float.IsFinite(seconds) || seconds < 0f)
+        {
+            throw new ArgumentOutOfRangeException(nameof(seconds), seconds, "The duration of a blend must be finite and not negative.");
+        }
+
+        if (curve is not (CameraShotCurve.Cut or CameraShotCurve.Linear or CameraShotCurve.Ease))
+        {
+            throw new ArgumentOutOfRangeException(nameof(curve), curve, "The curve of a blend must have a duration.");
+        }
+
+        if (!IsFinite(targetOffset))
+        {
+            throw new ArgumentOutOfRangeException(nameof(targetOffset), targetOffset, "The offset of the target must be finite.");
+        }
+
+        PerspectiveCameraComponent camera = FindCamera();
+        if (seconds == 0f || curve == CameraShotCurve.Cut || !_isFollowing || camera == null || !TryGetWindow(camera, out Vector2 window))
+        {
+            _givenTarget = target;
+            _targetOffset = targetOffset;
+            Cut();
+            return;
+        }
+
+        // What is shown now keeps its own target in the steps already drawn.
+        bool isGivenBack = _givenBackUpdate >= 0 && _givenBackUpdate == CurrentUpdate;
+        Vector2 from = -(isGivenBack ? camera.PictureOffset : camera.ShownPictureOffset) / window;
+        Framing shown = Live with { Target = ResolveTarget(isUpdate: false) };
+        _previous = Bake(_previous, shown);
+        _current = Bake(_current, shown);
+
+        _givenTarget = target;
+        _targetOffset = targetOffset;
+        _blend++;
+        _blendFrom = from;
+        _blendSeconds = seconds;
+        _blendElapsed = 0d;
+        _blendCurve = curve;
+        _blendUpdate = CurrentUpdate;
+        _givenBackUpdate = -1;
+
+        if (_clock == null)
+        {
+            StartInterpolating(FindClock(camera), isGivenBack ? Live : shown);
+        }
+    }
+
+    public override void Detach()
+    {
+        StopInterpolating();
+        base.Detach();
     }
 
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
@@ -168,38 +302,50 @@ public class PictureFollowCameraComponent : EntityComponent, IPictureShift
             _lastPoint = point;
             _hasLastPoint = true;
         }
+
+        AdvanceBlend(elapsedTime);
     }
 
     Vector2 IPictureShift.ShiftPicture(PerspectiveCameraComponent camera, Vector2 pictureOffset)
     {
-        Viewport viewport = camera.Viewport;
-        if (viewport.Width <= 0 || viewport.Height <= 0 || !ReferenceEquals(camera, FindCamera()))
+        if (!_isFollowing || !TryGetWindow(camera, out Vector2 window) || !ReferenceEquals(camera, FindCamera()))
         {
             return pictureOffset;
         }
 
-        if (!TryProject(camera, ResolveTarget(isUpdate: false), _targetOffset, out Vector2 point))
+        Vector2 centre;
+        if (_clock is { IsRenderScopeOpen: true } clock && !(clock.Alpha >= 1f && !IsBlending))
         {
-            if (!_hasLastPoint)
-            {
-                return pictureOffset;
-            }
-
-            point = _lastPoint;
+            centre = Mix(camera, pictureOffset, window, clock.Alpha);
         }
-
-        // What a height of the picture is worth, in fractions of the width and of the height of the window.
-        var window = new Vector2(camera.PictureScale.X / viewport.AspectRatio, camera.PictureScale.Y);
-
-        // The point of the picture in the middle of the window, in heights from the axis of the camera.
-        Vector2 centre = point - pictureOffset / window;
-        if (HasBounds)
+        else if (!TryGetCentre(Live, camera, pictureOffset, window, out centre))
         {
-            centre.X = KeepInside(centre.X, 0.5f / window.X, _boundsMin.X, _boundsMax.X);
-            centre.Y = KeepInside(centre.Y, 0.5f / window.Y, _boundsMin.Y, _boundsMax.Y);
+            return pictureOffset;
         }
 
         return -centre * window;
+    }
+
+    void IRenderInterpolated.CaptureStep(bool keepPrevious, float fromAlpha)
+    {
+        if (!keepPrevious)
+        {
+            if (fromAlpha >= 1f)
+            {
+                _previous = _current;
+            }
+            else if (_previous.Blend == _current.Blend)
+            {
+                _previous = _current with { Weight = MathHelper.Lerp(_previous.Weight, _current.Weight, fromAlpha) };
+            }
+            else if (FindCamera() is { } camera && TryGetWindow(camera, out Vector2 window))
+            {
+                // Between two blends, the drawing is at a point of neither: it goes on from there.
+                _previous = new Framing(-1, null, default, default, false, Mix(camera, camera.PictureOffset, window, fromAlpha), 0f);
+            }
+        }
+
+        _current = Live;
     }
 
     public override void Load(JObject element)
@@ -210,6 +356,173 @@ public class PictureFollowCameraComponent : EntityComponent, IPictureShift
         RefuseNotFinite(element, "target_offset");
         RefuseNotFinite(element, "bounds_min");
         RefuseNotFinite(element, "bounds_max");
+    }
+
+    /// <summary>
+    /// What the picture is framed on: a target, and how far the picture is on its way to it (<paramref name="Weight"/>, 1 once there)
+    /// from a point of the picture. The one of the running blend reads the settings of the component, which may change on the way.
+    /// </summary>
+    private readonly record struct Framing(
+        int Blend, Entity Target, Vector3 TargetOffset, Vector2 LastPoint, bool HasLastPoint, Vector2 From, float Weight);
+
+    private Framing Live => new(_blend, _givenTarget, _targetOffset, _lastPoint, _hasLastPoint, _blendFrom, BlendWeight);
+
+    private float BlendWeight
+    {
+        get
+        {
+            if (!IsBlending)
+            {
+                return 1f;
+            }
+
+            float progress = (float)(_blendElapsed / _blendSeconds);
+            return _blendCurve == CameraShotCurve.Ease ? CameraShotBlend.EaseWeight(progress) : progress;
+        }
+    }
+
+    private int CurrentUpdate => Owner?.World?.UpdateSequence ?? -1;
+
+    /// <summary>Ends the blend and forgets the step before, so that the next picture is the one of the target.</summary>
+    private void Cut()
+    {
+        _blend++;
+        _blendSeconds = 0d;
+        _blendElapsed = 0d;
+        _givenBackUpdate = -1;
+        StopInterpolating();
+    }
+
+    private void AdvanceBlend(float elapsedTime)
+    {
+        // The update a blend is asked for in does not count, whether the game asks before or after this one.
+        if (IsBlending && elapsedTime > 0f && _blendUpdate != CurrentUpdate)
+        {
+            _blendElapsed += elapsedTime;
+        }
+
+        bool isDrawn = IsBlending || (_clock != null && (_previous.Blend != _blend || _previous.Weight < 1f));
+        RenderInterpolationClock clock = isDrawn ? FindClock(FindCamera()) : null;
+        if (!ReferenceEquals(clock, _clock))
+        {
+            StopInterpolating();
+            StartInterpolating(clock, Live);
+        }
+    }
+
+    private void StartInterpolating(RenderInterpolationClock clock, in Framing shown)
+    {
+        _clock = clock;
+        _previous = shown;
+        _current = shown;
+        _clock?.Attach(this);
+    }
+
+    private void StopInterpolating()
+    {
+        _clock?.Detach(this);
+        _clock = null;
+        _previous = default;
+        _current = default;
+    }
+
+    /// <summary>The clock the camera is drawn on, else the one of the target.</summary>
+    private RenderInterpolationClock FindClock(PerspectiveCameraComponent camera)
+        => FindClock((SceneComponent)camera) ?? FindClock(ResolveTarget(isUpdate: false)?.RootComponent);
+
+    private static RenderInterpolationClock FindClock(SceneComponent component)
+    {
+        for (; component != null; component = component.SpatialParent)
+        {
+            if (component.RenderInterpolationClock is { } clock)
+            {
+                return clock;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>A framing of the blend that ends, with the target it had; one of an earlier blend already has its own.</summary>
+    private Framing Bake(in Framing framing, in Framing shown)
+        => framing.Blend == _blend ? shown with { Weight = framing.Weight } : framing;
+
+    /// <summary>What a height of the picture is worth, in fractions of the width and of the height of the window; false without a window.</summary>
+    private static bool TryGetWindow(PerspectiveCameraComponent camera, out Vector2 window)
+    {
+        Viewport viewport = camera.Viewport;
+        if (viewport.Width <= 0 || viewport.Height <= 0)
+        {
+            window = default;
+            return false;
+        }
+
+        window = new Vector2(camera.PictureScale.X / viewport.AspectRatio, camera.PictureScale.Y);
+        return true;
+    }
+
+    /// <summary>The point of the picture in the middle of the window between the two last steps, in heights from the axis of the camera.</summary>
+    private Vector2 Mix(PerspectiveCameraComponent camera, Vector2 pictureOffset, Vector2 window, float alpha)
+    {
+        // The step of the running blend moves with its settings; the others keep theirs.
+        Framing live = Live;
+        Framing previous = _previous.Blend == _blend ? live with { Weight = _previous.Weight } : _previous;
+        Framing current = _current.Blend == _blend ? live with { Weight = _current.Weight } : _current;
+        if (!TryGetCentre(previous, camera, pictureOffset, window, out Vector2 from))
+        {
+            from = -pictureOffset / window;
+        }
+
+        if (!TryGetCentre(current, camera, pictureOffset, window, out Vector2 to))
+        {
+            to = -pictureOffset / window;
+        }
+
+        return Vector2.Lerp(from, to, alpha);
+    }
+
+    /// <summary>
+    /// The point of the picture a framing puts in the middle of the window, in heights from the axis of the camera. False when it is on
+    /// a target no point of which was ever followed: the picture is then the one of the author.
+    /// </summary>
+    private bool TryGetCentre(
+        in Framing framing, PerspectiveCameraComponent camera, Vector2 pictureOffset, Vector2 window, out Vector2 centre)
+    {
+        centre = framing.From;
+        if (framing.Weight <= 0f)
+        {
+            return true;
+        }
+
+        Entity target = framing.Blend == _blend
+            ? ResolveTarget(isUpdate: false)
+            : framing.Target is { } kept && IsInWorld(kept, Owner?.World) ? kept : null;
+        Vector2 arrival = -pictureOffset / window;
+        bool isFollowed = TryProject(camera, target, framing.TargetOffset, out Vector2 point);
+        if (!isFollowed && framing.HasLastPoint)
+        {
+            point = framing.LastPoint;
+            isFollowed = true;
+        }
+
+        if (isFollowed)
+        {
+            arrival += point;
+            if (HasBounds)
+            {
+                arrival.X = KeepInside(arrival.X, 0.5f / window.X, _boundsMin.X, _boundsMax.X);
+                arrival.Y = KeepInside(arrival.Y, 0.5f / window.Y, _boundsMin.Y, _boundsMax.Y);
+            }
+        }
+
+        if (framing.Weight >= 1f)
+        {
+            centre = arrival;
+            return isFollowed;
+        }
+
+        centre = Vector2.Lerp(framing.From, arrival, framing.Weight);
+        return true;
     }
 
     private static float KeepInside(float centre, float halfWindow, float minimum, float maximum)
