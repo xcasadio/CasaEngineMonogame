@@ -4,6 +4,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Tests.ContentBrowser;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI.Text;
 using Xunit;
 
 namespace CasaEngine.Tests.Editor;
@@ -207,6 +208,38 @@ public sealed class AssetSelectorNarrowTests : IDisposable
 
         Assert.Same(field.Name.ToolTip, field.Harness.Desktop.ActiveToolTip);
         Assert.False(field.Button.IsEnabled);
+    }
+
+    [Fact]
+    public void ANameWithBrackets_IsShownAsItIs_OnceCut()
+    {
+        var id = Guid.Parse("d1000000-0000-0000-0000-0000000000a2");
+        AssetCatalog.AddInternal(new AssetInfo(id) { Name = "[b]" + LongName, FileName = "Models/bracket.staticModel" });
+
+        var field = Create(id, NarrowWidth);
+
+        var shown = string.Concat(field.Name.Runs.OfType<MGTextRunText>().Select(run => run.Text));
+        Assert.StartsWith("[b]", shown);
+        Assert.EndsWith(Ellipsis.ToString(), shown);
+        Assert.Equal("[b]" + LongName, string.Concat(((MGTextBlock)field.Name.ToolTip.Content).Runs.OfType<MGTextRunText>().Select(run => run.Text)));
+    }
+
+    [Fact]
+    public void AFrameOfACutField_AllocatesNoMoreThanAFrameOfAWholeName()
+    {
+        var id = Guid.Parse("d1000000-0000-0000-0000-0000000000a3");
+        AssetCatalog.AddInternal(new AssetInfo(id) { Name = "Box", FileName = "Models/box.staticModel" });
+
+        // Whole frames, not FitName alone: the difference between the two fields is the cut name and its tooltip.
+        Assert.Equal(FrameBytes(Create(id, NarrowWidth)), FrameBytes(Create(LongId, NarrowWidth)));
+    }
+
+    private static long FrameBytes(Field field)
+    {
+        field.Settle();
+        var before = AllocationWindow.Start();
+        field.Settle();
+        return GC.GetAllocatedBytesForCurrentThread() - before;
     }
 
     [Fact]
