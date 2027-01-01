@@ -1,7 +1,7 @@
 # Editor inspector
 
 > **Status:** Implemented
-> **Verified against:** `354bcf49c`; the fields of the navigation and steering components against `47f7e5677` + this change; the asset picker against `d5899ecae` + this change; texture flipbooks against `d3107dd65 with the change add-held-flipbook-image`
+> **Verified against:** `354bcf49c`; the fields of the navigation and steering components against `47f7e5677` + this change; the asset picker against `d5899ecae` + this change; texture flipbooks against `d3107dd65 with the change add-held-flipbook-image`; the asset field of a narrow Inspector against `9b0d075d4` + this change
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** Every view of the contextual Inspector dock (15 views) shows its properties in the MGUI inspector control: collapsible categories, search, one label column, a reset button, an error message under a row and saved folding. Every value committed from the Inspector of a document is one entry of the editor history.
 > **Code:** `CasaEngine.Editor/Inspector/`, `CasaEngine.Editor/Controls/AssetSelector.cs`, `CasaEngine.Editor/Controls/EditorListDialog.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/Controls/ComponentEditors/`, `CasaEngine.Editor/Controls/MaterialAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/TileMapInspectorPanel.cs`, `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `CasaEngine.Editor/Controls/TextureAssetDocumentPanel.cs`, `CasaEngine.Editor/Controls/StaticModelAssetDocumentPanel.cs`, `CasaEngine.Editor/Controls/AnimationClipPreviewPanel.cs`, `CasaEngine.Editor/Controls/SoundAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/SpriteAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/CutsceneDetailsPanel.cs`, `CasaEngine.Editor/Controls/UIScreenInspectorPanel.cs`, `CasaEngine.Editor/GameEditor.DocumentUndoSmoke.cs`, `CasaEngine/Core/Inspection/`
@@ -17,6 +17,10 @@ The editor shows the properties of the selected object in `MGInspector`, the MGU
 - An error message under a property when its value is refused (for example the cutscene and UI screen rows), and "'<text>' is not a number." under a number or vector row whose typed text is not a number (MGUI ADR-0046).
 - Every Inspector view uses the control. Document headers (title, source path, status) and the Save / Reload bars stay above it; content that is not a property (curve and gradient editors, add and remove buttons, the role rows of the cutscene document, messages) is an element of the host in a custom row of its category.
 - Every committed value is one entry of the editor history; a value that does not change adds no entry.
+
+## The asset field
+
+An asset row shows the name of the asset and a browse button. In a narrow panel the button stays whole: the name ends with "…" and its tooltip shows it in full; `None` and `Unknown (...)` are cut the same way. A read-only field greys its browse button and its name, and the tooltip still shows. Seen in the editor at two narrow widths; the tooltip is covered by tests, not hovered by hand. Limit: when the value column is narrower than the button itself (an Inspector under about 220 px with the default label column), the button is cut.
 
 ## The asset picker
 

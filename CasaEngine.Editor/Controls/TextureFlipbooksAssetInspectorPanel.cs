@@ -218,12 +218,17 @@ internal sealed class TextureFlipbooksAssetInspectorPanel : IDisposable
             WrapText = true,
         }, Dock.Top);
 
-        var model = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 8, Margin = new Thickness(8, 0, 8, 8) };
-        model.TryAddChild(new MGTextBlock(_window, "Preview model") { VerticalAlignment = VerticalAlignment.Center });
+        // The selector takes the room the label leaves: in a horizontal stack it would be as wide as its own text, and cut the name there.
+        var model = new MGDockPanel(_window) { Margin = new Thickness(8, 0, 8, 8) };
+        model.TryAddChild(new MGTextBlock(_window, "Preview model")
+        {
+            Margin = new Thickness(0, 0, 8, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        }, Dock.Left);
         _previewSelector = new AssetSelector(_window);
         _previewSelector.Filter = static info => info.FileName.EndsWith(Constants.FileNameExtensions.Model, StringComparison.OrdinalIgnoreCase);
         _previewSelector.AssetChanged += (_, id) => SetPreviewModel(id);
-        model.TryAddChild(_previewSelector);
+        model.TryAddChild(_previewSelector, Dock.Left);
         root.TryAddChild(model, Dock.Top);
 
         _previewList = new MGStackPanel(_window, Orientation.Vertical) { Spacing = 6, Margin = new Thickness(8) };

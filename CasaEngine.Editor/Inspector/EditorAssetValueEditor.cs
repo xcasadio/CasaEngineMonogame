@@ -32,5 +32,5 @@ public sealed class EditorAssetValueEditor : InspectorValueEditor<Guid>
 
     protected override void ShowMixed() => _selector.AssetId = Guid.Empty;
 
-    public override void SetReadOnly(bool isReadOnly) => _selector.IsEnabled = !isReadOnly;
+    public override void SetReadOnly(bool isReadOnly) => _selector.IsReadOnly = isReadOnly;
 }
