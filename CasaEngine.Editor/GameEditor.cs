@@ -4414,6 +4414,10 @@ public partial class GameEditor : Game, IObservableUpdate
     /// <summary>The "<c>Kind: title</c>" line of every open document that is modified right now, the world included.</summary>
     private IReadOnlyList<string> GetModifiedDocumentTitles()
     {
+        // A name typed in an Inspector that still has the focus is a change too: the window can be closed over it.
+        _entityDetailsPanel?.CommitPendingName();
+        _entityAssetInspectorPanel?.CommitPendingName();
+
         var documents = new List<EditorSavableDocument>();
         CollectSavableDocuments(documents, includeWorld: true);
         return ModifiedDocuments.GetModifiedTitles(documents);

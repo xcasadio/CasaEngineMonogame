@@ -494,7 +494,7 @@ public sealed class EntityDetailsPanel
         RebuildPropertyEditors();
     }
 
-    private void CommitPendingName()
+    internal void CommitPendingName()
     {
         if (_selectedEntity == null || _entityNameTextBox == null)
         {
