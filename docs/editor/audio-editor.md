@@ -41,7 +41,11 @@ The remote control opens a sound (`asset.open`, `sound.get`) but has no command 
 
 ### Sound document
 
-The tab named after the sound holds (top to bottom) the **Play** and **Stop** buttons, a strip that draws the waveform of the main audio file, and a line under it: duration, sample rate and mono or stereo (for example `1.81 s, 22050 Hz, mono`), or the reason why there is no drawing. The parameters are in the editor's **Inspector** while the tab is the active document: the sound name, its file path, a status line, **Save** and **Reload**, a **Search** box and the rows below.
+The tab named after the sound holds (top to bottom) the **Play** and **Stop** buttons, a strip that draws the waveform of the main audio file, and a line under it: duration, sample rate and mono or stereo (for example `1.81 s, 22050 Hz, mono`), or the reason why there is no drawing.
+
+The drawing is computed when the sound is opened or its file changes, on the editor thread. An `.ogg` is read block by block with the decoder that streams music, so a long music is drawn without holding its samples in memory (five minutes of stereo: about 1 MB allocated); a `.wav` is decoded whole, then released. A file over 64 MB is not drawn. A damaged `.ogg` is drawn up to the point where the decoder stops, as the game plays it, and the log warns once (`AudioWaveformBuilder`; `AudioWaveformBuilderTests`).
+
+The parameters are in the editor's **Inspector** while the tab is the active document: the sound name, its file path, a status line, **Save** and **Reload**, a **Search** box and the rows below.
 
 ![The sound document of theme: Play and Stop, waveform strip, Inspector with Audio and Mix](../images/editor/audio-sound-document.png)
 

@@ -1,7 +1,10 @@
+using System.Runtime.InteropServices;
+using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Loaders;
 using CasaEngine.Framework.Audio;
+using CasaEngine.Framework.Audio.Streaming;
 
 namespace CasaEngine.EditorServices.Audio;
 
@@ -67,11 +70,11 @@ public enum AudioWaveformStatus
 public sealed record AudioWaveformResult(AudioWaveform Waveform, AudioWaveformStatus Status, string Reason);
 
 /// <summary>
-/// Builds the drawing of a sound file for the sound inspector (plan decisions D18 and P56): a single path, the file is decoded
-/// transiently by <see cref="AudioClipLoader"/> (so wav and ogg, as the engine reads them), reduced to
-/// <see cref="DefaultColumnCount"/> min and max columns, and the decoded clip is released at once. Files over
-/// <see cref="MaxDrawableFileBytes"/> are not decoded. The cost is the whole decode of the file on the calling thread: call it
-/// when a sound is opened or its file changed, never per frame.
+/// Builds the drawing of a sound file for the sound inspector (plan decisions D18 and P56), reduced to
+/// <see cref="DefaultColumnCount"/> min and max columns. An ogg is read block by block with the decoder that streams music, so
+/// its samples are never all in memory; a wav is decoded transiently by <see cref="AudioClipLoader"/> and released at once.
+/// Files over <see cref="MaxDrawableFileBytes"/> are not decoded. The cost is the whole decode of the file on the calling
+/// thread: call it when a sound is opened or its file changed, never per frame.
 /// </summary>
 public static class AudioWaveformBuilder
 {
@@ -82,6 +85,9 @@ public static class AudioWaveformBuilder
     public const long MaxDrawableFileBytes = 64L * 1024 * 1024;
 
     private const float InverseShortRange = 1f / 32768f;
+
+    // A multiple of the size of a mono and of a stereo frame.
+    private const int OggBlockBytes = 32 * 1024;
 
     /// <summary>
     /// Reduces interleaved 16 bit samples to <paramref name="columns"/> columns, each holding the lowest and the highest sample of
@@ -95,39 +101,9 @@ public static class AudioWaveformBuilder
         ArgumentOutOfRangeException.ThrowIfLessThan(columns, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(sampleRate, 1);
 
-        int frames = interleaved.Length / channelCount;
-        int columnCount = Math.Min(columns, frames);
-        var minimums = new float[columnCount];
-        var maximums = new float[columnCount];
-
-        for (int column = 0; column < columnCount; column++)
-        {
-            // At least one frame per column, since there are no more columns than frames.
-            int firstFrame = (int)((long)column * frames / columnCount);
-            int endFrame = (int)((long)(column + 1) * frames / columnCount);
-            ReadOnlySpan<short> share = interleaved.Slice(firstFrame * channelCount, (endFrame - firstFrame) * channelCount);
-
-            short lowest = short.MaxValue;
-            short highest = short.MinValue;
-            for (int index = 0; index < share.Length; index++)
-            {
-                short sample = share[index];
-                if (sample < lowest)
-                {
-                    lowest = sample;
-                }
-
-                if (sample > highest)
-                {
-                    highest = sample;
-                }
-            }
-
-            minimums[column] = lowest * InverseShortRange;
-            maximums[column] = highest * InverseShortRange;
-        }
-
-        return new AudioWaveform(minimums, maximums, TimeSpan.FromSeconds((double)frames / sampleRate), sampleRate, channelCount);
+        var accumulator = new ColumnAccumulator(interleaved.Length / channelCount, channelCount, columns);
+        accumulator.Add(interleaved);
+        return accumulator.ToWaveform(sampleRate);
     }
 
     /// <summary>The drawing of the audio file of the catalog asset <paramref name="audioFileAssetId"/>, read from the project folder.</summary>
@@ -175,6 +151,11 @@ public static class AudioWaveformBuilder
                 $"Too large to draw ({length / (1024 * 1024)} MB, the limit is {MaxDrawableFileBytes / (1024 * 1024)} MB).");
         }
 
+        if (Path.GetExtension(fullPath).Equals(".ogg", StringComparison.OrdinalIgnoreCase))
+        {
+            return BuildFromOgg(fullPath, columns);
+        }
+
         if (new AudioClipLoader().LoadAsset(fullPath, null) is not PcmAudioClip clip)
         {
             return Failure(AudioWaveformStatus.Unreadable, "Audio file unreadable.");
@@ -192,8 +173,121 @@ public static class AudioWaveformBuilder
         }
     }
 
+    private static AudioWaveformResult BuildFromOgg(string fullPath, int columns)
+    {
+        try
+        {
+            using FileStream stream = File.OpenRead(fullPath);
+            using var reader = new OggStreamReader(stream, Path.GetFileNameWithoutExtension(fullPath));
+
+            var block = new byte[OggBlockBytes];
+            ColumnAccumulator accumulator = ReadColumns(reader, reader.SampleFrameCount, columns, block);
+
+            // A damaged file gives fewer frames than it announces: the columns are shared out again over those it gives.
+            if (accumulator.FrameCount < reader.SampleFrameCount)
+            {
+                reader.SeekToSample(0);
+                accumulator = ReadColumns(reader, accumulator.FrameCount, columns, block);
+            }
+
+            return new AudioWaveformResult(accumulator.ToWaveform(reader.SampleRate), AudioWaveformStatus.Ready, string.Empty);
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(new Exception($"Can't load sound '{fullPath}'", exception));
+            return Failure(AudioWaveformStatus.Unreadable, "Audio file unreadable.");
+        }
+    }
+
+    // Reads at most frameCount frames from where the reader is, and fewer when it has no more.
+    private static ColumnAccumulator ReadColumns(OggStreamReader reader, long frameCount, int columns, byte[] block)
+    {
+        var accumulator = new ColumnAccumulator(frameCount, reader.ChannelCount, columns);
+        while (!accumulator.IsFull)
+        {
+            int bytes = reader.Read(block, 0, block.Length);
+            if (bytes == 0)
+            {
+                break;
+            }
+
+            accumulator.Add(MemoryMarshal.Cast<byte, short>(block.AsSpan(0, bytes)));
+        }
+
+        return accumulator;
+    }
+
     private static AudioWaveformResult Failure(AudioWaveformStatus status, string reason)
     {
         return new AudioWaveformResult(null, status, reason);
     }
+
+    /// <summary>The columns of a sound of a known length, filled with its interleaved samples from the start.</summary>
+    private sealed class ColumnAccumulator
+    {
+        private readonly long _totalFrames;
+        private readonly int _channelCount;
+        private readonly float[] _minimums;
+        private readonly float[] _maximums;
+
+        private int _column;
+        private short _lowest = short.MaxValue;
+        private short _highest = short.MinValue;
+
+        public ColumnAccumulator(long totalFrames, int channelCount, int columns)
+        {
+            _totalFrames = totalFrames;
+            _channelCount = channelCount;
+            int columnCount = (int)Math.Min(columns, totalFrames);
+            _minimums = new float[columnCount];
+            _maximums = new float[columnCount];
+        }
+
+        /// <summary>Frames added so far.</summary>
+        public long FrameCount { get; private set; }
+
+        public bool IsFull => _column == _minimums.Length;
+
+        /// <summary>Takes the next whole frames; those past the announced length, and a trailing partial frame, are ignored.</summary>
+        public void Add(ReadOnlySpan<short> interleaved)
+        {
+            while (!IsFull && interleaved.Length >= _channelCount)
+            {
+                // At least one frame per column, since there are no more columns than frames.
+                long endFrame = (_column + 1) * _totalFrames / _minimums.Length;
+                int frames = (int)Math.Min(endFrame - FrameCount, interleaved.Length / _channelCount);
+                ReadOnlySpan<short> share = interleaved.Slice(0, frames * _channelCount);
+
+                for (int index = 0; index < share.Length; index++)
+                {
+                    short sample = share[index];
+                    if (sample < _lowest)
+                    {
+                        _lowest = sample;
+                    }
+
+                    if (sample > _highest)
+                    {
+                        _highest = sample;
+                    }
+                }
+
+                FrameCount += frames;
+                interleaved = interleaved.Slice(share.Length);
+
+                if (FrameCount == endFrame)
+                {
+                    _minimums[_column] = _lowest * InverseShortRange;
+                    _maximums[_column] = _highest * InverseShortRange;
+                    _column++;
+                    _lowest = short.MaxValue;
+                    _highest = short.MinValue;
+                }
+            }
+        }
+
+        public AudioWaveform ToWaveform(int sampleRate)
+            => new(_minimums, _maximums, TimeSpan.FromSeconds((double)FrameCount / sampleRate), sampleRate, _channelCount);
+    }
 }
+
