@@ -2118,7 +2118,7 @@ public class WorldViewportPanel : IDisposable
         Vector3 up = axis == ViewportUpAxis.Z ? Vector3.UnitZ : Vector3.UnitY;
         float? surface = ViewportEntityPicker.NearestSurfaceDistance(
             world, in ray, false, Matrix.Invert(camera.ViewMatrix),
-            MovesParallaxLayers ? RenderFrameFactory.From(camera, _surface.ViewportRect) : null);
+            MovesParallaxLayers ? RenderFrameFactory.From(camera, _surface.ViewportRect) : null, standing);
         Vector3 origin = Vector3.Zero;
         BoundingBox? bounds = null;
         if (standing?.RootComponent is { } root && EditorDrawnBounds.TryGetSolidBounds(standing, out BoundingBox drawn))
