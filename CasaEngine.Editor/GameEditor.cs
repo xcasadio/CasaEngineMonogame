@@ -3464,6 +3464,11 @@ public partial class GameEditor : Game, IObservableUpdate
             {
                 particleInspectorPanel.ReleaseInputIfOutside(e.Position);
             }
+
+            foreach (var cutsceneInspectorPanel in _cutsceneInspectorPanels.Values)
+            {
+                cutsceneInspectorPanel.ReleaseInputIfOutside(e.Position);
+            }
         };
     }
 

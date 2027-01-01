@@ -1660,6 +1660,12 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         _previewViewport?.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksPointer);
     }
 
+    /// <summary>The preview gives the keyboard and the pointer back when a click lands outside it.</summary>
+    public void ReleaseInputIfOutside(Point position)
+    {
+        _previewViewport?.ReleaseInputIfOutside(position);
+    }
+
     public void DrawViewport(GameTime gameTime)
     {
         _previewViewport?.DrawViewport(gameTime);
