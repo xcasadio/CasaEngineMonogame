@@ -17,6 +17,18 @@ public sealed class EditorDropPlacementTests
         => Near(Down.Position + Down.Direction * 3, EditorDropPlacement.InSpace(Down, 3f, Vector3.Up, 10f));
 
     [Fact]
+    public void ASurfaceWithinTwentyTimesTheDistanceOfTheTarget_HoldsTheDrop()
+        => Near(Down.Position + Down.Direction * 199, EditorDropPlacement.InSpace(Down, 199f, Vector3.Up, 10f));
+
+    [Fact]
+    public void ASurfaceFartherThanThat_IsOutOfReach_AsTheGridIs()
+    {
+        var ray = new Ray(new Vector3(0, 10, 0), Vector3.Normalize(new Vector3(0, -0.001f, -1)));
+
+        Near(ray.Position + ray.Direction * 10, EditorDropPlacement.InSpace(ray, 10000f, Vector3.Up, 10f));
+    }
+
+    [Fact]
     public void WithoutSurface_TheDropGoesOnTheGrid()
         => Near(new Vector3(2, 0, -5), EditorDropPlacement.InSpace(Down, null, Vector3.Up, 10f));
 

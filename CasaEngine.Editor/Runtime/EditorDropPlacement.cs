@@ -9,14 +9,18 @@ internal static class EditorDropPlacement
     // A grid met farther than this many times the distance to the target of the view, as near its horizon, is out of reach.
     private const float GridReach = 4f;
 
+    // A surface is something the scene shows, so it may be much farther than the grid; beyond this, what is dropped on it
+    // would be too small to be seen.
+    private const float SurfaceReach = 20f;
+
     /// <summary>
     /// In a 3D view: the surface under the pointer, at <paramref name="surfaceDistance"/> along the ray; else the grid, the
     /// plane through the origin across <paramref name="up"/>; else the point of the ray at
-    /// <paramref name="referenceDistance"/>.
+    /// <paramref name="referenceDistance"/>. A surface or a grid too far from the camera counts as none.
     /// </summary>
     public static Vector3 InSpace(in Ray ray, float? surfaceDistance, Vector3 up, float referenceDistance)
     {
-        if (surfaceDistance is { } surface)
+        if (surfaceDistance is { } surface && surface <= referenceDistance * SurfaceReach)
         {
             return ray.Position + ray.Direction * surface;
         }

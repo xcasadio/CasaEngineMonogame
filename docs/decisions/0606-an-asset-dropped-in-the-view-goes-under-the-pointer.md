@@ -13,6 +13,9 @@ An asset dragged from the Content Browser into the World Viewport was created at
 - 3D view: the position of the entity is the nearest drawn surface under the pointer (`ViewportEntityPicker.NearestSurfaceDistance`; the
   markers and the background layer are no surface); else the grid, the plane through the origin across the up axis, within four times the
   distance to the target; else the point of the pointer ray at that distance.
+- A surface farther than twenty times the distance to the target counts as none: the same fallback as a grid out of reach
+  applies, so an asset dropped near the horizon of a large floor does not leave for a place where it cannot be seen. The
+  value of twenty is proposed by the agent that wrote it and waits for the judgement of the author.
 - 2D view: X and Y under the pointer, Z of the target of the view. Surfaces are not looked at.
 - Several files: the first under the pointer, the next ones to the right as before.
 
