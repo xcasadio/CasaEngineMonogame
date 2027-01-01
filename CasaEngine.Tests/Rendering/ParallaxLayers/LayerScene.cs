@@ -24,21 +24,35 @@ internal sealed class LayerScene : IDisposable
     private readonly List<IDisposable> _owned = new();
 
     public LayerScene()
+        : this(CreateHarness())
+    {
+    }
+
+    /// <summary>The layers of a world that exists already.</summary>
+    public LayerScene(WorldVideoHarness harness)
     {
         Game host = GpuDeviceHost.Instance.Game;
         Device = host.GraphicsDevice;
-        Harness = new WorldVideoHarness(null, Device);
-        Harness.PrepareRendering(host);
+        Harness = harness;
         foreach ((string field, string content) in Effects)
         {
             SetField(Harness.Renderer, field, host.Content.Load<Effect>(content));
         }
     }
 
+    private static WorldVideoHarness CreateHarness()
+    {
+        Game host = GpuDeviceHost.Instance.Game;
+        var harness = new WorldVideoHarness(null, host.GraphicsDevice);
+        harness.PrepareRendering(host);
+        return harness;
+    }
+
     // The effects the renderer loads from its own game at their first use: the game of the harness has no content.
     private static (string Field, string Content)[] Effects =>
     [
         ("_screenTexelEffect", SpriteRendererComponent.ScreenTexelSpriteContentName),
+        ("_layerSpriteEffect", SpriteRendererComponent.LayerSpriteContentName),
     ];
 
     public GraphicsDevice Device { get; }

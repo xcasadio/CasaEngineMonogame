@@ -45,6 +45,7 @@ public sealed class ParallaxLayerComponentTests : IDisposable
 
         Assert.Equal(Vector2.One, layer.ViewShare);
         Assert.Equal(Vector2.Zero, layer.Offset);
+        Assert.Equal(Vector2.Zero, layer.RepeatSize);
         Assert.True(layer.IsNeutral);
     }
 
@@ -60,6 +61,7 @@ public sealed class ParallaxLayerComponentTests : IDisposable
         Assert.Equal(nameof(ParallaxLayerComponent), (string)layerNode["type"]!);
         Assert.Equal(0.3f, (float)layerNode["view_share"]!["x"]!);
         Assert.Equal(-7f, (float)layerNode["offset"]!["y"]!);
+        Assert.Equal(64f, (float)layerNode["repeat_size"]!["x"]!);
 
         var loaded = new Entity();
         loaded.Load(node);
@@ -80,6 +82,7 @@ public sealed class ParallaxLayerComponentTests : IDisposable
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => layer.ViewShare = invalid);
             Assert.Throws<ArgumentOutOfRangeException>(() => layer.Offset = invalid);
+            Assert.Throws<ArgumentOutOfRangeException>(() => layer.RepeatSize = invalid);
         }
 
         AssertSame(CreateChanged(), layer);
@@ -145,11 +148,13 @@ public sealed class ParallaxLayerComponentTests : IDisposable
     {
         ViewShare = new Vector2(0.3f, -0.5f),
         Offset = new Vector2(12f, -7f),
+        RepeatSize = new Vector2(64f, 32f),
     };
 
     private static void AssertSame(ParallaxLayerComponent expected, ParallaxLayerComponent actual)
     {
         Assert.Equal(expected.ViewShare, actual.ViewShare);
         Assert.Equal(expected.Offset, actual.Offset);
+        Assert.Equal(expected.RepeatSize, actual.RepeatSize);
     }
 }

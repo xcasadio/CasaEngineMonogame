@@ -503,11 +503,14 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         }
 
         bool isMoved = false;
+        bool isRepeated = false;
+        LayerRepeat repeat = default;
         if (Owner?.ParallaxLayer is { IsNeutral: false } layer
             && ReferenceEquals(Owner.RootComponent, this)
             && Owner.World?.CurrentRenderFrame is { } frame)
         {
-            if (!TryPlaceLayer(layer, in frame, ref worldTransform))
+            isRepeated = layer.IsRepeated;
+            if (!TryPlaceLayer(layer, in frame, ref worldTransform, out repeat))
             {
                 return;
             }
@@ -521,6 +524,10 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         try
         {
             Queue(in worldTransform, scissorRectangle, faceCamera, mirrorX, mirrorY, isMoved);
+            if (isRepeated)
+            {
+                _spriteRendererComponent.RepeatLastSprite(in repeat);
+            }
         }
         finally
         {
@@ -546,9 +553,12 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         }
     }
 
-    // Moves the sprite where the view shows the layer. False when there is nothing to draw in this view.
-    private bool TryPlaceLayer(ParallaxLayerComponent layer, in RenderFrame frame, ref Matrix worldTransform)
+    // Moves the sprite where the view shows the layer, and finds the quad of its copies when it is repeated. False when there is
+    // nothing to draw in this view.
+    private bool TryPlaceLayer(ParallaxLayerComponent layer, in RenderFrame frame, ref Matrix worldTransform, out LayerRepeat repeat)
     {
+        repeat = default;
+
         // The place is measured without the shakes of the camera, and so is the plane of a sprite that faces it.
         Vector3 axisX;
         Vector3 axisY;
@@ -574,6 +584,14 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         GetDrawnAxes(in frame, in worldTransform, out Vector3 texelX, out Vector3 texelY);
         Rectangle source = _spriteData.PositionInTexture;
         Point origin = _spriteData.Origin;
+        if (layer.IsRepeated)
+        {
+            layer.CheckImageSize(source.Width * texelX.Length(), source.Height * texelY.Length());
+            return LayerPlane.TryCreate(worldTransform.Translation, texelX, texelY, out LayerPlane drawnPlane)
+                && LayerPlacement.TryGetVisibleArea(in drawnPlane, frame.View, frame.Projection, out LayerVisibleArea area)
+                && LayerRepeat.TryCreate(in area, drawnPlane.Origin, texelX, texelY, origin, source.Size, layer.RepeatSize, out repeat);
+        }
+
         Vector3 corner = worldTransform.Translation - texelX * origin.X + texelY * origin.Y;
         return !LayerPlacement.IsOutOfView(corner, texelX * source.Width, -texelY * source.Height, frame.ViewProjection);
     }

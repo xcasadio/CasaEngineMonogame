@@ -9,7 +9,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
 /// Makes a layer of the static sprite that is the root of this entity (ADR-0612): the layer keeps a share of the movement of
-/// the view. The image, the blend, the tint and the order stay those of the sprite; nothing else of the entity is changed.
+/// the view and repeats over it. The image, the blend, the tint and the order stay those of the sprite; nothing else of the entity is changed.
 /// <para/>
 /// Every setting is measured along the axes of the sprite, x towards its right and y towards its top, in world units that the
 /// scale of the sprite does not change. With the default settings the sprite is drawn as without the component.
@@ -21,6 +21,8 @@ public class ParallaxLayerComponent : EntityComponent
 
     private Vector2 _viewShare = Vector2.One;
     private Vector2 _offset;
+    private Vector2 _repeatSize;
+    private bool _cutImageReported;
     private World.World _alwaysDrawnWorld;
 
     public ParallaxLayerComponent()
@@ -66,8 +68,29 @@ public class ParallaxLayerComponent : EntityComponent
         }
     }
 
+    /// <summary>
+    /// The distance between two copies of the image, in world units; 0 or less, the default, for no repetition on that axis.
+    /// The copies cover all the view sees of the plane of the sprite. A distance above the size of the image leaves a gap, one
+    /// below it cuts the image. The placed copy does not move when the distance changes.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">A component is infinite or not a number.</exception>
+    [SerializedProperty("repeat_size"), Category(CategoryName), DisplayName("Repeat Size")]
+    [Description("World units between two copies of the image, over the whole view; 0 for no repetition on that axis.")]
+    public Vector2 RepeatSize
+    {
+        get => _repeatSize;
+        set
+        {
+            _repeatSize = CheckFinite(value);
+            Refresh();
+        }
+    }
+
+    /// <summary>True when the image is repeated on one axis at least.</summary>
+    internal bool IsRepeated => _repeatSize.X > 0f || _repeatSize.Y > 0f;
+
     /// <summary>True when the settings leave the sprite where it is.</summary>
-    internal bool IsNeutral => _viewShare == Vector2.One && _offset == Vector2.Zero;
+    internal bool IsNeutral => _viewShare == Vector2.One && _offset == Vector2.Zero && !IsRepeated;
 
     /// <summary>
     /// Where <paramref name="frame"/> shows the layer whose sprite lies in <paramref name="plane"/>, as a movement from the
@@ -76,6 +99,22 @@ public class ParallaxLayerComponent : EntityComponent
     /// <returns>False when the view gives no finite place.</returns>
     internal bool TryGetShift(in LayerPlane plane, in RenderFrame frame, out Vector3 shift)
         => LayerPlacement.TryGetShift(in plane, frame.UnshakenView, frame.PictureProjection, _viewShare, _offset, out shift);
+
+    /// <summary>Warns, once, when the copies are closer than the size of the image, in world units: each one is cut.</summary>
+    internal void CheckImageSize(float width, float height)
+    {
+        if (_cutImageReported || !(IsCut(_repeatSize.X, width) || IsCut(_repeatSize.Y, height)))
+        {
+            return;
+        }
+
+        _cutImageReported = true;
+        Logs.WriteWarning(FormattableString.Invariant(
+            $"Entity '{Owner?.Name}', {nameof(ParallaxLayerComponent)} '{Name}': repeat_size ({_repeatSize.X}, {_repeatSize.Y}) is smaller than the image ({width}, {height}): the image is cut (ADR-0612)."));
+    }
+
+    // A thousandth is a rounding of the scale of the sprite.
+    private static bool IsCut(float repeatSize, float imageSize) => repeatSize > 0f && repeatSize < imageSize * 0.999f;
 
     /// <summary>
     /// Why this layer does not act as its settings say, or null: the root of the entity is not a static sprite, another static
