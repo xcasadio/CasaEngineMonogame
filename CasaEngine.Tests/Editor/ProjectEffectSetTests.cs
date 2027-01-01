@@ -264,6 +264,7 @@ public class ProjectEffectSetTests
     public void ARepairedEffect_IsToldOnceItIsLoaded()
     {
         string root = SourceEffectSampleCopy.Create();
+        var logger = new ShaderCompileLogTests.CapturingLogger();
         try
         {
             // A name no other test writes, so that only the messages about this copy are counted.
@@ -272,7 +273,6 @@ public class ProjectEffectSetTests
             File.Move(Path.Combine(root, "Effects", "Ripple.fx"), sourcePath);
             string cataloguePath = Path.Combine(root, "AssetInfos.json");
             File.WriteAllText(cataloguePath, File.ReadAllText(cataloguePath).Replace("Ripple.fx\"", name + "\""));
-            var logger = new ShaderCompileLogTests.CapturingLogger();
 
             GpuDeviceHost.Instance.Invoke(() =>
             {
@@ -280,7 +280,6 @@ public class ProjectEffectSetTests
                 using var set = new ProjectEffectSet(manager, root, Catalogue(root), null);
                 set.CompileStaleAndAcquire();
                 ProjectEffectSet.Entry entry = Assert.Single(set.Entries);
-                // Attached here, in a collection that runs alone: a Logs.Close of another test cannot detach it meanwhile.
                 Logs.AddLogger(logger);
                 string source = File.ReadAllText(sourcePath);
 
@@ -297,7 +296,7 @@ public class ProjectEffectSetTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
             Directory.Delete(root, true);
         }
     }

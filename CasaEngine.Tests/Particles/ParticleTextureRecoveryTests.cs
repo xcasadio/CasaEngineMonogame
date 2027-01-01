@@ -39,7 +39,7 @@ public sealed class ParticleTextureRecoveryTests
                 BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(game, manager);
             using var renderer = new ParticleRendererComponent(game);
             var textureId = Guid.NewGuid();
-            var warnings = WarningCapture.Start();
+            using var warnings = WarningCapture.Start();
 
             var fallback = renderer.ResolveTexture(textureId);
             Assert.Same(fallback, renderer.ResolveTexture(textureId));

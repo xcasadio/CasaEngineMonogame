@@ -38,7 +38,7 @@ public class AudioMixerAssetTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 
@@ -240,7 +240,7 @@ public class AudioMixerAssetTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
             Directory.Delete(directory, recursive: true);
         }
     }
@@ -297,7 +297,7 @@ public class AudioMixerAssetTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Empty(logger.Warnings);

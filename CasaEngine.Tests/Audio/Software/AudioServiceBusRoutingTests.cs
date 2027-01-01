@@ -152,7 +152,7 @@ public class AudioServiceBusRoutingTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 

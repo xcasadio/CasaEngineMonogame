@@ -26,7 +26,7 @@ public sealed class AnimationClipLoadWarningTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(recorder);
             File.Delete(path);
         }
 

@@ -243,7 +243,7 @@ public class AnimationAssetLoaderTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         return logger.Warnings;

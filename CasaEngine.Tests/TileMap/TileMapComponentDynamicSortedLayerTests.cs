@@ -200,7 +200,7 @@ public class TileMapComponentDynamicSortedLayerTests
         }
         finally
         {
-            Logs.Close(); // detaches every logger added during this test, including `logger`.
+            Logs.RemoveLogger(logger);
         }
 
         var dynamicSortWarnings = logger.Warnings.Where(w => w.Contains("dynamic depth sort", StringComparison.Ordinal)).ToList();
@@ -323,7 +323,7 @@ public class TileMapComponentDynamicSortedLayerTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Equal(draws * (MapSize * MapSize - 1), GetSpriteDatas(spriteRendererComponent).Count);

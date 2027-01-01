@@ -342,7 +342,8 @@ public class MdecVideoPlayerSoundGpuTests : IDisposable
         var path = WriteVideo(6, Wav(SoundRate));
         var errors = new List<string>();
         var warnings = new List<string>();
-        Logs.AddLogger(new CapturingLogger(errors, warnings));
+        var logger = new CapturingLogger(errors, warnings);
+        Logs.AddLogger(logger);
         try
         {
             GpuDeviceHost.Instance.Invoke(() =>
@@ -367,7 +368,7 @@ public class MdecVideoPlayerSoundGpuTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Empty(errors);
@@ -692,7 +693,8 @@ public class MdecVideoPlayerSoundGpuTests : IDisposable
         File.WriteAllBytes(path, bytes);
 
         var errors = new List<string>();
-        Logs.AddLogger(new CapturingLogger(errors, null));
+        var logger = new CapturingLogger(errors, null);
+        Logs.AddLogger(logger);
         try
         {
             GpuDeviceHost.Instance.Invoke(() =>
@@ -712,7 +714,7 @@ public class MdecVideoPlayerSoundGpuTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Single(errors);

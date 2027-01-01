@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using CasaEngine.Core.Logging;
 using Xunit;
 
@@ -34,6 +35,24 @@ public class LogsTests
         {
         }
     }
+
+    // Close detaches every logger, those of the tests running in parallel included: each test removes its own.
+    [Fact]
+    public void NoTest_ClosesTheLoggersOfTheWholeProcess()
+    {
+        string forbidden = nameof(Logs) + "." + nameof(Logs.Close) + "()";
+        var root = Path.GetDirectoryName(ThisFile())!;
+
+        var offenders = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !Path.GetRelativePath(root, path).StartsWith("obj", StringComparison.Ordinal))
+            .Where(path => File.ReadLines(path).Any(line => line.Contains(forbidden, StringComparison.Ordinal)))
+            .Select(path => Path.GetRelativePath(root, path))
+            .ToList();
+
+        Assert.Empty(offenders);
+    }
+
+    private static string ThisFile([CallerFilePath] string path = "") => path;
 
     [Fact]
     public void ARemovedLogger_IsNotWrittenTo()

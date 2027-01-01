@@ -177,6 +177,13 @@ internal sealed class GpuDeviceHost
         {
             try
             {
+                // The device is shared: what a test leaves on it reaches the next one. A SpriteBatch or the interface of the engine
+                // leaves the scissor test on, and MonoGame then limits Clear to the viewport.
+                if (_game?.GraphicsDevice is { } device)
+                {
+                    device.RasterizerState = RasterizerState.CullCounterClockwise;
+                }
+
                 action();
             }
             catch (Exception ex)

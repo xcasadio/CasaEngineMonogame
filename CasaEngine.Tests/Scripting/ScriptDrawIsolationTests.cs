@@ -51,7 +51,7 @@ public sealed class ScriptDrawIsolationTests : IDisposable
 
     public ScriptDrawIsolationTests() => Logs.AddLogger(_logger);
 
-    public void Dispose() => Logs.Close();
+    public void Dispose() => Logs.RemoveLogger(_logger);
 
     private sealed class Script : GameplayProxy
     {

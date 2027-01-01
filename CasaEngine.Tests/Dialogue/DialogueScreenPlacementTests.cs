@@ -120,7 +120,7 @@ public sealed class DialogueScreenPlacementTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(log);
         }
     }
 

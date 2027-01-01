@@ -87,7 +87,7 @@ public class CasaUIAssetProviderTests : IDisposable
         }
         finally
         {
-            Logs.Close(); // detaches every logger added during this test, including `logger`.
+            Logs.RemoveLogger(logger);
         }
 
         return logger.Warnings;

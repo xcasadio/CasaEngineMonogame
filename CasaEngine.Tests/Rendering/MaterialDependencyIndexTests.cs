@@ -78,7 +78,7 @@ public class MaterialDependencyIndexTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(recorder);
         }
 
         string warning = Assert.Single(recorder.Warnings, message => message.Contains("Damaged.material"));

@@ -107,7 +107,7 @@ public class AudioServiceListenerTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 

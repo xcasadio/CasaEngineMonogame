@@ -415,7 +415,7 @@ public sealed class VisualEffectRenderClockTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Single(logger.Warnings, warning => warning.Contains("not drawn on the same render clock", StringComparison.Ordinal));

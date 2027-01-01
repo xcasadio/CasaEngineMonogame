@@ -124,7 +124,7 @@ public sealed class EntityDetailsScriptRowTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         return world;

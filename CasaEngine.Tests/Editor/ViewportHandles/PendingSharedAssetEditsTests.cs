@@ -217,7 +217,7 @@ public sealed class PendingSharedAssetEditsTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.False(saved);
@@ -277,7 +277,7 @@ public sealed class PendingSharedAssetEditsTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Equal(2, logger.Infos.Count(line => line.Contains("first")));
@@ -299,7 +299,7 @@ public sealed class PendingSharedAssetEditsTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Equal(0, _edits.Count);

@@ -124,7 +124,7 @@ public class ProjectMasterLimiterSettingTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.DoesNotContain(logger.Warnings, warning => warning.Contains("limiter"));

@@ -35,8 +35,7 @@ public sealed class SaveGameServiceTests : IDisposable
 
     public void Dispose()
     {
-        // Logs has no remove method: Close detaches every logger added during the test, including this one.
-        Logs.Close();
+        Logs.RemoveLogger(_logger);
 
         if (Directory.Exists(_rootPath))
         {

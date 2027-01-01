@@ -65,7 +65,6 @@ public sealed class PlayVideoCutsceneActionTests : IDisposable
 
     public void Dispose()
     {
-        Logs.Close();
         AssetCatalog.ClearInternal();
         Directory.Delete(_root, recursive: true);
     }

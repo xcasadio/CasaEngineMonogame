@@ -84,7 +84,7 @@ public class BoneAttachmentLogicPoseTests
         finally
         {
             clock.CloseRenderScope();
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Empty(logger.Entries);
@@ -122,7 +122,7 @@ public class BoneAttachmentLogicPoseTests
         finally
         {
             clock.CloseRenderScope();
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Empty(logger.Entries);

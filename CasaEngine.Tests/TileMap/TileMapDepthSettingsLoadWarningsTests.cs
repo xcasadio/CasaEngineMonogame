@@ -11,7 +11,7 @@ namespace CasaEngine.Tests.TileMap;
 /// T3.1 (D4, narrowed): a <c>depth.*</c> custom property the loader does not understand warns once,
 /// at load, naming the layer and the key, and the current default applies - never a load error. Uses
 /// the engine's own log seam, like <c>ScrollingLayerComponentLoggingTests</c>: <see cref="Logs.AddLogger"/>
-/// to attach a capturing <see cref="ILogger"/>, <see cref="Logs.Close"/> to detach it in <c>finally</c>.
+/// to attach a capturing <see cref="ILogger"/>, <see cref="Logs.RemoveLogger"/> to detach it in <c>finally</c>.
 /// <see cref="ProjectEnvironmentCollection"/> (<c>DisableParallelization = true</c>) keeps this class from
 /// running concurrently with anything else that touches the process-global <see cref="Logs"/> state.
 /// </summary>
@@ -44,7 +44,7 @@ public class TileMapDepthSettingsLoadWarningsTests
         }
         finally
         {
-            Logs.Close(); // detaches every logger added during this test, including `logger`.
+            Logs.RemoveLogger(logger);
         }
     }
 

@@ -34,7 +34,7 @@ public sealed class GltfMorphReaderTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 

@@ -38,7 +38,7 @@ public sealed class TintGroupCutsceneActionTests : IDisposable
         _world.AddRuntimeEntityImmediate(_floor);
     }
 
-    public void Dispose() => Logs.Close();
+    public void Dispose() => Logs.RemoveLogger(_logger);
 
     private RenderGroupSystem Groups => _world.RuntimeSystems.RenderGroups;
 

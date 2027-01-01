@@ -136,7 +136,7 @@ public class DemoWorldTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Same(current, manager.CurrentWorld);
@@ -252,7 +252,7 @@ public class DemoWorldTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Same(current, manager.CurrentWorld);

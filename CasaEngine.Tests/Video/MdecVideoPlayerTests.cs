@@ -262,7 +262,8 @@ public class MdecVideoPlayerTests : IDisposable
         File.WriteAllBytes(path, bytes);
 
         var errors = new List<string>();
-        Logs.AddLogger(new CapturingLogger(errors, null));
+        var logger = new CapturingLogger(errors, null);
+        Logs.AddLogger(logger);
         try
         {
             GpuDeviceHost.Instance.Invoke(() =>
@@ -282,7 +283,7 @@ public class MdecVideoPlayerTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Single(errors);
@@ -484,7 +485,8 @@ public class MdecVideoPlayerTests : IDisposable
         var path = WriteVideo(2, 10, 1);
         AssetCatalog.AddInternal(new AssetInfo(SpriteLikeId) { Name = "sheet", FileName = "sheet.sprite", AssetType = "sprite" });
         var warnings = new List<string>();
-        Logs.AddLogger(new CapturingLogger(null, warnings));
+        var logger = new CapturingLogger(null, warnings);
+        Logs.AddLogger(logger);
         try
         {
             GpuDeviceHost.Instance.Invoke(() =>
@@ -499,7 +501,7 @@ public class MdecVideoPlayerTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Equal(2, warnings.Count);

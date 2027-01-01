@@ -37,7 +37,7 @@ public class SoundAssetTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 

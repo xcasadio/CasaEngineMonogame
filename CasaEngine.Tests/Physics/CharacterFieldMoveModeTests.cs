@@ -310,7 +310,7 @@ public sealed class CharacterFieldMoveModeTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         //  The glide samples under its centre at or below the probe, as without the option.

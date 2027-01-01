@@ -131,7 +131,7 @@ public sealed class AnimationClipPreviewPanelTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
             AssetCatalog.ClearInternal();
             EngineEnvironment.ProjectPath = previousProjectPath;
             Directory.Delete(project, recursive: true);

@@ -290,7 +290,7 @@ public class GltfRiggedModelReaderTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
             DeleteProbeDirectory(modelPath);
         }
     }
@@ -351,7 +351,7 @@ public class GltfRiggedModelReaderTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
             DeleteProbeDirectory(modelPath);
         }
     }
@@ -371,7 +371,7 @@ public class GltfRiggedModelReaderTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
             DeleteProbeDirectory(modelPath);
         }
     }
@@ -399,7 +399,7 @@ public class GltfRiggedModelReaderTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
             DeleteProbeDirectory(modelPath);
         }
     }
@@ -454,7 +454,7 @@ public class GltfRiggedModelReaderTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
             DeleteProbeDirectory(modelPath);
         }
     }
@@ -1017,7 +1017,7 @@ public class GltfRiggedModelReaderTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
             DeleteProbeDirectory(modelPath);
         }
     }
@@ -1344,7 +1344,7 @@ public class GltfRiggedModelReaderTests
             }
             finally
             {
-                Logs.Close();
+                Logs.RemoveLogger(logger);
             }
 
             // The probe holds two CUBICSPLINE channels (one per animation): one warning for the load.
@@ -1858,7 +1858,7 @@ public class GltfRiggedModelReaderTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
             DeleteProbeDirectory(modelPath);
         }
     }

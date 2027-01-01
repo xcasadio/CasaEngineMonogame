@@ -633,7 +633,7 @@ public class AudioProfilerTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         // The panel asks the service whether it can meter; it never calls the metering reads that log a warning.

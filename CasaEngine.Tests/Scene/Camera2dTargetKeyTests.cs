@@ -37,7 +37,7 @@ public sealed class Camera2dTargetKeyTests : IDisposable
 
     public void Dispose()
     {
-        Logs.Close();
+        Logs.RemoveLogger(_logger);
     }
 
     private static JObject SavedCameraNode()

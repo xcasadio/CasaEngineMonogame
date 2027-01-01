@@ -51,7 +51,7 @@ public class AudioGameParameterRegistryTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 
@@ -79,7 +79,7 @@ public class AudioGameParameterRegistryTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 

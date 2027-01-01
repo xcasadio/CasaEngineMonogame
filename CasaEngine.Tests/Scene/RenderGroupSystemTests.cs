@@ -36,7 +36,7 @@ public sealed class RenderGroupSystemTests : IDisposable
 
     public void Dispose()
     {
-        Logs.Close();
+        Logs.RemoveLogger(_logger);
         _rig.Dispose();
     }
 
