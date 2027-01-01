@@ -178,6 +178,9 @@ director on a game-driven clock of 15 steps per second (`CutsceneDirector.PlayEf
 - Top, `ProjectileRibbon` ([ADR-0409](../decisions/0409-particle-ribbons-and-stretched-billboards.md)): a small glowing ball (`mesh`)
   crosses the view from left to right along an arc in 16 steps, followed by a ribbon (`trail` in mode `line` with
   `source_element`) that starts on the ball, thins out, jitters, fades from yellow to red and dies out 0.4 s after the ball ended.
+- Front, `ArcSmoothing` ([ADR-0418](../decisions/0418-smoothed-trails.md)): two small balls describe half a circle of 1 m of
+  radius in six steps of 30 degrees. The line behind the left one is made of straight segments; the one behind the right one has
+  `smoothing` and is round, through the same samples.
 - Space plays again, S pauses and resumes the clock, R advances it by one step while it is paused.
 - Check: the log (`log.txt` in `CasaEngine.Demos/`) and the screen give one line per step. Pause or step through the first 15 steps.
   At steps 0, 7 and 14 the parent and child opacities are `1/1`, `1/0.5` and `1/0`. While visible, the marker has the same world X
