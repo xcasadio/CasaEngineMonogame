@@ -355,8 +355,11 @@ internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposab
         }
 
         UpdateFrame();
-        Report(content.HasFrame ? content.MoveRefusal : UnknownPoseMessage);
+        Report(content.HasFrame ? content.MoveRefusal : GetNoPoseMessage(content));
     }
+
+    private string GetNoPoseMessage(AnimateTransformHandleContent content)
+        => _document.StartPoses.GetRefusal(content.Action) ?? UnknownPoseMessage;
 
     // The parent may move with the playhead. During a replay the last pose stays, until the replay measures it again.
     private void UpdateFrame()
@@ -374,14 +377,19 @@ internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposab
 
         bool hadFrame = content.HasFrame;
         content.SetFrame(frame);
-        if (!hadFrame && content.HasFrame && _document.Message == UnknownPoseMessage)
+        if (frame == null && _document.Message == UnknownPoseMessage && GetNoPoseMessage(content) is var why && why != UnknownPoseMessage)
+        {
+            // The replay reached the start, where the engine refused the action.
+            _document.ShowMessage(why);
+        }
+        else if (!hadFrame && content.HasFrame && _document.Message == UnknownPoseMessage)
         {
             _document.ShowMessage(content.MoveRefusal ?? string.Empty);
         }
         else if (hadFrame && !content.HasFrame)
         {
             // A change forgot the pose and no replay measures it again: say why the path is gone.
-            _document.ShowMessage(UnknownPoseMessage);
+            _document.ShowMessage(GetNoPoseMessage(content));
         }
     }
 

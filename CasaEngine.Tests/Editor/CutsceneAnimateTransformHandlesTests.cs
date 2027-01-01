@@ -254,6 +254,25 @@ public sealed class CutsceneAnimateTransformHandlesTests : IDisposable
         Assert.Contains("start of this action", _panel.Message);
     }
 
+    [Fact]
+    public void AnEntityTheEngineRefuses_ShowsNoPath_AndSaysWhy()
+    {
+        var world = new World();
+        var hero = new Entity { Name = "hero", RootComponent = new Root() };
+        hero.AddComponent(new CharacterControllerComponent());
+        world.AddRuntimeEntityImmediate(hero);
+        Select(Animate);
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(10);
+        director.ActionStarted += (in CutsceneActionNotification notification)
+            => _panel.StartPoses.Record(Animate, notification.Action, world, director);
+
+        director.Play(new CutsceneAsset { Name = "Walk", RootAction = Animate });
+        director.Step();
+        _handles.Refresh(true);
+
+        Assert.Empty(_handles.Items);
+        Assert.Contains("CharacterControllerComponent", _panel.Message);
+    }
 
     [Fact]
     public void AStartPose_IsReadBeforeTheActionWrites_AndForgottenOnDemand()

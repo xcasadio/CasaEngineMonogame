@@ -427,7 +427,7 @@ The preview draws the path of the chosen movement action and edits it ([ADR-0638
 - **Path buttons.** For these two actions the Inspector has a `Path` category. `Go to action start` moves the preview just after the start of the action. For a `FollowPath`, `Start at the entity` then moves the whole path so that its first point is where the entity is at that start, as one history entry.
 - **Start pose of an `AnimateTransform`.** Its keys are offsets from where the entity is when the action starts, which the file does not hold: the path is drawn only once the preview has played that start. Until then, and when a replay cannot reach it again after an edit, the status line says `Go to the start of this action to see its path: the preview has not played it.` The axes of the action (entity or parent) and the turn and scale of the parent are applied.
 - **Positions that cannot be dragged.** A position track with a bound or a `Multiply by parameter` draws its keys but does not move them: `These positions are bounded or multiplied: edit them in the Inspector.` A path with a format error is corrected in the Inspector or in the file.
-- **What the preview cannot show.** The engine refuses an `AnimateTransform` on an entity whose transform another system writes, such as one with a character controller: the play ends as `Failed`, so no start pose is measured and no path is drawn.
+- **What the preview cannot show.** The engine refuses an `AnimateTransform` on an entity whose transform another system writes, such as one with a character controller: the play ends as `Failed`, no path is drawn and the status line gives the reason.
 
 #### Dialogue boxes in the preview
 

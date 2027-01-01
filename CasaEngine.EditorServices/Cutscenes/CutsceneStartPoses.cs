@@ -20,6 +20,7 @@ public readonly record struct CutsceneStartPose(
 public sealed class CutsceneStartPoses
 {
     private readonly Dictionary<CutsceneActionData, CutsceneStartPose> _poses = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<CutsceneActionData, string> _refusals = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>Changes when a pose is added or the poses are forgotten.</summary>
     public int Version { get; private set; }
@@ -48,6 +49,15 @@ public sealed class CutsceneStartPoses
             return;
         }
 
+        // The director announces the start before it refuses the action: no path is drawn for a movement it will not make.
+        if (played is AnimateTransformCutsceneActionData
+            && CutsceneActionCoroutineFactory.GetTransformDriverReason(entity) is { } reason)
+        {
+            _refusals[original] = $"AnimateTransform: entity '{entityName}' cannot be moved, {reason}.";
+            Version++;
+            return;
+        }
+
         float multiplier = 1f;
         if (played is AnimateTransformCutsceneActionData tracked
             && tracked.FindTrack(VisualEffectProperty.Position)?.ScaleByParameter is { } parameter
@@ -69,11 +79,15 @@ public sealed class CutsceneStartPoses
 
     public bool TryGet(CutsceneActionData original, out CutsceneStartPose pose) => _poses.TryGetValue(original, out pose);
 
+    /// <summary>Why the engine refused the movement action when a preview started it, or null.</summary>
+    public string? GetRefusal(CutsceneActionData original) => _refusals.GetValueOrDefault(original);
+
     public void Clear()
     {
-        if (_poses.Count > 0)
+        if (_poses.Count > 0 || _refusals.Count > 0)
         {
             _poses.Clear();
+            _refusals.Clear();
             Version++;
         }
     }
