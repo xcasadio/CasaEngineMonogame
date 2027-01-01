@@ -95,7 +95,7 @@ public static class CliApp
             {
                 try
                 {
-                    JsonElement result = await client.CallAsync(step.Command, step.Params, arguments.Timeout, cancellationToken);
+                    JsonElement result = await client.CallAsync(step.Command, step.Params, arguments.TimeoutFor(step.Command), cancellationToken);
                     results.Add(new { command = step.Command, result });
                 }
                 catch (RemoteEditorException ex)

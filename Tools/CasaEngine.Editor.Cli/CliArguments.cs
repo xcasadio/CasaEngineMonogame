@@ -29,7 +29,7 @@ public sealed class CliArguments
         Options:
           --target <kind>   editor (default) or game.
           --pid <id>        Process id, needed when several programs of the kind serve.
-          --timeout <s>     Seconds to wait for each answer (default 120).
+          --timeout <s>     Seconds to wait for each answer (default 120, 300 for input.replay).
 
         A script is a JSON array: [{"command": "entity.create", "params": {"name": "Player"}}, ...]
         Output is JSON on stdout. Exit code: 0 success, 1 the editor refused a command, 2 usage error, 3 no editor.
@@ -51,11 +51,22 @@ public sealed class CliArguments
 
     public string? Error { get; private init; }
 
+    /// <summary>The wait asked with <c>--timeout</c>, or null.</summary>
+    private TimeSpan? AskedTimeout { get; init; }
+
+    /// <summary>
+    /// How long to wait for the answer of <paramref name="command"/>: <see cref="Timeout"/>, but without <c>--timeout</c> an
+    /// input replay is waited for longer than it may last, so that the client does not report a failure while it still plays.
+    /// </summary>
+    public TimeSpan TimeoutFor(string command)
+        => AskedTimeout == null && command == "input.replay" ? TimeSpan.FromSeconds(300) : Timeout;
+
     public static CliArguments Parse(IReadOnlyList<string> args)
     {
         var positional = new List<string>();
         int? processId = null;
         TimeSpan timeout = TimeSpan.FromSeconds(120);
+        TimeSpan? asked = null;
         string target = RemoteDiscovery.EditorKind;
 
         for (int i = 0; i < args.Count; i++)
@@ -95,6 +106,7 @@ public sealed class CliArguments
                     }
 
                     timeout = TimeSpan.FromSeconds(seconds);
+                    asked = timeout;
                 }
             }
             else if (arg is "-h" or "--help" or "help")
@@ -119,9 +131,9 @@ public sealed class CliArguments
         switch (positional[0])
         {
             case "targets" when positional.Count == 1:
-                return new CliArguments { Verb = CliVerb.Targets, ProcessId = processId, Target = target, Timeout = timeout };
+                return new CliArguments { Verb = CliVerb.Targets, ProcessId = processId, Target = target, Timeout = timeout, AskedTimeout = asked };
             case "commands" when positional.Count == 1:
-                return new CliArguments { Verb = CliVerb.Commands, ProcessId = processId, Target = target, Timeout = timeout };
+                return new CliArguments { Verb = CliVerb.Commands, ProcessId = processId, Target = target, Timeout = timeout, AskedTimeout = asked };
             case "call" when positional.Count is 2 or 3:
                 JsonElement? parameters = null;
                 if (positional.Count == 3)
@@ -134,9 +146,9 @@ public sealed class CliArguments
                     parameters = parsed;
                 }
 
-                return new CliArguments { Verb = CliVerb.Call, Command = positional[1], Params = parameters, ProcessId = processId, Target = target, Timeout = timeout };
+                return new CliArguments { Verb = CliVerb.Call, Command = positional[1], Params = parameters, ProcessId = processId, Target = target, Timeout = timeout, AskedTimeout = asked };
             case "run" when positional.Count == 2:
-                return new CliArguments { Verb = CliVerb.Run, ScriptPath = positional[1], ProcessId = processId, Target = target, Timeout = timeout };
+                return new CliArguments { Verb = CliVerb.Run, ScriptPath = positional[1], ProcessId = processId, Target = target, Timeout = timeout, AskedTimeout = asked };
             default:
                 return Fail($"Unexpected arguments: {string.Join(' ', positional)}");
         }

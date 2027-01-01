@@ -122,6 +122,8 @@ public partial class GameEditor : Game, IObservableUpdate
         public string TargetKey { get; }
         public MGDockSplitContainer SplitContainer { get; }
         public MouseState[] MouseStates { get; }
+        public bool IsStarted { get; set; }
+
         public int NextFrameIndex { get; set; }
         public int LastLoggedFrameIndex { get; set; }
     }
@@ -307,6 +309,9 @@ public partial class GameEditor : Game, IObservableUpdate
     private EditorPreferencesPanel _editorPreferencesPanel;
     private Action _pendingProjectLauncherAction;
     private FrameCachedWindowInputSource _windowInputSource;
+
+    // Between the devices and the frame cache: what the automation and the remote control replay (ADR-0604).
+    private EditorInputReplay _inputReplay;
     private string _editorInputProbePath;
     private int _editorInputProbeFrameIndex;
     private string _lastEditorInputProbeSignature;
@@ -447,11 +452,11 @@ public partial class GameEditor : Game, IObservableUpdate
         EditorIcons.Load(Content);
 
         _spriteBatch = new SpriteBatch(GraphicsDevice);
-        _windowInputSource = new FrameCachedWindowInputSource(new MonoGameWindowInputSource(
+        _inputReplay = new EditorInputReplay(new MonoGameWindowInputSource(
             () => IsActive,
             () => Window,
-            suppressKeyboardWhenInactive: false),
-            captureAutomatically: false);
+            suppressKeyboardWhenInactive: false));
+        _windowInputSource = new FrameCachedWindowInputSource(_inputReplay, captureAutomatically: false);
         InitializeEditorInputProbe();
         const string familyName = "JetBrainsMono";
         string ttfDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, @"Content\fonts\JetBrainsMono"));
@@ -1363,7 +1368,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _editorRuntime.Preferences.Load();
 
         // ADR-0092: remote control for the casa-editor CLI and the MCP server, off unless --remote or the Tools menu.
-        _remoteControl = new EditorRemoteControl(new GameEditorRemoteHost(this), handles: new GameEditorRemoteHandleHost(this));
+        _remoteControl = new EditorRemoteControl(new GameEditorRemoteHost(this), handles: new GameEditorRemoteHandleHost(this), inputReplay: _inputReplay);
         _remoteControl.RunningChanged += UpdateWindowTitle;
         if (_automationOptions.StartRemoteControl)
         {
@@ -10784,9 +10789,19 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
-        MouseState nextMouseState = _automationDockInputDragState.MouseStates[_automationDockInputDragState.NextFrameIndex];
-        _windowInputSource.QueueNextSnapshot(new WindowInputSnapshot(new KeyboardState(), nextMouseState));
-        _automationDockInputDragState.NextFrameIndex++;
+        // The whole drag is one replay; it waits for a replay of a remote client to end.
+        MouseState[] dragStates = _automationDockInputDragState.MouseStates;
+        if (!_automationDockInputDragState.IsStarted)
+        {
+            _automationDockInputDragState.IsStarted = _inputReplay.TryStart(
+                Array.ConvertAll(dragStates, state => new EditorInputFrame(new KeyboardState(), state)));
+        }
+
+        if (_automationDockInputDragState.IsStarted)
+        {
+            // The frames read once this one is: the replay also holds the release that ends it.
+            _automationDockInputDragState.NextFrameIndex = Math.Min(dragStates.Length, dragStates.Length + 2 - _inputReplay.Remaining);
+        }
     }
 
     private bool CanStartAutomationDockInputDrag()

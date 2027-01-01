@@ -142,6 +142,10 @@ Exit code 3 is also returned when the connection breaks or the wait ends during 
 
 A capture answer is turned into an image: `TryReadCapture` reads the PNG only when its directory is the capture folder of the editor or the one of a game (`%TEMP%/CasaEngine/debug-tools/`), or a `report-*` folder inside one of them, and its size is at most `MaxImageBytes` (8 MiB). The text returned to the model is cut at `MaxTextLength` (100 000 characters). The capture folder is written in `EditorRemoteControl.DefaultCaptureDirectory` and again in `TryReadCapture` (C1).
 
+### Input replay
+
+`CasaEngine.Editor/Runtime/EditorInputReplay.cs` is the window input source of the editor, between `MonoGameWindowInputSource` and `FrameCachedWindowInputSource`, which reads it once per update. `input.replay` (`CasaEngine.Editor/Remote/EditorRemoteInputCommands.cs`) turns its steps into one list of frames, starts the replay and defers its answer until the first read after the last frame; a `capture` step pauses the replay until the frame is written. `--dock-input-drag` starts the same replay with its mouse states ([ADR-0604](../decisions/0604-the-remote-control-replays-input-inside-the-editor-window.md)).
+
 ### Start-up automation
 
 `EditorAutomationOptions.Parse` reads the arguments with a `switch` on the lower-cased option, without a `default` branch. `HasAutomation` is true when any automation option is set; `--project`, `--open-asset`, `--remote` and `--keep-open` alone do not make a run. `RunAutomation` (`GameEditor.Update`) waits for the world to load (`_automationWorldLoaded`), applies the requested steps one at a time, each when its own conditions hold, waits `CaptureDelaySeconds` after the last step (default 6 s, at least 0.5 s), then:
