@@ -813,7 +813,7 @@ public class WorldViewportPanel : IDisposable
             _gizmoReadoutBox = new MGBorder(
                 _window,
                 new Thickness(1),
-                new MGUniformBorderBrush(new MGSolidFillBrush(new Color(255, 255, 255, 110))))
+                new MGUniformBorderBrush(new MGSolidFillBrush(Color.FromNonPremultiplied(255, 255, 255, 110))))
             {
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top,

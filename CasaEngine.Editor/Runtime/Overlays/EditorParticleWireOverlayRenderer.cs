@@ -17,8 +17,8 @@ public sealed class EditorParticleWireOverlayRenderer : IDisposable
     private const float PointGizmoSize = 0.25f;
     private const float ConeLength = 1.5f;
 
-    private static readonly Color ShapeColor = new(91, 211, 255, 230);
-    private static readonly Color BoundsColor = new(255, 210, 91, 190);
+    private static readonly Color ShapeColor = Color.FromNonPremultiplied(91, 211, 255, 230);
+    private static readonly Color BoundsColor = Color.FromNonPremultiplied(255, 210, 91, 190);
     internal static readonly Color ForceColor = new(255, 70, 200, 255);
 
     /// <summary>The part of the distance to the camera the marks of a force take, so that they keep their size on the screen.</summary>
