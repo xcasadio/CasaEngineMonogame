@@ -154,7 +154,7 @@ To follow a list of points or an entity without a grid, call `SetPath`, `MoveTo`
 
 ## Editor integration
 
-There is no navigation tool, panel or asset type in the editor. The inspector has its own section builders for the Steering Agent and the Navigation Agent, which show their settings and path query; the other navigation and steering components use the generic section ([editor inspector](../editor/editor-inspector.md)). The generic add-component list offers every `EntityComponent` that has a parameterless constructor and is not marked `[Browsable(false)]` (`EntityDetailsPanel.BuildAddableComponentTypes`), and none of the navigation or steering components is marked; so they appear in it. What they keep when the world is saved is in [Limitations](#limitations). This was read in the code; the editor was not opened for this page.
+There is no navigation tool, panel or asset type in the editor. The inspector has its own section builders for the Steering Agent and the Navigation Agent, which show their settings and path query; the other navigation and steering components use the generic section ([editor inspector](../editor/editor-inspector.md)). The generic add-component list offers every `EntityComponent` that has a parameterless constructor and is not marked `[Browsable(false)]` (`EditorWorldOperations.ComponentTypes`), and none of the navigation or steering components is marked; so they appear in it. What they keep when the world is saved is in [Limitations](#limitations). This was read in the code; the editor was not opened for this page.
 
 ## Constraints
 

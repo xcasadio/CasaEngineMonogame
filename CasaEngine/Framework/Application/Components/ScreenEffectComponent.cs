@@ -714,7 +714,7 @@ public class ScreenEffectComponent : DrawableGameComponent, IPostUIOverlay, IScr
         GraphicsDevice graphicsDevice;
         try
         {
-            // Same guard as GetOrCreatePixelTexture: a headless/partially-constructed Game can throw
+            // Same guard as LayerDrawResources: a headless/partially-constructed Game can throw
             // from the GraphicsDevice getter itself rather than returning null.
             graphicsDevice = _game?.GraphicsDevice;
         }
