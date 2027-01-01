@@ -1,6 +1,7 @@
 using CasaEngine.Core.Math.Geometry;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Assets.Sprites;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
@@ -45,9 +46,12 @@ internal static class EditorDrawnBounds
     /// hides nothing and whose box may not even be where it shows, when
     /// its box holds the origin of the ray, and for a static model, met by its triangles. A skinned mesh is met by its joint
     /// boxes. A sprite is met on the plane it is drawn on, whatever its scale in depth. One turned to the camera is met on that
-    /// plane when <paramref name="cameraRotation"/> is given, and by the cube around it otherwise.
+    /// plane when <paramref name="cameraRotation"/> is given, and by the cube around it otherwise. A parallax layer is met by the
+    /// copy its sprite places, where <paramref name="parallaxView"/> moves it, or at its place, its offset included, when that is
+    /// null (ADR-0612); the other copies of a repeated layer are not met.
     /// </summary>
-    public static float? Intersect(SceneComponent component, in Ray ray, Matrix? cameraRotation = null)
+    public static float? Intersect(
+        SceneComponent component, in Ray ray, Matrix? cameraRotation = null, RenderFrame? parallaxView = null)
     {
         if (!component.DrawsContent || HasNothingToDraw(component))
         {
@@ -64,17 +68,27 @@ internal static class EditorDrawnBounds
             case StaticSpriteComponent { LoadedSpriteData: { } data } sprite:
             {
                 var local = SpriteDataBoundsCalculator.CalculateLocalBounds(data);
+                Matrix drawn;
                 if (sprite.Billboard != SpriteBillboardMode.FaceCamera)
                 {
-                    return IntersectQuad(in local, sprite.WorldMatrixWithScale, in ray);
+                    drawn = sprite.WorldMatrixWithScale;
                 }
-
-                if (cameraRotation is { } rotation)
+                else if (cameraRotation is { } rotation)
                 {
-                    return IntersectQuad(in local, FacingCamera(sprite, in rotation), in ray);
+                    drawn = FacingCamera(sprite, in rotation);
+                }
+                else
+                {
+                    break;
                 }
 
-                break;
+                if (!TryGetLayerShift(sprite, cameraRotation, in parallaxView, out var shift))
+                {
+                    return null;
+                }
+
+                drawn.Translation += shift;
+                return IntersectQuad(in local, drawn, in ray);
             }
 
             case AnimatedSpriteComponent animated when animated.TryGetComposedLocalBounds(out var composed):
@@ -83,6 +97,18 @@ internal static class EditorDrawnBounds
 
         BoundingBox box = component.BoundingBox;
         return box.Contains(ray.Position) == ContainmentType.Disjoint ? ray.Intersects(box) : null;
+    }
+
+    // The rotation of the camera, turned over, holds its right and its top where a view does.
+    private static bool TryGetLayerShift(
+        StaticSpriteComponent sprite, Matrix? cameraRotation, in RenderFrame? parallaxView, out Vector3 shift)
+    {
+        RenderFrame frame = parallaxView ?? new RenderFrame
+        {
+            UnshakenView = Matrix.Transpose(cameraRotation ?? Matrix.Identity),
+            ShowsParallaxLayersInPlace = true,
+        };
+        return sprite.TryGetLayerShift(in frame, out shift);
     }
 
     /// <summary>
@@ -128,14 +154,16 @@ internal static class EditorDrawnBounds
     }
 
     /// <summary>
-    /// Where the component stands in the drawing, seen along <paramref name="cameraForward"/>.
+    /// Where the component stands in the drawing, seen along <paramref name="cameraForward"/>. The two other arguments place a
+    /// parallax layer, as in <see cref="Intersect"/>.
     /// </summary>
-    public static EditorDrawRank RankOf(SceneComponent component, Vector3 cameraForward)
+    public static EditorDrawRank RankOf(
+        SceneComponent component, Vector3 cameraForward, Matrix? cameraRotation = null, RenderFrame? parallaxView = null)
     {
         var sprite = component as StaticSpriteComponent;
         if (component is VideoSpriteComponent video)
         {
-            return Ranked(false, default, false, video.DrawOrder, component.Position);
+            return Ranked(false, default, false, video.DrawOrder, component.Position, component.Position.Z);
         }
 
         if (sprite == null && component is not AnimatedSpriteComponent)
@@ -144,13 +172,20 @@ internal static class EditorDrawnBounds
         }
 
         // The centre of the quad as it is drawn, the measure of the translucent sprites.
-        var centre = component.Position;
+        var position = component.Position;
+        var shift = Vector3.Zero;
+        if (sprite != null && TryGetLayerShift(sprite, cameraRotation, in parallaxView, out shift))
+        {
+            position += shift;
+        }
+
+        var centre = position;
         if (sprite is { LoadedSpriteData: { } data })
         {
             var local = SpriteDataBoundsCalculator.CalculateLocalBounds(data);
             if (sprite.Billboard != SpriteBillboardMode.FaceCamera)
             {
-                centre = Vector3.Transform((local.Min + local.Max) * 0.5f, sprite.WorldMatrixWithScale);
+                centre = Vector3.Transform((local.Min + local.Max) * 0.5f, sprite.WorldMatrixWithScale) + shift;
             }
         }
         else if (component is AnimatedSpriteComponent animated && animated.TryGetComposedLocalBounds(out var composed))
@@ -160,18 +195,18 @@ internal static class EditorDrawnBounds
 
         if (component.Owner?.GetComponent<DepthSortable2DComponent>() is { } sortable)
         {
-            var key = sortable.BuildSortKey(component.Position, component.Owner.World?.CurrentRenderFrame);
-            return Ranked(true, key, sprite?.Translucent == true, 0, centre);
+            var key = sortable.BuildSortKey(position, component.Owner.World?.CurrentRenderFrame);
+            return Ranked(true, key, sprite?.Translucent == true, 0, centre, position.Z);
         }
 
         // A blended sprite is translucent without having to say so.
         return sprite == null
-            ? Ranked(false, default, false, 0, centre)
-            : Ranked(false, default, sprite.Translucent || sprite.BlendMode != SpriteBlendMode.Opaque, sprite.DrawOrder, centre);
+            ? Ranked(false, default, false, 0, centre, position.Z)
+            : Ranked(false, default, sprite.Translucent || sprite.BlendMode != SpriteBlendMode.Opaque, sprite.DrawOrder, centre, position.Z);
 
-        EditorDrawRank Ranked(bool hasKey, RenderSortKey2D key, bool translucent, int drawOrder, Vector3 at)
+        EditorDrawRank Ranked(bool hasKey, RenderSortKey2D key, bool translucent, int drawOrder, Vector3 at, float z)
             => new(true, new SpriteDrawSort(
-                hasKey, key, translucent, drawOrder, -Vector3.Dot(at, cameraForward), component.Position.Z));
+                hasKey, key, translucent, drawOrder, -Vector3.Dot(at, cameraForward), z));
     }
 
     // The renderer places the parts of an animated sprite in the plane XY, by the position and scale of the component: its

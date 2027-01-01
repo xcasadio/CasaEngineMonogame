@@ -46,6 +46,12 @@ internal sealed record ViewportPreferences
 
     /// <summary>Draws the bones and the points of the skinned models of the shown world (the toolbar "Joints" button, ADR-0381).</summary>
     public bool ShowJoints { get; init; }
+
+    /// <summary>
+    /// Moves the parallax layers with the edit view, as the game does (the toolbar "Parallax" button, ADR-0612). Off, the edit view
+    /// shows each layer at the place of its sprite.
+    /// </summary>
+    public bool ShowParallax { get; init; }
 }
 
 /// <summary>The gizmo of the viewports (ADR-0599): its size on the screen and the steps of its snapping.</summary>

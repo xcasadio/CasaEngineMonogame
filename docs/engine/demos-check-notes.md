@@ -705,6 +705,19 @@ sprite and another one through a translucent plate (ADR-0590).
   (blended), the blue plate is over the green sprite at 1 s and under it at 3 s: the overlap is bluer, then greener. Below, each
   smoke is over the sprite and the plate at 1 s; at 3 s it is seen through them, tinted green and blue.
 
+## Parallax layers
+
+Launch it with `CASAENGINE_START_DEMO="Parallax layers"`, from `CasaEngine.Demos/`. The camera travels from left to right and back
+in 14 s over four [parallax layers](parallax-layers.md) (ADR-0612), a repeated ground and three turning boxes. The camera changes at
+each cutscene (9 s): 2D, then perspective with a shifted picture.
+
+- `CASAENGINE_PARALLAX_LAYERS_DEMO_CAMERA` (`2D` or `Perspective`) keeps one camera. A key changes it and another one restarts the
+  cutscene (see the sheet of the demo).
+- Check: the sky, the hills, the mist, the ground and the bushes cover the whole width at any window size, without a seam. The
+  hills move less than the boxes, the bushes more, and the mist does not move. The sky slows down from 3 s to 4.5 s, stays still
+  while the perspective camera shakes, and starts again at 6 s, without a jump. During the shake, the sky and the mist shake with
+  the boxes. The mist is over the hills and the boxes, the bushes are over the mist.
+
 ## Entity transform track
 
 Launch it with `CASAENGINE_START_DEMO="Entity transform track"`, from `CasaEngine.Demos/`. One cutscene with the role `actor`

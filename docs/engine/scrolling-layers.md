@@ -10,6 +10,8 @@
 
 The engine mechanism behind the scrolling backgrounds: camera parallax, auto-scroll and V-animation cadence, per integer logic tick, for a set of layers and an optional full-screen tint. The architecture pattern is the same as the screen effects ([screen-effects.md](screen-effects.md)) and the audio: a service without GPU type plus a thin component. This page is a detail of [the overview](backdrop-layers-and-screen-effects.md).
 
+**For a new layer, use `ParallaxLayerComponent`** ([parallax-layers.md](parallax-layers.md), ADR-0612): it is set in the editor, placed for each view and repeated at any window size. This service is kept unchanged for the games that use it; what it still has of its own is the frame animation of a layer, the full-screen tint and the four semi-transparency modes.
+
 **Engine = mechanism, DLL = policy**: the service does not know what a `.backdrop.json` companion file is, what a `Tiles`/`Cellular` mode is, nor how to translate `Ground`/`BlendMode` into pass, blend and tint. That translation stays in the consuming project's DLL, outside this repository, exactly as the fade separates the engine mechanism from the PSX fidelity rules.
 
 ---

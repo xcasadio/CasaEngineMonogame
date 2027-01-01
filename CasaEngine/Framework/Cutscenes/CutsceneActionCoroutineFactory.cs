@@ -561,6 +561,18 @@ internal static class CutsceneActionCoroutineFactory
                     break;
                 }
 
+            case ScrollLayerCutsceneActionData scrollLayerAction:
+                {
+                    if (!TryGetParallaxLayer(world, owner, scrollLayerAction.EntityName, out ParallaxLayerComponent layer, out string scrollLayerFailure))
+                    {
+                        FailPlay(owner, scrollLayerFailure, playToken);
+                        yield break;
+                    }
+
+                    layer.StartScrollSpeed(scrollLayerAction.Speed.Value, scrollLayerAction.Duration);
+                    break;
+                }
+
             case ExitOnInputCutsceneActionData exitOnInputAction:
                 {
                     if (IsGameRequestRefused(owner, exitOnInputAction))
@@ -2749,6 +2761,22 @@ internal static class CutsceneActionCoroutineFactory
 
         failure = null;
         return true;
+    }
+
+    /// <summary>Finds the parallax layer of the entity, the one that is applied when it has several, or says why it cannot.</summary>
+    private static bool TryGetParallaxLayer(World world, CutsceneDirector owner, string entityName, out ParallaxLayerComponent layer, out string failure)
+    {
+        layer = null;
+        Entity entity = ResolveEntity(world, owner, entityName);
+        if (entity == null)
+        {
+            failure = $"ScrollLayer: entity '{entityName}' was not found in the world.";
+            return false;
+        }
+
+        layer = entity.ParallaxLayer ?? entity.GetComponent<ParallaxLayerComponent>();
+        failure = layer == null ? $"ScrollLayer: entity '{entityName}' has no {nameof(ParallaxLayerComponent)}." : null;
+        return layer != null;
     }
 
     /// <summary>Finds the entity and its root video component, or says why it cannot.</summary>

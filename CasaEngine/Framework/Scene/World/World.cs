@@ -61,9 +61,10 @@ public sealed class World : ObjectBase
     private readonly List<Entity> _unboundedEntities = new();
     private readonly HashSet<Guid> _warnedUnboundedEntities = [];
 
-    // ADR-0584: the particle effects with an "Always Visible" emitter. Their entity stays in the spatial index, so queries
-    // still find it, and every view draws it too. The second set is the work of one view.
-    private readonly HashSet<ParticleSystemComponent> _alwaysVisibleEffects = [];
+    // ADR-0584, ADR-0612: the components whose picture may be out of their bounds: the particle effects with an "Always
+    // Visible" emitter and the parallax layers. Their entity stays in the spatial index, so queries still find it, and every
+    // view draws it too. The second set is the work of one view.
+    private readonly HashSet<EntityComponent> _alwaysDrawnComponents = [];
     private readonly HashSet<Entity> _alwaysDrawnEntities = [];
 
     // ADR-0585: the tile maps that have collision bodies, to follow the ones that move.
@@ -988,7 +989,7 @@ public sealed class World : ObjectBase
 
         _unboundedEntities.Clear();
         _warnedUnboundedEntities.Clear();
-        _alwaysVisibleEffects.Clear();
+        _alwaysDrawnComponents.Clear();
         _observedEntities.Clear();
         _warnedPolicyEntities.Clear();
         // The world time runs on after a clear: the delays asked from now on count from it.
@@ -2286,22 +2287,22 @@ public sealed class World : ObjectBase
         }
     }
 
-    internal void RegisterAlwaysVisibleEffect(ParticleSystemComponent effect) => _alwaysVisibleEffects.Add(effect);
+    internal void RegisterAlwaysDrawn(EntityComponent component) => _alwaysDrawnComponents.Add(component);
 
-    internal void UnregisterAlwaysVisibleEffect(ParticleSystemComponent effect) => _alwaysVisibleEffects.Remove(effect);
+    internal void UnregisterAlwaysDrawn(EntityComponent component) => _alwaysDrawnComponents.Remove(component);
 
-    //  The effect may be on a child entity: the entity to draw is the one the world lists. An unbounded or view entity is
+    //  The component may be on a child entity: the entity to draw is the one the world lists. An unbounded or view entity is
     //  already drawn by every view.
     private void CollectAlwaysDrawnEntities()
     {
-        if (_alwaysVisibleEffects.Count == 0)
+        if (_alwaysDrawnComponents.Count == 0)
         {
             return;
         }
 
-        foreach (ParticleSystemComponent effect in _alwaysVisibleEffects)
+        foreach (EntityComponent component in _alwaysDrawnComponents)
         {
-            Entity owner = effect.Owner?.FindBoundsOwner();
+            Entity owner = component.Owner?.FindBoundsOwner();
             if (owner?.RootComponent != null && ReferenceEquals(owner.ListingWorld, this) && owner.SpatialIndex != null)
             {
                 _alwaysDrawnEntities.Add(owner);

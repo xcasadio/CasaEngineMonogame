@@ -68,6 +68,8 @@ public sealed class CutsceneActionPropertyMetadataTests
         ["MoveSprite.speed"] = new(Minimum: 0, IsMinimumExclusive: true),
         ["TintSprite.entity"] = new(CutsceneActionPropertySemantic.Entity),
         ["TintSprite.duration"] = new(Minimum: 0),
+        ["ScrollLayer.entity"] = new(CutsceneActionPropertySemantic.Entity),
+        ["ScrollLayer.duration"] = new(Minimum: 0),
         ["PlayClip.entity"] = new(CutsceneActionPropertySemantic.Entity),
         ["PlayClip.speed"] = new(Minimum: 0, IsMinimumExclusive: true),
         ["PlayClip.fade_seconds"] = new(Minimum: 0),

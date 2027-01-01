@@ -107,6 +107,12 @@ public class Entity : ObjectBase
     /// </summary>
     internal CameraOccluderComponent CameraOccluder { get; set; }
 
+    /// <summary>
+    /// The active parallax layer of this entity (ADR-0612), kept up to date by the component itself; the root sprite reads it
+    /// when it draws. Null when the entity has none.
+    /// </summary>
+    internal ParallaxLayerComponent ParallaxLayer { get; set; }
+
     /// <summary>True for the entity of an element of a visual effect: an image an effect captures never shows one (ADR-0568).</summary>
     internal bool IsEffectElement { get; init; }
 

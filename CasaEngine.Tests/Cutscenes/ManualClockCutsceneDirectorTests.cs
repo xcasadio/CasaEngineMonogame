@@ -277,6 +277,7 @@ public sealed class ManualClockCutsceneDirectorTests
         new StartCameraTrackCutsceneActionData { EntityName = "Actor" },
         new MoveSpriteCutsceneActionData { EntityName = "Actor" },
         new TintSpriteCutsceneActionData { EntityName = "Actor" },
+        new ScrollLayerCutsceneActionData { EntityName = "Actor", Duration = 1f },
         new ExitOnInputCutsceneActionData(),
         new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Clip", FadeSeconds = 0.25f },
     };

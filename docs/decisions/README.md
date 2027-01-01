@@ -577,6 +577,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0607](0607-a-skinned-mesh-honours-the-unlit-material-of-its-file.md) | A skinned mesh honours the unlit material of its file | Proposed | 2027-01-01 |
 | [ADR-0608](0608-lighting-layers-choose-the-lights-of-a-model-and-a-model-can-replace-the-ambient.md) | Lighting layers choose the lights of a model, and a model can replace the ambient | Proposed | 2027-01-01 |
 | [ADR-0610](0610-the-obsolete-members-are-removed.md) | The obsolete members are removed, not kept behind [Obsolete] | Accepted | 2027-01-01 |
+| [ADR-0612](0612-a-parallax-layer-component-moves-the-sprite-of-its-entity-for-each-view.md) | A parallax layer component moves the sprite of its entity for each view | Proposed | 2027-01-01 |
 | [ADR-0613](0613-dialogue-answers-take-their-look-from-the-box-markup-and-tell-when-the-mark-moves.md) | Dialogue answers take their look from the box markup, and the box tells when the mark moves | Proposed | 2027-01-01 |
 | [ADR-0614](0614-what-is-dropped-in-the-view-stands-on-the-surface.md) | What is dropped in the view stands on the surface, by its bounds | Accepted | 2027-01-01 |
 | [ADR-0615](0615-the-engine-has-its-own-icon.md) | The engine has its own icon, built from one SVG | Accepted | 2027-01-01 |

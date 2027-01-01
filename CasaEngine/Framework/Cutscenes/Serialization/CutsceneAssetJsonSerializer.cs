@@ -107,6 +107,7 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.StartCameraTrack => LoadStartCameraTrack(node),
             CutsceneActionTypes.MoveSprite => LoadMoveSprite(node),
             CutsceneActionTypes.TintSprite => LoadTintSprite(node),
+            CutsceneActionTypes.ScrollLayer => LoadScrollLayer(node),
             CutsceneActionTypes.Sequence => LoadSequence(node),
             CutsceneActionTypes.Parallel => LoadParallel(node),
             CutsceneActionTypes.Repeat => LoadRepeat(node),
@@ -318,6 +319,15 @@ public static class CutsceneAssetJsonSerializer
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
         action.Color = ReadColor(node, "color", action.FormatErrors);
         action.Duration = ReadNumber(node, "duration", action.FormatErrors);
+        return action;
+    }
+
+    private static ScrollLayerCutsceneActionData LoadScrollLayer(JObject node)
+    {
+        var action = new ScrollLayerCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Speed = ReadVector2(node, "speed", action.FormatErrors);
+        action.Duration = ReadNumber(node, "duration", action.FormatErrors) ?? 0f;
         return action;
     }
 
@@ -990,6 +1000,24 @@ public static class CutsceneAssetJsonSerializer
     /// <c>{ "x", "y", "z" }</c>, three finite numbers: the object <see cref="SaveVector3"/> writes and
     /// <see cref="JsonHelper.GetVector3"/> reads. A malformed value is reported as a format error, not thrown.
     /// </summary>
+    private static Vector2? ReadVector2(JObject node, string key, Dictionary<string, string> errors)
+    {
+        if (node[key] is not { } value)
+        {
+            return null;
+        }
+
+        if (value is JObject components
+            && components["x"] is { } xNode && TryGetFiniteNumber(xNode, out float x)
+            && components["y"] is { } yNode && TryGetFiniteNumber(yNode, out float y))
+        {
+            return new Vector2(x, y);
+        }
+
+        errors[key] = $"{key} must be {{ \"x\", \"y\" }}, two finite numbers, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return null;
+    }
+
     private static Vector3? ReadVector3(JObject node, string key, Dictionary<string, string> errors)
     {
         if (node[key] is not { } value)

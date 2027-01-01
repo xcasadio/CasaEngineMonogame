@@ -22,6 +22,7 @@ public static class ComponentEditorRegistry
         (typeof(SplineComponent), (window, component, _) => new SplineComponentEditor(window, (SplineComponent)component)),
         (typeof(SteeringAgentComponent), (window, component, _) => new SteeringAgentComponentEditor(window, (SteeringAgentComponent)component)),
         (typeof(NavigationAgentComponent), (window, component, _) => new NavigationAgentComponentEditor(window, (NavigationAgentComponent)component)),
+        (typeof(ParallaxLayerComponent), (window, component, _) => new ParallaxLayerComponentEditor(window, (ParallaxLayerComponent)component)),
         (typeof(SceneComponent), (window, component, _) => new TransformComponentEditor(window, (SceneComponent)component)),
         (typeof(EntityComponent), (window, component, _) => new GenericComponentEditor(window, component)),
     ];
