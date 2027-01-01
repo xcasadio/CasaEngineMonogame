@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Globalization;
+using System.Net;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
@@ -32,7 +33,7 @@ internal sealed record AssetFileCitations(Guid[] Ids, string[] Texts)
             case AssetFileFormat.Unknown when IsBinary(path):
                 return None;
             default:
-                return ReadText(File.ReadAllText(path));
+                return ReadText(File.ReadAllText(path), path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase));
         }
     }
 
@@ -78,13 +79,13 @@ internal sealed record AssetFileCitations(Guid[] Ids, string[] Texts)
         return text.StartsWith("./", StringComparison.Ordinal) ? text[2..] : text;
     }
 
-    private static AssetFileCitations ReadText(string content)
+    private static AssetFileCitations ReadText(string content, bool xml = false)
     {
         var ids = new HashSet<Guid>();
         var texts = new HashSet<string>(StringComparer.Ordinal);
         AddIds(content, ids);
-        AddQuoted(content, '"', texts);
-        AddQuoted(content, '\'', texts);
+        AddQuoted(content, '"', xml, texts);
+        AddQuoted(content, '\'', xml, texts);
         return new AssetFileCitations([.. ids], [.. texts]);
     }
 
@@ -104,7 +105,7 @@ internal sealed record AssetFileCitations(Guid[] Ids, string[] Texts)
     }
 
     // A text between two quotes of one line. A quote with a backslash before it does not close.
-    private static void AddQuoted(string content, char quote, HashSet<string> texts)
+    private static void AddQuoted(string content, char quote, bool xml, HashSet<string> texts)
     {
         var open = content.IndexOf(quote);
         while (open >= 0)
@@ -130,6 +131,12 @@ internal sealed record AssetFileCitations(Guid[] Ids, string[] Texts)
                 if (text.Contains('\\'))
                 {
                     texts.Add(Normalize(Unescape(text)));
+                }
+
+                // The same text as XML means it, once the quotes are found: &quot; does not close one.
+                if (xml && text.Contains('&'))
+                {
+                    texts.Add(Normalize(WebUtility.HtmlDecode(text)));
                 }
             }
 

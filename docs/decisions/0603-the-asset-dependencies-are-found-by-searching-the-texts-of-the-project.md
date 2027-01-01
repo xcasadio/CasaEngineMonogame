@@ -16,7 +16,8 @@ effects (`docs/audits/assets-and-packaging-audit.md`, points P6, P7, P14, P15).
 - `AssetDependencyIndex` (`CasaEngine.EditorServices/Dependencies/`) does not read formats. In every text file of the project
   it looks for the catalogue ids (a certain link) and for the quoted texts equal to a name or a file name of the catalogue,
   slashes and case normalised, with or without extension (a probable link). A quoted text that names a file beside the
-  citing one links that file.
+  citing one links that file. A quoted text
+  of a XAML file is also compared with its XML entities decoded (`Box &amp; Co` names `Box & Co`).
 - In the script and plugin assemblies it reads the strings of the code with `System.Reflection.Metadata`, without loading them.
 - Each extension the engine reads is declared text, binary or read by its own rule (the JSON part of a GLB). A test fails for
   an undeclared one. An unknown extension is read as text unless its first bytes hold a zero, so a plugin format is covered.
@@ -32,4 +33,6 @@ a "give your references" method per asset type (changes a public API and relies 
 - A common name such as `Default` creates false links, shown as probable.
 - A name built by code is not found; `AlwaysInclude` and the warning on name lookups cover it.
 - Strings of custom attributes of an assembly and texts that are not quoted (XML element content, Yarn) are not read.
+- XML entities are decoded in XAML only: a name with `&`, `<`, `>` or a quote written in another XML file (a font page
+  list, a Tiled map) is not found.
 - Every text file is searched, a README or a tool script included: such a file can appear as a user.

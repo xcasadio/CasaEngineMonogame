@@ -38,11 +38,12 @@ Today every catalogued asset is published whatever this list says: it only keeps
 
 ## How a use is found
 
-The catalogue ids written in a text file of the project make a certain link; a quoted text equal to a name or a file name makes a probable one; files cited by a relative path (the XAML of a screen, a font page, a glTF buffer, an effect include) are followed; in assemblies, the strings of the code are read. See [the assets architecture](../architecture/assets.md#asset-dependency-index) and ADR-0603.
+The catalogue ids written in a text file of the project make a certain link; a quoted text equal to a name or a file name makes a probable one; files cited by a relative path (the XAML of a screen, a font page, a glTF buffer, an effect include) are followed; in assemblies, the strings of the code are read. In a XAML file, XML entities are decoded (`Box &amp; Co` names `Box & Co`). See [the assets architecture](../architecture/assets.md#asset-dependency-index) and ADR-0603.
 
 ## Limits
 
 - A common name such as `Default` creates false links.
 - Names built by code, unquoted texts (XML element content, Yarn) and the strings of custom attributes are not seen.
+- XML entities are decoded in XAML only: elsewhere a name with `&`, `<`, `>` or a quote written as an entity is not found.
 - Every text file of the project is searched, a README included.
 - A lookup by name at run time can be spotted in a development build: see [assets.md](assets.md).
