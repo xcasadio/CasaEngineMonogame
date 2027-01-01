@@ -15,8 +15,9 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
 - [x] ✅ 1.3 ▶ Rendre la place d'un son en erreur (S20-D3, D4).
   Fichiers : `MonoGameAudioBackend.cs`. Commit : `fix(audio): give the voice back after any playback error`.
   Fait : test `MonoGameAudioBackendPlayErrorTests` rouge (les deux places perdues) puis vert ; tests audio 1486/1486. Seul `Play` oubliait la place, le chemin en flux la rendait déjà. Point d'injection interne `StartInstance` pour le test.
-- [ ] ⏳ 1.4 Mesurer les modèles déchargés (S13-D5, D6). Retirer le point ou écrire la mesure dans « Points ouverts ».
+- [ ] ⚠️ 1.4 Mesurer les modèles déchargés (S13-D5, D6). Retirer le point ou écrire la mesure dans « Points ouverts ».
   Aucun code. Commit : `docs(openspec): record the memory of unloaded models`.
+  Mesuré le 2027-01-01, le point n'est pas retiré (voir « Points ouverts », Q2).
 
 ## 2. Allocations
 
@@ -32,4 +33,5 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
 ## Points ouverts
 
 - Q1. **Répondue le 2027-01-01 (auteur)** : ne garder que les derniers ciels créés, avec une limite fixée après mesure.
+- Q2 (à décider par l'auteur, tâche 1.4). La mémoire des tampons abandonnés **ne redescend pas seule**. Essai : un jeu sur une copie de `Projects/SampleProject` alloue 64 `VertexBuffer` de 4 Mo (256 Mo), les fait vieillir (deux `GC.Collect`, comme un modèle chargé depuis longtemps), puis lâche les références sans `Dispose`, ce que fait un modèle déchargé. Mémoire graphique dédiée du processus : 672 Mo, inchangée 90 s plus tard, sans aucune nouvelle collection de génération 2. Après une collection forcée : 416 Mo. Le même lot libéré par `Dispose` : retour de 672 à 416 Mo. Limite : tampons de synthèse et jeu presque immobile, un jeu qui alloue beaucoup collecte plus souvent. Faut-il un correctif (libérer les tampons à la collecte des assets non référencés) ?
 - Branche de travail : `fix/graphics-memory` (et non `perf/graphics-memory`), sur demande du coordinateur.
