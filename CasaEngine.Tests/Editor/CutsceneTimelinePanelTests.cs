@@ -1083,7 +1083,7 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         Assert.Null(rig.Document.RemoveKey(rig.Document.SelectedKey!.Value));
 
         Assert.Equal(2, path.Points.Count);
-        Assert.Null(rig.Document.SelectedKey);
+        Assert.Equal(new CutsceneMovementKey(path, CutsceneMovementKeyKind.Point, 1), rig.Document.SelectedKey);
         Assert.Same(path, rig.Document.SelectedAction);
     }
 
@@ -1100,6 +1100,28 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         Assert.True(EditorHistoryService.Current.Undo());
         Assert.Equal(1f, path.Points[1].Time);
         Assert.False(EditorHistoryService.Current.CanUndo);
+    }
+
+    [Fact]
+    public void TheDeleteKeyPressedTwiceOnAPoint_RemovesTwoPoints_AndKeepsTheAction()
+    {
+        var rig = OpenKeyTree();
+        var path = PathOf(rig);
+        Point mouse = ClickAt(rig, KeyItem(rig, 1), 2f);
+
+        PressKey(rig, mouse, Keys.Delete);
+        Assert.Equal(new CutsceneMovementKey(path, CutsceneMovementKeyKind.Point, 1), rig.Document.SelectedKey);
+        PressKey(rig, mouse, Keys.Delete);
+
+        Assert.Contains(path, Flatten(rig.Session.Asset.RootAction!));
+        Assert.Equal(0f, Assert.Single(path.Points).Time);
+        Assert.Equal(new CutsceneMovementKey(path, CutsceneMovementKeyKind.Point, 0), rig.Document.SelectedKey);
+
+        // The last point stays, and stays chosen: one more press does not reach the action.
+        PressKey(rig, mouse, Keys.Delete);
+        Assert.Contains(path, Flatten(rig.Session.Asset.RootAction!));
+        Assert.Single(path.Points);
+        Assert.NotNull(rig.Panel.LastDeleteRefusal);
     }
 
     [Fact]

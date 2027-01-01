@@ -354,7 +354,10 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             tracks => EffectTrackEditing.TrySetKeyTime(tracks, property, key.Index, target, out _, out string error) ? null : error);
     }
 
-    /// <summary>Removes a point or a key as one entry of the history; no key is chosen afterwards (ADR-0638).</summary>
+    /// <summary>
+    /// Removes a point or a key as one entry of the history (ADR-0638). The key that takes its place, or the one before it at the
+    /// end, is chosen afterwards: the next delete removes another key, never the action.
+    /// </summary>
     public string? RemoveKey(CutsceneMovementKey key)
     {
         if (!key.Exists)
@@ -382,6 +385,10 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         if (refusal != null)
         {
             SetSelectedKey(chosen);
+        }
+        else
+        {
+            SelectKey(key.Exists ? key : key with { Index = key.Index - 1 });
         }
 
         return refusal;

@@ -375,7 +375,7 @@ Under the row of an entity, the timeline has one row of diamonds per kind of mov
 
 - **Choosing.** A click on a diamond selects its action and its point or key, whose group is open in the Inspector.
 - **Dragging** changes the time of that point or key only: on frames of 1/60 s counted from the start of its action, not before that start, and at least 1/60 s from the keys around it. One gesture is one history entry (`Move a point of FollowPath`, `Move a key of AnimateTransform.position`). Moving the last key changes the length of the action, so what follows moves; a `seconds` shorter than the new time of the last point is raised to it.
-- **Deleting.** Delete or Backspace with the key selected, or `Delete key` of its context menu.
+- **Deleting.** Delete or Backspace with the key selected, or `Delete key` of its context menu. The key that takes its place (the one before it at the end) is then chosen, so that the next press deletes another key, not the action.
 
 ![A FollowPath and an AnimateTransform with their rows of keys, a key just dragged](../images/editor/cutscene-movement-keys.png)
 
