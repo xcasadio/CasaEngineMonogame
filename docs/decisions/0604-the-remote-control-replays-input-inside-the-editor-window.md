@@ -17,7 +17,7 @@ The remote control (ADR-0092) reads and changes the world but cannot click, drag
   whenever its call ends without it (time out, refusal, exception, answer given by the pipe thread), and the replay bounds itself: a capture
   not taken within 600 frames ends it.
 - The Escape key of the computer stops a replay, and the call answers that it did.
-- A replay is refused while a button or a key of the computer is held, and after it the devices are read again only once they hold none.
+- A replay is refused while a button or a key of the computer is held, and after it the devices are read again at once, except the keys and buttons they still hold: each stays ignored until it is released, for 60 frames at most.
   Both wheels of the devices, vertical and horizontal, are ignored while it plays, not delayed.
 
 ## Consequences

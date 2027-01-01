@@ -351,6 +351,49 @@ public sealed class EditorRemoteInputCommandsTests : IDisposable
         Assert.Equal(9, _input.GetSnapshot().MouseState.X);
     }
 
+    [Fact]
+    public void WhatStaysHeld_IsTheOnlyThingIgnored_AndNotForLong()
+    {
+        RemoteCall call = Start(Step("move", x: 5, y: 5), Step("wait", frames: 3));
+        _devices.Mouse = Device(9, 9, left: true);
+        _devices.Keyboard = new KeyboardState(Keys.Delete);
+        RunUntilAnswered(call);
+
+        _devices.Keyboard = new KeyboardState(Keys.Delete, Keys.A);
+        _devices.Text = "a";
+        Frames(1);
+        var typed = new TextSink();
+        _input.DrainTextInput(typed);
+
+        Assert.Equal(9, _input.GetSnapshot().MouseState.X);
+        Assert.Equal("", Buttons(_input.GetSnapshot().MouseState));
+        Assert.Equal(new[] { Keys.A }, _input.GetKeyboardState().GetPressedKeys());
+        Assert.Equal("a", typed.Text);
+
+        // Delete and the button are never released: they are given back all the same, after a short while.
+        Frames(120);
+        Assert.Equal("L", Buttons(_input.GetSnapshot().MouseState));
+        Assert.True(_input.GetKeyboardState().IsKeyDown(Keys.Delete));
+    }
+
+    [Fact]
+    public void EachKeyAndButton_IsReadAgain_AsSoonAsItIsReleased()
+    {
+        RemoteCall call = Start(Step("move", x: 5, y: 5), Step("wait", frames: 3));
+        _devices.Mouse = Device(9, 9, left: true);
+        _devices.Keyboard = new KeyboardState(Keys.Delete);
+        RunUntilAnswered(call);
+        Frames(1);
+
+        _devices.Mouse = Device(9, 9);
+        Frames(1);
+        _devices.Mouse = Device(9, 9, left: true);
+        Frames(1);
+
+        Assert.Equal("L", Buttons(_input.GetSnapshot().MouseState));
+        Assert.Empty(_input.GetKeyboardState().GetPressedKeys());
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
