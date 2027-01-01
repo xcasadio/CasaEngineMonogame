@@ -105,6 +105,23 @@ public sealed class FileLoggerTests : IDisposable
     }
 
     [Fact]
+    public void AFullLogStopsWithALineThatSaysSo()
+    {
+        var writer = new StringWriter();
+        var logger = new FileLogger(writer, maxCharacters: 200);
+
+        for (var i = 0; i < 100; i++)
+        {
+            logger.WriteWarning("repeated each frame");
+        }
+
+        var lines = writer.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.True(writer.ToString().Length < 400);
+        Assert.Contains("the log is full", lines[^1]);
+        Assert.Single(lines, line => line.Contains("the log is full"));
+    }
+
+    [Fact]
     public void WritingAfterCloseDoesNothing()
     {
         var logger = new FileLogger(Path.Combine(_folder, "log.txt"));

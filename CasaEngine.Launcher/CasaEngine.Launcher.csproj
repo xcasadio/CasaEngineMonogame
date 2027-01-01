@@ -17,7 +17,9 @@
     <AssemblyName Condition="'$(CasaEngineGameName)' != ''">$(CasaEngineGameName)</AssemblyName>
     <ApplicationIcon Condition="'$(CasaEngineGameIcon)' != ''">$(CasaEngineGameIcon)</ApplicationIcon>
   </PropertyGroup>
-  <!-- MonoGame takes the icon of its window from the embedded resource Icon.bmp of the executable's assembly. -->
+  <!-- MonoGame gives its window the embedded resource Icon.bmp of the executable's assembly, else its own logo. The .ico
+       embedded under that name is not a bitmap SDL reads: MonoGame then sets no icon, and the window keeps the icon of
+       the executable. This rests on a load that fails silently (MonoGame 3.8, SDL 2): check it after an upgrade. -->
   <ItemGroup Condition="'$(CasaEngineGameIcon)' != ''">
     <EmbeddedResource Include="$(CasaEngineGameIcon)" LogicalName="Icon.bmp" />
   </ItemGroup>

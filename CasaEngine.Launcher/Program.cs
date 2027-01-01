@@ -18,13 +18,18 @@ public static class Program
         Logs.AddLogger(new DebugLogger());
         var commandLine = LauncherCommandLine.Resolve(AppContext.BaseDirectory, args, File.Exists);
         var projectFileName = commandLine.ProjectFile;
-        AddLogFile(projectFileName);
+        var projectName = projectFileName == null ? null : ProjectSettingsHelper.ReadProjectName(projectFileName);
+        AddLogFile(projectName);
         // A game published without the debug tools keeps its log short.
 #if CASAENGINE_DEBUG_TOOLS
         Logs.Verbosity = LogVerbosity.Trace;
 #else
         Logs.Verbosity = LogVerbosity.Info;
 #endif
+        if (LauncherLogFile.NameWarning(projectName) is { } nameWarning)
+        {
+            Logs.WriteWarning(nameWarning);
+        }
 
         if (projectFileName == null)
         {
@@ -66,15 +71,22 @@ public static class Program
     }
 
     // The log is in the user's folder, never beside the game or in the current folder (ADR-0601).
-    private static void AddLogFile(string projectFileName)
+    private static void AddLogFile(string projectName)
     {
+        var chosenFile = Environment.GetEnvironmentVariable(LauncherLogFile.EnvironmentVariable);
         var logFile = LauncherLogFile.Resolve(
-            Environment.GetEnvironmentVariable(LauncherLogFile.EnvironmentVariable),
+            chosenFile,
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            projectFileName == null ? null : ProjectSettingsHelper.ReadProjectName(projectFileName));
+            projectName);
         if (logFile == null)
         {
             return;
+        }
+
+        // A file the caller chose is theirs: only the log of the user's folder keeps its predecessor.
+        if (string.IsNullOrWhiteSpace(chosenFile))
+        {
+            LauncherLogFile.KeepPrevious(logFile);
         }
 
         Trace.WriteLine($"Log file: {logFile}");

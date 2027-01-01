@@ -39,7 +39,7 @@ Dossier : `LocalApplicationData/<ProjectName>/Logs/`. Un joueur trouve tout au m
 
 Le `.csproj` du launcher lit `CasaEngineGameName` et `CasaEngineGameIcon`, et n'en tire `AssemblyName` et `ApplicationIcon` que chez lui. Passer `AssemblyName` en ligne de commande renommerait toutes les bibliothèques. L'outil de publication, au changement suivant, fournira ces deux valeurs.
 
-Constaté à l'essai : l'icône de l'exécutable ne suffit pas, la fenêtre et la barre des tâches gardaient le logo MonoGame. MonoGame prend l'icône de fenêtre dans la ressource `Icon.bmp` de l'assembly de l'exécutable ; le `.ico` du jeu est donc aussi embarqué sous ce nom. SDL lit les images PNG comme DIB d'un `.ico`.
+Constaté à l'essai : l'icône de l'exécutable ne suffit pas, la fenêtre et la barre des tâches gardaient le logo MonoGame. MonoGame donne à sa fenêtre la ressource `Icon.bmp` de l'assembly de l'exécutable, sinon son logo. Le `.ico` du jeu est embarqué sous ce nom : SDL le refuse (`SDL_LoadBMP_RW`, « File is not a Windows BMP file », mesuré à la relecture), MonoGame ne pose alors aucune icône et la fenêtre garde celle de l'exécutable. Cela tient à un échec silencieux : à revérifier après une mise à jour de MonoGame ou de SDL.
 
 ### 5. Niveau du journal
 

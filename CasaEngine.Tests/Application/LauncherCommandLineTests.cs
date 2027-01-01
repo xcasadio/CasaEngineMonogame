@@ -43,7 +43,7 @@ public sealed class LauncherCommandLineTests : IDisposable
     {
         var commandLine = Resolve("Sample/Sample.json", "--test");
 
-        Assert.Equal("Sample/Sample.json", commandLine.ProjectFile);
+        Assert.Equal(Path.GetFullPath("Sample/Sample.json"), commandLine.ProjectFile);
         Assert.Equal(new[] { "--test" }, commandLine.GameArguments);
     }
 
@@ -58,7 +58,16 @@ public sealed class LauncherCommandLineTests : IDisposable
     {
         Directory.CreateDirectory(Path.Combine(_baseDirectory, "Game"));
 
-        Assert.Equal("a.json", Resolve("a.json").ProjectFile);
+        Assert.Equal(Path.GetFullPath("a.json"), Resolve("a.json").ProjectFile);
+    }
+
+    // A name without a folder gave an empty project folder, and the launcher stopped.
+    [Fact]
+    public void AProjectNameWithoutAFolderHasOne()
+    {
+        var projectFile = Resolve("project.json").ProjectFile;
+
+        Assert.NotEmpty(Path.GetDirectoryName(projectFile)!);
     }
 
     // The current folder is not asked: the project is found under the folder of the executable, as a full path.

@@ -4,10 +4,16 @@ namespace CasaEngine.Core.Logging;
 
 /// <summary>
 /// Writes the log to a file. The log never stops the game: a file that cannot be created or written leaves the logger
-/// silent, with one message in the debug output. Each line is written whole, whatever the thread.
+/// silent, with one message in the debug output. Each line is written whole, whatever the thread. The log stops at
+/// 10 million characters, with a last line that says so.
 /// </summary>
 public class FileLogger : ILogger
 {
+    /// <summary>Where a log stops: a message repeated each frame must not fill the disk of a player.</summary>
+    private const long MaxCharacters = 10 * 1024 * 1024;
+
+    private readonly long _maxCharacters = MaxCharacters;
+    private long _written;
     private readonly object _gate = new();
     private TextWriter _stream;
     private readonly string _trace = "[Trace] ";
@@ -36,8 +42,9 @@ public class FileLogger : ILogger
     }
 
     /// <summary>A logger on a writer the caller built (tests).</summary>
-    internal FileLogger(TextWriter writer)
+    internal FileLogger(TextWriter writer, long maxCharacters = MaxCharacters)
     {
+        _maxCharacters = maxCharacters;
         _stream = writer;
     }
 
@@ -74,7 +81,16 @@ public class FileLogger : ILogger
 
             try
             {
-                _stream.Write($"{DateTime.Now:T} {prefix}{msg}{Environment.NewLine}");
+                var line = $"{DateTime.Now:T} {prefix}{msg}{Environment.NewLine}";
+                if (_written + line.Length > _maxCharacters)
+                {
+                    _stream.Write($"{DateTime.Now:T} {_warning}the log is full, nothing more is written.{Environment.NewLine}");
+                    Release();
+                    return;
+                }
+
+                _stream.Write(line);
+                _written += line.Length;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {

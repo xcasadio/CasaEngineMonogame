@@ -37,9 +37,12 @@ if [ "$check_only" = 0 ] && [ -n "$(ls -A "$OUT")" ]; then
 fi
 
 NAME="CasaEngine.Launcher"
+ICON=""
+# Every spelling of a property (-p:, /p:, --property:) ends with <name>=<value>.
 for argument in "$@"; do
   case "$argument" in
-    -p:CasaEngineGameName=*) NAME="${argument#*=}" ;;
+    *CasaEngineGameName=*) NAME="${argument#*CasaEngineGameName=}" ;;
+    *CasaEngineGameIcon=*) ICON="${argument#*CasaEngineGameIcon=}" ;;
   esac
 done
 
@@ -80,6 +83,16 @@ if [ "$check_only" = 0 ]; then
   if [ "$NAME" != "CasaEngine.Launcher" ] && [ -e "$OUT/CasaEngine.Launcher.dll" ]; then
     fail "the publication still holds CasaEngine.Launcher.dll"
   fi
+  if [ -n "$ICON" ]; then
+    # The resource that keeps MonoGame from showing its own logo on the window (ADR-0601).
+    has_resource="$(DLL="$(win "$OUT/$NAME.dll")" pwsh -NoProfile -Command '
+      $stream = [System.IO.File]::OpenRead($env:DLL)
+      $pe = [System.Reflection.PortableExecutable.PEReader]::new($stream)
+      $metadata = [System.Reflection.Metadata.PEReaderExtensions]::GetMetadataReader($pe)
+      @($metadata.ManifestResources | Where-Object { $metadata.GetString($metadata.GetManifestResource($_).Name) -eq "Icon.bmp" }).Count
+      $stream.Dispose()' | tr -d '\r')"
+    [ "$has_resource" = 1 ] || fail "$NAME.dll has no Icon.bmp resource for the icon of the window"
+  fi
 fi
 
 echo "publish-launcher: building an ordinary CasaEngine.dll as the positive control"
@@ -113,4 +126,22 @@ if grep -q "\[Error\]" "$WORK/run/log.txt"; then
   fail "the log of the published game holds errors"
 fi
 echo "publish-launcher: the published game ran on $PROJECT and logged: $(grep -m1 -o "$WARNING.*" "$WORK/run/log.txt")"
+# The player's path: the sample in Game beside the executable, no argument, from another folder, the log in the user's
+# folder. The name of the trial is its own, and its folder is removed on exit.
+trial="publish-launcher-trial-$$"
+trial_folder="$(cygpath -u "$LOCALAPPDATA")/$trial"
+[ ! -e "$trial_folder" ] || fail "$trial_folder already exists"
+trap 'rm -rf "$WORK" "$trial_folder"' EXIT
+cp -r "$OUT" "$WORK/player" || fail "cannot copy the publication"
+cp -r "$REPO/Projects/$PROJECT" "$WORK/player/Game" || fail "cannot copy Projects/$PROJECT"
+mv "$WORK/player/Game/$PROJECT.json" "$WORK/player/Game/project.json"
+sed -i "s/\"ProjectName\": *\"[^\"]*\"/\"ProjectName\": \"$trial\"/" "$WORK/player/Game/project.json"
+(cd "$WORK/run" && timeout 20 "$WORK/player/$NAME.exe")
+code=$?
+[ "$code" = 124 ] || [ "$code" = 0 ] || fail "the game started without an argument exited with code $code"
+[ -f "$trial_folder/Logs/log.txt" ] || fail "no log in $trial_folder/Logs"
+if grep -q "\[Error\]" "$trial_folder/Logs/log.txt"; then
+  fail "the log of the game started without an argument holds errors"
+fi
+echo "publish-launcher: the game in Game started without an argument and logged in the user's folder"
 echo "publish-launcher: done, the game is in $OUT"

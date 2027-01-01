@@ -59,6 +59,15 @@ Un journal impossible à créer ou à écrire MUST ne pas arrêter le jeu. Le jo
 - **WHEN** une écriture du journal échoue pendant la partie
 - **THEN** la partie continue
 
+### Requirement: Journal précédent et taille
+
+Au démarrage, le launcher SHALL renommer le journal précédent du dossier de l'utilisateur en `log.previous.txt`, un seul fichier. Un journal SHALL s'arrêter à une taille fixe, avec une dernière ligne qui le dit.
+
+#### Scenario: Jeu relancé après un plantage
+
+- **WHEN** le joueur relance le jeu
+- **THEN** le journal du lancement précédent est dans `log.previous.txt`
+
 ### Requirement: Niveau du journal
 
 Un launcher construit sans les outils de débogage SHALL écrire les messages à partir du niveau « Info ». Un launcher construit avec eux SHALL garder tous les messages.

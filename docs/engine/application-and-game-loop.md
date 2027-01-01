@@ -223,7 +223,7 @@ With a `Game/project.json` beside the executable, the launcher opens it instead 
 
 ### The log of the launcher
 
-The launcher writes `%LOCALAPPDATA%\<ProjectName>\Logs\log.txt`, beside the save games, and replaces it at each start ([ADR-0601](../decisions/0601-the-launcher-takes-the-project-beside-it-and-logs-in-the-users-folder.md)). A project whose `ProjectName` is missing or cannot name a folder logs under `%LOCALAPPDATA%\CasaEngine\Logs`. `CASAENGINE_LOG_FILE` gives the file instead, for tools and trials. The path is written to the debug output at start. A log that cannot be created or written stops nothing: a second copy of a running game runs without a log. A launcher built without the debug tools logs from `Info`, one built with them logs every message.
+The launcher writes `%LOCALAPPDATA%\<ProjectName>\Logs\log.txt`, beside the save games, and replaces it at each start ([ADR-0601](../decisions/0601-the-launcher-takes-the-project-beside-it-and-logs-in-the-users-folder.md)). A project whose `ProjectName` is missing or cannot name a folder (1 to 64 ASCII letters, digits, spaces, `_` and `-`) logs under `%LOCALAPPDATA%\CasaEngine\Logs`, with a warning that says so. The log of the previous start is kept once, as `log.previous.txt` beside it. A log stops at 10 million characters, with a last line that says so. `CASAENGINE_LOG_FILE` gives the file instead, for tools and trials. The path is written to the debug output at start. A log that cannot be created or written stops nothing: a second copy of a running game runs without a log. A launcher built without the debug tools logs from `Info`, one built with them logs every message.
 
 ### Build the first world in code
 

@@ -13,8 +13,10 @@
 - When `Game/project.json` exists beside the executable (`AppContext.BaseDirectory`), the launcher opens it and gives every argument to the game, as is and in order. The current folder does not count. Without that file, the first argument is the project file and the others go to the game (ADR-0330).
 - The log of the launcher is `LocalApplicationData/<ProjectName>/Logs/log.txt`, beside the save games. A project without a usable name (the rule of the save-game folder) logs under `CasaEngine`. The environment variable `CASAENGINE_LOG_FILE` chooses another file.
 - A log that cannot be created or written never stops the game.
+- At start the launcher renames the log of the previous start to `log.previous.txt`, one file only (not a file chosen with `CASAENGINE_LOG_FILE`). A `FileLogger` stops at 10 million characters, with a last line that says so.
+- A project name that cannot name a folder is reported by a warning in the log.
 - A launcher built without the debug tools (ADR-0485) logs from the `Info` level; with them, every message.
-- A publication gives the game its name and icon through the MSBuild properties `CasaEngineGameName` and `CasaEngineGameIcon` (absolute path to an `.ico`), read by the launcher project only, since `AssemblyName` on the command line would rename every library. The icon is set on the executable and embedded as `Icon.bmp`, the resource MonoGame takes the window icon from.
+- A publication gives the game its name and icon through the MSBuild properties `CasaEngineGameName` and `CasaEngineGameIcon` (absolute path to an `.ico`), read by the launcher project only, since `AssemblyName` on the command line would rename every library. The icon is set on the executable. The same file is also embedded as `Icon.bmp`, the resource MonoGame gives its window instead of its own logo: SDL cannot read an `.ico` there (`SDL_LoadBMP_RW` refuses it), so MonoGame sets no window icon and Windows shows the icon of the executable.
 
 ## Consequences
 
@@ -22,5 +24,6 @@
 - `log.txt` is no longer in the current folder: a script that reads it sets `CASAENGINE_LOG_FILE`.
 - Two games with the same `ProjectName` share their log, as they already share their save games.
 - A second copy of a running game finds the file taken and runs without a log.
+- The window icon rests on a load that fails silently: another version of MonoGame or SDL may show its own logo again, and then the launcher must ship a real bitmap.
 - The public API gains `GameUserFolder.IsUsableName` and `ProjectSettingsHelper.ReadProjectName`. The log stays one of the writes the runtime may do (ADR-0527); no other is added.
 - `CasaEngine.Demos` keeps writing `log.txt` in the current folder.

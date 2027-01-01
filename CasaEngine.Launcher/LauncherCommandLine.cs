@@ -17,6 +17,13 @@ internal readonly record struct LauncherCommandLine(string ProjectFile, string[]
             return new(published, arguments);
         }
 
-        return arguments.Length == 0 ? new(null, arguments) : new(arguments[0], arguments[1..]);
+        if (arguments.Length == 0)
+        {
+            return new(null, arguments);
+        }
+
+        // A full path: a name without a folder would give an empty project folder.
+        var projectFile = arguments[0].Length == 0 ? arguments[0] : Path.GetFullPath(arguments[0]);
+        return new(projectFile, arguments[1..]);
     }
 }
