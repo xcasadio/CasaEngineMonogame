@@ -24,7 +24,7 @@ namespace CasaEngine.Tests.UI.Backend;
 /// Real-GPU proof that a <see cref="DrawTransaction"/> that was re-armed is, for what can be observed, a new transaction built with the same
 /// arguments at the same moment: the same scenario is played on a new transaction and on a re-armed one (on two runtimes, so that neither sees
 /// the render target pool of the other), and each step is compared on <see cref="DrawTransaction.CurrentSettings"/>,
-/// <see cref="DrawTransaction.PreviousSettings"/>, <see cref="((IUIRenderContext)DrawTransaction).CurrentClipBounds"/>, <see cref="DrawTransaction.ClipDiagnostics"/>
+/// <see cref="DrawTransaction.PreviousSettings"/>, <see cref="IUIRenderContext.CurrentClipBounds"/>, <see cref="DrawTransaction.ClipDiagnostics"/>
 /// and the state of the <see cref="GraphicsDevice"/>, then on the pixels. All GPU work goes through <see cref="GpuDeviceHost"/>.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]

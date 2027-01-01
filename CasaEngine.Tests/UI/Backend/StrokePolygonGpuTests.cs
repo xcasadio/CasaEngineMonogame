@@ -17,7 +17,7 @@ using WindingOrder = MonoGame.Extended.Triangulation.WindingOrder;
 namespace CasaEngine.Tests.UI.Backend;
 
 /// <summary>
-/// T1.1 of the plan "end of the zero allocation of the drawing", on the real GPU, in the engine backend (<c>CasaLegacyShapeRenderer2D</c>): <see cref="DrawTransaction.StrokePolygon"/> and <see cref="DrawTransaction.StrokeAndFillPolygon"/> allocate
+/// T1.1 of the plan "end of the zero allocation of the drawing", on the real GPU, through a <c>CasaDesktopRuntime</c>, which draws with the transaction of MGUI: <see cref="DrawTransaction.StrokePolygon"/> and <see cref="DrawTransaction.StrokeAndFillPolygon"/> allocate
 /// nothing when the vertices come as an array or as a list, for three shapes (a triangle, a seven-vertex arrow and a 32-segment ellipse, the shapes of <see cref="FillPolygonGpuTests"/>, each in both windings), with the
 /// lines centred on the vertices or inside them, with the winding given or computed, in the primitives context and in the sprites context. Each configuration runs <see cref="WarmupIterations"/> calls, then
 /// <see cref="MeasuredIterations"/> are measured; the number asserted is the total of the measured calls (T0.1 measured 84000 to 316000 bytes over the 500 calls of the rows that allocated, 140000 in the centred rows).<para/>
@@ -192,7 +192,7 @@ public class StrokePolygonGpuTests
         renderer.Renderer.PrimitiveBatch.AddVertex(v2 + Origin, Color, PrimitiveType.TriangleList);
     }
 
-    /// <summary>A literal copy of <c>CasaLegacyShapeRenderer2D.StrokePolygon</c> as it was before T1.1 (the lines are the old ones; <c>StrokeLineSegment</c>, which is unchanged, is the product's).</summary>
+    /// <summary>A literal copy of the <c>StrokePolygon</c> of the former engine shape renderer as it was before T1.1 (the lines are the old ones; <c>StrokeLineSegment</c>, which is unchanged, is the product's).</summary>
     private static void OldStrokePolygon(CasaDesktopRuntime renderer, DrawTransaction dt, Vector2 Origin, IReadOnlyList<Vector2> Vertices, Color Color, float Thickness, bool CenterLinesOnVertices, WindingOrder? Order, DrawContext Ctx)
     {
         dt.ForceBeginDraw(Ctx);
