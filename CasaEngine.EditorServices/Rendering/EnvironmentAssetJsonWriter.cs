@@ -21,18 +21,8 @@ public static class EnvironmentAssetJsonWriter
         node["panorama_cubemap_size"] = environmentAsset.PanoramaCubemapSize;
         node["background_cubemap_asset_id"] = environmentAsset.BackgroundCubemapAssetId.ToString();
         node["specular_cubemap_asset_id"] = environmentAsset.SpecularCubemapAssetId.ToString();
-        node["ambient_color"] = SaveVector3(environmentAsset.AmbientColor);
+        node["ambient_color"] = JsonValueWriter.SaveVector3(environmentAsset.AmbientColor);
         node["ambient_intensity"] = environmentAsset.AmbientIntensity;
         node["specular_intensity"] = environmentAsset.SpecularIntensity;
-    }
-
-    private static JObject SaveVector3(Vector3 value)
-    {
-        return new JObject
-        {
-            ["x"] = value.X,
-            ["y"] = value.Y,
-            ["z"] = value.Z,
-        };
     }
 }
