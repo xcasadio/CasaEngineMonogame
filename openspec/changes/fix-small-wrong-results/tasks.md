@@ -21,8 +21,9 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 - [x] ✅ 1.5 Pose en pause, axe Z et boîte d'un modèle animé (S14-D12, S14-D13, S13-D8, D4).
   Fichiers : `SkinnedMeshAnimationRuntime.cs`, `GltfRiggedModelReader.cs`, dessin des axes. Commit : `fix(animation): keep the paused pose and the model bounds exact`.
   Fait : mesure faite par test : dix pauses sans mise à jour déplaçaient la pose, point gardé ; `PauseAnimation` et `ResumeAnimation` ne rejouent plus les contraintes. Un début de fondu les rejoue encore une fois jusqu'à la mise à jour suivante (noté dans le guide).
-- [ ] ⏳ 1.6 ▶ Nom de personnage affiché tel quel (S23-D13).
+- [x] ✅ 1.6 ▶ Nom de personnage affiché tel quel (S23-D13).
   Fichiers : `DialogueScreen.cs`. Commit : `fix(dialogue): show the speaker name as written`.
+  Fait : le nom de l'orateur est échappé ; le texte de la réplique reste lu comme du balisage (noté dans le guide).
 - [ ] ⏳ 1.7 Sprite coupé et texture de remplacement (S16-D22, S01-D12).
   Fichiers : `AnimatedSpriteComponent.cs`, `CasaEngineGame.cs`. Commit : `fix(sprites): update the children of a stopped animated sprite`.
 - [ ] ⏳ 1.8 Indice de joueur hors plage (reste de S02-D5, noté au lot F).
