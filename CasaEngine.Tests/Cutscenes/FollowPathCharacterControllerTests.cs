@@ -154,6 +154,34 @@ public sealed class FollowPathCharacterControllerTests
         Assert.Equal(CharacterControlMode.AI, controller.ControlMode);
     }
 
+    /// <summary>ADR-0638: a smooth path is posed through the controller by the same rule as a straight one.</summary>
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void ASmoothPath_ImposesItsHeight_AndGivesTheControllerItsModeBack(CharacterFieldMoveMode mode)
+    {
+        (World world, Entity walker, CharacterControllerComponent controller) = CreateWalker(mode, new Vector3(1f, 0f, 1f));
+        controller.SetControlMode(CharacterControlMode.Script);
+        FollowPathCutsceneActionData action = Path((0f, new Vector3(2f, 1f, 5f)), (1f, new Vector3(6f, 1.5f, 5f)), (2f, new Vector3(6f, 0.5f, 8f)));
+        action.Shape = FollowPathShape.Smooth;
+        action.Ease = FollowPathEase.InOut;
+        var path = new CutscenePath();
+        path.SetPoints(action.Points, action.Shape, action.Ease, Vector3.Up);
+
+        world.CutsceneDirector.Play(new CutsceneAsset { Name = "FollowPath", RootAction = action });
+        for (int update = 0; update < 8; update++)
+        {
+            Update(world, update == 0 ? 0f : Step);
+            Vector3 expected = path.PositionAt(Math.Max(update - 1, 0) * Step);
+            Assert.True(Vector3.Distance(expected, walker.RootComponent!.Position) < 1e-4f, $"update {update}: expected {expected}, got {walker.RootComponent.Position}");
+            Assert.Equal(CharacterControlMode.Disabled, controller.ControlMode);
+        }
+
+        Update(world, Step);
+        Update(world, Step);
+        Assert.Equal(CutsceneRuntimeState.Completed, world.CutsceneDirector.GetDebugSnapshot().State);
+        Assert.Equal(CharacterControlMode.Script, controller.ControlMode);
+    }
+
     [Theory]
     [MemberData(nameof(Modes))]
     public void TheFollowingUpdateOfAController_AllocatesNothing(CharacterFieldMoveMode mode)

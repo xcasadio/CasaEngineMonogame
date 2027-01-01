@@ -1497,6 +1497,10 @@ internal static class CutsceneActionCoroutineFactory
         private readonly Vector3 _startForward;
         private readonly float _yawOffset;
 
+        // The trajectory of a path with a shape, an ease or a turn time (ADR-0638); null for a path without them, which keeps
+        // its linear computation below, to the bit.
+        private readonly CutscenePath _path;
+
         public FollowPathDrive(FollowPathCutsceneActionData action, SceneComponent root, CharacterControllerComponent controller, Vector3 up, Vector3 startForward)
         {
             _action = action;
@@ -1518,6 +1522,12 @@ internal static class CutsceneActionCoroutineFactory
                 _positions[index] = point.Position.GetValueOrDefault();
                 _events[index] = point.Event;
             }
+
+            if (action.Shape != FollowPathShape.Linear || action.Ease != FollowPathEase.None || (_orients && action.TurnSeconds > 0f))
+            {
+                _path = new CutscenePath();
+                _path.SetPoints(action.Points, action.Shape, action.Ease, up, action.TurnSeconds);
+            }
         }
 
         /// <summary>
@@ -1530,7 +1540,7 @@ internal static class CutsceneActionCoroutineFactory
         /// </summary>
         public bool Advance(double time, CutsceneDirector owner, int playToken)
         {
-            Vector3 position = PositionAt(time);
+            Vector3 position = _path?.PositionAt(time) ?? PositionAt(time);
             if (_controller != null)
             {
                 _controller.Teleport(position);
@@ -1543,7 +1553,7 @@ internal static class CutsceneActionCoroutineFactory
 
             if (_orients)
             {
-                Orient();
+                Orient(time);
             }
 
             // On a game-driven clock, the event of a point is raised on the step StepsFor gives its time, by the same thousandth
@@ -1625,20 +1635,32 @@ internal static class CutsceneActionCoroutineFactory
         /// Turns the entity about the vertical axis so that its forward axis, plus the offset, follows the horizontal direction of
         /// the segment the last time fell in (the first one before the time of the first point, the last one after the time of
         /// the last point), by the rule of FaceEntity. A segment with no horizontal length, or a path of one point, leaves the
-        /// orientation as it is.
+        /// orientation as it is. A path with a shape, an ease or a turn time takes the direction of its trajectory instead
+        /// (<see cref="CutscenePath.TryGetHeading"/>).
         /// </summary>
-        private void Orient()
+        private void Orient(double time)
         {
             if (_times.Length < 2)
             {
                 return;
             }
 
-            Vector3 direction = _positions[_segment + 1] - _positions[_segment];
-            direction -= _up * Vector3.Dot(direction, _up);
-            if (direction.LengthSquared() < PlanarEpsilonSquared)
+            Vector3 direction;
+            if (_path != null)
             {
-                return;
+                if (!_path.TryGetHeading(time, out direction))
+                {
+                    return;
+                }
+            }
+            else
+            {
+                direction = _positions[_segment + 1] - _positions[_segment];
+                direction -= _up * Vector3.Dot(direction, _up);
+                if (direction.LengthSquared() < PlanarEpsilonSquared)
+                {
+                    return;
+                }
             }
 
             float yaw = MathF.Atan2(Vector3.Dot(_up, Vector3.Cross(_startForward, direction)), Vector3.Dot(_startForward, direction)) + _yawOffset;

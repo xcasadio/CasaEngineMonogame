@@ -295,6 +295,89 @@ public sealed class FollowPathCutsceneActionRuntimeTests
         }
     }
 
+    /// <summary>ADR-0638: a smooth, eased path with a turn time is played from the same computation as the one drawn.</summary>
+    [Fact]
+    public void ASmoothEasedPath_IsPlayedAsCutscenePathGivesIt_AtEveryStep()
+    {
+        World world = new();
+        Entity walker = AddWalker(world, "Walker", Vector3.Zero);
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(60);
+        FollowPathCutsceneActionData action = Smooth(Path("Walker",
+            (0f, Vector3.Zero), (0.5f, new Vector3(2f, 0f, 0f)), (1f, new Vector3(2f, 1f, -2f)), (1.5f, new Vector3(-1f, 1f, -2f))));
+        var path = new CutscenePath();
+        path.SetPoints(action.Points, action.Shape, action.Ease, Vector3.Up, action.TurnSeconds);
+
+        director.Play(Asset(action));
+        for (int step = 0; step < 90; step++)
+        {
+            director.Step();
+            AssertVector(path.PositionAt(step / 60d), walker.RootComponent!.Position);
+            Assert.True(path.TryGetHeading(step / 60d, out Vector3 heading));
+            AssertVector(heading, Forward(walker));
+        }
+
+        director.Step();
+        director.Step();
+        Assert.Equal(CutsceneRuntimeState.Completed, director.GetDebugSnapshot().State);
+        Assert.Equal(new Vector3(-1f, 1f, -2f), walker.RootComponent!.Position);
+    }
+
+    [Fact]
+    public void ASmoothEasedPath_DoesNotDependOnTheRateOfTheUpdates()
+    {
+        FollowPathCutsceneActionData Action() => Smooth(Path("Walker",
+            (0f, Vector3.Zero), (0.5f, new Vector3(2f, 0f, 0f)), (1f, new Vector3(2f, 0f, -3f))));
+
+        Dictionary<int, Vector3> slow = SampleEverySixthOfASecond(Action(), 1f / 30f, out Vector3 slowEnd);
+        Dictionary<int, Vector3> fast = SampleEverySixthOfASecond(Action(), 1f / 144f, out Vector3 fastEnd);
+
+        Assert.Equal(slowEnd, fastEnd);
+        Assert.NotEmpty(slow.Keys.Intersect(fast.Keys));
+        foreach (int sixth in slow.Keys.Intersect(fast.Keys))
+        {
+            AssertVector(slow[sixth], fast[sixth]);
+        }
+    }
+
+    [Fact]
+    public void TheFollowingUpdatesOfASmoothEasedPath_AllocateNothing()
+    {
+        World world = new();
+        AddWalker(world, "Walker", Vector3.Zero);
+        FollowPathCutsceneActionData action = Smooth(Path("Walker",
+            (0f, Vector3.Zero), (1f, new Vector3(1f, 0f, 0f)), (2f, new Vector3(1f, 0f, 1f)), (100f, new Vector3(5f, 0f, 5f))));
+        action.Points[2].Event = new EventCutsceneActionData { Name = "step" };
+        Play(world, action);
+        for (int index = 0; index < 5; index++)
+        {
+            Tick(world);
+        }
+
+        var frameTimes = new FrameTime[100];
+        for (int index = 0; index < frameTimes.Length; index++)
+        {
+            frameTimes[index] = NextFrameTime();
+        }
+
+        long before = AllocationWindow.Start();
+        for (int index = 0; index < frameTimes.Length; index++)
+        {
+            world.RuntimeSystems.Update(frameTimes[index]);
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(CutsceneRuntimeState.Playing, State(world));
+    }
+
+    private static FollowPathCutsceneActionData Smooth(FollowPathCutsceneActionData action)
+    {
+        action.Shape = FollowPathShape.Smooth;
+        action.Ease = FollowPathEase.InOut;
+        action.TurnSeconds = 0.25f;
+        action.Orient = FollowPathOrientation.Path;
+        return action;
+    }
+
     [Fact]
     public void OnAGameDrivenClockAt60StepsASecond_TheEventOfAPointAt0Point1_IsRaisedOnStep6()
     {
