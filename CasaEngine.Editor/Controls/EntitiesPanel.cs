@@ -700,23 +700,50 @@ public sealed class EntitiesPanel
         var row = BuildEntityRow(entity);
         // The place among the siblings that are shown is the one the world gives it: last for most entries, but the editor puts
         // an entity back where it was when it undoes a deletion.
-        parentRow.InsertItem(CountShownSiblingsBefore(entity), row);
+        parentRow.InsertItem(parentRow.Items.Count - CountShownSiblingsAfter(entity), row);
 
         return row;
     }
 
-    private int CountShownSiblingsBefore(Entity entity)
+    /// <summary>The siblings read to place the rows that entered: what an addition costs in a large world.</summary>
+    internal int SiblingReadCount { get; private set; }
+
+    // Counted from the end: almost every entity that enters is the last one, and the walk stops at it. One put back in its
+    // place costs the walk down to that place.
+    private int CountShownSiblingsAfter(Entity entity)
     {
-        var siblings = entity.Parent == null ? _currentWorld.Entities : entity.Parent.Children;
         var count = 0;
-        foreach (var sibling in siblings)
+        if (entity.Parent == null)
         {
-            if (ReferenceEquals(sibling, entity))
+            var roots = _currentWorld.Entities;
+            for (var i = roots.Count - 1; i >= 0; i--)
+            {
+                SiblingReadCount++;
+                if (ReferenceEquals(roots[i], entity))
+                {
+                    break;
+                }
+
+                if (_entityToItem.ContainsKey(roots[i]))
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        // The children are only given as a sequence; the entity keeps them in a list, read in place.
+        var children = entity.Parent.Children as IReadOnlyList<Entity> ?? entity.Parent.Children.ToList();
+        for (var i = children.Count - 1; i >= 0; i--)
+        {
+            SiblingReadCount++;
+            if (ReferenceEquals(children[i], entity))
             {
                 break;
             }
 
-            if (_entityToItem.ContainsKey(sibling))
+            if (_entityToItem.ContainsKey(children[i]))
             {
                 count++;
             }
