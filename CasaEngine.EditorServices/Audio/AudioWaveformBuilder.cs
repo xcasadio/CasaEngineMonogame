@@ -183,6 +183,11 @@ public static class AudioWaveformBuilder
             var block = new byte[OggBlockBytes];
             ColumnAccumulator accumulator = ReadColumns(reader, reader.SampleFrameCount, columns, block);
 
+            if (accumulator.FrameCount == 0)
+            {
+                return Failure(AudioWaveformStatus.Unreadable, "Audio file unreadable.");
+            }
+
             // A damaged file gives fewer frames than it announces: the columns are shared out again over those it gives.
             if (accumulator.FrameCount < reader.SampleFrameCount)
             {

@@ -481,6 +481,42 @@ public sealed class AudioWaveformBuilderTests : IDisposable
         Assert.Single(_logger.Lines);
     }
 
+    // The headers are whole, so the file opens and announces its length, but no audio page can be decoded.
+    [Fact]
+    public void AnOggThatGivesNoSound_IsUnreadable()
+    {
+        byte[] bytes = AudioFixtures.ReadBytes(AudioFixtures.StereoOgg44100);
+        ClearAudioPageBodies(bytes);
+
+        AudioWaveformResult result = AudioWaveformBuilder.BuildFromFile(WriteFile("Music/silent.ogg", bytes));
+
+        Assert.Equal(AudioWaveformStatus.Unreadable, result.Status);
+        Assert.Equal("Audio file unreadable.", result.Reason);
+        Assert.Null(result.Waveform);
+        Assert.Single(_logger.Lines);
+    }
+
+    // An Ogg page is a 27 byte header, its segment table, then the segments. The pages of the audio have a granule position.
+    private static void ClearAudioPageBodies(byte[] bytes)
+    {
+        for (var page = 0; page + 27 <= bytes.Length && bytes.AsSpan(page, 4).SequenceEqual("OggS"u8);)
+        {
+            int body = page + 27 + bytes[page + 26];
+            var length = 0;
+            for (int segment = page + 27; segment < body; segment++)
+            {
+                length += bytes[segment];
+            }
+
+            if (BitConverter.ToInt64(bytes, page + 6) > 0)
+            {
+                Array.Clear(bytes, body, length);
+            }
+
+            page = body + length;
+        }
+    }
+
     [Fact]
     public void TheCap_IsSixtyFourMegabytes()
     {
