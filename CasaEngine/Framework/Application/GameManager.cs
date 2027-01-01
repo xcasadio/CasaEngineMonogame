@@ -886,9 +886,12 @@ public class GameManager
     /// Under a policy that refuses demo worlds (<see cref="GameplayExecutionPolicy.RefusesDemoWorlds"/>, the game), a demo
     /// world (ADR-0313) is not installed: an error names it, nothing else changes and the caller keeps the world.
     /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="world"/> is null.</exception>
     /// <exception cref="InvalidOperationException">A refused demo world while there is no current world.</exception>
     public void SetWorldToLoad(Scene.World.World world)
     {
+        ArgumentNullException.ThrowIfNull(world);
+
         if (world is { IsDemoWorld: true } && RefusesDemoWorlds)
         {
             RefuseDemoWorld(string.IsNullOrEmpty(world.FileName) ? world.Name : world.FileName);

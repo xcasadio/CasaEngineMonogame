@@ -1,4 +1,5 @@
-﻿using CasaEngine.Core.Logging;
+﻿using System.Runtime.ExceptionServices;
+using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.AI.Messaging;
@@ -956,16 +957,36 @@ public sealed class World : ObjectBase
 
     private void ClearEntitiesCore(bool clearReferences)
     {
+        // One entity that fails to leave does not keep the others: the first error comes back once the world is empty.
+        ExceptionDispatchInfo firstError = null;
         foreach (var entity in _entities)
         {
             // The exit comes first (ADR-0255): Destroy disables the entity, which gives OnDisable to its active
             // components, children first; the phase becomes leaving; then the world lets the entity go and its
             // components are detached.
-            entity.Destroy();
-            entity.BeginLeaving();
-            MessageBus.UnregisterEntity(entity);
-            UnsubscribeEntityTree(entity);
-            DetachComponentsOfDiscardedEntity(entity);
+            try
+            {
+                entity.Destroy();
+                entity.BeginLeaving();
+                MessageBus.UnregisterEntity(entity);
+                UnsubscribeEntityTree(entity);
+                DetachComponentsOfDiscardedEntity(entity);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                if (firstError == null)
+                {
+                    firstError = ExceptionDispatchInfo.Capture(exception);
+                }
+                else
+                {
+                    Logs.WriteError($"The entity '{entity.Name}' failed to leave the world: {exception.Message}");
+                }
+
+                MessageBus.UnregisterEntity(entity);
+                UnsubscribeEntityTree(entity);
+            }
+
             ReleaseListing(entity);
         }
 
@@ -1002,6 +1023,8 @@ public sealed class World : ObjectBase
 
         EntitiesClear?.Invoke(this, EventArgs.Empty);
         EntitiesCleared?.Invoke(this, EventArgs.Empty);
+
+        firstError?.Throw();
     }
 
     public void LoadContent(CasaEngineGame game)
