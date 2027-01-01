@@ -14,6 +14,11 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Editor.ViewportHandles.Cutscenes;
 
 /// <summary>
+/// The names of the entity drawn nearest under a ray and of its parents, from the entity up; empty over nothing.
+/// </summary>
+internal delegate IReadOnlyList<string> EntityPicker(in Ray ray);
+
+/// <summary>
 /// The handles of the preview of one cutscene (ADR-0638): those of the chosen movement action. It has its own selected handle,
 /// which follows the chosen key of the document both ways, and its own edit session in the history of the document, apart from
 /// the handles of the World Viewport.
@@ -54,6 +59,9 @@ internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposab
 
     /// <summary>Where a point added by a click goes; set by the view, which knows its camera and its world.</summary>
     public GroundPicker? PickGround { get; set; }
+
+    /// <summary>What a click beside the handles touches; set by the view. A click on an entity chooses the action that moves it.</summary>
+    public EntityPicker? PickEntity { get; set; }
 
     /// <summary>Raised when <see cref="IsAdding"/> changes.</summary>
     public event Action? AddingChanged;
@@ -152,7 +160,22 @@ internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposab
 
     public void PickedBeside(in Ray ray)
     {
-        if (!_isAdding || !_isAvailable || _content is not FollowPathHandleContent content || PickGround == null)
+        if (!_isAvailable)
+        {
+            return;
+        }
+
+        if (!_isAdding)
+        {
+            if (PickEntity?.Invoke(in ray) is { Count: > 0 } names)
+            {
+                _document.ChooseMovementOf(names);
+            }
+
+            return;
+        }
+
+        if (_content is not FollowPathHandleContent content || PickGround == null)
         {
             return;
         }

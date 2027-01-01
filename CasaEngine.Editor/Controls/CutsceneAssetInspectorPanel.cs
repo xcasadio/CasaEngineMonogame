@@ -1676,7 +1676,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             UseFront2dCamera = true,
             PlayPauseKey = () => TogglePreviewPlayback(),
         };
-        _previewHandles = new CutsceneViewportHandles(this, EditorHistoryService.Current) { PickGround = TryPickPreviewGround };
+        _previewHandles = new CutsceneViewportHandles(this, EditorHistoryService.Current) { PickGround = TryPickPreviewGround, PickEntity = PickPreviewEntity };
         _previewViewport.PreviewHandles = _previewHandles;
 
         if (_preview != null)
@@ -2460,6 +2460,38 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     internal double GetActionStartSeconds(CutsceneActionData action)
         => FindPrimaryItem(BuildTimelineLayout(_session?.Asset.RootAction), action)?.StartSeconds ?? 0d;
 
+    internal bool IsPreviewPlaying => _preview?.Status == CutscenePreviewStatus.Playing;
+
+    /// <summary>
+    /// Chooses the action that moves the entity clicked in the preview, at the time of the playhead (ADR-0638).
+    /// <paramref name="entityNames"/> are those of the entity and of its parents, from the entity up. Nothing while it plays.
+    /// </summary>
+    internal void ChooseMovementOf(IReadOnlyList<string> entityNames)
+    {
+        ArgumentNullException.ThrowIfNull(entityNames);
+
+        if (IsPreviewPlaying || _session?.Asset.RootAction is not { } root || entityNames.Count == 0)
+        {
+            return;
+        }
+
+        CutsceneTimelineLayout layout = BuildTimelineLayout(root);
+        for (int index = 0; index < entityNames.Count; index++)
+        {
+            string name = entityNames[index];
+            var action = CutsceneMovementSearch.Find(layout, PreviewSeconds,
+                reference => string.Equals(_preview?.Binding.ResolveEntityName(reference) ?? reference, name, StringComparison.Ordinal));
+            if (action != null)
+            {
+                SelectAction(action);
+                ShowMessage(string.Empty);
+                return;
+            }
+        }
+
+        ShowMessage($"No action moves '{entityNames[0]}'.");
+    }
+
     /// <summary>The last message shown on the status line.</summary>
     internal string Message => _message;
 
@@ -2468,6 +2500,27 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     {
         _message = message;
         RefreshHeader();
+    }
+
+    private IReadOnlyList<string> PickPreviewEntity(in Ray ray)
+    {
+        var names = new List<string>();
+        if (PreviewWorld is not { } world)
+        {
+            return names;
+        }
+
+        var entities = new List<Entity>();
+        ViewportEntityPicker.Pick(world, in ray, false, entities);
+        for (Entity? entity = entities.Count > 0 ? entities[0] : null; entity != null; entity = entity.Parent)
+        {
+            if (!string.IsNullOrEmpty(entity.Name))
+            {
+                names.Add(entity.Name);
+            }
+        }
+
+        return names;
     }
 
     private bool TryPickPreviewGround(in Ray ray, float depth, string entityName, out Vector3 point)

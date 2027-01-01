@@ -204,6 +204,26 @@ public sealed class CutsceneAnimateTransformHandlesTests : IDisposable
         Assert.False(EditorHistoryService.Current.GetOrCreate(Context).CanUndo);
     }
 
+    [Fact]
+    public void AClickOnAnEntity_ChoosesItsMovement_OrSaysThereIsNone()
+    {
+        IReadOnlyList<string> under = ["arm", "hero"];
+        _handles.PickEntity = (in Ray _) => under;
+        _handles.Refresh(true);
+        var ray = new Ray(Vector3.Zero, Vector3.Forward);
+        _panel.SetPreviewSecondsForTests(1.5);
+
+        ((IViewportHandleSource)_handles).PickedBeside(in ray);
+
+        Assert.Same(Follow, _panel.SelectedAction);
+
+        under = ["rock"];
+        ((IViewportHandleSource)_handles).PickedBeside(in ray);
+
+        Assert.Same(Follow, _panel.SelectedAction);
+        Assert.Contains("'rock'", _panel.Message);
+    }
+
     [Theory]
     [InlineData(TransformOffsetAxes.Entity)]
     [InlineData(TransformOffsetAxes.Parent)]
