@@ -80,6 +80,35 @@ public sealed class StaticModelCollectionGpuTests
     }
 
     [GpuFact]
+    public void CollectUnreferenced_GoesThroughTheKeptModelsOnce_WhateverIsFreed()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var assets = NewAssets();
+            var staying = new StaticModel();
+            var shared = new StaticModelMesh();
+            staying.Meshes.Add(shared);
+            using var kept = assets.Register(Guid.NewGuid(), staying);
+            for (var i = 0; i < 3; i++)
+            {
+                var leaving = new StaticModel();
+                for (var m = 0; m < 4; m++)
+                {
+                    leaving.Meshes.Add(m == 0 && i == 0 ? shared : new StaticModelMesh());
+                }
+
+                assets.Register(Guid.NewGuid(), leaving).Dispose();
+            }
+
+            Assert.Equal(3, assets.CollectUnreferenced());
+
+            Assert.Equal(1, assets.KeptMeshScanCount);
+            Assert.Equal(0, assets.CollectUnreferenced());
+            Assert.Equal(1, assets.KeptMeshScanCount);
+        });
+    }
+
+    [GpuFact]
     public void AModelLoadedAgain_OrKeptByCode_GetsNewBuffersWhenInitialized()
     {
         GpuDeviceHost.Instance.Invoke(() =>

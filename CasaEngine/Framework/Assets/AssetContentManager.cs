@@ -31,6 +31,9 @@ public class AssetContentManager
     private readonly List<RetiredAsset> _retired = new();
     private readonly List<IDisposable> _releasedAtNextCollection = new();
 
+    // ADR-0637: the static models freed since the last ReleaseFreedModelBuffers.
+    private readonly List<StaticModel> _freedModels = new();
+
     public GraphicsDevice GraphicsDevice { get; private set; }
 
     public string RootDirectory { get; set; }
@@ -132,6 +135,9 @@ public class AssetContentManager
             }
         }
         while (freedThisPass);
+
+        // Before the held ones leave the cache, whose meshes stay.
+        ReleaseFreedModelBuffers();
 
         var heldIds = FindInCache(isWithdrawn);
         foreach (var id in heldIds)
@@ -391,6 +397,8 @@ public class AssetContentManager
             }
         }
         while (freedThisPass);
+
+        ReleaseFreedModelBuffers();
     }
 
     /// <summary>Grows at each <see cref="Replace{T}(Guid, T)"/>: a holder compares it to know when to look for new instances.</summary>
@@ -426,51 +434,63 @@ public class AssetContentManager
             assetable.Dispose();
         }
 
-        // ADR-0637: Dispose of a static model only gives back its textures; its GPU buffers go with it here.
+        // ADR-0637: Dispose of a static model only gives back its textures; its GPU buffers go with it, once everything
+        // of this pass is freed (ReleaseFreedModelBuffers).
         if (asset is StaticModel model)
         {
-            ReleaseBuffers(model);
+            _freedModels.Add(model);
         }
     }
 
-    // A mesh another model of this manager also holds keeps its buffers.
-    private void ReleaseBuffers(StaticModel model)
+    /// <summary>How many times the models of the cache were gone through to find the meshes that stay.</summary>
+    internal int KeptMeshScanCount { get; private set; }
+
+    // Releases the buffers of the models just freed, except those of the meshes a remaining model also holds. The remaining
+    // meshes are gathered once for all of them: a large world frees thousands of models.
+    private void ReleaseFreedModelBuffers()
     {
-        var released = false;
-        foreach (var mesh in model.Meshes)
+        if (_freedModels.Count == 0)
         {
-            if (!IsMeshOfAnotherModel(mesh, model))
-            {
-                mesh.ReleaseGraphicsBuffers();
-                released = true;
-            }
+            return;
         }
 
-        if (released)
+        KeptMeshScanCount++;
+        var keptMeshes = new HashSet<StaticModelMesh>();
+        foreach (var asset in _assets.Values)
         {
-            model.ForgetGraphicsBuffers();
-        }
-    }
-
-    private bool IsMeshOfAnotherModel(StaticModelMesh mesh, StaticModel freed)
-    {
-        foreach (var other in _assets.Values)
-        {
-            if (other is StaticModel model && !ReferenceEquals(model, freed) && model.Meshes.Contains(mesh))
+            if (asset is StaticModel model)
             {
-                return true;
+                keptMeshes.UnionWith(model.Meshes);
             }
         }
 
         foreach (var retired in _retired)
         {
-            if (retired.Asset is StaticModel model && !ReferenceEquals(model, freed) && model.Meshes.Contains(mesh))
+            if (retired.Asset is StaticModel model)
             {
-                return true;
+                keptMeshes.UnionWith(model.Meshes);
             }
         }
 
-        return false;
+        foreach (var model in _freedModels)
+        {
+            var released = false;
+            foreach (var mesh in model.Meshes)
+            {
+                if (!keptMeshes.Contains(mesh))
+                {
+                    mesh.ReleaseGraphicsBuffers();
+                    released = true;
+                }
+            }
+
+            if (released)
+            {
+                model.ForgetGraphicsBuffers();
+            }
+        }
+
+        _freedModels.Clear();
     }
 
     internal static void Release(AssetLease lease)
