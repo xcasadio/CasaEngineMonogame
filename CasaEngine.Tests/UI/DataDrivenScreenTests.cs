@@ -2253,6 +2253,47 @@ public sealed class DataDrivenScreenTests : IDisposable
         Assert.Equal(new[] { StartedFade, "open:Options", "quit" }, _calls);
     }
 
+    /// <summary>Same rule with no wait: the tracker repeats a held A, and the press began on the first screen (MGUI ADR-0064).</summary>
+    [Fact]
+    public void AButtonHeld_DoesNotConfirmTheScreenItOpens_UntilItIsPressedAgain()
+    {
+        var title = Build(new UIScreenAsset { DefaultFocus = "btnPlay" }, PlayCommand(("open_screen", "Options")));
+        var stack = StackOf(title);
+        _onOpen = _ => stack.PushBuilt(Build(new UIScreenAsset { IsModal = true, DefaultFocus = "btnPlay" }, PlayCommand(("quit", null))));
+
+        RootSteps(stack, 2 * FramesPastARepeat, HoldingA);
+
+        Assert.Equal(new[] { "open:Options" }, _calls);
+
+        RootStep(stack);
+        RootStep(stack, gamePad: HoldingA);
+        RootStep(stack);
+
+        Assert.Equal(new[] { "open:Options", "quit" }, _calls);
+    }
+
+    /// <summary>A new world has a new interface: what is held when it starts was pressed on the world before.</summary>
+    [Fact]
+    public void AButtonHeldThroughAChangeOfWorld_DoesNotConfirmTheFirstScreenOfTheNextWorld_UntilItIsPressedAgain()
+    {
+        var nextDesktop = NewDesktop(out var nextRuntime);
+        var screen = BuildOn(nextDesktop, nextRuntime, new UIScreenAsset { DefaultFocus = "btnPlay" }, PlayCommand(("quit", null)));
+        var stack = new ScreenStack(null);
+        _stack = stack;
+        stack.PushBuilt(screen);
+
+        RootSteps(stack, 2 * FramesPastARepeat, HoldingA);
+
+        Assert.Same(Button(screen, "btnPlay"), nextDesktop.FocusedKeyboardHandler);
+        Assert.Empty(_calls);
+
+        RootStep(stack);
+        RootStep(stack, gamePad: HoldingA);
+        RootStep(stack);
+
+        Assert.Equal(new[] { "quit" }, _calls);
+    }
+
     /// <summary>A frozen screen runs nothing, so nothing it would do at the end of its wait can give the input back.</summary>
     [Fact]
     public void AModalPushedOverAWait_HasTheKeyboardAndTheGamepad_AndTheListResumesWhenItCloses()
