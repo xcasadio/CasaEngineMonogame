@@ -62,7 +62,7 @@ Choix confirmé par l'auteur le 2026-12-31 : les réglages de publication vont d
 
 - `project.json` reprend le document JSON d'origine. `GameplayDllName` devient le seul nom du fichier ; `GameplayCsprojName`, `ExternalToolsDirectory` et `ProjectFileOpened` sont retirés. Les plugins gardent leur chemin.
 - Le catalogue garde les mêmes identifiants et les mêmes noms. Il est trié par identifiant. Les entrées exclues disparaissent.
-- Un effet `.fx` devient un `.mgfxc` au même endroit, et seuls `file_name` et, si le chargement l'exige, `asset_type` changent. Le format du runtime ne change donc pas. Le test de la tâche 1.3 dit laquelle des deux valeurs de type est la bonne.
+- Un effet `.fx` devient un `.mgfxc` au même endroit, et seuls `file_name` et, si le chargement l'exige, `asset_type` changent. Le format du runtime ne change donc pas. Essai du 2027-01-01 : un `.mgfxc` seul se charge avec `asset_type` `fx` comme `mgfxc` (`CompiledEffectAloneGpuTests`) ; seul `file_name` change.
 
 ### 5. Compiler sans toucher au projet
 

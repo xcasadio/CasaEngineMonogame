@@ -8,7 +8,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
 
 ## 1. Contenu de `Game/`
 
-- [ ] ⏳ 1.1 Lire `publish.json` et calculer la liste des fichiers publiés et exclus, sans rien écrire. Tests rouges d'abord : chaque exclusion fixe, motifs, clé inconnue, icône absente, plugin, asset exclu, fichier hors catalogue listé.
+- [x] ✅ 1.1 Lire `publish.json` et calculer la liste des fichiers publiés et exclus, sans rien écrire. Tests rouges d'abord : chaque exclusion fixe, motifs, clé inconnue, icône absente, plugin, asset exclu, fichier hors catalogue listé.
   - Dépend de : `prepare-launcher-for-players` terminé.
   - Fichiers : `CasaEngine.EditorServices/Publishing/`, ADR-0602 et son index.
   - Validation : tests ciblés ; extensions exclues comparées à celles des loaders enregistrés ; build éditeur.
