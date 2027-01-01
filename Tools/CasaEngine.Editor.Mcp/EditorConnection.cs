@@ -141,6 +141,11 @@ public sealed class EditorConnection : IAsyncDisposable
             // A live editor (the discovery record checks the process) that does not accept us in time is busy.
             return (null, true, null);
         }
+        catch (RemoteEditorException ex) when (ex.Error.Data?.Reason == RemoteErrorReasons.Timeout)
+        {
+            // Its pipe thread answered the hello while its game thread was busy.
+            return (null, true, null);
+        }
         catch (Exception ex) when (ex is UnauthorizedAccessException or RemoteEditorException)
         {
             return (null, false, null);
@@ -174,7 +179,7 @@ public sealed class EditorConnection : IAsyncDisposable
 
             if (_boundEditor != null)
             {
-                refusal = $"The editor this session was driving (process {_boundEditor}) has closed: nothing was sent. The next call chooses an editor again.";
+                refusal = $"The editor this session was driving (process {_boundEditor}) no longer serves remote control (it closed, or Remote Control was turned off): nothing was sent. The next call chooses an editor again.";
                 _boundEditor = null;
                 return null;
             }

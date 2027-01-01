@@ -215,6 +215,20 @@ public sealed class EditorMcpServerTests : IDisposable
         Assert.Equal(EditorCallStatus.Busy, call.Status);
     }
 
+    /// <summary>ADR-0624: the editor's own pipe thread answers "timeout" to the hello while its game thread is busy.</summary>
+    [Fact]
+    public async Task Connection_ToAnEditorWhoseGameThreadIsBusy_IsBusy()
+    {
+        using var control = new EditorRemoteControl(new RemoteTestHost(), _directory);
+        Assert.True(control.Start(refuseWhenElevated: false));
+        await using var connection = new EditorConnection(null, _directory, connectTimeout: TimeSpan.FromSeconds(1));
+
+        // Nothing pumps.
+        EditorCallResult call = await connection.CallAsync("editor.status", null, CancellationToken.None);
+
+        Assert.True(call.Status == EditorCallStatus.Busy, $"{call.Status}: {call.Error}");
+    }
+
     [Fact]
     public void CatalogState_KeepsItsToolsWhileTheEditorIsBusy_AndDropsThemWhenItIsGone()
     {
@@ -258,7 +272,7 @@ public sealed class EditorMcpServerTests : IDisposable
         Assert.NotNull(commands);
         EditorCallResult closed = await connection.CallAsync("editor.status", null, default);
         Assert.Equal(EditorCallStatus.NoEditor, closed.Status);
-        Assert.Contains("has closed", closed.Error);
+        Assert.Contains("no longer serves remote control", closed.Error);
 
         Assert.Equal("second", await NameOfTheEditor(connection));
     }

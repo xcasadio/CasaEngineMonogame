@@ -11,7 +11,7 @@ A client that stopped waiting for a command left it queued, and the editor ran i
 ## Decision
 
 - A request carries an optional `timeout_seconds`: how long the client waits. The editor waits the shorter of it and its own answer timeout. A command not started by then is never run.
-- A command already started is not interrupted. The error says it may still complete.
+- A command already started is not interrupted for a client that waits less than the editor does. The error says it may still complete. At the editor's own answer timeout (300 s), a command that spans several frames is abandoned, as before.
 - The client waits a little longer than it told the editor (5 s), so that the editor's answer, which knows whether the command started, arrives first.
 - `casa-editor` exits with 4 when the editor did not answer in time, and keeps 3 for an editor that cannot be reached.
 - The MCP server keeps the editor of its first call, by process id, as it already does for a game. When that editor closes, the next call fails and says so, and the one after chooses again.

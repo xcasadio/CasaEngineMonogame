@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using CasaEngine.Editor.Remote.Protocol;
 
@@ -103,6 +104,7 @@ public static class CliApp
             var results = new List<object>();
             foreach (CliScriptStep step in steps)
             {
+                long asked = Stopwatch.GetTimestamp();
                 try
                 {
                     JsonElement result = await client.CallAsync(step.Command, step.Params, arguments.TimeoutFor(step.Command), cancellationToken);
@@ -112,7 +114,9 @@ public static class CliApp
                 {
                     results.Add(new { command = step.Command, error = ex.Error });
                     await WriteResultsAsync(output, arguments.Verb, results);
-                    if (ex.Error.Data?.Reason != RemoteErrorReasons.Timeout)
+                    // The same reason covers the editor's own limit on a command, which waiting longer would not move.
+                    if (ex.Error.Data?.Reason != RemoteErrorReasons.Timeout
+                        || Stopwatch.GetElapsedTime(asked) < arguments.TimeoutFor(step.Command) * 0.95)
                     {
                         return CommandFailed;
                     }
