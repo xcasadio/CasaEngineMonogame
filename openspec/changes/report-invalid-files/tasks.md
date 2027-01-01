@@ -32,8 +32,9 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 - [x] ✅ 3.1 Projet et mode de jeu (S01-D9, S01-D18, S02-D5, D6), nom de fichier sans dossier compris.
   Fichiers : `ProjectSettingsHelper.cs`, `GameplayModeAsset.cs`. Commit : `fix(project): name the missing key of a project file`.
   Fait : les cinq clés obligatoires du projet et `mode_class_name` sont nommées avec le fichier ou le mode ; un fichier nommé sans dossier donne le dossier courant. Une clé présente avec `null` reste acceptée.
-- [ ] ⏳ 3.2 Assets (S09-D11, S09-D13, S17-D7, S17-D12, S23-D10, S24-D22, D6) ; la texture en cube refusée est libérée.
+- [x] ✅ 3.2 Assets (S09-D11, S09-D13, S17-D7, S17-D12, S23-D10, S24-D22, D6) ; la texture en cube refusée est libérée.
   Fichiers : `TextureCubeLoader.cs`, `AssetContentManager.cs`, `TileMapComponent.cs`, `TileSetData.cs`, `BitmapFontLoader.cs`, `UIScreenLoader.cs`. Docs : `assets.md`. Commit : `fix(assets): name the file and the field in the loading errors`.
+  Fait : cube map, conversion de type, numéro de tuile en double, forme de collision non rectangulaire (une fois par tuile), police abîmée et `source_xaml_file`. La libération de la texture en cube refusée n'a pas de test : rien ne permet de l'observer.
 - [ ] ⏳ 3.3 Dialogue et cinématique (S23-D6, S23-D7, S22-D9, D7).
   Fichiers : `YarnDialogueRunner.cs`, `CutsceneActionCoroutineFactory.cs`. Commit : `fix(dialogue): log an unknown node and a missing text`.
 

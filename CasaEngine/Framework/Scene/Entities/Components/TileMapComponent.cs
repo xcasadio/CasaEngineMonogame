@@ -1828,6 +1828,11 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
 
                 if (TryGetTileData(layer.TileMapLayerData, rowOffset + mapX, out var tileData) && tileData?.CollisionType == collisionType)
                 {
+                    if (tileData.CollisionShape?.Shape is { } shape and not ShapeRectangle && _loggedTileShapes.Add(tileData.Id))
+                    {
+                        Logs.WriteWarning($"The collision shape of tile {tileData.Id} is a {shape.Type}, not a rectangle: the whole cell collides.");
+                    }
+
                     if (tileData.CollisionShape?.Shape is ShapeRectangle)
                     {
                         var collisionObject = CreateCollisionObject(collisionChunk.LayerIndex, mapX, mapY, tileData.CollisionShape, collisionType);
@@ -1863,6 +1868,9 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
             }
         }
     }
+
+    // Tiles whose collision shape the component cannot build, already reported.
+    private readonly HashSet<int> _loggedTileShapes = new();
 
     // Logged at most once per component, per reason: these two bail-outs are how a chunk silently stops
     // being drawn when its GPU buffers are missing or the batch draw is refused, which is what growing
