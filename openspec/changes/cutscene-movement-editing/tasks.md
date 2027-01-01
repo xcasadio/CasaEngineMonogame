@@ -61,4 +61,10 @@ Une tâche cochée correspond à un commit qui inclut la mise à jour de ce fich
 
 ## Points ouverts
 
-Aucun. Les positions tronquées dans un Inspector étroit sont traitées à part par un autre worker (disposition des vecteurs étroits, solution 2, note du coordinateur du 2027-01-01).
+Aucun ne bloque. Les positions tronquées dans un Inspector étroit sont traitées à part par un autre worker (disposition des vecteurs étroits, solution 2, note du coordinateur du 2027-01-01).
+
+Notés à la relecture de la phase 3 (2027-01-01), non corrigés :
+
+- `orient: Path` et `FaceEntity` refusent une entité dont l'axe avant est vertical, ce qui est le cas des personnages d'un monde Z vers le haut. Défaut antérieur à la branche, dans le moteur : le corriger demande un axe avant configurable commun aux deux actions, donc un changement séparé. L'éditeur dit le refus dès le choix de l'action.
+- Sans monde d'aperçu, la courbe `Smooth` est dessinée avec Y pour verticale ; seule la répartition des heures est refusée.
+- La touche `C` de `WalkMeshSample` n'a jamais été essayée au clavier (`docs/engine/cutscenes.md` le dit).
