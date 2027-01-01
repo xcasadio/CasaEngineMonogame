@@ -1,7 +1,7 @@
 # Assets: catalog, loading and serialization
 
 > **Status:** Implemented
-> **Verified against:** `14837dac0`; the name index after a removal or a rename against `e0d34a935` + this change; named reads against `1b2584c88` + this change; the writing of a gameplay mode against `55aa51769` + this change (tests)
+> **Verified against:** `14837dac0`; the name index after a removal or a rename against `e0d34a935` + this change; named reads against `1b2584c88` + this change; the writing of a gameplay mode against `55aa51769` + this change (tests); the release of unused sounds against `7c8fb2396` + this change
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** Entry point of the asset system: the catalog file `AssetInfos.json` and the `AssetCatalog` that reads it, the id and the name of an asset, loading by type through counted handles, the asset types and their file extensions, the JSON conventions and readers of the asset files, the `.texture` asset, and the errors a game meets when an asset does not load.
 > **Code:** `CasaEngine/Framework/Assets/` (`AssetCatalog`, `AssetInfo`, `AssetContentManager`, `AssetHandle<T>`, `AssetLoaderRegistry`, `AssetLoader<T>`, `IAssetLoader`, `IAssetable`, `ElementFactory`, `Loaders/`, `Textures/Texture.cs`), `CasaEngine/Core/Serialization/` (`JsonHelper`, `SerializedProperties`, `SerializedPropertyAttribute`, `ISerializable`), `CasaEngine/Framework/Configuration/Constants.cs`, `CasaEngine/Framework/Configuration/Project/ProjectSettingsHelper.cs`
@@ -134,7 +134,7 @@ Not applicable: the asset system has no component of its own. Components that us
 3. **Acquire.** `Acquire<T>(id)` returns the cached instance, or loads it: the loader of `T` is found, the catalog entry of the id is resolved, the full path is `project path + file_name`, and the loader reads the file. If the result is an `ObjectBase`, its `AssetId`, `Name` and `FileName` are set from the catalog entry.
 4. **Use.** Every holder keeps its `AssetHandle<T>`. Handles on one id share one instance.
 5. **Give back.** Disposing a handle gives the hold back. An asset nobody holds stays in memory, pending.
-6. **World change.** `GameManager.UpdateWorld` calls `CollectUnreferenced()` when a world change starts and logs `World change: N unreferenced asset(s) freed.` Pending assets are disposed and dropped from the cache. Details and the rules for dependencies: [asset-handles-and-bitmap-fonts.md](asset-handles-and-bitmap-fonts.md#lifetime-rules).
+6. **World change.** `GameManager.UpdateWorld` gives back the sounds the previous world did not use ([audio-system.md](audio-system.md), ADR-0634), then calls `CollectUnreferenced()` when a world change starts and logs `World change: N unreferenced asset(s) freed.` Pending assets are disposed and dropped from the cache. Details and the rules for dependencies: [asset-handles-and-bitmap-fonts.md](asset-handles-and-bitmap-fonts.md#lifetime-rules).
 7. **Device loss.** On `GraphicsDevice.DeviceReset` the manager calls `OnDeviceReset` on every cached `IAssetable` (`Texture` is one).
 
 ## C# usage

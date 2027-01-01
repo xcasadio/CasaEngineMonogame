@@ -312,6 +312,16 @@ public class GameManager
         AdvanceTime(gameTime, isReplacedByTheGame);
     }
 
+    /// <summary>
+    /// What a world change frees: first the sounds the world being left did not use are given back (their files are then
+    /// unheld), then every asset nobody holds (ADR-0036).
+    /// </summary>
+    internal int FreeUnusedAssets()
+    {
+        _game?.AudioSystemComponent?.Service?.ReleaseUnrequestedClips();
+        return _assetContentManager?.CollectUnreferenced() ?? 0;
+    }
+
     /// <summary>Loads or resumes the world asked for. True when the game asked for another one as that one came.</summary>
     private bool ChangeWorld(GameTime gameTime)
     {
@@ -320,7 +330,7 @@ public class GameManager
             // ADR-0036: a world change starts. Free what nobody holds any more, before the old world is
             // cleared: its holders still hold what they use, so nothing that crosses the change is freed,
             // and whatever they give back while clearing stays pending until the next world change.
-            int freedAssetCount = _assetContentManager?.CollectUnreferenced() ?? 0;
+            int freedAssetCount = FreeUnusedAssets();
 
             // ADR-0037 (P7): visible proof, at Info level, that unreferenced assets are actually freed
             // across a world change.
