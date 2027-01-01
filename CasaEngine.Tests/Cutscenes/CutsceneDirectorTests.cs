@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Core.Time;
 using CasaEngine.Framework.AI.Navigation;
 using CasaEngine.Framework.Cutscenes;
@@ -323,6 +324,44 @@ public sealed class CutsceneDirectorTests
         Assert.True(navigationAgent.ReachedDestination);
         Assert.Equal(CharacterControlMode.Player, controller.ControlMode);
         Assert.InRange(entity.RootComponent!.Position.X, 2.45f, 2.55f);
+    }
+
+    [Fact]
+    public void Play_ANavigateToThatFails_IsWrittenToTheLog()
+    {
+        var world = new World();
+        Entity entity = CreateNavigableEntity(out _, out NavigationAgentComponent navigationAgent, out _);
+        navigationAgent.NavigationMap = null;
+        AddEntityToWorld(world, entity);
+        var logger = new CollectedErrors();
+        Logs.AddLogger(logger);
+        try
+        {
+            world.CutsceneDirector.Play(new CutsceneAsset
+            {
+                Name = "LostHero",
+                RootAction = new NavigateToCutsceneActionData { EntityName = "Hero", Destination = new Vector3(2.5f, 0f, 0.5f) },
+            });
+            AdvanceWorld(world, 1);
+        }
+        finally
+        {
+            Logs.RemoveLogger(logger);
+        }
+
+        Assert.Contains(logger.Errors, error => error.Contains("Hero") && error.Contains("NavigationMap"));
+    }
+
+    private sealed class CollectedErrors : ILogger
+    {
+        public List<string> Errors { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) { }
+        public void WriteError(string msg) => Errors.Add(msg);
     }
 
     [Fact]

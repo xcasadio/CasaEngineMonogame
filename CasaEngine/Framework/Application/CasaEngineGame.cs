@@ -973,10 +973,16 @@ public partial class CasaEngineGame : Game, IObservableUpdate
 
     private void CreateDefaultTexture()
     {
-        var texture2D = new Texture2D(GraphicsDevice, 128, 128, true, SurfaceFormat.Color);
-        texture2D.SetData(Enumerable.Repeat(Color.Orange, texture2D.Width * texture2D.Height).ToArray());
-        var texture = new Texture(texture2D);
+        var texture = new Texture(CreateDefaultImage(GraphicsDevice));
         _defaultTextureHandle = AssetContentManager.Register(texture.Id, texture);
+    }
+
+    // One level only: a level that is declared and not filled shows whatever it holds to an object seen from far away.
+    internal static Texture2D CreateDefaultImage(GraphicsDevice graphicsDevice)
+    {
+        var texture2D = new Texture2D(graphicsDevice, 128, 128, false, SurfaceFormat.Color);
+        texture2D.SetData(Enumerable.Repeat(Color.Orange, texture2D.Width * texture2D.Height).ToArray());
+        return texture2D;
     }
 
     protected virtual void LoadContentPrivate()

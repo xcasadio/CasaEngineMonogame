@@ -1,7 +1,7 @@
 # CasaEngine audio system — V1
 
 > **Status:** Partial
-> **Verified against:** `4696b8f74`; link to the sounds per surface of animation events against `05448a848`; the release of unused sounds against `7c8fb2396` + this change; the loading of a wrongly typed setting and of an unreadable clip against `8b9a8692f` + this change (tests)
+> **Verified against:** `4696b8f74`; link to the sounds per surface of animation events against `05448a848`; the release of unused sounds against `7c8fb2396` + this change; the loading of a wrongly typed setting and of an unreadable clip against `8b9a8692f` + this change (tests);  the release of unused sounds against `7c8fb2396` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** The engine audio runtime: sound assets, voices, streamed music, mixing buses with effects, spatial sound, the software mixer backend and the audio demo. What is not built (persisted player volumes, a PSX sequencer) is in the design notes.
 > **Code:** `CasaEngine/Framework/Audio/` (`AudioService`, `SoundAsset`, `MusicPlayer`, `SoftwareAudioBackend`, `AudioMixer`), `AudioSystemComponent`, `SoundEmitterComponent`, `AudioListenerComponent`

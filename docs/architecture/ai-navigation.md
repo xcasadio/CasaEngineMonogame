@@ -170,7 +170,7 @@ The system has no asset type. The grid comes from `TileMapData` and `TileSetData
 - Constructors and setters check their arguments and throw `ArgumentOutOfRangeException` (grid size, cell size, cell cost, cell index, path index, debug budget) or `ArgumentNullException`.
 - A tile map property that does not parse, an unknown layer name, an out-of-range tileset index and a missing tile id throw `InvalidOperationException` with the key or the id, but not the map name.
 - The driver throws `InvalidOperationException` from `BeginNavigation` when the entity has no controller.
-- A failed search is a return value: `TryFindPath` returns `false`, `RequestPath()` returns `false` and drops the path and the destination. No message is logged: the folder contains no logging call. For `NavigateTo`, the cutscene factory builds the failure reason ([the cutscene review](../audits/retrodoc-review-cutscenes.md), D6, notes that it is not logged).
+- A failed search is a return value: `TryFindPath` returns `false`, `RequestPath()` returns `false` and drops the path and the destination. No message is logged: the folder contains no logging call. For `NavigateTo`, the cutscene factory builds the failure reason and logs it (`Cutscene action failed: <reason>`).
 
 ## Extension points
 
