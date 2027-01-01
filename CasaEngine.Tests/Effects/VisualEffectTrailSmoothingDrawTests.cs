@@ -192,6 +192,19 @@ public sealed partial class VisualEffectRuntimeTests
         AssertNear(Start(null), Start(new RibbonSmoothing { MaxSegmentLength = 0.01f, MaxSubdivisions = 8 }));
     }
 
+    // T-5: the jitter of two neighbours lengthens their segment, so the reach of the curve, by as much again.
+    [Fact]
+    public void TheBoundsOfASmoothedJitteredLine_CountTheJitterTwice()
+    {
+        (EffectTrailComponent component, _, _) = DrawnArc(VisualEffectTrailMode.Line, new RibbonSmoothing(),
+            configure: trail => trail.Jitter = 0.2f);
+
+        Assert.True(component.TryGetLivingBounds(out BoundingBox bounds));
+
+        // The samples are in the plane z = 0: half a width, twice the jitter and half of a chord of the arc.
+        Assert.True(bounds.Max.Z >= 0.05f + 2f * 0.2f + Radius * MathF.Sin(ArcStep * 0.5f) - 1e-4f, $"{bounds.Max.Z}");
+    }
+
     [Theory]
     [InlineData(VisualEffectTrailMode.Band)]
     [InlineData(VisualEffectTrailMode.Line)]

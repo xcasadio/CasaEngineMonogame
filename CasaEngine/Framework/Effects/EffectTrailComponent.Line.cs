@@ -302,7 +302,20 @@ internal sealed partial class EffectTrailComponent
             }
         }
 
-        var extent = new Vector3(_trail.Width * widest * 0.5f + _trail.Jitter + GetCurveMargin(view));
+        float jitter = _trail.Jitter;
+        float margin = GetCurveMargin(view);
+        if (_trail.Smoothing != null)
+        {
+            // The jitter of two neighbours lengthens their segment, and so the reach of the curve; the head has a segment too.
+            jitter *= 2f;
+            if (view.Count > 0)
+            {
+                Samples.Get(view, 0, out Vector3 last, out _, out _);
+                margin = MathF.Max(margin, Vector3.Distance(head.Position, last) * 0.5f);
+            }
+        }
+
+        var extent = new Vector3(_trail.Width * widest * 0.5f + jitter + margin);
         bounds.Min -= extent;
         bounds.Max += extent;
         return true;
