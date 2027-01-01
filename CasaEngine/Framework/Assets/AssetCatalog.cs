@@ -300,7 +300,7 @@ public static class AssetCatalog
     /// <summary>
     /// Takes <paramref name="assetInfo"/> off <paramref name="name"/>, which it no longer has or no longer is in the catalog
     /// to have. Several assets may carry a name: when the name pointed to this one, the homonym listed last takes it, the one a
-    /// reload of the saved catalog would give it to (a save writes <see cref="AssetInfos"/> in order, a load keeps the last).
+    /// reload of the saved catalog would give it to (a save keeps homonyms in the order of <see cref="AssetInfos"/>, a load keeps the last).
     /// </summary>
     private static void ReleaseName(AssetInfo assetInfo, string name)
     {

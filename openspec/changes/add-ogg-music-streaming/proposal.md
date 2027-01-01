@@ -48,7 +48,7 @@ Aucune.
 - **Editor** : `audio-editor.md`, `audio-profiler-panel.md`.
 - **Architecture** : `docs/architecture/audio.md`.
 - **Tutorials** : `docs/tutorials/sound-and-mixer.md`.
-- **ADR** : 0549 (décodeur et lecture en flux ; amende 0057 et 0061) et 0548 (fin de boucle ; complète 0074 et 0419).
+- **ADR** : 0549 (décodeur et lecture en flux ; amende 0057 et 0061) et un second, numéro à attribuer (fin de boucle ; complète 0074 et 0419).
 - **Screenshots** : Inspector d'un `.sound` et panneau Audio.
 - **Examples** : `AudioDemo`.
 - **Documentation validation** : `python -I Tools/check_docs.py --strict`, `docs/documentation-coverage.md` (S20) et relecture indépendante.

@@ -120,7 +120,9 @@ public static class EditorAssetCatalogService
         JObject root = new();
         var assetInfoJArray = new JArray();
 
-        foreach (var assetInfo in assetInfos)
+        // A fixed order, so that two branches that add assets seldom conflict (ADR-0633). By name and nothing else: the
+        // sort is stable, so homonyms keep the order a look-up by name depends on (AssetCatalog keeps the last).
+        foreach (var assetInfo in assetInfos.OrderBy(info => info.Name, StringComparer.OrdinalIgnoreCase))
         {
             var entityObject = new JObject();
             EditorJsonSaveHelper.SaveAssetInfo(assetInfo, entityObject);
