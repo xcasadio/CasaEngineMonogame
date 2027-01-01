@@ -20,6 +20,7 @@ public class AssetSelector : MGStackPanel
     private const int NameMinWidth = 80;
     private const int ButtonWidth = 28;
     private const string NoneName = "None";
+    private const float ReadOnlyNameOpacity = 0.5f;
 
     private readonly MGWindow _parentWindow;
     private readonly MGTextBlock _assetNameBlock;
@@ -58,6 +59,17 @@ public class AssetSelector : MGStackPanel
 
             _assetId = value;
             UpdateDisplayName();
+        }
+    }
+
+    /// <summary>A read-only selector cannot browse. It stays enabled, so a cut name can still be read in its tooltip.</summary>
+    public bool IsReadOnly
+    {
+        get => !_browseButton.IsEnabled;
+        set
+        {
+            _browseButton.IsEnabled = !value;
+            _assetNameBlock.Opacity = value ? ReadOnlyNameOpacity : 1f;
         }
     }
 

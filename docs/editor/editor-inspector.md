@@ -20,7 +20,7 @@ The editor shows the properties of the selected object in `MGInspector`, the MGU
 
 ## The asset field
 
-An asset row shows the name of the asset and a browse button. In a narrow panel the button stays whole: the name ends with "…" and its tooltip shows it in full; `None` and `Unknown (...)` are cut the same way. Seen in the editor at two narrow widths; the tooltip is covered by tests, not hovered by hand. Limit: when the value column is narrower than the button itself (an Inspector under about 220 px with the default label column), the button is cut.
+An asset row shows the name of the asset and a browse button. In a narrow panel the button stays whole: the name ends with "…" and its tooltip shows it in full; `None` and `Unknown (...)` are cut the same way. A read-only field greys its browse button and its name, and the tooltip still shows. Seen in the editor at two narrow widths; the tooltip is covered by tests, not hovered by hand. Limit: when the value column is narrower than the button itself (an Inspector under about 220 px with the default label column), the button is cut.
 
 ## The asset picker
 

@@ -48,6 +48,16 @@ public sealed class AssetSelectorNarrowTests : IDisposable
             }
         }
 
+        /// <summary>Rests the pointer on a point for longer than the delay of a tooltip.</summary>
+        public void Hover(Microsoft.Xna.Framework.Point position)
+        {
+            for (var frame = 0; frame < 60; frame++)
+            {
+                _elapsed += 16;
+                Harness.AdvanceFrame(_elapsed, position);
+            }
+        }
+
         public void Resize(int width)
         {
             Harness.Window.WindowWidth = width;
@@ -63,7 +73,7 @@ public sealed class AssetSelectorNarrowTests : IDisposable
         }
     }
 
-    private static Field Create(Guid id, int width = WideWidth)
+    private static Field Create(Guid id, int width = WideWidth, bool readOnly = false)
     {
         var field = new Field { Harness = ContentBrowserViewTestHarness.Create(width, 300, surfaceWidth: 800), Id = id };
         field.Inspector = new MGInspector(field.Harness.Window)
@@ -76,7 +86,7 @@ public sealed class AssetSelectorNarrowTests : IDisposable
 
         var builder = new InspectorBuilder();
         builder.Category("Model").Property("Model Asset",
-            new InspectorProperty<Guid>(() => field.Id, value => { field.Id = value; return true; })
+            new InspectorProperty<Guid>(() => field.Id, readOnly ? null : value => { field.Id = value; return true; })
                 .WithEditorKey(EditorInspectorOptions.AssetEditorKey));
         field.Inspector.Tree = builder.Build();
         field.Settle();
@@ -184,6 +194,19 @@ public sealed class AssetSelectorNarrowTests : IDisposable
         }
 
         Assert.Empty(narrowed);
+    }
+
+    [Fact]
+    public void AReadOnlyNarrowField_RefusesToBrowse_AndStillShowsItsFullNameOnHover()
+    {
+        var field = Create(LongId, NarrowWidth, readOnly: true);
+
+        // The delay is counted on the wall clock, which the frames of the test do not move.
+        ((MGToolTip)field.Name.ToolTip).ShowDelayOverride = TimeSpan.Zero;
+        field.Hover(field.Name.LayoutBounds.Center);
+
+        Assert.Same(field.Name.ToolTip, field.Harness.Desktop.ActiveToolTip);
+        Assert.False(field.Button.IsEnabled);
     }
 
     [Fact]
