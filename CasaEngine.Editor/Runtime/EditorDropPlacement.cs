@@ -17,9 +17,11 @@ internal static class EditorDropPlacement
     /// In a 3D view: the surface under the pointer, at <paramref name="surfaceDistance"/> along the ray; else the grid, the
     /// plane through the origin across <paramref name="up"/>; else the point of the ray at
     /// <paramref name="referenceDistance"/>. A surface or a grid too far from the camera counts as none.
+    /// <paramref name="rests"/> says that the point is on a surface or on the grid, where what is dropped stands.
     /// </summary>
-    public static Vector3 InSpace(in Ray ray, float? surfaceDistance, Vector3 up, float referenceDistance)
+    public static Vector3 InSpace(in Ray ray, float? surfaceDistance, Vector3 up, float referenceDistance, out bool rests)
     {
+        rests = true;
         if (surfaceDistance is { } surface && surface <= referenceDistance * SurfaceReach)
         {
             return ray.Position + ray.Direction * surface;
@@ -35,8 +37,17 @@ internal static class EditorDropPlacement
             }
         }
 
+        rests = false;
         return ray.Position + ray.Direction * referenceDistance;
     }
+
+    /// <summary>
+    /// Where the origin of what stands on the point <paramref name="position"/> goes, so that the bottom of
+    /// <paramref name="bounds"/>, its box when its origin is at <paramref name="position"/>, is at the height of that point.
+    /// <paramref name="up"/> is a positive axis of the world.
+    /// </summary>
+    public static Vector3 Standing(Vector3 position, in BoundingBox bounds, Vector3 up)
+        => position + up * Vector3.Dot(position - bounds.Min, up);
 
     /// <summary>In a 2D view: the point under the pointer in the plane of <paramref name="depth"/>.</summary>
     public static Vector3 InPlane(in Ray ray, float depth)
