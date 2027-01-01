@@ -78,7 +78,7 @@ public class ParticleSimulationTests
         var definition = GroundDefinition(2f);
         definition.Collision.Restitution = 0.5f;
         definition.Collision.TangentialRetention = 0.5f;
-        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var modules = new ParticleEmitterProgram(definition);
         var particle = GroundParticle(new Vector3(0, 3, 0), new Vector3(2, -4, 0));
         var random = new ParticleRandom(1);
 
@@ -103,7 +103,7 @@ public class ParticleSimulationTests
         definition.Simulation.Drag = 0.5f;
         definition.Simulation.Damping = new Vector3(2, 0, 0.5f);
         definition.Simulation.VelocityOverLifetime = FloatCurve.Constant(2f);
-        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var modules = new ParticleEmitterProgram(definition);
         var particle = GroundParticle(new Vector3(0, 3, 0), new Vector3(4, -6, 8));
         var random = new ParticleRandom(1);
 
@@ -127,7 +127,7 @@ public class ParticleSimulationTests
     public void GroundContact_DetectsOnlyEnteringMotion_AndClampsStartsBelowThePlane(
         float y, float verticalSpeed, int hits, float heightAbovePlane)
     {
-        var modules = new FixedParticleEmitterRuntimeModules(GroundDefinition(2f));
+        var modules = new ParticleEmitterProgram(GroundDefinition(2f));
         var particle = GroundParticle(new Vector3(0, y, 0), new Vector3(2, verticalSpeed, 0));
         var random = new ParticleRandom(1);
 
@@ -146,7 +146,7 @@ public class ParticleSimulationTests
         var definition = GroundDefinition();
         definition.Simulation.Gravity = new Vector3(0, -4, 0);
         definition.Simulation.GravityScale = 1;
-        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var modules = new ParticleEmitterProgram(definition);
         var random = new ParticleRandom(1);
         var particle = GroundParticle(Vector3.Zero, new Vector3(2, -1, 0));
         Assert.True(modules.Update(ref particle, 0.5f, ref random, out var first));
@@ -177,7 +177,7 @@ public class ParticleSimulationTests
         definition.Collision.Restitution = 0.5f;
         definition.Simulation.Gravity = new Vector3(0, -9.8f, 0);
         definition.Simulation.GravityScale = 1f;
-        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var modules = new ParticleEmitterProgram(definition);
         var particle = GroundParticle(Vector3.UnitY, Vector3.Zero);
         particle.Lifetime = 12f;
         var random = new ParticleRandom(1);
@@ -241,7 +241,7 @@ public class ParticleSimulationTests
         definition.Collision.Restitution = restitution;
         definition.Simulation.Gravity = new Vector3(0, -9.8f, 0);
         definition.Simulation.GravityScale = 1f;
-        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var modules = new ParticleEmitterProgram(definition);
         var particle = GroundParticle(Vector3.UnitY, Vector3.Zero);
         particle.Lifetime = 35f;
         var random = new ParticleRandom(1);
@@ -303,7 +303,7 @@ public class ParticleSimulationTests
         definition.Collision.Restitution = 0.5f;
         definition.Simulation.Gravity = new Vector3(0, gravityY, 0);
         definition.Simulation.GravityScale = 1f;
-        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var modules = new ParticleEmitterProgram(definition);
         var particle = GroundParticle(new Vector3(0, initialHeight, 0), new Vector3(0, initialVelocityY, 0));
         var random = new ParticleRandom(1);
 
@@ -329,7 +329,7 @@ public class ParticleSimulationTests
         definition.Collision.Restitution = 0.5f;
         definition.Simulation.Gravity = new Vector3(8, -8, 0);
         definition.Simulation.GravityScale = 0.5f;
-        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var modules = new ParticleEmitterProgram(definition);
         var particle = GroundParticle(new Vector3(0, initialHeight, 0), new Vector3(0, initialVelocityY, 0));
         var random = new ParticleRandom(1);
 
@@ -350,7 +350,7 @@ public class ParticleSimulationTests
     {
         var definition = WeakBounceDefinition(threshold);
         definition.Simulation.VelocityOverLifetime = FloatCurve.Constant(scale);
-        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var modules = new ParticleEmitterProgram(definition);
         var particle = GroundParticle(new Vector3(0, 0.4375f * scale, 0), new Vector3(1, -1, 0));
         var random = new ParticleRandom(1);
 
@@ -372,7 +372,7 @@ public class ParticleSimulationTests
     {
         var definition = WeakBounceDefinition(0.25f);
         definition.Collision.ContactLimit = 2;
-        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var modules = new ParticleEmitterProgram(definition);
         var particle = GroundParticle(new Vector3(0, height, 0), new Vector3(1, -1, 0));
         var random = new ParticleRandom(1);
 
@@ -400,7 +400,7 @@ public class ParticleSimulationTests
         var definition = WeakBounceDefinition(0);
         definition.Simulation.Gravity = new Vector3(0, gravityY, 0);
         definition.Collision.ContactLimit = 2;
-        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var modules = new ParticleEmitterProgram(definition);
         var particle = GroundParticle(new Vector3(0, 0.5f, 0), new Vector3(1, -2f - gravityY / 4f, 0));
         var random = new ParticleRandom(1);
 
@@ -423,7 +423,7 @@ public class ParticleSimulationTests
         curve.AddKey(0.05f, 0f);
         curve.AddKey(0.075f, 1f);
         definition.Simulation.VelocityOverLifetime = curve;
-        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var modules = new ParticleEmitterProgram(definition);
         var particle = GroundParticle(new Vector3(0, 0.5f, 0), new Vector3(1, -1, 0));
         var random = new ParticleRandom(1);
 
@@ -443,7 +443,7 @@ public class ParticleSimulationTests
         definition.Simulation.Drag = 0.5f;
         definition.Simulation.Damping = new Vector3(1, 2, 0);
         definition.Collision.ContactLimit = 2;
-        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var modules = new ParticleEmitterProgram(definition);
         var particle = GroundParticle(new Vector3(0, 0.0625f, 0), new Vector3(1, -1, 0));
         var random = new ParticleRandom(1);
 
@@ -466,7 +466,7 @@ public class ParticleSimulationTests
     {
         var definition = WeakBounceDefinition(0.25f);
         definition.Collision.ContactLimit = 2;
-        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var modules = new ParticleEmitterProgram(definition);
         var random = new ParticleRandom(1);
         Assert.Equal(2, Rebound());
         long before = AllocationWindow.Start();
@@ -507,7 +507,7 @@ public class ParticleSimulationTests
         curve.AddKey(0.05f, 0);
         curve.AddKey(0.1f, 1);
         definition.Simulation.VelocityOverLifetime = curve;
-        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var modules = new ParticleEmitterProgram(definition);
         var particle = GroundParticle(Vector3.Zero, -Vector3.UnitY);
         var random = new ParticleRandom(1);
 
@@ -528,7 +528,7 @@ public class ParticleSimulationTests
         definition.Collision.JitterX = new DiscreteFloatRange(-1f, 0.5f, 5);
         definition.Collision.JitterY = new DiscreteFloatRange(-4f, 0.5f, 5);
         definition.Collision.JitterZ = new DiscreteFloatRange(1f, 0.5f, 5);
-        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var modules = new ParticleEmitterProgram(definition);
         var particle = GroundParticle(Vector3.UnitY, new Vector3(2, -4, 0));
         var random = new ParticleRandom(42);
         var expectedRandom = random;
@@ -586,7 +586,7 @@ public class ParticleSimulationTests
         var particle = GroundParticle(Vector3.UnitY, new Vector3(0, -4, 0));
         particle.Lifetime = 0.5f;
         var random = new ParticleRandom(1);
-        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var modules = new ParticleEmitterProgram(definition);
         bool alive = stepped
             ? modules.UpdateStep(ref particle, 2, ref random, out var contact)
             : modules.Update(ref particle, 0.5f, ref random, out contact);
@@ -944,5 +944,42 @@ public class ParticleSimulationTests
         definition.Simulation.VelocityOverLifetime = FloatCurve.Constant(1.0f);
         definition.Simulation.ColorOverLifetime = ColorGradient.Constant(Color.White);
         return definition;
+    }
+}
+
+/// <summary>One particle through the passes of an emitter, as a step of the runtime runs it over all of them.</summary>
+internal static class ParticleEmitterProgramTestExtensions
+{
+    [ThreadStatic]
+    private static Particle[] _particles;
+
+    private static readonly int[] FirstSlot = [0];
+
+    public static bool Update(this ParticleEmitterProgram program, ref Particle particle, float elapsedSeconds, ref ParticleRandom random,
+        out ParticleGroundContact contact)
+        => Run(program, ref particle, elapsedSeconds, 0, ref random, out contact);
+
+    public static bool UpdateStep(this ParticleEmitterProgram program, ref Particle particle, int stepsPerSecond, ref ParticleRandom random,
+        out ParticleGroundContact contact)
+        => Run(program, ref particle, 1.0f / stepsPerSecond, stepsPerSecond, ref random, out contact);
+
+    private static bool Run(ParticleEmitterProgram program, ref Particle particle, float elapsedSeconds, int stepsPerSecond,
+        ref ParticleRandom random, out ParticleGroundContact contact)
+    {
+        // Kept, so that the allocation tests measure the runtime only.
+        Particle[] particles = _particles ??= new Particle[1];
+        particles[0] = particle;
+        ReadOnlySpan<int> indices = FirstSlot;
+        program.Accumulate(particles, indices, elapsedSeconds, stepsPerSecond);
+        bool alive = stepsPerSecond > 0
+            ? program.AdvanceStep(ref particles[0], 0, stepsPerSecond, ref random, out contact)
+            : program.Advance(ref particles[0], 0, elapsedSeconds, ref random, out contact);
+        if (alive)
+        {
+            program.Finish(particles, indices, elapsedSeconds, stepsPerSecond);
+        }
+
+        particle = particles[0];
+        return alive;
     }
 }

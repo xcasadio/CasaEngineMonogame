@@ -4,18 +4,30 @@ using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Particles.Runtime;
 
-internal interface IParticleEmitterInitializeModule
+/// <summary>What a pass reads of one step: the particles it runs over, by their slot in the emitter.</summary>
+internal readonly ref struct ParticlePassContext(Particle[] particles, ReadOnlySpan<int> indices, float seconds, int stepsPerSecond)
 {
-    void Initialize(Matrix worldMatrix, ref ParticleRandom random, ref Particle particle);
+    public Particle[] Particles { get; } = particles;
+    public ReadOnlySpan<int> Indices { get; } = indices;
+    public float Seconds { get; } = seconds;
+
+    /// <summary>The steps per second of a stepped playback; 0 for a playback by elapsed time.</summary>
+    public int StepsPerSecond { get; } = stepsPerSecond;
 }
 
-internal interface IParticleEmitterUpdateModule
+/// <summary>One piece of the work of a step over many particles: one virtual call a step, none a particle (ADR-0656).</summary>
+internal abstract class ParticlePass
 {
-    /// <param name="particleIndex">The slot of the particle in its emitter, for the state kept beside it.</param>
-    bool Update(ref Particle particle, float elapsedSeconds, ref ParticleRandom random, out ParticleGroundContact contact, int particleIndex = 0);
+    public abstract void Run(ParticleEmitterProgram program, in ParticlePassContext context);
 }
 
-internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterInitializeModule, IParticleEmitterUpdateModule
+/// <summary>
+/// An emitter compiled into passes (ADR-0656). A step runs: one pass per force that accelerates, into one reserved array; one
+/// single loop that ages, moves, meets the ground and dies (<see cref="Advance"/>), in the order that keeps the living
+/// particles and the random sequence as they were; then one pass per later piece of work over the survivors. The settings are
+/// read from the definition at each step, but which passes exist is decided once, here.
+/// </summary>
+internal sealed class ParticleEmitterProgram
 {
     private readonly ParticleEmitterDefinition _definition;
     private readonly ParticleForceField _forces;
@@ -26,10 +38,20 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
     /// <summary>The motion of each particle, by slot, or null for an emitter that does not draw its particles along it.</summary>
     internal ParticleHeading[] Headings { get; }
 
+    private readonly ParticlePass[] _forcePasses;
+    private readonly ParticlePass[] _laterPasses;
+
+    // Kept by slot between the loop and the passes: the sum of the accelerating forces, the relative ages of the step and
+    // whether the particle touched the ground in it.
+    private readonly Vector3[] _accelerations;
+    private readonly float[] _fromLife;
+    private readonly float[] _toLife;
+    private readonly bool[] _touched;
+
     // The direction of the emission of the last particle initialized, in the space of the simulation.
     private Vector3 _emissionDirection;
 
-    public FixedParticleEmitterRuntimeModules(ParticleEmitterDefinition definition)
+    public ParticleEmitterProgram(ParticleEmitterDefinition definition)
     {
         ArgumentNullException.ThrowIfNull(definition);
         _definition = definition;
@@ -43,6 +65,85 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         {
             Headings = new ParticleHeading[definition.MaxParticles];
         }
+
+        _fromLife = new float[definition.MaxParticles];
+        _toLife = new float[definition.MaxParticles];
+        _forcePasses = CompileForcePasses();
+        if (_forcePasses.Length > 0)
+        {
+            _accelerations = new Vector3[definition.MaxParticles];
+        }
+
+        if (MeshMotion != null)
+        {
+            _touched = new bool[definition.MaxParticles];
+        }
+
+        _laterPasses = CompileLaterPasses();
+    }
+
+    private ParticlePass[] CompileForcePasses()
+    {
+        var passes = new List<ParticlePass>();
+        List<ParticleForce> forces = _definition.Simulation.Forces;
+        for (int index = 0; index < forces.Count; index++)
+        {
+            if (forces[index].Type is not (ParticleForceType.Orbit or ParticleForceType.Radial))
+            {
+                passes.Add(new ForcePass(index));
+            }
+        }
+
+        return passes.ToArray();
+    }
+
+    // A curve of 1 or a white gradient changes nothing of what a particle was born with, so it has no pass.
+    private ParticlePass[] CompileLaterPasses()
+    {
+        var passes = new List<ParticlePass>();
+        ParticleSimulationModule simulation = _definition.Simulation;
+        if (_forces is { HasMotions: true })
+        {
+            passes.Add(new MotionPass());
+        }
+
+        if (simulation.Damping != Vector3.Zero)
+        {
+            passes.Add(new DampingPass());
+        }
+
+        if (Headings != null)
+        {
+            passes.Add(new HeadingPass());
+        }
+
+        if (MeshMotion != null)
+        {
+            passes.Add(new MeshPass());
+        }
+
+        if (simulation.SizeOverLifetime is not { IsOne: true })
+        {
+            passes.Add(new SizePass());
+        }
+
+        bool colored = simulation.ColorOverLifetime is not { IsWhite: true };
+        if (colored)
+        {
+            passes.Add(new ColorPass());
+        }
+
+        if (colored || simulation.AlphaOverLifetime is not { IsOne: true })
+        {
+            passes.Add(new AlphaPass());
+        }
+
+        if (_definition.Renderer.Flipbook is { EffectiveFrameCount: > 1 })
+        {
+            passes.Add(new FlipbookPass());
+        }
+
+        return passes.ToArray();
     }
 
     /// <summary>Places what a step reads from the matrix of the emitter; called once before the particles of the step.</summary>
@@ -206,7 +307,41 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         return right * value.X + up * value.Y + backward * value.Z;
     }
 
-    public bool Update(ref Particle particle, float elapsedSeconds, ref ParticleRandom random, out ParticleGroundContact contact, int particleIndex = 0)
+    /// <summary>Sums the accelerating forces of the step of every particle, before <see cref="Advance"/> moves any.</summary>
+    public void Accumulate(Particle[] particles, ReadOnlySpan<int> indices, float elapsedSeconds, int stepsPerSecond)
+    {
+        if (_forcePasses.Length == 0)
+        {
+            return;
+        }
+
+        foreach (int particleIndex in indices)
+        {
+            ref Particle particle = ref particles[particleIndex];
+            _accelerations[particleIndex] = Vector3.Zero;
+            if (stepsPerSecond > 0)
+            {
+                ResolveLifeSteps(ref particle, stepsPerSecond);
+                int age = particle.AgeSteps + 1;
+                _fromLife[particleIndex] = (age - 1f) / particle.LifeSteps;
+                _toLife[particleIndex] = (float)age / particle.LifeSteps;
+            }
+            else
+            {
+                _fromLife[particleIndex] = particle.Age / particle.Lifetime;
+                _toLife[particleIndex] = MathHelper.Clamp((particle.Age + elapsedSeconds) / particle.Lifetime, 0.0f, 1.0f);
+            }
+        }
+
+        var context = new ParticlePassContext(particles, indices, elapsedSeconds, stepsPerSecond);
+        foreach (ParticlePass pass in _forcePasses)
+        {
+            pass.Run(this, in context);
+        }
+    }
+
+    /// <summary>Ages and moves one particle by <paramref name="elapsedSeconds"/>; false when it dies.</summary>
+    public bool Advance(ref Particle particle, int particleIndex, float elapsedSeconds, ref ParticleRandom random, out ParticleGroundContact contact)
     {
         contact = default;
         float previousAge = particle.Age;
@@ -217,12 +352,9 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         }
 
         float normalizedLifetime = MathHelper.Clamp(particle.Age / particle.Lifetime, 0.0f, 1.0f);
-        if (!Integrate(ref particle, particleIndex, elapsedSeconds, previousAge / particle.Lifetime, normalizedLifetime, ref random, out contact))
-        {
-            return false;
-        }
-        particle.FlipbookFrame = ParticleEmitterRuntime.ResolveFlipbookFrame(_definition.Renderer.Flipbook, particle.FlipbookStartFrame, particle.Age, normalizedLifetime, particle.FlipbookRow);
-        return true;
+        _fromLife[particleIndex] = previousAge / particle.Lifetime;
+        _toLife[particleIndex] = normalizedLifetime;
+        return Integrate(ref particle, particleIndex, elapsedSeconds, ref random, out contact);
     }
 
     /// <summary>
@@ -230,13 +362,10 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
     /// life are whole numbers of steps (<c>round(life * stepsPerSecond)</c>, at least 1), so it lives for exactly
     /// <see cref="Particle.LifeSteps"/> steps; its flipbook frame is <c>floor(ageSteps * fps / stepsPerSecond)</c>.
     /// </summary>
-    public bool UpdateStep(ref Particle particle, int stepsPerSecond, ref ParticleRandom random, out ParticleGroundContact contact, int particleIndex = 0)
+    public bool AdvanceStep(ref Particle particle, int particleIndex, int stepsPerSecond, ref ParticleRandom random, out ParticleGroundContact contact)
     {
         contact = default;
-        if (particle.LifeSteps <= 0)
-        {
-            particle.LifeSteps = ParticleEmitterRuntime.StepsForLifetime(particle.Lifetime, stepsPerSecond);
-        }
+        ResolveLifeSteps(ref particle, stepsPerSecond);
 
         particle.AgeSteps++;
         if (particle.AgeSteps >= particle.LifeSteps)
@@ -245,22 +374,39 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         }
 
         particle.Age = (float)(particle.AgeSteps / (double)stepsPerSecond);
-        float normalizedLifetime = (float)particle.AgeSteps / particle.LifeSteps;
-        if (!Integrate(ref particle, particleIndex, 1.0f / stepsPerSecond, (particle.AgeSteps - 1f) / particle.LifeSteps, normalizedLifetime, ref random, out contact))
-        {
-            return false;
-        }
-        particle.FlipbookFrame = ParticleEmitterRuntime.ResolveFlipbookFrameStep(_definition.Renderer.Flipbook, particle.FlipbookStartFrame, particle.AgeSteps, stepsPerSecond, normalizedLifetime, particle.FlipbookRow);
-        return true;
+        _fromLife[particleIndex] = (particle.AgeSteps - 1f) / particle.LifeSteps;
+        _toLife[particleIndex] = (float)particle.AgeSteps / particle.LifeSteps;
+        return Integrate(ref particle, particleIndex, 1.0f / stepsPerSecond, ref random, out contact);
     }
 
-    private bool Integrate(ref Particle particle, int particleIndex, float elapsedSeconds, float previousNormalizedLifetime,
-        float normalizedLifetime, ref ParticleRandom random, out ParticleGroundContact contact)
+    /// <summary>Runs the passes that follow the move over the particles that survived it.</summary>
+    public void Finish(Particle[] particles, ReadOnlySpan<int> indices, float elapsedSeconds, int stepsPerSecond)
     {
-        Vector3 acceleration = _definition.Simulation.Gravity * _definition.Simulation.GravityScale;
-        if (_forces is { HasAccelerations: true })
+        var context = new ParticlePassContext(particles, indices, elapsedSeconds, stepsPerSecond);
+        foreach (ParticlePass pass in _laterPasses)
         {
-            acceleration += _forces.GetAcceleration(particleIndex, particle.Position, previousNormalizedLifetime, normalizedLifetime);
+            pass.Run(this, in context);
+        }
+    }
+
+    private static void ResolveLifeSteps(ref Particle particle, int stepsPerSecond)
+    {
+        if (particle.LifeSteps <= 0)
+        {
+            particle.LifeSteps = ParticleEmitterRuntime.StepsForLifetime(particle.Lifetime, stepsPerSecond);
+        }
+    }
+
+    private bool Integrate(ref Particle particle, int particleIndex, float elapsedSeconds, ref ParticleRandom random,
+        out ParticleGroundContact contact)
+    {
+        float previousNormalizedLifetime = _fromLife[particleIndex];
+        float normalizedLifetime = _toLife[particleIndex];
+        Vector3 acceleration = _definition.Simulation.Gravity * _definition.Simulation.GravityScale;
+        if (_accelerations != null)
+        {
+            // Kept out of the sum of the forces: g + (f1 + f2) and (g + f1) + f2 do not have the same bits.
+            acceleration += _accelerations[particleIndex];
         }
 
         Vector3 velocityBeforeForces = particle.Velocity;
@@ -292,53 +438,143 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             return false;
         }
 
-        if (_forces is { HasMotions: true })
+        if (_touched != null)
         {
-            Vector3 moved = _forces.Move(particleIndex, particle.Position, elapsedSeconds, previousNormalizedLifetime, normalizedLifetime);
-            if (_definition.Collision is { } ground)
-            {
-                // A particle on the ground slides on it; another one stops at the ground and touches it at the next step.
-                moved.Y = particle.Grounded || particle.PendingGroundImpactVelocity != null
-                    ? particle.Position.Y
-                    : MathF.Max(moved.Y, ground.GroundHeight);
-            }
-
-            particle.Position = moved;
-        }
-
-        // After the move, so a particle born with a velocity v moves by v on its first step and by v * exp(-k * dt) on the next.
-        Vector3 damping = _definition.Simulation.Damping;
-        if (damping != Vector3.Zero)
-        {
-            Vector3 velocity = particle.Velocity;
-            if (damping.X > 0.0f)
-            {
-                velocity.X *= MathF.Exp(-damping.X * elapsedSeconds);
-            }
-
-            if (damping.Y > 0.0f)
-            {
-                velocity.Y *= MathF.Exp(-damping.Y * elapsedSeconds);
-            }
-
-            if (damping.Z > 0.0f)
-            {
-                velocity.Z *= MathF.Exp(-damping.Z * elapsedSeconds);
-            }
-
-            particle.Velocity = velocity;
-        }
-
-        UpdateHeading(particleIndex, in particle, normalizedLifetime);
-        if (MeshMotion != null)
-        {
-            MeshMotion.Turn(particleIndex, elapsedSeconds, previousNormalizedLifetime, normalizedLifetime);
-            MeshMotion.Touch(particleIndex, touched: contact.Ordinal != 0, rests: particle.Grounded && particle.Velocity.Y <= 0f);
+            _touched[particleIndex] = contact.Ordinal != 0;
         }
 
         particle.Rotation += particle.AngularVelocity * elapsedSeconds;
-        ApplyLifetimeCurves(ref particle, normalizedLifetime);
         return true;
+    }
+
+    private sealed class ForcePass(int force) : ParticlePass
+    {
+        public override void Run(ParticleEmitterProgram program, in ParticlePassContext context)
+            => program._forces.Accumulate(force, context.Particles, context.Indices, program._accelerations, program._fromLife, program._toLife);
+    }
+
+    // Orbits and radial forces, which move the particle after it moved (ADR-0548).
+    private sealed class MotionPass : ParticlePass
+    {
+        public override void Run(ParticleEmitterProgram program, in ParticlePassContext context)
+        {
+            foreach (int particleIndex in context.Indices)
+            {
+                ref Particle particle = ref context.Particles[particleIndex];
+                Vector3 moved = program._forces.Move(particleIndex, particle.Position, context.Seconds, program._fromLife[particleIndex], program._toLife[particleIndex]);
+                if (program._definition.Collision is { } ground)
+                {
+                    // A particle on the ground slides on it; another one stops at the ground and touches it at the next step.
+                    moved.Y = particle.Grounded || particle.PendingGroundImpactVelocity != null
+                        ? particle.Position.Y
+                        : MathF.Max(moved.Y, ground.GroundHeight);
+                }
+
+                particle.Position = moved;
+            }
+        }
+    }
+
+    // After the move, so a particle born with a velocity v moves by v on its first step and by v * exp(-k * dt) on the next.
+    private sealed class DampingPass : ParticlePass
+    {
+        public override void Run(ParticleEmitterProgram program, in ParticlePassContext context)
+        {
+            Vector3 damping = program._definition.Simulation.Damping;
+            float x = damping.X > 0.0f ? MathF.Exp(-damping.X * context.Seconds) : 1.0f;
+            float y = damping.Y > 0.0f ? MathF.Exp(-damping.Y * context.Seconds) : 1.0f;
+            float z = damping.Z > 0.0f ? MathF.Exp(-damping.Z * context.Seconds) : 1.0f;
+            foreach (int particleIndex in context.Indices)
+            {
+                ref Vector3 velocity = ref context.Particles[particleIndex].Velocity;
+                velocity.X *= x;
+                velocity.Y *= y;
+                velocity.Z *= z;
+            }
+        }
+    }
+
+    private sealed class HeadingPass : ParticlePass
+    {
+        public override void Run(ParticleEmitterProgram program, in ParticlePassContext context)
+        {
+            foreach (int particleIndex in context.Indices)
+            {
+                program.UpdateHeading(particleIndex, in context.Particles[particleIndex], program._toLife[particleIndex]);
+            }
+        }
+    }
+
+    private sealed class MeshPass : ParticlePass
+    {
+        public override void Run(ParticleEmitterProgram program, in ParticlePassContext context)
+        {
+            foreach (int particleIndex in context.Indices)
+            {
+                ref Particle particle = ref context.Particles[particleIndex];
+                program.MeshMotion.Turn(particleIndex, context.Seconds, program._fromLife[particleIndex], program._toLife[particleIndex]);
+                program.MeshMotion.Touch(particleIndex, program._touched[particleIndex], rests: particle.Grounded && particle.Velocity.Y <= 0f);
+            }
+        }
+    }
+
+    private sealed class SizePass : ParticlePass
+    {
+        public override void Run(ParticleEmitterProgram program, in ParticlePassContext context)
+        {
+            FloatCurve curve = program._definition.Simulation.SizeOverLifetime;
+            foreach (int particleIndex in context.Indices)
+            {
+                ref Particle particle = ref context.Particles[particleIndex];
+                particle.Size = particle.StartSize * curve.Evaluate(program._toLife[particleIndex]);
+            }
+        }
+    }
+
+    private sealed class ColorPass : ParticlePass
+    {
+        public override void Run(ParticleEmitterProgram program, in ParticlePassContext context)
+        {
+            ColorGradient gradient = program._definition.Simulation.ColorOverLifetime;
+            float startIntensity = program._definition.Initial.StartColor.EvaluateIntensity(0.0f);
+            foreach (int particleIndex in context.Indices)
+            {
+                ref Particle particle = ref context.Particles[particleIndex];
+                float life = program._toLife[particleIndex];
+                particle.Color = MultiplyColors(particle.StartColor, gradient.Evaluate(life));
+                particle.ColorIntensity = startIntensity * gradient.EvaluateIntensity(life);
+            }
+        }
+    }
+
+    // After the colour: the opacity is the alpha of the colour times its curve.
+    private sealed class AlphaPass : ParticlePass
+    {
+        public override void Run(ParticleEmitterProgram program, in ParticlePassContext context)
+        {
+            FloatCurve curve = program._definition.Simulation.AlphaOverLifetime;
+            foreach (int particleIndex in context.Indices)
+            {
+                ref Particle particle = ref context.Particles[particleIndex];
+                particle.Alpha = (particle.Color.A / 255.0f) * curve.Evaluate(program._toLife[particleIndex]);
+            }
+        }
+    }
+
+    private sealed class FlipbookPass : ParticlePass
+    {
+        public override void Run(ParticleEmitterProgram program, in ParticlePassContext context)
+        {
+            ParticleFlipbookModule flipbook = program._definition.Renderer.Flipbook;
+            foreach (int particleIndex in context.Indices)
+            {
+                ref Particle particle = ref context.Particles[particleIndex];
+                float life = program._toLife[particleIndex];
+                particle.FlipbookFrame = context.StepsPerSecond > 0
+                    ? ParticleEmitterRuntime.ResolveFlipbookFrameStep(flipbook, particle.FlipbookStartFrame, particle.AgeSteps, context.StepsPerSecond, life, particle.FlipbookRow)
+                    : ParticleEmitterRuntime.ResolveFlipbookFrame(flipbook, particle.FlipbookStartFrame, particle.Age, life, particle.FlipbookRow);
+            }
+        }
     }
 
     /// <summary>

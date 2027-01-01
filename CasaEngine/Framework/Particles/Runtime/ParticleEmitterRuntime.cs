@@ -23,7 +23,7 @@ public sealed class ParticleEmitterRuntime
     private int _stepsPerSecond;
     private int _stepIndex = -1;
     private ParticleRandom _random;
-    private readonly FixedParticleEmitterRuntimeModules _modules;
+    private readonly ParticleEmitterProgram _program;
 
     /// <summary>The ribbons of the particles (ADR-0409), or null for an emitter without them.</summary>
     internal ParticleTrails Trails { get; }
@@ -155,7 +155,7 @@ public sealed class ParticleEmitterRuntime
         }
 
         Definition = definition;
-        _modules = new FixedParticleEmitterRuntimeModules(definition);
+        _program = new ParticleEmitterProgram(definition);
         _randomSeed = randomSeed == 0u ? 1u : randomSeed;
         _random = new ParticleRandom(_randomSeed);
         Trails = definition.Trail is { } trail ? new ParticleTrails(trail, definition.MaxParticles, _randomSeed) : null;
@@ -240,7 +240,7 @@ public sealed class ParticleEmitterRuntime
             TrySpawn(out int particleIndex);
             InitializeParticle(particleIndex);
             Particles[particleIndex].Position = position;
-            _modules.UpdateHeading(particleIndex, in Particles[particleIndex], 0f);
+            _program.UpdateHeading(particleIndex, in Particles[particleIndex], 0f);
             Trails?.Begin(particleIndex, in Particles[particleIndex]);
         }
         LastEmittedCount += born;
@@ -458,10 +458,10 @@ public sealed class ParticleEmitterRuntime
     internal ParticleMeshResources MeshResources { get; set; }
 
     /// <summary>The own rotation of each mesh particle, by slot (ADR-0408), or null for an emitter that does not use it.</summary>
-    internal ParticleMeshState[] MeshStates => _modules.MeshMotion?.States;
+    internal ParticleMeshState[] MeshStates => _program.MeshMotion?.States;
 
     /// <summary>How each particle moves, by slot, or null for an emitter that does not draw its particles along their motion.</summary>
-    internal ParticleHeading[] Headings => _modules.Headings;
+    internal ParticleHeading[] Headings => _program.Headings;
 
     public void UpdateBounds(Matrix worldMatrix) => UpdateBounds(worldMatrix, null);
 
@@ -837,27 +837,44 @@ public sealed class ParticleEmitterRuntime
     private void SimulateStep(int stepsPerSecond)
     {
         Trails?.AdvanceTime(1.0 / stepsPerSecond);
-        _modules.BeginStep(WorldMatrix, WorldEmissionRotation);
+        _program.BeginStep(WorldMatrix, WorldEmissionRotation);
+        float elapsedSeconds = 1.0f / stepsPerSecond;
+        _program.Accumulate(Particles, AliveParticleIndices, elapsedSeconds, stepsPerSecond);
         int aliveIndex = 0;
         while (aliveIndex < _aliveCount)
         {
             int particleIndex = _aliveParticleIndices[aliveIndex];
             ref Particle particle = ref Particles[particleIndex];
-            bool alive = _modules.UpdateStep(ref particle, stepsPerSecond, ref _random, out var contact, particleIndex);
+            bool alive = _program.AdvanceStep(ref particle, particleIndex, stepsPerSecond, ref _random, out var contact);
             if (CapturedEvents is { } captured)
             {
                 CaptureSimulationEvents(captured, particle.Position, alive, contact);
             }
             if (alive)
             {
-                Trails?.Follow(particleIndex, in particle);
                 aliveIndex++;
                 continue;
             }
 
             Kill(particleIndex);
         }
-        Trails?.DropFaded();
+        FinishSimulation(elapsedSeconds, stepsPerSecond);
+    }
+
+    private void FinishSimulation(float elapsedSeconds, int stepsPerSecond)
+    {
+        _program.Finish(Particles, AliveParticleIndices, elapsedSeconds, stepsPerSecond);
+        if (Trails == null)
+        {
+            return;
+        }
+
+        // Last, from where every pass left the particles, and in the order of the living ones.
+        foreach (int particleIndex in AliveParticleIndices)
+        {
+            Trails.Follow(particleIndex, in Particles[particleIndex]);
+        }
+        Trails.DropFaded();
     }
 
     /// <summary>A duration in seconds as a number of steps, moved to the whole step it lies within 1e-6 s of.</summary>
@@ -892,13 +909,13 @@ public sealed class ParticleEmitterRuntime
     private void InitializeParticle(int particleIndex)
     {
         ref Particle particle = ref Particles[particleIndex];
-        _modules.Initialize(WorldMatrix, WorldEmissionRotation, WorldInitialVelocityRotation, ref _random, ref particle);
+        _program.Initialize(WorldMatrix, WorldEmissionRotation, WorldInitialVelocityRotation, ref _random, ref particle);
         if (Headings != null)
         {
             // Its orbits and radial forces give the motion of a particle from its birth: their centres must be in place.
-            _modules.BeginStep(WorldMatrix, WorldEmissionRotation);
+            _program.BeginStep(WorldMatrix, WorldEmissionRotation);
         }
-        _modules.DrawParallelState(particleIndex, in particle, ref _random);
+        _program.DrawParallelState(particleIndex, in particle, ref _random);
         if (_stepsPerSecond > 0)
         {
             particle.LifeSteps = StepsForLifetime(particle.Lifetime, _stepsPerSecond);
@@ -912,7 +929,8 @@ public sealed class ParticleEmitterRuntime
     private void SimulateParticles(float elapsedSeconds)
     {
         Trails?.AdvanceTime(elapsedSeconds);
-        _modules.BeginStep(WorldMatrix, WorldEmissionRotation);
+        _program.BeginStep(WorldMatrix, WorldEmissionRotation);
+        _program.Accumulate(Particles, AliveParticleIndices, elapsedSeconds, 0);
         int aliveIndex = 0;
         while (aliveIndex < _aliveCount)
         {
@@ -922,13 +940,13 @@ public sealed class ParticleEmitterRuntime
                 aliveIndex++;
             }
         }
-        Trails?.DropFaded();
+        FinishSimulation(elapsedSeconds, 0);
     }
 
     private bool SimulateParticle(int particleIndex, float elapsedSeconds)
     {
         ref Particle particle = ref Particles[particleIndex];
-        bool alive = _modules.Update(ref particle, elapsedSeconds, ref _random, out var contact, particleIndex);
+        bool alive = _program.Advance(ref particle, particleIndex, elapsedSeconds, ref _random, out var contact);
         if (CapturedEvents is { } captured)
         {
             CaptureSimulationEvents(captured, particle.Position, alive, contact);
@@ -938,7 +956,6 @@ public sealed class ParticleEmitterRuntime
             Kill(particleIndex);
             return false;
         }
-        Trails?.Follow(particleIndex, in particle);
         return true;
     }
 

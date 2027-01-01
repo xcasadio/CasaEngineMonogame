@@ -16,11 +16,13 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
   - Références : `ParticleStackReferences.txt` (35 fichiers de `Projects/`, 11 profils à toutes les versions, dessin des maillages en 3 et 10). Deux captures de suite identiques. Les documents sont du JSON seul : ils ne changent pas avec le modèle C#. Nouvelle capture : `CASA_PARTICLE_CAPTURE=<dossier>` (le test échoue exprès).
   - Sept champs n'ont aucun effet sur les empreintes quand on les retire : leur valeur égale le défaut (`enabled`, `looping`, `trail.draw_particle`, couverts par leur valeur inverse) ou le calcul ne les lit pas (`name`, clés d'alpha et temps des clés de `initial.start_color`).
   - Mesure en Release avant changement (2027-01-01, machine sans autre `testhost`), médiane de 15 séries, µs par pas, 0 octet alloué sur 300 pas : simple 39,28 ; courbes 49,08 ; quatre forces 97,32 ; sol 63,47 (bimodal, minimum 44,86) ; rubans 43,37 ; 10 000 particules 416,91. Lancer : `CASA_PARTICLE_MEASURE=<fichier>`, filtre `ParticleStackPerformanceTests`, `-c Release`.
-- [ ] ⏳ 1.2 Remplacer `FixedParticleEmitterRuntimeModules` par les passes compilées (D3), encore construites depuis les propriétés fixes.
+- [x] ✅ 1.2 Remplacer `FixedParticleEmitterRuntimeModules` par les passes compilées (D3), encore construites depuis les propriétés fixes.
   - Dépend de : 1.1.
   - Fichiers : `CasaEngine/Framework/Particles/Runtime/`.
   - Validation : références identiques, aucune allocation, mesure comparée à 1.1 ; arrêt en ⚠️ au-delà du seuil.
   - Commit : `refactor(particles): run an emitter as compiled passes`
+  - Résultat (2027-01-01) : `ParticleEmitterProgram`. Références identiques ; 2352 tests `Particles` et `Effects`. Une courbe à 1 et un dégradé blanc n'ont pas de passe (comme D4) ; les passes présentes sont décidées à la construction de l'émetteur.
+  - Mesure en Release contre 1.1, trois alternances avant/après, sans compilation étagée (`DOTNET_TieredCompilation=0` : avec elle la première mesure est bimodale), médiane en µs par pas, 0 octet alloué : simple 48,23 → 19,46 ; courbes 59,39 → 47,82 ; quatre forces 104,53 → 67,48 ; sol 56,26 → 27,55 ; rubans 57,48 → 43,71 ; 10 000 particules 529,46 → 231,55. Aucun seuil franchi.
 - [ ] ⏳ 1.3 Créer la liste `Modules` et la description des types ; y passer les modules de mise à jour ; retirer `Simulation` et `Collision`, avec leurs appels (moteur, éditeur, démos, tests). L'écriture garde le format actuel.
   - Dépend de : 1.2.
   - Fichiers : `Authoring/`, `Serialization/`, `Runtime/`, `ParticleEffectAssetJsonWriter.cs`, appelants.

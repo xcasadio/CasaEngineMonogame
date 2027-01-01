@@ -72,7 +72,7 @@ public sealed class ParticleForce
     public Vector3 GetWorldAxis(Matrix emitterWorldMatrix)
         => Vector3.Normalize(Type == ParticleForceType.Directional && Space == ParticleSimulationSpace.World
             ? Axis
-            : FixedParticleEmitterRuntimeModules.RotateWithoutScale(Axis, emitterWorldMatrix));
+            : ParticleEmitterProgram.RotateWithoutScale(Axis, emitterWorldMatrix));
 
     /// <summary>The first configuration error of a list of forces, with the index and the type of the force, or null.</summary>
     internal static string GetConfigurationError(List<ParticleForce> forces)

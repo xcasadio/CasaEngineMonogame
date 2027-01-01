@@ -29,8 +29,6 @@ internal sealed class ParticleForceField
     private readonly float[] _strengths;
 
     /// <summary>True when a force changes the velocity (attraction, vortex, directional).</summary>
-    public bool HasAccelerations { get; }
-
     /// <summary>True when a force pushes the particles in one direction (ADR-0548).</summary>
     public bool HasDirections { get; }
 
@@ -52,7 +50,6 @@ internal sealed class ParticleForceField
             _centers[index] = _forces[index].LocalCenter;
             _axes[index] = _forces[index].LocalAxis;
             bool accelerates = _forces[index].Type is not (ParticleForceType.Orbit or ParticleForceType.Radial);
-            HasAccelerations |= accelerates;
             HasMotions |= !accelerates;
             HasDirections |= _forces[index].Type == ParticleForceType.Directional;
             HasWorldDirections |= _forces[index].IsWorldDirection;
@@ -76,7 +73,7 @@ internal sealed class ParticleForceField
             _centers[index] = Vector3.Transform(force.LocalCenter, worldMatrix);
             _axes[index] = Vector3.Normalize(emissionRotation is { } rotation
                 ? Vector3.Transform(force.LocalAxis, rotation)
-                : FixedParticleEmitterRuntimeModules.RotateWithoutScale(force.LocalAxis, worldMatrix));
+                : ParticleEmitterProgram.RotateWithoutScale(force.LocalAxis, worldMatrix));
         }
     }
 
@@ -118,33 +115,31 @@ internal sealed class ParticleForceField
     }
 
     /// <summary>The acceleration of the attractions, the vortices and the directional forces at a position, over a part of the life of the particle.</summary>
-    public Vector3 GetAcceleration(int particleIndex, Vector3 position, float fromLife, float toLife)
+    /// <summary>Adds the acceleration of one force, an attraction, a vortex or a directional, to that of each particle.</summary>
+    public void Accumulate(int index, Particle[] particles, ReadOnlySpan<int> indices, Vector3[] accelerations, float[] fromLife, float[] toLife)
     {
-        Vector3 acceleration = Vector3.Zero;
-        for (int index = 0; index < _forces.Length; index++)
+        ref readonly Placed force = ref _forces[index];
+        if (force.Type == ParticleForceType.Directional)
         {
-            ref readonly Placed force = ref _forces[index];
-            if (force.Type == ParticleForceType.Directional)
+            foreach (int particleIndex in indices)
             {
-                acceleration += _axes[index] * GetStrength(particleIndex, index, fromLife, toLife);
-                continue;
+                accelerations[particleIndex] += _axes[index] * GetStrength(particleIndex, index, fromLife[particleIndex], toLife[particleIndex]);
             }
 
-            if (force.Type is not (ParticleForceType.Attraction or ParticleForceType.Vortex))
-            {
-                continue;
-            }
+            return;
+        }
 
-            Vector3 offset = GetOffset(index, position);
+        bool attracts = force.Type == ParticleForceType.Attraction;
+        foreach (int particleIndex in indices)
+        {
+            Vector3 offset = GetOffset(index, particles[particleIndex].Position);
             float distance = offset.Length();
             if (distance > MinimumDistance)
             {
-                Vector3 direction = force.Type == ParticleForceType.Attraction ? -offset : Vector3.Cross(_axes[index], offset);
-                acceleration += direction * (GetStrength(particleIndex, index, fromLife, toLife) / distance);
+                Vector3 direction = attracts ? -offset : Vector3.Cross(_axes[index], offset);
+                accelerations[particleIndex] += direction * (GetStrength(particleIndex, index, fromLife[particleIndex], toLife[particleIndex]) / distance);
             }
         }
-
-        return acceleration;
     }
 
     /// <summary>
