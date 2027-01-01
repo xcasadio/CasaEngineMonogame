@@ -11,7 +11,8 @@ public static class EditorThemePalette
     public static readonly Color ContentBackground = new(18, 21, 28);
     public static readonly Color PanelBorder = new(62, 72, 88);
     public static readonly Color AccentSelection = new(58, 110, 182, 185);
-    public static readonly Color DropHighlight = new(70, 130, 180, 96);
+    // Premultiplied, as the UI is blended: a steel blue tint at 96 / 255 that leaves what is under it visible.
+    public static readonly Color DropHighlight = Color.FromNonPremultiplied(70, 130, 180, 96);
 
     public static readonly Color GridItemSelectedBackground = new(52, 96, 156, 180);
     public static readonly Color GridItemHoverBackground = new(50, 50, 58, 180);
