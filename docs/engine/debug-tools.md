@@ -170,6 +170,7 @@ The script publishes `CasaEngine.Launcher` in Release without the debug tools in
 
 - `Tools/publish-launcher.sh --check <published-folder>` runs the proofs on the files of a publication made another way.
 - Arguments after the folder go to `dotnet publish`.
+- The script also refuses a publication that holds a `tahoma*` or `arial*` file under `Content`. The content projects no longer ship those fonts (ADR-0600), but an output folder built before that keeps them and they are published: delete the `bin` and `obj` folders of the content projects and build again. A `dotnet publish` without the script does not check this.
 - `dotnet publish` of the launcher without `-p:CasaEngineDebugTools=false` warns that the publication keeps the tools. A game with its own executable passes the property itself and gets no such warning.
 - `CasaEngine.Editor` refuses to build with the property set to `false`: its pause goes through the tools.
 - A build without the tools leaves a `CasaEngine.dll` without them in its output folder. Give it its own `--artifacts-path`, as the script does. Building `CasaEngine.MonoGame.sln` that way still copies the game assemblies of the samples into `Projects/`; an ordinary build puts them back.

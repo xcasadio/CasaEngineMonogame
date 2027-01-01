@@ -171,7 +171,7 @@ public sealed class CutscenePreviewDialogueGpuTests
             {
                 WindowInputSource = new StillInput(),
             };
-            byte[] font = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Content", "Fonts", "tahoma.ttf"));
+            byte[] font = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Content", "Fonts", "LiberationSans-Regular.ttf"));
             _fonts.AddFont(font);
             typeof(Game).GetField("_services", Fields)!.SetValue(_runtime.Game, GpuDeviceHost.Instance.Game.Services);
             Set("<RuntimeContext>k__BackingField", context);

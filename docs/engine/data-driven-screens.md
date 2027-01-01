@@ -226,6 +226,10 @@ public sealed class StatusScreen : XamlUIScreenBase
 
 A screen that places its window itself overrides `PlaceAtDesignScale(bounds)`, called at build before `OnWindowLoaded` and whenever `DesignScale` changes; the default implementation refuses a window placed by alignment. The engine's dialogue box follows the scale this way (see `dialogue-choices-and-bitmap-fonts.md`). Tests: `CasaEngine.Tests/UI/XamlUIScreenBaseDesignScaleTests.cs`.
 
+### Default font
+
+A text element that names no `FontFamily` is drawn with the game's default font, registered under the family `Sans`: Liberation Sans Regular, read from `Content/Fonts/LiberationSans-Regular.ttf` (`CasaEngineGame`, `UIRoot`; ADR-0600). Its license, `LiberationSans.txt`, ships next to it. There is no `Arial` family any more.
+
 ### Bitmap fonts
 
 A screen names its fonts in `fonts`, by catalogue name or id, and a text element names the `face` of the `.fnt` in its `FontFamily`:

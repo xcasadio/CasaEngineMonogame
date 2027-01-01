@@ -46,13 +46,6 @@ public class TransformGizmoComponent : DrawableGameComponent
 
         base.Initialize();
 
-        var fontsDir = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);
-        var arialPath = Path.Combine(fontsDir, "arial.ttf");
-        if (File.Exists(arialPath))
-        {
-            _game?.FontSystem.AddFont(File.ReadAllBytes(arialPath));
-        }
-
         var lineEffect = Game.Content.Load<Effect>("Shaders\\DebugPrimitiveColor").Clone();
         var solidEffect = Game.Content.Load<Effect>("Shaders\\DebugSolidColor").Clone();
 

@@ -36,7 +36,7 @@ public sealed class DebugOverlayCurveGpuTests
             RenderTargetPool.Shared = pool;
             using var spriteBatch = new SpriteBatch(device);
             using var fontSystem = new FontSystem();
-            fontSystem.AddFont(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Content", "Fonts", "ttf", "arial.ttf")));
+            fontSystem.AddFont(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Content", "Fonts", "ttf", "LiberationSans-Regular.ttf")));
             var overlay = new DebugOverlay(spriteBatch, fontSystem);
             using var pipeline = new RenderPipeline(device, Array.Empty<IViewFlushableRenderer>(), spriteBatch) { DebugOverlay = overlay };
             try

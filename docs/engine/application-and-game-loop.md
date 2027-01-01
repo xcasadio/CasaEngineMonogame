@@ -58,7 +58,7 @@ A world is one `.world` asset. The game has exactly one current world at a time 
 - A project file (JSON) with the five keys that are read without a default: `WindowTitle`, `ProjectName`, `FirstScreenName`, `FirstWorldLoaded` and `GameplayDllName` (see Configuration). The keys must be present; their values may be empty strings.
 - `AssetInfos.json` in the folder of the project file. If the file is missing, `ProjectSettingsHelper.Load` returns without loading a catalog and without a message.
 - A `.world` asset of the catalog named by `FirstWorldLoaded` (the lookup is `AssetCatalog.GetByFileName`).
-- A content folder: by default `Content` next to the executable, or the folder given as the second command-line argument (see Visible lifecycle). `CasaEngineGame.Initialize` loads the built-in tonemap, bloom, FXAA, SSAO and image-based-lighting effects from it, and reads `Fonts/tahoma.ttf` in it.
+- A content folder: by default `Content` next to the executable, or the folder given as the second command-line argument (see Visible lifecycle). `CasaEngineGame.Initialize` loads the built-in tonemap, bloom, FXAA, SSAO and image-based-lighting effects from it, and reads `Fonts/LiberationSans-Regular.ttf` in it, the default font of game text.
 - If `GameplayDllName` is set: the DLL in the project folder (the path is `EngineEnvironment.ProjectPath` combined with the name).
 - If `FirstScreenName` is set: a UI screen asset of that id or name, and a view that hosts a UI when the world is loaded.
 
