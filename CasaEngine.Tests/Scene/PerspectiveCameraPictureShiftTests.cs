@@ -106,7 +106,7 @@ public sealed class PerspectiveCameraPictureShiftTests
         var camera = CreateCamera(shift);
         _ = camera.ProjectionMatrix;
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int index = 0; index < 100; index++)
         {
             shift.Value = new Vector2(index * 0.01f, 0f);
