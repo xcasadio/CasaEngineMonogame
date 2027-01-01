@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using CasaEngine.EditorServices;
+using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Transform;
@@ -109,6 +110,22 @@ public class TransformGizmoComponent : DrawableGameComponent
     }
 
     public IReadOnlyList<ITransformableObject> CurrentSelection => UnwrapSelection(Gizmo.Selection);
+
+    /// <summary>
+    /// Adds to <paramref name="target"/> the entities of the selected objects. Unlike <see cref="CurrentSelection"/>, which
+    /// builds a list, it can be read every frame.
+    /// </summary>
+    internal void FillSelectedEntities(HashSet<Entity> target)
+    {
+        var selection = Gizmo.Selection;
+        for (var i = 0; i < selection.Count; i++)
+        {
+            if (selection[i] is GizmoTransformableAdapter { Transformable: EntityComponent { Owner: { } owner } })
+            {
+                target.Add(owner);
+            }
+        }
+    }
 
     public void ClearSelection()
     {
