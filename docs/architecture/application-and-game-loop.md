@@ -84,7 +84,7 @@ What the system depends on: MonoGame (`Game`, `GameComponent`, `GraphicsDeviceMa
 
 ## Entry points
 
-- `CasaEngine.Launcher/Program.cs`, `Program.Main`: `Logs.AddLogger` for `DebugLogger` and `FileLogger("log.txt")`, `Logs.Verbosity = Trace`, `EngineEnvironment.ProjectPath`, `GameSettings.CreateRuntimeContext()`, `new CasaEngineGame(projectFileName, runtimeContext: ...)`, `Run()`.
+- `CasaEngine.Launcher/Program.cs`, `Program.Main`: `LauncherCommandLine.Resolve` (`Game/project.json` beside the executable, else the first argument, ADR-0601), `Logs.AddLogger` for `DebugLogger` and for a `FileLogger` on the file `LauncherLogFile.Resolve` gives (the user's folder of the game, or `CASAENGINE_LOG_FILE`; `ProjectSettingsHelper.ReadProjectName` reads the name before anything is loaded, ADR-0601), `Logs.Verbosity = Trace` (`Info` without the debug tools), `EngineEnvironment.ProjectPath`, `GameSettings.CreateRuntimeContext()`, `new CasaEngineGame(projectFileName, runtimeContext: ...)`, `Run()`.
 - `CasaEngineGame(string projectFileName, IGraphicsDeviceService graphicsDeviceService, EngineRuntimeContext runtimeContext)`: creates its own `GraphicsDeviceManager` unless a device service is given (the hosted case).
 - `Initialize()` loads the project file when the name is not blank (`ProjectSettingsHelper.Load`).
 - `LoadContent()` ends with `GameManager.EndLoadContent()`, which requests `FirstWorldLoaded`.
@@ -248,7 +248,7 @@ flowchart TD
 
 ## Threading
 
-No thread, task, `async` or lock is used in `GameManager`, `CasaEngineGame`, the settings, the plugin classes or the logging classes. The frame runs on the thread that MonoGame calls `Update` and `Draw` from. `AppDomain.UnhandledException` can be raised from any thread, and its handler writes to `Logs`. `Logs` keeps a `List<ILogger>` and `FileLogger` a `StreamWriter`, neither guarded ([D20](../audits/retrodoc-review-application-and-game-loop.md)); the review did not look for journal writes from other threads. `ScriptAssemblyHost.Unload` blocks the caller while it collects. Five renderer components of `Application/Components/` use `lock (this)`; they belong to other systems and were not read for this document.
+No thread, task, `async` or lock is used in `GameManager`, `CasaEngineGame`, the settings or the plugin classes. The frame runs on the thread that MonoGame calls `Update` and `Draw` from. `AppDomain.UnhandledException` can be raised from any thread, and its handler writes to `Logs`. `Logs` replaces its array of loggers under a lock, and `FileLogger` writes each line under a lock of its own; the review did not look for journal writes from other threads. `ScriptAssemblyHost.Unload` blocks the caller while it collects. Five renderer components of `Application/Components/` use `lock (this)`; they belong to other systems and were not read for this document.
 
 ## Events
 

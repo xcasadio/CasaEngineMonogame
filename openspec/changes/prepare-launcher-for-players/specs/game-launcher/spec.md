@@ -59,6 +59,29 @@ Un journal impossible à créer ou à écrire MUST ne pas arrêter le jeu. Le jo
 - **WHEN** une écriture du journal échoue pendant la partie
 - **THEN** la partie continue
 
+### Requirement: Journal précédent et taille
+
+Au démarrage, le launcher SHALL renommer le journal précédent du dossier de l'utilisateur en `log.previous.txt`, un seul fichier. Un journal SHALL s'arrêter à une taille fixe, avec une dernière ligne qui le dit.
+
+#### Scenario: Jeu relancé après un plantage
+
+- **WHEN** le joueur relance le jeu
+- **THEN** le journal du lancement précédent est dans `log.previous.txt`
+
+### Requirement: Échec dit au joueur
+
+Quand le jeu ne démarre pas, s'arrête sur une erreur du fil principal ou qu'aucun projet n'est trouvé, le launcher SHALL écrire le journal puis SHALL afficher un message qui donne le chemin du journal, sans changer le code de sortie. Un lancement que personne ne regarde (`CASAENGINE_NO_ERROR_DIALOG=1`, `CASAENGINE_LOG_FILE` ou `CASAENGINE_DEBUG_REMOTE=1`) MUST ne pas être retenu par un message.
+
+#### Scenario: Premier monde absent
+
+- **WHEN** le joueur ouvre un jeu dont le premier monde manque
+- **THEN** un message dit que le jeu s'est arrêté et nomme le journal
+
+#### Scenario: Lancement par un outil
+
+- **WHEN** `CASAENGINE_NO_ERROR_DIALOG` vaut 1 et le jeu échoue
+- **THEN** le processus se termine seul
+
 ### Requirement: Niveau du journal
 
 Un launcher construit sans les outils de débogage SHALL écrire les messages à partir du niveau « Info ». Un launcher construit avec eux SHALL garder tous les messages.

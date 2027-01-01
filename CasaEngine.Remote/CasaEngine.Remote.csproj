@@ -16,4 +16,8 @@
     <ProjectReference Include="..\CasaEngine\CasaEngine.csproj" />
     <ProjectReference Include="..\Tools\CasaEngine.Editor.Remote.Protocol\CasaEngine.Editor.Remote.Protocol.csproj" />
   </ItemGroup>
+  <!-- A launcher renamed by a publication (CasaEngineGameName, ADR-0601) still reads the remote host. -->
+  <ItemGroup Condition="'$(CasaEngineGameName)' != ''">
+    <InternalsVisibleTo Include="$(CasaEngineGameName)" />
+  </ItemGroup>
 </Project>

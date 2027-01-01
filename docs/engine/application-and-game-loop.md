@@ -206,8 +206,8 @@ From `CasaEngine.Launcher/Program.cs`, `Program.Main`:
 
 ```csharp
 Logs.AddLogger(new DebugLogger());
-Logs.AddLogger(new FileLogger("log.txt"));
-Logs.Verbosity = LogVerbosity.Trace;
+Logs.AddLogger(new FileLogger(logFile));   // see "The log of the launcher" below
+Logs.Verbosity = LogVerbosity.Trace;       // Info in a build without the debug tools
 
 var projectFileName = args[0];
 
@@ -219,7 +219,13 @@ using var game = new CasaEngineGame(projectFileName, runtimeContext: runtimeCont
 game.Run();
 ```
 
-Run it with the project file as first argument, and the content folder as an optional second one (the arguments are read from `Environment.GetCommandLineArgs()` in `Initialize`, where index 0 is the executable).
+With a `Game/project.json` beside the executable, the launcher opens it instead and gives every argument to the game ([launch-arguments.md](launch-arguments.md)). Otherwise run it with the project file as first argument, and the content folder as an optional second one (the arguments are read from `Environment.GetCommandLineArgs()` in `Initialize`, where index 0 is the executable).
+
+### The log of the launcher
+
+The launcher writes `%LOCALAPPDATA%\<ProjectName>\Logs\log.txt`, beside the save games, and replaces it at each start ([ADR-0601](../decisions/0601-the-launcher-takes-the-project-beside-it-and-logs-in-the-users-folder.md)). A project whose `ProjectName` is missing or cannot name a folder (1 to 64 ASCII letters, digits, spaces, `_` and `-`) logs under `%LOCALAPPDATA%\CasaEngine\Logs`, with a warning that says so. The log of the previous start is kept once, as `log.previous.txt` beside it. A log stops at 10 million characters, with a last line that says so. `CASAENGINE_LOG_FILE` gives the file instead, for tools and trials. The path is written to the debug output at start. A log that cannot be created or written stops nothing: a second copy of a running game runs without a log. A launcher built without the debug tools logs from `Info`, one built with them logs every message.
+
+When the game does not start or stops on an error of its main thread, and when no project is found, the launcher logs it and shows a message box with the log file; the exit code does not change. Set `CASAENGINE_NO_ERROR_DIALOG=1` in any automatic launch (`CASAENGINE_LOG_FILE` and `CASAENGINE_DEBUG_REMOTE=1` silence the box too).
 
 ### Build the first world in code
 
@@ -288,7 +294,7 @@ A project with an enabled entry in `Plugins` goes through `PluginManager` instea
 
 ### The journal
 
-`Logs` writes through the loggers you add (`Logs.AddLogger`). `DebugLogger` writes to the debug output, `FileLogger(fileName)` creates the file (an existing file is overwritten) and flushes at each line. The verbosity is `Logs.Verbosity`, from `Trace` to `Error`, and `None` silences everything; the default is `Debug`. Methods: `WriteTrace`, `WriteDebug`, `WriteInfo`, `WriteWarning`, `WriteError`, `WriteException`. `Logs.Close()` closes every logger (so the file of `FileLogger`) and empties the list of loggers. A game that adds no logger writes nothing.
+`Logs` writes through the loggers you add (`Logs.AddLogger`). `DebugLogger` writes to the debug output, `FileLogger(fileName)` creates the file and its folder (an existing file is overwritten) and flushes at each line. It never stops the game: a file that cannot be created or written leaves the logger silent, with one message in the debug output. The verbosity is `Logs.Verbosity`, from `Trace` to `Error`, and `None` silences everything; the default is `Debug`. Methods: `WriteTrace`, `WriteDebug`, `WriteInfo`, `WriteWarning`, `WriteError`, `WriteException`. `Logs.Close()` closes every logger (so the file of `FileLogger`) and empties the list of loggers. A game that adds no logger writes nothing.
 
 ## Verified examples
 
@@ -335,7 +341,7 @@ The editor hosts a game of its own: `HostedEditorGameAdapter` (a `CasaEngineGame
 - The default view bootstrapper takes the first camera it finds on the entities of the world without testing that it is active, and does not search child entities. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D22.
 - `LoadTimeDiscard` is not applied when a world is resumed with `ResumeWorld`; the time of the resume is played by the loop. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D21.
 - The physics debug display is off by default (`PhysicsDebugViewRendererComponent.DisplayPhysics` is false). Turned on, it is prepared before every view.
-- `Logs` and `FileLogger` take no lock. A thread other than the game thread that writes to the journal can interleave lines or fail while the list of loggers is changed. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D20.
+- `Logs` replaces its list of loggers under a lock and `FileLogger` writes each line under a lock, so threads do not mix their lines in the file. `DebugLogger` and the loggers you write guard themselves.
 - A project file name given without a folder: the project folder may come out empty. The review did not check what `Path.GetDirectoryName` returns for such a name, and this document did not either. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D18.
 - The hot reload of a material looks at the current world only and at the first `StaticModelComponent` of each entity, where the sprite and particle hot reload cover every world shown by a view. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D7.
 - `ProjectSettingsHelper.ReadVirtualResolution` does not reject a numeric `VirtualResolution.Mode`, unlike `ReadAudioBackend`; whether such a value loads without error was not verified. See [the review](../audits/retrodoc-review-application-and-game-loop.md), D23.

@@ -569,6 +569,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0598](0598-the-gizmo-is-part-of-the-editor-project.md) | The gizmo is part of the editor project | Accepted | 2027-01-01 |
 | [ADR-0599](0599-the-gizmo-settings-live-in-the-preferences-and-the-toolbar.md) | The gizmo settings live in the preferences and the toolbar | Accepted | 2027-01-01 |
 | [ADR-0600](0600-ship-liberation-sans-and-the-license-of-every-shipped-font.md) | Ship Liberation Sans, and the license text of every shipped font | Accepted | 2026-12-31 |
+| [ADR-0601](0601-the-launcher-takes-the-project-beside-it-and-logs-in-the-users-folder.md) | The launcher takes the project beside it and logs in the user's folder | Accepted | 2026-12-31 |
 | [ADR-0604](0604-the-remote-control-replays-input-inside-the-editor-window.md) | The remote control replays mouse and keyboard input inside the editor window | Accepted | 2027-01-01 |
 | [ADR-0605](0605-undoing-a-deletion-gives-the-entity-its-place-back.md) | Undoing a deletion gives the entity its place back | Accepted | 2027-01-01 |
 | [ADR-0606](0606-an-asset-dropped-in-the-view-goes-under-the-pointer.md) | An asset dropped in the view goes under the pointer | Accepted | 2027-01-01 |

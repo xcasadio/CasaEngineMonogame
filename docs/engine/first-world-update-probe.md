@@ -27,7 +27,7 @@ An absent value is distinct from explicit `0`. Negative, malformed or out-of-ran
 
 ## Reproduce the Launcher smoke
 
-Use fresh process working directories: the Launcher writes `log.txt` relative to its working directory and replaces it on each launch. The following Windows PowerShell example creates two sample copies outside the repository. Run it from the repository root; choose a fresh path for `$out`.
+The Launcher writes its log in the user's folder and replaces it on each launch; `CASAENGINE_LOG_FILE` gives each run its own file. The following Windows PowerShell example creates two sample copies outside the repository. Run it from the repository root; choose a fresh path for `$out`.
 
 ```powershell
 $repo = (Get-Location).Path
@@ -62,6 +62,7 @@ if ($case -ne 'normal') {
     }
 }
 $project = Join-Path $out "sample-$mode\PixelUiSample.json"
+$env:CASAENGINE_LOG_FILE = Join-Path $run 'log.txt'
 Start-Process -FilePath $exe -ArgumentList "`"$project`"" -WorkingDirectory $run -Wait
 Select-String -Path (Join-Path $run 'log.txt') -Pattern 'first-world-update'
 ```

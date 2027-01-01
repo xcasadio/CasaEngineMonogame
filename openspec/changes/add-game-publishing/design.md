@@ -56,7 +56,7 @@ Les fichiers publiés sans entrée au catalogue sont listés dans le rapport. L'
 { "Name": "Mon Jeu", "Icon": "Publish/game.ico", "Exclude": ["Skins/**", "Models/sources/**"] }
 ```
 
-Le runtime n'a pas besoin de ces valeurs, et il ne doit rien charger qui serve seulement à l'édition. Un fichier à part évite aussi que `ProjectSettingsJsonWriter` les perde. Toutes les clés sont facultatives. Les motifs utilisent `/`, sans tenir compte des majuscules.
+Choix confirmé par l'auteur le 2026-12-31 : les réglages de publication vont dans `publish.json`, à part. Le runtime n'a pas besoin de ces valeurs, et il ne doit rien charger qui serve seulement à l'édition. Un fichier à part évite aussi que `ProjectSettingsJsonWriter` les perde. Toutes les clés sont facultatives. Les motifs utilisent `/`, sans tenir compte des majuscules.
 
 ### 4. Fichier de projet et catalogue de la copie
 
