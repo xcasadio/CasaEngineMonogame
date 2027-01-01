@@ -1873,7 +1873,8 @@ public class WorldViewportPanel : IDisposable
         }
     }
 
-    private Action CaptureSelection()
+    // What is selected now, as an action that selects it again.
+    internal Action CaptureSelection()
         => ViewportSelectionSnapshot.Capture(_selectedEntity, _selectedComponent, _gizmoController.Selection,
             ApplySelection, RestoreSelectedComponent, RestoreGizmoSelection);
 
@@ -2365,13 +2366,15 @@ public class WorldViewportPanel : IDisposable
         }
 
         var context = new EditorHistoryContext(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport);
-        if (!DeleteEntities(context, world, entities, ApplySelection))
+        if (!DeleteEntities(context, world, entities, ApplySelection, CaptureSelection()))
         {
             new EditorMessageBoxes(_window.Desktop).ShowMessage("Entity hierarchy", "Cannot change a referenced hierarchy. Edit the source entity asset instead.");
         }
     }
 
-    internal static bool DeleteEntities(EditorHistoryContext context, World world, IReadOnlyList<Entity> entities, Action<Entity> select = null)
+    /// <param name="restoreSelection">Selects again what was selected before, for the undo of a deletion of several entities.</param>
+    internal static bool DeleteEntities(EditorHistoryContext context, World world, IReadOnlyList<Entity> entities, Action<Entity> select = null,
+        Action restoreSelection = null)
     {
         var deletions = new List<EntityWorldPlacement>(entities.Count);
         for (int index = 0; index < entities.Count; index++)
@@ -2409,7 +2412,14 @@ public class WorldViewportPanel : IDisposable
                     deletions[index].Enter(world);
                 }
 
-                select?.Invoke(deletions.Count == 1 ? deletions[0].Entity : null);
+                if (deletions.Count > 1 && restoreSelection != null)
+                {
+                    restoreSelection();
+                }
+                else
+                {
+                    select?.Invoke(deletions.Count == 1 ? deletions[0].Entity : null);
+                }
             }));
         return true;
     }

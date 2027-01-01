@@ -1964,7 +1964,8 @@ public partial class GameEditor : Game, IObservableUpdate
         if (_entitiesPanel == null)
         {
             _entitiesPanel = new EntitiesPanel(_mainWindow, () => _editorRuntime?.GameManager.CurrentWorld,
-                target => _worldViewportPanel?.FillSelectedEntities(target));
+                target => _worldViewportPanel?.FillSelectedEntities(target),
+                () => _worldViewportPanel?.CaptureSelection());
             _entitiesPanel.SelectedEntityChanged += OnEntitiesPanelSelectionChanged;
             _entitiesPanel.SelectedWorldChanged += OnEntitiesPanelWorldSelectionChanged;
             _entitiesPanel.EntityDoubleClicked += OnEntitiesPanelEntityDoubleClicked;

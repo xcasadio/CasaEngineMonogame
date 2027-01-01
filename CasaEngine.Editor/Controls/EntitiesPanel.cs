@@ -33,6 +33,7 @@ public sealed class EntitiesPanel
     private readonly MGWindow _window;
     private readonly Func<World> _getCurrentWorld;
     private readonly Action<HashSet<Entity>> _fillViewSelection;
+    private readonly Func<Action> _captureViewSelection;
     // What the view holds selected, read once per frame, and the rows highlighted for it; the collections are reused.
     private readonly HashSet<Entity> _viewSelection = [];
     private readonly List<MGTreeViewItem> _highlightedItems = [];
@@ -70,11 +71,14 @@ public sealed class EntitiesPanel
     private bool _isTreeDirty;
 
     /// <param name="fillViewSelection">Adds to the set, cleared by the caller, the entities the view holds selected.</param>
-    public EntitiesPanel(MGWindow window, Func<World> getCurrentWorld, Action<HashSet<Entity>> fillViewSelection = null)
+    /// <param name="captureViewSelection">Gives an action that selects again what the view holds selected now.</param>
+    public EntitiesPanel(MGWindow window, Func<World> getCurrentWorld, Action<HashSet<Entity>> fillViewSelection = null,
+        Func<Action> captureViewSelection = null)
     {
         _window = window;
         _getCurrentWorld = getCurrentWorld;
         _fillViewSelection = fillViewSelection;
+        _captureViewSelection = captureViewSelection;
     }
 
     /// <summary>How many times the tree was built again, read by the tests.</summary>
@@ -1193,6 +1197,12 @@ public sealed class EntitiesPanel
 
             // One entry for all of them; leaving without the commit undoes the copies already made.
             using var transaction = EditorHistoryService.Current.OpenTransaction(WorldHistoryContext, $"Duplicate {entities.Count} Entities");
+            // First in, so last undone: it gives the whole selection back once the copies have left.
+            if (_captureViewSelection?.Invoke() is { } restoreSelection)
+            {
+                ExecuteWorldCommand("Restore selection", () => { }, restoreSelection);
+            }
+
             foreach (var entity in entities)
             {
                 // Only the copy of the edited entity takes the selection, and only its undo gives it back.
@@ -1225,7 +1235,8 @@ public sealed class EntitiesPanel
     {
         var entities = GetEntitiesToActOn();
         if (entities.Count > 0
-            && !WorldViewportPanel.DeleteEntities(WorldHistoryContext, _currentWorld, entities, ApplySelectionAfterMutation))
+            && !WorldViewportPanel.DeleteEntities(WorldHistoryContext, _currentWorld, entities, ApplySelectionAfterMutation,
+                _captureViewSelection?.Invoke()))
         {
             ShowHierarchyRefusal();
         }
