@@ -32,7 +32,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 6. Intégration
 
-- [ ] ⏳ 6.1 Relecture indépendante, les deux builds, puis la suite complète par `Tools/test-resources/run-test-groups.sh`. Validation : résultats notés ici.
+- [ ] 🧪 6.1 Relecture indépendante, les deux builds, puis la suite complète par `Tools/test-resources/run-test-groups.sh`. Validation : résultats notés ici. **Fait le 2027-01-01** : les deux builds passent, et 7703 tests ciblés aussi (couches, sprites, cutscenes, particules, captures, vues et préférences de l'éditeur, démos). Relecture faite par l'agent qui a écrit le code. Manquent la relecture indépendante et la suite complète, laissée au lot d'intégration.
 
 ## Points ouverts
 
