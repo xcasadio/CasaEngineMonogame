@@ -1,4 +1,4 @@
-# ADR-0612: The engine has its own icon, built from one SVG
+# ADR-0615: The engine has its own icon, built from one SVG
 
 - **Status**: Accepted
 - **Date**: 2027-01-01

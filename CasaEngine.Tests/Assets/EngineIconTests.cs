@@ -3,7 +3,7 @@ using Xunit;
 namespace CasaEngine.Tests.Assets;
 
 /// <summary>
-/// The programs of this repository carry the icon of the engine, on the executable and on the window (ADR-0612). The
+/// The programs of this repository carry the icon of the engine, on the executable and on the window (ADR-0615). The
 /// MonoGame logo came from two places: the .ico of the project templates, and the window of a program that embeds no
 /// <c>Icon.bmp</c>. The programs of MGUI are not read here.
 /// </summary>

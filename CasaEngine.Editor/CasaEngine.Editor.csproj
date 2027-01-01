@@ -13,7 +13,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\Branding\CasaEngine.ico</ApplicationIcon>
   </PropertyGroup>
-  <!-- The window keeps the icon of the executable instead of the MonoGame logo (ADR-0612). -->
+  <!-- The window keeps the icon of the executable instead of the MonoGame logo (ADR-0615). -->
   <ItemGroup>
     <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="Icon.bmp" />
   </ItemGroup>

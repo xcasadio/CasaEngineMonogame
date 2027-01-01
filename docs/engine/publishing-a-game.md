@@ -48,7 +48,7 @@ An optional `publish.json` beside the project file. Every key is optional; an un
 ```
 
 - `Name`: the name of the executable and of the publication. Default: `ProjectName`.
-- `Icon`: an `.ico` of the project. Default: the icon of the engine, the one of the launcher ([ADR-0612](../decisions/0612-the-engine-has-its-own-icon.md)).
+- `Icon`: an `.ico` of the project. Default: the icon of the engine, the one of the launcher ([ADR-0615](../decisions/0615-the-engine-has-its-own-icon.md)).
 - `Include`: patterns of files to publish although the engine does not read their type and the catalogue does not name them: a data file your scripts read, a plugin dependency.
 - `Exclude`: patterns of files left out, with `/`, `*`, `**` and `?`, whatever the case. It wins over `Include`.
 

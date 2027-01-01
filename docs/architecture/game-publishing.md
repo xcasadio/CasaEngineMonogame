@@ -20,7 +20,7 @@ Publication is tooling: the runtime reads the published folder as it reads any p
 
 ## Engine icon
 
-Every program of the repository carries `Branding/CasaEngine.ico` on its executable and its window ([ADR-0612](../decisions/0612-the-engine-has-its-own-icon.md)). After a change of `Branding/CasaEngine-Gear-v2.svg`, build it again, with Microsoft Edge installed, and commit the two `.ico` files, the second one in MGUI:
+Every program of the repository carries `Branding/CasaEngine.ico` on its executable and its window ([ADR-0615](../decisions/0615-the-engine-has-its-own-icon.md)). After a change of `Branding/CasaEngine-Gear-v2.svg`, build it again, with Microsoft Edge installed, and commit the two `.ico` files, the second one in MGUI:
 
 ```text
 python Tools/make-engine-icon.py [--preview <folder>]
