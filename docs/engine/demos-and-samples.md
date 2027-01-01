@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `f041715a5`; `SandBoxGame` against `ec1ebf184 + this change`; the scene management demo against `911b1e7cf` + this change (demo)
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** Catalogue of what `CasaEngine.Demos` (74 demos, in 11 themes) and the 27 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
+> **Summary:** Catalogue of what `CasaEngine.Demos` (75 demos, in 11 themes) and the 27 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
 > **Code:** `CasaEngine.Demos/Program.cs`, `CasaEngine.Demos/DemosGame.cs` (`LoadContentPrivate`, `AddDemo`, `ResolveStartupDemoIndex`), `CasaEngine.Demos/Demo.cs`, `CasaEngine.Demos/DemoCycleAutomation.cs`, `CasaEngine.Demos/DemoFrameStats.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `CasaEngine.Launcher/Program.cs`, `Projects/`
 
 ## Objective
@@ -48,6 +48,7 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 | Render group tint | `RenderGroupTintDemo` | A cutscene tints the whole scenery, one render group named on its root entity; the character in front and a lamp taken out of the group keep their colours. | [render-groups.md](render-groups.md) |
 | Screen veils | `ScreenVeilsDemo` | One effect with three screen veils: a night held over the scene and three additive flashes, both under the interface, then a red veil that covers the interface too. | [screen-effects.md](screen-effects.md) |
 | Translucent meshes among sprites | `TranslucentDrawOrderDemo` | Three translucent plates that go back and forth through an opaque, a cut-out and a blended sprite, in front of a large opaque sprite. | [render-pipeline.md](render-pipeline.md) |
+| Lit and unlit characters | `SkinnedUnlitDemo` | The same animated character twice under a light that turns: the right one has a material marked unlit in its glTF file and keeps its colours. | [skinned-mesh-animation.md](skinned-mesh-animation.md#unlit-materials) |
 
 ### Animation
 

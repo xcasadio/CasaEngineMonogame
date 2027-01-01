@@ -24,7 +24,8 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 3. Documentation
 
-- [ ] ⏳ 3.1 (petite) Mettre à jour les pages citées dans « Documentation Impact » et le suivi. Validation : `python -I Tools/check_docs.py --strict`, `openspec validate add-skinned-unlit-material --strict`.
+- [x] ✅ 3.1 (petite) Mettre à jour les pages citées dans « Documentation Impact » et le suivi. Validation : `python -I Tools/check_docs.py --strict`, `openspec validate add-skinned-unlit-material --strict`.
+  Résultat : pages et suivi à jour, avec l'image de la démo ; `check_docs.py --strict` : aucune violation ; `openspec validate add-skinned-unlit-material --strict` : valide.
 
 ## 4. Intégration
 

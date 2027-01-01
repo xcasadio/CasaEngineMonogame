@@ -1,7 +1,7 @@
 # Skinned mesh: vertex colours, meshes without texture, declared attach points, step animation, playback control, texture flipbooks and bone attachments
 
 > **Status:** Implemented
-> **Verified against:** `097131b4e`; texture flipbooks and bone attachments against `c1facfcb9`; world-space rotation and scale of bone attachments against `9b0266fb2`; the per-model skeleton and clips against `f66aefe72` with the change that adds them; the lighting of double-sided meshes against `67727dfe6` with the change of ADR-0518; drawn bone with render interpolation against `10e1c82d7`; sounds per surface against `05448a848`; position and scale under a bone attachment against `551a0447a` with the change of ADR-0547 (tests); the events of layer clips against `91dfda85c` with the change of ADR-0579
+> **Verified against:** `097131b4e`; the unlit materials against `d7474c7ac` with the change of ADR-0607 (tests and demo); texture flipbooks and bone attachments against `c1facfcb9`; world-space rotation and scale of bone attachments against `9b0266fb2`; the per-model skeleton and clips against `f66aefe72` with the change that adds them; the lighting of double-sided meshes against `67727dfe6` with the change of ADR-0518; drawn bone with render interpolation against `10e1c82d7`; sounds per surface against `05448a848`; position and scale under a bone attachment against `551a0447a` with the change of ADR-0547 (tests); the events of layer clips against `91dfda85c` with the change of ADR-0579
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), which joints are declared attach points, how its animation is played (step interpolation, playback control and the sounds of its events), how a texture region plays a flipbook, how a component or an entity follows a bone, and how its bounds follow the pose.
 > **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`, `SkeletonJointDefinition`, `AnimationEventSound`, `AnimationEventSoundPlayer`, `EntityGroundSurface`, `SkinnedMeshTextureFlipbook`, `SkinnedMeshTextureFlipbookJsonSerializer`, `SkinnedTextureFlipbookShaderBinder`, `BoneAttachmentComponent`, `Entity.ParentAttachmentName`
@@ -11,12 +11,33 @@ How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex
 ## Vertex colour and meshes without texture
 
 - `COLOR_0` of a glTF file is linear. `GltfRiggedModelReader` encodes its RGB to a display colour with `ColorSpace.Encode` (`c ^ (1 / 2.2)`, alpha unchanged) and stores it in the vertex; a mesh without `COLOR_0` gets opaque white.
-- `skinEffect.fx` multiplies the vertex colour by the bound material colour and texture in the four draw techniques (Blinn-Phong and PBR, linear blend and dual quaternion). Vertex alpha participates in imported `MASK` and `BLEND` coverage, including the scene depth and shadow masks.
+- `skinEffect.fx` multiplies the vertex colour by the bound material colour and texture in the six draw techniques (Blinn-Phong, PBR and unlit, linear blend and dual quaternion). Vertex alpha participates in imported `MASK` and `BLEND` coverage, including the scene depth and shadow masks.
 - A mesh without a base colour texture is drawn with a 1x1 white texture owned by `SkinnedMeshRendererComponent` (created in `LoadContent`, disposed in `UnloadContent`).
-- Lighting is the one of the engine: directional, point and spot lights of the world and its ambient. There is no unlit mode.
+- Lighting is the one of the engine: directional, point and spot lights of the world and its ambient. A material marked unlit in its glTF file receives none of it, see [Unlit materials](#unlit-materials).
 - A double-sided mesh is lit on the side the camera sees: the shader flips the normal from the geometry of the triangle and its vertex normal, whatever was drawn before (ADR-0518). The order of the vertices does not matter.
 
-The loader retains glTF material properties, but the default renderer currently uses their alpha coverage and double-sided flag only; it does not yet shade with the imported PBR factors and textures. A script can set `SkinnedMeshComponent.Material` or `PbrMaterial` as before. Transparency, override rules and sorting limits are described in [pbr-rendering.md](pbr-rendering.md#transparency).
+The loader retains glTF material properties, but the default renderer currently uses their alpha coverage, their double-sided flag and their unlit mark only (with the base colour factor of a marked material, see below); it does not yet shade with the imported PBR factors and textures. A script can set `SkinnedMeshComponent.Material` or `PbrMaterial` as before. Transparency, override rules and sorting limits are described in [pbr-rendering.md](pbr-rendering.md#transparency).
+
+## Unlit materials
+
+A glTF material that carries the standard extension `KHR_materials_unlit` is drawn without lighting ([ADR-0607](../decisions/0607-a-skinned-mesh-honours-the-unlit-material-of-its-file.md)):
+
+```json
+"extensionsUsed": ["KHR_materials_unlit"],
+"materials": [{ "name": "Face", "pbrMetallicRoughness": { "baseColorTexture": { "index": 0 } }, "extensions": { "KHR_materials_unlit": {} } }]
+```
+
+- The colour is the base colour factor times the base colour texture times the vertex colour. No light, no ambient, no environment, no received shadow changes it. What acts on the whole image or on the distance still applies: the fog, and the ambient occlusion, exposure, tone mapping and bloom of a view that asks for them.
+- The mark belongs to a material, so one model can have lit and unlit parts. Nothing is set on the component, and there is no key in the `.model`: change the mark in the authoring tool, then reload the file.
+- Everything else works as on a lit part: both skinning modes, alpha modes, blend modes, tints, opacity, blended layers, dissolve, camera occlusion, texture flipbooks. An opaque or cut-out part still casts a shadow.
+- `SkinnedMeshComponent.Material` or `PbrMaterial` wins over the mark: the component then draws with that lit material.
+- The **Lighting only** view of the editor shows an unlit part in white. The other debug views are those of a lit part, so the **Unlit** view shows the texture and the vertex colours without the base colour factor.
+- Only skinned models read the mark. The import of a marked file as a `.staticModel` gives a lit material and logs one warning per marked material; give it an `unlit-texture` material instead, which draws its texture and its colour but not its vertex colours.
+- **Change of image.** Before ADR-0607 the mark was read and ignored: a marked file that looked lit is now unlit, and its base colour factor, which the default lit drawing does not use, now multiplies its colours. Remove the mark from the file to get the old image back.
+
+The demo **Lit and unlit characters** shows the same character with and without the mark, under a light that turns:
+
+![The same character twice beside a pillar: the left one shaded by the light and crossed by the shadow of the pillar, the right one in its own colours](../images/engine/skinned-unlit-material.png)
 
 ## Node names
 
