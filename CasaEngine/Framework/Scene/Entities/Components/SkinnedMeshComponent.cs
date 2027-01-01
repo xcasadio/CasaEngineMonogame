@@ -580,6 +580,10 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     /// <summary>True while a cross-fade or inertialization transition is in progress.</summary>
     public bool IsAnimationTransitioning => _animationRuntime?.IsAnimationTransitioning == true;
 
+    /// <summary>
+    /// Raised when the playback crosses a clip event. Not raised when the world's execution policy forbids game notifications
+    /// (<see cref="GameplayExecutionPolicy.RaiseGameplayNotifications"/>); the sound of the event still plays.
+    /// </summary>
     public event Action<AnimationEventKeyframe> AnimationEventTriggered;
 
     /// <summary>
@@ -2085,7 +2089,10 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     private void OnAnimationRuntimeAnimationEventTriggered(AnimationEventKeyframe eventKeyframe)
     {
         _eventSoundPlayer?.Enqueue(eventKeyframe.Sound);
-        AnimationEventTriggered?.Invoke(eventKeyframe);
+        if (RaisesGameplayNotifications)
+        {
+            AnimationEventTriggered?.Invoke(eventKeyframe);
+        }
     }
 
     private void OnAnimationRuntimeAnimationFinished(AnimationClip clip)

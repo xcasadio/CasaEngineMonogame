@@ -15,8 +15,9 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 - [x] ✅ 1.3 Messages et chemins (S26-D4, S26-D7, S22-D6, S25-D21, D5).
   Fichiers : `WorldMessageBus.cs`, `Message.cs`, `CutsceneActionCoroutineFactory.cs`, `GridPathfinder2D.cs`. Docs : `ai-navigation.md`. Commit : `fix(ai): log lost messages and return the cheapest path`.
   Fait : message différé perdu écrit au journal avec son type et son destinataire ; erreur d'identifiant vide en mots ; estimation multipliée par le plus petit coût de la grille (au plus 1) ; tout échec de `NavigateTo` écrit au journal.
-- [ ] ⏳ 1.4 ▶ Événement d'animation coupé avec les notifications (S14-D25).
+- [x] ✅ 1.4 ▶ Événement d'animation coupé avec les notifications (S14-D25).
   Fichiers : `SkinnedMeshComponent.cs`. Docs : `skeletal-animation.md`. Commit : `fix(animation): hold the event when gameplay notifications are off`.
+  Fait : l'événement n'est plus levé quand la politique coupe les notifications ; le son de l'événement part toujours.
 - [ ] ⏳ 1.5 Pose en pause, axe Z et boîte d'un modèle animé (S14-D12, S14-D13, S13-D8, D4).
   Fichiers : `SkinnedMeshAnimationRuntime.cs`, `GltfRiggedModelReader.cs`, dessin des axes. Commit : `fix(animation): keep the paused pose and the model bounds exact`.
 - [ ] ⏳ 1.6 ▶ Nom de personnage affiché tel quel (S23-D13).
