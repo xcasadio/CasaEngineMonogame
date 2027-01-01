@@ -1155,6 +1155,15 @@ public static partial class VisualEffectAssetEditing
             }
         }
 
+        // Nor may it take the name another element is followed by.
+        if (!string.Equals(name, old, StringComparison.Ordinal)
+            && asset.Elements.OfType<VisualEffectTrailElement>().Any(trail => string.Equals(trail.SourceElement, name, StringComparison.Ordinal))
+            && asset.Elements.Any(element => element != renamed && string.Equals(element.Name, name, StringComparison.Ordinal)))
+        {
+            error = $"A line follows '{name}': no other element can take this name.";
+            return false;
+        }
+
         renamed.Name = name;
         foreach (VisualEffectTrailElement follower in followers)
         {

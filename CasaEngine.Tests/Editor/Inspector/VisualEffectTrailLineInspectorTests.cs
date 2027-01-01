@@ -186,6 +186,19 @@ public sealed class VisualEffectTrailLineInspectorTests : IDisposable
         Assert.Equal("ball", panel.Asset!.Elements[0].Name);
     }
 
+    // T-4: another element cannot take the name a line follows.
+    [Fact]
+    public void RenamingAnotherElementToTheFollowedName_IsRefused()
+    {
+        using VisualEffectAssetInspectorPanel panel = Open();
+        Set(panel, "elements/element1/binding/mode", VisualEffectTrailMode.Line);
+        Set(panel, "elements/element1/binding/source_element", "ball");
+
+        Assert.False(VisualEffectAssetEditing.TryRenameElement(panel.Asset!, 1, "ball", out string error));
+        Assert.Contains("ball", error);
+        Assert.Empty(panel.Asset!.Validate().Errors);
+    }
+
     [Fact]
     public void RemovingTheFollowedElement_LeavesAReferenceTheInspectorReports()
     {
