@@ -3,6 +3,7 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Core.Math;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Interpolation;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -23,6 +24,10 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// A game changes the target at once with <see cref="Target"/>, or over a duration with <see cref="Follow"/>. To scroll the picture
 /// itself, it reads <see cref="CurrentOffset"/>, clears <see cref="IsFollowing"/> and writes that value to
 /// <see cref="PerspectiveCameraComponent.PictureOffset"/>, then moves it.
+/// <para/>
+/// A cutscene that plays a track or a shot on the camera frames the picture alone, up to its own end; so does a track played outside
+/// a cutscene, up to the end of the track. The camera then takes back the pose it had before, and the follow goes on from there. For
+/// another pose, the game writes it in the <c>Ended</c> event of the cutscene.
 /// </summary>
 /// <remarks>
 /// Nothing is allocated by an update or a read. With a render clock on the camera, or else on the target, a blend is drawn between
@@ -62,6 +67,8 @@ public class PictureFollowCameraComponent : EntityComponent, IPictureShift, IRen
     // The update the picture was given back to the follow in: a blend asked for in it leaves from the picture shown without the follow.
     private bool _isFollowing = true;
     private int _givenBackUpdate = -1;
+
+    private readonly CameraPoseHold _hold = new();
 
     // The framings of the two last steps of the clock, while a blend is drawn between them.
     private RenderInterpolationClock _clock;
@@ -244,6 +251,11 @@ public class PictureFollowCameraComponent : EntityComponent, IPictureShift, IRen
         // What is shown now keeps its own target in the steps already drawn.
         bool isGivenBack = _givenBackUpdate >= 0 && _givenBackUpdate == CurrentUpdate;
         Vector2 from = -(isGivenBack ? camera.PictureOffset : camera.ShownPictureOffset) / window;
+        if (isGivenBack)
+        {
+            StopInterpolating();
+        }
+
         Framing shown = Live with { Target = ResolveTarget(isUpdate: false) };
         _previous = Bake(_previous, shown);
         _current = Bake(_current, shown);
@@ -267,7 +279,38 @@ public class PictureFollowCameraComponent : EntityComponent, IPictureShift, IRen
     public override void Detach()
     {
         StopInterpolating();
+        _hold.Clear();
         base.Detach();
+    }
+
+    internal override void OnEntityShifted(Vector3 offset)
+    {
+        base.OnEntityShifted(offset);
+        _hold.Shift(offset);
+    }
+
+    /// <summary>The picture follow that shifts the picture of <paramref name="camera"/>, or null.</summary>
+    internal static PictureFollowCameraComponent Of(PerspectiveCameraComponent camera)
+        => camera?.Owner?.GetComponent<PictureFollowCameraComponent>() is { } follow && ReferenceEquals(follow.FindCamera(), camera)
+            ? follow
+            : null;
+
+    /// <summary>
+    /// A cutscene or a track takes the camera: until the last of them gives it back, the picture is not shifted. Returns true for the
+    /// first one, which must call this before it moves the camera.
+    /// </summary>
+    internal bool HoldPicture(object holder) => FindCamera() is { } camera && _hold.Take(holder, camera);
+
+    /// <summary>
+    /// Gives the camera back. The last one gives it its pose of before, and the picture to the follow. With
+    /// <paramref name="drawsToItsEnd"/>, the last pose is still drawn up to its place when the camera is on a render clock.
+    /// </summary>
+    internal void ReleasePicture(object holder, bool drawsToItsEnd)
+    {
+        if (_hold.Release(holder, drawsToItsEnd) && _isFollowing)
+        {
+            _givenBackUpdate = CurrentUpdate;
+        }
     }
 
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
@@ -297,18 +340,19 @@ public class PictureFollowCameraComponent : EntityComponent, IPictureShift, IRen
 
         Entity target = ResolveTarget(isUpdate: true);
         _searchedUpdate = Owner?.World?.UpdateSequence ?? -1;
-        if (FindCamera() is { } camera && TryProject(camera, target, _targetOffset, out Vector2 point))
+        if (!_hold.IsHeld && FindCamera() is { } camera && TryProject(camera, target, _targetOffset, out Vector2 point))
         {
             _lastPoint = point;
             _hasLastPoint = true;
         }
 
         AdvanceBlend(elapsedTime);
+        _hold.Update();
     }
 
     Vector2 IPictureShift.ShiftPicture(PerspectiveCameraComponent camera, Vector2 pictureOffset)
     {
-        if (!_isFollowing || !TryGetWindow(camera, out Vector2 window) || !ReferenceEquals(camera, FindCamera()))
+        if (!_isFollowing || _hold.IsHeld || !TryGetWindow(camera, out Vector2 window) || !ReferenceEquals(camera, FindCamera()))
         {
             return pictureOffset;
         }

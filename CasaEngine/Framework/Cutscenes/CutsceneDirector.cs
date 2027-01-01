@@ -53,6 +53,7 @@ public sealed class CutsceneDirector
 
     // The camera shots this director poses (ADR-0355): one per camera, kept and reused. A pass is one pose of all of them.
     private readonly List<CameraShotRuntime> _cameraShots = [];
+    private readonly List<HeldPicture> _heldPictures = [];
     private long _shotTick;
     private float _lastShotDelta;
 
@@ -1022,6 +1023,7 @@ public sealed class CutsceneDirector
         ReleaseGroupHides(state);
         FinishSteppedScreenFades();
         RestoreAnimatedTransforms();
+        ReleasePictures(state);
         EndCameraShakes(state);
         _heldSounds.StopAll(letFadesFinish: state == CutsceneRuntimeState.Completed);
         _roleBindings.Clear();
@@ -1084,6 +1086,7 @@ public sealed class CutsceneDirector
         if (track.IsPlaying)
         {
             _drivenCameraTracks.Add(new DrivenCameraTrack(track, track.PlayGeneration, playToken, PlayElapsedFrames));
+            HoldPicture(track, playToken, endsWithPlay: true);
         }
     }
 
@@ -1122,6 +1125,61 @@ public sealed class CutsceneDirector
         _drivenCameraTracks.RemoveRange(kept, _drivenCameraTracks.Count - kept);
     }
 
+    // A camera whose picture follows an entity, held up to the end of the play, and the track of the play that last posed it.
+    private readonly record struct HeldPicture(PictureFollowCameraComponent Picture, CameraTrackComponent Track, int Generation);
+
+    /// <summary>
+    /// Holds the picture of the camera of a track that just started, up to the end of the play (ADR-0609 D6): between two tracks the
+    /// picture stays the one of the last key. With <paramref name="endsWithPlay"/>, the track does not outlive the play. Does nothing
+    /// for a track that did not start, or a camera whose picture follows nothing.
+    /// </summary>
+    internal void HoldPicture(CameraTrackComponent track, int playToken, bool endsWithPlay)
+    {
+        if (track.IsPlaying)
+        {
+            HoldPicture(track.Owner?.GetComponent<PerspectiveCameraComponent>(), endsWithPlay ? track : null, playToken);
+        }
+    }
+
+    private void HoldPicture(PerspectiveCameraComponent camera, CameraTrackComponent track, int playToken)
+    {
+        if (_endRaised || !IsPlayingToken(playToken) || PictureFollowCameraComponent.Of(camera) is not { } picture)
+        {
+            return;
+        }
+
+        var held = new HeldPicture(picture, track, track?.PlayGeneration ?? 0);
+        for (int index = 0; index < _heldPictures.Count; index++)
+        {
+            if (ReferenceEquals(_heldPictures[index].Picture, picture))
+            {
+                _heldPictures[index] = held;
+                return;
+            }
+        }
+
+        _heldPictures.Add(held);
+        picture.HoldPicture(this);
+    }
+
+    // Before Ended, so that a handler finds the pose of before the play and may write another one.
+    private void ReleasePictures(CutsceneRuntimeState state)
+    {
+        for (int index = 0; index < _heldPictures.Count; index++)
+        {
+            HeldPicture held = _heldPictures[index];
+            if (held.Track is { IsPlaying: true } track && track.PlayGeneration == held.Generation)
+            {
+                // A play stopped by one of its own actions ends before its coroutine stops the track.
+                track.Stop();
+            }
+
+            held.Picture.ReleasePicture(this, drawsToItsEnd: state == CutsceneRuntimeState.Completed);
+        }
+
+        _heldPictures.Clear();
+    }
+
     private float ShotDelta => IsManualClock ? 1f / StepsPerSecond : _lastShotDelta;
 
     /// <summary>
@@ -1131,6 +1189,8 @@ public sealed class CutsceneDirector
     /// </summary>
     internal void StartCameraShot(PerspectiveCameraComponent camera, CameraTrackComponent track, CameraShotPointState eye, CameraShotPointState focus, int playToken)
     {
+        // Before the track stops: the camera is not given back in between.
+        HoldPicture(camera, null, playToken);
         if (track != null && track.IsPlaying)
         {
             track.Stop();

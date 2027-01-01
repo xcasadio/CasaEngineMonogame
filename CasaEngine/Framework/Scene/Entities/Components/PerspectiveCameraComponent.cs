@@ -48,6 +48,12 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
     private bool _samplingTrackPose;
     private CameraTrackPose _drawnTrackPose;
 
+    // The camera has its own pose back (ADR-0609 D6): the presentation of the ended track stops with its last interval.
+    private bool _isTrackGivenBack;
+
+    /// <summary>What still draws the last interval of a cutscene or a track that gave this camera its pose back, or null.</summary>
+    internal CameraPoseHold LastHeldInterval { get; set; }
+
     /// <summary>
     /// Sample the active standalone or director-driven track at the presented time while this camera's clock is drawing.
     /// Commits capture the last pose unless the standalone owner calls <see cref="CameraTrackComponent.AlignPresentationClock"/>
@@ -341,8 +347,36 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
 
         if (!ReferenceEquals(_renderTrack, track))
         {
+            _isTrackGivenBack = false;
             _renderTrack = track;
             ResetTrackPresentation();
+        }
+    }
+
+    /// <summary>
+    /// The transform of this camera is no longer the one of the track it presents, if any: the track is presented up to its last
+    /// pose, then the camera is drawn at its transform. With <paramref name="isLastPoseCommitted"/>, the interval that leads to the
+    /// last pose is the one being drawn. False when no track is presented.
+    /// </summary>
+    internal bool GiveTrackPresentationBack(bool isLastPoseCommitted)
+    {
+        _isTrackGivenBack = _sampleCameraTrackAtRenderTime && _renderTrack != null;
+        _capturedTrackEnd |= _isTrackGivenBack && isLastPoseCommitted;
+        return _isTrackGivenBack;
+    }
+
+    /// <summary>Writes the two planes, each setter being bounded by the other plane.</summary>
+    internal void SetDepthRange(float near, float far)
+    {
+        if (near >= FarPlane)
+        {
+            FarPlane = far;
+            NearPlane = near;
+        }
+        else
+        {
+            NearPlane = near;
+            FarPlane = far;
         }
     }
 
@@ -409,9 +443,15 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
             return;
         }
 
-        if (_capturedTrackEnd && !keepPrevious && fromAlpha >= 1f)
+        if (_capturedTrackEnd && !keepPrevious && (fromAlpha >= 1f || _isTrackGivenBack))
         {
             // The final interval has reached its last pose. Do not override later camera motion.
+            if (_isTrackGivenBack)
+            {
+                // The pose given back is a cut, not the end of a way.
+                LocalTransform.ResetRenderInterpolation();
+            }
+
             SetTrackRenderSource(null);
             return;
         }
@@ -477,6 +517,16 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
 
     private bool TryGetPresentedTrackPose(out CameraTrackPose pose)
     {
+        if (TryGetDrawnTrackPose(out pose))
+        {
+            return true;
+        }
+
+        return LastHeldInterval is { } last && last.TryGetDrawnPose(out pose);
+    }
+
+    private bool TryGetDrawnTrackPose(out CameraTrackPose pose)
+    {
         if (!_sampleCameraTrackAtRenderTime || _renderTrack == null || _samplingTrackPose
             || RenderInterpolationClock is not { IsEnabled: true, IsRenderScopeOpen: true } clock)
         {
@@ -485,6 +535,12 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
         }
 
         float alpha = clock.Alpha;
+        if (_isTrackGivenBack && _capturedTrackEnd && alpha >= 1f)
+        {
+            pose = default;
+            return false;
+        }
+
         int version = clock.RenderScopeVersion;
         if (!_hasDrawnTrackPose || _drawnTrackVersion != version || _drawnTrackAlpha != alpha)
         {
