@@ -55,8 +55,9 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
 - [x] ✅ 4.1 Garder les pixels de référence du bureau représentatif (D4), sans changer le dessin.
   Validation : test vert deux fois de suite sur la même machine. Commit : `test(ui): pin the pixels of a representative desktop`.
   Fait : `UiRepresentativeDesktopPixelsGpuTests` (vue décalée, textes, formes, découpages rectangle et pochoir imbriqués, triangles texturés, image, opacité, transformation), verte deux fois sur la AMD Radeon RX 9060 XT. Le masque n'est pas dessiné : le résolveur ne le choisit que sans tampon de pochoir, que le produit a toujours.
-- [ ] ⏳ 4.2 MGUI : découpage dans le repère de la vue ; ADR 0071 de MGUI.
+- [x] ✅ 4.2 MGUI : découpage dans le repère de la vue ; ADR 0071 de MGUI.
   Validation : test d'une vue décalée, rouge avant ; pixels identiques pour une vue en 0, 0. Commit MGUI : `fix(rendering): clip in the space of the view`.
+  Fait : MGUI `04be13f5` et ADR MGUI 0071 ; test d'une vue décalée rouge avant (2 échecs sur 3, la vue en 0, 0 passait), vert après ; tests Integration, Architecture et Rendering de MGUI verts (2594).
 - [ ] ⏳ 4.3 MGUI : rendre les ressources de dessin du `MainRenderer` utilisables sans ses entrées ni sa liste de vues. Moteur : ADR 0639 et sa ligne d'index, statut de l'ADR-0017 mis à jour.
   Validation : tests MGUI, exemples MGUI lancés. Commit MGUI : `refactor(rendering): let a host use the renderer with its own input`.
 - [ ] ⏳ 4.4 Moteur : `CasaDesktopRuntime` dessine avec MGUI ; retrait de la transaction, des tables d'états, de la réserve, du découpage, du cache de textures et du registre copiés.
