@@ -51,6 +51,12 @@ public sealed class RenderView
     /// <summary>The eye of the drawn picture: the one of <see cref="ViewpointOverride"/>, else of <see cref="Camera"/>.</summary>
     internal Vector3 RenderEye => ViewpointOverride?.Eye ?? Camera.EyePosition;
 
+    /// <summary>
+    /// Shows the parallax layers at the place of their sprite, as if their share of the movement of the view were 1 (ADR-0612): an
+    /// edit view, where a layer must not slide away from what is being placed. False by default: the layers move.
+    /// </summary>
+    internal bool ShowsParallaxLayersInPlace { get; set; }
+
     /// <summary>Output surface (backbuffer or RenderTarget).</summary>
     public IRenderSurface Surface { get; set; }
 

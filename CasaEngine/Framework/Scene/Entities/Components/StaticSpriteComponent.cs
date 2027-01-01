@@ -506,9 +506,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         bool isRepeated = false;
         Vector3 shift = Vector3.Zero;
         LayerRepeat repeat = default;
-        if (Owner?.ParallaxLayer is { IsNeutral: false } layer
-            && ReferenceEquals(Owner.RootComponent, this)
-            && Owner.World?.CurrentRenderFrame is { } frame)
+        if (ActingLayer is { } layer && Owner.World?.CurrentRenderFrame is { } frame)
         {
             isRepeated = layer.IsRepeated;
             if (!TryPlaceLayer(layer, in frame, ref worldTransform, out shift, out repeat))
@@ -559,13 +557,24 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         }
     }
 
-    // Moves the sprite where the view shows the layer, and finds the quad of its copies when it is repeated. False when there is
-    // nothing to draw in this view.
-    private bool TryPlaceLayer(ParallaxLayerComponent layer, in RenderFrame frame, ref Matrix worldTransform, out Vector3 shift,
-        out LayerRepeat repeat)
+    // The layer that moves or repeats this sprite, or null.
+    private ParallaxLayerComponent ActingLayer
+        => Owner?.ParallaxLayer is { IsNeutral: false } layer && ReferenceEquals(Owner.RootComponent, this) ? layer : null;
+
+    /// <summary>
+    /// The movement, in the world, from the place of this sprite to where <paramref name="frame"/> shows it: zero for a sprite
+    /// that is not a parallax layer (ADR-0612).
+    /// </summary>
+    /// <returns>False when the view gives the layer no place: nothing is drawn.</returns>
+    internal bool TryGetLayerShift(in RenderFrame frame, out Vector3 shift)
     {
         shift = Vector3.Zero;
-        repeat = default;
+        return ActingLayer is not { } layer || TryGetLayerShift(layer, in frame, WorldMatrixWithScale, out shift);
+    }
+
+    private bool TryGetLayerShift(ParallaxLayerComponent layer, in RenderFrame frame, in Matrix worldTransform, out Vector3 shift)
+    {
+        shift = Vector3.Zero;
 
         // The place is measured without the shakes of the camera, and so is the plane of a sprite that faces it.
         Vector3 axisX;
@@ -582,8 +591,17 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             axisY = worldTransform.Up * MathF.Sign(Vector3.Dot(worldTransform.Up, turned.Up));
         }
 
-        if (!LayerPlane.TryCreate(worldTransform.Translation, axisX, axisY, out LayerPlane plane)
-            || !layer.TryGetShift(in plane, in frame, out shift))
+        return LayerPlane.TryCreate(worldTransform.Translation, axisX, axisY, out LayerPlane plane)
+            && layer.TryGetShift(in plane, in frame, out shift);
+    }
+
+    // Moves the sprite where the view shows the layer, and finds the quad of its copies when it is repeated. False when there is
+    // nothing to draw in this view.
+    private bool TryPlaceLayer(ParallaxLayerComponent layer, in RenderFrame frame, ref Matrix worldTransform, out Vector3 shift,
+        out LayerRepeat repeat)
+    {
+        repeat = default;
+        if (!TryGetLayerShift(layer, in frame, in worldTransform, out shift))
         {
             return false;
         }

@@ -62,7 +62,7 @@ internal readonly record struct SceneCaptureCamera(
         crop.M42 = -(max.Y + min.Y) / (max.Y - min.Y);
         shot = new SceneCaptureShot(
             view, source.Projection * crop, source.CameraPosition, CreateFrame(in view, center), source.UnshakenCameraPosition,
-            source.UnshakenView, source.PictureProjection);
+            source.UnshakenView, source.PictureProjection, source.ShowsParallaxLayersInPlace);
         return true;
     }
 

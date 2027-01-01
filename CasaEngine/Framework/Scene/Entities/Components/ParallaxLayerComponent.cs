@@ -151,11 +151,12 @@ public class ParallaxLayerComponent : EntityComponent
 
     /// <summary>
     /// Where <paramref name="frame"/> shows the layer whose sprite lies in <paramref name="plane"/>, as a movement from the
-    /// place of the sprite.
+    /// place of the sprite. An edit view that shows the layers in place leaves the view share out.
     /// </summary>
     /// <returns>False when the view gives no finite place.</returns>
     internal bool TryGetShift(in LayerPlane plane, in RenderFrame frame, out Vector3 shift)
-        => LayerPlacement.TryGetShift(in plane, frame.UnshakenView, frame.PictureProjection, _viewShare, _offset + _scroll.Distance, out shift);
+        => LayerPlacement.TryGetShift(in plane, frame.UnshakenView, frame.PictureProjection,
+            frame.ShowsParallaxLayersInPlace ? Vector2.One : _viewShare, _offset + _scroll.Distance, out shift);
 
     /// <summary>Warns, once, when the copies are closer than the size of the image, in world units: each one is cut.</summary>
     internal void CheckImageSize(float width, float height)

@@ -29,6 +29,9 @@ public readonly struct RenderFrame
     /// </summary>
     internal Matrix PictureProjection { get; init; }
 
+    /// <summary>The value of <see cref="RenderView.ShowsParallaxLayersInPlace"/> for the view being drawn.</summary>
+    internal bool ShowsParallaxLayersInPlace { get; init; }
+
     /// <summary>The eye of <see cref="UnshakenView"/>; <see cref="CameraPosition"/> without a shake.</summary>
     internal Vector3 UnshakenCameraPosition { get; init; }
 

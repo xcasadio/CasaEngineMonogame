@@ -10,5 +10,7 @@ namespace CasaEngine.Framework.Rendering.Captures;
 /// <param name="LightEye">The eye the lights are ranked from: that of the source view without the shakes of its camera (ADR-0417), as the view ranks them.</param>
 /// <param name="UnshakenView">The source view without the shakes of its camera: the parallax layers are placed from it (ADR-0612).</param>
 /// <param name="PictureProjection">The projection of the whole source view, for the same use: <paramref name="Projection"/> shows its rectangle only.</param>
+/// <param name="ShowsParallaxLayersInPlace">As the source view (<see cref="RenderView.ShowsParallaxLayersInPlace"/>).</param>
 internal readonly record struct SceneCaptureShot(
-    Matrix View, Matrix Projection, Vector3 Eye, Matrix Frame, Vector3 LightEye, Matrix UnshakenView, Matrix PictureProjection);
+    Matrix View, Matrix Projection, Vector3 Eye, Matrix Frame, Vector3 LightEye, Matrix UnshakenView, Matrix PictureProjection,
+    bool ShowsParallaxLayersInPlace = false);

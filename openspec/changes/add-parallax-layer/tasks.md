@@ -20,7 +20,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 3. Éditeur
 
-- [ ] ⏳ 3.1 (moyenne) Montrer la couche à sa place dans la vue d'édition, et ajouter le bouton « Parallax » avec sa préférence ; les vues du jeu montrent toujours le mouvement. Désigner la copie posée, `offset` compris. Ajouter à l'inspecteur le message des trois cas de la décision 1. Validation : tests « Éditeur », écrits d'abord, bouton des entités cachées allumé et éteint ; capture. Reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] 🧪 3.1 (moyenne) Montrer la couche à sa place dans la vue d'édition, et ajouter le bouton « Parallax » avec sa préférence ; les vues du jeu montrent toujours le mouvement. Désigner la copie posée, `offset` compris. Ajouter à l'inspecteur le message des trois cas de la décision 1. Validation : tests « Éditeur », écrits d'abord, bouton des entités cachées allumé et éteint ; capture. Reste 🧪 jusqu'à la recette de l'auteur. **Fait le 2027-01-01** : bouton « Parallax », éteint par défaut et gardé dans les préférences ; un clic et un objet déposé prennent la copie posée, `offset` compris ; message des trois cas dans l'inspecteur. 516 tests de l'éditeur et les deux builds passent. Manquent la capture de l'inspecteur et la recette de l'auteur.
 
 ## 4. Démo
 

@@ -162,6 +162,7 @@ internal sealed class SceneCapturePass
             UnshakenView = shot.UnshakenView,
             UnshakenCameraPosition = shot.LightEye,
             PictureProjection = shot.PictureProjection,
+            ShowsParallaxLayersInPlace = shot.ShowsParallaxLayersInPlace,
             Ibl = ibl,
             // Both say that the background is already there: the renderers draw no sky.
             ViewSkyDrawn = true,

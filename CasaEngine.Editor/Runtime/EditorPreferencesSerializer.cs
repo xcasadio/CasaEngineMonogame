@@ -20,6 +20,7 @@ internal static class EditorPreferencesSerializer
     private const string ShowHiddenEntitiesKey = "show_hidden_entities";
     private const string ShowGridKey = "show_grid";
     private const string ShowJointsKey = "show_joints";
+    private const string ShowParallaxKey = "show_parallax";
     private const string ShowCameraPreviewKey = "show_camera_preview";
     private const string InvertYKey = "invert_y";
     private const string FlySpeedFollowsDistanceKey = "fly_speed_follows_distance";
@@ -58,6 +59,7 @@ internal static class EditorPreferencesSerializer
                 [ShowGridKey] = preferences.Viewport.ShowGrid,
                 [ShowCameraPreviewKey] = preferences.Viewport.ShowCameraPreview,
                 [ShowJointsKey] = preferences.Viewport.ShowJoints,
+                [ShowParallaxKey] = preferences.Viewport.ShowParallax,
             },
             [GizmoKey] = new JObject
             {
@@ -147,6 +149,7 @@ internal static class EditorPreferencesSerializer
                 ShowGrid = ReadBool(viewport, ShowGridKey, defaultsViewport.ShowGrid, warn),
                 ShowCameraPreview = ReadBool(viewport, ShowCameraPreviewKey, defaultsViewport.ShowCameraPreview, warn),
                 ShowJoints = ReadBool(viewport, ShowJointsKey, defaultsViewport.ShowJoints, warn),
+                ShowParallax = ReadBool(viewport, ShowParallaxKey, defaultsViewport.ShowParallax, warn),
             },
             Gizmo = new GizmoPreferences
             {

@@ -14,6 +14,7 @@ using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
 using CasaEngine.EditorServices.Particles;
+using CasaEngine.EditorServices.Rendering;
 using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Application;
@@ -107,6 +108,12 @@ public class WorldViewportPanel : IDisposable
     /// previews, which show the game as it is.
     /// </summary>
     public bool AllowsHiddenEntities { get; set; }
+
+    /// <summary>
+    /// True for a preview that shows what the game shows: its parallax layers always move with the view (ADR-0612). False by
+    /// default, for a view that edits or presents an asset.
+    /// </summary>
+    public bool ShowsGameView { get; set; }
 
     /// <summary>
     /// True for the view that edits the world (set once, by the editor, on the main world viewport, before its content is
@@ -270,6 +277,8 @@ public class WorldViewportPanel : IDisposable
     private bool _showGrid = true;
     private MGToggleButton _jointsToggleButton;
     private bool _showJoints;
+    private MGToggleButton _parallaxToggleButton;
+    private bool _showParallax;
     private MGToggleButton _cameraPreviewToggleButton;
     private bool _showCameraPreview = true;
 
@@ -423,11 +432,14 @@ public class WorldViewportPanel : IDisposable
         _showGrid = preferences.Viewport.ShowGrid;
         _showCameraPreview = preferences.Viewport.ShowCameraPreview;
         _showJoints = preferences.Viewport.ShowJoints;
+        _showParallax = preferences.Viewport.ShowParallax;
         SynchronizeGridToolbarState();
         SynchronizeJointsToolbarState();
+        SynchronizeParallaxToolbarState();
         SynchronizeCameraPreviewToolbarState();
         SynchronizeHiddenEntitiesToolbarState();
         SynchronizeHiddenEntitiesState();
+        SynchronizeParallaxState();
     }
 
     /// <summary>True when this view draws, marks and picks the entities the game would not draw.</summary>
@@ -534,6 +546,54 @@ public class WorldViewportPanel : IDisposable
         try
         {
             _jointsToggleButton.IsChecked = _showJoints;
+        }
+        finally
+        {
+            _suspendToolbarCallbacks = false;
+        }
+    }
+
+    /// <summary>True when this view moves the parallax layers; false when it shows them at the place of their sprite (ADR-0612).</summary>
+    internal bool MovesParallaxLayers => ParallaxLayersViewRules.ShouldMoveLayers(
+        ShowsGameView, _isPlayModeActive, IsCameraPilotActive, _showParallax);
+
+    private void SynchronizeParallaxState()
+    {
+        bool movesLayers = MovesParallaxLayers;
+        _gizmoController.PicksMovingParallaxLayers = movesLayers;
+        if (_renderView != null)
+        {
+            EditorParallaxLayerService.ShowLayersInPlace(_renderView, !movesLayers);
+        }
+    }
+
+    private void SetShowParallax(bool value)
+    {
+        if (_preferences == null)
+        {
+            _showParallax = value;
+            SynchronizeParallaxToolbarState();
+            SynchronizeParallaxState();
+            return;
+        }
+
+        EditorPreferences current = _preferences.Current;
+        _preferences.Update(current with { Viewport = current.Viewport with { ShowParallax = value } });
+        // The store did not raise Changed when the value was already the stored one: put the button back in line.
+        SynchronizeParallaxToolbarState();
+    }
+
+    private void SynchronizeParallaxToolbarState()
+    {
+        if (_parallaxToggleButton == null)
+        {
+            return;
+        }
+
+        _suspendToolbarCallbacks = true;
+        try
+        {
+            _parallaxToggleButton.IsChecked = _showParallax;
         }
         finally
         {
@@ -2453,7 +2513,8 @@ public class WorldViewportPanel : IDisposable
         }
 
         float? surface = ViewportEntityPicker.NearestSurfaceDistance(
-            world, in ray, _showHiddenEntities, Matrix.Invert(ActiveCamera.ViewMatrix));
+            world, in ray, _showHiddenEntities, Matrix.Invert(ActiveCamera.ViewMatrix),
+            MovesParallaxLayers ? RenderFrameFactory.From(ActiveCamera, _surface.ViewportRect) : null);
         Vector3 up = _cameraController.UpAxis == ViewportUpAxis.Z ? Vector3.UnitZ : Vector3.UnitY;
         return EditorDropPlacement.InSpace(in ray, surface, up, Vector3.Distance(ray.Position, target));
     }
@@ -2822,6 +2883,12 @@ public class WorldViewportPanel : IDisposable
         toolbar.TryAddChild(_jointsToggleButton);
         SynchronizeJointsToolbarState();
 
+        _parallaxToggleButton = CreateGizmoToggleButton(null, "Parallax", SetShowParallax);
+        _parallaxToggleButton.PreferredWidth = 84;
+        AttachToolbarToolTip(_parallaxToggleButton, "Parallax: the layers move with this view, as in the game; off, each one is at its place");
+        toolbar.TryAddChild(_parallaxToggleButton);
+        SynchronizeParallaxToolbarState();
+
         _gridToggleButton = CreateGizmoToggleButton(EditorIcons.Grid3x3, "Grid", SetShowGrid);
         AttachToolbarToolTip(_gridToggleButton, "Grid");
         toolbar.TryAddChild(_gridToggleButton);
@@ -3168,6 +3235,7 @@ public class WorldViewportPanel : IDisposable
         }
 
         SynchronizeHiddenEntitiesState();
+        SynchronizeParallaxState();
 
         if (_isPlayModeActive)
         {
