@@ -17,7 +17,7 @@ using WindingOrder = MonoGame.Extended.Triangulation.WindingOrder;
 
 namespace CasaEngine.Framework.UI.Backend.MonoGame;
 // The effect is part of DrawSettings (null by default): SetEffect and SetEffectTemporary change it through
-// SetDrawSettings and SetDrawSettingsTemporary, as SetTransform and SetTransformTemporary do.
+// SetDrawSettings and SetDrawSettingsTemporary, as SetTransformTemporary does.
 
 public class CasaDrawTransaction : IMonoGameDrawContext, IClipSlotRestorer
 {

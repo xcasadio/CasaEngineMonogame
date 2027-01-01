@@ -26,7 +26,8 @@ Pour chaque tâche : relire les points sur le `main` du jour ; les deux solution
 
 - [x] ✅ 3.1 Essai joué par l'agent : l'éditeur sur une copie de `Projects/SampleProject` et le menu des démos s'ouvrent, journal sans erreur, captures.
   Fait : Fait : éditeur ouvert sur une copie de `SampleProject` (monde chargé, 7 entités, journal sans erreur), menu des démos et démos `Tile map`, `Render-to-texture`, `Material system`, `Loading a model` et `Skinned tint and blend` lancées (sortie 0, journal sans erreur). Captures et journal : `E:/temp-ai/CasaEngineMonogame/loth-trial-20270101`.
-- [ ] ⏳ 3.2 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the dead code removal`.
+- [x] ✅ 3.2 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the dead code removal`.
+  Fait : relecture indépendante acceptée par le coordinateur le 2027-01-01, avec deux restes corrigés dans ce commit (commentaire de `CasaDrawTransaction`, page de couverture, mise à jour aussi pour le lot I). Branche `integration/day-lot-4` : suite complète par groupes sous le chien de garde, MGUI 5949 et moteur 25227 réussis, aucun échec ni test ignoré ; `openspec validate --all` 124/124, `check_docs.py --strict` 0.
 
 ## Points ouverts
 
