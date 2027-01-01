@@ -16,7 +16,8 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 3. Démo et documentation
 
-- [ ] ⏳ 3.1 Ajouter à `Projects/PerspectiveCameraSample` un monde où le suivi fait défiler le décor, et la documentation de `proposal.md`. Le jeu d'exemple change de cible avec et sans transition, et montre plusieurs tailles de fenêtre. Validation : exemple lancé, captures par le jeu lui-même, `python -I Tools/check_docs.py --strict` ; 🧪 jusqu'à la recette de l'auteur. Commit : `docs(scene): document and demonstrate the picture follow`
+- [ ] 🧪 3.1 Ajouter à `Projects/PerspectiveCameraSample` un monde où le suivi fait défiler le décor, et la documentation de `proposal.md`. Le jeu d'exemple change de cible avec et sans transition, et montre plusieurs tailles de fenêtre. Validation : exemple lancé, captures par le jeu lui-même, `python -I Tools/check_docs.py --strict` ; 🧪 jusqu'à la recette de l'auteur. Commit : `docs(scene): document and demonstrate the picture follow`
+  - Note (2027-01-01) : tour de 24 s joué par le jeu lui-même et capturé par lui à 960×720, 1680×720 et 720×720, sans clic ni touche : suivi, arrêt aux bords, transition, coupe, plan puis retour. Les touches de l'exemple n'ont pas été essayées. Reste la recette de l'auteur : `dotnet run --project CasaEngine.Launcher -- Projects/PerspectiveCameraSample/PictureFollowSample.json`.
 
 ## 4. Fin
 
