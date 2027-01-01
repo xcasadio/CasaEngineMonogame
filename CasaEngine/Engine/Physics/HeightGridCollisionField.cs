@@ -55,7 +55,7 @@ public sealed class HeightGridCollisionField : ICollisionField
         ArgumentNullException.ThrowIfNull(heights);
 
         var upValue = up ?? Vector3.Up;
-        _upAxis = AxisIndexOf(upValue);
+        _upAxis = CollisionTriangleMesh.AxisIndexOf(upValue, "height grid");
         _upSign = Component(upValue, _upAxis);
 
         if (cellSize <= 0f)
@@ -175,24 +175,4 @@ public sealed class HeightGridCollisionField : ICollisionField
         1 => v.Y,
         _ => v.Z,
     };
-
-    private static int AxisIndexOf(Vector3 up)
-    {
-        if (up == Vector3.UnitX || up == -Vector3.UnitX)
-        {
-            return 0;
-        }
-
-        if (up == Vector3.UnitY || up == -Vector3.UnitY)
-        {
-            return 1;
-        }
-
-        if (up == Vector3.UnitZ || up == -Vector3.UnitZ)
-        {
-            return 2;
-        }
-
-        throw new ArgumentException($"The up axis of a height grid must be exactly one of +/-UnitX, +/-UnitY or +/-UnitZ, got {up}.", nameof(up));
-    }
 }

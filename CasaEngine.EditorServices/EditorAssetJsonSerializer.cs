@@ -391,12 +391,12 @@ internal static class EditorAssetJsonSerializer
             node.Add("lane_id", track.LaneId);
         }
 
-        AddGuidKeyframes(node, "sprite_keyframes", track.SpriteKeyframes);
-        AddVector2Keyframes(node, "position_keyframes", track.PositionKeyframes);
-        AddBoolKeyframes(node, "visible_keyframes", track.VisibleKeyframes);
-        AddIntKeyframes(node, "draw_order_keyframes", track.DrawOrderKeyframes);
-        AddBoolKeyframes(node, "flip_keyframes", track.FlipKeyframes);
-        AddFloatKeyframes(node, "rotation_keyframes", track.RotationKeyframes);
+        AddKeyframes(node, "sprite_keyframes", track.SpriteKeyframes, static k => k.TimeSeconds, static k => k.Value);
+        AddKeyframes(node, "position_keyframes", track.PositionKeyframes, static k => k.TimeSeconds, static k => SaveKeyframeVector(k.Value));
+        AddKeyframes(node, "visible_keyframes", track.VisibleKeyframes, static k => k.TimeSeconds, static k => k.Value);
+        AddKeyframes(node, "draw_order_keyframes", track.DrawOrderKeyframes, static k => k.TimeSeconds, static k => k.Value);
+        AddKeyframes(node, "flip_keyframes", track.FlipKeyframes, static k => k.TimeSeconds, static k => k.Value);
+        AddKeyframes(node, "rotation_keyframes", track.RotationKeyframes, static k => k.TimeSeconds, static k => k.Value);
         AddCornersKeyframes(node, "corner_keyframes", track.CornerKeyframes);
 
         return node;
@@ -445,7 +445,12 @@ internal static class EditorAssetJsonSerializer
         keyframeNode[key] = valueNode;
     }
 
-    private static void AddGuidKeyframes(JObject node, string key, IReadOnlyList<Animation2dGuidKeyframeData> keyframes)
+    private static void AddKeyframes<TKeyframe>(
+        JObject node,
+        string key,
+        IReadOnlyList<TKeyframe> keyframes,
+        Func<TKeyframe, float> timeOf,
+        Func<TKeyframe, JToken> valueOf)
     {
         if (keyframes.Count == 0)
         {
@@ -457,94 +462,19 @@ internal static class EditorAssetJsonSerializer
         {
             keyframesNode.Add(new JObject
             {
-                ["time_seconds"] = keyframe.TimeSeconds,
-                ["value"] = keyframe.Value,
+                ["time_seconds"] = timeOf(keyframe),
+                ["value"] = valueOf(keyframe),
             });
         }
 
         node.Add(key, keyframesNode);
     }
 
-    private static void AddVector2Keyframes(JObject node, string key, IReadOnlyList<Animation2dVector2KeyframeData> keyframes)
+    private static JObject SaveKeyframeVector(Microsoft.Xna.Framework.Vector2 value)
     {
-        if (keyframes.Count == 0)
-        {
-            return;
-        }
-
-        var keyframesNode = new JArray();
-        foreach (var keyframe in keyframes)
-        {
-            var valueNode = new JObject();
-            keyframe.Value.Save(valueNode);
-            keyframesNode.Add(new JObject
-            {
-                ["time_seconds"] = keyframe.TimeSeconds,
-                ["value"] = valueNode,
-            });
-        }
-
-        node.Add(key, keyframesNode);
-    }
-
-    private static void AddBoolKeyframes(JObject node, string key, IReadOnlyList<Animation2dBoolKeyframeData> keyframes)
-    {
-        if (keyframes.Count == 0)
-        {
-            return;
-        }
-
-        var keyframesNode = new JArray();
-        foreach (var keyframe in keyframes)
-        {
-            keyframesNode.Add(new JObject
-            {
-                ["time_seconds"] = keyframe.TimeSeconds,
-                ["value"] = keyframe.Value,
-            });
-        }
-
-        node.Add(key, keyframesNode);
-    }
-
-    private static void AddIntKeyframes(JObject node, string key, IReadOnlyList<Animation2dIntKeyframeData> keyframes)
-    {
-        if (keyframes.Count == 0)
-        {
-            return;
-        }
-
-        var keyframesNode = new JArray();
-        foreach (var keyframe in keyframes)
-        {
-            keyframesNode.Add(new JObject
-            {
-                ["time_seconds"] = keyframe.TimeSeconds,
-                ["value"] = keyframe.Value,
-            });
-        }
-
-        node.Add(key, keyframesNode);
-    }
-
-    private static void AddFloatKeyframes(JObject node, string key, IReadOnlyList<Animation2dFloatKeyframeData> keyframes)
-    {
-        if (keyframes.Count == 0)
-        {
-            return;
-        }
-
-        var keyframesNode = new JArray();
-        foreach (var keyframe in keyframes)
-        {
-            keyframesNode.Add(new JObject
-            {
-                ["time_seconds"] = keyframe.TimeSeconds,
-                ["value"] = keyframe.Value,
-            });
-        }
-
-        node.Add(key, keyframesNode);
+        var valueNode = new JObject();
+        value.Save(valueNode);
+        return valueNode;
     }
 
     private static void SaveSpriteData(SpriteData spriteData, JObject node)

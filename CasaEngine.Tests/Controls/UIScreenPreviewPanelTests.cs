@@ -1,4 +1,5 @@
 using System.Threading;
+using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
 using CasaEngine.EditorServices.ScreenEditor.Commands;
@@ -188,6 +189,55 @@ public class UIScreenPreviewPanelTests
         {
             Directory.Delete(tempDirectory, recursive: true);
         }
+    }
+
+    [Fact]
+    public void LoadAsset_WarnsOfAnAbsoluteXamlPath()
+    {
+        string tempDirectory = CreateTempDirectory();
+        string assetPath = Path.Combine(tempDirectory, "Absolute.uiscreen");
+        string xamlPath = Path.Combine(tempDirectory, "Absolute.xaml");
+        var logger = new WarningLogger();
+        Logs.AddLogger(logger);
+
+        try
+        {
+            File.WriteAllText(xamlPath, """
+<Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core">
+  <TextBlock Name="Label" Text="Hello" />
+</Window>
+""");
+            File.WriteAllText(assetPath, "{}");
+            var asset = new UIScreenAsset { Name = "Absolute", FileName = "Absolute.uiscreen", SourceXamlFile = xamlPath };
+            var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+            var window = new MGWindow(desktop, 0, 0, 400, 300);
+            desktop.Windows.Add(window);
+            var panel = new UIScreenPreviewPanel(window);
+
+            panel.LoadAsset(asset, assetPath);
+
+            Assert.NotNull(panel.CurrentDocument);
+            string warning = Assert.Single(logger.Warnings, message => message.Contains(tempDirectory));
+            Assert.Contains("by an absolute path", warning);
+            Assert.Contains(xamlPath, warning);
+        }
+        finally
+        {
+            Logs.RemoveLogger(logger);
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
+    private sealed class WarningLogger : ILogger
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Warnings.Enqueue(msg);
+        public void WriteError(string msg) { }
     }
 
     // ── a change made by another program ────────────────────────────────────

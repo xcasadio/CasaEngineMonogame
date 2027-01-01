@@ -597,6 +597,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0634](0634-sounds-a-whole-world-did-not-use-are-freed.md) | Sounds a whole world did not use are freed at the next world change | Accepted | 2027-01-01 |
 | [ADR-0636](0636-starting-a-process-is-bounded.md) | Starting a process is bounded, in a project of its own | Accepted | 2027-01-01 |
 | [ADR-0637](0637-a-freed-static-model-releases-its-gpu-buffers.md) | A freed static model releases its GPU buffers | Accepted | 2027-01-01 |
+| [ADR-0638](0638-cutscene-paths-are-edited-in-the-preview-and-can-be-smooth.md) | Cutscene paths are edited in the preview and can be smooth | Accepted | 2027-01-01 |
 | [ADR-0648](0648-a-texture-flipbook-can-hold-a-named-image.md) | A texture flipbook can hold a named image | Accepted | 2027-01-01 |
 | [ADR-0649](0649-texture-flipbooks-can-be-shared-by-an-asset.md) | Texture flipbooks can be shared by an asset | Accepted | 2027-01-01 |
 | [ADR-0656](0656-a-particle-emitter-is-a-stack-of-modules.md) | A particle emitter is a stack of modules | Proposed | 2027-01-01 |

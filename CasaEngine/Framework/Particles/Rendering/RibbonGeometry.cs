@@ -101,6 +101,45 @@ internal static class RibbonGeometry
     }
 
     /// <summary>
+    /// <see cref="Orient"/> for the samples of a ribbon that is both jittered and smoothed (ADR-0418), before its curve is made,
+    /// which goes through the samples where the jitter puts them. The head is not moved: it stays on what is followed
+    /// (ADR-0409). A curve over a stretch that only the jitter made would show a piece of ribbon of full width, however short
+    /// the way, which the straight form shows flat. So a sample closer than <paramref name="jitter"/> to the head, measured
+    /// along the ribbon, moves in proportion less; and samples of one place (what is followed rested there) stay together,
+    /// where the jitter puts the oldest of them.
+    /// </summary>
+    /// <param name="samples">The head first, which has no offset of its own.</param>
+    public static void OrientJittered(Span<RibbonPoint> samples, in ParticleView view, Vector3? widthAxis, float jitter)
+    {
+        float along = 0f;
+        for (int index = 1; index < samples.Length; index++)
+        {
+            along += Vector3.Distance(samples[index - 1].Position, samples[index].Position);
+            if (along >= jitter)
+            {
+                break;
+            }
+
+            samples[index].Offset *= along / jitter;
+        }
+
+        Orient(samples, in view, widthAxis);
+
+        // From the tail, each sample that was where the older one was goes where that one went.
+        Vector3 olderPlace = samples[^1].Position - samples[^1].Side * samples[^1].Offset;
+        for (int index = samples.Length - 2; index > 0; index--)
+        {
+            Vector3 place = samples[index].Position - samples[index].Side * samples[index].Offset;
+            if (Vector3.DistanceSquared(place, olderPlace) < 1e-10f)
+            {
+                samples[index].Position = samples[index + 1].Position;
+            }
+
+            olderPlace = place;
+        }
+    }
+
+    /// <summary>
     /// Writes the quads between the points, four vertices each: corners 0 and 3 at the newer point, 1 and 2 at the older one. The
     /// texture runs once over the life of the ribbon, or once per segment.
     /// </summary>

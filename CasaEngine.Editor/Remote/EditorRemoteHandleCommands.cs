@@ -8,6 +8,8 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 using CasaEngine.Remote;
+using static CasaEngine.Editor.Remote.EditorRemoteGuards;
+using static CasaEngine.Core.Math.Extensions.MathUtils;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -205,14 +207,6 @@ internal static class EditorRemoteHandleCommands
             + (required.Length == 0 ? string.Empty : ",\"required\":[" + required + "]")
             + ",\"additionalProperties\":false}";
 
-    private static void RequireEditable(IEditorRemoteHost host)
-    {
-        if (host.IsPlaySessionActive)
-        {
-            throw Refused(RemoteErrorReasons.PlayModeActive, "The editor is in play mode: call play.stop first.");
-        }
-    }
-
     private static void RequireDrag(IEditorRemoteHandleHost handles)
     {
         if (!handles.IsRemoteHandleDragOpen)
@@ -257,8 +251,6 @@ internal static class EditorRemoteHandleCommands
 
         return number;
     }
-
-    private static bool IsFinite(Vector3 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
 
     private static float[] ToJson(Vector3 value) => [value.X, value.Y, value.Z];
 

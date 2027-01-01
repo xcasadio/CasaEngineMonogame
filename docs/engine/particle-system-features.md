@@ -258,7 +258,7 @@ Counters on the component (reset each `Update`): `FrameFlushedParticleCount`, `F
 | `ColorOverTrail` | white | gradient, with an [intensity](#hdr-colour) per key |
 | `TextureAssetId`, `TextureMode` | none, `Stretch` | its own texture; `Stretch` lays it once over the lifetime, `RepeatPerSegment` once between two points |
 | `Alignment`, `WidthAxis` | `Camera`, (0, 1, 0) | the ribbon faces the camera of each view, or keeps its width along an axis of the emitter |
-| `Jitter`, `JitterIntervalSeconds` | 0, 0 | each point but the head moves sideways by up to `Jitter` metres, drawn again at each interval (0: once). The draw comes from the seed, so a replay gives the same ribbon |
+| `Jitter`, `JitterIntervalSeconds` | 0, 0 | each point but the head moves sideways by up to `Jitter` metres, drawn again at each interval (0: once). The draw comes from the seed, so a replay gives the same ribbon. With smoothing, a sample closer than `Jitter` to the head, measured along the ribbon, moves in proportion less, and samples of one place stay together |
 | `Smoothing` (`RibbonSmoothing`) | null: straight segments | `MaxSegmentLength` 0.05, `MaxSubdivisions` 8 (2 to 16): draws a curve through the points, see below |
 | `InheritParticleColor` | true | multiplies by the colour, the alpha and the intensity of the particle |
 | `DieWithParticle` | true | false: the ribbon stays where the particle died and runs out over its own lifetime |

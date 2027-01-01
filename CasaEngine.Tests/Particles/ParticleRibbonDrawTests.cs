@@ -444,4 +444,34 @@ public sealed class ParticleRibbonDrawTests
                 (renderer.ExplicitQuads.Get(quad)[0].Position + renderer.ExplicitQuads.Get(quad)[3].Position) * 0.5f).ToArray();
         }
     }
+
+    // T-3: the same for the ribbon of a particle that rests, or hardly moves.
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(1e-4f)]
+    public void ASmoothedJitteredRibbon_OfAParticleThatAlmostRests_ShowsNoPieceOfRibbonToTheSide(float speedLeft)
+    {
+        ParticleEffectAsset asset = Asset();
+        ParticleEmitterDefinition emitter = asset.Emitters[0];
+        // 4 m/s for a quarter of a second, then almost nothing.
+        var velocity = new FloatCurve();
+        velocity.AddKey(0f, 1f);
+        velocity.AddKey(0.005f, 1f);
+        velocity.AddKey(0.0051f, speedLeft);
+        velocity.AddKey(1f, speedLeft);
+        emitter.Simulation.VelocityOverLifetime = velocity;
+        emitter.Trail.LifetimeSeconds = 2f;
+        emitter.Trail.Jitter = 2f;
+
+        // The straight form is flat up to the point dated when the particle slowed down, which the jitter moves.
+        Drawn straight = Draw(Played(asset, 30));
+        emitter.Trail.Smoothing = new RibbonSmoothing { MaxSegmentLength = 100f };
+        Drawn smoothed = Draw(Played(asset, 30));
+
+        Vector3 older = (straight.Corners[1].Position + straight.Corners[2].Position) * 0.5f;
+        Assert.True(Vector3.Distance(straight.HeadPosition, older) > 0.01f);
+        // The head is on the particle (ADR-0409), and the stretch behind it is no longer than the way made since.
+        Near(straight.HeadPosition, smoothed.HeadPosition);
+        Near(smoothed.HeadPosition, (smoothed.Corners[1].Position + smoothed.Corners[2].Position) * 0.5f, 1e-3f);
+    }
 }

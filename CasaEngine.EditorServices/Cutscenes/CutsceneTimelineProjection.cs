@@ -1,5 +1,6 @@
 using System.Globalization;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Effects;
 
 namespace CasaEngine.EditorServices.Cutscenes;
 
@@ -400,8 +401,52 @@ public static class CutsceneTimelineProjection
             AddShapes(ordered, CutsceneTimelineItemShape.Bar, CutsceneTimelineItemShape.OpenBar);
             AddShapes(ordered, CutsceneTimelineItemShape.Marker);
 
-            return new CutsceneTimelineLayout(rows, ordered, total, _loopStart, _loopEnd, _containerStarts, _loopVaries);
+            return new CutsceneTimelineLayout(rows, ordered, total, _loopStart, _loopEnd, _containerStarts, _loopVaries, BuildKeys());
         }
+
+        // ADR-0638: the points and keys of the movement actions, from their bars, so a Repeat gives those of its drawn lap only.
+        private List<CutsceneTimelineKey> BuildKeys()
+        {
+            var keys = new List<CutsceneTimelineKey>();
+            for (int index = 0; index < _items.Count; index++)
+            {
+                CutsceneTimelineItem item = _items[index];
+                if (item.Action is FollowPathCutsceneActionData path)
+                {
+                    for (int point = 0; point < path.Points.Count; point++)
+                    {
+                        if (path.Points[point]?.Time is { } time && float.IsFinite(time))
+                        {
+                            AddKey(keys, item, CutsceneMovementKeyKind.Point, point, time);
+                        }
+                    }
+                }
+                else if (item.Action is AnimateTransformCutsceneActionData animate)
+                {
+                    AddTrackKeys(keys, item, animate, VisualEffectProperty.Position, CutsceneMovementKeyKind.Position);
+                    AddTrackKeys(keys, item, animate, VisualEffectProperty.Rotation, CutsceneMovementKeyKind.Rotation);
+                    AddTrackKeys(keys, item, animate, VisualEffectProperty.Scale, CutsceneMovementKeyKind.Scale);
+                }
+            }
+
+            return keys;
+        }
+
+        private static void AddTrackKeys(List<CutsceneTimelineKey> keys, CutsceneTimelineItem item, AnimateTransformCutsceneActionData action, VisualEffectProperty property, CutsceneMovementKeyKind kind)
+        {
+            if (action.FindTrack(property) is not { } track)
+            {
+                return;
+            }
+
+            for (int index = 0; index < track.Keys.Count; index++)
+            {
+                AddKey(keys, item, kind, index, track.Keys[index].Time);
+            }
+        }
+
+        private static void AddKey(List<CutsceneTimelineKey> keys, CutsceneTimelineItem item, CutsceneMovementKeyKind kind, int index, double time)
+            => keys.Add(new CutsceneTimelineKey(new CutsceneMovementKey(item.Action, kind, index), item.StartSeconds, item.StartSeconds + time, item.RowIndex, item.IsPicked));
 
         // ADR-0311: the duration of a MoveSprite that no play measured yet, from the position of its sprite. The sprite actions
         // are read per sprite in the order of their starts: a ShowSprite with x and y sets the position, a MoveSprite goes from

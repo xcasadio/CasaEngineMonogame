@@ -108,7 +108,7 @@ internal sealed class ViewportHandleController : IViewportHandleSource, IEditorR
         }
 
         _collector.Update(_entity, _component, Selection);
-        if (Session.IsActive && !ReferenceEquals(_collector.GetTarget(Session.Target!.Component), Session.Target))
+        if (Session.IsActive && !ReferenceEquals(_collector.GetTarget((Session.Target as IViewportHandleTarget)?.Component), Session.Target))
         {
             Session.Cancel();
         }
@@ -135,7 +135,7 @@ internal sealed class ViewportHandleController : IViewportHandleSource, IEditorR
         _isRemoteDrag = false;
     }
 
-    public bool TryGetSelectedHandle(out IViewportHandleTarget? target, out ViewportHandle handle)
+    public bool TryGetSelectedHandle(out IViewportHandleContent? target, out ViewportHandle handle)
     {
         handle = default;
         target = _isAvailable ? SelectedTarget : null;
@@ -379,10 +379,10 @@ internal sealed class ViewportHandleController : IViewportHandleSource, IEditorR
         return isOwned;
     }
 
-    private void Fail(IViewportHandleTarget target, Exception exception)
+    private void Fail(IViewportHandleContent target, Exception exception)
     {
         Session.Cancel();
-        ViewportHandleEditSession.LogFailure(target.Component, exception);
+        ViewportHandleEditSession.LogFailure(ViewportHandleSelection.KeyOf(target), exception);
         _collector.MarkFailed(target);
     }
 
@@ -393,8 +393,9 @@ internal sealed class ViewportHandleController : IViewportHandleSource, IEditorR
             return;
         }
 
-        bool isSelected = ReferenceEquals(target.Component, Selection.Component) && Session.Handle == Selection.Handle;
-        if (!_isAvailable || !isSelected || !ViewportHandleSelection.IsInWorld(target.Component))
+        object owner = ViewportHandleSelection.KeyOf(target);
+        bool isSelected = ReferenceEquals(owner, Selection.Owner) && Session.Handle == Selection.Handle;
+        if (!_isAvailable || !isSelected || (owner is EntityComponent component && !ViewportHandleSelection.IsInWorld(component)))
         {
             Session.Cancel();
         }

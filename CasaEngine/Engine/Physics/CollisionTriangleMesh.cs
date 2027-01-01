@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using static CasaEngine.Core.Math.Extensions.MathUtils;
 
 namespace CasaEngine.Engine.Physics;
 
@@ -458,7 +459,7 @@ public sealed class CollisionTriangleMesh
         }
     }
 
-    internal static int AxisIndexOf(Vector3 up)
+    internal static int AxisIndexOf(Vector3 up, string shape = "collision mesh")
     {
         if (up == Vector3.UnitX || up == -Vector3.UnitX)
         {
@@ -475,7 +476,7 @@ public sealed class CollisionTriangleMesh
             return 2;
         }
 
-        throw new ArgumentException($"The up axis of a collision mesh must be exactly one of +/-UnitX, +/-UnitY or +/-UnitZ, got {up}.", nameof(up));
+        throw new ArgumentException($"The up axis of a {shape} must be exactly one of +/-UnitX, +/-UnitY or +/-UnitZ, got {up}.", nameof(up));
     }
 
     private static void ValidateIndices(int t, in CollisionMeshTriangle triangle, int vertexCount, int triangleCount)
@@ -706,6 +707,4 @@ public sealed class CollisionTriangleMesh
 
         return copy;
     }
-
-    private static bool IsFinite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
 }

@@ -659,7 +659,7 @@ public sealed class RenderPipeline : IDisposable
                 }
             }
 
-            view.RenderStats.ClearCpuMilliseconds = GetElapsedMilliseconds(clearStartTimestamp);
+            view.RenderStats.ClearCpuMilliseconds = Stopwatch.GetElapsedTime(clearStartTimestamp).TotalMilliseconds;
             FrameProfiler.End();
 
             // 4. Build the camera frame for this view
@@ -690,7 +690,7 @@ public sealed class RenderPipeline : IDisposable
 
             long beforeViewStartTimestamp = Stopwatch.GetTimestamp();
             BeforeViewRender?.Invoke(view);
-            view.RenderStats.BeforeViewCpuMilliseconds = GetElapsedMilliseconds(beforeViewStartTimestamp);
+            view.RenderStats.BeforeViewCpuMilliseconds = Stopwatch.GetElapsedTime(beforeViewStartTimestamp).TotalMilliseconds;
 
             // 5. Delegate to the per-view pipeline (or the shared default)
             var pipeline = view.Pipeline ?? _defaultPipeline;
@@ -706,7 +706,7 @@ public sealed class RenderPipeline : IDisposable
                 RestoreRasterizerAfterWireframe(in frame, rasterizerBeforeView);
             }
             view.RenderStats.RenderedThisFrame = true;
-            view.RenderStats.TotalCpuMilliseconds += GetElapsedMilliseconds(pipelineStartTimestamp);
+            view.RenderStats.TotalCpuMilliseconds += Stopwatch.GetElapsedTime(pipelineStartTimestamp).TotalMilliseconds;
 
             // The screen feedback pass (ADR-0288) works on the image of the view once the interface, the overlays and the veil are
             // in it, and writes its output back into the target the view was drawn into: the copy to the back buffer below, and
@@ -802,7 +802,7 @@ public sealed class RenderPipeline : IDisposable
                     _graphicsDevice.SetRenderTarget(initialRenderTarget);
                 }
 
-                view.RenderStats.OverlayCpuMilliseconds += GetElapsedMilliseconds(overlayStartTimestamp);
+                view.RenderStats.OverlayCpuMilliseconds += Stopwatch.GetElapsedTime(overlayStartTimestamp).TotalMilliseconds;
             }
 
             // 8. Optional presenter (blit RT → backbuffer, expose texture to UI, etc.)
@@ -827,8 +827,8 @@ public sealed class RenderPipeline : IDisposable
                 FrameProfiler.End();
             }
 
-            view.RenderStats.PresenterCpuMilliseconds += GetElapsedMilliseconds(presenterStartTimestamp);
-            view.RenderStats.TotalCpuMilliseconds = GetElapsedMilliseconds(viewStartTimestamp);
+            view.RenderStats.PresenterCpuMilliseconds += Stopwatch.GetElapsedTime(presenterStartTimestamp).TotalMilliseconds;
+            view.RenderStats.TotalCpuMilliseconds = Stopwatch.GetElapsedTime(viewStartTimestamp).TotalMilliseconds;
 
             // Reset OnDemand dirty flag after successful render
             if (view.UpdateMode == ViewUpdateMode.OnDemand)
@@ -1410,7 +1410,7 @@ public sealed class RenderPipeline : IDisposable
                     .Compose(_graphicsDevice, view, in composeFrame);
                 FrameProfiler.End();
 
-                view.RenderStats.UiComposeCpuMilliseconds += GetElapsedMilliseconds(uiComposeStartTimestamp);
+                view.RenderStats.UiComposeCpuMilliseconds += Stopwatch.GetElapsedTime(uiComposeStartTimestamp).TotalMilliseconds;
             }
         }
         finally
@@ -1473,7 +1473,7 @@ public sealed class RenderPipeline : IDisposable
             }
         }
 
-        view.RenderStats.RendererFlushCpuMilliseconds += GetElapsedMilliseconds(flushStartTimestamp);
+        view.RenderStats.RendererFlushCpuMilliseconds += Stopwatch.GetElapsedTime(flushStartTimestamp).TotalMilliseconds;
     }
 
     /// <summary>
@@ -1741,11 +1741,6 @@ public sealed class RenderPipeline : IDisposable
     internal static bool IsViewPresented(RenderView view)
     {
         return view.Host?.IsVisible ?? view.IsVisible;
-    }
-
-    private static double GetElapsedMilliseconds(long startTimestamp)
-    {
-        return (Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / Stopwatch.Frequency;
     }
 
     /// <summary>

@@ -320,7 +320,7 @@ public static class SteeringPerformanceDiagnostics
 
     public static double GetElapsedMilliseconds(long startTimestamp)
     {
-        return (Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / Stopwatch.Frequency;
+        return Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds;
     }
 
     public static void SetEnabled(bool enabled)

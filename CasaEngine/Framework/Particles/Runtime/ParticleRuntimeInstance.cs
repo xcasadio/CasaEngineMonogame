@@ -250,7 +250,7 @@ public sealed class ParticleRuntimeInstance
             UpdateBounds();
         }
 
-        RefreshMetrics(GetElapsedMilliseconds(startTimestamp));
+        RefreshMetrics(Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds);
         return emittedCount + children;
     }
 
@@ -261,7 +261,7 @@ public sealed class ParticleRuntimeInstance
         emittedCount += DrainSubEmitterEvents();
 
         UpdateBounds();
-        RefreshMetrics(GetElapsedMilliseconds(startTimestamp));
+        RefreshMetrics(Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds);
         return emittedCount;
     }
 
@@ -277,7 +277,7 @@ public sealed class ParticleRuntimeInstance
         emittedCount += DrainSubEmitterEvents();
 
         UpdateBounds();
-        RefreshMetrics(GetElapsedMilliseconds(startTimestamp));
+        RefreshMetrics(Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds);
         return emittedCount;
     }
 
@@ -426,9 +426,6 @@ public sealed class ParticleRuntimeInstance
             maxReached,
             simulationCpuMilliseconds);
     }
-
-    private static double GetElapsedMilliseconds(long startTimestamp)
-        => (Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / Stopwatch.Frequency;
 }
 
 internal enum ParticleDeathCause

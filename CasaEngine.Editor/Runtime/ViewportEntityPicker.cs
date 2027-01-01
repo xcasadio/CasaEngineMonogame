@@ -102,10 +102,12 @@ internal static class ViewportEntityPicker
 
     /// <summary>
     /// The distance along <paramref name="ray"/> of the nearest thing drawn under it, or null. The markers of what draws
-    /// nothing and the background layer are no surface.
+    /// nothing and the background layer are no surface, nor is <paramref name="ignored"/>, a root entity of the world, with
+    /// its children.
     /// </summary>
     public static float? NearestSurfaceDistance(
-        World world, in Ray ray, bool includeHiddenEntities, Matrix? cameraRotation = null, RenderFrame? parallaxView = null)
+        World world, in Ray ray, bool includeHiddenEntities, Matrix? cameraRotation = null, RenderFrame? parallaxView = null,
+        Entity ignored = null)
     {
         var search = new Search
         {
@@ -119,7 +121,10 @@ internal static class ViewportEntityPicker
         var entities = world.Entities;
         for (int index = 0; index < entities.Count; index++)
         {
-            PickEntity(entities[index], ref search, includeHiddenEntities, hits);
+            if (entities[index] != ignored)
+            {
+                PickEntity(entities[index], ref search, includeHiddenEntities, hits);
+            }
         }
 
         float? nearest = null;

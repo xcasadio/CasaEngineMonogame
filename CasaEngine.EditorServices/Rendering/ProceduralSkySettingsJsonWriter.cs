@@ -13,23 +13,12 @@ internal static class ProceduralSkySettingsJsonWriter
 
         return new JObject
         {
-            ["zenith_color"] = SaveColor(settings.ZenithColor),
-            ["horizon_color"] = SaveColor(settings.HorizonColor),
-            ["ground_color"] = SaveColor(settings.GroundColor),
+            ["zenith_color"] = JsonValueWriter.SaveColor(settings.ZenithColor),
+            ["horizon_color"] = JsonValueWriter.SaveColor(settings.HorizonColor),
+            ["ground_color"] = JsonValueWriter.SaveColor(settings.GroundColor),
             ["sky_exponent"] = settings.SkyExponent,
             ["ground_exponent"] = settings.GroundExponent,
             ["cubemap_size"] = settings.CubemapSize,
-        };
-    }
-
-    private static JObject SaveColor(Color value)
-    {
-        return new JObject
-        {
-            ["r"] = value.R,
-            ["g"] = value.G,
-            ["b"] = value.B,
-            ["a"] = value.A,
         };
     }
 }

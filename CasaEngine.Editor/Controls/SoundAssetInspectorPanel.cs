@@ -905,18 +905,7 @@ public sealed class SoundAssetInspectorPanel : IDisposable
     }
 
     private MGButton CreateButton(string label, Action onClick, int? preferredWidth = 84)
-    {
-        var button = new MGButton(_window, _ => onClick())
-        {
-            PreferredWidth = preferredWidth,
-        };
-        button.SetContent(new MGTextBlock(_window, label)
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        return button;
-    }
+        => EditorPanelControls.CreateTextButton(_window, label, onClick, preferredWidth);
 
     private void SetDirty(bool isDirty)
     {
@@ -931,10 +920,6 @@ public sealed class SoundAssetInspectorPanel : IDisposable
 
     private void SetStatus(string status)
     {
-        _statusMessage = status ?? string.Empty;
-        if (_statusText != null)
-        {
-            _statusText.Text = FTTokenizer.EscapeMarkdown(status);
-        }
+        _statusMessage = EditorPanelControls.ShowStatus(_statusText, status);
     }
 }

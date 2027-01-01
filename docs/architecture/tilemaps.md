@@ -230,7 +230,7 @@ At run time the loaders (`AssetLoader<TileMapData>`, `AssetLoader<TileSetData>`)
 - Greedy rectangle merging (`BuildMergedTileRectangles`).
 - Duplicates listed by the review, stated as facts:
   - X1: the animated-frame advance exists in `AnimatedTile.Update` and in `TileMapEditorPanel.AnimatedCellState`.
-  - X2: the conversion of `TileCellFlags` to `SpriteEffects` is written four times (`StaticTile`, `AnimatedTile`, `TileMapComponent.GetTileSpriteEffects`, `TileMapEditorPanel`), and `AddStaticTileQuad` swaps UVs with the same two flags. D6: the diagonal flag is missing in all of them.
+  - X2: `AddStaticTileQuad` swaps UVs with the two flags that `TileCellFlagsExtensions.ToSpriteEffects` converts. D6: the diagonal flag is missing in both.
   - X3: the two `CreateCollisionObject` overloads have identical bodies from the body creation on.
   - X4: the Tiled importer reads TMX and TMJ with parallel methods.
   - X5: tileset and texture loading is written in `TileMapComponent.LoadTileSets` and `TileMapEditorPanel.LoadTileSets`, with different checks.

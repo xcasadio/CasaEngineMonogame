@@ -228,22 +228,7 @@ internal sealed partial class EffectTrailComponent
         {
             if (_trail.Jitter > 0f)
             {
-                // At rest the head and the point where it stopped are one place, which the jitter moves apart. The straight
-                // form shows a flat quad between them; a curve would not be flat, so it starts at the second one.
-                bool flatHead = Vector3.DistanceSquared(points[0].Position, points[1].Position) < 1e-12f;
-
-                // The curve goes through the points where the jitter puts them.
-                RibbonGeometry.Orient(points, in view, widthAxis);
-                if (flatHead)
-                {
-                    points = points[1..];
-                    // The curve starts here, already moved: it must not be moved again.
-                    points[0].Offset = 0f;
-                    if (points.Length < 2)
-                    {
-                        return 0;
-                    }
-                }
+                RibbonGeometry.OrientJittered(points, in view, widthAxis, _trail.Jitter);
             }
 
             count = RibbonGeometry.Smooth(points, smoothing, _curve);

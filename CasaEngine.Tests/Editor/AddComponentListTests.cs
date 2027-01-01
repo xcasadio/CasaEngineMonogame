@@ -1,3 +1,4 @@
+using CasaEngine.Editor.Runtime;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.Controls;
@@ -29,7 +30,7 @@ public class AddComponentListTests
     [Fact]
     public void List_OffersAddableComponents_AndHidesTheOthers()
     {
-        var types = EntityDetailsPanel.BuildAddableComponentTypes();
+        var types = EditorWorldOperations.ComponentTypes;
 
         Assert.Contains(nameof(AddComponentListVisibleComponent), types.Keys);
         Assert.DoesNotContain(nameof(AddComponentListHiddenComponent), types.Keys);
@@ -49,14 +50,14 @@ public class AddComponentListTests
             string assemblyPath = ScriptAssemblyCompiler.CompileScriptAssembly(directory, "AddComponentListScripts", version: 1,
                 ElementFactoryReloadTests.AnnotatedComponentSource);
 
-            Assert.DoesNotContain("TestScriptAnnotatedComponent", EntityDetailsPanel.BuildAddableComponentTypes().Keys);
+            Assert.DoesNotContain("TestScriptAnnotatedComponent", EditorWorldOperations.ComponentTypes.Keys);
 
             RegisterAndAssertListed(host, assemblyPath);
 
             ElementFactory.UnregisterScriptAssembly(host.LoadedAssembly!);
 
             //  A cached list would still offer the component of the unregistered assembly.
-            Assert.DoesNotContain("TestScriptAnnotatedComponent", EntityDetailsPanel.BuildAddableComponentTypes().Keys);
+            Assert.DoesNotContain("TestScriptAnnotatedComponent", EditorWorldOperations.ComponentTypes.Keys);
         }
         finally
         {
@@ -84,6 +85,6 @@ public class AddComponentListTests
     {
         ElementFactory.RegisterScriptAssembly(host.Load(assemblyPath));
 
-        Assert.Contains("TestScriptAnnotatedComponent", EntityDetailsPanel.BuildAddableComponentTypes().Keys);
+        Assert.Contains("TestScriptAnnotatedComponent", EditorWorldOperations.ComponentTypes.Keys);
     }
 }

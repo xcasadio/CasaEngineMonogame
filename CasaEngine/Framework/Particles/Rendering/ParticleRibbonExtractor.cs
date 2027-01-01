@@ -72,8 +72,7 @@ internal static class ParticleRibbonExtractor
             {
                 if (trail.Jitter > 0f)
                 {
-                    // The curve goes through the samples where the jitter puts them.
-                    RibbonGeometry.Orient(points, in view, widthAxis);
+                    RibbonGeometry.OrientJittered(points, in view, widthAxis, trail.Jitter);
                 }
                 points = emitter.Trails.Curve.AsSpan(0, RibbonGeometry.Smooth(points, smoothing, emitter.Trails.Curve));
                 count = points.Length;

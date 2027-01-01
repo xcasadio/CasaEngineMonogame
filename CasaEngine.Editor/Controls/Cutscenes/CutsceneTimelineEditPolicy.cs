@@ -31,6 +31,14 @@ internal sealed class CutsceneTimelineEditPolicy : ITimelineEditPolicy
 
     public float SnapTime(float time, TimelineSnapContext context)
     {
+        // A key moves along the frames counted from the start of its action, between its neighbours (ADR-0638).
+        if (context.Item?.Source is CutsceneTimelineKeyInfo key)
+        {
+            float actionStart = (float)key.Key.ActionStartSeconds;
+            float onFrame = actionStart + (MathF.Round((time - actionStart) * FramesPerSecond) / FramesPerSecond);
+            return Math.Clamp(onFrame, key.LowestSeconds, key.HighestSeconds);
+        }
+
         if (context.Item?.Source is not CutsceneTimelineItemInfo info)
         {
             return time;
@@ -75,6 +83,11 @@ internal sealed class CutsceneTimelineEditPolicy : ITimelineEditPolicy
     // ADR-0314 (O4): an item that no drag places in time may still change track, at its own time.
     public bool CanMoveItem(TimelineItem item, TimelineTrack targetTrack, float newStartTime)
     {
+        if (item.Source is CutsceneTimelineKeyInfo)
+        {
+            return item.CanMove;
+        }
+
         if (!item.IsEditable || item.Source is not CutsceneTimelineItemInfo info)
         {
             return false;

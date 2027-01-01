@@ -385,7 +385,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
 
     private void AddCpuTime(RenderStats stats, long startTimestamp)
     {
-        double milliseconds = GetElapsedMilliseconds(startTimestamp);
+        double milliseconds = Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds;
         FrameFlushCpuMilliseconds += milliseconds;
         if (stats != null)
         {
@@ -891,9 +891,6 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
 
         return depthWrite ? DepthStencilState.Default : DepthStencilState.DepthRead;
     }
-
-    private static double GetElapsedMilliseconds(long startTimestamp)
-        => (Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / Stopwatch.Frequency;
 
     protected override void Dispose(bool disposing)
     {

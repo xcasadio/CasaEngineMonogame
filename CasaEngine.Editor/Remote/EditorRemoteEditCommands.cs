@@ -11,6 +11,7 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Remote;
+using static CasaEngine.Editor.Remote.EditorRemoteGuards;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -231,33 +232,7 @@ internal static class EditorRemoteEditCommands
             {
                 RequireEditable(host);
                 Entity entity = EditorRemoteReadCommands.RequireEntity(host, call.GetGuid("entity_id"));
-                string typeName = call.GetString("type", 128);
-                if (!EditorWorldOperations.TryCreateComponent(typeName, out EntityComponent component))
-                {
-                    throw new RemoteArgumentException($"'{typeName}' is not a component type of component.types.");
-                }
-
-                SceneComponent parent = null;
-                ComponentPlacement placement;
-                if (call.GetOptionalGuid("parent_component_id") is { } parentId)
-                {
-                    parent = RequireComponent(entity, parentId) as SceneComponent
-                        ?? throw new RemoteArgumentException("The parent component is not a SceneComponent.");
-                    placement = component is SceneComponent
-                        ? ComponentPlacement.Child
-                        : throw new RemoteArgumentException($"'{typeName}' is not a SceneComponent and cannot have a parent component.");
-                    RequireSavedParent(parent);
-                }
-                else if (component is SceneComponent)
-                {
-                    placement = entity.RootComponent == null
-                        ? ComponentPlacement.Root
-                        : throw new RemoteArgumentException("The entity already has a root SceneComponent: give parent_component_id.");
-                }
-                else
-                {
-                    placement = ComponentPlacement.List;
-                }
+                EntityComponent component = CreateComponentToAdd(call, entity, out SceneComponent parent, out ComponentPlacement placement);
 
                 EditorWorldOperations.AddComponent(WorldContext, entity, component, placement, parent, host.SelectedComponent, c => host.Select(entity, c));
                 Completed(call, host, new { component_id = component.Id, placement = placement.ToString().ToLowerInvariant() });
@@ -353,14 +328,6 @@ internal static class EditorRemoteEditCommands
     private static string EntitySchema()
         => "{\"type\":\"object\",\"properties\":{\"entity_id\":" + GuidSchema + "},\"required\":[\"entity_id\"],\"additionalProperties\":false}";
 
-    private static void RequireEditable(IEditorRemoteHost host)
-    {
-        if (host.IsPlaySessionActive)
-        {
-            throw new RemoteRefusedException(RemoteErrorReasons.PlayModeActive, "The editor is in play mode: call play.stop first.");
-        }
-    }
-
     private static void RequireSaved(IEditorRemoteHost host)
     {
         if (host.HasUnsavedWorldChanges)
@@ -368,18 +335,6 @@ internal static class EditorRemoteEditCommands
             throw new RemoteRefusedException(RemoteErrorReasons.UnsavedChanges, "The current world has unsaved changes: call project.save first.");
         }
     }
-
-    private static void RequireSavedParent(SceneComponent parent)
-    {
-        if (EditorSavedComponents.IsRefusedParent(parent, out SceneComponent savedParent, out string reason))
-        {
-            throw new RemoteArgumentException(savedParent == null ? reason : $"{reason} Give parent_component_id {savedParent.Id} instead.");
-        }
-    }
-
-    private static EntityComponent RequireComponent(Entity entity, Guid id)
-        => RemoteWorldModel.FindComponent(entity, id)
-            ?? throw new RemoteRefusedException(RemoteErrorReasons.NotFound, $"No component {id} on entity {entity.Id}.");
 
     private static void Completed<T>(RemoteCall call, IEditorRemoteHost host, T result)
     {

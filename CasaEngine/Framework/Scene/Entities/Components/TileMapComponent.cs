@@ -762,29 +762,10 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
                     Color.White,
                     worldZ,
                     in sortKey,
-                    GetTileSpriteEffects(flags),
+                    flags.ToSpriteEffects(),
                     Rectangle.Empty);
             }
         }
-    }
-
-    /// <summary>Same flags-to-effects mapping <see cref="StaticTile"/>/<see cref="AnimatedTile"/> use, exposed
-    /// here because <see cref="DrawDynamicSortedLayerTiles"/> submits its sprite directly instead of going
-    /// through <see cref="Tile.Draw(float,float,float,Vector2,TileCellFlags)"/>.</summary>
-    private static SpriteEffects GetTileSpriteEffects(TileCellFlags flags)
-    {
-        var effects = SpriteEffects.None;
-        if ((flags & TileCellFlags.FlipHorizontal) != 0)
-        {
-            effects |= SpriteEffects.FlipHorizontally;
-        }
-
-        if ((flags & TileCellFlags.FlipVertical) != 0)
-        {
-            effects |= SpriteEffects.FlipVertically;
-        }
-
-        return effects;
     }
 
     /// <summary>
