@@ -3172,14 +3172,17 @@ internal static class CutsceneActionCoroutineFactory
             return false;
         }
 
-        if (action.Play)
-        {
-            mesh.PlayTextureFlipbook(flipbook);
-        }
-        else if (mesh.TextureFlipbooks[flipbook].FindImage(action.Image) < 0)
+        if (!action.Play && mesh.TextureFlipbooks[flipbook].FindImage(action.Image) < 0)
         {
             failure = $"SetTextureFlipbook: the texture flipbook of texture '{action.Texture}' of entity '{action.EntityName}' has no image '{action.Image}'.";
             return false;
+        }
+
+        // Attached before the change, with the image of now, so that it is drawn with its step (ADR-0610).
+        owner.AttachFlipbookForRendering(mesh);
+        if (action.Play)
+        {
+            mesh.PlayTextureFlipbook(flipbook);
         }
         else
         {

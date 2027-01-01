@@ -193,6 +193,131 @@ public sealed class SkinnedMaterialRenderClockTests
         }
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void AHeldImage_IsDrawnWithItsStep_WithAFade_AndThenResumed(bool synchronous, bool bodyWithoutAClock)
+    {
+        // ADR-0610: with the render pose of the body, or on its own when only the director is on a clock.
+        var scene = new ClockedBody(synchronous);
+        scene.AddEyes();
+        if (bodyWithoutAClock)
+        {
+            scene.Scene.Body.DetachRenderInterpolation();
+            scene.DrawImage();
+        }
+
+        scene.Director.RenderInterpolationClock = scene.Clock;
+        var play = new ParallelCutsceneActionData();
+        play.Actions.Add(At(2, Eyes("closed"), new FadeEntityCutsceneActionData { EntityName = "Body", Opacity = 0.5f, Blend = RiggedMaterialBlendMode.Additive }));
+        play.Actions.Add(At(4, Eyes(null)));
+        play.Actions.Add(new WaitCutsceneActionData { Seconds = 6f / Rate });
+        scene.Director.Play(new CutsceneAsset { Name = "eyes", RootAction = play });
+
+        var logic = new List<int> { scene.LogicImage() };
+        for (int step = 0; step < 6; step++)
+        {
+            int before = scene.LogicImage();
+            float opacityBefore = scene.Scene.Body.Opacity;
+            scene.StepWithoutMoving();
+            logic.Add(scene.LogicImage());
+
+            Assert.Equal(before, scene.DrawImage());
+            Assert.Equal(opacityBefore, scene.DrawBodyValues(renderPose: !bodyWithoutAClock).Opacity);
+            Assert.Equal(before, scene.DrawImage(shadow: true));
+            scene.HalfStep();
+            Assert.Equal(before, scene.DrawImage());
+            scene.HalfStep();
+            Assert.Equal(logic[^1], scene.DrawImage());
+        }
+
+        Assert.Contains(4, logic);
+        Assert.Equal(0, logic[^1]);
+
+        // Once the play is over the logic is drawn, and what only the director attached leaves its clock.
+        for (int step = 0; step < 4; step++)
+        {
+            scene.StepWithoutMoving();
+        }
+
+        scene.Scene.Body.ShowTextureFlipbookImage(0, "wide");
+        Assert.Equal(bodyWithoutAClock ? 8 : 0, scene.DrawImage());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AGestureAfterAHeldImage_AttachesTheBody_AndTheImageKeepsItsSteps(bool synchronous)
+    {
+        var scene = new ClockedBody(synchronous);
+        scene.AddEyes();
+        scene.Scene.Body.DetachRenderInterpolation();
+        scene.Director.RenderInterpolationClock = scene.Clock;
+        var play = new ParallelCutsceneActionData();
+        play.Actions.Add(At(2, Eyes("closed")));
+        play.Actions.Add(At(3, new MoveByCutsceneActionData { EntityName = "Body", Seconds = 2f / Rate, Offset = Vector3.UnitX }));
+        play.Actions.Add(At(4, Eyes("wide")));
+        play.Actions.Add(new WaitCutsceneActionData { Seconds = 6f / Rate });
+        scene.Director.Play(new CutsceneAsset { Name = "eyes", RootAction = play });
+
+        for (int step = 0; step < 6; step++)
+        {
+            int before = scene.LogicImage();
+            scene.StepWithoutMoving();
+            Assert.Equal(before, scene.DrawImage());
+            scene.HalfStep();
+            Assert.Equal(before, scene.DrawImage());
+        }
+
+        Assert.Equal(8, scene.LogicImage());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APlacementThatCutsTheBody_CutsItsHeldImageToo(bool synchronous)
+    {
+        var scene = new ClockedBody(synchronous);
+        scene.AddEyes();
+        scene.Scene.Body.DetachRenderInterpolation();
+        scene.Director.RenderInterpolationClock = scene.Clock;
+        var play = new ParallelCutsceneActionData();
+        play.Actions.Add(At(1, Eyes("wide")));
+        play.Actions.Add(new MoveByCutsceneActionData { EntityName = "Body", Seconds = 2f / Rate, Offset = Vector3.UnitX });
+        play.Actions.Add(At(4, Eyes("closed"), new MoveByCutsceneActionData { EntityName = "Body", Offset = Vector3.UnitX * 10f }));
+        play.Actions.Add(new WaitCutsceneActionData { Seconds = 8f / Rate });
+        scene.Director.Play(new CutsceneAsset { Name = "cut", RootAction = play });
+
+        bool cut = false;
+        for (int step = 0; step < 7; step++)
+        {
+            if (step == 4)
+            {
+                scene.Scene.Body.PlayAnimation(0);
+            }
+
+            int before = scene.LogicImage();
+            scene.StepWithoutMoving();
+            bool cutNow = step == 4;
+            cut |= cutNow && before != scene.LogicImage();
+            Assert.Equal(cutNow ? scene.LogicImage() : before, scene.DrawImage());
+        }
+
+        Assert.True(cut);
+    }
+
+    private static AtCutsceneActionData At(int step, params CutsceneActionData[] actions)
+    {
+        var at = new AtCutsceneActionData { Seconds = (float)step / Rate };
+        at.Actions.AddRange(actions);
+        return at;
+    }
+
+    private static SetTextureFlipbookCutsceneActionData Eyes(string image)
+        => new() { EntityName = "Body", Texture = "Eyes", Image = image, Play = image == null };
+
     [Fact]
     public void ADissolvePosedAtAStep_IsDrawnWithThePoseOfThatStep_FromTheNextCommit()
     {
@@ -615,6 +740,45 @@ public sealed class SkinnedMaterialRenderClockTests
                 info.Opacity, info.BaseTintColor, info.BaseTintAmount, info.BlendLayering, info.Dissolve);
             Recycle(new List<SkinnedMeshRendererComponent.SkinnedMeshInfo>(_queue));
             return values;
+        }
+
+        /// <summary>Gives the body a mesh and a flipbook of it with two images and no sequence, and lets a step capture them.</summary>
+        public void AddEyes()
+        {
+            Scene.Body.SkinnedMesh!.RiggedModel!.Meshes = new[] { new RiggedModel.RiggedModelMesh { TextureName = "Eyes" } };
+            Scene.Body.SetTextureFlipbooks(new[]
+            {
+                new SkinnedMeshTextureFlipbook(
+                    "Eyes",
+                    new Rectangle(0, 0, 4, 4),
+                    Array.Empty<TextureFlipbookFrame>(),
+                    images: new TextureFlipbookImage[] { new("closed", new Point(4, 0)), new("wide", new Point(8, 0)) }),
+            });
+            Commit();
+            DrawImage();
+            Commit();
+        }
+
+        /// <summary>The column of the image the logic holds, 0 without one.</summary>
+        public int LogicImage() => Scene.Body.GetTextureFlipbookImage(0) switch { "closed" => 4, "wide" => 8, _ => 0 };
+
+        /// <summary>Submits the body in the render scope and gives the column of the image the renderer would draw.</summary>
+        public int DrawImage(bool shadow = false)
+        {
+            _queue.Clear();
+            Drawn(() =>
+            {
+                if (shadow)
+                {
+                    Scene.Body.SubmitShadowCasters();
+                }
+                else
+                {
+                    Scene.Body.Draw(0f);
+                }
+            });
+            Recycle(new List<SkinnedMeshRendererComponent.SkinnedMeshInfo>(_queue));
+            return Scene.Body.TryGetTextureFlipbookRegion(Scene.Body.SkinnedMesh!.RiggedModel!.Meshes[0], out _, out Point origin) ? origin.X : 0;
         }
 
         /// <summary>Draws the entity of the body (its child follows) and returns how many meshes the renderer received.</summary>

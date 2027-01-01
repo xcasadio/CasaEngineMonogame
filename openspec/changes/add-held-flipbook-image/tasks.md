@@ -14,7 +14,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 ## 2. Cutscene
 
 - [ ] 🧪 2.1 (moyenne) Ajouter l'action `SetTextureFlipbook` : type, lecture, écriture, validation, exécution, rôle, échec réservé aux noms que la liste ne déclare pas (décision 4 ; le modèle sans la texture est testé en 3.1), et sa présence dans l'éditeur de cutscene (catalogue, résumé, timeline, listes de textures et d'images tirées du monde d'aperçu). Validation : tests « Action », retour en arrière de l'aperçu compris ; tests existants du catalogue et des propriétés ; les deux builds. Fait : tests ciblés 3539 réussis, deux builds à 0 erreur. Reste à voir dans l’éditeur (recette) : le retour en arrière de l’aperçu, qui n’a pas de test sans périphérique graphique.
-- [ ] ⏳ 2.2 (moyenne) Dessiner l'image tenue au pas de l'horloge de rendu (O4) : tableaux de `SkinnedMeshRenderPose`, état attaché à part de celui du fondu, reprise par un geste. Validation : tests « Pas de rendu », écrits d'abord ; la suite garde sa cadence ; tests existants des horloges de rendu verts.
+- [x] ✅ 2.2 (moyenne) Dessiner l'image tenue au pas de l'horloge de rendu (O4) : tableaux de `SkinnedMeshRenderPose`, état attaché à part de celui du fondu, reprise par un geste. Validation : tests « Pas de rendu », écrits d'abord ; la suite garde sa cadence ; tests existants des horloges de rendu verts. Fait : 8 cas de « Pas de rendu » rouges avant le code, puis 2382 tests ciblés et 10 tests GPU des flipbooks réussis, deux builds à 0 erreur.
 
 ## 3. Définition partagée et édition
 

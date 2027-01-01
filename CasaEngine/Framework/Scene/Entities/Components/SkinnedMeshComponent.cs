@@ -28,6 +28,10 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
     private AnimationEventSoundPlayer _eventSoundPlayer;
     private SkinnedMeshRenderPose _renderPose;
     private Interpolation.SkinnedFadeRenderState _fadeRenderState;
+    private Interpolation.SkinnedFlipbookRenderState _flipbookRenderState;
+
+    // The held images of the drawn step, chosen at the submission and read by the renderer; null where the logic is drawn.
+    private int[] _drawnFlipbookImages;
     private SkeletonPoseModel _anchorPose;
     private AnimationState _anchorState;
     private int _anchorGeneration;
@@ -851,6 +855,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         _isInWorld = false;
         ClearDrawnJointXZ();
         DetachFadeRendering();
+        DetachFlipbookRendering();
         ReleaseSkinnedMeshHandle();
         ReleaseAnimationRuntime();
         base.Detach();
@@ -921,12 +926,41 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         _fadeRenderState = null;
     }
 
+    /// <summary>
+    /// Draws the held flipbook images of this mesh with the steps of <paramref name="clock"/>, and nothing else (ADR-0610).
+    /// Returns false, and changes nothing, when they already are drawn on a clock.
+    /// </summary>
+    internal bool TryAttachFlipbookRendering(Interpolation.RenderInterpolationClock clock)
+    {
+        if (_flipbookRenderState != null || Owner?.RootComponent?.RenderInterpolationClock != null)
+        {
+            return false;
+        }
+
+        _flipbookRenderState = new Interpolation.SkinnedFlipbookRenderState(this, clock);
+        clock.Attach(_flipbookRenderState);
+        return true;
+    }
+
+    /// <summary>Ends <see cref="TryAttachFlipbookRendering"/>.</summary>
+    internal void DetachFlipbookRendering()
+    {
+        _flipbookRenderState?.Clock.Detach(_flipbookRenderState);
+        _flipbookRenderState = null;
+        _drawnFlipbookImages = null;
+    }
+
     /// <summary>The render pose was cut with its root (ADR-0379): its values are drawn, the ones of a fade included.</summary>
     internal void HandFadeOverToRenderPose()
     {
         if (_fadeRenderState != null)
         {
             _fadeRenderState.IsHandedOver = true;
+        }
+
+        if (_flipbookRenderState != null)
+        {
+            _flipbookRenderState.IsHandedOver = true;
         }
     }
 
@@ -1044,6 +1078,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
             values = _fadeRenderState.Apply(in values);
         }
 
+        // The held flipbook images follow the same step (ADR-0610); the shadow reads the same ones.
+        _drawnFlipbookImages = _flipbookRenderState?.Drawn() ?? (poseProvider != null ? _renderPose.GetDrawnFlipbookImages() : null);
         poseProvider ??= GetPoseProvider(SkinnedMesh.RiggedModel);
         // Both paths cut the shadow with the frame the flipbooks show (ADR-0462).
         ISkinnedMeshTextureRegionSource textureRegions = _textureFlipbookPlayers.Count > 0 ? this : null;
@@ -1269,6 +1305,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         _textureFlipbooks.Add(flipbook);
         _textureFlipbookPlayers.Add(player);
         _textureFlipbookBoundModel = null;
+        TextureFlipbookListVersion++;
         return _textureFlipbooks.Count - 1;
     }
 
@@ -1311,6 +1348,20 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         _textureFlipbooks.Clear();
         _textureFlipbookPlayers.Clear();
         _textureFlipbookBoundModel = null;
+        TextureFlipbookListVersion++;
+        _drawnFlipbookImages = null;
+    }
+
+    /// <summary>Changes each time the list of flipbooks changes, so that images kept by step are not applied to another list.</summary>
+    internal int TextureFlipbookListVersion { get; private set; }
+
+    /// <summary>Writes the image each flipbook holds (-1 for none) into <paramref name="destination"/>.</summary>
+    internal void CopyHeldTextureFlipbookImages(int[] destination)
+    {
+        for (int index = 0; index < destination.Length; index++)
+        {
+            destination[index] = _textureFlipbookPlayers[index].HeldImage;
+        }
     }
 
     /// <summary>The index of the first flipbook of <paramref name="textureName"/> (ordinal), or -1.</summary>
@@ -1506,10 +1557,14 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
             {
                 if (ReferenceEquals(meshes[meshIndex], mesh))
                 {
-                    if (player.HeldImage >= 0)
+                    // Inside a render scope, the image of the drawn step; the sequence keeps its own rate.
+                    int heldImage = _drawnFlipbookImages != null && index < _drawnFlipbookImages.Length
+                        ? _drawnFlipbookImages[index]
+                        : player.HeldImage;
+                    if (heldImage >= 0)
                     {
                         source = player.Definition.Source;
-                        frameOrigin = player.Definition.Images[player.HeldImage].Origin;
+                        frameOrigin = player.Definition.Images[heldImage].Origin;
                         return true;
                     }
 
