@@ -26,9 +26,9 @@ Source : ADR-0608
 - **WHEN** un composant de modèle statique change de masque
 - **THEN** toutes ses parties suivent ce masque
 
-### Requirement: Plafond de lumières par modèle
+### Requirement: Plafond de lumières par masque et par vue
 
-Le moteur SHALL choisir, pour chaque masque, jusqu'à 8 lumières de chaque type parmi celles qui l'atteignent. Les règles de choix SHALL rester l'ordre du monde pour les directionnelles et le score pour les ponctuelles et les spots.
+Le moteur SHALL choisir, pour chaque masque et dans chaque vue, jusqu'à 8 lumières de chaque type parmi celles qui l'atteignent. Les règles de choix SHALL rester l'ordre du monde pour les directionnelles et le score pour les ponctuelles et les spots.
 
 Source : ADR-0608
 
@@ -36,6 +36,16 @@ Source : ADR-0608
 
 - **WHEN** quatre modèles sur quatre couches ont chacun trois lumières directionnelles
 - **THEN** chaque modèle reçoit ses trois lumières
+
+#### Scenario: Deux modèles au même masque
+
+- **WHEN** deux modèles éloignés ont le même masque et que plus de 8 lumières ponctuelles l'atteignent
+- **THEN** les deux sont éclairés par les 8 mêmes lumières, les mieux classées pour la caméra
+
+#### Scenario: Deux vues
+
+- **WHEN** deux vues montrent le même monde depuis deux caméras éloignées
+- **THEN** chaque vue choisit ses lumières, sans changer celles de l'autre
 
 ### Requirement: Ambiant propre au modèle
 
@@ -52,6 +62,22 @@ Source : ADR-0608
 
 - **WHEN** le monde a une carte d'environnement et que le modèle a son ambiant propre
 - **THEN** sa lumière diffuse ambiante est la couleur du modèle et ses reflets sont ceux de la carte
+
+#### Scenario: Modèle suivant
+
+- **WHEN** un modèle sans ambiant propre est dessiné juste après un modèle qui en a un
+- **THEN** il reçoit l'ambiant du monde
+
+### Requirement: Coût de l'ambiant propre
+
+Un changement d'ambiant entre deux modèles de mêmes shader et lumières MUST NOT renvoyer les lumières, l'ombre ni l'environnement au shader.
+
+Source : ADR-0608
+
+#### Scenario: Dix ambiants
+
+- **WHEN** dix modèles de même shader et de même masque ont dix ambiants propres
+- **THEN** les lumières sont envoyées une seule fois
 
 ### Requirement: Ombres et couches
 
@@ -75,6 +101,11 @@ Source : ADR-0608
 - **WHEN** un monde écrit avant ce changement est ouvert, dessiné et enregistré
 - **THEN** son image et son fichier sont identiques
 
+#### Scenario: Plus de huit directionnelles et une ombre
+
+- **WHEN** un monde existant a plus de 8 directionnelles et que la première à projeter une ombre est au-delà du huitième rang
+- **THEN** l'image est identique, et la carte d'ombre de cette lumière est calculée
+
 #### Scenario: Lumière créée par un plugin
 
 - **WHEN** un plugin ajoute une lumière sans masque
@@ -82,7 +113,7 @@ Source : ADR-0608
 
 ### Requirement: Réglage dans l'inspecteur
 
-L'inspecteur SHALL montrer les couches d'une lumière et d'un modèle comme des cases à cocher, et l'ambiant propre comme une case et une couleur. Chaque modification SHALL pouvoir être annulée et rétablie.
+L'inspecteur SHALL montrer les couches d'une lumière et d'un modèle comme des cases à cocher, et l'ambiant propre comme une case et une couleur. Chaque modification SHALL pouvoir être annulée et rétablie. Un réglage montré dans l'inspecteur MUST être enregistré avec le monde.
 
 Source : ADR-0608
 
@@ -90,3 +121,8 @@ Source : ADR-0608
 
 - **WHEN** l'auteur coche la couche 2 d'un modèle, puis annule
 - **THEN** la vue montre d'abord la lumière de la couche 2 sur le modèle, puis l'état d'avant
+
+#### Scenario: Enregistrer un réglage
+
+- **WHEN** l'auteur règle les couches et l'ambiant d'un modèle, enregistre et rouvre le monde
+- **THEN** les deux réglages sont conservés

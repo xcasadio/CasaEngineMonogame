@@ -6,34 +6,30 @@ Plan écrit le 2027-01-01, branche `feat/skinned-lighting-plan`. Rien ne démarr
 
 Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests graphiques en série.
 
-## 1. Couches, runtime
+## 1. Couches
 
-- [ ] ⏳ 1.1 (petite) Ajouter `LightingLayers` au type, aux trois structures de lumière et aux composants, avec lecture, copie et défaut. Aucune image ne change. Validation : tests des défauts, des structures créées sans masque, de la lecture et de la copie.
-- [ ] ⏳ 1.2 (moyenne) Garder les candidates dans `LightingContext` et choisir les lumières d'un masque. Validation : tests du choix sans carte graphique ; masque par défaut identique à aujourd'hui, y compris au-delà de 8 lumières ; aucune allocation au deuxième passage.
-- [ ] ⏳ 1.3 (moyenne) Porter le masque jusqu'au dessin, statique et à squelette, étendre la clé de `ShaderBindCache` et retraduire le rang de la lumière à ombre. Validation : tests de pixels, de cache, d'ombre et des autres chemins de `design.md`, écrits d'abord et rouges ; images existantes identiques ; les deux builds.
-- [ ] ⏳ 1.4 (petite) Mesurer 1, 8 et 16 masques sur 100 modèles, et un monde sans réglage avant et après. Validation : temps CPU et nombre d'envois notés ici.
+- [ ] ⏳ 1.1 (moyenne) Ajouter le type `LightingLayers` et son champ aux trois structures de lumière, garder les candidates dans `LightingContext` et choisir les lumières d'un masque. Aucune propriété de composant, aucune image ne change. Validation : tests du choix sans carte graphique, écrits d'abord ; structures créées sans masque ; `CopyFrom` ; tableaux remplis à la main ; réserve bornée ; masque par défaut identique à aujourd'hui, y compris au-delà de 8 lumières ; aucune allocation au deuxième passage.
+- [ ] ⏳ 1.2 (moyenne) Porter le masque des moteurs de rendu jusqu'au dessin, statique et à squelette, ne renvoyer que les lumières quand il change, et retraduire le rang de la lumière à ombre. Validation : tests de pixels, d'envois, d'ombre, de deux vues et des autres chemins de `design.md`, écrits d'abord et rouges ; images existantes identiques par empreinte ; les deux builds.
+- [ ] ⏳ 1.3 (moyenne) Ajouter `LightingLayers` à `LightComponent` et `PrimitiveComponent`, **en une seule fois** : lecture, copie, écriture de `lighting_layers` hors défaut, éditeur de couches et lignes de l'inspecteur. Validation : aller-retour depuis l'inspecteur ; monde sans réglage réenregistré à l'identique ; annuler et rétablir ; parties d'un modèle statique ; captures ; les deux builds. Reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] ⏳ 1.4 (petite) Mesurer 1, 8 et 16 masques sur 100 modèles, opaques puis translucides, masques alternés, et un monde sans réglage avant et après. Validation : temps CPU et nombre d'envois notés ici.
 
-## 2. Ambiant propre, runtime
+## 2. Ambiant propre
 
-- [ ] ⏳ 2.1 (moyenne) Ajouter `AmbientOverride` à `PrimitiveComponent`, le porter jusqu'à l'envoi et l'ajouter à la clé du cache. Validation : tests de pixels avec et sans carte d'environnement, dans les deux pipelines ; reflets inchangés ; images existantes identiques.
+- [ ] ⏳ 2.1 (moyenne) Porter un ambiant optionnel des moteurs de rendu jusqu'au dessin : trois constantes posées après `BindGlobals`, puis remises à celles du monde. Aucune propriété de composant. Validation : tests de pixels avec et sans carte d'environnement, dans les deux pipelines ; envois comptés, lumières non renvoyées ; retour à l'ambiant du monde au modèle suivant ; reflets inchangés ; images existantes identiques par empreinte.
+- [ ] ⏳ 2.2 (petite) Ajouter `AmbientOverride` à `PrimitiveComponent`, **en une seule fois** : lecture, copie, écriture de `ambient_override`, éditeur et ligne de l'inspecteur. Validation : aller-retour depuis l'inspecteur ; monde sans réglage réenregistré à l'identique ; annuler et rétablir ; captures ; les deux builds. Reste 🧪 jusqu'à la recette de l'auteur.
 
-## 3. Éditeur
+## 3. Démo
 
-- [ ] ⏳ 3.1 (petite) Écrire `lighting_layers` et `ambient_override` dans `EditorEntityJsonSerializer`, hors défaut seulement. Validation : aller-retour ; monde sans réglage réenregistré à l'identique.
-- [ ] ⏳ 3.2 (moyenne) Ajouter l'éditeur de couches et les lignes de la lumière et des modèles. Validation : tests de l'inspecteur, annuler et rétablir ; captures. Reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] ⏳ 3.1 (petite) Ajouter une démo : trois modèles identiques côte à côte, chacun sur sa couche avec ses lumières et son ambiant, un sol commun et un soleil à ombre. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur.
 
-## 4. Démo
+## 4. Documentation
 
-- [ ] ⏳ 4.1 (petite) Ajouter une démo : trois modèles identiques côte à côte, chacun sur sa couche avec ses lumières et son ambiant, un sol commun et un soleil à ombre. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] ⏳ 4.1 (petite) Mettre à jour les pages citées dans « Documentation Impact » et le suivi. Validation : `python -I Tools/check_docs.py --strict`, `openspec validate add-lighting-layers --strict`.
 
-## 5. Documentation
+## 5. Intégration
 
-- [ ] ⏳ 5.1 (petite) Mettre à jour les pages citées dans « Documentation Impact » et le suivi. Validation : `python -I Tools/check_docs.py --strict`, `openspec validate add-lighting-layers --strict`.
-
-## 6. Intégration
-
-- [ ] ⏳ 6.1 Relecture indépendante, les deux builds, puis la suite complète par `Tools/test-resources/run-test-groups.sh`. Validation : résultats notés ici.
+- [ ] ⏳ 5.1 Relecture indépendante, les deux builds, puis la suite complète par `Tools/test-resources/run-test-groups.sh`. Validation : résultats notés ici.
 
 ## Points ouverts
 
-- **O1** (ambiant), **O2** (nombre de couches) et **O3** (ombre projetée) de `design.md` attendent la réponse de l'auteur. Ce plan applique les recommandations.
+- **O1** (ambiant), **O2** (nombre de couches), **O3** (ombre projetée) et **O4** (couche par défaut d'une lumière) de `design.md` attendent la réponse de l'auteur. Ce plan applique les recommandations.
