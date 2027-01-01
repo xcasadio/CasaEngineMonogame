@@ -253,7 +253,7 @@ The editor-wide keys are ignored while a text box that can be edited, a context 
 - The world is written to its file as JSON by `EditorWorldWriter.SaveWorld`. On `EmptyProject` the save also rewrote `AssetInfos.json` and `empty.json`; the [tutorial](../tutorials/first-world-in-the-editor.md#ordered-steps) lists the differences.
 - An entity that references a `.entity` asset only saves its position, rotation and scale: its new name, its added components and the other property changes are lost on reload (D1). Child entities are not written (D5, and D18 of [the world and entities review](../audits/retrodoc-review-world-and-entities.md)).
 - A locked or read-only world file does not close the editor: a `Save Project` box names the error, the log gets it, and the world stays modified (`GameEditor.TryPersistWorld`, `EditorWorldWriterTests`; replayed with a read-only world through `project.save`). The other asset documents written before the world keep their new content; the project settings and the asset catalog are not written.
-- The remote command `project.save` does the save from outside, without the question about changed screens. It fails when the world (or a game mode) or a UI screen was not written; a failed write of another asset document is only logged.
+- The remote command `project.save` does the save from outside, without the question about changed screens. It fails when the world (or a game mode) or any open document was not written, and names each of them.
 
 ## Undo and redo
 

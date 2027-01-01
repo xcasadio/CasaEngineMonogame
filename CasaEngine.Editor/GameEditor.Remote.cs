@@ -331,25 +331,10 @@ public partial class GameEditor
         {
             bool saved = _editor.SaveCurrentProject();
 
-            // A screen still modified was not written, whatever the cause (changed or locked file, invalid document):
-            // nobody is there to answer a question, so the caller is told which ones.
-            error = ScreenOverwriteQuestions.DescribeUnsaved(_editor._screenPreviewPanels.Keys
-                .Where(_editor.IsScreenDocumentModified)
-                .Select(panelId => _editor._screenPreviewPanelTitles[panelId])
-                .ToList());
-            if (error != null)
-            {
-                return false;
-            }
-
-            if (!saved || _editor._editorDirtyState.IsDirty(EditorRemoteEditCommands.WorldContext))
-            {
-                error = "The project could not be saved: see logs.read for the reason.";
-                return false;
-            }
-
-            error = null;
-            return true;
+            // A document still modified was not written, whatever the cause (changed or locked file, invalid document).
+            // The list is the one of the editor window, world included.
+            error = ModifiedDocuments.DescribeSaveRefusal(saved, _editor.GetModifiedDocumentTitles());
+            return error == null;
         }
 
         public bool CreateWorld(string worldName, string fileName, out string error)

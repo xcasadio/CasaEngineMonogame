@@ -56,6 +56,24 @@ public class ScreenOverwriteQuestionsTests
         Assert.Contains("Title, Hud", message);
     }
 
+    [Theory]
+    [InlineData("Cutscene: Intro")]
+    [InlineData("Material: Wall")]
+    [InlineData("Sound: Door")]
+    public void ADocumentOfAnyKindStillModified_RefusesTheRemoteSave(string document)
+    {
+        string refusal = ModifiedDocuments.DescribeSaveRefusal(saved: true, new[] { document });
+
+        Assert.Contains(document, refusal);
+    }
+
+    [Fact]
+    public void TheRemoteSave_SucceedsOnlyWhenSavedAndNothingIsModified()
+    {
+        Assert.Null(ModifiedDocuments.DescribeSaveRefusal(saved: true, Array.Empty<string>()));
+        Assert.NotNull(ModifiedDocuments.DescribeSaveRefusal(saved: false, Array.Empty<string>()));
+    }
+
     [Fact]
     public void DescribeUnsaved_WithNoScreen_SaysNothing()
         => Assert.Null(ScreenOverwriteQuestions.DescribeUnsaved(Array.Empty<string>()));

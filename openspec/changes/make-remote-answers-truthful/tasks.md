@@ -1,4 +1,4 @@
-Branche `fix/remote-answers-truthful`, depuis `main`, worktree séparé. **Plan à approuver par l'auteur avant tout code.** ▶ : faisable tout de suite, seule, sans décision.
+Branche `fix/truthful-remote-and-invalid-files`, depuis `plan/retrodoc-d-to-i` (avec `report-invalid-files`). **Plan approuvé par l'auteur le 2027-01-01.** ▶ : faisable tout de suite, seule, sans décision.
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
 
@@ -6,7 +6,7 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
 
 ## 1. Réponses fausses
 
-- [ ] ⏳ 1.1 ▶ Faire échouer `project.save` quand un document reste modifié (S22-D15, D1).
+- [x] ✅ 1.1 ▶ Faire échouer `project.save` quand un document reste modifié (S22-D15, D1).
   Fichiers : `GameEditor.Remote.cs`. Test rouge : cinématique, matériau et son refusés. Commit : `fix(remote): fail project.save when a document was not saved`.
 - [ ] ⏳ 1.2 ▶ Refuser les arguments inconnus (S32-D11, D2).
   Fichiers : `RemoteDispatcher.cs`, `RemoteCommandRegistry.cs`, `EditorRemoteReadCommands.cs`. Test rouge : `EditorRemoteDispatcherTests`, et un test qui compare arguments lus et schémas. Commit : `fix(remote): refuse unknown arguments of the editor commands`.
@@ -29,4 +29,4 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
 
 ## Points ouverts
 
-- Q1. Plusieurs éditeurs ouverts : garder le premier jusqu'à sa fermeture, puis dire qu'il s'est fermé ? Conseil : oui, c'est la règle déjà appliquée aux jeux.
+- Q1, répondue le 2027-01-01 : oui. Le serveur garde le premier éditeur jusqu'à sa fermeture, puis le dit.
