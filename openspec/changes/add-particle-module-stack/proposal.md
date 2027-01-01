@@ -11,7 +11,7 @@ Un émetteur de particules a des réglages fixes : une émission, une forme, un 
 - **Une pile par émetteur**, en quatre sections : Émission, Naissance, Mise à jour, Dessin. On y ajoute, duplique, retire, coupe et déplace des modules.
 - **Les réglages actuels deviennent des modules** (table du design). Aucun effet nouveau n'est ajouté ici.
 - **BREAKING, API C#** : `ParticleEmitterDefinition.Emission`, `Shape`, `Initial`, `Flip`, `Simulation`, `Collision`, `Renderer` et `Trail` sont remplacés par la liste `Modules`.
-- **Format** : une version de plus pour `.particle`. Tout fichier d'une version plus ancienne se lit et se dessine comme avant, au bit près. Un enregistrement écrit la nouvelle version.
+- **Format** : une version de plus pour `.particle`. Tout fichier d'une version plus ancienne se lit et se dessine comme avant, au bit près. Un enregistrement écrit la nouvelle version, sans changer l'image.
 - **BREAKING, commande à distance** : les clés courtes de `particle.set_property` (`rate`, `shape`…) sont remplacées par l'adresse d'un module.
 - **Éditeur** : pile dans l'Inspector et dans System Overview, annulation, aperçu, timeline.
 
@@ -71,7 +71,7 @@ Aucune : `openspec/specs/` n'a pas encore de spec de particules.
 
 ## Documentation Impact
 
-- **Engine** : `particles.md` et `particle-system-features.md` réécrits autour de la pile ; les deux documents `particle-system-v1-v2-migration*.md` supprimés, leur reste utile étant dans l'ADR ; `particle-system-features-design-notes.md` réduit à ce qui n'existe pas.
+- **Engine** : `particles.md` et `particle-system-features.md` réécrits autour de la pile, avec la table de correspondance entre anciens et nouveaux membres C# ; les deux documents `particle-system-v1-v2-migration*.md` supprimés, leur reste utile étant dans l'ADR ; `particle-system-features-design-notes.md` réduit à ce qui n'existe pas.
 - **Editor** : `docs/editor/particles-editor.md`, `docs/editor/editor-remote-control.md`.
 - **Architecture** : `docs/architecture/particles.md` (passes, ordre, mémoire, point d'extension).
 - **Tutorials** : `docs/tutorials/particles.md`.

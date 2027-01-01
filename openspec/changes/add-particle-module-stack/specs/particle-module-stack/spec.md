@@ -62,15 +62,29 @@ Un émetteur SHALL s'écrire avec une liste `modules`, dans une nouvelle version
 - **WHEN** un effet en nouvelle version est lu puis enregistré sans modification
 - **THEN** les octets du fichier sont les mêmes
 
-#### Scenario: Ancien fichier enregistré
-
-- **WHEN** un fichier de version 8 est ouvert, modifié puis enregistré
-- **THEN** il est écrit en nouvelle version et, hors de la modification, joue les mêmes particules
-
 #### Scenario: Mélange refusé
 
 - **WHEN** un fichier en nouvelle version contient un objet `simulation`
 - **THEN** le chargement est refusé et l'erreur nomme `emitters[0].simulation`
+
+### Requirement: Enregistrer un ancien fichier sans changer l'image
+
+Un `.particle` de toute version encore lue SHALL pouvoir être ouvert dans l'éditeur et enregistré dans la nouvelle version sans changer son image : mêmes particules, même ordre de dessin, mêmes limites et mêmes paquets, au bit près, pour chaque champ que sa version accepte. L'ouvrir sans l'enregistrer MUST ne rien écrire.
+
+#### Scenario: Fichier de convertisseur en version 2 ou 3
+
+- **WHEN** un fichier de version 2 ou 3 est ouvert dans l'éditeur, enregistré, puis relu
+- **THEN** le fichier est en nouvelle version et, avec la même graine, ses empreintes sont celles du fichier d'origine à chaque pas, en temps écoulé et par pas entiers
+
+#### Scenario: Toutes les versions, tous les champs
+
+- **WHEN** le même essai est fait pour chaque version lue, chaque champ de cette version étant à son tour absent, puis à une valeur autre que son défaut
+- **THEN** les empreintes sont égales dans chaque cas
+
+#### Scenario: Ouvert sans enregistrer
+
+- **WHEN** un ancien fichier est ouvert puis fermé sans modification
+- **THEN** ses octets ne changent pas et l'éditeur ne le dit pas modifié
 
 ### Requirement: Coût du calcul
 

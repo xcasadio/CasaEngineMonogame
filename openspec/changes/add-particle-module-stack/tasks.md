@@ -8,7 +8,7 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 
 ## 1. Runtime et format
 
-- [ ] ⏳ 1.1 Capturer les références avant tout changement : empreintes de chaque `.particle` de `Projects/` et de cas couvrant chaque réglage (morts mêlées, rubans qui survivent, sous-émetteurs, sol, forces, maillages), en `Update` et en `Step`, particules, ordre, hasard, limites et paquets. Mesure en Release de six effets (simple, courbes, quatre forces, sol, rubans, 10 000 particules), médiane de plusieurs séries, moins d'une minute.
+- [ ] ⏳ 1.1 Capturer les références avant tout changement : empreintes de chaque `.particle` de `Projects/` et de cas couvrant chaque réglage (morts mêlées, rubans qui survivent, sous-émetteurs, sol, forces, maillages), en `Update` et en `Step`, particules, ordre, hasard, limites et paquets. Ajouter un jeu de fichiers écrits pour le test : pour chaque version lue, de 1 à la dernière, chaque champ absent puis différent de son défaut. Une liste des clés du lecteur fait échouer le test si un champ n'est pas couvert. Mesure en Release de six effets (simple, courbes, quatre forces, sol, rubans, 10 000 particules), médiane de plusieurs séries, moins d'une minute.
   - Dépend de : accord de l'auteur, rubans et lissage livrés.
   - Fichiers : `CasaEngine.Tests/Particles/`.
   - Validation : deux captures de suite identiques ; chiffres notés ici.
@@ -36,7 +36,7 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 - [ ] ⏳ 1.6 Écrire et lire la version N (D4), supprimer l'ancienne écriture, convertir les anciens fichiers au chargement. Mettre à jour les scripts de `Tools/` et les tests d'octets concernés.
   - Dépend de : 1.5.
   - Fichiers : `ParticleEffectAssetJsonSerializer.cs`, `ParticleEffectAssetJsonWriter.cs`, `ParticleEffectAsset.cs`.
-  - Validation : scénarios « Format de la pile » ; chaque ancien fichier lu, enregistré, relu : mêmes empreintes ; aucun fichier de `Projects/` modifié.
+  - Validation : scénarios « Format de la pile » ; scénarios « Enregistrer un ancien fichier sans changer l'image » sur tout le jeu de fichiers de 1.1, versions 2 et 3 comprises : lu, écrit, relu, mêmes empreintes ; aucun fichier de `Projects/` modifié.
   - Commit : `feat(particles): write the module stack in the particle format`
 
 ## 2. Éditeur
@@ -44,7 +44,7 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 - [ ] ⏳ 2.1 Montrer la pile dans l'Inspector et System Overview, avec toutes les actions et une ligne par réglage ; timeline avec plusieurs modules `bursts` ; préréglages.
   - Dépend de : 1.6.
   - Fichiers : `ParticleAssetInspectorPanel.cs`, `SystemOverviewCanvas.cs`, `ParticleTimelinePanel.cs`, `ParticleTimelineProjection.cs`, `ParticleEmitterPresets.cs`.
-  - Validation : tests de chaque action, de son annulation, de l'enregistrement et de la sélection ; éditeur lancé et capturé sur une copie de projet.
+  - Validation : tests de chaque action, de son annulation, de l'enregistrement et de la sélection ; un fichier de version 2 et un de version 3 ouverts puis enregistrés par le panneau gardent leurs empreintes, et ouverts seulement gardent leurs octets ; éditeur lancé et capturé sur une copie de projet.
   - Commit : `feat(editor): edit the module stack of a particle emitter`
 - [ ] ⏳ 2.2 Mettre les commandes à distance sur la pile et retirer les clés courtes, options de démarrage comprises.
   - Dépend de : 2.1.
@@ -59,12 +59,12 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
   - Fichiers : `ParticleModulesDemo.cs`, `Projects/SampleProject/Particles/`.
   - Validation : démo lancée et capturée.
   - Commit : `feat(demos): show a particle module stack`
-- [ ] ⏳ 3.2 Mettre à jour les documents de « Documentation Impact ».
+- [ ] ⏳ 3.2 Mettre à jour les documents de « Documentation Impact » et y livrer la table des anciens et nouveaux membres C# (D8), dans `docs/engine/particle-system-features.md`.
   - Dépend de : 2.2, 3.1.
   - Fichiers : ceux de la proposition.
-  - Validation : `python -I Tools/check_docs.py --strict`, `openspec validate add-particle-module-stack --strict`.
+  - Validation : chaque ancien membre public a une ligne et chaque nouveau nom existe dans le code ; `python -I Tools/check_docs.py --strict`, `openspec validate add-particle-module-stack --strict`.
   - Commit : `docs(particles): describe the module stack`
-- [ ] ⏳ 3.3 Jouer l'essai : ouvrir un ancien effet, ajouter, couper, déplacer, annuler, enregistrer, relire, voir en jeu. Comparer les images d'anciens effets avant et après. Relecture indépendante et suite complète par groupes sous le chien de garde.
+- [ ] ⏳ 3.3 Jouer l'essai : ouvrir un ancien effet de version 2 et un de version 3, les enregistrer et comparer leur image ; ajouter, couper, déplacer, annuler, enregistrer, relire, voir en jeu. Comparer les images d'anciens effets avant et après. Relecture indépendante et suite complète par groupes sous le chien de garde.
   - Dépend de : 3.2.
   - Validation : captures et compte rendu pour l'auteur.
   - Commit : `docs(openspec): record the trial of the particle module stack`

@@ -99,8 +99,8 @@ Une liste `modules` remplace les objets fixes. La section se déduit du `type`.
 | `.particle` version N | `emission`, `shape`, `initial`, `flip`, `simulation`, `collision`, `renderer`, `trail` disparaissent au profit de `modules` ; `simulation_space` monte au niveau de l'émetteur ; `gravity` et `gravity_scale` deviennent une seule accélération. |
 | Valeurs par défaut en version N | Celles de chaque champ restent, sauf : sans module `rate`, aucune émission continue (avant : 10 par seconde) ; sans module `shape`, un point ; un module `gravity` ajouté vaut (0, -9,81, 0) et agit (avant, son facteur valait 0). |
 | `.vfx` | Aucun changement. |
-| Enregistrement dans l'éditeur | Un `.particle` converti puis enregistré passe en version N ; une nouvelle conversion l'écrase, comme aujourd'hui. |
-| Code C# | Un convertisseur qui passe par `ParticleEmitterDefinition` doit suivre la nouvelle API. Un convertisseur qui écrit le JSON lui-même n'a rien à faire. |
+| Enregistrement dans l'éditeur | Un `.particle` converti puis enregistré passe en version N, avec la même image, quelle que soit sa version de départ. L'ouvrir sans l'enregistrer n'écrit rien. Une nouvelle conversion l'écrase, comme aujourd'hui. |
+| Code C# | Les convertisseurs de jeux connus écrivent le JSON eux-mêmes, en versions 2 et 3 : rien à faire. Leurs tests qui lisent un émetteur en C# suivent la table de D8. |
 
 ### D6. Runtime et éditeur
 
@@ -115,6 +115,35 @@ Commandes : `particle.get` rend la pile ; `particle.add_module`, `particle.remov
 ### D7. Plugins
 
 La liste des types est fermée pour l'instant. Le calcul par passe est le point où un plugin se brancherait, mais ouvrir ce contrat oblige à le figer, à garder un module dont le plugin manque et à gérer son rechargement. À décider après l'usage de la pile.
+
+### D8. Correspondance des membres C#
+
+Cette table est livrée avec la documentation (tâche 3.2), avec les noms réellement retenus : ceux de droite sont ceux prévus. `M<T>()` désigne le module de type `T` de la pile de l'émetteur.
+
+| Ancien membre de `ParticleEmitterDefinition` | Nouveau |
+| --- | --- |
+| `Name`, `EmitterId`, `SubEmitters`, `Enabled`, `Duration`, `Looping`, `StartDelay`, `MaxParticles` | inchangés |
+| `Emission.RateOverTime` | `M<RateModule>().Rate` |
+| `Emission.Bursts` | `M<BurstsModule>().Bursts` |
+| `Shape.*` | `M<ShapeModule>()`, mêmes noms |
+| `Initial.Lifetime`, `Speed`, `Rotation`, `AngularVelocity`, `Size`, `UniformSize`, `StartColor` | `M<ParticleModule>()`, mêmes noms |
+| `Initial.VelocityAdd` | `M<AddVelocityModule>().Velocity` |
+| `Initial.VelocityAddXGrid`, `VelocityAddYGrid`, `VelocityAddZGrid` | `M<AddVelocityModule>().XGrid`, `YGrid`, `ZGrid` |
+| `Initial.MeshYawDegrees`, `MeshRotationDegrees`, `MeshAngularVelocity` | `M<MeshRotationModule>().YawDegrees`, `RotationDegrees`, `AngularVelocity` |
+| `Flip.XProbability`, `YProbability` | `M<FlipModule>()`, mêmes noms |
+| `Simulation.SimulationSpace` | `SimulationSpace` de l'émetteur |
+| `Simulation.Gravity`, `GravityScale` | `M<GravityModule>().Acceleration`, leur produit |
+| `Simulation.Drag` | `M<DragModule>().Drag` |
+| `Simulation.Damping` | `M<DampingModule>().Damping` |
+| `Simulation.Forces` | un module `AttractionModule`, `VortexModule`, `DirectionalModule`, `OrbitModule` ou `RadialModule` par force, mêmes noms de réglages sauf `Type` |
+| `Simulation.SizeOverLifetime`, `AlphaOverLifetime`, `VelocityOverLifetime` | `Curve` de `SizeOverLifeModule`, `AlphaOverLifeModule`, `SpeedOverLifeModule` |
+| `Simulation.ColorOverLifetime` | `M<ColorOverLifeModule>().Gradient` |
+| `Simulation.MeshAngularDamping`, `MeshAngularVelocityOverLifetime` | `M<MeshRotationModule>().AngularDamping`, `AngularVelocityOverLife` |
+| `Collision.*` | `M<GroundModule>()`, mêmes noms |
+| `Renderer.*`, sauf `Flipbook` | `M<DrawModule>()`, mêmes noms |
+| `Renderer.Flipbook.*` | `M<FlipbookModule>()`, mêmes noms |
+| `Trail.*` | `M<RibbonModule>()`, mêmes noms |
+| Un groupe mis à `null` (`Collision`, `Trail`) | le module est absent de la pile |
 
 ## Risks / Trade-offs
 
