@@ -41,12 +41,17 @@ Un `btnChoice` placé hors de `pnlChoices`, d'un autre type que `Button`, ou qui
 
 ### Requirement: Réponses toujours validables
 
-Un modèle MUST NOT empêcher le joueur de répondre. Si une réponse construite avec lui est désactivée, cachée, hors d'atteinte de la souris ou incapable de prendre le focus, ou si une liaison du modèle peut la rendre ainsi, toute la liste SHALL prendre l'aspect sans modèle, avec un avertissement.
+Un modèle MUST NOT empêcher le joueur de répondre. Si une réponse ne peut pas être construite avec lui, ou si elle est désactivée, cachée, hors d'atteinte de la souris ou incapable de prendre le focus, ou si une liaison du modèle peut la rendre ainsi, toute la liste SHALL prendre l'aspect sans modèle, avec un avertissement.
 
 #### Scenario: Modèle désactivé
 
 - **WHEN** le modèle a `IsEnabled="False"`, et que la boîte montre deux réponses
 - **THEN** un avertissement le dit, la réponse de départ est marquée, et une pression la valide
+
+#### Scenario: Modèle impossible à construire
+
+- **WHEN** `FocusedBackground` nomme une texture absente, et que la boîte montre deux réponses
+- **THEN** un avertissement donne la cause, `ShowChoices` ne lève rien, et les deux réponses se valident
 
 #### Scenario: Bon modèle, première ouverture
 

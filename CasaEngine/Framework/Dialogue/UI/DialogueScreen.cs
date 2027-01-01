@@ -9,6 +9,7 @@ using CasaEngine.Framework.UI;
 using CasaEngine.Framework.UI.MGUI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.DataBinding;
 using MGUI.Core.UI.XAML;
 using MGUI.Shared.Helpers;
 using Microsoft.Xna.Framework;
@@ -68,6 +69,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
 
     // The button of the replacement markup each answer copies, or null: the answers then have the look made in code.
     private ContentTemplate _choiceTemplate;
+    private bool _isChoiceTextChecked;
     private MGButton _closeButton;
     private bool _subscribed;
     private bool _blocksPlayer = true;
@@ -972,6 +974,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     private void TakeChoiceTemplate(Window document)
     {
         _choiceTemplate = null;
+        _isChoiceTextChecked = false;
         if (!document.TryTakeDescendant(ChoiceTemplateName, out Element found, out Element parent))
         {
             return;
@@ -1799,21 +1802,31 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         return button;
     }
 
-    /// <summary>One copy of the template per answer. A list the player could not answer is never shown: a copy that is disabled, hidden
-    /// or out of the reach of the mouse or the focus gives up the template, for the whole list and the next ones, with one warning.
+    /// <summary>One copy of the template per answer. A list the player could not answer is never shown: a copy that cannot be built, is
+    /// disabled, hidden or out of the reach of the mouse or the focus gives up the template, for the whole list and the next ones, with one warning.
     /// The own state of the button is read, not the one it takes from its parents: the panel is still collapsed here.</summary>
     private void CreateButtonsFromTemplate(IReadOnlyList<string> labels)
     {
         for (int i = 0; i < labels.Count; i++)
         {
             int choiceIndex = i;
-            var button = (MGButton)_choiceTemplate.GetContent(Window, _choicesPanel, new DialogueChoiceItem(labels[i], i));
+            MGElement built = null;
+            MGButton button;
+            try
+            {
+                button = (MGButton)_choiceTemplate.GetContent(Window, _choicesPanel, new DialogueChoiceItem(labels[i], i), x => built = x);
+            }
+            catch (Exception ex)
+            {
+                // Any exception: what the markup of a project declares is only converted here, such as a brush whose texture is missing,
+                // and the question has to be answered whatever it is.
+                GiveUpChoiceTemplate(built, $"an answer cannot be made with it ({ex.GetType().Name}: {ex.Message})");
+                return;
+            }
+
             if (!button.IsEnabled || button.Visibility != Visibility.Visible || !button.IsHitTestVisible || !button.CanHandleKeyboardInput)
             {
-                ReportChoiceTemplate("an answer made with it is disabled, hidden, or out of the reach of the mouse or the focus");
-                _choiceTemplate = null;
-                button.RemoveDataBindings(IncludeChildren: true);
-                ForgetChoiceButtons();
+                GiveUpChoiceTemplate(button, "an answer made with it is disabled, hidden, or out of the reach of the mouse or the focus");
                 return;
             }
 
@@ -1823,9 +1836,35 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
                 text.Text = labels[i];
                 ApplyFontFamily(text);
             }
+            else if (!_isChoiceTextChecked)
+            {
+                ReportUnboundChoiceTemplate(button);
+            }
 
+            _isChoiceTextChecked = true;
             button.AddCommandHandler((_, _) => SelectChoice(choiceIndex));
             _choiceButtons.Add(button);
+        }
+    }
+
+    private void GiveUpChoiceTemplate(MGElement lastBuilt, string problem)
+    {
+        ReportChoiceTemplate(problem);
+        _choiceTemplate = null;
+        lastBuilt?.RemoveDataBindings(IncludeChildren: true);
+        ForgetChoiceButtons();
+    }
+
+    // The engine writes the answer in a TextBlock only. In another content with no binding, every answer would be the same.
+    private void ReportUnboundChoiceTemplate(MGButton button)
+    {
+        HashSet<object> parts = new(button.TraverseVisualTree());
+        if (!DataBindingManager.Bindings.Any(x => parts.Contains(x.TargetObject)))
+        {
+            Logs.WriteWarning(
+                $"DialogueScreen: '{ChoiceTemplateName}' of the project's dialogue screen '{_replacementName}' (ProjectSettings.DialogueScreenAsset) "
+                + "never shows the text of an answer: its content is not a TextBlock and has no binding. Bind a text inside it to the answer: "
+                + "Text=\"{dataBinding:MGBinding Path=Text, Mode=OneTime}\".");
         }
     }
 

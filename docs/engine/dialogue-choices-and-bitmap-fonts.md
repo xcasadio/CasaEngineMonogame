@@ -61,6 +61,8 @@ Close()                    → Closed, Choices empty
 - `Close()` clears `Choices` whatever the current state.
 - `ShowChoices(labels, initialIndex)` throws `ArgumentOutOfRangeException` for an index outside the list, before anything changes.
   A presenter of a game that only has the older method marks its first answer, and refuses another index with `NotSupportedException`.
+- Choose the first mark with that index, not with `Focus()` on a button: the box takes the focus back from the first answer, which the interface
+  gives it by itself when it opens.
 
 All the logic of "what the choice stands for" (YES/NO, system text, etc.) is decided by the caller
 (the DLL): the engine only carries `string` values and an index.
@@ -202,12 +204,14 @@ a button named `btnChoice` in `pnlChoices`. Each answer is a copy of it. The scr
   `Background` and no `FocusedBackground`, the marked answer does not show.
 - **The text.** In a button with no content, or whose content is a `TextBlock`, the engine writes the answer, in the font of the box: the text
   of the markup is a sample. With another content, bindings read the answer: `Text="{dataBinding:MGBinding Path=Text, Mode=OneTime}"`, and
-  `Path=Index` from 0. The font is then the one the markup gives.
+  `Path=Index` from 0. The font is then the one the markup gives. Such a content with no binding at all gives one warning: every answer would
+  look the same.
 - **The alignment and the padding** are those of the button: the engine no longer adds its 3 pixels above and below.
 - **The styles** of the markup reach the button, so the answers too.
 - **A button that cannot be used** gives one warning with the reason, and the answers keep the look of the theme, so the player can always
-  answer. It is the case when it is outside `pnlChoices`, is not a `Button`, holds an element with a `Name`, is disabled, hidden or not
-  hit-testable, or has a binding or a resource on `IsEnabled`, `Visibility` or `IsHitTestVisible`.
+  answer. It is the case when it is outside `pnlChoices`, is not a `Button`, holds an element with a `Name`, cannot be built (a brush whose
+  texture is not in the resources of the interface, for example), is disabled, hidden or not hit-testable, or has a binding or a resource on
+  `IsEnabled`, `Visibility` or `IsHitTestVisible`.
 - One look for the whole project: a project has one markup for its boxes.
 
 The "Placed dialogue boxes demo" declares one in `CasaEngine.Demos/Content/Screens/placed-dialogue-box.xaml`, with a small square at the left of

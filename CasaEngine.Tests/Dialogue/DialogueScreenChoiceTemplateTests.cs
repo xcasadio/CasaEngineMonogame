@@ -162,6 +162,12 @@ public sealed class DialogueScreenChoiceTemplateTests : IDisposable
     [InlineData("<Button Name=\"btnChoice\" />", "<Window.Styles><Style TargetType=\"Button\"><Setter Property=\"IsEnabled\" Value=\"False\" /></Style></Window.Styles>")]
     [InlineData("<Button Name=\"btnChoice\" IsEnabled=\"{dataBinding:MGBinding Path=CanRun}\" />", "")]
     [InlineData("<Button Name=\"btnChoice\" Visibility=\"{dataBinding:MGBinding Path=Shown}\" />", "")]
+    [InlineData("<Button Name=\"btnChoice\" IsHitTestVisible=\"{dataBinding:MGBinding Path=Reached}\" />", "")]
+    [InlineData("<Button Name=\"btnChoice\" IsEnabled=\"{DynamicResource CanRun}\" />", "")]
+    [InlineData("<Button Name=\"btnChoice\" />", "<Window.Styles><Style TargetType=\"Button\"><Setter Property=\"Visibility\" Value=\"Collapsed\" /></Style></Window.Styles>")]
+    [InlineData("<Button Name=\"btnChoice\"><Button.FocusedBackground><NineSliceFillBrush SourceName=\"missing-frame\" TargetMargin=\"2\" /></Button.FocusedBackground></Button>", "")]
+    [InlineData("<Button Name=\"btnChoice\"><Button.FocusedBackground><NineSliceFillBrush TargetMargin=\"2\" /></Button.FocusedBackground></Button>", "")]
+    [InlineData("<Button Name=\"btnChoice\"><Button.FocusedBackground><TextureFillBrush SourceName=\"missing-frame\" FrameColumns=\"2\" /></Button.FocusedBackground></Button>", "")]
     [InlineData("<TextBlock Name=\"btnChoice\" Text=\"Sample\" />", "")]
     [InlineData("<Button Name=\"btnChoice\"><TextBlock Name=\"lblChoice\" Text=\"Sample\" /></Button>", "")]
     [InlineData("<StackPanel Orientation=\"Vertical\"><Button Name=\"btnChoice\" /></StackPanel>", "")]
@@ -189,6 +195,26 @@ public sealed class DialogueScreenChoiceTemplateTests : IDisposable
             _stack.Remove(screen);
             Frames(2);
         }
+    }
+
+    [Fact]
+    public void ATemplateThatCannotBeBuilt_IsReportedWithItsCause()
+    {
+        Open(Markup("<Button Name=\"btnChoice\"><Button.FocusedBackground><NineSliceFillBrush SourceName=\"missing-frame\" /></Button.FocusedBackground></Button>"), out _, out List<string> warnings);
+
+        Assert.Contains("missing-frame", Assert.Single(warnings));
+    }
+
+    [Fact]
+    public void ATemplateWhoseContentReadsNothing_IsReportedOnce_AndKeepsItsLook()
+    {
+        const string template = "<Button Name=\"btnChoice\" Padding=\"8,4\"><StackPanel Orientation=\"Horizontal\"><TextBlock Text=\"Sample\" /></StackPanel></Button>";
+
+        DialogueScreen screen = Open(Markup(template), out DialogueService service, out List<string> warnings);
+
+        Assert.Contains("MGBinding", Assert.Single(warnings));
+        Assert.All(screen.ChoiceButtonsForTests, x => Assert.Equal(new MonoGame.Extended.Thickness(8, 4, 8, 4), x.Padding));
+        Assert.Empty(CaptureWarnings(() => service.ShowChoices(["One", "Two"])));
     }
 
     [Theory]

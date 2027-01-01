@@ -60,6 +60,7 @@ Une boîte qui montre des réponses bloque le joueur et attend une validation. S
 
 - Une fois les réponses construites, la boîte vérifie que **chacune** est activée, visible, atteinte par la souris et capable de prendre le focus. Le contrôle lit le bouton construit : un attribut et un style sont donc couverts.
 - **Le contrôle lit l'état propre du bouton**, pas celui qui dépend de ses parents : `pnlChoices` est encore replié quand la boîte construit les réponses, et MGUI refuse le focus à un bouton pas encore mis à jour. Un bon modèle ne donne donc aucun avertissement à la première ouverture.
+- Une copie peut aussi échouer : ses pinceaux ne sont convertis qu'à ce moment, et une texture absente lève une exception. C'est le même cas : avertissement avec la cause, aspect d'aujourd'hui.
 - Si une seule ne l'est pas, **toute la liste** est refaite avec l'aspect d'aujourd'hui, avec l'avertissement. Une liste ne mélange jamais deux aspects.
 - Une liaison ou une ressource du modèle sur `IsEnabled`, `Visibility` ou `IsHitTestVisible` le rend inutilisable : elle pourrait cacher une réponse après le contrôle. Ce sont les seules propriétés en cause : aucun attribut du balisage ne règle la capacité à prendre le focus. Une réponse désactivée n'existe pas dans le moteur ; c'est une autre feature.
 - Limite qui existe déjà et ne change pas : un écran de remplacement qui désactive `pnlChoices`, ou un élément qui le contient, bloque aussi les réponses créées par code.
