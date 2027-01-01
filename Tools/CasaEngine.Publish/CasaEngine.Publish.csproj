@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ADR-0602: casa-publish, the command line that publishes a game. It needs the .NET SDK and the sources of the engine. -->
+  <PropertyGroup>
+    <TargetFramework>$(WindowsTargetFramework)</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>casa-publish</AssemblyName>
+    <RootNamespace>CasaEngine.Publish</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\CasaEngine.EditorServices\CasaEngine.EditorServices.csproj" />
+    <ProjectReference Include="..\..\CasaEngine.Shaders\CasaEngine.Shaders.csproj" />
+  </ItemGroup>
+</Project>

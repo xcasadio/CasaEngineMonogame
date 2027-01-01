@@ -22,7 +22,7 @@ Aucun outil n'assemble un jeu que l'on peut donner à quelqu'un. Il faut publier
 - Nouvel outil en ligne de commande `casa-publish` : un fichier de projet en entrée, un dossier jouable en sortie.
 - Ce dossier contient l'exécutable au nom du jeu, .NET, le moteur, le projet nettoyé dans `Game/`, et les licences. Rien d'autre à installer.
 - Les scripts et les plugins sont compilés en Release. Les effets sont compilés et livrés sans leurs sources.
-- Un fichier facultatif, `publish.json`, à côté du projet, donne le nom, l'icône et les fichiers à exclure.
+- Un fichier facultatif, `publish.json`, à côté du projet, donne le nom, l'icône, les fichiers à ajouter (`Include`) et les fichiers à exclure.
 - L'outil contrôle le résultat, le lance quelques secondes et refuse une publication en erreur.
 - Aucun fichier du projet n'est modifié, et deux publications du même projet sont identiques.
 - Bouton `Publish Game…` dans l'éditeur, qui appelle le même code.

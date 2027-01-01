@@ -271,6 +271,7 @@ Run order and timing are fixed by the editor, not by the order of the options. O
 | `--set-texture-sampler <key>=<value>`, `--set-static-model-material <mesh index>=<material id>` | Edit and save the opened `.texture` or `.staticModel` ([asset documents](asset-documents.md#automation)). |
 | `--set-screen-property <node>:<property>=<value>` | `screen.set_property` on the opened UI screen. |
 | `--save-project` | `project.save`. |
+| `--publish-game <folder>` | Publishes the opened project into the folder ([Publish Game](publish-game.md)), captures `<file>-published.png`, then exits. |
 | `--particle-undo-redo-smoke`, `--document-undo-smoke` | Edit, undo, redo and report each step; the second one on the document opened by `--open-asset` (a sound, texture, static model or sprite; [inspector](editor-inspector.md)). |
 | `--play-smoke` | Runs a Play scenario ([Play in the editor](play-in-editor.md)). |
 | `--play-smoke-mode open-world\|full-game` | The same scenario in that mode; implies `--play-smoke`. |

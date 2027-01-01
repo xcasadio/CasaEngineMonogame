@@ -16,7 +16,9 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 PROJECT="${PROJECT:-VideoSample}"
 WARNING="This build of CasaEngine has no debug tools"
 REMOTE_DLLS="CasaEngine.Remote.dll CasaEngine.Editor.Remote.Protocol.dll"
-TOOL_TYPES="FreeCamera DebugToolsMenu BuiltInDebugTools UIInspector ErrorPause MeasurementTools FrameRecorder MeasurementPeriod DebugOutputFolder GpuFrameTimer GlGpuQueries RenderDebugTools EngineDrawTools DebugDrawStore EntityInspectorPanel DebugToolsTabs InspectableProperties EntityPicker EntityOverlay ScriptReadouts"
+# One type by line; casa-publish reads the same file.
+TOOL_TYPES="$(tr -d '\r' < "$REPO/Tools/debug-tool-types.txt" | tr '\n' ' ')"
+TOOL_TYPES="${TOOL_TYPES% }"
 
 fail() {
   echo "publish-launcher: FAILED: $*" >&2
