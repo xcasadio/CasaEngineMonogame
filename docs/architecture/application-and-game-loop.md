@@ -184,7 +184,7 @@ Which component takes which value (set in each constructor):
 | `AudioSystemComponent` | `Audio` | not a drawable |
 | `ScreenEffectComponent`, `ScrollingLayerComponent`, `CellularLayerComponent`, `EffectQuadComponent`, `FrozenFrameComponent`, `ScreenFeedbackComponent` | `ScreenEffects`, `ScrollingLayers`, `CellularLayers`, `EffectQuads`, `FrozenFrames`, `ScreenFeedback` | not drawables |
 | `ViewBackgroundRendererComponent` | not set (MonoGame default) | not set (MonoGame default) |
-| editor `TransformGizmoComponent`, `AxisComponent` | `Manipulator` | `Manipulator` |
+| editor `AxisComponent` | `Manipulator` | `Manipulator` |
 
 ### Update
 

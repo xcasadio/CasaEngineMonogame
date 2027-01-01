@@ -1,7 +1,7 @@
 ---
 name: editor-mgui
 description: Règles propres à l'éditeur CasaEngine (UI MGUI, services d'édition, gizmos).
-applyTo: "{CasaEngine.Editor/**,CasaEngine.EditorServices/**,GizmoTool/**}"
+applyTo: "{CasaEngine.Editor/**,CasaEngine.EditorServices/**}"
 ---
 
 # Instructions — Éditeur (MGUI)

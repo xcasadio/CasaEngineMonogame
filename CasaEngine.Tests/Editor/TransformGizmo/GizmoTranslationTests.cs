@@ -1,23 +1,21 @@
 #nullable enable
-using System.Reflection;
-using System.Runtime.CompilerServices;
-using CasaEngine.Framework.Application.Components.DebugTools;
+using CasaEngine.Core.Math.Geometry;
+using CasaEngine.Editor.Runtime.TransformGizmos;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
-using GizmoTools;
+using CasaEngine.Framework.Scene.Transform;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Microsoft.Xna.Framework.Input;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace CasaEngine.Tests.Editor;
+namespace CasaEngine.Tests.Editor.TransformGizmo;
 
 /// <summary>
-/// ADR-0433: a drag of the gizmo stays finite, continuous and in proportion to the screen when the axis points at the camera or
-/// the plane is seen from its edge. No graphics device: the gizmo is moved, never drawn.
+/// The move of the new gizmo, computed from the press (ADR-0596). The grazing angle cases are those of
+/// <c>GizmoGrazingAngleTests</c> (ADR-0433) played on the new calculation. No graphics device.
 /// </summary>
-public sealed class GizmoGrazingAngleTests
+public sealed class GizmoTranslationTests
 {
     private const float EyeDistance = 10f;
     private const float FieldOfView = MathHelper.PiOver4;
@@ -33,12 +31,12 @@ public sealed class GizmoGrazingAngleTests
 
     private readonly ITestOutputHelper _output;
 
-    public GizmoGrazingAngleTests(ITestOutputHelper output)
+    public GizmoTranslationTests(ITestOutputHelper output)
     {
         _output = output;
     }
 
-    private sealed class Item : ITransformable
+    private sealed class Item : ITransformableObject
     {
         public Vector3 Position { get; set; }
 
@@ -53,33 +51,22 @@ public sealed class GizmoGrazingAngleTests
         public BoundingBox BoundingBox => new(Position - Vector3.One, Position + Vector3.One);
     }
 
-    /// <summary>A gizmo on one object, with a camera that looks at it and a simulated mouse.</summary>
+    /// <summary>A camera that looks at one object, and a simulated mouse.</summary>
     private sealed class Scene
     {
-        private readonly Gizmo _gizmo;
-        private readonly ITransformable _item;
+        private readonly ITransformableObject _item;
+        private readonly bool _local;
+        private GizmoTranslation? _gesture;
 
-        public Scene(ITransformable item, GizmoMode mode = GizmoMode.Translate, TransformSpace space = TransformSpace.World)
+        public Scene(ITransformableObject item, bool local = false)
         {
             _item = item;
-            // The constructor needs the effects of a graphics device; a drag does not.
-            _gizmo = (Gizmo)RuntimeHelpers.GetUninitializedObject(typeof(Gizmo));
-            SetField("_selection", new List<ITransformable>());
-            SetField("_rotationMatrix", Matrix.Identity);
-            SetField("_rotationDelta", Matrix.Identity);
-            SetField("_isActive", true);
-            typeof(Gizmo).GetMethod("Initialize", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_gizmo, null);
-            _gizmo.SceneWorld = Matrix.Identity;
-            _gizmo.ActiveViewport = View;
-            _gizmo.ActivePivot = PivotType.SelectionCenter;
-            _gizmo.ActiveMode = mode;
-            _gizmo.ActiveSpace = space;
-            _gizmo.TranslateEvent += (target, e) => target.Position += (Vector3)e.Value;
-            _gizmo.ScaleEvent += (target, e) => target.Scale += (Vector3)e.Value;
-            _gizmo.AddToSelection(item);
+            _local = local;
         }
 
-        public Gizmo Gizmo => _gizmo;
+        public GizmoCamera Camera { get; private set; }
+
+        public GizmoTranslation Gesture => _gesture!;
 
         /// <summary>The camera is at <paramref name="toEye"/> (a direction) from the object, which is at the centre of the view.</summary>
         public void LookFrom(Vector3 toEye, bool isOrthographic = false)
@@ -87,49 +74,40 @@ public sealed class GizmoGrazingAngleTests
             Vector3 eye = _item.Position + Vector3.Normalize(toEye) * EyeDistance;
             Vector3 up = MathF.Abs(Vector3.Normalize(toEye).Y) > 0.9f ? Vector3.UnitZ : Vector3.UnitY;
             float height = PixelSize * View.Height;
-            _gizmo.UpdateCameraProperties(
+            SetCamera(
                 Matrix.CreateLookAt(eye, _item.Position, up),
                 isOrthographic
                     ? Matrix.CreateOrthographic(height * View.AspectRatio, height, 0.1f, 1000f)
-                    : Matrix.CreatePerspectiveFieldOfView(FieldOfView, View.AspectRatio, 0.1f, float.PositiveInfinity),
-                eye);
-            _gizmo.RefreshPresentation();
+                    : Matrix.CreatePerspectiveFieldOfView(FieldOfView, View.AspectRatio, 0.1f, float.PositiveInfinity));
         }
 
-        public void Press(GizmoAxis axis, Vector2 pointer)
+        public void SetCamera(Matrix view, Matrix projection) => Camera = new GizmoCamera(view, projection, View);
+
+        public void Press(GizmoHandle handle, Vector2 pointer)
         {
-            Update(pointer, ButtonState.Released);
-            _gizmo.ActiveAxis = axis;
-            _gizmo.StartDrag(pointer);
-            Update(pointer, ButtonState.Pressed);
+            GizmoPose[] start = [GizmoPose.From(_item)];
+            _gesture = new GizmoTranslation(handle, Camera, pointer, _item.Position, _local ? _item.Orientation : Quaternion.Identity, _local ? TransformSpace.Local : TransformSpace.World, start);
         }
 
-        public void MoveTo(Vector2 pointer) => Update(pointer, ButtonState.Pressed);
-
-        public void Update(Vector2 pointer, ButtonState left)
-            => _gizmo.Update(
-                FrameTime,
-                default,
-                new MouseState((int)pointer.X, (int)pointer.Y, 0, left, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released));
-
-        private static readonly GameTime FrameTime = new(TimeSpan.Zero, TimeSpan.FromSeconds(1.0 / 60.0));
-
-        private void SetField(string name, object value)
-            => typeof(Gizmo).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(_gizmo, value);
+        public void MoveTo(Vector2 pointer, bool precise = false)
+        {
+            _gesture!.Update(Camera, pointer, precise);
+            _item.Position = _gesture.Poses[0].Position;
+        }
     }
 
-    private static bool IsPlane(GizmoAxis axis) => axis is GizmoAxis.XY or GizmoAxis.YZ or GizmoAxis.ZX;
+    private static bool IsPlane(GizmoHandle axis) => axis is GizmoHandle.XY or GizmoHandle.YZ or GizmoHandle.ZX;
 
     /// <summary>The axis itself, or the normal of the plane.</summary>
-    private static Vector3 DirectionOf(GizmoAxis axis) => axis switch
+    private static Vector3 DirectionOf(GizmoHandle axis) => axis switch
     {
-        GizmoAxis.X or GizmoAxis.YZ => Vector3.UnitX,
-        GizmoAxis.Y or GizmoAxis.ZX => Vector3.UnitY,
+        GizmoHandle.X or GizmoHandle.YZ => Vector3.UnitX,
+        GizmoHandle.Y or GizmoHandle.ZX => Vector3.UnitY,
         _ => Vector3.UnitZ,
     };
 
     /// <summary>The direction to the eye at <paramref name="degrees"/> from the axis, or above the plane.</summary>
-    private static Vector3 ToEye(GizmoAxis axis, float degrees, float turnDegrees)
+    private static Vector3 ToEye(GizmoHandle axis, float degrees, float turnDegrees)
     {
         Vector3 direction = DirectionOf(axis);
         var side = new Vector3(direction.Z, direction.X, direction.Y);
@@ -140,75 +118,11 @@ public sealed class GizmoGrazingAngleTests
 
     private static bool IsFinite(Vector3 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
 
-    /// <summary>The move of the object for a move of the pointer, in pixels of the distance of the object, at worst over eight directions.</summary>
-    private static float WorstGain(GizmoAxis axis, GizmoMode mode, TransformSpace space, bool isOrthographic, float degrees, float turn, int pixels)
-    {
-        float worst = 0f;
-        for (int direction = 0; direction < 8; direction++)
-        {
-            Quaternion orientation = space == TransformSpace.Local ? Quaternion.CreateFromYawPitchRoll(0.7f, 0.2f, -0.4f) : Quaternion.Identity;
-            var item = new Item { Position = new Vector3(3f, 2f, -4f), Orientation = orientation };
-            Vector3 start = item.Position;
-            var scene = new Scene(item, mode, space);
-            scene.LookFrom(Vector3.Transform(ToEye(axis, degrees, turn), orientation), isOrthographic);
-            scene.Press(axis, Centre);
-
-            (float sin, float cos) = MathF.SinCos(direction * MathHelper.PiOver4);
-            var move = new Vector2(MathF.Round(cos * pixels), MathF.Round(sin * pixels));
-            scene.MoveTo(Centre + move);
-
-            Vector3 change = mode == GizmoMode.Translate ? item.Position - start : item.Scale - Vector3.One;
-            float gain = change.Length() / (move.Length() * PixelSize);
-            worst = IsFinite(change) ? MathF.Max(worst, gain) : float.PositiveInfinity;
-        }
-
-        return worst;
-    }
-
     [Theory]
-    [CombinatorialGizmo]
-    public void AMoveOfAFewPixels_StaysInProportionAtEveryAngle(GizmoAxis axis, GizmoMode mode, TransformSpace space, bool isOrthographic)
-    {
-        float worst = 0f;
-        foreach (float degrees in Angles)
-        {
-            float worstAtAngle = 0f;
-            foreach (float turn in Turns)
-            {
-                worstAtAngle = MathF.Max(worstAtAngle, WorstGain(axis, mode, space, isOrthographic, degrees, turn, 3));
-                worstAtAngle = MathF.Max(worstAtAngle, WorstGain(axis, mode, space, isOrthographic, degrees, turn, 10));
-            }
-
-            _output.WriteLine($"{axis} {mode} {space} {(isOrthographic ? "ortho" : "persp")} {degrees,6} deg: x{worstAtAngle:0.##}");
-            worst = MathF.Max(worst, worstAtAngle);
-        }
-
-        Assert.True(worst < MaxGain, $"The object moved {worst} times the pointer.");
-    }
-
-    /// <summary>The axes and planes in both projections and both spaces, for a translation and a scale.</summary>
-    [AttributeUsage(AttributeTargets.Method)]
-    private sealed class CombinatorialGizmoAttribute : Xunit.Sdk.DataAttribute
-    {
-        public override IEnumerable<object[]> GetData(MethodInfo testMethod)
-        {
-            foreach (GizmoAxis axis in new[] { GizmoAxis.X, GizmoAxis.Y, GizmoAxis.Z, GizmoAxis.XY, GizmoAxis.YZ, GizmoAxis.ZX })
-            {
-                foreach (bool isOrthographic in new[] { false, true })
-                {
-                    yield return [axis, GizmoMode.Translate, TransformSpace.World, isOrthographic];
-                    yield return [axis, GizmoMode.Translate, TransformSpace.Local, isOrthographic];
-                    yield return [axis, GizmoMode.NonUniformScale, TransformSpace.World, isOrthographic];
-                }
-            }
-        }
-    }
-
-    [Theory]
-    [InlineData(GizmoAxis.X, 0f, 1f, 0f)]
-    [InlineData(GizmoAxis.Y, 0f, 0f, 1f)]
-    [InlineData(GizmoAxis.Z, 0f, 1f, 0f)]
-    public void AnAxisAcrossTheView_FollowsThePointerWhenItsUsualPlaneIsSeenFromTheEdge(GizmoAxis axis, float x, float y, float z)
+    [InlineData(GizmoHandle.X, 0f, 1f, 0f)]
+    [InlineData(GizmoHandle.Y, 0f, 0f, 1f)]
+    [InlineData(GizmoHandle.Z, 0f, 1f, 0f)]
+    public void AnAxisAcrossTheView_FollowsThePointerWhenItsUsualPlaneIsSeenFromTheEdge(GizmoHandle axis, float x, float y, float z)
     {
         var item = new Item();
         var scene = new Scene(item);
@@ -223,17 +137,17 @@ public sealed class GizmoGrazingAngleTests
     }
 
     [Theory]
-    [InlineData(GizmoAxis.X, 45f)]
-    [InlineData(GizmoAxis.Y, 45f)]
-    [InlineData(GizmoAxis.Z, 45f)]
-    [InlineData(GizmoAxis.XY, 30f)]
-    [InlineData(GizmoAxis.YZ, 30f)]
-    [InlineData(GizmoAxis.ZX, 30f)]
-    [InlineData(GizmoAxis.ZX, 11f)]
-    [InlineData(GizmoAxis.ZX, 5f)]
-    [InlineData(GizmoAxis.X, 5f)]
-    [InlineData(GizmoAxis.X, 0f)]
-    public void ADragAcrossTheWholeView_IsContinuousBoundedAndReversible(GizmoAxis axis, float degrees)
+    [InlineData(GizmoHandle.X, 45f)]
+    [InlineData(GizmoHandle.Y, 45f)]
+    [InlineData(GizmoHandle.Z, 45f)]
+    [InlineData(GizmoHandle.XY, 30f)]
+    [InlineData(GizmoHandle.YZ, 30f)]
+    [InlineData(GizmoHandle.ZX, 30f)]
+    [InlineData(GizmoHandle.ZX, 11f)]
+    [InlineData(GizmoHandle.ZX, 5f)]
+    [InlineData(GizmoHandle.X, 5f)]
+    [InlineData(GizmoHandle.X, 0f)]
+    public void ADragAcrossTheWholeView_IsContinuousBoundedAndReversible(GizmoHandle axis, float degrees)
     {
         var item = new Item();
         var scene = new Scene(item);
@@ -280,13 +194,13 @@ public sealed class GizmoGrazingAngleTests
     }
 
     [Theory]
-    [InlineData(GizmoAxis.X, 2)]
-    [InlineData(GizmoAxis.Y, 0)]
-    [InlineData(GizmoAxis.Z, 0)]
-    [InlineData(GizmoAxis.XY, 2)]
-    [InlineData(GizmoAxis.YZ, 0)]
-    [InlineData(GizmoAxis.ZX, 1)]
-    public void AtOrdinaryAngles_TheDragStaysOnTheUsualPlane(GizmoAxis axis, int normal)
+    [InlineData(GizmoHandle.X, 2)]
+    [InlineData(GizmoHandle.Y, 0)]
+    [InlineData(GizmoHandle.Z, 0)]
+    [InlineData(GizmoHandle.XY, 2)]
+    [InlineData(GizmoHandle.YZ, 0)]
+    [InlineData(GizmoHandle.ZX, 1)]
+    public void AtOrdinaryAngles_TheDragStaysOnTheUsualPlane(GizmoHandle axis, int normal)
     {
         foreach (Vector3 toEye in new[] { new Vector3(5f, 6f, 7f), new Vector3(-4f, 3f, 6f), new Vector3(4f, 2f, -8f) })
         {
@@ -298,7 +212,7 @@ public sealed class GizmoGrazingAngleTests
             Vector2 pointer = Centre + new Vector2(70f, -45f);
             scene.MoveTo(pointer);
 
-            Ray ray = GizmoRay.FromScreen(pointer, View, ViewOf(scene), ProjectionOf(scene));
+            Ray ray = RayHelper.CalculateRayFromScreenCoordinate(pointer, ProjectionOf(scene), ViewOf(scene), View);
             float distance = normal switch
             {
                 0 => (start.X - ray.Position.X) / ray.Direction.X,
@@ -308,11 +222,11 @@ public sealed class GizmoGrazingAngleTests
             Vector3 hit = ray.Position + ray.Direction * distance - start;
             Vector3 expected = axis switch
             {
-                GizmoAxis.X => new Vector3(hit.X, 0f, 0f),
-                GizmoAxis.Y => new Vector3(0f, hit.Y, 0f),
-                GizmoAxis.Z => new Vector3(0f, 0f, hit.Z),
-                GizmoAxis.XY => new Vector3(hit.X, hit.Y, 0f),
-                GizmoAxis.YZ => new Vector3(0f, hit.Y, hit.Z),
+                GizmoHandle.X => new Vector3(hit.X, 0f, 0f),
+                GizmoHandle.Y => new Vector3(0f, hit.Y, 0f),
+                GizmoHandle.Z => new Vector3(0f, 0f, hit.Z),
+                GizmoHandle.XY => new Vector3(hit.X, hit.Y, 0f),
+                GizmoHandle.YZ => new Vector3(0f, hit.Y, hit.Z),
                 _ => new Vector3(hit.X, 0f, hit.Z),
             };
             Assert.True(Vector3.Distance(expected, item.Position - start) < 1e-4f, $"Expected {expected}, got {item.Position - start}.");
@@ -336,7 +250,7 @@ public sealed class GizmoGrazingAngleTests
         var scene = new Scene(item);
         scene.LookFrom(new Vector3(-cosPitch * cosYaw, sinPitch, cosPitch * sinYaw));
 
-        float along = PullAlong(scene, item, GizmoAxis.X, handDegrees, 50f);
+        float along = PullAlong(scene, item, GizmoHandle.X, handDegrees, 50f);
 
         _output.WriteLine($"camera {yaw} deg off X, hand {handDegrees} deg off the axis: x{along:0.##}");
         Assert.True(along > 0.5f, $"The object moved {along} times the pointer.");
@@ -357,9 +271,9 @@ public sealed class GizmoGrazingAngleTests
         var reversed = new int[bands.Length];
         var worst = new float[bands.Length];
         int reversedNearTheAxis = 0;
-        foreach (GizmoAxis axis in new[] { GizmoAxis.X, GizmoAxis.Y, GizmoAxis.Z })
+        foreach (GizmoHandle axis in new[] { GizmoHandle.X, GizmoHandle.Y, GizmoHandle.Z })
         {
-            Vector3 usualNormal = axis == GizmoAxis.X ? Vector3.UnitZ : Vector3.UnitX;
+            Vector3 usualNormal = axis == GizmoHandle.X ? Vector3.UnitZ : Vector3.UnitX;
             for (float degrees = 1f; degrees <= 90f; degrees += 4f)
             {
                 for (float turn = 3f; turn < 360f; turn += 15f)
@@ -395,7 +309,7 @@ public sealed class GizmoGrazingAngleTests
     }
 
     /// <summary>Presses the centre of the gizmo and pulls at an angle from the axis on the screen. The move along the axis, in moves of the pointer.</summary>
-    private static float PullAlong(Scene scene, Item item, GizmoAxis axis, float handDegrees, float pixels)
+    private static float PullAlong(Scene scene, Item item, GizmoHandle axis, float handDegrees, float pixels)
     {
         Vector3 start = item.Position;
         Vector3 ahead = View.Project(start + DirectionOf(axis) * 0.01f, ProjectionOf(scene), ViewOf(scene), Matrix.Identity);
@@ -410,11 +324,11 @@ public sealed class GizmoGrazingAngleTests
     }
 
     [Theory]
-    [InlineData(GizmoAxis.X, 30f)]
-    [InlineData(GizmoAxis.X, 3f)]
-    [InlineData(GizmoAxis.ZX, 30f)]
-    [InlineData(GizmoAxis.ZX, 3f)]
-    public void TheCameraMovingDuringADrag_MovesTheObjectBySmallSteps(GizmoAxis axis, float degrees)
+    [InlineData(GizmoHandle.X, 30f)]
+    [InlineData(GizmoHandle.X, 3f)]
+    [InlineData(GizmoHandle.ZX, 30f)]
+    [InlineData(GizmoHandle.ZX, 3f)]
+    public void TheCameraMovingDuringADrag_MovesTheObjectBySmallSteps(GizmoHandle axis, float degrees)
     {
         var item = new Item();
         var scene = new Scene(item);
@@ -429,7 +343,7 @@ public sealed class GizmoGrazingAngleTests
         {
             // Up, then forward, by steps of the camera, the pointer at rest.
             eye += frame <= 50 ? Vector3.UnitY * CameraStep : look * CameraStep;
-            scene.Gizmo.UpdateCameraProperties(Matrix.CreateLookAt(eye, eye + look, Vector3.UnitY), projection, eye);
+            scene.SetCamera(Matrix.CreateLookAt(eye, eye + look, Vector3.UnitY), projection);
             Vector3 previous = item.Position;
             scene.MoveTo(Centre);
             Assert.True(IsFinite(item.Position));
@@ -438,75 +352,6 @@ public sealed class GizmoGrazingAngleTests
 
         _output.WriteLine($"{axis} {degrees} deg: widest step x{widestStep:0.##} of the camera");
         Assert.True(widestStep < 11.5f, $"A step of the camera moved the object {widestStep} times as far.");
-    }
-
-    [Theory]
-    [InlineData(GizmoAxis.X)]
-    [InlineData(GizmoAxis.ZX)]
-    public void SnappingAtAGrazingAngle_MovesByWholeSteps(GizmoAxis axis)
-    {
-        const float Snap = 0.25f;
-        var free = new Item();
-        var snapped = new Item();
-        foreach (Item item in new[] { free, snapped })
-        {
-            var scene = new Scene(item);
-            scene.Gizmo.SnapEnabled = item == snapped;
-            scene.Gizmo.TranslationSnapValue = Snap;
-            scene.LookFrom(ToEye(axis, 1f, 37f));
-            scene.Press(axis, Centre);
-            for (int pixel = 1; pixel <= 40; pixel++)
-            {
-                scene.MoveTo(Centre + new Vector2(pixel, -pixel));
-            }
-        }
-
-        Assert.True(snapped.Position.Length() >= Snap, $"Moved {snapped.Position}.");
-        foreach ((float value, float reference) in new[] { (snapped.Position.X, free.Position.X), (snapped.Position.Z, free.Position.Z) })
-        {
-            Assert.Equal(MathF.Round(value / Snap) * Snap, value, 4);
-            Assert.True(MathF.Abs(value - reference) < Snap + 1e-3f, $"Snapped at {value}, free at {reference}.");
-        }
-    }
-
-    [Fact]
-    public void ADragCutShort_LeavesNothingToTheNextOne()
-    {
-        var item = new Item();
-        var scene = new Scene(item);
-        scene.LookFrom(ToEye(GizmoAxis.ZX, 1f, 37f));
-        scene.Press(GizmoAxis.ZX, Centre);
-        scene.MoveTo(Centre + new Vector2(30f, -20f));
-
-        // As the host cancels: the start position comes back and the button counts as released, the pointer still moving.
-        item.Position = Vector3.Zero;
-        scene.Update(Centre + new Vector2(200f, 100f), ButtonState.Released);
-        Assert.Equal(Vector3.Zero, item.Position);
-
-        scene.Press(GizmoAxis.X, Centre + new Vector2(5f, 5f));
-        scene.MoveTo(Centre + new Vector2(5f, 5f));
-        Assert.Equal(Vector3.Zero, item.Position);
-    }
-
-    [Fact]
-    public void ChangingTheSelectionDuringADrag_MovesNothingWhileThePointerRests()
-    {
-        var first = new Item();
-        var second = new Item { Position = new Vector3(3f, 0f, -2f) };
-        var scene = new Scene(first);
-        scene.LookFrom(ToEye(GizmoAxis.ZX, 3f, 37f));
-        scene.Press(GizmoAxis.ZX, Centre);
-        Vector2 pointer = Centre + new Vector2(30f, -20f);
-        scene.MoveTo(pointer);
-        Vector3 reached = first.Position;
-
-        scene.Gizmo.RemoveFromSelection(first);
-        scene.Gizmo.AddToSelection(second);
-        scene.MoveTo(pointer);
-        scene.MoveTo(pointer);
-
-        Assert.Equal(reached, first.Position);
-        Assert.Equal(new Vector3(3f, 0f, -2f), second.Position);
     }
 
     /// <summary>The far end of an axis is seen at a smaller angle than its middle: the worst place to hold it.</summary>
@@ -524,12 +369,12 @@ public sealed class GizmoGrazingAngleTests
                     {
                         var item = new Item();
                         var scene = new Scene(item);
-                        scene.LookFrom(-ToEye(GizmoAxis.X, degrees, turn));
+                        scene.LookFrom(-ToEye(GizmoHandle.X, degrees, turn));
                         Vector3 tip = View.Project(Vector3.UnitX * 4f * EyeDistance / 25f, ProjectionOf(scene), ViewOf(scene), Matrix.Identity);
                         var press = new Vector2(MathF.Round(tip.X), MathF.Round(tip.Y));
                         (float sin, float cos) = MathF.SinCos(direction * MathHelper.PiOver4);
                         var move = new Vector2(MathF.Round(cos * pixels), MathF.Round(sin * pixels));
-                        scene.Press(GizmoAxis.X, press);
+                        scene.Press(GizmoHandle.X, press);
                         scene.MoveTo(press + move);
                         worst = MathF.Max(worst, item.Position.Length() / (move.Length() * PixelSize));
                     }
@@ -541,22 +386,181 @@ public sealed class GizmoGrazingAngleTests
         Assert.True(worst < 9f, $"The object moved {worst} times the pointer.");
     }
 
-    [Fact]
-    public void ChangingTheSpaceDuringADrag_MovesNothing()
+    public static IEnumerable<object[]> Handles()
     {
-        var item = new Item { Position = new Vector3(3f, 2f, -4f), Orientation = Quaternion.CreateFromYawPitchRoll(0.7f, 0.2f, -0.4f) };
+        foreach (GizmoHandle axis in new[] { GizmoHandle.X, GizmoHandle.Y, GizmoHandle.Z, GizmoHandle.XY, GizmoHandle.YZ, GizmoHandle.ZX })
+        {
+            foreach (bool isOrthographic in new[] { false, true })
+            {
+                yield return [axis, false, isOrthographic];
+                yield return [axis, true, isOrthographic];
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Handles))]
+    public void AMoveOfAFewPixels_StaysInProportionAtEveryAngle(GizmoHandle axis, bool local, bool isOrthographic)
+    {
+        float worst = 0f;
+        foreach (float degrees in Angles)
+        {
+            foreach (float turn in Turns)
+            {
+                foreach (int pixels in new[] { 3, 10 })
+                {
+                    for (int direction = 0; direction < 8; direction++)
+                    {
+                        Quaternion orientation = local ? Quaternion.CreateFromYawPitchRoll(0.7f, 0.2f, -0.4f) : Quaternion.Identity;
+                        var item = new Item { Position = new Vector3(3f, 2f, -4f), Orientation = orientation };
+                        Vector3 start = item.Position;
+                        var scene = new Scene(item, local);
+                        scene.LookFrom(Vector3.Transform(ToEye(axis, degrees, turn), orientation), isOrthographic);
+                        scene.Press(axis, Centre);
+
+                        (float sin, float cos) = MathF.SinCos(direction * MathHelper.PiOver4);
+                        var move = new Vector2(MathF.Round(cos * pixels), MathF.Round(sin * pixels));
+                        scene.MoveTo(Centre + move);
+
+                        Vector3 change = item.Position - start;
+                        worst = IsFinite(change) ? MathF.Max(worst, change.Length() / (move.Length() * PixelSize)) : float.PositiveInfinity;
+                    }
+                }
+            }
+        }
+
+        _output.WriteLine($"{axis} local={local} ortho={isOrthographic}: x{worst:0.##}");
+        Assert.True(worst < MaxGain, $"The object moved {worst} times the pointer.");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheCentreHandle_KeepsTheObjectUnderThePointerAtTheSameDepth(bool isOrthographic)
+    {
+        var start = new Vector3(3f, 2f, -4f);
+        var item = new Item { Position = start };
+        var scene = new Scene(item);
+        scene.LookFrom(new Vector3(5f, 6f, 7f), isOrthographic);
+        scene.Press(GizmoHandle.Center, Centre);
+        Vector2 pointer = Centre + new Vector2(170f, -90f);
+
+        scene.MoveTo(pointer);
+
+        Vector3 seen = View.Project(item.Position, scene.Camera.Projection, scene.Camera.View, Matrix.Identity);
+        Assert.True(Vector2.Distance(new Vector2(seen.X, seen.Y), pointer) < 0.05f, $"Seen at {seen}.");
+        Assert.Equal(0f, Vector3.Dot(item.Position - start, scene.Camera.Forward), 3);
+    }
+
+    [Theory]
+    [InlineData(GizmoHandle.X)]
+    [InlineData(GizmoHandle.XY)]
+    [InlineData(GizmoHandle.Center)]
+    public void ThePointerBackAtThePress_PutsTheObjectBackExactly(GizmoHandle handle)
+    {
+        var start = new Vector3(3f, 2f, -4f);
+        var item = new Item { Position = start };
         var scene = new Scene(item);
         scene.LookFrom(new Vector3(5f, 6f, 7f));
-        scene.Press(GizmoAxis.X, Centre);
-        Vector2 pointer = Centre + new Vector2(40f, 0f);
-        scene.MoveTo(pointer);
-        Vector3 reached = item.Position;
+        scene.Press(handle, Centre);
+        scene.MoveTo(Centre + new Vector2(211f, 87f));
+        scene.MoveTo(Centre + new Vector2(-40f, -300f));
 
-        scene.Gizmo.ActiveSpace = TransformSpace.Local;
-        scene.MoveTo(pointer);
-        scene.MoveTo(pointer);
+        scene.MoveTo(Centre);
 
-        Assert.Equal(reached, item.Position);
+        Assert.Equal(start, item.Position);
+        Assert.Equal(Vector3.Zero, scene.Gesture.Delta);
+    }
+
+    [Fact]
+    public void ShiftDuringAGesture_DoesNotJumpAndMovesTenTimesSlower()
+    {
+        var item = new Item();
+        var scene = new Scene(item);
+        scene.LookFrom(Vector3.UnitZ);
+        scene.Press(GizmoHandle.X, Centre);
+        scene.MoveTo(Centre + new Vector2(100f, 0f));
+        float reached = item.Position.X;
+
+        scene.MoveTo(Centre + new Vector2(100f, 0f), precise: true);
+        Assert.Equal(reached, item.Position.X, 4);
+
+        scene.MoveTo(Centre + new Vector2(200f, 0f), precise: true);
+        Assert.Equal(reached + 10f * PixelSize, item.Position.X, 4);
+
+        scene.MoveTo(Centre + new Vector2(200f, 0f));
+        Assert.Equal(reached + 10f * PixelSize, item.Position.X, 4);
+
+        scene.MoveTo(Centre + new Vector2(300f, 0f));
+        Assert.Equal(reached + 110f * PixelSize, item.Position.X, 4);
+    }
+
+    [Fact]
+    public void SeveralObjects_MoveByTheSameDistance()
+    {
+        GizmoPose[] start =
+        [
+            new(new Vector3(-2f, 0f, 0f), Quaternion.Identity, Vector3.One),
+            new(new Vector3(2f, 1f, 0f), Quaternion.Identity, new Vector3(2f)),
+        ];
+        var camera = new GizmoCamera(
+            Matrix.CreateLookAt(new Vector3(0f, 0f, EyeDistance), Vector3.Zero, Vector3.Up),
+            Matrix.CreatePerspectiveFieldOfView(FieldOfView, View.AspectRatio, 0.1f, float.PositiveInfinity),
+            View);
+        var gesture = new GizmoTranslation(GizmoHandle.X, camera, Centre, Vector3.Zero, Quaternion.Identity, TransformSpace.World, start);
+
+        gesture.Update(camera, Centre + new Vector2(50f, 0f), false);
+
+        Assert.Equal(start[0].Position + gesture.Delta, gesture.Poses[0].Position);
+        Assert.Equal(start[1].Position + gesture.Delta, gesture.Poses[1].Position);
+        Assert.Equal(start[1].Scale, gesture.Poses[1].Scale);
+        Assert.True(gesture.Delta.X > 0f);
+    }
+
+    [Fact]
+    public void TwoHundredStepsOfOnePixel_FarFromTheOrigin_ReachTheSameAsOneStep()
+    {
+        var start = new Vector3(10_000f, 0f, 0f);
+        var slow = new Item { Position = start };
+        var direct = new Item { Position = start };
+        var slowScene = new Scene(slow);
+        var directScene = new Scene(direct);
+        slowScene.LookFrom(Vector3.UnitZ);
+        directScene.LookFrom(Vector3.UnitZ);
+        slowScene.Press(GizmoHandle.X, Centre);
+        directScene.Press(GizmoHandle.X, Centre);
+
+        for (int pixel = 1; pixel <= 200; pixel++)
+        {
+            slowScene.MoveTo(Centre + new Vector2(pixel, 0f));
+        }
+
+        directScene.MoveTo(Centre + new Vector2(200f, 0f));
+        Assert.Equal(direct.Position, slow.Position);
+        Assert.InRange(slow.Position.X - start.X, 200f * PixelSize - 0.01f, 200f * PixelSize + 0.01f);
+    }
+
+    [Theory]
+    [InlineData(GizmoHandle.ZX, 45f)]
+    [InlineData(GizmoHandle.ZX, 1f)]
+    [InlineData(GizmoHandle.Center, 45f)]
+    public void AFrameOfAMove_AllocatesNothing(GizmoHandle handle, float degrees)
+    {
+        var scene = new Scene(new Item());
+        scene.LookFrom(ToEye(GizmoHandle.ZX, degrees, 37f));
+        scene.Press(handle, Centre);
+        for (int frame = 0; frame < 50; frame++)
+        {
+            scene.MoveTo(Centre + new Vector2(frame, -frame * 5f), frame % 7 == 0);
+        }
+
+        long before = AllocationWindow.Start();
+        for (int frame = 0; frame < 50; frame++)
+        {
+            scene.MoveTo(Centre + new Vector2(frame, -frame * 5f), frame % 7 == 0);
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
     [Theory]
@@ -567,11 +571,11 @@ public sealed class GizmoGrazingAngleTests
         var parent = new Entity { RootComponent = new TransformComponent { LocalPosition = new Vector3(20f, 0f, 5f) } };
         var child = new Entity { RootComponent = new TransformComponent { LocalPosition = new Vector3(1f, 2f, 3f) } };
         parent.AddChild(child);
-        var item = new GizmoTransformableAdapter(child.RootComponent!);
+        ITransformableObject item = child.RootComponent!;
         Vector3 start = item.Position;
         var scene = new Scene(item);
-        scene.LookFrom(ToEye(GizmoAxis.X, degrees, 37f));
-        scene.Press(GizmoAxis.X, Centre);
+        scene.LookFrom(ToEye(GizmoHandle.X, degrees, 37f));
+        scene.Press(GizmoHandle.X, Centre);
 
         scene.MoveTo(Centre + new Vector2(3f, 3f));
 
@@ -580,34 +584,32 @@ public sealed class GizmoGrazingAngleTests
     }
 
     [Theory]
-    [InlineData(45f)]
-    [InlineData(1f)]
-    public void AFrameOfADrag_AllocatesNothing(float degrees)
+    [InlineData(GizmoHandle.X)]
+    [InlineData(GizmoHandle.Y)]
+    [InlineData(GizmoHandle.Z)]
+    [InlineData(GizmoHandle.XY)]
+    [InlineData(GizmoHandle.YZ)]
+    [InlineData(GizmoHandle.ZX)]
+    public void ACameraTurnedAwayDuringADrag_MovesNothing(GizmoHandle handle)
     {
-        var scene = new Scene(new Item());
-        // A step that is never reached: the event of a move, which allocates its arguments, is not raised.
-        scene.Gizmo.SnapEnabled = true;
-        scene.Gizmo.TranslationSnapValue = 1e6f;
-        scene.LookFrom(ToEye(GizmoAxis.ZX, degrees, 37f));
-        scene.Press(GizmoAxis.ZX, Centre);
-        for (int frame = 0; frame < 50; frame++)
-        {
-            scene.MoveTo(Centre + new Vector2(frame, -frame * 5f));
-        }
+        ITransformableObject item = new TransformComponent();
+        var scene = new Scene(item);
+        var eye = new Vector3(5f, 6f, 7f);
+        scene.LookFrom(eye);
+        scene.Press(handle, Centre);
+        scene.MoveTo(Centre + new Vector2(40f, -30f));
+        Vector3 reached = item.Position;
+        Assert.NotEqual(Vector3.Zero, reached);
 
-        long before = AllocationWindow.Start();
-        for (int frame = 0; frame < 50; frame++)
-        {
-            scene.MoveTo(Centre + new Vector2(frame, -frame * 5f));
-        }
+        // Turned away from the three planes: no line of a pixel meets them.
+        Vector3 from = Vector3.Normalize(eye) * EyeDistance;
+        scene.SetCamera(Matrix.CreateLookAt(from, from * 2f, Vector3.Up), scene.Camera.Projection);
+        scene.MoveTo(Centre + new Vector2(40f, -30f));
 
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(reached, item.Position);
     }
 
-    private static Matrix ViewOf(Scene scene) => (Matrix)FieldOf(scene, "_view");
+    private static Matrix ViewOf(Scene scene) => scene.Camera.View;
 
-    private static Matrix ProjectionOf(Scene scene) => (Matrix)FieldOf(scene, "_projection");
-
-    private static object FieldOf(Scene scene, string name)
-        => typeof(Gizmo).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(scene.Gizmo)!;
+    private static Matrix ProjectionOf(Scene scene) => scene.Camera.Projection;
 }

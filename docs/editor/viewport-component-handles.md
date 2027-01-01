@@ -1,7 +1,7 @@
 # Component handles and spline editing
 
 > **Status:** Implemented
-> **Verified against:** `b7a0111cb`; the case of an asset removed from the project against `79c51372d` + this change
+> **Verified against:** `b7a0111cb`; the case of an asset removed from the project against `79c51372d` + this change; the viewport gizmo against `65577726d` + this change (tests)
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How to edit the points, tangents and markers of a spline in the World Viewport and its data in the Inspector: select a handle, drag it with the gizmo, cancel, insert, delete, undo, and save the shared `.spline` asset with the project.
 > **Code:** `CasaEngine.Editor/ViewportHandles/`, `CasaEngine.Editor/ViewportHandles/Splines/`, `CasaEngine.Editor/Controls/ComponentEditors/SplineComponentEditor.cs`, `CasaEngine.Editor/Runtime/EditorViewportGizmoController.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorHandleOverlayRenderer.cs`
@@ -48,8 +48,8 @@ The marks keep the same size on screen and are drawn over the world, even behind
 
 ### In the viewport
 
-- **Select a handle.** Click it: it is picked within 10 pixels of its centre, and the nearest to the pointer wins. A handle comes before a camera or light icon and before an entity, but after an axis of the gizmo. The entity stays selected and the Inspector shows the component. In the 3D view the click selects on release, in the 2D views on press. With Ctrl, Shift or Alt held, a click ignores the handles.
-- **Move it.** Drag an axis or a plane of the gizmo, as for an entity: local or world space, snapping (I) and precision (Shift) work the same way. While a handle is selected the gizmo only moves; the mode you had comes back afterwards.
+- **Select a handle.** Click it: it is picked within 10 pixels of its centre, and the nearest to the pointer wins. A handle comes before a camera or light icon and before an entity, but after a handle of the gizmo. The entity stays selected and the Inspector shows the component. In the 3D view the click selects on release, in the 2D views on press. With Ctrl, Shift or Alt held, a click ignores the handles.
+- **Move it.** Drag an axis, a plane square or the centre of the gizmo, as for an entity: local or world space, snapping (I) and precision (Shift) work the same way. While a handle is selected the gizmo only moves; the mode you had comes back afterwards.
 - **Validate or cancel.** Only the release of the button keeps the move. Escape, a save, Play, an undo, another command, a modal window or the removal of the entity puts the starting position back and leaves no history entry. After a cancel, the gizmo waits for the release of the button.
 - **Insert.** The Insert key adds a point in the middle of the segment that follows the selected point, on the curve. After the last point of an open curve, the new point goes on past the end. With a marker selected, a new marker is added right after it.
 - **Delete.** The Delete key removes the selected point or marker, once per press. It never deletes the entity while a handle is selected. A press during a drag does nothing.

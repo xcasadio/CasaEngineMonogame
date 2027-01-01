@@ -54,7 +54,7 @@ The status of a guide (`Implemented` or `Partial`) is on its first lines. A `Par
   dotnet build CasaEngine.Editor.MonoGame.sln
   ```
 
-  The first builds the engine, the demos, the launcher and four code projects of `Projects/`: three gameplay DLL projects (`CasaEngine.RPGDemo`, `CasaEngine.PerspectiveCameraSample`, `CasaEngine.WalkMeshSample`) and the `SandBoxGame` executable. The second builds the editor, its services, the compilers, the shaders, `GizmoTool` and the remote-control tools (`casa-editor` and its MCP server).
+  The first builds the engine, the demos, the launcher and four code projects of `Projects/`: three gameplay DLL projects (`CasaEngine.RPGDemo`, `CasaEngine.PerspectiveCameraSample`, `CasaEngine.WalkMeshSample`) and the `SandBoxGame` executable. The second builds the editor, its services, the compilers, the shaders and the remote-control tools (`casa-editor` and its MCP server).
 
 - **Tests**, from the repository root:
 

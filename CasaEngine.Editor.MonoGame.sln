@@ -3,8 +3,6 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
 VisualStudioVersion = 18.3.11512.155
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "GizmoTools", "GizmoTool\GizmoTools.csproj", "{84B4E8B0-D285-4545-95A1-41EF0724FC42}"
-EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Editor", "Editor", "{D3C155D0-6C41-462C-AE65-786B836E15B2}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "CasaEngine.Shaders", "CasaEngine.Shaders\CasaEngine.Shaders.csproj", "{866AF5A0-7D1A-49A3-AE65-54DC86858386}"
@@ -75,17 +73,6 @@ Global
 		Release|x86 = Release|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
-		{84B4E8B0-D285-4545-95A1-41EF0724FC42}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{84B4E8B0-D285-4545-95A1-41EF0724FC42}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{84B4E8B0-D285-4545-95A1-41EF0724FC42}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{84B4E8B0-D285-4545-95A1-41EF0724FC42}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{84B4E8B0-D285-4545-95A1-41EF0724FC42}.Debug|x86.Build.0 = Debug|Any CPU
-		{84B4E8B0-D285-4545-95A1-41EF0724FC42}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{84B4E8B0-D285-4545-95A1-41EF0724FC42}.Release|Any CPU.Build.0 = Release|Any CPU
-		{84B4E8B0-D285-4545-95A1-41EF0724FC42}.Release|x64.ActiveCfg = Release|Any CPU
-		{84B4E8B0-D285-4545-95A1-41EF0724FC42}.Release|x64.Build.0 = Release|Any CPU
-		{84B4E8B0-D285-4545-95A1-41EF0724FC42}.Release|x86.ActiveCfg = Release|Any CPU
-		{84B4E8B0-D285-4545-95A1-41EF0724FC42}.Release|x86.Build.0 = Release|Any CPU
 		{866AF5A0-7D1A-49A3-AE65-54DC86858386}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{866AF5A0-7D1A-49A3-AE65-54DC86858386}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{866AF5A0-7D1A-49A3-AE65-54DC86858386}.Debug|x64.ActiveCfg = Debug|Any CPU
@@ -319,7 +306,6 @@ Global
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
-		{84B4E8B0-D285-4545-95A1-41EF0724FC42} = {D3C155D0-6C41-462C-AE65-786B836E15B2}
 		{866AF5A0-7D1A-49A3-AE65-54DC86858386} = {F6DC6728-5CEA-4837-AA29-282EF115F3F9}
 		{9AAC1073-CF2B-4745-82B4-313200FA19E2} = {F6DC6728-5CEA-4837-AA29-282EF115F3F9}
 		{4FDB65A7-42AE-ED33-A261-D9AEB4FDCC71} = {224F8C9C-DE8C-4D19-98F4-DD357F717D6C}

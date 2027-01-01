@@ -1,4 +1,5 @@
 #nullable enable
+using CasaEngine.Core.Math.Geometry;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Engine.Primitives.ThreeD;
 using CasaEngine.Framework.Animations;
@@ -11,7 +12,6 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Tests.UI;
-using GizmoTools;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Xunit;
@@ -255,7 +255,7 @@ public sealed class ViewportEntityPickerTests
         var view = Matrix.CreateLookAt(new Vector3(0, 0, 50), Vector3.Zero, Vector3.Up);
         var projection = Matrix.CreateOrthographic(80f, 60f, 0.1f, 1000f);
 
-        Assert.Equal([entity], Pick(GizmoRay.FromScreen(new Vector2(430, 300), viewport, view, projection)));
+        Assert.Equal([entity], Pick(RayHelper.CalculateRayFromScreenCoordinate(new Vector2(430, 300), projection, view, viewport)));
     }
 
     [Fact]

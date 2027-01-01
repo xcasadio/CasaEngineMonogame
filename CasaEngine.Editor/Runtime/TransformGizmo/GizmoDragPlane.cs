@@ -1,7 +1,7 @@
 using System;
 using Microsoft.Xna.Framework;
 
-namespace GizmoTools;
+namespace CasaEngine.Editor.Runtime.TransformGizmos;
 
 /// <summary>
 /// The plane a drag is measured on, fixed from the press to the release (ADR-0433). Seen at an ordinary angle it is the plane of

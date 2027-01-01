@@ -564,6 +564,10 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0593](0593-a-disabled-character-pauses-its-orders-and-the-last-order-gives-the-mode-back.md) | A disabled character pauses its orders, and the last order gives the mode back | Accepted | 2026-12-31 |
 | [ADR-0594](0594-the-locomotion-animation-data-is-built-from-the-controller-only.md) | The locomotion animation data is built from the controller only | Accepted | 2026-12-31 |
 | [ADR-0595](0595-the-world-hierarchy-compares-state-and-changes-only-the-rows-of-entered-and-left-entities.md) | The world hierarchy changes only the rows of the entities that entered or left | Accepted | 2026-12-31 |
+| [ADR-0596](0596-a-gizmo-gesture-is-computed-from-the-press.md) | A gizmo gesture is computed from the press | Accepted | 2026-12-31 |
+| [ADR-0597](0597-the-gizmo-handles-have-one-description-in-pixels.md) | The gizmo handles have one description, in pixels | Accepted | 2026-12-31 |
+| [ADR-0598](0598-the-gizmo-is-part-of-the-editor-project.md) | The gizmo is part of the editor project | Accepted | 2027-01-01 |
+| [ADR-0599](0599-the-gizmo-settings-live-in-the-preferences-and-the-toolbar.md) | The gizmo settings live in the preferences and the toolbar | Accepted | 2027-01-01 |
 | [ADR-0600](0600-ship-liberation-sans-and-the-license-of-every-shipped-font.md) | Ship Liberation Sans, and the license text of every shipped font | Accepted | 2026-12-31 |
 | [ADR-0604](0604-the-remote-control-replays-input-inside-the-editor-window.md) | The remote control replays mouse and keyboard input inside the editor window | Accepted | 2027-01-01 |
 | [ADR-0605](0605-undoing-a-deletion-gives-the-entity-its-place-back.md) | Undoing a deletion gives the entity its place back | Accepted | 2027-01-01 |

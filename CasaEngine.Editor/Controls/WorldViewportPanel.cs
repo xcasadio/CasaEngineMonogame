@@ -1,3 +1,4 @@
+using CasaEngine.Core.Math.Geometry;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -27,7 +28,7 @@ using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Framework.Scene.Transform;
-using GizmoTools;
+using CasaEngine.Editor.Runtime.TransformGizmos;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Brushes.BorderBrushes;
 using MGUI.Core.UI.Brushes.FillBrushes;
@@ -257,6 +258,7 @@ public class WorldViewportPanel : IDisposable
     private MGDockPanel _viewportHost = null!;
     private MGImage _viewportImage = null!;
     private MGToggleButton _translateToggleButton;
+    private GizmoSettingsToolbar _gizmoSettings;
     private MGToggleButton _rotateToggleButton;
     private MGToggleButton _scaleToggleButton;
     private MGToggleButton _worldSpaceToggleButton;
@@ -281,6 +283,8 @@ public class WorldViewportPanel : IDisposable
 
     // The preview of the selected camera in the corner of the main view (P4): created at the first use, never otherwise.
     private MGOverlayPanel _viewportOverlay;
+    private MGBorder _gizmoReadoutBox;
+    private MGTextBlock _gizmoReadoutLabel;
     private RenderTargetSurface _cameraPreviewSurface;
     private EditorCameraPreviewView _cameraPreview;
     private MGBorder _cameraPreviewBox;
@@ -391,6 +395,7 @@ public class WorldViewportPanel : IDisposable
         _gizmoController.SelectedEntityChanged += OnGizmoSelectedEntityChanged;
         _gizmoController.DeleteEntitiesRequested += OnGizmoDeleteEntitiesRequested;
         _gizmoController.ActiveModeChanged += OnGizmoActiveModeChanged;
+        _gizmoController.SettingsChanged += OnGizmoSettingsChanged;
         _gizmoController.ActiveSpaceChanged += OnGizmoActiveSpaceChanged;
 
         // ADR-0091: every viewport follows the one preferences store, and leaves it in Dispose.
@@ -407,6 +412,7 @@ public class WorldViewportPanel : IDisposable
     {
         _cameraController.ApplyPreferences(preferences.Camera3d);
         _gizmoController.ClickThresholdPixels = preferences.Camera3d.DragThresholdPixels;
+        _gizmoController.ApplyPreferences(preferences.Gizmo);
         if (_camera != null)
         {
             EditorCameraFactory.ApplySettings(_camera, _cameraController.NearPlane);
@@ -698,22 +704,15 @@ public class WorldViewportPanel : IDisposable
 
         RegisterViewportInput();
 
-        if (ShowGizmoToolbar || AcceptsMaterialDrop)
+        // The image is wrapped in an overlay panel: the label of a gizmo gesture and the camera preview (P4) are laid over it.
+        _viewportOverlay = new MGOverlayPanel(_window)
         {
-            // The main view wraps its image in an overlay panel: the camera preview is laid over it, in a corner (P4).
-            _viewportOverlay = new MGOverlayPanel(_window)
-            {
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                VerticalAlignment = VerticalAlignment.Stretch,
-                IsHitTestVisible = false,
-            };
-            _viewportOverlay.TryAddChild(_viewportImage);
-            _viewportHost.TryAddChild(_viewportOverlay, Dock.Top);
-        }
-        else
-        {
-            _viewportHost.TryAddChild(_viewportImage, Dock.Top);
-        }
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsHitTestVisible = false,
+        };
+        _viewportOverlay.TryAddChild(_viewportImage);
+        _viewportHost.TryAddChild(_viewportOverlay, Dock.Top);
 
         _playModeBorder = new MGBorder(
             _window,
@@ -740,7 +739,7 @@ public class WorldViewportPanel : IDisposable
         {
             // The view keeps the camera of the play world, or the one the game chose since; the editor camera,
             // gizmo and camera controller stay out of the way until Stop.
-            _gizmoController.Deactivate();
+            _gizmoController.ClearHover();
             RefreshTextureBinding();
             return;
         }
@@ -754,7 +753,7 @@ public class WorldViewportPanel : IDisposable
         SynchronizeCamera();
         if (!ShouldSynchronizeGizmo())
         {
-            _gizmoController.Deactivate();
+            _gizmoController.ClearHover();
         }
         else
         {
@@ -783,8 +782,72 @@ public class WorldViewportPanel : IDisposable
 
         RefreshComponentHandles();
         SynchronizeCameraPreview();
+        SynchronizeGizmoReadout();
         SynchronizePilotToolbar();
     }
+
+    // The label follows the pointer by a render transform: no layout for a move (D5).
+    private void SynchronizeGizmoReadout()
+    {
+        if (_viewportOverlay == null)
+        {
+            return;
+        }
+
+        Vector2 size = _gizmoReadoutBox == null
+            ? Vector2.Zero
+            : new Vector2(_gizmoReadoutBox.LayoutBounds.Width, _gizmoReadoutBox.LayoutBounds.Height);
+        if (!_gizmoController.TryPlaceReadout(size, new Vector2(_rtWidth, _rtHeight), out string text, out Vector2 position))
+        {
+            if (_gizmoReadoutBox != null && _gizmoReadoutBox.Visibility != Visibility.Collapsed)
+            {
+                _gizmoReadoutBox.Visibility = Visibility.Collapsed;
+            }
+
+            return;
+        }
+
+        if (_gizmoReadoutBox == null)
+        {
+            _gizmoReadoutLabel = CreateGizmoReadoutLabel(_window);
+            _gizmoReadoutBox = new MGBorder(
+                _window,
+                new Thickness(1),
+                new MGUniformBorderBrush(new MGSolidFillBrush(new Color(255, 255, 255, 110))))
+            {
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+                IsHitTestVisible = false,
+            };
+            _gizmoReadoutBox.SetContent(_gizmoReadoutLabel);
+            _viewportOverlay.TryAddChild(_gizmoReadoutBox);
+        }
+
+        if (!ReferenceEquals(_gizmoReadoutLabel.Text, text))
+        {
+            _gizmoReadoutLabel.Text = text;
+        }
+
+        if (_gizmoReadoutBox.Visibility != Visibility.Visible)
+        {
+            _gizmoReadoutBox.Visibility = Visibility.Visible;
+        }
+
+        var translation = new Vector2(MathF.Round(position.X), MathF.Round(position.Y));
+        if (_gizmoReadoutBox.RenderTransform.Translation != translation)
+        {
+            _gizmoReadoutBox.RenderTransform.Translation = translation;
+        }
+    }
+
+    // Plain text, not markup.
+    internal static MGTextBlock CreateGizmoReadoutLabel(MGWindow window)
+        => new(window, string.Empty, Color.White, 13, false)
+        {
+            Padding = new Thickness(6, 2, 6, 2),
+            BackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(new Color(0, 0, 0, 170))),
+            IsHitTestVisible = false,
+        };
 
     /// <summary>True while a play-in-editor session drives this viewport.</summary>
     public bool IsPlayModeActive => _isPlayModeActive;
@@ -824,7 +887,7 @@ public class WorldViewportPanel : IDisposable
 
         _isPlayModeActive = true;
         _savedPlayModeCameraState = _cameraController.CaptureState();
-        _gizmoController.Deactivate();
+        _gizmoController.ClearHover();
         SetPlayModeBorderVisible(true);
 
         if (_renderView != null)
@@ -974,7 +1037,6 @@ public class WorldViewportPanel : IDisposable
         }
 
         bool receivesInput = pointerBelongsToView && !_foreignPressFilter.HasForeignPress;
-        _gizmoController.Deactivate();
         bool isLeftButtonDown = inputContext.MouseState.LeftButton == ButtonState.Pressed;
         if (receivesInput && isLeftButtonDown && !_wasLeftButtonDown)
         {
@@ -996,8 +1058,7 @@ public class WorldViewportPanel : IDisposable
             return;
         }
 
-        // Per-frame order (ADR-0089, plan P8): the gizmo's hovered handle (refreshed by the previous frame's gizmo
-        // update) is read first, the camera runs with it, then the camera result reaches the gizmo, which selects on a
+        // Per-frame order (ADR-0089, plan P8): the handle of the gizmo under the pointer of this frame is read first, the camera runs with it, then the camera result reaches the gizmo, which selects on a
         // click release. The 2D views pass no result and keep their press-time selection (D9).
         ViewportNavigationResult? navigationResult = null;
         bool gizmoReceivesInput = ShouldSynchronizeGizmo();
@@ -1021,6 +1082,7 @@ public class WorldViewportPanel : IDisposable
         }
         else if (_camera != null)
         {
+            _gizmoController.ReadHover(inputContext.MouseState, receivesInput, _camera, _surface);
             navigationResult = _cameraController.Update(
                 gameTime,
                 _cameraOrbit,
@@ -1944,7 +2006,7 @@ public class WorldViewportPanel : IDisposable
         var position = new Vector2(
             (screenPosition.X - bounds.X) * (viewport.Width / (float)bounds.Width),
             (screenPosition.Y - bounds.Y) * (viewport.Height / (float)bounds.Height));
-        ray = GizmoRay.FromScreen(position, viewport, camera.ViewMatrix, camera.ProjectionMatrix);
+        ray = RayHelper.CalculateRayFromScreenCoordinate(position, camera.ProjectionMatrix, camera.ViewMatrix, viewport);
         return true;
     }
 
@@ -2722,6 +2784,25 @@ public class WorldViewportPanel : IDisposable
 
         toolbar.TryAddChild(_worldSpaceToggleButton);
         toolbar.TryAddChild(_localSpaceToggleButton);
+        // The settings of the gizmo have a row of their own, so that the tools and the Play controls stay visible (ADR-0599).
+        var gizmoRow = new MGStackPanel(_window, Orientation.Horizontal)
+        {
+            Spacing = 4,
+            Margin = new Thickness(6, 0, 6, 4),
+        };
+        _gizmoSettings = new GizmoSettingsToolbar(_window, _gizmoController, CreateGizmoToggleButton, EditorIcons.Magnet, KeepGizmoStep);
+        AttachToolbarToolTip(_gizmoSettings.SnapButton, "Snap the gizmo to the steps (I)");
+        AttachToolbarToolTip(_gizmoSettings.GridButton, "Snap a move to the world grid (with Snap, Move mode, World space)");
+        AttachToolbarToolTip(_gizmoSettings.MoveStep, "Move step, in units");
+        AttachToolbarToolTip(_gizmoSettings.RotateStep, "Rotate step, in degrees");
+        AttachToolbarToolTip(_gizmoSettings.ScaleStep, "Scale step, of the factor");
+        AttachToolbarToolTip(_gizmoSettings.Pivot, "Pivot (P)");
+        gizmoRow.TryAddChild(_gizmoSettings.SnapButton);
+        gizmoRow.TryAddChild(_gizmoSettings.GridButton);
+        gizmoRow.TryAddChild(_gizmoSettings.MoveStep);
+        gizmoRow.TryAddChild(_gizmoSettings.RotateStep);
+        gizmoRow.TryAddChild(_gizmoSettings.ScaleStep);
+        gizmoRow.TryAddChild(_gizmoSettings.Pivot);
         toolbar.TryAddChild(new MGSeparator(_window, Orientation.Vertical)
         {
             Margin = new Thickness(4, 2, 4, 2),
@@ -2794,7 +2875,10 @@ public class WorldViewportPanel : IDisposable
         {
             BackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(EditorThemePalette.ToolbarBackground)),
         };
-        surface.SetContent(toolbar);
+        var rows = new MGStackPanel(_window, Orientation.Vertical);
+        rows.TryAddChild(toolbar);
+        rows.TryAddChild(gizmoRow);
+        surface.SetContent(rows);
         return surface;
     }
 
@@ -2992,13 +3076,17 @@ public class WorldViewportPanel : IDisposable
                     || _gizmoController.ActiveMode == GizmoMode.UniformScale;
             }
 
+            // A scale always follows the axes of the first object (ADR-0596): the space has no effect on it.
+            bool hasSpace = _gizmoController.ActiveMode is not (GizmoMode.NonUniformScale or GizmoMode.UniformScale);
             if (_worldSpaceToggleButton != null)
             {
+                _worldSpaceToggleButton.IsEnabled = hasSpace;
                 _worldSpaceToggleButton.IsChecked = _gizmoController.ActiveSpace == TransformSpace.World;
             }
 
             if (_localSpaceToggleButton != null)
             {
+                _localSpaceToggleButton.IsEnabled = hasSpace;
                 _localSpaceToggleButton.IsChecked = _gizmoController.ActiveSpace == TransformSpace.Local;
             }
         }
@@ -3006,6 +3094,8 @@ public class WorldViewportPanel : IDisposable
         {
             _suspendToolbarCallbacks = false;
         }
+
+        _gizmoSettings?.Synchronize();
     }
 
     public void ReleaseInputIfOutside(Point screenPosition)
@@ -3251,6 +3341,30 @@ public class WorldViewportPanel : IDisposable
     private void OnGizmoActiveModeChanged(GizmoMode mode)
     {
         SynchronizeGizmoToolbarState();
+    }
+
+    private void OnGizmoSettingsChanged()
+    {
+        _gizmoSettings?.Synchronize();
+    }
+
+    // Kept in the preferences, which give it back to every view; a view without preferences keeps it for itself.
+    private void KeepGizmoStep(Func<GizmoPreferences, GizmoPreferences> change)
+    {
+        if (_preferences != null)
+        {
+            EditorPreferences current = _preferences.Current;
+            _preferences.Update(current with { Gizmo = change(current.Gizmo) });
+            return;
+        }
+
+        _gizmoController.ApplyPreferences(change(new GizmoPreferences
+        {
+            Size = _gizmoController.Gizmo.Size,
+            TranslationStep = _gizmoController.TranslationStep,
+            RotationStep = _gizmoController.RotationStep,
+            ScaleStep = _gizmoController.ScaleStep,
+        }));
     }
 
     private void OnGizmoActiveSpaceChanged(TransformSpace space)
@@ -3832,6 +3946,7 @@ public class WorldViewportPanel : IDisposable
         _gizmoController.DeleteEntitiesRequested -= OnGizmoDeleteEntitiesRequested;
         _gizmoController.SelectedEntityChanged -= OnGizmoSelectedEntityChanged;
         _gizmoController.ActiveModeChanged -= OnGizmoActiveModeChanged;
+        _gizmoController.SettingsChanged -= OnGizmoSettingsChanged;
         _gizmoController.ActiveSpaceChanged -= OnGizmoActiveSpaceChanged;
 
         if (_preferences != null)

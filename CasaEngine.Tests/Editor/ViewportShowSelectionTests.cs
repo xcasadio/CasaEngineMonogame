@@ -22,7 +22,7 @@ public sealed class ViewportShowSelectionTests
         EditorWorldEditingService.AddEntity(world, second);
         using var rig = new ViewportSelectionRig(world);
         rig.Panel.SetSelectedComponent(part);
-        rig.Component.AddToSelection(second.RootComponent!);
+        rig.AddToSelection(second.RootComponent!);
 
         rig.Panel.ShowSelection(first, part);
 

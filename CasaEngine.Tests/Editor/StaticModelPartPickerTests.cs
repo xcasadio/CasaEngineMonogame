@@ -1,3 +1,4 @@
+using CasaEngine.Core.Math.Geometry;
 using System.Diagnostics;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Engine.Primitives.ThreeD;
@@ -6,7 +7,6 @@ using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
-using GizmoTools;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Newtonsoft.Json.Linq;
@@ -233,7 +233,7 @@ public sealed class StaticModelPartPickerTests
         var projection = Matrix.CreateOrthographic(8f, 4f, 0.1f, 100f);
 
         // x = +2 is three quarters of the width.
-        var ray = GizmoRay.FromScreen(new Vector2(600f, 200f), viewport, view, projection);
+        var ray = RayHelper.CalculateRayFromScreenCoordinate(new Vector2(600f, 200f), projection, view, viewport);
 
         Assert.Equal(1, Pick(ray).SubMeshIndex);
     }
