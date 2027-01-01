@@ -83,7 +83,12 @@ internal sealed class FollowPathPointRows(
 
     private string? SetPosition(int index, Vector3 position)
     {
-        var rounded = new Vector3(MathF.Round(position.X, 4), MathF.Round(position.Y, 4), MathF.Round(position.Z, 4));
+        // Only a typed component is rounded: the two others keep the value of the file.
+        Vector3 held = action.Points[index].Position.GetValueOrDefault();
+        var rounded = new Vector3(
+            position.X == held.X ? held.X : MathF.Round(position.X, 4),
+            position.Y == held.Y ? held.Y : MathF.Round(position.Y, 4),
+            position.Z == held.Z ? held.Z : MathF.Round(position.Z, 4));
         var points = FollowPathEditing.TrySetPosition(action.Points, index, rounded, out string error);
         return points == null ? error : Apply(points, "Set the position of a point");
     }

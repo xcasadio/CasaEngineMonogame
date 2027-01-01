@@ -1141,6 +1141,12 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         Assert.False(EditorHistoryService.Current.CanUndo);
     }
 
+    [Theory]
+    [InlineData(1000.6f, 1000.1, 0.5)]
+    [InlineData(7.8f, 7.3, 0.5)]
+    public void TheTimeOfADraggedKey_IsExactlyOnItsFrame_FarFromTheStart(float seconds, double actionStart, double expected)
+        => Assert.Equal(expected, CutsceneTimelinePanel.GetKeyTime(seconds, actionStart));
+
     [Fact]
     public void SnappingADraggedKey_AllocatesNothing()
     {

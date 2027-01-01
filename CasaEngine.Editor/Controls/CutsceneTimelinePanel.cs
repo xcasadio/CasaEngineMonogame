@@ -646,6 +646,17 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
         }
     }
 
+    /// <summary>
+    /// The time of a key released at <paramref name="seconds"/> of the cutscene, counted from the start of its action. The control
+    /// gives a <see cref="float"/>: far from the start, a time on a frame would not come out exactly, so it is put back on it.
+    /// </summary>
+    internal static double GetKeyTime(float seconds, double actionStartSeconds)
+    {
+        double time = seconds - actionStartSeconds;
+        double onFrame = Math.Round(time * 60d) / 60d;
+        return Math.Abs(time - onFrame) < 1e-4 ? onFrame : time;
+    }
+
     private void OnTimelineItemTimeEditCommitted(TimelineItem item, float seconds)
     {
         // The control has bounded and aligned the time; the document converts it by difference into the delay of an At (P6) and
@@ -654,7 +665,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
         {
             // Only the time of the key changes, and it is chosen.
             _lastPlaceRequestSeconds = seconds;
-            _lastPlaceRefusal = _document.MoveKey(key.Key.Key, seconds - key.Key.ActionStartSeconds);
+            _lastPlaceRefusal = _document.MoveKey(key.Key.Key, GetKeyTime(seconds, key.Key.ActionStartSeconds));
             _document.SelectKey(key.Key.Key);
             return;
         }

@@ -19,6 +19,7 @@ Une tâche cochée correspond à un commit qui inclut la mise à jour de ce fich
 - [x] ✅ 1.6 Relecture de la phase 1 (M-1) : une clé relâchée sur une autre ligne change son heure. Fichier : `CutsceneTimelinePanel.cs`. Test rouge puis vert : relâchement sur la ligne de la barre. Commit : `fix(editor): move a key released on another row of the timeline`
 - [x] ✅ 1.7 Relecture de la phase 1 (M-2) : après la suppression d’une clé, la clé voisine est choisie, pour qu’un second Suppr n’efface pas l’action. Fichiers : `CutsceneAssetInspectorPanel.cs`, guide de l’éditeur. Test rouge puis vert : deux appuis sur Suppr. Commit : `fix(editor): keep a key chosen after a key is deleted`
 - [x] ✅ 1.8 Relecture de la phase 1 (M-4) : glisser une clé sélectionnée avec une action ne déplace que la clé. Fichiers : `TimelineModel.cs`, `TimelineControl.cs`, `CutsceneTimelinePanel.cs`. Test rouge puis vert. Commit : `fix(editor): drag a selected key by itself`
+- [x] ✅ 1.9 Relecture de la phase 1 (M-5) : saisir une composante d’un point n’arrondit pas les deux autres ; une clé glissée loin du début tombe exactement sur sa case. Fichiers : `FollowPathPointRows.cs`, `CutsceneTimelinePanel.cs`. Tests rouges puis verts. M-3 (champ inconnu d’un point) non corrigé : voir le rapport. Commit : `fix(editor): keep the exact values of the keys that are not edited`
 
 ## 2. Trajectoire dans l'aperçu (format inchangé)
 

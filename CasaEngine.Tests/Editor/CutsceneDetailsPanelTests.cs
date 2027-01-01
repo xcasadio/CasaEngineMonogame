@@ -349,6 +349,19 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
     }
 
     [Fact]
+    public void TypingOneComponentOfAPoint_KeepsTheTwoOthersAsTheFileHoldsThem()
+    {
+        var rig = Open();
+        var path = rig.Add<FollowPathCutsceneActionData>(CutsceneActionTypes.FollowPath);
+        var held = new Vector3(1f, 0.123456f, -0.654321f);
+        Assert.Null(rig.Document.SetFollowPathPoints(path, FollowPathEditing.TrySetPosition(path.Points, 1, held, out _)!, "Set"));
+
+        Assert.True(InspectorAdoptionAssert.Property<Vector3>(rig.Inspector, "points/point1/position").TrySetValue(new Vector3(2.00004f, held.Y, held.Z)));
+
+        Assert.Equal(new Vector3(2f, held.Y, held.Z), path.Points[1].Position);
+    }
+
+    [Fact]
     public void AChosenPoint_IsUnfolded_AndMalformedPointsHaveNoRow()
     {
         var rig = Open();
