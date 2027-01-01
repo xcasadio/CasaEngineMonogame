@@ -20,6 +20,7 @@ The CasaEngine backend holds a copy of the drawing code of MGUI (`CasaDrawTransa
 
 - One copy of the drawing code to maintain; MGUI still draws on its own.
 - The public types of the copy are removed: a break for a project that names them.
+- `CasaDesktopRuntime` no longer has `SpriteBatch`, `PrimitiveBatch` and `ClearDisposedCircleTextures`, and `ScrollMarker` is a property instead of a read-only field: a project that reads the removed members changes, and one that reads `ScrollMarker` is compiled again.
 - The runtime must give the renderer the text engine it measures with.
 - Supersedes the parts of ADR-0017 about a drawing backend of the engine and Apos.Shapes behind a CasaEngine contract. The NvgSharp decision is unchanged.
 - Known limit, not changed by this decision: a rounded clip on a target without a stencil buffer clips nothing.
