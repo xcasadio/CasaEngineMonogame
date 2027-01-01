@@ -558,6 +558,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0587](0587-physics-catches-up-to-four-steps-in-a-slow-frame.md) | Physics catches up to four steps in a slow frame | Accepted | 2026-12-31 |
 | [ADR-0588](0588-a-jump-has-a-duration-in-seconds.md) | A jump has a duration in seconds | Accepted | 2026-12-31 |
 | [ADR-0589](0589-sixty-updates-per-second-is-the-reference-of-per-update-settings.md) | Sixty updates per second is the reference of the settings that were per update | Accepted | 2026-12-31 |
+| [ADR-0616](0616-screen-effects-are-not-an-entity-component.md) | The screen effects are not an entity component | Accepted | 2027-01-01 |
 | [ADR-0590](0590-a-particle-effect-is-sorted-as-one-object-among-translucent-ones.md) | A particle effect is sorted as one object among the translucent ones | Proposed | 2026-12-31 |
 | [ADR-0591](0591-the-viewport-reads-the-world-at-the-click.md) | The viewport reads the objects a click can take in the world, at the click | Accepted | 2026-12-31 |
 | [ADR-0592](0592-a-viewport-click-selects-what-is-drawn-under-the-pointer.md) | A viewport click selects what is drawn under the pointer | Accepted | 2026-12-31 |

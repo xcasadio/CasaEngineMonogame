@@ -52,7 +52,7 @@ flowchart LR
 | `FrameRetention` | GPU side of the frozen frame: the retained and captured `RenderTarget2D`. |
 | `ScreenFeedbackPass`, `ScreenFeedbackPlanner` | GPU side and pure decision of the feedback pass. |
 
-The six components derive from `Microsoft.Xna.Framework.GameComponent`, not from `SceneComponent`: none is an entity component. `ScreenEffectComponent` and `FrozenFrameComponent` also implement `IPostUIOverlay`.
+The six components derive from `Microsoft.Xna.Framework.GameComponent`, not from `SceneComponent`: none is an entity component ([ADR-0616](../decisions/0616-screen-effects-are-not-an-entity-component.md) keeps it so for the screen effects). The three layer and quad components and `ScreenEffectComponent` are `DrawableGameComponent`s. `ScreenEffectComponent` and `FrozenFrameComponent` also implement `IPostUIOverlay`.
 
 ## Entry points
 

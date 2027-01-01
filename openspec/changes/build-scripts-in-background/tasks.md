@@ -1,4 +1,4 @@
-Branche `feat/build-scripts-in-background`, depuis `main`, worktree séparé. **Plan non approuvé : aucun code avant l'accord de l'auteur, sauf 1.1, faisable seule.**
+Branche `feat/build-scripts-in-background`, depuis `main`, worktree séparé. Plan approuvé par l'auteur le 2027-01-01.
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
 
@@ -40,6 +40,6 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.Editor.MonoGame.sln` compi
 
 ## Points ouverts
 
-- **Q1.** Play démarre-t-il seul après la compilation ? Conseil : oui, comme aujourd'hui, et un second clic retire la demande.
-- **Q2.** Peut-on modifier le monde pendant la compilation ? Conseil : oui, Play prend le monde tel qu'il est à la fin.
-- **Q3.** La première compilation d'un nouveau projet fige aussi la fenêtre de création. L'ajouter ici ? Conseil : non, elle n'arrive qu'une fois par projet ; à faire plus tard si elle gêne.
+- **Q1.** Play démarre-t-il seul après la compilation ? Conseil : oui, comme aujourd'hui, et un second clic retire la demande. **Réponse de l'auteur du 2027-01-01 : oui.**
+- **Q2.** Peut-on modifier le monde pendant la compilation ? Conseil : oui, Play prend le monde tel qu'il est à la fin. **Réponse du 2027-01-01 : oui.**
+- **Q3.** La première compilation d'un nouveau projet fige aussi la fenêtre de création. L'ajouter ici ? Conseil : non, elle n'arrive qu'une fois par projet ; à faire plus tard si elle gêne. **Réponse du 2027-01-01 : non.**

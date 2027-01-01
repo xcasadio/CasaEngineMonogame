@@ -36,11 +36,13 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile, et 
 
 ## Restes
 
-- `ScreenEffectComponent` met encore le voile sous l'interface en file à chaque `Update` : même défaut que S18-D3, petite tâche à part avec son test.
-- Lecture à l'envers : les événements ne partent qu'aux images de boucle, parfois deux fois (état courant et couches). Test ignoré dans `AnimationRootMotionChangeTests`.
+- Fait le 2027-01-01, sur `fix/animation-and-screen-veil` : le voile sous une caméra 2D est mis en file au dessin (`71d9b67ca`).
+- Fait le 2027-01-01, sur la même branche : la lecture à l'envers lance les événements qu'elle franchit, une fois par tour (`21b70899d`).
 - Une couche `Override` qui couvre la racine, ou une couche `Additive` qui l'anime, remet la mesure sur la pose, retour de boucle compris.
 
 ## Points ouverts
 
-- **PingPong sans attendre la branche (2.2).** Au 2027-01-01, `xcasadio/animation2d-event-at-zero` n'est pas dans `main` (`d7474c7ac`). Son correctif tient en un commit, `d74579341`, et ne change que les événements placés à 0 s. Tout le reste de PingPong peut avancer : images, retour, signal de boucle, événements après 0 s, transport de l'éditeur. Conseil : faire 2.2 avec la règle actuelle (un événement à 0 s ne part pas), puis reprendre `d74579341` à part si l'auteur veut cette règle ; il part alors une fois par période, au retour à 0 s.
+- **PingPong sans attendre la branche (2.2).** Réponse de l'auteur du 2027-01-01 : oui, 2.2 se fait sans `xcasadio/animation2d-event-at-zero`.
+- **Événement placé à 0 s.** Réponse de l'auteur du 2027-01-01 : il se déclenche, en 2D comme en 3D. Elle remplace la réponse du 2026-12-31 (il ne partait pas en 3D).
+- **Composant d'entité pour les effets d'écran.** Réponse de l'auteur du 2027-01-01 : abandonné (ADR-0616).
 - Réponses de l'auteur du 2026-12-31 : un calque est dessiné une seule fois par image (S18-D3) ; PingPong fait l'aller-retour sans fin.

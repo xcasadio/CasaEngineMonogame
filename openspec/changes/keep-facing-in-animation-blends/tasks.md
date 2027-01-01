@@ -1,4 +1,4 @@
-Branche `fix/keep-facing-in-animation-blends`, depuis `main`, worktree séparé. **Plan non approuvé : aucun code avant l'accord de l'auteur.**
+Branche `fix/keep-facing-in-animation-blends`, depuis `main`, worktree séparé. Plan approuvé par l'auteur le 2027-01-01. Les tâches sont menées sur `fix/animation-and-screen-veil`.
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
 
@@ -20,4 +20,4 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 
 ## Points ouverts
 
-- **Q1.** Corriger cette limite, acceptée dans l'ADR-0579 ? Conseil : oui, la dérive peut atteindre 49° et non 6°.
+- **Q1.** Corriger cette limite, acceptée dans l'ADR-0579 ? Conseil : oui, la dérive peut atteindre 49° et non 6°. **Réponse de l'auteur du 2027-01-01 : oui.**
