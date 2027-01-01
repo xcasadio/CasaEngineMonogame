@@ -568,6 +568,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             Device = GraphicsDevice,
             Frame = frame,
             Lighting = ResolveLights(in frame, item.Info),
+            AmbientOverride = item.Info.Lighting.AmbientOverride,
             Environment = frame.Environment,
             Ibl = frame.Ibl,
             Stats = stats,
@@ -641,7 +642,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                     meshInfo.SkinnedMesh.SkinningMode,
                     meshInfo.PoseProvider.CanUseDualQuaternionSkinning);
 
-                if (meshInfo.Lighting.UsesDefaultLights)
+                if (meshInfo.Lighting.IsDefault)
                 {
                     DrawRiggedModel(meshInfo, effectiveSkinningMode, in context);
                 }
@@ -649,6 +650,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                 {
                     RenderContext own = context;
                     own.Lighting = ResolveLights(in frame, meshInfo);
+                    own.AmbientOverride = meshInfo.Lighting.AmbientOverride;
                     DrawRiggedModel(meshInfo, effectiveSkinningMode, in own);
                 }
             }
@@ -732,6 +734,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             Device = GraphicsDevice,
             Frame = frame,
             Lighting = ResolveLights(in frame, item.Info),
+            AmbientOverride = item.Info.Lighting.AmbientOverride,
             Environment = frame.Environment,
             Shadows = _staticMeshRendererComponent?.ShadowResources,
             Ibl = frame.Ibl,

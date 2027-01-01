@@ -101,11 +101,12 @@ public abstract class RenderPass
         DepthStencilState depth,
         RasterizerState rasterizer)
     {
-        if (!item.Lighting.UsesDefaultLights && context.Lighting is not null)
+        if (!item.Lighting.IsDefault)
         {
             // Before the choice of the technique: a material may choose it from the number of lights.
             RenderContext own = context;
-            own.Lighting = context.Lighting.ForLayers(item.Lighting.Layers);
+            own.Lighting = context.Lighting?.ForLayers(item.Lighting.Layers);
+            own.AmbientOverride = item.Lighting.AmbientOverride;
             DrawItemInContext(in item, in own, stateCache, shaderCache, shaderSelector, stats, depth, rasterizer);
             return;
         }
@@ -113,7 +114,7 @@ public abstract class RenderPass
         DrawItemInContext(in item, in context, stateCache, shaderCache, shaderSelector, stats, depth, rasterizer);
     }
 
-    // The lights of the context are those that reach the item.
+    // The lights and the ambient of the context are those of the item.
     private static void DrawItemInContext(
         in RenderItem item,
         in RenderContext context,

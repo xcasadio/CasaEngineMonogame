@@ -352,7 +352,10 @@ public sealed partial class LightingLayersGpuTests
         Background,
     }
 
-    private sealed record Model(Kind Kind, bool Right, LightingLayers Layers, Path Path = Path.Opaque, bool Near = false, bool IsWall = false, bool IsCaster = false);
+    private sealed record Model(Kind Kind, bool Right, LightingLayers Layers, Path Path = Path.Opaque, bool Near = false, bool IsWall = false, bool IsCaster = false)
+    {
+        public Color? Ambient { get; init; }
+    }
 
     private sealed class Scene : IDisposable
     {
@@ -406,12 +409,14 @@ public sealed partial class LightingLayersGpuTests
 
         public bool SharedQueue { get; set; }
 
-        public void UseEnvironment(bool linear, bool cube)
+        /// <param name="flatAmbient">Replaces the ambient of the world, and the diffuse light of the cube with it.</param>
+        public void UseEnvironment(bool linear, bool cube, Color? flatAmbient = null)
         {
             _environment = new ResolvedEnvironmentSettings
             {
                 LinearColorActive = linear,
-                AmbientColor = new Vector3(0.1f, 0.12f, 0.15f),
+                AmbientColor = flatAmbient?.ToVector3() ?? (cube ? Vector3.One : new Vector3(0.1f, 0.12f, 0.15f)),
+                AmbientSource = flatAmbient.HasValue ? AmbientSource.Flat : default,
                 AmbientIntensity = 1.0f,
                 SpecularIntensity = 0.5f,
                 SpecularEnvironmentCubemap = cube ? _cube : null,
@@ -518,7 +523,7 @@ public sealed partial class LightingLayersGpuTests
         private void Submit(Model model)
         {
             var layer = model.Path == Path.Background ? MeshRenderLayer.Background : MeshRenderLayer.Default;
-            var lighting = new ModelLighting(model.Layers);
+            var lighting = new ModelLighting(model.Layers, model.Ambient);
             var world = model.IsCaster
                 ? Matrix.CreateTranslation(0.0f, 0.0f, 2.0f)
                 : Matrix.CreateScale(model.IsWall ? 2.5f : 1.0f)

@@ -11,6 +11,9 @@ public class RenderStats
 
     /// <summary>Times the lights were sent to a shader: once for each shader bound, and for each change of lighting layers (ADR-0608).</summary>
     internal int LightBinds { get; set; }
+
+    /// <summary>Times the ambient alone was sent to a shader, for a model that has its own or for the next one (ADR-0608).</summary>
+    internal int AmbientBinds { get; set; }
     public int TextureBinds { get; set; }
     public int StateChanges { get; set; }
     public int OpaqueItems { get; set; }
@@ -66,6 +69,7 @@ public class RenderStats
         DrawCalls = 0;
         EffectBinds = 0;
         LightBinds = 0;
+        AmbientBinds = 0;
         TextureBinds = 0;
         StateChanges = 0;
         OpaqueItems = 0;
