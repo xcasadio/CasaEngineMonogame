@@ -1,6 +1,6 @@
 # ADR-0638: Cutscene paths are edited in the preview and can be smooth
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2027-01-01
 - **Source**: this chantier: OpenSpec change `openspec/changes/cutscene-movement-editing/` (`design.md`, decisions D1 to D12) and the answers of the author of 2027-01-01 to the analysis of movement editing. Completes ADR-0401 (`FollowPath`) and ADR-0437 (`AnimateTransform`); extends the handles of ADR-0398.
 

@@ -21,7 +21,7 @@ public sealed class FollowPathEditorTests
     {
         Assert.Contains(CutsceneActionCatalog.Kinds, kind => kind.Type == CutsceneActionTypes.FollowPath && kind.Category == CutsceneActionCatalog.MovementCategory);
         var action = Assert.IsType<FollowPathCutsceneActionData>(CutsceneActionCatalog.Create(CutsceneActionTypes.FollowPath));
-        Assert.Empty(action.Points);
+        Assert.Equal(2, action.Points.Count);
         Assert.False(CutsceneActionCatalog.CanHaveChildren(action));
     }
 
@@ -89,7 +89,7 @@ public sealed class FollowPathEditorTests
         Assert.True(CutsceneActionDuration.TryGetProperty(path, out var property, out var unit));
         Assert.Equal("seconds", property.Key);
         Assert.Equal(CutsceneDurationUnit.Seconds, unit);
-        Assert.Equal("A FollowPath lasts at least the time of its last point (1.5 s): move the points in the file to shorten the path.", CutsceneActionDuration.GetResizeRefusal(session, path, 1));
+        Assert.Equal("A FollowPath lasts at least the time of its last point (1.5 s): move its last point to shorten the path.", CutsceneActionDuration.GetResizeRefusal(session, path, 1));
 
         IEditorCommand? command = CutsceneActionDuration.TryCreateResize(session, path, 2.5, out string error);
         Assert.Equal(string.Empty, error);

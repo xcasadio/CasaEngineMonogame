@@ -86,6 +86,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private CutsceneEditSession? _session;
     private CutsceneReadOnlyDocument? _document;
     private CutsceneActionData? _selectedAction;
+    private CutsceneMovementKey? _selectedKey;
     private CutsceneDebugSnapshot? _runtimeSnapshot;
     private string? _loadedRelativePath;
     private Guid _loadedCatalogId;
@@ -273,8 +274,67 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         _selectedAction = action;
+        if (_selectedKey is { } key && !ReferenceEquals(key.Action, action))
+        {
+            SetSelectedKey(null);
+        }
+
         RefreshHighlightedJoints();
         SelectionChanged?.Invoke(this);
+    }
+
+    /// <summary>
+    /// The chosen key of a movement action (ADR-0638), a state of the document read by the Inspector, the timeline and the
+    /// preview; null for none. It is always a key of <see cref="SelectedAction"/>.
+    /// </summary>
+    public CutsceneMovementKey? SelectedKey => _selectedKey;
+
+    /// <summary>Raised when <see cref="SelectedKey"/> changes, including when a change of the document empties it.</summary>
+    public event Action<CutsceneAssetInspectorPanel>? SelectedKeyChanged;
+
+    /// <summary>
+    /// Chooses a key and its action, or no key with null. False, and no change, when the action is not in the cutscene or has no
+    /// such key.
+    /// </summary>
+    public bool SelectKey(CutsceneMovementKey? key)
+    {
+        if (key is { } chosen && (!chosen.Exists || !SelectAction(chosen.Action)))
+        {
+            return false;
+        }
+
+        SetSelectedKey(key);
+        return true;
+    }
+
+    private void SetSelectedKey(CutsceneMovementKey? key)
+    {
+        if (_selectedKey == key)
+        {
+            return;
+        }
+
+        _selectedKey = key;
+        SelectedKeyChanged?.Invoke(this);
+    }
+
+    /// <summary>
+    /// Replaces the points of a <c>FollowPath</c> as one entry of the history of the document (ADR-0638). The list comes from
+    /// <see cref="FollowPathEditing"/>. Returns a message when the change is refused, and null when it is done.
+    /// </summary>
+    public string? SetFollowPathPoints(FollowPathCutsceneActionData action, IReadOnlyList<FollowPathPoint> points, string description)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        ArgumentNullException.ThrowIfNull(points);
+
+        string? refusal = GetEditRefusal(action, out var historyContext) ?? FollowPathEditing.GetEditRefusal(action);
+        if (refusal != null)
+        {
+            return refusal;
+        }
+
+        ExecuteCommand(historyContext, new SetFollowPathPointsCommand(_session!, action, points, description));
+        return null;
     }
 
     /// <summary>
@@ -1228,6 +1288,11 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             {
                 SetSelection(null);
             }
+        }
+
+        if (_selectedKey is { Exists: false })
+        {
+            SetSelectedKey(null);
         }
 
         _preview?.ClearTimings();
