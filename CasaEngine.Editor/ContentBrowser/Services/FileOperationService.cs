@@ -649,6 +649,14 @@ public sealed class FileOperationService : IDisposable
                     if (Directory.Exists(externalPath))
                     {
                         string folderName = Path.GetFileName(Path.TrimEndingDirectorySeparator(externalPath));
+                        // The copy would be found again by the walk of its own source.
+                        if (IsSameOrInside(targetDirectory.FullPath, externalPath))
+                        {
+                            refused.Add($"Folder '{folderName}' is not imported: it holds the folder it is dropped into.");
+                            refusedNames.Add(folderName);
+                            continue;
+                        }
+
                         var folderImported = new List<string>();
                         var folderCopied = new List<string>();
                         int refusedBefore = refused.Count;
@@ -667,16 +675,32 @@ public sealed class FileOperationService : IDisposable
             // Each file of a dropped folder goes through the import of a single dropped file. Hidden files are left out.
             void ImportFolder(string sourceDirectory, string destinationDirectory, List<string> done, List<string> copied)
             {
-                EditorCreatedPaths.CreateDirectory(destinationDirectory);
-
-                foreach (string filePath in Directory.GetFiles(sourceDirectory).Order(StringComparer.OrdinalIgnoreCase))
+                string[] files;
+                string[] directories;
+                try
                 {
                     // The rest of a stopped write is hidden in the browser too.
-                    if (IsHidden(filePath) || SafeFileWrite.IsLeftover(filePath))
-                    {
-                        continue;
-                    }
+                    files = Directory.GetFiles(sourceDirectory)
+                        .Where(path => !IsHidden(path) && !SafeFileWrite.IsLeftover(path))
+                        .Order(StringComparer.OrdinalIgnoreCase).ToArray();
+                    directories = Directory.GetDirectories(sourceDirectory)
+                        .Where(path => !IsHidden(path))
+                        .Order(StringComparer.OrdinalIgnoreCase).ToArray();
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // One folder that cannot be listed fails alone, as one file does.
+                    string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(sourceDirectory));
+                    refused.Add($"Folder '{name}' is not imported: {DescribeImportFailure(ex)}.");
+                    refusedNames.Add(name);
+                    Logs.WriteError($"{refused[^1]}\n{ex}");
+                    return;
+                }
 
+                EditorCreatedPaths.CreateDirectory(destinationDirectory);
+
+                foreach (string filePath in files)
+                {
                     // A file of a type the editor does not know is only copied: the author is told which ones.
                     if (ImportOne(filePath, destinationDirectory) is { } destinationFile)
                     {
@@ -685,12 +709,9 @@ public sealed class FileOperationService : IDisposable
                     }
                 }
 
-                foreach (string directoryPath in Directory.GetDirectories(sourceDirectory).Order(StringComparer.OrdinalIgnoreCase))
+                foreach (string directoryPath in directories)
                 {
-                    if (!IsHidden(directoryPath))
-                    {
-                        ImportFolder(directoryPath, Path.Combine(destinationDirectory, Path.GetFileName(directoryPath)), done, copied);
-                    }
+                    ImportFolder(directoryPath, Path.Combine(destinationDirectory, Path.GetFileName(directoryPath)), done, copied);
                 }
             }
 
@@ -2250,6 +2271,13 @@ public sealed class FileOperationService : IDisposable
         }
 
         return destinationPaths;
+    }
+
+    private static bool IsSameOrInside(string path, string directory)
+    {
+        string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)) + Path.DirectorySeparatorChar;
+        return (Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)) + Path.DirectorySeparatorChar)
+            .StartsWith(root, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsHidden(string path)

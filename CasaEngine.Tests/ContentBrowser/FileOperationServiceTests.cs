@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using CasaEngine.Editor.ContentBrowser.Models;
 using CasaEngine.Editor.ContentBrowser.Services;
 using CasaEngine.Editor.Controls;
@@ -1872,6 +1874,60 @@ public sealed class FileOperationServiceTests : IDisposable
             Assert.Equal(change == "modified", File.Exists(imported));
             Assert.Equal(change == "modified", errors.Exists(error => error.Contains(imported)));
         });
+    }
+
+    [Fact]
+    public void ADroppedFolderThatCannotBeListed_IsRefusedAlone()
+    {
+        string project = Directory.CreateTempSubdirectory("casa-drop-denied-").FullName;
+        string outside = Directory.CreateTempSubdirectory("casa-drop-denied-source-").FullName;
+        var locked = new DirectoryInfo(Path.Combine(outside, "locked"));
+        locked.Create();
+        string note = Path.Combine(outside, "note.txt");
+        File.WriteAllText(note, "kept");
+        var rule = new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.ListDirectory,
+            AccessControlType.Deny);
+        var security = locked.GetAccessControl();
+        security.AddAccessRule(rule);
+        locked.SetAccessControl(security);
+        string previous = EngineEnvironment.ProjectPath;
+        EngineEnvironment.ProjectPath = project;
+        try
+        {
+            Assert.True(_service.Import(new[] { note, locked.FullName }, new ContentItem(project, true)));
+
+            Assert.True(File.Exists(Path.Combine(project, "note.txt")));
+        }
+        finally
+        {
+            EngineEnvironment.ProjectPath = previous;
+            security.RemoveAccessRule(rule);
+            locked.SetAccessControl(security);
+            Directory.Delete(project, recursive: true);
+            Directory.Delete(outside, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void AFolderDroppedIntoItsOwnSubfolder_IsRefused()
+    {
+        string project = Directory.CreateTempSubdirectory("casa-drop-itself-").FullName;
+        var assets = Directory.CreateDirectory(Path.Combine(project, "Assets"));
+        var sub = assets.CreateSubdirectory("Sub");
+        File.WriteAllText(Path.Combine(assets.FullName, "note.txt"), "kept");
+        string previous = EngineEnvironment.ProjectPath;
+        EngineEnvironment.ProjectPath = project;
+        try
+        {
+            _service.Import(new[] { assets.FullName }, new ContentItem(sub.FullName, true));
+
+            Assert.Empty(Directory.GetFileSystemEntries(sub.FullName));
+        }
+        finally
+        {
+            EngineEnvironment.ProjectPath = previous;
+            Directory.Delete(project, recursive: true);
+        }
     }
 
     [Fact]
