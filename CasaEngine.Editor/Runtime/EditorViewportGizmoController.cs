@@ -110,6 +110,12 @@ internal sealed class EditorViewportGizmoController : IDisposable
     public bool PicksHiddenEntities { get; set; } = true;
 
     /// <summary>
+    /// True when the view shows the movement of the parallax layers: a click then meets them where they are seen, not at their
+    /// place (ADR-0612). False by default.
+    /// </summary>
+    public bool PicksMovingParallaxLayers { get; set; }
+
+    /// <summary>
     /// The pointer is on a handle of the gizmo, or holds one, as of the last <see cref="ReadHover"/> or <see cref="Update"/>.
     /// Read before the camera runs so a left press there belongs to the gizmo.
     /// </summary>
@@ -1307,7 +1313,10 @@ internal sealed class EditorViewportGizmoController : IDisposable
             var far = pickView.Viewport.Unproject(new Vector3(pointer, 1f), pickView.Projection, pickView.View, Matrix.Identity);
             ViewportEntityPicker.Pick(
                 world, in ray, PicksHiddenEntities, entities, Vector3.Distance(ray.Position, far),
-                Matrix.Invert(pickView.View) with { Translation = Vector3.Zero });
+                Matrix.Invert(pickView.View) with { Translation = Vector3.Zero },
+                PicksMovingParallaxLayers
+                    ? new RenderFrame(pickView.View, pickView.Projection, pickView.Eye, pickView.Viewport.Bounds)
+                    : null);
             AddRoots(entities, under, listed);
         }
 

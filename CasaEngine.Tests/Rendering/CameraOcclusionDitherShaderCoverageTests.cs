@@ -61,6 +61,7 @@ public class CameraOcclusionDitherShaderCoverageTests
     [InlineData("SceneDepth.fx", "float4 PS_Textured(")]
     [InlineData("skinEffect.fx", "float4 PixelShaderRiggedModelDraw(")]
     [InlineData("skinEffect.fx", "float4 PixelShaderRiggedModelDrawPbr(")]
+    [InlineData("skinEffect.fx", "float4 PixelShaderRiggedModelDrawUnlit(")]
     [InlineData("skinEffect.fx", "float4 PixelShaderRiggedModelSceneDepth(")]
     public void EveryOtherScenePixelShader_ClipsFirst(string shaderFileName, string signature)
     {

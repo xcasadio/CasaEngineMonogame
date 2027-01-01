@@ -71,6 +71,15 @@ internal sealed class RecentProjectsStore
         }
     }
 
+    /// <summary>Puts <paramref name="project"/> at the head of the list.</summary>
+    public void Remember(string project)
+    {
+        var projects = Load();
+        projects.Remove(project);
+        projects.Insert(0, project);
+        Save(projects);
+    }
+
     private List<string> Read(string path)
     {
         try

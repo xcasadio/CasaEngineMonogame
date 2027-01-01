@@ -163,6 +163,7 @@ public class FogShaderCoverageTests
     [Theory]
     [InlineData("PixelShaderRiggedModelDraw", "color.rgb = ApplyFog(color.rgb, input.Position3D, 1.0f);", "color.rgb *= color.a;")]
     [InlineData("PixelShaderRiggedModelDrawPbr", "color = ApplyFog(color, input.Position3D, 1.0f);", "color *= coverage;")]
+    [InlineData("PixelShaderRiggedModelDrawUnlit", "color = ApplyFog(color, input.Position3D, 1.0f);", "color *= coverage;")]
     public void SkinEffect_BlendsTheFogBeforeThePremultiplication(string pixelShader, string fogLine, string premultiplyLine)
     {
         string body = ExtractFunctionBody(LoadShaderSource("skinEffect.fx"), "float4 " + pixelShader + "(");

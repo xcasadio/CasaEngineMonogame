@@ -36,7 +36,7 @@ The build and test commands are in [AGENTS.md](../../AGENTS.md) section 6.
 | `CasaEngine.Demos/CasaEngine.Demos.csproj` | WinExe | `net9.0-windows` | The demo application (`DemosGame`, a `CasaEngineGame`). | engine |
 | `Projects/SandBoxGame/SandBoxGame.csproj` | WinExe | `net9.0-windows` | A sample game (`SandBoxGame`, a `CasaEngineGame`). | engine |
 | `Projects/CasaEngine.RPGDemo/CasaEngine.RPGDemo.csproj` | Library | `net9.0-windows` | Gameplay assembly of the RPG demo (a `Plugin : IPlugin`, game modes, controllers). | engine |
-| `Projects/CasaEngine.PerspectiveCameraSample/CasaEngine.PerspectiveCameraSample.csproj` | Library | `net9.0-windows` | Gameplay assembly of a camera sample (a `Plugin : IPlugin`, `PictureOffsetKeys`). | engine |
+| `Projects/CasaEngine.PerspectiveCameraSample/CasaEngine.PerspectiveCameraSample.csproj` | Library | `net9.0-windows` | Gameplay assembly of a camera sample (a `Plugin : IPlugin`, `PictureOffsetKeys`, `PictureFollowTour`). | engine |
 | `Projects/CasaEngine.WalkMeshSample/CasaEngine.WalkMeshSample.csproj` | Library | `net9.0-windows` | Gameplay assembly of the walk mesh sample (a `Plugin : IPlugin`, `WalkMeshSampleScript`). | engine |
 | `Projects/CasaEngine.GameInstanceSample/CasaEngine.GameInstanceSample.csproj` | Library | `net9.0-windows` | Gameplay assembly of the game instance sample (a `Plugin : IPlugin`, `SampleGameInstance`, menu, options and status screens). | engine |
 | `Projects/PluginSample/Plugins/Spinner/Source/Spinner.Runtime/Spinner.Runtime.csproj` | not declared | `net9.0-windows` | Game module of the sample plugin `Spinner` (`SpinnerComponent`, `SpinnerPlugin`). | both |

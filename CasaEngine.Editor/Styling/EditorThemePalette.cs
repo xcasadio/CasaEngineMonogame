@@ -26,7 +26,6 @@ public static class EditorThemePalette
 
     public static readonly Color OverlayPopupBackground = new(24, 28, 36);
     public static readonly Color InlineRenameBorder = new(82, 132, 204);
-    public static readonly Color InlineRenameInvalidBorder = Color.IndianRed;
 
     public const float PrimaryHeaderOpacity = 0.9f;
     public const float SecondaryHeadingOpacity = 0.78f;

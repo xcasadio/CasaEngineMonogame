@@ -25,6 +25,9 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
     //  The world matrix the view was last computed from.
     private Matrix _viewWorldMatrix;
     private Vector2 _pictureOffset;
+
+    //  The whole offset the projection was last computed with.
+    private Vector2 _projectionPictureOffset;
     private Vector2 _pictureScale = Vector2.One;
     private float _fieldOfView = DefaultFieldOfView;
 
@@ -44,6 +47,12 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
     private bool _hasDrawnTrackPose;
     private bool _samplingTrackPose;
     private CameraTrackPose _drawnTrackPose;
+
+    // The camera has its own pose back (ADR-0609 D6): the presentation of the ended track stops with its last interval.
+    private bool _isTrackGivenBack;
+
+    /// <summary>What still draws the last interval of a cutscene or a track that gave this camera its pose back, or null.</summary>
+    internal CameraPoseHold LastHeldInterval { get; set; }
 
     /// <summary>
     /// Sample the active standalone or director-driven track at the presented time while this camera's clock is drawing.
@@ -109,6 +118,44 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
     }
 
     /// <summary>
+    /// The offset the picture is drawn with: <see cref="PictureOffset"/>, moved by the component of the entity that shifts the
+    /// picture, if it has one (ADR-0609). Inside a render scope, the offset to draw.
+    /// Derived at each read, never saved; <see cref="PictureOffset"/> keeps the value of its author.
+    /// </summary>
+    public Vector2 ShownPictureOffset
+    {
+        get
+        {
+            //  A pose presented at the time of the picture is the one of a cutscene or of a track, which frames the picture alone.
+            if (TryGetPresentedTrackPose(out _) || FindPictureShift() is not { } shift)
+            {
+                return _pictureOffset;
+            }
+
+            return shift.ShiftPicture(this, _pictureOffset);
+        }
+    }
+
+    private IPictureShift FindPictureShift()
+    {
+        if (Owner is not { } owner)
+        {
+            return null;
+        }
+
+        var components = owner.ComponentList;
+        for (int index = 0; index < components.Count; index++)
+        {
+            if (components[index] is IPictureShift shift)
+            {
+                return shift;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Scale of the picture about the point where the camera axis is drawn, before <see cref="PictureOffset"/> (ADR-0169):
     /// a point drawn n pixels right of and m pixels below that point is drawn n * X pixels right of and m * Y pixels below
     /// it. (1, 1), the default, gives square pixels; a Y below 1 makes the vertical focal length that fraction of the
@@ -171,15 +218,21 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
         _viewMatrix = Matrix.Invert(_viewWorldMatrix);
     }
 
+    protected override bool IsProjectionOutOfDate()
+    {
+        return ShownPictureOffset != _projectionPictureOffset;
+    }
+
     protected override void ComputeProjectionMatrix()
     {
-        _projectionMatrix = CreateProjection(_fieldOfView, _viewport.MinDepth, _viewport.MaxDepth);
+        _projectionPictureOffset = ShownPictureOffset;
+        _projectionMatrix = CreateProjection(_fieldOfView, _viewport.MinDepth, _viewport.MaxDepth, _projectionPictureOffset);
         _needToComputeProjectionMatrix = false;
     }
 
-    private Matrix CreateProjection(float fieldOfView, float near, float far)
+    private Matrix CreateProjection(float fieldOfView, float near, float far, Vector2 pictureOffset)
     {
-        if (_pictureOffset == Vector2.Zero && _pictureScale == Vector2.One)
+        if (pictureOffset == Vector2.Zero && _pictureScale == Vector2.One)
         {
             return Matrix.CreatePerspectiveFieldOfView(fieldOfView, _viewport.AspectRatio, near, far);
         }
@@ -190,8 +243,8 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
         float tangent = MathF.Tan(fieldOfView * 0.5f);
         float halfHeight = near * tangent / _pictureScale.Y;
         float halfWidth = near * tangent * _viewport.AspectRatio / _pictureScale.X;
-        float centreX = -_pictureOffset.X * 2f * halfWidth;
-        float centreY = _pictureOffset.Y * 2f * halfHeight;
+        float centreX = -pictureOffset.X * 2f * halfWidth;
+        float centreY = pictureOffset.Y * 2f * halfHeight;
 
         return Matrix.CreatePerspectiveOffCenter(
             centreX - halfWidth,
@@ -208,7 +261,8 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
         {
             projection = CreateProjection(pose.FieldOfView,
                 pose.HasDepthRange ? pose.NearPlane : _viewport.MinDepth,
-                pose.HasDepthRange ? pose.FarPlane : _viewport.MaxDepth);
+                pose.HasDepthRange ? pose.FarPlane : _viewport.MaxDepth,
+                _pictureOffset);
             return true;
         }
 
@@ -293,8 +347,39 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
 
         if (!ReferenceEquals(_renderTrack, track))
         {
+            _isTrackGivenBack = false;
             _renderTrack = track;
             ResetTrackPresentation();
+        }
+    }
+
+    /// <summary>
+    /// The transform of this camera is no longer the one of the track it presents, if any: the track is presented up to its last
+    /// pose, then the camera is drawn at its transform. With <paramref name="isLastPoseCommitted"/>, the interval that leads to the
+    /// last pose is the one being drawn. False when no track is presented.
+    /// </summary>
+    internal bool GiveTrackPresentationBack(bool isLastPoseCommitted)
+    {
+        _isTrackGivenBack = _sampleCameraTrackAtRenderTime && _renderTrack != null;
+        _capturedTrackEnd |= _isTrackGivenBack && isLastPoseCommitted;
+        return _isTrackGivenBack;
+    }
+
+    /// <summary>The transform of this camera is again the one <see cref="GiveTrackPresentationBack"/> was called with.</summary>
+    internal void TakeTrackPresentationBack() => _isTrackGivenBack = false;
+
+    /// <summary>Writes the two planes, each setter being bounded by the other plane.</summary>
+    internal void SetDepthRange(float near, float far)
+    {
+        if (near >= FarPlane)
+        {
+            FarPlane = far;
+            NearPlane = near;
+        }
+        else
+        {
+            NearPlane = near;
+            FarPlane = far;
         }
     }
 
@@ -361,9 +446,15 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
             return;
         }
 
-        if (_capturedTrackEnd && !keepPrevious && fromAlpha >= 1f)
+        if (_capturedTrackEnd && !keepPrevious && (fromAlpha >= 1f || _isTrackGivenBack))
         {
             // The final interval has reached its last pose. Do not override later camera motion.
+            if (_isTrackGivenBack)
+            {
+                // The pose given back is a cut, not the end of a way.
+                LocalTransform.ResetRenderInterpolation();
+            }
+
             SetTrackRenderSource(null);
             return;
         }
@@ -429,6 +520,16 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
 
     private bool TryGetPresentedTrackPose(out CameraTrackPose pose)
     {
+        if (TryGetDrawnTrackPose(out pose))
+        {
+            return true;
+        }
+
+        return LastHeldInterval is { } last && last.TryGetDrawnPose(out pose);
+    }
+
+    private bool TryGetDrawnTrackPose(out CameraTrackPose pose)
+    {
         if (!_sampleCameraTrackAtRenderTime || _renderTrack == null || _samplingTrackPose
             || RenderInterpolationClock is not { IsEnabled: true, IsRenderScopeOpen: true } clock)
         {
@@ -437,6 +538,12 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
         }
 
         float alpha = clock.Alpha;
+        if (_isTrackGivenBack && _capturedTrackEnd && alpha >= 1f)
+        {
+            pose = default;
+            return false;
+        }
+
         int version = clock.RenderScopeVersion;
         if (!_hasDrawnTrackPose || _drawnTrackVersion != version || _drawnTrackAlpha != alpha)
         {

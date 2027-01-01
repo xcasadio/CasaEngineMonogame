@@ -14,6 +14,7 @@ using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
 using CasaEngine.EditorServices.Particles;
+using CasaEngine.EditorServices.Rendering;
 using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Application;
@@ -107,6 +108,12 @@ public class WorldViewportPanel : IDisposable
     /// previews, which show the game as it is.
     /// </summary>
     public bool AllowsHiddenEntities { get; set; }
+
+    /// <summary>
+    /// True for a preview that shows what the game shows: its parallax layers always move with the view (ADR-0612). False by
+    /// default, for a view that edits or presents an asset.
+    /// </summary>
+    public bool ShowsGameView { get; set; }
 
     /// <summary>
     /// True for the view that edits the world (set once, by the editor, on the main world viewport, before its content is
@@ -270,6 +277,8 @@ public class WorldViewportPanel : IDisposable
     private bool _showGrid = true;
     private MGToggleButton _jointsToggleButton;
     private bool _showJoints;
+    private MGToggleButton _parallaxToggleButton;
+    private bool _showParallax;
     private MGToggleButton _cameraPreviewToggleButton;
     private bool _showCameraPreview = true;
 
@@ -379,7 +388,7 @@ public class WorldViewportPanel : IDisposable
     private EditorViewportCameraState? _savedPlayModeCameraState;
     private bool _isPlayModeActive;
     private BoundingBox? _front2dFocusedBounds;
-    private float _front2dPixelsPerWorldUnit;
+    private readonly EditorFront2dViewNavigation _front2d = new();
     private int _rtWidth = 16;
     private int _rtHeight = 16;
     private static readonly MGSolidFillBrush DropHighlightBrush = new(EditorThemePalette.DropHighlight);
@@ -426,11 +435,14 @@ public class WorldViewportPanel : IDisposable
         _showGrid = preferences.Viewport.ShowGrid;
         _showCameraPreview = preferences.Viewport.ShowCameraPreview;
         _showJoints = preferences.Viewport.ShowJoints;
+        _showParallax = preferences.Viewport.ShowParallax;
         SynchronizeGridToolbarState();
         SynchronizeJointsToolbarState();
+        SynchronizeParallaxToolbarState();
         SynchronizeCameraPreviewToolbarState();
         SynchronizeHiddenEntitiesToolbarState();
         SynchronizeHiddenEntitiesState();
+        SynchronizeParallaxState();
     }
 
     /// <summary>True when this view draws, marks and picks the entities the game would not draw.</summary>
@@ -537,6 +549,54 @@ public class WorldViewportPanel : IDisposable
         try
         {
             _jointsToggleButton.IsChecked = _showJoints;
+        }
+        finally
+        {
+            _suspendToolbarCallbacks = false;
+        }
+    }
+
+    /// <summary>True when this view moves the parallax layers; false when it shows them at the place of their sprite (ADR-0612).</summary>
+    internal bool MovesParallaxLayers => ParallaxLayersViewRules.ShouldMoveLayers(
+        ShowsGameView, _isPlayModeActive, IsCameraPilotActive, _showParallax);
+
+    private void SynchronizeParallaxState()
+    {
+        bool movesLayers = MovesParallaxLayers;
+        _gizmoController.PicksMovingParallaxLayers = movesLayers;
+        if (_renderView != null)
+        {
+            EditorParallaxLayerService.ShowLayersInPlace(_renderView, !movesLayers);
+        }
+    }
+
+    private void SetShowParallax(bool value)
+    {
+        if (_preferences == null)
+        {
+            _showParallax = value;
+            SynchronizeParallaxToolbarState();
+            SynchronizeParallaxState();
+            return;
+        }
+
+        EditorPreferences current = _preferences.Current;
+        _preferences.Update(current with { Viewport = current.Viewport with { ShowParallax = value } });
+        // The store did not raise Changed when the value was already the stored one: put the button back in line.
+        SynchronizeParallaxToolbarState();
+    }
+
+    private void SynchronizeParallaxToolbarState()
+    {
+        if (_parallaxToggleButton == null)
+        {
+            return;
+        }
+
+        _suspendToolbarCallbacks = true;
+        try
+        {
+            _parallaxToggleButton.IsChecked = _showParallax;
         }
         finally
         {
@@ -1100,6 +1160,7 @@ public class WorldViewportPanel : IDisposable
                 gizmoReceivesInput && !isPiloting && _gizmoController.IsHoveringHandle);
 
             SyncFlySpeedToPreferences();
+            UpdateFront2dNavigation(inputContext, receivesInput, isKeyboardFocused && !editorShellCapturesKeyboard);
 
             if (isPiloting)
             {
@@ -1729,9 +1790,7 @@ public class WorldViewportPanel : IDisposable
         if (UseFront2dCamera)
         {
             _front2dFocusedBounds = bounds;
-            _front2dPixelsPerWorldUnit = _rtWidth > 16 && _rtHeight > 16
-                ? ComputeFront2dFitPixelsPerWorldUnit(bounds)
-                : 0f;
+            _front2d.Frame();
             ApplyFront2dFocus();
         }
         else
@@ -1740,6 +1799,30 @@ public class WorldViewportPanel : IDisposable
             var distance = Math.Max(5f, diagonal <= 0f ? 10f : diagonal * 1.5f);
             _cameraController.Focus(focusTarget, distance);
             _cameraController.ApplyTo(_cameraOrbit);
+        }
+    }
+
+    private void UpdateFront2dNavigation(ViewInputContext inputContext, bool receivesInput, bool readsKeyboard)
+    {
+        if (!UseFront2dCamera || !_front2dFocusedBounds.HasValue)
+        {
+            return;
+        }
+
+        var result = _front2d.Update(inputContext.MouseState, inputContext.KeyboardState, receivesInput, readsKeyboard);
+        if (result.PanStarted)
+        {
+            ActivateThisView(true);
+        }
+
+        if (result.Moved)
+        {
+            ApplyFront2dFocus();
+        }
+
+        if (result.PanEnded && inputContext.MouseState.RightButton == ButtonState.Released)
+        {
+            _releaseViewInputAction();
         }
     }
 
@@ -1761,23 +1844,23 @@ public class WorldViewportPanel : IDisposable
             return;
         }
 
-        if (_front2dPixelsPerWorldUnit <= 0f)
+        if (_front2d.PixelsPerWorldUnit <= 0f)
         {
             if (_rtWidth <= 16 || _rtHeight <= 16)
             {
                 return;
             }
 
-            _front2dPixelsPerWorldUnit = ComputeFront2dFitPixelsPerWorldUnit(_front2dFocusedBounds.Value);
+            _front2d.PixelsPerWorldUnit = ComputeFront2dFitPixelsPerWorldUnit(_front2dFocusedBounds.Value);
         }
 
         BoundingBox bounds = _front2dFocusedBounds.Value;
         float verticalHalfFov = Math.Max(0.01f, _camera.FieldOfView * 0.5f);
         float halfDepth = Math.Max(0f, (bounds.Max.Z - bounds.Min.Z) * 0.5f);
-        float distance = (_rtHeight * 0.5f) / (_front2dPixelsPerWorldUnit * MathF.Tan(verticalHalfFov));
+        float distance = (_rtHeight * 0.5f) / (_front2d.PixelsPerWorldUnit * MathF.Tan(verticalHalfFov));
         distance = Math.Clamp(distance + halfDepth + 8f, 0.5f, 1000f);
 
-        Vector3 focusTarget = (bounds.Min + bounds.Max) * 0.5f;
+        Vector3 focusTarget = (bounds.Min + bounds.Max) * 0.5f + new Vector3(_front2d.Offset, 0f);
         _cameraController.SetState(0f, 0f, distance, focusTarget);
         _cameraController.ApplyTo(_cameraOrbit);
         _renderView?.Invalidate();
@@ -1797,14 +1880,14 @@ public class WorldViewportPanel : IDisposable
         }
 
         ActivateThisView(captureInput: false);
-        if (_front2dPixelsPerWorldUnit <= 0f)
+        if (_front2d.PixelsPerWorldUnit <= 0f)
         {
-            _front2dPixelsPerWorldUnit = ComputeFront2dFitPixelsPerWorldUnit(_front2dFocusedBounds.Value);
+            _front2d.PixelsPerWorldUnit = ComputeFront2dFitPixelsPerWorldUnit(_front2dFocusedBounds.Value);
         }
 
         float wheelSteps = e.ScrollWheelDelta / 120.0f;
-        _front2dPixelsPerWorldUnit = MathHelper.Clamp(
-            _front2dPixelsPerWorldUnit * MathF.Pow(1.1f, wheelSteps),
+        _front2d.PixelsPerWorldUnit = MathHelper.Clamp(
+            _front2d.PixelsPerWorldUnit * MathF.Pow(1.1f, wheelSteps),
             MinFront2dPixelsPerWorldUnit,
             MaxFront2dPixelsPerWorldUnit);
 
@@ -2138,6 +2221,7 @@ public class WorldViewportPanel : IDisposable
         // Their size is known once they are in the world; redo finds them where the first entry left them.
         bool stands = _dropRests;
         Vector3 up = _dropUp;
+        bool spreads = _is2dViewMode;
 
         ExecuteWorldCommand(
             description,
@@ -2153,6 +2237,12 @@ public class WorldViewportPanel : IDisposable
                 }
 
                 stands = false;
+                if (spreads)
+                {
+                    PlaceInRow(createdEntities);
+                    spreads = false;
+                }
+
                 ApplySelection(lastCreatedEntity);
             },
             () =>
@@ -2467,6 +2557,20 @@ public class WorldViewportPanel : IDisposable
         }
     }
 
+    private static void PlaceInRow(List<Entity> entities)
+    {
+        float? right = null;
+        for (int index = 0; index < entities.Count; index++)
+        {
+            var entity = entities[index];
+            if (entity.RootComponent is { } root)
+            {
+                BoundingBox? drawn = EditorDrawnBounds.TryGetSolidBounds(entity, out BoundingBox bounds) ? bounds : null;
+                root.Position = EditorDropPlacement.InRow(root.Position, drawn, ref right);
+            }
+        }
+    }
+
     // Under the pointer (ADR-0606); the target of the view when the view gives no ray.
     private Vector3 GetDropPoint(World world, Point screenPosition)
     {
@@ -2485,7 +2589,8 @@ public class WorldViewportPanel : IDisposable
         }
 
         float? surface = ViewportEntityPicker.NearestSurfaceDistance(
-            world, in ray, _showHiddenEntities, Matrix.Invert(ActiveCamera.ViewMatrix));
+            world, in ray, _showHiddenEntities, Matrix.Invert(ActiveCamera.ViewMatrix),
+            MovesParallaxLayers ? RenderFrameFactory.From(ActiveCamera, _surface.ViewportRect) : null);
         Vector3 up = _cameraController.UpAxis == ViewportUpAxis.Z ? Vector3.UnitZ : Vector3.UnitY;
         _dropUp = up;
         return EditorDropPlacement.InSpace(in ray, surface, up, Vector3.Distance(ray.Position, target), out _dropRests);
@@ -2494,6 +2599,12 @@ public class WorldViewportPanel : IDisposable
     private Vector3 GetDropSpawnPosition(int dropIndex)
     {
         Vector3 basePosition = _dropPoint;
+        if (_is2dViewMode)
+        {
+            // The row of a 2D view is made once the sizes are known.
+            return basePosition;
+        }
+
         Vector3 right = _cameraOrbit?.Right ?? Vector3.Right;
 
         if (right.LengthSquared() <= 0.0001f)
@@ -2863,6 +2974,12 @@ public class WorldViewportPanel : IDisposable
         toolbar.TryAddChild(_jointsToggleButton);
         SynchronizeJointsToolbarState();
 
+        _parallaxToggleButton = CreateGizmoToggleButton(null, "Parallax", SetShowParallax);
+        _parallaxToggleButton.PreferredWidth = 84;
+        AttachToolbarToolTip(_parallaxToggleButton, "Parallax: the layers move with this view, as in the game; off, each one is at its place");
+        toolbar.TryAddChild(_parallaxToggleButton);
+        SynchronizeParallaxToolbarState();
+
         _gridToggleButton = CreateGizmoToggleButton(EditorIcons.Grid3x3, "Grid", SetShowGrid);
         AttachToolbarToolTip(_gridToggleButton, "Grid");
         toolbar.TryAddChild(_gridToggleButton);
@@ -3224,6 +3341,7 @@ public class WorldViewportPanel : IDisposable
         }
 
         SynchronizeHiddenEntitiesState();
+        SynchronizeParallaxState();
 
         if (_isPlayModeActive)
         {

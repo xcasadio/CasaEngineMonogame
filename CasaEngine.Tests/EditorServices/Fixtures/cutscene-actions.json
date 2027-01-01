@@ -315,6 +315,15 @@
         "duration": 1.0
       },
       {
+        "type": "ScrollLayer",
+        "entity": "Actor",
+        "speed": {
+          "x": 12.5,
+          "y": -3.0
+        },
+        "duration": 1.5
+      },
+      {
         "type": "PlayVideoSprite",
         "entity": "Actor"
       },
@@ -558,6 +567,18 @@
       {
         "type": "CloseDialogue",
         "box": "left"
+      },
+      {
+        "type": "SetTextureFlipbook",
+        "entity": "Hero",
+        "texture": "Eyes",
+        "image": "closed"
+      },
+      {
+        "type": "SetTextureFlipbook",
+        "entity": "Hero",
+        "texture": "Mouth",
+        "play": true
       },
       {
         "type": "OpenScreen",

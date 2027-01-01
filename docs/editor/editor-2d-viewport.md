@@ -1,7 +1,7 @@
 # Editor 2D viewport
 
 > **Status:** Implemented
-> **Verified against:** `93c158860`; the viewport gizmo against `65577726d` + this change (tests); the drag readout against `7198ec416` + this change (tests)
+> **Verified against:** `93c158860`; the restore of a view without a saved layout against `08993142b` + this change (editor); the viewport gizmo against `65577726d` + this change (tests); the drag readout against `7198ec416` + this change (tests)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** The world viewport can switch between a 3D perspective view and an orthographic 2D view with its own camera controller, tile grid, XY-constrained gizmo and persisted view state.
 > **Code:** `CasaEngine.Editor/Controls/WorldViewportPanel.cs` (`WorldViewportPanel`), `CasaEngine.Editor/Runtime/EditorViewport2dCameraController.cs`, `CasaEngine.Editor/Runtime/DebugTools/GridComponent.cs` (`GridComponent.DrawForView2d`), `CasaEngine.Editor/Runtime/TransformGizmo/`, `CasaEngine.Editor/Runtime/EditorViewportGizmoController.cs`, `CasaEngine.Editor/Runtime/EditorViewportViewStateSerializer.cs`, `CasaEngine.Editor/GameEditor.cs` (`SavePersistedViewportViewState`, `LoadPersistedViewportViewState`)
@@ -81,7 +81,7 @@ Writing:
 - when the editor closes (`GameEditor.Dispose(bool)`, first in the shutdown work): only the companion file is written, the docking layout keeps its explicit save command;
 - by the Save Layout command (`SavePersistedDockLayout`, which then calls `SavePersistedViewportViewState`).
 
-Reading: when the persisted layout is loaded (`TryLoadPersistedDockLayout`: each time a project is loaded, in `PresentLoadedProject`, and by the Load Layout command); the state is read only if the layout file `layout.editor.json` exists. The viewport panel is created lazily, so a state read before the panel exists is kept by `GameEditor` and applied when the panel is created. An I/O or parsing error is logged as a warning and never stops the layout from loading; without a loaded project the save does nothing. A file without the `world_viewport` object is ignored without a message.
+Reading: each time a project is loaded (`PresentLoadedProject`), with or without a saved layout, and by the Load Layout command when the layout file exists. The viewport panel is created lazily, so a state read before the panel exists is kept by `GameEditor` and applied when the panel is created. An I/O or parsing error is logged as a warning and never stops the layout from loading; without a loaded project the save does nothing. A file without the `world_viewport` object is ignored without a message.
 
 The file holds only the 2D state (`EditorViewportViewState`: mode, target, zoom step, `pixel_snap`): the state of the 3D camera is not written there.
 

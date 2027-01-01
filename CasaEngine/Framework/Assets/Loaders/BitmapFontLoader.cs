@@ -31,7 +31,16 @@ public sealed class BitmapFontLoader : IAssetLoader
                 pageTextures[pageFile] = pageHandle.Asset;
             }
 
-            var font = StaticSpriteFont.FromBMFont(text, pageFile => new TextureWithOffset(pageTextures[pageFile]));
+            StaticSpriteFont font;
+            try
+            {
+                font = StaticSpriteFont.FromBMFont(text, pageFile => new TextureWithOffset(pageTextures[pageFile]));
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                throw new InvalidDataException($"Bitmap font '{fileName}' cannot be read: {exception.Message}", exception);
+            }
+
             return new BitmapFont(descriptor.Face, font, pageHandles);
         }
         catch

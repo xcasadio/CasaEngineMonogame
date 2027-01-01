@@ -199,6 +199,10 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     internal void CollectJointChoices(CutsceneActionData action, CutsceneActionProperty property, List<PreviewJoint> joints)
         => CutsceneJointChoices.Collect(PreviewWorld, PreviewBinding, action, property, joints);
 
+    /// <summary>The flipbook names <paramref name="property"/> can take in the preview world (ADR-0648).</summary>
+    internal void CollectTextureFlipbookChoices(CutsceneActionData action, CutsceneActionProperty property, List<string> names)
+        => CutsceneTextureFlipbookChoices.Collect(PreviewWorld, PreviewBinding, action, property, names);
+
     public CutsceneAsset? LoadedCutsceneAsset => _session?.Asset;
 
     public string? LoadedRelativePath => _loadedRelativePath;
@@ -1509,6 +1513,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             EnablePreviewSelection = false,
             EnablePreviewGizmo = false,
             ShowEditorOverlays = false,
+            ShowsGameView = true,
             UseFront2dCamera = true,
             PlayPauseKey = () => TogglePreviewPlayback(),
         };

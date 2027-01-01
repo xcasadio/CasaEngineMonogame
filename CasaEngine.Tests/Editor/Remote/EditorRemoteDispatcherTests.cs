@@ -33,7 +33,8 @@ public sealed class EditorRemoteDispatcherTests
     public void Call_RunsOnlyOnPump_AndAnswers()
     {
         var (registry, dispatcher) = Create();
-        Register(registry, "echo", call => call.Succeed(new { text = call.GetString("text") }));
+        registry.Register(new RemoteCommand("echo", "test", "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}}}",
+            readOnly: true, destructive: false, call => call.Succeed(new { text = call.GetString("text") })));
         RemoteCall call = Call("echo", "{\"text\":\"hi\"}");
 
         dispatcher.Enqueue(call);

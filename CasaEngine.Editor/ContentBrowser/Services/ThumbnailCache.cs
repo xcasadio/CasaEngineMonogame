@@ -14,7 +14,7 @@ using DrawingRectangle = System.Drawing.Rectangle;
 
 namespace CasaEngine.Editor.ContentBrowser.Services;
 
-public readonly record struct ThumbnailCacheResult(Texture2D Texture, Point? SourceSize, bool IsLoaded);
+public readonly record struct ThumbnailCacheResult(Texture2D Texture, Point? SourceSize, bool IsLoaded, bool IsPending = false);
 
 public sealed class ThumbnailCache : IDisposable
 {
@@ -59,6 +59,9 @@ public sealed class ThumbnailCache : IDisposable
     private long _nextRequestId;
 
     public event Action<string, Texture2D, Point> ThumbnailReady;
+
+    /// <summary>Raised with the path of an entry whose picture cannot be made.</summary>
+    public event Action<string> ThumbnailFailed;
 
     /// <summary>Raised with the path of an entry that leaves the cache (lack of room or invalidation), before its texture is released.</summary>
     public event Action<string> ThumbnailEvicted;
@@ -109,7 +112,8 @@ public sealed class ThumbnailCache : IDisposable
             if (_entries.TryGetValue(normalizedPath, out entry))
             {
                 entry.LastAccessSequence = ++_accessSequence;
-                return new ThumbnailCacheResult(entry.Texture ?? placeholder, entry.SourceSize, entry.Status == CacheEntryStatus.Ready && entry.Texture != null);
+                return new ThumbnailCacheResult(entry.Texture ?? placeholder, entry.SourceSize,
+                    entry.Status == CacheEntryStatus.Ready && entry.Texture != null, entry.Status == CacheEntryStatus.Loading);
             }
 
             var requestId = ++_nextRequestId;
@@ -130,7 +134,7 @@ public sealed class ThumbnailCache : IDisposable
 
         TrimToBudget();
 
-        return new ThumbnailCacheResult(placeholder, null, false);
+        return new ThumbnailCacheResult(placeholder, null, false, entry.Status == CacheEntryStatus.Loading);
     }
 
     public bool TryGetCached(string path, out ThumbnailCacheResult result)
@@ -377,6 +381,11 @@ public sealed class ThumbnailCache : IDisposable
                 existingEntry.SourceSize = pendingLoad.SourceSize;
                 existingEntry.Status = createdTexture != null ? CacheEntryStatus.Ready : pendingLoad.Succeeded ? CacheEntryStatus.Loading : CacheEntryStatus.Failed;
                 existingEntry.LastAccessSequence = ++_accessSequence;
+            }
+
+            if (!pendingLoad.Succeeded)
+            {
+                ThumbnailFailed?.Invoke(pendingLoad.Path);
             }
 
             if (createdTexture != null && pendingLoad.SourceSize.HasValue)

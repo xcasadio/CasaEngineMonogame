@@ -134,6 +134,8 @@ internal sealed class RemoteTestHost : IEditorRemoteHost
 
     public bool IsPlayPending { get; set; }
 
+    public string? PlayRefusal { get; set; }
+
     public EditorPlayOptions PlayOptions { get; private set; }
 
     public GameStartMode? PlayMode => IsPlaySessionActive ? PlayOptions?.Mode ?? GameStartMode.OpenWorld : null;
@@ -321,12 +323,15 @@ internal sealed class RemoteTestHost : IEditorRemoteHost
 
     public int CatalogSaves { get; private set; }
 
+    /// <summary>Set to make the creation of a particle fail as a file that cannot be written does.</summary>
+    public string ParticleWriteError { get; set; }
+
     public bool CreateParticleAsset(RemoteNewAssetFile file, string preset, out Guid assetId, out string error)
     {
         CreatedParticles.Add((file.RelativeFile, preset));
         assetId = Guid.NewGuid();
-        error = null;
-        return true;
+        error = ParticleWriteError;
+        return error == null;
     }
 
     public CasaEngine.Framework.Particles.Authoring.ParticleEffectAsset GetParticleAsset(Guid assetId) => ParticleAsset;

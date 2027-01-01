@@ -354,6 +354,21 @@ public static class CutsceneValidator
 
                 break;
 
+            case ScrollLayerCutsceneActionData scrollLayerAction:
+                ValidateRequiredString(scrollLayerAction.EntityName, "entity", scrollLayerAction.FormatErrors, path, "ScrollLayer", result);
+                if (scrollLayerAction.Speed == null)
+                {
+                    ReportMissing("speed", scrollLayerAction.FormatErrors, path, "ScrollLayer", result);
+                }
+
+                ReportFormatError("duration", scrollLayerAction.FormatErrors, path, "ScrollLayer", result);
+                if (scrollLayerAction.Duration < 0f)
+                {
+                    result.AddError(path, "ScrollLayer.duration must be greater than or equal to zero.");
+                }
+
+                break;
+
             case SequenceCutsceneActionData sequenceAction:
                 ValidateActionList(sequenceAction.Actions, path, "Sequence", roles, result);
                 break;
@@ -575,6 +590,10 @@ public static class CutsceneValidator
 
             case SetVisibleCutsceneActionData setVisibleAction:
                 ValidateSetVisible(setVisibleAction, path, result);
+                break;
+
+            case SetTextureFlipbookCutsceneActionData setTextureFlipbookAction:
+                ValidateSetTextureFlipbook(setTextureFlipbookAction, path, result);
                 break;
 
             case RestoreTransformCutsceneActionData restoreTransformAction:
@@ -1081,6 +1100,28 @@ public static class CutsceneValidator
         ValidateRequired(action.Visible, "visible", action.FormatErrors, path, actionName, result);
     }
 
+    /// <summary>SetTextureFlipbook (ADR-0648): an entity, a texture, and an image or <c>play</c>, not both.</summary>
+    private static void ValidateSetTextureFlipbook(SetTextureFlipbookCutsceneActionData action, string path, CutsceneValidationResult result)
+    {
+        const string actionName = "SetTextureFlipbook";
+        ValidateRequiredString(action.EntityName, "entity", action.FormatErrors, path, actionName, result);
+        ValidateRequiredString(action.Texture, "texture", action.FormatErrors, path, actionName, result);
+        ReportFormatError("image", action.FormatErrors, path, actionName, result);
+        ReportFormatError("play", action.FormatErrors, path, actionName, result);
+        if (action.FormatErrors.ContainsKey("image") || action.FormatErrors.ContainsKey("play"))
+        {
+            return;
+        }
+
+        bool hasImage = !string.IsNullOrEmpty(action.Image);
+        if (hasImage == action.Play)
+        {
+            result.AddError(path, hasImage
+                ? "SetTextureFlipbook names an image or plays, not both."
+                : "SetTextureFlipbook needs an image, or play true.");
+        }
+    }
+
     /// <summary>TintGroup (ADR-0436 D7): a group, a colour or an amount at least, each in its range.</summary>
     private static void ValidateTintGroup(TintGroupCutsceneActionData action, string path, CutsceneValidationResult result)
     {
@@ -1467,10 +1508,12 @@ public static class CutsceneValidator
 
             case EventCutsceneActionData:
             case SetVisibleCutsceneActionData:
+            case SetTextureFlipbookCutsceneActionData:
             case ShowSpriteCutsceneActionData:
             case HideSpriteCutsceneActionData:
             case MoveSpriteCutsceneActionData:
             case TintSpriteCutsceneActionData:
+            case ScrollLayerCutsceneActionData:
             case PlaySoundCutsceneActionData:
             case StopSoundCutsceneActionData:
             case PlayMusicCutsceneActionData:

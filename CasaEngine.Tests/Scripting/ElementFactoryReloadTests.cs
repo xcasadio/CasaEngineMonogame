@@ -3,6 +3,7 @@ using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scripting;
+using CasaEngine.EditorServices.Scripting;
 using Xunit;
 
 namespace CasaEngine.Tests.Scripting;
@@ -138,6 +139,40 @@ public class ElementFactoryReloadTests
         {
             DeleteDirectory(directory);
         }
+    }
+
+    // Views and renderers of the editor still hold a world that was just closed when the next project unloads its scripts.
+    [Fact]
+    public void AReleasedWorld_ThatIsStillHeld_DoesNotPinTheLoadContext()
+    {
+        string directory = CreateTempDirectory();
+        var host = new ScriptAssemblyHost();
+        try
+        {
+            string assemblyPath = ScriptAssemblyCompiler.CompileScriptAssembly(directory, "FactoryScriptsWorld", version: 1);
+            var world = LoadScriptedWorld(host, assemblyPath);
+
+            EditorScriptAssemblyService.ReleaseWorldScript(world);
+            UnregisterLoadedAssembly(host);
+
+            Assert.True(host.Unload());
+            GC.KeepAlive(world);
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static CasaEngine.Framework.Scene.World.World LoadScriptedWorld(ScriptAssemblyHost host, string assemblyPath)
+    {
+        ElementFactory.RegisterScriptAssembly(host.Load(assemblyPath));
+
+        var world = new CasaEngine.Framework.Scene.World.World { GameplayProxyClassName = "TestScripts.TestScriptProxy" };
+        world.CreateGameplayProxy();
+        Assert.NotNull(world.GameplayProxy);
+        return world;
     }
 
     [Fact]

@@ -178,12 +178,12 @@ public class ParticleSystemComponent : SceneComponent
         CasaEngine.Framework.Scene.World.World world = IsActiveInWorld && AlwaysVisible ? Owner.World : null;
         if (!ReferenceEquals(_alwaysVisibleWorld, world))
         {
-            _alwaysVisibleWorld?.UnregisterAlwaysVisibleEffect(this);
+            _alwaysVisibleWorld?.UnregisterAlwaysDrawn(this);
             _alwaysVisibleWorld = world;
         }
 
         // Each time, since a cleared world forgets its effects.
-        world?.RegisterAlwaysVisibleEffect(this);
+        world?.RegisterAlwaysDrawn(this);
     }
 
     public ParticleSystemComponent()
@@ -238,7 +238,7 @@ public class ParticleSystemComponent : SceneComponent
     {
         base.OnDisable();
 
-        _alwaysVisibleWorld?.UnregisterAlwaysVisibleEffect(this);
+        _alwaysVisibleWorld?.UnregisterAlwaysDrawn(this);
         _alwaysVisibleWorld = null;
 
         // ADR-0257: no particle is left alive and nothing is submitted (an inactive component is not drawn).
@@ -254,7 +254,7 @@ public class ParticleSystemComponent : SceneComponent
     {
         ReleaseRendering(_runtimeInstance);
         ReleaseParticleEffectAssetHandle();
-        _alwaysVisibleWorld?.UnregisterAlwaysVisibleEffect(this);
+        _alwaysVisibleWorld?.UnregisterAlwaysDrawn(this);
         _alwaysVisibleWorld = null;
         base.Detach();
     }

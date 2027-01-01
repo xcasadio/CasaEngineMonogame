@@ -175,7 +175,7 @@ public class UIScreenLoaderTests
         var error = Assert.Throws<InvalidOperationException>(
             () => UIScreenLoader.Load(desktop, ReadAsset(assetPath), assetPath));
 
-        Assert.Contains("SourceXamlFile", error.Message);
+        Assert.Contains("source_xaml_file", error.Message);
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices.Particles;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
@@ -206,6 +207,45 @@ public class ParticleEffectAssetJsonSerializerTests
     }
 
     [Fact]
+    public void AnEntryThatIsNotAnObject_IsReportedBeforeItIsIgnored()
+    {
+        var document = JObject.Parse("""
+            {"version":2,"emitters":[{
+              "emission":{"bursts":[null,{"time":1}]},
+              "simulation":{"size_over_lifetime":{"keys":[7]},"color_over_lifetime":{"color_keys":["red"],"alpha_keys":[true]}}}]}
+            """);
+        var logger = new CollectedWarnings();
+        Logs.AddLogger(logger);
+        var asset = new ParticleEffectAsset();
+        try
+        {
+            ParticleEffectAssetJsonSerializer.Load(asset, document, allowIncompleteConfiguration: true);
+        }
+        finally
+        {
+            Logs.RemoveLogger(logger);
+        }
+
+        Assert.Single(asset.Emitters[0].Emission.Bursts);
+        foreach (var entry in new[] { "bursts[0]", "keys[0]", "color_keys[0]", "alpha_keys[0]" })
+        {
+            Assert.Contains(logger.Warnings, warning => warning.Contains(entry));
+        }
+    }
+
+    private sealed class CollectedWarnings : ILogger
+    {
+        public List<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Warnings.Add(msg);
+        public void WriteError(string msg) { }
+    }
+
+    [Fact]
     public void MeshAndNonfinitePivotsAreRejectedByAuthoringValidation()
     {
         var asset = new ParticleEffectAsset();
@@ -394,6 +434,33 @@ public class ParticleEffectAssetJsonSerializerTests
 
         asset.Emitters.Add(emitter);
         return asset;
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("42")]
+    [InlineData("\"Sparks\"")]
+    [InlineData("[]")]
+    public void Load_RefusesAnEmitterThatIsNotAnObject_AndNamesItsRank(string entry)
+    {
+        var node = JObject.Parse($$"""{ "version": 2, "emitters": [ { "name": "Kept" }, {{entry}} ] }""");
+
+        var exception = Assert.Throws<JsonSerializationException>(() => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), node));
+
+        Assert.Contains("emitters[1]", exception.Message);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Load_DoesNotCallAVersionBelowOneNewer(int version)
+    {
+        var node = JObject.Parse($$"""{ "version": {{version}}, "emitters": [] }""");
+
+        var exception = Assert.Throws<InvalidOperationException>(() => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), node));
+
+        Assert.DoesNotContain("newer", exception.Message);
+        Assert.Contains($"version {version}", exception.Message);
     }
 
     private static string FindRepositoryRoot()

@@ -78,8 +78,8 @@ public sealed class CutscenePlayTimings
             return;
         }
 
-        // For these two the notification ends right after the start, whatever the length of the effect (ADR-0137).
-        if (original is MoveSpriteCutsceneActionData or TintSpriteCutsceneActionData)
+        // For these the notification ends right after the start, whatever the length of the effect (ADR-0137).
+        if (original is MoveSpriteCutsceneActionData or TintSpriteCutsceneActionData or ScrollLayerCutsceneActionData)
         {
             return;
         }

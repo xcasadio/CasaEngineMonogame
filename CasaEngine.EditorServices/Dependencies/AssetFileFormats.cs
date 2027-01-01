@@ -35,6 +35,7 @@ internal static class AssetFileFormats
         Constants.FileNameExtensions.Particle, Constants.FileNameExtensions.VisualEffect, Constants.FileNameExtensions.Cutscene,
         Constants.FileNameExtensions.Dialogue, Constants.FileNameExtensions.Sound, Constants.FileNameExtensions.AudioMixer,
         Constants.FileNameExtensions.CameraTrack, Constants.FileNameExtensions.Spline, Constants.FileNameExtensions.Plugin,
+        Constants.FileNameExtensions.TextureFlipbooks,
         ".gltf", ".fnt", ".xaml", ".fx", ".fxh", ".json", ".cs",
     };
 

@@ -33,6 +33,12 @@ public class ProjectLauncherWindow
     private EditorDialog _dialog;
     private Action _createFromForm;
     private MGTextBox _newProjectName;
+
+    // The list gives up its room to the new project form, which the launcher is too small to hold under all of it.
+    private const int ListHeight = 280;
+    private const int ListHeightWithForm = 150;
+    private readonly Action _closedWithoutProject;
+    private bool _chose;
     private List<string> _recentProjects;
 
     public ProjectLauncherWindow(
@@ -50,8 +56,10 @@ public class ProjectLauncherWindow
         Action<string> requestOpenProject,
         Action<string, string> requestCreateProject,
         EditorMessageBoxes messageBoxes,
-        string userFolder)
+        string userFolder,
+        Action closedWithoutProject = null)
     {
+        _closedWithoutProject = closedWithoutProject;
         _parentWindow = parentWindow;
         _requestOpenProject = requestOpenProject;
         _requestCreateProject = requestCreateProject;
@@ -61,7 +69,8 @@ public class ProjectLauncherWindow
             RecentProjectsStore.FileName));
     }
 
-    public void Show()
+    /// <param name="newProject">True opens the launcher on its new project form.</param>
+    public void Show(bool newProject = false)
     {
         _recentProjects = _recentStore.Load();
 
@@ -70,7 +79,15 @@ public class ProjectLauncherWindow
         var dialog = new EditorDialog(_parentWindow, Width, Height, "Open a project");
         _dialog = dialog;
         _createFromForm = null;
+        _chose = false;
         _launcherWindow = dialog.Window;
+        _launcherWindow.WindowClosed += (_, _) =>
+        {
+            if (!_chose)
+            {
+                _closedWithoutProject?.Invoke();
+            }
+        };
 
         var outerStack = new MGStackPanel(_launcherWindow, Orientation.Vertical)
         {
@@ -87,7 +104,7 @@ public class ProjectLauncherWindow
         {
             VerticalAlignment = VerticalAlignment.Center
         };
-        _recentList.PreferredHeight = 280;
+        _recentList.PreferredHeight = ListHeight;
         outerStack.TryAddChild(_recentList);
 
         var buttonRow = new MGStackPanel(_launcherWindow, Orientation.Horizontal)
@@ -135,6 +152,11 @@ public class ProjectLauncherWindow
                 OpenSelectedProject();
             }
         };
+
+        if (newProject)
+        {
+            ShowNewProjectForm(outerStack, buttonRow);
+        }
     }
 
     private void OpenSelectedProject()
@@ -182,6 +204,7 @@ public class ProjectLauncherWindow
         AddToRecent(fileName);
         _recentStore.Save(_recentProjects);
 
+        _chose = true;
         _launcherWindow.TryCloseWindow();
         _requestOpenProject(fileName);
     }
@@ -231,6 +254,7 @@ public class ProjectLauncherWindow
         {
             outerStack.TryRemoveChild(formStack);
             _createFromForm = null;
+            _recentList.PreferredHeight = ListHeight;
             _dialog.Focus(_recentList);
         });
         cancelBtn.SetContent(new MGTextBlock(_launcherWindow, "Cancel"));
@@ -268,9 +292,8 @@ public class ProjectLauncherWindow
                 return;
             }
 
-            var projectFile = Path.Combine(path, name + Constants.FileNameExtensions.Project);
-            AddToRecent(projectFile);
-            _recentStore.Save(_recentProjects);
+            // Listed as recent by the editor, once the project exists.
+            _chose = true;
             _launcherWindow.TryCloseWindow();
             _requestCreateProject(name, path);
         }
@@ -281,6 +304,7 @@ public class ProjectLauncherWindow
         createRow.TryAddChild(createBtn);
 
         formStack.TryAddChild(createRow);
+        _recentList.PreferredHeight = ListHeightWithForm;
         outerStack.TryAddChild(formStack);
         _createFromForm = Create;
         _newProjectName = nameBox;

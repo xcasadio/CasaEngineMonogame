@@ -50,12 +50,14 @@ public sealed class TextureAssetDocumentPanelTests : IDisposable
         Directory.CreateDirectory(_projectDirectory);
         EngineEnvironment.ProjectPath = _projectDirectory;
         EditorHistoryService.Current.Remove(Context);
+        EditorDirtyStateService.Current.Remove(Context);
     }
 
     public void Dispose()
     {
         EngineEnvironment.ProjectPath = _previousProjectPath;
         EditorHistoryService.Current.Remove(Context);
+        EditorDirtyStateService.Current.Remove(Context);
         EditorHistoryService.Current.Deactivate();
         if (Directory.Exists(_projectDirectory))
         {
@@ -123,6 +125,25 @@ public sealed class TextureAssetDocumentPanelTests : IDisposable
         Assert.True(EditorHistoryService.Current.Redo());
         Assert.Equal(TextureFilter.Point, panel.Document.Sampler.Filter);
         Assert.True(panel.IsModified);
+    }
+
+    private static string Status(TextureAssetDocumentPanel panel)
+        => (string)typeof(TextureAssetDocumentPanel)
+            .GetField("_statusMessage", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .GetValue(panel)!;
+
+    [Fact]
+    public void The_Status_Line_Follows_An_Undo_And_A_Redo()
+    {
+        var (panel, _) = OpenTexture();
+        Assert.True(InspectorAdoptionAssert.Property<TextureFilter>(panel.Inspector, "sampler/texture_filter").TrySetValue(TextureFilter.Point));
+        EditorHistoryService.Current.SetActiveContext(Context);
+
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal("Sampler is as saved", Status(panel));
+
+        Assert.True(EditorHistoryService.Current.Redo());
+        Assert.Equal("Sampler changed (not saved)", Status(panel));
     }
 
     [Fact]

@@ -206,6 +206,17 @@ public sealed class EditorRemoteMaterialCommandsTests : IDisposable
     }
 
     [Fact]
+    public void Validate_ACubeProperty_TakesADdsFile_AndNoOtherPropertyDoes()
+    {
+        var cube = new MaterialPropertyDefinition("reflection_texture", "Reflection Cubemap", MaterialPropertyType.Texture, MaterialPropertyGroup.Textures, assetKind: "dds");
+        var albedo = new MaterialPropertyDefinition("albedo", "Albedo", MaterialPropertyType.Texture, MaterialPropertyGroup.Textures, assetKind: "texture");
+        Guid sky = Catalog("Textures/sky.dds");
+
+        Assert.Null(EditorRemoteMaterialCommands.Validate(cube, MaterialValue.FromTextureId(sky)));
+        Assert.NotNull(EditorRemoteMaterialCommands.Validate(albedo, MaterialValue.FromTextureId(sky)));
+    }
+
+    [Fact]
     public void ToRawValue_TurnsJsonIntoTheParserText()
     {
         Assert.Equal("0.25", EditorRemoteMaterialCommands.ToRawValue(JsonDocument.Parse("0.25").RootElement));

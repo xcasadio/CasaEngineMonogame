@@ -268,15 +268,12 @@ public class SoundAsset : ObjectBase
     {
         base.Load(element);
 
-        AudioFileAssetId = element.ContainsKey("audio_file_asset_id")
-            ? element["audio_file_asset_id"].GetGuid()
-            : Guid.Empty;
-
-        Volume = element.ContainsKey("volume") ? element["volume"].GetSingle() : 1f;
-        Pitch = element.ContainsKey("pitch") ? element["pitch"].GetSingle() : 0f;
-        IsLooped = element.ContainsKey("is_looped") && element["is_looped"].GetBoolean();
-        BusName = element.ContainsKey("bus_name") ? element["bus_name"].GetString() : AudioBusNames.Sfx;
-        IsStreaming = element.ContainsKey("is_streaming") && element["is_streaming"].GetBoolean();
+        AudioFileAssetId = ReadSetting(element, "audio_file_asset_id", Guid.Empty, JsonHelper.GetGuid);
+        Volume = ReadSetting(element, "volume", 1f, JsonHelper.GetSingle);
+        Pitch = ReadSetting(element, "pitch", 0f, JsonHelper.GetSingle);
+        IsLooped = ReadSetting(element, "is_looped", false, JsonHelper.GetBoolean);
+        BusName = ReadSetting(element, "bus_name", AudioBusNames.Sfx, JsonHelper.GetString);
+        IsStreaming = ReadSetting(element, "is_streaming", false, JsonHelper.GetBoolean);
         LoopStartSample = ReadInteger(element, "loop_start_sample", 0L);
 
         var priority = ReadNumber(element, "priority", 0f);
@@ -297,6 +294,12 @@ public class SoundAsset : ObjectBase
         DopplerFactor = ReadNumber(element, "doppler_factor", 0f);
         LoadParameterBindings(element);
     }
+
+    // An absent key takes its default without a word; a value that cannot be read takes it with a warning.
+    private T ReadSetting<T>(JObject element, string key, T defaultValue, Func<JToken, T> read)
+        => element.ContainsKey(key)
+            ? element.ReadOptional(key, $"sound asset '{Name}'", read, defaultValue)
+            : defaultValue;
 
     /// <summary>
     /// Reads an enumeration written by name, case-insensitive. An unknown name, a numeric string or a non-string token

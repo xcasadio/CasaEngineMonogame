@@ -125,6 +125,10 @@ From the code (`Camera2dComponent`, `SpriteRendererComponent` core `DrawSprite`)
 
 `StartMove(target, speed)`, `StartTint(color, duration)`, `StopMove()`, `StopTint()` and `StopMotionAndTint()` drive the component over time; the cutscene actions call them. `Update` advances them with the received time, without allocation. The rules (constant speed, exact arrival, linear rounded tint, replacement) are in the cutscene doc. Their state is on the component, so they continue if the cutscene that started them stops.
 
+## Parallax, scrolling and repetition
+
+A `ParallaxLayerComponent` next to a static sprite that is the root of its entity makes a layer of it: it keeps a share of the movement of the view, scrolls alone and repeats over the view. See [parallax-layers.md](parallax-layers.md).
+
 ## Video as a sprite
 
 `VideoSpriteComponent` draws a film in the world the way this component draws a sprite: see [video.md](video.md#9-the-world-video-component). The film neither tests nor writes depth, so a sprite of a smaller Z blends over it. Among the blended sprites of this page the depth test still applies: a smaller Z drawn after a larger Z fails under it (O3 of [ADR-0130](../decisions/0130-a-world-video-component-and-an-any-key-input.md)), so sprites that must blend over each other keep one Z and take different `draw_order` values (`VideoSpriteComponent` carries the same field: see [video.md](video.md#93-playback-draw-and-depth-rule)).

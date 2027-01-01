@@ -76,6 +76,18 @@ public sealed class EditorRemoteParticleCommandsTests : IDisposable
     }
 
     [Fact]
+    public void Create_AFileThatCannotBeWritten_IsARefusal_NotABadArgument()
+    {
+        _host.ParticleWriteError = "'Particles/X.particle' could not be written: access denied";
+
+        RemoteError error = Call("particle.create", new { name = "X" + Guid.NewGuid().ToString("N")[..8], folder = "Particles" }).Error!;
+
+        Assert.Equal(RemoteErrorReasons.Failed, error.Data!.Reason);
+        Assert.NotEqual(RemoteErrorCodes.InvalidParams, error.Code);
+        Assert.Contains("access denied", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Create_GoesThroughTheChecksOfP4()
     {
         string name = "RemoteSpark" + Guid.NewGuid().ToString("N")[..8];
@@ -203,6 +215,7 @@ public sealed class EditorRemoteParticleCommandsTests : IDisposable
 
         JsonElement emitter = Assert.Single(result.GetProperty("emitters").EnumerateArray());
         Assert.Equal(64, emitter.GetProperty("max_particles").GetInt32());
+        Assert.Equal("Local", emitter.GetProperty("simulation_space").GetString());
         Assert.Contains(result.GetProperty("keys").EnumerateArray(), key => key.GetString() == "maxparticles");
     }
 

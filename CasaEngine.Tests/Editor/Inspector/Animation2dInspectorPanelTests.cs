@@ -172,6 +172,18 @@ public sealed class Animation2dInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void The_Status_Message_Is_In_The_Inspector()
+    {
+        var rig = Open();
+        Invoke(rig, "DeleteTrack", 0);
+        rig.Harness.AdvanceFrame(0);
+
+        var status = (MGTextBlock)typeof(Animation2dAssetInspectorPanel)
+            .GetField("_statusText", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(rig.Panel)!;
+        Assert.NotNull(status.Parent);
+    }
+
+    [Fact]
     public void The_Inspector_Shows_The_Type_And_The_Part_Of_The_Selected_Lane_In_An_Inspector_Control()
     {
         var rig = Open();

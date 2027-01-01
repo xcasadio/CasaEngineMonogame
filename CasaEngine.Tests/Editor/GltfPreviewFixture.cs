@@ -22,14 +22,18 @@ internal static class GltfPreviewFixture
 
     public static readonly XnaColor RightTexel = new(0, 0, 255, 255);
 
-    /// <summary>Writes the model as <paramref name="glbPath"/>.</summary>
-    public static void WriteGlb(string glbPath)
+    /// <summary>Writes the model as <paramref name="glbPath"/>, its material marked <c>KHR_materials_unlit</c> when <paramref name="unlit"/>.</summary>
+    public static void WriteGlb(string glbPath, bool unlit = false)
     {
         byte[] png = SpriteCutsceneSampleImages.WritePng(2, 1, static (x, _) => x == 0 ? LeftTexel : RightTexel);
 
         var material = new MaterialBuilder("vertex-coloured")
             .WithDoubleSide(true)
             .WithBaseColor(ImageBuilder.From(new MemoryImage(png)));
+        if (unlit)
+        {
+            material.WithUnlitShader();
+        }
 
         var mesh = new MeshBuilder<VertexPositionNormal, VertexColor1Texture1, VertexJoints4>("quad");
         var primitive = mesh.UsePrimitive(material);

@@ -36,6 +36,10 @@ public readonly struct ShadowLight
 
     public ShadowLightType Type { get; }
 
+    /// <summary>
+    /// Rank of the light among all the directional lights of the view, in the order of the world. It is its index in
+    /// <see cref="LightingContext.DirectionalLights"/> as long as the lights before it are all on the default lighting layer.
+    /// </summary>
     public int LightIndex { get; }
 
     public Matrix LightViewProjection { get; }

@@ -80,32 +80,34 @@ public sealed class TiledMapImporter
         CopyCustomProperties(ReadCustomProperties(mapElement), result.CustomProperties);
         AddTilesetWarnings(tilesetReferences, result.Warnings);
 
-        var layerDepthStep = GetLayerDepthStep(mapElement.Elements("layer").Count());
-        var layerIndex = 0;
-        foreach (var layerElement in mapElement.Elements("layer"))
+        var layers = new TiledLayerList<XElement>();
+        CollectLayers(mapElement, string.Empty, new Dictionary<string, string>(), layers);
+        var layerDepthStep = GetLayerDepthStep(layers.TileLayers.Count);
+        for (var layerIndex = 0; layerIndex < layers.TileLayers.Count; layerIndex++)
         {
+            var (layerElement, prefix, inherited) = layers.TileLayers[layerIndex];
+            var layerName = prefix + ReadOptionalString(layerElement, "name", $"Layer {layerIndex + 1}");
             var layerWidth = ReadOptionalInt(layerElement, "width", mapWidth);
             var layerHeight = ReadOptionalInt(layerElement, "height", mapHeight);
             if (layerWidth != mapWidth || layerHeight != mapHeight)
             {
-                throw new NotSupportedException($"Tiled layer '{ReadOptionalString(layerElement, "name", string.Empty)}' size {layerWidth}x{layerHeight} does not match map size {mapWidth}x{mapHeight}.");
+                throw new NotSupportedException($"Tiled layer '{layerName}' size {layerWidth}x{layerHeight} does not match map size {mapWidth}x{mapHeight}.");
             }
 
             var dataElement = layerElement.Element("data")
-                ?? throw new InvalidDataException($"Tiled layer '{ReadOptionalString(layerElement, "name", string.Empty)}' has no data element.");
+                ?? throw new InvalidDataException($"Tiled layer '{layerName}' has no data element.");
             var tiles = ReadLayerTiles(dataElement, mapWidth * mapHeight, tilesetReferences, result.Warnings, out var tileSources, out var tileFlags);
-            var layerName = ReadOptionalString(layerElement, "name", $"Layer {layerIndex + 1}");
-            result.Layers.Add(new TiledTileLayer(layerName, layerIndex * layerDepthStep, tiles, tileSources, tileFlags, ReadCustomProperties(layerElement)));
-            layerIndex++;
+            result.Layers.Add(new TiledTileLayer(layerName, layerIndex * layerDepthStep, tiles, tileSources, tileFlags, Inherit(ReadCustomProperties(layerElement), inherited)));
         }
 
-        var objectLayerDepthStep = GetLayerDepthStep(mapElement.Elements("objectgroup").Count());
-        var objectLayerIndex = 0;
-        foreach (var objectGroupElement in mapElement.Elements("objectgroup"))
+        var objectLayerDepthStep = GetLayerDepthStep(layers.ObjectLayers.Count);
+        for (var objectLayerIndex = 0; objectLayerIndex < layers.ObjectLayers.Count; objectLayerIndex++)
         {
-            result.ObjectLayers.Add(ReadObjectLayer(objectGroupElement, objectLayerIndex * objectLayerDepthStep));
-            objectLayerIndex++;
+            var (objectGroupElement, prefix, inherited) = layers.ObjectLayers[objectLayerIndex];
+            result.ObjectLayers.Add(ReadObjectLayer(objectGroupElement, objectLayerIndex * objectLayerDepthStep, prefix, inherited));
         }
+
+        AddLayerWarnings(layers, result);
 
         if (result.Layers.Count == 0)
         {
@@ -118,20 +120,139 @@ public sealed class TiledMapImporter
     // The offsets of one group stay below 1, the step between two render passes: 0.1 apart up to ten layers, closer beyond.
     private static float GetLayerDepthStep(int layerCount) => layerCount <= 10 ? 0.1f : 1f / layerCount;
 
-    private static int CountLayersOfType(JArray layers, string layerType)
+    // The layers of a map in Tiled order, those of groups included, each with the "Group/" prefix and the properties of its groups.
+    private sealed class TiledLayerList<TNode>
     {
-        var count = 0;
-        foreach (var layer in layers)
+        public List<(TNode Node, string Prefix, Dictionary<string, string> Inherited)> TileLayers { get; } = new();
+        public List<(TNode Node, string Prefix, Dictionary<string, string> Inherited)> ObjectLayers { get; } = new();
+        public List<string> ObjectLayerNames { get; } = new();
+        public List<string> ImageLayerNames { get; } = new();
+
+        // Layers and groups whose offset, opacity or hidden state the .tileMap format does not hold.
+        public List<string> NotCarried { get; } = new();
+    }
+
+    private static void CollectLayers(XElement parent, string prefix, Dictionary<string, string> inherited, TiledLayerList<XElement> layers)
+    {
+        foreach (var element in parent.Elements())
         {
-            if (layer is JObject layerObject
-                && string.Equals(ReadOptionalString(layerObject, "type", string.Empty), layerType, StringComparison.OrdinalIgnoreCase))
+            var kind = element.Name.LocalName;
+            if (kind != "layer" && kind != "objectgroup" && kind != "imagelayer" && kind != "group")
             {
-                count++;
+                continue;
+            }
+
+            var name = ReadOptionalString(element, "name", string.Empty);
+            if (ReadOptionalFloat(element, "offsetx", 0f) != 0f || ReadOptionalFloat(element, "offsety", 0f) != 0f
+                || ReadOptionalFloat(element, "opacity", 1f) < 1f || (element.Attribute("visible") is not null && !ReadOptionalBool(element, "visible"))
+                || element.Attribute("tintcolor") is not null
+                || ReadOptionalFloat(element, "parallaxx", 1f) != 1f || ReadOptionalFloat(element, "parallaxy", 1f) != 1f)
+            {
+                layers.NotCarried.Add(prefix + name);
+            }
+
+            switch (kind)
+            {
+                case "layer":
+                    layers.TileLayers.Add((element, prefix, inherited));
+                    break;
+                case "objectgroup":
+                    layers.ObjectLayers.Add((element, prefix, inherited));
+                    layers.ObjectLayerNames.Add(prefix + ReadOptionalString(element, "name", "Objects"));
+                    break;
+                case "imagelayer":
+                    layers.ImageLayerNames.Add(prefix + name);
+                    break;
+                default:
+                    CollectLayers(element, name.Length == 0 ? prefix : prefix + name + "/", Inherit(ReadCustomProperties(element), inherited), layers);
+                    break;
             }
         }
-
-        return count;
     }
+
+    private static void CollectLayersJson(JArray parent, string prefix, Dictionary<string, string> inherited, TiledLayerList<JObject> layers)
+    {
+        foreach (var token in parent)
+        {
+            if (token is not JObject layerObject)
+            {
+                continue;
+            }
+
+            var kind = ReadOptionalString(layerObject, "type", string.Empty).ToLowerInvariant();
+            if (kind != "tilelayer" && kind != "objectgroup" && kind != "imagelayer" && kind != "group")
+            {
+                continue;
+            }
+
+            var name = ReadOptionalString(layerObject, "name", string.Empty);
+            if (ReadOptionalFloat(layerObject, "offsetx", 0f) != 0f || ReadOptionalFloat(layerObject, "offsety", 0f) != 0f
+                || ReadOptionalFloat(layerObject, "opacity", 1f) < 1f || (layerObject["visible"] is not null && !ReadOptionalBool(layerObject, "visible"))
+                || layerObject["tintcolor"] is not null
+                || ReadOptionalFloat(layerObject, "parallaxx", 1f) != 1f || ReadOptionalFloat(layerObject, "parallaxy", 1f) != 1f)
+            {
+                layers.NotCarried.Add(prefix + name);
+            }
+
+            switch (kind)
+            {
+                case "tilelayer":
+                    layers.TileLayers.Add((layerObject, prefix, inherited));
+                    break;
+                case "objectgroup":
+                    layers.ObjectLayers.Add((layerObject, prefix, inherited));
+                    layers.ObjectLayerNames.Add(prefix + ReadOptionalString(layerObject, "name", "Objects"));
+                    break;
+                case "imagelayer":
+                    layers.ImageLayerNames.Add(prefix + name);
+                    break;
+                default:
+                    if (layerObject["layers"] is JArray children)
+                    {
+                        CollectLayersJson(children, name.Length == 0 ? prefix : prefix + name + "/", Inherit(ReadCustomProperties(layerObject), inherited), layers);
+                    }
+
+                    break;
+            }
+        }
+    }
+
+    // A layer's own property wins over the one of its groups.
+    private static Dictionary<string, string> Inherit(Dictionary<string, string> own, Dictionary<string, string> inherited)
+    {
+        if (inherited.Count == 0)
+        {
+            return own;
+        }
+
+        var merged = new Dictionary<string, string>(inherited, own.Comparer);
+        foreach (var property in own)
+        {
+            merged[property.Key] = property.Value;
+        }
+
+        return merged;
+    }
+
+    private static void AddLayerWarnings<TNode>(TiledLayerList<TNode> layers, TiledMapImportDocument result)
+    {
+        if (layers.ObjectLayerNames.Count > 0)
+        {
+            result.Warnings.Add($"Object layers were imported ({Quote(layers.ObjectLayerNames)}): the engine neither draws nor uses them, but a game can read them.");
+        }
+
+        if (layers.NotCarried.Count > 0)
+        {
+            result.Warnings.Add($"The offset, opacity, hidden state, tint or parallax of {Quote(layers.NotCarried)} was not imported.");
+        }
+
+        if (layers.ImageLayerNames.Count > 0)
+        {
+            result.Warnings.Add($"Image layers were not imported: {Quote(layers.ImageLayerNames)}.");
+        }
+    }
+
+    private static string Quote(List<string> names) => string.Join(", ", names.Select(name => $"'{name}'"));
 
     private static TiledMapImportDocument ImportTmj(string sourceFilePath)
     {
@@ -196,52 +317,34 @@ public sealed class TiledMapImporter
         CopyCustomProperties(ReadCustomProperties(mapObject), result.CustomProperties);
         AddTilesetWarnings(tilesetReferences, result.Warnings);
 
-        var layers = mapObject["layers"] as JArray
+        var layersArray = mapObject["layers"] as JArray
             ?? throw new InvalidDataException("Tiled JSON map requires a 'layers' array.");
-        var layerDepthStep = GetLayerDepthStep(CountLayersOfType(layers, "tilelayer"));
-        var layerIndex = 0;
-        for (var index = 0; index < layers.Count; index++)
+        var layers = new TiledLayerList<JObject>();
+        CollectLayersJson(layersArray, string.Empty, new Dictionary<string, string>(), layers);
+        var layerDepthStep = GetLayerDepthStep(layers.TileLayers.Count);
+        for (var layerIndex = 0; layerIndex < layers.TileLayers.Count; layerIndex++)
         {
-            if (layers[index] is not JObject layerObject)
-            {
-                continue;
-            }
-
-            var layerType = ReadOptionalString(layerObject, "type", string.Empty);
-            if (!string.Equals(layerType, "tilelayer", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
+            var (layerObject, prefix, inherited) = layers.TileLayers[layerIndex];
+            var layerName = prefix + ReadOptionalString(layerObject, "name", $"Layer {layerIndex + 1}");
             var layerWidth = ReadOptionalInt(layerObject, "width", mapWidth);
             var layerHeight = ReadOptionalInt(layerObject, "height", mapHeight);
             if (layerWidth != mapWidth || layerHeight != mapHeight)
             {
-                throw new NotSupportedException($"Tiled layer '{ReadOptionalString(layerObject, "name", string.Empty)}' size {layerWidth}x{layerHeight} does not match map size {mapWidth}x{mapHeight}.");
+                throw new NotSupportedException($"Tiled layer '{layerName}' size {layerWidth}x{layerHeight} does not match map size {mapWidth}x{mapHeight}.");
             }
 
             var tiles = ReadLayerTilesJson(layerObject, mapWidth * mapHeight, tilesetReferences, result.Warnings, out var tileSources, out var tileFlags);
-            var layerName = ReadOptionalString(layerObject, "name", $"Layer {layerIndex + 1}");
-            result.Layers.Add(new TiledTileLayer(layerName, layerIndex * layerDepthStep, tiles, tileSources, tileFlags, ReadCustomProperties(layerObject)));
-            layerIndex++;
+            result.Layers.Add(new TiledTileLayer(layerName, layerIndex * layerDepthStep, tiles, tileSources, tileFlags, Inherit(ReadCustomProperties(layerObject), inherited)));
         }
 
-        var objectLayerDepthStep = GetLayerDepthStep(CountLayersOfType(layers, "objectgroup"));
-        var objectLayerIndex = 0;
-        for (var index = 0; index < layers.Count; index++)
+        var objectLayerDepthStep = GetLayerDepthStep(layers.ObjectLayers.Count);
+        for (var objectLayerIndex = 0; objectLayerIndex < layers.ObjectLayers.Count; objectLayerIndex++)
         {
-            if (layers[index] is not JObject layerObject)
-            {
-                continue;
-            }
-
-            var layerType = ReadOptionalString(layerObject, "type", string.Empty);
-            if (string.Equals(layerType, "objectgroup", StringComparison.OrdinalIgnoreCase))
-            {
-                result.ObjectLayers.Add(ReadObjectLayerJson(layerObject, objectLayerIndex * objectLayerDepthStep));
-                objectLayerIndex++;
-            }
+            var (layerObject, prefix, inherited) = layers.ObjectLayers[objectLayerIndex];
+            result.ObjectLayers.Add(ReadObjectLayerJson(layerObject, objectLayerIndex * objectLayerDepthStep, prefix, inherited));
         }
+
+        AddLayerWarnings(layers, result);
 
         if (result.Layers.Count == 0)
         {
@@ -678,9 +781,9 @@ public sealed class TiledMapImporter
         return animationsByTileId;
     }
 
-    private static TiledObjectLayer ReadObjectLayer(XElement objectGroupElement, float zOffset)
+    private static TiledObjectLayer ReadObjectLayer(XElement objectGroupElement, float zOffset, string prefix, Dictionary<string, string> inherited)
     {
-        var objectLayer = new TiledObjectLayer(ReadOptionalString(objectGroupElement, "name", "Objects"), zOffset, ReadCustomProperties(objectGroupElement));
+        var objectLayer = new TiledObjectLayer(prefix + ReadOptionalString(objectGroupElement, "name", "Objects"), zOffset, Inherit(ReadCustomProperties(objectGroupElement), inherited));
         foreach (var objectElement in objectGroupElement.Elements("object"))
         {
             objectLayer.Objects.Add(new TiledObject(
@@ -697,9 +800,9 @@ public sealed class TiledMapImporter
         return objectLayer;
     }
 
-    private static TiledObjectLayer ReadObjectLayerJson(JObject layerObject, float zOffset)
+    private static TiledObjectLayer ReadObjectLayerJson(JObject layerObject, float zOffset, string prefix, Dictionary<string, string> inherited)
     {
-        var objectLayer = new TiledObjectLayer(ReadOptionalString(layerObject, "name", "Objects"), zOffset, ReadCustomProperties(layerObject));
+        var objectLayer = new TiledObjectLayer(prefix + ReadOptionalString(layerObject, "name", "Objects"), zOffset, Inherit(ReadCustomProperties(layerObject), inherited));
         if (layerObject["objects"] is not JArray objects)
         {
             return objectLayer;
@@ -902,7 +1005,7 @@ public sealed class TiledMapImporter
         {
             foreach (var tileElement in dataElement.Elements("tile"))
             {
-                var tileReference = ConvertGid(ParseGid(ReadRequiredString(tileElement, "gid")), tilesetReferences, warnings, ref flipWarningAdded, out var flags);
+                var tileReference = ConvertGid(ParseGid(ReadOptionalString(tileElement, "gid", "0")), tilesetReferences, warnings, ref flipWarningAdded, out var flags);
                 tiles.Add(tileReference.TileId);
                 tileSources.Add(tileReference.TileSetIndex);
                 tileFlags.Add(flags);

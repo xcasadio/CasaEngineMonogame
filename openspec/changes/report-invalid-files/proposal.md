@@ -9,7 +9,7 @@ Faits relus au `d7474c7ac`.
 Contenu perdu sans un mot :
 
 - Un émetteur de particules invalide est sauté, donc effacé à l'enregistrement suivant (S19-D2, `ParticleEffectAssetJsonSerializer.cs:48`).
-- Les calques rangés dans un groupe Tiled sont sautés à l'import (S17-D14, `TiledMapImporter.cs:211`) ; les calques d'objets aussi. En XML, une tuile sans `gid` fait échouer tout l'import (S17-D15, `:905`).
+- Les calques rangés dans un groupe Tiled sont sautés à l'import (S17-D14, `TiledMapImporter.cs:211`) ; les calques d'objets placés dans un groupe aussi. En XML, une tuile sans `gid` fait échouer tout l'import (S17-D15, `:905`).
 - Une valeur numérique inconnue est acceptée pour un choix dans une liste (S09-D15, `JsonHelper.GetEnum` et `SerializedProperties.ReadValue` ; S06-D6, `CharacterControllerSettings.cs:242`).
 - Une propriété marquée pour l'enregistrement mais non publique n'est jamais enregistrée, sans message (S09-D23, `SerializedProperties.cs`).
 

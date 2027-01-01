@@ -287,9 +287,12 @@ public class SkinnedMeshTextureFlipbookTests
     public void Update_AllocatesNothing()
     {
         var component = Component(Flipbook("Face", 0.01f, 0.02f, holdMin: 0.01f, holdMax: 0.05f), seed: 1);
+        var held = Component(WithImages("Face", TextureFlipbookMode.Loop), seed: 1);
+        held.ShowTextureFlipbookImage(0, "closed");
         for (int step = 0; step < 100; step++)
         {
             component.Update(0.007f);
+            held.Update(0.007f);
         }
 
         long before = AllocationWindow.Start();
@@ -297,10 +300,353 @@ public class SkinnedMeshTextureFlipbookTests
         {
             component.Update(0.007f);
             component.TryGetTextureFlipbookRegion(component.SkinnedMesh.RiggedModel.Meshes[0], out _, out _);
+            held.Update(0.007f);
+            held.TryGetTextureFlipbookRegion(held.SkinnedMesh.RiggedModel.Meshes[0], out _, out _);
         }
 
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
+
+    [Fact]
+    public void Load_ReadsNamedImages_AndTheEditorWritesThemBack_WithOrWithoutFrames()
+    {
+        var component = new SkinnedMeshComponent();
+        component.Load(Node("""
+            {
+              "texture_flipbooks": [
+                { "texture": "Eyes", "source": [64, 32, 16, 8], "frames": [ { "rect": [64, 32], "seconds": 1 } ],
+                  "images": [ { "name": "closed", "rect": [80, 32] }, { "name": "Closed", "rect": [96, 32, 16, 8] } ] },
+                { "texture": "Mouth", "source": [0, 0, 4, 4], "frames": [], "images": [ { "name": "closed", "rect": [4, 0] } ] }
+              ]
+            }
+            """));
+
+        var reloaded = new SkinnedMeshComponent();
+        var node = SaveComponentNode(component);
+        reloaded.Load(node);
+        var copy = reloaded.Clone();
+
+        foreach (var flipbooks in new[] { component.TextureFlipbooks, reloaded.TextureFlipbooks, copy.TextureFlipbooks })
+        {
+            Assert.Equal(new[] { "closed", "Closed" }, flipbooks[0].Images.Select(image => image.Name));
+            Assert.Equal(new[] { new Point(80, 32), new Point(96, 32) }, flipbooks[0].Images.Select(image => image.Origin));
+            Assert.Equal(1, flipbooks[0].FindImage("Closed"));
+            Assert.Equal(-1, flipbooks[0].FindImage("CLOSED"));
+            Assert.Empty(flipbooks[1].Frames);
+            Assert.Equal(0d, flipbooks[1].FramesSeconds);
+            Assert.Equal(new Point(4, 0), Assert.Single(flipbooks[1].Images).Origin);
+        }
+
+        var saved = (JArray)node["texture_flipbooks"];
+        Assert.False(((JObject)saved[1]).ContainsKey("frames"));
+    }
+
+    [Fact]
+    public void AFlipbookWithoutImages_IsWrittenWithoutTheImagesKey()
+    {
+        var component = new SkinnedMeshComponent();
+        component.AddTextureFlipbook(Flipbook("Face", 0.1f));
+
+        var saved = (JObject)((JArray)SaveComponentNode(component)["texture_flipbooks"])[0];
+
+        Assert.Equal(
+            new[] { "texture", "source", "frames", "mode", "hold_min_seconds", "hold_max_seconds", "auto_start" },
+            saved.Properties().Select(property => property.Name));
+    }
+
+    [Theory]
+    [InlineData("""{ "texture": "Face", "source": [0, 0, 4, 4] }""", "'frames'")]
+    [InlineData("""{ "texture": "Face", "source": [0, 0, 4, 4], "images": [] }""", "'frames'")]
+    [InlineData("""{ "texture": "Face", "source": [0, 0, 4, 4], "frames": 3, "images": [ { "name": "a", "rect": [0, 0] } ] }""", "'frames'")]
+    [InlineData("""{ "texture": "Face", "source": [0, 0, 4, 4], "images": {} }""", "'images'")]
+    [InlineData("""{ "texture": "Face", "source": [0, 0, 4, 4], "images": [ { "rect": [0, 0] } ] }""", "'images[0].name'")]
+    [InlineData("""{ "texture": "Face", "source": [0, 0, 4, 4], "images": [ { "name": "", "rect": [0, 0] } ] }""", "'images[0].name'")]
+    [InlineData("""{ "texture": "Face", "source": [0, 0, 4, 4], "images": [ { "name": "a", "rect": [0, 0] }, { "name": "a", "rect": [4, 0] } ] }""", "'images[1].name'")]
+    [InlineData("""{ "texture": "Face", "source": [0, 0, 4, 4], "images": [ { "name": "a", "rect": [0, 0, 4, 2] } ] }""", "'images[0].rect'")]
+    [InlineData("""{ "texture": "Face", "source": [0, 0, 4, 4], "images": [ { "name": "a", "rect": [-1, 0] } ] }""", "'images[0].rect'")]
+    public void InvalidImages_FailTheLoad_NamingTheComponentTheTextureAndTheKey(string flipbookJson, string key)
+    {
+        var component = new SkinnedMeshComponent { Name = "Hero mesh" };
+        var node = Node("""{ "name": "Hero mesh" }""");
+        node["texture_flipbooks"] = new JArray(JObject.Parse(flipbookJson));
+
+        var exception = Assert.Throws<InvalidDataException>(() => component.Load(node));
+
+        Assert.Contains("'Hero mesh'", exception.Message);
+        Assert.Contains("'Face'", exception.Message);
+        Assert.Contains(key, exception.Message);
+    }
+
+    [Theory]
+    [InlineData(TextureFlipbookMode.Loop)]
+    [InlineData(TextureFlipbookMode.Once)]
+    public void AFlipbookWithoutFrames_NeverPlays_AndShowsTheTextureOfTheModel(TextureFlipbookMode mode)
+    {
+        var component = Component(ImagesOnly("Face", mode));
+        var mesh = component.SkinnedMesh.RiggedModel.Meshes[0];
+
+        void AssertIdle()
+        {
+            Assert.Equal(-1, component.GetTextureFlipbookFrame(0));
+            Assert.False(component.IsTextureFlipbookPlaying(0));
+            Assert.Equal(0d, component.GetTextureFlipbookHoldSeconds(0));
+            Assert.False(component.TryGetTextureFlipbookRegion(mesh, out _, out _));
+        }
+
+        AssertIdle();
+        component.Update(1f);
+        AssertIdle();
+        component.PlayTextureFlipbook(0);
+        component.Update(1f);
+        AssertIdle();
+        component.RestartTextureFlipbook(0);
+        AssertIdle();
+        component.StopTextureFlipbook(0);
+        AssertIdle();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void AFlipbookWithoutFrames_DrawsNoRandomNumber(int position)
+    {
+        var eyes = Flipbook("Face", 0.1f, holdMin: 1f, holdMax: 3f);
+        var mouth = ImagesOnly("Mouth", TextureFlipbookMode.Loop);
+        var alone = Component(eyes, seed: 5);
+        var both = new SkinnedMeshComponent { SkinnedMesh = Model("Face", "Mouth"), TextureFlipbookSeed = 5 };
+        both.AddTextureFlipbook(position == 0 ? mouth : eyes);
+        both.AddTextureFlipbook(position == 0 ? eyes : mouth);
+        int eyesIndex = both.FindTextureFlipbook("Face");
+        int mouthIndex = both.FindTextureFlipbook("Mouth");
+        Assert.Equal(alone.GetTextureFlipbookHoldSeconds(0), both.GetTextureFlipbookHoldSeconds(eyesIndex));
+
+        both.RestartTextureFlipbook(mouthIndex);
+        both.PlayTextureFlipbook(mouthIndex);
+        alone.RestartTextureFlipbook(0);
+        both.RestartTextureFlipbook(eyesIndex);
+        Assert.Equal(alone.GetTextureFlipbookHoldSeconds(0), both.GetTextureFlipbookHoldSeconds(eyesIndex));
+
+        alone.TextureFlipbookSeed = 9;
+        both.TextureFlipbookSeed = 9;
+        Assert.Equal(alone.GetTextureFlipbookHoldSeconds(0), both.GetTextureFlipbookHoldSeconds(eyesIndex));
+    }
+
+    [Theory]
+    [InlineData(TextureFlipbookMode.Loop)]
+    [InlineData(TextureFlipbookMode.Once)]
+    public void AShownImage_IsHeld_UntilPlay_WhichResumesTheSequenceWhereItWas(TextureFlipbookMode mode)
+    {
+        var component = Component(WithImages("Face", mode), seed: 3);
+        var mesh = component.SkinnedMesh.RiggedModel.Meshes[0];
+        component.Update(0.15f);
+        double hold = component.GetTextureFlipbookHoldSeconds(0);
+
+        component.ShowTextureFlipbookImage(0, "closed");
+        Assert.Equal("closed", component.GetTextureFlipbookImage(0));
+        Assert.False(component.IsTextureFlipbookPlaying(0));
+        AssertRegion(component, mesh, new Point(48, 0));
+
+        component.Update(10f);
+        Assert.Equal(1, component.GetTextureFlipbookFrame(0));
+        Assert.Equal(hold, component.GetTextureFlipbookHoldSeconds(0));
+
+        component.ShowTextureFlipbookImage(0, "wide");
+        component.ShowTextureFlipbookImage(0, "wide");
+        AssertRegion(component, mesh, new Point(64, 0));
+
+        component.PlayTextureFlipbook(0);
+        Assert.Null(component.GetTextureFlipbookImage(0));
+        Assert.True(component.IsTextureFlipbookPlaying(0));
+        Assert.Equal(1, component.GetTextureFlipbookFrame(0));
+        AssertRegion(component, mesh, new Point(16, 0));
+
+        // 0.15 s + 0.06 s: the third frame, as if the image had never covered the sequence.
+        component.Update(0.06f);
+        Assert.Equal(2, component.GetTextureFlipbookFrame(0));
+    }
+
+    [Theory]
+    [InlineData(TextureFlipbookMode.Loop)]
+    [InlineData(TextureFlipbookMode.Once)]
+    public void Restart_RemovesTheImage_AndKeepsWhetherTheSequencePlays(TextureFlipbookMode mode)
+    {
+        var component = Component(WithImages("Face", mode), seed: 3);
+        component.Update(0.15f);
+
+        component.ShowTextureFlipbookImage(0, "closed");
+        component.RestartTextureFlipbook(0);
+        Assert.Null(component.GetTextureFlipbookImage(0));
+        Assert.Equal(0, component.GetTextureFlipbookFrame(0));
+        Assert.True(component.IsTextureFlipbookPlaying(0));
+
+        component.ShowTextureFlipbookImage(0, "closed");
+        component.StopTextureFlipbook(0);
+        Assert.Equal("closed", component.GetTextureFlipbookImage(0));
+        component.RestartTextureFlipbook(0);
+        Assert.False(component.IsTextureFlipbookPlaying(0));
+    }
+
+    [Fact]
+    public void Play_AlsoStartsASequenceThatWasStoppedBeforeAnImageCoveredIt()
+    {
+        var component = Component(WithImages("Face", TextureFlipbookMode.Loop), seed: 3);
+        component.Update(0.15f);
+        component.StopTextureFlipbook(0);
+        component.ShowTextureFlipbookImage(0, "closed");
+
+        component.PlayTextureFlipbook(0);
+
+        Assert.True(component.IsTextureFlipbookPlaying(0));
+        Assert.Equal(1, component.GetTextureFlipbookFrame(0));
+    }
+
+    [Theory]
+    [InlineData(TextureFlipbookMode.Loop)]
+    [InlineData(TextureFlipbookMode.Once)]
+    public void AShownImage_OfAFlipbookWithoutFrames_GivesBackTheTextureOfTheModel_OnPlayOrRestart(TextureFlipbookMode mode)
+    {
+        var component = Component(ImagesOnly("Face", mode));
+        var mesh = component.SkinnedMesh.RiggedModel.Meshes[0];
+
+        foreach (bool restart in new[] { false, true })
+        {
+            component.ShowTextureFlipbookImage(0, "open");
+            component.StopTextureFlipbook(0);
+            component.Update(1f);
+            AssertRegion(component, mesh, new Point(16, 0));
+
+            if (restart)
+            {
+                component.RestartTextureFlipbook(0);
+            }
+            else
+            {
+                component.PlayTextureFlipbook(0);
+            }
+
+            Assert.False(component.IsTextureFlipbookPlaying(0));
+            Assert.False(component.TryGetTextureFlipbookRegion(mesh, out _, out _));
+        }
+    }
+
+    [Fact]
+    public void AnUnknownImageName_IsRefused_NamingTheKnownOnes_AndChangesNothing()
+    {
+        var entity = new Entity { Name = "Hero" };
+        var component = Component(WithImages("Face", TextureFlipbookMode.Loop));
+        component.Name = "Hero mesh";
+        entity.RootComponent = component;
+        component.ShowTextureFlipbookImage(0, "wide");
+
+        var exception = Assert.Throws<ArgumentException>(() => component.ShowTextureFlipbookImage(0, "angry"));
+
+        foreach (string expected in new[] { "'Hero mesh'", "'Hero'", "'Face'", "'angry'", "closed", "wide" })
+        {
+            Assert.Contains(expected, exception.Message);
+        }
+
+        Assert.Equal("wide", component.GetTextureFlipbookImage(0));
+    }
+
+    [Fact]
+    public void EyesAndMouth_AndTwoComponents_HoldTheirOwnImages_AndNoHoldIsDrawnWhileHeld()
+    {
+        var model = Model("Face", "Mouth");
+        var eyes = Flipbook("Face", 0.1f, 0.1f, holdMin: 0.1f, holdMax: 0.4f);
+        var mouth = ImagesOnly("Mouth", TextureFlipbookMode.Loop);
+        var held = new SkinnedMeshComponent { SkinnedMesh = model, TextureFlipbookSeed = 4 };
+        var free = new SkinnedMeshComponent { SkinnedMesh = model, TextureFlipbookSeed = 4 };
+        foreach (var component in new[] { held, free })
+        {
+            component.AddTextureFlipbook(eyes);
+            component.AddTextureFlipbook(mouth);
+        }
+
+        held.ShowTextureFlipbookImage(1, "open");
+        held.Update(0.15f);
+        free.Update(0.15f);
+        Assert.Equal(1, held.GetTextureFlipbookFrame(0));
+        Assert.Null(free.GetTextureFlipbookImage(1));
+
+        var still = new SkinnedMeshComponent { SkinnedMesh = model, TextureFlipbookSeed = 4 };
+        still.AddTextureFlipbook(WithImages("Face", TextureFlipbookMode.Loop));
+        still.ShowTextureFlipbookImage(0, "closed");
+        double hold = still.GetTextureFlipbookHoldSeconds(0);
+        still.Update(100f);
+        Assert.Equal(hold, still.GetTextureFlipbookHoldSeconds(0));
+    }
+
+    [Fact]
+    public void AReloadedModel_KeepsTheShownImage_AndAModelWithoutTheTextureShowsNothing()
+    {
+        var component = Component(WithImages("Face", TextureFlipbookMode.Loop));
+        component.ShowTextureFlipbookImage(0, "closed");
+
+        component.SkinnedMesh = Model("Face");
+        component.Update(0f);
+        AssertRegion(component, component.SkinnedMesh.RiggedModel.Meshes[0], new Point(48, 0));
+
+        component.SkinnedMesh = Model("Body");
+        Assert.Throws<InvalidDataException>(() => component.Update(0f));
+        Assert.Equal("closed", component.GetTextureFlipbookImage(0));
+        Assert.False(component.TryGetTextureFlipbookRegion(component.SkinnedMesh.RiggedModel.Meshes[0], out _, out _));
+    }
+
+    [Fact]
+    public void SetTextureFlipbooks_ShowsTheNewListAtOnce_WithoutAnImageHeld()
+    {
+        var component = Component(WithImages("Face", TextureFlipbookMode.Loop));
+        component.Update(0f);
+        component.ShowTextureFlipbookImage(0, "closed");
+        var mesh = component.SkinnedMesh.RiggedModel.Meshes[0];
+
+        component.SetTextureFlipbooks(new[] { Flipbook("Face", 1f) });
+
+        Assert.Null(component.GetTextureFlipbookImage(0));
+        AssertRegion(component, mesh, new Point(0, 0));
+        component.SetTextureFlipbooks(component.TextureFlipbooks);
+        Assert.Single(component.TextureFlipbooks);
+        component.SetTextureFlipbooks(Array.Empty<SkinnedMeshTextureFlipbook>());
+        Assert.False(component.TryGetTextureFlipbookRegion(mesh, out _, out _));
+    }
+
+    [Fact]
+    public void SetTextureFlipbooks_RefusesATextureTheModelLacks_BeforeItChangesAnything()
+    {
+        var component = Component(WithImages("Face", TextureFlipbookMode.Loop));
+        component.Name = "Hero mesh";
+        component.ShowTextureFlipbookImage(0, "closed");
+
+        var exception = Assert.Throws<ArgumentException>(
+            () => component.SetTextureFlipbooks(new[] { Flipbook("Face", 1f), Flipbook("Nose", 1f) }));
+
+        Assert.Contains("'Hero mesh'", exception.Message);
+        Assert.Contains("'Nose'", exception.Message);
+        Assert.Equal("closed", component.GetTextureFlipbookImage(0));
+        Assert.Equal(3, component.TextureFlipbooks[0].Frames.Count);
+    }
+
+    /// <summary>Frames of 0.1 s at x 0, 16 and 32, and the images "closed" at x 48 and "wide" at x 64.</summary>
+    private static SkinnedMeshTextureFlipbook WithImages(string texture, TextureFlipbookMode mode)
+        => new(
+            texture,
+            Source,
+            new TextureFlipbookFrame[] { new(new Point(0, 0), 0.1f), new(new Point(16, 0), 0.1f), new(new Point(32, 0), 0.1f) },
+            mode,
+            holdMinSeconds: 1f,
+            holdMaxSeconds: 3f,
+            images: new TextureFlipbookImage[] { new("closed", new Point(48, 0)), new("wide", new Point(64, 0)) });
+
+    private static void AssertRegion(SkinnedMeshComponent component, RiggedModel.RiggedModelMesh mesh, Point origin)
+    {
+        Assert.True(component.TryGetTextureFlipbookRegion(mesh, out var source, out var shown));
+        Assert.Equal(Source, source);
+        Assert.Equal(origin, shown);
+    }
+
+    private static SkinnedMeshTextureFlipbook ImagesOnly(string texture, TextureFlipbookMode mode)
+        => new(texture, Source, Array.Empty<TextureFlipbookFrame>(), mode, 1f, 3f,
+            images: new[] { new TextureFlipbookImage("open", new Point(16, 0)) });
 
     private static SkinnedMeshComponent Component(SkinnedMeshTextureFlipbook flipbook, int? seed = null)
     {

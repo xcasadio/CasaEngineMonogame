@@ -21,6 +21,38 @@
 - Set `CastShadows` to say whether the light must produce a runtime shadow map.
 - `CastShadows` is `false` by default on `LightComponent`, to keep existing scenes unchanged and to avoid a surprise GPU cost.
 
+## Lighting layers
+
+A light reaches the models that share at least one lighting layer with it ([ADR-0608](../decisions/0608-lighting-layers-choose-the-lights-of-a-model-and-a-model-can-replace-the-ambient.md)).
+
+- `LightComponent` has `LightingLayers`, and so have the components derived from `PrimitiveComponent` (`StaticModelComponent`, `SkinnedMeshComponent`). It is a mask of 16 layers, `Layer1` to `Layer16`, with `None` and `All`. `Default` is `Layer1`.
+- Nothing has to be set: every light and every model is on the first layer, so every light reaches every model.
+- To give a character its own light, put both on a layer: `LightingLayers.Layer2`. The character then leaves the lights of the first layer, the sun included. Keep `Layer1 | Layer2` on the character to add its light to the others.
+- A model on `None` receives no light; its ambient remains.
+- The parts of a static model follow the component of the model.
+- The layers are only about the light a model receives. The ambient does not follow them: see [The ambient of a model](#the-ambient-of-a-model). Neither does the shadow a model casts.
+- The shadow of the sun is received by the models the sun reaches. A character taken off the layer of the sun shows none, and still casts its own on the floor; `CastShadows` turns that off.
+
+```csharp
+hero.LightingLayers = LightingLayers.Layer1 | LightingLayers.Layer2; // the sun and the light of the hero
+heroLight.LightingLayers = LightingLayers.Layer2;                    // reaches the hero only
+```
+
+The ceiling of 8 lights of each type counts per layer mask and per view: two characters on two layers can each have 8 directional lights. The lights are chosen once for each different mask of a view. Each change of mask between two draws sends the lights to the shader again, so give the same mask to the models that are lit alike.
+
+The demo `Lighting layers` shows three identical characters, each on its layer.
+
+![Three identical characters on one floor: a warm one, one lit by a green lamp and a blue one; their shadows are on the floor](../images/engine/lighting-layers.png)
+
+## The ambient of a model
+
+`AmbientOverride` of a model component is a display colour that replaces the ambient of the world for that model: its colour, its intensity and the diffuse light of its environment map. `Color.Black` is no ambient at all, and `null`, the default, keeps the one of the world.
+
+- The reflections of the environment map do not change.
+- A `lit-diffuse` material shows an ambient only when its `ambient_color` is not black, which is its default. A material without lighting never shows one.
+
+![The Inspector of a skinned mesh: under Rendering, Lighting Layers shows 2 and Ambient Override a ticked box with a blue colour](../images/editor/editor-inspector-model-lighting.png)
+
 ## Shadow flags of rendered components
 
 - The components derived from `PrimitiveComponent` expose `CastShadows` and `ReceiveShadows`.
@@ -44,13 +76,14 @@ Casting or receiving can thus be turned off at the instance level or at the mate
 - Runtime loading goes through `LightComponent.Load(JObject)`.
 - When the world is selected in the editor, the world details panel (`EntityDetailsPanel`, section `Directional Shadows (V1)`) exposes the `Shadows` scene settings; they are described in [shadow-settings.md](shadow-settings.md).
 - The component JSON uses the keys `light_type`, `color`, `specular_color`, `intensity`, `range`, `inner_cone_angle_degrees`, `outer_cone_angle_degrees`, `cast_shadows`.
+- A light and a model component also write `lighting_layers` when it is not the default: the names of the layers separated by commas (`"Layer1, Layer3"`), `"All"` or `"None"`. A model component writes `ambient_override`, a colour object, when it has one. A value that cannot be read gives a warning and the default.
 - `RenderPipeline` does not depend directly on `LightComponent`.
 - The runtime collection goes through `IRenderLightSource`, then `WorldLightCollector`.
 - `LightingContext` carries only the visible lights; the forward GPU binding goes through `ForwardLightBinder`.
 
 ## Limits of the shadow workflow
 
-- The forward pipeline supports one directional shadow map: the one of the first active directional light whose `CastShadows` is `true` (`ShadowPass`), when `Shadows.Enabled` is true.
+- The forward pipeline supports one directional shadow map: the one of the first active directional light whose `CastShadows` is `true` (`ShadowPass`), whatever its lighting layers, when `Shadows.Enabled` is true. Leave `CastShadows` off on a light reserved to some layers, or to `None`: placed before the sun in the world, it would take the shadow map from it. A model lit by a directional light of its own gets no shadow from it.
 - The directional shadow map follows the camera in whole-texel steps (`ShadowPass.BuildDirectionalShadowViewProjection`): the edges of static shadows do not crawl when the camera moves. The shadow of a moving object still changes texel with it.
 - The shadow map stores depth in `SurfaceFormat.Single` to avoid the 8-bit quantisation that shows as self-shadowing bands; the `Color` fallback should only serve hardware that does not support that format.
 - Lit forward materials and skinned meshes can receive this shadow map if their effective flags allow it.

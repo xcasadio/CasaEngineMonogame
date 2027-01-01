@@ -210,11 +210,15 @@ internal static class DebugViewDraw
         return true;
     }
 
-    /// <summary>As <see cref="Whiten"/>, for a skinned mesh whose skinning effect samples <paramref name="texture"/>.</summary>
+    /// <summary>
+    /// As <see cref="Whiten"/>, for a skinned mesh whose skinning effect samples <paramref name="texture"/>. An <paramref name="unlit"/>
+    /// part is white in the lighting view, like a static unlit material.
+    /// </summary>
     public static bool WhitenSkinned(
         ShaderWrapper shader,
         RenderDebugState view,
         MaterialBase material,
+        bool unlit,
         Texture2D texture,
         bool needsAlpha,
         in RenderContext context)
@@ -239,7 +243,9 @@ internal static class DebugViewDraw
             }
 
             shader.SetParameter(ShaderParameterNames.SkinnedTintAmount, 0f);
-            shader.SetParameter(ShaderParameterNames.SkinnedBaseTintAmount, 0f);
+            // The base tint replaces the colour factor and the vertex colour, the whole colour of an unlit part.
+            shader.SetParameter(ShaderParameterNames.SkinnedBaseTintColor, Vector3.One);
+            shader.SetParameter(ShaderParameterNames.SkinnedBaseTintAmount, unlit ? 1f : 0f);
         }
 
         return true;

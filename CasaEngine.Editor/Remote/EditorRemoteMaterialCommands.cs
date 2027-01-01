@@ -25,6 +25,7 @@ internal static class EditorRemoteMaterialCommands
 {
     public const string DefaultDefinitionId = "lit-diffuse";
     public const string TextureAssetType = "texture";
+    public const string CubeMapAssetType = "dds";
 
     private const string AssetArgument = "{\"type\":\"string\",\"description\":\"Material asset id (GUID) or project-relative .material file.\"}";
 
@@ -87,7 +88,7 @@ internal static class EditorRemoteMaterialCommands
 
         registry.Register(new RemoteCommand(
             "material.set_property",
-            "Sets a material property through the material panel's undo history (history.undo with context = the material id). Values: numbers, true/false, [r,g,b(,a)] colours, [x,y,z] vectors, texture asset ids, enum option values, text. Bounds come from the material definition.",
+            "Sets a material property through the material panel's undo history (history.undo with context = the material id). Values: numbers, true/false, [r,g,b(,a)] colours, [x,y,z] vectors, texture asset ids (a .dds asset for the reflection cube map), enum option values, text. Bounds come from the material definition.",
             "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + ",\"property\":{\"type\":\"string\"},\"value\":{}},\"required\":[\"asset\",\"property\",\"value\"],\"additionalProperties\":false}",
             readOnly: false,
             destructive: false,
@@ -216,7 +217,11 @@ internal static class EditorRemoteMaterialCommands
                 }
 
                 AssetInfo texture = AssetCatalog.Get(textureId);
-                return texture != null && string.Equals(AssetInfo.InferAssetType(texture.FileName), TextureAssetType, StringComparison.Ordinal)
+                string assetType = texture == null ? null : AssetInfo.InferAssetType(texture.FileName);
+                // The compiler loads a cube map for this property only.
+                bool isCube = string.Equals(definition.Key, "reflection_texture", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(definition.AssetKind, CubeMapAssetType, StringComparison.OrdinalIgnoreCase);
+                return assetType == TextureAssetType || (isCube && assetType == CubeMapAssetType)
                     ? null
                     : $"{textureId} is not a texture asset of the catalog.";
             case MaterialPropertyType.Enum:

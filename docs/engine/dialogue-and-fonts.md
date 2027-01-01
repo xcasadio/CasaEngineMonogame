@@ -1,7 +1,7 @@
 # Dialogue and bitmap fonts
 
 > **Status:** Partial
-> **Verified against:** `724ba94b7`; the choices, markup and commands the runner cannot handle against `1ab4146fb + this change`; the callers of the compiler against `a06f65a39 + this change`; two fonts of one family against `91dfda85c` + this change
+> **Verified against:** `724ba94b7`; the choices, markup and commands the runner cannot handle against `1ab4146fb + this change`; the callers of the compiler against `a06f65a39 + this change`; two fonts of one family against `91dfda85c` + this change; the font errors against `762349751` + this change; the warnings of the runner against `e10b685a6` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the dialogue and bitmap font system: the `.dialogue` asset, `DialogueService` and the dialogue box (`DialogueScreen`), the Yarn Spinner runner and what it does and does not support, and the BMFont `.fnt` bitmap fonts a game registers for UI text. It says what a game can use today and what no code connects.
 > **Code:** `CasaEngine/Framework/Dialogue/` (`Runtime/DialogueService.cs`, `Presentation/IDialoguePresenter.cs`, `Assets/DialogueAsset.cs`, `Serialization/DialogueAssetJsonSerializer.cs`, `UI/DialogueScreen.cs`, `UI/DialogueScreen.xaml`, `Yarn/YarnDialogueRunner.cs`, `Yarn/YarnLineTextParser.cs`), `CasaEngine/Framework/Assets/Loaders/DialogueAssetLoader.cs`, `CasaEngine/Framework/Assets/Loaders/BitmapFontLoader.cs`, `CasaEngine/Framework/Assets/Fonts/` (`BitmapFont.cs`, `BitmapFontDescriptor.cs`), `CasaEngine/Framework/UI/UIFontRegistry.cs`, `CasaEngine.Compiler/Dialogue/YarnDialogueCompiler.cs`
@@ -82,7 +82,7 @@ The generic choice state and the font registration path are also described in th
 
 | Key | Meaning | When absent |
 |---|---|---|
-| `version` | Format version; the current one is 1. | Read as the current version. A value of 0 or less, or above 1, throws. |
+| `version` | Format version; the current one is 1. | Read as the current version. Above 1 throws "newer than supported"; 0 or less throws "versions start at 1". |
 | `start_node` | The node the runner starts on. | `"Start"`. |
 | `program_base64` | The compiled Yarn program, as protobuf bytes in base64. | An empty program: the runner's `Start` returns `false`. |
 | `line_texts` | Line id to raw text. | No lines: each line shows its own id. |
@@ -149,7 +149,7 @@ The `DialogueScreen` calls its `requestClose` action when its Close button is pr
 From `CasaEngine.Tests/Dialogue/DialogueServiceChoiceTests.cs` (`ShowChoices_ExposesLabelsAndEntersAwaitingChoiceState`, `SelectChoice_CompletesWithTheSelectedIndex`):
 
 ```csharp
-service.ShowChoices(new[] { "Yes", "No" });
+service.ShowChoices(new[] { "Yes", "No" });      // or ShowChoices(labels, 1): the second answer is marked at first
 service.ChoiceSelected += (_, e) => { /* e.SelectedIndex, e.Labels */ };
 service.SelectChoice(1);
 ```
@@ -226,13 +226,12 @@ These come from the [review of the system](../audits/retrodoc-review-dialogue-an
 2. **Nothing attaches the service to a world (D2).** `DialogueService` references neither `World` nor `GameManager`, and nothing closes a dialogue when the world changes. The game owns the service: it creates it and calls `Close` (or `YarnDialogueRunner.Stop`) when the world changes; attaching it to the world is left for later (dated note in ADR-0022). [ADR-0022](../decisions/0022-yarn-spinner-dialogue-integration.md) says it is attached to the world or the game context and that the first version blocks gameplay input during a dialogue: no code of the dialogue folder does either. The only trace is `DialogueScreen.IsModal`. The named boxes of `World.DialogueBoxes` ([ADR-0569](../decisions/0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md)) are attached to the world: they close with it.
 3. **Invalid markup is only a warning (D3).** `YarnLineTextParser.Parse` does not throw: it writes a warning with the text of the line. An unhandled `<<command>>` writes a warning, once per name, and raises `UnhandledCommand`.
 4. **No chain from `.yarn` to `.dialogue` (D4).** In this repository `YarnDialogueCompiler` has no caller outside the tests (the Alundra converter, another repository, calls it), and `DialogueAssetJsonWriter.Save` is called only by tests. The only `.dialogue` in the repository is `CasaEngine.Demos/Content/Dialogues/greeting.dialogue`. To get a `.dialogue` you must call the compiler and the serializer yourself.
-5. **Loading is lenient (D5).** A missing `version`, `start_node`, `program_base64` or `line_texts` is accepted without a warning. A version of 0 or less is refused with the message "newer than supported". `Load` does not guard a `null` line text, which `FromCompiledProgram` does. `DialogueAssetLoader` logs the failure with the file name and returns `null`.
-6. **`Start` says nothing when it refuses (D6).** An asset with no program and a node that does not exist both return `false` with no log. A corrupted program throws the protobuf exception with no asset name.
-7. **A line with no text shows its id (D7).** `line:f9fb0874` is shown to the player, with no log.
-8. **`StateChanged` is not a clean transition event (D8).** `ShowLine` on an open box never raises it, even from `AwaitingChoice` to `Open`; a second `ShowChoices` raises it from `AwaitingChoice` to `AwaitingChoice`. Use `PresentationChanged` to follow the box. It is raised on every change.
-9. **Choice labels are not checked one by one (D9).** An empty list throws; a `null` entry gets through to the button.
-10. **Fonts (D10).** The loader checks the `face`, the `page` lines and the catalog; it does not check duplicate page ids, negative ids, or the `common` and `char` lines. Those failures come from FontStashSharp without the `.fnt` name. A page name read differently by the loader and the font builder gives a bare `KeyNotFoundException`. Related, recorded in [the assets review](../audits/retrodoc-review-assets.md): `Acquire<T>` throws an `InvalidCastException` without context on a wrong type (D13), a replaced instance is never freed (D14), and the catalog's file-name index keeps one asset per name, which hits the page lookup of a font (D20).
-11. **Compiler errors are flattened (D11).** `CompileString` turns any exception into one diagnostic at line 0.
+5. **Loading is lenient (D5).** A missing `version`, `start_node`, `program_base64` or `line_texts` is accepted without a warning. A version of 0 or less is refused with the message "versions start at 1". `Load` does not guard a `null` line text, which `FromCompiledProgram` does. `DialogueAssetLoader` logs the failure with the file name and returns `null`.
+   An unknown node makes `Start` return `false` with one warning that names the dialogue and the node, and a line with no text shows its id with one warning. An asset with no program still returns `false` without a log, and a corrupted program throws the protobuf exception with no asset name.
+6. **`StateChanged` is not a clean transition event (D8).** `ShowLine` on an open box never raises it, even from `AwaitingChoice` to `Open`; a second `ShowChoices` raises it from `AwaitingChoice` to `AwaitingChoice`. Use `PresentationChanged` to follow the box. It is raised on every change.
+7. **Choice labels are not checked one by one (D9).** An empty list throws; a `null` entry gets through to the button.
+8. **Fonts (D10).** The loader checks the `face`, the `page` lines and the catalog; it does not check duplicate page ids, negative ids, or the `common` and `char` lines. A failure of FontStashSharp reaches the caller as an `InvalidDataException` that names the `.fnt` file. Related, recorded in [the assets review](../audits/retrodoc-review-assets.md): `Acquire<T>` throws an `InvalidOperationException` with the id and both types on a wrong type, a replaced instance is never freed (D14), and the catalog's file-name index keeps one asset per name, which hits the page lookup of a font (D20).
+9. **Compiler errors are flattened (D11).** `CompileString` turns any exception into one diagnostic at line 0.
 12. **One markup parser for all runners (D12).** `YarnLineTextParser` shares a static `LineParser`; concurrent use was not checked.
 13. **Speaker and text go through MGUI formatting (D13, open question).** `DialogueScreen` builds `[b]speaker[/b]\n text`, so a literal bracket in a line may be read by MGUI as formatting. The behaviour of MGUI was not read.
 14. **Two owners can close the box (D14, open question).** `YarnDialogueRunner.Stop` closes the presenter even if another caller opened it, and `Start` calls `Stop`.
@@ -256,7 +255,7 @@ These come from the [review of the system](../audits/retrodoc-review-dialogue-an
 | `ArgumentException` from `ShowChoices` | The label list is empty. |
 | `ArgumentOutOfRangeException` from `SelectChoice` | The index is outside the current list. |
 | `ArgumentException` from `AddCommandHandler` or `RegisterFunction` | The name is already registered on this runner. |
-| `InvalidOperationException` "newer than supported" at load | The `version` of the `.dialogue` is 0 or less, or above 1. The asset loader logs it and returns `null`; a demo that gets `null` does nothing. |
+| `InvalidOperationException` "newer than supported" at load | The `version` of the `.dialogue` is above 1 (a version of 0 or less says "is not valid: versions start at 1" instead). The asset loader logs it and returns `null`; a demo that gets `null` does nothing. |
 | `Start` returns `false` | No compiled program, or the node name is not in the program. No message. |
 | The dialogue closes on a choice, with an error in the log | Yarn options are not supported (D1). |
 | A line shows `line:xxxxxxxx` | The id is missing from `line_texts`. |
@@ -264,6 +263,7 @@ These come from the [review of the system](../audits/retrodoc-review-dialogue-an
 | `InvalidDataException` "Bitmap font '...': no 'info face=' entry" or "no 'page' entry" or "malformed page line" | The `.fnt` file lacks a `face`, a page, or has a bad `page` line. |
 | `InvalidOperationException` "page '...' is not in the asset catalog" | The page PNG named in the `.fnt` is not catalogued under the folder of the `.fnt`. |
 | Warning "the project's dialogue screen '...' is not used" or "is used, but ..." | The replacement markup failed to load, or lacks `pnlContent`, `lblLine`, `pnlChoices` or `btnClose`. |
+| Warning "'btnChoice' of the project's dialogue screen '...' is not used" | The button that gives the answers their look cannot be used; the warning says why ([the look of the answers](dialogue-choices-and-bitmap-fonts.md#the-look-of-the-answers)). |
 
 ## Links
 

@@ -99,7 +99,8 @@ internal static class EditorRemoteViewCommands
                         }
                         else
                         {
-                            c.Fail(RemoteError.Refused(RemoteErrorReasons.Failed, PlayDidNotStart));
+                            string message = host.PlayRefusal is { } refusal ? $"Play mode did not start. {refusal}" : PlayDidNotStart;
+                            c.Fail(RemoteError.Refused(RemoteErrorReasons.Failed, message));
                         }
 
                         return true;

@@ -5,6 +5,7 @@ using CasaEngine.EditorServices.Plugins;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Scene.World;
 
 namespace CasaEngine.EditorServices.Scripting;
 
@@ -147,6 +148,11 @@ public static class EditorScriptAssemblyService
         LoadedSources = EditorScriptReloadCoordinator.ReadSourceList(EngineEnvironment.ProjectPath, fullPath);
         return assembly;
     }
+
+    /// <summary>
+    /// Makes a closed world let go of its script: whatever still holds the world would keep the script assembly loaded.
+    /// </summary>
+    public static void ReleaseWorldScript(World? world) => world?.ReleaseGameplayProxy();
 
     /// <summary>
     /// Unregisters and unloads the current script assembly. Returns true when the

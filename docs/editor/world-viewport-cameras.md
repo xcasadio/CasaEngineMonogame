@@ -1,7 +1,7 @@
 # World viewport: the cameras of the world
 
 > **Status:** Implemented
-> **Verified against:** `93c158860`
+> **Verified against:** `93c158860`; the picture follow and its bounds against `38d52d54a`
 > **Verification:** code, tests, editor, manual check missing
 > **Summary:** How the editor World Viewport shows, selects, previews and pilots the cameras of the world being edited.
 > **Code:** `CasaEngine.Editor/Runtime/Overlays/EditorCameraOverlayCollector.cs`, `EditorCameraBillboardOverlayRenderer.cs`, `EditorCameraFrustum.cs`, `EditorCameraFrustumOverlayRenderer.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorOverlayIconPicker.cs`, `EditorCameraPreviewRules.cs`, `EditorCameraPilotSession.cs`, `CasaEngine.Editor/Controls/WorldViewportPanel.cs`
@@ -22,6 +22,10 @@ How the "World Viewport" of the editor shows the cameras of the world being edit
 
 The selected perspective camera shows its frustum as a wireframe (yellow): near plane, far plane and the four edges, built from the projection of the camera itself (field of view, aspect of its viewport, depth range, `PictureOffset`). A 2D camera keeps only its icon.
 
+When the entity of the camera has a [`PictureFollowCameraComponent`](../engine/camera-behaviour-components.md#picturefollowcameracomponent) with `has_bounds`, the edges of the picture are drawn too, as a blue rectangle at the depth of the followed entity (on the far plane without one): put it on the edges of the backdrop. Selecting that component shows the same as selecting the camera. The frustum, the preview and the pilot show the picture shifted towards the entity, at the place it has in the world being edited.
+
+![A selected camera with its yellow frustum, the blue bounds on the edges of a backdrop and the followed picture in the preview.](../images/editor/world-viewport-cameras-picture-bounds.png)
+
 - With an infinite far plane (the editor cameras), or a camera whose viewport has a zero width or height, the frustum is open: the near plane and four edges of 1000 units, with no far plane. A zero viewport uses the aspect 1.
 - A camera with no valid depth range (never entered in a world) has no frustum.
 - Several selected cameras each draw their frustum.
@@ -33,7 +37,7 @@ With a perspective camera selected, a corner of the view (bottom right, 8 pixel 
 | What | Behaviour |
 | --- | --- |
 | Size | 25 % of the width of the view, between 160 and 480 pixels; the height follows the aspect of the viewport of the camera. No preview when that aspect is not defined. |
-| Camera | The selected camera component, or the first perspective camera of the selected entity. The camera is never resized: the aspect comes from its own viewport. |
+| Camera | The selected camera component, the camera of the selected picture follow, or the first perspective camera of the selected entity. The camera is never resized: the aspect comes from its own viewport. |
 | Pointer | The preview takes no pointer input: a click on the corner goes to the main view. |
 | Off | No camera selected, Play, or the "Camera preview" toolbar button off. |
 | Button | "Camera preview" (camera icon), after "Grid"; on by default. |
@@ -63,6 +67,10 @@ The 3D view is open and the selection has a perspective camera that is the root 
 ### When it stops
 
 By the "Pilot" button or Esc (the view must have the keyboard focus), at the start of Play, at a change of world, when the view goes to 2D, when the entity is removed, and as soon as the camera is no longer eligible (a parent or an orbit added, the component removed or disabled). A stop during a gesture closes that gesture first, with its single history entry. On exit the view gets back its own camera state and the full size of the panel.
+
+## Parallax layers
+
+The "Parallax" toolbar button makes the [parallax layers](../engine/parallax-layers.md) of the world move with the camera of the view, as in the game. It is off by default: each layer is then shown at the place of its sprite, so that it can be posed. The corner preview, the piloted camera and Play always show the movement, whatever the button. Preference: `viewport.show_parallax`.
 
 ## Limits
 

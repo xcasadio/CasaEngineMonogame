@@ -606,6 +606,12 @@ internal static class EditorEntityJsonSerializer
                 SaveCutsceneBindingComponent(cutsceneBindingComponent, node);
                 return;
 
+            // A sub-mesh added by hand, and the component of a game or of a plugin that derives from it directly.
+            case PrimitiveComponent primitiveComponent:
+                SaveSceneComponent(primitiveComponent, node);
+                SavePrimitiveComponentLighting(primitiveComponent, node);
+                return;
+
             case SceneComponent sceneComponent:
                 SaveSceneComponent(sceneComponent, node);
                 return;
@@ -1051,12 +1057,12 @@ internal static class EditorEntityJsonSerializer
         node.Add("inner_cone_angle_degrees", component.InnerConeAngleDegrees);
         node.Add("outer_cone_angle_degrees", component.OuterConeAngleDegrees);
         node.Add("cast_shadows", component.CastShadows);
+        SaveLightingLayers(component.LightingLayers, node);
     }
 
     /// <summary>
-    /// <see cref="StaticModelSubMeshComponent"/> is the one <see cref="PrimitiveComponent"/> subclass
-    /// with no dedicated case in <see cref="SaveComponent"/>: it reaches
-    /// <see cref="SaveSceneComponent"/>, which does not call this, so its own <c>cast_shadows</c> and
+    /// <see cref="StaticModelSubMeshComponent"/> is the one <see cref="PrimitiveComponent"/> subclass of the engine
+    /// whose case in <see cref="SaveComponent"/> does not call this, so its own <c>cast_shadows</c> and
     /// <c>receive_shadows</c> are never written even though <see cref="PrimitiveComponent.Load"/>
     /// reads both (defaulting to true). That gap is unreachable today, so it is recorded here rather
     /// than fixed: <see cref="SaveStaticModelComponent"/> skips every generated sub-mesh child
@@ -1069,6 +1075,28 @@ internal static class EditorEntityJsonSerializer
     {
         node.Add("cast_shadows", component.CastShadows);
         node.Add("receive_shadows", component.ReceiveShadows);
+        SavePrimitiveComponentLighting(component, node);
+    }
+
+    // Also called for the components without a case of their own, which reach no other method of this file that writes these settings.
+    private static void SavePrimitiveComponentLighting(PrimitiveComponent component, JObject node)
+    {
+        SaveLightingLayers(component.LightingLayers, node);
+        if (component.AmbientOverride is { } ambient)
+        {
+            var ambientNode = new JObject();
+            ambient.Save(ambientNode);
+            node.Add("ambient_override", ambientNode);
+        }
+    }
+
+    // Written only when it is not the default one, so a world that sets no layer is saved as before (ADR-0608).
+    private static void SaveLightingLayers(LightingLayers layers, JObject node)
+    {
+        if (layers != LightingLayers.Default)
+        {
+            node.Add(LightingLayersText.Key, LightingLayersText.Format(layers));
+        }
     }
 
     private static bool ShouldSaveComponent(EntityComponent component)

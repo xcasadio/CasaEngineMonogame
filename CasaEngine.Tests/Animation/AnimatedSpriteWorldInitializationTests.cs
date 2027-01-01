@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Animations;
@@ -7,6 +8,7 @@ using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Assets.Textures;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace CasaEngine.Tests.Animation;
@@ -70,9 +72,15 @@ public class AnimatedSpriteWorldInitializationTests
     private sealed class Animation2dDataLoader : CasaEngine.Framework.Assets.IAssetLoader
     {
         public int Loads;
+        public bool Missing;
 
         public object LoadAsset(string fileName, AssetContentManager assetContentManager)
         {
+            if (Missing)
+            {
+                throw new FileNotFoundException($"Could not find file '{fileName}'.", fileName);
+            }
+
             Loads++;
             return CreateAnimationData("loaded_from_asset_id");
         }
@@ -139,6 +147,88 @@ public class AnimatedSpriteWorldInitializationTests
 
         component.Detach();
         Assert.Equal(1, manager.CollectUnreferenced());
+    }
+
+    private sealed class ErrorLogger : ILogger
+    {
+        public List<string> Errors { get; } = new();
+        public List<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Warnings.Add(msg);
+        public void WriteError(string msg) => Errors.Add(msg);
+    }
+
+    [Fact]
+    public void AMissingAnimationFile_LeavesTheEntityStartingWithoutIt()
+    {
+        var manager = NewAssetContentManager(out var loader);
+        loader.Missing = true;
+        var component = CreateComponentInWorld(manager, out var world);
+        AddAnimationAssetId(component, AnimationAssetId);
+        component.AddAnimation(new Animation2d(CreateAnimationData("added_by_code")));
+        var logger = new ErrorLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            component.InitializeWithWorld(world);
+
+            Assert.Equal("added_by_code", Assert.Single(component.Animations).Animation2dData.Name);
+            Assert.Contains("walk.anim2d", Assert.Single(logger.Errors));
+        }
+        finally
+        {
+            Logs.RemoveLogger(logger);
+        }
+    }
+
+    // The keys every component has, so that only the sprite's own ones are in question.
+    private static JObject ComponentNode(JObject own)
+    {
+        own["id"] = Guid.NewGuid().ToString();
+        own["name"] = "sprite";
+        own["children_component"] = new JArray();
+        return own;
+    }
+
+    [Fact]
+    public void ASecondLoad_DoesNotDoubleTheAnimations()
+    {
+        var component = new AnimatedSpriteComponent();
+        var node = ComponentNode(new JObject
+        {
+            ["color"] = new JObject { ["r"] = 255, ["g"] = 255, ["b"] = 255, ["a"] = 255 },
+            ["sprite_effect"] = "None",
+            ["animations"] = new JArray(AnimationAssetId.ToString()),
+        });
+
+        component.Load(node);
+        component.Load(node);
+
+        Assert.Equal(new[] { AnimationAssetId }, component.AnimationAssetIds);
+    }
+
+    [Fact]
+    public void AMissingKey_IsNamed_AndTakesItsDefault()
+    {
+        var component = new AnimatedSpriteComponent();
+        var logger = new ErrorLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            component.Load(ComponentNode(new JObject()));
+
+            Assert.Empty(component.AnimationAssetIds);
+            Assert.Contains(logger.Warnings, warning => warning.Contains("'animations'"));
+            Assert.Contains(logger.Warnings, warning => warning.Contains("'color'"));
+        }
+        finally
+        {
+            Logs.RemoveLogger(logger);
+        }
     }
 
     [Fact]

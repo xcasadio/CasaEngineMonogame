@@ -37,8 +37,10 @@ public sealed class EntityAssetEditorPanel : IDisposable
     private ComponentSelectionMemo _selectionMemo;
     private Entity _entity;
     private string _loadedRelativePath;
+    private byte[] _announcedContent;
     private Guid _loadedCatalogId;
     private string _historyContextId;
+    private readonly ExternalFileWatch _fileWatch = new();
 
     internal EntityAssetEditorPanel(
         MGWindow window,
@@ -77,6 +79,12 @@ public sealed class EntityAssetEditorPanel : IDisposable
 
     /// <summary>The <see cref="WorldViewportPanel.DropFailed"/> of the view of this asset.</summary>
     public event Action<string> DropFailed;
+
+    /// <summary>Another program changed the file and the asset was read again: its history no longer applies.</summary>
+    public event Action ExternalChangeRead;
+
+    /// <summary>Another program changed the file of a modified asset: the edits are kept, and saving asks first.</summary>
+    public event Action<string> ExternalChangeKept;
 
     /// <summary>The <see cref="WorldViewportPanel.HasUnsavedChanges"/> of the view. Set before <see cref="CreateContent"/>.</summary>
     public Func<Guid, bool> HasUnsavedChanges { get; set; }
@@ -120,6 +128,7 @@ public sealed class EntityAssetEditorPanel : IDisposable
         _entity = entity;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         _loadedCatalogId = OpenAssetFile.CatalogIdOf(_loadedRelativePath);
+        _fileWatch.Follow(fullPath);
         SetSelection(entity, null);
         RebuildPreviewWorld();
 
@@ -152,6 +161,69 @@ public sealed class EntityAssetEditorPanel : IDisposable
         return true;
     }
 
+    /// <summary>Reads again an unmodified asset whose file another program changed; true when it did. A modified one
+    /// keeps its edits and says so once.</summary>
+    public bool FollowExternalChange()
+    {
+        FollowRename();
+        byte[] content = _fileWatch.ReadChange();
+        if (content == null)
+        {
+            return false;
+        }
+
+        if (IsDirty)
+        {
+            if (!ReferenceEquals(_announcedContent, null) && content.AsSpan().SequenceEqual(_announcedContent))
+            {
+                return false;
+            }
+
+            _announcedContent = content;
+            ExternalChangeKept?.Invoke($"{Path.GetFileName(_loadedRelativePath)} changed on disk. "
+                                       + "The unsaved edits are kept: saving will ask first.");
+            return false;
+        }
+
+        // A file still being written cannot be parsed: the shown asset stays, and the next report tries again.
+        if (!ReloadFromDisk())
+        {
+            return false;
+        }
+
+        ExternalChangeRead?.Invoke();
+        return true;
+    }
+
+    /// <summary>Whether the asset is modified and another program changed its file.</summary>
+    public bool HasExternalConflict()
+    {
+        FollowRename();
+        return IsDirty && _fileWatch.ReadChange() != null;
+    }
+
+    /// <summary>The content another program wrote, to be passed to <see cref="AcceptExternalVersion"/>.</summary>
+    internal byte[] ReadExternalVersion() => _fileWatch.ReadChange();
+
+    /// <summary>The author accepted to overwrite <paramref name="version"/>: the next save writes over it, and no other.</summary>
+    internal void AcceptExternalVersion(byte[] version)
+    {
+        if (version != null)
+        {
+            _fileWatch.Accept(version);
+        }
+    }
+
+    // The asset can be renamed in the editor while its document is open: the watch goes with it.
+    private void FollowRename()
+    {
+        if (!string.IsNullOrWhiteSpace(_loadedRelativePath)
+            && OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out _))
+        {
+            _fileWatch.MoveTo(Path.Combine(EngineEnvironment.ProjectPath, _loadedRelativePath));
+        }
+    }
+
     public bool TrySaveLoadedAsset(out string errorMessage)
     {
         errorMessage = null;
@@ -172,9 +244,18 @@ public sealed class EntityAssetEditorPanel : IDisposable
             return false;
         }
 
+        string fullPath = Path.Combine(EngineEnvironment.ProjectPath, _loadedRelativePath);
+        _fileWatch.MoveTo(fullPath);
+        if (_fileWatch.ReadChange() != null)
+        {
+            errorMessage = $"'{_loadedRelativePath}' changed on disk since it was loaded. Use File > Save and answer Yes to overwrite it.";
+            return false;
+        }
+
         try
         {
             EditorAssetWriterService.SaveAsset(_loadedRelativePath, _entity, EditorAssetSaveSource.EntityAssetEditorPanel);
+            _fileWatch.Follow(fullPath);
 
             if (TryGetHistoryContext(out var historyContext))
             {
@@ -225,6 +306,10 @@ public sealed class EntityAssetEditorPanel : IDisposable
     public void Update(GameTime gameTime)
     {
         _previewWorldDriver.Tick(gameTime);
+        if (_fileWatch.TakeSignal())
+        {
+            FollowExternalChange();
+        }
     }
 
     public void UpdateInput(GameTime gameTime, bool editorShellCapturesKeyboard = false, bool editorShellBlocksPointer = false)
@@ -246,6 +331,7 @@ public sealed class EntityAssetEditorPanel : IDisposable
 
         _viewportPanel?.Dispose();
         _previewWorldDriver.Dispose();
+        _fileWatch.Dispose();
     }
 
     public IReadOnlyList<string> GetAutomationStateSnapshot()

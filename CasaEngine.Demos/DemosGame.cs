@@ -277,6 +277,12 @@ public class DemosGame : CasaEngineGame
         AddDemo(new PlacedDialogueDemo(), ThemeUI);
         // Registered last for the same reason; the main screen shows it in its theme.
         AddDemo(new TranslucentDrawOrderDemo(), ThemeRendering);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new SkinnedUnlitDemo(), ThemeRendering);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new LightingLayersDemo(), ThemeRendering);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new ParallaxLayersDemo(), ThemeTileMaps);
 
         _mainMenuEntries = new MainMenuScreen.Entry[_demos.Count];
         for (int i = 0; i < _demos.Count; i++)

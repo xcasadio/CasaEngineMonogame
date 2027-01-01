@@ -92,6 +92,7 @@ internal sealed class AssetPreviewPanel : IDisposable
     private BitmapFont _sampleFont;
     private string _sampleFontFamily;
     private Action _onPreviewReplaced;
+    private readonly ExternalFileWatch _fileWatch = new();
     private bool _disposed;
 
     /// <summary>Creates the panel for <paramref name="info"/>; the content is built by <see cref="CreateContent"/>.</summary>
@@ -109,6 +110,7 @@ internal sealed class AssetPreviewPanel : IDisposable
         _info = info;
         _textEngine = textEngine;
         _windowInputSource = windowInputSource;
+        _fileWatch.Follow(info.FullPath);
     }
 
     /// <summary>What the panel shows.</summary>
@@ -152,8 +154,14 @@ internal sealed class AssetPreviewPanel : IDisposable
             return _root;
         }
 
-        EnsureInfoElements();
         _root = new MGDockPanel(_window);
+        FillContent();
+        return _root;
+    }
+
+    private void FillContent()
+    {
+        EnsureInfoElements();
         if (!ShowsDetailsInInspector)
         {
             _root.TryAddChild(_header, Dock.Top);
@@ -169,7 +177,6 @@ internal sealed class AssetPreviewPanel : IDisposable
 
         // The preview builders added their details (font sample, pages, cube faces): the Inspector shows them.
         RefreshInspectorTree();
-        return _root;
     }
 
     /// <summary>The inspector control of the panel, created by <see cref="CreateInspectorContent"/>; null for a kind that keeps its details in the tab. For tests.</summary>
@@ -187,13 +194,18 @@ internal sealed class AssetPreviewPanel : IDisposable
             return _inspectorRoot;
         }
 
-        EnsureInfoElements();
         _inspectorRoot = new MGDockPanel(_window)
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };
+        FillInspectorContent();
+        return _inspectorRoot;
+    }
 
+    private void FillInspectorContent()
+    {
+        EnsureInfoElements();
         if (ShowsDetailsInInspector)
         {
             _inspector = new MGInspector(_window)
@@ -218,8 +230,6 @@ internal sealed class AssetPreviewPanel : IDisposable
                 WrapText = true,
             }, Dock.Top);
         }
-
-        return _inspectorRoot;
     }
 
     /// <summary>Builds the rows of the Inspector from the lines of the file, the status and the details added by the preview.</summary>
@@ -262,7 +272,51 @@ internal sealed class AssetPreviewPanel : IDisposable
     /// <summary>Routes the input of the frame to the standard viewport; no-op for the other kinds.</summary>
     public void UpdateInput(GameTime gameTime, bool editorShellCapturesKeyboard = false, bool editorShellBlocksPointer = false)
     {
+        if (_fileWatch.TakeSignal())
+        {
+            FollowExternalChange();
+        }
+
         _viewportPanel?.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksPointer);
+    }
+
+    /// <summary>Reads the file again when another program changed it; true when it did. The elements the editor shows
+    /// stay the same, only what they hold is built again.</summary>
+    public bool FollowExternalChange()
+    {
+        byte[] content = _fileWatch.ReadChange();
+        if (content == null || _disposed)
+        {
+            return false;
+        }
+
+        _fileWatch.Accept(content);
+        AssetPreviewInfo info = AssetPreviewReader.Read(_info.FullPath);
+        if (info.Kind == AssetPreviewKind.None)
+        {
+            return false;
+        }
+
+        ReleasePreview();
+        _info = info;
+        RemoveChildren(_root);
+        RemoveChildren(_inspectorRoot);
+        _header = null;
+        _inspector = null;
+        _extraLines.Clear();
+        _sampleText = null;
+        _statusMessage = string.Empty;
+        if (_inspectorRoot != null)
+        {
+            FillInspectorContent();
+        }
+
+        if (_root != null)
+        {
+            FillContent();
+        }
+
+        return true;
     }
 
     /// <summary>Releases the input of the standard viewport when a press lands outside it; no-op for the other kinds.</summary>
@@ -275,6 +329,19 @@ internal sealed class AssetPreviewPanel : IDisposable
     public void DrawViewport(GameTime gameTime)
     {
         _viewportPanel?.DrawViewport(gameTime);
+    }
+
+    private static void RemoveChildren(MGDockPanel panel)
+    {
+        if (panel == null)
+        {
+            return;
+        }
+
+        foreach (MGElement child in panel.Children.ToArray())
+        {
+            panel.TryRemoveChild(child);
+        }
     }
 
     private void EnsureInfoElements()
@@ -380,6 +447,13 @@ internal sealed class AssetPreviewPanel : IDisposable
         }
 
         _disposed = true;
+        _fileWatch.Dispose();
+        ReleasePreview();
+    }
+
+    // The sound, the viewport, the preview worlds, the model, the font and the textures.
+    private void ReleasePreview()
+    {
         StopPreview();
 
         // The viewport goes first: it stops showing the preview world before the world and the model are released.
@@ -545,7 +619,7 @@ internal sealed class AssetPreviewPanel : IDisposable
         {
             cube = TextureCubeLoader.LoadTextureCube(_info.FullPath, _graphicsDevice);
         }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException or NotSupportedException or ArgumentException)
+        catch (Exception exception) when (exception is IOException or InvalidDataException or InvalidOperationException or NotSupportedException or ArgumentException)
         {
             SetStatus($"The faces cannot be shown: {exception.Message}");
             Logs.WriteWarning($"Cube map preview of '{_info.FullPath}': {exception.Message}");
@@ -757,7 +831,7 @@ internal sealed class AssetPreviewPanel : IDisposable
         {
             _sampleFont = (BitmapFont)new BitmapFontLoader().LoadAsset(_info.FullPath, _editorRuntime.AssetContentManager);
         }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException or KeyNotFoundException
+        catch (Exception exception) when (exception is IOException or InvalidDataException or InvalidOperationException or KeyNotFoundException
                                               or FormatException or ArgumentException or NotSupportedException)
         {
             SetStatus($"No sample text: the font cannot be loaded ({exception.Message})");
@@ -804,7 +878,7 @@ internal sealed class AssetPreviewPanel : IDisposable
         {
             _model = GltfModelPreview.Load(_info.FullPath, _editorRuntime.AssetContentManager);
         }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException or NotSupportedException or ArgumentException)
+        catch (Exception exception) when (exception is IOException or InvalidDataException or InvalidOperationException or NotSupportedException or ArgumentException)
         {
             SetStatus($"The model cannot be read: {exception.Message}");
             Logs.WriteWarning($"Model preview of '{_info.FullPath}': {exception.Message}");
@@ -865,7 +939,7 @@ internal sealed class AssetPreviewPanel : IDisposable
         {
             reloaded = GltfModelPreview.Load(_info.FullPath, _editorRuntime.AssetContentManager);
         }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException or NotSupportedException or ArgumentException)
+        catch (Exception exception) when (exception is IOException or InvalidDataException or InvalidOperationException or NotSupportedException or ArgumentException)
         {
             Logs.WriteWarning($"Model preview of '{_info.FullPath}': {exception.Message}");
             return;

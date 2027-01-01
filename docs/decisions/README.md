@@ -579,16 +579,27 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0604](0604-the-remote-control-replays-input-inside-the-editor-window.md) | The remote control replays mouse and keyboard input inside the editor window | Accepted | 2027-01-01 |
 | [ADR-0605](0605-undoing-a-deletion-gives-the-entity-its-place-back.md) | Undoing a deletion gives the entity its place back | Accepted | 2027-01-01 |
 | [ADR-0606](0606-an-asset-dropped-in-the-view-goes-under-the-pointer.md) | An asset dropped in the view goes under the pointer | Accepted, amended by ADR-0614 | 2027-01-01 |
+| [ADR-0607](0607-a-skinned-mesh-honours-the-unlit-material-of-its-file.md) | A skinned mesh honours the unlit material of its file | Accepted | 2027-01-01 |
+| [ADR-0608](0608-lighting-layers-choose-the-lights-of-a-model-and-a-model-can-replace-the-ambient.md) | Lighting layers choose the lights of a model, and a model can replace the ambient | Accepted | 2027-01-01 |
+| [ADR-0609](0609-a-component-follows-an-entity-by-shifting-the-picture.md) | A component follows an entity by shifting the picture of a fixed camera | Accepted | 2027-01-01 |
 | [ADR-0610](0610-the-obsolete-members-are-removed.md) | The obsolete members are removed, not kept behind [Obsolete] | Accepted | 2027-01-01 |
+| [ADR-0612](0612-a-parallax-layer-component-moves-the-sprite-of-its-entity-for-each-view.md) | A parallax layer component moves the sprite of its entity for each view | Accepted | 2027-01-01 |
+| [ADR-0613](0613-dialogue-answers-take-their-look-from-the-box-markup-and-tell-when-the-mark-moves.md) | Dialogue answers take their look from the box markup, and the box tells when the mark moves | Accepted | 2027-01-01 |
 | [ADR-0614](0614-what-is-dropped-in-the-view-stands-on-the-surface.md) | What is dropped in the view stands on the surface, by its bounds | Accepted | 2027-01-01 |
 | [ADR-0615](0615-the-engine-has-its-own-icon.md) | The engine has its own icon, built from one SVG | Accepted | 2027-01-01 |
 | [ADR-0620](0620-the-editor-builds-scripts-in-the-background.md) | The editor builds the scripts in the background | Accepted | 2027-01-01 |
+| [ADR-0623](0623-a-remote-command-refuses-the-arguments-it-does-not-declare.md) | A remote command refuses the arguments it does not declare | Accepted | 2027-01-01 |
+| [ADR-0624](0624-a-remote-command-is-not-run-after-its-client-gave-up.md) | A remote command is not run after its client gave up, and the MCP server keeps its editor | Accepted | 2027-01-01 |
+| [ADR-0625](0625-an-unknown-value-of-a-list-and-a-non-public-serialized-property-are-refused.md) | An unknown value of a list and a non-public serialized property are refused | Accepted | 2027-01-01 |
+| [ADR-0627](0627-a-file-changed-elsewhere-is-read-again-or-asked-about.md) | An open file changed by another program is read again, or asked about before it is overwritten | Accepted | 2027-01-01 |
 | [ADR-0630](0630-idle-render-targets-and-old-generated-skies-are-freed.md) | Free the idle render targets and the old generated skies | Accepted | 2027-01-01 |
 | [ADR-0633](0633-the-asset-catalog-is-written-by-name.md) | The asset catalog is written sorted by name | Accepted | 2027-01-01 |
 | [ADR-0634](0634-sounds-a-whole-world-did-not-use-are-freed.md) | Sounds a whole world did not use are freed at the next world change | Accepted | 2027-01-01 |
 | [ADR-0636](0636-starting-a-process-is-bounded.md) | Starting a process is bounded, in a project of its own | Accepted | 2027-01-01 |
 | [ADR-0637](0637-a-freed-static-model-releases-its-gpu-buffers.md) | A freed static model releases its GPU buffers | Accepted | 2027-01-01 |
 | [ADR-0638](0638-cutscene-paths-are-edited-in-the-preview-and-can-be-smooth.md) | Cutscene paths are edited in the preview and can be smooth | Proposed | 2027-01-01 |
+| [ADR-0648](0648-a-texture-flipbook-can-hold-a-named-image.md) | A texture flipbook can hold a named image | Accepted | 2027-01-01 |
+| [ADR-0649](0649-texture-flipbooks-can-be-shared-by-an-asset.md) | Texture flipbooks can be shared by an asset | Accepted | 2027-01-01 |
 
 Renumbering of 2026-12-31: the hierarchy rows record was numbered ADR-0590 until origin/main, which had published the particle effect decision under that number, was merged. It is now ADR-0595.
 

@@ -17,6 +17,16 @@ public struct SpotLight
     public float OuterConeAngle;
     public bool CastShadows;
 
+    // Kept as the difference with the default mask, so that a light created without one is on the default layer.
+    private uint _layersFromDefault;
+
+    /// <summary>The lighting layers this light reaches (ADR-0608); <see cref="Rendering.LightingLayers.Default"/> unless set.</summary>
+    public LightingLayers LightingLayers
+    {
+        readonly get => (LightingLayers)_layersFromDefault ^ LightingLayers.Default;
+        set => _layersFromDefault = (uint)(value ^ LightingLayers.Default);
+    }
+
     public SpotLight(
         Vector3 position,
         Vector3 direction,

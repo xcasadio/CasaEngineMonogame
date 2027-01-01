@@ -332,6 +332,8 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };
+        // Above the inspector: the refusals and results of the document are read there.
+        _inspectorRoot.TryAddChild(_statusText, Dock.Top);
         _inspectorRoot.TryAddChild(_inspector, Dock.Top);
 
         RefreshInspector();
@@ -656,6 +658,22 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         ClampSelectedLaneIndex();
         ClampSelectedEventIndex();
 
+        ShowSelectionInspector();
+        RefreshTimelineText();
+        RefreshTimelineData();
+    }
+
+    /// <summary>
+    /// The Inspector tree of the selected lane or item. A selection shows it alone: rebuilding the timeline model there would replace the
+    /// item and the lane the pointer has just pressed, and the drag that follows would move nothing.
+    /// </summary>
+    private void ShowSelectionInspector()
+    {
+        if (_inspector == null || _animationData == null)
+        {
+            return;
+        }
+
         var builder = new InspectorBuilder();
         var animation = builder.Category("animation", "Animation");
         animation.Property(
@@ -697,8 +715,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         }
 
         ShowInspectorTree(builder);
-        RefreshTimelineText();
-        RefreshTimelineData();
     }
 
     private void ShowInspectorTree(InspectorBuilder builder)
@@ -1414,7 +1430,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
                 : "Timeline selection cleared.");
             RefreshTimelineText();
             RefreshTimelinePlaybackState();
-            RefreshInspector();
+            ShowSelectionInspector();
             return;
         }
 
@@ -1433,7 +1449,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         SetStatus($"Selected {DescribeEvent(_timelineDisplayEvents[eventIndex].Event)}.");
         RefreshTimelineText();
         RefreshTimelinePlaybackState();
-        RefreshInspector();
+        ShowSelectionInspector();
     }
 
     private void SelectLane(int laneIndex)
@@ -1457,7 +1473,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         SetStatus($"Selected lane {_timelineDisplayLanes[laneIndex].Label}.");
         RefreshTimelineText();
         RefreshTimelinePlaybackState();
-        RefreshInspector();
+        ShowSelectionInspector();
     }
 
     private void ClampSelectedLaneIndex()

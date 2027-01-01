@@ -38,6 +38,11 @@ public static class UIScreenLoader
     /// <exception cref="FileNotFoundException">No candidate path for the source XAML file exists on disk.</exception>
     /// <exception cref="XamlLoaderException">The document failed to parse, validate, or attach.</exception>
     public static MGWindow Load(MGDesktop desktop, UIScreenAsset asset, string assetFilePath)
+        => Load(desktop, asset, assetFilePath, beforeBuild: null);
+
+    /// <summary>As <see cref="Load(MGDesktop, UIScreenAsset, string)"/>, for a screen that takes a part of its markup as a template:
+    /// <paramref name="beforeBuild"/>, which may be null, gets the parsed document, its styles resolved, before the window is built.</summary>
+    internal static MGWindow Load(MGDesktop desktop, UIScreenAsset asset, string assetFilePath, Action<Window> beforeBuild)
     {
         if (desktop == null)
         {
@@ -55,7 +60,7 @@ public static class UIScreenLoader
         }
 
         var sourceXamlPath = ResolveSourceXamlPath(asset, assetFilePath);
-        return Load(desktop, XamlDocumentSource.FromFile(sourceXamlPath), asset.ThemeName);
+        return Load(desktop, XamlDocumentSource.FromFile(sourceXamlPath), asset.ThemeName, beforeBuild);
     }
 
     /// <summary>
@@ -68,6 +73,9 @@ public static class UIScreenLoader
     /// </param>
     /// <exception cref="XamlLoaderException">The document failed to parse, validate, or attach.</exception>
     public static MGWindow Load(MGDesktop desktop, XamlDocumentSource source, string themeName = null)
+        => Load(desktop, source, themeName, beforeBuild: null);
+
+    private static MGWindow Load(MGDesktop desktop, XamlDocumentSource source, string themeName, Action<Window> beforeBuild)
     {
         if (desktop == null)
         {
@@ -83,7 +91,9 @@ public static class UIScreenLoader
 
         try
         {
-            window = XAMLParser.LoadRootWindow(desktop, source, XamlLoaderMode.Strict);
+            Window document = XAMLParser.ParseWindowDefinition(source, desktop.Resources, XamlLoaderMode.Strict);
+            beforeBuild?.Invoke(document);
+            window = document.ToElement(desktop);
         }
         catch (XamlLoaderException exception) when (exception.InnerException is InvalidCastException
             && ReadRootName(source) is { } rootName && rootName != nameof(Window))
@@ -144,7 +154,7 @@ public static class UIScreenLoader
     {
         if (string.IsNullOrWhiteSpace(asset.SourceXamlFile))
         {
-            throw new InvalidOperationException($"UIScreen asset '{assetFilePath}' is missing 'SourceXamlFile'.");
+            throw new InvalidOperationException($"UIScreen asset '{assetFilePath}' is missing 'source_xaml_file'.");
         }
 
         if (Path.IsPathRooted(asset.SourceXamlFile))

@@ -34,6 +34,21 @@ public static class SkinningModeShaderResolver
         };
     }
 
+    /// <summary>The skinning effect under the id of its unlit techniques (<c>RiggedModelDrawUnlit[DualQuaternion]</c>, ADR-0607).</summary>
+    public static EffectiveShaderReference ResolveUnlit(SkinningMode skinningMode)
+    {
+        return skinningMode switch
+        {
+            SkinningMode.LinearBlend => new EffectiveShaderReference(
+                EffectiveShaderResolver.LinearBlendSkinnedUnlitEffectShaderId,
+                EffectiveShaderResolver.LinearBlendSkinnedEffectContentName),
+            SkinningMode.DualQuaternion => new EffectiveShaderReference(
+                EffectiveShaderResolver.DualQuaternionSkinnedUnlitEffectShaderId,
+                EffectiveShaderResolver.DualQuaternionSkinnedEffectContentName),
+            _ => throw new ArgumentOutOfRangeException(nameof(skinningMode), skinningMode, null),
+        };
+    }
+
     public static VertexDeclaration ResolveVertexDeclaration(SkinningMode skinningMode)
     {
         return skinningMode switch

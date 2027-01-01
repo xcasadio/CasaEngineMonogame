@@ -63,6 +63,23 @@ public sealed class AssetPreviewInspectorTests : IDisposable
     }
 
     [Fact]
+    public void A_File_Changed_By_Another_Program_Is_Read_Again_In_The_Same_Content()
+    {
+        AssetPreviewPanel panel = OpenPanel("changing.png", CreatePngHeader(640, 480));
+        MGElement content = panel.CreateInspectorContent();
+        string[] before = panel.Info.Lines.Select(line => line.Value).ToArray();
+
+        Assert.False(panel.FollowExternalChange());
+        File.WriteAllBytes(Path.Combine(_folder, "changing.png"), CreatePngHeader(32, 16));
+
+        Assert.True(panel.FollowExternalChange());
+        Assert.NotEqual(before, panel.Info.Lines.Select(line => line.Value).ToArray());
+        Assert.Same(content, panel.CreateInspectorContent());
+        Assert.Same(panel.Inspector, InspectorAdoptionAssert.SingleInspector(content));
+        Assert.False(panel.FollowExternalChange());
+    }
+
+    [Fact]
     public void The_Lines_Of_The_File_Are_Read_Only_Properties_Of_An_Inspector_Control()
     {
         AssetPreviewPanel panel = OpenPanel("picture.png", CreatePngHeader(640, 480));

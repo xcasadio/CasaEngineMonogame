@@ -142,9 +142,32 @@ public class PerspectiveCameraSampleDataTests
         Assert.Contains("public class PictureOffsetKeys : GameplayProxy", source);
     }
 
-    private static PerspectiveCameraComponent LoadCamera()
+    [Fact]
+    public void TheFollowWorld_KeepsThePictureInsideTheBackdrop_AndFollowsAnEntityOfTheWorld()
     {
-        var node = (JObject)Entities()["camera"]["root_component"]!;
+        var entities = Entities("FollowWorld.world");
+        var camera = LoadCamera("FollowWorld.world");
+        var node = (JObject)Assert.Single(entities["camera"]["components"]!);
+        var follow = Assert.IsType<PictureFollowCameraComponent>(ElementFactory.LoadComponent<EntityComponent>(node));
+        float height = 2f * camera.LocalPosition.Z * MathF.Tan(camera.FieldOfView * 0.5f);
+
+        // The bounds are the edges of the backdrop, which stands on z = 0, in heights of the picture.
+        Assert.True(follow.HasBounds);
+        Assert.Equal(PerspectiveCameraSampleImages.BackdropWidth, (follow.BoundsMax.X - follow.BoundsMin.X) * height, 0.05f);
+        Assert.Equal(PerspectiveCameraSampleImages.BackdropHeight, (follow.BoundsMax.Y - follow.BoundsMin.Y) * height, 0.05f);
+        Assert.Equal(Vector2.Zero, follow.BoundsMin + follow.BoundsMax);
+        Assert.Contains(follow.TargetEntityName, entities.Keys);
+        Assert.Contains("friend", entities.Keys);
+        Assert.Equal("CasaEngine.PerspectiveCameraSample.PictureFollowTour", (string?)entities["camera"]["script_class_name"]);
+        Assert.True(File.Exists(Path.Combine(FindRepositoryRoot(), "Projects", "CasaEngine.PerspectiveCameraSample", "PictureFollowTour.cs")));
+
+        var project = JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "PictureFollowSample.json")));
+        Assert.Contains(Catalog(), info => (string?)info["file_name"] == (string?)project["FirstWorldLoaded"] && (string?)info["asset_type"] == "world");
+    }
+
+    private static PerspectiveCameraComponent LoadCamera(string world = "CameraWorld.world")
+    {
+        var node = (JObject)Entities(world)["camera"]["root_component"]!;
         return Assert.IsType<PerspectiveCameraComponent>(ElementFactory.LoadComponent<SceneComponent>(node));
     }
 
@@ -180,8 +203,8 @@ public class PerspectiveCameraSampleDataTests
         Assert.Equal(assetType, (string?)info["asset_type"]);
     }
 
-    private static Dictionary<string, JToken> Entities()
-        => JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "CameraWorld.world")))["entity_references"]!
+    private static Dictionary<string, JToken> Entities(string world = "CameraWorld.world")
+        => JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), world)))["entity_references"]!
             .ToDictionary(reference => (string)reference["entity"]!["name"]!, reference => reference["entity"]!);
 
     private static JToken Catalog()

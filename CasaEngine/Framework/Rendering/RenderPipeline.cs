@@ -668,6 +668,7 @@ public sealed class RenderPipeline : IDisposable
                 Ibl = _iblCache,
                 SceneDepth = _sceneDepth,
                 PreserveSceneDepth = !view.ClearDepthBuffer,
+                ShowsParallaxLayersInPlace = view.ShowsParallaxLayersInPlace,
             };
             if (view.ViewpointOverride is { } viewpoint)
             {

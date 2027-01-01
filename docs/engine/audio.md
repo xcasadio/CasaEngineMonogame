@@ -1,7 +1,7 @@
 # Audio
 
 > **Status:** Implemented
-> **Verified against:** `4696b8f74`
+> **Verified against:** `4696b8f74`; a wrongly typed sound setting and an unreadable clip against `8b9a8692f` + this change (tests)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How to play sounds and music in a game: `.sound` assets, voices, streamed music, buses with effects, sends and ducking, spatial sound with a listener, project settings and the cutscene actions. Nothing in this guide was listened to: the sound itself is a manual check.
 > **Code:** `CasaEngine/Framework/Audio/` (`AudioService`, `SoundAsset`, `MusicPlayer`, `Mixing/`, `Effects/`, `Spatial/`, `Backends/`), `CasaEngine/Framework/Application/Components/AudioSystemComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/SoundEmitterComponent.cs`, `AudioListenerComponent.cs`, `CasaEngine.Demos/Demos/AudioDemo.cs`
@@ -155,8 +155,8 @@ The capture shows the HUD of the demo, not any sound. The key names in the HUD c
 
 Defects found by [the review](../audits/retrodoc-review-audio.md) that touch documented behaviour:
 
-- A `.sound` with a wrongly typed value in one of six keys (`audio_file_asset_id`, `volume`, `pitch`, `is_looped`, `bus_name`, `is_streaming`) is lost whole when the value cannot be converted: `SoundAsset.Load` reads them without a type check, `SoundAssetLoader` catches the exception, logs the file name and returns null. The other keys keep their default with a warning. `SoundEmitterComponent.Load` reads six keys the same way (`sound_asset_id`, `play_on_start`, `bus_name`, `volume_override`, `pitch_override`, `is_looped_override`) (D2, D13). A wrongly typed value is a value that cannot be converted: the read goes through `Value<T>()` of Newtonsoft with no type test, or through `Guid.Parse` for the two id keys (`audio_file_asset_id`, `sound_asset_id`), and no test of the repository settles which values Newtonsoft converts.
-- A clip that fails to load is requested again on every `PlaySound` of that sound; the clip provider caches only successes. The log line is throttled, the call is not (D4).
+- A wrongly typed value in a `.sound` takes the default of its key, with a warning that names the asset and the key; the rest of the sound is read. The same holds for the keys of a `SoundEmitterComponent`.
+- A clip that fails to load is not read again until the catalog names another file or the file is written. A file that another process holds, or that cannot be opened for now, is tried again at each play and logged once.
 - A bus send added or removed changes level at once, with no ramp; a level change of an existing send is ramped (D6).
 - With the MonoGame backend, an unexpected exception while a voice starts leaves its slot taken (only two exceptions release it) (D3).
 - When the audio thread is late and the command ring is full, a state-changing call on the game thread can wait up to 100 ms (`CommandRetryMilliseconds`); when the wait ends with the ring still full, the command is dropped, a throttled error is logged and the local state is left unchanged, so a Play, a Stop or a setting has no effect. A Stop that cannot be sent when a voice is released keeps its slot off the free list until it is resent, and a stream buffer that is refused is dropped with a throttled warning. The volume update is not retried (D12). Adding an effect in that state builds and drops the DSP state at each retry (D5).

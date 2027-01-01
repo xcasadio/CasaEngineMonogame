@@ -196,7 +196,8 @@ public class AssetContentManager
                 throw new InvalidOperationException($"Cached asset '{id}' is '{cached.GetType().FullName}', not '{typeof(T).FullName}'.");
             }
 
-            asset = (T)cached;
+            asset = cached as T
+                ?? throw new InvalidOperationException($"Cached asset '{id}' is '{cached.GetType().FullName}', not '{typeof(T).FullName}'.");
         }
         else
         {

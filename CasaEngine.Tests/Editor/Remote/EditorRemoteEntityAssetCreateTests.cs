@@ -175,6 +175,18 @@ public sealed class EditorRemoteEntityAssetCreateTests : IDisposable
         Assert.Empty(ProjectFiles());
     }
 
+    /// <summary>A file that cannot be created is a refusal with its cause, not an internal error.</summary>
+    [Fact]
+    public void Reserve_WhereTheFileCannotBeCreated_IsRefused()
+    {
+        string path = Path.Combine(_project, "Locked.particle");
+        Directory.CreateDirectory(path);
+
+        var refusal = Assert.Throws<RemoteRefusedException>(() => EditorRemoteAssetCreation.Reserve(path));
+
+        Assert.Contains("could not be written", refusal.Message);
+    }
+
     [Fact]
     public void Create_TheLongestValidName_Is64Characters()
     {

@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.Runtime;
+using CasaEngine.Editor.Runtime.Overlays;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities;
@@ -213,6 +214,18 @@ public class EditorCameraPreviewTests
         Assert.Same(scene.Camera, EditorCameraPreviewRules.FindSelectedPerspectiveCamera(scene.CameraEntity, null, scene.World));
         Assert.Same(scene.Camera, EditorCameraPreviewRules.FindSelectedPerspectiveCamera(scene.CameraEntity, scene.Camera, scene.World));
         Assert.Same(scene.Camera, EditorCameraPreviewRules.FindSelectedPerspectiveCamera(null, scene.Camera, scene.World));
+    }
+
+    [Fact]
+    public void ASelectedPictureFollow_DesignatesTheCameraItShiftsThePictureOf()
+    {
+        var scene = new Scene();
+        var follow = new PictureFollowCameraComponent();
+        scene.CameraEntity.AddComponent(follow);
+
+        Assert.Same(scene.Camera, EditorCameraPreviewRules.FindSelectedPerspectiveCamera(scene.CameraEntity, follow, scene.World));
+        Assert.True(Assert.Single(new EditorCameraOverlayCollector().CollectFrom(scene.CameraEntity, scene.CameraEntity, follow)).IsSelected);
+        Assert.Null(EditorCameraPreviewRules.FindSelectedPerspectiveCamera(null, new PictureFollowCameraComponent(), scene.World));
     }
 
     [Fact]

@@ -103,14 +103,16 @@ public abstract class ComponentEditorBase
     }
 
     /// <summary>A property read and written through delegates; each written value is one history entry (<see cref="ApplyValueChange{T}"/>).</summary>
-    protected InspectorProperty<T> CreateProperty<T>(string subject, Func<T> getter, Action<T> setter, Action afterApply = null)
+    /// <param name="accept">Refuses a value before anything is written or recorded; it says why.</param>
+    protected InspectorProperty<T> CreateProperty<T>(string subject, Func<T> getter, Action<T> setter, Action afterApply = null,
+        Func<T, bool> accept = null)
     {
         ArgumentNullException.ThrowIfNull(getter);
         ArgumentNullException.ThrowIfNull(setter);
         string description = BuildComponentCommandDescription(subject);
         return new InspectorProperty<T>(getter, value =>
         {
-            if (EditorHistoryService.Current.RefuseWhileSuspended(description))
+            if (EditorHistoryService.Current.RefuseWhileSuspended(description) || accept?.Invoke(value) == false)
             {
                 return false;
             }
@@ -355,7 +357,7 @@ public abstract class ComponentEditorBase
             });
     }
 
-    private EditorHistoryContext EffectiveHistoryContext => HistoryContext.IsEmpty ? DefaultHistoryContext : HistoryContext;
+    protected EditorHistoryContext EffectiveHistoryContext => HistoryContext.IsEmpty ? DefaultHistoryContext : HistoryContext;
 
     private EditorInspectorValueWriter GetWriter()
     {

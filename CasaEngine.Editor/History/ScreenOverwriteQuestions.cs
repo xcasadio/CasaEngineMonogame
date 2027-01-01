@@ -49,10 +49,10 @@ internal static class ScreenOverwriteQuestions
         });
     }
 
-    /// <summary>Null when every screen was saved.</summary>
-    public static string DescribeUnsaved(IReadOnlyList<string> screenNames)
-        => screenNames.Count == 0
+    /// <summary>Null when every document was saved.</summary>
+    public static string DescribeUnsaved(IReadOnlyList<string> documentNames)
+        => documentNames.Count == 0
             ? null
-            : $"Not saved: {string.Join(", ", screenNames)}. See logs.read for the reason, or save in the editor."
+            : $"Not saved: {string.Join(", ", documentNames)}. See logs.read for the reason, or save in the editor."
               + " A file changed on disk is only overwritten from there.";
 }

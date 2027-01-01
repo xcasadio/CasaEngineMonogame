@@ -25,6 +25,9 @@ public enum CutsceneActionPropertyKind
     /// <summary><c>r, g, b, a</c>, each from 0 to 255; <c>r, g, b</c> is read as opaque.</summary>
     Color,
 
+    /// <summary><c>x, y</c>.</summary>
+    Vector2,
+
     /// <summary><c>x, y, z</c>.</summary>
     Vector3,
 
@@ -87,6 +90,12 @@ public enum CutsceneActionPropertySemantic
 
     /// <summary>The id of a line of the dialogue asset that the <c>dialogue</c> property of the same action names (ADR-0569).</summary>
     DialogueLine,
+
+    /// <summary>The texture name of a texture flipbook of the entity that the <c>entity</c> property names (ADR-0648).</summary>
+    TextureFlipbook,
+
+    /// <summary>The name of an image of the flipbook that the <c>texture</c> property of the same action names (ADR-0648).</summary>
+    TextureFlipbookImage,
 }
 
 /// <summary>
@@ -263,6 +272,9 @@ public sealed class CutsceneActionProperty
             case CutsceneActionPropertyKind.Color:
                 var color = (Color)value;
                 return string.Create(CultureInfo.InvariantCulture, $"{color.R}, {color.G}, {color.B}, {color.A}");
+            case CutsceneActionPropertyKind.Vector2:
+                var pair = (Vector2)value;
+                return $"{FormatNumber(pair.X)}, {FormatNumber(pair.Y)}";
             case CutsceneActionPropertyKind.Vector3:
                 var vector = (Vector3)value;
                 return $"{FormatNumber(vector.X)}, {FormatNumber(vector.Y)}, {FormatNumber(vector.Z)}";
@@ -364,6 +376,9 @@ public sealed class CutsceneActionProperty
             case CutsceneActionPropertyKind.Color:
                 return TryParseColor(trimmed, text, out value, out error);
 
+            case CutsceneActionPropertyKind.Vector2:
+                return TryParseVector2(trimmed, text, out value, out error);
+
             case CutsceneActionPropertyKind.Vector3:
                 return TryParseVector3(trimmed, text, out value, out error);
 
@@ -427,6 +442,23 @@ public sealed class CutsceneActionProperty
         }
 
         error = $"{Key} must be r, g, b, a, each an integer from 0 to 255, but is '{text}'.";
+        return false;
+    }
+
+    private bool TryParseVector2(string trimmed, string text, out object? value, out string error)
+    {
+        value = null;
+        string[] parts = trimmed.Split(',');
+        if (parts.Length == 2
+            && TryParseNumber(parts[0].Trim(), out float x)
+            && TryParseNumber(parts[1].Trim(), out float y))
+        {
+            value = new Vector2(x, y);
+            error = string.Empty;
+            return true;
+        }
+
+        error = $"{Key} must be x, y, each a finite number, but is '{text}'.";
         return false;
     }
 

@@ -53,6 +53,15 @@ public sealed class CutsceneDirector
 
     // The camera shots this director poses (ADR-0355): one per camera, kept and reused. A pass is one pose of all of them.
     private readonly List<CameraShotRuntime> _cameraShots = [];
+    private readonly List<HeldPicture> _heldPictures = [];
+
+    // While a play ends or is replaced, the pictures it gave back, and how many cutscenes had started before.
+    private readonly List<PictureFollowCameraComponent> _givenBackPictures = [];
+    private int _transitionDepth;
+    private long _startedBeforeTransition;
+
+    // The number of the play in progress among the cutscenes of the world.
+    private long _startNumber;
     private long _shotTick;
     private float _lastShotDelta;
 
@@ -131,6 +140,7 @@ public sealed class CutsceneDirector
     private readonly List<SceneComponent> _renderAttachedRoots = [];
     private readonly List<SceneComponent> _visibilityAttachedRoots = [];
     private readonly List<SkinnedMeshComponent> _fadeAttachedMeshes = [];
+    private readonly List<SkinnedMeshComponent> _flipbookAttachedMeshes = [];
     private readonly HashSet<SceneComponent> _renderRefusedRoots = [];
     private bool _renderDetachPending;
 
@@ -193,8 +203,14 @@ public sealed class CutsceneDirector
             _fadeAttachedMeshes[index].DetachFadeRendering();
         }
 
+        for (int index = 0; index < _flipbookAttachedMeshes.Count; index++)
+        {
+            _flipbookAttachedMeshes[index].DetachFlipbookRendering();
+        }
+
         _renderAttachedRoots.Clear();
         _visibilityAttachedRoots.Clear();
+        _flipbookAttachedMeshes.Clear();
         _fadeAttachedMeshes.Clear();
         _renderRefusedRoots.Clear();
         _renderDetachPending = false;
@@ -244,6 +260,22 @@ public sealed class CutsceneDirector
         else if (_renderInterpolationClock != null && mesh.TryAttachFadeRendering(_renderInterpolationClock))
         {
             _fadeAttachedMeshes.Add(mesh);
+        }
+    }
+
+    /// <summary>
+    /// Draws the flipbook image a mesh is about to hold or release with the steps of this director's render interpolation
+    /// clock, if any (ADR-0648). An entity already on a clock draws it with its render pose.
+    /// </summary>
+    internal void AttachFlipbookForRendering(SkinnedMeshComponent mesh)
+    {
+        if (mesh.Owner?.RootComponent?.RenderInterpolationClock != null)
+        {
+            mesh.StartRenderPose();
+        }
+        else if (_renderInterpolationClock != null && mesh.TryAttachFlipbookRendering(_renderInterpolationClock))
+        {
+            _flipbookAttachedMeshes.Add(mesh);
         }
     }
 
@@ -542,6 +574,20 @@ public sealed class CutsceneDirector
 
     private void PlayCore(CutsceneAsset asset, IReadOnlyDictionary<string, Entity> roles, IReadOnlyDictionary<string, float> parameters)
     {
+        // One transition with the end of the play this one replaces.
+        BeginTransition();
+        try
+        {
+            StartPlay(asset, roles, parameters);
+        }
+        finally
+        {
+            EndTransition();
+        }
+    }
+
+    private void StartPlay(CutsceneAsset asset, IReadOnlyDictionary<string, Entity> roles, IReadOnlyDictionary<string, float> parameters)
+    {
         ArgumentNullException.ThrowIfNull(asset);
 
         if (IsReleased)
@@ -612,6 +658,7 @@ public sealed class CutsceneDirector
 
         _state = CutsceneRuntimeState.Playing;
         _endRaised = false;
+        _startNumber = ++_world.RuntimeSystems.StartedCutsceneCount;
         _renderDetachPending = false;
         _renderRefusedRoots.Clear();
         // A play started during a step runs from the next step (ADR-0306 P3), even on a manager that runs the coroutines
@@ -903,6 +950,7 @@ public sealed class CutsceneDirector
         StartCameraTrackCutsceneActionData => "the camera track outlives the cutscene, so only the world's updates, not the steps of the director, would advance it",
         MoveSpriteCutsceneActionData => "the sprite moves on the world's updates",
         TintSpriteCutsceneActionData => "the sprite is tinted on the world's updates",
+        ScrollLayerCutsceneActionData { Duration: > 0f } => "the speed of the layer changes on the world's updates",
         ExitOnInputCutsceneActionData => "input is read on the world's frames",
         PlayClipCutsceneActionData { FadeSeconds: > 0f } => "a cross-fade of clips advances on the world's updates",
         _ => null,
@@ -985,6 +1033,19 @@ public sealed class CutsceneDirector
         }
 
         _endRaised = true;
+        BeginTransition();
+        try
+        {
+            EndPlay(state);
+        }
+        finally
+        {
+            EndTransition();
+        }
+    }
+
+    private void EndPlay(CutsceneRuntimeState state)
+    {
         StopInputWatch();
         if (IsReleased)
         {
@@ -1022,6 +1083,7 @@ public sealed class CutsceneDirector
         ReleaseGroupHides(state);
         FinishSteppedScreenFades();
         RestoreAnimatedTransforms();
+        ReleasePictures(state);
         EndCameraShakes(state);
         _heldSounds.StopAll(letFadesFinish: state == CutsceneRuntimeState.Completed);
         _roleBindings.Clear();
@@ -1084,6 +1146,7 @@ public sealed class CutsceneDirector
         if (track.IsPlaying)
         {
             _drivenCameraTracks.Add(new DrivenCameraTrack(track, track.PlayGeneration, playToken, PlayElapsedFrames));
+            HoldPicture(track, playToken, endsWithPlay: true);
         }
     }
 
@@ -1122,6 +1185,140 @@ public sealed class CutsceneDirector
         _drivenCameraTracks.RemoveRange(kept, _drivenCameraTracks.Count - kept);
     }
 
+    // A camera whose picture follows an entity, held up to the end of the play, and the track of the play that last posed it.
+    private readonly record struct HeldPicture(PictureFollowCameraComponent Picture, CameraTrackComponent Track, int Generation);
+
+    /// <summary>
+    /// Holds the picture of the camera of a track that just started, up to the end of the play (ADR-0609 D6): between two tracks the
+    /// picture stays the one of the last key. With <paramref name="endsWithPlay"/>, the track does not outlive the play. Does nothing
+    /// for a track that did not start, or a camera whose picture follows nothing.
+    /// </summary>
+    internal void HoldPicture(CameraTrackComponent track, int playToken, bool endsWithPlay)
+    {
+        if (track.IsPlaying)
+        {
+            HoldPicture(track.Owner?.GetComponent<PerspectiveCameraComponent>(), endsWithPlay ? track : null, playToken);
+        }
+    }
+
+    private void HoldPicture(PerspectiveCameraComponent camera, CameraTrackComponent track, int playToken)
+    {
+        if (_endRaised || !IsPlayingToken(playToken) || PictureFollowCameraComponent.Of(camera) is not { } picture)
+        {
+            return;
+        }
+
+        var held = new HeldPicture(picture, track, track?.PlayGeneration ?? 0);
+        for (int index = 0; index < _heldPictures.Count; index++)
+        {
+            if (ReferenceEquals(_heldPictures[index].Picture, picture))
+            {
+                _heldPictures[index] = held;
+                return;
+            }
+        }
+
+        _heldPictures.Add(held);
+        picture.HoldPicture(this);
+    }
+
+    // Before Ended, so that a handler finds the pose of before the play and may write another one.
+    private void ReleasePictures(CutsceneRuntimeState state)
+    {
+        for (int index = 0; index < _heldPictures.Count; index++)
+        {
+            HeldPicture held = _heldPictures[index];
+            if (held.Track is { IsPlaying: true } track && track.PlayGeneration == held.Generation)
+            {
+                // A play stopped by one of its own actions ends before its coroutine stops the track.
+                track.Stop();
+            }
+
+            if (held.Picture.ReleasePicture(this, drawsToItsEnd: state == CutsceneRuntimeState.Completed))
+            {
+                _givenBackPictures.Add(held.Picture);
+            }
+        }
+
+        _heldPictures.Clear();
+    }
+
+    private void BeginTransition()
+    {
+        if (_transitionDepth++ == 0)
+        {
+            _startedBeforeTransition = _world.RuntimeSystems.StartedCutsceneCount;
+        }
+    }
+
+    /// <summary>
+    /// Once a play ended and its handlers ran, a picture it gave back goes to the cutscene they started, when that one frames the same
+    /// camera (ADR-0609 D6): the view of the game is not shown between the two.
+    /// </summary>
+    private void EndTransition()
+    {
+        if (--_transitionDepth > 0)
+        {
+            return;
+        }
+
+        for (int index = 0; index < _givenBackPictures.Count; index++)
+        {
+            _world.RuntimeSystems.PassPictureOn(_givenBackPictures[index], _startedBeforeTransition);
+        }
+
+        _givenBackPictures.Clear();
+    }
+
+    /// <summary>
+    /// Holds a picture another play just gave back up to the end of the play in progress, when it started after the first
+    /// <paramref name="startedBefore"/> cutscenes and one of its actions frames the camera, even later.
+    /// </summary>
+    internal void TakePictureOn(PictureFollowCameraComponent picture, long startedBefore)
+    {
+        if (_state != CutsceneRuntimeState.Playing || _endRaised || _startNumber <= startedBefore || !Frames(_currentAsset.RootAction, picture.Owner))
+        {
+            return;
+        }
+
+        for (int index = 0; index < _heldPictures.Count; index++)
+        {
+            if (ReferenceEquals(_heldPictures[index].Picture, picture))
+            {
+                return;
+            }
+        }
+
+        _heldPictures.Add(new HeldPicture(picture, null, 0));
+        picture.TakePictureBack(this);
+    }
+
+    private bool Frames(CutsceneActionData action, Entity camera)
+    {
+        string name = action switch
+        {
+            PlayCameraTrackCutsceneActionData track => track.EntityName,
+            StartCameraTrackCutsceneActionData track => track.EntityName,
+            CameraShotCutsceneActionData shot => shot.EntityName,
+            _ => null,
+        };
+        if (name != null)
+        {
+            return ReferenceEquals(CutsceneActionCoroutineFactory.ResolveEntity(_world, this, name), camera);
+        }
+
+        List<CutsceneActionData> children = CutsceneValidator.GetChildren(action);
+        for (int index = 0; index < children?.Count; index++)
+        {
+            if (Frames(children[index], camera))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private float ShotDelta => IsManualClock ? 1f / StepsPerSecond : _lastShotDelta;
 
     /// <summary>
@@ -1131,6 +1328,8 @@ public sealed class CutsceneDirector
     /// </summary>
     internal void StartCameraShot(PerspectiveCameraComponent camera, CameraTrackComponent track, CameraShotPointState eye, CameraShotPointState focus, int playToken)
     {
+        // Before the track stops: the camera is not given back in between.
+        HoldPicture(camera, null, playToken);
         if (track != null && track.IsPlaying)
         {
             track.Stop();

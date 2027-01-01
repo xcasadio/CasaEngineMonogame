@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CasaEngine.EditorServices;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -28,6 +29,7 @@ internal static class ViewportEntityPicker
         public float MaxDistance;
         public Matrix? CameraRotation;
         public Vector3 CameraForward;
+        public RenderFrame? ParallaxView;
         public Entity Entity;
         public int Order;
         public bool Draws;
@@ -40,7 +42,8 @@ internal static class ViewportEntityPicker
     /// drawn, the last entity of the world first. The sprites that write no depth are listed among themselves as the renderer
     /// sorts them, ahead of the first opaque thing under the ray. An entity is listed once, by what it shows on top. With <paramref name="includeHiddenEntities"/> false, a hidden entity and
     /// everything under it are left out. A disabled entity and everything under it are always left out. Nothing farther than <paramref name="maxDistance"/> is met.
-    /// <paramref name="cameraRotation"/> turns the sprites that face the camera.
+    /// <paramref name="cameraRotation"/> turns the sprites that face the camera. <paramref name="parallaxView"/> is the view the
+    /// parallax layers follow, or null in a view that shows them at their place (ADR-0612).
     /// </summary>
     public static void Pick(
         World world,
@@ -48,13 +51,15 @@ internal static class ViewportEntityPicker
         bool includeHiddenEntities,
         List<Entity> results,
         float maxDistance = float.MaxValue,
-        Matrix? cameraRotation = null)
+        Matrix? cameraRotation = null,
+        RenderFrame? parallaxView = null)
     {
         results.Clear();
         var search = new Search
         {
             Ray = ray,
             MaxDistance = maxDistance,
+            ParallaxView = parallaxView,
             CameraRotation = cameraRotation,
             CameraForward = cameraRotation?.Forward ?? Vector3.Forward,
         };
@@ -99,12 +104,14 @@ internal static class ViewportEntityPicker
     /// The distance along <paramref name="ray"/> of the nearest thing drawn under it, or null. The markers of what draws
     /// nothing and the background layer are no surface.
     /// </summary>
-    public static float? NearestSurfaceDistance(World world, in Ray ray, bool includeHiddenEntities, Matrix? cameraRotation = null)
+    public static float? NearestSurfaceDistance(
+        World world, in Ray ray, bool includeHiddenEntities, Matrix? cameraRotation = null, RenderFrame? parallaxView = null)
     {
         var search = new Search
         {
             Ray = ray,
             MaxDistance = float.MaxValue,
+            ParallaxView = parallaxView,
             CameraRotation = cameraRotation,
             CameraForward = cameraRotation?.Forward ?? Vector3.Forward,
         };
@@ -259,12 +266,12 @@ internal static class ViewportEntityPicker
                 float distance = StaticModelPartPicker.IntersectPart(owningModel, part, in search.Ray, float.MaxValue);
                 Keep(in search, hits, distance, owningModel.RenderLayer, owningModel.BackgroundPriority, default);
             }
-            else if (EditorDrawnBounds.Intersect(component, in search.Ray, search.CameraRotation) is { } distance)
+            else if (EditorDrawnBounds.Intersect(component, in search.Ray, search.CameraRotation, search.ParallaxView) is { } distance)
             {
                 var skinned = component as SkinnedMeshComponent;
                 Keep(
                     in search, hits, distance, skinned?.RenderLayer ?? MeshRenderLayer.Default, skinned?.BackgroundPriority ?? 0,
-                    EditorDrawnBounds.RankOf(component, search.CameraForward));
+                    EditorDrawnBounds.RankOf(component, search.CameraForward, search.CameraRotation, search.ParallaxView));
             }
         }
         else if (!search.Draws && IntersectMarker(component, in search.Ray) is { } marker)

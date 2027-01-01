@@ -30,8 +30,8 @@ L'import Tiled SHALL reprendre les calques de tuiles d'un groupe dans leur ordre
 - **THEN** la carte importée a ces deux calques, nommés `Décor/…`
 
 #### Scenario: Calque d'objets
-- **WHEN** une carte contient un calque d'objets
-- **THEN** l'import réussit et un avertissement nomme ce calque
+- **WHEN** une carte contient un calque d'objets, dans un groupe ou non
+- **THEN** il est importé, car un jeu peut le lire, et un seul avertissement dit que le moteur ne l'utilise pas
 
 ### Requirement: Une erreur locale reste locale
 Une animation absente ou un réglage de son invalide MUST NOT empêcher le reste de l'entité ou du son de fonctionner, et une même erreur SHALL être écrite une seule fois (sources : `AnimatedSpriteComponent.cs`, `SoundAsset.cs`, `ShaderVariantLibrary.cs`).

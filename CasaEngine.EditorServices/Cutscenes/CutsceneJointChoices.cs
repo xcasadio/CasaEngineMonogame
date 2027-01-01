@@ -74,7 +74,7 @@ public static class CutsceneJointChoices
         return ResolveEntity(world, binding, reference);
     }
 
-    private static Entity? ResolveEntity(World world, CutscenePreviewBinding binding, string? reference)
+    internal static Entity? ResolveEntity(World world, CutscenePreviewBinding binding, string? reference)
     {
         if (string.IsNullOrEmpty(reference))
         {

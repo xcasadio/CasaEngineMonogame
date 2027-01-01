@@ -42,7 +42,13 @@ public static class ContentBrowserItemQuery
     {
         foreach (var item in folder.Children)
         {
-            if (shouldIncludeItem(item) && item.Name.Contains(searchFilter, StringComparison.OrdinalIgnoreCase))
+            // What the browser does not show, such as the trash, is not searched either.
+            if (!shouldIncludeItem(item))
+            {
+                continue;
+            }
+
+            if (item.Name.Contains(searchFilter, StringComparison.OrdinalIgnoreCase))
             {
                 matches.Add(item);
             }

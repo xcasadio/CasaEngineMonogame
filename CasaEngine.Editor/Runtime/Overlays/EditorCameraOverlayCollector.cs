@@ -29,6 +29,7 @@ public sealed class EditorCameraOverlayCollector
         EntityComponent selectedComponent)
     {
         _items.Clear();
+        selectedComponent = EditorCameraPreviewRules.CameraOf(selectedComponent);
 
         if (world == null)
         {
@@ -54,6 +55,7 @@ public sealed class EditorCameraOverlayCollector
         EntityComponent selectedComponent)
     {
         _items.Clear();
+        selectedComponent = EditorCameraPreviewRules.CameraOf(selectedComponent);
 
         if (root != null)
         {

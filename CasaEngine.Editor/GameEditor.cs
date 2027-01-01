@@ -1,4 +1,4 @@
-﻿using CasaEngine.Core.Serialization;
+using CasaEngine.Core.Serialization;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Remote;
 using CasaEngine.Framework.Gameplay;
@@ -247,6 +247,7 @@ public partial class GameEditor : Game, IObservableUpdate
     private MGElement _tileMapToolboxContent;
     private ContentBrowserPanel _contentBrowserPanel;
     private MGElement _contentBrowserContent;
+    private bool _wasPointerPressed;
     private readonly Dictionary<string, UIScreenPreviewPanel> _screenPreviewPanels = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _screenPreviewPanelTitles = new(StringComparer.Ordinal);
     private readonly Dictionary<string, MaterialAssetInspectorPanel> _materialInspectorPanels = new(StringComparer.Ordinal);
@@ -569,6 +570,7 @@ public partial class GameEditor : Game, IObservableUpdate
         EditorProjectAuthoringService.ProjectClosed += OnProjectClosedStopPlugins;
         EditorProjectAuthoringService.ProjectClosed += OnProjectClosedAbandonScriptBuild;
         EditorAssetWriterService.AssetSaved += OnEditorAssetSaved;
+        Controls.ComponentEditors.SkinnedMeshComponentEditor.OpenRequested = OpenTextureFlipbooksWithPreview;
 
         if (_automationOptions.HasProjectPath)
         {
@@ -592,6 +594,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _playSessionController?.ReleaseDebugTools();
             RestoreAutomationEditedFilesIfNeeded();
             EditorAssetWriterService.AssetSaved -= OnEditorAssetSaved;
+            Controls.ComponentEditors.SkinnedMeshComponentEditor.OpenRequested = null;
             EditorProjectAuthoringService.ProjectClosed -= OnProjectClosedDetachAudioMixers;
             EditorProjectAuthoringService.ProjectClosed -= OnProjectClosedShutdownProjectEffects;
             EditorProjectAuthoringService.ProjectClosed -= OnProjectClosedStopPlugins;
@@ -666,7 +669,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _menuBar.AddItem("File", item =>
         {
             item.Submenu = new MGContextMenu(_mainWindow, null);
-            item.Submenu.AddButton("New Project", _ => OpenProjectLauncher());
+            item.Submenu.AddButton("New Project", _ => OpenProjectLauncher(newProject: true));
             item.Submenu.AddButton("Open Project", _ => OpenProjectLauncher());
             item.Submenu.AddSeparator();
             item.Submenu.AddButton("Save", _ => RequestSaveProject());
@@ -708,7 +711,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _menuBar.AddItem("Help", item =>
         {
             item.Submenu = new MGContextMenu(_mainWindow, null);
-            item.Submenu.AddButton("About CasaEngine", _ => { });
+            item.Submenu.AddButton("About CasaEngine", _ => ShowAbout());
         });
     }
 
@@ -899,6 +902,12 @@ public partial class GameEditor : Game, IObservableUpdate
         if (e.RelativePath.EndsWith(Constants.FileNameExtensions.Sprite, StringComparison.OrdinalIgnoreCase))
         {
             HandleSavedSpriteAsset(e);
+            return;
+        }
+
+        if (e.RelativePath.EndsWith(Constants.FileNameExtensions.TextureFlipbooks, StringComparison.OrdinalIgnoreCase))
+        {
+            HandleSavedTextureFlipbooksAsset(e);
             return;
         }
 
@@ -1282,6 +1291,8 @@ public partial class GameEditor : Game, IObservableUpdate
         if (!TryLoadPersistedDockLayout(logOutcome: false))
         {
             ResetDockLayoutToDefault();
+            // The view is kept at each close, the layout only by its menu command: a project without one keeps its view.
+            LoadPersistedViewportViewState();
         }
 
         SyncContextualToolPanels();
@@ -1847,6 +1858,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _contentBrowserPanel.UnsavedDocuments = GetModifiedDocumentTitles;
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Particle Effect", CreateParticleAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Sound", CreateSoundAssetInFolder);
+            _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Texture Flipbooks", CreateTextureFlipbooksAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Audio Mixer", CreateAudioMixerAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Gameplay Mode", CreateGameplayModeAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Particle Preset - Fire Loop", item => CreateParticleAssetInFolder(item, ParticleEffectPresetKind.FireLoop));
@@ -2242,6 +2254,15 @@ public partial class GameEditor : Game, IObservableUpdate
                 Title = "Inspector",
                 ContentFactory = GetOrCreateSoundInspectorContent,
                 Refresh = _ => RefreshSoundViews(),
+            });
+
+            _inspectorPanelHost.Register(new ContextualPanelDefinition
+            {
+                Role = EditorPanelRole.Inspector,
+                DocumentKind = EditorDocumentKind.TextureFlipbooks,
+                Title = "Inspector",
+                ContentFactory = GetOrCreateTextureFlipbooksInspectorContent,
+                Refresh = _ => RefreshTextureFlipbooksViews(),
             });
 
             RegisterPluginInspector(_inspectorPanelHost);
@@ -2787,6 +2808,12 @@ public partial class GameEditor : Game, IObservableUpdate
         return _editorContext.ActiveDocument?.Kind == EditorDocumentKind.Cutscene;
     }
 
+    // The screen commands act on the document in front: a screen opened earlier keeps its selection behind the others.
+    private bool IsScreenDocumentActive()
+    {
+        return _editorContext.ActiveDocument?.Kind == EditorDocumentKind.UIScreen;
+    }
+
     private void ReportCutsceneRefusal(string refusal)
     {
         _cutsceneOutlinerPanel?.ShowRefusal(refusal);
@@ -2797,6 +2824,11 @@ public partial class GameEditor : Game, IObservableUpdate
         if (IsCutsceneDocumentActive())
         {
             ReportCutsceneRefusal(_activeCutsceneInspectorPanel?.DuplicateSelectedAction());
+            return;
+        }
+
+        if (!IsScreenDocumentActive())
+        {
             return;
         }
 
@@ -2829,6 +2861,11 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        if (!IsScreenDocumentActive())
+        {
+            return;
+        }
+
         if (_activeScreenPreviewPanel == null || !_screenSelection.SelectedNodeId.HasValue) return;
         var document = _activeScreenPreviewPanel.CurrentDocument;
         if (document == null) return;
@@ -2847,6 +2884,11 @@ public partial class GameEditor : Game, IObservableUpdate
         if (IsCutsceneDocumentActive())
         {
             ReportCutsceneRefusal(_activeCutsceneInspectorPanel?.CutSelectedAction());
+            return;
+        }
+
+        if (!IsScreenDocumentActive())
+        {
             return;
         }
 
@@ -2890,6 +2932,11 @@ public partial class GameEditor : Game, IObservableUpdate
         if (IsCutsceneDocumentActive())
         {
             ReportCutsceneRefusal(_activeCutsceneInspectorPanel?.PasteAction());
+            return;
+        }
+
+        if (!IsScreenDocumentActive())
+        {
             return;
         }
 
@@ -3289,6 +3336,10 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             ActivateSoundDocument(panel.Id, soundDocumentPanel);
         }
+        else if (TryGetTextureFlipbooksPanel(panel.Id, out var textureFlipbooksPanel))
+        {
+            ActivateTextureFlipbooksDocument(panel.Id, textureFlipbooksPanel);
+        }
         else
         {
             TryActivatePluginDocument(panel.Id);
@@ -3332,7 +3383,13 @@ public partial class GameEditor : Game, IObservableUpdate
         }
     }
 
-    private void OpenProjectLauncher()
+    private void ShowAbout()
+        => _messageBoxes.ShowMessage("About CasaEngine",
+            $"CasaEngine Editor\nVersion {typeof(GameEditor).Assembly.GetName().Version}");
+
+    private void OpenProjectLauncher() => OpenProjectLauncher(newProject: false);
+
+    private void OpenProjectLauncher(bool newProject)
     {
         if (_playModeService?.IsPlaySessionActive == true)
         {
@@ -3340,14 +3397,26 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
-        ShowProjectLauncher();
+        ShowProjectLauncher(newProject);
     }
 
-    private void ShowProjectLauncher()
+    private void ShowProjectLauncher(bool newProject = false)
     {
         var launcher = new ProjectLauncherWindow(_mainWindow, QueueProjectOpen, QueueProjectCreate, _messageBoxes,
-            RecentProjectsStore.DirectoryFor(_editorRuntime?.Preferences, _automationOptions.HasAutomation));
-        launcher.Show();
+            RecentProjectsFolder, ExitWithoutProject);
+        launcher.Show(newProject);
+    }
+
+    private string RecentProjectsFolder
+        => RecentProjectsStore.DirectoryFor(_editorRuntime?.Preferences, _automationOptions.HasAutomation);
+
+    // The menus come with the first project: without one the window has nothing left to offer.
+    private void ExitWithoutProject()
+    {
+        if (_menuBar == null)
+        {
+            Exit();
+        }
     }
 
     private void HookViewportInputCoordination()
@@ -3431,6 +3500,8 @@ public partial class GameEditor : Game, IObservableUpdate
             try
             {
                 EditorProjectAuthoringService.CreateProject(projectName, path, _editorRuntimeContext ??= GameSettings.CreateRuntimeContext());
+                new RecentProjectsStore(Path.Combine(RecentProjectsFolder, RecentProjectsStore.FileName))
+                    .Remember(Path.Combine(path, projectName + Constants.FileNameExtensions.Project));
             }
             catch (Exception ex)
             {
@@ -3472,8 +3543,8 @@ public partial class GameEditor : Game, IObservableUpdate
         RunProjectAction(action, () => _playModeService?.IsPlaySessionActive == true || _playSessionController?.Host != null, StopPlayMode);
     }
 
-    /// <summary>File &gt; Save and Ctrl+S: asks before overwriting the screens another program changed, then saves.
-    /// Under automation nothing is asked, and those screens are refused by their save.</summary>
+    /// <summary>File &gt; Save and Ctrl+S: asks before overwriting the screens and entity assets another program changed,
+    /// then saves. Under automation nothing is asked, and those documents are refused by their save.</summary>
     private void RequestSaveProject()
     {
         bool canSave = _playModeService?.IsPlaySessionActive != true
@@ -3484,22 +3555,34 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
-        AskBeforeOverwritingScreens(_screenPreviewPanels.Keys, () => SaveCurrentProject());
+        AskBeforeOverwriting(OverwritableDocumentIds(), () => SaveCurrentProject());
     }
 
-    /// <summary>Whether this screen is modified and another program changed its files.</summary>
-    private bool IsScreenInConflict(string panelId)
-        => TryGetUIScreenPreviewPanel(panelId, out var previewPanel)
-           && IsScreenDocumentModified(panelId)
-           && previewPanel.HasExternalConflict();
+    /// <summary>The documents whose save asks before overwriting what another program wrote.</summary>
+    private IEnumerable<string> OverwritableDocumentIds()
+        => _screenPreviewPanels.Keys.Concat(_entityAssetEditorPanels.Keys);
 
-    /// <summary>One question per screen in conflict, then <paramref name="proceed"/>. A "No" leaves the conflict: the
-    /// save that follows refuses that screen, which cancels a close that needed it.</summary>
-    private void AskBeforeOverwritingScreens(IEnumerable<string> panelIds, Action proceed)
-        => ScreenOverwriteQuestions.Run(panelIds, IsScreenInConflict, AskToOverwriteScreen, proceed);
+    /// <summary>Whether this screen or entity asset is modified and another program changed its files.</summary>
+    private bool IsDocumentInConflict(string panelId)
+        => _entityAssetEditorPanels.TryGetValue(panelId, out var entityPanel)
+            ? IsEntityDocumentModified(panelId, entityPanel) && entityPanel.HasExternalConflict()
+            : TryGetUIScreenPreviewPanel(panelId, out var previewPanel)
+              && IsScreenDocumentModified(panelId)
+              && previewPanel.HasExternalConflict();
 
-    private void AskToOverwriteScreen(string panelId, Action<bool> answered)
+    /// <summary>One question per document in conflict, then <paramref name="proceed"/>. A "No" leaves the conflict: the
+    /// save that follows refuses that document, which cancels a close that needed it.</summary>
+    private void AskBeforeOverwriting(IEnumerable<string> panelIds, Action proceed)
+        => ScreenOverwriteQuestions.Run(panelIds, IsDocumentInConflict, AskToOverwrite, proceed);
+
+    private void AskToOverwrite(string panelId, Action<bool> answered)
     {
+        if (_entityAssetEditorPanels.TryGetValue(panelId, out var entityPanel))
+        {
+            AskToOverwriteEntityAsset(entityPanel, answered);
+            return;
+        }
+
         if (!TryGetUIScreenPreviewPanel(panelId, out var previewPanel))
         {
             answered(false);
@@ -3524,7 +3607,26 @@ public partial class GameEditor : Game, IObservableUpdate
             });
     }
 
-    /// <summary>Passes the answer of a save question on, asking about the screens to overwrite first when it saves.</summary>
+    private void AskToOverwriteEntityAsset(EntityAssetEditorPanel entityPanel, Action<bool> answered)
+    {
+        // Taken when the question is asked, as for a screen.
+        var version = entityPanel.ReadExternalVersion();
+        _messageBoxes.Show("Asset changed on disk",
+            $"{Path.GetFileName(entityPanel.LoadedRelativePath)} changed on disk since it was loaded. Save the asset anyway?",
+            new[] { "Yes", "No" }, defaultButtonIndex: 1, cancelButtonIndex: 1,
+            answeredButton =>
+            {
+                bool overwrite = answeredButton == 0;
+                if (overwrite)
+                {
+                    entityPanel.AcceptExternalVersion(version);
+                }
+
+                answered(overwrite);
+            });
+    }
+
+    /// <summary>Passes the answer of a save question on, asking about the documents to overwrite first when it saves.</summary>
     private void AnswerAfterOverwriteQuestions(EditorSaveAnswer answer, IEnumerable<string> panelIds,
         Action<EditorSaveAnswer> answered)
     {
@@ -3534,7 +3636,7 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
-        AskBeforeOverwritingScreens(panelIds, () => answered(answer));
+        AskBeforeOverwriting(panelIds, () => answered(answer));
     }
 
     private bool SaveCurrentProject() =>
@@ -3579,8 +3681,16 @@ public partial class GameEditor : Game, IObservableUpdate
             return false;
         }
 
+        if (IsProjectWorldNotLoaded)
+        {
+            ShowWorldPersistenceError("Save Project", "Nothing is saved: the world of the project is not loaded yet. Open a world, or open the project again.");
+            return false;
+        }
+
         // Before any document is written: none may hold the provisional content of a gesture (ADR-0441).
         _editorHistory.CancelInteractiveEdit();
+        // A save asked from outside takes no focus from the field: the name is applied before anything is written.
+        CommitPendingNames();
 
         SaveSelectedAnimation2dInspector();
         SaveSelectedCutsceneInspector();
@@ -3591,6 +3701,7 @@ public partial class GameEditor : Game, IObservableUpdate
         SaveDirtyVisualEffectDocuments();
         SaveDirtySpriteInspectors();
         SaveDirtySoundInspectors();
+        SaveDirtyTextureFlipbooksDocuments();
         SaveDirtyAnimationClips();
         SaveDirtyParticleInspectors();
         SaveDirtyAudioMixers();
@@ -3610,6 +3721,11 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             // The world shown is an empty one: the content of the real one, if it was ever opened, is what must reach its file.
             _reloadedWorld.Save(GameSettings.ProjectSettings.FirstWorldLoaded);
+            currentWorld = null;
+        }
+        else if (ShowsWorldLeftByProject && currentWorld.Entities.Count == 0)
+        {
+            // A project without first world: there is nothing of it to write but its settings.
             currentWorld = null;
         }
 
@@ -3754,6 +3870,11 @@ public partial class GameEditor : Game, IObservableUpdate
         if (TryGetSoundAssetInspectorPanel(panelId, out var soundInspectorPanel))
         {
             return soundInspectorPanel.CreateContent;
+        }
+
+        if (TryGetTextureFlipbooksPanel(panelId, out var textureFlipbooksPanel))
+        {
+            return textureFlipbooksPanel.CreateContent;
         }
 
         if (TryGetTextureDocumentPanel(panelId, out var textureDocumentPanel))
@@ -4123,6 +4244,7 @@ public partial class GameEditor : Game, IObservableUpdate
         EditorPanelIds.AnimationClipAssetDocumentPrefix,
         EditorPanelIds.ParticleAssetDocumentPrefix,
         EditorPanelIds.SoundAssetDocumentPrefix,
+        EditorPanelIds.TextureFlipbooksAssetDocumentPrefix,
         EditorPanelIds.AudioMixerAssetDocumentPrefix,
         EditorPanelIds.CutsceneAssetDocumentPrefix,
         EditorPanelIds.TileMapAssetDocumentPrefix,
@@ -4338,9 +4460,18 @@ public partial class GameEditor : Game, IObservableUpdate
     /// <summary>The "<c>Kind: title</c>" line of every open document that is modified right now, the world included.</summary>
     private IReadOnlyList<string> GetModifiedDocumentTitles()
     {
+        // A name typed in an Inspector that still has the focus is a change too: the window can be closed over it.
+        CommitPendingNames();
+
         var documents = new List<EditorSavableDocument>();
         CollectSavableDocuments(documents, includeWorld: true);
         return ModifiedDocuments.GetModifiedTitles(documents);
+    }
+
+    private void CommitPendingNames()
+    {
+        _entityDetailsPanel?.CommitPendingName();
+        _entityAssetInspectorPanel?.CommitPendingName();
     }
 
     private static void LogDocumentsAbandonedByAutomatedExit(IReadOnlyList<string> titles)
@@ -4355,7 +4486,7 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         string list = string.Join("\n", titles.Select(title => $"- {title}"));
         _messageBoxes.AskSave("Quit", $"Save changes to the modified documents before quitting?\n\n{list}",
-            answer => AnswerAfterOverwriteQuestions(answer, _screenPreviewPanels.Keys,
+            answer => AnswerAfterOverwriteQuestions(answer, OverwritableDocumentIds(),
                 confirmed => answered(ToModifiedScreenCloseAnswer(confirmed))));
     }
 
@@ -4379,7 +4510,7 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         string list = string.Join("\n", titles.Select(title => $"- {title}"));
         _messageBoxes.AskSave("Open Project", $"Save changes to the modified documents before opening another project?\n\n{list}",
-            answer => AnswerAfterOverwriteQuestions(answer, _screenPreviewPanels.Keys,
+            answer => AnswerAfterOverwriteQuestions(answer, OverwritableDocumentIds(),
                 confirmed => answered(ToModifiedScreenCloseAnswer(confirmed))));
     }
 
@@ -4416,6 +4547,7 @@ public partial class GameEditor : Game, IObservableUpdate
         panelIds.AddRange(_spriteInspectorPanels.Keys);
         panelIds.AddRange(_particleInspectorPanels.Keys);
         panelIds.AddRange(_soundInspectorPanels.Keys);
+        panelIds.AddRange(_textureFlipbooksPanels.Keys);
         panelIds.AddRange(_audioMixerPanels.Keys);
         panelIds.AddRange(_cutsceneInspectorPanels.Keys);
         panelIds.AddRange(_animation2dInspectorPanels.Keys);
@@ -4582,6 +4714,8 @@ public partial class GameEditor : Game, IObservableUpdate
             }
         }
 
+        CloseTextureFlipbooksDocument(panelId);
+
         if (_soundInspectorPanels.TryGetValue(panelId, out var soundInspectorPanel))
         {
             if (ReferenceEquals(_activeSoundPanel, soundInspectorPanel))
@@ -4740,6 +4874,93 @@ public partial class GameEditor : Game, IObservableUpdate
 
         SyncActiveEditorDocumentFromDockState();
         RefreshActiveHistoryContext();
+    }
+
+    // The history follows the panel the author presses in: a tab shown since the start is never activated.
+    private void FollowPointerPress()
+    {
+        var mouse = _windowInputSource.GetMouseState();
+        bool pressed = mouse.LeftButton == ButtonState.Pressed || mouse.RightButton == ButtonState.Pressed;
+        bool newPress = pressed && !_wasPointerPressed;
+        _wasPointerPressed = pressed;
+        if (!newPress)
+        {
+            return;
+        }
+
+        // A press in a menu is not a press in the panel under it.
+        for (var menu = _desktop.ActiveContextMenu; menu != null; menu = menu.ActiveContextMenu)
+        {
+            if (menu.HoveredElement != null)
+            {
+                return;
+            }
+        }
+
+        foreach (var window in _desktop.Windows)
+        {
+            FollowPressedWindow(window);
+        }
+    }
+
+    // A window covered by another one at the pointer has no hovered element.
+    private void FollowPressedWindow(MGWindow window)
+    {
+        FollowPressedElement(window.HoveredElement);
+        foreach (var nested in window.NestedWindows)
+        {
+            FollowPressedWindow(nested);
+        }
+    }
+
+    private void FollowPressedElement(MGElement pressed)
+    {
+        if (pressed == null || _dockHost?.LayoutModel == null)
+        {
+            return;
+        }
+
+        // Asked first: floating or hidden at a side, the Content Browser is in none of the tab groups.
+        if (_contentBrowserContent?.IsSelfOrAncestorOf(pressed) == true)
+        {
+            RefreshActiveHistoryContext(EditorPanelIds.ContentBrowser);
+            return;
+        }
+
+        var layout = _dockHost.LayoutModel;
+        foreach (var group in layout.GetAllTabGroups())
+        {
+            if (FollowPressedPanel(group.Panels, pressed))
+            {
+                return;
+            }
+        }
+
+        // Floating or hidden at a side, a panel is in none of the tab groups above.
+        foreach (var floating in layout.FloatingGroups)
+        {
+            if (FollowPressedPanel(floating.Group.Panels, pressed))
+            {
+                return;
+            }
+        }
+
+        FollowPressedPanel(layout.GetAllAutoHidePanels(), pressed);
+    }
+
+    private bool FollowPressedPanel(IEnumerable<DockPanelNode> panels, MGElement pressed)
+    {
+        foreach (var panel in panels)
+        {
+            // The logs have no history: a press there leaves it where it is.
+            if (panel.Id != EditorPanelIds.Output && panel.GetCachedContent()?.IsSelfOrAncestorOf(pressed) == true)
+            {
+                RefreshActiveHistoryContext(panel.Id);
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void RefreshActiveHistoryContext(string activePanelId = null)
@@ -5894,6 +6115,13 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        if (!string.IsNullOrWhiteSpace(activeDocumentPanelId)
+            && TryGetTextureFlipbooksPanel(activeDocumentPanelId, out var textureFlipbooksDocumentPanel))
+        {
+            ActivateTextureFlipbooksDocument(activeDocumentPanelId, textureFlipbooksDocumentPanel);
+            return;
+        }
+
         if (TryActivatePluginDocument(activeDocumentPanelId))
         {
             return;
@@ -6474,6 +6702,7 @@ public partial class GameEditor : Game, IObservableUpdate
             new AssetDocumentRoute(Constants.FileNameExtensions.Sprite, TryOpenSpriteAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.Particle, TryOpenParticleAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.Sound, TryOpenSoundAsset),
+            new AssetDocumentRoute(Constants.FileNameExtensions.TextureFlipbooks, TryOpenTextureFlipbooksAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.AudioMixer, TryOpenAudioMixerAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.Cutscene, TryOpenCutsceneAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.TileMap, TryOpenTileMapAsset),
@@ -6634,7 +6863,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _messageBoxes.AskSave(
             "Open World",
             $"The current world has unsaved changes.\n\nSave the project before opening '{worldName}'?",
-            answer => AnswerAfterOverwriteQuestions(answer, _screenPreviewPanels.Keys, confirmed =>
+            answer => AnswerAfterOverwriteQuestions(answer, OverwritableDocumentIds(), confirmed =>
             {
                 _worldOpenQuestionPending = false;
                 var result = ModifiedScreenCloseDecision.ApplyAnswer(
@@ -7640,6 +7869,27 @@ public partial class GameEditor : Game, IObservableUpdate
         return true;
     }
 
+    // The entity of the history commands is gone with the former content.
+    private void OnEntityAssetReadAgain(string panelId, EntityAssetEditorPanel entityPanel)
+    {
+        var historyContext = new EditorHistoryContext(EditorHistoryContextKind.Entity, panelId);
+        _editorHistory.Clear(historyContext);
+        _editorDirtyState.MarkSaved(historyContext);
+
+        if (!string.IsNullOrWhiteSpace(entityPanel.LoadedEntity?.Name))
+        {
+            _entityAssetEditorPanelTitles[panelId] = entityPanel.LoadedEntity.Name;
+        }
+
+        UpdateDockPanelTitle(panelId, GetEntityDocumentTitle(panelId));
+        if (ReferenceEquals(_activeEntityAssetEditorPanel, entityPanel))
+        {
+            RefreshEntityAssetViews();
+        }
+
+        Logs.WriteInfo($"Entity asset read again, changed on disk: {entityPanel.LoadedRelativePath}");
+    }
+
     private bool TryOpenEntityAsset(string fullPath)
     {
         if (!EntityAssetEditorPanel.TryLoadAsset(fullPath, out var entityAsset, out string loadError))
@@ -7658,6 +7908,9 @@ public partial class GameEditor : Game, IObservableUpdate
             entityAssetEditorPanel = new EntityAssetEditorPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             entityAssetEditorPanel.DropFailed += error => ShowWorldPersistenceError("Drop Texture", error);
             entityAssetEditorPanel.HasUnsavedChanges = HasUnsavedMaterial;
+            var reloadable = entityAssetEditorPanel;
+            entityAssetEditorPanel.ExternalChangeRead += () => OnEntityAssetReadAgain(panelId, reloadable);
+            entityAssetEditorPanel.ExternalChangeKept += Logs.WriteWarning;
             _entityAssetEditorPanels.Add(panelId, entityAssetEditorPanel);
             createdPanel = true;
         }
@@ -7709,32 +7962,26 @@ public partial class GameEditor : Game, IObservableUpdate
 
         Guid documentId = tileMapAsset.AssetId != Guid.Empty ? tileMapAsset.AssetId : tileMapAsset.Id;
         string panelId = $"{EditorPanelIds.TileMapAssetDocumentPrefix}{documentId:N}";
+        // An open document keeps its layer, its zoom and its position: only its tab is shown.
         if (!_tileMapEditorPanels.TryGetValue(panelId, out var tileMapEditorPanel))
         {
             tileMapEditorPanel = new TileMapEditorPanel(_mainWindow, GraphicsDevice, _editorRuntime);
-            _tileMapEditorPanels.Add(panelId, tileMapEditorPanel);
-        }
-
-        try
-        {
-            tileMapEditorPanel.LoadAsset(tileMapAsset, fullPath);
-        }
-        catch (Exception exception)
-        {
-            Logs.WriteWarning($"Failed to open TileMap asset '{fullPath}': {exception.Message}");
-            if (FindDocumentPanelNode(panelId) == null)
+            try
             {
+                tileMapEditorPanel.LoadAsset(tileMapAsset, fullPath);
+            }
+            catch (Exception exception)
+            {
+                Logs.WriteWarning($"Failed to open TileMap asset '{fullPath}': {exception.Message}");
                 tileMapEditorPanel.Dispose();
-                _tileMapEditorPanels.Remove(panelId);
+                return false;
             }
 
-            return false;
+            _tileMapEditorPanels.Add(panelId, tileMapEditorPanel);
+            _tileMapEditorPanelTitles[panelId] = string.IsNullOrWhiteSpace(tileMapAsset.Name)
+                ? Path.GetFileNameWithoutExtension(fullPath)
+                : tileMapAsset.Name;
         }
-
-        string panelTitle = string.IsNullOrWhiteSpace(tileMapAsset.Name)
-            ? Path.GetFileNameWithoutExtension(fullPath)
-            : tileMapAsset.Name;
-        _tileMapEditorPanelTitles[panelId] = panelTitle;
 
         var existingPanel = FindDocumentPanelNode(panelId);
         if (existingPanel == null)
@@ -8325,6 +8572,10 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             document = CreateSoundSavableDocument(panelId, soundInspectorPanel);
         }
+        else if (TryGetTextureFlipbooksPanel(panelId, out var textureFlipbooksPanel))
+        {
+            document = CreateTextureFlipbooksSavableDocument(panelId, textureFlipbooksPanel);
+        }
         else if (TryGetTextureDocumentPanel(panelId, out var texturePanel))
         {
             document = CreateTextureSavableDocument(panelId, texturePanel);
@@ -8399,6 +8650,11 @@ public partial class GameEditor : Game, IObservableUpdate
         foreach (var pair in _soundInspectorPanels)
         {
             documents.Add(CreateSoundSavableDocument(pair.Key, pair.Value));
+        }
+
+        foreach (var pair in _textureFlipbooksPanels)
+        {
+            documents.Add(CreateTextureFlipbooksSavableDocument(pair.Key, pair.Value));
         }
 
         foreach (var pair in _textureDocumentPanels)
@@ -8706,6 +8962,14 @@ public partial class GameEditor : Game, IObservableUpdate
                 if (_audioMixerPanelTitles.ContainsKey(context.Id))
                 {
                     UpdateDockPanelTitle(context.Id, GetAudioMixerDocumentTitle(context.Id));
+                }
+
+                break;
+
+            case EditorHistoryContextKind.TextureFlipbooks:
+                if (_textureFlipbooksPanelTitles.ContainsKey(context.Id))
+                {
+                    UpdateDockPanelTitle(context.Id, GetTextureFlipbooksDocumentTitle(context.Id));
                 }
 
                 break;
@@ -9481,6 +9745,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 _playModeService?.IsPlaySessionActive == true,
                 _worldViewportPanel?.MainView is { } mainView && _editorRuntime?.InputComponent.InputRouter?.KeyboardFocusViewId == mainView.Id);
             _desktop.Update();
+            FollowPointerPress();
             editorShellCapturesKeyboard = IsEditorShellCapturingKeyboard();
             editorShellBlocksViewportPointer = IsEditorShellBlockingViewportPointer(_desktop);
             if (editorShellCapturesKeyboard)

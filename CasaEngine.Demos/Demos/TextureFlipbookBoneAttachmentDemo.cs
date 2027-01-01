@@ -5,6 +5,7 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Primitives.ThreeD;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Models;
@@ -28,6 +29,9 @@ namespace CasaEngine.Demos.Demos;
 /// its right hand takes its rotation and scale in world space (ADR-0402), and a child entity under it carries a sprite drawn facing
 /// the camera (ADR-0452), placed above the hand along the up axis of the world. The right character, a second instance of the same model, loops "Sway" and starts its flipbook
 /// later, so the two blink independently.
+/// <para/>
+/// A cutscene, played again each time it ends, holds the named image "closed" on the face of the left character with
+/// <c>SetTextureFlipbook</c>, then lets its sequence play again (ADR-0648); the right character keeps blinking.
 /// </summary>
 /// <remarks>
 /// For a capture: <c>CASAENGINE_START_DEMO="Texture flipbook and bone attachments"</c> and <c>CASAENGINE_CAPTURE_SCREENSHOT_PATH</c>
@@ -52,6 +56,12 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
     private const float CharacterScale = 1.5f;
     private const float SecondFlipbookDelaySeconds = 0.8f;
     private const string HoldFrameVariable = "CASAENGINE_TEXTURE_FLIPBOOK_HOLD_FRAME";
+    private const string FirstEntityName = "BlinkingCharacter";
+    private const string HeldImageName = "closed";
+    // The cutscene: sequence alone, then the held image, then the sequence again.
+    private const float BeforeHoldSeconds = 0.5f;
+    private const float HoldSeconds = 3f;
+    private const float AfterHoldSeconds = 3f;
     private const float PuppetScale = 0.3f;
     // The model is 2.45 units high: the puppet hangs with the top of its head at the hand.
     private const float PuppetHeight = 2.45f * PuppetScale;
@@ -66,6 +76,8 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
     private static readonly Point ClosedEyes = new(32, 0);
 
     private CasaEngineGame _game;
+    private CutsceneAsset _holdCutscene;
+    private string _heldImage;
     private SkinnedMeshComponent _first;
     private SkinnedMeshComponent _second;
     private BoneAttachmentComponent _rightHand;
@@ -87,7 +99,8 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
         "Two instances of one character blink: a region of their texture shows, in turn, faces stored elsewhere in the same " +
         "texture, with a random wait drawn by each component. The left character carries a bar that follows the position of " +
         "its right hand only and keeps hanging down; a small copy of the character, a child entity attached to its left hand, turns with the arm. " +
-        "The left character turns on itself, and a sprite attached to its right hand in world space stays above the hand and faces the camera.";
+        "The left character turns on itself, and a sprite attached to its right hand in world space stays above the hand and faces the camera. " +
+        "A cutscene holds its eyes closed for a few seconds, then lets it blink again.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new[]
     {
@@ -103,6 +116,7 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
         "Left character, left hand: a small copy of the character, a child entity attached to the hand, turns with the arm (upside down when the arm is raised).",
         "Left character, right hand (sprite): an attachment with its rotation and scale in world space carries a child entity whose sprite faces the camera; it stays above the hand, upright and of the same size, while the character turns.",
         "Stopping a flipbook keeps its current frame on screen; playing it again resumes from there.",
+        "Left character: a cutscene holds the image \"closed\" over the blink, then removes it (the text shows it); the right character does not change.",
     };
 
     public override string DocumentationPath => "docs/engine/skinned-mesh-animation.md";
@@ -170,7 +184,7 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
         };
         _first.AddChildComponent(_rightHandWorld);
 
-        var firstEntity = new Entity { Name = "BlinkingCharacter", RootComponent = _first };
+        var firstEntity = new Entity { Name = FirstEntityName, RootComponent = _first };
         // The child entity is a small copy of the character, held by its head under the left hand.
         _puppet = new SkinnedMeshComponent { SkinnedMesh = skinnedMesh, LocalPosition = new Vector3(0f, -PuppetHeight, 0f), LocalScale = new Vector3(PuppetScale) };
         var puppetEntity = new Entity { Name = "HeldPuppet", RootComponent = _puppet, ParentAttachmentName = LeftHandAttachment };
@@ -187,6 +201,9 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
         _first.PlayAnimation("Poses", loop: true);
         _second.PlayAnimation("Sway", loop: true);
         _puppet.PlayAnimation("Sway", loop: true);
+
+        _heldImage = null;
+        _holdCutscene = CreateHoldCutscene();
     }
 
     public override void Update(GameTime gameTime)
@@ -206,6 +223,11 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
             {
                 _second.PlayTextureFlipbook(_secondBlink);
             }
+        }
+
+        if (_game.GameManager.CurrentWorld is { } world && !world.CutsceneDirector.IsPlaying)
+        {
+            world.CutsceneDirector.Play(_holdCutscene);
         }
 
         if (_holdFrame >= 0)
@@ -246,14 +268,23 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
         int secondFrame = _second.GetTextureFlipbookFrame(_secondBlink);
         int firstHold = (int)(_first.GetTextureFlipbookHoldSeconds(_firstBlink) * 100.0);
         int secondHold = (int)(_second.GetTextureFlipbookHoldSeconds(_secondBlink) * 100.0);
+        string heldImage = _first.GetTextureFlipbookImage(_firstBlink);
         int key = HashCode.Combine(firstFrame, secondFrame, firstHold, secondHold, _stopped, HashCode.Combine(_rightHand.Status, _leftHand.Status, _rightHandWorld.Status),
-            _second.IsTextureFlipbookPlaying(_secondBlink));
-        if (key != _hudKey)
+            _second.IsTextureFlipbookPlaying(_secondBlink), heldImage);
+        if (key != _hudKey || !ReferenceEquals(heldImage, _heldImage))
         {
+            _heldImage = heldImage;
             _hudKey = key;
             _hudBuilder.Clear();
             _hudBuilder.Append("left : frame ").Append(firstFrame).Append(", wait ").Append(firstHold / 100f).Append(" s");
-            _hudBuilder.Append(_first.IsTextureFlipbookPlaying(_firstBlink) ? "" : " (stopped)").AppendLine();
+            if (heldImage != null)
+            {
+                _hudBuilder.Append(", holds \"").Append(heldImage).Append('"').AppendLine();
+            }
+            else
+            {
+                _hudBuilder.Append(_first.IsTextureFlipbookPlaying(_firstBlink) ? "" : " (stopped)").AppendLine();
+            }
             _hudBuilder.Append("right: frame ").Append(secondFrame).Append(", wait ").Append(secondHold / 100f).Append(" s");
             _hudBuilder.Append(_second.IsTextureFlipbookPlaying(_secondBlink) ? "" : " (stopped)").AppendLine();
             _hudBuilder.Append("right hand: ").Append(_rightHand.Status).Append(", position only").AppendLine();
@@ -277,6 +308,8 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
             world.EnvironmentSettings.MarkDirty();
         }
 
+        _game?.GameManager.CurrentWorld?.CutsceneDirector.Stop();
+        _holdCutscene = null;
         _first = null;
         _second = null;
         _rightHand = null;
@@ -326,7 +359,28 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
             TextureFlipbookMode.Loop,
             holdMinSeconds: 0.8f,
             holdMaxSeconds: 2.5f,
-            autoStart: autoStart);
+            autoStart: autoStart,
+            images: new[] { new TextureFlipbookImage(HeldImageName, ClosedEyes) });
+    }
+
+    // Built in code so that the demo does not depend on a file: a .cutscene file holds the same data.
+    private static CutsceneAsset CreateHoldCutscene()
+    {
+        return new CutsceneAsset
+        {
+            Name = "TextureFlipbookHold",
+            RootAction = new SequenceCutsceneActionData
+            {
+                Actions =
+                {
+                    new WaitCutsceneActionData { Seconds = BeforeHoldSeconds },
+                    new SetTextureFlipbookCutsceneActionData { EntityName = FirstEntityName, Texture = TextureName, Image = HeldImageName },
+                    new WaitCutsceneActionData { Seconds = HoldSeconds },
+                    new SetTextureFlipbookCutsceneActionData { EntityName = FirstEntityName, Texture = TextureName, Play = true },
+                    new WaitCutsceneActionData { Seconds = AfterHoldSeconds },
+                },
+            },
+        };
     }
 
     // A bar 0.6 long that hangs from its origin.

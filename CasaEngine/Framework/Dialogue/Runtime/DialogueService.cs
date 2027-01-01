@@ -13,6 +13,9 @@ public sealed class DialogueService : IDialoguePresenter
     public IReadOnlyList<string> Choices { get; private set; } = NoChoices;
     public bool HasChoices => Choices.Count > 0;
 
+    /// <inheritdoc/>
+    public int InitialChoiceIndex { get; private set; }
+
     public event EventHandler<DialogueStateChangedEventArgs> StateChanged;
     public event EventHandler<DialoguePresentationChangedEventArgs> PresentationChanged;
     public event EventHandler<DialogueChoiceSelectedEventArgs> ChoiceSelected;
@@ -56,12 +59,15 @@ public sealed class DialogueService : IDialoguePresenter
         DialogueRuntimeState previousState = State;
         State = DialogueRuntimeState.Open;
         CurrentLine = line;
-        Choices = NoChoices;
+        ClearChoices();
         RaisePresentationChanged(previousState);
         return true;
     }
 
-    public bool ShowChoices(IReadOnlyList<string> labels)
+    public bool ShowChoices(IReadOnlyList<string> labels) => ShowChoices(labels, 0);
+
+    /// <inheritdoc/>
+    public bool ShowChoices(IReadOnlyList<string> labels, int initialIndex)
     {
         ArgumentNullException.ThrowIfNull(labels);
 
@@ -70,11 +76,17 @@ public sealed class DialogueService : IDialoguePresenter
             throw new ArgumentException("A choice list must contain at least one label.", nameof(labels));
         }
 
+        if (initialIndex < 0 || initialIndex >= labels.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(initialIndex), initialIndex, "Index is outside the choice list.");
+        }
+
         DialogueRuntimeState previousState = State;
 
         // Defensive copy: the caller's list must not be able to mutate our state afterwards,
         // and a fresh array guarantees no stale references survive across calls.
         Choices = new List<string>(labels).AsReadOnly();
+        InitialChoiceIndex = initialIndex;
         State = DialogueRuntimeState.AwaitingChoice;
         StateChanged?.Invoke(this, new DialogueStateChangedEventArgs(previousState, State, CurrentLine));
         RaisePresentationChanged(previousState);
@@ -96,7 +108,7 @@ public sealed class DialogueService : IDialoguePresenter
         IReadOnlyList<string> selectedLabels = Choices;
 
         DialogueRuntimeState previousState = State;
-        Choices = NoChoices;
+        ClearChoices();
         State = DialogueRuntimeState.Open;
         StateChanged?.Invoke(this, new DialogueStateChangedEventArgs(previousState, State, CurrentLine));
         RaisePresentationChanged(previousState);
@@ -112,9 +124,15 @@ public sealed class DialogueService : IDialoguePresenter
             return false;
         }
 
-        Choices = NoChoices;
+        ClearChoices();
         ChangeState(DialogueRuntimeState.Closed, DialogueLine.Empty);
         return true;
+    }
+
+    private void ClearChoices()
+    {
+        Choices = NoChoices;
+        InitialChoiceIndex = 0;
     }
 
     private void ChangeState(DialogueRuntimeState newState, DialogueLine line)

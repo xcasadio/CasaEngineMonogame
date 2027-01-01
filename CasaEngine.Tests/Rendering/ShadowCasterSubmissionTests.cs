@@ -441,6 +441,17 @@ public sealed partial class ShadowCasterSubmissionTests
 
     // The caster carries the placement and the pose that the colour submission of the same image would carry: the drawn
     // ones on a render clock, between two steps, and not the logic ones.
+    [Fact]
+    public void ASkinnedMesh_HandsItsLightingLayersToTheRenderer()
+    {
+        var (renderer, mesh) = CreateSkinned();
+        mesh.LightingLayers = LightingLayers.Layer3;
+
+        mesh.Draw(0f);
+
+        Assert.Equal(LightingLayers.Layer3, Assert.Single(SkinnedSubmissions(renderer, "_meshInfos")).Lighting.Layers);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

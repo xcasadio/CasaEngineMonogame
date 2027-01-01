@@ -14,6 +14,10 @@ public sealed class AssetContentManagerAudioClipProvider : IAudioClipProvider, I
     private readonly AudioLogThrottle _log = new();
     private readonly Dictionary<Guid, HeldClip> _clips = new();
 
+    // The clips that could not be read, with the file and its date then: not read again while the file has not changed.
+    private readonly Dictionary<Guid, (string Path, DateTime Written)> _unreadable = new();
+    private readonly HashSet<Guid> _busy = new();
+
     public AssetContentManagerAudioClipProvider(AssetContentManager assetContentManager)
     {
         _assetContentManager = assetContentManager ?? throw new ArgumentNullException(nameof(assetContentManager));
@@ -32,15 +36,38 @@ public sealed class AssetContentManagerAudioClipProvider : IAudioClipProvider, I
             return held.Handle.Asset;
         }
 
+        // Read again once the catalog names another file, or the file itself was written.
+        if (_unreadable.TryGetValue(audioFileAssetId, out var failure)
+            && failure.Path == ResolveClipPath(audioFileAssetId)
+            && (failure.Path == null || File.GetLastWriteTimeUtc(failure.Path) == failure.Written))
+        {
+            return null;
+        }
+
         try
         {
             var clipHandle = _assetContentManager.Acquire<IAudioClip>(audioFileAssetId);
+            _unreadable.Remove(audioFileAssetId);
+            _busy.Remove(audioFileAssetId);
             _clips.Add(audioFileAssetId, new HeldClip { Handle = clipHandle, IsRequested = true });
             return clipHandle.Asset;
         }
         catch (Exception exception)
         {
-            _log.WriteError($"Audio: cannot load audio file asset '{audioFileAssetId}'. {exception.Message}");
+            string path = ResolveClipPath(audioFileAssetId);
+            // A file that another process holds, or that cannot be opened for now, says nothing about its content.
+            bool busy = exception is UnauthorizedAccessException
+                || exception is IOException and not FileNotFoundException and not DirectoryNotFoundException;
+            if (!busy || _busy.Add(audioFileAssetId))
+            {
+                _log.WriteError($"Audio: cannot load audio file asset '{audioFileAssetId}'. {exception.Message}");
+            }
+
+            if (!busy)
+            {
+                _unreadable[audioFileAssetId] = (path, path == null ? default : File.GetLastWriteTimeUtc(path));
+            }
+
             return null;
         }
     }
@@ -76,6 +103,14 @@ public sealed class AssetContentManagerAudioClipProvider : IAudioClipProvider, I
         }
 
         _clips.Clear();
+        _unreadable.Clear();
+        _busy.Clear();
+    }
+
+    private string ResolveClipPath(Guid audioFileAssetId)
+    {
+        var assetInfo = ResolveAssetInfo(audioFileAssetId);
+        return assetInfo == null ? null : _assetContentManager.ResolveAssetFullPath(assetInfo.FileName);
     }
 
     public Stream OpenStream(Guid audioFileAssetId)

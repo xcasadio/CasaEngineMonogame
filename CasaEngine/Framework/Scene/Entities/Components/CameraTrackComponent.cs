@@ -84,6 +84,10 @@ public class CameraTrackComponent : EntityComponent, IDisposable, IPhysicsPoseFo
     private CameraTrackPose _lastPose;
     private Vector3 _followedCameraPosition;
 
+    // The picture follow of the camera, held from the start of a play to its end (ADR-0609 D6); null when the camera has none.
+    private PictureFollowCameraComponent _heldPicture;
+    private bool _firstPoseIsACut;
+
     /// <summary>
     /// Name or id of the catalogued <c>cameratrack</c> asset. Resolved by <see cref="InitializeWithWorld"/>. Blank: the
     /// component has no track of its own and plays only a track a cutscene action gives it (ADR-0353 P9).
@@ -334,9 +338,11 @@ public class CameraTrackComponent : EntityComponent, IDisposable, IPhysicsPoseFo
         {
             _isEnded = true;
             ClearFollow();
+            ReleasePicture(drawsToItsEnd: false);
             return;
         }
 
+        HoldPicture();
         _camera.SetTrackRenderSource(null);
         _isPlaying = true;
         if (driven)
@@ -367,6 +373,27 @@ public class CameraTrackComponent : EntityComponent, IDisposable, IPhysicsPoseFo
         _isDriven = false;
         ClearFollow();
         ReleaseGiven();
+        ReleasePicture(drawsToItsEnd: false);
+    }
+
+    private void HoldPicture()
+    {
+        PictureFollowCameraComponent picture = PictureFollowCameraComponent.Of(_camera);
+        if (!ReferenceEquals(picture, _heldPicture))
+        {
+            ReleasePicture(drawsToItsEnd: false);
+            _heldPicture = picture;
+        }
+
+        _firstPoseIsACut = picture != null && picture.HoldPicture(this);
+    }
+
+    private void ReleasePicture(bool drawsToItsEnd)
+    {
+        PictureFollowCameraComponent picture = _heldPicture;
+        _heldPicture = null;
+        _firstPoseIsACut = false;
+        picture?.ReleasePicture(this, drawsToItsEnd);
     }
 
     internal void ReleaseRenderSource() => _camera?.ReleaseTrackRenderSource(this);
@@ -381,6 +408,16 @@ public class CameraTrackComponent : EntityComponent, IDisposable, IPhysicsPoseFo
             return;
         }
 
+        UpdatePlay(elapsedTime);
+        if (!_isPlaying)
+        {
+            // Last, once nothing of the play poses the camera.
+            ReleasePicture(drawsToItsEnd: true);
+        }
+    }
+
+    private void UpdatePlay(float elapsedTime)
+    {
         if (_follow == null)
         {
             UpdateTrack(elapsedTime);
@@ -484,6 +521,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable, IPhysicsPoseFo
             }
 
             ClearFollow();
+            ReleasePicture(drawsToItsEnd: true);
             return;
         }
 
@@ -605,21 +643,17 @@ public class CameraTrackComponent : EntityComponent, IDisposable, IPhysicsPoseFo
         camera.FieldOfView = pose.FieldOfView;
         if (pose.HasDepthRange)
         {
-            // Each setter clamps against the other plane: the one that must not cross the other goes first.
-            if (pose.NearPlane >= camera.FarPlane)
-            {
-                camera.FarPlane = pose.FarPlane;
-                camera.NearPlane = pose.NearPlane;
-            }
-            else
-            {
-                camera.NearPlane = pose.NearPlane;
-                camera.FarPlane = pose.FarPlane;
-            }
+            camera.SetDepthRange(pose.NearPlane, pose.FarPlane);
         }
 
         _hasPose = true;
         camera.SetTrackRenderSource(_clock == null ? this : null);
+        if (_firstPoseIsACut)
+        {
+            // The picture the follow was showing is gone: the camera is not drawn on its way from there.
+            _firstPoseIsACut = false;
+            camera.ResetTransformInterpolation();
+        }
 
         if (_follow != null)
         {
@@ -817,6 +851,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable, IPhysicsPoseFo
         _camera?.ReleaseTrackRenderSource(this);
         Unsubscribe();
         ClearFollow();
+        ReleasePicture(drawsToItsEnd: false);
         _clock = null;
         _camera = null;
         _isPlaying = false;

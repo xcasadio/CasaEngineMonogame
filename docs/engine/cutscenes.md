@@ -1,9 +1,9 @@
 # Cutscenes
 
 > **Status:** Implemented
-> **Verified against:** `0d8e0c04b`; durations in seconds, the version 2 format and the upgrade of version 1 files (ADR-0392) against `5a4351c74`; the format errors of a malformed value against `e249e3dc2 + this change`; the random branches and delays (ADR-0544) against `a533e0905`
+> **Verified against:** `0d8e0c04b`; durations in seconds, the version 2 format and the upgrade of version 1 files (ADR-0392) against `5a4351c74`; the format errors of a malformed value against `e249e3dc2 + this change`; the random branches and delays (ADR-0544) against `a533e0905`; the exceptions of `ExitOnInput` against `e10b685a6` + this change
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** How to make a game play a cutscene: the `.cutscene` asset, the 43 actions, roles and play parameters, starting, stopping and ending a play, how time is counted, what is checked at load and at play, and what the code does not do.
+> **Summary:** How to make a game play a cutscene: the `.cutscene` asset, the 45 actions, roles and play parameters, starting, stopping and ending a play, how time is counted, what is checked at load and at play, and what the code does not do.
 > **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneActionTypes`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `ICutsceneEffectHost`, `CutsceneRuntimeState`, `CutsceneDebugSnapshot`, `Serialization/CutsceneAssetJsonSerializer`), `CasaEngine/Framework/Assets/Loaders/CutsceneAssetLoader.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`
 
 ## Objective
@@ -23,16 +23,16 @@ The requirements of the action set and of the file format are in the spec [cutsc
 
 ## Features
 
-The 41 action types are the constants of `CutsceneActionTypes`. Every duration is in seconds: the frame-counted `WaitFrames` and `FadeScreenFrames` are removed ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)).
+The 45 action types are the constants of `CutsceneActionTypes`. Every duration is in seconds: the frame-counted `WaitFrames` and `FadeScreenFrames` are removed ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)).
 
 | Family | Actions |
 |---|---|
 | Flow | `Sequence`, `Parallel`, `Repeat`, `At`, `RandomChoice`, `Wait`, `WaitSignal`, `Event`, `ExitOnInput` |
-| Entity movement and animation | `MoveTo`, `NavigateTo`, `FaceEntity`, `MoveRelative`, `MoveBy`, `AnimateTransform`, `RestoreTransform`, `PlayClip`, `SetVisible`, `FadeEntity`, `PlayEffect` |
+| Entity movement and animation | `MoveTo`, `NavigateTo`, `FollowPath`, `FaceEntity`, `MoveRelative`, `MoveBy`, `AnimateTransform`, `RestoreTransform`, `PlayClip`, `SetVisible`, `FadeEntity`, `SetTextureFlipbook`, `PlayEffect` |
 | Audio | `PlaySound`, `StopSound`, `PlayMusic`, `StopMusic`, `FadeMusic` |
 | Screen and world | `FadeScreen`, `TintGroup`, `OpenScreen`, `PlayVideo`, `ChangeWorld` |
 | Dialogue | `ShowDialogue`, `CloseDialogue` |
-| Sprites, video and camera | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `CameraShot`, `CameraShake` |
+| Sprites, video and camera | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `ScrollLayer`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `CameraShot`, `CameraShake` |
 
 Other features:
 
@@ -216,7 +216,8 @@ Cutscenes are opened, edited and previewed in the editor; the guide is [../edito
 ## Constraints
 
 - **Time.** `Wait`, `At`, `FadeMusic`, `FadeScreen`, the delay of `NavigateTo` and the gestures (`FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`) advance with the elapsed time. `Wait` keeps its remainder in `double` and ends within 10⁻⁶ s of its duration, and so does the ramp of `FadeScreen` ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)). Sprite moves and tints, clips and videos advance in the update of their component.
-- **Game-driven clock.** On a director created with a step rate ([ADR-0304](../decisions/0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md)) only `Step()` advances the play. `Wait`, `At`, the gestures and `PlayClip` are counted in whole steps (`max(1, ceil(seconds × rate − ε))`, ε = 0.001 + seconds × rate × 2⁻²², `CutsceneDirector.StepsFor`, [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)). The actions that follow the world's time are refused: `MoveTo`, `NavigateTo`, `PlayVideo`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `MoveSprite`, `TintSprite`, `ExitOnInput`, and `PlayClip` with `fade_seconds` above 0; the play is `Invalid` with one message per action. `FadeScreen` is posed at the steps ([ADR-0434](../decisions/0434-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md), [screen-effects.md](screen-effects.md#503-on-a-game-driven-clock-adr-0434)). `Step()` on a director the world advances, or from one of its own handlers, throws `InvalidOperationException`.
+- **Game-driven clock.** On a director created with a step rate ([ADR-0304](../decisions/0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md)) only `Step()` advances the play. `Wait`, `At`, the gestures and `PlayClip` are counted in whole steps (`max(1, ceil(seconds × rate − ε))`, ε = 0.001 + seconds × rate × 2⁻²², `CutsceneDirector.StepsFor`, [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)). The actions that follow the world's time are refused: `MoveTo`, `NavigateTo`, `PlayVideo`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `MoveSprite`, `TintSprite`, `ExitOnInput`, `ScrollLayer` with a `duration` above 0, and `PlayClip` with `fade_seconds` above 0; the play is `Invalid` with one message per action. `FadeScreen` is posed at the steps ([ADR-0434](../decisions/0434-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md), [screen-effects.md](screen-effects.md#503-on-a-game-driven-clock-adr-0434)). `Step()` on a director the world advances, or from one of its own handlers, throws `InvalidOperationException`.
+- **A camera that follows an entity.** A camera with a [`PictureFollowCameraComponent`](camera-behaviour-components.md#during-a-cutscene) is framed by the cutscene alone from the first camera track or `CameraShot` that uses it to the end of the cutscene; it then takes back its pose of before, just before `Ended` is raised. A cutscene started in `Ended` that frames the same camera goes on from the last picture, without showing the view of the game. Any other camera keeps the last pose of the cutscene.
 - **Units.** Seconds, world metres, degrees for the angle written in an asset.
 - **Entity names.** A name without `$` is an entity name; a name that starts with `$` is a role reference, so an entity named `$x` cannot be targeted by name.
 - **Handlers.** A handler of `Ended`, `EventRaised` or the action notifications may call `Stop` or `Play`. An exception thrown by a handler is logged and does not interrupt the director (it is rethrown when `CoroutineManager.ThrowCoroutineExceptionsInDebug` is set).
@@ -236,7 +237,6 @@ Defects found by [the review of the cutscenes system](../audits/retrodoc-review-
 - **Durations round per action.** On a game-driven director each duration is rounded up to a whole step, and on the world's director each `Wait` ends on a whole update: a long chain of waits drifts. Place the actions of a long sequence with `At` in a `Parallel`, and see the migration list of version 1 files, in [cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md#game-driven-clock-adr-0304-adr-0306).
 - **Non-object elements are dropped without a message (D4).** An element of `actions` that is not an object disappears at load; a `root_action` that is not an object reads as absent, and the validator reports `RootAction is required.`
 - **Sound errors do not fail the play (D8).** A sound asset that cannot be loaded is logged and the play goes on; without a game or an audio service, `PlaySound` and `PlayMusic` log nothing.
-- **Exceptions in `ExitOnInput` (D9).** It converts only `InvalidOperationException` when it reads its mapping and its next cutscene.
 - **Allocations (D5).** A `Repeat` allocates for each child of each lap, a `Parallel` for each branch each time it starts.
 
 Other limits:
