@@ -1,6 +1,6 @@
 # Tasks
 
-**Plan non approuvé : aucun code avant l'accord de l'auteur, ni avant la fusion de `cutscene-movement-editing`.**
+**Plan approuvé par l'auteur le 2027-01-01. Aucun code avant la fusion de `cutscene-movement-editing`.**
 
 Branche : `feat/material-graph`, depuis `48f0779c1`, à mettre à jour avec `main` avant 0.1.
 
@@ -27,7 +27,7 @@ Tailles : S petite, M moyenne, L grande.
 
 ## 1. Réglages de matériau sans C#
 
-- [ ] ⏳ 1.1 (M) Lire, valider et enregistrer les types de projet : `.matdef`, chargement à la demande par le registre, clés ignorées avec avertissement (D2, D3). ADR-0658 en `Accepted`.
+- [ ] ⏳ 1.1 (M) Lire, valider et enregistrer les types de projet : `.matdef`, chargement à la demande par le registre, clés ignorées avec avertissement (D2, D3).
   - Dépend de : 0.2 réussie.
   - Fichiers : `Framework/Materials/Definitions/`, `Serialization/MaterialAssetJsonSerializer.cs`, `Constants.cs` ; écriture dans `CasaEngine.EditorServices/Materials/`.
   - Tests : scénarios « Fichier de définition », « Matériaux existants inchangés », « Réglage retiré ou changé de type » ; zéro réglage ; changement de projet ; aller-retour.
@@ -77,7 +77,7 @@ Tailles : S petite, M moyenne, L grande.
   - Dépend de : 2.1.
   - Tests : table de toutes les liaisons permises et refusées ; boucle ; 16 et 17 textures ; nœud non relié non compté.
   - Commit : `feat(materials): describe and validate material graph nodes`
-- [ ] ⏳ 2.3 (L) Traduire en `.fx` et `.matdef` : ordre stable, gabarit recopié, lignes nommées, correspondance entre ligne et nœud (D8). ADR-0659 en `Accepted`.
+- [ ] ⏳ 2.3 (L) Traduire en `.fx` et `.matdef` : ordre stable, gabarit recopié, lignes nommées, correspondance entre ligne et nœud (D8).
   - Dépend de : 2.2.
   - Tests : fichiers de référence pour chaque nœud et pour les deux graphes de l'exemple ; mêmes octets en culture française ; scénario « Contrôle automatique » ; image de chaque nœud comparée à une valeur calculée (`[GpuFact]`) ; graphe équivalent à `UnlitTexture` identique au pixel.
   - Documentation : `docs/architecture/materials-and-shaders.md`, liste des nœuds dans `material-graphs.md`.
@@ -140,12 +140,18 @@ Tailles : S petite, M moyenne, L grande.
   - Dépend de : toutes.
   - Commit : `docs(openspec): record the validation of the material graph`
 
+## Décisions de l'auteur
+
+Plan approuvé le 2027-01-01, avec ces quatre réponses :
+
+1. À l'étape 1, le `.matdef` s'écrit à la main. Aucun écran dédié.
+2. Un gabarit plus récent ne régénère les graphes que sur demande (D8, tâche 3.5), jamais à l'ouverture du projet.
+3. Seuils d'arrêt de l'étape 0 : ceux de D1, dont 5 s de compilation en médiane, +10 % d'instructions et un seul pixel différent.
+4. Dans un groupe teinté, la teinte multiplie la couleur du graphe (D5).
+
 ## Points ouverts
 
-1. **Étape 1 : écrire le `.matdef` à la main suffit-il ?** Conseil : oui. L'étape 3 l'écrit toute seule ; un écran dédié servirait peu.
-2. **Gabarit amélioré par une mise à jour du moteur : régénérer tous les graphes à l'ouverture, ou sur demande ?** Conseil : sur demande. Sinon ouvrir un projet modifierait des fichiers suivis par git. Cela corrige l'étude, qui proposait de le faire à l'ouverture.
-3. **Seuils d'arrêt de l'étape 0 : 5 s de compilation, +10 % d'instructions, 0 pixel ?** Conseil : oui.
-4. **Dans un groupe teinté, la teinte multiplie la couleur du graphe (D5) : accepté ?** Conseil : oui. La règle actuelle ne peut pas s'appliquer telle quelle à un graphe.
+Aucun.
 
 ## Workflow follow-up
 

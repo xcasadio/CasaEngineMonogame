@@ -1,6 +1,6 @@
 # ADR-0658: A project file can define a material type
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2027-01-01
 - **Source**: this chantier: [OpenSpec change `add-material-graph`](../../openspec/changes/add-material-graph/design.md), D2, D3, D6, D14
 - **See also**: ADR-0297 (project effects), ADR-0324 (animated UV transform), ADR-0527 (the runtime does not save assets)

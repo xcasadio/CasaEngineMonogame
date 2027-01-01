@@ -189,4 +189,4 @@ Rien à migrer. Retirer un graphe laisse son `.fx` et son `.matdef`, qui marchen
 
 ## Open Questions
 
-Dans `tasks.md`, « Points ouverts ».
+Aucune. Les réponses de l'auteur sont dans `tasks.md`, « Décisions de l'auteur ».

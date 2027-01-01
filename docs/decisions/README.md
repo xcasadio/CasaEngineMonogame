@@ -599,8 +599,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0637](0637-a-freed-static-model-releases-its-gpu-buffers.md) | A freed static model releases its GPU buffers | Accepted | 2027-01-01 |
 | [ADR-0648](0648-a-texture-flipbook-can-hold-a-named-image.md) | A texture flipbook can hold a named image | Accepted | 2027-01-01 |
 | [ADR-0649](0649-texture-flipbooks-can-be-shared-by-an-asset.md) | Texture flipbooks can be shared by an asset | Accepted | 2027-01-01 |
-| [ADR-0658](0658-a-project-file-can-define-a-material-type.md) | A project file can define a material type | Proposed | 2027-01-01 |
-| [ADR-0659](0659-a-material-graph-fills-an-engine-template.md) | A material graph fills an engine template | Proposed | 2027-01-01 |
+| [ADR-0658](0658-a-project-file-can-define-a-material-type.md) | A project file can define a material type | Accepted | 2027-01-01 |
+| [ADR-0659](0659-a-material-graph-fills-an-engine-template.md) | A material graph fills an engine template | Accepted | 2027-01-01 |
 
 Renumbering of 2026-12-31: the hierarchy rows record was numbered ADR-0590 until origin/main, which had published the particle effect decision under that number, was merged. It is now ADR-0595.
 

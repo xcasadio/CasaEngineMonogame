@@ -4,7 +4,7 @@
 
 Un effet de surface nouveau (bouclier, dissolution, eau) demande aujourd'hui un shader `.fx`, une classe C# et son enregistrement. Un projet ne peut pas donner ses propres réglages à un matériau sans code. L'auteur veut dessiner ces surfaces par nœuds, puis en faire des variantes sans recompiler.
 
-Décisions de l'auteur (2027-01-01), sur l'étude du même jour : étapes 0 à 3, puis il juge ; un gabarit ; sans éclairage d'abord ; le `.fx` généré est dans git ; la limite de textures bloque, les autres avertissent ; le nœud de code vient après l'étape 3 ; le chantier commence après celui des cutscenes.
+Décisions de l'auteur (2027-01-01), sur l'étude du même jour : étapes 0 à 3, puis il juge ; un gabarit ; sans éclairage d'abord ; le `.fx` généré est dans git ; la limite de textures bloque, les autres avertissent ; le nœud de code vient après l'étape 3 ; le chantier commence après celui des cutscenes. Le plan est approuvé le même jour, avec quatre réponses inscrites dans `tasks.md`, « Décisions de l'auteur ».
 
 ## What Changes
 
@@ -76,7 +76,7 @@ Aucune : `openspec/specs/` n'a pas de spec de matériaux.
 - **Editor** : `materials-and-shaders-editor.md`, `editor-remote-control.md`, `content-browser.md` ; nouveau `material-graph-editor.md` ; `graph_node_architecture_recommendation.md` et ses notes, qui disent que CasaEngine n'a aucun éditeur de graphe.
 - **Architecture** : `materials-and-shaders.md`.
 - **Tutorials** : nouveau `material-graph.md` (le bouclier, puis trois variantes).
-- **ADR** : [ADR-0658](../../../docs/decisions/0658-a-project-file-can-define-a-material-type.md) et [ADR-0659](../../../docs/decisions/0659-a-material-graph-fills-an-engine-template.md), `Proposed`.
+- **ADR** : [ADR-0658](../../../docs/decisions/0658-a-project-file-can-define-a-material-type.md) et [ADR-0659](../../../docs/decisions/0659-a-material-graph-fills-an-engine-template.md), `Accepted`.
 - **Screenshots** : le graphe, l'erreur sur un nœud, trois variantes ; table de `docs/images/README.md`.
 - **Examples** : `Projects/MaterialGraphSample` et son README.
 - **Documentation validation** : ligne S12 de `docs/documentation-coverage.md`, index de chaque dossier, `python -I Tools/check_docs.py --strict`, relecture indépendante.

@@ -1,8 +1,8 @@
 # ADR-0659: A material graph fills an engine template
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2027-01-01
-- **Source**: this chantier: [OpenSpec change `add-material-graph`](../../openspec/changes/add-material-graph/design.md), D1, D4, D5, D7 to D13; the author chose the template, the unlit start, the generated `.fx` in version control and the blocking texture limit on 2027-01-01
+- **Source**: this chantier: [OpenSpec change `add-material-graph`](../../openspec/changes/add-material-graph/design.md), D1, D4, D5, D7 to D13; the author chose the template, the unlit start, the generated `.fx` in version control and the blocking texture limit, then approved the plan with its stop limits, the regeneration on demand and the group tint rule, on 2027-01-01
 - **See also**: ADR-0658 (project material types), ADR-0297 (project effects), ADR-0656 (particle module stack)
 
 ## Context
