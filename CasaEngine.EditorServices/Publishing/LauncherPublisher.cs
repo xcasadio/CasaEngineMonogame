@@ -71,9 +71,9 @@ public static class LauncherPublisher
     // On the command line ';' and ',' start another property, and "%xx" stands for a character.
     private static string Escape(string value) => value.Replace("%", "%25").Replace(";", "%3B").Replace(",", "%2C");
 
-    internal static void Run(List<string> arguments, string workingDirectory, CancellationToken cancellation)
+    internal static void Run(List<string> arguments, string workingDirectory, CancellationToken cancellation, string program = "dotnet")
     {
-        var startInfo = new ProcessStartInfo("dotnet")
+        var startInfo = new ProcessStartInfo(program)
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -86,15 +86,11 @@ public static class LauncherPublisher
         arguments.ForEach(startInfo.ArgumentList.Add);
         ChildProcess.KeepFromBuildServers(startInfo);
 
-        var output = new StringBuilder();
+        var output = new ProcessOutput();
         Process started;
         try
         {
-            started = ProcessStarter.Shared.Start(startInfo, cancellation, prepared =>
-            {
-                prepared.OutputDataReceived += (_, e) => { if (e.Data != null) { lock (output) { output.AppendLine(e.Data); } } };
-                prepared.ErrorDataReceived += (_, e) => { if (e.Data != null) { lock (output) { output.AppendLine(e.Data); } } };
-            });
+            started = ProcessStarter.Shared.Start(startInfo, cancellation, output.Collect);
         }
         catch (Win32Exception exception)
         {
@@ -117,7 +113,7 @@ public static class LauncherPublisher
         process.WaitForExit();
         if (process.ExitCode != 0)
         {
-            var lines = output.ToString().Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0).ToList();
+            var lines = output.ErrorsFirst.Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0).ToList();
             var errors = lines.Where(line => line.Contains("error ", StringComparison.OrdinalIgnoreCase)).Distinct().ToList();
             throw new PublishException(
                 $"The launcher does not publish:{Environment.NewLine}{string.Join(Environment.NewLine, (errors.Count > 0 ? errors : lines).Take(20))}");

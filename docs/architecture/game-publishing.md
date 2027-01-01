@@ -78,7 +78,7 @@ Catalogued assets are published whether or not something cites them. Effects are
 
 ## Errors
 
-Every refusal is a `PublishException` with a message for the author of the game; an effect compiler that Windows does not start is the exception, a `ProcessStartTimeoutException`. The output is moved into place only after every check.
+Every refusal is a `PublishException` with a message for the author of the game; an effect compiler that Windows does not start is the exception, a `ProcessStartTimeoutException`. The output is moved into place only after every check. When the launcher does not publish, the message gives up to twenty of the lines `dotnet` wrote that report an error, or up to twenty lines when none does, those of its error output first.
 
 ## Extension points
 
