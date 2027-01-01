@@ -24,7 +24,8 @@ Pour chaque tâche : relire les points sur le `main` du jour ; les deux solution
 
 ## 3. Fin
 
-- [ ] ⏳ 3.1 Essai joué par l'agent : l'éditeur sur une copie de `Projects/SampleProject` et le menu des démos s'ouvrent, journal sans erreur, captures.
+- [x] ✅ 3.1 Essai joué par l'agent : l'éditeur sur une copie de `Projects/SampleProject` et le menu des démos s'ouvrent, journal sans erreur, captures.
+  Fait : Fait : éditeur ouvert sur une copie de `SampleProject` (monde chargé, 7 entités, journal sans erreur), menu des démos et démos `Tile map`, `Render-to-texture`, `Material system`, `Loading a model` et `Skinned tint and blend` lancées (sortie 0, journal sans erreur). Captures et journal : `E:/temp-ai/CasaEngineMonogame/loth-trial-20270101`.
 - [ ] ⏳ 3.2 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the dead code removal`.
 
 ## Points ouverts
