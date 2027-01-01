@@ -8,7 +8,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
 
 ## 1. Index et rapport
 
-- [ ] ⏳ 1.1 Créer l'index : identifiants, noms, noms de fichiers, chaînes des DLL, fichiers voisins. Tests rouges d'abord : un par scénario de la spec, un lien circulaire, et la liste des extensions du runtime.
+- [x] ✅ 1.1 Créer l'index : identifiants, noms, noms de fichiers, chaînes des DLL, fichiers voisins. Tests rouges d'abord : un par scénario de la spec, un lien circulaire, et la liste des extensions du runtime.
   - Dépend de : rien dans ce changement.
   - Fichiers : `CasaEngine.EditorServices/Dependencies/`, ADR-0603 et son index.
   - Validation : tests ciblés ; résultats sur PixelUiSample, RPGDemo et SkinnedAnimationSample comparés à la main avec leurs fichiers ; build éditeur.

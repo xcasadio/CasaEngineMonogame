@@ -74,6 +74,9 @@ internal sealed class PublishExclusions
 
     internal static IReadOnlyCollection<string> ExcludedExtensions => Extensions;
 
+    /// <summary>The types the engine reads; the dependency index must declare how it reads each one.</summary>
+    internal static IReadOnlyCollection<string> ReadExtensions => EngineExtensions;
+
     /// <summary>A folder nothing is taken from: hidden, build output, or the parts of a plugin a game does not get.</summary>
     public static bool IsExcludedFolder(string name, bool parentIsPlugin, string parentName, bool grandParentIsPlugin)
     {
