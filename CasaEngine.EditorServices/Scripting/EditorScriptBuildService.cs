@@ -30,13 +30,66 @@ public static class EditorScriptBuildService
         int timeoutMilliseconds = 180000)
         => BuildWithCompiler("dotnet", csprojPath, outputRootDirectory, expectedAssemblyFileName, timeoutMilliseconds);
 
+    /// <summary>
+    /// Builds a module for a published game (ADR-0602): Release, no debug tools, no symbols, every intermediate file under
+    /// <paramref name="artifactsDirectory"/>, and only the targets that compile and copy, so that no step placed after the
+    /// build writes into the project. The engine path goes as a property: no file is written beside the project.
+    /// </summary>
+    internal static ScriptBuildResult BuildForPublication(
+        string csprojPath,
+        string outputRootDirectory,
+        string expectedAssemblyFileName,
+        string artifactsDirectory,
+        string engineDirectory,
+        string? engineSourceDirectory = null,
+        int timeoutMilliseconds = 600000)
+    {
+        // The compiler records paths; fixed names keep two publications identical.
+        var maps = new List<string>
+        {
+            MapPath(Path.GetDirectoryName(Path.GetFullPath(csprojPath))!, "game"),
+            MapPath(artifactsDirectory, "work"),
+        };
+        if (engineSourceDirectory != null)
+        {
+            maps.Add(MapPath(engineSourceDirectory, "engine"));
+        }
+
+        var properties = new[]
+        {
+            "CasaEngineDebugTools=false",
+            "DebugType=none",
+            "DebugSymbols=false",
+            "ContinuousIntegrationBuild=true",
+            "CasaEnginePath=" + EscapeProperty(Path.GetFullPath(engineDirectory)),
+            "PathMap=" + string.Join("%2C", maps),
+        };
+
+        var arguments = $"--artifacts-path \"{Path.GetFullPath(artifactsDirectory)}\" --disable-build-servers"
+            + " \"-t:Compile;CopyFilesToOutputDirectory\""
+            + string.Concat(properties.Select(property => $" \"-p:{property}\""));
+
+        return BuildWithCompiler(
+            "dotnet", csprojPath, outputRootDirectory, expectedAssemblyFileName, timeoutMilliseconds, "Release", arguments);
+    }
+
+    // Ends with '/': a '\' before the closing quote of an argument would escape it.
+    private static string MapPath(string directory, string name)
+        => EscapeProperty(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)) + Path.DirectorySeparatorChar) + $"=/_/{name}/";
+
+    // On the command line ';' and ',' start another property, and "%xx" stands for a character.
+    private static string EscapeProperty(string value)
+        => value.Replace("%", "%25").Replace(";", "%3B").Replace(",", "%2C");
+
     /// <summary><see cref="Build"/> with the executable to start, so that the tests can name one that does not exist.</summary>
     internal static ScriptBuildResult BuildWithCompiler(
         string compiler,
         string csprojPath,
         string outputRootDirectory,
         string? expectedAssemblyFileName = null,
-        int timeoutMilliseconds = 180000)
+        int timeoutMilliseconds = 180000,
+        string configuration = "Debug",
+        string additionalArguments = "")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(csprojPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputRootDirectory);
@@ -73,7 +126,7 @@ public static class EditorScriptBuildService
         var startInfo = new ProcessStartInfo
         {
             FileName = compiler,
-            Arguments = $"build \"{fullCsprojPath}\" -c Debug -o \"{outputProperty}\" --nologo -v q",
+            Arguments = $"build \"{fullCsprojPath}\" -c {configuration} -o \"{outputProperty}\" --nologo -v q {additionalArguments}".TrimEnd(),
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,

@@ -23,7 +23,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
   - Fichiers : `CasaEngine.EditorServices/Publishing/`, tests `Assets` et `Publishing`, `docs/engine/project-effect-cache.md`.
   - Validation : test graphique ; projet dont le chemin contient un accent et une espace ; build éditeur.
   - Commit : `feat(publishing): ship compiled effects without their sources`
-- [ ] ⏳ 1.4 Compiler les scripts et les modules runtime en Release, sans étape placée après la compilation. Tests rouges d'abord : projet C# qui recopie sa DLL, erreur de compilation, DLL sans projet C#, DLL absente, dépendance privée signalée. Nommer le projet C# des quatre samples cités dans la proposition.
+- [x] ✅ 1.4 Compiler les scripts et les modules runtime en Release, sans étape placée après la compilation. Tests rouges d'abord : projet C# qui recopie sa DLL, erreur de compilation, DLL sans projet C#, DLL absente, dépendance privée signalée. Nommer le projet C# des quatre samples cités dans la proposition.
   - Dépend de : 1.2. Peut avancer en même temps que 1.3.
   - Fichiers : `EditorScriptBuildService.cs`, `CasaEngine.EditorServices/Publishing/`, `WalkMeshSample.json`, `PerspectiveCameraSample.json`, `OrientedSpriteSample.json`, `GameInstanceSample.json`.
   - Validation : tests ciblés `Publishing`, `Scripting`, `Plugins` ; les quatre samples s'ouvrent dans l'éditeur ; RPGDemo et PluginSample compilés sans qu'aucun fichier du dépôt change.
