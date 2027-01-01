@@ -8,17 +8,20 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 1. Runtime
 
-- [ ] ⏳ 1.1 (petite) Ajouter les images nommées à la définition, et rendre `frames` facultatif avec elles : lecture, copie, écriture et état sans suite, ensemble. Validation : tests « Données » et « Hasard » de `design.md`, écrits d'abord ; un fichier sans `images` enregistré à l'octet près ; les deux builds.
-- [ ] ⏳ 1.2 (petite) Ajouter `ShowTextureFlipbookImage`, `GetTextureFlipbookImage` et la reprise par `Play` et `Restart`. Validation : tests « État » et « Pixels », écrits d'abord ; images sans image tenue identiques au bit près, par empreinte entre le commit de départ et le nouveau ; aucune allocation par `Update`.
+- [ ] ⏳ 1.1 (petite) Ajouter les images nommées à la définition, et rendre `frames` facultatif avec elles : lecture, copie, écriture et état sans suite (décision 2 bis), ensemble. Validation : tests « Données » et « Hasard » de `design.md`, et chaque méthode sans suite dans les deux modes, écrits d'abord ; un fichier sans `images` enregistré à l'octet près ; les deux builds.
+- [ ] ⏳ 1.2 (petite) Ajouter `ShowTextureFlipbookImage`, `GetTextureFlipbookImage`, la reprise par `Play` et `Restart`, et `SetTextureFlipbooks`, qui remplace la liste et refait le lien. Validation : tests « État », « Remplacement » et « Pixels », écrits d'abord ; images sans image tenue identiques au bit près, par empreinte entre le commit de départ et le nouveau ; aucune allocation par `Update`.
 
 ## 2. Cutscene
 
 - [ ] ⏳ 2.1 (moyenne) Ajouter l'action `SetTextureFlipbook` : type, lecture, écriture, validation, exécution, rôle, et sa présence dans l'éditeur de cutscene (catalogue, résumé, timeline, listes de textures et d'images tirées du monde d'aperçu). Validation : tests « Action », retour en arrière de l'aperçu compris ; tests existants du catalogue et des propriétés ; les deux builds.
-- [ ] ⏳ 2.2 (moyenne) Dessiner l'image tenue au pas de l'horloge de rendu (O4). Validation : tests « Pas de rendu », écrits d'abord ; la suite garde sa cadence ; tests existants des horloges de rendu verts.
+- [ ] ⏳ 2.2 (moyenne) Dessiner l'image tenue au pas de l'horloge de rendu (O4) : tableaux de `SkinnedMeshRenderPose`, état attaché à part de celui du fondu, reprise par un geste. Validation : tests « Pas de rendu », écrits d'abord ; la suite garde sa cadence ; tests existants des horloges de rendu verts.
 
-## 3. Éditeur
+## 3. Définition partagée et édition
 
-- [ ] ⏳ 3.1 (moyenne) Ajouter `SkinnedMeshComponentEditor` et sa section « Texture flipbooks » : tous les champs, la graine, les vignettes, l'historique. Validation : tests « Inspecteur » ; les champs actuels du modèle restent visibles ; monde enregistré, rouvert et identique ; capture de la section. Reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] ⏳ 3.1 (moyenne) Ajouter l'asset `.textureFlipbooks` et la référence du composant : type, chargeur, écriture, tenue, copie, et une texture absente du modèle qui avertit sans bloquer. Validation : tests « Asset » de `design.md`, écrits d'abord ; un monde existant enregistré à l'octet près ; les deux builds.
+- [ ] ⏳ 3.2 (moyenne) Ajouter le document de l'asset : champs, listes, flipbook neuf, refus avec leur cause, historique, création depuis le navigateur de contenu. Validation : tests « Éditeur » de ces points ; asset enregistré, rouvert et identique. Reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] ⏳ 3.3 (petite) Ajouter au document le modèle d'aperçu, les vignettes et le signalement d'un rectangle hors de la texture. Validation : tests de ces points, avec et sans modèle ; capture. Reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] ⏳ 3.4 (moyenne) Ajouter `SkinnedMeshComponentEditor` : asset cité, ouverture, graine, liste d'un monde changée en asset ; mettre à jour les mondes ouverts après l'enregistrement de l'asset. Validation : tests de ces points, sans `Update` ; les champs actuels du modèle restent visibles. Reste 🧪 jusqu'à la recette de l'auteur.
 
 ## 4. Démo
 
@@ -34,4 +37,6 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## Points ouverts
 
-- **O1** à **O4** de `design.md` attendent la réponse de l'auteur. Le plan applique la recommandation : images nommées, image gardée après la cutscene, pas de `.sprite`, dessin au pas. Si O4 est refusée, la tâche 2.2 disparaît et la limite est écrite dans la documentation.
+- **O1** à **O5** de `design.md` attendent la réponse de l'auteur. Le plan applique la recommandation : images nommées, image gardée après la cutscene, pas de `.sprite`, dessin au pas, asset partagé.
+- Si O4 est refusée, la tâche 2.2 disparaît et la limite est écrite dans la documentation.
+- Si O5 est refusée, la tâche 3.1 et l'ADR-0611 disparaissent. Les champs de 3.2 et les vignettes de 3.3 vont dans l'inspecteur du modèle, qui vérifie alors le nom de texture avant d'appliquer, annulation et rétablissement compris.

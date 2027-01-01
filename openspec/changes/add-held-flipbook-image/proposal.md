@@ -18,7 +18,10 @@ Unity et Godot nomment des images ou des suites d'images et changent celle qui e
 - Un maillage prend le **premier** flipbook dont le nom de texture est le sien. Un second flipbook sur le même nom n'est jamais montré, sans message.
 - `DrawHold` consomme un tirage même quand l'attente est de 0. Tous les flipbooks d'un composant partagent un générateur (ADR-0451).
 - `texture_flipbooks` est gardé à l'enregistrement (`SkinnedMeshTextureFlipbookJsonWriter`), mais `TextureFlipbooks` et `TextureFlipbookSeed` sont `[Browsable(false)]`. L'inspecteur d'un `SkinnedMeshComponent` est `TransformComponentEditor`, sans section propre.
-- Un nom de texture qui n'est celui d'aucun maillage lève une `InvalidDataException` quand le modèle est lié.
+- `AddTextureFlipbook` ne compare pas le nom de texture au modèle. L'`InvalidDataException` part plus tard, quand les flipbooks sont liés aux maillages : à l'entrée dans le monde ou dans `Update`.
+- Ajouter un flipbook ou vider la liste défait ce lien, que seuls ces deux endroits refont. Un monde ouvert sans jouer n'a pas de mise à jour continue trouvée dans le code : un modèle modifié y perdrait son flipbook à l'écran.
+- Une entité placée depuis un `.entity` n'enregistre dans le monde que son nom, son activation et sa transformation (`EditorEntityJsonSerializer.SaveEntityReference`). Une entité écrite dans le monde porte toute sa liste de flipbooks.
+- Un modèle rechargé (ADR-0515) ou changé garde l'état de ses flipbooks : seul le lien est refait.
 - Un arrêt de cutscene n'applique aucun état final (`docs/engine/cutscenes.md`). L'aperçu se déplace dans le temps en rejouant depuis le début (ADR-0138).
 - Les valeurs de matériau d'un modèle dessiné sur une horloge de rendu sont gardées par pas (ADR-0378). La région d'un flipbook ne l'est pas : elle est lue dans l'état logique.
 
@@ -30,7 +33,8 @@ Unity et Godot nomment des images ou des suites d'images et changent celle qui e
 - `ShowTextureFlipbookImage(index, name)` montre une image et la tient. `PlayTextureFlipbook` et `RestartTextureFlipbook` reprennent la suite.
 - `frames` devient facultatif quand `images` est donné : une bouche a des images, et aucune suite.
 - Une action de cutscene `SetTextureFlipbook` montre une image nommée ou reprend la suite, sur une entité ou un `$role`.
-- L'inspecteur d'un modèle à squelette montre et modifie les flipbooks : région, suite, attente, images nommées, graine, avec une vignette par image.
+- Un **asset partagé** `.textureFlipbooks` porte la liste des flipbooks. Un modèle le cite, au lieu de répéter la liste dans chaque monde (O5).
+- Un document de l'éditeur modifie cet asset : région, suite, attente, images nommées, avec une vignette par image. L'inspecteur du modèle choisit l'asset, l'ouvre et règle la graine.
 - Un fichier existant est lu, joué et enregistré comme avant.
 
 ### Hors périmètre
@@ -40,12 +44,13 @@ Unity et Godot nomment des images ou des suites d'images et changent celle qui e
 - Une image placée dans un clip d'animation : un événement d'animation prévient déjà le jeu, qui appelle la méthode.
 - Un fondu entre deux images, et les formes (`morph targets`).
 - Les modèles statiques.
+- Modifier dans l'inspecteur une liste écrite dans le monde : elle reste lue, jouée et enregistrée, et un bouton en fait un asset.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `held-flipbook-image` : images nommées d'un flipbook de texture, tenue et reprise, action de cutscene, édition.
+- `held-flipbook-image` : images nommées d'un flipbook de texture, tenue et reprise, action de cutscene, asset partagé, édition.
 
 ### Modified Capabilities
 
@@ -53,20 +58,20 @@ Aucune. L'action est ajoutée par sa propre exigence, comme le prévoit `split-c
 
 ## Impact
 
-- **Runtime** : `SkinnedMeshTextureFlipbook.cs`, `SkinnedMeshTextureFlipbookJsonSerializer.cs`, `SkinnedMeshComponent.cs`, `SkinnedMeshRenderPose.cs` ; pour l'action, `CutsceneActionTypes.cs`, une classe neuve, `CutsceneActionCoroutineFactory.cs`, `CutsceneRoles.cs`, `CutsceneValidator.cs`, `CutsceneDirector.cs`, `CutsceneAssetJsonSerializer.cs`.
-- **Éditeur** : `SkinnedMeshTextureFlipbookJsonWriter.cs`, un `SkinnedMeshComponentEditor` neuf et son enregistrement ; pour l'action, le catalogue, les propriétés, le résumé, l'écriture, le document en lecture seule et la timeline de `CasaEngine.EditorServices/Cutscenes`.
-- **Format** : une clé facultative `images`, et `frames` facultatif quand elle est là. Un type d'action de plus. Aucune version ne change.
-- **API publique** : ajouts seulement. `Frames` peut désormais être vide, pour un flipbook qui déclare des images.
+- **Runtime** : `SkinnedMeshTextureFlipbook.cs`, `SkinnedMeshTextureFlipbookJsonSerializer.cs`, `SkinnedMeshComponent.cs`, `SkinnedMeshRenderPose.cs`, un état de rendu voisin de `SkinnedFadeRenderState` ; l'asset, son chargeur, son extension et `AssetLoaderRegistry.cs` ; pour l'action, `CutsceneActionTypes.cs`, une classe neuve, `CutsceneActionCoroutineFactory.cs`, `CutsceneRoles.cs`, `CutsceneValidator.cs`, `CutsceneDirector.cs`, `CutsceneAssetJsonSerializer.cs`.
+- **Éditeur** : `SkinnedMeshTextureFlipbookJsonWriter.cs`, l'écriture et le document de l'asset, son entrée dans le navigateur de contenu, un `SkinnedMeshComponentEditor` neuf ; pour l'action, le catalogue, les propriétés, le résumé, l'écriture, le document en lecture seule et la timeline de `CasaEngine.EditorServices/Cutscenes`.
+- **Format** : une clé facultative `images`, et `frames` facultatif quand elle est là. Un type d'action, un type d'asset et une clé `texture_flipbooks_asset_id` de plus. Aucune version ne change. Un moteur plus ancien refuse un flipbook sans `frames` et l'action neuve ; il ignore la référence à l'asset, donc ne joue pas ses flipbooks.
+- **API publique** : ajouts seulement. `Frames` peut désormais être vide, et `GetTextureFlipbookFrame` rendre -1, pour un flipbook qui n'a que des images.
 - **Fichiers existants** : aucun à convertir.
 - **Autre travail ouvert** : la branche `feat/skinned-lighting-plan` (`add-skinned-unlit-material`, `add-lighting-layers`) prévoit aussi de modifier `SkinnedMeshComponent.cs`. Voir « Croisement » dans `design.md`.
 
 ## Documentation Impact
 
 - **Engine** : `docs/engine/skinned-mesh-animation.md` (section des flipbooks), `docs/engine/cutscenes.md` et `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` (action), `docs/engine/render-interpolation.md` (image tenue par pas).
-- **Editor** : `docs/editor/cutscene-editor.md` (champs de l'action), `docs/editor/world-and-entities-editor.md` (section du modèle).
+- **Editor** : `docs/editor/cutscene-editor.md` (champs de l'action), une page pour le document de l'asset, `docs/editor/editor-inspector.md` (section du modèle).
 - **Architecture** : aucun changement.
 - **Tutorials** : aucun changement.
-- **ADR** : ADR-0610, `Proposed`, écrite avec ce plan ; elle complète les ADR-0425, 0450 et 0451.
-- **Screenshots** : une capture de la démo et une de l'inspecteur.
+- **ADR** : ADR-0610 (images tenues) et ADR-0611 (asset partagé), `Proposed`, écrites avec ce plan ; elles complètent les ADR-0425, 0450 et 0451.
+- **Screenshots** : une capture de la démo et une du document de l'asset.
 - **Examples** : la démo des flipbooks existante est étendue (tâche 4.1), décrite dans `docs/engine/demos-and-samples.md`.
 - **Documentation validation** : `docs/documentation-coverage.md` et `python -I Tools/check_docs.py --strict`.
