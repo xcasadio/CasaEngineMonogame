@@ -20,6 +20,7 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
   Aucun code. Commit : `docs(openspec): record the memory of unloaded models`.
   Mesuré le 2027-01-01 : la mémoire ne redescend pas seule. Q2 acceptée, correctif `fix(assets)` (ADR-0637).
   Essai sur une copie de `SampleProject` avec quatre modèles de 400 000 sommets et des changements de monde, captures identiques au pixel avant et après : tampons vivants après départ des mondes lourds, 62,0 Mo avant, 0,9 Mo (niveau de départ) après ; mémoire engagée au même point, 296 → 255 Mo. La mémoire engagée ne revient pas aux 135 Mo du départ : non expliqué (les tampons n'y sont plus).
+  Après relecture (G3) : les maillages des modèles gardés sont relevés une fois par collecte. `CollectUnreferenced`, tous les assets du cache étant des modèles de 10 maillages (build Debug), avant → après : 3 000 assets et 300 libérés, 515 → 3,3 ms ; 10 000 et 1 000, 3,6 s → 12 ms ; 25 000 et 3 000, 74 s → 33 ms.
 
 ## 2. Allocations
 
