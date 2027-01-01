@@ -224,7 +224,7 @@ internal sealed class CutsceneDetailsPanel
 
         string id = key.Kind == CutsceneMovementKeyKind.Point
             ? FollowPathPointRows.GroupId(key.Index)
-            : string.Create(CultureInfo.InvariantCulture, $"tracks/track_{VisualEffectProperties.GetName(GetTrackProperty(key.Kind))}/key{key.Index}");
+            : string.Create(CultureInfo.InvariantCulture, $"tracks/track_{VisualEffectProperties.GetName(CutsceneAssetInspectorPanel.GetTrackProperty(key.Kind))}/key{key.Index}");
         if (!_inspector.Tree.TryFind(id, out InspectorNode node))
         {
             return;
@@ -235,13 +235,6 @@ internal sealed class CutsceneDetailsPanel
             _inspector.SetExpanded(current, true);
         }
     }
-
-    private static VisualEffectProperty GetTrackProperty(CutsceneMovementKeyKind kind) => kind switch
-    {
-        CutsceneMovementKeyKind.Position => VisualEffectProperty.Position,
-        CutsceneMovementKeyKind.Rotation => VisualEffectProperty.Rotation,
-        _ => VisualEffectProperty.Scale,
-    };
 
     private void OnDocumentChanged(CutsceneAssetInspectorPanel document)
     {

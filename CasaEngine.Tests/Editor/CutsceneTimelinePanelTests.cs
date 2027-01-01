@@ -1008,6 +1008,105 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         return new DragRig { Harness = harness, Panel = panel, Document = inspector, Session = session! };
     }
 
+    // Sequence[ Wait 1, FollowPath Walker with points at 0, 1 and 2 s ]: the points are at 1, 2 and 3 s of the cutscene.
+    private DragRig OpenKeyTree()
+    {
+        static JObject Point(double time) => new() { ["time"] = time, ["position"] = new JObject { ["x"] = time, ["y"] = 0.0, ["z"] = 0.0 } };
+        var path = new JObject { ["type"] = "FollowPath", ["entity"] = "Walker", ["points"] = new JArray { Point(0), Point(1), Point(2) } };
+        return OpenDragTree(rootNode: Node("Sequence", WaitNode(1), path));
+    }
+
+    private static FollowPathCutsceneActionData PathOf(DragRig rig) => (FollowPathCutsceneActionData)rig.Root.Actions[1];
+
+    private static TimelineItem KeyItem(DragRig rig, int index)
+        => rig.Timeline.Model!.Items.Single(item => item.Source is CutsceneTimelineKeyInfo info && info.Key.Key.Index == index);
+
+    [Fact]
+    public void ThePointsOfAPath_HaveARowUnderTheirEntity_ThatTheKeysButtonHides()
+    {
+        var rig = OpenKeyTree();
+
+        Assert.Equal(["Flow", "Walker", "  points"], rig.Timeline.Model!.Tracks.Select(track => track.Label).ToArray());
+        Assert.Equal([1f, 2f, 3f], Enumerable.Range(0, 3).Select(index => KeyItem(rig, index).StartTime).ToArray());
+
+        rig.Panel.SetShowKeys(false);
+        Assert.Equal(["Flow", "Walker"], rig.Timeline.Model!.Tracks.Select(track => track.Label).ToArray());
+        Assert.DoesNotContain(rig.Timeline.Model!.Items, item => item.Source is CutsceneTimelineKeyInfo);
+        rig.Panel.SetShowKeys(true);
+        Assert.Equal(3, rig.Timeline.Model!.Tracks.Count);
+    }
+
+    [Fact]
+    public void DraggingAKey_ChangesItsTimeOnly_InOneEntry_AndKeepsItChosen()
+    {
+        var rig = OpenKeyTree();
+        var path = PathOf(rig);
+        var position = path.Points[1].Position;
+
+        Drag(rig, KeyItem(rig, 1), 2f, 2.5f);
+
+        Assert.InRange(path.Points[1].Time!.Value, 1.48f, 1.52f);
+        Assert.Equal(MathF.Round(path.Points[1].Time!.Value * 60f), path.Points[1].Time!.Value * 60f, 3);
+        Assert.Equal(position, path.Points[1].Position);
+        var key = new CutsceneMovementKey(path, CutsceneMovementKeyKind.Point, 1);
+        Assert.Equal(key, rig.Document.SelectedKey);
+        Assert.Equal(KeyItem(rig, 1).Id, rig.Timeline.ViewState.SelectedItemId);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(1f, path.Points[1].Time);
+        Assert.False(EditorHistoryService.Current.CanUndo);
+    }
+
+    [Fact]
+    public void ADraggedKey_StopsBeforeItsNeighbour_AndAtTheStartOfItsAction()
+    {
+        var rig = OpenKeyTree();
+        var path = PathOf(rig);
+
+        Drag(rig, KeyItem(rig, 1), 2f, 3.4f);
+        Assert.Equal(2f - FollowPathEditing.MinimumGapSeconds, path.Points[1].Time!.Value, 4);
+        Assert.Equal(2f, path.Points[2].Time);
+
+        Drag(rig, KeyItem(rig, 0), 1f, 0.2f);
+        Assert.Equal(0f, path.Points[0].Time);
+    }
+
+    [Fact]
+    public void TheBarAndItsKeys_AreSelectedAndEditedApart()
+    {
+        var rig = OpenKeyTree();
+        var path = PathOf(rig);
+        var bar = rig.Timeline.Model!.Items.Single(item => item.Source is CutsceneTimelineItemInfo info && ReferenceEquals(info.Item.Action, path));
+        Assert.True(bar.CanResizeEnd);
+
+        Assert.True(rig.Document.SelectKey(new CutsceneMovementKey(path, CutsceneMovementKeyKind.Point, 2)));
+        Assert.Equal(KeyItem(rig, 2).Id, rig.Timeline.ViewState.SelectedItemId);
+        Assert.Null(rig.Document.RemoveKey(rig.Document.SelectedKey!.Value));
+
+        Assert.Equal(2, path.Points.Count);
+        Assert.Null(rig.Document.SelectedKey);
+        Assert.Same(path, rig.Document.SelectedAction);
+    }
+
+    [Fact]
+    public void SnappingADraggedKey_AllocatesNothing()
+    {
+        var rig = OpenKeyTree();
+        var item = KeyItem(rig, 1);
+        var policy = rig.Timeline.EditPolicy;
+        var context = new CasaEngine.Editor.Controls.Timeline.Editing.TimelineSnapContext { Model = rig.Timeline.Model!, Item = item, SnapSettings = rig.Timeline.SnapSettings };
+        policy.SnapTime(2.3f, context);
+
+        long before = AllocationWindow.Start();
+        float last = 0f;
+        for (int step = 0; step < 100; step++)
+        {
+            last = policy.SnapTime(1f + (step * 0.02f), context);
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(3f - FollowPathEditing.MinimumGapSeconds, last, 4);
+    }
+
     private static MGElement ViewportOf(TimelineControl timeline)
     {
         var field = typeof(TimelineControl).GetField("_viewport", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);

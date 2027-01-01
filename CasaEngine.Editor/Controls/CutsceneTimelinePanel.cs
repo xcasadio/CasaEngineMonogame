@@ -60,6 +60,10 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
     private readonly List<TimelineTrack> _tracks = new();
     private readonly List<(string Label, int SubRowCount)> _trackRows = new();
 
+    // ADR-0638: the rows of the points and keys of the movement actions, shown for the session unless the Keys button hides them.
+    private bool _showKeys = true;
+    private Dictionary<CutsceneMovementKey, Guid> _keyItemIds = [];
+
     private MGDockPanel? _root;
     private MGTextBlock? _emptyText;
     private TimelineControl? _timeline;
@@ -237,6 +241,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
         {
             _document.DocumentChanged -= OnDocumentChanged;
             _document.SelectionChanged -= OnDocumentSelectionChanged;
+            _document.SelectedKeyChanged -= OnDocumentSelectedKeyChanged;
             _document.IsPlayPastDrawnLap = false;
         }
 
@@ -245,10 +250,12 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
         {
             _document.DocumentChanged += OnDocumentChanged;
             _document.SelectionChanged += OnDocumentSelectionChanged;
+            _document.SelectedKeyChanged += OnDocumentSelectedKeyChanged;
         }
 
         _itemIds.Clear();
         _actionsByItemId.Clear();
+        _keyItemIds.Clear();
         _tracks.Clear();
         _trackRows.Clear();
         _fitPending = _document != null;
@@ -515,6 +522,14 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
         SelectDocumentActionInTimeline();
     }
 
+    private void OnDocumentSelectedKeyChanged(CutsceneAssetInspectorPanel document)
+    {
+        if (!_syncingSelection)
+        {
+            SelectDocumentActionInTimeline();
+        }
+    }
+
     private void OnTimelineSelectedItemsChanged(IReadOnlyList<TimelineItem> items)
     {
         // The first item is the one of the document (OnTimelineSelectedItemChanged selects it); the others are kept here, by action.
@@ -570,7 +585,21 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
             return;
         }
 
-        _lastDeleteRefusal = _document.RemoveActions(GetActions(items));
+        var actions = GetActions(items);
+        if (actions.Count == 0)
+        {
+            // Only keys are selected: the delete key removes the first one, as keys are edited one at a time.
+            foreach (var item in items)
+            {
+                if (item.Source is CutsceneTimelineKeyInfo key)
+                {
+                    _lastDeleteRefusal = _document.RemoveKey(key.Key.Key);
+                    return;
+                }
+            }
+        }
+
+        _lastDeleteRefusal = _document.RemoveActions(actions);
         if (_lastDeleteRefusal == null)
         {
             _extraSelectedActions.Clear();
@@ -580,7 +609,27 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
     private void OnTimelineSelectedItemChanged(TimelineItem? item)
     {
         // A click in the empty space clears the control's selection but not the document's (ADR-0137).
-        if (_syncingSelection || item == null || _document == null || item.Source is not CutsceneTimelineItemInfo info)
+        if (_syncingSelection || item == null || _document == null)
+        {
+            return;
+        }
+
+        if (item.Source is CutsceneTimelineKeyInfo key)
+        {
+            _syncingSelection = true;
+            try
+            {
+                _document.SelectKey(key.Key.Key);
+            }
+            finally
+            {
+                _syncingSelection = false;
+            }
+
+            return;
+        }
+
+        if (item.Source is not CutsceneTimelineItemInfo info)
         {
             return;
         }
@@ -589,6 +638,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
         try
         {
             _document.SelectAction(info.Item.Action);
+            _document.SelectKey(null);
         }
         finally
         {
@@ -600,6 +650,15 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
     {
         // The control has bounded and aligned the time; the document converts it by difference into the delay of an At (P6) and
         // refuses what the rule does not allow, in which case nothing changes and the item is drawn at its place by the next model.
+        if (_document != null && item.Source is CutsceneTimelineKeyInfo key)
+        {
+            // Only the time of the key changes, and it is chosen.
+            _lastPlaceRequestSeconds = seconds;
+            _lastPlaceRefusal = _document.MoveKey(key.Key.Key, seconds - key.Key.ActionStartSeconds);
+            _document.SelectKey(key.Key.Key);
+            return;
+        }
+
         if (_document == null || item.Source is not CutsceneTimelineItemInfo info)
         {
             return;
@@ -652,6 +711,12 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
     private void OnTimelineDeleteRequested(TimelineItem item)
     {
         // The delete key removes the action of the selected item, by the operation the outliner uses; a refusal changes nothing.
+        if (_document != null && item.Source is CutsceneTimelineKeyInfo key)
+        {
+            _lastDeleteRefusal = _document.RemoveKey(key.Key.Key);
+            return;
+        }
+
         if (_document == null || item.Source is not CutsceneTimelineItemInfo info)
         {
             _lastDeleteRefusal = "No cutscene is open.";
@@ -828,6 +893,13 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
             return CutsceneActionMenu.CreateAddHere(_window, _document, cursorTime, null, GetRowEntity(track));
         }
 
+        if (item.Source is CutsceneTimelineKeyInfo key)
+        {
+            var menu = new MGContextMenu(_window, string.Empty);
+            menu.AddButton("Delete key", _ => _lastDeleteRefusal = _document?.RemoveKey(key.Key.Key));
+            return menu;
+        }
+
         // The structure operations act on an action, which an item stands for.
         if (item.Source is not CutsceneTimelineItemInfo info)
         {
@@ -926,7 +998,13 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
             _lastSignalNamesVersion = signalVersion;
             _soundButton = null;
             _bar.Extras.TryRemoveAll();
-            if (document == null || preview == null)
+            if (document == null)
+            {
+                return;
+            }
+
+            AddKeysButton();
+            if (preview == null)
             {
                 return;
             }
@@ -955,6 +1033,25 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
             _shownSoundOn = soundOn;
             _soundButton.Show(soundOn);
         }
+    }
+
+    // ADR-0638: shows or hides the rows of the keys. The button stays: only its text and the model change.
+    private void AddKeysButton()
+    {
+        MGTextBlock? text = null;
+        text = AddExtraButton(_showKeys ? "Keys: on" : "Keys: off", () =>
+        {
+            SetShowKeys(!_showKeys);
+            text!.Text = _showKeys ? "Keys: on" : "Keys: off";
+            return true;
+        });
+    }
+
+    /// <summary>What the Keys button does: shows or hides the rows of the keys.</summary>
+    internal void SetShowKeys(bool show)
+    {
+        _showKeys = show;
+        Rebuild();
     }
 
     private TimelineSoundButton AddSoundButton(Func<bool> onClick)
@@ -1079,6 +1176,12 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
             }
         }
 
+        // A chosen key is shown on its own item, when the keys are shown.
+        if (_document?.SelectedKey is { } chosenKey && _keyItemIds.TryGetValue(chosenKey, out Guid keyItemId))
+        {
+            itemId = keyItemId;
+        }
+
         // ADR-0314 (P8): the other selected actions keep their items while they are still in the timeline.
         var extraIds = new List<Guid>(_extraSelectedActions.Count);
         if (itemId.HasValue)
@@ -1158,6 +1261,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
             _layout = CutsceneTimelineLayout.Empty;
             _itemIds.Clear();
             _actionsByItemId.Clear();
+            _keyItemIds.Clear();
             _timeline.SetModel(null);
             ShowEmpty(_document == null ? "No cutscene is open." : "This cutscene has no action to show.");
             return;
@@ -1217,9 +1321,22 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
     private bool HasSameStructure(TimelineModel model, CutsceneTimelineLayout layout)
     {
         var items = layout.Items;
-        if (model.Items.Count != items.Count || !HasSameRows(layout))
+        int keyCount = _showKeys ? layout.Keys.Count : 0;
+        if (model.Items.Count != items.Count + keyCount || !HasSameRows(layout))
         {
             return false;
+        }
+
+        for (int index = 0; index < keyCount; index++)
+        {
+            CutsceneTimelineKey key = layout.Keys[index];
+            if (model.Items[items.Count + index].Source is not CutsceneTimelineKeyInfo info
+                || info.Key.Key != key.Key
+                || info.Key.RowIndex != key.RowIndex
+                || info.Key.IsPicked != key.IsPicked)
+            {
+                return false;
+            }
         }
 
         for (int index = 0; index < items.Count; index++)
@@ -1282,19 +1399,96 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
                 : 0f;
         }
 
+        if (_showKeys)
+        {
+            ApplyKeyTimes(model, layout);
+        }
+
         // P7: the room after the end serves only to drag an item later than it.
         model.DurationSeconds = (float)GetDisplayedDuration(layout.DurationSeconds, _hasDraggableItem);
 
         // Labels never meet (CutsceneTimelineLabelRoom): a marker has room up to the next item of its track and none on a bar;
         // a bar label starts after a marker drawn on its start and ends before a marker drawn over it.
         _labelRoom.Compute(model.Items);
-        for (int index = 0; index < model.Items.Count; index++)
+        for (int index = 0; index < items.Count; index++)
         {
             var info = (CutsceneTimelineItemInfo)model.Items[index].Source!;
             info.NextStartSeconds = _labelRoom.GetNextStartSeconds(index);
             info.LabelInset = _labelRoom.GetLabelInset(index);
             info.LabelEndSeconds = _labelRoom.GetLabelEndSeconds(index);
         }
+    }
+
+    // The keys follow the items of the actions in the model, in the order of the projection, which groups them by action and kind:
+    // the neighbours of a key, which bound its drag, are next to it.
+    private static void ApplyKeyTimes(TimelineModel model, CutsceneTimelineLayout layout)
+    {
+        var keys = layout.Keys;
+        for (int index = 0; index < keys.Count; index++)
+        {
+            CutsceneTimelineKey key = keys[index];
+            var timelineItem = model.Items[layout.Items.Count + index];
+            var info = (CutsceneTimelineKeyInfo)timelineItem.Source!;
+            info.Key = key;
+
+            double lowest = key.ActionStartSeconds;
+            if (index > 0 && IsSameTrack(keys[index - 1].Key, key.Key))
+            {
+                lowest = keys[index - 1].Seconds + FollowPathEditing.MinimumGapSeconds;
+            }
+
+            double highest = index + 1 < keys.Count && IsSameTrack(keys[index + 1].Key, key.Key)
+                ? keys[index + 1].Seconds - FollowPathEditing.MinimumGapSeconds
+                : float.MaxValue;
+
+            // Neighbours closer than the gap leave the key where it is.
+            info.LowestSeconds = (float)(lowest > highest ? key.Seconds : lowest);
+            info.HighestSeconds = (float)(lowest > highest ? key.Seconds : highest);
+
+            timelineItem.StartTime = (float)key.Seconds;
+            timelineItem.ToolTipText = string.Create(CultureInfo.InvariantCulture,
+                $"{timelineItem.DisplayName}\nAt {key.Seconds:0.###} s, {key.Seconds - key.ActionStartSeconds:0.###} s after the start of its action.\nDrag in time: changes its time only.");
+        }
+    }
+
+    private static bool IsSameTrack(CutsceneMovementKey left, CutsceneMovementKey right)
+        => ReferenceEquals(left.Action, right.Action) && left.Kind == right.Kind;
+
+    private static string GetKeyRowLabel(CutsceneMovementKeyKind kind) => kind switch
+    {
+        CutsceneMovementKeyKind.Point => "  points",
+        CutsceneMovementKeyKind.Position => "  position",
+        CutsceneMovementKeyKind.Rotation => "  rotation",
+        _ => "  scale",
+    };
+
+    // The rows of the model: those of the projection, each followed by one row per kind of key of its actions (ADR-0638). They
+    // depend on the cutscene and the Keys button only, never on the selection.
+    private List<(string Label, int SubRowCount, int RowIndex, CutsceneMovementKeyKind? Kind)> GetDisplayRows(CutsceneTimelineLayout layout)
+    {
+        var rows = new List<(string, int, int, CutsceneMovementKeyKind?)>(layout.Rows.Count);
+        for (int rowIndex = 0; rowIndex < layout.Rows.Count; rowIndex++)
+        {
+            rows.Add((layout.Rows[rowIndex].Label, layout.Rows[rowIndex].SubRowCount, rowIndex, null));
+            if (!_showKeys)
+            {
+                continue;
+            }
+
+            for (var kind = CutsceneMovementKeyKind.Point; kind <= CutsceneMovementKeyKind.Scale; kind++)
+            {
+                for (int index = 0; index < layout.Keys.Count; index++)
+                {
+                    if (layout.Keys[index].RowIndex == rowIndex && layout.Keys[index].Key.Kind == kind)
+                    {
+                        rows.Add((GetKeyRowLabel(kind), 1, rowIndex, kind));
+                        break;
+                    }
+                }
+            }
+        }
+
+        return rows;
     }
 
     private void ShowEmpty(string? message)
@@ -1330,12 +1524,12 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
         }
 
         _rowsByTrackId.Clear();
-        var trackIds = new List<Guid[]>(layout.Rows.Count);
+        var trackIds = new Guid[layout.Rows.Count][];
+        var keyTrackIds = new Dictionary<(int RowIndex, CutsceneMovementKeyKind Kind), Guid>();
         int trackIndex = 0;
-        for (int rowIndex = 0; rowIndex < layout.Rows.Count; rowIndex++)
+        foreach (var display in GetDisplayRows(layout))
         {
-            var row = layout.Rows[rowIndex];
-            var ids = new Guid[row.SubRowCount];
+            var ids = new Guid[display.SubRowCount];
             for (int sub = 0; sub < ids.Length; sub++)
             {
                 TimelineTrack track;
@@ -1347,7 +1541,7 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
                 {
                     track = new TimelineTrack
                     {
-                        Label = sub == 0 ? row.Label : string.Empty,
+                        Label = sub == 0 ? display.Label : string.Empty,
                         IsEditable = false,
                     };
                     _tracks.Add(track);
@@ -1355,16 +1549,23 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
 
                 trackIndex++;
                 ids[sub] = track.Id;
-                _rowsByTrackId[track.Id] = row;
+                _rowsByTrackId[track.Id] = layout.Rows[display.RowIndex];
                 model.Tracks.Add(track);
             }
 
             if (!sameRows)
             {
-                _trackRows.Add((row.Label, row.SubRowCount));
+                _trackRows.Add((display.Label, display.SubRowCount));
             }
 
-            trackIds.Add(ids);
+            if (display.Kind is { } kind)
+            {
+                keyTrackIds[(display.RowIndex, kind)] = ids[0];
+            }
+            else
+            {
+                trackIds[display.RowIndex] = ids;
+            }
         }
 
         var previousIds = new Dictionary<CutsceneActionData, Guid[]>(_itemIds, ReferenceEqualityComparer.Instance);
@@ -1424,6 +1625,32 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
             model.Items.Add(timelineItem);
         }
 
+        var previousKeyIds = _keyItemIds;
+        _keyItemIds = [];
+        if (_showKeys)
+        {
+            for (int index = 0; index < layout.Keys.Count; index++)
+            {
+                CutsceneTimelineKey key = layout.Keys[index];
+                Guid id = previousKeyIds.TryGetValue(key.Key, out Guid previous) ? previous : Guid.NewGuid();
+                _keyItemIds[key.Key] = id;
+                model.Items.Add(new TimelineItem
+                {
+                    Id = id,
+                    TrackId = keyTrackIds[(key.RowIndex, key.Key.Kind)],
+                    Kind = TimelineItemKind.Instant,
+                    ItemType = key.Key.Action.Type,
+                    DisplayName = string.Create(CultureInfo.InvariantCulture, $"{(key.Key.Kind == CutsceneMovementKeyKind.Point ? "Point" : "Key")} {key.Key.Index + 1}"),
+                    IsEditable = true,
+                    CanMove = true,
+                    CanChangeTrack = false,
+                    Source = new CutsceneTimelineKeyInfo(key),
+                });
+            }
+
+            hasDraggableItem |= layout.Keys.Count > 0;
+        }
+
         _hasDraggableItem = hasDraggableItem;
         ApplyTimes(model, layout);
 
@@ -1432,14 +1659,15 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
 
     private bool HasSameRows(CutsceneTimelineLayout layout)
     {
-        if (layout.Rows.Count != _trackRows.Count)
+        var rows = GetDisplayRows(layout);
+        if (rows.Count != _trackRows.Count)
         {
             return false;
         }
 
-        for (int rowIndex = 0; rowIndex < layout.Rows.Count; rowIndex++)
+        for (int rowIndex = 0; rowIndex < rows.Count; rowIndex++)
         {
-            var row = layout.Rows[rowIndex];
+            var row = rows[rowIndex];
             var previous = _trackRows[rowIndex];
             if (row.SubRowCount != previous.SubRowCount || !string.Equals(row.Label, previous.Label, StringComparison.Ordinal))
             {

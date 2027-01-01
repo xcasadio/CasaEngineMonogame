@@ -13,6 +13,7 @@ using CasaEngine.Editor.Runtime.Overlays;
 using CasaEngine.Editor.Styling;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.Cutscenes;
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
@@ -317,6 +318,82 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         _selectedKey = key;
         SelectedKeyChanged?.Invoke(this);
     }
+
+    /// <summary>
+    /// Moves a key to <paramref name="seconds"/> after the start of its action, as one entry of the history (ADR-0638). A point is
+    /// held between its neighbours. Returns a message when the change is refused, and null when it is done or changes nothing.
+    /// </summary>
+    public string? MoveKey(CutsceneMovementKey key, double seconds)
+    {
+        if (!key.Exists)
+        {
+            return "The key is no longer in the cutscene.";
+        }
+
+        if (key.Action is FollowPathCutsceneActionData path)
+        {
+            float time = FollowPathEditing.ClampTime(path.Points, key.Index, (float)Math.Round(seconds, 6));
+            if (path.Points[key.Index].Time == time)
+            {
+                return null;
+            }
+
+            var points = FollowPathEditing.TrySetTime(path.Points, key.Index, time, out string error);
+            return points == null ? error : SetFollowPathPoints(path, points, "Move a point of FollowPath");
+        }
+
+        var animate = (AnimateTransformCutsceneActionData)key.Action;
+        var property = GetTrackProperty(key.Kind);
+        double target = Math.Max(0d, Math.Round(seconds, 6));
+        if (animate.FindTrack(property)!.Keys[key.Index].Time == target)
+        {
+            return null;
+        }
+
+        return EditTracks(animate, $"Move a key of AnimateTransform.{VisualEffectProperties.GetName(property)}",
+            tracks => EffectTrackEditing.TrySetKeyTime(tracks, property, key.Index, target, out _, out string error) ? null : error);
+    }
+
+    /// <summary>Removes a point or a key as one entry of the history; no key is chosen afterwards (ADR-0638).</summary>
+    public string? RemoveKey(CutsceneMovementKey key)
+    {
+        if (!key.Exists)
+        {
+            return "The key is no longer in the cutscene.";
+        }
+
+        // No longer chosen before the edit: its index names another key afterwards.
+        var chosen = _selectedKey;
+        SetSelectedKey(null);
+
+        string? refusal;
+        if (key.Action is FollowPathCutsceneActionData path)
+        {
+            var points = FollowPathEditing.TryRemove(path.Points, key.Index, out string error);
+            refusal = points == null ? error : SetFollowPathPoints(path, points, "Remove a point of FollowPath");
+        }
+        else
+        {
+            var property = GetTrackProperty(key.Kind);
+            refusal = EditTracks((AnimateTransformCutsceneActionData)key.Action, $"Remove a key of AnimateTransform.{VisualEffectProperties.GetName(property)}",
+                tracks => EffectTrackEditing.TryRemoveKey(tracks, property, key.Index, out string error) ? null : error);
+        }
+
+        if (refusal != null)
+        {
+            SetSelectedKey(chosen);
+        }
+
+        return refusal;
+    }
+
+    /// <summary>The track a key of an <c>AnimateTransform</c> belongs to.</summary>
+    internal static VisualEffectProperty GetTrackProperty(CutsceneMovementKeyKind kind) => kind switch
+    {
+        CutsceneMovementKeyKind.Position => VisualEffectProperty.Position,
+        CutsceneMovementKeyKind.Rotation => VisualEffectProperty.Rotation,
+        _ => VisualEffectProperty.Scale,
+    };
 
     /// <summary>
     /// Replaces the points of a <c>FollowPath</c> as one entry of the history of the document (ADR-0638). The list comes from
