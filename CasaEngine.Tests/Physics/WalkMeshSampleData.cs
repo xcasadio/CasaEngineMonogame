@@ -90,7 +90,7 @@ internal static class WalkMeshSampleData
     public const string GuideName = "guide";
     public const string StrollCutsceneFile = "Cutscenes/stroll.cutscene";
     public const string StrollCutsceneName = "stroll-cutscene";
-    public const double GuideHeight = 0.2;
+    public const double GuideHeight = 0.35;
 
     /// <summary>The time and floor position of each point of the curved path, in order; the guide starts on the first.</summary>
     public static readonly (double Time, double X, double Y, double Floor)[] StrollPoints =
@@ -463,7 +463,7 @@ internal static class WalkMeshSampleData
             EntityReference(6, "ladder", BoxRoot(LadderPolePosition, (0.12, 0.12, 3.0), 3)),
             // Turned a quarter turn about X: its forward axis (-Z) is then +Y, horizontal, so that orient: Path can turn it.
             EntityReference(7, GuideName, BoxRoot(
-                (StrollPoints[0].X, StrollPoints[0].Y, StrollPoints[0].Floor + GuideHeight), (0.5, 0.3, 0.9), ColorIndex("wall"),
+                (StrollPoints[0].X, StrollPoints[0].Y, StrollPoints[0].Floor + GuideHeight), (0.5, 0.3, 0.6), ColorIndex("gate"),
                 Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathHelper.PiOver2))),
         };
 

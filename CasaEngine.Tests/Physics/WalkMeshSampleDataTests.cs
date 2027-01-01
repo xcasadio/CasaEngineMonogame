@@ -502,6 +502,33 @@ public sealed class WalkMeshSampleDataTests
         Assert.Equal(0f, forward.Z, Tolerance);
     }
 
+    [Fact]
+    public void TheGuide_NeverSinksIntoTheFloorOfItsPath()
+    {
+        var rig = CreateRig();
+        var scale = EntityNodes()[WalkMeshSampleData.GuideName]["root_component"]!["coordinates"]!["scale"]!;
+        // Turned a quarter turn about X: its height is its local Y, its length its local Z.
+        float halfHeight = (float)scale["y"]! / 2f;
+        float halfLength = (float)scale["z"]! / 2f;
+        var stroll = new CutsceneAsset();
+        stroll.Load(JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "Cutscenes", "stroll.cutscene"))));
+        var action = (FollowPathCutsceneActionData)stroll.RootAction!;
+        var path = new CutscenePath();
+        path.SetPoints(action.Points, action.Shape, action.Ease, Vector3.UnitZ, action.TurnSeconds);
+
+        for (double time = path.StartSeconds; time <= path.EndSeconds; time += 1d / 30d)
+        {
+            Vector3 center = path.PositionAt(time);
+            Assert.True(path.TryGetHeading(time, out Vector3 heading));
+            for (int end = -1; end <= 1; end++)
+            {
+                Vector3 place = center + heading * (halfLength * end);
+                float floor = rig.Sample(new Vector3(place.X, place.Y, center.Z + 0.5f)).GroundHeight;
+                Assert.True(center.Z - halfHeight >= floor - 0.02f, $"at {time:0.00} s, end {end}: bottom {center.Z - halfHeight} under the floor {floor}");
+            }
+        }
+    }
+
     private static CutsceneAsset LoadWalk()
     {
         var cutscene = new CutsceneAsset();

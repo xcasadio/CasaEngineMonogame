@@ -466,12 +466,12 @@
             "position": {
               "x": -7.5,
               "y": -3.4,
-              "z": 0.2
+              "z": 0.35
             },
             "scale": {
               "x": 0.5,
               "y": 0.3,
-              "z": 0.9
+              "z": 0.6
             },
             "rotation": {
               "x": 0.70711,
@@ -488,7 +488,7 @@
             {
               "slot_name": "Mesh",
               "slot_index": 0,
-              "material_asset_id": "7a1f0021-5c3e-4b6d-9a20-0000000f7f00"
+              "material_asset_id": "7a1f0027-5c3e-4b6d-9a20-0000000f7f00"
             }
           ]
         },
