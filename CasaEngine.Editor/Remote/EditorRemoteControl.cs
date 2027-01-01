@@ -71,6 +71,9 @@ internal interface IEditorRemoteHost : IDebugRemoteHost
     /// <summary>True while a Play asked before waits for the scripts to be built.</summary>
     bool IsPlayPending { get; }
 
+    /// <summary>Why the Play that waited for a build was dropped; null when it was not.</summary>
+    string? PlayRefusal { get; }
+
     void StopPlay();
 
     /// <summary>Asks for a capture (<c>window</c> or <c>viewport</c>) written to <paramref name="path"/> at the end of the next frame.</summary>

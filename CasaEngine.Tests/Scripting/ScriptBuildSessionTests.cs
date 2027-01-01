@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.EditorServices.Scripting;
 using CasaEngine.Framework.Application;
@@ -163,6 +164,54 @@ public sealed class ScriptBuildSessionTests : IDisposable
     {
         Assert.True(_compiling.TryTake(out var token, TimeSpan.FromSeconds(30)));
         return token;
+    }
+
+    // A remote play.start that was waiting must be able to say why Play did not start.
+    [Fact]
+    public void AProjectLeftDuringABuild_SaysWhyPlayDidNotStart()
+    {
+        var logger = new ErrorLogger();
+        Logs.AddLogger(logger);
+        _session.Request(Prepare, new EditorPlayOptions());
+
+        _session.Abandon();
+
+        Assert.Contains("the project was closed", _session.PlayRefusal);
+        Assert.Contains(logger.Errors, line => line.Contains(_session.PlayRefusal!, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AWithdrawnPlay_SaysSo_AndTheNextRequestForgetsIt()
+    {
+        _session.Request(Prepare, new EditorPlayOptions());
+        _session.WithdrawPlay();
+        Assert.Contains("withdrawn", _session.PlayRefusal);
+
+        _session.Request(Prepare, new EditorPlayOptions());
+
+        Assert.Null(_session.PlayRefusal);
+    }
+
+    [Fact]
+    public void AnAbandonedBuildNobodyWaitedFor_LogsNoRefusal()
+    {
+        _session.Request(Prepare);
+
+        _session.Abandon();
+
+        Assert.Null(_session.PlayRefusal);
+    }
+
+    private sealed class ErrorLogger : ILogger
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<string> Errors { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) { }
+        public void WriteError(string msg) => Errors.Enqueue(msg);
     }
 
     [Fact]

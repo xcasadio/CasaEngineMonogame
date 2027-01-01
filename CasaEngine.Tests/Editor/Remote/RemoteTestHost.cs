@@ -134,6 +134,8 @@ internal sealed class RemoteTestHost : IEditorRemoteHost
 
     public bool IsPlayPending { get; set; }
 
+    public string? PlayRefusal { get; set; }
+
     public EditorPlayOptions PlayOptions { get; private set; }
 
     public GameStartMode? PlayMode => IsPlaySessionActive ? PlayOptions?.Mode ?? GameStartMode.OpenWorld : null;
