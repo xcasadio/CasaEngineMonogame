@@ -27,7 +27,12 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
 
 ## 3. Fin
 
-- [ ] ⏳ 3.1 Essai joué par l'agent, sur une copie de `Projects/SampleProject` dans `E:/temp-ai` : vue redimensionnée cent fois, puis ciel changé deux cents fois. Mémoire graphique du processus notée avant, pendant et après, et captures.
+- [x] ✅ 3.1 Essai joué par l'agent, sur une copie de `Projects/SampleProject` dans `E:/temp-ai` : vue redimensionnée cent fois, puis ciel changé deux cents fois. Mémoire graphique du processus notée avant, pendant et après, et captures.
+  Joué le 2027-01-01 par un programme de jeu hors dépôt (l'éditeur ne permet pas de changer le ciel sans souris), sur la copie, avec le moteur de `ee8bbccf1` (avant) puis celui de la branche (après). Mémoire engagée par le processus sur le GPU (`TotalCommitted`), en Mo, avant → après les correctifs :
+  - fenêtre redimensionnée cent fois : 147 → 198 puis 148 quinze secondes plus tard, contre 147 → 228 puis 150. **Aucun gain** : la fenêtre seule ne passe pas par le pool.
+  - surface de vue (`RenderTargetSurface`, le cas du viewport de l'éditeur) redimensionnée cent fois : 981 → 981 ; quinze secondes plus tard, 981 sans le correctif, 162 avec.
+  - deux cents ciels : +401 Mo sans le correctif, +12 Mo avec.
+  - quatre captures (départ, après redimensionnement, ciel 100, ciel 200) : identiques au pixel entre les deux moteurs.
 - [ ] ⏳ 3.2 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the graphics memory`.
 
 ## Points ouverts
