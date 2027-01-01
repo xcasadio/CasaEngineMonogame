@@ -117,8 +117,8 @@ internal sealed class TransformGizmo
     }
 
     /// <summary>
-    /// The rotation of the axes of the gizmo: those of the world, or of the first object in local space and for a scale. In a 2D
-    /// view, only its turn around Z: a tilted object does not leave its plane.
+    /// The rotation of the axes of the gizmo: those of the world, or of the first object in local space and for a scale, as it is
+    /// drawn under a mirrored parent. In a 2D view, only its turn around Z: a tilted object does not leave its plane.
     /// </summary>
     public Quaternion Axes
     {
@@ -130,7 +130,13 @@ internal sealed class TransformGizmo
                 return Quaternion.Identity;
             }
 
-            Quaternion orientation = _selection[0].Orientation;
+            ITransformableObject first = _selection[0];
+            Quaternion orientation = first.Orientation;
+            if (first is SceneComponent component && ParentMirror(component) is { } mirror)
+            {
+                orientation = DrawnOrientation(component, mirror, orientation);
+            }
+
             if (!Is2d)
             {
                 return orientation;
@@ -311,6 +317,31 @@ internal sealed class TransformGizmo
         y /= size;
         z /= size;
         return new Matrix(x.X, x.Y, x.Z, 0f, y.X, y.Y, y.Z, 0f, z.X, z.Y, z.Z, 0f, 0f, 0f, 0f, 1f);
+    }
+
+    // The axes of the object as drawn under a mirror. The three of them make no rotation, so one is turned over, which keeps
+    // its line: the one that points the farthest from the orientation of the object.
+    private static Quaternion DrawnOrientation(SceneComponent component, in Matrix mirror, Quaternion orientation)
+    {
+        Matrix drawn = Matrix.CreateFromQuaternion(component.LocalOrientation) * mirror;
+        Matrix own = Matrix.CreateFromQuaternion(orientation);
+        float x = Vector3.Dot(drawn.Right, own.Right);
+        float y = Vector3.Dot(drawn.Up, own.Up);
+        float z = Vector3.Dot(drawn.Backward, own.Backward);
+        if (x <= y && x <= z)
+        {
+            drawn.Right = -drawn.Right;
+        }
+        else if (y <= z)
+        {
+            drawn.Up = -drawn.Up;
+        }
+        else
+        {
+            drawn.Backward = -drawn.Backward;
+        }
+
+        return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(drawn));
     }
 
     // A component placed under another selected one already follows it: transforming it too would apply the gesture twice.

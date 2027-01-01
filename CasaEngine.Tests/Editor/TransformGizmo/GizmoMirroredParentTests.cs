@@ -93,6 +93,39 @@ public sealed class GizmoMirroredParentTests
         Assert.Equal(local, child.LocalOrientation);
     }
 
+    [Theory]
+    [InlineData(-1f, 1f, 1f, GizmoMode.Translate)]
+    [InlineData(1f, -1f, 1f, GizmoMode.Rotate)]
+    [InlineData(1f, 1f, -1f, GizmoMode.NonUniformScale)]
+    [InlineData(-2f, -2f, -2f, GizmoMode.NonUniformScale)]
+    public void UnderAMirror_TheAxesOfTheGizmoLieAlongThoseOfTheDrawnObject(float x, float y, float z, GizmoMode mode)
+    {
+        var (_, child) = Family(new Vector3(x, y, z), Quaternion.CreateFromYawPitchRoll(0.7f, 0.2f, -0.3f));
+        var gizmo = new Gizmo { Mode = mode, Space = TransformSpace.Local };
+        gizmo.Add(child);
+
+        Matrix axes = Matrix.CreateFromQuaternion(gizmo.Axes);
+
+        // An axis and its opposite are the same line: three mirrored axes make no rotation, one of them is turned over.
+        Matrix drawn = Linear(child);
+        Assert.Equal(1f, MathF.Abs(Vector3.Dot(axes.Right, Vector3.Normalize(drawn.Right))), 3);
+        Assert.Equal(1f, MathF.Abs(Vector3.Dot(axes.Up, Vector3.Normalize(drawn.Up))), 3);
+        Assert.Equal(1f, MathF.Abs(Vector3.Dot(axes.Backward, Vector3.Normalize(drawn.Backward))), 3);
+    }
+
+    [Fact]
+    public void UnderAMirror_AnUnturnedObjectKeepsTheAxesOfTheWorld()
+    {
+        var parent = new Node { LocalScale = new Vector3(1f, -1f, 1f) };
+        var child = new Node();
+        parent.AddChildComponent(child);
+        _ = new Entity { Name = "Family", RootComponent = parent };
+        var gizmo = new Gizmo { Mode = GizmoMode.Translate, Space = TransformSpace.Local };
+        gizmo.Add(child);
+
+        Assert.True(MathF.Abs(gizmo.Axes.W) > 1f - 1e-5f);
+    }
+
     [Fact]
     public void UnderTwoMirrorsThatCancel_TheOrientationIsWrittenAsBefore()
     {
