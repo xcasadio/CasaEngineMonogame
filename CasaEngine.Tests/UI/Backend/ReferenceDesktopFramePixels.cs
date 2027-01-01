@@ -60,6 +60,26 @@ internal static class ReferenceDesktopFramePixels
         Assert.Fail(Describe($"rest {rest}, drag {drag}"));
     }
 
+    /// <summary>The frame of <see cref="UiRepresentativeDesktopPixelsGpuTests"/>, one per machine on which it was frozen.</summary>
+    private static readonly (string Machine, string Frame)[] RepresentativeEntries =
+    {
+        //  Taken on 2027-01-01, before the engine draws with MGUI, after looking at the frame.
+        ("AMD Radeon RX 9060 XT", "921600:85D40BDA22A12AE3CF723DD1450A7F10BDA241F3B930890961A093FB97995273"),
+    };
+
+    public static void AssertRepresentative(string pixels)
+    {
+        for (int i = 0; i < RepresentativeEntries.Length; i++)
+        {
+            if (RepresentativeEntries[i].Frame == pixels)
+            {
+                return;
+            }
+        }
+
+        Assert.Fail(Describe($"representative {pixels}"));
+    }
+
     private static string Describe(string measured)
     {
         //  The name of the adapter is not read here: it is an OpenGL call, and the assertions run off the GPU thread.
