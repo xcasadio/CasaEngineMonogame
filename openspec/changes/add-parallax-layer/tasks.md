@@ -16,7 +16,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 2. Cutscene
 
-- [x] ✅ 2.1 (moyenne) Ajouter l'action `ScrollLayer` : type, lecture, écriture, validation, exécution, rôle, horloge du jeu, boucle instantanée, et sa présence dans l'éditeur de cutscene (catalogue, propriétés, résumé, document en lecture seule, timeline). Validation : tests « Action », écrits d'abord, retour en arrière compris ; tests existants du catalogue ; les deux builds. **Fait le 2027-01-01** : l'éditeur d'actions gagne un type à deux nombres (`Vector2`) pour la vitesse. 4038 tests de cutscene passent, les deux builds aussi. Le retour en arrière de l'aperçu recharge le monde et rejoue depuis le début : la vitesse et l'avance, qui n'est pas enregistrée, repartent de celles du fichier (lu dans `CutscenePreviewSession.Seek`, vérifié sur la lecture et l'écriture du composant).
+- [x] ✅ 2.1 (moyenne) Ajouter l'action `ScrollLayer` : type, lecture, écriture, validation, exécution, rôle, horloge du jeu, boucle instantanée, et sa présence dans l'éditeur de cutscene (catalogue, propriétés, résumé, document en lecture seule, timeline). Validation : tests « Action », écrits d'abord, retour en arrière compris ; tests existants du catalogue ; les deux builds. **Fait le 2027-01-01** : l'éditeur d'actions gagne un type à deux nombres (`Vector2`) pour la vitesse. 4038 tests de cutscene passent, les deux builds aussi. Le retour en arrière de l'aperçu recharge le monde et rejoue depuis le début : la vitesse et l'avance, qui n'est pas enregistrée, repartent de celles du fichier (lu dans `CutscenePreviewSession.Seek`, vérifié sur la lecture et l'écriture du composant) ; testé depuis l'intégration (`CutscenePreviewSeekBackTests`).
 
 ## 3. Éditeur
 

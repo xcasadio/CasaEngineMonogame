@@ -95,7 +95,7 @@ It ends at once, and the layer keeps its speed after the cutscene. Showing, hidi
 
 ![The inspector of a parallax layer whose entity has no static sprite as its root: the Setup message above the settings, and the Parallax button in the toolbar of the view](../images/engine/parallax-layers-inspector.png)
 
-- **World viewport.** A layer is shown at its place, `offset` and copies included, so that it can be posed with the gizmo. The "Parallax" toolbar button makes the layers move with the camera of the view, as in the game; it is off by default and kept in the [editor preferences](../editor/editor-preferences.md). Play, the piloted camera, the camera preview and the cutscene preview always show the movement.
+- **World viewport.** A layer is shown at its place, `offset` and copies included, so that it can be posed with the gizmo. The "Parallax" toolbar button makes the layers move with the camera of the view, as in the game; it is off by default and kept in the [editor preferences](../editor/editor-preferences.md). Play, the piloted camera, the camera preview and the cutscene preview always show the movement. The view of the entity editor follows the same button.
 - **Selection.** A click takes the copy at the place of the sprite, not the others.
 
 ## Limits

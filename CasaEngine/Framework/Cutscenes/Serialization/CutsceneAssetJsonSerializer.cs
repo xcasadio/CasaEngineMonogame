@@ -996,10 +996,7 @@ public static class CutsceneAssetJsonSerializer
         return null;
     }
 
-    /// <summary>
-    /// <c>{ "x", "y", "z" }</c>, three finite numbers: the object <see cref="SaveVector3"/> writes and
-    /// <see cref="JsonHelper.GetVector3"/> reads. A malformed value is reported as a format error, not thrown.
-    /// </summary>
+    /// <summary><c>{ "x", "y" }</c>, two finite numbers. A malformed value is reported as a format error, not thrown.</summary>
     private static Vector2? ReadVector2(JObject node, string key, Dictionary<string, string> errors)
     {
         if (node[key] is not { } value)
@@ -1018,6 +1015,10 @@ public static class CutsceneAssetJsonSerializer
         return null;
     }
 
+    /// <summary>
+    /// <c>{ "x", "y", "z" }</c>, three finite numbers: the object <see cref="SaveVector3"/> writes and
+    /// <see cref="JsonHelper.GetVector3"/> reads. A malformed value is reported as a format error, not thrown.
+    /// </summary>
     private static Vector3? ReadVector3(JObject node, string key, Dictionary<string, string> errors)
     {
         if (node[key] is not { } value)
