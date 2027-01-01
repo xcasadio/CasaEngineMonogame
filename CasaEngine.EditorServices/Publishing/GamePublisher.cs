@@ -67,6 +67,10 @@ public sealed class GamePublisher
         GamePublishRequest request, Action<string>? progress = null, CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (string.IsNullOrWhiteSpace(request.OutputFolder))
+        {
+            throw new PublishException("No output folder was given.");
+        }
 
         var plan = PublishPlan.Create(request.ProjectFile);
         var output = Path.TrimEndingDirectorySeparator(Path.GetFullPath(request.OutputFolder));
@@ -159,8 +163,9 @@ public sealed class GamePublisher
     // Secrets first. A module of the project is published by its build, so it is not one of the files left out.
     private static IEnumerable<string> LeftOutWarnings(PublishPlan plan)
     {
+        // With the dependency list that a build puts beside a module.
         var modules = PublishScripts.FindModules(plan)
-            .Select(module => module.AssemblyPath)
+            .SelectMany(module => new[] { module.AssemblyPath, Path.ChangeExtension(module.AssemblyPath, ".deps.json") })
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         return plan.Secrets
             .Select(file => $"Not published, it may hold a key or a password: {file}")

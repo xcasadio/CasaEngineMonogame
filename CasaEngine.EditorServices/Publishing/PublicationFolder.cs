@@ -152,7 +152,7 @@ internal static class PublicationFolder
 
         if (marker.Count != 3
             || marker["Name"] is not { Type: JTokenType.String } name || (string)name! != gameName
-            || marker["FormatVersion"] is not { Type: JTokenType.Integer } version || (int)version != FormatVersion
+            || marker["FormatVersion"] is not { Type: JTokenType.Integer } version || version.ToString(Formatting.None) != FormatVersion.ToString()
             || marker["Files"] is not JObject files || files.Properties().Any(file => file.Value.Type != JTokenType.String))
         {
             return null;

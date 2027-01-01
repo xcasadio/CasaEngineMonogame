@@ -107,6 +107,12 @@ public sealed partial class GamePublisherTests : IDisposable
     }
 
     [Fact]
+    public void AnEmptyOutputIsRefusedWithAMessage()
+    {
+        Assert.Throws<PublishException>(() => Publisher().Publish(new GamePublishRequest(_project.ProjectFile, " ", Engine)));
+    }
+
+    [Fact]
     public void AForeignFolderIsRefusedAndLeftAsItIs()
     {
         var output = Directory.CreateDirectory(Path.Combine(_folder, "documents")).FullName;
@@ -142,6 +148,7 @@ public sealed partial class GamePublisherTests : IDisposable
     [InlineData("""{ "Name": "Sample", "FormatVersion": 2, "Files": "chapter.docx" }""")]
     [InlineData("""{ "Name": "Other", "FormatVersion": 2, "Files": [ "chapter.docx" ] }""")]
     [InlineData("not json")]
+    [InlineData("""{ "Name": "Sample", "FormatVersion": 99999999999999999999, "Files": {} }""")]
     public void AFolderWhosePublicationJsonDoesNotProveItIsRefused(string marker)
     {
         var output = Directory.CreateDirectory(Path.Combine(_folder, "documents")).FullName;
