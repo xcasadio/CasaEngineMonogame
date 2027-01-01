@@ -1,7 +1,7 @@
 # World editing
 
 > **Status:** Implemented
-> **Verified against:** `93c158860`; the gameplay mode and its class against `c981ecd8a` + this change; the Add Component dialog against `fdb89c8ca` + this change; the refusal of a component under a generated Sub Mesh against `96cb93a06` + this change (tests, not tried in the editor); the removed Spatial Policy row against `05d9ed2a9` + this change (code, tests); the viewport gizmo against `65577726d` + this change (tests, editor captures of its three modes); what a drag shows against `7198ec416` + this change (tests, not seen in the editor)
+> **Verified against:** `93c158860`; the gameplay mode and its class against `c981ecd8a` + this change; the Add Component dialog against `fdb89c8ca` + this change; the refusal of a component under a generated Sub Mesh against `96cb93a06` + this change (tests, not tried in the editor); the removed Spatial Policy row against `05d9ed2a9` + this change (code, tests); the viewport gizmo against `65577726d` + this change (tests, editor captures of its three modes); what a drag shows against `7198ec416` + this change (tests, not seen in the editor); turning under a mirrored parent against `bfe188436` + this change (tests)
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How to edit the world that is open in the editor: the World Viewport with its toolbar and gizmo, the Hierarchy, the Inspector of the world, of an entity and of a component, undo and redo, dropping assets, saving, and the remote commands that do the same edits.
 > **Code:** `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine.Editor/Controls/EntitiesPanel.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/Controls/ComponentEditors/`, `CasaEngine.Editor/Runtime/EditorViewportGizmoController.cs`, `CasaEngine.Editor/Runtime/EditorViewportGizmoInput.cs`, `CasaEngine.Editor/Runtime/EditorWorldOperations.cs`, `CasaEngine.Editor/GameEditor.cs` (`SaveCurrentProject`, `ExecuteUndo`), `CasaEngine.Editor/Runtime/TransformGizmo/`
@@ -118,6 +118,8 @@ The gizmo keeps the same size on the screen (100 pixels per axis, smaller in a v
 | Uniform scale (4) | The same | Every handle gives its factor to all the axes. |
 
 A drag is computed from where it started and where the pointer is now: the frame rate and the path of the pointer do not change the result. In the 2D view the gizmo has the X and Y handles, the XY square, the centre, and one ring around Z; a tilted object does not leave its plane.
+
+Under a parent that mirrors (an odd number of negative scales, with the same size on the three axes), a rotation still follows the hand on the object as drawn. Under a parent stretched unevenly there is no exact answer: the object as drawn can turn another way than the hand ([GizmoMirroredParentTests](../../CasaEngine.Tests/Editor/TransformGizmo/GizmoMirroredParentTests.cs)).
 
 ### What a drag shows
 

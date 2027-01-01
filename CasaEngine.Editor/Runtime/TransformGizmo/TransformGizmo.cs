@@ -22,6 +22,9 @@ internal sealed class TransformGizmo
     private readonly List<ITransformableObject> _held = [];
     private readonly List<(Vector3 Position, Quaternion Orientation, Vector3 Scale)> _heldLocals = [];
 
+    // For each of them, the mirror of its parents as a reflection, or null when they mirror nothing.
+    private readonly List<Matrix?> _heldMirrors = [];
+
     /// <summary>The mode the user chose.</summary>
     public GizmoMode Mode { get; set; } = GizmoMode.Translate;
 
@@ -168,6 +171,7 @@ internal sealed class TransformGizmo
 
         _held.Clear();
         _heldLocals.Clear();
+        _heldMirrors.Clear();
         var poses = new List<GizmoPose>(_selection.Count);
         for (int index = 0; index < _selection.Count; index++)
         {
@@ -182,6 +186,7 @@ internal sealed class TransformGizmo
             _heldLocals.Add(item is SceneComponent component
                 ? (component.LocalPosition, component.LocalOrientation, component.LocalScale)
                 : default);
+            _heldMirrors.Add(item is SceneComponent placed ? ParentMirror(placed) : null);
         }
 
         PressAxisLength = _layout.AxisLength;
@@ -247,6 +252,13 @@ internal sealed class TransformGizmo
             {
                 component.LocalOrientation = orientation;
             }
+            else if (_heldMirrors[index] is { } mirror)
+            {
+                // The turn asked is the one of the object as drawn: seen from the frame of its parents it is mirrored.
+                Quaternion turn = pose.Orientation * Quaternion.Inverse(start.Orientation);
+                Matrix local = Matrix.CreateFromQuaternion(orientation) * mirror * Matrix.CreateFromQuaternion(turn) * Matrix.Transpose(mirror);
+                component.LocalOrientation = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(local));
+            }
             else
             {
                 component.Orientation = pose.Orientation;
@@ -267,6 +279,38 @@ internal sealed class TransformGizmo
         item.Position = pose.Position;
         item.Orientation = pose.Orientation;
         item.Scale = pose.Scale;
+    }
+
+    // The reflection of parents that mirror without stretching unevenly (an odd number of minus signs, the same size on the three
+    // axes), read from what is drawn so that a followed bone counts. Null otherwise: SceneComponent.Orientation then writes.
+    // Parents stretched unevenly have no exact answer.
+    private static Matrix? ParentMirror(SceneComponent component)
+    {
+        Vector3 scale = component.LocalScale;
+        if (scale.X == 0f || scale.Y == 0f || scale.Z == 0f)
+        {
+            return null;
+        }
+
+        Matrix frame = Matrix.Transpose(Matrix.CreateFromQuaternion(component.LocalOrientation))
+            * Matrix.CreateScale(Vector3.One / scale)
+            * component.WorldMatrixWithScale;
+        Vector3 x = frame.Right, y = frame.Up, z = frame.Backward;
+        float size = x.Length();
+        float tolerance = size * 1e-3f;
+        bool isEven = size > 1e-6f
+            && MathF.Abs(y.Length() - size) <= tolerance && MathF.Abs(z.Length() - size) <= tolerance
+            && MathF.Abs(Vector3.Dot(x, y)) <= size * tolerance && MathF.Abs(Vector3.Dot(y, z)) <= size * tolerance
+            && MathF.Abs(Vector3.Dot(z, x)) <= size * tolerance;
+        if (!isEven || Vector3.Dot(Vector3.Cross(x, y), z) >= 0f)
+        {
+            return null;
+        }
+
+        x /= size;
+        y /= size;
+        z /= size;
+        return new Matrix(x.X, x.Y, x.Z, 0f, y.X, y.Y, y.Z, 0f, z.X, z.Y, z.Z, 0f, 0f, 0f, 0f, 1f);
     }
 
     // A component placed under another selected one already follows it: transforming it too would apply the gesture twice.
