@@ -1,15 +1,16 @@
 # Tasks
 
-Écrit le 2027-01-01 sur `d7474c7ac`. **En attente de l'accord de l'auteur.** Lire d'abord [design.md](design.md).
+Écrit le 2027-01-01 sur `d7474c7ac`. Accord de l’auteur reçu le 2027-01-01 pour 1.1 et 1.2, pas pour 1.3. Lire d'abord [design.md](design.md).
 
 Une tâche = un commit atomique et buildable, avec ses tests, ses documents et le statut ici. Icônes : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked. Chaque tâche compile les deux solutions. Un test se voit d'abord rouge, puis vert. Tests ciblés seulement, selon `AGENTS.md` §6.
 
 ## 1. Mémoire
 
-- [ ] ⏳ 1.1 Libérer l'image en double (S). D1. **Un seul commit, aucune décision : peut partir tout de suite.**
+- [x] ✅ 1.1 Libérer l'image en double (S). D1. **Un seul commit, aucune décision : peut partir tout de suite.**
   - Tests : dans `TextureAssetMipmapsGpuTests`, image absente du cache après le chargement, image partagée gardée, perte de la carte graphique.
   - Docs : `docs/engine/texture-mipmaps.md`.
   - Commit : `perf(assets): free the source image of a mipmapped texture at once`
+  - Mémoire vidéo réservée par texture, lue au pilote après un `Present` (programme jetable)  : le chargement réserve autant avant qu’après (10 035 Ko en 1024 × 1024, 37 273 Ko en 2048 × 2048), car l’image n’est détruite qu’au `Present` suivant. Après lui, autant de nouvelles images de la même taille demandaient 4 096 et 16 384 Ko chacune avant (l’image était gardée), 0 Ko après (sa place est réutilisée). Deux passes, chiffres identiques.
 - [ ] ⏳ 1.2 Libérer les sons par monde (S). D2, ADR (numéro à attribuer).
   - Fichiers : fournisseur de sons, `AudioService.cs`, `GameManager.cs`.
   - Tests : un par scénario de la spec ; voix en pause ; monde endormi puis repris ; les deux backends, sans carte son.
