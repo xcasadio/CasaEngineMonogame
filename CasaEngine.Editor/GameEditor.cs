@@ -440,6 +440,8 @@ public partial class GameEditor : Game, IObservableUpdate
         _graphics.GraphicsProfile = GraphicsAdapter.DefaultAdapter.IsProfileSupported(GraphicsProfile.HiDef)
             ? GraphicsProfile.HiDef
             : GraphicsProfile.Reach;
+        //  The rounded clips of the UI need a stencil buffer.
+        _graphics.PreferredDepthStencilFormat = DepthFormat.Depth24Stencil8;
         Content.RootDirectory = "Content";
         IsMouseVisible = true;
         Window.AllowUserResizing = true;
