@@ -153,6 +153,18 @@ public sealed class CutsceneViewportHandlesTests : IDisposable
     }
 
     [Fact]
+    public void AReplacedPreviewWorld_KeepsTheChosenKey()
+    {
+        Show();
+        _panel.SelectKey(Key(1));
+
+        ((IViewportHandleSource)_handles).WorldReplaced();
+
+        Assert.Equal(Key(1), _panel.SelectedKey);
+        Assert.Equal(FollowPathHandleContent.Point(1), _handles.Selection.Handle);
+    }
+
+    [Fact]
     public void ACancelledDrag_LeavesTheDocumentAndTheHistoryAsBefore()
     {
         Show();

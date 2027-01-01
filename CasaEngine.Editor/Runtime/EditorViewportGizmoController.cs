@@ -414,7 +414,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
     {
         _clickCycle.Reset();
         CancelManipulation();
-        _handles?.Selection.Clear();
+        _handles?.WorldReplaced();
         _selectedTransformable = null;
         _selectionWorld = world;
         _gizmo.Clear();

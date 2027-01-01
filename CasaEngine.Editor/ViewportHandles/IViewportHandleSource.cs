@@ -44,6 +44,12 @@ internal interface IViewportHandleSource
     {
     }
 
+    /// <summary>
+    /// The view was given another world: the selected handle is dropped, unless the source says otherwise because its handles
+    /// do not belong to the entities of the world.
+    /// </summary>
+    void WorldReplaced() => Selection.Clear();
+
     /// <summary>Escape in the view: true when it ended a mode of this source, and then does nothing else.</summary>
     bool CancelMode() => false;
 }

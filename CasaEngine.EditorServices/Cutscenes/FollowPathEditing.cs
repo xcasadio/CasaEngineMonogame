@@ -148,6 +148,36 @@ public static class FollowPathEditing
         return minimum > maximum ? points[index].Time.GetValueOrDefault() : Math.Clamp(time, minimum, maximum);
     }
 
+    /// <summary>
+    /// A new list with the whole path moved so that its first point is at <paramref name="start"/>. Refused for a path with a
+    /// point without a position.
+    /// </summary>
+    public static List<FollowPathPoint>? TryStartAt(IReadOnlyList<FollowPathPoint> points, Vector3 start, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(points);
+
+        error = string.Empty;
+        List<FollowPathPoint> result = Copy(points);
+        if (result.Count == 0 || result.Exists(point => !point.Position.HasValue))
+        {
+            error = "Every point needs a position.";
+            return null;
+        }
+
+        Vector3 delta = start - result[0].Position!.Value;
+        for (int index = 0; index < result.Count; index++)
+        {
+            Vector3 position = result[index].Position!.Value;
+            Vector3 moved = position + delta;
+            result[index].Position = new Vector3(
+                delta.X == 0f ? position.X : MathF.Round(moved.X, 4),
+                delta.Y == 0f ? position.Y : MathF.Round(moved.Y, 4),
+                delta.Z == 0f ? position.Z : MathF.Round(moved.Z, 4));
+        }
+
+        return result;
+    }
+
     /// <summary>A new list with one more point after the last one: one second later and one unit further along X.</summary>
     public static List<FollowPathPoint> Append(IReadOnlyList<FollowPathPoint> points)
     {

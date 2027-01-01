@@ -4,9 +4,11 @@ using System.Collections.Generic;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
 using CasaEngine.EditorServices.Cutscenes;
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.EditorServices.History;
 using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Effects;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Editor.ViewportHandles.Cutscenes;
@@ -24,12 +26,14 @@ internal delegate bool GroundPicker(in Ray ray, float depth, string entityName, 
 
 internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposable
 {
+    private const string UnknownPoseMessage = "Go to the start of this action to see its path: the preview has not played it.";
+
     private readonly CutsceneAssetInspectorPanel _document;
     private readonly List<ViewportHandleItem> _items = [];
     private readonly List<ViewportHandleLine> _lines = [];
     private readonly List<ViewportHandle> _handleBuffer = [];
     private readonly List<Vector3> _marks = [];
-    private FollowPathHandleContent? _content;
+    private ICutsceneMovementContent? _content;
     private long _version;
     private bool _isFollowing;
     private bool _isAvailable;
@@ -85,6 +89,7 @@ internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposab
             Session.Context = context;
         }
 
+        UpdateFrame();
         if (_content.Version != _version)
         {
             Collect();
@@ -116,7 +121,7 @@ internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposab
     /// <summary>Turns the adding of points on or off. Refused, with a message, without a chosen <c>FollowPath</c>.</summary>
     public void SetAdding(bool adding)
     {
-        if (adding && _content == null)
+        if (adding && _content is not FollowPathHandleContent)
         {
             Report("Choose a FollowPath action first.");
             adding = false;
@@ -127,6 +132,11 @@ internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposab
             _isAdding = adding;
             AddingChanged?.Invoke();
         }
+    }
+
+    // The handles are those of the document: a preview that rebuilds its world after an edit keeps the chosen key.
+    public void WorldReplaced()
+    {
     }
 
     public bool CancelMode()
@@ -142,12 +152,12 @@ internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposab
 
     public void PickedBeside(in Ray ray)
     {
-        if (!_isAdding || !_isAvailable || _content == null || PickGround == null)
+        if (!_isAdding || !_isAvailable || _content is not FollowPathHandleContent content || PickGround == null)
         {
             return;
         }
 
-        var action = _content.Action;
+        var action = content.Action;
         List<FollowPathPoint> points = FollowPathEditing.Append(action.Points);
         FollowPathPoint added = points[^1];
         float depth = action.Points.Count > 0 ? action.Points[^1].Position.GetValueOrDefault().Z : 0f;
@@ -175,17 +185,36 @@ internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposab
     {
         if (_content == null)
         {
-            return Report("Choose a FollowPath action first.");
+            return Report("Choose a movement action first.");
         }
 
         var action = _content.Action;
         double start = _document.GetActionStartSeconds(action);
         float time = (float)CutsceneTimelinePanel.GetKeyTime((float)_document.PreviewSeconds, start);
-        if (_document.PreviewSeconds < start || time > action.GetDurationSeconds())
+        double duration = action is AnimateTransformCutsceneActionData animate ? animate.DurationSeconds : ((FollowPathCutsceneActionData)action).GetDurationSeconds();
+        if (_document.PreviewSeconds < start || time > duration)
         {
             return Report("The playhead is outside this action.");
         }
 
+        return action is FollowPathCutsceneActionData path ? AddPointAt(path, time) : AddPositionKeyAt((AnimateTransformCutsceneActionData)action, time);
+    }
+
+    private string? AddPositionKeyAt(AnimateTransformCutsceneActionData action, float time)
+    {
+        int index = -1;
+        string? refusal = _document.EditTracks(action, "Add a key of AnimateTransform.position",
+            tracks => EffectTrackEditing.TryAddKeyAt(tracks, VisualEffectProperty.Position, time, out index, out string error) ? null : error);
+        if (refusal == null)
+        {
+            _document.SelectKey(new CutsceneMovementKey(action, CutsceneMovementKeyKind.Position, index));
+        }
+
+        return Report(refusal);
+    }
+
+    private string? AddPointAt(FollowPathCutsceneActionData action, float time)
+    {
         List<FollowPathPoint>? points = FollowPathEditing.TryInsertAt(action.Points, time, out int index, out string error);
         if (points == null)
         {
@@ -233,7 +262,12 @@ internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposab
     /// <summary>Takes the content of the chosen action and the handle of the chosen key.</summary>
     private void Follow()
     {
-        var action = _document.SelectedAction as FollowPathCutsceneActionData;
+        CutsceneActionData? action = _document.SelectedAction switch
+        {
+            FollowPathCutsceneActionData path => path,
+            AnimateTransformCutsceneActionData animate when animate.FindTrack(VisualEffectProperty.Position) != null => animate,
+            _ => null,
+        };
         _isFollowing = true;
         try
         {
@@ -241,10 +275,16 @@ internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposab
             {
                 Session.Cancel();
                 Selection.Clear();
-                _content = action == null || _document.Session is not { } session ? null : new FollowPathHandleContent(session, action);
+                _content = _document.Session is not { } session ? null : action switch
+                {
+                    FollowPathCutsceneActionData path => new FollowPathHandleContent(session, path),
+                    AnimateTransformCutsceneActionData animate => new AnimateTransformHandleContent(animate),
+                    _ => null,
+                };
                 _version = 0;
                 ClearLists();
                 SetAdding(false);
+                ExplainPositions();
             }
 
             if (_content == null)
@@ -252,7 +292,7 @@ internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposab
                 return;
             }
 
-            if (_document.SelectedKey is { Kind: CutsceneMovementKeyKind.Point } key && ReferenceEquals(key.Action, _content.Action))
+            if (_document.SelectedKey is { } key && key.Kind == _content.KeyKind && ReferenceEquals(key.Action, _content.Action))
             {
                 Selection.Select((IViewportHandleContent)_content, FollowPathHandleContent.Point(key.Index));
             }
@@ -276,8 +316,47 @@ internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposab
         }
 
         _document.SelectKey(Selection.Handle is { } handle
-            ? new CutsceneMovementKey(_content.Action, CutsceneMovementKeyKind.Point, handle.Index)
+            ? new CutsceneMovementKey(_content.Action, _content.KeyKind, handle.Index)
             : null);
+    }
+
+    // Why a chosen AnimateTransform shows no path, or positions that cannot be dragged.
+    private void ExplainPositions()
+    {
+        if (_content is not AnimateTransformHandleContent content)
+        {
+            return;
+        }
+
+        UpdateFrame();
+        Report(content.HasFrame ? content.MoveRefusal : UnknownPoseMessage);
+    }
+
+    // The parent may move with the playhead. During a replay the last pose stays, until the replay measures it again.
+    private void UpdateFrame()
+    {
+        if (_content is not AnimateTransformHandleContent content)
+        {
+            return;
+        }
+
+        var frame = _document.GetAnimateFrame((AnimateTransformCutsceneActionData)content.Action);
+        if (frame == null && _document.IsPreviewSeeking)
+        {
+            return;
+        }
+
+        bool hadFrame = content.HasFrame;
+        content.SetFrame(frame);
+        if (!hadFrame && content.HasFrame && _document.Message == UnknownPoseMessage)
+        {
+            _document.ShowMessage(content.MoveRefusal ?? string.Empty);
+        }
+        else if (hadFrame && !content.HasFrame)
+        {
+            // A change forgot the pose and no replay measures it again: say why the path is gone.
+            _document.ShowMessage(UnknownPoseMessage);
+        }
     }
 
     private void Collect()

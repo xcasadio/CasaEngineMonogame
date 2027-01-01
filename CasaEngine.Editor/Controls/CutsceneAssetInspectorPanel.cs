@@ -2409,9 +2409,59 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     /// <summary>Tests: the time of <see cref="PreviewSeconds"/>, without a preview session.</summary>
     internal void SetPreviewSecondsForTests(double seconds) => _previewSecondsForTests = seconds;
 
+    private readonly CutsceneStartPoses _startPosesWithoutPreview = new();
+
+    /// <summary>The start poses of the movement actions, which the preview measures (ADR-0638).</summary>
+    internal CutsceneStartPoses StartPoses => _preview?.StartPoses ?? _startPosesWithoutPreview;
+
+    internal bool IsPreviewSeeking => _preview?.TransportMode == CutscenePreviewTransportMode.Seeking;
+
+    /// <summary>The frame of the position offsets of an action at the displayed time; null while its start pose is unknown.</summary>
+    internal AnimateTransformFrame? GetAnimateFrame(AnimateTransformCutsceneActionData action)
+    {
+        if (!StartPoses.TryGet(action, out CutsceneStartPose pose))
+        {
+            return null;
+        }
+
+        Matrix parent = PreviewWorld is { } world ? CutsceneStartPoses.GetParentWorld(world, pose.EntityName) : Matrix.Identity;
+        return new AnimateTransformFrame(parent, pose, action.Axes);
+    }
+
+    /// <summary>Brings the preview just after the start of an action, so that its pose is measured. Returns why it cannot.</summary>
+    internal string? GoToActionStart(CutsceneActionData action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        // One step further: the action starts in the step that reaches its time.
+        return SeekPreview(GetActionStartSeconds(action) + CutscenePreviewTransport.StepSeconds)
+            ? null
+            : "The preview cannot go there: choose a preview world.";
+    }
+
+    /// <summary>
+    /// Moves a whole path so that it starts where the entity is when the action starts, as one entry of the history. Returns
+    /// why it is refused, or null.
+    /// </summary>
+    internal string? StartAtEntity(FollowPathCutsceneActionData action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        if (!StartPoses.TryGet(action, out CutsceneStartPose pose))
+        {
+            return "The preview has not played the start of this action: use Go to action start first.";
+        }
+
+        var points = FollowPathEditing.TryStartAt(action.Points, pose.WorldPosition, out string error);
+        return points == null ? error : SetFollowPathPoints(action, points, "Start FollowPath at the entity");
+    }
+
     /// <summary>The time of the timeline at which an action first starts, 0 when it has no bar.</summary>
     internal double GetActionStartSeconds(CutsceneActionData action)
         => FindPrimaryItem(BuildTimelineLayout(_session?.Asset.RootAction), action)?.StartSeconds ?? 0d;
+
+    /// <summary>The last message shown on the status line.</summary>
+    internal string Message => _message;
 
     /// <summary>Shows a message of the preview on the status line.</summary>
     internal void ShowMessage(string message)

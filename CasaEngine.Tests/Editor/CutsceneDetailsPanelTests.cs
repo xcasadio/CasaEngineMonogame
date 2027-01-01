@@ -318,7 +318,7 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
     {
         var rig = Open();
         var path = rig.Add<FollowPathCutsceneActionData>(CutsceneActionTypes.FollowPath);
-        Assert.Equal(["properties", "points", "messages"], InspectorAdoptionAssert.CategoryIds(rig.Inspector));
+        Assert.Equal(["properties", "path", "points", "messages"], InspectorAdoptionAssert.CategoryIds(rig.Inspector));
         Assert.True(InspectorAdoptionAssert.HasNode(rig.Inspector, "points/point1/position"));
 
         ClearHistory();

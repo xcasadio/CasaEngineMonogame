@@ -686,6 +686,17 @@ internal sealed class CutsceneDetailsPanel
             }
         }
 
+        if (_document != null && (action is FollowPathCutsceneActionData
+            || action is AnimateTransformCutsceneActionData moving && moving.FindTrack(VisualEffectProperty.Position) != null))
+        {
+            var preview = builder.Category("path", "Path");
+            preview.CustomRow("go", PathButton("Go to action start", document => document.GoToActionStart(action)), spansRow: true);
+            if (action is FollowPathCutsceneActionData started)
+            {
+                preview.CustomRow("start_at", PathButton("Start at the entity", document => document.StartAtEntity(started)), spansRow: true);
+            }
+        }
+
         if (action is AnimateTransformCutsceneActionData animate)
         {
             _builtTracksKey = GetTracksKey(action);
@@ -704,6 +715,24 @@ internal sealed class CutsceneDetailsPanel
         _messagesStack = NewStack();
         messages.CustomRow("list", _messagesStack, spansRow: true);
         FillMessages(session, action);
+    }
+
+    private MGButton PathButton(string label, Func<CutsceneAssetInspectorPanel, string?> run)
+    {
+        var button = new MGButton(_window, _ =>
+        {
+            if (_document is { } document && run(document) is { } refusal)
+            {
+                ShowRefusal(refusal);
+                document.ShowMessage(refusal);
+            }
+        });
+        button.SetContent(new MGTextBlock(_window, label)
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        return button;
     }
 
     // A button has no row of its own to show the reason under.

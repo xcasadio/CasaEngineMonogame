@@ -13,7 +13,7 @@ namespace CasaEngine.Editor.ViewportHandles.Cutscenes;
 /// so the drawn path follows the pointer while the asset and the preview do not change; the release writes the draft into the
 /// action. <see cref="Reload"/> reads the action again after a change of the document.
 /// </summary>
-internal sealed class FollowPathHandleContent : IViewportHandleContent
+internal sealed class FollowPathHandleContent : ICutsceneMovementContent
 {
     public const string PointKind = "point";
 
@@ -39,6 +39,10 @@ internal sealed class FollowPathHandleContent : IViewportHandleContent
     }
 
     public FollowPathCutsceneActionData Action => _action;
+
+    CutsceneActionData ICutsceneMovementContent.Action => _action;
+
+    public CutsceneMovementKeyKind KeyKind => CutsceneMovementKeyKind.Point;
 
     /// <summary>The draft as a path, which the drawn lines and marks follow.</summary>
     public CutscenePath Path { get; } = new();
