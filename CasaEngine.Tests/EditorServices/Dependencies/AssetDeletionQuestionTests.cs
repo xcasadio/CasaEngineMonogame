@@ -103,7 +103,7 @@ public sealed class AssetDeletionQuestionTests : IDisposable
         var graph = _project.Compute();
         var deleted = Enumerable.Range(0, 500).Select(i => Path.Combine(_project.Root, "Sprites", $"gone{i:000}.sprite")).ToList();
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         AssetDeletionQuestion.UsersOfDeleted(graph, _project.Root, deleted);
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 

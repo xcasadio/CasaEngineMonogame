@@ -181,7 +181,7 @@ public class AnimationBlendFacingTests
             controller.Update(1f / 60f);
         }
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         for (var update = 0; update < 300; update++)
         {
             blend.Weight = update % 2 == 0 ? 0.25f : 0.75f;

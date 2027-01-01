@@ -104,7 +104,7 @@ public sealed class AssetNameLookupTests : IDisposable
     public void An_inactive_report_allocates_nothing()
     {
         AssetCatalog.Get(_name);
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
 
         for (var index = 0; index < 1000; index++)
         {
