@@ -584,6 +584,13 @@ internal sealed class EditorViewportGizmoController : IDisposable
             _clickCycle.Reset();
         }
 
+        if (isKeyboardFocused && !_isDraggingHandle && _activeManipulation == null
+            && EditorViewportGizmoInput.IsNewKeyPress(keyboardState, _previousKeyboardState, Keys.Escape)
+            && _handles?.CancelMode() == true)
+        {
+            escape = ViewportEscapeStep.None;
+        }
+
         if (escape == ViewportEscapeStep.CancelGesture)
         {
             CancelManipulation();
@@ -780,6 +787,8 @@ internal sealed class EditorViewportGizmoController : IDisposable
         // A view with handles of its own and no entity selection, such as the preview of a cutscene, stops here.
         if (!AllowSelectionPicking)
         {
+            _handles?.PickedBeside(RayHelper.CalculateRayFromScreenCoordinate(
+                pointer, pickView.Projection, pickView.View, pickView.Viewport));
             return;
         }
 

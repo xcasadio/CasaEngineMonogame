@@ -36,4 +36,14 @@ internal interface IViewportHandleSource
 
     /// <summary>Runs an action of the target of the selected handle, if it offers it.</summary>
     void ExecuteAction(string actionId);
+
+    /// <summary>
+    /// A pick that touched no handle, with the ray under the pointer, in a view without entity selection; ignored by default.
+    /// </summary>
+    void PickedBeside(in Ray ray)
+    {
+    }
+
+    /// <summary>Escape in the view: true when it ended a mode of this source, and then does nothing else.</summary>
+    bool CancelMode() => false;
 }

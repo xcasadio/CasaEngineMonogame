@@ -404,6 +404,16 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         Assert.False(IsOpen(50));
         Assert.True(IsOpen(2));
 
+        // A point added and chosen in the same frame, as a button of the preview does, is in view once the rows are rebuilt.
+        var longer = FollowPathEditing.TryInsertAt(path.Points, 5.5f, out int added, out _)!;
+        Assert.Null(rig.Document.SetFollowPathPoints(path, longer, "Insert"));
+        Choose(added);
+        float afterInsert = rig.Inspector.ScrollViewer.VerticalOffset;
+        Assert.True(rig.Document.SelectKey(null));
+        rig.Inspector.ScrollViewer.ScrollToTop();
+        Choose(added);
+        Assert.Equal(rig.Inspector.ScrollViewer.VerticalOffset, afterInsert);
+
         // Nothing is chosen anew: the view stays where the user puts it.
         rig.Inspector.ScrollViewer.ScrollToTop();
         rig.Harness.AdvanceFrame(200);

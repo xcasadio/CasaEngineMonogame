@@ -245,7 +245,7 @@ internal static class EditorViewportGizmoInput
     public static bool KeepsDeleteForHandles(in KeyboardState current, bool wasKept, bool isHandleSelected)
         => current.IsKeyDown(Keys.Delete) && (wasKept || isHandleSelected);
 
-    private static bool IsNewKeyPress(in KeyboardState current, in KeyboardState previous, Keys key)
+    internal static bool IsNewKeyPress(in KeyboardState current, in KeyboardState previous, Keys key)
     {
         return current.IsKeyDown(key) && previous.IsKeyUp(key);
     }

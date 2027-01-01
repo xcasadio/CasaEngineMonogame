@@ -240,9 +240,10 @@ internal sealed class CutsceneDetailsPanel
             }
         }
 
-        // The rows are laid out by the next frame: the scroll waits for it.
+        // The rows are laid out by the next frame: the scroll waits for it. A choice made by a button arrives during an update,
+        // whose end must not count, hence two frames.
         _revealId = id;
-        _revealDelayFrames = 1;
+        _revealDelayFrames = 2;
     }
 
     // The group of the chosen key is unfolded (ADR-0638), even when the user had folded it. Returns its id, or null without one.

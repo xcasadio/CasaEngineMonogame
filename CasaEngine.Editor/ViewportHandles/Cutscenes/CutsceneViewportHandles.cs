@@ -16,6 +16,12 @@ namespace CasaEngine.Editor.ViewportHandles.Cutscenes;
 /// which follows the chosen key of the document both ways, and its own edit session in the history of the document, apart from
 /// the handles of the World Viewport.
 /// </summary>
+/// <summary>
+/// The point of the ground under a ray, where the entity named <paramref name="entityName"/> would stand; false when the ray
+/// meets nothing in reach. <paramref name="depth"/> is the height a view without ground keeps.
+/// </summary>
+internal delegate bool GroundPicker(in Ray ray, float depth, string entityName, out Vector3 point);
+
 internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposable
 {
     private readonly CutsceneAssetInspectorPanel _document;
@@ -27,6 +33,7 @@ internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposab
     private long _version;
     private bool _isFollowing;
     private bool _isAvailable;
+    private bool _isAdding;
 
     public CutsceneViewportHandles(CutsceneAssetInspectorPanel document, EditorHistoryService history)
     {
@@ -40,6 +47,15 @@ internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposab
         _document.DocumentChanged += OnDocumentChanged;
         Follow();
     }
+
+    /// <summary>Where a point added by a click goes; set by the view, which knows its camera and its world.</summary>
+    public GroundPicker? PickGround { get; set; }
+
+    /// <summary>Raised when <see cref="IsAdding"/> changes.</summary>
+    public event Action? AddingChanged;
+
+    /// <summary>While true, a click beside the handles adds a point to the chosen path. Escape and another action end it.</summary>
+    public bool IsAdding => _isAdding;
 
     public IReadOnlyList<ViewportHandleItem> Items => _items;
 
@@ -91,6 +107,108 @@ internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposab
 
     public void ExecuteAction(string actionId)
     {
+        if (actionId == ViewportHandleAction.DeleteId && _isAvailable && _document.SelectedKey is { } key)
+        {
+            Report(_document.RemoveKey(key));
+        }
+    }
+
+    /// <summary>Turns the adding of points on or off. Refused, with a message, without a chosen <c>FollowPath</c>.</summary>
+    public void SetAdding(bool adding)
+    {
+        if (adding && _content == null)
+        {
+            Report("Choose a FollowPath action first.");
+            adding = false;
+        }
+
+        if (_isAdding != adding)
+        {
+            _isAdding = adding;
+            AddingChanged?.Invoke();
+        }
+    }
+
+    public bool CancelMode()
+    {
+        if (!_isAdding)
+        {
+            return false;
+        }
+
+        SetAdding(false);
+        return true;
+    }
+
+    public void PickedBeside(in Ray ray)
+    {
+        if (!_isAdding || !_isAvailable || _content == null || PickGround == null)
+        {
+            return;
+        }
+
+        var action = _content.Action;
+        List<FollowPathPoint> points = FollowPathEditing.Append(action.Points);
+        FollowPathPoint added = points[^1];
+        float depth = action.Points.Count > 0 ? action.Points[^1].Position.GetValueOrDefault().Z : 0f;
+        if (!PickGround(in ray, depth, action.EntityName, out Vector3 position))
+        {
+            Report("Nothing to put the point on: click a surface or the ground grid.");
+            return;
+        }
+
+        added.Position = new Vector3(MathF.Round(position.X, 4), MathF.Round(position.Y, 4), MathF.Round(position.Z, 4));
+        string? refusal = _document.SetFollowPathPoints(action, points, "Add a point of FollowPath");
+        if (refusal == null)
+        {
+            _document.SelectKey(new CutsceneMovementKey(action, CutsceneMovementKeyKind.Point, points.Count - 1));
+        }
+
+        Report(refusal);
+    }
+
+    /// <summary>
+    /// Adds a point where the path is at the time of the playhead, so that the path does not change at that time, and chooses it.
+    /// Returns the reason it is refused, or null.
+    /// </summary>
+    public string? AddKeyAtPlayhead()
+    {
+        if (_content == null)
+        {
+            return Report("Choose a FollowPath action first.");
+        }
+
+        var action = _content.Action;
+        double start = _document.GetActionStartSeconds(action);
+        float time = (float)CutsceneTimelinePanel.GetKeyTime((float)_document.PreviewSeconds, start);
+        if (_document.PreviewSeconds < start || time > action.GetDurationSeconds())
+        {
+            return Report("The playhead is outside this action.");
+        }
+
+        List<FollowPathPoint>? points = FollowPathEditing.TryInsertAt(action.Points, time, out int index, out string error);
+        if (points == null)
+        {
+            return Report(error);
+        }
+
+        string? refusal = _document.SetFollowPathPoints(action, points, "Add a point of FollowPath");
+        if (refusal == null)
+        {
+            _document.SelectKey(new CutsceneMovementKey(action, CutsceneMovementKeyKind.Point, index));
+        }
+
+        return Report(refusal);
+    }
+
+    private string? Report(string? message)
+    {
+        if (message != null)
+        {
+            _document.ShowMessage(message);
+        }
+
+        return message;
     }
 
     public void Dispose()
@@ -126,6 +244,7 @@ internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposab
                 _content = action == null || _document.Session is not { } session ? null : new FollowPathHandleContent(session, action);
                 _version = 0;
                 ClearLists();
+                SetAdding(false);
             }
 
             if (_content == null)

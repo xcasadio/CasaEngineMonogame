@@ -64,6 +64,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private CutscenePreviewBinding _previewBindingForTests = CutscenePreviewBinding.None;
     private WorldViewportPanel? _previewViewport;
     private CutsceneViewportHandles? _previewHandles;
+    private double? _previewSecondsForTests;
     private CutsceneScreenFadeOverlay? _screenFadeOverlay;
     private MGComboBox<string>? _worldCombo;
     private MGTextBlock? _previewStatusText;
@@ -1675,7 +1676,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             UseFront2dCamera = true,
             PlayPauseKey = () => TogglePreviewPlayback(),
         };
-        _previewHandles = new CutsceneViewportHandles(this, EditorHistoryService.Current);
+        _previewHandles = new CutsceneViewportHandles(this, EditorHistoryService.Current) { PickGround = TryPickPreviewGround };
         _previewViewport.PreviewHandles = _previewHandles;
 
         if (_preview != null)
@@ -1710,6 +1711,17 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         var worldCameraButton = CreateViewButton(WorldCameraOffLabel, TogglePreviewWorldCamera);
         _worldCameraText = worldCameraButton.Content as MGTextBlock;
         viewRow.TryAddChild(worldCameraButton);
+        var addPointsButton = CreateViewButton(AddPointsOffLabel, () => _previewHandles.SetAdding(!_previewHandles.IsAdding));
+        var addPointsText = addPointsButton.Content as MGTextBlock;
+        _previewHandles.AddingChanged += () =>
+        {
+            if (addPointsText != null)
+            {
+                addPointsText.Text = _previewHandles.IsAdding ? AddPointsOnLabel : AddPointsOffLabel;
+            }
+        };
+        viewRow.TryAddChild(addPointsButton);
+        viewRow.TryAddChild(CreateViewButton("Add key at playhead", () => _previewHandles.AddKeyAtPlayhead()));
         documentRoot.TryAddChild(viewRow, Dock.Top);
         documentRoot.TryAddChild(_statusText!, Dock.Top);
 
@@ -2388,6 +2400,46 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     }
 
     private const string WorldCameraOffLabel = "World camera: off";
+    private const string AddPointsOffLabel = "Add points: off";
+    private const string AddPointsOnLabel = "Add points: on";
+
+    /// <summary>The time of the playhead of the preview, 0 without a preview.</summary>
+    internal double PreviewSeconds => _previewSecondsForTests ?? _preview?.ElapsedSeconds ?? 0d;
+
+    /// <summary>Tests: the time of <see cref="PreviewSeconds"/>, without a preview session.</summary>
+    internal void SetPreviewSecondsForTests(double seconds) => _previewSecondsForTests = seconds;
+
+    /// <summary>The time of the timeline at which an action first starts, 0 when it has no bar.</summary>
+    internal double GetActionStartSeconds(CutsceneActionData action)
+        => FindPrimaryItem(BuildTimelineLayout(_session?.Asset.RootAction), action)?.StartSeconds ?? 0d;
+
+    /// <summary>Shows a message of the preview on the status line.</summary>
+    internal void ShowMessage(string message)
+    {
+        _message = message;
+        RefreshHeader();
+    }
+
+    private bool TryPickPreviewGround(in Ray ray, float depth, string entityName, out Vector3 point)
+    {
+        point = default;
+        if (_previewViewport == null || PreviewWorld is not { } world)
+        {
+            return false;
+        }
+
+        string name = PreviewBinding.ResolveEntityName(entityName);
+        Entity? standing = null;
+        for (int index = 0; index < world.Entities.Count && standing == null; index++)
+        {
+            if (string.Equals(world.Entities[index].Name, name, StringComparison.Ordinal))
+            {
+                standing = world.Entities[index];
+            }
+        }
+
+        return _previewViewport.TryPickGround(in ray, depth, standing, out point);
+    }
 
     /// <summary>Switches the preview between the editor camera and the camera of its world (ADR-0313 D1).</summary>
     private void TogglePreviewWorldCamera()

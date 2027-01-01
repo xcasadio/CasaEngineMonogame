@@ -2101,6 +2101,37 @@ public class WorldViewportPanel : IDisposable
         ShowDropTargetText(string.Empty);
     }
 
+    /// <summary>
+    /// The point of a preview under a ray of its view, where <paramref name="standing"/> would stand (ADR-0638). A front 2D view
+    /// has no ground: the point is in the plane of <paramref name="depth"/>. Else the surface under the ray, or the grid across
+    /// the vertical axis of the world, and the entity on it by the bottom of its box; false when the ray meets neither in reach.
+    /// </summary>
+    internal bool TryPickGround(in Ray ray, float depth, Entity standing, out Vector3 point)
+    {
+        point = default;
+        if (_renderWorldOverride is not { } world || ActiveCamera is not { } camera)
+        {
+            return false;
+        }
+
+        var axis = ViewportUpAxisResolver.Resolve(world.SpacePolicyName, GameSettings.PhysicsEngineSettings.SpacePolicy, out _);
+        Vector3 up = axis == ViewportUpAxis.Z ? Vector3.UnitZ : Vector3.UnitY;
+        float? surface = ViewportEntityPicker.NearestSurfaceDistance(
+            world, in ray, false, Matrix.Invert(camera.ViewMatrix),
+            MovesParallaxLayers ? RenderFrameFactory.From(camera, _surface.ViewportRect) : null);
+        Vector3 origin = Vector3.Zero;
+        BoundingBox? bounds = null;
+        if (standing?.RootComponent is { } root && EditorDrawnBounds.TryGetSolidBounds(standing, out BoundingBox drawn))
+        {
+            origin = root.WorldMatrixWithScale.Translation;
+            bounds = drawn;
+        }
+
+        Vector3 target = _cameraOrbit?.Target ?? _cameraController.Target;
+        return EditorDropPlacement.OnGround(
+            in ray, UseFront2dCamera, depth, surface, up, Vector3.Distance(ray.Position, target), origin, bounds, out point);
+    }
+
     private bool TryGetDropRay(Point screenPosition, out Ray ray)
     {
         ray = default;

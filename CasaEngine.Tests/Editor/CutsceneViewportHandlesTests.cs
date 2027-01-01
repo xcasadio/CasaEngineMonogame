@@ -4,6 +4,7 @@ using CasaEngine.Editor.History;
 using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.Editor.ViewportHandles.Cutscenes;
 using CasaEngine.EditorServices.Cutscenes;
+using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
@@ -206,6 +207,112 @@ public sealed class CutsceneViewportHandlesTests : IDisposable
         Assert.Equal(Key(1), _panel.SelectedKey);
         _handles.Refresh(true);
         Assert.Equal(new Vector3(2, 0, 0), _handles.Items[1].Handle.WorldPosition);
+    }
+
+    private static bool PickAt(in Ray ray, float depth, string entityName, out Vector3 point)
+    {
+        point = new Vector3(ray.Position.X, ray.Position.Y, depth);
+        return ray.Position.X < 100f;
+    }
+
+    private static Ray At(float x, float y) => new(new Vector3(x, y, 10f), Vector3.Forward);
+
+    [Fact]
+    public void WhileAdding_AClickBesideTheHandles_AppendsAPointOneSecondLaterAndChoosesIt()
+    {
+        _handles.PickGround = PickAt;
+        Show();
+        _handles.PickedBeside(At(5, 6));
+        Assert.Equal(3, Path_.Points.Count);
+
+        _handles.SetAdding(true);
+        _handles.PickedBeside(At(5, 6));
+        _handles.Refresh(true);
+
+        Assert.Equal(4, Path_.Points.Count);
+        Assert.Equal(4f, Path_.Points[3].Time);
+        Assert.Equal(new Vector3(5, 6, 4), Path_.Points[3].Position);
+        Assert.Equal(Key(3), _panel.SelectedKey);
+        Assert.Equal(4, _handles.Items.Count);
+        Assert.True(_handles.IsAdding);
+        EditorHistoryService.Current.Undo();
+        Assert.Equal(3, Path_.Points.Count);
+    }
+
+    [Fact]
+    public void AClickThatMeetsNothing_AddsNoPoint_AndEscapeOrAnotherActionEndsTheMode()
+    {
+        _handles.PickGround = PickAt;
+        Show();
+        _handles.SetAdding(true);
+
+        _handles.PickedBeside(At(500, 0));
+
+        Assert.Equal(3, Path_.Points.Count);
+        Assert.False(EditorHistoryService.Current.GetOrCreate(Context).CanUndo);
+        Assert.True(_handles.CancelMode());
+        Assert.False(_handles.IsAdding);
+        Assert.False(_handles.CancelMode());
+
+        _handles.SetAdding(true);
+        _panel.SelectAction(null);
+        Assert.False(_handles.IsAdding);
+        _handles.SetAdding(true);
+        Assert.False(_handles.IsAdding);
+    }
+
+    [Fact]
+    public void AKeyAddedAtThePlayhead_IsOnThePath_WhichDoesNotChange()
+    {
+        Show();
+        var before = new CutscenePath();
+        before.SetPoints(Path_.Points);
+        _panel.SetPreviewSecondsForTests(2d);
+
+        Assert.Null(_handles.AddKeyAtPlayhead());
+
+        Assert.Equal(4, Path_.Points.Count);
+        Assert.Equal(2f, Path_.Points[2].Time);
+        Assert.Equal(new Vector3(2, 0, 2), Path_.Points[2].Position);
+        Assert.Equal(Key(2), _panel.SelectedKey);
+        var after = new CutscenePath();
+        after.SetPoints(Path_.Points);
+        for (int step = 0; step <= 30; step++)
+        {
+            Assert.True(Vector3.Distance(before.PositionAt(step / 10d), after.PositionAt(step / 10d)) < 1e-4f);
+        }
+    }
+
+    [Theory]
+    [InlineData(3.5d)]
+    [InlineData(1d)]
+    public void AKeyAtThePlayheadOutsideTheActionOrOnAPoint_IsRefused(double seconds)
+    {
+        Show();
+        _panel.SetPreviewSecondsForTests(seconds);
+
+        Assert.NotNull(_handles.AddKeyAtPlayhead());
+
+        Assert.Equal(3, Path_.Points.Count);
+        Assert.False(EditorHistoryService.Current.GetOrCreate(Context).CanUndo);
+    }
+
+    [Fact]
+    public void TheDeleteAction_RemovesTheChosenPoint_AndKeepsAPointChosen_NeverTheAction()
+    {
+        Show();
+        _panel.SelectKey(Key(2));
+        _handles.Refresh(true);
+
+        for (int press = 0; press < 5; press++)
+        {
+            _handles.ExecuteAction(ViewportHandleAction.DeleteId);
+            _handles.Refresh(true);
+        }
+
+        Assert.Same(Path_, _panel.SelectedAction);
+        Assert.Single(Path_.Points);
+        Assert.Equal(Key(0), _panel.SelectedKey);
     }
 
     [Fact]
