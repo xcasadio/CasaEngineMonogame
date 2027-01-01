@@ -248,7 +248,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         SkinnedDissolve dissolve,
         float cameraOcclusion = 0f,
         CasaEngine.Framework.Scene.Entities.Components.CameraOccluderComponent cameraOccluder = null,
-        ISkinnedMeshTextureRegionSource textureRegions = null)
+        ISkinnedMeshTextureRegionSource textureRegions = null,
+        ModelLighting lighting = default)
     {
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentNullException.ThrowIfNull(poseProvider);
@@ -280,6 +281,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         info.BackgroundPriority = backgroundPriority;
         info.CameraOcclusion = cameraOcclusion;
         info.CameraOccluder = cameraOccluder;
+        info.Lighting = lighting;
         info.SubmissionOrder = _submissionOrder.Next();
         var submissions = renderLayer == MeshRenderLayer.Background ? _backgroundMeshes : _meshInfos;
         submissions.Add(info);
@@ -441,6 +443,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
 
     private void Flush(in RenderFrame frame, RenderStats stats, ViewTransparentQueue transparentQueue)
     {
+        (frame.Lighting ?? DefaultLighting).BeginDraws();
         try
         {
             if (HasBackgroundMeshes)
@@ -564,7 +567,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         {
             Device = GraphicsDevice,
             Frame = frame,
-            Lighting = frame.Lighting ?? DefaultLighting,
+            Lighting = ResolveLights(in frame, item.Info),
             Environment = frame.Environment,
             Ibl = frame.Ibl,
             Stats = stats,
@@ -638,7 +641,16 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                     meshInfo.SkinnedMesh.SkinningMode,
                     meshInfo.PoseProvider.CanUseDualQuaternionSkinning);
 
-                DrawRiggedModel(meshInfo, effectiveSkinningMode, in context);
+                if (meshInfo.Lighting.UsesDefaultLights)
+                {
+                    DrawRiggedModel(meshInfo, effectiveSkinningMode, in context);
+                }
+                else
+                {
+                    RenderContext own = context;
+                    own.Lighting = ResolveLights(in frame, meshInfo);
+                    DrawRiggedModel(meshInfo, effectiveSkinningMode, in own);
+                }
             }
 
             if (transparentQueue is null && context.Frame.DebugState is not { HideTransparent: true })
@@ -646,13 +658,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                 _transparentMeshes.Sort(TransparentOrder);
                 foreach (var item in _transparentMeshes)
                 {
-                    DrawNearestLayerDepth(in item, in context);
-                    DrawRiggedMesh(
-                        item.Info.SkinnedMesh, item.Mesh, item.Texture, item.Info.World, item.Info.PoseProvider,
-                        item.SkinningMode, item.Info.ReceiveShadows, item.Info.Material, item.Info.PbrMaterial,
-                        item.Info.TintColor, item.Info.TintAmount, item.Info.BlendModeOverride, item.Info.Opacity,
-                        item.Info.BaseTintColor, item.Info.BaseTintAmount, item.Info.TextureRegions, item.Info.Dissolve, in context,
-                        cameraOcclusion: item.Info.CameraOcclusion, cameraOccluder: item.Info.CameraOccluder);
+                    DrawTransparent(in item, in frame, stats);
                 }
             }
             else if (transparentQueue is not null && (_transparentMeshes.Count > 0 || transparentQueue.RetainSkinnedShadowCasters))
@@ -715,13 +721,17 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         _shaderCache.ResetFrame();
     }
 
+    // The lights that reach a submitted model: those of the view, chosen for its lighting layers (ADR-0608).
+    private LightingContext ResolveLights(in RenderFrame frame, SkinnedMeshInfo info)
+        => (frame.Lighting ?? DefaultLighting).ForLayers(info.Lighting.Layers);
+
     internal void DrawTransparent(in TransparentMesh item, in RenderFrame frame, RenderStats stats)
     {
         var context = new RenderContext
         {
             Device = GraphicsDevice,
             Frame = frame,
-            Lighting = frame.Lighting ?? DefaultLighting,
+            Lighting = ResolveLights(in frame, item.Info),
             Environment = frame.Environment,
             Shadows = _staticMeshRendererComponent?.ShadowResources,
             Ibl = frame.Ibl,
@@ -1645,6 +1655,9 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         public SkinnedDissolve Dissolve { get; set; }
 
         public bool UseNearestFadedSurface { get; set; }
+
+        /// <summary>The light the submitting component receives (ADR-0608).</summary>
+        public ModelLighting Lighting { get; set; }
 
         /// <summary>The camera occlusion of the submitting entity in the view (ADR-0394); 0 draws the mesh.</summary>
         public float CameraOcclusion { get; set; }
