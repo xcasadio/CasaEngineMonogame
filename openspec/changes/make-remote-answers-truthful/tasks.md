@@ -17,7 +17,7 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
 
 ## 2. Particules, sons, matériaux
 
-- [ ] ⏳ 2.1 ▶ Dire les échecs des particules (S19-D6, S32-D14, D5).
+- [x] ✅ 2.1 ▶ Dire les échecs des particules (S19-D6, S32-D14, D5).
   Fichiers : `ParticleAssetInspectorPanel.cs`, `EditorRemoteParticleCommands.cs`. Test rouge : `EditorRemoteParticleCommandsTests`. Commit : `fix(remote): report the particle values and files that failed`.
 - [ ] ⏳ 2.2 Ouvrir les trois réglages (S19-D16, S20-D10, S12-D22, D6).
   Fichiers : commandes de particules, de sons et de matériaux. Test rouge : les trois classes de tests, annulation comprise. Commit : `feat(remote): set simulation space, unlimited distance and cube textures`.

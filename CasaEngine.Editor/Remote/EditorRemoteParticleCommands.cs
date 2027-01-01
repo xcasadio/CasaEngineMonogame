@@ -104,7 +104,7 @@ internal static class EditorRemoteParticleCommands
                 RemoteNewAssetFile file = EditorRemoteAssetCreation.Prepare(host.ProjectDirectory, call.GetString("folder", 260), call.GetString("name", 64), EditorRemoteAssetTypes.Particle);
                 if (!host.CreateParticleAsset(file, call.GetOptionalString("preset", 64), out Guid assetId, out string error))
                 {
-                    throw new RemoteArgumentException(error ?? "The particle asset was not created.");
+                    throw new RemoteRefusedException(RemoteErrorReasons.Failed, error ?? "The particle asset was not created.");
                 }
 
                 call.Succeed(new { asset_id = assetId, file = file.RelativeFile.Replace('\\', '/') });

@@ -634,10 +634,10 @@ public partial class GameEditor
         public bool CreateParticleAsset(RemoteNewAssetFile file, string preset, out Guid assetId, out string error)
         {
             assetId = Guid.Empty;
+            // The only mistake of the caller; every other failure is a refusal.
             if (!TryParseParticlePreset(preset, out var presetKind))
             {
-                error = $"'{preset}' is not a particle preset.";
-                return false;
+                throw new RemoteArgumentException($"'{preset}' is not a particle preset.");
             }
 
             EditorRemoteAssetCreation.Reserve(file.FullPath);

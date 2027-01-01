@@ -464,7 +464,16 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             return false;
         }
 
-        if (!TryApplyAutomationProperty(propertyKey, rawValue ?? string.Empty, out string statusMessage))
+        _lastChangeFailure = null;
+        bool parsed = TryApplyAutomationProperty(propertyKey, rawValue ?? string.Empty, out string statusMessage);
+        // A value that parses may still be refused while it is applied, by a range for instance.
+        if (_lastChangeFailure != null)
+        {
+            error = _lastChangeFailure;
+            return false;
+        }
+
+        if (!parsed)
         {
             error = string.IsNullOrEmpty(statusMessage) ? $"Unable to apply '{propertyKey}'." : statusMessage;
             return false;
@@ -1572,6 +1581,9 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         return button;
     }
 
+    // Why the last change was not applied, null when it was.
+    private string _lastChangeFailure;
+
     private void ApplyChange(Action change, string label, bool refreshInspector = false)
     {
         if (_particleAsset == null)
@@ -1620,7 +1632,8 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         catch (Exception exception)
         {
             Logs.WriteException(exception);
-            SetStatus($"Failed to update {label}: {exception.Message}");
+            _lastChangeFailure = $"Failed to update {label}: {exception.Message}";
+            SetStatus(_lastChangeFailure);
         }
     }
 
