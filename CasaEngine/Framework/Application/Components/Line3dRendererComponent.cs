@@ -105,7 +105,7 @@ public class Line3dRendererComponent : DrawableGameComponent, IViewFlushableRend
         Draw(Matrix.Identity, frame.View, frame.Projection, stats, lineCount, frame.Environment.LinearColorActive);
 
         FrameFlushedLineCount += lineCount;
-        FrameFlushDurationMs += (Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / Stopwatch.Frequency;
+        FrameFlushDurationMs += Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds;
 
         Clear();
     }

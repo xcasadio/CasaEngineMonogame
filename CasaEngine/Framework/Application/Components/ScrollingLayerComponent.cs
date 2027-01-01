@@ -5,7 +5,6 @@ using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.ScrollingLayers;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using CasaEngineTexture = CasaEngine.Framework.Assets.Textures.Texture;
 
 namespace CasaEngine.Framework.Application.Components;
 
@@ -23,7 +22,7 @@ public class ScrollingLayerComponent : DrawableGameComponent
 {
     private readonly CasaEngineGame _game;
     private Texture2D[][] _layerFrames = System.Array.Empty<Texture2D[]>();
-    private readonly System.Collections.Generic.List<AssetHandle<CasaEngineTexture>> _layerTextureHandles = new();
+    private readonly LayerTextures _layerTextures = new();
     private int _resolvedLayersVersion = -1;
     private Texture2D _whiteTexture;
     private bool _isDisposed;
@@ -47,7 +46,7 @@ public class ScrollingLayerComponent : DrawableGameComponent
     {
         if (_resolvedLayersVersion != Service.LayersVersion)
         {
-            ResolveTextures(LoadTexture);
+            ResolveTextures(id => _layerTextures.Load(_game, id));
             _resolvedLayersVersion = Service.LayersVersion;
         }
 
@@ -63,7 +62,7 @@ public class ScrollingLayerComponent : DrawableGameComponent
     {
         if (Service.FramesPushed > 0 && _game?.SpriteRendererComponent != null)
         {
-            var scissorRectangle = ResolveScissorRectangle();
+            var scissorRectangle = LayerDrawResources.ResolveScissorRectangle(_game);
             Submit(_game.SpriteRendererComponent, Service.CameraTarget, scissorRectangle);
         }
 
@@ -89,7 +88,7 @@ public class ScrollingLayerComponent : DrawableGameComponent
     {
         // ADR-0037: this only runs on a layers-version change (never per frame, see the class doc), so
         // releasing the previous resolve's handles here and re-acquiring below is not a hot-path cost.
-        ReleaseLayerTextureHandles();
+        _layerTextures.Release();
 
         var layerCount = Service.LayerCount;
         var layerFrames = new Texture2D[layerCount][];
@@ -158,29 +157,6 @@ public class ScrollingLayerComponent : DrawableGameComponent
         return frames.ToArray();
     }
 
-    private Texture2D LoadTexture(System.Guid id)
-    {
-        if (_game == null)
-        {
-            return null;
-        }
-
-        var handle = _game.AssetContentManager.Acquire<CasaEngineTexture>(id);
-        _layerTextureHandles.Add(handle);
-        handle.Asset.Load(_game.AssetContentManager);
-        return handle.Asset.Resource;
-    }
-
-    private void ReleaseLayerTextureHandles()
-    {
-        for (var i = 0; i < _layerTextureHandles.Count; i++)
-        {
-            _layerTextureHandles[i].Dispose();
-        }
-
-        _layerTextureHandles.Clear();
-    }
-
     /// <summary>
     /// Submits the tint quad (if any) then every layer's covering quads (D-E9b-5/D-E9b-6), through the
     /// scissor-explicit keyed <c>DrawSprite</c> overload - never the device's current scissor rectangle,
@@ -206,7 +182,7 @@ public class ScrollingLayerComponent : DrawableGameComponent
         var tint = Service.Tint;
         if (tint.HasValue)
         {
-            var whiteTexture = GetOrCreateWhiteTexture();
+            var whiteTexture = LayerDrawResources.GetOrCreateWhitePixel(_game, ref _whiteTexture);
             if (whiteTexture != null)
             {
                 var tintWorldPosition = new Vector2(cameraTarget.X - halfWidth, cameraTarget.Y + halfHeight);
@@ -355,58 +331,6 @@ public class ScrollingLayerComponent : DrawableGameComponent
         return (byte)((channel * 64 + 127) / 255);
     }
 
-    private Rectangle ResolveScissorRectangle()
-    {
-        GraphicsDevice graphicsDevice;
-        try
-        {
-            // Same guard as ScreenEffectComponent.GetOrCreatePixelTexture: a headless/partially
-            // constructed Game can throw from the GraphicsDevice getter itself rather than returning
-            // null - either way, no device means fall back to the pixel-size rectangle below.
-            graphicsDevice = _game?.GraphicsDevice;
-        }
-        catch (System.Exception)
-        {
-            graphicsDevice = null;
-        }
-
-        if (graphicsDevice != null)
-        {
-            return graphicsDevice.ScissorRectangle;
-        }
-
-        var width = _game?.ScreenSizeWidth ?? 0;
-        var height = _game?.ScreenSizeHeight ?? 0;
-        return new Rectangle(0, 0, width, height);
-    }
-
-    private Texture2D GetOrCreateWhiteTexture()
-    {
-        if (_whiteTexture != null)
-        {
-            return _whiteTexture;
-        }
-
-        GraphicsDevice graphicsDevice;
-        try
-        {
-            graphicsDevice = _game?.GraphicsDevice;
-        }
-        catch (System.Exception)
-        {
-            return null;
-        }
-
-        if (graphicsDevice == null)
-        {
-            return null;
-        }
-
-        _whiteTexture = new Texture2D(graphicsDevice, 1, 1, false, SurfaceFormat.Color);
-        _whiteTexture.SetData(new[] { Color.White });
-        return _whiteTexture;
-    }
-
     protected override void Dispose(bool disposing)
     {
         try
@@ -415,7 +339,7 @@ public class ScrollingLayerComponent : DrawableGameComponent
             {
                 _whiteTexture?.Dispose();
                 _whiteTexture = null;
-                ReleaseLayerTextureHandles();
+                _layerTextures.Release();
                 _isDisposed = true;
             }
         }

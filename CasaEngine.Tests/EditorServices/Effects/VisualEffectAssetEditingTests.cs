@@ -520,7 +520,7 @@ public sealed class VisualEffectAssetEditingTests
         { "no lifetime", t => t.SegmentLifetimeSeconds = 0.0, "greater than zero" },
         { "one sample", t => t.MaxSamples = 1, "is not from 2 to 256" },
         { "too many samples", t => t.MaxSamples = 257, "is not from 2 to 256" },
-        { "subtractive", t => t.Blend = RiggedMaterialBlendMode.Subtractive, "alpha or additive" },
+        { "no such blend", t => t.Blend = (RiggedMaterialBlendMode)7, "is not a blend mode" },
         { "empty texture", t => t.TextureAssetId = Guid.Empty, "must name a texture" },
         { "uv not finite", t => t.UvRect = new VisualEffectUvRect(0f, float.PositiveInfinity, 1f, 1f), "four finite numbers" },
         { "half a gradient", t => t.AgeColorStart = Vector4.One, "needs both start and end" },

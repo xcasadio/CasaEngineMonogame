@@ -489,8 +489,8 @@ def curve(value):
     return dict(keys=[dict(time=0.0, value=float(value)), dict(time=1.0, value=float(value))])
 
 
-def particle(project, name, seed, rate, lifetime, speed, size, radius, space, color, texture_id):
-    """A plain looping spray of additive points, whose light rises then falls."""
+def particle(project, name, seed, rate, lifetime, speed, size, radius, space, color, texture_id, emission_seconds=None):
+    """A plain spray of additive points, whose light rises then falls. It loops, or stops emitting after emission_seconds."""
     path = Path("Particles") / f"{name}.particle"
     particle_id = project.register(path, name, "particle")
     start = white_gradient()
@@ -499,7 +499,7 @@ def particle(project, name, seed, rate, lifetime, speed, size, radius, space, co
     write_document(project.root / path, dict(
         id=particle_id, name=name, type="ParticleEffectAsset", version=2, schema_version=2, seed=seed,
         emitters=[dict(
-            name=name, enabled=True, duration=2.0, looping=True, start_delay=0.0, max_particles=128,
+            name=name, enabled=True, duration=emission_seconds or 2.0, looping=emission_seconds is None, start_delay=0.0, max_particles=128,
             emission=dict(rate_over_time=float(rate), bursts=[]),
             shape=dict(shape_type="Sphere", size=vec(1, 1, 1), radius=radius, angle_degrees=25.0, emit_from_shell=False),
             initial=dict(lifetime=dict(min=lifetime, max=lifetime), speed=dict(min=speed[0], max=speed[1]),
@@ -585,7 +585,7 @@ def anchor_path(project):
     gradient = png(4, 32, lambda x, y: (255, 230, 120, 255) if y < 10 else (200, 60 + 2 * y, 50, 255))
     bolt = project.model("dart", project.texture("dart", gradient), *dart(0.09, 0.6, 12))
     comet = particle(project, "AnchorPathComet", 411, 60, 0.5, (0.0, 0.15), 0.14, 0.05, "World", (120, 255, 170),
-                     SOFT_PARTICLE_TEXTURE)
+                     SOFT_PARTICLE_TEXTURE, emission_seconds=0.93333334)  # 14 steps, as the float the serializer writes
 
     def hand(side):
         return dict(target="$actor", bone=f"mixamorig:{side}Hand")
@@ -607,10 +607,11 @@ def anchor_path(project):
         dict(type="mesh", name="Charge between the hands", model=halo, blend="additive", anchor=hand("Left"),
              end_anchor=hand("Right"), facing="camera_plane",
              tracks=dict(color=track((0, [1.0, 0.6, 0.3])), scale=track((0, 0.0), (1.5, 0.45)), path_progress=track((0, 0.5)))),
-        # Toward the centre of the three roots; the element ends at its arrival and its particles finish their life.
+        # Toward the centre of the three roots. The emission stops with the flight (3.6 m at 4 m/s, 14 steps) and the
+        # element stays at the arrival, so that the last particles finish their life: an element that ends takes them with it.
         dict(type="particles", name="Comet to the group", start_seconds=1.6, particle=comet,
              anchor=dict(target="$actor", offset=vec(0, 2.2, 0)), end_anchor=dict(targets=group, offset=vec(0, 0.3, 0)),
-             path=dict(speed=4.0, at_arrival="end", arc=dict(side=1.0, up=0.5))),
+             path=dict(speed=4.0, arc=dict(side=1.0, up=0.5))),
     ])
 
 

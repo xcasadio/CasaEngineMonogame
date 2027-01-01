@@ -716,16 +716,8 @@ internal sealed class AudioMixerBusDetailView : IDisposable
 
     private MGButton CreateButton(string label, string tag, Action onClick, int width)
     {
-        var button = new MGButton(_window, _ => onClick())
-        {
-            PreferredWidth = width,
-            Tag = tag,
-        };
-        button.SetContent(new MGTextBlock(_window, label)
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
+        MGButton button = EditorPanelControls.CreateTextButton(_window, label, onClick, width);
+        button.Tag = tag;
         return button;
     }
 

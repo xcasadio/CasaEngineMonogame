@@ -321,15 +321,7 @@ public sealed class CutsceneBindingComponentEditor : ComponentEditorBase
             .ToList();
 
     private MGButton CreateButton(string label, Action onClick)
-    {
-        var button = new MGButton(Window, _ => onClick());
-        button.SetContent(new MGTextBlock(Window, label)
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        return button;
-    }
+        => EditorPanelControls.CreateTextButton(Window, label, onClick);
 
     /// <summary>A copy of the companions, compared by value, so that a gesture that changes nothing adds no history entry.</summary>
     private sealed class CompanionList : IEquatable<CompanionList>

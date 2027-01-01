@@ -8,9 +8,11 @@ using Xunit.Sdk;
 
 namespace CasaEngine.Tests.Diagnostics;
 
-/// <summary>Diagnostic only: when the environment variable <see cref="LogPathVariable"/> holds a file path, writes one CSV
+/// <summary>The test framework of this assembly: it deletes the temporary folder of the run (<see cref="TestTempRoot"/>)
+/// when the assembly has run, before the runner can end the process.<para/>
+/// For diagnostic, when the environment variable <see cref="LogPathVariable"/> holds a file path, writes one CSV
 /// line per executed test with the USER and GDI objects of the test process before and after the test. Without the
-/// variable this framework is the stock xunit one: nothing is sampled and no file is written.<para/>
+/// variable nothing is sampled and no file is written.<para/>
 /// The counters belong to the whole process, so a per-test difference only means something when the tests do not run in
 /// parallel (<c>-- xUnit.ParallelizeTestCollections=false xUnit.MaxParallelThreads=1</c>).</summary>
 public sealed class ResourceLogTestFramework : XunitTestFramework
@@ -27,17 +29,17 @@ public sealed class ResourceLogTestFramework : XunitTestFramework
         string logPath = Environment.GetEnvironmentVariable(LogPathVariable);
         if (string.IsNullOrWhiteSpace(logPath) || !OperatingSystem.IsWindows())
         {
-            return base.CreateExecutor(assemblyName);
+            logPath = null;
         }
 
-        return new ResourceLogExecutor(assemblyName, SourceInformationProvider, DiagnosticMessageSink, logPath);
+        return new CasaExecutor(assemblyName, SourceInformationProvider, DiagnosticMessageSink, logPath);
     }
 
-    private sealed class ResourceLogExecutor : XunitTestFrameworkExecutor
+    private sealed class CasaExecutor : XunitTestFrameworkExecutor
     {
         private readonly string _logPath;
 
-        public ResourceLogExecutor(AssemblyName assemblyName, ISourceInformationProvider sourceInformationProvider, IMessageSink diagnosticMessageSink, string logPath)
+        public CasaExecutor(AssemblyName assemblyName, ISourceInformationProvider sourceInformationProvider, IMessageSink diagnosticMessageSink, string logPath)
             : base(assemblyName, sourceInformationProvider, diagnosticMessageSink)
         {
             _logPath = logPath;
@@ -45,7 +47,38 @@ public sealed class ResourceLogTestFramework : XunitTestFramework
 
         protected override void RunTestCases(IEnumerable<IXunitTestCase> testCases, IMessageSink executionMessageSink, ITestFrameworkExecutionOptions executionOptions)
         {
-            base.RunTestCases(testCases, new ResourceLogSink(executionMessageSink, _logPath), executionOptions);
+            if (TestTempRoot.PurgeWarning != null)
+            {
+                // Shown by the runner because xunit.runner.json turns the diagnostic messages on.
+                DiagnosticMessageSink.OnMessage(new DiagnosticMessage(TestTempRoot.PurgeWarning));
+            }
+
+            IMessageSink sink = _logPath == null ? executionMessageSink : new ResourceLogSink(executionMessageSink, _logPath);
+            base.RunTestCases(testCases, new TempCleanupSink(sink), executionOptions);
+        }
+    }
+
+    private sealed class TempCleanupSink : Xunit.LongLivedMarshalByRefObject, IMessageSink
+    {
+        private readonly IMessageSink _inner;
+
+        public TempCleanupSink(IMessageSink inner)
+        {
+            _inner = inner;
+        }
+
+        public bool OnMessage(IMessageSinkMessage message)
+        {
+            if (message is ITestAssemblyFinished)
+            {
+                // A test that leaves a video player or a reader open still holds its file: the finalizers close those
+                // handles, otherwise the file cannot be deleted. An assembly loaded from the folder stays locked.
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                TestTempRoot.Delete();
+            }
+
+            return _inner.OnMessage(message);
         }
     }
 

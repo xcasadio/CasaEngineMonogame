@@ -167,16 +167,22 @@ public static class EditorScriptBuildService
         }
 
         var output = new StringBuilder();
-        void Receive(object sender, DataReceivedEventArgs line)
+        var errorOutput = new StringBuilder();
+        var standardOutput = new StringBuilder();
+        void Receive(StringBuilder stream, string? line)
         {
-            if (line.Data != null)
+            if (line != null)
             {
                 lock (output)
                 {
-                    output.AppendLine(line.Data);
+                    output.AppendLine(line);
+                    stream.AppendLine(line);
                 }
             }
         }
+
+        void ReceiveOutput(object sender, DataReceivedEventArgs line) => Receive(standardOutput, line.Data);
+        void ReceiveError(object sender, DataReceivedEventArgs line) => Receive(errorOutput, line.Data);
 
         Process compilation;
         try
@@ -184,8 +190,8 @@ public static class EditorScriptBuildService
             // Bounded, and cancellable: Windows may never finish creating a process (ADR-0636).
             compilation = (starter ?? ProcessStarter.Shared).Start(startInfo, cancellation, prepared =>
             {
-                prepared.OutputDataReceived += Receive;
-                prepared.ErrorDataReceived += Receive;
+                prepared.OutputDataReceived += ReceiveOutput;
+                prepared.ErrorDataReceived += ReceiveError;
             });
         }
         catch (Exception ex) when (ex is Win32Exception or ProcessStartTimeoutException)
@@ -232,9 +238,12 @@ public static class EditorScriptBuildService
 
         ReadLastOutput(process);
         string received;
+        // The two outputs are read apart, so their lines arrive in no fixed order: the errors are described first.
+        string errorsFirst;
         lock (output)
         {
             received = output.ToString();
+            errorsFirst = errorOutput.ToString() + standardOutput;
         }
 
         var errors = ExtractErrors(received);
@@ -243,7 +252,7 @@ public static class EditorScriptBuildService
         {
             if (errors.Count == 0)
             {
-                errors.Add(DescribeExit(process.ExitCode, received));
+                errors.Add(DescribeExit(process.ExitCode, errorsFirst));
             }
 
             foreach (var error in errors)

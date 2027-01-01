@@ -49,6 +49,7 @@ Une tâche cochée correspond à un commit qui inclut la mise à jour de ce fich
 ## 4. Validation d'ensemble
 
 - [ ] ⏳ 4.1 Build des deux solutions, suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`), revue indépendante du diff, `openspec validate --all`, `check_docs --strict`. Consigner les résultats ici. Commit : `docs(openspec): record the validation of the cutscene movement editing`
+  **Phases 1 et 2, lot jour 5 :** Suite complète du lot jour 5 (`integration/day-lot-5`, `c5f60d1e6`, MGUI `04be13f5`) le 2027-01-01, par groupes sous le chien de garde : MGUI 5973 tests réussis (24 groupes), moteur 25447 (43 groupes), aucun échec ni test ignoré ; les deux solutions 0 erreur, `openspec validate --all` 126/126, `check_docs.py --strict` 0. Relecture indépendante des phases 1 et 2 acceptée par le coordinateur. La tâche reste ouverte jusqu'à la phase 3.
 
 ## Workflow follow-up
 

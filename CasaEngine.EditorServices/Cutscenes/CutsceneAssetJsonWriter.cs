@@ -60,14 +60,14 @@ public static class CutsceneAssetJsonWriter
 
             case MoveToCutsceneActionData moveToAction:
                 node["entity"] = moveToAction.EntityName;
-                node["destination"] = SaveVector3(moveToAction.Destination);
+                node["destination"] = JsonValueWriter.SaveVector3(moveToAction.Destination);
                 node["stopping_distance"] = moveToAction.StoppingDistance;
                 node["timeout_seconds"] = moveToAction.TimeoutSeconds;
                 break;
 
             case NavigateToCutsceneActionData navigateToAction:
                 node["entity"] = navigateToAction.EntityName;
-                node["destination"] = SaveVector3(navigateToAction.Destination);
+                node["destination"] = JsonValueWriter.SaveVector3(navigateToAction.Destination);
                 node["stopping_distance"] = navigateToAction.StoppingDistance;
                 node["timeout_seconds"] = navigateToAction.TimeoutSeconds;
                 break;
@@ -125,7 +125,7 @@ public static class CutsceneAssetJsonWriter
 
                 if (playEffectAction.Offset != Vector3.Zero)
                 {
-                    node["offset"] = SaveVector3(playEffectAction.Offset);
+                    node["offset"] = JsonValueWriter.SaveVector3(playEffectAction.Offset);
                 }
 
                 // Each flag only when it leaves its default, so that a file without them is written back as it was.
@@ -504,7 +504,7 @@ public static class CutsceneAssetJsonWriter
                     node["entity"] = moveByAction.EntityName;
                 }
 
-                node["offset"] = SaveVector3(moveByAction.Offset);
+                node["offset"] = JsonValueWriter.SaveVector3(moveByAction.Offset);
                 node["seconds"] = moveByAction.Seconds;
                 if (moveByAction.TurnDegrees != 0f)
                 {
@@ -746,7 +746,7 @@ public static class CutsceneAssetJsonWriter
         var node = new JObject();
         if (point.Position is { } position)
         {
-            node["position"] = SaveVector3(position);
+            node["position"] = JsonValueWriter.SaveVector3(position);
         }
 
         if (point.Target != null)
@@ -771,7 +771,7 @@ public static class CutsceneAssetJsonWriter
 
         if (point.Offset != Vector3.Zero)
         {
-            node["offset"] = SaveVector3(point.Offset);
+            node["offset"] = JsonValueWriter.SaveVector3(point.Offset);
         }
 
         if (!point.Follow)
@@ -912,7 +912,7 @@ public static class CutsceneAssetJsonWriter
 
             if (point.Position is { } position)
             {
-                pointNode["position"] = SaveVector3(position);
+                pointNode["position"] = JsonValueWriter.SaveVector3(position);
             }
 
             if (point.Event != null)
@@ -1020,12 +1020,12 @@ public static class CutsceneAssetJsonWriter
         node["seconds"] = action.Seconds;
         if (action.PositionAmplitude != Vector3.Zero)
         {
-            node["position_amplitude"] = SaveVector3(action.PositionAmplitude);
+            node["position_amplitude"] = JsonValueWriter.SaveVector3(action.PositionAmplitude);
         }
 
         if (action.RotationAmplitudeDegrees != Vector3.Zero)
         {
-            node["rotation_amplitude_degrees"] = SaveVector3(action.RotationAmplitudeDegrees);
+            node["rotation_amplitude_degrees"] = JsonValueWriter.SaveVector3(action.RotationAmplitudeDegrees);
         }
 
         node["frequency"] = action.Frequency;
@@ -1089,15 +1089,5 @@ public static class CutsceneAssetJsonWriter
     private static JArray SaveColor(Color color)
     {
         return new JArray(color.R, color.G, color.B, color.A);
-    }
-
-    private static JObject SaveVector3(Vector3 value)
-    {
-        return new JObject
-        {
-            ["x"] = value.X,
-            ["y"] = value.Y,
-            ["z"] = value.Z,
-        };
     }
 }

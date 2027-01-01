@@ -58,6 +58,19 @@ internal sealed class EffectTrailSamples
         return view with { Count = Math.Clamp(view.Count, 0, left) };
     }
 
+    /// <summary>
+    /// Moves every stored sample by <paramref name="offset"/>, those only older views still read included: the samples are world
+    /// coordinates, which an origin shift changes (ADR-0323). Allocates nothing.
+    /// </summary>
+    public void Translate(Vector3 offset)
+    {
+        for (int index = 0; index < _times.Length; index++)
+        {
+            _bases[index] += offset;
+            _tips[index] += offset;
+        }
+    }
+
     /// <summary>Forgets every sample.</summary>
     public void Clear()
     {

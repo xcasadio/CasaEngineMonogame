@@ -8,6 +8,7 @@ using CasaEngine.EditorServices;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Remote;
+using static CasaEngine.Editor.Remote.EditorRemoteGuards;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -129,33 +130,7 @@ internal static class EditorRemoteEntityAssetCommands
                 OpenedEntityAsset opened = OpenEntityAsset(call, host);
                 Entity entity = opened.Entity;
                 Guid assetId = opened.Asset.Info.Id;
-                string typeName = call.GetString("type", 128);
-                if (!EditorWorldOperations.TryCreateComponent(typeName, out EntityComponent component))
-                {
-                    throw new RemoteArgumentException($"'{typeName}' is not a component type of component.types.");
-                }
-
-                SceneComponent parent = null;
-                ComponentPlacement placement;
-                if (call.GetOptionalGuid("parent_component_id") is { } parentId)
-                {
-                    parent = RequireComponent(entity, parentId) as SceneComponent
-                        ?? throw new RemoteArgumentException("The parent component is not a SceneComponent.");
-                    placement = component is SceneComponent
-                        ? ComponentPlacement.Child
-                        : throw new RemoteArgumentException($"'{typeName}' is not a SceneComponent and cannot have a parent component.");
-                    RequireSavedParent(parent);
-                }
-                else if (component is SceneComponent)
-                {
-                    placement = entity.RootComponent == null
-                        ? ComponentPlacement.Root
-                        : throw new RemoteArgumentException("The entity already has a root SceneComponent: give parent_component_id.");
-                }
-                else
-                {
-                    placement = ComponentPlacement.List;
-                }
+                EntityComponent component = CreateComponentToAdd(call, entity, out SceneComponent parent, out ComponentPlacement placement);
 
                 // Plan P5: the name the inspector gives the component it adds.
                 component.Name = EditorComponentNames.CreateUniqueName(entity, component);
@@ -257,16 +232,4 @@ internal static class EditorRemoteEntityAssetCommands
 
         return new OpenedEntityAsset(asset, entity, context);
     }
-
-    private static void RequireSavedParent(SceneComponent parent)
-    {
-        if (EditorSavedComponents.IsRefusedParent(parent, out SceneComponent savedParent, out string reason))
-        {
-            throw new RemoteArgumentException(savedParent == null ? reason : $"{reason} Give parent_component_id {savedParent.Id} instead.");
-        }
-    }
-
-    private static EntityComponent RequireComponent(Entity entity, Guid id)
-        => RemoteWorldModel.FindComponent(entity, id)
-            ?? throw new RemoteRefusedException(RemoteErrorReasons.NotFound, $"No component {id} on entity {entity.Id}.");
 }

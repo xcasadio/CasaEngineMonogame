@@ -400,16 +400,5 @@ internal sealed class EffectTrackRows
     private static Vector3 Round(Vector3 value) => new(MathF.Round(value.X, 4), MathF.Round(value.Y, 4), MathF.Round(value.Z, 4));
 
     private MGButton CreateButton(string label, Action onClick, int? preferredWidth = null)
-    {
-        var button = new MGButton(_window, _ => onClick())
-        {
-            PreferredWidth = preferredWidth,
-        };
-        button.SetContent(new MGTextBlock(_window, label)
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        return button;
-    }
+        => EditorPanelControls.CreateTextButton(_window, label, onClick, preferredWidth);
 }

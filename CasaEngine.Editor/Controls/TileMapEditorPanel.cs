@@ -641,7 +641,7 @@ internal sealed class TileMapEditorPanel : IDisposable
                     }
 
                     var destination = new Rectangle(x * tileWidth, y * tileHeight, tileWidth, tileHeight);
-                    spriteBatch.Draw(texture, destination, sourceRectangle, Color.White, 0f, Vector2.Zero, GetSpriteEffects(layer.GetTileFlags(tileIndex)), 0f);
+                    spriteBatch.Draw(texture, destination, sourceRectangle, Color.White, 0f, Vector2.Zero, layer.GetTileFlags(tileIndex).ToSpriteEffects(), 0f);
                 }
             }
         }
@@ -1029,18 +1029,7 @@ internal sealed class TileMapEditorPanel : IDisposable
     }
 
     private MGButton CreateButton(string label, Action onClick)
-    {
-        var button = new MGButton(_window, _ => onClick())
-        {
-            PreferredWidth = 72,
-        };
-        button.SetContent(new MGTextBlock(_window, label)
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        return button;
-    }
+        => EditorPanelControls.CreateTextButton(_window, label, onClick, 72);
 
     private MGCheckBox CreateCheckBox(string label, bool isChecked, Action<bool?> onChanged)
     {
@@ -1054,21 +1043,5 @@ internal sealed class TileMapEditorPanel : IDisposable
         });
         checkBox.OnCheckStateChanged += (_, args) => onChanged(args.NewValue);
         return checkBox;
-    }
-
-    private static SpriteEffects GetSpriteEffects(TileCellFlags flags)
-    {
-        var effects = SpriteEffects.None;
-        if ((flags & TileCellFlags.FlipHorizontal) != 0)
-        {
-            effects |= SpriteEffects.FlipHorizontally;
-        }
-
-        if ((flags & TileCellFlags.FlipVertical) != 0)
-        {
-            effects |= SpriteEffects.FlipVertically;
-        }
-
-        return effects;
     }
 }

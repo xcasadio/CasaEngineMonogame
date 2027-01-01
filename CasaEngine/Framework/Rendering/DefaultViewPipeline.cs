@@ -45,7 +45,7 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
             .Compose(graphicsDevice, view, in frame);
         FrameProfiler.End();
 
-        view.RenderStats.UiComposeCpuMilliseconds += GetElapsedMilliseconds(uiComposeStartTimestamp);
+        view.RenderStats.UiComposeCpuMilliseconds += Stopwatch.GetElapsedTime(uiComposeStartTimestamp).TotalMilliseconds;
     }
 
     /// <summary>
@@ -86,7 +86,7 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
 
         view.World.RuntimeSystems.CameraOccluders.AddLastViewStats(view.RenderStats);
 
-        view.RenderStats.WorldDrawCpuMilliseconds += GetElapsedMilliseconds(worldDrawStartTimestamp);
+        view.RenderStats.WorldDrawCpuMilliseconds += Stopwatch.GetElapsedTime(worldDrawStartTimestamp).TotalMilliseconds;
         FrameProfiler.End();
 
         // 2. Flush each renderer for this view's camera frame.
@@ -96,7 +96,7 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
         FlushRenderers(graphicsDevice, view, in frame, renderers, skipPostTonemapRenderers);
         FrameProfiler.End();
 
-        view.RenderStats.RendererFlushCpuMilliseconds += GetElapsedMilliseconds(rendererFlushStartTimestamp);
+        view.RenderStats.RendererFlushCpuMilliseconds += Stopwatch.GetElapsedTime(rendererFlushStartTimestamp).TotalMilliseconds;
     }
 
     /// <summary>
@@ -359,11 +359,6 @@ public sealed class DefaultViewPipeline : IViewRenderPipeline, IScenePhaseViewPi
                     break;
             }
         }
-    }
-
-    private static double GetElapsedMilliseconds(long startTimestamp)
-    {
-        return (Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / Stopwatch.Frequency;
     }
 }
 

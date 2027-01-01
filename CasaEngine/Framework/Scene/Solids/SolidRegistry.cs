@@ -2,6 +2,7 @@ using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
+using static CasaEngine.Core.Math.Extensions.MathUtils;
 
 namespace CasaEngine.Framework.Scene.Solids;
 
@@ -297,8 +298,6 @@ public sealed class SolidRegistry
             throw new ArgumentOutOfRangeException(nameof(maxVerticalGap), maxVerticalGap, "The vertical gap must be finite and not negative.");
         }
     }
-
-    private static bool IsFinite(Vector3 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
 
     private static Vector3 UnitAxis(int axis) => axis switch
     {

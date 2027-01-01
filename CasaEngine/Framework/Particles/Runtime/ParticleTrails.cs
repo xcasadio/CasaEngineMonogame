@@ -85,6 +85,8 @@ internal sealed class ParticleTrails
         _freeSlots = new int[ribbons];
         _fadingSlots = new int[ribbons];
         _drawn = new ParticleRibbon[ribbons];
+        MaxQuads = (_maxPoints - 1) * (module.Smoothing?.MaxSubdivisions ?? 1);
+        Curve = module.Smoothing != null ? new RibbonPoint[MaxQuads + 1] : null;
         Clear();
     }
 
@@ -93,6 +95,12 @@ internal sealed class ParticleTrails
 
     /// <summary>The number of points a ribbon is drawn with at most, its head included.</summary>
     public int MaxPoints => _maxPoints;
+
+    /// <summary>The number of quads a ribbon is drawn with at most, the pieces of its curve included.</summary>
+    public int MaxQuads { get; }
+
+    /// <summary>Where the curve of one ribbon is made before its quads are written (ADR-0418); null without smoothing.</summary>
+    public RibbonPoint[] Curve { get; }
 
     /// <summary>The number of ribbons that outlive their particle and are still seen.</summary>
     public int FadingCount { get; private set; }
@@ -248,7 +256,8 @@ internal sealed class ParticleTrails
 
     /// <summary>
     /// The points of <paramref name="ribbon"/> at <paramref name="time"/>, the head first, with their place, their age over the
-    /// lifetime and their jitter: the last one is cut where the lifetime ends. Fewer than two points draw nothing.
+    /// lifetime and their jitter: the last one is cut where the lifetime ends. Fewer than two points draw nothing. With smoothing,
+    /// nothing is cut: the first point of age 1 stays in its place and the one behind it follows, for <see cref="RibbonGeometry.Smooth"/>.
     /// </summary>
     /// <param name="shift">The value of <see cref="Shift"/> when the ribbon was copied: it is read where it was.</param>
     /// <param name="points">At least <see cref="MaxPoints"/> long.</param>
@@ -282,6 +291,22 @@ internal sealed class ParticleTrails
             float offset = jitter > 0f ? jitter * RibbonGeometry.GetJitter(ribbon.Seed, number - ribbon.First, draw) : 0f;
             if (IsOver(age))
             {
+                if (_module.Smoothing != null)
+                {
+                    points[count++] = new RibbonPoint { Position = position, Age = MathF.Max(1f, (float)(age / lifetime)), Offset = offset };
+                    if (number > FirstReadable(in ribbon))
+                    {
+                        ref readonly TrailPoint before = ref Point(ribbon.Slot, number - 1);
+                        points[count++] = new RibbonPoint
+                        {
+                            Position = before.Position - moved,
+                            Age = MathF.Max(1f, (float)((time - before.Time) / lifetime)),
+                            Offset = jitter > 0f ? jitter * RibbonGeometry.GetJitter(ribbon.Seed, number - 1 - ribbon.First, draw) : 0f,
+                        };
+                    }
+                    break;
+                }
+
                 lastSegmentPart = (float)Math.Min(1.0, (lifetime - newerAge) / (age - newerAge));
                 ref readonly RibbonPoint newer = ref points[count - 1];
                 points[count++] = new RibbonPoint
@@ -342,16 +367,26 @@ internal sealed class ParticleTrails
             widest = MathF.Max(widest, keys[index].Value);
         }
 
-        return _module.Width * widest * 0.5f + _module.Jitter;
+        // The jitter of two samples also lengthens the segment between them, and the reach of its curve with it.
+        return _module.Width * widest * 0.5f + _module.Jitter * (_module.Smoothing != null ? 2f : 1f);
     }
 
     private void Expand(ref BoundingBox bounds, in ParticleRibbon ribbon, double time)
     {
         bounds.ExpandBy(ribbon.Head);
+        Vector3 newer = ribbon.Head;
         for (long number = ribbon.End - 1; number >= FirstReadable(in ribbon); number--)
         {
             ref readonly TrailPoint point = ref Point(ribbon.Slot, number);
             bounds.ExpandBy(point.Position);
+            if (_module.Smoothing != null)
+            {
+                // How far the curve can go from its segment: see RibbonGeometry.Smooth.
+                var reach = new Vector3(Vector3.Distance(newer, point.Position) * 0.5f);
+                bounds.ExpandBy(Vector3.Min(newer, point.Position) - reach);
+                bounds.ExpandBy(Vector3.Max(newer, point.Position) + reach);
+                newer = point.Position;
+            }
             if (IsOver(time - point.Time))
             {
                 break;

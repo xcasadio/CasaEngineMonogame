@@ -5,7 +5,6 @@ using CasaEngine.Framework.Rendering.CellularLayers;
 using CasaEngine.Framework.Rendering.Depth;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using CasaEngineTexture = CasaEngine.Framework.Assets.Textures.Texture;
 
 namespace CasaEngine.Framework.Application.Components;
 
@@ -23,7 +22,7 @@ public class CellularLayerComponent : DrawableGameComponent
 {
     private readonly CasaEngineGame _game;
     private Texture2D[][] _layerSheets = System.Array.Empty<Texture2D[]>();
-    private readonly System.Collections.Generic.List<AssetHandle<CasaEngineTexture>> _layerTextureHandles = new();
+    private readonly LayerTextures _layerTextures = new();
     private int _resolvedLayersVersion = -1;
     private bool _isDisposed;
 
@@ -81,7 +80,7 @@ public class CellularLayerComponent : DrawableGameComponent
     {
         if (_resolvedLayersVersion != Service.LayersVersion)
         {
-            ResolveTextures(LoadTexture);
+            ResolveTextures(id => _layerTextures.Load(_game, id));
             _resolvedLayersVersion = Service.LayersVersion;
         }
 
@@ -97,7 +96,7 @@ public class CellularLayerComponent : DrawableGameComponent
     {
         if (Service.FramesPushed > 0 && _game?.SpriteRendererComponent != null)
         {
-            var scissorRectangle = ResolveScissorRectangle();
+            var scissorRectangle = LayerDrawResources.ResolveScissorRectangle(_game);
             Submit(_game.SpriteRendererComponent, Service.CameraTarget, scissorRectangle);
         }
 
@@ -120,7 +119,7 @@ public class CellularLayerComponent : DrawableGameComponent
     {
         // ADR-0037: this only runs on a layers-version change (never per frame, see the class doc), so
         // releasing the previous resolve's handles here and re-acquiring below is not a hot-path cost.
-        ReleaseLayerTextureHandles();
+        _layerTextures.Release();
 
         var layerCount = Service.LayerCount;
         var layerSheets = new Texture2D[layerCount][];
@@ -166,29 +165,6 @@ public class CellularLayerComponent : DrawableGameComponent
 
         _layerSheets = layerSheets;
         Service.ResetLayerRuntimeState();
-    }
-
-    private Texture2D LoadTexture(System.Guid id)
-    {
-        if (_game == null)
-        {
-            return null;
-        }
-
-        var handle = _game.AssetContentManager.Acquire<CasaEngineTexture>(id);
-        _layerTextureHandles.Add(handle);
-        handle.Asset.Load(_game.AssetContentManager);
-        return handle.Asset.Resource;
-    }
-
-    private void ReleaseLayerTextureHandles()
-    {
-        for (var i = 0; i < _layerTextureHandles.Count; i++)
-        {
-            _layerTextureHandles[i].Dispose();
-        }
-
-        _layerTextureHandles.Clear();
     }
 
     /// <summary>
@@ -292,38 +268,13 @@ public class CellularLayerComponent : DrawableGameComponent
         }
     }
 
-    private Rectangle ResolveScissorRectangle()
-    {
-        GraphicsDevice graphicsDevice;
-        try
-        {
-            // Same guard as ScrollingLayerComponent/ScreenEffectComponent: a headless/partially
-            // constructed Game can throw from the GraphicsDevice getter itself rather than returning
-            // null - either way, no device means fall back to the pixel-size rectangle below.
-            graphicsDevice = _game?.GraphicsDevice;
-        }
-        catch (System.Exception)
-        {
-            graphicsDevice = null;
-        }
-
-        if (graphicsDevice != null)
-        {
-            return graphicsDevice.ScissorRectangle;
-        }
-
-        var width = _game?.ScreenSizeWidth ?? 0;
-        var height = _game?.ScreenSizeHeight ?? 0;
-        return new Rectangle(0, 0, width, height);
-    }
-
     protected override void Dispose(bool disposing)
     {
         try
         {
             if (disposing && !_isDisposed)
             {
-                ReleaseLayerTextureHandles();
+                _layerTextures.Release();
                 _isDisposed = true;
             }
         }
