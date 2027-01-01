@@ -203,6 +203,19 @@ public sealed class EditorRemoteSoundCommandsTests : IDisposable
     }
 
     [Fact]
+    public void SetProperty_NullMakesTheMaxDistanceUnlimitedAgain()
+    {
+        Ok(Set("max_distance", 50));
+        Assert.Equal(50f, _host.SoundAsset!.MaxDistance);
+
+        Ok(Set("max_distance", Json("null")));
+
+        Assert.Equal(float.MaxValue, _host.SoundAsset!.MaxDistance);
+        Assert.True(Ok(Call("sound.get", new { asset = _soundId.ToString() })).GetProperty("max_distance_unlimited").GetBoolean());
+        Assert.Equal(RemoteErrorCodes.InvalidParams, Set("reference_distance", Json("null")).Error!.Code);
+    }
+
+    [Fact]
     public void Validate_AudioFilesMustBeWavOrOggOfTheCatalog()
     {
         Guid material = Catalog("Materials/Stone.material");

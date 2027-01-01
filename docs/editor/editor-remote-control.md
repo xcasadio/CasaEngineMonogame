@@ -134,7 +134,7 @@ The editor serves 71 commands: the handshake `editor.hello` and `commands.list` 
 | `panel.close` | `panel_id` | Closes a material, particle, UI screen, sound or entity asset panel; refused when it has unsaved changes. | — |
 | `material.create` | `name`, `folder`, [`definition`] | New material (default definition `lit-diffuse`). | No |
 | `material.get` | `asset` | Opens the material and returns its properties; also returns `render_states`. | — |
-| `material.set_property` | `asset`, `property`, `value` | Sets a material property through the panel history. | Yes |
+| `material.set_property` | `asset`, `property`, `value` | Sets a material property through the panel history. A texture is a catalogued `.texture`; the reflection cube map also takes a `.dds`. | Yes |
 | `material.set_render_states` | `asset`, [`blend_state`], [`depth_stencil_state`], [`rasterizer_state`], [`sampler_state`], [`depth_bias`], [`slope_scale_depth_bias`] | Sets render states of a material (ADR-0331): `blend_state`, `depth_stencil_state`, `rasterizer_state`, `sampler_state` (names of the material asset, any case), `depth_bias` in [-1, 1] and `slope_scale_depth_bias` in [-100, 100] (ADR-0329: a negative bias brings the surface closer; one unit depends on the graphics backend). At least one; the others keep their value; nothing changes when one is refused. One entry in the material history. | Yes |
 | `material.save` | `asset` | Writes the material. | — |
 | `component.material_override` | `entity_id`, `component_id`, `slot`, `[material]` | Sets the material of a static model slot; `material` omitted or null clears it. | Yes |
@@ -147,7 +147,7 @@ The editor serves 71 commands: the handshake `editor.hello` and `commands.list` 
 | `screen.set_property` | `asset`, `node`, `property`, `value` | Sets an inspector property of a node. | Yes |
 | `sound.create` | `name`, `folder` | New sound asset. | No |
 | `sound.get` | `asset` | Opens the sound and returns its settings. | — |
-| `sound.set_property` | `asset`, `property`, `value` | Sets a sound setting; answers `undoable: false`. | **No** by `history.undo` (Edit > Undo in the sound panel undoes it, see Assets) |
+| `sound.set_property` | `asset`, `property`, `value` | Sets a sound setting (`max_distance: null` removes the limit); answers `undoable: false`. | **No** by `history.undo` (Edit > Undo in the sound panel undoes it, see Assets) |
 | `sound.save` | `asset` | Writes the sound. | — |
 | `entity_asset.create` | `name`, `folder` | New empty entity asset (an entity with no component). | No |
 | `entity_asset.get` | `asset` | Opens the entity asset and returns its entity. | — |
@@ -356,7 +356,7 @@ Defects of [the review](../audits/retrodoc-review-remote-control-and-automation.
 - **D13.** The diagnostics file is written before the restore and the delete, so it does not say whether they happened.
 - **D14.** A failure answer can give a wrong reason: a refused `sound.set_property` can say `The sound is not open.`.
 - **D9.** Captures: the editor draws the desktop a second time into an image and restores only the render targets of the device; the automation captures are taken during `Update`. See the architecture document.
-- Recorded in other reviews: `history.undo` answers `done: true` without undoing when a transaction of the Inspector is open ([D13 of the editor shell review](../audits/retrodoc-review-editor-shell.md); the command calls `EditorHistoryStack.Undo`, which returns without effect then); `--save-project` restores nothing and the restore does not happen in every case ([D17](../audits/retrodoc-review-editor-shell.md)); `sound.set_property` cannot make a distance unlimited ([D10 of the audio review](../audits/retrodoc-review-audio.md)) and says it is not undoable while the change enters a history that `history.undo` does not reach ([D14](../audits/retrodoc-review-audio.md)); removing a component and reparenting an entity are only possible by remote control ([D15 of the world editing review](../audits/retrodoc-review-world-editing.md)).
+- Recorded in other reviews: `history.undo` answers `done: true` without undoing when a transaction of the Inspector is open ([D13 of the editor shell review](../audits/retrodoc-review-editor-shell.md); the command calls `EditorHistoryStack.Undo`, which returns without effect then); `--save-project` restores nothing and the restore does not happen in every case ([D17](../audits/retrodoc-review-editor-shell.md)); `sound.set_property` says it is not undoable while the change enters a history that `history.undo` does not reach ([D14](../audits/retrodoc-review-audio.md)); removing a component and reparenting an entity are only possible by remote control ([D15 of the world editing review](../audits/retrodoc-review-world-editing.md)).
 - **Not verified.** The MCP server was not run for this document, only read and tested; the play-mode refusal comes from the code and from [Play in the editor](play-in-editor.md), which saw them. The menu check box and the window title were not seen on a screenshot. The start-up options of the table that this document did not launch (dock, content browser, cutscene, texture, static model, animation clip, `--play-smoke`, the smokes script) are described from their parsing and from their guides.
 
 ## Screenshots

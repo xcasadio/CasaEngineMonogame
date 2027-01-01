@@ -26,6 +26,7 @@ internal static class EditorRemoteParticleCommands
         Texture,
         ShapeEnum,
         BlendEnum,
+        SpaceEnum,
 
         /// <summary>A preset name or a colour the panel parses against a closed set.</summary>
         PanelChecked,
@@ -65,6 +66,7 @@ internal static class EditorRemoteParticleCommands
         ["flipbookfps"] = (ValueKind.Float, 0, 240),
         ["framespersecond"] = (ValueKind.Float, 0, 240),
         ["texture"] = (ValueKind.Texture, 0, 0),
+        ["simulationspace"] = (ValueKind.SpaceEnum, 0, 0),
         ["shape"] = (ValueKind.ShapeEnum, 0, 0),
         ["blend"] = (ValueKind.BlendEnum, 0, 0),
         ["flipbookcurve"] = (ValueKind.PanelChecked, 0, 0),
@@ -136,6 +138,7 @@ internal static class EditorRemoteParticleCommands
                         rate = emitter.Emission.RateOverTime,
                         shape = emitter.Shape.ShapeType.ToString(),
                         blend = emitter.Renderer.BlendMode.ToString(),
+                        simulation_space = emitter.Simulation.SimulationSpace.ToString(),
                         texture = emitter.Renderer.TextureAssetId,
                     }).ToList(),
                     keys = Keys.Keys.OrderBy(key => key, StringComparer.Ordinal).ToList(),
@@ -235,6 +238,8 @@ internal static class EditorRemoteParticleCommands
                 return textureId == Guid.Empty || (texture != null && AssetInfo.InferAssetType(texture.FileName) == EditorRemoteMaterialCommands.TextureAssetType)
                     ? null
                     : $"{textureId} is not a texture asset of the catalog.";
+            case ValueKind.SpaceEnum:
+                return CheckEnumName<ParticleSimulationSpace>(normalizedKey, text);
             case ValueKind.ShapeEnum:
                 return CheckEnumName<ParticleShapeType>(normalizedKey, text);
             case ValueKind.BlendEnum:

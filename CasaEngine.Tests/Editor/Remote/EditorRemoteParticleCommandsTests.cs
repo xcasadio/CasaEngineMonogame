@@ -215,6 +215,7 @@ public sealed class EditorRemoteParticleCommandsTests : IDisposable
 
         JsonElement emitter = Assert.Single(result.GetProperty("emitters").EnumerateArray());
         Assert.Equal(64, emitter.GetProperty("max_particles").GetInt32());
+        Assert.Equal("Local", emitter.GetProperty("simulation_space").GetString());
         Assert.Contains(result.GetProperty("keys").EnumerateArray(), key => key.GetString() == "maxparticles");
     }
 

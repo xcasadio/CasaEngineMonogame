@@ -191,6 +191,21 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void A_Command_Sets_The_Simulation_Space_As_One_Undoable_Entry()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+
+        Assert.True(panel.TryApplyPropertyValue("emitter0.simulation_space", "World", EditorRemoteParticleCommands.Validate, out var error), error);
+        Assert.Equal(ParticleSimulationSpace.World, panel.LoadedAsset.Emitters[0].Simulation.SimulationSpace);
+        Assert.False(panel.TryApplyPropertyValue("emitter0.simulationspace", "1", EditorRemoteParticleCommands.Validate, out _));
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(ParticleSimulationSpace.Local, panel.LoadedAsset.Emitters[0].Simulation.SimulationSpace);
+    }
+
+    [Fact]
     public void Replacing_A_Gradient_By_Preset_Does_Not_Retarget_A_Selected_Key()
     {
         var rig = Open();

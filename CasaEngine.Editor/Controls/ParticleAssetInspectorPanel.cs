@@ -1840,6 +1840,9 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             case "rate":
             case "rateovertime":
                 return TryApplyFloat(rawValue, 0.0f, value => emitter.Emission.RateOverTime = value, "Rate", out statusMessage);
+            case "simulationspace":
+                // The rows shown depend on the space.
+                return TryApplyEnum<ParticleSimulationSpace>(rawValue, value => emitter.Simulation.SimulationSpace = value, "Simulation Space", out statusMessage, refreshInspector: true);
             case "shape":
                 return TryApplyEnum<ParticleShapeType>(rawValue, value => emitter.Shape.ShapeType = value, "Shape", out statusMessage);
             case "lifetimemin":
@@ -1971,7 +1974,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         return true;
     }
 
-    private bool TryApplyEnum<TEnum>(string rawValue, Action<TEnum> setter, string label, out string statusMessage)
+    private bool TryApplyEnum<TEnum>(string rawValue, Action<TEnum> setter, string label, out string statusMessage, bool refreshInspector = false)
         where TEnum : struct, Enum
     {
         if (!Enum.TryParse(rawValue, ignoreCase: true, out TEnum value))
@@ -1980,7 +1983,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             return false;
         }
 
-        ApplyChange(() => setter(value), label);
+        ApplyChange(() => setter(value), label, refreshInspector);
         statusMessage = string.Empty;
         return true;
     }
