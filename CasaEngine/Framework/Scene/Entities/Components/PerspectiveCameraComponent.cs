@@ -365,6 +365,9 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
         return _isTrackGivenBack;
     }
 
+    /// <summary>The transform of this camera is again the one <see cref="GiveTrackPresentationBack"/> was called with.</summary>
+    internal void TakeTrackPresentationBack() => _isTrackGivenBack = false;
+
     /// <summary>Writes the two planes, each setter being bounded by the other plane.</summary>
     internal void SetDepthRange(float near, float far)
     {

@@ -323,14 +323,27 @@ public class PictureFollowCameraComponent : EntityComponent, IPictureShift, IRen
 
     /// <summary>
     /// Gives the camera back. The last one gives it its pose of before, and the picture to the follow. With
-    /// <paramref name="drawsToItsEnd"/>, the last pose is still drawn up to its place when the camera is on a render clock.
+    /// <paramref name="drawsToItsEnd"/>, the last pose is still drawn up to its place when the camera is on a render clock. Returns
+    /// true for the last one.
     /// </summary>
-    internal void ReleasePicture(object holder, bool drawsToItsEnd)
+    internal bool ReleasePicture(object holder, bool drawsToItsEnd)
     {
-        if (_hold.Release(holder, drawsToItsEnd) && _isFollowing)
+        if (!_hold.Release(holder, drawsToItsEnd))
         {
-            _givenBackUpdate = CurrentUpdate;
+            return false;
         }
+
+        _givenBackUpdate = _isFollowing ? CurrentUpdate : -1;
+        return true;
+    }
+
+    /// <summary>
+    /// A cutscene started when another one gave the camera back goes on from its last picture: see <see cref="CameraPoseHold.TakeBack"/>.
+    /// </summary>
+    internal void TakePictureBack(object holder)
+    {
+        _givenBackUpdate = -1;
+        _hold.TakeBack(holder);
     }
 
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)

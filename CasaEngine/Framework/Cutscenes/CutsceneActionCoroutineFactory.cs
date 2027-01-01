@@ -3621,7 +3621,7 @@ internal static class CutsceneActionCoroutineFactory
     /// reference, else the entity with that exact name. Null when there is none, or when the bound entity is no longer in
     /// the world.
     /// </summary>
-    private static Entity ResolveEntity(World world, CutsceneDirector owner, string entityReference)
+    internal static Entity ResolveEntity(World world, CutsceneDirector owner, string entityReference)
     {
         if (CutsceneRoles.IsRoleReference(entityReference))
         {

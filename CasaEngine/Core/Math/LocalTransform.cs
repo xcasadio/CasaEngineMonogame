@@ -176,6 +176,12 @@ public class LocalTransform
         return true;
     }
 
+    /// <summary>Puts back states read by <see cref="TryGetRenderStates"/>; nothing when this transform is not attached to a render scope.</summary>
+    internal void RestoreRenderStates(in RenderTransformSample previous, in RenderTransformSample current)
+    {
+        _render?.SetStates(previous, current);
+    }
+
     /// <summary>The logic state, read outside any render scope.</summary>
     internal RenderTransformSample LogicSample => new(_position, _orientation, _scale);
 
@@ -248,6 +254,13 @@ internal sealed class LocalTransformRenderState : IRenderInterpolated
     {
         previous = new RenderTransformSample(_previousPosition, _previousOrientation, _previousScale);
         current = new RenderTransformSample(_currentPosition, _currentOrientation, _currentScale);
+    }
+
+    public void SetStates(in RenderTransformSample previous, in RenderTransformSample current)
+    {
+        (_previousPosition, _previousOrientation, _previousScale) = (previous.Position, previous.Orientation, previous.Scale);
+        (_currentPosition, _currentOrientation, _currentScale) = (current.Position, current.Orientation, current.Scale);
+        _drawnVersion = -1;
     }
 
     /// <summary>The drawn state, computed once per render scope and alpha.</summary>

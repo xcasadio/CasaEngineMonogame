@@ -34,6 +34,8 @@ internal sealed class CameraPoseHold : IRenderInterpolated
     private RenderTransformSample _current;
     private RenderTransformSample _last;
     private CameraTrackPose _lastPose;
+    private Vector3? _lastTarget;
+    private bool _isLastDrawn;
 
     public bool IsHeld => _holders.Count > 0;
 
@@ -70,19 +72,12 @@ internal sealed class CameraPoseHold : IRenderInterpolated
         }
 
         PerspectiveCameraComponent camera = _camera;
-        bool isDrawn = drawsToItsEnd && StartLastInterval(camera);
-        Write(camera, _keptPose);
-        if (_keptTarget is { } target)
-        {
-            camera.SetKeptTarget(target);
-        }
-        else
-        {
-            camera.ClearKeptTarget();
-        }
-
+        _lastPose = PoseOf(camera);
+        _lastTarget = camera.KeptTarget;
+        _isLastDrawn = drawsToItsEnd && StartLastInterval(camera);
+        Write(camera, _keptPose, _keptTarget);
         camera.NoteCut();
-        if (isDrawn)
+        if (_isLastDrawn)
         {
             camera.LocalTransform.ResetRenderInterpolation();
         }
@@ -93,6 +88,40 @@ internal sealed class CameraPoseHold : IRenderInterpolated
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Takes the camera again for a reader that goes on from the one that just gave it back, before any picture of it: the camera is
+    /// where that one left it, drawn as if it had not been given back. The pose it has now, which the game may have chosen since, is
+    /// the one it gets in the end. Does nothing for a camera that was never taken.
+    /// </summary>
+    public void TakeBack(object holder)
+    {
+        if (_camera is not { } camera || _holders.Contains(holder))
+        {
+            return;
+        }
+
+        _holders.Add(holder);
+        if (_holders.Count > 1)
+        {
+            return;
+        }
+
+        EndLastInterval();
+        _keptPose = PoseOf(camera);
+        _keptTarget = camera.KeptTarget;
+        Write(camera, _lastPose, _lastTarget);
+        camera.ForgetCut();
+        if (_isLastDrawn)
+        {
+            camera.TakeTrackPresentationBack();
+            camera.LocalTransform.RestoreRenderStates(_previous, _current);
+        }
+        else
+        {
+            camera.ResetTransformInterpolation();
+        }
     }
 
     /// <summary>The pose to draw while the last interval of the reader is; false once the camera is drawn at its own pose.</summary>
@@ -136,8 +165,8 @@ internal sealed class CameraPoseHold : IRenderInterpolated
             return;
         }
 
-        _keptPose = new CameraTrackPose(
-            _keptPose.Position + offset, _keptPose.Rotation, _keptPose.FieldOfView, true, _keptPose.NearPlane, _keptPose.FarPlane);
+        _keptPose = Shifted(_keptPose, offset);
+        _lastPose = Shifted(_lastPose, offset);
         _previous = _previous with { Position = _previous.Position + offset };
         _current = _current with { Position = _current.Position + offset };
         _last = _last with { Position = _last.Position + offset };
@@ -192,7 +221,6 @@ internal sealed class CameraPoseHold : IRenderInterpolated
             return true;
         }
 
-        _lastPose = PoseOf(camera);
         _stage = LastInterval.BeforeStep;
         _clock = clock;
         clock.Attach(this);
@@ -214,11 +242,22 @@ internal sealed class CameraPoseHold : IRenderInterpolated
     private static CameraTrackPose PoseOf(PerspectiveCameraComponent camera)
         => new(camera.LocalPosition, camera.LocalOrientation, camera.FieldOfView, true, camera.NearPlane, camera.FarPlane);
 
-    private static void Write(PerspectiveCameraComponent camera, in CameraTrackPose pose)
+    private static CameraTrackPose Shifted(in CameraTrackPose pose, Vector3 offset)
+        => new(pose.Position + offset, pose.Rotation, pose.FieldOfView, true, pose.NearPlane, pose.FarPlane);
+
+    private static void Write(PerspectiveCameraComponent camera, in CameraTrackPose pose, Vector3? target)
     {
         camera.LocalPosition = pose.Position;
         camera.LocalOrientation = pose.Rotation;
         camera.FieldOfView = pose.FieldOfView;
         camera.SetDepthRange(pose.NearPlane, pose.FarPlane);
+        if (target is { } point)
+        {
+            camera.SetKeptTarget(point);
+        }
+        else
+        {
+            camera.ClearKeptTarget();
+        }
     }
 }

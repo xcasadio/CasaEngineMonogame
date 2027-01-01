@@ -24,6 +24,9 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 - [ ] 🧪 4.1 Les deux builds complets ; la suite entière par `Tools/test-resources/run-test-groups.sh`, sans autre `testhost` sur la machine ; `openspec validate add-picture-follow-camera --strict` ; relecture indépendante. Validation : sorties et verdict notés ici. Commit : `docs(openspec): record the final checks of the picture follow`
   - Note (2027-01-01) : sur `fbb3eac77`, les deux solutions compilent (0 erreur), 3583 tests ciblés passent (caméras, cutscenes, rendu interpolé, éditeur, architecture), le change est valide. Restent la suite entière, lancée à part, et la relecture indépendante.
 
+- [ ] 🧪 4.2 Corrections après la relecture indépendante (approuvée) et le contrôle d'un jeu : temps d'une transition lancée pendant une mise à jour, bords pendant une transition, cutscenes enchaînées (design, décisions 5 et 6) ; tests ajoutés pour la cible détruite pendant une transition et l'annulation des bords dans l'éditeur. Validation : chaque correction a un test qui échouait avant. Commits : `fix(scene): start a picture blend with the update it is asked in` et `fix(cutscenes): keep the picture between two chained cutscenes`
+  - Note (2027-01-01) : les tests des trois corrections échouaient avant elles ; 3715 tests ciblés passent, les deux solutions compilent (0 erreur), le change et la documentation sont valides. Restent la suite entière, lancée à part, et le nouveau contrôle du jeu.
+
 ## Workflow follow-up
 
 - Recette de l'auteur : exemple et éditeur.

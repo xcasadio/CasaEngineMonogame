@@ -376,6 +376,298 @@ public sealed class PictureFollowCutsceneTests
         AssertNear(Vector2.Zero, scene.Rig.Place(scene.Hero), 1e-3f);
     }
 
+    [Theory]
+    [InlineData(false, "shot")]
+    [InlineData(false, "wait, shot")]
+    [InlineData(false, "track")]
+    [InlineData(true, "shot")]
+    [InlineData(true, "wait, shot")]
+    [InlineData(true, "track")]
+    public void ACutsceneThatFramesTheCamera_StartedInEnded_TakesItWithoutShowingTheGameView(bool manual, string next)
+    {
+        using var scene = new Stage(manual);
+        var eye = new Vector3(5f, 6f, 7f);
+        var chosen = new Vector3(0f, 0f, 1f);
+        Vector3? found = null;
+        int ended = 0;
+        scene.Director.Ended += (_, _) =>
+        {
+            if (++ended == 1)
+            {
+                found = scene.Camera.LocalPosition;
+                scene.Play(next switch
+                {
+                    "shot" => Sequence(Shot(eye), new WaitCutsceneActionData { Seconds = 0.3f }),
+                    "wait, shot" => Sequence(new WaitCutsceneActionData { Seconds = 0.3f }, Shot(eye), new WaitCutsceneActionData { Seconds = 0.3f }),
+                    _ => Sequence(Track("second"), new WaitCutsceneActionData { Seconds = 0.3f }),
+                });
+
+                // The place the game wants the camera at after the two cutscenes, whether it says so before or after Play.
+                scene.Camera.LocalPosition = chosen;
+            }
+        };
+        scene.Play(Track());
+
+        var seen = new List<float>();
+        for (int step = 0; step < 100 && ended < 2; step++)
+        {
+            scene.Step();
+            if (ended < 2 && scene.Camera.LocalPosition != Base)
+            {
+                seen.Add(scene.Camera.LocalPosition.X);
+                scene.AssertHeld();
+            }
+            else
+            {
+                Assert.True(seen.Count == 0 || ended == 2, $"The game view after {string.Join(", ", seen)}.");
+            }
+        }
+
+        Assert.Equal(2, ended);
+        Assert.Equal(Base, found);
+        Assert.Equal(next == "track" ? 120f : 5f, seen[^1]);
+        Assert.DoesNotContain(chosen.X, seen);
+        Assert.Equal(chosen, scene.Camera.LocalPosition);
+        AssertNear(Vector2.Zero, scene.Rig.Place(scene.Hero), 1e-3f);
+    }
+
+    [Theory]
+    [MemberData(nameof(Clocks))]
+    public void ASoftShotOfTheNextCutscene_LeavesFromTheLastPoseOfTheOneBefore(bool manual)
+    {
+        using var scene = new Stage(manual);
+        CameraShotCutsceneActionData soft = Shot(new Vector3(40f, 0f, 0f));
+        soft.Eye.Transition.Curve = CameraShotCurve.Linear;
+        soft.Eye.Transition.Seconds = 1f;
+        bool isNext = false;
+        scene.Director.Ended += (_, _) =>
+        {
+            if (!isNext)
+            {
+                isNext = true;
+                scene.Play(Sequence(soft));
+            }
+        };
+        scene.Play(Track());
+
+        float last = 0f;
+        while (scene.IsPlaying)
+        {
+            scene.Step();
+            if (isNext && scene.IsPlaying)
+            {
+                Assert.InRange(scene.Camera.LocalPosition.X, MathF.Max(30f, last), 40f);
+                last = scene.Camera.LocalPosition.X;
+            }
+        }
+
+        Assert.True(last > 38f, $"{last}");
+        scene.AssertGivenBack();
+    }
+
+    [Theory]
+    [MemberData(nameof(Clocks))]
+    public void ACutsceneWithoutTheCamera_StartedInEnded_LeavesTheGameView(bool manual)
+    {
+        using var scene = new Stage(manual);
+        int ended = 0;
+        scene.Director.Ended += (_, _) =>
+        {
+            if (++ended == 1)
+            {
+                scene.Play(new WaitCutsceneActionData { Seconds = 0.3f });
+            }
+        };
+        scene.Play(Track());
+        while (ended == 0)
+        {
+            scene.Step();
+        }
+
+        while (ended == 1)
+        {
+            scene.AssertGivenBack();
+            scene.Step();
+        }
+
+        scene.AssertGivenBack();
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ACutsceneThatReplacesAnother_OrPlaysOnAnotherDirector_KeepsThePictureToo(bool manual, bool isOther)
+    {
+        using var scene = new Stage(manual);
+        CutsceneDirector other = scene.Rig.World.RuntimeSystems.CreateCutsceneDirector();
+        var next = new CutsceneAsset
+        {
+            Name = "Next",
+            RootAction = Sequence(new WaitCutsceneActionData { Seconds = 0.3f }, Shot(new Vector3(5f, 6f, 7f)), new WaitCutsceneActionData { Seconds = 0.3f }),
+        };
+        CutsceneDirector player = isOther ? other : scene.Director;
+        if (isOther)
+        {
+            scene.Director.Ended += (_, _) => other.Play(next);
+        }
+
+        scene.Play(Track("long"));
+        scene.Step();
+        scene.Step();
+        Vector3 shown = scene.Camera.LocalPosition;
+        Assert.NotEqual(Base, shown);
+        int cuts = scene.Camera.CutCount;
+        if (isOther)
+        {
+            scene.Director.Stop();
+        }
+        else
+        {
+            scene.Director.Play(next);
+        }
+
+        Assert.Equal(shown, scene.Camera.LocalPosition);
+        Assert.Equal(cuts, scene.Camera.CutCount);
+        scene.AssertHeld();
+        while (player.GetDebugSnapshot().State == CutsceneRuntimeState.Playing)
+        {
+            Assert.True(scene.Camera.LocalPosition == shown || scene.Camera.LocalPosition == new Vector3(5f, 6f, 7f));
+            scene.AssertHeld();
+            scene.Step();
+        }
+
+        Assert.False(scene.Track.IsPlaying);
+        scene.AssertGivenBack();
+    }
+
+    [Theory]
+    [InlineData(false, "stop")]
+    [InlineData(false, "invalid")]
+    [InlineData(true, "stop")]
+    [InlineData(true, "invalid")]
+    public void ANextCutsceneThatDoesNotRun_LeavesTheGameView(bool manual, string how)
+    {
+        using var scene = new Stage(manual);
+        bool isNext = false;
+        scene.Director.Ended += (_, _) =>
+        {
+            if (!isNext)
+            {
+                isNext = true;
+                scene.Director.Play(new CutsceneAsset { Name = "Next", RootAction = how == "stop" ? Sequence(Track("long")) : Sequence(Track(track: "")) });
+                scene.Director.Stop();
+            }
+        };
+        scene.Play(Track());
+        while (!isNext)
+        {
+            scene.Step();
+        }
+
+        scene.AssertGivenBack();
+        scene.Step();
+        scene.AssertGivenBack();
+    }
+
+    [Theory]
+    [MemberData(nameof(Clocks))]
+    public void AWorldShiftedBetweenTwoCutscenes_ShiftsTheKeptPicture(bool manual)
+    {
+        using var scene = new Stage(manual);
+        var offset = new Vector3(100f, 0f, 0f);
+        bool isNext = false;
+        scene.Director.Ended += (_, _) =>
+        {
+            if (!isNext)
+            {
+                isNext = true;
+                scene.Play(Sequence(new WaitCutsceneActionData { Seconds = 0.3f }, Shot(new Vector3(105f, 6f, 7f))));
+                scene.Rig.World.ShiftEntities([scene.Hero, scene.Rig.CameraEntity], offset);
+            }
+        };
+        scene.Play(Track());
+        while (!isNext)
+        {
+            scene.Step();
+        }
+
+        Assert.Equal(130f, scene.Camera.LocalPosition.X);
+        scene.StepToTheEnd();
+        Assert.Equal(Base + offset, scene.Camera.LocalPosition);
+    }
+
+    [Theory]
+    [InlineData(true, "linear")]
+    [InlineData(false, "linear")]
+    [InlineData(false, "step")]
+    public void TwoChainedCutscenes_AreDrawnWithoutTheGameViewBetween(bool sampled, string interpolation)
+    {
+        using var scene = new Stage(manual: false, interpolation);
+        scene.Camera.SampleCameraTrackAtRenderTime = sampled;
+        RenderInterpolationClock clock = scene.CreateClock();
+        bool isNext = false;
+        scene.Director.Ended += (_, _) =>
+        {
+            if (!isNext)
+            {
+                isNext = true;
+                scene.Play(Sequence(new WaitCutsceneActionData { Seconds = 0.3f }, Shot(new Vector3(50f, 6f, 7f)), new WaitCutsceneActionData { Seconds = 0.3f }));
+            }
+        };
+        scene.Play(Track());
+
+        List<(float X, Vector2 Offset)> drawn = scene.Draw(clock, 14);
+
+        int first = drawn.FindIndex(picture => picture.X >= 10f);
+        int last = drawn.FindLastIndex(picture => picture.X >= 10f);
+        Assert.Equal(50f, drawn[last].X);
+        for (int index = first + 1; index <= last; index++)
+        {
+            // Up to the last key, then on it, then to the shot.
+            Assert.True(drawn[index].X >= drawn[index - 1].X - 1e-3f, $"picture {index}: {string.Join(" ", drawn.Select(picture => picture.X))}");
+            Assert.Equal(Vector2.Zero, drawn[index].Offset);
+        }
+
+        Assert.Contains(drawn, picture => MathF.Abs(picture.X - 30f) < 1e-3f);
+        Assert.Equal(Base.X, drawn[^1].X);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TwoChainedCutscenesOfStepsOfTheGame_AreDrawnWithoutTheGameViewBetween(bool sampled)
+    {
+        using var scene = new Stage(manual: true, "linear");
+        scene.Camera.SampleCameraTrackAtRenderTime = sampled;
+        RenderInterpolationClock clock = scene.CreateClock();
+        scene.Director.RenderInterpolationClock = clock;
+        bool isNext = false;
+        scene.Director.Ended += (_, _) =>
+        {
+            if (!isNext)
+            {
+                isNext = true;
+                scene.Play(Sequence(Track("second"), new WaitCutsceneActionData { Seconds = 0.3f }));
+            }
+        };
+        scene.Play(Track());
+
+        List<(float X, Vector2 Offset)> drawn = scene.Draw(clock, 14);
+
+        int first = drawn.FindIndex(picture => picture.X >= 10f);
+        int last = drawn.FindLastIndex(picture => picture.X >= 10f);
+        for (int index = first + 1; index <= last; index++)
+        {
+            Assert.True(drawn[index].X >= drawn[index - 1].X - 1e-3f, $"picture {index}: {string.Join(" ", drawn.Select(picture => picture.X))}");
+            Assert.Equal(Vector2.Zero, drawn[index].Offset);
+        }
+
+        Assert.Equal(120f, drawn[last].X, 1e-2f);
+        Assert.Equal(Base.X, drawn[^1].X);
+    }
+
     private static string Key(float seconds, int x)
         => FormattableString.Invariant($"{{\"time_seconds\": {seconds}, \"position\": [{x}, 0, 0], \"rotation\": [0, 0, 0, 1], \"field_of_view\": 0.5}}");
 

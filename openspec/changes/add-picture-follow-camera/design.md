@@ -103,6 +103,8 @@ Les courbes sont celles de `CameraShotBlend`. `Damp` n'a pas de durée et est re
 
 **La rendre.** La caméra reprend d'un coup **la pose qu'elle avait à la prise**, et le suivi reprend avec elle. Les bords ne valent que pour cette pose : suivre depuis la dernière pose d'un plan montrerait l'extérieur du décor. Le directeur rend déjà les transformations animées avant `Ended` (`RestoreAnimatedTransforms`) ; la pose est rendue au même endroit, donc un jeu qui veut une autre pose l'écrit dans `Ended` et garde la main. Cinemachine arrive au même résultat parce que chaque plan y a sa propre caméra.
 
+**Enchaîner.** Une cutscene qui cadre cette caméra et démarre quand une autre finit, dans `Ended` ou à sa place, repart de la dernière image de la première : la vue de jeu n'apparaît pas entre les deux. Le gestionnaire d'`Ended` trouve toujours la pose d'avant, et peut en écrire une autre ; la caméra la prend à la fin de la dernière cutscene. « Cadrer » veut dire : avoir une piste ou un plan sur cette caméra, n'importe où dans ses actions, même après une attente ou dans une branche de `RandomChoice`. Une suite sans caméra montre la vue de jeu aussitôt.
+
 Une caméra sans ce composant garde sa dernière pose, comme aujourd'hui. Une transition en cours finit son temps pendant la cutscene. Pour un retour doux, le jeu appelle `Follow` avec une durée.
 
 C'est le seul cas où le composant écrit la transformation de la caméra, et il n'y remet que ce qui y était.

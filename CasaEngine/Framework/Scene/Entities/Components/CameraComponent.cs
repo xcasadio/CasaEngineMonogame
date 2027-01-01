@@ -41,6 +41,9 @@ public abstract class CameraComponent : SceneComponent
     /// <summary>Notes a cut of this camera: see <see cref="CutCount"/>.</summary>
     internal void NoteCut() => CutCount = unchecked(CutCount + 1);
 
+    /// <summary>Takes back the last <see cref="NoteCut"/>, when the camera returns to where it was before any picture of it.</summary>
+    internal void ForgetCut() => CutCount = unchecked(CutCount - 1);
+
     // The offsets of the view, one per shake; null until the first one (ADR-0417).
     private List<CameraOffsetLayer> _offsets;
 

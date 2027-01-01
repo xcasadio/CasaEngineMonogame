@@ -110,7 +110,7 @@ camera.PictureOffset = Vector2.Zero;
 A cutscene that plays a camera track or a `CameraShot` on the camera frames the picture alone, up to **its own end**, waits included: two tracks with a `Wait` between them do not jump. A track played by the game frames it up to the end of the track. The camera then takes back the pose, the field of view and the depth range it had before, in the same step as the follow, however the cutscene ends.
 
 - For another pose after the cutscene, write it in the `Ended` event of the director: it is raised after the pose is given back.
-- Two cutscenes chained from `Ended` give the camera back between them, for one update. Put both parts in one cutscene to keep the framing.
+- **Chained cutscenes.** A cutscene started in `Ended`, or played in place of another, goes on from the last picture of the one before when it has a track or a shot on the same camera: the view of the game is not shown between them, even while the next one waits before its first shot. In `Ended`, the handler still finds the pose of before, and may write another one: the camera takes it at the end of the last cutscene. A next cutscene without a track or a shot on this camera shows the view of the game at once. One whose only track or shot is in a `RandomChoice` keeps the picture, whatever the draw.
 - A camera without this component keeps the last pose of the cutscene, as before.
 
 ### Limits

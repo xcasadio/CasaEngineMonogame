@@ -167,6 +167,20 @@ Quand la dernière lecture qui tient l'image finit, quelle qu'en soit la cause, 
 - **WHEN** le jeu écrit la pose de la caméra dans `Ended`
 - **THEN** cette pose reste
 
+### Requirement: Cutscenes enchaînées
+
+Une cutscene qui cadre la caméra et démarre quand une autre, qui la cadrait, finit ou est remplacée SHALL repartir de la dernière image de celle-ci, sans montrer la vue de jeu. La pose d'avant, ou celle que le jeu a écrite dans `Ended`, SHALL être rendue à la fin de la dernière.
+
+#### Scenario: Deux cutscenes enchaînées
+
+- **WHEN** une cutscene qui cadre la caméra est lancée dans `Ended` d'une autre qui la cadrait
+- **THEN** aucune image ne montre la vue de jeu entre les deux, et la pose d'avant est rendue à la fin de la seconde
+
+#### Scenario: Suite sans caméra
+
+- **WHEN** la cutscene lancée dans `Ended` n'a ni plan ni piste sur la caméra
+- **THEN** la vue de jeu revient aussitôt
+
 ### Requirement: Rendu interpolé
 
 Dans une portée de rendu, le décalage SHALL être calculé avec la place dessinée de la cible et de la caméra. Une transition SHALL être dessinée entre les deux derniers pas de la logique ; une coupe SHALL ne jamais être étalée entre deux pas. Le calcul SHALL ne rien allouer.
