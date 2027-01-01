@@ -953,4 +953,55 @@ public sealed class VisualEffectRenderClockTests
         public void WriteWarning(string msg) => Warnings.Add(msg);
         public void WriteError(string msg) { }
     }
+
+    private static VisualEffectTrailElement SmoothedJitteredLine() => new()
+    {
+        Mode = VisualEffectTrailMode.Line,
+        SegmentLifetimeSeconds = 100.0,
+        MinVertexDistance = 0f,
+        // More than the body moves in a step.
+        Jitter = 2f,
+        JitterIntervalSeconds = 1f / Rate,
+        Smoothing = new RibbonSmoothing { MaxSegmentLength = 100f },
+        Anchor = new EffectAnchorData { Target = "Body" },
+    };
+
+    private static (TrackedScene Scene, EffectTrailComponent Component, ParticleRendererComponent Renderer) DrawnSmoothedLine()
+    {
+        var scene = new TrackedScene();
+        var renderer = new ParticleRendererComponent(scene.Fixture.Game);
+        var component = (EffectTrailComponent)scene.PlayOne(SmoothedJitteredLine()).RootComponent!;
+        scene.Fixture.World.SetCurrentRenderFrame(new RenderFrame(Matrix.Identity, Matrix.Identity, new Vector3(0f, 10f, 0f), new Rectangle(0, 0, 64, 64)));
+        scene.Frame();
+        scene.Frame();
+        scene.Frame();
+        return (scene, component, renderer);
+    }
+
+    private static Vector3[] CornersOf(ParticleRendererComponent renderer)
+        => Enumerable.Range(0, renderer.ExplicitQuads.Count)
+            .SelectMany(quad => renderer.ExplicitQuads.Get(quad).ToArray().Select(corner => corner.Position)).ToArray();
+
+    // T-3, between two steps: a head that has just left the place of the step opens no piece of ribbon to the side.
+    [Fact]
+    public void ASmoothedJitteredLine_BetweenTwoSteps_HasAHeadStretchNoLongerThanTheWayOfTheHead()
+    {
+        (TrackedScene scene, EffectTrailComponent component, ParticleRendererComponent renderer) = DrawnSmoothedLine();
+        Vector3 ofTheStep = default;
+        scene.Drawn(() => ofTheStep = scene.Body.WorldMatrixWithScale.Translation);
+        scene.Clock.Advance(StepSeconds / 20d);
+
+        Vector3 followed = default;
+        scene.Drawn(() =>
+        {
+            followed = scene.Body.WorldMatrixWithScale.Translation;
+            component.Draw(0f);
+        });
+
+        float way = Vector3.Distance(ofTheStep, followed);
+        Assert.True(way > 0f);
+        ReadOnlySpan<VertexPositionColorTexture> head = renderer.ExplicitQuads.Get(0);
+        float stretch = Vector3.Distance((head[0].Position + head[3].Position) * 0.5f, (head[1].Position + head[2].Position) * 0.5f);
+        Assert.True(stretch <= 2f * way, $"{stretch} m for a head {way} m away");
+    }
 }
