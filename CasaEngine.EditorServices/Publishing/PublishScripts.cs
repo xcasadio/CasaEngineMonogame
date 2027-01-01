@@ -92,10 +92,10 @@ public static class PublishScripts
         return warnings;
     }
 
-    private sealed record Module(string OwnerId, PluginModuleKind Kind, string? CsprojPath, string AssemblyPath);
+    internal sealed record Module(string OwnerId, PluginModuleKind Kind, string? CsprojPath, string AssemblyPath);
 
     // The gameplay assembly and the runtime modules: a game loads no editor module.
-    private static List<Module> FindModules(PublishPlan plan)
+    internal static List<Module> FindModules(PublishPlan plan)
     {
         var settings = JsonHelper.ParseObject(File.ReadAllText(plan.ProjectFile));
         var modules = new List<Module>();

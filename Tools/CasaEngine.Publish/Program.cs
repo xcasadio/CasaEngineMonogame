@@ -1,15 +1,25 @@
 using CasaEngine.EditorServices.Publishing;
 using CasaEngine.Shaders;
 
-const string Usage = "Usage: casa-publish <project.json> <output-folder> [--engine <engine-folder>]";
+const string Usage = "Usage: casa-publish <project.json> <output-folder> [--no-run] [--run-seconds <n>] [--engine <engine-folder>]";
 
 var paths = new List<string>();
 string? engine = null;
+var runSeconds = 10;
 for (var index = 0; index < args.Length; index++)
 {
     if (args[index] == "--engine" && index + 1 < args.Length)
     {
         engine = args[++index];
+    }
+    else if (args[index] == "--no-run")
+    {
+        runSeconds = 0;
+    }
+    else if (args[index] == "--run-seconds" && index + 1 < args.Length && int.TryParse(args[index + 1], out var seconds) && seconds > 0)
+    {
+        runSeconds = seconds;
+        index++;
     }
     else if (args[index].StartsWith("--", StringComparison.Ordinal))
     {
@@ -50,7 +60,7 @@ var publisher = new GamePublisher(source =>
 
 try
 {
-    var report = publisher.Publish(new GamePublishRequest(paths[0], paths[1], engine), Console.WriteLine);
+    var report = publisher.Publish(new GamePublishRequest(paths[0], paths[1], engine, runSeconds), Console.WriteLine);
     Print("Left out", report.Plan.Excluded);
     Print("Removed from the catalogue", report.Plan.RemovedAssets);
     Print("Published but not in the catalogue", report.Plan.Unlisted);

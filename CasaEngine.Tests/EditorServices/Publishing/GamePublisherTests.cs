@@ -4,7 +4,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.EditorServices.Publishing;
 
-public sealed class GamePublisherTests : IDisposable
+public sealed partial class GamePublisherTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("casaengine-publisher-").FullName;
     private readonly PublishProject _project = new();
@@ -22,6 +22,8 @@ public sealed class GamePublisherTests : IDisposable
             var engine = Path.Combine(_folder, "engine");
             Directory.CreateDirectory(Path.Combine(engine, "Licences"));
             File.WriteAllText(Path.Combine(engine, "LICENSE"), "engine licence");
+            Directory.CreateDirectory(Path.Combine(engine, "Tools"));
+            File.WriteAllText(Path.Combine(engine, "Tools", "debug-tool-types.txt"), "FreeCamera\nDebugToolsMenu\n");
             File.WriteAllText(Path.Combine(engine, "Licences", "MonoGame.txt"), "library licence");
             return engine;
         }
@@ -109,10 +111,16 @@ public sealed class GamePublisherTests : IDisposable
         Assert.True(File.Exists(Path.Combine(output + ".work", "letter.txt")));
     }
 
-    private static GamePublisher Publisher() => new(publishLauncher: launcher =>
-    {
-        Directory.CreateDirectory(launcher.OutputFolder);
-        File.WriteAllText(Path.Combine(launcher.OutputFolder, launcher.GameName + ".exe"), "exe");
-        File.WriteAllText(Path.Combine(launcher.OutputFolder, "library.pdb"), "symbols");
-    });
+    private static GamePublisher Publisher(
+        Action<string>? afterLauncher = null, Func<string, int, string, int?>? startGame = null) => new(
+        publishLauncher: launcher =>
+        {
+            Directory.CreateDirectory(launcher.OutputFolder);
+            File.WriteAllText(Path.Combine(launcher.OutputFolder, launcher.GameName + ".exe"), "exe");
+            File.WriteAllText(Path.Combine(launcher.OutputFolder, "library.pdb"), "symbols");
+            // Any assembly stands for the engine: the check reads the names of its types.
+            File.Copy(typeof(GamePublisherTests).Assembly.Location, Path.Combine(launcher.OutputFolder, "CasaEngine.dll"));
+            afterLauncher?.Invoke(launcher.OutputFolder);
+        },
+        startGame: startGame);
 }

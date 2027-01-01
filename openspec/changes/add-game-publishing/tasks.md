@@ -36,7 +36,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
   - Fichiers : `Tools/CasaEngine.Publish/`, `CasaEngine.Editor.MonoGame.sln`, `CasaEngine.EditorServices/Publishing/`, `Projects/RPGDemo/publish.json`.
   - Validation : builds jeu et éditeur ; RPGDemo publié puis ouvert par un double-clic.
   - Commit : `feat(publishing): add the casa-publish command`
-- [ ] ⏳ 2.2 Ajouter les contrôles : outils de débogage absents, fichiers du catalogue présents, chemins absolus, projet intact, lancement du jeu publié. Partager la liste des types interdits avec `publish-launcher.sh`. Tests rouges d'abord : un échec par contrôle.
+- [x] ✅ 2.2 Ajouter les contrôles : outils de débogage absents, fichiers du catalogue présents, chemins absolus, projet intact, lancement du jeu publié. Partager la liste des types interdits avec `publish-launcher.sh`. Tests rouges d'abord : un échec par contrôle.
   - Dépend de : 2.1.
   - Fichiers : `CasaEngine.EditorServices/Publishing/`, `Tools/publish-launcher.sh`, `Tools/debug-tool-types.txt`.
   - Validation : tests ciblés ; `Tools/publish-launcher.sh` réussit ; une erreur de script volontaire fait échouer l'essai final.

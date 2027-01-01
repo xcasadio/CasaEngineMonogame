@@ -4,7 +4,8 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.EditorServices.Publishing;
 
 /// <param name="EngineFolder">The root of the engine sources.</param>
-public sealed record GamePublishRequest(string ProjectFile, string OutputFolder, string EngineFolder);
+/// <param name="RunSeconds">How long the published game is tried; 0 does not start it.</param>
+public sealed record GamePublishRequest(string ProjectFile, string OutputFolder, string EngineFolder, int RunSeconds = 0);
 
 /// <summary>What the launcher publication must produce: the executable of the game and the engine, in <paramref name="OutputFolder"/>.</summary>
 public sealed record LauncherPublication(
@@ -27,14 +28,18 @@ public sealed class GamePublisher
 
     private readonly Func<string, CompiledEffect>? _compileEffect;
     private readonly Action<LauncherPublication> _publishLauncher;
+    private readonly Func<string, int, string, int?> _startGame;
 
     /// <param name="compileEffect">Compiles an effect source; required when the project has one.</param>
     /// <param name="publishLauncher">Replaces <c>dotnet publish</c> in the tests.</param>
+    /// <param name="startGame">Replaces the start of the published game in the tests.</param>
     public GamePublisher(
-        Func<string, CompiledEffect>? compileEffect = null, Action<LauncherPublication>? publishLauncher = null)
+        Func<string, CompiledEffect>? compileEffect = null, Action<LauncherPublication>? publishLauncher = null,
+        Func<string, int, string, int?>? startGame = null)
     {
         _compileEffect = compileEffect;
         _publishLauncher = publishLauncher ?? LauncherPublisher.Publish;
+        _startGame = startGame ?? PublishChecks.StartGame;
     }
 
     /// <exception cref="PublishException">The publication cannot be made; nothing of the previous one changed.</exception>
@@ -51,15 +56,27 @@ public sealed class GamePublisher
         CreateWorkFolder(work);
         try
         {
+            // The proof that the project stays as it is: its folder and those of its C# projects.
+            var sources = PublishScripts.FindModules(plan)
+                .Where(module => module.CsprojPath != null)
+                .Select(module => Path.GetDirectoryName(module.CsprojPath)!)
+                .Prepend(plan.ProjectFolder)
+                .ToList();
+            var before = PublishChecks.Snapshot(sources);
             var game = Path.Combine(work, "publication");
 
             progress?.Invoke($"Publishing the launcher as '{plan.Settings.Name}'...");
             _publishLauncher(new LauncherPublication(
                 engine, plan.Settings.Name, plan.Settings.IconPath, Path.Combine(work, "launcher"), game));
 
+            PublishChecks.ThrowIfDebugTools(game, engine);
+
             progress?.Invoke("Writing the Game folder...");
             var gameFolder = Path.Combine(game, "Game");
             PublishGameFolder.Write(plan, gameFolder, _compileEffect);
+
+            PublishChecks.ThrowIfCatalogueFileMissing(gameFolder);
+            PublishChecks.ThrowIfScreenBoundToAbsolutePath(gameFolder);
 
             progress?.Invoke("Building the scripts and plugins...");
             var warnings = PublishScripts.Build(
@@ -73,6 +90,15 @@ public sealed class GamePublisher
 
             var marker = new JObject { ["Name"] = plan.Settings.Name, ["FormatVersion"] = FormatVersion };
             File.WriteAllText(Path.Combine(game, MarkerFileName), marker.ToString(Formatting.Indented));
+
+            if (request.RunSeconds > 0)
+            {
+                progress?.Invoke($"Starting the published game for {request.RunSeconds}s...");
+                PublishChecks.ThrowIfTheGameFails(
+                    Path.Combine(game, plan.Settings.Name + ".exe"), request.RunSeconds, Path.Combine(work, "game-log.txt"), _startGame);
+            }
+
+            PublishChecks.ThrowIfChanged(before, PublishChecks.Snapshot(sources));
 
             progress?.Invoke("Replacing the output folder...");
             Replace(game, output, Path.Combine(work, "previous"));
