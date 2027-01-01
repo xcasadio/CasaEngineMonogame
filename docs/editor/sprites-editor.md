@@ -65,7 +65,7 @@ Unticking a box hides that overlay. Both boxes start ticked; the choice lasts as
 | **Collisions**, **Hotspot** check boxes | Toolbar of the tab | Show or hide the overlays. |
 | Mouse wheel over the preview | Preview | Zooms the 2D view by a factor 1.1 per wheel step (`WorldViewportPanel.OnViewportScrolled`), between 0.01 and 1024 pixels per world unit. |
 
-The view has no pan and no `F` key; only the wheel acts. The code settles it: `SpritePreviewViewport` sets `WorldViewportPanel.UseFront2dCamera`, `WorldViewportPanel` then passes `allowFreeCameraMovement: false` to `EditorViewportCameraController.Update`, which then returns without any navigation, and `F` is read only from that result. The preview world is a world override, so the orthographic `Camera2d` view is not used either. This contradicts the class comment of `SpritePreviewViewport` ("pan, zoom, F"). The same words are in [asset-documents.md](asset-documents.md) for this document; they are not corrected here.
+A middle button drag pans the view and `F` frames the sprite again (`EditorFront2dViewNavigation`); the wheel zooms.
 
 ## Editable properties
 
