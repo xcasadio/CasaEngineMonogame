@@ -224,11 +224,11 @@ public sealed partial class VisualEffectRuntimeTests
         }
     }
 
-    // Integration: a pause draws the same curve; a head that moves at every step allocates nothing.
+    // Integration: drawing again gives the same curve; a head that moves at every step allocates nothing.
     [Theory]
     [InlineData(VisualEffectTrailMode.Band)]
     [InlineData(VisualEffectTrailMode.Line)]
-    public void ASmoothedTrailInAnEffect_IsTheSameWhilePaused_AndStepsAndDrawsAMovingHeadWithoutAllocating(VisualEffectTrailMode mode)
+    public void ASmoothedTrailInAnEffect_IsTheSameDrawnAgain_AndStepsAndDrawsAMovingHeadWithoutAllocating(VisualEffectTrailMode mode)
     {
         (EffectTrailComponent component, ParticleRendererComponent renderer, Fixture fixture) =
             DrawnArc(mode, new RibbonSmoothing());
