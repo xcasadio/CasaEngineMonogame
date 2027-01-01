@@ -11,7 +11,7 @@ Règles communes :
 - Un test se voit d'abord rouge, puis vert.
 - Une tâche qui touche un document lance `python -I Tools/check_docs.py --strict`.
 - Rien de propre à Windows dans le lecteur Ogg (D10).
-- ADR réservés : 0549 (écrit d'abord sous le numéro qui suit 0546, pris entre-temps par `main`), et 0548 pour le groupe 2. Vérifier qu'ils sont libres avant de les écrire.
+- ADR : 0549 pour le groupe 1. Numéro à attribuer pour le groupe 2 : 0548, réservé à l'origine, a été pris par un autre sujet.
 - Tailles : S = quelques fichiers, M = plusieurs fichiers.
 
 ## 1. Lire l'Ogg en flux
@@ -30,11 +30,16 @@ Règles communes :
 
 ## 2. Boucle et éditeur (reporté)
 
-Reporté par l'auteur le 2026-12-26. Rien dans les groupes 1 et 3 n'en dépend.
+Reporté par l'auteur le 2026-12-26. Rien dans les groupes 1 et 3 n'en dépend. **Repris et vérifié le 2027-01-01 sur `d7474c7ac` : rien n'est fait, l'accord de l'auteur est attendu.** Encoder les musiques reste le travail des convertisseurs des jeux.
 
-- [ ] ⏳ 2.1 Fin de boucle dans le format (M, après 1.3). D6 : `loop_end_sample` lu et écrit, pour les musiques et les sons chargés en entier. ADR-0548. Validation : WAV et Ogg, en flux et en entier ; valeurs impossibles ; un ancien `.sound` s'enregistre à l'identique. Docs : `audio-system.md`. Commit : `feat(audio): add an optional loop end to sounds`
-- [ ] ⏳ 2.2 Fin de boucle dans l'éditeur (S, après 2.1). Inspector, aperçu et commande `sound_set_property`. Validation : modifier, annuler, enregistrer, rouvrir ; écouter l'aperçu. Docs : `audio-editor.md` et sa capture. Commit : `feat(editor): edit the loop end of a sound`
-- [ ] ⏳ 2.3 Forme d'onde d'un long Ogg (S, après 1.2). Calcul par morceaux dans `AudioWaveformBuilder`. Validation : même dessin qu'avant sur les fichiers courts ; mémoire bornée sur un Ogg de cinq minutes. Docs : `audio-editor.md`. Commit : `perf(editor): draw the waveform of a long Ogg without loading it`
+Conseil : faire 2.3 seule. Attendre qu'un jeu demande une fin de boucle pour 2.1 et 2.2 : un convertisseur peut aussi couper le fichier à la fin de la boucle.
+
+- [ ] ⏳ 2.1 Fin de boucle dans le format (M, après 1.3). D6 : `loop_end_sample` lu et écrit, pour les musiques et les sons chargés en entier. ADR (numéro à attribuer : 0548 est pris).
+  - Fichiers : `SoundAsset.cs`, `EditorAssetJsonSerializer.cs`, `MusicPlayer.cs` et `StreamingWorker.cs` (les deux endroits qui reviennent au début de boucle), `AudioService.ApplyLoopStart`.
+  - Limite connue : le backend MonoGame ne sait pas répéter une partie d'un son chargé en entier (`MonoGameAudioBackend.cs`, `ApplyParameters`). La fin de boucle y est sans effet, comme le début aujourd'hui. Les musiques en flux ne sont pas concernées.
+  - Validation : WAV et Ogg, en flux et en entier ; valeurs impossibles ; un ancien `.sound` s'enregistre à l'identique. Docs : `audio-system.md`. Commit : `feat(audio): add an optional loop end to sounds`
+- [ ] ⏳ 2.2 Fin de boucle dans l'éditeur (S, après 2.1). `SoundAssetInspectorPanel.cs`, aperçu, et commande `sound_set_property` (`EditorRemoteSoundCommands.cs`). Validation : modifier, annuler, enregistrer, rouvrir ; essai joué par l'agent dans l'éditeur sur une copie, avec captures ; 🧪 écoute de l'auteur, une minute. Docs : `audio-editor.md` et sa capture. Commit : `feat(editor): edit the loop end of a sound`
+- [ ] ⏳ 2.3 Forme d'onde d'un long Ogg (S, après 1.2, indépendante de 2.1 et 2.2). `AudioWaveformBuilder` décode aujourd'hui le fichier entier, environ 50 Mo pour cinq minutes, puis le jette. Le lire par morceaux avec `OggStreamReader`. Validation : même dessin qu'avant sur les fichiers courts ; mémoire bornée sur un Ogg de cinq minutes fabriqué par le test ; capture de l'éditeur avant et après. Docs : `audio-editor.md`. Commit : `perf(editor): draw the waveform of a long Ogg without loading it`
 
 ## 3. Démo et fin
 
