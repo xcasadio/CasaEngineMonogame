@@ -281,7 +281,7 @@ Loading a camera never stops on one value ([ADR-0500](../decisions/0500-a-bad-va
 
 Defects of [the review](../audits/retrodoc-review-cameras-and-views.md) that touch the behaviour described here:
 
-- **Unused hosts, D8.** `RenderTargetHost`, `BackBufferHost` and `TexturePresenter` have no caller outside the tests. To show a view in the window, use `VirtualResolutionPresenter`.
+- **Unused hosts, D8.** `RenderTargetHost` and `TexturePresenter` have no caller outside the tests. To show a view in the window, use `VirtualResolutionPresenter`.
 - **Loading.** A missing or wrong camera value takes its default and is warned about with the camera, its entity and the key; see [Messages of a camera file](#messages-of-a-camera-file).
 - **Camera data, D15.** The view distance is not stored: `CameraComponent.Load` computes it as `max_depth - min_depth`, and the `view_distance` key of older files is not read ([ADR-0529](../decisions/0529-old-keys-of-the-project-files.md)). The window size replaces the viewport of a camera in a world, but a save writes the authored position and size: those of the file, or, for a camera without them, the ones it first got from the window. The depth range is written as it is now.
 - **Ray position, D13 (open question).** `ViewManager.ViewToWorldRay` takes a view-local point and `RayHelper` also subtracts the `x` and `y` of the camera viewport read from the file; with a non-zero `x` or `y` in the file the ray is shifted.
@@ -292,7 +292,6 @@ Defects of [the review](../audits/retrodoc-review-cameras-and-views.md) that tou
 - **Viewport navigation, D11.** `ViewportCameraState.ApplyTo` writes five orbit properties, each of which poses the camera.
 - **Input path, D10.** `ViewManager.SynchronizeHostStates` uses LINQ when the active view stops being presented.
 - **Follow camera, D16 (open question).** The copy constructor of `Follow2dCameraComponent` copies `Target`, so a clone made after the target was resolved follows the entity of the original.
-- **Demo text, D18.** The description of `RenderToTextureDemo` says the texture is shown "on a quad inside the main scene"; the demo draws a thumbnail with a `SpriteBatch` after the pipeline (its summary comment and the screenshot above agree on the thumbnail). See [the review](../audits/retrodoc-review-cameras-and-views.md).
 - **`OnDemand` on the back buffer, D19 (open question).** `RenderPipeline.Render` skips a view that is not due (`ShouldRenderThisFrame`), and no code copies or keeps the pixels of a skipped `BackBufferSurface` view. In `ViewManagerSandbox`, whose views all use `BackBufferSurface`, the `OnDemand` quadrant (`dirty=False`) was white at 3 s and at 8 s, while the demo text says "An on-demand view keeps its last image until you press Space.". Whether the back buffer keeps its content between two frames depends on MonoGame and the driver and was not read. See [the review](../audits/retrodoc-review-cameras-and-views.md).
 - Not verified: the editor hosts (`MguiViewportViewHost`, `PreviewHost`) with a `ResolutionScale` other than 1; whether `GraphicsDevice.GetRenderTargets()` allocates at each capture of `GraphicsStateGuard` (D14, depends on MonoGame); the exception type thrown by a missing key (D5, depends on Newtonsoft).
 

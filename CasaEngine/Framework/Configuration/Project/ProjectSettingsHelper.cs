@@ -102,12 +102,10 @@ public static class ProjectSettingsHelper
         // Same rule: absent means no virtual resolution (the full-window view), never the previous project's.
         projectSettings.VirtualResolution = ReadVirtualResolution(rootElement["VirtualResolution"]);
 
-#if !FINAL
         projectSettings.DebugIsFullScreen = ReadSetting(rootElement, "DebugIsFullScreen", defaults.DebugIsFullScreen, token => token.GetBoolean(), fileName);
         projectSettings.DebugHeight = ReadSetting(rootElement, "DebugHeight", defaults.DebugHeight, token => token.GetInt32(), fileName);
         projectSettings.DebugWidth = ReadSetting(rootElement, "DebugWidth", defaults.DebugWidth, token => token.GetInt32(), fileName);
         projectSettings.VSyncEnabled = ReadSetting(rootElement, "VSyncEnabled", defaults.VSyncEnabled, token => token.GetBoolean(), fileName);
-#endif
     }
 
     // The key has to be there; a null is a value, as before.

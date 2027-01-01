@@ -205,9 +205,7 @@ public partial class CasaEngineGame : Game, IObservableUpdate
     private IRenderSurface _windowUISurface;
     private readonly UIScaler _windowUIScaler = new(new Point(1920, 1080));
 
-#if !FINAL
     public string ContentPath = string.Empty;
-#endif
 
     public string[] Arguments { get; set; }
     private string ProjectFile { get; set; } = string.Empty;
@@ -615,7 +613,6 @@ public partial class CasaEngineGame : Game, IObservableUpdate
     /// </summary>
     protected virtual void OnViewsResized(int width, int height) { }
 
-#if !FINAL
     /// <summary>
     /// The content folder: <paramref name="contentPath"/> when a host has set it (the launcher always does, ADR-0330),
     /// otherwise <paramref name="commandLineArgs"/>[2] (the second argument after the program, as given by
@@ -632,7 +629,6 @@ public partial class CasaEngineGame : Game, IObservableUpdate
             ? commandLineArgs[2]
             : Path.Combine(AppContext.BaseDirectory, "Content");
     }
-#endif
 
     private void HandleUnhandledExceptions(object sender, UnhandledExceptionEventArgs e)
     {
@@ -735,18 +731,14 @@ public partial class CasaEngineGame : Game, IObservableUpdate
             InputComponent.SetFallbackInputSource(RuntimeContext.WindowInputSource);
         }
 
-#if !FINAL
-    var args = Environment.GetCommandLineArgs();
+        var args = Environment.GetCommandLineArgs();
 
-    if (string.IsNullOrWhiteSpace(ProjectFile) && args.Length > 1)
-    {
-        ProjectFile = args[1];
-    }
+        if (string.IsNullOrWhiteSpace(ProjectFile) && args.Length > 1)
+        {
+            ProjectFile = args[1];
+        }
 
-    ContentPath = ResolveContentPath(ContentPath, args);
-#else
-        ContentPath = "Content";
-#endif
+        ContentPath = ResolveContentPath(ContentPath, args);
 
         AssetContentManager.RootDirectory = ContentPath;
         AssetContentManager.Initialize(GraphicsDevice);

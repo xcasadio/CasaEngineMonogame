@@ -106,10 +106,8 @@ public static class Program
         }
 #endif
 
-#if !FINAL
         // Set here so that the positional reading of CasaEngineGame never takes a game argument for the content folder.
         game.ContentPath = Path.Combine(AppContext.BaseDirectory, "Content");
-#endif
         game.Run();
         return 0;
     }

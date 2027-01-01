@@ -131,7 +131,7 @@ Not applicable: no format is read or written by these systems. Definitions are s
 
 ## Asset pipeline
 
-Layer and quad pictures are texture assets named by `Guid`. The components acquire them through `AssetContentManager.Acquire<CasaEngine.Framework.Assets.Textures.Texture>` and call `Load`. The effect of the feedback pass is loaded by the game (`EffectLoader`, see [project-effect-cache.md](../engine/project-effect-cache.md)); the pass never compiles. Content of `CasaEngine.Demos/Content/PsxBackdropLayers/` (five PNG) is declared in `CasaEngine.Demos.csproj` and referenced by no code (the review attaches it to another system).
+Layer and quad pictures are texture assets named by `Guid`. The components acquire them through `AssetContentManager.Acquire<CasaEngine.Framework.Assets.Textures.Texture>` and call `Load`. The effect of the feedback pass is loaded by the game (`EffectLoader`, see [project-effect-cache.md](../engine/project-effect-cache.md)); the pass never compiles. Content of `CasaEngine.Demos/Content/PsxBackdropLayers/` (five PNG) is referenced by no code and not copied to the output (the review attaches it to another system).
 
 ## Errors
 

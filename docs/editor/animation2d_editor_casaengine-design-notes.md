@@ -87,7 +87,7 @@ Warnings
  └── Timeline: events are not sorted by time
 ```
 
-The code has a method `BuildValidationMessages` in `Animation2dAssetInspectorPanel` (animation with no part, with no track, unsorted events, a track or an event that targets a missing part) that no code calls: no validation panel is shown. The checks on a negative time, an unknown type and a sprite reference not found are not in it. The editor logs an unresolved sprite (`Logs.WriteException`); the status message that counts unresolved sprites is not shown, because the status text is never placed in a panel (D23, see the "Limitations" of the main document). The method and three other private methods without a caller are D24 ([the review](../audits/retrodoc-review-animation2d.md)).
+The code has a method `BuildValidationMessages` in `Animation2dAssetInspectorPanel` (animation with no part, with no track, unsorted events, a track or an event that targets a missing part) that no code calls: no validation panel is shown. The checks on a negative time, an unknown type and a sprite reference not found are not in it. The editor logs an unresolved sprite (`Logs.WriteException`); the status message that counts unresolved sprites is not shown, because the status text is never placed in a panel (D23, see the "Limitations" of the main document). The method without a caller is part of D24 ([the review](../audits/retrodoc-review-animation2d.md)).
 
 ## Envisaged later versions
 

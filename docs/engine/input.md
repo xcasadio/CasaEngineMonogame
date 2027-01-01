@@ -224,10 +224,9 @@ No editor guide was written for the input system; nothing was opened in the edit
 - **An `AnyKey` binding is pressed for one frame only (D14).** `KeyButton.IsPressed` reads `IsAnyKeyJustPressed` for this device, so `Pressed` is not true while the key stays held. See [the review](../audits/retrodoc-review-input.md).
 - **`MouseButtons` outside the enum are treated differently (D13).** `MouseManager.ButtonJustPressed` throws `ArgumentOutOfRangeException`; `ButtonPressed` reads the X2 button. See [the review](../audits/retrodoc-review-input.md).
 - **A null `KeyButton` in a mapping throws on every update (D12).** See Common errors.
-- **Code that nothing can reach (D7, D8, D9).** Do not use it; it is not part of the usable system:
-  - `InputConfigurations`, `ButtonConfiguration`, `ButtonMapper`, `CommandButton`: an older button configuration with no caller, whose `Update` and `Load` do nothing (D7). Its default table gives the same key to `Forward` and `Right`.
-  - `KeyboardManager.KeyToString` and `IsSpecialKey`: no caller, and the quote, comma and period keys return the wrong characters (D8).
-  - `Win32WindowInputSource`: a second window source with no instance, which never removes its message hook (D9).
+- **Code that nothing can reach (D7).** Do not use it; it is not part of the usable system:
+  - `ButtonConfiguration`, `ButtonMapper`, `CommandButton`: the types of an older button configuration, with no caller (D7).
+  - `KeyboardManager.IsSpecialKey`: no caller.
 
   See [the review](../audits/retrodoc-review-input.md).
 - **Per-view routing is only wired by the editor.** In this repository `InputRouter.RegisterViewInput` is called by `WorldViewportPanel` only (found with a text search; a call by reflection or by a loaded script was not looked for). A running game has the fallback source alone, so its input context has an empty view id and every player passes the routing gate. The player-to-view assignment is still made.

@@ -171,7 +171,7 @@ The defects below come from the [review](../audits/retrodoc-review-animation2d.m
 - **D15.** `Seek(Duration)` on a `Loop` clip shows the state of the last key until the next update; a test fixes that behaviour. The spec text may say the opposite; this is a question for the author.
 - **D16.** `AnimatedSpriteComponent.Draw` does not call `base.Draw`: a child component of an animated sprite is not drawn.
 - **D17.** Events of one step fire in list order (part, then time), not global time order.
-- **D19.** `Animation2d.Initialize` and `Animation2d.Reset` have empty bodies, and the class `AnimationData` has no user.
+- **D19.** `Animation2d.Initialize` and `Animation2d.Reset` have empty bodies.
 - A sprite with a PSX semi-transparency mode is drawn opaque by a part when the entity has no `DepthSortable2DComponent` (see [Corner track and PSX quads](#corner-track-and-psx-quads)); whether this is intended is a question for the author.
 - The `Corners` track has no editor in the timeline: it exists only in imported files.
 - The collision keyframes are not shown or editable in the Animation2D panels.

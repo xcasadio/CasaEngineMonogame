@@ -62,7 +62,6 @@ flowchart LR
 | `SkyPass`, `SkyCubemapRenderer`, `SkyCubemap.fx` | Draw the background cube. `SkyPass` is a pass of S10; the renderer and the shader are this system's. |
 | `SkySettings`, `ProceduralSkyCubeFactory`, `SkyBackgroundViewPipeline` | A second, code-only sky: gradient settings, a CPU reflection cube, and a view pipeline that draws a gradient and a sun sprite. |
 | `LensFlareComponent`, `LensFlareElement`, `LensFlareLayout`, `LensFlareOcclusion`, `LensFlareRendererComponent` | The lens flare (see [lens-flare-component.md](../engine/lens-flare-component.md)). |
-| `EnvironmentLightingResolver` | Public static helper that clears a `LightingContext` and sets its ambient colour from a resolved environment. No code of the repository calls it (text search in `CasaEngine`, `CasaEngine.Editor`, `CasaEngine.Demos`, `CasaEngine.Tests`). D16 in [the review](../audits/retrodoc-review-environment-and-sky.md). |
 | `OpenGlSeamlessCubeMaps` | Enables `GL_TEXTURE_CUBE_MAP_SEAMLESS` through `opengl32.dll` calls. |
 
 The probes have a model, a selector and a resolver but no owner of their serialization: `World.ReflectionProbes` is a `ReflectionProbeCollection` filled by code only, not read or written by `World.Load` or the editor serializers, and its `Version` is read by nothing (D9).
