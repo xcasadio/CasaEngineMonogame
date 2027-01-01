@@ -319,6 +319,9 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("seconds", FormatNumber(followPathAction.GetDurationSeconds()));
                 node.AddProperty("orient", (followPathAction.Orient ?? FollowPathOrientation.None).ToString());
                 node.AddProperty("yaw_offset_degrees", FormatNumber(followPathAction.YawOffsetDegrees ?? 0f));
+                node.AddProperty("shape", followPathAction.Shape.ToString());
+                node.AddProperty("ease", followPathAction.Ease.ToString());
+                node.AddProperty("turn_seconds", FormatNumber(followPathAction.TurnSeconds));
                 for (int index = 0; index < followPathAction.Points.Count; index++)
                 {
                     node.AddProperty($"points[{index}]", FormatPathPoint(followPathAction.Points[index]));
