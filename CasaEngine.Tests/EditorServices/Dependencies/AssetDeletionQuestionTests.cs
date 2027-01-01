@@ -92,6 +92,25 @@ public sealed class AssetDeletionQuestionTests : IDisposable
         Assert.Equal($"{Question}\n\nUnsaved documents are not searched:\n- level.world", text);
     }
 
+    [Fact]
+    public void ALargeSelection_IsNotComparedEntryByEntry()
+    {
+        for (var i = 0; i < 400; i++)
+        {
+            _project.Asset($"Sprites/Kept/hero{i:000}.sprite", null);
+        }
+
+        var graph = _project.Compute();
+        var deleted = Enumerable.Range(0, 500).Select(i => Path.Combine(_project.Root, "Sprites", $"gone{i:000}.sprite")).ToList();
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        AssetDeletionQuestion.UsersOfDeleted(graph, _project.Root, deleted);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // A string made for each asset against each deleted file would be more than 10 MB.
+        Assert.True(allocated < 1_000_000, $"{allocated} bytes allocated");
+    }
+
     private string Ask(string deleted, params string[] unsaved)
         => AssetDeletionQuestion.Build(
             Question, _project.Compute(), _project.Root, [Path.Combine(_project.Root, deleted)], unsaved);

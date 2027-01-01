@@ -18,6 +18,22 @@ public sealed class AssetDependencyIndexTests : IDisposable
 
     private static string[] Paths(IReadOnlyList<AssetUser> users) => users.Select(user => user.Path).ToArray();
 
+    [Theory]
+    [InlineData("Box & Co", "Box &amp; Co")]
+    [InlineData("<none>", "&lt;none&gt;")]
+    [InlineData("the \"big\" one", "the &quot;big&quot; one")]
+    [InlineData("Bob's", "Bob&apos;s")]
+    [InlineData("a&b", "a&#38;b")]
+    public void AName_WrittenWithXmlEntitiesInAXaml_IsFound(string name, string written)
+    {
+        var box = _project.Asset("Sprites/box.sprite", name: name);
+        _project.Write("Screens/hud.xaml", $"<Image Source=\"{written}\" />");
+
+        var user = Assert.Single(_project.Compute().UsersOf(box.Id));
+
+        Assert.Equal(new AssetUser("Screens/hud.xaml", AssetCitationKind.Probable, false), user);
+    }
+
     [Fact]
     public void A_world_that_writes_the_id_of_an_entity_is_a_certain_user()
     {

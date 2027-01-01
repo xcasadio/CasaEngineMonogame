@@ -62,9 +62,11 @@ public static class AssetDeletionQuestion
     {
         ArgumentNullException.ThrowIfNull(graph);
         var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectFolder));
+        // Prepared once: this runs on the thread of the interface, whatever the size of the project and of the selection.
         var deleted = paths
             .Select(path => AssetFileCitations.Normalize(Path.GetRelativePath(folder, Path.GetFullPath(path))))
-            .ToList();
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var deletedSpans = deleted.GetAlternateLookup<ReadOnlySpan<char>>();
 
         var users = new Dictionary<string, AssetUser>(StringComparer.OrdinalIgnoreCase);
         foreach (var asset in graph.Assets.Where(asset => IsDeleted(AssetFileCitations.Normalize(asset.FileName))))
@@ -80,9 +82,24 @@ public static class AssetDeletionQuestion
 
         return users.Values.OrderByDescending(user => user.Kind).ThenBy(user => user.Path, StringComparer.Ordinal).ToList();
 
-        bool IsDeleted(string path) => deleted.Exists(entry =>
-            string.Equals(path, entry, StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith(entry + "/", StringComparison.OrdinalIgnoreCase));
+        // The path itself or one of its folders.
+        bool IsDeleted(string path)
+        {
+            if (deleted.Contains(path))
+            {
+                return true;
+            }
+
+            for (var slash = path.IndexOf('/'); slash >= 0; slash = path.IndexOf('/', slash + 1))
+            {
+                if (deletedSpans.Contains(path.AsSpan(0, slash)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         void Add(IReadOnlyList<AssetUser> found)
         {
