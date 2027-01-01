@@ -20,7 +20,6 @@ internal static class PublishLicences
     [
         ("LICENSE", "LICENSE", null),
         ("MGUI/LICENSE.txt", "MGUI.txt", "MGUI.Core.dll"),
-        ("NvgSharp/LICENSE.txt", "NvgSharp.txt", "NvgSharp.dll"),
         ("CasaEngine/Content/Fonts/JetBrainsMono/OFL.txt", "JetBrainsMono-OFL.txt", "Content/Fonts/JetBrainsMono"),
         ("CasaEngine/Content/Fonts/JetBrainsMono/AUTHORS.txt", "JetBrainsMono-AUTHORS.txt", "Content/Fonts/JetBrainsMono"),
     ];
