@@ -154,6 +154,9 @@ public static class EditorScriptBuildService
             Arguments = $"build \"{fullCsprojPath}\" -c {configuration} -o \"{outputProperty}\" --nologo -v q {additionalArguments}".TrimEnd(),
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            // dotnet writes UTF-8 when redirected; the default of a program without console is the ANSI code page.
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
             UseShellExecute = false,
             CreateNoWindow = true,
             WorkingDirectory = Path.GetDirectoryName(fullCsprojPath)!,

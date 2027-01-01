@@ -71,12 +71,14 @@ public static class LauncherPublisher
     // On the command line ';' and ',' start another property, and "%xx" stands for a character.
     private static string Escape(string value) => value.Replace("%", "%25").Replace(";", "%3B").Replace(",", "%2C");
 
-    private static void Run(List<string> arguments, string workingDirectory, CancellationToken cancellation)
+    internal static void Run(List<string> arguments, string workingDirectory, CancellationToken cancellation)
     {
         var startInfo = new ProcessStartInfo("dotnet")
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
             UseShellExecute = false,
             CreateNoWindow = true,
             WorkingDirectory = workingDirectory,

@@ -1,5 +1,7 @@
 ﻿using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using CasaEngine.Processes;
 
@@ -11,6 +13,13 @@ namespace CasaEngine.Shaders;
 // file 'Licences\MonoGame.txt', which is part of this source code package.
 public static class ProcessLauncher
 {
+    // A program started without a window gets a console of its own, in the OEM code page of the system, and writes in it.
+    private static readonly Encoding ConsoleEncoding =
+        CodePagesEncodingProvider.Instance.GetEncoding((int)GetOEMCP()) ?? Encoding.UTF8;
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetOEMCP();
+
     public static int Run(string command, string arguments, out string stdout, out string stderr, string stdin = null,
         string workingDirectory = null, CancellationToken cancellation = default)
     {
@@ -55,7 +64,7 @@ public static class ProcessLauncher
             var bytes = new byte[memory.Position];
             memory.Seek(0, SeekOrigin.Begin);
             memory.Read(bytes, 0, bytes.Length);
-            stdoutTemp = System.Text.Encoding.ASCII.GetString(bytes);
+            stdoutTemp = ConsoleEncoding.GetString(bytes);
         });
         var stderrThread = new Thread(() =>
         {
@@ -64,7 +73,7 @@ public static class ProcessLauncher
             var bytes = new byte[memory.Position];
             memory.Seek(0, SeekOrigin.Begin);
             memory.Read(bytes, 0, bytes.Length);
-            stderrTemp = System.Text.Encoding.ASCII.GetString(bytes);
+            stderrTemp = ConsoleEncoding.GetString(bytes);
         });
 
         stdoutThread.Start();
