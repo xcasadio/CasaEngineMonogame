@@ -606,7 +606,7 @@ public class SpriteRendererComponentDrawOrderTests
 
         component.FillVertices(Matrix.Identity);
 
-        Assert.Equal(spriteFirst, component.IsDrawnBeforeMesh(0, meshDepth));
+        Assert.Equal(spriteFirst, component.IsDrawnBefore(0, 0, meshDepth, firstWhenEqual: false));
     }
 
     // ---- No allocation ----

@@ -184,6 +184,38 @@ public class ParticleSystemComponentTests
     }
 
     [Fact]
+    public void DrawOrder_IsZeroWithoutTheKey_AndIsReadAndCopied()
+    {
+        var component = new ParticleSystemComponent();
+        JObject node = CreateComponentNode(Guid.NewGuid());
+        component.Load(node);
+        Assert.Equal(0, component.DrawOrder);
+
+        node["draw_order"] = -3;
+        component.Load(node);
+        Assert.Equal(-3, component.DrawOrder);
+        Assert.Equal(-3, component.Clone().DrawOrder);
+    }
+
+    [Theory]
+    [InlineData("1.5")]
+    [InlineData("\"3\"")]
+    [InlineData("null")]
+    [InlineData("3000000000")]
+    [InlineData("99999999999999999999")]
+    public void DrawOrder_ThatIsNotAnInteger_FailsTheLoad_NamingTheComponentAndTheValue(string value)
+    {
+        JObject node = CreateComponentNode(Guid.NewGuid());
+        node["draw_order"] = JToken.Parse(value);
+
+        var error = Assert.Throws<InvalidDataException>(() => new ParticleSystemComponent().Load(node));
+
+        Assert.Contains(nameof(ParticleSystemComponent), error.Message);
+        Assert.Contains("'draw_order'", error.Message);
+        Assert.Contains(value, error.Message);
+    }
+
+    [Fact]
     public void Emit_SpawnsParticlesAndUpdatesBounds()
     {
         ParticleSystemComponent component = CreateAttachedComponent(out _);

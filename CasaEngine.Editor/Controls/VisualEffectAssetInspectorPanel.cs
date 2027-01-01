@@ -1521,6 +1521,11 @@ internal sealed partial class VisualEffectAssetInspectorPanel : ITimelineTranspo
             Property("Random seed", () => _asset!.RandomSeed, value => _asset!.RandomSeed = value, false),
             "New seed at each play",
             "On: each play that gives no 'seed' draws a new one, so it differs from the others. The preview always shows the same one, until you change the seed above.");
+        effect.Property(
+            "draw_order",
+            Property("Draw order", () => _asset!.DrawOrder, value => _asset!.DrawOrder = value, 0),
+            "Draw order",
+            "The order of the particles, trails and beams of the effect among the translucent objects of the view, compared before the distance: the smaller value is drawn first. 1 keeps them over a translucent model of 0, -1 behind it. The meshes of the effect do not read it.");
 
         var parameters = effect.Group("parameters", "Play parameters");
         for (int index = 0; index < _asset!.Parameters.Count; index++)

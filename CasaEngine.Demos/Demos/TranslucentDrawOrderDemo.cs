@@ -7,6 +7,8 @@ using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Materials.Runtime;
+using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
@@ -18,11 +20,13 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// Translucent meshes among sprites (ADR-0570, ADR-0571). A large opaque sprite is the scenery. In front of it stand an opaque
+/// Translucent meshes and particle effects among sprites (ADR-0570, ADR-0571, ADR-0590). A large opaque sprite is the scenery. In front of it stand an opaque
 /// sprite, a cut-out one and a blended one. A translucent plate goes back and forth through each of them, always in front of the
 /// scenery: the scenery never hides it. The plate and the blended sprite are drawn in the order of their distances.
+/// Below, a smoke goes back and forth through a blended sprite, and another one through a translucent plate: each smoke is
+/// sorted with them as one object.
 /// <para/>
-/// <c>CASAENGINE_TRANSLUCENT_ORDER_DEMO_TIME</c> (seconds) freezes the plates at that time, for a capture: 1 is the nearest
+/// <c>CASAENGINE_TRANSLUCENT_ORDER_DEMO_TIME</c> (seconds) freezes the plates and the smokes at that time, for a capture: 1 is the nearest
 /// place, 3 the farthest one.
 /// </summary>
 public sealed class TranslucentDrawOrderDemo : Demo
@@ -40,16 +44,30 @@ public sealed class TranslucentDrawOrderDemo : Demo
 
     private static readonly float[] Columns = { -3.2f, 0f, 3.2f };
 
+    // The second row: a blended sprite and a translucent plate that stay in place, each crossed by a smoke.
+    private const float SmokeRowY = -2.2f;
+    private const float SmokeSpriteX = -1.6f;
+    private const float SmokePlateX = 1.6f;
+    private const float SmokeStepSeconds = 1f / 30f;
+
+    // The smokes are at their full size when the demo starts.
+    private const int SmokeWarmUpSteps = 90;
+
+    // Id of the soft round picture of the demos (Textures\soft_particle.texture in AssetInfos.json).
+    private static readonly Guid SoftParticleTextureAssetId = new("2af8c1e7-8d4e-4a87-b146-8b84d888fff2");
+
     private readonly List<StaticModelComponent> _plates = new();
+    private readonly List<ParticleSystemComponent> _smokes = new();
     private CasaEngineGame _game;
     private double _seconds;
     private bool _frozen;
+    private int _smokeSteps;
 
     public override string Title => "Translucent meshes among sprites";
 
     public override string Description =>
         "Three translucent plates go back and forth through three sprites, in front of a large opaque sprite: they are drawn after " +
-        "the opaque sprites, and sorted by distance with the blended one.";
+        "the opaque sprites, and sorted by distance with the blended one. Below, two smokes are sorted the same way, each as one object.";
 
     public override IReadOnlyList<string> Highlights { get; } = new[]
     {
@@ -57,6 +75,7 @@ public sealed class TranslucentDrawOrderDemo : Demo
         "Left, an opaque sprite: the plate is seen over it when it is nearer, and only around it when it is farther.",
         "Middle, a cut-out sprite: when the plate is behind the character, it is seen around it, through the transparent texels.",
         "Right, a blended sprite: the nearer of the two is drawn over the other, so the colour of their overlap turns from blue to green.",
+        "Below, a smoke crosses a blended sprite (left) and a translucent plate (right): it is seen through them when it is farther, and over them when it is nearer.",
     };
 
     public override string DocumentationPath => "docs/engine/render-pipeline.md";
@@ -66,6 +85,7 @@ public sealed class TranslucentDrawOrderDemo : Demo
         _game = game;
         _seconds = 0d;
         _frozen = false;
+        _smokeSteps = 0;
         ReadFrozenSeconds();
 
         World world = game.GameManager.CurrentWorld;
@@ -74,17 +94,17 @@ public sealed class TranslucentDrawOrderDemo : Demo
 
         // The hotspot of the character is near its feet.
         AddSprite(world, "Cut-out sprite", CutOutSpriteFileName, new Vector3(Columns[1], -0.8f, 0f), 3.2f / CutOutPixels, Color.White);
-        StaticSpriteComponent glass = AddSprite(world, "Blended sprite", PanelSpriteFileName, new Vector3(Columns[2], 0f, 0f), 1.8f / PanelPixels,
-            new Color(90, 255, 120, 130));
-        if (glass != null)
-        {
-            glass.BlendMode = SpriteBlendMode.AlphaBlend;
-        }
+        AddBlendedSprite(world, "Blended sprite", new Vector3(Columns[2], 0f, 0f));
 
         foreach (float x in Columns)
         {
             _plates.Add(AddPlate(world, game.GraphicsDevice, x));
         }
+
+        AddBlendedSprite(world, "Blended sprite with a smoke", new Vector3(SmokeSpriteX, SmokeRowY, 0f));
+        AddPlate(world, game.GraphicsDevice, SmokePlateX).LocalPosition = new Vector3(SmokePlateX, SmokeRowY, 0f);
+        _smokes.Add(AddSmoke(world, SmokeSpriteX));
+        _smokes.Add(AddSmoke(world, SmokePlateX));
 
         PlacePlates();
     }
@@ -96,6 +116,7 @@ public sealed class TranslucentDrawOrderDemo : Demo
 
     public override void Update(GameTime gameTime)
     {
+        PlaySmokes();
         if (_frozen)
         {
             return;
@@ -117,12 +138,14 @@ public sealed class TranslucentDrawOrderDemo : Demo
         spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
         font.DrawText(spriteBatch, "opaque (left)   cut-out (middle)   blended (right)", new Vector2(10f, 10f), Color.White);
         font.DrawText(spriteBatch, PlateZ() >= 0f ? "plates: in front of the three sprites" : "plates: behind the three sprites", new Vector2(10f, 32f), Color.White);
+        font.DrawText(spriteBatch, PlateZ() >= 0f ? "smokes, below: in front of the sprite and of the plate" : "smokes, below: behind the sprite and the plate", new Vector2(10f, 54f), Color.White);
         spriteBatch.End();
     }
 
     public override void Clean()
     {
         _plates.Clear();
+        _smokes.Clear();
         _game = null;
     }
 
@@ -135,6 +158,60 @@ public sealed class TranslucentDrawOrderDemo : Demo
         {
             _plates[i].LocalPosition = new Vector3(Columns[i] + 0.5f, 0.5f, z);
         }
+
+        for (int i = 0; i < _smokes.Count; i++)
+        {
+            _smokes[i].LocalPosition = new Vector3(i == 0 ? SmokeSpriteX : SmokePlateX, SmokeRowY - 0.9f, z);
+        }
+    }
+
+    // The demo plays the smokes itself, by fixed steps: the same time gives the same picture.
+    private void PlaySmokes()
+    {
+        int target = SmokeWarmUpSteps + (int)(_seconds / SmokeStepSeconds);
+        for (; _smokeSteps < target && _smokes[0].IsActiveInWorld; _smokeSteps++)
+        {
+            foreach (ParticleSystemComponent smoke in _smokes)
+            {
+                smoke.UpdateByOwner(SmokeStepSeconds);
+            }
+        }
+    }
+
+    private static void AddBlendedSprite(World world, string name, Vector3 position)
+    {
+        StaticSpriteComponent glass = AddSprite(world, name, PanelSpriteFileName, position, 1.8f / PanelPixels, new Color(90, 255, 120, 130));
+        if (glass != null)
+        {
+            glass.BlendMode = SpriteBlendMode.AlphaBlend;
+        }
+    }
+
+    private static ParticleSystemComponent AddSmoke(World world, float x)
+    {
+        var asset = new ParticleEffectAsset { Name = "Demo_TranslucentOrderSmoke" };
+        var emitter = new ParticleEmitterDefinition { Name = "Smoke", Duration = 1f, Looping = true, MaxParticles = 64 };
+        emitter.Emission.RateOverTime = 16f;
+        emitter.Shape.ShapeType = ParticleShapeType.Cone;
+        emitter.Shape.AngleDegrees = 12f;
+        emitter.Initial.Lifetime = new FloatRange(1.2f, 1.8f);
+        emitter.Initial.Speed = new FloatRange(0.7f, 1.1f);
+        emitter.Initial.Rotation = new FloatRange(-0.4f, 0.4f);
+        emitter.Initial.Size = new Vector2Range(new Vector2(0.7f), new Vector2(1.1f));
+        emitter.Initial.StartColor = ColorGradient.White;
+
+        // In the space of the entity: the whole smoke goes back and forth with it.
+        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.Local;
+        emitter.Simulation.ColorOverLifetime = ColorGradient.Smoke();
+        emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
+        emitter.Renderer.BlendMode = ParticleBlendMode.Alpha;
+        emitter.Renderer.SortMode = ParticleSortMode.Distance;
+        asset.Emitters.Add(emitter);
+
+        var smoke = new ParticleSystemComponent { PlayOnStart = true, LoopingOverride = true, OwnerDriven = true };
+        smoke.SetParticleEffectAsset(asset);
+        world.AddEntity(new Entity { Name = $"Smoke {x.ToString(CultureInfo.InvariantCulture)}", RootComponent = smoke });
+        return smoke;
     }
 
     private static StaticSpriteComponent AddSprite(World world, string name, string fileName, Vector3 position, float scale, Color color)

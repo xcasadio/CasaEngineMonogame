@@ -169,8 +169,8 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
     [Fact]
     public void VersionNewerThanTheReader_Throws()
     {
-        Assert.Equal(15, VisualEffectAsset.CurrentVersion);
-        Assert.Throws<InvalidOperationException>(() => Load(FullTrail(16)));
+        Assert.Equal(16, VisualEffectAsset.CurrentVersion);
+        Assert.Throws<InvalidOperationException>(() => Load(FullTrail(17)));
     }
 
     [Theory]
@@ -393,14 +393,14 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
     /// <summary>
     /// The samples written by the serializer after the base commit, with the version they are written at: they are read and
     /// written back with the bytes of their file. The trail sample holds trails (ADR-0380), <c>MeshMotion.vfx</c> a rotation
-    /// track and a mesh flipbook (ADR-0384), the dissolve sample the dissolve tracks (ADR-0386), <c>AnchorAxesHdr.vfx</c> the anchor
-    /// axes, the position track of a mesh (ADR-0396) and the colour track of particles (ADR-0397), <c>SkinWalkSparks.vfx</c> a bone
-    /// walk (ADR-0385, ADR-0395).
+    /// track, a mesh flipbook (ADR-0384) and a draw order (ADR-0590), the dissolve sample the dissolve tracks (ADR-0386),
+    /// <c>AnchorAxesHdr.vfx</c> the anchor axes, the position track of a mesh (ADR-0396) and the colour track of particles (ADR-0397),
+    /// <c>SkinWalkSparks.vfx</c> a bone walk (ADR-0385, ADR-0395).
     /// </summary>
     private static readonly Dictionary<string, int> WrittenSamples = new(StringComparer.Ordinal)
     {
         [TrailSample] = VisualEffectAsset.TrailVersion,
-        ["MeshMotion.vfx"] = VisualEffectAsset.MeshMotionVersion,
+        ["MeshMotion.vfx"] = VisualEffectAsset.DrawOrderVersion,
         ["AnchorDraws.vfx"] = VisualEffectAsset.AnchorDrawVersion,
         [DissolveSample] = VisualEffectAsset.DissolveVersion,
         ["AnchorAxesHdr.vfx"] = VisualEffectAsset.ParticleColorVersion,
