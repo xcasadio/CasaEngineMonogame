@@ -28,7 +28,6 @@ internal sealed class ParticleForceField
     private readonly Vector3[] _axes;
     private readonly float[] _strengths;
 
-    /// <summary>True when a force changes the velocity (attraction, vortex, directional).</summary>
     /// <summary>True when a force pushes the particles in one direction (ADR-0548).</summary>
     public bool HasDirections { get; }
 
@@ -114,7 +113,6 @@ internal sealed class ParticleForceField
         }
     }
 
-    /// <summary>The acceleration of the attractions, the vortices and the directional forces at a position, over a part of the life of the particle.</summary>
     /// <summary>Adds the acceleration of one force, an attraction, a vortex or a directional, to that of each particle.</summary>
     public void Accumulate(int index, Particle[] particles, ReadOnlySpan<int> indices, Vector3[] accelerations, float[] fromLife, float[] toLife)
     {
