@@ -91,7 +91,7 @@ Quand la racine n'est pas un sprite statique, le composant ne fait rien : les sp
 
 **Les secousses (question O6).** Une secousse de caméra (ADR-0417) n'est pas un mouvement de la vue : elle ne compte pas dans `C`. La place de la couche dans le monde ne change donc pas pendant une secousse, et la vue secouée la dessine comme un sprite ordinaire posé là. Une couche de part 0 tremble avec le décor, et une couche de part 0,3 ne tremble pas moins qu'un sprite à la même distance.
 
-- C'est la forme d'Unreal, et celle de l'ADR-0417 : la secousse s'ajoute à l'image finale. Le système qui écarte les décors devant la caméra lit déjà cette vue sans secousse.
+- C'est la forme d'Unreal, d'après notre déduction, et celle de l'ADR-0417 : la secousse s'ajoute à l'image finale. Le système qui écarte les décors devant la caméra lit déjà cette vue sans secousse.
 - Une secousse en position bouge moins ce qui est loin, comme dans toute vue en perspective. Une secousse en rotation bouge toute l'image presque autant.
 - La coupe de la décision 4 et le dessin gardent la vue secouée : la répétition couvre aussi les bords pendant une secousse.
 - Il n'y a pas de réglage par couche. Une image qui ne doit pas trembler appartient à l'interface.
@@ -132,7 +132,7 @@ Quand la racine n'est pas un sprite statique, le composant ne fait rien : les sp
 Ce que donne cette borne :
 
 - **De face**, la coupe est exacte à toute distance : tout le plan est à une fois cette distance, loin avant la borne.
-- **De biais**, la répétition s'arrête juste avant la ligne d'horizon du plan. La bande qui manque est toujours collée à cette ligne : moins de 4 pixels d'épaisseur dans une vue de 3840 × 2160 avec le champ par défaut (45°), moins de 1 dans une vue de 1280 × 720 à 60° (calculé, pas encore mesuré à l'écran). Un agrandissement de l'image (`PictureScale`) la multiplie d'autant. À cette distance, les copies sont en général plus petites qu'un pixel.
+- **De biais**, la répétition s'arrête juste avant la ligne d'horizon du plan. La bande qui manque est toujours collée à cette ligne : moins de 4 pixels d'épaisseur dans une vue de 3840 × 2160 avec le champ par défaut (45°), moins de 1 dans une vue de 1280 × 720 à 60° (calculé, pas encore mesuré à l'écran). Un agrandissement de l'image (`PictureScale`) la multiplie d'autant. Ces valeurs valent pour une image qui n'est pas décalée : avec un fort décalage, la bande d'un plan incliné peut être un peu plus épaisse. À cette distance, les copies sont en général plus petites qu'un pixel.
 - **Par la tranche**, quand la caméra est dans le plan, la distance est nulle : rien n'est mis en file. Un résultat non fini donne la même chose.
 - Le rectangle est toujours fini, et sa taille suit la distance de la caméra : il n'y a aucune taille à régler.
 
@@ -270,4 +270,4 @@ Six choix attendent l'auteur, chacun avec la recommandation que le plan applique
 3. **O3. Que montre la vue d'édition ?** La couche à sa place, ou déjà en mouvement avec la vue ? *Recommandation : à sa place, avec un bouton « Parallax » pour voir le mouvement.* Sans cela, la couche glisserait pendant qu'on la pose.
 4. **O4. Que devient l'ancien service de couches ?** Le garder à côté, ou le retirer ? *Recommandation : le garder sans y toucher, et proposer son retrait dans un change à part.* Un jeu hors du dépôt peut s'en servir.
 5. **O5. Que change une cutscene ?** La vitesse seulement, ou aussi la part de la vue, le décalage et la répétition ? *Recommandation : la vitesse seulement.* Montrer, cacher, teindre et éloigner une couche se fait déjà avec les actions d'aujourd'hui, et aucun besoin connu ne demande le reste.
-6. **O6. Pendant une secousse de la caméra, une couche fixe devant la vue tremble-t-elle avec le décor ?** Oui, toute l'image tremble ensemble, comme dans Unreal ; ou non, la couche reste immobile pendant que le décor tremble, comme dans Godot. *Recommandation : oui.* Un ciel immobile derrière un décor qui tremble se remarque. Une image qui ne doit pas trembler se place dans l'interface.
+6. **O6. Pendant une secousse de la caméra, une couche fixe devant la vue tremble-t-elle avec le décor ?** Oui, toute l'image tremble ensemble, comme dans Unreal d'après notre déduction ; ou non, la couche reste immobile pendant que le décor tremble, comme dans Godot. *Recommandation : oui.* Un ciel immobile derrière un décor qui tremble se remarque. Une image qui ne doit pas trembler se place dans l'interface.

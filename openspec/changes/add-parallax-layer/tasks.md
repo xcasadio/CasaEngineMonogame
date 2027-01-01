@@ -2,13 +2,13 @@
 
 > **Règle moderne.** Toute décision suit cette règle : le moteur implémente les features comme un moteur de jeu moderne (Unity, Unreal, Godot). On ne reproduit pas le fonctionnement interne d'une plateforme d'origine ; on n'ajoute pas d'exception de feature qui ne soit pas « moderne » ; un jeu ne doit pas avoir à contourner les features du moteur dans son code de gameplay.
 
-Plan écrit le 2027-01-01, branche `feat/parallax-layer-plan`. Rien ne démarre sans l'accord de l'auteur, ni avant la fusion de `feat/night-engine`. Un commit par tâche, qui contient la mise à jour de ce fichier.
+Plan écrit le 2027-01-01, accepté par l'auteur le même jour avec les recommandations de O1 à O6. Branche `feat/parallax-layer`, depuis `origin/main` `d3107dd65`. Un commit par tâche, qui contient la mise à jour de ce fichier.
 
 Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests graphiques en série.
 
 ## 1. Runtime
 
-- [ ] ⏳ 1.1 (petite) Écrire le calcul seul, sans dessin : pied de la caméra, décalage de la projection, part de la vue, vue sans secousse, coupe du volume borné de la vue par le plan. Validation : tests « Place », « Secousse » et « Borne » de `design.md`, écrits d'abord, sans carte graphique ; aucune allocation.
+- [x] ✅ 1.1 (petite) Écrire le calcul seul, sans dessin : pied de la caméra, décalage de la projection, part de la vue, vue sans secousse, coupe du volume borné de la vue par le plan. Validation : tests « Place », « Secousse » et « Borne » de `design.md`, écrits d'abord, sans carte graphique ; aucune allocation. **Fait le 2027-01-01** : calcul dans `Rendering/ParallaxLayers`, testé sans carte graphique, aucune allocation.
 - [ ] ⏳ 1.2 (moyenne) Ajouter `ParallaxLayerComponent` avec ses quatre réglages, et le faire lire par le sprite statique racine, sans répétition : lecture, écriture, copie, inspecteur, ajout et retrait sans `Update`, second composant, entité toujours candidate, image coupée hors de la vue, capture depuis la caméra de la vue. Validation : tests « Données », « Plusieurs sprites » (sauf les messages), « Deux vues », « Capture », « Élagage » et « Ordre », écrits d'abord ; garde-fous de `design.md` ; les deux builds.
 - [ ] ⏳ 1.3 (moyenne) Ajouter la répétition : `LayerSprite.fx` et sa technique `Depth`, l'entrée répétée, la coordonnée ramenée dans la case, l'avertissement d'une case trop petite. Validation : tests « Répétition, en pixels » et cas limites hors calage, et « Borne » dans la vue de l'éditeur, écrits d'abord ; aucune allocation avec 50 couches ; coût mesuré et noté ici.
 - [ ] ⏳ 1.4 (petite) Ajouter le calage sur les pixels à une couche répétée ou déplacée. Validation : une couche calée et un décor calé choisissent les mêmes texels, aux échelles non entières ; `ScreenTexelSnapGpuTests` inchangés.
