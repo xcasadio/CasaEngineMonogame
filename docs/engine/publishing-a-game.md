@@ -56,7 +56,8 @@ A file is published when the catalogue names it, when `Include` names it, or whe
 
 Never published, even when catalogued or included:
 
-- what usually holds a key, a password or the settings of a machine, each named in a warning: `.env` files, `.key`, `.pem`, `.pfx`, `.p12`, `.snk`, `.ppk`, `.keystore`, `.jks`, `.kdbx`, `.user`, `.publishsettings`, `.pubxml`, SSH keys, `.npmrc`, `.netrc`, `.pypirc`, `.git-credentials`, `NuGet.config`, `launchSettings.json`, `secrets.json`, `credentials.json`, `appsettings*.json`, `client_secret*.json`, `service-account*.json`. A list of names cannot find a secret written in another file: look at what you publish;
+- what usually holds a key, a password or the settings of a machine, each named in a warning: `.env` files, `.key`, `.pem`, `.pfx`, `.p12`, `.snk`, `.ppk`, `.keystore`, `.jks`, `.kdbx`, `.user`, `.publishsettings`, `.pubxml`, SSH keys, `.npmrc`, `.netrc`, `.pypirc`, `.git-credentials`, `NuGet.config`, `launchSettings.json`, `secrets.json`, `credentials.json`, `appsettings*.json`, `client_secret*.json`, `service-account*.json`. A list of names cannot find a secret written in another file, apart from the fields of the next line: look at what you publish;
+- `project.json` itself is published. A non-empty text field whose name ends with `password`, `passwords`, `passwd`, `passphrase`, `secret`, `secretKey`, `apiKey`, `apiKeys`, `privateKey`, `accessKey`, `accessToken`, `authToken` or `apiToken` (case, `_` and `-` aside) gets a warning with its path, never its value; the publication goes on;
 - folders whose name starts with a dot, `bin`, `obj`, `node_modules`, the sources and editor module of a plugin;
 - effect and script sources (`.fx`, `.fxh`, `.cs`, `.csproj`, `.props`, `.targets`, `.sln`), Tiled and Yarn sources (`.tmj`, `.tsx`, `.yarn`), `ImportSources.json`, `publish.json`, `*.editor.json`, `.pdb`, `.md`, `.ps1`, `.sh`, `.py` and the leftovers of an interrupted save.
 

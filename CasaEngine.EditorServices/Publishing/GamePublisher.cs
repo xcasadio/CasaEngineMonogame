@@ -167,8 +167,10 @@ public sealed class GamePublisher
         var modules = PublishScripts.FindModules(plan)
             .SelectMany(module => new[] { module.AssemblyPath, Path.ChangeExtension(module.AssemblyPath, ".deps.json") })
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return plan.Secrets
-            .Select(file => $"Not published, it may hold a key or a password: {file}")
+        return plan.SecretFields
+            .Select(field =>
+                $"project.json is published with what its name says is a key or a password, in '{field}': remove it before giving the game away.")
+            .Concat(plan.Secrets.Select(file => $"Not published, it may hold a key or a password: {file}"))
             .Concat(plan.IncludeWarnings)
             .Concat(plan.Links.Select(folder => $"Not published, a link is not followed: {folder}"))
             .Concat(plan.Unknown

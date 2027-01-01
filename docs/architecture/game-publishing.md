@@ -25,6 +25,7 @@ Publication is tooling: the runtime reads the published folder as it reads any p
 | `PublishSettings` | reads `publish.json` |
 | `PublishExclusions` | the one list of what is published: secrets and sources never; otherwise engine types, catalogued files and `Include` |
 | `PublishPlan` | what to publish, decided without writing |
+| `ProjectSecrets` | the fields of the project file whose name says they hold a key or a password |
 | `PublishGameFolder` | copies, compiles effects, writes `project.json` and the catalogue |
 | `LauncherPublisher` | `dotnet publish` of the launcher with the name and icon |
 | `PublishScripts` | builds the gameplay and plugin runtime modules |

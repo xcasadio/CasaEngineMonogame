@@ -48,6 +48,11 @@ public sealed class PublishPlan
     /// <summary>Catalogue files that do not exist.</summary>
     public required IReadOnlyList<string> Missing { get; init; }
 
+    /// <summary>
+    /// Fields of the project file whose name says they hold a key or a password, as paths; never their value.
+    /// </summary>
+    public IReadOnlyList<string> SecretFields { get; init; } = [];
+
     /// <exception cref="PublishException">The project or its publication settings cannot be used.</exception>
     public static PublishPlan Create(string projectFile)
     {
@@ -125,6 +130,7 @@ public sealed class PublishPlan
             RemovedAssets = Sorted(removed),
             Unlisted = Sorted(files.Where(file => !catalogued.Contains(file))),
             Missing = Sorted(missing),
+            SecretFields = ProjectSecrets.Find(projectFile),
         };
 
         void Walk(DirectoryInfo directory, string prefix, string parentName, bool parentIsPlugin, bool grandParentIsPlugin)
