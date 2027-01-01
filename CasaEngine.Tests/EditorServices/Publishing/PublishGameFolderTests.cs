@@ -93,10 +93,58 @@ public sealed class PublishGameFolderTests : IDisposable
         Assert.Equal(before, Hashes(project.Root));
     }
 
-    private string Publish(PublishProject project, string folder)
+    [Fact]
+    public void ACataloguedEffectIsPublishedCompiledUnderTheSameIdAndName()
+    {
+        using var project = new PublishProject();
+        project.Asset("Effects/Ripple.fx");
+        project.Write("Effects/Ripple.fxh");
+        var compiled = new List<string>();
+
+        var game = Publish(project, "Game", source =>
+        {
+            compiled.Add(source);
+            return new CompiledEffect([1, 2, 3], string.Empty);
+        });
+
+        Assert.Equal(new[] { Path.Combine(project.Root, "Effects", "Ripple.fx") }, compiled);
+        Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(Path.Combine(game, "Effects", "Ripple.mgfxc")));
+        Assert.Equal(new[] { "Ripple.mgfxc" }, Directory.GetFiles(Path.Combine(game, "Effects")).Select(Path.GetFileName));
+        var entry = JObject.Parse(File.ReadAllText(Path.Combine(game, "AssetInfos.json")))["asset_infos"]![0]!;
+        Assert.Equal("Effects\\Ripple.mgfxc", (string?)entry["file_name"]);
+        Assert.Equal("00000000-0000-0000-0000-000000000001", (string?)entry["id"]);
+    }
+
+    [Fact]
+    public void AnEffectThatDoesNotCompileStopsThePublicationWithTheMessage()
+    {
+        using var project = new PublishProject();
+        project.Asset("Effects/Ripple.fx");
+
+        var error = Assert.Throws<PublishException>(
+            () => Publish(project, "Game", _ => new CompiledEffect(null, "Ripple.fx(3): syntax error")));
+
+        Assert.Contains("Effects/Ripple.fx", error.Message);
+        Assert.Contains("syntax error", error.Message);
+    }
+
+    [Fact]
+    public void ACompiledFileAlreadyThereIsNotOverwritten()
+    {
+        using var project = new PublishProject();
+        project.Asset("Effects/Ripple.fx");
+        project.Write("Effects/Ripple.mgfxc");
+
+        var error = Assert.Throws<PublishException>(
+            () => Publish(project, "Game", _ => new CompiledEffect([1], string.Empty)));
+
+        Assert.Contains("Effects/Ripple.mgfxc", error.Message);
+    }
+
+    private string Publish(PublishProject project, string folder, Func<string, CompiledEffect>? compileEffect = null)
     {
         var game = Path.Combine(_output, folder);
-        PublishGameFolder.Write(PublishPlan.Create(project.ProjectFile), game);
+        PublishGameFolder.Write(PublishPlan.Create(project.ProjectFile), game, compileEffect);
         return game;
     }
 

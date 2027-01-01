@@ -18,7 +18,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
   - Fichiers : `CasaEngine.EditorServices/Publishing/`.
   - Validation : tests ciblés ; le `Game/` de PixelUiSample s'ouvre avec le launcher.
   - Commit : `feat(publishing): write the project of a published game`
-- [ ] ⏳ 1.3 Publier les effets compilés, sans sources. Test rouge d'abord : un test graphique charge `Ripple` depuis un projet copié qui ne contient que le `.mgfxc`. Si ce chargement échoue pour une raison du runtime, passer en ⚠️ et demander.
+- [x] ✅ 1.3 Publier les effets compilés, sans sources. Test rouge d'abord : un test graphique charge `Ripple` depuis un projet copié qui ne contient que le `.mgfxc`. Si ce chargement échoue pour une raison du runtime, passer en ⚠️ et demander.
   - Dépend de : 1.2.
   - Fichiers : `CasaEngine.EditorServices/Publishing/`, tests `Assets` et `Publishing`, `docs/engine/project-effect-cache.md`.
   - Validation : test graphique ; projet dont le chemin contient un accent et une espace ; build éditeur.
