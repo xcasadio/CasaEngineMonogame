@@ -18,6 +18,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Input;
+using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
@@ -160,6 +161,7 @@ internal sealed partial class VisualEffectAssetInspectorPanel : ITimelineTranspo
     private float _previewClipSpeed = 1f;
     private bool _previewClipLoop;
     private bool _previewGroupFloor = true;
+    private readonly PreviewBackgroundPicker _previewBackground = new();
     private VisualEffectCapturedStandIn _previewCapturedStandIn;
     private bool _previewHideOriginal = true;
     private string _shownPlaybackText = string.Empty;
@@ -401,7 +403,8 @@ internal sealed partial class VisualEffectAssetInspectorPanel : ITimelineTranspo
             _previewWorldContent = _viewportPanel.CreateContent();
             root.TryAddChild(_previewWorldContent, Dock.Top);
             _viewportPanel.SetWorldOverride(_viewport.GetOrCreatePreviewWorld());
-            _viewportPanel.SetEnvironmentOverride(_viewport.EnvironmentOverride);
+            _viewportPanel.SetEnvironmentOverride(_previewBackground.Environment);
+            _previewBackground.Changed += () => _viewportPanel?.SetEnvironmentOverride(_previewBackground.Environment);
             // The veils of the effect cover the image of the preview only (ADR-0434).
             _veilOverlay = new CutsceneScreenFadeOverlay(_viewport.Playback.ScreenEffects);
             _viewportPanel.SetPostUiOverlay(_veilOverlay);
@@ -997,6 +1000,7 @@ internal sealed partial class VisualEffectAssetInspectorPanel : ITimelineTranspo
     private const string ResourcesGroup = "resources";
     private const string BindingGroup = "binding";
     private const string RibbonGroup = "ribbon";
+    private const string WidthOverTrailGroup = "width_over_trail";
     private const string BeamGroup = "beam";
     private const string WidthOverLengthGroup = "width_over_length";
     private const string ColorOverLengthGroup = "color_over_length";
@@ -1042,6 +1046,7 @@ internal sealed partial class VisualEffectAssetInspectorPanel : ITimelineTranspo
             {
                 Selection.Add(path + "/" + BindingGroup);
                 Selection.Add(path + "/" + RibbonGroup);
+                AddKeyPaths($"{path}/{RibbonGroup}/{WidthOverTrailGroup}", "key", ((VisualEffectTrailElement)element).WidthOverTrail.Keys.Count);
                 Selection.Add(path + "/" + AppearanceGroup);
             }
 
@@ -1686,7 +1691,13 @@ internal sealed partial class VisualEffectAssetInspectorPanel : ITimelineTranspo
 
         group.Property(
             "name",
-            ElementProperty<VisualEffectElement, string>(index, "Element name", e => e.Name, (e, value) => e.Name = value, string.Empty, rebuild: true),
+            new InspectorProperty<string>(
+                    () => ElementAt<VisualEffectElement>(index)?.Name ?? string.Empty,
+                    value => TryEdit(
+                        "Element name",
+                        () => VisualEffectAssetEditing.TryRenameElement(_asset!, index, value, out string error) ? null : error,
+                        rebuildInspector: true))
+                .WithDefaultValue(string.Empty),
             "Name");
         group.Property(
             "start",
@@ -2100,6 +2111,42 @@ internal sealed partial class VisualEffectAssetInspectorPanel : ITimelineTranspo
     private void BuildTrailBindingRows(InspectorNodeBuilder group, int index)
     {
         group.Property(
+            "mode",
+            new InspectorProperty<VisualEffectTrailMode>(
+                    () => ElementAt<VisualEffectTrailElement>(index)?.Mode ?? VisualEffectTrailMode.Band,
+                    value => TryEdit(
+                        "Trail mode",
+                        () => VisualEffectAssetEditing.TrySetTrailMode(_asset!, index, value, out string error) ? null : error,
+                        rebuildInspector: true))
+                .WithDefaultValue(VisualEffectTrailMode.Band),
+            "Mode",
+            "Band: a ribbon between two points of what is followed. Line: a ribbon of its own width behind one point.");
+        if (ElementAt<VisualEffectTrailElement>(index) is { Mode: VisualEffectTrailMode.Line } line)
+        {
+            group.Property(
+                "source_element",
+                new InspectorProperty<string>(
+                        () => ElementAt<VisualEffectTrailElement>(index)?.SourceElement ?? string.Empty,
+                        value => TryEdit(
+                            "Trail source element",
+                            () => VisualEffectAssetEditing.TrySetTrailSource(_asset!, index, value, out string error) ? null : error,
+                            rebuildInspector: true))
+                    .WithDefaultValue(string.Empty),
+                "Follows",
+                "The name of a mesh or particles element of this effect. Empty: the line follows the target below.");
+            if (line.SourceElement != null)
+            {
+                return;
+            }
+
+            group.Property(
+                "offset",
+                TrailProperty(index, "Trail offset", t => t.Anchor?.Offset ?? Vector3.Zero, (t, value) => (t.Anchor ??= new EffectAnchorData()).Offset = RoundVector(value), Vector3.Zero),
+                "Offset (m)",
+                "From the followed point, in its axes.");
+        }
+
+        group.Property(
             "target",
             TrailProperty(index, "Trail target", t => t.Anchor?.Target ?? string.Empty, (t, value) =>
             {
@@ -2147,6 +2194,80 @@ internal sealed partial class VisualEffectAssetInspectorPanel : ITimelineTranspo
 
     private void BuildTrailRibbonRows(InspectorNodeBuilder group, int index)
     {
+        if (ElementAt<VisualEffectTrailElement>(index) is { Mode: VisualEffectTrailMode.Line } line)
+        {
+            BuildTrailLineRows(group, index, line);
+        }
+        else
+        {
+            BuildTrailBandRows(group, index);
+        }
+
+        group.Property(
+            "lifetime",
+            TrailProperty(index, "Trail segment lifetime", t => t.SegmentLifetimeSeconds, (t, value) => t.SegmentLifetimeSeconds = Math.Round(value, 6), 0.0)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Maximum = 3600.0, Step = 0.05 }),
+            "Segment lifetime (s)",
+            "How long a segment is drawn after its most recent sample.");
+        group.Property(
+            "max_samples",
+            TrailProperty(index, "Trail max samples", t => t.MaxSamples, (t, value) => t.MaxSamples = value, VisualEffectTrailElement.DefaultMaxSamples)
+                .WithMetadata(new InspectorPropertyMetadata
+                {
+                    Minimum = VisualEffectTrailElement.MinSamples, Maximum = VisualEffectTrailElement.MaxSamplesLimit, Step = 1,
+                }),
+            "Max samples",
+            "The samples kept, the oldest overwritten first.");
+    }
+
+    // ADR-0409: the shape of a line is that of the ribbon of a particle.
+    private void BuildTrailLineRows(InspectorNodeBuilder group, int index, VisualEffectTrailElement line)
+    {
+        group.Property(
+            "width",
+            TrailProperty(index, "Trail width", t => t.Width, (t, value) => t.Width = MathF.Round(value, 6), 0.1f)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Step = 0.01 }),
+            "Width (m)");
+        group.Group(WidthOverTrailGroup, "Width over trail").CustomRow(
+            "editor",
+            _keyEditors.CreateCurveEditor($"{ElementPrefix}{index}/{RibbonGroup}/{WidthOverTrailGroup}", "Trail width over trail", line.WidthOverTrail,
+                value => _keyEditError = VisualEffectAssetEditing.TryEditTrail(_asset!, index, t => t.WidthOverTrail = value, out string error) ? null : error),
+            spansRow: true);
+        group.Property(
+            "min_vertex_distance",
+            TrailProperty(index, "Trail min vertex distance", t => t.MinVertexDistance, (t, value) => t.MinVertexDistance = MathF.Round(value, 6), 0.05f)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Step = 0.01 }),
+            "Min vertex distance (m)",
+            "A point is left each time the head has gone this far.");
+        group.Property(
+            "alignment",
+            TrailProperty(index, "Trail alignment", t => t.Alignment, (t, value) => t.Alignment = value, RibbonAlignment.Camera, rebuild: true),
+            "Alignment",
+            "Camera: the width faces the camera. Axis: the width follows an axis of what is followed.");
+        if (line.Alignment == RibbonAlignment.Axis)
+        {
+            group.Property(
+                "width_axis",
+                TrailProperty(index, "Trail width axis", t => t.WidthAxis, (t, value) => t.WidthAxis = RoundVector(value), Vector3.Up),
+                "Width axis");
+        }
+
+        group.Property(
+            "jitter",
+            TrailProperty(index, "Trail jitter", t => t.Jitter, (t, value) => t.Jitter = MathF.Round(value, 6), 0f)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Step = 0.01 }),
+            "Jitter (m)",
+            "How far a point behind the head is moved sideways at most.");
+        group.Property(
+            "jitter_interval",
+            TrailProperty(index, "Trail jitter interval", t => t.JitterIntervalSeconds, (t, value) => t.JitterIntervalSeconds = MathF.Round(value, 6), 0f)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Maximum = 3600.0, Step = 0.05 }),
+            "Jitter interval (s)",
+            "The time between two shapes. 0: the line keeps the same one.");
+    }
+
+    private void BuildTrailBandRows(InspectorNodeBuilder group, int index)
+    {
         group.Property(
             "base",
             TrailProperty(index, "Trail base", t => t.Base, (t, value) => t.Base = RoundVector(value), Vector3.Zero),
@@ -2157,21 +2278,6 @@ internal sealed partial class VisualEffectAssetInspectorPanel : ITimelineTranspo
             TrailProperty(index, "Trail tip", t => t.Tip, (t, value) => t.Tip = RoundVector(value), Vector3.Zero),
             "Tip (m)",
             "The other edge of the ribbon; it must differ from the base.");
-        group.Property(
-            "lifetime",
-            TrailProperty(index, "Trail segment lifetime", t => t.SegmentLifetimeSeconds, (t, value) => t.SegmentLifetimeSeconds = Math.Round(value, 6), 0.0)
-                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Maximum = 3600.0, Step = 0.05 }),
-            "Segment lifetime (s)",
-            "How long a segment is drawn after its most recent sample. One sample is taken at each step of the effect.");
-        group.Property(
-            "max_samples",
-            TrailProperty(index, "Trail max samples", t => t.MaxSamples, (t, value) => t.MaxSamples = value, VisualEffectTrailElement.DefaultMaxSamples)
-                .WithMetadata(new InspectorPropertyMetadata
-                {
-                    Minimum = VisualEffectTrailElement.MinSamples, Maximum = VisualEffectTrailElement.MaxSamplesLimit, Step = 1,
-                }),
-            "Max samples",
-            "The samples kept, the oldest overwritten first.");
     }
 
     private void BuildTrailAppearanceRows(InspectorNodeBuilder group, int index)
@@ -2197,7 +2303,7 @@ internal sealed partial class VisualEffectAssetInspectorPanel : ITimelineTranspo
             "blend",
             TrailProperty(index, "Trail blend", t => t.Blend, (t, value) => t.Blend = value, RiggedMaterialBlendMode.Alpha),
             "Blend",
-            "Alpha or additive.");
+            "Alpha, additive or subtractive.");
         group.Property(
             "age_gradient",
             TrailProperty(index, "Trail age gradient", t => t.AgeColorStart.HasValue, (t, value) =>
@@ -3169,6 +3275,18 @@ internal sealed partial class VisualEffectAssetInspectorPanel : ITimelineTranspo
                 .WithDefaultValue(false),
             "Clip loop",
             "Repeats the preview clip, as PlayClip's loop; otherwise it holds its last pose. Not saved.");
+        preview.Property(
+            "background",
+            new InspectorProperty<PreviewBackground>(
+                    () => _previewBackground.Selected,
+                    value =>
+                    {
+                        _previewBackground.Selected = value;
+                        return true;
+                    })
+                .WithDefaultValue(PreviewBackground.Dark),
+            "Background",
+            "Behind the preview. A subtractive blend cannot be seen on the dark one. Not saved.");
         preview.Property(
             "group_floor",
             new InspectorProperty<bool>(
