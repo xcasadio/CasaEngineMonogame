@@ -93,6 +93,23 @@ public sealed partial class VisualEffectRuntimeTests
         Assert.Equal(Vector3.UnitX.X, bounds.Min.X, 0.06f);
     }
 
+    // T-7: the mesh takes the anchor of the action; a camera one gives it no place in the world.
+    [Fact]
+    public void ALine_ThatFollowsAnElementPlacedByACameraAnchorOfTheAction_IsRefused()
+    {
+        var fixture = new Fixture();
+        CutsceneDirector director = fixture.Director();
+        VisualEffectMeshElement ball = Mesh(fixture, 0.0, null);
+        ball.Name = "Ball";
+        ball.Anchor = null;
+
+        int id = director.PlayEffect(Effect(10.0, Line(source: "Ball"), ball),
+            new EffectAnchorData { Camera = new EffectCameraAnchorData { Distance = 2f } });
+
+        Assert.Equal(0, id);
+        Assert.Contains("source_element", director.LastEffectFailure, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ALine_ThatFollowsAMeshDeclaredAfterIt_GoesThroughEachPlaceOfThatStep()
     {

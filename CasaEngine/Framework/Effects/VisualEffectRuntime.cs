@@ -412,7 +412,11 @@ public sealed partial class VisualEffectRuntime
             }
         }
 
-        BindLineSources();
+        if (!BindLineSources(actionAnchor, out failure))
+        {
+            return false;
+        }
+
         RequestCaptures();
         failure = null;
         return true;
