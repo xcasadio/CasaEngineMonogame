@@ -70,7 +70,13 @@ public sealed class GamePublisher
         var engine = Path.GetFullPath(request.EngineFolder);
         ThrowIfOutputNotReplaceable(plan, output);
 
-        var work = output + ".work";
+        // A sibling of the output, so the moves at the end stay on one disk.
+        var work = Path.Combine(
+            Path.GetDirectoryName(output) ?? output, Path.GetFileName(output).Replace("'", "_") + ".work");
+        var codeFolders = PublishScripts.FindModules(plan)
+            .Where(module => module.CsprojPath != null)
+            .Select(module => Path.GetDirectoryName(module.CsprojPath)!);
+        ThrowIfThePathCannotBeCompiled([engine, work, .. codeFolders]);
         CreateWorkFolder(work);
         try
         {
@@ -171,6 +177,17 @@ public sealed class GamePublisher
         }
 
         PublicationFolder.ReadReplaceable(output, plan.Settings.Name);
+    }
+
+    // The compiler refuses a path map with an apostrophe (CS8101), and the map is what keeps two publications identical.
+    private static void ThrowIfThePathCannotBeCompiled(IEnumerable<string> folders)
+    {
+        var folder = folders.FirstOrDefault(path => path.Contains('\''));
+        if (folder != null)
+        {
+            throw new PublishException(
+                $"The game cannot be built in or from a folder whose path has an apostrophe: {folder}. Rename that folder, or choose another one.");
+        }
     }
 
     private static bool IsSameOrInside(string path, string folder)

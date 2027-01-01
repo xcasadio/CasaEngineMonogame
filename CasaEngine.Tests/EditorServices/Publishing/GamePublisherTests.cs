@@ -247,6 +247,38 @@ public sealed partial class GamePublisherTests : IDisposable
         Assert.Contains(previous, error.Message);
     }
 
+    // The compiler cannot map a path with an apostrophe: the work happens beside the output, under a name without it.
+    [Fact]
+    public void AnOutputWhoseNameHasAnApostropheIsPublished()
+    {
+        var output = Path.Combine(_folder, "Jeu d'été");
+        var built = new List<string>();
+        var publisher = new GamePublisher(publishLauncher: launcher =>
+        {
+            built.AddRange([launcher.WorkFolder, launcher.OutputFolder]);
+            FakeLauncher(null)(launcher);
+        });
+
+        publisher.Publish(new GamePublishRequest(_project.ProjectFile, output, Engine));
+
+        Assert.True(File.Exists(Path.Combine(output, "Sample.exe")));
+        Assert.All(built, folder => Assert.DoesNotContain('\'', folder));
+    }
+
+    [Fact]
+    public void AnOutputBelowAFolderWithAnApostropheIsRefusedAtOnce()
+    {
+        var output = Path.Combine(_folder, "Jeux d'été", "out");
+        var publisher = new GamePublisher(publishLauncher: _ => Assert.Fail("The launcher was published."));
+
+        var error = Assert.Throws<PublishException>(
+            () => publisher.Publish(new GamePublishRequest(_project.ProjectFile, output, Engine)));
+
+        Assert.Contains("apostrophe", error.Message);
+        Assert.Contains("Jeux d'été", error.Message);
+        Assert.False(Directory.Exists(Path.Combine(_folder, "Jeux d'été")));
+    }
+
     [Fact]
     public void AForeignFolderAtThePlaceOfTheWorkFolderIsRefused()
     {

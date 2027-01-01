@@ -65,7 +65,7 @@ public static class EditorScriptBuildService
             "PathMap=" + string.Join("%2C", maps),
         };
 
-        var arguments = $"--artifacts-path \"{Path.GetFullPath(artifactsDirectory)}\" --disable-build-servers"
+        var arguments = $"--artifacts-path \"{EscapeProperty(Path.GetFullPath(artifactsDirectory))}\" --disable-build-servers"
             + " \"-t:Compile;CopyFilesToOutputDirectory\""
             + string.Concat(properties.Select(property => $" \"-p:{property}\""));
 
@@ -74,8 +74,14 @@ public static class EditorScriptBuildService
     }
 
     // Ends with '/': a '\' before the closing quote of an argument would escape it.
-    private static string MapPath(string directory, string name)
-        => EscapeProperty(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)) + Path.DirectorySeparatorChar) + $"=/_/{name}/";
+    /// <summary>One entry of the <c>PathMap</c> property, escaped for the command line.</summary>
+    internal static string MapPath(string directory, string name)
+    {
+        // The compiler doubles the separators of its map: ',' between two entries, '=' between a folder and its name.
+        var folder = (Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)) + Path.DirectorySeparatorChar)
+            .Replace(",", ",,").Replace("=", "==");
+        return EscapeProperty(folder) + $"=/_/{name}/";
+    }
 
     // On the command line ';' and ',' start another property, and "%xx" stands for a character.
     private static string EscapeProperty(string value)
@@ -120,8 +126,8 @@ public static class EditorScriptBuildService
             Path.Combine(buildDirectory, RunningMarkerName), FileMode.Create, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
         Logs.WriteInfo($"Building gameplay scripts: {fullCsprojPath}");
 
-        // -o becomes an MSBuild property, where "%xx" stands for a character and ';' starts another property.
-        string outputProperty = buildDirectory.Replace("%", "%25").Replace(";", "%3B");
+        // -o becomes an MSBuild property, where "%xx" stands for a character and ';' and ',' start another property.
+        string outputProperty = EscapeProperty(buildDirectory);
 
         var startInfo = new ProcessStartInfo
         {

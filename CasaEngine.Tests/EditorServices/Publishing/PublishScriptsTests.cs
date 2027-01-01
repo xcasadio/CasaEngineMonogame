@@ -49,6 +49,23 @@ public sealed class PublishScriptsTests : IDisposable
         Assert.Equal(before, Snapshot(project.Root));
     }
 
+    // ',' separates two path maps and '=' a folder from its name: both are legal in a folder name.
+    [Fact]
+    public void AScriptBuildsWhenAFolderOfTheBuildHasACommaAndAnEqualSign()
+    {
+        using var project = GameProject("Code/Sample.Scripts.csproj");
+        project.Write("Code/Sample.Scripts.csproj", string.Format(Csproj, ""));
+        project.Write("Code/Script.cs", "namespace Sample; public class Script { }");
+        var plan = PublishPlan.Create(project.ProjectFile);
+        var game = Path.Combine(_folder, "Game");
+        PublishGameFolder.Write(plan, game);
+        var engine = Directory.CreateDirectory(Path.Combine(_folder, "engine")).FullName;
+
+        PublishScripts.Build(plan, game, new PublishScriptsOptions(Path.Combine(_folder, "a,b=c; 100%"), engine, engine));
+
+        Assert.True(File.Exists(Path.Combine(game, "Sample.Scripts.dll")));
+    }
+
     [Fact]
     public void AScriptThatDoesNotCompileStopsThePublication()
     {

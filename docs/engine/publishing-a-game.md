@@ -68,6 +68,8 @@ Exit code 0: published. 1: refused or failed, and any previous publication is un
 
 The work is done in `<output-folder>.work`, which is removed at the end. The previous publication steps aside as `<output-folder>.previous` while the new one takes its place; if it stays, the next publication is refused until you move or remove it. The output folder is replaced only when it is empty, or is a publication of the same game holding nothing but what that publication wrote. Anything else stops the publication, which names it: a file you added, a `.git` folder, a save game, another game, a junction or a symbolic link. Renaming the game therefore needs a new folder. The output folder must be apart from the project folder. At the end the report lists the files left out, the assets removed from the catalogue, the published files the catalogue does not name, and the warnings.
 
+An apostrophe in the name of the output folder is accepted. Elsewhere in a path it cannot be compiled: the folders above the output, the engine and the C# projects of the game must have none, and the publication says so before it starts.
+
 ## C# usage
 
 `GamePublisher` (`CasaEngine.EditorServices.Publishing`), as `Tools/CasaEngine.Publish/Program.cs` uses it: it takes a delegate that compiles an effect source, and `Publish(new GamePublishRequest(projectFile, outputFolder, engineFolder, runSeconds), progress)` returns a `GamePublishReport` or throws `PublishException`.

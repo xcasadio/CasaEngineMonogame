@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
+using CasaEngine.EditorServices.Scripting;
 
 namespace CasaEngine.EditorServices.Publishing;
 
@@ -38,7 +39,8 @@ public static class LauncherPublisher
         }
 
         // The compiler records paths; fixed names keep two publications identical.
-        var maps = Map(publication.EngineFolder, "engine") + "%2C" + Map(publication.WorkFolder, "work");
+        var maps = EditorScriptBuildService.MapPath(publication.EngineFolder, "engine") + "%2C"
+            + EditorScriptBuildService.MapPath(publication.WorkFolder, "work");
         var arguments = new List<string>
         {
             "publish", project, "-c", "Release", "-r", "win-x64", "--self-contained", "true",
@@ -64,9 +66,6 @@ public static class LauncherPublisher
             throw new PublishException($"The publication of the launcher did not produce {publication.GameName}.exe.");
         }
     }
-
-    private static string Map(string folder, string name)
-        => Escape(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar) + $"=/_/{name}/";
 
     // On the command line ';' and ',' start another property, and "%xx" stands for a character.
     private static string Escape(string value) => value.Replace("%", "%25").Replace(";", "%3B").Replace(",", "%2C");
