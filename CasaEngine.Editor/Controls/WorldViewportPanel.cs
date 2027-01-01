@@ -150,6 +150,21 @@ public class WorldViewportPanel : IDisposable
         }
     }
 
+    /// <summary>
+    /// The handles a preview declares for its own document (ADR-0638), null by default; set before the content is created, in a
+    /// view without editor overlays. The owner keeps and disposes them. Not
+    /// for the view that edits the world, which has <see cref="ShowsComponentHandles"/>.
+    /// </summary>
+    internal IViewportHandleSource PreviewHandles
+    {
+        get => _previewHandles;
+        set
+        {
+            _previewHandles = value;
+            _gizmoController.Handles = value;
+        }
+    }
+
     /// <summary>The handles of this view, or null when it does not show any.</summary>
     internal ViewportHandleController ComponentHandles => _handles;
 
@@ -339,6 +354,7 @@ public class WorldViewportPanel : IDisposable
     private EditorJointWireOverlayRenderer _jointWireOverlayRenderer;
     private EditorHandleOverlayRenderer _handleOverlayRenderer;
     private ViewportHandleController _handles;
+    private IViewportHandleSource _previewHandles;
     private bool _wasLeftButtonDown;
     private EditorLightBillboardOverlayRenderer _lightBillboardOverlayRenderer;
     private EditorCameraBillboardOverlayRenderer _cameraBillboardOverlayRenderer;
@@ -1564,8 +1580,13 @@ public class WorldViewportPanel : IDisposable
     private void SynchronizeHandleSelection() => _handles?.SetSelection(_selectedEntity, _selectedComponent);
 
     private void RefreshComponentHandles()
-        => _handles?.Refresh(ViewportHandleRules.AreHandlesAvailable(
+    {
+        _handles?.Refresh(ViewportHandleRules.AreHandlesAvailable(
             isRequestedByView: ShowEditorOverlays && _renderView != null, _isPlayModeActive, HasWorldOverride, IsCameraPilotActive));
+        _previewHandles?.Refresh(ViewportHandleRules.AreHandlesAvailable(
+            isRequestedByView: _renderView != null, _isPlayModeActive, HasWorldOverride,
+            IsCameraPilotActive || IsLookingThroughCamera, hasOwnSource: true));
+    }
 
     private bool TryProjectToView(Vector3 worldPosition, out Vector2 screenPosition)
     {
@@ -2782,6 +2803,12 @@ public class WorldViewportPanel : IDisposable
             _jointWireOverlayRenderer ??= new EditorJointWireOverlayRenderer(_editorRuntime.Content);
             _jointPostUiOverlay ??= new JointPostUiOverlay(this);
             _renderView.RegisterPostUIOverlay(_jointPostUiOverlay);
+
+            // The handles of a preview (ADR-0638) are drawn the same way, last, so that nothing hides them.
+            if (_previewHandles != null)
+            {
+                _renderView.RegisterPostUIOverlay(new HandlePostUiOverlay(this));
+            }
         }
 
         EnsureEditorGizmo(world);
@@ -4025,6 +4052,13 @@ public class WorldViewportPanel : IDisposable
             _handleOverlayRenderer?.Draw(
                 graphicsDevice, in frame, _handles.Items, _handles.Lines, _handles.SelectedTarget, _handles.Selection.Handle);
         }
+        else if (_previewHandles is { } preview && (preview.Items.Count > 0 || preview.Lines.Count > 0))
+        {
+            _handleOverlayRenderer ??= new EditorHandleOverlayRenderer(_editorRuntime.Content);
+            preview.TryGetSelectedHandle(out IViewportHandleContent selected, out _);
+            _handleOverlayRenderer.Draw(
+                graphicsDevice, in frame, preview.Items, preview.Lines, selected, preview.Selection.Handle, preview.Marks);
+        }
     }
 
     // The joints, when the "Joints" button is on, and the joints the selection cites, which are drawn even with it off (ADR-0381).
@@ -4048,6 +4082,12 @@ public class WorldViewportPanel : IDisposable
     {
         public void Draw(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)
             => owner.DrawJointOverlay(graphicsDevice, view, in frame);
+    }
+
+    private sealed class HandlePostUiOverlay(WorldViewportPanel owner) : IPostUIOverlay
+    {
+        public void Draw(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)
+            => owner.RenderEditorHandles(graphicsDevice, view, frame);
     }
 
     private void RenderEditorUiOverlay(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
@@ -4122,7 +4162,8 @@ public class WorldViewportPanel : IDisposable
 
     private bool ShouldSynchronizeGizmo()
     {
-        return EditorPreviewViewRules.ShouldShowGizmo(HasWorldOverride, EnablePreviewGizmo);
+        return EditorPreviewViewRules.ShouldShowGizmo(HasWorldOverride, EnablePreviewGizmo)
+            || (_previewHandles != null && !IsLookingThroughCamera);
     }
 
     private World TryGetSelectionWorld()

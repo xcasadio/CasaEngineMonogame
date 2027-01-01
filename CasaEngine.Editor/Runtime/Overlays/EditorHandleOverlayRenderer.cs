@@ -30,6 +30,11 @@ internal sealed class EditorHandleOverlayRenderer : IDisposable
 
     public const float OutlinePixels = 1.5f;
 
+    /// <summary>Half the size on screen of a mark.</summary>
+    public const float MarkHalfSizePixels = 2.0f;
+
+    public static readonly Color MarkColor = new(90, 200, 255, 255);
+
     internal const int VerticesPerHandle = 12;
 
     public static readonly Color LineColor = new(90, 200, 255, 255);
@@ -63,18 +68,26 @@ internal sealed class EditorHandleOverlayRenderer : IDisposable
         IReadOnlyList<ViewportHandleItem> items,
         IReadOnlyList<ViewportHandleLine> lines,
         IViewportHandleContent? selectedTarget,
-        ViewportHandleId? selectedHandle)
+        ViewportHandleId? selectedHandle,
+        IReadOnlyList<Vector3>? marks = null)
     {
         ArgumentNullException.ThrowIfNull(graphicsDevice);
 
         int lineVertexCount = FillLineVertices(lines, _lineVertices);
-        EnsureHandleCapacity(ref _handleVertices, items.Count);
+        int markCount = marks?.Count ?? 0;
+        EnsureHandleCapacity(ref _handleVertices, items.Count + markCount);
         var viewport = new Viewport(frame.ViewportRect);
+        // The marks first, under the handles.
+        int markVertexCount = markCount == 0
+            ? 0
+            : FillMarkVertices(marks!, viewport, frame.View, frame.Projection, _handleVertices);
         int handleVertexCount = FillHandleVertices(
-            items, viewport, frame.View, frame.Projection, selectedTarget, selectedHandle, _handleVertices);
+            items, viewport, frame.View, frame.Projection, selectedTarget, selectedHandle,
+            _handleVertices.AsSpan(markVertexCount));
         LastDrawnLineCount = lineVertexCount / 2;
         LastDrawnHandleCount = handleVertexCount / VerticesPerHandle;
-        if (lineVertexCount == 0 && handleVertexCount == 0)
+        int triangleVertexCount = markVertexCount + handleVertexCount;
+        if (lineVertexCount == 0 && triangleVertexCount == 0)
         {
             return;
         }
@@ -92,10 +105,10 @@ internal sealed class EditorHandleOverlayRenderer : IDisposable
             DrawPrimitives(graphicsDevice, frame.View * frame.Projection, PrimitiveType.LineList, _lineVertices, lineVertexCount / 2);
         }
 
-        if (handleVertexCount > 0)
+        if (triangleVertexCount > 0)
         {
             Matrix pixels = Matrix.CreateOrthographicOffCenter(0f, viewport.Width, viewport.Height, 0f, 0f, 1f);
-            DrawPrimitives(graphicsDevice, pixels, PrimitiveType.TriangleList, _handleVertices, handleVertexCount / 3);
+            DrawPrimitives(graphicsDevice, pixels, PrimitiveType.TriangleList, _handleVertices, triangleVertexCount / 3);
         }
     }
 
@@ -116,6 +129,25 @@ internal sealed class EditorHandleOverlayRenderer : IDisposable
         return count * 2;
     }
 
+    /// <summary>Writes the visible marks as squares in pixels and returns the number of vertices. Allocates nothing.</summary>
+    internal static int FillMarkVertices(
+        IReadOnlyList<Vector3> marks, Viewport viewport, in Matrix view, in Matrix projection, VertexPositionColor[] vertices)
+    {
+        const int VerticesPerMark = VerticesPerHandle / 2;
+        int written = 0;
+        for (int index = 0; index < marks.Count && written + VerticesPerMark <= vertices.Length; index++)
+        {
+            if (ViewportHandlePicker.TryProject(viewport, in view, in projection, marks[index], out Vector3 projected))
+            {
+                var center = new Vector2(projected.X - viewport.X, projected.Y - viewport.Y);
+                WriteShape(center, MarkHalfSizePixels, isSquare: true, MarkColor, vertices, written);
+                written += VerticesPerMark;
+            }
+        }
+
+        return written;
+    }
+
     /// <summary>
     /// Writes the visible handles as triangles in pixels from the top left corner of the viewport, the selected one last so that it
     /// stays on top. Returns the number of vertices. Allocates nothing.
@@ -127,7 +159,7 @@ internal sealed class EditorHandleOverlayRenderer : IDisposable
         in Matrix projection,
         IViewportHandleContent? selectedTarget,
         ViewportHandleId? selectedHandle,
-        VertexPositionColor[] vertices)
+        Span<VertexPositionColor> vertices)
     {
         int capacity = vertices.Length / VerticesPerHandle;
         int selectedIndex = -1;
@@ -183,7 +215,7 @@ internal sealed class EditorHandleOverlayRenderer : IDisposable
         in Matrix view,
         in Matrix projection,
         bool isSelected,
-        VertexPositionColor[] vertices,
+        Span<VertexPositionColor> vertices,
         int offset)
     {
         if (!ViewportHandlePicker.TryProject(viewport, in view, in projection, handle.WorldPosition, out Vector3 projected))
@@ -200,7 +232,7 @@ internal sealed class EditorHandleOverlayRenderer : IDisposable
         return true;
     }
 
-    private static void WriteShape(Vector2 center, float halfSize, bool isSquare, Color color, VertexPositionColor[] vertices, int offset)
+    private static void WriteShape(Vector2 center, float halfSize, bool isSquare, Color color, Span<VertexPositionColor> vertices, int offset)
     {
         // The four corners in turn: of a square, or of a square standing on a corner.
         Vector2 first = isSquare ? new Vector2(-halfSize, -halfSize) : new Vector2(0f, -halfSize);

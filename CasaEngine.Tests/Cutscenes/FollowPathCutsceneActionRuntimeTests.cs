@@ -274,6 +274,27 @@ public sealed class FollowPathCutsceneActionRuntimeTests
         Assert.Null(director.GetDebugSnapshot().ActiveActionStopReason);
     }
 
+    /// <summary>ADR-0638: the path the editor draws is the one the action plays, at every step and beyond its ends.</summary>
+    [Fact]
+    public void CutscenePath_GivesThePositionTheActionPlaysAtEachTime()
+    {
+        World world = new();
+        Entity walker = AddWalker(world, "Walker", new Vector3(9f, 9f, 9f));
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(60);
+        FollowPathCutsceneActionData action = Path("Walker",
+            (0.25f, Vector3.Zero), (0.5f, new Vector3(2f, 1f, 0f)), (0.7f, new Vector3(2f, 1f, 3f)), (1.5f, new Vector3(-1f, 0f, 3f)));
+        action.Seconds = 2f;
+        var path = new CutscenePath();
+        path.SetPoints(action.Points);
+
+        director.Play(Asset(action));
+        for (int step = 0; step <= 120; step++)
+        {
+            director.Step();
+            AssertVector(path.PositionAt(step / 60d), walker.RootComponent!.Position);
+        }
+    }
+
     [Fact]
     public void OnAGameDrivenClockAt60StepsASecond_TheEventOfAPointAt0Point1_IsRaisedOnStep6()
     {

@@ -1,6 +1,8 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using CasaEngine.EditorServices.ViewportHandles;
+using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Editor.ViewportHandles;
 
@@ -10,7 +12,19 @@ internal interface IViewportHandleSource
     /// <summary>The handles of the last drawn frame; empty while the view shows none.</summary>
     IReadOnlyList<ViewportHandleItem> Items { get; }
 
+    /// <summary>The lines of the last drawn frame.</summary>
+    IReadOnlyList<ViewportHandleLine> Lines { get; }
+
+    /// <summary>Dots drawn with a constant size, which cannot be picked; none by default.</summary>
+    IReadOnlyList<Vector3> Marks => Array.Empty<Vector3>();
+
     ViewportHandleSelection Selection { get; }
+
+    /// <summary>
+    /// Brings the handles up to date, once before the input of the view and once before its drawing;
+    /// <paramref name="isAvailable"/> is the answer of <see cref="ViewportHandleRules.AreHandlesAvailable"/>.
+    /// </summary>
+    void Refresh(bool isAvailable);
 
     ViewportHandleEditSession Session { get; }
 

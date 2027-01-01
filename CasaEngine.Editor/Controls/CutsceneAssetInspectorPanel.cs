@@ -11,6 +11,7 @@ using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Runtime.Overlays;
 using CasaEngine.Editor.Styling;
+using CasaEngine.Editor.ViewportHandles.Cutscenes;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.EditorServices.Effects;
@@ -62,6 +63,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private CasaEngine.Framework.Scene.World.World? _previewWorldForTests;
     private CutscenePreviewBinding _previewBindingForTests = CutscenePreviewBinding.None;
     private WorldViewportPanel? _previewViewport;
+    private CutsceneViewportHandles? _previewHandles;
     private CutsceneScreenFadeOverlay? _screenFadeOverlay;
     private MGComboBox<string>? _worldCombo;
     private MGTextBlock? _previewStatusText;
@@ -1600,6 +1602,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         _disposed = true;
         EditorHistoryService.Current.HistoryChanged -= OnHistoryChanged;
         _previewViewport?.Dispose();
+        _previewHandles?.Dispose();
         _screenFadeOverlay?.Dispose();
         _screenFadeOverlay = null;
         _preview?.Dispose();
@@ -1650,6 +1653,12 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         return status is CutscenePreviewStatus.Playing or CutscenePreviewStatus.Seeking ? "Pause" : "Play";
     }
 
+    /// <summary>Routes the input of the frame to the preview: its camera, and the handles of the chosen path (ADR-0638).</summary>
+    public void UpdateInput(GameTime gameTime, bool editorShellCapturesKeyboard, bool editorShellBlocksPointer)
+    {
+        _previewViewport?.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksPointer);
+    }
+
     public void DrawViewport(GameTime gameTime)
     {
         _previewViewport?.DrawViewport(gameTime);
@@ -1666,6 +1675,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             UseFront2dCamera = true,
             PlayPauseKey = () => TogglePreviewPlayback(),
         };
+        _previewHandles = new CutsceneViewportHandles(this, EditorHistoryService.Current);
+        _previewViewport.PreviewHandles = _previewHandles;
 
         if (_preview != null)
         {
@@ -2730,7 +2741,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
     }
 
-    private bool TryGetHistoryContext(out EditorHistoryContext historyContext)
+    internal bool TryGetHistoryContext(out EditorHistoryContext historyContext)
     {
         if (string.IsNullOrWhiteSpace(_historyContextId))
         {

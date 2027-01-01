@@ -680,7 +680,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
             keyboardState,
             leftJustPressed,
             navigationResult,
-            AllowSelectionPicking && !isLeftButtonBlocked);
+            (AllowSelectionPicking || _handles != null) && !isLeftButtonBlocked);
 
         var pointer = new Vector2(mouseState.X, mouseState.Y);
         if (leftJustPressed)
@@ -773,6 +773,12 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
         var pointer = new Vector2(mouseState.X, mouseState.Y);
         if (TrySelectHandle(keyboardState, pointer, in pickView))
+        {
+            return;
+        }
+
+        // A view with handles of its own and no entity selection, such as the preview of a cutscene, stops here.
+        if (!AllowSelectionPicking)
         {
             return;
         }

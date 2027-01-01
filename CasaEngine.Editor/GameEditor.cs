@@ -9924,6 +9924,14 @@ public partial class GameEditor : Game, IObservableUpdate
             }
         }
 
+        using (EditorPerformanceProbe.BeginPhase("CutscenePanels.UpdateInput"))
+        {
+            foreach (var cutsceneInspectorPanel in _cutsceneInspectorPanels.Values)
+            {
+                cutsceneInspectorPanel.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksViewportPointer);
+            }
+        }
+
         using (EditorPerformanceProbe.BeginPhase("SpritePanels.UpdateInput"))
         {
             foreach (var spriteInspectorPanel in _spriteInspectorPanels.Values)
