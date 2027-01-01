@@ -1,6 +1,5 @@
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
-using MonoGame.Extended.VectorDraw;
 using MGUI.Backend.MonoGame;
 using MGUI.Shared.Assets;
 using MGUI.Shared.Helpers;
@@ -9,59 +8,37 @@ using MGUI.Shared.Rendering;
 using MGUI.Shared.Text;
 using MGUI.Shared.Text.Engines;
 using CasaEngine.Framework.Input;
-using CasaEngine.Framework.Rendering.Shaders;
 using CasaEngine.Framework.UI.Backend.MonoGame.Assets;
 
 namespace CasaEngine.Framework.UI.Backend.MonoGame;
 
+/// <summary>The UI runtime of the engine: it keeps its own input and no list of views, and draws with the <see cref="MainRenderer"/> of MGUI, which
+/// it creates to draw only (ADR-0639).</summary>
 public sealed class CasaDesktopRuntime : IMonoGameDesktopBackend
 {
+    /// <summary>The draw transaction, the drawing resources and the text engine. Internal for the tests of the drawing.</summary>
+    internal MainRenderer Renderer { get; }
+
     public CasaMonoGameBackendOptions Options { get; }
     public IRenderHost Host { get; }
     public IRawInputSource RawInputSource { get; }
     public IUISurface Surface { get; }
 
     public GraphicsDevice GraphicsDevice => Host.GraphicsDevice;
-    public SpriteBatch SpriteBatch { get; }
-    public PrimitiveBatch PrimitiveBatch { get; }
-    /// <summary>Shared engine effect used by <see cref="CasaDrawTransaction.DrawTexturedTriangleList"/> (Content/Shaders/TexturedPrimitive.fx):
-    /// unlit, textured, vertex-coloured, driven by a single pre-combined WorldViewProj. Owned like <see cref="PrimitiveBatch"/> (one per runtime).<para/>
-    /// Loaded from this runtime's own <see cref="Content"/>, so it is not shared with any other consumer and needs no clone.</summary>
-    internal Effect TexturedPrimitiveEffect { get; }
-    internal CasaRenderTargetPool RenderTargetPool => Services.RenderTargetPool;
-    internal CasaBackendAdapterRegistry AdapterRegistry => Services.AdapterRegistry;
 
-    private CasaRuntimeBackendServices Services { get; }
+    /// <summary>The content the default asset provider loads from.</summary>
+    public ContentManager Content { get; }
 
-    public ContentManager Content => Services.Content;
-
-    public FontManager FontManager => Services.FontManager;
+    public FontManager FontManager => Renderer.FontManager;
     public string DefaultFontFamily => FontManager.DefaultFontFamily;
-    public IUIAssetProvider AssetProvider => Services.AssetProvider;
+    public IUIAssetProvider AssetProvider { get; }
 
-    private ITextMeasurementEngine _textEngine;
+    /// <summary>The text engine of the renderer: the one that measures the text is the one that draws it.</summary>
     public ITextMeasurementEngine TextEngine
     {
-        get => _textEngine;
-        set
-        {
-            if (value is not ITextDrawEngine)
-            {
-                throw new ArgumentException($"{nameof(TextEngine)} must also implement {nameof(ITextDrawEngine)} for the CasaEngine MonoGame backend.", nameof(value));
-            }
-
-            ITextMeasurementEngine previous = TextEngine;
-            if (_textEngine != null && !ReferenceEquals(_textEngine, value))
-            {
-                _textEngine.InvalidateCache();
-            }
-
-            _textEngine = value ?? throw new ArgumentNullException(nameof(value));
-            TextEngineChanged?.Invoke(this, new EventArgs<ITextMeasurementEngine>(previous, TextEngine));
-        }
+        get => Renderer.TextEngine;
+        set => Renderer.TextEngine = value;
     }
-
-    internal ITextDrawEngine GetTextRenderer() => (ITextDrawEngine)TextEngine;
 
     public event EventHandler<EventArgs<ITextMeasurementEngine>> TextEngineChanged;
     public event EventHandler<EventArgs> EndUpdate;
@@ -71,7 +48,7 @@ public sealed class CasaDesktopRuntime : IMonoGameDesktopBackend
 
     private TimeSpan _previousUpdateTimeSpan = TimeSpan.Zero;
 
-    public readonly Texture2D ScrollMarker;
+    public Texture2D ScrollMarker => Renderer.ScrollMarker;
 
     public CasaDesktopRuntime(
         IRenderHost host,
@@ -86,14 +63,17 @@ public sealed class CasaDesktopRuntime : IMonoGameDesktopBackend
         Host = host;
         RawInputSource = ResolveInputSource(host, rawInputSource);
         Surface = surface ?? new CasaBackBufferSurface(host);
-        SpriteBatch = new SpriteBatch(GraphicsDevice);
-        PrimitiveBatch = new PrimitiveBatch(GraphicsDevice, 1024);
-        Services = new CasaRuntimeBackendServices(host, GraphicsDevice, SpriteBatch, assetProvider, Options);
-        TextEngine = Options.TextEngine ?? new SpriteFontTextEngine(FontManager);
-        Input = new InputTracker();
+        //  The surface of the runtime: without it the renderer takes the size of the window, not the one of the view.
+        Renderer = MainRenderer.CreateForDrawingOnly(host, Surface, assetProvider ?? Options.AssetProvider);
+        Content = new ContentManager(host, "Content");
+        AssetProvider = assetProvider ?? Options.AssetProvider ?? new CasaUIAssetProvider(Content, FontManager, Options.AssetContentManager, Options.AudioService);
+        Renderer.TextEngineChanged += (_, e) => TextEngineChanged?.Invoke(this, e);
+        if (Options.TextEngine != null)
+        {
+            TextEngine = Options.TextEngine;
+        }
 
-        ScrollMarker = Content.Load<Texture2D>(Path.Combine("Icons", "ScrollMarker"));
-        TexturedPrimitiveEffect = Content.Load<Effect>(BuiltInShaderCatalog.TexturedPrimitiveContentName);
+        Input = new InputTracker();
 
         Host.PreviewUpdate += (_, elapsed) =>
         {
@@ -121,54 +101,10 @@ public sealed class CasaDesktopRuntime : IMonoGameDesktopBackend
 
     public Rectangle GetViewport(int margin) => Surface.GetBounds().GetCompressed(margin);
 
-    private CasaDrawTransaction _drawTransaction;
-    private bool _isDrawTransactionOpen;
-
-    /// <summary>Opens the draw transaction of this runtime. A runtime owns one <see cref="CasaDrawTransaction"/> for its whole life: the first
-    /// call creates it, every later call puts the same object back in the state of a new transaction, so a frame allocates no transaction.
-    /// Its <see cref="IDisposable.Dispose"/> ends the batch and closes it.<para/>
-    /// One transaction is open at a time, and a transaction is not to be used after its <c>Dispose</c>: the next call hands the same object
-    /// to the next draw. The shape renderer of <see cref="CasaMonoGameBackendOptions.CreateShapeRenderer"/> is created once per runtime, not
-    /// once per frame.<para/>
-    /// If the re-arm or the begin of the batch throws, the transaction stays closed and the next call succeeds.</summary>
-    /// <exception cref="InvalidOperationException">The transaction of this runtime is already open: dispose it first.</exception>
+    /// <summary>The draw transaction of the renderer of this runtime: see <see cref="MainRenderer.BeginDrawTransaction(DrawSettings, bool)"/>.</summary>
+    /// <exception cref="InvalidOperationException">The transaction is already open: dispose it first.</exception>
     public IUIDrawTransaction BeginDrawTransaction(DrawSettings settings, bool deferBegin)
-    {
-        ArgumentNullException.ThrowIfNull(settings);
-
-        if (_isDrawTransactionOpen)
-        {
-            throw new InvalidOperationException(
-                $"The draw transaction of this {nameof(CasaDesktopRuntime)} is already open. A runtime has one transaction and one draw at a time: " +
-                "dispose the transaction returned by the previous BeginDrawTransaction call (or let the draw that holds it finish) before asking for another.");
-        }
-
-        if (_drawTransaction == null)
-        {
-            //  Created with the begin deferred, then begun here: a begin that throws must not lose the object.
-            _drawTransaction = new CasaDrawTransaction(this, settings, true);
-            if (!deferBegin)
-            {
-                _drawTransaction.ForceBeginDraw(DrawContext.Sprites);
-            }
-        }
-        else
-        {
-            _drawTransaction.Rearm(settings, deferBegin);
-        }
-
-        _isDrawTransactionOpen = true;
-        return _drawTransaction;
-    }
-
-    /// <summary>Called by <see cref="CasaDrawTransaction.Dispose"/>, whether the end of its batch succeeded or threw.</summary>
-    internal void CloseDrawTransaction(CasaDrawTransaction transaction)
-    {
-        if (ReferenceEquals(transaction, _drawTransaction))
-        {
-            _isDrawTransactionOpen = false;
-        }
-    }
+        => Renderer.BeginDrawTransaction(settings, deferBegin);
 
     /// <summary>Required by <see cref="IUIDesktopRuntime"/>, called by <c>MGDesktop</c> with its view. The runtime keeps no list of views: nothing
     /// read it, and a list held by the runtime kept every registered view alive.</summary>
@@ -178,12 +114,10 @@ public sealed class CasaDesktopRuntime : IMonoGameDesktopBackend
     }
 
     public SolidColorTexture GetOrCreateSolidColorTexture(Color color)
-        => Services.TextureCache.GetOrCreateSolidColorTexture(color);
+        => Renderer.GetOrCreateSolidColorTexture(color);
 
     public Texture2D GetOrCreateWhiteCircleTexture(float desiredRadius, int? minimumRadius = null, int? maximumRadius = null)
-        => Services.TextureCache.GetOrCreateWhiteCircleTexture(desiredRadius, minimumRadius, maximumRadius);
-
-    public void ClearDisposedCircleTextures() => Services.TextureCache.ClearDisposedCircleTextures();
+        => Renderer.GetOrCreateWhiteCircleTexture(desiredRadius, minimumRadius, maximumRadius);
 
     private static IRawInputSource ResolveInputSource(IRenderHost host, IRawInputSource rawInputSource)
     {

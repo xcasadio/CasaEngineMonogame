@@ -257,7 +257,7 @@ No thread, task or lock is used in the files of this system. `ViewId.Next` uses 
   - X5: the yaw and pitch convention is written twice (`OrbitCameraComponent.ComputeOrientation`, `ViewportCameraNavigation.ComputeForward`).
   - X6: the selection of back-buffer views is repeated in `ViewManager.ApplyBackBufferLayout` and `CasaEngineGame.OnScreenResized`.
   - X7: the view matrix cache is copied in `Camera2dComponent` and `PerspectiveCameraComponent`.
-  - Candidates: C1 (`ActiveCameraSearch` and `Entity.GetComponent<T>`), C2 (`RenderTargetPool` and `CasaRenderTargetPool`), C3 (demos that lay out views by hand next to `ApplyBackBufferLayout`).
+  - Candidates: C1 (`ActiveCameraSearch` and `Entity.GetComponent<T>`), C2 (`RenderTargetPool` and the former `CasaRenderTargetPool`, removed by ADR-0639), C3 (demos that lay out views by hand next to `ApplyBackBufferLayout`).
 
 ## Related ADRs
 

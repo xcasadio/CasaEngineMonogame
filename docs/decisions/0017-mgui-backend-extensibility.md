@@ -1,6 +1,6 @@
 # ADR-0017: MGUI backend extensibility, Apos.Shapes and NvgSharp behind CasaEngine contracts
 
-- **Status**: Accepted
+- **Status**: Accepted, amended by ADR-0639
 - **Date**: 2026-09-06 (backfill)
 - **Source**: `docs/tasks/casaengine-mgui-backend-extensibility-tasks.md:10-30`
 

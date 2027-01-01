@@ -60,7 +60,7 @@ public sealed class RenderTargetSurface : IRenderSurface, IDisposable
         int            width,
         int            height,
         SurfaceFormat  surfaceFormat = SurfaceFormat.Color,
-        DepthFormat    depthFormat   = DepthFormat.Depth24,
+        DepthFormat    depthFormat   = DepthFormat.Depth24Stencil8,
         RenderTargetPool renderTargetPool = null)
     {
         _graphicsDevice = graphicsDevice;

@@ -33,11 +33,14 @@ Une méthode statique ou une classe interne, pas d'interface. Une seule classe d
 | Sujet | MGUI | Moteur | Choix |
 |---|---|---|---|
 | Découpage | pixels de l'écran | repère de la vue (ADR-0054) | porter la conversion du moteur dans MGUI : l'autre est un défaut |
-| État de la carte à la fin | rendu (39810855) | laissé à l'appelant | MGUI |
+| État de la carte à la fin | rendu, échantillonneurs 0 à 2 (ADR 0069 de MGUI) | rendu | MGUI |
 | Triangles texturés | `BasicEffect` | `TexturedPrimitive.fx` | MGUI si l'image est identique, sinon arrêt et question |
 | Images | `MonoGameImageResource` | registre d'adaptateurs, jamais configuré | MGUI, le fournisseur d'images du moteur rend ce type |
 | Police absente | `IsAvailable` | `NativeFont == null` | MGUI, avec un test des deux cas |
-| Réglages dérivés | cache partagé du rendu | cache de huit entrées | MGUI |
+| Réglages dérivés | cache partagé du rendu, dégradés compris | cache de huit entrées pour les dégradés | MGUI |
+| `Order` de `StrokeAndFillPolygon` | ignoré, sens recalculé | transmis au contour | porter le moteur dans MGUI (coordinateur, 2027-01-01) |
+| `PreviousSettings` au départ et après réarmement | null | `DrawSettings.Default`, le même objet | porter le moteur dans MGUI ; aucun code de MGUI hors tests ne lisait le null |
+| `StrokeCircle`, `StrokeEllipse` en primitives, découpage par masque | allouent | aucune allocation | porter le moteur dans MGUI |
 | Vues | liste tenue | aucune liste (ADR-0097) | le moteur n'inscrit pas ses vues dans le `MainRenderer` |
 | Texte saisi | par l'hôte | par la source d'entrée | moteur : `CasaDesktopRuntime` garde ses entrées, jamais lues deux fois |
 

@@ -43,7 +43,7 @@ public partial class GameEditor
         width = Math.Max(1, GraphicsDevice.PresentationParameters.BackBufferWidth);
         height = Math.Max(1, GraphicsDevice.PresentationParameters.BackBufferHeight);
 
-        using var renderTarget = new RenderTarget2D(GraphicsDevice, width, height, false, SurfaceFormat.Color, DepthFormat.None);
+        using var renderTarget = new RenderTarget2D(GraphicsDevice, width, height, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
         var previousTargets = GraphicsDevice.GetRenderTargets();
         GraphicsDevice.SetRenderTarget(renderTarget);
         try

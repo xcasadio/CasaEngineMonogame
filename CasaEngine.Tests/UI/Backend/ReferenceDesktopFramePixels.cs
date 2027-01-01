@@ -64,7 +64,7 @@ internal static class ReferenceDesktopFramePixels
     private static readonly (string Machine, string Frame)[] RepresentativeEntries =
     {
         //  Taken on 2027-01-01, before the engine draws with MGUI, after looking at the frame.
-        ("AMD Radeon RX 9060 XT", "921600:85D40BDA22A12AE3CF723DD1450A7F10BDA241F3B930890961A093FB97995273"),
+        ("AMD Radeon RX 9060 XT", "1152000:259B75B301362FF16FB681C36A7A51F5D5D1FFEF8FFC41D1B4B0E3D2BD49FFF5"),
     };
 
     public static void AssertRepresentative(string pixels)

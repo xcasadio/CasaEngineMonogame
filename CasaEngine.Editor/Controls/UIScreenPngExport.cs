@@ -31,7 +31,7 @@ internal static class UIScreenPngExport
         try
         {
             var pixels = new Color[visible.Width * visible.Height];
-            using (var target = new RenderTarget2D(graphicsDevice, width, height, false, SurfaceFormat.Color, DepthFormat.None))
+            using (var target = new RenderTarget2D(graphicsDevice, width, height, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8))
             {
                 var previousTargets = graphicsDevice.GetRenderTargets();
                 graphicsDevice.SetRenderTarget(target);
