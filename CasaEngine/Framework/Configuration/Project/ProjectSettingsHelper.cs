@@ -1,4 +1,5 @@
-﻿using CasaEngine.Core.Logging;
+﻿using System;
+using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Assets;
@@ -24,8 +25,39 @@ public static class ProjectSettingsHelper
         context.ProjectPath = string.IsNullOrEmpty(folder) ? Path.GetDirectoryName(Path.GetFullPath(fileName)) : folder;
         EngineEnvironment.ProjectPath = context.ProjectPath;
 
-        var rootElement = JsonHelper.ParseObject(File.ReadAllText(fileName));
+        string text = File.ReadAllText(fileName);
+        try
+        {
+            ReadSettings(JsonHelper.ParseObject(text), projectSettings, fileName);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException && !exception.Message.Contains(fileName))
+        {
+            throw new InvalidDataException($"The project file '{fileName}' cannot be read: {exception.Message}", exception);
+        }
 
+        if (PluginManager.HasEnabledPlugin(projectSettings))
+        {
+            GameSettings.AssemblyManager.UnregisterScriptAssembly();
+            GameSettings.PluginManager.Load(projectSettings, context.ProjectPath, context.LaunchArguments);
+        }
+        else if (!string.IsNullOrWhiteSpace(projectSettings.GameplayDllName))
+        {
+            GameSettings.AssemblyManager.Load(
+                projectSettings.GameplayDllName,
+                new PluginContext(context.LaunchArguments, context.ProjectPath));
+        }
+
+        var assetInfoFileName = Path.Combine(context.ProjectPath, "AssetInfos.json");
+        if (!File.Exists(assetInfoFileName))
+        {
+            return;
+        }
+
+        AssetCatalog.Load(assetInfoFileName);
+    }
+
+    private static void ReadSettings(JObject rootElement, ProjectSettings projectSettings, string fileName)
+    {
         // An absent optional setting takes its default, never the value the previous project left.
         var defaults = new ProjectSettings();
 
@@ -76,26 +108,6 @@ public static class ProjectSettingsHelper
         projectSettings.DebugWidth = rootElement["DebugWidth"]?.GetInt32() ?? defaults.DebugWidth;
         projectSettings.VSyncEnabled = rootElement["VSyncEnabled"]?.GetBoolean() ?? defaults.VSyncEnabled;
 #endif
-
-        if (PluginManager.HasEnabledPlugin(projectSettings))
-        {
-            GameSettings.AssemblyManager.UnregisterScriptAssembly();
-            GameSettings.PluginManager.Load(projectSettings, context.ProjectPath, context.LaunchArguments);
-        }
-        else if (!string.IsNullOrWhiteSpace(projectSettings.GameplayDllName))
-        {
-            GameSettings.AssemblyManager.Load(
-                projectSettings.GameplayDllName,
-                new PluginContext(context.LaunchArguments, context.ProjectPath));
-        }
-
-        var assetInfoFileName = Path.Combine(context.ProjectPath, "AssetInfos.json");
-        if (!File.Exists(assetInfoFileName))
-        {
-            return;
-        }
-
-        AssetCatalog.Load(assetInfoFileName);
     }
 
     // The key has to be there; a null is a value, as before.

@@ -43,6 +43,20 @@ public sealed class TiledMapGroupImportTests : IDisposable
             { "type": "imagelayer", "name": "Sky", "image": "sky.png" } ] }
         """;
 
+    [Fact]
+    public void ATintedOrParallaxLayer_IsReportedAsNotCarried()
+    {
+        string path = Path.Combine(_directory, "tint.tmj");
+        File.WriteAllText(path, Tmj.Replace("\"name\": \"Ground\",", "\"name\": \"Ground\", \"tintcolor\": \"#ff0000\",")
+            .Replace("\"type\": \"imagelayer\",", "\"type\": \"imagelayer\", \"parallaxx\": 0.5,"));
+
+        TiledMapImportDocument map = new TiledMapImporter().Import(path);
+
+        string lost = Assert.Single(map.Warnings, warning => warning.Contains("parallax"));
+        Assert.Contains("'Ground'", lost);
+        Assert.Contains("'Sky'", lost);
+    }
+
     [Theory]
     [InlineData("map.tmx", Tmx)]
     [InlineData("map.tmj", Tmj)]

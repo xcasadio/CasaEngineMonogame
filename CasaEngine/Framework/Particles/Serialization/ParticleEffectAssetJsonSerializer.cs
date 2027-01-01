@@ -1,4 +1,5 @@
 using System.Globalization;
+using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Particles.Authoring;
 using Microsoft.Xna.Framework;
@@ -206,6 +207,7 @@ public static class ParticleEffectAssetJsonSerializer
         {
             if (burstsNode[burstIndex] is not JObject burstNode)
             {
+                WarnIgnoredEntry($"bursts[{burstIndex}]");
                 continue;
             }
 
@@ -880,6 +882,10 @@ public static class ParticleEffectAssetJsonSerializer
         return new Vector3Range(min, max);
     }
 
+    // Such a file was always read, so it still is; the entry is gone at the next save, and the log says so.
+    private static void WarnIgnoredEntry(string entry)
+        => Logs.WriteWarning($"Particle effect: '{entry}' is not an object. It is ignored and will not be saved.");
+
     private static FloatCurve LoadFloatCurve(JObject node, FloatCurve fallback)
     {
         if (node == null || node["keys"] is not JArray keysNode)
@@ -892,6 +898,7 @@ public static class ParticleEffectAssetJsonSerializer
         {
             if (keysNode[keyIndex] is not JObject keyNode)
             {
+                WarnIgnoredEntry($"{node.Path}.keys[{keyIndex}]");
                 continue;
             }
 
@@ -915,6 +922,7 @@ public static class ParticleEffectAssetJsonSerializer
             {
                 if (colorKeysNode[keyIndex] is not JObject keyNode)
                 {
+                    WarnIgnoredEntry($"{path}.color_keys[{keyIndex}]");
                     continue;
                 }
 
@@ -944,6 +952,7 @@ public static class ParticleEffectAssetJsonSerializer
             {
                 if (alphaKeysNode[keyIndex] is not JObject keyNode)
                 {
+                    WarnIgnoredEntry($"{path}.alpha_keys[{keyIndex}]");
                     continue;
                 }
 

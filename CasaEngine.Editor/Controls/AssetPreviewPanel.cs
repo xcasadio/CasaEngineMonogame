@@ -545,7 +545,7 @@ internal sealed class AssetPreviewPanel : IDisposable
         {
             cube = TextureCubeLoader.LoadTextureCube(_info.FullPath, _graphicsDevice);
         }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException or NotSupportedException or ArgumentException)
+        catch (Exception exception) when (exception is IOException or InvalidDataException or InvalidOperationException or NotSupportedException or ArgumentException)
         {
             SetStatus($"The faces cannot be shown: {exception.Message}");
             Logs.WriteWarning($"Cube map preview of '{_info.FullPath}': {exception.Message}");
@@ -757,7 +757,7 @@ internal sealed class AssetPreviewPanel : IDisposable
         {
             _sampleFont = (BitmapFont)new BitmapFontLoader().LoadAsset(_info.FullPath, _editorRuntime.AssetContentManager);
         }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException or KeyNotFoundException
+        catch (Exception exception) when (exception is IOException or InvalidDataException or InvalidOperationException or KeyNotFoundException
                                               or FormatException or ArgumentException or NotSupportedException)
         {
             SetStatus($"No sample text: the font cannot be loaded ({exception.Message})");
@@ -804,7 +804,7 @@ internal sealed class AssetPreviewPanel : IDisposable
         {
             _model = GltfModelPreview.Load(_info.FullPath, _editorRuntime.AssetContentManager);
         }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException or NotSupportedException or ArgumentException)
+        catch (Exception exception) when (exception is IOException or InvalidDataException or InvalidOperationException or NotSupportedException or ArgumentException)
         {
             SetStatus($"The model cannot be read: {exception.Message}");
             Logs.WriteWarning($"Model preview of '{_info.FullPath}': {exception.Message}");
@@ -865,7 +865,7 @@ internal sealed class AssetPreviewPanel : IDisposable
         {
             reloaded = GltfModelPreview.Load(_info.FullPath, _editorRuntime.AssetContentManager);
         }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException or NotSupportedException or ArgumentException)
+        catch (Exception exception) when (exception is IOException or InvalidDataException or InvalidOperationException or NotSupportedException or ArgumentException)
         {
             Logs.WriteWarning($"Model preview of '{_info.FullPath}': {exception.Message}");
             return;

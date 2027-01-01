@@ -51,6 +51,20 @@ public sealed class ProjectSettingsMissingKeyTests : IDisposable
         Assert.Contains($"'{key}'", exception.Message);
     }
 
+    [Theory]
+    [InlineData("{ \"WindowTitle\": ")]
+    [InlineData("{ \"WindowTitle\": \"a\", \"ProjectName\": \"b\", \"FirstScreenName\": \"\", \"IsFixedTimeStep\": \"maybe\" }")]
+    public void AProjectThatCannotBeRead_NamesItsFile(string text)
+    {
+        string fileName = Path.Combine(_directory, "Game.json");
+        File.WriteAllText(fileName, text);
+
+        var exception = Assert.Throws<InvalidDataException>(() => ProjectSettingsHelper.Load(fileName));
+
+        Assert.Contains("Game.json", exception.Message);
+        Assert.NotNull(exception.InnerException);
+    }
+
     [Fact]
     public void AProjectFileNamedWithoutAFolder_GivesTheFolderItIsIn()
     {

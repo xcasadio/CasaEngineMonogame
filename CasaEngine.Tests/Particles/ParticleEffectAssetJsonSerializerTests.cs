@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices.Particles;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
@@ -203,6 +204,45 @@ public class ParticleEffectAssetJsonSerializerTests
             () => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), document));
         Assert.StartsWith("emitters[0].renderer.billboard_pivot:", error.Message);
         Assert.Contains(reason, error.Message);
+    }
+
+    [Fact]
+    public void AnEntryThatIsNotAnObject_IsReportedBeforeItIsIgnored()
+    {
+        var document = JObject.Parse("""
+            {"version":2,"emitters":[{
+              "emission":{"bursts":[null,{"time":1}]},
+              "simulation":{"size_over_lifetime":{"keys":[7]},"color_over_lifetime":{"color_keys":["red"],"alpha_keys":[true]}}}]}
+            """);
+        var logger = new CollectedWarnings();
+        Logs.AddLogger(logger);
+        var asset = new ParticleEffectAsset();
+        try
+        {
+            ParticleEffectAssetJsonSerializer.Load(asset, document, allowIncompleteConfiguration: true);
+        }
+        finally
+        {
+            Logs.RemoveLogger(logger);
+        }
+
+        Assert.Single(asset.Emitters[0].Emission.Bursts);
+        foreach (var entry in new[] { "bursts[0]", "keys[0]", "color_keys[0]", "alpha_keys[0]" })
+        {
+            Assert.Contains(logger.Warnings, warning => warning.Contains(entry));
+        }
+    }
+
+    private sealed class CollectedWarnings : ILogger
+    {
+        public List<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Warnings.Add(msg);
+        public void WriteError(string msg) { }
     }
 
     [Fact]

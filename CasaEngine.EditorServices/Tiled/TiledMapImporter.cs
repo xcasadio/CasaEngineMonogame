@@ -144,7 +144,9 @@ public sealed class TiledMapImporter
 
             var name = ReadOptionalString(element, "name", string.Empty);
             if (ReadOptionalFloat(element, "offsetx", 0f) != 0f || ReadOptionalFloat(element, "offsety", 0f) != 0f
-                || ReadOptionalFloat(element, "opacity", 1f) < 1f || (element.Attribute("visible") is not null && !ReadOptionalBool(element, "visible")))
+                || ReadOptionalFloat(element, "opacity", 1f) < 1f || (element.Attribute("visible") is not null && !ReadOptionalBool(element, "visible"))
+                || element.Attribute("tintcolor") is not null
+                || ReadOptionalFloat(element, "parallaxx", 1f) != 1f || ReadOptionalFloat(element, "parallaxy", 1f) != 1f)
             {
                 layers.NotCarried.Add(prefix + name);
             }
@@ -185,7 +187,9 @@ public sealed class TiledMapImporter
 
             var name = ReadOptionalString(layerObject, "name", string.Empty);
             if (ReadOptionalFloat(layerObject, "offsetx", 0f) != 0f || ReadOptionalFloat(layerObject, "offsety", 0f) != 0f
-                || ReadOptionalFloat(layerObject, "opacity", 1f) < 1f || (layerObject["visible"] is not null && !ReadOptionalBool(layerObject, "visible")))
+                || ReadOptionalFloat(layerObject, "opacity", 1f) < 1f || (layerObject["visible"] is not null && !ReadOptionalBool(layerObject, "visible"))
+                || layerObject["tintcolor"] is not null
+                || ReadOptionalFloat(layerObject, "parallaxx", 1f) != 1f || ReadOptionalFloat(layerObject, "parallaxy", 1f) != 1f)
             {
                 layers.NotCarried.Add(prefix + name);
             }
@@ -239,7 +243,7 @@ public sealed class TiledMapImporter
 
         if (layers.NotCarried.Count > 0)
         {
-            result.Warnings.Add($"The offset, opacity or hidden state of {Quote(layers.NotCarried)} was not imported.");
+            result.Warnings.Add($"The offset, opacity, hidden state, tint or parallax of {Quote(layers.NotCarried)} was not imported.");
         }
 
         if (layers.ImageLayerNames.Count > 0)

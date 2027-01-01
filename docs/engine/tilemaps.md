@@ -106,7 +106,7 @@ A frame shorter than 1 ms is raised to 1 ms. An animated tile without frames sho
 - The flip bits of a Tiled gid become `tile_flags`; a gid maps to the first tileset whose range contains it.
 - Layers get `z_offset` = `0.1` times its index up to ten layers, `1 / count` times its index beyond, so it stays below 1, the step between two render passes (object layers: the same rule with their own index and count). Maps already imported keep their values until imported again.
 - Refused with `NotSupportedException`: non-orthogonal maps, infinite maps, a map without a tileset, a layer whose size differs from the map, compressed layer data, an encoding other than CSV or XML tile data, JSON layer data that is not an array of gids, a tileset without an image, a tileset whose tile size differs from the map. An XML tile without `gid` is an empty cell.
-- Layers inside groups are imported flat, in Tiled order, named `Group/Layer`; the properties of a group pass to its layers, a layer's own property winning. The offset, opacity and hidden state of a layer or group are not imported, nor are image layers; object layers are imported, grouped ones included, although the engine neither draws nor uses them. The import reports each of these in a warning.
+- Layers inside groups are imported flat, in Tiled order, named `Group/Layer`; the properties of a group pass to its layers, a layer's own property winning. The offset, opacity, hidden state, tint and parallax of a layer or group are not imported, nor are image layers; object layers are imported, grouped ones included, although the engine neither draws nor uses them. The import reports each of these in a warning.
 
 ## Required components
 

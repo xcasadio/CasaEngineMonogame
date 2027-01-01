@@ -137,7 +137,6 @@ Clip keys and rules: [animation2d-composed-format-v1.md](../engine/animation2d-c
 - Reading: `Animation2dData.Load`, `Animation2dPartData.Load`, `Animation2dTrackData.Load` (one `Load*Keyframes` per keyframe type), `Animation2dCollisionKeyframeData.Load` (builds a `ColliderFixture` and calls its `Load`, which reads `shape`, `local_position`, `local_rotation`, `collision_profile`, `tag`), `AnimationEventAssetJsonSerializer.Load`.
 - Writing: `EditorAssetJsonSerializer.SaveAnimation2dData`. Collision keyframes are written only when there is at least one; each keyframe array is written only when not empty; `lane_id` is written only when it is not blank and differs from `target_part_id`.
 - Component: `AnimatedSpriteComponent.Load` reads `color`, `sprite_effect`, `animations`; `SaveAnimatedSpriteComponent` writes those three. `CreatePhysicsForEachFrame` is saved as `create_physics_for_each_frame` through `[SerializedProperty]`.
-- A numeric `property` or `interpolation` value loads and fails later, at sampler construction (D13).
 - Versioning: there is no version field. The first version of `Animation2dData` in the history (commit `c33c2ab17`) was `Animation2dData : AnimationData` with a `Frames` list of `FrameData`; the current `Load` does not read frames, and no `.anim2d` file of the repository holds a `"frames"` key (search by `rg`).
 
 ## Asset pipeline
