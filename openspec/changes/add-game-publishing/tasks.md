@@ -60,7 +60,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
 - [x] ✅ 4.1 Publier RPGDemo depuis l'éditeur, copier le dossier ailleurs et lancer le jeu.
   - Dépend de : 3.1 et `replace-microsoft-fonts`.
   - Attendu : le jeu démarre par un double-clic, avec son nom ; `git status` reste vide. Le reste de l'essai prévu est en 4.2.
-  - Essai de l'agent le 2027-01-01, sur une copie, avec `--publish-game` à la place du clic : publication en 84 s, 228 Mo, copie ailleurs, écran titre pendant 60 s sans erreur au journal, sources identiques octet pour octet. Captures jugées et acceptées par l'auteur le 2027-01-01 (`essai-publication-*`).
+  - Essai de l'agent le 2027-01-01, sur une copie, avec `--publish-game` à la place du clic : publication en 84 s, 228 Mo, copie ailleurs, écran titre pendant 60 s sans erreur au journal, sources identiques octet pour octet. Captures jugées et acceptées par l'auteur le 2027-01-01 (`essai-publication-*`). Le 2027-01-01, l'auteur a aussi accepté le refus de publier par-dessus un fichier publié puis modifié, et les messages affichés au joueur.
   - Commit : `docs(publishing): record the author's check`
 - [ ] ⏳ 4.2 Reste non joué de l'essai : cliquer `File > Publish Game…` et choisir le dossier à la main, jouer une minute dans le jeu publié, et un essai sur un PC sans .NET (souhaitable).
 
