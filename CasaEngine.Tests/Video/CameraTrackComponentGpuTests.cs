@@ -77,6 +77,36 @@ public sealed class CameraTrackComponentGpuTests : IDisposable
     }
 
     [GpuFact]
+    public void ATrackOnAFilm_HoldsThePictureOfAFollowCamera_UpToTheEndOfTheFilm()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var rig = NewRig();
+            var hero = new Entity { Name = "hero", RootComponent = new TransformComponent { LocalPosition = new Vector3(3f, 0f, -10f) } };
+            rig.World.AddEntityReferenceImmediate(new EntityReference { Entity = hero }, hero);
+            var film = rig.AddFilm();
+            var cameraEntity = rig.AddCamera("Film");
+            cameraEntity.AddComponent(new PictureFollowCameraComponent { TargetEntityName = "hero" });
+            var camera = CameraTrackTestRig.Camera(cameraEntity);
+            Assert.NotEqual(Vector2.Zero, camera.ShownPictureOffset);
+            Vector2 followed = camera.ShownPictureOffset;
+
+            CameraTrackTestRig.Track(cameraEntity).Play();
+            CameraTrackTestRig.Film(film).Play();
+            film.Update(0.1f);
+            cameraEntity.Update(0.1f);
+            Assert.Equal(Key1, camera.LocalPosition);
+            Assert.Equal(Vector2.Zero, camera.ShownPictureOffset);
+
+            film.Update(1f);
+            cameraEntity.Update(0.016f);
+            Assert.True(CameraTrackTestRig.Track(cameraEntity).IsEnded);
+            Assert.Equal(Vector3.Zero, camera.LocalPosition);
+            Assert.Equal(followed, camera.ShownPictureOffset);
+        });
+    }
+
+    [GpuFact]
     public void ALinearTrackFollowsThePlayedTimeOfTheFilm_BetweenItsPictures_InTheSameUpdate()
     {
         GpuDeviceHost.Instance.Invoke(() =>

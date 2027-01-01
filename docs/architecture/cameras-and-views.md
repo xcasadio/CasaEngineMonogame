@@ -58,6 +58,8 @@ flowchart LR
 |---|---|
 | `CameraComponent` (abstract), `PerspectiveCameraComponent`, `Camera2dComponent` | View and projection matrices from the world transform; viewport and depth range; lazy recomputation (`ViewMatrix`, `ProjectionMatrix`); holds the offsets of its shakes, which `ViewMatrix` adds and the transform never sees (ADR-0417); notifies the world when it stops being active |
 | `OrbitCameraComponent`, `Follow2dCameraComponent`, `CameraTrackComponent` | Write the local transform of the camera of their entity (entity components, not cameras) |
+| `PictureFollowCameraComponent` | Shifts the picture of the camera of its entity towards a target. The camera asks it for the shift (`IPictureShift`) each time its projection is read; nothing is written to the camera |
+| `CameraPoseHold` | The pose of a camera with a picture follow while cutscenes and tracks use it: kept for the first reader, written back after the last |
 | `CameraTrackAsset` | Parses and samples a `.cameratrack`; no allocation when sampling |
 | `ViewportCameraNavigation`, `ViewportCameraState` | The gesture state and the eye placement of an Unreal-style viewport navigation; the caller owns the state |
 | `ScriptArcBallCamera` (`Framework/Scripting/`) | A `GameplayProxy` that drives an orbit with `ViewportCameraNavigation` |
@@ -100,7 +102,7 @@ flowchart LR
 
 **Camera.** `CameraComponent.InitializeWithWorld` copies the screen size into the viewport and replaces an invalid depth range by 1..1000, warning unless both depths are 0 (ADR-0153). `OnScreenResized` sets the viewport size and marks the projection dirty. `OnDisable` calls `World.NotifyCameraDeactivated`. `GameManager.OnCameraDeactivated` marks the views whose camera is that camera; after `CurrentWorld.Update`, `RebindViewsOfInactiveCameras` moves each marked view whose camera is still inactive to `ActiveCameraSearch.FindFirstActiveCamera(world)`, fits the camera to the view (`VirtualResolutionRuntime.FitCameraToView`) and invalidates the view (ADR-0260). A world that is cleared, asleep or managed by the editor changes nothing.
 
-**Behaviours.** `OrbitCameraComponent` writes the camera on each change of a value and at initialisation, never per frame. `Follow2dCameraComponent.Update` writes the camera position. `CameraTrackComponent.Play` resolves the camera and the clock, subscribes to the clock `FrameChanged`; `Stop`, `OnDisable`, the end of the track and `Detach` unsubscribe.
+**Behaviours.** `OrbitCameraComponent` writes the camera on each change of a value and at initialisation, never per frame. `Follow2dCameraComponent.Update` writes the camera position. `PictureFollowCameraComponent` writes nothing: its shift is derived when the projection is read, from the drawn places inside a render scope, and only its blend has a state, interpolated between two steps. `CameraTrackComponent.Play` resolves the camera and the clock, subscribes to the clock `FrameChanged`; `Stop`, `OnDisable`, the end of the track and `Detach` unsubscribe.
 
 **Surfaces.** `RenderTargetSurface` creates its target in the constructor (from the pool when there is one), resizes it on `EnsureSize` / `ApplyPendingResize` (called at the start of `Apply`), and returns it to the pool on `Dispose`.
 
@@ -274,6 +276,7 @@ No thread, task or lock is used in the files of this system. `ViewId.Next` uses 
 - [ADR-0257](../decisions/0257-components-register-in-onenable-and-ondisable.md): `OnEnable` and `OnDisable`.
 - [ADR-0260](../decisions/0260-a-view-keeps-an-active-camera.md): the rebinding of a view.
 - [ADR-0266](../decisions/0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md): the camera track.
+- [ADR-0609](../decisions/0609-a-component-follows-an-entity-by-shifting-the-picture.md): a camera follows an entity by shifting its picture.
 - [ADR-0278](../decisions/0278-a-screen-may-fill-the-view-in-design-pixels.md): a screen that fills the view in design pixels.
 - [ADR-0294](../decisions/0294-the-full-screen-pass-may-cover-the-whole-window.md): the window scope of the screen feedback pass.
 - [ADR-0300](../decisions/0300-a-world-may-use-the-whole-window-or-render-at-the-presented-size.md): `NativeFit` and the `Window` mode.

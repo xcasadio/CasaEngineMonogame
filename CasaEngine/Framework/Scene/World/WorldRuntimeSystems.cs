@@ -32,6 +32,22 @@ public sealed class WorldRuntimeSystems
     public CoroutineManager CoroutineManager { get; } = new();
     public CutsceneDirector CutsceneDirector { get; }
 
+    /// <summary>How many cutscenes the directors of this world started: tells the ones started since a moment.</summary>
+    internal long StartedCutsceneCount { get; set; }
+
+    /// <summary>
+    /// Gives a picture a cutscene just gave back to the cutscenes that frame its camera and started after the first
+    /// <paramref name="startedBefore"/> ones (ADR-0609 D6).
+    /// </summary>
+    internal void PassPictureOn(Entities.Components.PictureFollowCameraComponent picture, long startedBefore)
+    {
+        CutsceneDirector.TakePictureOn(picture, startedBefore);
+        for (int index = 0; index < _extraCutsceneDirectors.Count; index++)
+        {
+            _extraCutsceneDirectors[index].TakePictureOn(picture, startedBefore);
+        }
+    }
+
     /// <summary>The camera occluders of the world, tested in each view it is drawn in (ADR-0394).</summary>
     public CameraOccluderSystem CameraOccluders { get; } = new();
 

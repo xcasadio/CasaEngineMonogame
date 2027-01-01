@@ -1,0 +1,16 @@
+{
+  "WindowTitle": "Picture Follow Sample",
+  "ProjectName": "PictureFollowSample",
+  "FirstScreenName": "",
+  "AllowUserResizing": true,
+  "IsFixedTimeStep": false,
+  "IsMouseVisible": true,
+  "FirstWorldLoaded": "FollowWorld.world",
+  "GameplayDllName": "CasaEngine.PerspectiveCameraSample.dll",
+  "GameplayCsprojName": "../CasaEngine.PerspectiveCameraSample/CasaEngine.PerspectiveCameraSample.csproj",
+  "ExternalToolsDirectory": "ExternalTools",
+  "DebugIsFullScreen": false,
+  "DebugHeight": 720,
+  "DebugWidth": 960,
+  "VSyncEnabled": true
+}

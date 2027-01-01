@@ -576,6 +576,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0606](0606-an-asset-dropped-in-the-view-goes-under-the-pointer.md) | An asset dropped in the view goes under the pointer | Accepted, amended by ADR-0614 | 2027-01-01 |
 | [ADR-0607](0607-a-skinned-mesh-honours-the-unlit-material-of-its-file.md) | A skinned mesh honours the unlit material of its file | Proposed | 2027-01-01 |
 | [ADR-0608](0608-lighting-layers-choose-the-lights-of-a-model-and-a-model-can-replace-the-ambient.md) | Lighting layers choose the lights of a model, and a model can replace the ambient | Proposed | 2027-01-01 |
+| [ADR-0609](0609-a-component-follows-an-entity-by-shifting-the-picture.md) | A component follows an entity by shifting the picture of a fixed camera | Proposed | 2027-01-01 |
 | [ADR-0610](0610-the-obsolete-members-are-removed.md) | The obsolete members are removed, not kept behind [Obsolete] | Accepted | 2027-01-01 |
 | [ADR-0612](0612-a-parallax-layer-component-moves-the-sprite-of-its-entity-for-each-view.md) | A parallax layer component moves the sprite of its entity for each view | Proposed | 2027-01-01 |
 | [ADR-0613](0613-dialogue-answers-take-their-look-from-the-box-markup-and-tell-when-the-mark-moves.md) | Dialogue answers take their look from the box markup, and the box tells when the mark moves | Proposed | 2027-01-01 |

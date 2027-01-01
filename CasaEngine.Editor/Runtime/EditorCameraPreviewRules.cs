@@ -39,8 +39,8 @@ internal static class EditorCameraPreviewRules
     }
 
     /// <summary>
-    /// The perspective camera the selection designates in <paramref name="world"/>, or null: the selected camera component,
-    /// or, when only an entity is selected, the first perspective camera of that entity. A camera of an entity that is
+    /// The perspective camera the selection designates in <paramref name="world"/>, or null: the selected camera component
+    /// (see <see cref="CameraOf"/>), or, when only an entity is selected, the first perspective camera of that entity. A camera of an entity that is
     /// removed or that is not in <paramref name="world"/>, or without a valid depth range (never entered in a world), is not
     /// retained.
     /// </summary>
@@ -55,7 +55,7 @@ internal static class EditorCameraPreviewRules
         }
 
         PerspectiveCameraComponent camera = selectedComponent != null
-            ? selectedComponent as PerspectiveCameraComponent
+            ? CameraOf(selectedComponent) as PerspectiveCameraComponent
             : selectedEntity?.GetComponent<PerspectiveCameraComponent>();
 
         Entity owner = camera?.Owner;
@@ -66,6 +66,15 @@ internal static class EditorCameraPreviewRules
 
         return CameraComponent.IsValidDepthRange(camera.NearPlane, camera.FarPlane) ? camera : null;
     }
+
+    /// <summary>
+    /// The component to mark for a selected one: a picture follow stands for the camera it shifts the picture of, whose picture
+    /// and bounds are what its settings change (ADR-0609 D8); any other component stands for itself.
+    /// </summary>
+    public static EntityComponent CameraOf(EntityComponent selectedComponent)
+        => selectedComponent is PictureFollowCameraComponent follow
+            ? follow.Owner?.GetComponent<PerspectiveCameraComponent>() ?? selectedComponent
+            : selectedComponent;
 
     /// <summary>
     /// The aspect (width over height) of a camera viewport. False when it is not defined: a width or a height of zero.

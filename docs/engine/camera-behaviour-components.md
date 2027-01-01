@@ -1,12 +1,12 @@
 # Camera behaviour components
 
 > **Status:** Implemented
-> **Verified against:** `c8089e264`; render-time camera tracks against `f84f76c1d`; the `.cameratrack` version 2 format, its upgrade and the play of a track in seconds (ADR-0393) against `5a4351c74`
+> **Verified against:** `c8089e264`; the picture follow (ADR-0609) against `38d52d54a`; render-time camera tracks against `f84f76c1d`; the `.cameratrack` version 2 format, its upgrade and the play of a track in seconds (ADR-0393) against `5a4351c74`
 > **Verification:** manual check missing
-> **Summary:** Orbit, follow and keyed camera behaviours, including opt-in camera track sampling for drawing; the document covers their values, data keys, navigation helpers and limits.
-> **Code:** `CasaEngine/Framework/Scene/Entities/Components/OrbitCameraComponent.cs`, `Follow2dCameraComponent.cs`, `CameraTrackComponent.cs`, `CasaEngine/Framework/Scene/Cameras/ViewportCameraNavigation.cs`, `CameraTrackAsset.cs`, `CasaEngine/Framework/Scripting/ScriptArcBallCamera.cs`
+> **Summary:** Orbit, 2D follow, picture follow and keyed camera behaviours, including opt-in camera track sampling for drawing; the document covers their values, data keys, navigation helpers and limits.
+> **Code:** `CasaEngine/Framework/Scene/Entities/Components/OrbitCameraComponent.cs`, `Follow2dCameraComponent.cs`, `PictureFollowCameraComponent.cs`, `CameraTrackComponent.cs`, `CasaEngine/Framework/Scene/Cameras/ViewportCameraNavigation.cs`, `CameraTrackAsset.cs`, `CasaEngine/Framework/Scripting/ScriptArcBallCamera.cs`
 
-What moves a camera is a component placed on the entity of the camera (ADR-0148). The camera itself stays simple: a [`PerspectiveCameraComponent`](perspective-camera-component.md), posed by its transform. A behaviour component writes that transform.
+What moves a camera is a component placed on the entity of the camera (ADR-0148). The camera itself stays simple: a [`PerspectiveCameraComponent`](perspective-camera-component.md), posed by its transform. A behaviour component writes that transform, except the [picture follow](#picturefollowcameracomponent), which shifts the picture and leaves the camera where it is.
 
 ## OrbitCameraComponent
 
@@ -59,6 +59,71 @@ Makes the camera follow an entity in the XY plane.
   "limits": { "x": -400, "y": -200, "w": 800, "h": 400 }
 }
 ```
+
+## PictureFollowCameraComponent
+
+Keeps an entity at a place of the picture by shifting the picture of a `PerspectiveCameraComponent`; the camera does not move ([ADR-0609](../decisions/0609-a-component-follows-an-entity-by-shifting-the-picture.md)). It is made for a 3D scene set on a large painted backdrop: the picture scrolls, and the perspective keeps matching the painting. In the editor: "Follow Camera (picture)". To move the camera itself in 2D, use `Follow2dCameraComponent`.
+
+```json
+{
+  "name": "PictureFollowCameraComponent",
+  "type": "PictureFollowCameraComponent",
+  "target_entity_name": "hero",
+  "target_offset": { "x": 0, "y": 1, "z": 0 },
+  "has_bounds": true,
+  "bounds_min": { "x": -2, "y": -0.75 },
+  "bounds_max": { "x": 2, "y": 0.75 }
+}
+```
+
+- `target_entity_name`: the name of an entity of the world. A name no entity bears is reported once, and the picture stays where it is.
+- `target_offset`: added to the position of the target, in world units and axes.
+- `has_bounds`, `bounds_min`, `bounds_max`: the edges the picture stays inside, the top left and the bottom right corner of the backdrop. They are measured **from the axis of the camera, in heights of the picture, y down**, so they hold for every size and shape of window. A backdrop painted 1.5 screens high and 4 screen heights wide, centred on the axis, goes from (-2, -0.75) to (2, 0.75). On an axis where the window shows more than the backdrop, the picture is centred between the edges.
+- The `picture_offset` of the camera says where the target is kept: (0, 0) is the middle of the window, (0, 0.1) a tenth of the window lower. The component never writes it.
+- There is no dead zone and no damping: the target stays at its place of the picture, the edges aside.
+
+### Changing the target
+
+```csharp
+var follow = camera.Owner.GetComponent<PictureFollowCameraComponent>();
+follow.Target = boat;                                                  // at once
+follow.Follow(hero, Vector3.Zero, 1.5f, CameraShotCurve.Ease);         // in 1.5 s of the time of the world
+```
+
+- `Follow(target, targetOffset, seconds, curve)` goes from the picture shown now to the one of the target, which may walk meanwhile. Another call leaves from the picture shown at that moment. `CameraShotCurve.Linear` and `Ease` blend, `Cut` or 0 second cuts, `Damp` is refused. A null target is the named one. `IsBlending` tells whether the picture is on its way.
+- **Time of a blend.** A `Follow` called during an update of the world counts the whole time of that update, whether its caller runs before or after the camera: the picture leaves with the entities that start to move in the same update. Called between two updates, it counts from the next one. During an update, `CurrentOffset` is the picture of the updates already done until the component is updated, and the one of this update afterwards.
+- **Edges of a blend.** The picture stays inside the edges at every moment of a blend, even when the window or the edges change on the way. Only a blend that leaves from outside them, because the game scrolled there, shows the outside until it is back in.
+- A game that scrolls the picture itself takes it without a jump, then gives it back:
+
+```csharp
+Vector2 shown = follow.CurrentOffset;
+follow.IsFollowing = false;
+camera.PictureOffset = shown;                  // then the game moves PictureOffset
+
+follow.IsFollowing = true;                     // in one update: follow again, softly, from the picture shown
+follow.Follow(hero, Vector3.Zero, 1f);
+camera.PictureOffset = Vector2.Zero;
+```
+
+### During a cutscene
+
+A cutscene that plays a camera track or a `CameraShot` on the camera frames the picture alone, up to **its own end**, waits included: two tracks with a `Wait` between them do not jump. A track played by the game frames it up to the end of the track. The camera then takes back the pose, the field of view and the depth range it had before, in the same step as the follow, however the cutscene ends.
+
+- For another pose after the cutscene, write it in the `Ended` event of the director: it is raised after the pose is given back.
+- **Chained cutscenes.** A cutscene started in `Ended`, or played in place of another, goes on from the last picture of the one before when it has a track or a shot on the same camera: the view of the game is not shown between them, even while the next one waits before its first shot. In `Ended`, the handler still finds the pose of before, and may write another one: the camera takes it at the end of the last cutscene. A next cutscene without a track or a shot on this camera shows the view of the game at once. One whose only track or shot is in a `RandomChoice` keeps the picture, whatever the draw.
+- A camera without this component keeps the last pose of the cutscene, as before.
+
+### Limits
+
+- **Perspective camera only.** The component looks for the `PerspectiveCameraComponent` of its entity and logs a warning without one.
+- **Ambient occlusion.** SSAO rebuilds positions without the offset of the projection: its result is wrong as soon as the picture is shifted, by this component or by `PictureOffset`. Do not use both together.
+- **Shadows.** A shadow map without cascades is centred on the camera or on `ShadowSettings.FocusPosition`. On a large backdrop, set the focus to the target.
+- **Film behind the view.** It fills the window and does not read the projection: it does not scroll with the picture.
+- **Shakes.** They are added to the view after the edges, so they may show a little of what is outside the backdrop.
+- **Field of view.** The edges are in heights of the picture: changing the field of view changes what they measure.
+- **Two views of different shapes on one camera.** The camera has one viewport size, and the edges hold for that one. Use one camera per view.
+
+`Projects/PerspectiveCameraSample/PictureFollowSample.json` shows the follow, its edges, both ways to change the target and a shot.
 
 ## CameraTrackComponent
 
@@ -196,10 +261,10 @@ There is no aim component. `PerspectiveCameraComponent.SetPositionAndTarget(posi
 
 ## Limits
 
-- The three components write the local transform of the camera. Use an unparented camera when the logic pose must be
+- The orbit, the 2D follow and the track write the local transform of the camera. Use an unparented camera when the logic pose must be
   in world coordinates, such as a track following a world position.
-- The follow component reads the world position of its target. It drives a `Camera2dComponent` as well as a perspective camera: both are posed by their transform (ADR-0150).
-- No repository world uses the follow component: it is proven by its tests only.
+- `Follow2dCameraComponent` reads the world position of its target. It drives a `Camera2dComponent` as well as a perspective camera: both are posed by their transform (ADR-0150).
+- No repository world uses `Follow2dCameraComponent`: it is proven by its tests only.
 - `ArcBallCameraComponent`, `CameraLookAtComponent` and `CameraTargeted2dComponent` no longer exist (ADR-0149); [perspective-camera-component.md](perspective-camera-component.md) shows how to migrate a file that names one.
 - **Loading, D5.** `OrbitCameraComponent.Load` reads `target`, `distance`, `yaw` and `pitch` with no presence test: a missing key fails the load with an exception that names no component, entity or key. See [the review](../audits/retrodoc-review-cameras-and-views.md).
 - **Navigation, D11.** `ViewportCameraState.ApplyTo(orbit)` sets five orbit properties, and each setter poses the camera: during a `ScriptArcBallCamera` gesture each moving frame poses it five times. See [the review](../audits/retrodoc-review-cameras-and-views.md).
@@ -208,6 +273,6 @@ There is no aim component. `PerspectiveCameraComponent.SetPositionAndTarget(posi
 
 ## Tests
 
-`OrbitCameraComponentTests`, `OrbitCameraPlacementTests`, `LegacyCameraEntityDataTests`, `ScriptArcBallCameraOrbitTests`, `Follow2dCameraComponentTests`, `CameraTrackAssetTests`, `CameraTrackComponentTests`, `CameraTrackComponentGpuTests`, `EditorViewportCameraPoseTests`, `DemoCameraFramingTests`.
+`OrbitCameraComponentTests`, `OrbitCameraPlacementTests`, `LegacyCameraEntityDataTests`, `ScriptArcBallCameraOrbitTests`, `Follow2dCameraComponentTests`, `PictureFollowCameraComponentTests`, `PictureFollowBlendTests`, `PictureFollowCutsceneTests`, `CameraTrackAssetTests`, `CameraTrackComponentTests`, `CameraTrackComponentGpuTests`, `EditorViewportCameraPoseTests`, `DemoCameraFramingTests`.
 
 `EditorViewportCameraPoseTests` was run on its own with `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~EditorViewportCameraPoseTests"`: 3 passed, 0 failed.

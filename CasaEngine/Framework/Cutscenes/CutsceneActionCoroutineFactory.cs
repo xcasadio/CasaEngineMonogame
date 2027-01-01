@@ -409,6 +409,7 @@ internal static class CutsceneActionCoroutineFactory
                     else
                     {
                         cameraTrack.Play(givenTrack, follow);
+                        owner.HoldPicture(cameraTrack, playToken, endsWithPlay: true);
                     }
 
                     int trackGeneration = cameraTrack.PlayGeneration;
@@ -534,6 +535,9 @@ internal static class CutsceneActionCoroutineFactory
                     // Nothing of the cutscene stays with the track: a stop, a replacement or a failure of the play leaves it
                     // running to its end. The component holds the track the action names until its next play or its stop.
                     startTrack.Play(startGivenTrack, null);
+
+                    // The picture is held by both: up to the end of the cutscene and to the end of the track.
+                    owner.HoldPicture(startTrack, playToken, endsWithPlay: false);
                     break;
                 }
 
@@ -3705,7 +3709,7 @@ internal static class CutsceneActionCoroutineFactory
     /// reference, else the entity with that exact name. Null when there is none, or when the bound entity is no longer in
     /// the world.
     /// </summary>
-    private static Entity ResolveEntity(World world, CutsceneDirector owner, string entityReference)
+    internal static Entity ResolveEntity(World world, CutsceneDirector owner, string entityReference)
     {
         if (CutsceneRoles.IsRoleReference(entityReference))
         {
