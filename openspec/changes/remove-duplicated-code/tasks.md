@@ -16,8 +16,9 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
   Validation : tests d'Animation2D, fichier écrit identique. Commit : `refactor(editor): handle animation keyframes once for every type`.
 - [x] ✅ 1.4 Commandes à distance et types de composants ajoutables : une seule garde, un seul ajout.
   Validation : tests `Editor.Remote`, mêmes messages d'erreur. Commit : `refactor(remote): share the guards of the editing commands`.
-- [ ] ⏳ 1.5 Propriété à choix, hôtes de vues d'inspecteur, boutons et textes d'état des panneaux ; chaque bouton garde sa largeur.
+- [ ] 🧪 1.5 Propriété à choix, hôtes de vues d'inspecteur, boutons et textes d'état des panneaux ; chaque bouton garde sa largeur.
   Validation : tests `Editor.Inspector`, captures des panneaux avant et après. Commit : `refactor(editor): share the small controls of the asset panels`.
+  Note : boutons (16 panneaux), textes d'état et hôtes de vues réunis ; la propriété à choix et les boutons de VisualEffectAssetInspectorPanel/ParticleAssetInspectorPanel ne sont pas touchés (fichiers de feat/finish-trails) ; captures avant/après non prises, mêmes valeurs de propriétés qu'avant.
 - [ ] ⏳ 1.6 File d'attente et cycle de rendu communs aux miniatures de particules et de sprites.
   Validation : tests des miniatures, images identiques. Commit : `refactor(editor): share the queue of the scene thumbnails`.
 

@@ -1074,18 +1074,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
     }
 
     private MGButton CreateButton(string label, Action onClick)
-    {
-        var button = new MGButton(_window, _ => onClick())
-        {
-            PreferredWidth = 92,
-        };
-        button.SetContent(new MGTextBlock(_window, label)
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        return button;
-    }
+        => EditorPanelControls.CreateTextButton(_window, label, onClick, 92);
 
     private void MarkEdited(string message)
     {
@@ -1107,10 +1096,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
     private void SetStatus(string message)
     {
-        if (_statusText != null)
-        {
-            _statusText.Text = FTTokenizer.EscapeMarkdown(message);
-        }
+        EditorPanelControls.ShowStatus(_statusText, message);
     }
 
     private MGElement CreateTimelinePanel()

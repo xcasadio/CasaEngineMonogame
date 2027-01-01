@@ -607,15 +607,7 @@ internal sealed class TextureFlipbooksAssetInspectorPanel : IDisposable
     }
 
     private MGButton CreateButton(string label, Action onClick, int? preferredWidth = 84)
-    {
-        var button = new MGButton(_window, _ => onClick()) { PreferredWidth = preferredWidth };
-        button.SetContent(new MGTextBlock(_window, label)
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        return button;
-    }
+        => EditorPanelControls.CreateTextButton(_window, label, onClick, preferredWidth);
 
     private void SetDirty(bool isDirty)
     {
@@ -630,10 +622,6 @@ internal sealed class TextureFlipbooksAssetInspectorPanel : IDisposable
 
     private void SetStatus(string status)
     {
-        Status = status ?? string.Empty;
-        if (_statusText != null)
-        {
-            _statusText.Text = FTTokenizer.EscapeMarkdown(Status);
-        }
+        Status = EditorPanelControls.ShowStatus(_statusText, status ?? string.Empty);
     }
 }

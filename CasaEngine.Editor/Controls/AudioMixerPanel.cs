@@ -1680,16 +1680,5 @@ public sealed class AudioMixerPanel : IDisposable
     }
 
     private MGButton CreateButton(string label, Action onClick, int width)
-    {
-        var button = new MGButton(_window, _ => onClick())
-        {
-            PreferredWidth = width,
-        };
-        button.SetContent(new MGTextBlock(_window, label)
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        return button;
-    }
+        => EditorPanelControls.CreateTextButton(_window, label, onClick, width);
 }

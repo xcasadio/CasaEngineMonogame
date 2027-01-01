@@ -1029,18 +1029,7 @@ internal sealed class TileMapEditorPanel : IDisposable
     }
 
     private MGButton CreateButton(string label, Action onClick)
-    {
-        var button = new MGButton(_window, _ => onClick())
-        {
-            PreferredWidth = 72,
-        };
-        button.SetContent(new MGTextBlock(_window, label)
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        return button;
-    }
+        => EditorPanelControls.CreateTextButton(_window, label, onClick, 72);
 
     private MGCheckBox CreateCheckBox(string label, bool isChecked, Action<bool?> onChanged)
     {
