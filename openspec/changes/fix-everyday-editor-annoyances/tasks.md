@@ -52,12 +52,20 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 
 ## 5. Fin
 
-- [ ] ⏳ 5.1 Essai joué par l'agent, sur une copie de `Projects/SampleProject` dans `E:/temp-ai` : dossier déposé, entité changée par un autre programme puis enregistrée, Ctrl+X dans le monde, menus, recherche après suppression, carte rouverte. Une capture par geste.
-- [ ] ⏳ 5.2 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the editor fixes`.
+- [ ] 🧪 5.1 Essai joué par l'agent, sur une copie de `Projects/SampleProject` dans `E:/temp-ai` : dossier déposé, entité changée par un autre programme puis enregistrée, Ctrl+X dans le monde, menus, recherche après suppression, carte rouverte. Une capture par geste.
+  Joué (captures `essai-lotd-*.png`) : tous les gestes sauf le dossier déposé depuis Windows, que `input.replay` ne sait pas rejouer (couvert par les tests seulement). La carte rouverte vient d'une copie de `RPGDemo`, `SampleProject` n'en a pas. Deux modèles déposés ensemble en vue 2D : x = -214 et -213,23, invisibles au zoom de départ (lus par `entity.get`).
+- [ ] 🧪 5.2 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the editor fixes`.
+  Relecture faite, ses quatre défauts corrigés (79cdd264f, 121c833d2, 1ce51666b) et un de ses doutes confirmé puis corrigé (5c7cc7451). Tests `Editor.` et `ContentBrowser.` : 4584 verts. `openspec validate --all` : 115 sur 115. `check_docs.py --strict` : 0. Suite complète non lancée, à la demande du coordinateur.
 
 ## Points ouverts
 
-Aucun. Réponses de l'auteur (2027-01-01), les conseils sont retenus :
+Constatés pendant la validation, non traités :
+
+- Dans un dossier déposé, une image identique à une image déjà présente n'est pas recopiée sous son nom : un fichier qui la cite par ce nom ne la trouve plus (le message le signale).
+- Glisser une sélection multiple du Content Browser la réduit à l'élément pressé, sauf avec Ctrl maintenu sur un élément pas encore sélectionné.
+- Ctrl+S dans un champ de texte y ajoute la lettre « s » : vu en rejeu seulement, pas vérifié au vrai clavier.
+
+Réponses de l'auteur (2027-01-01), les conseils sont retenus :
 
 - Q1. Dossier déposé depuis Windows : tous ses fichiers sont importés, sous-dossiers compris.
 - Q2. Asset changé hors de l'éditeur : relu s'il n'est pas modifié ; sinon une question est posée avant d'écraser.
