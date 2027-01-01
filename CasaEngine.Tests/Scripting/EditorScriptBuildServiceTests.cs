@@ -181,6 +181,39 @@ public class EditorScriptBuildServiceTests
         }
     }
 
+    // A host that finds no SDK lists the installed ones on the output and gives the reason on the error output. The two
+    // are read apart, so the list may arrive first: it must not push the reason out of the reported lines.
+    [Fact]
+    public void Build_LongOutputBeforeTheErrorOutput_StillReportsTheErrorOutput()
+    {
+        string directory = CreateFixtureProject("namespace Fixture; public class Script { }");
+        try
+        {
+            string compiler = Path.Combine(directory, "compiler.cmd");
+            File.WriteAllText(compiler, "@echo off\r\n"
+                + "for /L %%i in (1,1,20) do echo installed SDK %%i\r\n"
+                + "ping -n 2 127.0.0.1 >nul\r\n"
+                + "echo A compatible SDK was not found. 1>&2\r\n"
+                + "echo Requested SDK version: 999.0.100 1>&2\r\n"
+                + "exit /b 1\r\n");
+
+            var result = EditorScriptBuildService.BuildWithCompiler(
+                compiler,
+                Path.Combine(directory, "FixtureScripts.csproj"),
+                Path.Combine(directory, "build-output"));
+
+            Assert.False(result.Success);
+            string error = Assert.Single(result.Errors);
+            Assert.StartsWith("dotnet build exited with code 1. A compatible SDK was not found. Requested SDK version: 999.0.100", error);
+            Assert.Contains("installed SDK 8", error);
+            Assert.DoesNotContain("installed SDK 9", error);
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
     [Fact]
     public void Build_CompilerThatCannotBeStarted_FailsWithAMessage()
     {
