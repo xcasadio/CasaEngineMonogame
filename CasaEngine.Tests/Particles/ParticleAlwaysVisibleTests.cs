@@ -127,6 +127,27 @@ public sealed class ParticleAlwaysVisibleTests : IDisposable
         Assert.Equal(0, removedRoot.DrawCount);
     }
 
+    [Fact]
+    public void ADisabledEntity_LeavesTheRegistration_AndAnEnabledOneEntersItAgainAtOnce()
+    {
+        var (entity, _, effect) = CreateEffectEntity(OutOfView, alwaysVisible: true);
+        _world.AddEntity(entity);
+        _world.Update(Step);
+        Assert.Contains(effect, Registered());
+
+        entity.IsEnabled = false;
+        Assert.Empty(Registered());
+        effect.UpdateByOwner(Step);
+        Assert.Empty(Registered());
+
+        entity.IsEnabled = true;
+        Assert.Contains(effect, Registered());
+    }
+
+    private HashSet<ParticleSystemComponent> Registered()
+        => (HashSet<ParticleSystemComponent>)typeof(World).GetField("_alwaysVisibleEffects", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(_world)!;
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

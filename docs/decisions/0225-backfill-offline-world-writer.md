@@ -1,6 +1,6 @@
 # ADR-0225: Writing a world from uninitialized entities, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated 2026-11-18 (plan, T0 to T2); ADR accepted and `main` advanced on 2026-11-19)
 - **Source**: `docs/tasks/archive/offline-world-writer-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/offline-world-writer-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-08.md`
 

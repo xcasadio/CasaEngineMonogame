@@ -1,6 +1,6 @@
 # ADR-0215: Allocation-free full MGUI desktop frame, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated prepared 2026-10-06, questions settled 2026-11-14, execution and acceptance 2026-11-15)
 - **Source**: `docs/tasks/archive/mgui-desktop-frame-nonalloc-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/mgui-desktop-frame-nonalloc-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-06.md`
 

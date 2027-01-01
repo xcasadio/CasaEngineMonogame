@@ -398,6 +398,43 @@ public sealed class EntityShiftCharacterTests
         Assert.False(agent.HasDestination);
     }
 
+    [Fact]
+    public void ASteeringAgent_HasItsTargetAndItsWaypointsShiftedWithItsEntity()
+    {
+        var world = new World();
+        var entity = new Entity { RootComponent = new TestSceneComponent() };
+        var path = new FollowPathSteeringBehaviorRuntime { WaypointTolerance = 0.1f };
+        path.SetWaypoints([new Vector3(0f, 0f, 0f), new Vector3(5f, 0f, 0f)]);
+        var agent = new SteeringAgentComponent { TargetPosition = new Vector3(7f, 1f, 2f) };
+        agent.RegisterBehavior(path);
+        entity.AddComponent(agent);
+        world.AddEntity(entity);
+        world.Update(FrameTime.FromElapsedTime(0.1f, 1));
+        int waypointIndex = path.CurrentWaypointIndex;
+
+        world.ShiftEntities([entity], new Vector3(1f, 0f, 0f));
+
+        Assert.Equal(new Vector3(8f, 1f, 2f), agent.TargetPosition);
+        Assert.Equal([new Vector3(1f, 0f, 0f), new Vector3(6f, 0f, 0f)], path.Waypoints);
+        Assert.Equal(waypointIndex, path.CurrentWaypointIndex);
+    }
+
+    [Fact]
+    public void ASteeringAgentWithoutATarget_KeepsNone()
+    {
+        var world = new World();
+        var entity = new Entity { RootComponent = new TestSceneComponent() };
+        var agent = new SteeringAgentComponent();
+        entity.AddComponent(agent);
+        world.AddEntity(entity);
+
+        world.Update(FrameTime.FromElapsedTime(0.1f, 1));
+
+        world.ShiftEntities([entity], new Vector3(1f, 0f, 0f));
+
+        Assert.Null(agent.TargetPosition);
+    }
+
     private static (World World, Entity Entity, NavigationAgentComponent Agent) CreateNavigationRig()
     {
         var grid = new NavigationGrid2D(3, 1, 1f);

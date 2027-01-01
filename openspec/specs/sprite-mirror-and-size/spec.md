@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change fix-static-sprite-mirror-and-zero-size. Update Purpose after archive.
+Définir le dessin des sprites statiques et animés en miroir et la tolérance d'un sprite statique à une échelle locale nulle.
 
 ## Requirements
 

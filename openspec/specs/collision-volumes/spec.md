@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change fix-collision-volume-rotation. Update Purpose after archive.
+Définir la rotation des volumes rectangles de collision : sens et centre, effet des miroirs et des retournements, et import depuis Tiled.
 
 ## Requirements
 

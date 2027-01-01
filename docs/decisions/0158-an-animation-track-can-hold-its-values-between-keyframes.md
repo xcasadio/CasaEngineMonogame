@@ -1,6 +1,6 @@
 # ADR-0158: An animation track can hold its values between keyframes, and the mode is kept from glTF to `.skeletonAnim`
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-23
 - **Source**: this chantier: `docs/tasks/skinned-vertex-colour-step-animation-tasks.md` (arbitrations P5, P6 and P7, tasks T0.2, T2.1, T2.2 and T2.3)
 

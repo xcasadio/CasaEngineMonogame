@@ -1,6 +1,6 @@
 # ADR-0182: CasaEngine folder hierarchy refactor, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated undated)
 - **Source**: `docs/tasks/archive/casaengine-folder-hierarchy-refactor-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/casaengine-folder-hierarchy-refactor-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-01.md`
 

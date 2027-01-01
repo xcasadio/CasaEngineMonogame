@@ -1,6 +1,6 @@
 # ADR-0156: The colour pipeline gains brightness, contrast and colour offset settings
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-22
 - **Source**: this chantier: `docs/tasks/render-fidelity-tasks.md`, decision D4 and points P5, P7 and P8, task T5 (requested by a plan of the consuming project's repository, on the author's answers of 2026-11-21)
 - Renumbered from ADR-0148 on 2026-11-22 when origin/main was merged (its ADR-0148 is another decision)

@@ -1,6 +1,6 @@
 # ADR-0185: Coroutines V1 implementation, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated undated)
 - **Source**: `docs/tasks/archive/coroutines-v1-implementation-plan.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/coroutines-v1-implementation-plan.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-01.md`
 

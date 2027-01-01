@@ -1,6 +1,6 @@
 # ADR-0361: Visual effects can target child entities
 
-- **Status**: Proposed
+- **Status**: Accepted, amended by [ADR-0378](0378-visual-effects-drawn-at-the-render-time-of-their-clock.md)
 - **Date**: 2026-12-16
 - **Source**: this chantier: [Child entity targets for visual effects](../tasks/effect-child-target-tasks.md), D1 and proposal P1. Extends [ADR-0351](0351-visual-effect-assets.md).
 
@@ -27,3 +27,9 @@ Rejected alternative: bind a `$role` directly to a child, as a Unity Timeline tr
 - Path traversal only occurs when playing the effect. Per-update follow only checks the cached entity's membership and reads its pose, with no path parsing or allocation.
 - The acceptance test attaches a `RenderInterpolationClock` to the parent and to the child's skinned root. With distinct logic and render samples, it checks the child's root and bone anchors at the exact logic pose, then checks at render alpha 0.5 that the child is drawn interpolated while the effect keeps its last logic position.
 - Each name used in a path must be stable and identify exactly one child of the current entity. An editor preview uses the same contract: its stand-in entity must contain the requested hierarchy. Paths are not rewritten when entities are renamed.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **The effect element is drawn on the render clock of its anchor.** `VisualEffectRuntime.DrawOnRenderClock` attaches the element to that clock and interpolates its root, under [ADR-0378](0378-visual-effects-drawn-at-the-render-time-of-their-clock.md). The clause that keeps the element not interpolated, and attaches no render clock, no longer holds. The rest of the record stands.

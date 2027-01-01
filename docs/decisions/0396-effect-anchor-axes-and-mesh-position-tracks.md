@@ -1,6 +1,6 @@
 # ADR-0396: Effect anchors choose the source of their axes, and effect meshes take a position track
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-22
 - **Source**: this chantier: [plan](../tasks/effect-anchor-axes-hdr-tasks.md), phases 1 and 2, O1 to O9 and O18, reserve R5 of the plan review; approved on 2026-12-22 by the coordinator in the absence of the author
 

@@ -1,6 +1,6 @@
 # ADR-0364: Visual effect editor workspace
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-16
 - **Source**: this chantier: author discussion and [execution plan](../tasks/vfx-editor-tasks.md) approved on 2026-12-16, with only slice S1 launched.
 

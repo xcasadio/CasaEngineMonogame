@@ -1,6 +1,6 @@
 # ADR-0330: Launch arguments reach the gameplay code through the runtime context
 
-- **Status**: Proposed
+- **Status**: Accepted (D19 amended by [ADR-0400](0400-play-the-open-world-or-the-full-game.md))
 - **Date**: 2026-12-22
 - **Source**: this chantier: `docs/tasks/animated-uv-nearest-floor-depth-offset-launch-args-tasks.md` (decisions D16 to D20, answers O13 and O14 of the author), branch `chantier/animated-uv-nearest-floor-depth-offset-launch-args`.
 
@@ -35,3 +35,9 @@ Rejected options:
 - A game reads its own options in `Initialize(PluginContext)`, for example a start scene or a debug switch, without the engine knowing them.
 - Existing plugins and hosts are unchanged: an `IPlugin` is initialized as before, and a host that relies on the positional reading of `args[2]` keeps it.
 - A host other than the launcher that wants to pass game arguments fills `LaunchArguments` itself, and sets `ContentPath` if its command line has more than one argument.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **D19, Play has arguments.** The World Viewport toolbar has a box for the launch arguments of Play, and the game instance receives them ([ADR-0400](0400-play-the-open-world-or-the-full-game.md)). `EngineRuntimeContext.LaunchArguments` and the arguments of a plugin stay empty in the editor.

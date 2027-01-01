@@ -1,6 +1,6 @@
 # ADR-0113: PBR scope extends to clear coat, screen-space ambient occlusion and FXAA
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-15
 - **Source**: this chantier: `docs/tasks/pbr-clearcoat-ssao-fxaa-tasks.md` (decisions D1 to D3, arbitrations P1 and P2), from the author's request of 2026-11-15
 

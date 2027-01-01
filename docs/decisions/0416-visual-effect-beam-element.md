@@ -1,6 +1,6 @@
 # ADR-0416: Visual effect beam element
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24, revised 2026-12-27
 - **Source**: this chantier: [OpenSpec change `add-visual-effect-beam`](../../openspec/changes/add-visual-effect-beam/design.md)
 

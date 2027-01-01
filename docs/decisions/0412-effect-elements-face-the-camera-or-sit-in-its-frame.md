@@ -1,8 +1,8 @@
 # ADR-0412: Effect elements face the camera or sit in its frame
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
-- **Source**: this chantier: [OpenSpec change `add-effect-view-placement`](../../openspec/changes/add-effect-view-placement/design.md)
+- **Source**: this chantier: [OpenSpec change `add-effect-view-placement`](../../openspec/changes/archive/2026-12-31-add-effect-view-placement/design.md)
 
 ## Context
 
@@ -27,3 +27,9 @@ Modern engines: Unity aligns particles to the camera plane or to the camera posi
 - `facing` excludes an inherited joint rotation and an orientation along a path. A trail cannot follow an element of the camera frame.
 - A mesh that starts in the world and ends in front of the camera is two elements that take over from each other.
 - Mesh particles that face the camera are a setting of the particle renderer, outside this decision.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **One law, two readings.** No single function is shared: the `mesh` elements take `CameraFacing.PlaneOrientation` (`ViewPlacement`), the mesh particles read `RenderFrame.CameraRotation`. Both give the orientation of the camera of the drawn view; the law of the decision stands.

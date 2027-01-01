@@ -57,5 +57,6 @@ In Play, the game instance receives the arguments typed in the `Arguments` box o
 
 ## Limits
 
+- No check of the claims of this page is recorded: the `Verification` line says `manual check missing` only, so none of them should be read as verified.
 - The engine parses no option: a game that wants `--name value` pairs reads them itself.
 - The arguments do not go into `GameSettings`. A host other than the launcher that wants to pass game arguments fills `EngineRuntimeContext.LaunchArguments` itself, and sets `ContentPath` if its command line has more than one argument.

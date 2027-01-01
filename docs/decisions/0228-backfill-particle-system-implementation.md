@@ -1,6 +1,6 @@
 # ADR-0228: Particle system implementation plan, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated 2026-05-20, tracking notes; other dates not stated in the plan)
 - **Source**: `docs/tasks/archive/particle-system-implementation-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/particle-system-implementation-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-09.md`
 
@@ -29,3 +29,9 @@ The plan turns the specification `particle-system-features.md` into a V1 / V1.5 
 - Particle assets are stored as `.particle` JSON files and reference textures by asset `Guid` only; no MonoGame object is persisted.
 - Particle rendering goes through a dedicated `IViewFlushableRenderer`, and the simulation advances once per logic frame.
 - Remaining work and open points of the plan are kept in its summary, `docs/tasks/archive/particle-system-implementation-tasks.md`.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **E6, no dynamic vertex buffer.** The dedicated particle renderer keeps vertex and index arrays in memory, reuses them, and draws them with `DrawUserIndexedPrimitives` (`ParticleRendererComponent`).

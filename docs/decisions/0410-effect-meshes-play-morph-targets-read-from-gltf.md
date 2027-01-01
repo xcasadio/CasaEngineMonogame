@@ -1,8 +1,8 @@
 # ADR-0410: Effect meshes play morph targets read from glTF
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
-- **Source**: this chantier: [OpenSpec change `add-effect-mesh-morph`](../../openspec/changes/add-effect-mesh-morph/design.md)
+- **Source**: this chantier: [OpenSpec change `add-effect-mesh-morph`](../../openspec/changes/archive/2026-12-31-add-effect-mesh-morph/design.md)
 
 ## Context
 

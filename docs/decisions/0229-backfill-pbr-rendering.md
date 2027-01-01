@@ -1,6 +1,6 @@
 # ADR-0229: PBR rendering implementation plan, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Superseded by [ADR-0103](0103-pbr-scope-extends-to-bloom-transparency-skinning-and-local-probes.md)
 - **Date**: 2026-11-30 (backfill; plan dated: repository state checked on 2026-08-09, archived on 2026-11-14 without execution)
 - **Source**: `docs/tasks/archive/pbr-rendering-implementation-plan.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/pbr-rendering-implementation-plan.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-09.md`
 

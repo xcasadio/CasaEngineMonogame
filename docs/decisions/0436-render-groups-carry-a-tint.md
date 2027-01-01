@@ -1,8 +1,8 @@
 # ADR-0436: Render groups carry a tint
 
-- **Status**: Proposed (D4 superseded by ADR-0519)
+- **Status**: Accepted (D4 superseded by ADR-0519)
 - **Date**: 2026-12-24
-- **Source**: this chantier: `openspec/changes/add-render-group-tint/design.md` (decisions 1 to 8)
+- **Source**: this chantier: `openspec/changes/archive/2026-12-31-add-render-group-tint/design.md` (decisions 1 to 8)
 
 ## Context
 

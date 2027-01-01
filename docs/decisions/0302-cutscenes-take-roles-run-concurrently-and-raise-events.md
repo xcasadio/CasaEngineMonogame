@@ -1,6 +1,6 @@
 # ADR-0302: Cutscenes take roles, run concurrently and raise events
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-11
 - **Source**: this chantier: `docs/tasks/sequence-roles-events-tasks.md` (decisions D1 to D4, choices P1 to P6 approved by the author on 2026-12-11)
 

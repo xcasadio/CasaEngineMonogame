@@ -1,6 +1,6 @@
 # ADR-0310: The cutscene timeline updates its times apart from its structure
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-12
 - **Source**: this chantier: `docs/tasks/cutscene-timeline-performance-tasks.md` (decisions D1 to D5, approved by the author on 2026-12-12)
 

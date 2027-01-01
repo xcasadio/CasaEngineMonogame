@@ -1,6 +1,6 @@
 # ADR-0460: A particle is born with its curves
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-25
 - **Source**: this chantier: branch `fix/particle-birth-curves`; fix requested by the author on 2026-12-25
 

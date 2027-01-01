@@ -1,6 +1,6 @@
 # ADR-0111: A skinned mesh may carry a lit-pbr material
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-15
 - **Source**: this chantier: `docs/tasks/pbr-rendering-tasks.md` (arbitration P11, tasks T8.1 and T8.2, open point O7)
 

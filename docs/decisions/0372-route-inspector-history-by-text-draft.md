@@ -1,6 +1,6 @@
 # ADR-0372: Route inspector history shortcuts by text draft
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-19
 - **Source**: [Inspector undo plan](../tasks/inspector-undo-tasks.md), task T2; [MGUI ADR-0047](../../MGUI/Docs/decisions/0047-inspector-property-text-drafts.md)
 

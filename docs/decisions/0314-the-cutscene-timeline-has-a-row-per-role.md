@@ -1,6 +1,6 @@
 # ADR-0314: The cutscene timeline has a row per role
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-13
 - **Source**: this chantier: `docs/tasks/cutscene-role-tracks-tasks.md` (decisions D1 to D6, choices P1 to P9 approved by the author on 2026-12-13)
 - **Amends** (without rewriting them):

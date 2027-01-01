@@ -1,6 +1,6 @@
 # ADR-0375: Particle billboard render pivots
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-19
 - **Source**: [Particle billboard pivot plan, D1 and P1–P3](../tasks/particle-billboard-pivot-tasks.md#decisions-verrouillees)
 

@@ -1,6 +1,6 @@
 # ADR-0154: A lit-pbr material can carry its own flat ambient colour
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-21
 - **Source**: this chantier: `docs/tasks/render-fidelity-tasks.md`, decision D1 and point P2, task T1 (requested by a plan of the consuming project's repository, slices F1 to F3, on the author's answers of 2026-11-21)
 - Renumbered from ADR-0146 on 2026-11-22 when origin/main was merged (its ADR-0146 is another decision)

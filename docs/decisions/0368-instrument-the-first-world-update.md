@@ -1,6 +1,6 @@
 # ADR-0368: Instrument the first world update
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-17
 - **Source**: this chantier: [first-update-delay-tasks.md](../tasks/first-update-delay-tasks.md), the author's request for an engine plan on 2026-12-17 and proposed answers O2–O4.
 
@@ -21,3 +21,10 @@ A deterministic game's replay harness needs to distinguish wall-clock startup la
 - The override applies only to `World.Update`, including world-clock interpolation, systems, entity components and the gameplay proxy. `PreviewUpdate`, view and window UI, `UpdateWorldUI`, MonoGame `GameComponent` updates and drawing retain their natural `GameTime` under the normal discard policy. A time-driven UI therefore does not receive the forced delta. Total clocks and the editor loop do not change.
 - World systems still apply their own fixed-step rules. For example, 500 ms at a 1/60 s character motion step exceeds the default `CharacterMotionSystem.MaxStepsPerFrame` of four, so `CharacterMotionSystem` runs at most four steps and drops the remainder. The probe does not raise the cap or replay skipped steps.
 - The probe provides evidence of the stimulus, not a determinism guarantee. A replay harness must keep inputs and its logical horizon fixed and compare its complete traces separately.
+
+## Amendment of 2026-12-31: what the code does
+
+- **Source**: the author's acceptance, on 2026-12-31, of a comparison of this record with the code.
+
+- **The `Game.Run` trials were made outside the repository.** The repository holds the probe (compiled with `FirstWorldUpdateProbe=true`) and `LoadTimeDiscardGameLoopTests`, which calls `Game.Tick` by hand with both resets or with neither. The startup trials through `Game.Run`, with one reset omitted at a time, were run with a separate harness, recorded in `docs/tasks/first-update-delay-tasks.md`; no test of the repository replays them.
+- **The forced delta also reaches the game instance.** The substituted frame time is kept in `GameManager.LastFrameTime`, which `CasaEngineGame` passes to `GameInstance.OnUpdate`.

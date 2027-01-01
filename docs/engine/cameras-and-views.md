@@ -287,7 +287,7 @@ Defects of [the review](../audits/retrodoc-review-cameras-and-views.md) that tou
 - **Active view, D9.** `ViewManager.SetActive` does not check that the view was added.
 - **Pixel-perfect check, D12 (open question).** The diagnostic reads the zoom and the resolution scale only, so a `BufferedFit` view, shown at a non-integer factor with linear sampling, can report `PixelPerfect: OK`. After a warning it is never raised again for that view, even if its camera changes.
 - **Debug overlay, D4 and D7.** `DebugOverlay.Draw` allocates a list and about a dozen strings per view and per frame, and the overlay's 1x1 texture is never disposed.
-- **Pool, D6.** The `RenderTargetPool` is never trimmed or disposed in the game; each size a view has taken keeps a free target. `RenderTargetPool.Shared` is replaced by each `CasaEngineGame`.
+- **Pool, D6.** The `RenderTargetPool` is never trimmed while the game runs: each size a view has taken keeps a free target until the game is disposed, which disposes the free ones. `RenderTargetPool.Shared` is replaced by each `CasaEngineGame`.
 - **Viewport navigation, D11.** `ViewportCameraState.ApplyTo` writes five orbit properties, each of which poses the camera.
 - **Input path, D10.** `ViewManager.SynchronizeHostStates` uses LINQ when the active view stops being presented.
 - **Follow camera, D16 (open question).** The copy constructor of `Follow2dCameraComponent` copies `Target`, so a clone made after the target was resolved follows the entity of the original.

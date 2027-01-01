@@ -1,6 +1,6 @@
 # ADR-0287: The interaction target search can take its facing and up axis from the caller
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-02
 - **Source**: this chantier: `docs/tasks/ground-regions-and-interaction-facing-tasks.md` (decision D5, taken by the agent under the author's autonomous-mode approval of 2026-12-02), branch `chantier/field-regions-interaction`. Follows ADR-0269 (`SolidRegistry.TryFindInteractionTarget`).
 

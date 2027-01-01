@@ -1,6 +1,6 @@
 # ADR-0548: A directional force pushes particles, with the same result at any step rate
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-25
 - **Source**: this chantier: [OpenSpec change `add-particle-directional-force`](../../openspec/changes/add-particle-directional-force/design.md)
 

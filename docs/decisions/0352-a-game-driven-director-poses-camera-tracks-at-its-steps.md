@@ -1,6 +1,6 @@
 # ADR-0352: A game-driven director poses camera tracks at its steps
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-14
 - **Source**: this chantier: `docs/tasks/cutscene-driven-camera-tasks.md` (decisions D1 to D6, choices P1 to P7 approved by the author on 2026-12-14). Amends [ADR-0304](0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md) P4, [ADR-0266](0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md) P6 and [ADR-0347](0347-a-camera-track-may-follow-an-entity-or-a-bone.md) (its Context and its last Consequences line).
 

@@ -1,6 +1,6 @@
 # ADR-0383: Cutscene preview plays companion cutscenes
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-22
 - **Source**: [Cutscene preview companions plan](../tasks/cutscene-preview-companions-tasks.md), P1–P11, O1–O10 and the facts recorded by T0.1
 

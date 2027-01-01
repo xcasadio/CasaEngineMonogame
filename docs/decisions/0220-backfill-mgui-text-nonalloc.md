@@ -1,6 +1,6 @@
 # ADR-0220: Allocation-free MGTextBlock text pipeline, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-30 (backfill; plan dated 2026-11-14 (questions settled, plan reviewed READY) to 2026-11-15 (closing and acceptance by the author))
 - **Source**: `docs/tasks/archive/mgui-text-nonalloc-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/mgui-text-nonalloc-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-07.md`
 

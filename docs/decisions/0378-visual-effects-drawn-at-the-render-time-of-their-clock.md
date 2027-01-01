@@ -1,6 +1,6 @@
 # ADR-0378: Visual effects drawn at the render time of their clock
 
-- **Status**: Proposed, amended by ADR-0379, ADR-0410 and ADR-0414
+- **Status**: Accepted, amended by ADR-0379, ADR-0410 and ADR-0414
 - **Date**: 2026-12-20
 - **Source**: this chantier: [plan](../tasks/vfx-render-clock-tasks.md), D1 to D12
 - Amended by [ADR-0379](0379-a-placement-compensated-by-its-skeleton-is-cut-with-it.md) (Proposed) on 2026-12-21: when a skinned body is cut with its root at a compensated placement, its material values and the drawn visibility of its entity are cut with it, drawn at the state of the step from the start of the interval, whatever the order of the targets of the clock.
@@ -44,3 +44,7 @@ Unity interpolates a `Rigidbody` one physics update late, Godot interpolates the
 - **Limits.** The scale of the root is interpolated with its position and orientation. If the host stops stepping the director, a waiting element stays until one of the immediate releases. A clock never registered in the world is only released by its commits. If the host steps the director without a commit and the world then releases the clock, the element keeps the box of the last commit until the next step of the director. The box of an element in the spatial index is that of its two last committed steps together, so what turns in one step can leave it between the two, by r × (1 − cos(θ / 2)) at most on each axis: θ is the angle of the step (up to 180°) and r the distance from the pivot to the farthest point. A square that turns about its centre leaves it by 0.03 times its half size at 24° and 0.41 at 90°. A pivot away from the centre makes r the whole length: a thin blade that turns about its end leaves it by 0.02 times its length at 24°, 0.29 at 90°, 0.5 at 120° and its whole length at 180°. The box of a simple particle billboard (without a pivot, not stretched) is not that of the billboard drawn either, on every clock and since before this decision: it follows the scale of the root, which the billboard does not, and it leaves out `camera_offset` and the turn of the billboard. At a root scale of 0.5, a billboard of 1 m leaves it by 0.25 m on each side ([visual effects](../engine/visual-effects.md#limits)).
 - **Rejected option: reading the drawn joint** ([ADR-0369](0369-read-joints-and-camera-tracks-at-render-time.md), `TryGetDrawnJoint`). An anchor with `follow: false` is fixed at its birth, at the logic pose; reading it at the render time would move the effect without delaying it, and it would still appear one step early. What is needed is to draw the state of the effect at the same commit as the body.
 - The editor preview creates its directors without a render clock: it does not change. The `.vfx`, `.particle` and `.cutscene` formats do not change.
+
+## Amendment of 2026-12-31: relation to ADR-0361
+
+- This record also amends [ADR-0361](0361-visual-effects-target-child-entities.md): an effect element that targets a child entity is drawn on the render clock of its anchor, like the others.

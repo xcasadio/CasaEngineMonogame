@@ -1,6 +1,6 @@
 # ADR-0320: Tooling reads a static model through the import read
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-14
 - **Source**: a plan of the consuming project's repository, decisions D1 to D4 of the author (2026-12-14)
 

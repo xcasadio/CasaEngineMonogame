@@ -1,6 +1,6 @@
 # ADR-0313: Cutscenes are previewed in demo worlds that bind their roles
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-12
 - **Source**: this chantier: `docs/tasks/cutscene-demo-worlds-tasks.md` (decisions D1 to D7, choices P1 to P6 approved by the author on 2026-12-12)
 

@@ -1,6 +1,6 @@
 # ADR-0429: Shadow casters are queried with the light volume and kept out of the colour passes
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-23
 - **Source**: this chantier: `openspec/changes/fix-shadow-casters-and-content/design.md`, decisions 1 to 3 (finding D15 of `docs/audits/retrodoc-review-render-pipeline.md`)
 

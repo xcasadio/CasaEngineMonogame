@@ -1,6 +1,6 @@
 # ADR-0435: Screen elements are attached to the world
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-23
 - **Source**: this chantier: the OpenSpec change [`add-world-attached-ui`](../../openspec/changes/add-world-attached-ui/design.md), decisions 1 to 9, approved by the author on 2026-12-23.
 

@@ -1,6 +1,6 @@
 # ADR-0309: A UI frame lays out the screens' changes before it is drawn
 
-- **Status**: Proposed; the place of the call is replaced by ADR-0312 (just before the draw, after the worlds)
+- **Status**: Superseded by [ADR-0312](0312-the-ui-is-laid-out-just-before-it-is-drawn.md)
 - **Date**: 2026-12-12
 - **Source**: this chantier: `docs/tasks/archive/ui-layout-before-draw-tasks.md` (decisions D1 and D2, plan approved by the author on 2026-12-12)
 

@@ -1,6 +1,6 @@
 # ADR-0406: A project lists its plugins, and they share one load context
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-23
 - **Source**: this chantier: `openspec/changes/add-project-plugins/design.md` (decisions 1 to 6, 8, 9, 10 and 12)
 
