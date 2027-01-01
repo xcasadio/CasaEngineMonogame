@@ -27,8 +27,9 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 - [x] ✅ 1.7 Sprite coupé et texture de remplacement (S16-D22, S01-D12).
   Fichiers : `AnimatedSpriteComponent.cs`, `CasaEngineGame.cs`. Commit : `fix(sprites): update the children of a stopped animated sprite`.
   Fait : les enfants d'un sprite coupé sont mis à jour ; la texture de remplacement n'a plus qu'un niveau.
-- [ ] ⏳ 1.8 Indice de joueur hors plage (reste de S02-D5, noté au lot F).
+- [x] ✅ 1.8 Indice de joueur hors plage (reste de S02-D5, noté au lot F).
   Fichiers : `PlayerStartComponent.cs`. Commit : `fix(world): keep the first player for an unknown player index`.
+  Fait : un indice hors de `PlayerIndex` ou illisible garde le premier joueur, avec un avertissement.
 - [ ] ⏳ 1.9 Valeur de projet mal typée : nommer la clé (reste du lot F).
   Fichiers : `ProjectSettingsHelper.cs`. Commit : `fix(project): name the setting that has a wrong value`.
 
