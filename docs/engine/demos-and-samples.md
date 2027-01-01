@@ -21,7 +21,7 @@ The menu itself (controls, one world per demo, adding a demo, the input mapping 
 
 ## Features
 
-The table of each theme lists the demos in the order of the main screen. "Guide" is the page of `docs/engine/` that explains the system; it is not always the page the demo's sheet names (see "Limitations", D7 and D8). The classes are in `CasaEngine.Demos/Demos/`.
+The table of each theme lists the demos in the order of the main screen. "Guide" is the page of `docs/engine/` that explains the system; it is not always the page the demo's sheet names (see "Limitations", D8). The classes are in `CasaEngine.Demos/Demos/`.
 
 ### Getting started
 
@@ -85,7 +85,7 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 | --- | --- | --- | --- |
 | Scene management demo | `SceneManagementDemo` | A world of several hundred entities with the boxes of its spatial index drawn over them. | [world-and-entities.md](world-and-entities.md) |
 | Split-screen demo (2 views) | `SplitScreenDemo` | Two views of one world, each with its camera and its render statistics. | [render-stats-demo-workflow.md](render-stats-demo-workflow.md), [cameras-and-views.md](cameras-and-views.md) |
-| Render-to-texture demo | `RenderToTextureDemo` | A second camera renders into a texture shown as a thumbnail (see D18 in the limitations). | [cameras-and-views.md](cameras-and-views.md) |
+| Render-to-texture demo | `RenderToTextureDemo` | A second camera renders into a texture shown as a thumbnail. | [cameras-and-views.md](cameras-and-views.md) |
 | World resume demo | `WorldResumeDemo` | A game leaves world A for world B and resumes A as it was, with its resolution and camera back. | [entity-component-lifecycle.md](entity-component-lifecycle.md) |
 | Spline demo | `SplineDemo` | A cube follows a closed `.spline` curve at constant speed; an action moves a point in an edit session that can be committed or cancelled. | [splines.md](splines.md) |
 
@@ -148,7 +148,7 @@ These scenes check the engine rather than teach a feature. Two of them (`FrozenF
 
 > **PSX imitation:** this content was made for demos that showed PlayStation semi-transparency and free quads (`BackdropLayersPsxSemiTransparencyDemo`, `BackgroundTintPsxMode0Demo`, `PsxFreeQuadDemo`). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), entry S33-P3.
 
-`CasaEngine.Demos/Content/PsxBackdropLayers/` holds five PNG files (`background.png`, `cellsheet.png`, `mode0.png`, `mode1.png`, `none.png`) copied to the output by `CasaEngine.Demos.csproj`. The demos that read them were removed (commit `07e354d0b`): no demo of the menu shows them today (D11).
+`CasaEngine.Demos/Content/PsxBackdropLayers/` holds five PNG files (`background.png`, `cellsheet.png`, `mode0.png`, `mode1.png`, `none.png`) that are not copied to the output. The demos that read them were removed (commit `07e354d0b`): no demo of the menu shows them today.
 
 ### Projects of `Projects/`
 
@@ -226,7 +226,7 @@ cd CasaEngine.Demos/bin/Debug/net9.0-windows
 ./CasaEngine.Demos.exe
 ```
 
-The current folder must be the output folder (or the project folder): `DemosGame` reads `Content/DemosGame.json` from `Environment.CurrentDirectory`, and writes `log.txt` there (D2). The main screen opens; see [demos-main-menu.md](demos-main-menu.md).
+`DemosGame` reads its project file `Content/DemosGame.json` from the folder of the executable, so the demo can be started from any folder; `log.txt` is written in the current folder. The main screen opens; see [demos-main-menu.md](demos-main-menu.md).
 
 ### Starting a project with the Launcher
 
@@ -320,7 +320,6 @@ Run on 2026-12-23 at `f041715a5` (no code change since `8ae432136`), on a copy o
 
 ## Constraints
 
-- `CasaEngine.Demos.exe` must start in a folder that holds `Content/DemosGame.json`: its output folder or the project folder (D2).
 - The Launcher needs the project file as its first argument (D1).
 - A demo is started by its title, not by its index (ADR-0090): the index is the registration order, and six demos are registered last but shown in earlier themes.
 - A sample README is the source of its controls and of its launch command; the demos' controls are on their sheet and in the help panel (F1).
@@ -330,14 +329,10 @@ Run on 2026-12-23 at `f041715a5` (no code change since `8ae432136`), on a copy o
 The defects below come from [the review of this system](../audits/retrodoc-review-demos-and-samples.md).
 
 - **D1.** The Launcher reads `args[0]` with no check: without an argument it throws `IndexOutOfRangeException` (seen: exit code 127, `Program.cs:line 18`) and does not check that the file exists. A commented line of `Program.cs` keeps a local development path.
-- **D2.** `DemosGame` takes its project file and `log.txt` from the current folder, while the screens of the demos (`DemoScreenXaml`) take theirs from the folder of the executable, and `SaveGameDemo` writes its saves next to the executable. Started from another folder, the demos stop with a `DirectoryNotFoundException` on `Content\DemosGame.json` (seen when the executable was started from a sibling folder), and `log.txt` is created in that folder. [demos-check-notes.md](demos-check-notes.md) said the log was next to the executable; it is in the current folder.
+- **D2.** `DemosGame` takes its project file from the folder of the executable, but `log.txt` is still created in the current folder of the launch.
 - **D4.** `SandBoxGame` loads `Content\checkboard.png` from the current folder and has no README; its box shows no checkerboard when it is run (seen 2026-12-25, cause not looked for).
-- **D5.** In the Tile map demo, holding the previous or next animation key changes the animation at every update: the speed depends on the frame rate (`PlayerComponent` reads `DemoInput.IsDown`, not `WasPressed`).
-- **D6.** `TileMapDemo.LoadSprites` loads a copy of every sprite of the catalogue and drops it.
-- **D7.** The sheet of five demos names a page of another subject as its documentation: Loading a model (`asset-handles-and-bitmap-fonts.md`), Skeletal animation blending (`animation-blend-demo.md`, which says it describes the Animation blend demo only), World made in the editor (`docs/editor/play-in-editor.md`), Skinned mesh demo (`light-component.md`) and Tile map demo (`screen-effects.md`, a choice commented in `DemosGame.cs`). The Guide column of this page gives the page of the subject. `DocumentationPath` is not corrected by this chantier.
 - **D8.** Five demos have no documentation page, so their sheet shows no Documentation line: Static model demo, Scene management demo, Colour pipeline demo, Screen feedback demo and ViewManager v2 Sandbox. The Guide column names the nearest page.
-- **D9.** The description of the Skinned tint and blend demo names three states; it has six (`StateLabels`): the alpha state with a blue copy behind is only in its `Highlights`. Related description defects of other systems: D18 of [the cameras review](../audits/retrodoc-review-cameras-and-views.md) (the Render-to-texture demo shows a thumbnail, not a quad), D24 and D25 of [the materials review](../audits/retrodoc-review-materials-and-shaders.md) (Material system demo texts), D26 of [the skeletal animation review](../audits/retrodoc-review-skeletal-animation.md) (the event of the Animation blend demo never fires), D4 of [the save games review](../audits/retrodoc-review-save-games-guide.md) (the lamp of the Save game demo).
-- **D11.** The demos that used `CasaEngine.Demos/Content/PsxBackdropLayers/` were removed and the files and their copy rule stayed.
+- Related defects of other systems: D24 of [the materials review](../audits/retrodoc-review-materials-and-shaders.md) (the cutout panel and the glass cube of the Material system demo), D26 of [the skeletal animation review](../audits/retrodoc-review-skeletal-animation.md) (the event of the Animation blend demo never fires).
 - **D12.** If the map `Maps\map_1_1.tileMap` is missing from the catalogue, the Tile map, Tile map 3d and Tile map surface screen demos throw a `NullReferenceException` with no message that names the file (the host's `DemoInput.Load` names its file).
 - X2. The Cutscene gestures demo and the Cutscene manual clock demo each build their own attack asset, with two differences: the turn lasts 0.3 s in the first and 0.2 s in the second, and the first plays its sound on the head bone of the target while the second plays it on the target without a bone.
 - Not verified: the README claims of the samples were not checked by running them, except `VideoSample` (started, picture not looked at); `RPGDemo` was not started; the buttons of the gamepad were not checked.
@@ -350,7 +345,6 @@ Not applicable: no cost is documented on this page. The measure of the frame cos
 
 ## Common errors
 
-- Starting `CasaEngine.Demos.exe` from another folder: `DirectoryNotFoundException` on `Content\DemosGame.json` (D2).
 - Starting the Launcher with no argument: `IndexOutOfRangeException` (D1).
 - A `CASAENGINE_START_DEMO` that matches no title: the host logs "Startup demo ... was not found" and falls back to the first demo; it does not stop.
 - Starting a sample that has a gameplay DLL before building the solution: the DLL is missing (it is not versioned).

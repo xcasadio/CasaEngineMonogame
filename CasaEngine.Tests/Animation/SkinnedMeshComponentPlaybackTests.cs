@@ -352,6 +352,8 @@ public class SkinnedMeshComponentPlaybackTests
         var looped = 0;
         component.AnimationFinished += _ => finished++;
         component.AnimationLooped += _ => looped++;
+        var events = 0;
+        component.AnimationEventTriggered += _ => events++;
 
         component.PlayAnimation(0, loop: false);
         component.PlayAnimation(1);
@@ -361,6 +363,7 @@ public class SkinnedMeshComponentPlaybackTests
 
         Assert.Equal(1, looped);
         Assert.Equal(1, finished);
+        Assert.Equal(1, events);
     }
 
     [Fact]
@@ -371,6 +374,7 @@ public class SkinnedMeshComponentPlaybackTests
         var raised = 0;
         component.AnimationFinished += _ => raised++;
         component.AnimationLooped += _ => raised++;
+        component.AnimationEventTriggered += _ => raised++;
 
         component.PlayAnimation(1);
         component.Update(1.2f);
@@ -453,7 +457,7 @@ public class SkinnedMeshComponentPlaybackTests
             new[]
             {
                 CreateClip(skeleton, "Idle", Vector3.Zero, Vector3.Zero),
-                CreateClip(skeleton, "Move", Vector3.Zero, new Vector3(8f, 0f, 0f)),
+                CreateClip(skeleton, "Move", Vector3.Zero, new Vector3(8f, 0f, 0f), new AnimationEventTrack(new[] { new AnimationEventKeyframe(0.5f, "Step") })),
             });
 
         var skinnedMesh = new SkinnedMesh();
@@ -461,7 +465,7 @@ public class SkinnedMeshComponentPlaybackTests
         return skinnedMesh;
     }
 
-    private static AnimationClip CreateClip(SkeletonDefinition skeleton, string name, Vector3 start, Vector3 end)
+    private static AnimationClip CreateClip(SkeletonDefinition skeleton, string name, Vector3 start, Vector3 end, AnimationEventTrack events = null)
     {
         return new AnimationClip(
             name,
@@ -479,6 +483,7 @@ public class SkinnedMeshComponentPlaybackTests
                     null,
                     null),
             },
-            1f);
+            1f,
+            events);
     }
 }

@@ -10,6 +10,7 @@ using CasaEngine.Framework.UI.MGUI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.DataBinding;
+using MGUI.Core.UI.Text;
 using MGUI.Core.UI.XAML;
 using MGUI.Shared.Helpers;
 using Microsoft.Xna.Framework;
@@ -1597,6 +1598,10 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     internal IReadOnlyList<MGButton> ChoiceButtonsForTests => _choiceButtons;
     internal MGButton CloseButtonForTests => _closeButton;
 
+    // The markup that draws a name character for character. It is escaped with the '[' of the closing tag that follows it, so
+    // that a backslash at its end does not escape that tag; that '[' is then taken off with its own backslash.
+    private static string WrittenAsShown(string name) => FTTokenizer.EscapeMarkdown(name + "[")[..^2];
+
     private void RefreshLine()
     {
         DialogueLine line = _presenter.CurrentLine;
@@ -1605,7 +1610,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         // DialogueService refuses a line with an invalid speed or pause before it changes anything (ADR-0421). Another
         // presenter may still hand one over: the box then warns once and shows the line whole, since a subscriber that threw
         // would leave that presenter half changed.
-        string speaker = line.Speaker.Length == 0 ? string.Empty : $"[b]{line.Speaker}[/b]\n";
+        string speaker = line.Speaker.Length == 0 ? string.Empty : $"[b]{WrittenAsShown(line.Speaker)}[/b]\n";
         if (isNewLine)
         {
             _valueLine.Clear();
@@ -1666,7 +1671,8 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     {
         _revealLine = line;
         _revealTicks = 0;
-        _speakerCharacters = DialogueRevealSchedule.CountCharacters(line.Speaker);
+        // Counted with the '[' that follows it in the markup, so that the backslashes at the end of the name count as drawn.
+        _speakerCharacters = DialogueRevealSchedule.CountCharacters(WrittenAsShown(line.Speaker) + "[") - 1;
 
         if (_reveal.DurationSeconds > 0d)
         {

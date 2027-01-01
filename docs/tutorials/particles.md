@@ -28,7 +28,7 @@ Intermediate. About 20 minutes for part A, the demo, and 30 minutes for part B, 
 
 ## Starting project or scene
 
-- Part A: the demo `Particle system demo` (`CasaEngine.Demos/Demos/ParticleSystemDemo.cs`). It uses no project. The game reads `Content/DemosGame.json` from its current directory, so it is started from a copy of its output folder, with that folder as the current directory.
+- Part A: the demo `Particle system demo` (`CasaEngine.Demos/Demos/ParticleSystemDemo.cs`). It uses no project. It is started from a copy of its output folder, with that folder as the current directory, so that what the run writes stays in the copy.
 - Part B: `Projects/SpriteCutsceneSample` (it holds `Particles/Sparks.particle` and the world `SpriteWorld`, which has 16 entities, among them `orb-left`). Work on a copy; the editor writes into the project it opens.
 
 ```bash

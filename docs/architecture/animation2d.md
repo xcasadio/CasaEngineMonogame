@@ -4,7 +4,7 @@
 > **Verified against:** `3488c77ec`; a missing animation against `bd50ce40d` + this change (tests); the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the warning for an unreadable animation against `c83ab91bc` with the change that adds it; the report of a missing part sprite against `3103c90a1` with the change that limits it; the sort of the track keyframes at load against `d91ee5848` with the change that adds it; the end of a `Once` clip on its exact duration against `89e086104` with the change that fixes it; the saved component settings against `221e27347` + this change; the lane of a track in the asset save against `7f6b0ec3e` + this change (tests)
 > **Verification:** code, build, tests
 > **Summary:** How a `.anim2d` asset becomes a drawn, event-raising, collision-driving animation: the data types, the immutable composition snapshot, the sampler, `AnimatedSpriteComponent` and its two clocks, the collision timeline, the serializers and the defects the review found.
-> **Code:** `CasaEngine/Framework/Assets/Animations/Animation2d*.cs`, `AnimationType.cs`, `AnimationData.cs`, `AnimationClipAsset.cs`, `AnimationEventAssetJsonSerializer.cs`, `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Assets/AssetLoader.cs`, `AssetLoaderRegistry.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveAnimation2dData`), `EditorEntityJsonSerializer.cs` (`SaveAnimatedSpriteComponent`), `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`
+> **Code:** `CasaEngine/Framework/Assets/Animations/Animation2d*.cs`, `AnimationType.cs`, `AnimationClipAsset.cs`, `AnimationEventAssetJsonSerializer.cs`, `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Assets/AssetLoader.cs`, `AssetLoaderRegistry.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveAnimation2dData`), `EditorEntityJsonSerializer.cs` (`SaveAnimatedSpriteComponent`), `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`
 
 This document describes the 2D animation system (S16 of the retrodocumentation audit) as the code stands. The behaviour rules are in the spec [animation2d](../../openspec/specs/animation2d/spec.md) and are not repeated. The usage is in [the engine guide](../engine/animation2d.md); the editor tool is in [the editor guide](../editor/animation2d_editor_casaengine.md); the file keys are in [animation2d-composed-format-v1.md](../engine/animation2d-composed-format-v1.md). The defects quoted come from [the review](../audits/retrodoc-review-animation2d.md) (D, P, X, C numbers); nothing is corrected by this document.
 
@@ -44,7 +44,6 @@ The runtime reads `.anim2d` (`Animation2dData.Load`) and has no save method for 
 | `Animation2dSpriteReferenceCollector` | The distinct sprite ids a clip needs (part defaults and sprite keyframes; `Guid.Empty` skipped). |
 | `Animation2d` | Wrapper with one property; `Initialize` and `Reset` are empty (D19). |
 | `AnimatedSpriteComponent` | Owns the samplers, the sprites, the draw, the collision bodies and the logical clock. |
-| `AnimationData` | Base class with no user in the code searched (D19). |
 
 ## Entry points
 
@@ -73,7 +72,7 @@ The runtime reads `.anim2d` (`Animation2dData.Load`) and has no save method for 
 
 Update, in `AnimatedSpriteComponent.Update`:
 
-1. Return if the execution policy sets `UpdateAnimatedSprites` to false (D8: the policy is dereferenced without a null check). The return is before `base.Update`: the children are not updated and the world matrix cache of the component is not refreshed (D22, see [the review](../audits/retrodoc-review-animation2d.md)).
+1. When the execution policy sets `UpdateAnimatedSprites` to false, skip step 2: the sprite does not animate (D8: the policy is dereferenced without a null check).
 2. If there is a current animation and playback is not paused: `Animation2dCompositionSampler.Update(elapsedTime)` (time, event dispatch, `ApplyTracks`), then the dirty flag of the bounds, `UpdateCurrentSprite`, `UpdateCollisionTimeline`, then, with the logical clock off, `AnimationFinished` and `AnimationLooped`.
 3. `base.Update`, which updates the children.
 

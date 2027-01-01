@@ -113,7 +113,7 @@ Must not:
 ## Runtime Objects
 
 ### WindowInputSnapshot
-A raw host-level snapshot for one frame (`CasaEngine/Framework/Input/IWindowInputSource.cs`), produced by an `IWindowInputSource` (the four implementations in the runtime are `Win32WindowInputSource`, `MonoGameWindowInputSource`, `FrameCachedWindowInputSource` and `ProjectedMouseInputSource`; the editor builds a `FrameCachedWindowInputSource` around a `MonoGameWindowInputSource` in `GameEditor.Initialize`, and no construction of `Win32WindowInputSource` exists in the repository outside its own file).
+A raw host-level snapshot for one frame (`CasaEngine/Framework/Input/IWindowInputSource.cs`), produced by an `IWindowInputSource` (the three implementations in the runtime are `MonoGameWindowInputSource`, `FrameCachedWindowInputSource` and `ProjectedMouseInputSource`; the editor builds a `FrameCachedWindowInputSource` around a `MonoGameWindowInputSource` in `GameEditor.Initialize`).
 
 Fields:
 - `long FrameId`

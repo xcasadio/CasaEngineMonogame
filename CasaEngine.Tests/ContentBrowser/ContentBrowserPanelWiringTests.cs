@@ -20,7 +20,7 @@ namespace CasaEngine.Tests.ContentBrowser;
 /// The constructor of the panel needs a graphics device: these tests run its wiring methods on a panel that has only
 /// the fields they use.
 /// </summary>
-public sealed class ContentBrowserPanelWiringTests : IDisposable
+public sealed partial class ContentBrowserPanelWiringTests : IDisposable
 {
     private readonly string _rootPath = Directory.CreateTempSubdirectory("casa-panel-wiring-").FullName;
 

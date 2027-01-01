@@ -120,7 +120,7 @@ An entity that comes back to the world list gets a new `EntityReference` without
 
 ## Update and render order
 
-Update, in `GameEditor.Update` (order read in the code): shortcuts (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, Ctrl+D, Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+S, F5, Shift+F5, only when the editor shell does not capture the keyboard); then the MGUI desktop update (`_desktop.Update()`); then the remote commands (`_remoteControl?.Pump()`, so queued commands run on the main thread, before the runtime and the panels); then the runtime host (`_editorRuntime?.UpdateHost`); then `EntitiesPanel.Update`, which builds a changed Hierarchy tree; then `EntityDetailsPanel.Update`, which calls `MGInspector.RefreshValues` whenever the tree is not empty, so a gizmo drag, an undo or a remote edit shows at once; then `WorldViewportPanel.UpdateInput`.
+Update, in `GameEditor.Update` (order read in the code): shortcuts (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, Ctrl+D, Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+S, F5, Shift+F5, only when the editor shell does not capture the keyboard; Ctrl+S is also read from a text box, which first loses the focus so that it applies its value, and the project is saved at the next update); then the MGUI desktop update (`_desktop.Update()`); then the remote commands (`_remoteControl?.Pump()`, so queued commands run on the main thread, before the runtime and the panels); then the runtime host (`_editorRuntime?.UpdateHost`); then `EntitiesPanel.Update`, which builds a changed Hierarchy tree; then `EntityDetailsPanel.Update`, which calls `MGInspector.RefreshValues` whenever the tree is not empty, so a gizmo drag, an undo or a remote edit shows at once; then `WorldViewportPanel.UpdateInput`.
 
 Inside `WorldViewportPanel.UpdateInput` (comment of the code: ADR-0089, plan P8):
 

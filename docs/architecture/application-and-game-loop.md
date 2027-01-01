@@ -129,7 +129,7 @@ Initialisation (`Initialize`), in the order of the code:
 4. The game components are created. Each adds itself to `Game.Components` in its constructor (checked in `PhysicsSystemComponent` and `AudioSystemComponent`): `Line3dRendererComponent`, `Renderer2DComponent`, `SpriteRendererComponent`, `ParticleRendererComponent`, `LensFlareRendererComponent`, `InputComponent`, `ViewBackgroundRendererComponent`, `StaticMeshRendererComponent`, `SkinnedMeshRendererComponent`, `PhysicsSystemComponent`, `PhysicsDebugViewRendererComponent`, `AudioSystemComponent`, `ScreenEffectComponent`, `ScrollingLayerComponent`, `CellularLayerComponent`, `EffectQuadComponent`, `FrozenFrameComponent`, `ScreenFeedbackComponent`; then `FontSystem` and `UIFontRegistry`.
 5. The `RenderPipeline` gets eight flushable renderers in this order: view background, static mesh, skinned mesh, sprite, particle, line 3D, lens flare, 2D renderer. `BeforeViewRender` calls `PhysicsDebugViewRendererComponent.RenderForView` and `LensFlareRendererComponent.BeginView`. Retention and screen feedback come from `FrozenFrameComponent` and `ScreenFeedbackComponent`.
 6. The `RenderTargetPool` is created and shared; `ViewManager.ViewAdded` and `ViewRemoved` are wired to create and dispose each view's UI runtime; `InputComponent.InputRouter` and the window input source (wrapped in a `FrameCachedWindowInputSource`) are set.
-7. The content path is resolved (`Environment.GetCommandLineArgs()`, index 2, else `Content` next to the executable, in the non-`FINAL` build), `AssetContentManager` and MonoGame's `Content` are pointed at it, and the five built-in effects (tonemap, bloom, FXAA, SSAO, image-based-lighting convolution) are loaded into the pipeline.
+7. The content path is resolved (`Environment.GetCommandLineArgs()`, index 2, else `Content` next to the executable), `AssetContentManager` and MonoGame's `Content` are pointed at it, and the five built-in effects (tonemap, bloom, FXAA, SSAO, image-based-lighting convolution) are loaded into the pipeline.
 8. Unless external view management: window title, user resizing, `ClientSizeChanged` handler, fixed step, mouse visibility.
 9. `AssetLoaderRegistry.RegisterLoaders`, `AudioSystemComponent.ApplyProjectMixerAsset`, `UIInputMapping` (a copy loaded by `LoadUIInputMapping`, null under external view management), the default font bytes (`Fonts/LiberationSans-Regular.ttf` of the content folder), the `DebugOverlay`, and `base.Initialize()`.
 
@@ -150,7 +150,7 @@ State of `GameManager`: `_currentWorld`, `_worldToLoad` (a file name), `_isNewWo
 
 `SetCurrentWorld` swaps the `CameraDeactivated` subscription and empties the list of views to rebind. The cameras rule is [ADR-0260](../decisions/0260-a-view-keeps-an-active-camera.md); the sleep and resume rules are [ADR-0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md) and are explained in [entity-component-lifecycle.md](../engine/entity-component-lifecycle.md).
 
-`SetWorldToLoad(World)` calls `SetCurrentWorld` during the call, so `CurrentWorld` already returns the new world, which has not received `LoadContent` ([D2](../audits/retrodoc-review-application-and-game-loop.md)); the next `CasaEngineGame.Update` calls `UpdateWorldUI` on it before `UpdateWorld` loads it. It accepts null ([D17](../audits/retrodoc-review-application-and-game-loop.md)).
+`SetWorldToLoad(World)` calls `SetCurrentWorld` during the call, so `CurrentWorld` already returns the new world, which has not received `LoadContent` ([D2](../audits/retrodoc-review-application-and-game-loop.md)); the next `CasaEngineGame.Update` calls `UpdateWorldUI` on it before `UpdateWorld` loads it. It refuses null (`ArgumentNullException`).
 
 ### Load time
 
@@ -271,7 +271,6 @@ No thread, task, `async` or lock is used in `GameManager`, `CasaEngineGame`, the
 
 - **Project file**: JSON, read with `JsonHelper.ParseObject` in `ProjectSettingsHelper.Load`, written by `ProjectSettingsJsonWriter.Save` of `CasaEngine.EditorServices`. The keys are in the engine guide. There is no version key. A missing required key (`WindowTitle`, `ProjectName`, `FirstScreenName`, `FirstWorldLoaded`, `GameplayDllName`) throws an `InvalidDataException` that names the file and the key (`ReadRequiredText`); `VirtualResolution` is validated with contextual `InvalidDataException` messages (except perhaps a numeric `Mode`, [D23](../audits/retrodoc-review-application-and-game-loop.md)); `AudioBackend` falls back to null with a warning. The writer writes an optional key only when it is set.
 - **Display settings file**: `DisplaySettingsPersistence.Load/Save`, JSON with `Width`, `Height`, `IsFullScreen`, `IsVSyncEnabled`. `Load` returns the fallback when the file is missing, and on any exception logs it and returns the fallback. No caller outside `CasaEngineGame` ([D11](../audits/retrodoc-review-application-and-game-loop.md)).
-- **Debug keys** exist only without `FINAL`, which no project defines and which does not compile ([D10](../audits/retrodoc-review-application-and-game-loop.md)).
 - **World**: the manager reads only the top-level `demo_world` key through `DemoWorldFlag.ReadFromFile`; the world format itself is another system.
 
 ## Asset pipeline
@@ -289,7 +288,6 @@ The catalog (`AssetInfos.json`) is loaded by `ProjectSettingsHelper.Load`. World
 - `HandleUnhandledExceptions` casts `ExceptionObject as Exception` and logs it; a non-`Exception` object raises a `NullReferenceException` inside the handler ([D13](../audits/retrodoc-review-application-and-game-loop.md)).
 - `AssemblyManager.Load` does not catch `GetTypes()`, `Activator.CreateInstance` or `Initialize()`; their exceptions reach the caller (`ProjectSettingsHelper.Load`, hence `Initialize`).
 - `PhysicsDebugDrawComponent.Draw3dText` and `ReportErrorWarning` throw `NotImplementedException` ([D16](../audits/retrodoc-review-application-and-game-loop.md)).
-- `CreateDefaultTexture` creates mipmaps and fills level 0 only ([D12](../audits/retrodoc-review-application-and-game-loop.md)).
 
 ## Extension points
 

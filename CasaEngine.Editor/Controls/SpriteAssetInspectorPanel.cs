@@ -346,11 +346,6 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
         }
     }
 
-    private void ReloadLoadedAsset()
-    {
-        ReloadFromDisk();
-    }
-
     private void RefreshInspector()
     {
         if (_inspector == null)

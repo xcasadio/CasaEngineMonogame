@@ -48,9 +48,6 @@
 	  <None Update="Content\Screens\**\*.uiscreen">
 	    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 	  </None>
-	  <None Update="Content\PsxBackdropLayers\*.png">
-	    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-	  </None>
 	</ItemGroup>
 	<ItemGroup>
 	  <None Update="Content\SkinnedMesh\kid_idle.model">

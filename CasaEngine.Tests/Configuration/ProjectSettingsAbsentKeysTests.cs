@@ -30,12 +30,10 @@ public sealed class ProjectSettingsAbsentKeysTests : IDisposable
             IsFixedTimeStep = true,
             IsMouseVisible = true,
             ExternalToolsDirectory = "OtherTools",
-#if !FINAL
             DebugIsFullScreen = true,
             VSyncEnabled = false,
             DebugWidth = 640,
             DebugHeight = 480,
-#endif
         };
         var context = new EngineRuntimeContext(settings, _directory, AssetCatalog.Get)
         {
@@ -53,12 +51,10 @@ public sealed class ProjectSettingsAbsentKeysTests : IDisposable
         Assert.Equal(defaults.IsFixedTimeStep, settings.IsFixedTimeStep);
         Assert.Equal(defaults.IsMouseVisible, settings.IsMouseVisible);
         Assert.Equal(defaults.ExternalToolsDirectory, settings.ExternalToolsDirectory);
-#if !FINAL
         Assert.Equal(defaults.DebugIsFullScreen, settings.DebugIsFullScreen);
         Assert.Equal(defaults.VSyncEnabled, settings.VSyncEnabled);
         Assert.Equal(defaults.DebugWidth, settings.DebugWidth);
         Assert.Equal(defaults.DebugHeight, settings.DebugHeight);
-#endif
         Assert.Equal(["--level", "2"], context.LaunchArguments);
     }
 }
