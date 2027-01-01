@@ -13,10 +13,10 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
   - Fichiers : `CasaEngine.EditorServices/Dependencies/`, ADR-0603 et son index.
   - Validation : tests ciblés ; résultats sur PixelUiSample, RPGDemo et SkinnedAnimationSample comparés à la main avec leurs fichiers ; build éditeur.
   - Commit : `feat(assets): find which files use an asset`
-- [ ] ⚠️ 1.2 Relire seulement les fichiers changés, et mesurer le premier calcul sur un projet fabriqué de 25 000 fichiers et 2 Go, hors du dépôt. Tests rouges d'abord : fichier modifié, ajouté, supprimé, illisible.
+- [x] ✅ 1.2 Relire seulement les fichiers changés, et mesurer le premier calcul sur un projet fabriqué de 25 000 fichiers et 2 Go, hors du dépôt. Tests rouges d'abord : fichier modifié, ajouté, supprimé, illisible.
   - Dépend de : 1.1.
   - Fichiers : `CasaEngine.EditorServices/Dependencies/`, document d'architecture des assets (mesure écrite).
-  - Validation : tests ciblés ; premier calcul sous 5 s, sinon ⚠️ ; projet fabriqué supprimé.
+  - Validation : tests ciblés ; premier calcul mesuré (accepté par l'auteur le 2027-01-01 : 1,2 à 1,4 s sur des fichiers déjà lus, 11 à 13 s sur des fichiers jamais lus, sans bloquer l'éditeur) ; projet fabriqué supprimé.
   - Commit : `perf(assets): read again only the files that changed`
 - [ ] ⏳ 1.3 Écrire le rapport, la clé `AlwaysInclude` et la commande `casa-publish report`. L'ajouter à la fin d'une publication, sans la faire échouer pour un simple avertissement. Tests rouges d'abord : chaque rubrique, ordre stable, codes de sortie.
   - Dépend de : 1.1 et `add-game-publishing` 2.2.
@@ -54,4 +54,4 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
 
 ## Points ouverts
 
-- **O1 (1.2, question au coordinateur, 2027-01-01)** : le critère « premier calcul sous 5 s » dépend de l'état des fichiers. Mesure sur 25 001 fichiers et 1,8 Go : 1,2 à 1,4 s quand le système a déjà lu les fichiers, 11 à 13 s sur des fichiers tout juste écrits et jamais lus, dont 10,9 s pour les ouvrir et les lire seulement, sans rien analyser (cause supposée : analyse antivirus à la première ouverture, non prouvée). Accepte-t-on ces chiffres, ou faut-il changer la conception (calcul à l'ouverture du projet en arrière-plan, index gardé sur le disque) ?
+- **O1 (1.2), résolu le 2027-01-01** : l'auteur accepte les temps mesurés à la place du critère de 5 s.
