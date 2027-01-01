@@ -78,7 +78,7 @@ public sealed class GizmoLayout
     private const float PlaneFar = 0.42f;
     internal const float ViewRingRadius = 1.18f;
 
-    // In pixels, whatever the size setting, as are the line widths: they shrink only in a view too low for the gizmo.
+    // In pixels, whatever the size setting and the view, as are the line widths: a view too low for the size shortens the axes only.
     private const float ArrowHalfWidth = 7f;
     private const float CubeHalfSize = 7f;
     private const float EndOnDiscRadius = 8f;
@@ -98,7 +98,6 @@ public sealed class GizmoLayout
     private GizmoCamera _camera;
     private Vector3 _pivot;
     private Vector3 _sight;
-    private float _shrink;
 
     /// <summary>False when the gizmo is behind the camera: nothing is drawn or grabbed.</summary>
     public bool IsVisible { get; private set; }
@@ -109,7 +108,7 @@ public sealed class GizmoLayout
     /// <summary>The length of an axis in the world.</summary>
     public float AxisLength { get; private set; }
 
-    /// <summary>The length of an axis on the screen: the size asked, less in a view too low for it.</summary>
+    /// <summary>The length of an axis on the screen: the size asked, less in a view too low for it. No thickness follows it.</summary>
     public float AxisPixels { get; private set; }
 
     public ReadOnlySpan<GizmoShape> Shapes => _shapes.AsSpan(0, _shapeCount);
@@ -148,7 +147,6 @@ public sealed class GizmoLayout
         IsVisible = true;
         Centre = centre;
         AxisPixels = MathF.Min(size, camera.Viewport.Height / 4f);
-        _shrink = AxisPixels / size;
         AxisLength = AxisPixels * worldPerPixel;
         _sight = camera.SightTo(pivot);
         Matrix matrix = Matrix.CreateFromQuaternion(axes);
@@ -174,11 +172,11 @@ public sealed class GizmoLayout
         // Always over the rest: the tip of an axis that points to the camera is under it.
         if (isScale)
         {
-            AddCube(GizmoHandle.Center, pivot, matrix, CubeHalfSize * _shrink * worldPerPixel, 1f, float.NegativeInfinity);
+            AddCube(GizmoHandle.Center, pivot, matrix, CubeHalfSize * worldPerPixel, 1f, float.NegativeInfinity);
         }
         else
         {
-            AddDisc(GizmoHandle.Center, centre, CentreDrawnRadius * _shrink, float.NegativeInfinity, 1f);
+            AddDisc(GizmoHandle.Center, centre, CentreDrawnRadius, float.NegativeInfinity, 1f);
         }
     }
 
@@ -289,18 +287,18 @@ public sealed class GizmoLayout
         int first = _pointCount;
         _points[_pointCount++] = from;
         _points[_pointCount++] = to;
-        AddShape(handle, GizmoShapeKind.Line, first, LineHalfWidth * _shrink, DepthOf((start + end) * 0.5f), opacity);
+        AddShape(handle, GizmoShapeKind.Line, first, LineHalfWidth, DepthOf((start + end) * 0.5f), opacity);
 
         // Seen from its end, the tip is a disc under the centre handle, grabbed around it.
-        if (Vector2.Distance(point, Centre) < 2f * EndOnDiscRadius * _shrink)
+        if (Vector2.Distance(point, Centre) < 2f * EndOnDiscRadius)
         {
-            AddDisc(handle, point, EndOnDiscRadius * _shrink, DepthOf(tip), opacity);
+            AddDisc(handle, point, EndOnDiscRadius, DepthOf(tip), opacity);
             return;
         }
 
         if (isScale)
         {
-            AddCube(handle, tip, axes, CubeHalfSize * _shrink * (AxisLength / AxisPixels), opacity, DepthOf(tip));
+            AddCube(handle, tip, axes, CubeHalfSize * (AxisLength / AxisPixels), opacity, DepthOf(tip));
             return;
         }
 
@@ -311,7 +309,7 @@ public sealed class GizmoLayout
         }
 
         along.Normalize();
-        var across = new Vector2(-along.Y, along.X) * (ArrowHalfWidth * _shrink);
+        var across = new Vector2(-along.Y, along.X) * ArrowHalfWidth;
         first = _pointCount;
         _points[_pointCount++] = to + across;
         _points[_pointCount++] = point;
@@ -400,10 +398,10 @@ public sealed class GizmoLayout
                 _points[_pointCount++] = Centre + new Vector2(cos, sin) * radius;
             }
 
-            AddShape(GizmoHandle.ViewRing, GizmoShapeKind.Line, first, LineHalfWidth * _shrink, DepthOf(_pivot), 1f);
+            AddShape(GizmoHandle.ViewRing, GizmoShapeKind.Line, first, LineHalfWidth, DepthOf(_pivot), 1f);
         }
 
-        AddDisc(GizmoHandle.None, Centre, 3f * _shrink, float.NegativeInfinity, 1f);
+        AddDisc(GizmoHandle.None, Centre, 3f, float.NegativeInfinity, 1f);
     }
 
     // The ring is cut where it goes from front to back: each run is one shape.
@@ -456,7 +454,7 @@ public sealed class GizmoLayout
     private void EndRun(GizmoHandle handle, int first, bool isBack, float depthSum)
     {
         int segments = _pointCount - first - 1;
-        AddShape(handle, GizmoShapeKind.Line, first, LineHalfWidth * _shrink, depthSum / segments, isBack ? BackOpacity : 1f);
+        AddShape(handle, GizmoShapeKind.Line, first, LineHalfWidth, depthSum / segments, isBack ? BackOpacity : 1f);
         _shapes[_shapeCount - 1].IsBack = isBack;
         _shapes[_shapeCount - 1].IsRing = true;
     }
