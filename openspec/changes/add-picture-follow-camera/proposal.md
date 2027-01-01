@@ -16,6 +16,8 @@ Le moteur sait décaler l'image (`PerspectiveCameraComponent.PictureOffset`), ma
 - Une secousse s'ajoute à la vue, et n'est jamais écrite dans les données de la caméra (ADR-0417).
 - Une piste et un plan écrivent la position et l'orientation de la caméra, jamais `PictureOffset` (`CameraTrackComponent.cs:591-604`, `CameraShotRuntime.cs:517-524`). À leur fin, la caméra garde sa dernière pose.
 - Dans une portée de rendu, la position d'une entité posée sur une horloge est celle qui est dessinée (ADR-0350).
+- Une piste s'arrête à sa dernière clé (`CameraTrackComponent.UpdateTrack`), alors que sa cutscene peut continuer. Le directeur rend les transformations animées à la fin d'une lecture, avant `Ended` (`CutsceneDirector.cs`, `RestoreAnimatedTransforms`).
+- Un monde ouvert dans l'éditeur, sans jouer, n'a pas de mise à jour ; seuls les aperçus en ont une.
 - L'inspecteur modifie les types `string`, `float`, `bool`, `Vector2`, `Vector3` et les énumérations, pas `Rectangle` (`InspectableProperties.cs`, `IsSupportedType`).
 - Aucun change ouvert ne traite le suivi par l'image.
 
@@ -24,7 +26,7 @@ Le moteur sait décaler l'image (`PerspectiveCameraComponent.PictureOffset`), ma
 - **Composant `PictureFollowCameraComponent`**, sur l'entité d'une caméra perspective. Il garde une entité au point voulu de l'image en décalant l'image, sans bouger la caméra.
 - **Trois réglages dans l'inspecteur** : l'entité suivie, le décalage de la cible dans le monde, et les bords du décor que l'image ne dépasse pas.
 - **En jeu** : changer d'entité ou de décalage, tout de suite ou par une transition en secondes.
-- **Cutscenes** : une piste ou un plan prend l'image, puis la rend.
+- **Cutscenes** : une cutscene prend l'image à son premier plan ou à sa première piste, la garde jusqu'à sa fin, puis la rend avec la pose d'avant.
 - **Éditeur** : l'aperçu de la caméra montre le suivi, et les bords se dessinent.
 - **Démo, documentation et ADR-0609** (`Proposed`).
 
@@ -37,6 +39,7 @@ Aucun changement incompatible : sans ce composant, la projection est identique a
 - Une action de cutscene qui change l'entité suivie : `CameraShot` cadre déjà une entité.
 - La caméra 2D, que `Follow2dCameraComponent` sert déjà.
 - Un décor à plusieurs couches qui défilent à des vitesses différentes.
+- La correction de l'occlusion ambiante sous une image décalée (`Ssao.fx`) : le défaut existe déjà avec `PictureOffset`.
 
 ## Capabilities
 
@@ -50,14 +53,14 @@ Aucune.
 
 ## Impact
 
-- **Runtime** : nouveau `PictureFollowCameraComponent.cs` ; `PerspectiveCameraComponent.cs` ajoute ce décalage à la projection ; `CutsceneDirector.cs` dit à la caméra qu'un plan la tient.
+- **Runtime** : nouveau `PictureFollowCameraComponent.cs` ; `PerspectiveCameraComponent.cs` ajoute ce décalage à la projection ; `CutsceneDirector.cs` et `CameraTrackComponent.cs` disent à la caméra qui la tient, et lui rendent sa pose.
 - **Éditeur** : `EditorCameraFrustum.cs` et son dessin, pour le décalage total et les bords. La sauvegarde passe par `[SerializedProperty]`.
 - **Tests** : `CasaEngine.Tests/Scene/`, `Cutscenes/` et `Editor/`.
 - Aucune nouvelle dépendance. `Follow2dCameraComponent` ne change pas.
 
 ## Documentation Impact
 
-- **Engine** : `docs/engine/camera-behaviour-components.md`, `perspective-camera-component.md`, `cameras-and-views.md`.
+- **Engine** : `docs/engine/camera-behaviour-components.md`, `perspective-camera-component.md` (dont le point D20, périmé : l'inspecteur accepte `Vector2`), `cameras-and-views.md`, `cutscenes.md`.
 - **Editor** : `docs/editor/world-viewport-cameras.md`.
 - **Architecture** : `docs/architecture/cameras-and-views.md`.
 - **Tutorials** : aucun ; la page moteur porte l'exemple.

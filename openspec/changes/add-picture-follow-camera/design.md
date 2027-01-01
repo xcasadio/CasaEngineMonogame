@@ -34,7 +34,7 @@ Les trois moteurs ont les deux moitiés : suivre une entité dans des bords, et 
 
 La caméra lit le décalage de son composant et l'ajoute à `PictureOffset` dans sa projection, comme elle ajoute déjà les secousses à sa vue. `PictureOffset` garde la valeur de l'auteur : il dit où la cible se place, (0, 0) étant le milieu. Une sauvegarde pendant l'aperçu n'écrit donc rien de calculé, et retirer le composant rend l'image d'origine.
 
-Le décalage est une fonction de la vue de la caméra et de la position de la cible. Il est relu à chaque lecture de la projection, et la matrice n'est refaite que s'il a changé, comme la vue suit déjà la transformation. Il ne dépend donc pas de l'ordre de mise à jour des entités.
+Le décalage est relu à chaque lecture de la projection, à partir de la vue de la caméra et de la position de la cible ; la matrice n'est refaite que s'il a changé, comme la vue suit déjà la transformation. Il ne dépend donc pas de l'ordre de mise à jour des entités. Lire la projection ne change aucun état : deux lectures ou dix donnent la même image. Les deux seuls états, le dernier point suivi (décision 4) et la transition (décision 5), n'avancent que dans la mise à jour du composant.
 
 *Rejeté :* écrire `PictureOffset` à chaque mise à jour. Une sauvegarde de l'éditeur écrirait la valeur calculée, et l'image serait en retard d'une mise à jour quand la cible passe après la caméra.
 
@@ -52,10 +52,11 @@ Le décalage est une fonction de la vue de la caméra et de la position de la ci
 }
 ```
 
-- `target_entity_name` nomme une entité du monde, comme pour `Follow2dCameraComponent`. Un nom que personne ne porte est signalé une fois ; l'image reste à `PictureOffset`.
+- `target_entity_name` nomme une entité du monde, comme pour `Follow2dCameraComponent`. Un nom que personne ne porte est signalé une fois.
 - `target_offset` est en unités du monde et dans ses axes. Une cible qui tourne ne fait pas tourner son décalage.
 - `bounds_min` et `bounds_max` sont le coin haut gauche et le coin bas droit du décor, mesurés depuis l'axe de la caméra, en **hauteurs d'image**, y vers le bas. Un décor de deux écrans de haut va de −1 à 1.
-- Un bord non fini, ou un maximum qui n'est pas au-dessus du minimum, est une erreur de chargement qui nomme l'entité et la clé.
+- **Les bords ont des valeurs par défaut valides** : (−2, −0,5) et (2, 0,5), soit une image de haut et quatre de large. Cocher `has_bounds` ne casse donc rien.
+- **Un maximum qui n'est pas au-dessus de son minimum n'empêche pas de charger.** Cet axe est centré entre les deux valeurs, comme un décor plus petit que la fenêtre, et un avertissement nomme l'entité et la clé. On peut ainsi changer un bord avant l'autre dans l'inspecteur. Seule une valeur non finie est refusée.
 
 *Pourquoi la hauteur d'image.* Le champ de vision vertical est fixe (ADR-0095) : un même point du décor garde la même mesure dans toutes les fenêtres. Des fractions de largeur changeraient avec la forme de la fenêtre, des pixels avec sa taille.
 
@@ -68,41 +69,60 @@ Le décalage est une fonction de la vue de la caméra et de la position de la ci
 3. Ce milieu reste à une demi-fenêtre au moins de chaque bord. La demi-fenêtre vaut 0,5 en hauteur et la moitié du rapport largeur sur hauteur en largeur, divisées par `PictureScale`.
 4. Sur un axe où la fenêtre est plus grande que le décor, le décor est centré.
 
-Un point derrière la caméra, ou une cible détruite, laisse le dernier décalage en place.
+**Quand le point ne se calcule pas** (cible détruite, introuvable ou derrière la caméra), l'image reste sur le **dernier point suivi**. Le composant garde ce point à un seul moment, sa mise à jour, avec les places de la logique. Il le garde en hauteurs d'image et avant les bords : si la fenêtre change de forme, les bords s'appliquent encore. Si aucun point n'a jamais été suivi, le décalage vaut 0.
+
+**Trouver la cible par son nom.**
+
+- Une cible trouvée par son nom est gardée tant qu'elle porte ce nom, qu'elle est dans le monde et qu'elle n'est pas détruite. Sinon, elle est cherchée de nouveau : une nouvelle entité du même nom est donc suivie, d'un coup.
+- En jeu, la recherche se fait dans la mise à jour, une fois au plus. Un monde ouvert dans l'éditeur n'a pas de mise à jour : tant que la cible manque, la recherche s'y fait à la lecture. Un nom tapé, une entité ajoutée ou renommée se voient donc aussitôt, quel que soit l'ordre des entités dans le monde.
+- Une cible donnée par le code passe avant le nom, et n'est pas enregistrée. Après une reprise de partie, le jeu la redonne. Si elle est détruite, le nom reprend la main ; sans nom, l'image reste en place.
+- Une entité cachée est toujours suivie : la visibilité ne change pas sa place.
 
 ### 5. Changer de cible en jeu (ADR-0609 D5)
 
 - `Target`, `TargetOffset` et les bords se changent à tout moment ; l'image prend la nouvelle valeur aussitôt.
 - `Follow(target, targetOffset, seconds, curve)` passe de l'image montrée à celle de la nouvelle cible, en secondes du monde, avec `Linear` ou `Ease`. L'arrivée est relue à chaque image : une cible qui marche ne fait pas de saut à la fin. Un nouvel appel repart de l'image montrée.
-- `IsBlending` et `CurrentOffset` se lisent. Un jeu qui défile lui-même désactive le composant et écrit `PictureOffset` depuis `CurrentOffset`, sans saut.
+- `IsBlending` et `CurrentOffset` se lisent. `CurrentOffset` est le décalage montré en entier, `PictureOffset` compris.
+- **Un jeu qui défile lui-même** lit `CurrentOffset`, désactive le composant, puis écrit cette valeur dans `PictureOffset` : rien ne saute. Pour le retour, il réactive le composant, appelle `Follow` avec une durée, puis remet `PictureOffset` à la valeur de l'auteur, dans la même mise à jour. `Follow` retient l'image montrée en entier : changer `PictureOffset` ensuite ne déplace pas le départ, et les deux décalages ne s'ajoutent jamais.
+
+**La transition entre deux pas.** Son temps écoulé est un état de la logique. Le composant garde les valeurs des deux derniers pas et dessine entre elles, comme `CameraOffsetLayer` le fait pour les secousses (`IRenderInterpolated`). L'image dessinée mélange les deux décalages, chacun calculé avec la place dessinée de sa cible. Une transition qui en remplace une autre est donc continue elle aussi. Une coupe, sans durée, oublie le pas d'avant : elle n'est jamais étalée sur un intervalle.
 
 Les courbes sont celles de `CameraShotBlend`. `Damp` n'a pas de durée et est refusée.
 
 ### 6. Les cutscenes (ADR-0609 D6)
 
-Une piste qui joue, ou un plan vivant, sur la même caméra **prend l'image** : le décalage du suivi vaut 0, et le plan est cadré comme son auteur l'a vu. À la fin, le suivi reprend aussitôt. Une transition en cours finit son temps pendant la cutscene. Pour un retour doux, le jeu appelle `Follow` avec une durée.
+**Prendre l'image.** Au premier plan ou à la première piste d'une cutscene sur cette caméra, le décalage du suivi passe à 0 : le cadre est celui que son auteur a vu. Une cutscene qui ne touche pas la caméra laisse le suivi en marche.
 
-La caméra lit l'état de sa piste ; le directeur lui dit quand un plan commence et finit. La prise dure jusqu'au dernier intervalle dessiné de la piste (ADR-0370).
+**La garder.** La cutscene garde l'image **jusqu'à sa propre fin**, quelle qu'en soit la cause. Une piste s'arrête à sa dernière clé alors que la cutscene continue : sans cette règle, l'image sauterait entre deux pistes. Une piste jouée hors d'une cutscene rend l'image à sa fin, et `StartCameraTrack`, qui survit à sa cutscene, la garde jusqu'à la fin de la piste. Si plusieurs lectures tiennent l'image, elle est rendue à la fin de la dernière. La prise dure jusqu'au dernier intervalle dessiné (ADR-0370).
 
-La pose finale d'une piste ou d'un plan reste sur la caméra, comme aujourd'hui : le jeu qui veut sa pose de départ la remet.
+**La rendre.** La caméra reprend d'un coup **la pose qu'elle avait à la prise**, et le suivi reprend avec elle. Les bords ne valent que pour cette pose : suivre depuis la dernière pose d'un plan montrerait l'extérieur du décor. Le directeur rend déjà les transformations animées avant `Ended` (`RestoreAnimatedTransforms`) ; la pose est rendue au même endroit, donc un jeu qui veut une autre pose l'écrit dans `Ended` et garde la main. Cinemachine arrive au même résultat parce que chaque plan y a sa propre caméra.
 
-*Rejeté :* garder le suivi pendant la cutscene. Un plan qui cadre un visage serait déplacé par la place du héros.
+Une caméra sans ce composant garde sa dernière pose, comme aujourd'hui. Une transition en cours finit son temps pendant la cutscene. Pour un retour doux, le jeu appelle `Follow` avec une durée.
+
+C'est le seul cas où le composant écrit la transformation de la caméra, et il n'y remet que ce qui y était.
+
+*Rejeté :* garder le suivi pendant la cutscene : un plan qui cadre un visage serait déplacé par la place du héros. Laisser chaque jeu remettre la pose : tous ceux qui utilisent ce composant devraient l'écrire.
 
 ### 7. Le rendu (ADR-0609 D7)
 
-Dans une portée de rendu, la cible et la caméra donnent leur place dessinée. Le décalage est calculé avec elles : le héros et le décor bougent ensemble, sans tremblement, et il n'y a pas d'état à interpoler. Hors de la portée, la logique lit la valeur de la logique.
+Dans une portée de rendu, la cible et la caméra donnent leur place dessinée. Le décalage est calculé avec elles : le héros et le décor bougent ensemble, sans tremblement. Le suivi simple n'a donc rien à interpoler ; la transition, si (décision 5). Une cible téléportée est suivie d'un coup, comme elle est dessinée. Hors de la portée, la logique lit la valeur de la logique.
 
 Le masque de visibilité, la désignation à la souris et l'interface attachée au monde passent par la projection, et suivent donc l'image.
 
 ### 8. L'éditeur (ADR-0609 D8)
 
 - L'inspecteur montre les réglages, avec annulation et enregistrement.
-- L'aperçu dans le coin et la vue pilotée montrent le suivi sur la place de départ de la cible.
+- L'aperçu dans le coin et la vue pilotée montrent le suivi sur la place de départ de la cible, trouvée à la lecture (décision 4).
 - Caméra sélectionnée, le rectangle des bords est dessiné à la profondeur de la cible, avec le cadre de la caméra.
 
 ## Risks / Trade-offs
 
-- **Coût.** Chaque lecture de la projection lit la position de la cible. Mesurer, et ne pas allouer. La recherche par nom se fait au plus une fois par mise à jour tant que la cible manque.
+- **Coût.** Chaque lecture de la projection lit la position de la cible. Mesurer, et ne pas allouer. Dans l'éditeur, une cible absente coûte une recherche par lecture : mesurer sur un grand monde.
+- **Occlusion ambiante.** `Ssao.fx` refait les positions avec l'échelle de la projection, sans son décalage : elles sont fausses dès que l'image est décalée. Le défaut existe déjà avec `PictureOffset`, mais le suivi le rendrait courant. Hors de ce change : il demande sa propre correction, à faire avant d'utiliser les deux ensemble. La documentation le dit d'ici là.
+- **Ombres.** La carte d'ombre sans cascade est centrée sur la caméra, ou sur `ShadowSettings.FocusPosition`. Sur un grand décor, la cible peut en sortir : le jeu règle `FocusPosition`. Limite documentée.
+- **Film en fond de vue.** Il remplit la fenêtre et ne lit pas la projection : il ne défile pas avec le décor. Limite documentée.
+- **Secousses.** Elles s'ajoutent à la vue après les bords et peuvent montrer un peu l'extérieur du décor. Limite documentée.
+- **Une caméra dans deux vues de formes différentes** n'a qu'une taille, comme aujourd'hui : les bords ne sont justes que pour elle. Une caméra par vue évite le cas.
 - **Un champ de vision changé** change ce que vaut une hauteur d'image, donc les bords. Limite documentée.
 - **`EditorCameraFrustum`** refait la projection d'une caméra sans fond : il doit lire le décalage total.
 - **Clone.** Une copie garde le nom de la cible, pas l'entité déjà trouvée, pour ne pas suivre celle de l'original.
@@ -113,10 +133,12 @@ Additif. Un moteur plus ancien signale le composant inconnu et garde la caméra 
 
 ## Open Questions
 
-Cinq choix attendent l'auteur, chacun avec la valeur retenue ici :
+Sept choix attendent l'auteur, chacun avec la valeur retenue ici :
 
 1. Un composant à part, et non une extension du suivi 2D (décision 1).
 2. Une cutscene prend toute l'image (décision 6).
 3. La transition en secondes fait partie de ce change (décision 5).
 4. Un décor plus petit que la fenêtre est centré (décision 4).
 5. Les bords sont en hauteurs d'image (décision 3).
+6. Une cutscene garde l'image jusqu'à sa propre fin, et non pendant chaque piste (décision 6).
+7. Après une cutscene, une caméra qui a ce composant reprend seule sa pose d'avant (décision 6).

@@ -15,12 +15,13 @@ Cinemachine has a target offset and a confiner, Unreal a target offset in world 
 ## Decision
 
 - **D1. A component of its own.** `PictureFollowCameraComponent` sits beside a `PerspectiveCameraComponent`. `Follow2dCameraComponent` is not extended: what is driven, the space of the limits and the kind of camera all differ, and only the target name would be shared.
-- **D2. A derived shift, never written.** The camera adds the shift of the component to `PictureOffset` in its projection, as camera shakes are added to its view (ADR-0417). `PictureOffset` stays the authored place of the target in the picture. The shift is derived when the projection is read, so no update order matters.
-- **D3. Settings.** `target_entity_name`, `target_offset` in world units and axes, and optional bounds `has_bounds`, `bounds_min`, `bounds_max`. The bounds are measured from the camera axis in picture heights, y down, so they hold for every window size and shape.
+- **D2. A derived shift, never written.** The camera adds the shift of the component to `PictureOffset` in its projection, as camera shakes are added to its view (ADR-0417). `PictureOffset` stays the authored place of the target in the picture. The shift is derived when the projection is read, so no update order matters, and a read changes no state.
+- **D3. Settings.** `target_entity_name`, `target_offset` in world units and axes, and optional bounds `has_bounds`, `bounds_min`, `bounds_max`. The bounds are measured from the camera axis in picture heights, y down, so they hold for every window size and shape. Their defaults are valid. A maximum that is not above its minimum centres that axis and is reported, and never stops a world from loading.
+  A target found by name is kept while it bears that name, then searched again. In a world that is not updated, such as the one open in the editor, a missing target is searched when the picture is read. When the followed point cannot be computed, the picture stays on the last point the update of the component kept, in picture heights and before the bounds.
 - **D4. Bounds.** The visible window stays inside the bounds. On an axis where the window is larger than the bounds, it is centred on them.
-- **D5. Changes during play.** A change of target, offset or bounds applies at once. `Follow` with a duration blends in world seconds, from the picture shown to the live place of the new target, with the linear and ease curves of camera shots.
-- **D6. Cutscenes take the picture.** While a camera track plays or a camera shot lives on the camera, the shift is zero and the cutscene alone frames the picture. The follow returns when it ends, whatever the cause.
-- **D7. Drawn places.** In a render scope, the shift is computed from the drawn places of the target and the camera (ADR-0350). It has no state of its own to interpolate.
+- **D5. Changes during play.** A change of target, offset or bounds applies at once. `Follow` with a duration blends in world seconds, from the picture shown to the live place of the new target, with the linear and ease curves of camera shots. It remembers the whole picture shown, `PictureOffset` included, so a game that scrolled the picture itself hands it back without a jump.
+- **D6. Cutscenes hold the picture and give the pose back.** From the first track or shot it plays on the camera until its own end, whatever the cause, a cutscene alone frames the picture: the shift is zero. A track played outside a cutscene, or that outlives it, holds the picture until it ends. When the last holder ends, the camera goes back to the pose it had when the picture was taken, before `Ended` is raised, and the follow returns. The bounds are only valid for that pose.
+- **D7. Drawn places.** In a render scope, the shift is computed from the drawn places of the target and the camera (ADR-0350). The elapsed time of a blend is a state of the logic: it is kept at the two last steps and drawn between them, as camera shakes are (ADR-0417). A cut is never spread over a step.
 - **D8. Editor.** The camera preview shows the followed picture, and a selected camera draws the bounds.
 
 ## Consequences
@@ -29,5 +30,7 @@ Cinemachine has a target offset and a confiner, Unreal a target offset in world 
 - A camera without the component keeps the same projection, bit for bit. Saving a world never writes a computed shift.
 - Culling, picking and world-attached UI follow the picture, because they read the projection.
 - The bounds depend on the field of view: changing it changes what a picture height covers.
-- A track or a shot still leaves its last pose on the camera. A game that wants the pose from before the cutscene restores it.
+- A camera without the component keeps the last pose of a track or a shot, as before. With it, a game that wants another pose than the one from before the cutscene writes it in `Ended`.
+- Ambient occlusion rebuilds positions from the scale of the projection and ignores its shift. The error exists today with `PictureOffset` and becomes common with this component; it needs its own fix.
+- Shadows without cascades stay centred on the camera or on `FocusPosition`, a video behind the view does not scroll, and a shake can show a little past the bounds.
 - There is no dead zone, damping, rail or non-rectangular bound. They can be added later without changing the saved keys.
