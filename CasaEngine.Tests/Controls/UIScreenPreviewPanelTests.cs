@@ -125,6 +125,39 @@ public class UIScreenPreviewPanelTests
         }
     }
 
+    [Fact]
+    public void LoadAsset_ShowsAScreenWithoutAWindowRoot_AndSaysTheGameCannotOpenIt()
+    {
+        string tempDirectory = CreateTempDirectory();
+        string assetPath = Path.Combine(tempDirectory, "Popup.uiscreen");
+        string xamlPath = Path.Combine(tempDirectory, "Popup.xaml");
+
+        try
+        {
+            File.WriteAllText(xamlPath, """
+<Border xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core">
+  <TextBlock Name="Label" Text="Hello" />
+</Border>
+""");
+            File.WriteAllText(assetPath, "{}");
+            var asset = new UIScreenAsset { Name = "Popup", FileName = "Popup.uiscreen", SourceXamlFile = xamlPath };
+            var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+            var window = new MGWindow(desktop, 0, 0, 400, 300);
+            desktop.Windows.Add(window);
+            var panel = new UIScreenPreviewPanel(window);
+
+            panel.LoadAsset(asset, assetPath);
+
+            Assert.NotNull(panel.ShownPreviewWindowForTests);
+            Assert.Contains("Border", panel.StatusTextForTests);
+            Assert.Contains("Window", panel.StatusTextForTests);
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
     // ── a change made by another program ────────────────────────────────────
 
     [Theory]
