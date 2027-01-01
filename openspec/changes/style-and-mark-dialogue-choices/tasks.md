@@ -16,10 +16,11 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 3. Démo et documentation
 
-- [ ] 🧪 3.1 (petite) Dans `PlacedDialogueDemo`, donner un aspect aux réponses, marquer la seconde au départ et jouer un son quand la marque bouge. Montrer un repère à gauche de la réponse marquée, par une image dans `FocusedBackground`, si MGUI le permet sans code (lu, non essayé). Compléter les documents de « Documentation Impact ». Validation : démo lancée et capturée par elle-même ; `python -I Tools/check_docs.py --strict` ; `openspec validate style-and-mark-dialogue-choices --strict` ; 🧪 jusqu'à la recette de l'auteur. Commit : `docs(dialogue): show styled answers in the placed dialogue demo`
+- [x] ✅ 3.1 (petite) Dans `PlacedDialogueDemo`, donner un aspect aux réponses, marquer la seconde au départ et jouer un son quand la marque bouge. Montrer un repère à gauche de la réponse marquée, par une image dans `FocusedBackground`, si MGUI le permet sans code (lu, non essayé). Compléter les documents de « Documentation Impact ». Validation : démo lancée et capturée par elle-même ; `python -I Tools/check_docs.py --strict` ; `openspec validate style-and-mark-dialogue-choices --strict` ; 🧪 jusqu'à la recette de l'auteur. Commit : `docs(dialogue): show styled answers in the placed dialogue demo`
+  Accepté sur images par l'auteur le 2027-01-01.
 - [ ] ⏳ 3.2 Lancer la suite complète une seule fois, par groupes, avec l'accord du coordinateur.
 
 ## Workflow follow-up
 
-- Recette de l'auteur : la démo, au clavier et à la manette.
-- ADR-0613 et l'ADR de MGUI de `Proposed` à `Accepted`, puis `openspec archive style-and-mark-dialogue-choices`.
+- Recette de l'auteur : accepté sur images le 2027-01-01. Aucun essai au clavier ou à la manette n'est noté ici.
+- ADR-0613 et ADR-0068 de MGUI `Accepted` le 2027-01-01. Reste `openspec archive style-and-mark-dialogue-choices`.

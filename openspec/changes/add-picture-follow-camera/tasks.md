@@ -1,6 +1,6 @@
 # Tasks
 
-Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked. L'auteur a accepté le plan et les sept choix de `design.md` le 2027-01-01 ; l'ADR-0609 reste `Proposed` jusqu'à sa recette. Branche `feat/follow-camera`, sur `main` `d7474c7ac` : les fichiers de caméra et de cutscene cités n'ont pas changé depuis `f65e42c5a`. Rien n'est livré entre 1.2 et 1.4 : une cutscene y serait décalée. Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests ciblés par tâche ; tests graphiques en série.
+Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked. L'auteur a accepté le plan et les sept choix de `design.md` le 2027-01-01 ; l'ADR-0609 est `Accepted`, lot accepté sur images le même jour. Branche `feat/follow-camera`, sur `main` `d7474c7ac` : les fichiers de caméra et de cutscene cités n'ont pas changé depuis `f65e42c5a`. Rien n'est livré entre 1.2 et 1.4 : une cutscene y serait décalée. Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests ciblés par tâche ; tests graphiques en série.
 
 ## 1. Runtime
 
@@ -13,11 +13,13 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 - [ ] 🧪 2.1 Montrer le suivi dans l'aperçu et dessiner les bords (design, décision 8). Validation : ajout du composant, inspecteur, annulation, enregistrement sans valeur calculée, aperçu, vue pilotée, coins du rectangle ; monde ouvert sans jouer, cible listée après la caméra, puis renommée, puis nom retapé. Build éditeur, tests ciblés ; 🧪 jusqu'à la recette de l'auteur. Commit : `feat(editor): show the picture follow and its bounds`
   - Note (2027-01-01) : vérifié dans l'éditeur par son contrôle à distance, sur une copie : ajout et retrait du composant, annulation, cible renommée puis nom retapé, décalage, bords, aperçu, enregistrement sans valeur calculée. Sélectionner le composant de suivi montre le cadre, les bords et l'aperçu de sa caméra. La vue pilotée n'a pas été lancée : elle demande un clic ; elle dessine avec la même caméra (lu dans le code). Reste la recette de l'auteur.
+  Accepté sur images par l'auteur le 2027-01-01 ; restent à essayer devant le PC les boutons de l'éditeur.
 
 ## 3. Démo et documentation
 
 - [ ] 🧪 3.1 Ajouter à `Projects/PerspectiveCameraSample` un monde où le suivi fait défiler le décor, et la documentation de `proposal.md`. Le jeu d'exemple change de cible avec et sans transition, et montre plusieurs tailles de fenêtre. Validation : exemple lancé, captures par le jeu lui-même, `python -I Tools/check_docs.py --strict` ; 🧪 jusqu'à la recette de l'auteur. Commit : `docs(scene): document and demonstrate the picture follow`
   - Note (2027-01-01) : tour de 24 s joué par le jeu lui-même et capturé par lui à 960×720, 1680×720 et 720×720, sans clic ni touche : suivi, arrêt aux bords, transition, coupe, plan puis retour. Les touches de l'exemple n'ont pas été essayées. Reste la recette de l'auteur : `dotnet run --project CasaEngine.Launcher -- Projects/PerspectiveCameraSample/PictureFollowSample.json`.
+  Accepté sur images par l'auteur le 2027-01-01 ; reste à essayer devant le PC le mouvement de la caméra.
 
 ## 4. Fin
 
@@ -29,5 +31,5 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## Workflow follow-up
 
-- Recette de l'auteur : exemple et éditeur.
-- ADR-0609 de `Proposed` à `Accepted`, puis `openspec archive add-picture-follow-camera`.
+- Recette de l'auteur : accepté sur images le 2027-01-01 ; restent à essayer devant le PC le mouvement de la caméra et les boutons de l'éditeur.
+- ADR-0609 `Accepted` le 2027-01-01. Reste `openspec archive add-picture-follow-camera`.

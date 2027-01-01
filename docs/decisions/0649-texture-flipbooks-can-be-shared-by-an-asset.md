@@ -1,6 +1,6 @@
 # ADR-0649: Texture flipbooks can be shared by an asset
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2027-01-01
 - **Source**: this chantier: `openspec/changes/add-held-flipbook-image/` (decisions 4, 7 and 7 bis of `design.md`, question O5). Completes [ADR-0425](0425-skinned-mesh-texture-flipbook-data-format.md).
 

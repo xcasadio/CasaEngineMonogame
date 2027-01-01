@@ -1,6 +1,6 @@
 # ADR-0613: Dialogue answers take their look from the box markup, and the box tells when the mark moves
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2027-01-01
 - **Source**: this chantier: `openspec/changes/style-and-mark-dialogue-choices/`, branch `feat/dialogue-choices`. The author accepted the four recommendations of `design.md` on 2027-01-01.
 

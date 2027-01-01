@@ -1,6 +1,6 @@
 # ADR-0608: Lighting layers choose the lights of a model, and a model can replace the ambient
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2027-01-01
 - **Source**: this chantier: `openspec/changes/add-lighting-layers/` (decisions 1 to 8 of `design.md`).
 

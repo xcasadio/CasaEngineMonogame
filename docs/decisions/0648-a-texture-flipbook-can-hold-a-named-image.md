@@ -1,6 +1,6 @@
 # ADR-0648: A texture flipbook can hold a named image
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2027-01-01
 - **Source**: this chantier: `openspec/changes/add-held-flipbook-image/` (decisions 1 to 6 and 8 of `design.md`). Completes [ADR-0425](0425-skinned-mesh-texture-flipbook-data-format.md), [ADR-0450](0450-a-skinned-mesh-texture-region-shows-flipbook-frames-by-uv-redirection.md) and [ADR-0451](0451-texture-flipbooks-advance-in-seconds-with-a-per-component-random-hold.md).
 

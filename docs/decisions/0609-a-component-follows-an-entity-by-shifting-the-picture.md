@@ -1,6 +1,6 @@
 # ADR-0609: A component follows an entity by shifting the picture of a fixed camera
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2027-01-01
 - **Source**: this chantier: `openspec/changes/add-picture-follow-camera/design.md`, on main at `f65e42c5a`
 

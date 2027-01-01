@@ -1,6 +1,6 @@
 # ADR-0612: A parallax layer component moves the sprite of its entity for each view
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2027-01-01
 - **Source**: this chantier: `openspec/changes/add-parallax-layer/` (decisions 1 to 9 of `design.md`, questions O1 to O6).
 

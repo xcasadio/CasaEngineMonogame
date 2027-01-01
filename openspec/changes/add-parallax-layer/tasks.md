@@ -21,10 +21,12 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 ## 3. Éditeur
 
 - [ ] 🧪 3.1 (moyenne) Montrer la couche à sa place dans la vue d'édition, et ajouter le bouton « Parallax » avec sa préférence ; les vues du jeu montrent toujours le mouvement. Désigner la copie posée, `offset` compris. Ajouter à l'inspecteur le message des trois cas de la décision 1. Validation : tests « Éditeur », écrits d'abord, bouton des entités cachées allumé et éteint ; capture. Reste 🧪 jusqu'à la recette de l'auteur. **Fait le 2027-01-01** : bouton « Parallax », éteint par défaut et gardé dans les préférences ; un clic et un objet déposé prennent la copie posée, `offset` compris ; message des trois cas dans l'inspecteur. 516 tests de l'éditeur et les deux builds passent. Inspecteur, message et bouton vus dans l'éditeur. Manque la recette de l'auteur.
+  Accepté sur images par l'auteur le 2027-01-01 ; restent à essayer devant le PC les boutons de l'éditeur.
 
 ## 4. Démo
 
 - [ ] 🧪 4.1 (petite) Ajouter `ParallaxLayersDemo` : ciel qui avance seul, collines à 0,3, brume additive fixe, premier plan à 1,5, un modèle entre deux couches ; caméra 2D, puis perspective à image décalée ; une cutscene arrête le ciel en douceur, puis secoue la caméra perspective. Validation : démo lancée et capturée à deux tailles de fenêtre. Reste 🧪 jusqu'à la recette de l'auteur. **Fait le 2027-01-01** : images dessinées dans le code, aucun fichier ajouté ; trois boîtes ordinaires au lieu d'un seul modèle, pour en voir toujours une. Capturée à 1024 × 768 et 1600 × 500, en 2D et en perspective, pendant la secousse aussi. Manque la recette de l'auteur.
+  Accepté sur images par l'auteur le 2027-01-01 ; reste à essayer devant le PC le mouvement de la parallaxe.
 
 ## 5. Documentation
 

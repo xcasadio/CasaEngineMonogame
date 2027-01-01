@@ -1,6 +1,6 @@
 # ADR-0607: A skinned mesh honours the unlit material of its file
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2027-01-01
 - **Source**: this chantier: `openspec/changes/add-skinned-unlit-material/` (decisions 1 to 6 of `design.md`). Completes [ADR-0157](0157-skinned-meshes-multiply-their-vertex-colour-and-draw-without-a-texture.md), whose chantier added no unlit mode, and [ADR-0298](0298-one-gltf-reader-for-the-game-and-the-editor.md), which left `KHR_materials_unlit` to later work.
 

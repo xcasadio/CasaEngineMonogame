@@ -4,7 +4,7 @@
 
 Plan écrit le 2027-01-01, branche `feat/skinned-lighting-plan`. Un commit par tâche, qui contient la mise à jour de ce fichier.
 
-L'auteur a accepté ce plan et toutes les recommandations le 2027-01-01 ; l'ADR reste `Proposed` jusqu'à sa recette. Exécution sur la branche `feat/skinned-lighting`, avec `origin/main` `d7474c7ac` fusionné : les fichiers cités n'ont pas changé depuis le plan.
+L'auteur a accepté ce plan et toutes les recommandations le 2027-01-01 ; l'ADR est `Accepted`, lot accepté sur images le même jour. Exécution sur la branche `feat/skinned-lighting`, avec `origin/main` `d7474c7ac` fusionné : les fichiers cités n'ont pas changé depuis le plan.
 
 Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests graphiques en série.
 
@@ -19,8 +19,9 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 2. Démo
 
-- [ ] 🧪 2.1 (petite) Ajouter une démo : le même modèle animé, éclairé et non éclairé, côte à côte sous une lumière qui tourne et une ombre portée. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur.
+- [x] ✅ 2.1 (petite) Ajouter une démo : le même modèle animé, éclairé et non éclairé, côte à côte sous une lumière qui tourne et une ombre portée. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur.
   Résultat : démo `Lit and unlit characters` lancée et capturée par le moteur à quatre angles de la lumière : le personnage éclairé est ombré et traversé par l'ombre du pilier, l'autre garde ses couleurs et projette son ombre ; test de ses données vert. Attend la recette de l'auteur.
+  Accepté sur images par l'auteur le 2027-01-01.
 
 ## 3. Documentation
 
