@@ -27,6 +27,9 @@ public class LogsPanel
 
     private const string FilterAll = "All";
 
+    // The virtualized list estimates its rows: within this distance of the end, the author is reading the last lines.
+    private const float BottomTolerance = 32f;
+
     private static readonly string[] FilterItems =
     [
         FilterAll,
@@ -279,6 +282,7 @@ public class LogsPanel
             ? null
             : Enum.Parse<LogVerbosity>(_filterCombo.SelectedItem);
         RefreshList();
+        ScrollToBottom();
     }
 
     private void OnListBoxRightClick(object sender, BaseMouseReleasedEventArgs e)
@@ -336,6 +340,7 @@ public class LogsPanel
     /// incrementally by <see cref="OnEntryAdded"/>.</summary>
     private void RefreshList()
     {
+        bool follows = IsAtBottom();
         _visibleEntries.Clear();
 
         var entries = _logger.Entries;
@@ -349,15 +354,25 @@ public class LogsPanel
         }
 
         UpdateToolbarState();
-        ScrollToBottom();
+        if (follows)
+        {
+            ScrollToBottom();
+        }
     }
 
     private void AppendEntry(LogEntry entry)
     {
+        bool follows = IsAtBottom();
         _visibleEntries.Add(entry);
         UpdateToolbarState();
-        ScrollToBottom();
+        if (follows)
+        {
+            ScrollToBottom();
+        }
     }
+
+    private bool IsAtBottom()
+        => _listBox.ScrollViewer.VerticalOffset >= _listBox.ScrollViewer.MaxVerticalOffset - BottomTolerance;
 
     private void ScrollToBottom()
     {
@@ -375,6 +390,7 @@ public class LogsPanel
         return _listBox.TryGetItemAtPosition(screenPosition, out entry);
     }
 
+    // The chosen level and the worse ones.
     private bool PassesFilter(LogEntry entry) =>
-        _activeFilter == null || entry.Verbosity == _activeFilter;
+        _activeFilter == null || entry.Verbosity >= _activeFilter;
 }

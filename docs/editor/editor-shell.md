@@ -1,7 +1,7 @@
 # Editor shell
 
 > **Status:** Implemented
-> **Verified against:** `354bcf49c`; the history of a closed Animation2D document against `93f59cb71` with the change that drops it; the recent projects list, the start-up options and the clipboard warnings against `e249e3dc2 + this change`; floating and hidden documents against the change that finds them again; layout loading and reset against the change that keeps the open documents
+> **Verified against:** `354bcf49c`; the history of a closed Animation2D document against `93f59cb71` with the change that drops it; the recent projects list, the start-up options and the clipboard warnings against `e249e3dc2 + this change`; floating and hidden documents against the change that finds them again; layout loading and reset against the change that keeps the open documents; the Logs filter and scrolling against `ad7dfab38 + this change` (tests, not seen in the editor)
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The main window of the editor: the project launcher, the default panel layout, the File, Edit, Windows, Tools and Help menus, the global shortcuts, undo and redo, saving, saved layouts, the Logs panel, the Editor Preferences panel and the start-up options a user needs.
 > **Code:** `CasaEngine.Editor/GameEditor.cs` (`GameEditor`), `CasaEngine.Editor/Program.cs`, `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/ProjectLauncher/ProjectLauncherWindow.cs`, `CasaEngine.Editor/Docking/EditorShellLayoutBuilder.cs`, `CasaEngine.Editor/Workspaces/`, `CasaEngine.Editor/History/EditorHistoryService.cs`, `CasaEngine.EditorServices/History/EditorHistoryStack.cs`, `CasaEngine.Editor/Controls/LogsPanel.cs`, `CasaEngine.Editor/Log/LoggerEditor.cs`, `CasaEngine.Editor/Controls/EditorPreferencesPanel.cs`, `CasaEngine.Editor/Runtime/EditorPreferencesStore.cs`
@@ -97,13 +97,13 @@ The Logs panel shows the messages the editor and the engine write through `Logs`
 
 | Control | Effect |
 |---|---|
-| Filter box, default "All" | "All", "Trace", "Debug", "Info", "Warning" or "Error". One exact level is shown: "Warning" does not show the errors (D21). |
+| Filter box, default "All" | "All", "Trace", "Debug", "Info", "Warning" or "Error". "All" shows every line; a level shows that level and the worse ones ("Warning" shows the warnings and the errors). Choosing a filter goes to the last line. |
 | "Copy all" | Copies the visible lines to the clipboard, one per line. Disabled while no line is visible. |
 | Trash button | Empties the log. The button shows the text "Clear" instead if the trash icon is missing. |
 | Right-click a line, "Copy line" | Copies that line. |
 
 - The log keeps the last 10 000 messages. Past that limit the oldest 1 000 are dropped at once (`LoggerEditor`). The filtered view is rebuilt on every such cut.
-- The list jumps to the bottom each time a line is added, even while the user reads higher up (D21).
+- A new line scrolls the list down only when it already shows the last lines; a list scrolled up stays where it is.
 - A clipboard failure of "Copy all" or "Copy line" writes a warning in the log.
 - Observed in the editor: after `panel.activate` on `panel_output`, the capture shows the panel with "All", "Copy all" and the trash icon, and the lines of the start-up (asset loading, "Entity added", audio output).
 
@@ -259,7 +259,7 @@ Defects of [the review](../audits/retrodoc-review-editor-shell.md) that touch th
 - **D13** Undo reports success during a text transaction without undoing; Ctrl+Z during Play does nothing and says nothing; Clear on a history undoes an open transaction.
 - **D14** The global shortcuts read the raw keyboard, also when the window is inactive (a question of the review, not a confirmed defect).
 - **D18** (fixed for an unreadable file) A preferences file that cannot be read is copied to `<name>.invalid`; the keys of a newer version are still dropped by the first change, without a copy.
-- **D21** The Logs filter shows one exact level, the list scrolls to the bottom on every line, and the view is rebuilt on every cut of the log.
+- **D21** (fixed for the filter and the scrolling) The Logs view is still rebuilt on every cut of the log.
 
 Other limits:
 

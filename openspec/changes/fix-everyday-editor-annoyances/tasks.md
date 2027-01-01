@@ -30,7 +30,7 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
   Fichiers : `GameEditor.cs`, `ProjectLauncherWindow.cs`. Docs : `editor-shell.md`. Commit : `fix(editor): make the project and about menus work`.
 - [ ] ⏳ 3.2 Retrouver la vue du monde sans disposition (S15-D31).
   Fichiers : `GameEditor.cs`. Commit : `fix(editor): restore the world view without a saved layout`.
-- [ ] ⏳ 3.3 Journal (S28-D21, D8).
+- [x] ✅ 3.3 Journal (S28-D21, D8).
   Fichiers : `LogsPanel.cs`. Test rouge : filtre et position de la liste. Commit : `fix(editor): keep the worse levels and the scroll position of the logs`.
 
 ## 4. Content Browser et documents
