@@ -282,6 +282,34 @@ public sealed partial class GamePublisherTests : IDisposable
         Assert.Equal(0, process.ExitCode);
     }
 
+    // Perforce and others leave assets read-only: the copies are not, or the next publications could not remove them.
+    [Fact]
+    public void AReadOnlyAssetDoesNotBlockTheNextPublications()
+    {
+        _project.Asset("a.world");
+        var asset = Path.Combine(_project.Root, "a.world");
+        File.SetAttributes(asset, FileAttributes.ReadOnly);
+        var output = Path.Combine(_folder, "out");
+        var request = new GamePublishRequest(_project.ProjectFile, output, Engine);
+        try
+        {
+            Publisher().Publish(request);
+            Publisher().Publish(request);
+            Publisher().Publish(request);
+
+            Assert.False(Directory.Exists(output + ".previous"));
+            Assert.Equal(FileAttributes.ReadOnly, File.GetAttributes(asset) & FileAttributes.ReadOnly);
+        }
+        finally
+        {
+            File.SetAttributes(asset, FileAttributes.Normal);
+            foreach (var file in Directory.EnumerateFiles(_folder, "*", SearchOption.AllDirectories))
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
+        }
+    }
+
     [Fact]
     public void AFailureKeepsThePreviousPublication()
     {

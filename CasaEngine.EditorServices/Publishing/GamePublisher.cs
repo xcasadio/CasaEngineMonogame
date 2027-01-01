@@ -102,6 +102,7 @@ public sealed class GamePublisher
             progress?.Invoke("Writing the Game folder...");
             var gameFolder = Path.Combine(game, "Game");
             PublishGameFolder.Write(plan, gameFolder, _compileEffect);
+            MakeWritable(game);
 
             PublishChecks.ThrowIfCatalogueFileMissing(gameFolder);
             PublishChecks.ThrowIfScreenBoundToAbsolutePath(gameFolder);
@@ -119,6 +120,8 @@ public sealed class GamePublisher
                 File.Delete(symbols);
             }
 
+            // A copy keeps the read-only mark of its source, and a later publication could not remove it.
+            MakeWritable(game);
             PublicationFolder.WriteMarker(game, plan.Settings.Name);
 
             if (request.RunSeconds > 0)
@@ -222,6 +225,14 @@ public sealed class GamePublisher
         return here.LinkTarget != null && here.ResolveLinkTarget(returnFinalTarget: true) is { } end
             ? RealPath(end.FullName)
             : here.FullName;
+    }
+
+    private static void MakeWritable(string folder)
+    {
+        foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories))
+        {
+            file.IsReadOnly = false;
+        }
     }
 
     private static void CopyFolder(string source, string target)
