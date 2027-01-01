@@ -389,6 +389,7 @@ public sealed class Animation2dInspectorPanelTests : IDisposable
 
     // Keys A, B and C at 0, 1 and 2 seconds: the moved key replaces the one at its new time, and no other is lost.
     [Theory]
+    [InlineData(Animation2dTrackProperty.Sprite)]
     [InlineData(Animation2dTrackProperty.Position)]
     [InlineData(Animation2dTrackProperty.Visible)]
     [InlineData(Animation2dTrackProperty.DrawOrder)]
@@ -436,6 +437,9 @@ public sealed class Animation2dInspectorPanelTests : IDisposable
     {
         switch (track.Property)
         {
+            case Animation2dTrackProperty.Sprite:
+                track.SpriteKeyframes.Add(new Animation2dGuidKeyframeData(key, new Guid(key + 1, 0, 0, new byte[8])));
+                break;
             case Animation2dTrackProperty.Position:
                 track.PositionKeyframes.Add(new Animation2dVector2KeyframeData(key, new Vector2(10 + key, 0f)));
                 break;
@@ -456,6 +460,7 @@ public sealed class Animation2dInspectorPanelTests : IDisposable
 
     private static string[] Keys(Animation2dTrackData track) => track.Property switch
     {
+        Animation2dTrackProperty.Sprite => track.SpriteKeyframes.Select(key => $"{key.TimeSeconds}:{key.Value}").ToArray(),
         Animation2dTrackProperty.Position => track.PositionKeyframes.Select(key => $"{key.TimeSeconds}:{key.Value.X}").ToArray(),
         Animation2dTrackProperty.Visible => track.VisibleKeyframes.Select(key => $"{key.TimeSeconds}:{key.Value}").ToArray(),
         Animation2dTrackProperty.DrawOrder => track.DrawOrderKeyframes.Select(key => $"{key.TimeSeconds}:{key.Value}").ToArray(),

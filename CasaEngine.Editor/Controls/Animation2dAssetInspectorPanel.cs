@@ -3237,8 +3237,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             return;
         }
 
-        keyframes[selectedEvent.KeyframeIndex] = new Animation2dGuidKeyframeData(timeSeconds, keyframe.Value);
-        SortKeyframes(keyframes, TimeOf);
+        MoveKeyframe(keyframes, selectedEvent.KeyframeIndex, new Animation2dGuidKeyframeData(timeSeconds, keyframe.Value), TimeOf);
         FinalizeSelectedEventEdit("Updated keyframe time.", CreateLocator(selectedEvent, timeSeconds, keyframe.Value, selectedEvent.Vector2Value, selectedEvent.BoolValue, selectedEvent.IntValue, selectedEvent.FloatValue));
     }
 
