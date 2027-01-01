@@ -48,18 +48,16 @@ public sealed class DefaultRuntimeViewBootstrapper : IRuntimeViewBootstrapper
             return;
         }
 
-        // The camera of a root entity comes first, then any active camera of the hierarchy.
-        var camera = world.Entities.Select(static entity => entity.GetComponent<CameraComponent>())
-            .FirstOrDefault(static cameraComponent => cameraComponent is { IsActiveInWorld: true })
-            ?? ActiveCameraSearch.FindFirstActiveCamera(world);
-
-        if (camera == null)
-        {
-            camera = world.CreateDefaultCamera();
-        }
+        var camera = FindStartCamera(world) ?? world.CreateDefaultCamera();
 
         CreateDefaultView(world, viewManager, camera, windowWidth, windowHeight, virtualResolution, graphicsDevice);
     }
+
+    /// <summary>The camera a world starts with: an active one, of a root entity first, else of any entity. Null without one.</summary>
+    public static CameraComponent FindStartCamera(Scene.World.World world)
+        => world.Entities.Select(static entity => entity.GetComponent<CameraComponent>())
+            .FirstOrDefault(static camera => camera is { IsActiveInWorld: true })
+           ?? ActiveCameraSearch.FindFirstActiveCamera(world);
 
     /// <summary>
     /// Creates the default view over the layout area of <paramref name="viewManager"/> (the whole window unless it has

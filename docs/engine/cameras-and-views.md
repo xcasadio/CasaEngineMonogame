@@ -163,7 +163,7 @@ A world block, as in `Projects/BufferedResolutionSample/FitWorld.world`:
 
 ## Required components
 
-- A camera is a `SceneComponent`: it is the root component of its entity, or a child of another scene component. The default view takes an active camera: the one of the first root entity that holds an active one, else the first active camera found in the hierarchy, child entities included (`ActiveCameraSearch`, as the rebinding of ADR-0260). With no active camera the runtime creates a default camera and logs a warning.
+- A camera is a `SceneComponent`: it is the root component of its entity, or a child of another scene component. The default view takes an active camera: the one of the first root entity whose first camera is active, else the first active camera found in the hierarchy, child entities included (`ActiveCameraSearch`, as the rebinding of ADR-0260). With no active camera the runtime creates a default camera and logs a warning.
 - A behaviour component (orbit, follow, track) is a component of the same entity as the camera. `OrbitCameraComponent` and `Follow2dCameraComponent` find it with `Owner.GetComponent<CameraComponent>()`; `CameraTrackComponent` needs a `PerspectiveCameraComponent`. They expect a camera with no parent.
 - `ScriptArcBallCamera` needs an `OrbitCameraComponent` and a perspective camera on its entity; on an entity with no orbit it does nothing.
 - `CameraTrackComponent.clock` names an entity whose root component is a loaded `VideoSpriteComponent`.
