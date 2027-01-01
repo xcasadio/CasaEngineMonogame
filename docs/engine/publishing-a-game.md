@@ -141,6 +141,7 @@ A publication rebuilds the engine in its work folder: 30 seconds to 2 minutes on
 - `The output folder is not empty and is not a previous publication`: choose another folder.
 - `The published game logged errors`: the `[Error]` lines follow; `--no-run` skips the check.
 - `The output folder cannot be replaced`: close the published game.
+- `The output folder is a publication … written in another format`: another version of the tool made it; empty it, or publish into another folder.
 - `The output folder holds files changed since they were published`: move them elsewhere, or publish into another folder.
 - `The output folder holds what the previous publication did not write`: move the named files elsewhere, or publish into another folder.
 
