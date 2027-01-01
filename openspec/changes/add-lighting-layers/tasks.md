@@ -38,7 +38,8 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 5. Intégration
 
-- [ ] ⏳ 5.1 Relecture indépendante, les deux builds, puis la suite complète par `Tools/test-resources/run-test-groups.sh`. Validation : résultats notés ici.
+- [ ] 🧪 5.1 Relecture indépendante, les deux builds, puis la suite complète par `Tools/test-resources/run-test-groups.sh`. Validation : résultats notés ici.
+  Résultat : relecture indépendante faite, aucun défaut important. Corrigé : la couleur d'un modèle proposée à un autre, les deux réglages d'un composant de jeu non enregistrés. Gardé : une lumière sur `None` qui projette peut prendre la carte d'ombre du soleil (choix du plan, documenté) ; les cases restent ouvertes d'un objet à l'autre. Les deux builds sans erreur ; enregistrement, inspecteur et couches : 2 992 verts, puis 537 verts pour l'inspecteur après la correction des cases. La suite complète n'est pas lancée ici : elle est planifiée pour tous les lots réunis.
 
 ## Points ouverts
 
