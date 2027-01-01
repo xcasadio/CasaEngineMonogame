@@ -72,6 +72,7 @@ internal sealed class GltfRiggedMaterialReader
             Name = source.Name ?? string.Empty,
             SourceIndex = source.LogicalIndex,
             DoubleSided = source.DoubleSided,
+            Unlit = source.Unlit,
         };
 
         switch (source.Alpha)
@@ -235,7 +236,8 @@ internal sealed class GltfRiggedMaterialReader
 
     private static bool IsSupportedExtension(string extension)
     {
-        return extension is "KHR_materials_specular" or "KHR_materials_clearcoat" or "KHR_mesh_quantization";
+        return extension is "KHR_materials_specular" or "KHR_materials_clearcoat" or "KHR_materials_unlit"
+            or "KHR_mesh_quantization";
     }
 
     private float Bound(float value, float minimum, float maximum, GltfMaterial material, string field, ref bool valid)
