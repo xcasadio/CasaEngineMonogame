@@ -9,11 +9,6 @@ internal static class LauncherLogFile
     public const string EnvironmentVariable = "CASAENGINE_LOG_FILE";
 
     /// <summary>
-    /// <paramref name="chosenFile"/> (the value of <see cref="EnvironmentVariable"/>) when it is set. Otherwise
-    /// <c>LocalApplicationData/&lt;project name&gt;/Logs/log.txt</c>, with <c>CasaEngine</c> for a project without a usable
-    /// name. Null when the system gives no user folder: the game then runs without a log file.
-    /// </summary>
-    /// <summary>
     /// Renames the log of the previous start to <c>log.previous.txt</c>, over the one before it: a player who starts a
     /// crashed game again keeps the trace. A log held by a running game, or that cannot be moved, stays where it is.
     /// </summary>
@@ -42,6 +37,11 @@ internal static class LauncherLogFile
               "the log is shared with every such game under CasaEngine, and save games are refused. Change ProjectName.";
     }
 
+    /// <summary>
+    /// <paramref name="chosenFile"/> (the value of <see cref="EnvironmentVariable"/>) when it is set. Otherwise
+    /// <c>LocalApplicationData/&lt;project name&gt;/Logs/log.txt</c>, with <c>CasaEngine</c> for a project without a usable
+    /// name. Null when the system gives no user folder: the game then runs without a log file.
+    /// </summary>
     public static string Resolve(string chosenFile, string localApplicationData, string projectName)
     {
         if (!string.IsNullOrWhiteSpace(chosenFile))
