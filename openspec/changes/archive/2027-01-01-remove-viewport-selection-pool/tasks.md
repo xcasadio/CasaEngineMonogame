@@ -21,10 +21,11 @@ Une tâche cochée est un commit, qui inclut la mise à jour de ce fichier. Stat
   - **Mesure « cost » refaite à `e0f6d9ba3`** (le contrôleur de la vue a changé depuis), même banc, Debug, deux passes, charge processeur lue à 20 % après. Une entité qui entre : 0,001 à 0,002 ms et 0 Ko. 160 retraits puis 160 ajouts : 1 000 entités, 0,2 à 0,5 ms et 0,1 à 0,2 Mo ; 10 000 entités, 0,3 à 0,9 ms et 0,1 à 0,2 Mo. Sorties : `E:\temp-ai\CasaEngineMonogame\viewport-selection-final-20261231\cost-1.txt` et `cost-2.txt`.
   - Relecture indépendante : `revue-selection-2026-12-31.md` (les deux changements, `c5570e411..865ea6e12`) puis `revue-corrections-2026-12-31.md` (`865ea6e12..9a32dbf57`), hors dépôt dans `E:\temp-ai\CasaEngineMonogame\`.
   - Suite moteur complète à `e0f6d9ba3` (branche `integration/viewport-selection`), 42 groupes sous le chien de garde : 23 654 réussis, 0 échec, 1 ignoré ; les deux solutions compilent sans erreur. MGUI non relancé : son pointeur (`04ab87fa`) est celui d'`origin/main`. `openspec validate --all` sans échec, `check_docs.py --strict` sans violation.
-- [ ] ⏳ 2.2 🧪 Essai de l'auteur (trois minutes, sur une copie de projet). Commit : `docs(openspec): record the author trial of the viewport selection`
+- [x] ✅ 2.2 Essai de l'auteur (trois minutes, sur une copie de projet). Commit : `docs(openspec): record the author trial of the viewport selection`
   - **E1** Choisir deux objets avec Ctrl, les déplacer, annuler, refaire : les deux restent choisis.
   - **E2** Choisir un sous-composant dans l'Inspector, ajouter une entité par la commande distante ou en déposant un asset, revenir : pas d'objet perdu ni de gizmo au mauvais endroit.
   - **E3** Play puis Stop, supprimer plusieurs objets, annuler : la vue suit.
+  - Essai joué par l'agent à la place de l'auteur ; captures jugées et acceptées par l'auteur le 2027-01-01. E1, E2 (ajout par glisser-déposer) et E3 joués avec des clics et des touches rejoués dans l'éditeur (`essai-selection-clic-E7`, `-E8-*`, `-E9`).
 
 ## Points ouverts
 

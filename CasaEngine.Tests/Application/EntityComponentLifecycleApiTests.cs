@@ -37,18 +37,16 @@ public class EntityComponentLifecycleApiTests
     // ---- the members exist ----
 
     [Theory]
-    [InlineData(nameof(EntityComponent.OnEnabledValueChange), false)]
-    [InlineData("OnEnable", true)]
-    [InlineData("OnDisable", true)]
-    public void TheCallbacksAreProtectedVirtualVoidMethods(string name, bool isNew)
+    [InlineData("OnEnable")]
+    [InlineData("OnDisable")]
+    public void TheCallbacksAreProtectedVirtualVoidMethods(string name)
     {
         var method = typeof(EntityComponent).GetMethod(name, AnyInstance, Type.EmptyTypes);
 
         Assert.NotNull(method);
         Assert.True(method!.IsVirtual);
         Assert.Equal(typeof(void), method.ReturnType);
-        Assert.Equal(isNew, method.IsFamily);
-        Assert.Equal(!isNew, method.IsPublic);
+        Assert.True(method.IsFamily);
     }
 
     [Fact]
@@ -187,35 +185,6 @@ public class EntityComponentLifecycleApiTests
         }
 
         Assert.Equal(expected.OrderBy(n => n, StringComparer.Ordinal), overriding.OrderBy(n => n, StringComparer.Ordinal));
-    }
-
-    // ---- OnEnabledValueChange: obsolete (B5, K6) ----
-
-    [Fact]
-    public void OnEnabledValueChange_IsObsolete_AndPointsToTheCallbacks()
-    {
-        var attribute = typeof(EntityComponent).GetMethod(nameof(EntityComponent.OnEnabledValueChange))!
-            .GetCustomAttribute<ObsoleteAttribute>();
-
-        Assert.NotNull(attribute);
-        Assert.False(attribute!.IsError);
-        Assert.Contains("OnEnable", attribute.Message);
-        Assert.Contains("OnDisable", attribute.Message);
-        Assert.Contains("ADR-0257", attribute.Message);
-    }
-
-    [Fact]
-    public void NoEngineComponentOverridesOnEnabledValueChangeAnyMore()
-    {
-        // SceneComponent forwarded it to its children; the engine cascades the activity callbacks now (ADR-0255) and the
-        // legacy hook is walked by the entity.
-        var overriding = typeof(EntityComponent).Assembly.GetTypes()
-            .Where(type => typeof(EntityComponent).IsAssignableFrom(type) && type != typeof(EntityComponent))
-            .Where(type => type.GetMethod(nameof(EntityComponent.OnEnabledValueChange), AnyInstance, Type.EmptyTypes)?.DeclaringType == type)
-            .Select(type => type.FullName)
-            .ToList();
-
-        Assert.Empty(overriding);
     }
 
     // ---- wired by B2: the engine calls them ----

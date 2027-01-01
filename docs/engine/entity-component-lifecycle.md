@@ -1,7 +1,7 @@
 # Entity component life cycle
 
 > **Status:** Implemented
-> **Verified against:** `81ab6c5be`
+> **Verified against:** `81ab6c5be`; the removal of the obsolete enabled notification against `d7474c7ac` + this change
 > **Verification:** code, tests, manual check missing
 > **Summary:** The life cycle contract of an entity's components: entry into a world, activation and visibility, begin and end of play, exit, destruction, what the editor does around play, and how a game leaves a world and comes back to it.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Entity.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine.EditorServices/PlayMode/EditorWorldSleepService.cs`, `CasaEngine/Framework/Application/GameManager.cs`, `CasaEngine.Demos/Demos/WorldResumeDemo.cs`
@@ -194,7 +194,7 @@ system. `OnEnable` and `OnDisable` are empty in `EntityComponent`, so calling `b
 
 - **Rollback**: a failed entry leaves the world as it was; an entry that had begun the game ends it.
 - **Exit tolerates**: on every path out of a world (removal, `Clear`, closing, `Destroy`, removing a child entity or a
-  component, replaced root, rollback) an `OnDisable` (or legacy `OnEnabledValueChange`) that throws is logged and the exit
+  component, replaced root, rollback) an `OnDisable` that throws is logged and the exit
   goes to its end; nothing reaches the caller. An `OnEndPlay` that throws is logged too, the world proxy's during `Clear`
   included.
 - **`Detach` is not tolerated**: a `Detach` that throws is tolerated only in the rollback of a failed entry. On the other exit paths it reaches the caller; in `World.Clear` it stops `ClearEntitiesCore` before the entity list, the solids, the spatial index and the message bus are emptied, and before the physics context and the player startup settings are released (D14, see [the review](../audits/retrodoc-review-world-and-entities.md), D14).
@@ -214,8 +214,6 @@ system. `OnEnable` and `OnDisable` are empty in `EntityComponent`, so calling `b
 - Custom steering providers are no longer registered: a game class that implements `ISteeringObstacleProvider` or
   `ISteeringWallProvider` is not listed by the index (open point O5; none exists in the repositories read). A public
   registration point would be an API decision.
-- `OnEnabledValueChange` is `[Obsolete]`: no engine component overrides it, the engine still calls it (before the pair) for
-  games that do. Override `OnEnable` and `OnDisable` instead.
 - A game that calls `InitializeWithWorld` by hand on a component already entered (a consuming project does for generated children)
   gets that second call after `OnEnable`: the component must tolerate it (ADR-0250); the engine's registered components
   rebind to the new service.

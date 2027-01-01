@@ -1,4 +1,3 @@
-#pragma warning disable CS0618, CS0672 // the legacy OnEnabledValueChange hook is exercised on purpose (obsolete since ADR-0257)
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Geometry;
@@ -97,11 +96,9 @@ public class PhysicsComponentReentryTests
 
         public override EnabledCountingComponent Clone() => new(this);
 
-        public override void OnEnabledValueChange()
-        {
-            Notifications++;
-            base.OnEnabledValueChange();
-        }
+        protected override void OnEnable() => Notifications++;
+
+        protected override void OnDisable() => Notifications++;
     }
 
     private static CollisionComponent CreateStaticCollision(int fixtureCount = 1)
@@ -270,17 +267,16 @@ public class PhysicsComponentReentryTests
     }
 
     [Fact]
-    public void ANotificationWhileAlreadyEnabled_BuildsNothingMore()
+    public void EnablingAnEnabledEntityAgain_BuildsNothingMore()
     {
-        // The path of a parent entity being toggled: the child entity's components are told while the child keeps its flag.
         using var rig = new Rig(GameplayExecutionPolicies.Runtime);
         var collision = CreateStaticCollision();
-        Enter(rig, CreateEntity(rig, collision));
+        var entity = CreateEntity(rig, collision);
+        Enter(rig, entity);
         var body = Assert.Single(collision.Bodies);
 
-        // The legacy notification does nothing to the bodies any more (ADR-0257: the pair OnEnable and OnDisable does).
-        collision.OnEnabledValueChange();
-        collision.OnEnabledValueChange();
+        entity.IsEnabled = true;
+        entity.IsEnabled = true;
 
         Assert.Same(body, Assert.Single(collision.Bodies));
         Assert.Equal(1, rig.Physics.CollisionObjectCount);
@@ -346,7 +342,6 @@ public class PhysicsComponentReentryTests
         Enter(rig, entity);
 
         ManualEntityEntry.Leave(entity);
-        collision.OnEnabledValueChange(); // no owner, no world: nothing to build
         Assert.Empty(collision.Bodies);
 
         entity.AttachDetachedComponents();
@@ -377,27 +372,29 @@ public class PhysicsComponentReentryTests
         var childRoot = new EnabledCountingComponent();
         child.RootComponent = childRoot;
         entity.AddChild(child);
+        using var rig = new Rig(GameplayExecutionPolicies.Runtime);
+        Enter(rig, entity);
         Assert.True(entity.IsEnabled);
 
         entity.IsEnabled = true;
 
-        Assert.Equal(0, root.Notifications);
-        Assert.Equal(0, listed.Notifications);
-        Assert.Equal(0, childRoot.Notifications);
-
-        entity.IsEnabled = false;
-        entity.IsEnabled = false;
-
         Assert.Equal(1, root.Notifications);
         Assert.Equal(1, listed.Notifications);
         Assert.Equal(1, childRoot.Notifications);
-        Assert.False(entity.IsEnabled);
 
-        entity.IsEnabled = true;
+        entity.IsEnabled = false;
+        entity.IsEnabled = false;
 
         Assert.Equal(2, root.Notifications);
         Assert.Equal(2, listed.Notifications);
         Assert.Equal(2, childRoot.Notifications);
+        Assert.False(entity.IsEnabled);
+
+        entity.IsEnabled = true;
+
+        Assert.Equal(3, root.Notifications);
+        Assert.Equal(3, listed.Notifications);
+        Assert.Equal(3, childRoot.Notifications);
     }
 
     [Fact]
@@ -406,16 +403,18 @@ public class PhysicsComponentReentryTests
         var entity = new Entity();
         var root = new EnabledCountingComponent();
         entity.RootComponent = root;
+        using var rig = new Rig(GameplayExecutionPolicies.Runtime);
+        Enter(rig, entity);
 
         entity.ReActivate(); // already enabled
-        Assert.Equal(0, root.Notifications);
+        Assert.Equal(1, root.Notifications);
 
         entity.Destroy();
         entity.Destroy(); // already disabled
-        Assert.Equal(1, root.Notifications);
+        Assert.Equal(2, root.Notifications);
 
         entity.ReActivate();
         entity.ReActivate();
-        Assert.Equal(2, root.Notifications);
+        Assert.Equal(3, root.Notifications);
     }
 }

@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         TitleText="Options" WindowStyle="None" Padding="0" SizeToContent="WidthAndHeight"
         ScreenHorizontalAlignment="Center" ScreenVerticalAlignment="Center"
-        IsCloseButtonVisible="False" CanCloseWindow="False" IsUserResizable="False">
+        IsCloseButtonVisible="False" CanCloseWindow="False" IsUserResizable="False" Background="rgb(32,34,40)">
 
   <DockPanel Name="pnlOptions"
              Padding="0"

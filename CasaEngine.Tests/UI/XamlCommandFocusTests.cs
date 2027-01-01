@@ -84,11 +84,10 @@ public class XamlCommandFocusTests
         Assert.Equal(1, _commandCount);
     }
 
+    /// <summary>The first Enter used to do nothing at all. The author decided on 2027-01-01 that it marks the hovered button.</summary>
     [Fact]
-    public void TheFirstEnter_UnderAHoveredButton_WithNothingFocused_RunsNoCommand()
+    public void TheFirstEnter_UnderAHoveredButton_WithNothingFocused_OnlyMarksIt_AndTheSecondRunsItsCommand()
     {
-        // A hovered button stops the auto-focus, and Submit has no fallback: this is why a screen declares its
-        // default focus.
         _desktop.Windows.Add(_window);
         Settle();
         var centre = ButtonCentre();
@@ -97,7 +96,13 @@ public class XamlCommandFocusTests
 
         PressEnter(centre);
 
+        Assert.Same(_button, _desktop.FocusedKeyboardHandler);
+        Assert.True(_desktop.IsFocusShown);
         Assert.Equal(0, _commandCount);
+
+        PressEnter(centre);
+
+        Assert.Equal(1, _commandCount);
     }
 
     [Fact]

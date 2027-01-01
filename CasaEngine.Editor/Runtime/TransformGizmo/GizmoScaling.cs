@@ -75,6 +75,9 @@ public sealed class GizmoScaling : GizmoGesture
 
     internal GizmoSnap Snap => _snap;
 
+    /// <summary>The value the steps are counted from: zero, or the value reached when Shift last changed.</summary>
+    internal Vector3 StepBase => _precision.Base;
+
     internal bool IsUniform => _isUniform;
 
     /// <summary>The factor of each axis of the objects.</summary>
@@ -94,9 +97,14 @@ public sealed class GizmoScaling : GizmoGesture
         Apply(Factors);
     }
 
-    // The factor minus one. It stops at the smallest factor before the steps, so that a step never goes past it.
+    // The factor minus one. It stops at the smallest factor before the steps. The nearest step can still be past it, at zero or
+    // below: the step above is then taken, so that rounding never closes the object.
     private float Change(float from, float move, bool precise)
-        => from + _snap.ScaleChange(MathF.Max(move, MinFactor - 1f - from), precise);
+    {
+        const float Smallest = MinFactor - 1f;
+        float change = from + _snap.ScaleChange(MathF.Max(move, Smallest - from), precise);
+        return change < Smallest - 1e-5f ? change + _snap.ScaleStepTaken(precise) : change;
+    }
 
     private void ReadPointer(in GizmoCamera camera, Vector2 pointer)
     {

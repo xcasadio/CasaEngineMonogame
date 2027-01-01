@@ -19,6 +19,8 @@ Two things keep a trace of the path: the number of turns of a rotation, and Shif
 
 A change of space, pivot or snap during a gesture applies to the next one.
 
+**Amended 2027-01-01 (decision of the author, after the trial of the gizmo).** A snapped value goes to the nearest step, not to the step before it: +2.6 on a step of 1 gives +3 and -1.7 gives -2. Half a step goes away from zero both ways. A scale never rounds to zero or below: the step above is taken. The marks are counted from the same point as the value.
+
 Alternative: keep accumulating the steps of the pointer. Not taken: it is the cause of the defects above.
 
 ## Consequences

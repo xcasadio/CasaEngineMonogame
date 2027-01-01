@@ -100,6 +100,11 @@ public static partial class VisualEffectAssetJsonWriter
             version = VisualEffectAsset.BeamVersion;
         }
 
+        if (asset.DrawOrder != 0)
+        {
+            version = VisualEffectAsset.DrawOrderVersion;
+        }
+
         node["version"] = version;
         node["schema_version"] = version;
         node["duration_seconds"] = asset.DurationSeconds;
@@ -112,6 +117,11 @@ public static partial class VisualEffectAssetJsonWriter
         if (asset.RandomSeed)
         {
             node["random_seed"] = true;
+        }
+
+        if (asset.DrawOrder != 0)
+        {
+            node["draw_order"] = asset.DrawOrder;
         }
 
         if (asset.Parameters.Count > 0)

@@ -194,8 +194,8 @@ public sealed class ParticleSystemDemo : Demo
         emitter.Simulation.VelocityOverLifetime = CreateFireLoopVelocityOverLifetime();
         emitter.Simulation.ColorOverLifetime = CreateFireLoopColorOverLifetime();
         // Additive blending adds the colour to what is behind it, which suits light. Sorting by distance orders the quads
-        // of this effect from far to near. RenderQueue orders whole effects against each other: the smoke (3000) is drawn
-        // before the fire (3050), which is drawn before the sparks (3100).
+        // of this effect from far to near. RenderQueue orders the emitters of one effect only: two effects are drawn from the
+        // farthest to the nearest, each as one object, and ParticleSystemComponent.DrawOrder comes before that distance (ADR-0590).
         emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
         emitter.Renderer.Flipbook.FrameOverLifetime = CreateFireLoopFrameOverLifetime();
         emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
@@ -353,7 +353,7 @@ public sealed class ParticleSystemDemo : Demo
     private static ParticleEffectAsset CreateSmokePuff()
     {
         // The smoke: also a one-shot burst, but with ParticleBlendMode.Alpha (the other two are additive), and it rises
-        // slowly under a small upward gravity. Its queue is the lowest of the three, so it is drawn first.
+        // slowly under a small upward gravity.
         var asset = new ParticleEffectAsset { Name = "Demo_SmokePuff" };
         var emitter = new ParticleEmitterDefinition
         {

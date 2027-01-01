@@ -10,7 +10,7 @@ namespace CasaEngine.Framework.Effects;
 
 /// <summary>
 /// The root of the entity of a beam element (ADR-0416): it is placed at the first end of the beam, and draws the beam and its
-/// branches as one packet of the particle renderer, sorted with the particles at the middle of the beam. A runtime component,
+/// branches as one packet of the particle renderer, one object sorted at the middle of the beam (ADR-0590). A runtime component,
 /// built by the visual effect runtime: it is neither saved nor copied.
 /// </summary>
 internal sealed class EffectBeamComponent : SceneComponent
@@ -37,6 +37,9 @@ internal sealed class EffectBeamComponent : SceneComponent
         _maxQuads = EffectBeamShape.GetMaxQuads(beam);
         Blend = beam.Blend;
     }
+
+    /// <summary>The draw order of the effect (<see cref="VisualEffectAsset.DrawOrder"/>).</summary>
+    internal int DrawOrder { get; init; }
 
     /// <summary>The way from the first end, where the root is, to the second one.</summary>
     public Vector3 Span { get; set; }
@@ -78,6 +81,7 @@ internal sealed class EffectBeamComponent : SceneComponent
         _wrapsTexture = other._wrapsTexture;
         _maxQuads = other._maxQuads;
         Blend = other.Blend;
+        DrawOrder = other.DrawOrder;
     }
 
     /// <summary>A copy without its second end: only the runtime of the effect places a beam, so a copy draws nothing.</summary>
@@ -148,7 +152,10 @@ internal sealed class EffectBeamComponent : SceneComponent
         ParticleRendererComponent renderer = _reservedRenderer ?? Owner.World.Game?.GetGameComponent<ParticleRendererComponent>();
         if (renderer != null)
         {
-            LastSubmittedQuadCount = Submit(renderer, new ParticleView(in frame));
+            using (renderer.OpenGroup(DrawOrder))
+            {
+                LastSubmittedQuadCount = Submit(renderer, new ParticleView(in frame));
+            }
         }
     }
 

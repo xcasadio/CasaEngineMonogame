@@ -57,18 +57,6 @@ public abstract class EntityComponent : ObjectBase
     }
 
     /// <summary>
-    /// Legacy notification, kept for the games that override it: the engine still calls it when the enabled flag of the
-    /// entity changes, before <see cref="OnEnable"/> or <see cref="OnDisable"/>, on the root component, the scene
-    /// components under it, the scene components of the entity's list and those of its child entities. It does not tell
-    /// whether the component is active (it ignores the parents of a child entity and the state of the world).
-    /// </summary>
-    [Obsolete("Override OnEnable and OnDisable instead: the engine raises them when the component becomes active or inactive, whatever the cause (entity or parent enabled flag, entry, exit, sleeping world). See ADR-0257.")]
-    public virtual void OnEnabledValueChange()
-    {
-        //Do nothing
-    }
-
-    /// <summary>
     /// True while the engine considers this component active in a world: attached to an entity that has finished
     /// entering a world, is not leaving it, whose world is not asleep and whose
     /// <see cref="Entity.IsEnabledInHierarchy"/> is true. Owned by the engine; a component never sets it. It is true

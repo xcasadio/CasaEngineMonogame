@@ -3,6 +3,7 @@ using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 
@@ -82,6 +83,48 @@ internal static class EditorDrawnBounds
 
         BoundingBox box = component.BoundingBox;
         return box.Contains(ray.Position) == ContainmentType.Disjoint ? ray.Intersects(box) : null;
+    }
+
+    /// <summary>
+    /// The box around what the root component of <paramref name="entity"/>, what is attached under it and the child
+    /// entities draw, false when they draw nothing that has a size: a marker (a light, a camera) has none, and neither have
+    /// particles, whose box changes as they fly.
+    /// </summary>
+    public static bool TryGetSolidBounds(Entity entity, out BoundingBox bounds)
+    {
+        bounds = default;
+        bool found = false;
+        AddSolidBounds(entity, ref bounds, ref found);
+        return found;
+    }
+
+    private static void AddSolidBounds(Entity entity, ref BoundingBox bounds, ref bool found)
+    {
+        if (entity.RootComponent is { } root)
+        {
+            AddSolidBounds(root, ref bounds, ref found);
+        }
+
+        // A scene component beside the root does not follow it: counted, it would move the root away from the surface.
+        foreach (Entity child in entity.Children)
+        {
+            AddSolidBounds(child, ref bounds, ref found);
+        }
+    }
+
+    private static void AddSolidBounds(SceneComponent component, ref BoundingBox bounds, ref bool found)
+    {
+        if (component is not ParticleSystemComponent && DrawsSomething(component))
+        {
+            BoundingBox own = component.BoundingBox;
+            bounds = found ? BoundingBox.CreateMerged(bounds, own) : own;
+            found = true;
+        }
+
+        foreach (SceneComponent child in component.Children)
+        {
+            AddSolidBounds(child, ref bounds, ref found);
+        }
     }
 
     /// <summary>

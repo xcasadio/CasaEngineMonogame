@@ -361,29 +361,30 @@ internal sealed class GizmoReadout
         GizmoHandle handle = gesture.Handle;
         if (handle is GizmoHandle.X or GizmoHandle.XY or GizmoHandle.ZX or GizmoHandle.Center)
         {
-            AddLineTicks(gesture, in camera, gesture.Axes.Right, step, onGrid);
+            AddLineTicks(gesture, in camera, gesture.Axes.Right, gesture.StepBase.X, step, onGrid);
         }
 
         if (handle is GizmoHandle.Y or GizmoHandle.XY or GizmoHandle.YZ or GizmoHandle.Center)
         {
-            AddLineTicks(gesture, in camera, gesture.Axes.Up, step, onGrid);
+            AddLineTicks(gesture, in camera, gesture.Axes.Up, gesture.StepBase.Y, step, onGrid);
         }
 
         if (handle is GizmoHandle.Z or GizmoHandle.YZ or GizmoHandle.ZX)
         {
-            AddLineTicks(gesture, in camera, gesture.Axes.Backward, step, onGrid);
+            AddLineTicks(gesture, in camera, gesture.Axes.Backward, gesture.StepBase.Z, step, onGrid);
         }
     }
 
     // The steps along one axis through the old place, around the value reached. With the grid they are the lines of the grid.
-    private void AddLineTicks(GizmoTranslation gesture, in GizmoCamera camera, Vector3 axis, float step, bool onGrid)
+    // Without it they are counted as the value is, from where Shift last left it.
+    private void AddLineTicks(GizmoTranslation gesture, in GizmoCamera camera, Vector3 axis, float from, float step, bool onGrid)
     {
         if (step <= 0f)
         {
             return;
         }
 
-        float origin = onGrid ? -Vector3.Dot(gesture.Pivot, axis) : 0f;
+        float origin = onGrid ? -Vector3.Dot(gesture.Pivot, axis) : from;
         float value = Vector3.Dot(gesture.Delta, axis);
         int nearest = (int)MathF.Round((value - origin) / step);
         if (!camera.TryProject(gesture.Pivot + axis * value, out Vector2 here)
@@ -430,7 +431,13 @@ internal sealed class GizmoReadout
             GizmoHandle.Y => gesture.Factors.Y,
             _ => gesture.Factors.Z,
         };
-        float step = snap.ScaleStep * (_precise ? GizmoPrecision.Factor : 1f);
+        float step = snap.ScaleStepTaken(_precise);
+        float from = gesture.Handle switch
+        {
+            GizmoHandle.X => gesture.StepBase.X,
+            GizmoHandle.Y => gesture.StepBase.Y,
+            _ => gesture.StepBase.Z,
+        };
         float length = gizmo.PressAxisLength;
         if (step <= 0f || !camera.TryProject(gesture.Pivot + axis * (length * factor), out Vector2 here)
             || !camera.TryProject(gesture.Pivot + axis * (length * (factor + step)), out Vector2 next))
@@ -446,10 +453,10 @@ internal sealed class GizmoReadout
 
         way.Normalize();
         var across = new Vector2(-way.Y, way.X) * TickHalfLength;
-        int nearest = (int)MathF.Round((factor - 1f) / step);
+        int nearest = (int)MathF.Round((factor - 1f - from) / step);
         for (int index = nearest - TicksEachSide; index <= nearest + TicksEachSide; index++)
         {
-            float at = 1f + index * step;
+            float at = 1f + from + index * step;
             if (at > 0f && camera.TryProject(gesture.Pivot + axis * (length * at), out Vector2 pixel))
             {
                 AddTick(pixel - across, pixel + across);
@@ -508,11 +515,12 @@ internal sealed class GizmoReadout
             return;
         }
 
-        int nearest = (int)MathF.Round(gesture.Angle / step);
+        float from = gesture.StepBase.X;
+        int nearest = (int)MathF.Round((gesture.Angle - from) / step);
         int side = Math.Min(TicksEachSide, (int)(MathF.PI / step));
         for (int index = nearest - side; index <= nearest + side; index++)
         {
-            if (TryProjectRing(gesture, in camera, radius, index * step, out Vector2 pixel))
+            if (TryProjectRing(gesture, in camera, radius, from + index * step, out Vector2 pixel))
             {
                 Vector2 outward = pixel - centre;
                 if (outward.LengthSquared() > 1e-6f)

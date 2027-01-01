@@ -135,9 +135,10 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
         });
     }
 
-    // The particles and the lines come after the sprites, and a blended sprite writes no depth to hide them (a limit of ADR-0571).
+    // The particles are sorted with the blended sprites (ADR-0590). The lines come after them, and a blended sprite writes no depth
+    // to hide them (a limit of ADR-0571).
     [GpuFact]
-    public void AParticleOrALineBehindABlendedSpriteComponent_IsDrawnOverIt()
+    public void BehindABlendedSpriteComponent_AParticleIsCovered_AndALineIsDrawnOverIt()
     {
         Run(rig =>
         {
@@ -148,7 +149,7 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
                 rig.Component(rig.Solid(GlassColor), 4f, blendMode, translucent: false, keyed: false);
                 var packet = new ParticleRenderPacket
                 {
-                    Position = new Vector3(1f, 1f, InFront), Size = new Vector2(3f), Color = ProbeColor, BlendMode = ParticleBlendMode.Alpha,
+                    Position = new Vector3(1f, 1f, InFront), Size = new Vector2(3f), Color = SmokeColor, BlendMode = ParticleBlendMode.Alpha,
                     FlipbookColumns = 1, FlipbookRows = 1, DepthTest = true, Alpha = 1f,
                 };
                 rig.Scene.Particles.Submit(in packet);
@@ -156,7 +157,7 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
                 Color[] pixels = rig.Render();
                 Color particle = rig.Center(pixels);
                 Color line = CaptureTestScene.At(pixels, 1f, -5f);
-                Assert.True(blended == (particle.R > sprite.R + 30), $"{blendMode}: particle {particle}, sprite {sprite}");
+                AssertNear(blended ? Glass(SmokeColor) : GlassColor, particle, $"{blendMode}: particle");
                 Assert.True(blended == (line.G > sprite.G + 30), $"{blendMode}: line {line}, sprite {sprite}");
             }
         });
@@ -418,10 +419,10 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
     private static void SetField(object instance, string name, object value)
         => instance.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(instance, value);
 
-    private static PerspectiveCameraComponent CreateCamera()
+    private static PerspectiveCameraComponent CreateCamera(float z = 10f)
     {
         var camera = new PerspectiveCameraComponent { NearPlane = 0.5f, FarPlane = 100f, FieldOfView = MathHelper.PiOver4 };
-        camera.SetPositionAndTarget(new Vector3(0f, 0f, 10f), Vector3.Zero);
+        camera.SetPositionAndTarget(new Vector3(0f, 0f, z), Vector3.Zero);
         camera.OnScreenResized(CaptureTestScene.Size, CaptureTestScene.Size);
         return camera;
     }

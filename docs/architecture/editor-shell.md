@@ -1,7 +1,7 @@
 # Editor shell architecture
 
 > **Status:** Implemented
-> **Verified against:** `76fcbb6ca`; the recent projects list, the start-up options, the clipboard warnings and the timeline allocations against `e249e3dc2 + this change`
+> **Verified against:** `76fcbb6ca`; the recent projects list, the start-up options, the clipboard warnings and the timeline allocations against `e249e3dc2 + this change`; the removal of the obsolete close decision method against `d7474c7ac` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How the editor application starts and runs: the projects, `GameEditor` and what it owns, the panel registry and the dock layout, the open documents and the active one, the shared history and the modified state, the questions asked before changes are lost, the project save, the log, the preferences, the order of update and draw, the input of the shell, the generic timeline control, and the defects the review found.
 > **Code:** `CasaEngine.Editor/Program.cs`, `CasaEngine.Editor/GameEditor.cs` (and the two companions `GameEditor.Remote.cs`, `GameEditor.DocumentUndoSmoke.cs`), `CasaEngine.Editor/EditorAutomationOptions.cs`, `CasaEngine.Editor/EditorAutomationOutcome.cs`, `CasaEngine.Editor/EditorContextService.cs`, `CasaEngine.Editor/EditorDocumentKind.cs`, `CasaEngine.Editor/Workspaces/`, `CasaEngine.Editor/Docking/`, `CasaEngine.Editor/History/`, `CasaEngine.EditorServices/History/`, `CasaEngine.Editor/Log/`, `CasaEngine.Editor/ProjectLauncher/`, `CasaEngine.Editor/Runtime/EditorPreferences*.cs`, `CasaEngine.Editor/Controls/LogsPanel.cs`, `CasaEngine.Editor/Controls/Timeline/`
@@ -232,7 +232,7 @@ All pure classes, tested in `CasaEngine.Tests`, and wired by `GameEditor`:
 
 | Type | Role |
 |---|---|
-| `ModifiedScreenCloseDecision` | Answer Yes, No or Cancel; `NeedsAnswer`, `ApplyAnswer` (the older `Decide` is `[Obsolete]`). |
+| `ModifiedScreenCloseDecision` | Answer Yes, No or Cancel; `NeedsAnswer`, `ApplyAnswer`. |
 | `ModifiedScreenCloseCoordinator` | One instance, which keeps one pending question per panel, from `OnClosing`. |
 | `ModifiedScreensExitCoordinator` | `OnExiting` cancels the exit, asks, then exits again. |
 | `ModifiedDocumentsGate` | The same question before a project switch; a second request while one waits is ignored. |

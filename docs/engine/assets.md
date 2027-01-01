@@ -1,7 +1,7 @@
 # Assets: catalog, loading and serialization
 
 > **Status:** Implemented
-> **Verified against:** `14837dac0`; the name index after a removal or a rename against `e0d34a935` + this change; named reads against `1b2584c88` + this change; the writing of a gameplay mode against `55aa51769` + this change (tests)
+> **Verified against:** `14837dac0`; the name index after a removal or a rename against `e0d34a935` + this change; named reads against `1b2584c88` + this change; the writing of a gameplay mode against `55aa51769` + this change (tests); the removal of the obsolete sound loader against `d7474c7ac` + this change
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** Entry point of the asset system: the catalog file `AssetInfos.json` and the `AssetCatalog` that reads it, the id and the name of an asset, loading by type through counted handles, the asset types and their file extensions, the JSON conventions and readers of the asset files, the `.texture` asset, and the errors a game meets when an asset does not load.
 > **Code:** `CasaEngine/Framework/Assets/` (`AssetCatalog`, `AssetInfo`, `AssetContentManager`, `AssetHandle<T>`, `AssetLoaderRegistry`, `AssetLoader<T>`, `IAssetLoader`, `IAssetable`, `ElementFactory`, `Loaders/`, `Textures/Texture.cs`), `CasaEngine/Core/Serialization/` (`JsonHelper`, `SerializedProperties`, `SerializedPropertyAttribute`, `ISerializable`), `CasaEngine/Framework/Configuration/Constants.cs`, `CasaEngine/Framework/Configuration/Project/ProjectSettingsHelper.cs`
@@ -209,7 +209,6 @@ Notes on the table:
 - The pages of the systems that own a format describe it; this page only maps type to loader. `.shader` and `.screen` have a constant in `Constants.FileNameExtensions` but no loader in the registry (the comment on the `.screen` constant says that nothing reads it).
 - `AssetLoader<T>` (`T : ISerializable, new()`) parses the file as a `JObject`, creates a `T` and calls its `Load`. The dedicated JSON loaders do the same.
 - `CursorLoader` is not registered: its registration line in `AssetLoaderRegistry` is commented out.
-- `SoundEffectLoader` is marked `[Obsolete]` and is not registered; `AudioClipLoader` replaces it ([ADR-0055](../decisions/0055-engine-owned-software-audio-mixer-with-thin-native-outputs.md)).
 - `Texture2DLoader` and `TextureCubeLoader` read an image or a DDS file directly. A texture asset (`.texture`) is a separate type that holds its image through a handle on the `Texture2D` ([ADR-0037](../decisions/0037-counted-handles-replace-load-and-categories.md)).
 - A texture cube is read from a DDS file with all six faces, square, with one mip level, compressed as DXT1, DXT3 or DXT5 or uncompressed 24 or 32 bits (`TextureCubeLoader`).
 

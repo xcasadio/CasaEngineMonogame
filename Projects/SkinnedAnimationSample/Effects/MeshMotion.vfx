@@ -2,9 +2,10 @@
   "id": "e16017c0-91c7-5361-bb03-8d67381502f2",
   "name": "MeshMotion",
   "type": "VisualEffectAsset",
-  "version": 6,
-  "schema_version": 6,
+  "version": 16,
+  "schema_version": 16,
   "duration_seconds": 2.0,
+  "draw_order": 1,
   "elements": [
     {
       "type": "mesh",

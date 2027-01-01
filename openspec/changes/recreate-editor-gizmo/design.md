@@ -58,7 +58,7 @@ Voir `proposal.md` pour les faits, le tri « première version » ou « plus tar
 - Une échelle de départ nulle, laissée par l'ancien outil par exemple, prend la valeur « facteur − 1 », jamais négative : l'objet se rouvre.
 - Plusieurs objets : chacun change selon ses propres axes, et sa place s'écarte du pivot du même facteur, sur les axes du gizmo.
 
-**Accrocher.** Par défaut, le résultat avance par pas depuis le départ : une distance, un angle, un facteur. Avec la grille, pour un déplacement en espace World, c'est la place du gizmo qui tombe sur un multiple du pas, et les autres objets gardent leur écart. Un axe ne s'accroche qu'une fois déplacé d'au moins un demi-pas depuis l'appui (ou le dernier changement de Maj) ; sinon il garde sa valeur. La poignée centrale ne pousse donc pas l'objet en profondeur, et le premier pixel d'un axe ne le fait pas reculer vers la ligne voisine. En Local, la grille est sans effet et son bouton est grisé. Maj divise aussi le pas par dix, comme aujourd'hui.
+**Accrocher.** Par défaut, le résultat va au pas le plus proche compté depuis le départ : une distance, un angle, un facteur (décision de l'auteur, 2027-01-01 ; un demi-pas s'éloigne de zéro, et un facteur ne s'arrondit jamais à zéro). Avec la grille, pour un déplacement en espace World, c'est la place du gizmo qui tombe sur un multiple du pas, et les autres objets gardent leur écart. Un axe ne s'accroche qu'une fois déplacé d'au moins un demi-pas depuis l'appui (ou le dernier changement de Maj) ; sinon il garde sa valeur. La poignée centrale ne pousse donc pas l'objet en profondeur, et le premier pixel d'un axe ne le fait pas reculer vers la ligne voisine. En Local, la grille est sans effet et son bouton est grisé. Maj divise aussi le pas par dix, comme aujourd'hui.
 
 **Sous un parent en miroir** (G14). Si les échelles des parents ont la même grandeur et un nombre impair de signes moins, la rotation écrite est convertie dans le repère du parent pour que l'objet *dessiné* tourne dans le sens demandé. Partout ailleurs, l'écriture passe par `SceneComponent.Orientation`, règle inchangée (ADR-0428, 0432, 0547). Un parent étiré inégalement n'a pas de réponse exacte : limite écrite dans le guide.
 
@@ -66,7 +66,7 @@ Voir `proposal.md` pour les faits, le tri « première version » ou « plus tar
 
 `GizmoLayout` projette le gizmo et donne des formes 2D : traits épais, pointes, carrés, arcs, cubes. Le dessin les remplit ; la prise mesure la distance du pointeur à ces mêmes formes. Dessin et prise ne peuvent plus diverger (G3, G6).
 
-**Taille.** 100 pixels par axe par défaut, réglable de 50 à 200. La longueur dans le monde vient de la profondeur dans la vue et de la projection, perspective ou orthographique (G7). Une vue de moins de quatre fois cette taille en hauteur réduit le gizmo en proportion. Rien n'est dessiné ni attrapé si le gizmo est derrière la caméra. Une caméra à matrice identité est valable (G18).
+**Taille.** 100 pixels par axe par défaut, réglable de 50 à 200. La longueur dans le monde vient de la profondeur dans la vue et de la projection, perspective ou orthographique (G7). Une vue de moins de quatre fois cette taille en hauteur réduit la longueur en proportion (axes, anneaux, carrés) ; l'épaisseur des traits, le centre et la largeur des têtes ne changent pas (décision de l'auteur, 2027-01-01). Rien n'est dessiné ni attrapé si le gizmo est derrière la caméra. Une caméra à matrice identité est valable (G18).
 
 **Prise**, pour la taille de 100 pixels :
 

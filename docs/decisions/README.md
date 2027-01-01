@@ -173,7 +173,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0157](0157-skinned-meshes-multiply-their-vertex-colour-and-draw-without-a-texture.md) | Skinned meshes multiply their vertex colour into the base colour and are drawn without a texture | Accepted | 2026-11-23 |
 | [ADR-0158](0158-an-animation-track-can-hold-its-values-between-keyframes.md) | An animation track can hold its values between keyframes, and the mode is kept from glTF to `.skeletonAnim` | Accepted | 2026-11-23 |
 | [ADR-0159](0159-a-skinned-mesh-chooses-looping-keeps-its-speed-and-signals-the-end-of-an-animation.md) | A skinned mesh component chooses looping, keeps its playback speed and signals the end of an animation | Accepted | 2026-11-23 |
-| [ADR-0160](0160-skinned-pbr-materials-and-shared-transparency.md) | Skinned PBR materials and shared transparency (PBR extensions retained on `feature/skinned-pbr`) | Proposed | 2026-11-25 |
+| [ADR-0160](0160-skinned-pbr-materials-and-shared-transparency.md) | Skinned PBR materials and shared transparency (PBR extensions retained on `feature/skinned-pbr`) | Accepted | 2026-11-25 |
 | [ADR-0161](0161-a-cutscene-sound-or-music-can-outlive-its-world.md) | A cutscene sound or music action can outlive its world | Accepted | 2026-11-26 |
 | [ADR-0162](0162-a-video-plays-its-wav-audio-section-and-paces-its-frames-on-the-played-position.md) | A video plays its WAV audio section and paces its frames on the played position of its voice | Superseded by ADR-0281 | 2026-11-26 |
 | [ADR-0163](0163-global-transparency-across-renderer-boundaries.md) | Global transparency across renderer boundaries | Accepted | 2026-11-26 |
@@ -388,7 +388,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0377](0377-visual-effect-preview-drives-a-stand-in-clip.md) | Visual effect preview drives a stand-in clip | Accepted | 2026-12-20 |
 | [ADR-0378](0378-visual-effects-drawn-at-the-render-time-of-their-clock.md) | Visual effects drawn at the render time of their clock | Accepted, amended by ADR-0379, ADR-0410 and ADR-0414 | 2026-12-20 |
 | [ADR-0379](0379-a-placement-compensated-by-its-skeleton-is-cut-with-it.md) | A placement compensated by its skeleton is cut with it | Accepted, amended by ADR-0382 | 2026-12-21 |
-| [ADR-0380](0380-visual-effect-trail-element.md) | Visual effect trail element | Accepted | 2026-12-21 |
+| [ADR-0380](0380-visual-effect-trail-element.md) | Visual effect trail element | Accepted, amended by ADR-0409 and ADR-0418 | 2026-12-21 |
 | [ADR-0381](0381-editor-shows-and-lists-model-joints.md) | Editor shows and lists the joints of a model | Accepted, amended by ADR-0395 | 2026-12-21 |
 | [ADR-0382](0382-a-placement-that-changes-its-animation-is-cut-whole.md) | A placement that changes its animation is cut whole | Accepted | 2026-12-21 |
 | [ADR-0383](0383-cutscene-preview-plays-companion-cutscenes.md) | Cutscene preview plays companion cutscenes | Accepted | 2026-12-22 |
@@ -405,7 +405,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0394](0394-scenery-may-give-way-to-the-camera.md) | Scenery may give way to the camera | Accepted | 2026-12-23 |
 | [ADR-0395](0395-declared-attach-points-are-not-skeleton-bones.md) | Declared attach points are not skeleton bones | Accepted | 2026-12-23 |
 | [ADR-0396](0396-effect-anchor-axes-and-mesh-position-tracks.md) | Effect anchors choose the source of their axes, and effect meshes take a position track | Accepted | 2026-12-22 |
-| [ADR-0397](0397-hdr-colours-for-effect-meshes-and-particles.md) | HDR colours for effect meshes and particles | Accepted | 2026-12-22 |
+| [ADR-0397](0397-hdr-colours-for-effect-meshes-and-particles.md) | HDR colours for effect meshes and particles | Accepted, amended by ADR-0409 | 2026-12-22 |
 | [ADR-0398](0398-viewport-component-handles.md) | Component handles in the world viewport: contract in the editor services, one history entry per gesture, only the release commits, shared asset written with the project | Accepted | 2026-12-23 |
 | [ADR-0399](0399-a-game-instance-lives-across-worlds.md) | A game instance lives across worlds, and a host may own the window | Accepted | 2026-12-24 |
 | [ADR-0400](0400-play-the-open-world-or-the-full-game.md) | Play runs the open world or the full game, in the viewport | Accepted | 2026-12-24 |
@@ -417,7 +417,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0406](0406-project-plugins-share-one-load-context.md) | A project lists its plugins, and they share one load context | Accepted | 2026-12-23 |
 | [ADR-0407](0407-editor-plugins-use-a-separate-contract.md) | Editor plugins use a separate contract, and the host removes what they add | Accepted | 2026-12-23 |
 | [ADR-0408](0408-mesh-particles-rotate-on-three-axes.md) | Mesh particles rotate on three axes | Accepted | 2026-12-24 |
-| [ADR-0409](0409-particle-ribbons-and-stretched-billboards.md) | Particle ribbons and stretched billboards | Proposed | 2026-12-24 |
+| [ADR-0409](0409-particle-ribbons-and-stretched-billboards.md) | Particle ribbons and stretched billboards | Accepted | 2026-12-24 |
 | [ADR-0410](0410-effect-meshes-play-morph-targets-read-from-gltf.md) | Effect meshes play morph targets read from glTF | Accepted | 2026-12-24 |
 | [ADR-0411](0411-effect-elements-travel-between-two-anchors.md) | Effect elements travel between two anchors | Accepted | 2026-12-24 |
 | [ADR-0412](0412-effect-elements-face-the-camera-or-sit-in-its-frame.md) | Effect elements face the camera or sit in its frame | Accepted | 2026-12-24 |
@@ -426,7 +426,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0415](0415-effect-meshes-draw-in-the-background-layer.md) | Effect meshes draw in the background layer | Accepted | 2026-12-24 |
 | [ADR-0416](0416-visual-effect-beam-element.md) | Visual effect beam element | Accepted | 2026-12-24 |
 | [ADR-0417](0417-camera-shakes-offset-the-view.md) | Camera shakes offset the view, not the camera | Accepted | 2026-12-24 |
-| [ADR-0418](0418-smoothed-trails.md) | Smoothed trails | Proposed | 2026-12-24 |
+| [ADR-0418](0418-smoothed-trails.md) | Smoothed trails | Accepted | 2026-12-24 |
 | [ADR-0419](0419-cutscenes-hold-named-sounds-and-resident-sounds-loop-a-region.md) | Cutscenes hold named sounds, and resident sounds loop a region | Accepted | 2026-12-24 |
 | [ADR-0420](0420-a-screen-written-in-code-can-act-on-the-ui-cancel-action.md) | A screen written in code can act on the UI cancel action | Accepted | 2026-12-23 |
 | [ADR-0421](0421-the-dialogue-box-reveals-its-line-in-characters-per-second.md) | The dialogue box reveals its line in characters per second | Accepted | 2026-12-23 |
@@ -537,10 +537,10 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0552](0552-a-preview-document-does-not-repeat-what-its-playback-bar-shows.md) | A preview document does not repeat what its playback bar shows | Accepted | 2026-12-27 |
 | [ADR-0557](0557-the-events-of-a-skeletal-clip-are-edited-in-its-timeline.md) | The events of a skeletal clip are edited in its timeline, and only they are saved | Accepted | 2026-12-31 |
 | [ADR-0558](0558-the-clip-preview-settings-are-view-settings-above-the-viewport.md) | The clip preview settings are view settings above the viewport | Accepted | 2026-12-31 |
-| [ADR-0568](0568-an-effect-captures-the-scene-and-the-view-as-named-images.md) | An effect captures the scene and the view as named images | Proposed | 2026-12-24 |
-| [ADR-0569](0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md) | Dialogue boxes can be placed, live together and show live values | Proposed | 2026-12-27 |
+| [ADR-0568](0568-an-effect-captures-the-scene-and-the-view-as-named-images.md) | An effect captures the scene and the view as named images | Accepted | 2026-12-24 |
+| [ADR-0569](0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md) | Dialogue boxes can be placed, live together and show live values | Accepted | 2026-12-27 |
 | [ADR-0570](0570-opaque-sprites-are-drawn-before-translucent-meshes.md) | Opaque sprites are drawn before translucent meshes | Accepted | 2026-12-29 |
-| [ADR-0571](0571-blended-sprites-and-translucent-meshes-share-one-order.md) | Blended sprites and translucent meshes share one order | Accepted | 2026-12-31 |
+| [ADR-0571](0571-blended-sprites-and-translucent-meshes-share-one-order.md) | Blended sprites and translucent meshes share one order | Accepted, amended by ADR-0590 | 2026-12-31 |
 | [ADR-0572](0572-an-entity-is-reindexed-when-its-bounds-change-whatever-its-policy.md) | An entity is re-indexed when its bounds change, whatever its spatial policy | Accepted | 2026-12-31 |
 | [ADR-0573](0573-an-entity-without-finite-bounds-is-kept-out-of-the-index-and-drawn-in-every-view.md) | An entity without finite bounds is kept out of the spatial index and drawn in every view | Accepted | 2026-12-31 |
 | [ADR-0574](0574-the-world-sorts-its-entities-in-a-flat-array-tested-with-simd.md) | The world sorts its entities in a flat array tested with SIMD | Accepted | 2026-12-31 |
@@ -558,7 +558,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0587](0587-physics-catches-up-to-four-steps-in-a-slow-frame.md) | Physics catches up to four steps in a slow frame | Accepted | 2026-12-31 |
 | [ADR-0588](0588-a-jump-has-a-duration-in-seconds.md) | A jump has a duration in seconds | Accepted | 2026-12-31 |
 | [ADR-0589](0589-sixty-updates-per-second-is-the-reference-of-per-update-settings.md) | Sixty updates per second is the reference of the settings that were per update | Accepted | 2026-12-31 |
-| [ADR-0590](0590-a-particle-effect-is-sorted-as-one-object-among-translucent-ones.md) | A particle effect is sorted as one object among the translucent ones | Proposed | 2026-12-31 |
+| [ADR-0590](0590-a-particle-effect-is-sorted-as-one-object-among-translucent-ones.md) | A particle effect is sorted as one object among the translucent ones | Accepted | 2026-12-31 |
 | [ADR-0591](0591-the-viewport-reads-the-world-at-the-click.md) | The viewport reads the objects a click can take in the world, at the click | Accepted | 2026-12-31 |
 | [ADR-0592](0592-a-viewport-click-selects-what-is-drawn-under-the-pointer.md) | A viewport click selects what is drawn under the pointer | Accepted | 2026-12-31 |
 | [ADR-0593](0593-a-disabled-character-pauses-its-orders-and-the-last-order-gives-the-mode-back.md) | A disabled character pauses its orders, and the last order gives the mode back | Accepted | 2026-12-31 |
@@ -573,7 +573,10 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0602](0602-a-published-game-is-a-folder-assembled-from-its-project.md) | A published game is a folder assembled from its project | Accepted | 2026-12-31 |
 | [ADR-0604](0604-the-remote-control-replays-input-inside-the-editor-window.md) | The remote control replays mouse and keyboard input inside the editor window | Accepted | 2027-01-01 |
 | [ADR-0605](0605-undoing-a-deletion-gives-the-entity-its-place-back.md) | Undoing a deletion gives the entity its place back | Accepted | 2027-01-01 |
-| [ADR-0606](0606-an-asset-dropped-in-the-view-goes-under-the-pointer.md) | An asset dropped in the view goes under the pointer | Accepted | 2027-01-01 |
+| [ADR-0606](0606-an-asset-dropped-in-the-view-goes-under-the-pointer.md) | An asset dropped in the view goes under the pointer | Accepted, amended by ADR-0614 | 2027-01-01 |
+| [ADR-0610](0610-the-obsolete-members-are-removed.md) | The obsolete members are removed, not kept behind [Obsolete] | Accepted | 2027-01-01 |
+| [ADR-0614](0614-what-is-dropped-in-the-view-stands-on-the-surface.md) | What is dropped in the view stands on the surface, by its bounds | Accepted | 2027-01-01 |
+| [ADR-0615](0615-the-engine-has-its-own-icon.md) | The engine has its own icon, built from one SVG | Accepted | 2027-01-01 |
 | [ADR-0620](0620-the-editor-builds-scripts-in-the-background.md) | The editor builds the scripts in the background | Accepted | 2027-01-01 |
 
 Renumbering of 2026-12-31: the hierarchy rows record was numbered ADR-0590 until origin/main, which had published the particle effect decision under that number, was merged. It is now ADR-0595.

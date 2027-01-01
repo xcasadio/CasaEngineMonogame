@@ -336,7 +336,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     }
 
     /// <summary>
-    /// The end of the entries sorted with the translucent meshes (ADR-0571): the translucent entries from
+    /// The end of the entries sorted with the translucent meshes and the particle effects (ADR-0571, ADR-0590): the translucent entries from
     /// <paramref name="start"/>, given by <see cref="FlushOpaque"/>, up to the first entry of the pass that is not translucent or
     /// ignores depth. What follows keeps its place after the meshes.
     /// </summary>
@@ -352,12 +352,26 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         return end;
     }
 
+    /// <summary>The last entry of the pass in [<paramref name="start"/> ; <paramref name="end"/>[, or -1.</summary>
+    internal int GetLastInPass(int start, int end)
+    {
+        var entries = CollectionsMarshal.AsSpan(_spriteDatas);
+        var last = end - 1;
+        while (last >= start && !IsInPass(in entries[last], Pass))
+        {
+            last--;
+        }
+
+        return last >= start ? last : -1;
+    }
+
     /// <summary>
-    /// True when a translucent entry is drawn before a translucent mesh, which has the default sort key and the draw order 0
-    /// (ADR-0571): the smaller key, then the smaller draw order, then the farther in the view. At equal values the mesh is first.
-    /// An entry out of the pass draws nothing: it never holds a mesh back.
+    /// True when a translucent entry is drawn before a translucent mesh or a particle effect, which have the default sort key
+    /// (ADR-0571, ADR-0590): the smaller key, then the smaller draw order, then the farther in the view. At equal values
+    /// <paramref name="firstWhenEqual"/> decides: a mesh comes before a sprite, and a sprite before an effect.
+    /// An entry out of the pass draws nothing: it never holds the other object back.
     /// </summary>
-    internal bool IsDrawnBeforeMesh(int index, float meshViewDepth)
+    internal bool IsDrawnBefore(int index, int drawOrder, float viewDepth, bool firstWhenEqual)
     {
         ref readonly var entry = ref CollectionsMarshal.AsSpan(_spriteDatas)[index];
         if (!IsInPass(in entry, Pass))
@@ -368,10 +382,15 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         var order = entry.HasSortKey ? entry.SortKey.CompareTo(RenderSortKey2D.Default) : 0;
         if (order == 0)
         {
-            order = entry.DrawOrder.CompareTo(0);
+            order = entry.DrawOrder.CompareTo(drawOrder);
         }
 
-        return (order != 0 ? order : entry.ViewDepth.CompareTo(meshViewDepth)) < 0;
+        if (order == 0)
+        {
+            order = entry.ViewDepth.CompareTo(viewDepth);
+        }
+
+        return order < 0 || (order == 0 && firstWhenEqual);
     }
 
     /// <summary>Draws the entries of the pass from <paramref name="start"/> to <paramref name="end"/>, excluded; the queue is kept.</summary>

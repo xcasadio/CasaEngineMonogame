@@ -1,4 +1,3 @@
-#pragma warning disable CS0618, CS0672 // the legacy OnEnabledValueChange hook is exercised on purpose (obsolete since ADR-0257)
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.History;
@@ -35,8 +34,8 @@ public sealed class EditorEntityFlagsRestoreTests : IDisposable
     private const string Entered = "InitializeWithWorld";
     private const string Attached = "Attach";
     private const string Detached = "Detach";
-    private const string EnabledTrue = "Enabled:True";
-    private const string EnabledFalse = "Enabled:False";
+    private const string EnabledTrue = "OnEnable";
+    private const string EnabledFalse = "OnDisable";
 
     private static readonly EditorHistoryContext Context = new(EditorHistoryContextKind.World, "editor-entity-flags-restore-tests");
     private readonly World _world = EntityLeavesWorldDetachTests.CreateWorld();
@@ -53,7 +52,7 @@ public sealed class EditorEntityFlagsRestoreTests : IDisposable
 
     // ---- components and helpers ----
 
-    /// <summary>A scene component (the root, or one of the list) that notes what the engine tells it, and the enabled state it sees on each activation notification.</summary>
+    /// <summary>A scene component (the root, or one of the list) that notes what the engine tells it, including each activation callback.</summary>
     private sealed class OrderRecordingScene : SceneComponent
     {
         public OrderRecordingScene()
@@ -80,11 +79,9 @@ public sealed class EditorEntityFlagsRestoreTests : IDisposable
             base.InitializeWithWorld(world);
         }
 
-        public override void OnEnabledValueChange()
-        {
-            Calls.Add($"Enabled:{Owner?.IsEnabled}");
-            base.OnEnabledValueChange();
-        }
+        protected override void OnEnable() => Calls.Add(EnabledTrue);
+
+        protected override void OnDisable() => Calls.Add(EnabledFalse);
 
         public override void Detach()
         {
@@ -604,9 +601,9 @@ public sealed class EditorEntityFlagsRestoreTests : IDisposable
 
         AddEntity(entity);
 
-        // Attached when the entity was built; the entry tells nothing about the activation (the flags do not change).
-        Assert.Equal([Entered], root.Calls);
-        Assert.Equal([Entered], listed.Calls);
+        // Attached when the entity was built; the component becomes active after the entry.
+        Assert.Equal([Entered, EnabledTrue], root.Calls);
+        Assert.Equal([Entered, EnabledTrue], listed.Calls);
 
         root.Calls.Clear();
         History.Undo();
@@ -661,8 +658,8 @@ public sealed class EditorEntityFlagsRestoreTests : IDisposable
 
         EditorWorldOperations.DuplicateEntity(Context, _world, duplicate, null, source);
 
-        Assert.Equal([Entered], root.Calls);
-        Assert.Equal([Entered], listed.Calls);
+        Assert.Equal([Entered, EnabledTrue], root.Calls);
+        Assert.Equal([Entered, EnabledTrue], listed.Calls);
 
         root.Calls.Clear();
         History.Undo();

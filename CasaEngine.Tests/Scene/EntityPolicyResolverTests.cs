@@ -76,7 +76,7 @@ public class EntityPolicyResolverTests
     }
 
     [Fact]
-    public void GetResolvedPolicies_LegacyUpdatesEnabledShimOverridesTickDecision()
+    public void GetResolvedPolicies_LegacyUpdatesEnabledOverrideReplacesTickDecision()
     {
         var entity = new Entity
         {
@@ -84,9 +84,7 @@ public class EntityPolicyResolverTests
         };
         entity.ApplyExplicitPolicies(EntityPolicySet.DynamicDefault);
 
-#pragma warning disable CS0618
-        entity.UpdatesEnabled = false;
-#pragma warning restore CS0618
+        entity.Policies.SetLegacyUpdatesEnabledOverride(false); // what loading the old key does
 
         ResolvedEntityPolicies resolvedPolicies = entity.GetResolvedPolicies();
 

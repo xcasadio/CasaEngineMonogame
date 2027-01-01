@@ -50,6 +50,9 @@ public sealed class GizmoTranslation : GizmoGesture
 
     internal GizmoSnap Snap => _snap;
 
+    /// <summary>The value the steps are counted from: zero, or the value reached when Shift last changed.</summary>
+    internal Vector3 StepBase => _precision.Base;
+
     internal TransformSpace Space => _space;
 
     /// <summary>The move of the gizmo, in the world.</summary>

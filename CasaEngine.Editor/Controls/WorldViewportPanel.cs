@@ -311,6 +311,9 @@ public class WorldViewportPanel : IDisposable
     private static readonly Color DropTargetColor = new(80, 200, 255, 255);
     private readonly ViewportMaterialDrop _materialDrop = new();
     private Vector3 _dropPoint;
+    // True when the point of the drop is on a surface or on the grid; the up axis across which it was found.
+    private bool _dropRests;
+    private Vector3 _dropUp;
     private EditorHiddenEntityWireOverlayRenderer _dropTargetWireOverlayRenderer;
     private MGTextBlock _dropTargetLabel;
     private IReadOnlyList<ContentItem> _draggedItems;
@@ -2131,6 +2134,10 @@ public class WorldViewportPanel : IDisposable
             placements[index] = new EntityWorldPlacement(createdEntities[index], null);
         }
 
+        // Their size is known once they are in the world; redo finds them where the first entry left them.
+        bool stands = _dropRests;
+        Vector3 up = _dropUp;
+
         ExecuteWorldCommand(
             description,
             () =>
@@ -2138,8 +2145,13 @@ public class WorldViewportPanel : IDisposable
                 for (int index = 0; index < placements.Length; index++)
                 {
                     placements[index].Enter(world);
+                    if (stands)
+                    {
+                        StandOnDropPoint(createdEntities[index], up);
+                    }
                 }
 
+                stands = false;
                 ApplySelection(lastCreatedEntity);
             },
             () =>
@@ -2436,12 +2448,22 @@ public class WorldViewportPanel : IDisposable
         SelectedEntityChanged?.Invoke(entity);
     }
 
+    // The entity was created with its origin on the point: it is moved so that what it draws stands there (ADR-0614).
+    private static void StandOnDropPoint(Entity entity, Vector3 up)
+    {
+        if (entity.RootComponent is { } root && EditorDrawnBounds.TryGetSolidBounds(entity, out BoundingBox bounds))
+        {
+            root.Position = EditorDropPlacement.Standing(root.Position, in bounds, up);
+        }
+    }
+
     // Under the pointer (ADR-0606); the target of the view when the view gives no ray.
     private Vector3 GetDropPoint(World world, Point screenPosition)
     {
         Vector3 target = _is2dViewMode
             ? _camera2dController.Target
             : _cameraOrbit?.Target ?? _cameraController.Target;
+        _dropRests = false;
         if (!TryGetDropRay(screenPosition, out Ray ray))
         {
             return target;
@@ -2455,7 +2477,8 @@ public class WorldViewportPanel : IDisposable
         float? surface = ViewportEntityPicker.NearestSurfaceDistance(
             world, in ray, _showHiddenEntities, Matrix.Invert(ActiveCamera.ViewMatrix));
         Vector3 up = _cameraController.UpAxis == ViewportUpAxis.Z ? Vector3.UnitZ : Vector3.UnitY;
-        return EditorDropPlacement.InSpace(in ray, surface, up, Vector3.Distance(ray.Position, target));
+        _dropUp = up;
+        return EditorDropPlacement.InSpace(in ray, surface, up, Vector3.Distance(ray.Position, target), out _dropRests);
     }
 
     private Vector3 GetDropSpawnPosition(int dropIndex)

@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-24
-- **Source**: this chantier: `openspec/changes/fix-gizmo-cancel-and-child-bodies/`
+- **Source**: this chantier: `openspec/changes/archive/2027-01-01-fix-gizmo-cancel-and-child-bodies/`
 
 ## Context
 
