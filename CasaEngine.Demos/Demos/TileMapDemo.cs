@@ -68,7 +68,7 @@ public class TileMapDemo : Demo
         "The transition through a mask (ADR-0343) covers the darker pixels of a grainy diagonal mask first, through ScreenEffectService.StartFade.",
     };
 
-    public override string DocumentationPath => "docs/engine/screen-effects.md";
+    public override string DocumentationPath => "docs/engine/tilemaps.md";
 
     private CasaEngineGame? _game;
     private ScreenEffectSmokeHudScreen? _fadeSmokeScreen;

@@ -479,8 +479,8 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         _previewWorldDriver?.Tick(gameTime);
 
-        // Le monde de preview tourne sous GameplayExecutionPolicies.EditorPreview : les
-        // AnimatedSpriteComponent ne s'auto-avancent pas. La lecture est donc pilotee ici.
+        // The preview world runs under GameplayExecutionPolicies.EditorPreview, where the
+        // AnimatedSpriteComponent components do not advance by themselves. Playback is driven here.
         if (_transport.IsPlaying)
         {
             if (_previewSpriteComponent == null)
@@ -1135,7 +1135,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             MaximumPixelsPerSecond = TimelineBasePixelsPerSecond * TimelineMaximumZoomFactor,
         };
         _timelineControl.EditPolicy = new Animation2dTimelineEditPolicy();
-        // Snapping reste desactive par defaut pour conserver le comportement time-based actuel.
+        // Snapping stays off by default to keep the current time-based behaviour.
         _timelineControl.SnapSettings.IsEnabled = false;
         _timelineControl.Transport = _transport;
         _transportBar.Timeline = _timelineControl;

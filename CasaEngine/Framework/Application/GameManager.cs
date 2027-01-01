@@ -878,8 +878,8 @@ public class GameManager
     /// <summary>
     /// Makes <paramref name="world"/> the current world; it loads in the next <see cref="UpdateWorld"/>. The world it replaces
     /// is not cleared: the caller keeps ownership of it and clears it (<see cref="Scene.World.World.Clear"/>) when it no longer
-    /// needs it (ADR-0253). Only a world loaded by name (<see cref="SetWorldToLoad(string)"/>) is cleared by the manager when it
-    /// is replaced. The engine clears the current world once, when the game closes; under a host, the end of the session also
+    /// needs it (ADR-0253). A world loaded by name (<see cref="SetWorldToLoad(string)"/>) is different: when it comes in, the
+    /// manager clears the current world, however that world was installed. The engine clears the current world once, when the game closes; under a host, the end of the session also
     /// clears the replaced worlds nobody cleared. A request made after
     /// <see cref="ResumeWorld"/> cancels the resume (the last request wins).
     /// <para/>

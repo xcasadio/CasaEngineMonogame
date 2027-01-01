@@ -40,12 +40,12 @@ public class RenderToTextureDemo : Demo
 
     public override string Title => "Render-to-texture demo";
     public override string Description =>
-        "A second camera renders the scene into a texture, and that texture is shown on a quad inside the " +
-        "main scene.";
+        "A second camera renders the scene into a texture, and that texture is shown as a thumbnail in the " +
+        "bottom-right corner.";
 
     public override IReadOnlyList<string> Highlights { get; } = new[]
     {
-        "The quad shows the scene from another point of view, live.",
+        "The thumbnail shows the scene from another point of view, live.",
     };
 
     public override string DocumentationPath => "docs/engine/rendering-2d-3d-spaces.md";

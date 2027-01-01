@@ -9,8 +9,9 @@ Pour chaque tâche : relire les points sur le `main` du jour ; les deux solution
 - [x] ✅ 1.1 ▶ Corriger les documents faux et `AGENTS.md`.
   Fichiers : les quatre documents de `proposal.md`. Contrôle : `check_docs.py --strict`. Commit : `docs: correct four statements the code no longer matches`.
   Fait : relu sur `main` 48f0779c1 : les entités enfants sont enregistrées (phrases retirées) ; dans `sprites.md` D7 et D3 sont corrigés (phrases retirées, le reste gardé). `AGENTS.md` ne cite plus `GizmoTool` : rien à y changer.
-- [ ] ⏳ 1.2 ▶ Corriger les commentaires et les textes des démos.
+- [x] ✅ 1.2 ▶ Corriger les commentaires et les textes des démos.
   Fichiers : ceux des points cités, aucune ligne de code. Commit : `docs(code): correct misleading comments and demo texts`.
+  Fait : Fait : points relus sur le code du jour. S24-D25 déjà corrigé (le commentaire de `ScreenStack.Update` dit « topmost »). S33-D6, S33-D11 et le cadre jamais dessiné de S03-D18 sont du code ou de la configuration : faits avec la tâche 2.1. Pages qui citaient les défauts corrigés mises à jour.
 
 ## 2. Code
 

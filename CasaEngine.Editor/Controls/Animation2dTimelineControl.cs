@@ -53,14 +53,14 @@ internal sealed class Animation2dTimelineControl : TimelineControl, ITimelineAda
         CornerHeaderText = string.Empty;
         TrackHeaderText = "Track 1";
 
-        // Les intentions d'edition et le temps courant passent par l'adapter (ITimelineAdapter).
+        // Edit intents and the current time go through the adapter (ITimelineAdapter).
         Adapter = this;
 
-        // Les menus contextuels passent par le provider (ITimelineContextMenuProvider).
+        // Context menus go through the provider (ITimelineContextMenuProvider).
         ContextMenuProvider = this;
 
-        // La selection et le presse-papier restent cables par evenements (l'adapter ne couvre
-        // pas copy/paste, et la selection conserve son comportement exact d'origine).
+        // Selection and clipboard stay wired through events (the adapter does not cover
+        // copy/paste, and the selection keeps its exact original behaviour).
         SelectedItemChanged += OnSelectedEventChanged;
         SelectedTrackChanged += OnSelectedLaneChanged;
         CopyRequested += OnCopyRequested;
