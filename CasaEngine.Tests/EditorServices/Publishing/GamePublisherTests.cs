@@ -310,6 +310,21 @@ public sealed partial class GamePublisherTests : IDisposable
         }
     }
 
+    // The second one would remove the work folder of the first.
+    [Fact]
+    public void ASecondPublicationIntoTheSameOutputIsRefusedWhileOneRuns()
+    {
+        var output = Path.Combine(_folder, "out");
+        var request = new GamePublishRequest(_project.ProjectFile, output, Engine);
+        PublishException? second = null;
+        var first = Publisher(afterLauncher: _ => second = Assert.Throws<PublishException>(() => Publisher().Publish(request)));
+
+        first.Publish(request);
+
+        Assert.Contains("already", second!.Message);
+        Assert.True(File.Exists(Path.Combine(output, "Sample.exe")));
+    }
+
     [Fact]
     public void AFailureKeepsThePreviousPublication()
     {

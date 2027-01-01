@@ -84,7 +84,7 @@ public sealed class GamePublisher
         var work = Path.Combine(
             Path.GetDirectoryName(output) ?? output, Path.GetFileName(output).Replace("'", "_") + ".work");
         ThrowIfThePathCannotBeCompiled([engine, work, .. codeFolders]);
-        CreateWorkFolder(work);
+        var running = CreateWorkFolder(work);
         try
         {
             // The proof that the project stays as it is: its folder and those of its C# projects.
@@ -151,6 +151,7 @@ public sealed class GamePublisher
         }
         finally
         {
+            running.Dispose();
             DeleteIfPossible(work);
         }
     }
@@ -256,7 +257,8 @@ public sealed class GamePublisher
             .StartsWith(parent, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static void CreateWorkFolder(string work)
+    // The marker of the work folder, held open while the publication runs: another one cannot take the folder from under it.
+    private static FileStream CreateWorkFolder(string work)
     {
         PublicationFolder.ThrowIfLink(work);
         if (Directory.Exists(work))
@@ -267,11 +269,21 @@ public sealed class GamePublisher
                 throw new PublishException($"'{work}' exists and is not the work folder of a publication: remove or rename it.");
             }
 
+            try
+            {
+                using var stopped = new FileStream(
+                    Path.Combine(work, WorkMarkerFileName), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException exception)
+            {
+                throw new PublishException($"A publication into this output is already running: {work}", exception);
+            }
+
             Directory.Delete(work, recursive: true);
         }
 
         Directory.CreateDirectory(work);
-        File.WriteAllText(Path.Combine(work, WorkMarkerFileName), string.Empty);
+        return new FileStream(Path.Combine(work, WorkMarkerFileName), FileMode.CreateNew, FileAccess.Write, FileShare.None);
     }
 
     /// <returns>A warning when something of the previous publication could not be removed.</returns>
