@@ -1,7 +1,7 @@
 # Demos and sample projects
 
 > **Status:** Implemented
-> **Verified against:** `f041715a5`; `SandBoxGame` against `ec1ebf184 + this change`; the scene management demo against `911b1e7cf` + this change (demo)
+> **Verified against:** `f041715a5`; `SandBoxGame` against `ec1ebf184 + this change`; the scene management demo against `911b1e7cf` + this change (demo); the flipbook demo against `d3107dd65 with the change add-held-flipbook-image`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Catalogue of what `CasaEngine.Demos` (74 demos, in 11 themes) and the 27 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
 > **Code:** `CasaEngine.Demos/Program.cs`, `CasaEngine.Demos/DemosGame.cs` (`LoadContentPrivate`, `AddDemo`, `ResolveStartupDemoIndex`), `CasaEngine.Demos/Demo.cs`, `CasaEngine.Demos/DemoCycleAutomation.cs`, `CasaEngine.Demos/DemoFrameStats.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `CasaEngine.Launcher/Program.cs`, `Projects/`
@@ -337,6 +337,7 @@ The defects below come from [the review of this system](../audits/retrodoc-revie
 - **D12.** If the map `Maps\map_1_1.tileMap` is missing from the catalogue, the Tile map, Tile map 3d and Tile map surface screen demos throw a `NullReferenceException` with no message that names the file (the host's `DemoInput.Load` names its file).
 - X2. The Cutscene gestures demo and the Cutscene manual clock demo each build their own attack asset, with two differences: the turn lasts 0.3 s in the first and 0.2 s in the second, and the first plays its sound on the head bone of the target while the second plays it on the target without a bone.
 - Not verified: the README claims of the samples were not checked by running them, except `VideoSample` (started, picture not looked at); `RPGDemo` was not started; the buttons of the gamepad were not checked.
+- `TextureFlipbookBoneAttachmentDemo` ("Texture flipbook and bone attachments") also plays a cutscene that holds the named image "closed" on the left character with `SetTextureFlipbook`, then releases it, while the right one keeps blinking.
 - The tables above lack 17 demos registered after they were written: `FogDemo`, `DepthWarpDemo`, `UvScrollDemo`, `DepthOffsetDemo`, `StackedFloorsDemo`, `EntityShiftDemo`, `RenderInterpolationDemo`, `CutsceneEntityPresenceDemo`, `CutsceneCameraFollowDemo`, `CutsceneDrivenCameraDemo`, `CutsceneCameraShotDemo`, `EffectAssetDemo`, `BackgroundLayerDemo`, `ScreenEffectCoverageDemo`, `CameraOccluderDemo`, `TextureFlipbookBoneAttachmentDemo` and `WorldDialogueDemo`. The dated measurements with 46 demos were not taken again.
 
 ## Performance

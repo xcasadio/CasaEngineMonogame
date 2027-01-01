@@ -1,7 +1,7 @@
 # Render interpolation (ADR-0350)
 
 > **Status:** Partial
-> **Verified against:** `1a7eb76cf`; the position a drawn camera track is read at (ADR-0393) against `5a4351c74`; bone attachments against `10e1c82d7`; their `Scale` against `551a0447a` with the change of ADR-0547 (tests)
+> **Verified against:** `1a7eb76cf`; the position a drawn camera track is read at (ADR-0393) against `5a4351c74`; bone attachments against `10e1c82d7`; their `Scale` against `551a0447a` with the change of ADR-0547 (tests); held flipbook images against `d3107dd65 with the change add-held-flipbook-image`
 > **Verification:** manual check missing
 > **Summary:** `RenderInterpolationClock` draws entities between their two last steps. The render scope exposes drawn joints, supports draw-only skinned child placement and can sample a camera track at the presented time.
 > **Code:** `CasaEngine/Framework/Scene/Interpolation/RenderInterpolationClock.cs`, `CasaEngine/Core/Math/LocalTransform.cs` (`LocalTransformRenderState`), `CasaEngine/Core/Math/IRenderScope.cs`, `CasaEngine/Core/Math/TransformWriteGuard.cs`, `SceneComponent.AttachRenderInterpolation`, `WorldRuntimeSystems` (clocks of a world), `CasaEngineGame.Draw` (scope)
@@ -178,6 +178,9 @@ its own track time rather than repeating the latest logic position.
   [render-groups.md](render-groups.md)). So is the hide of a group by `SetVisible`, and the visibility of an entity `SetVisible`,
   `ShowSprite` or `HideSprite` names, and the opacity and the blending of a mesh `FadeEntity` fades: they alone are attached, the
   transform and the poses of the entity are not ([ADR-0463](../decisions/0463-a-cutscene-hides-a-render-group-and-shows-it-with-its-step.md)).
+- Held flipbook images ([ADR-0610](../decisions/0610-a-texture-flipbook-can-hold-a-named-image.md)): an image held or released
+  on a mesh of a director with a render clock, or on a mesh drawn on a clock, is drawn with the step where it changed, with
+  the pose and the opacity of that step. The frames of the sequence keep their own time and are not drawn by step.
 - Screen veils: the `screen_veil` elements of an effect on a director with a render clock are drawn by step in the same way
   ([ADR-0434](../decisions/0434-screen-fades-step-on-a-game-driven-clock-and-veils-are-independent.md)). A `FadeScreen` is not: it
   is drawn as posed, one step ahead of the interpolated bodies.

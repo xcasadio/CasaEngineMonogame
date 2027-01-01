@@ -29,11 +29,11 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 5. Documentation
 
-- [ ] ⏳ 5.1 (petite) Mettre à jour les pages citées dans « Documentation Impact » et le suivi. Validation : `python -I Tools/check_docs.py --strict`, `openspec validate add-held-flipbook-image --strict`.
+- [x] ✅ 5.1 (petite) Mettre à jour les pages citées dans « Documentation Impact » et le suivi. Validation : `python -I Tools/check_docs.py --strict`, `openspec validate add-held-flipbook-image --strict`.
 
 ## 6. Intégration
 
-- [ ] ⏳ 6.1 Relecture indépendante, les deux builds, puis la suite complète par `Tools/test-resources/run-test-groups.sh`. Validation : résultats notés ici.
+- [ ] 🧪 6.1 Relecture indépendante, les deux builds, puis la suite complète par `Tools/test-resources/run-test-groups.sh`. Validation : résultats notés ici. Fait le 2027-01-01 : relecture indépendante (un défaut au réimport d'un modèle et une allocation de chaîne, corrigés), les deux builds à 0 erreur, 4146 tests Flipbook et Cutscene hors GPU réussis. La suite complète est laissée au coordinateur, qui la planifie pour tous les lots réunis.
 
 ## Points ouverts
 

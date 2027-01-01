@@ -1,7 +1,7 @@
 # Cutscene sequential commands: async and coroutine
 
 > **Status:** Partial
-> **Verified against:** `6ddade01d` (runtime); durations in seconds, the version 2 format, the upgrade of version 1 files and driven camera tracks in seconds (ADR-0392, ADR-0393) against `5a4351c74`; render-time camera tracks against `310f333eb`; the eye relative to the focus and the orbit of `CameraShot` (ADR-0387) against `a5ca1ae53`; the `WaitSignal` action against `e7625543e`; the `FollowPath` action against `773dafcc7`; the random branches and delays (ADR-0544) against `a533e0905`
+> **Verified against:** `6ddade01d` (runtime); durations in seconds, the version 2 format, the upgrade of version 1 files and driven camera tracks in seconds (ADR-0392, ADR-0393) against `5a4351c74`; render-time camera tracks against `310f333eb`; the eye relative to the focus and the orbit of `CameraShot` (ADR-0387) against `a5ca1ae53`; the `WaitSignal` action against `e7625543e`; the `FollowPath` action against `773dafcc7`; the random branches and delays (ADR-0544) against `a533e0905`; `SetTextureFlipbook` against `d3107dd65 with the change add-held-flipbook-image`
 > **Verification:** manual check missing
 > **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset (version 2, durations in seconds; a version 1 file is upgraded on load), validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 43 actions (the camera shot and the visual effect included), their JSON, roles that bind one asset to different entities, demo worlds that bind them for the editor preview, play parameters, the `Event` action, the `WaitSignal` action that the game releases, the dialogue boxes (`ShowDialogue`, `CloseDialogue`), the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity, show or hide an entity, fade it), the timed path `FollowPath` with events on its points, extra directors, directors on a game-driven clock, failures, events and limits.
 > **Code:** `CasaEngine/Framework/Scene/World/DemoWorldFlag.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `EventCutsceneActionData`, `WaitSignalCutsceneActionData`, `PlayClipCutsceneActionData`, `FaceEntityCutsceneActionData`, `MoveRelativeCutsceneActionData`, `MoveByCutsceneActionData`, `RestoreTransformCutsceneActionData`, `SetVisibleCutsceneActionData`, `FadeEntityCutsceneActionData`, `PlayEffectCutsceneActionData`, `FollowPathCutsceneActionData`, `FollowPathPoint`), `CasaEngine/Framework/Effects/VisualEffectRuntime.cs`, `CutsceneAssetJsonSerializer`, `WorldRuntimeSystems`, `World`
@@ -101,6 +101,7 @@ Names are in `CutsceneActionTypes`; each has a `<Name>CutsceneActionData` class.
 | `RestoreTransform` | `entity` (a `$role`), `position` (true), `rotation` (true), `seconds` (0) | yes, `seconds` | returns an entity to the pose it had when the play started |
 | `SetVisible` | `entity` or `group`, `visible` (required) | no | shows or hides an entity or a render group at once; see "Presence of an entity" |
 | `FadeEntity` | `entity`, `opacity` (both required), `seconds` (0), `blend` (`Alpha`), `layering` (`NearestLayer`) | yes, `seconds` | fades the skinned mesh of an entity to an opacity; see "Presence of an entity" |
+| `SetTextureFlipbook` | `entity`, `texture`, then `image` or `play: true` (one of the two) | no | holds a named image of a texture flipbook, or lets its sequence play again; see "SetTextureFlipbook" |
 | `FollowPath` | `entity` (required), `points` (`time`, `position` {x,y,z}, optional `event` {`name`, `payload`}), `seconds` (optional, default the last time), `orient` (`None` or `Path`, optional), `yaw_offset_degrees` (optional) | yes, `seconds` | moves an entity through points reached at given times, raising the events of the points; see "FollowPath" |
 | `TintGroup` | `group` (required), `color`, `amount`, `seconds` (0), `interpolation` (`linear`) | yes, `seconds` | tints a render group of the world; see "TintGroup" |
 | `ChangeWorld` | `target` (world file name) | no | asks the game to load another world at the next update |
@@ -738,6 +739,15 @@ The short fade lasts 10 ms, so that cutting a loop does not click. `StopSound` w
 - **Frequency and steps.** On a game-driven clock the waveform is read at the steps. Near or above the rate of the steps the picture jumps from one step to the next, which is what a hard shake wants; use `noise` there, since a `sine` of exactly half the rate, or of the rate, is 0 at every step.
 - **Several shakes add up.** Every end of the play removes its shakes: at once when it is stopped, replaced or fails; when it completes on a render clock, the way back to the still view is drawn over the last step.
 - **Demo.** `CameraShakeDemo` ([demos-check-notes.md](demos-check-notes.md#camera-shake)).
+
+## SetTextureFlipbook (ADR-0610)
+
+```json
+{ "type": "SetTextureFlipbook", "entity": "$actor", "texture": "Face", "image": "closed" }
+{ "type": "SetTextureFlipbook", "entity": "$actor", "texture": "Face", "play": true }
+```
+
+`entity` is a name or a `$role`, resolved when the action starts; the mesh is the one `PlayClip` would use. `texture` names the flipbook. `image` holds that named image over the sequence; `play: true` removes it and lets the sequence play again. The action is instantaneous. The image **stays after the play**, whether it completes or is stopped: an expression is a state of the character, write the release in the cutscene when it must end. The play fails when the entity has no skinned mesh, when no flipbook has the texture or when the image is unknown. With a render clock, the change is drawn with its step. See [skinned-mesh-animation.md](skinned-mesh-animation.md#named-and-held-images).
 
 ## CameraShot (ADR-0355)
 
