@@ -208,7 +208,7 @@ A face is set once and cited by every world ([ADR-0649](../decisions/0649-textur
 
 - The asset is loaded when the component enters a world, and the list is shared between the components that cite it; their playing states stay their own. An asset that cannot be loaded throws `InvalidOperationException` naming the component, the entity and the id.
 - A texture of the asset that the model lacks shows nothing on it. A model with none of its textures opens with one warning.
-- A list set by code on a component that cites an asset lasts for the session: only the reference is saved.
+- A list set by code on a component that cites an asset lasts for the session: only the reference is saved. If the component had already taken the list of the asset, it lasts only until the entity leaves the world: the list and the held image are dropped there, and the component takes the list of the asset again when it comes back. A list set before the component first enters a world stays.
 - Its document is described in [../editor/texture-flipbooks-editor.md](../editor/texture-flipbooks-editor.md).
 
 ## Bone attachments
