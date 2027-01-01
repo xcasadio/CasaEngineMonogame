@@ -21,6 +21,7 @@
 ## 4. Intégration du chantier
 
 - [ ] ⚠️ 4.1 Lancer les deux builds complets, la suite de tests entière une seule fois (avec l'accord du coordinateur) et `openspec validate <id> --strict` pour les cinq changements, puis faire relire le chantier par un agent indépendant. Validation : sorties et verdict notés ici. **État au 2026-12-24 :** builds runtime et éditeur sans erreur, `~Tests.Effects` 700/700, `~VisualEffectPreview` 67/67, les cinq changements valides en `--strict`. `main` intégré le même jour (format 12, versions 10 et 11 lues) : trois builds sans erreur, `~Tests.Effects` 768/768, groupes Particles, Scene, Cutscenes, EditorServices, Rendering, Application, Audio et Editor réussis, chaque sample d'effet lancé et capturé, sauf trois effets d'aperçu de l'éditeur couverts par les tests. Suite entière lancée une fois sur l'arbre qui intègre aussi `origin/main` `dfe004303` (`6cc33b68e`) : 18 421 tests réussis sur 18 422, aucun ignoré ; l'échec, le garde-fou des fenêtres d'allocation sur quatre tests de ce chantier, est corrigé et relancé avec eux. Reste la relecture indépendante.
+  **Lot jour 5 :** Suite complète du lot jour 5 (`integration/day-lot-5`, `c5f60d1e6`, MGUI `04be13f5`) le 2027-01-01, par groupes sous le chien de garde : MGUI 5973 tests réussis (24 groupes), moteur 25447 (43 groupes), aucun échec ni test ignoré ; les deux solutions 0 erreur, `openspec validate --all` 126/126, `check_docs.py --strict` 0. La case reste ouverte : le verdict de la relecture indépendante de tout le chantier n'est pas noté ici.
 
 ## Workflow follow-up
 

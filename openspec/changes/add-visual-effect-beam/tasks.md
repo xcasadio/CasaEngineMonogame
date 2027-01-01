@@ -25,6 +25,7 @@ Chaque tâche est un commit, avec ses tests. Builds : `CasaEngine.MonoGame.sln` 
 ## 3. Intégration
 
 - [ ] ⏳ 3.1 Relecture, puis les deux builds, la suite complète par `Tools/test-resources/run-test-groups.sh` et `openspec validate --all --strict`, par le relecteur. Validation : résultats notés ici.
+  **Lot jour 5 :** Suite complète du lot jour 5 (`integration/day-lot-5`, `c5f60d1e6`, MGUI `04be13f5`) le 2027-01-01, par groupes sous le chien de garde : MGUI 5973 tests réussis (24 groupes), moteur 25447 (43 groupes), aucun échec ni test ignoré ; les deux solutions 0 erreur, `openspec validate --all` 126/126, `check_docs.py --strict` 0. La case reste ouverte : le verdict de la relecture n'est pas noté ici.
 
 ## Workflow follow-up
 
