@@ -165,6 +165,7 @@ public sealed class CutsceneActionCatalogTests
             ["CameraShake"] = "CameraShake  (none)  0 Hz over 0 s",
             ["ShowDialogue"] = "ShowDialogue  (none): (none)",
             ["CloseDialogue"] = "CloseDialogue  (none)",
+            ["SetTextureFlipbook"] = "SetTextureFlipbook  (none) (none) → (none)",
         };
 
         foreach (string type in AllTypes)

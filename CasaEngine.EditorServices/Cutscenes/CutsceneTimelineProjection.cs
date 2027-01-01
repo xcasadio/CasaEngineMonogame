@@ -342,6 +342,10 @@ public static class CutsceneTimelineProjection
                         return seconds;
                     }
 
+                case SetTextureFlipbookCutsceneActionData setTextureFlipbook:
+                    AddMarker(action, CutsceneTimelineRowKind.Entity, setTextureFlipbook.EntityName, start);
+                    return 0;
+
                 case SetVisibleCutsceneActionData setVisible:
                     bool hidesGroup = !string.IsNullOrEmpty(setVisible.Group);
                     AddMarker(action, hidesGroup ? CutsceneTimelineRowKind.RenderGroups : CutsceneTimelineRowKind.Entity, hidesGroup ? null : setVisible.EntityName, start);

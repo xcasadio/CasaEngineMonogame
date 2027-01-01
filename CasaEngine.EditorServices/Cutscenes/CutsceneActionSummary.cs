@@ -59,6 +59,7 @@ public static class CutsceneActionSummary
             FollowPathCutsceneActionData followPath => $"{action.Type}  {Text(followPath.EntityName)}  {Points(followPath.Points.Count)}  {Number(followPath.GetDurationSeconds())} s",
             RestoreTransformCutsceneActionData restoreTransform => $"{action.Type}  {Text(restoreTransform.EntityName)}",
             FadeEntityCutsceneActionData fadeEntity => $"{action.Type}  {Text(fadeEntity.EntityName)} → {Number(fadeEntity.Opacity)} over {Number(fadeEntity.Seconds)} s",
+            SetTextureFlipbookCutsceneActionData flipbook => $"{action.Type}  {Text(flipbook.EntityName)} {Text(flipbook.Texture)} → {(flipbook.Play ? "play" : Text(flipbook.Image))}",
             PlayEffectCutsceneActionData playEffect => $"{action.Type}  {ShortId(playEffect.EffectAssetId)}{EntitySuffix(playEffect.EntityName)}{(string.IsNullOrEmpty(playEffect.EntityName) || string.IsNullOrEmpty(playEffect.Bone) ? string.Empty : $":{playEffect.Bone}")}",
             CameraShotCutsceneActionData cameraShot => $"{action.Type}  {Text(cameraShot.EntityName)}{CameraShotPointSuffix("eye", cameraShot.Eye)}{CameraShotPointSuffix("focus", cameraShot.Focus)}",
             SetVisibleCutsceneActionData setVisible => $"{action.Type}  {(!string.IsNullOrEmpty(setVisible.Group) ? $"group {setVisible.Group}" : Text(setVisible.EntityName))} → {(setVisible.Visible is { } visible ? (visible ? "visible" : "hidden") : Unknown)}",

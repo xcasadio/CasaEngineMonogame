@@ -291,6 +291,15 @@ internal sealed class CutsceneDetailsPanel
         for (int index = 0; index < properties.Count; index++)
         {
             var property = properties[index];
+            if (property.Semantic is CutsceneActionPropertySemantic.TextureFlipbook or CutsceneActionPropertySemantic.TextureFlipbookImage)
+            {
+                // The flipbook lists follow the entity and the texture of the action too, so they are part of the same key.
+                var flipbookNames = new List<string>();
+                document.CollectTextureFlipbookChoices(action, property, flipbookNames);
+                key ??= new System.Text.StringBuilder();
+                key.Append(property.Key).Append(':').Append(string.Join(",", flipbookNames)).Append('\n');
+            }
+
             if (property.Semantic != CutsceneActionPropertySemantic.Joint)
             {
                 continue;
@@ -816,6 +825,25 @@ internal sealed class CutsceneDetailsPanel
             var joints = new List<PreviewJoint>();
             _document.CollectJointChoices(action, property, joints);
             return joints.Count == 0 ? null : CreateJointChoiceProperty(action, property, joints);
+        }
+        else if (property.Semantic is CutsceneActionPropertySemantic.TextureFlipbook or CutsceneActionPropertySemantic.TextureFlipbookImage
+                 && _document != null)
+        {
+            // The flipbooks of the mesh of the preview (ADR-0610); none keeps the text field.
+            var flipbookNames = new List<string>();
+            _document.CollectTextureFlipbookChoices(action, property, flipbookNames);
+            if (flipbookNames.Count == 0)
+            {
+                return null;
+            }
+
+            var choices = new List<CutsceneChoice>(flipbookNames.Count + 1) { new(NoneLabel, string.Empty) };
+            foreach (string flipbookName in flipbookNames)
+            {
+                choices.Add(new CutsceneChoice(flipbookName, flipbookName));
+            }
+
+            return CreateListedProperty(action, property, choices);
         }
         else if (property.Semantic == CutsceneActionPropertySemantic.DialogueLine && action is ShowDialogueCutsceneActionData show)
         {

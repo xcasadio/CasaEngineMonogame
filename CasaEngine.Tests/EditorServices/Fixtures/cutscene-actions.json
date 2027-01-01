@@ -560,6 +560,18 @@
         "box": "left"
       },
       {
+        "type": "SetTextureFlipbook",
+        "entity": "Hero",
+        "texture": "Eyes",
+        "image": "closed"
+      },
+      {
+        "type": "SetTextureFlipbook",
+        "entity": "Hero",
+        "texture": "Mouth",
+        "play": true
+      },
+      {
         "type": "OpenScreen",
         "target": "Menu"
       },
