@@ -234,6 +234,93 @@ public sealed class EditorMcpServerTests : IDisposable
         Assert.Null(state.FindCommand("entity_get"));
     }
 
+    /// <summary>ADR-0624: a session keeps its editor until that editor closes, then says so once.</summary>
+    [Fact]
+    public async Task Connection_KeepsItsEditor_UntilItCloses_ThenSaysSo()
+    {
+        using System.Diagnostics.Process current = System.Diagnostics.Process.GetCurrentProcess();
+        long currentStart = current.StartTime.ToUniversalTime().Ticks;
+        System.Diagnostics.Process older = System.Diagnostics.Process.GetProcesses()
+            .First(p => p.Id != current.Id && RemoteDiscovery.GetProcessStartUtcTicks(p.Id) is { } ticks && ticks < currentStart);
+        using var first = new FakeEditor("first");
+        using var second = new FakeEditor("second");
+        await using var connection = new EditorConnection(null, _directory);
+
+        first.Announce(_directory, older.Id);
+        Assert.Equal("first", await NameOfTheEditor(connection));
+
+        // The second one started later: without a bound editor it would be chosen.
+        second.Announce(_directory, current.Id);
+        Assert.Equal("first", await NameOfTheEditor(connection));
+
+        File.Delete(Path.Combine(_directory, older.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".json"));
+        var (commands, _) = await connection.ListCommandsAsync(CancellationToken.None);
+        Assert.NotNull(commands);
+        EditorCallResult closed = await connection.CallAsync("editor.status", null, default);
+        Assert.Equal(EditorCallStatus.NoEditor, closed.Status);
+        Assert.Contains("has closed", closed.Error);
+
+        Assert.Equal("second", await NameOfTheEditor(connection));
+    }
+
+    private static async Task<string> NameOfTheEditor(EditorConnection connection)
+    {
+        EditorCallResult status = await connection.CallAsync("editor.status", null, default);
+        Assert.True(status.Status == EditorCallStatus.Answered, status.Error);
+        return status.Result!.Value.GetProperty("name").GetString()!;
+    }
+
+    // The editor end of a pipe that only says its name, announced under the id of any live process.
+    private sealed class FakeEditor : IDisposable
+    {
+        private readonly string _pipeName = RemoteDiscovery.CreatePipeName();
+        private readonly string _token = RemoteDiscovery.CreateToken();
+        private readonly CancellationTokenSource _stop = new();
+        private readonly CasaEngine.Remote.RemoteServer _server;
+        private readonly Thread _pump;
+
+        public FakeEditor(string name)
+        {
+            var registry = new CasaEngine.Remote.RemoteCommandRegistry();
+            registry.Register(new CasaEngine.Remote.RemoteCommand(RemoteProtocol.HelloMethod, "test", null, true, false,
+                call => call.Succeed(new RemoteHelloResult { ProtocolVersion = RemoteProtocol.Version, Token = _token })));
+            registry.Register(new CasaEngine.Remote.RemoteCommand(RemoteProtocol.ListCommandsMethod, "test", null, true, false,
+                call => call.Succeed(new RemoteCommandList())));
+            registry.Register(new CasaEngine.Remote.RemoteCommand("editor.status", "test", null, true, false,
+                call => call.Succeed(new { name })));
+            var dispatcher = new CasaEngine.Remote.RemoteDispatcher(registry);
+            _server = new CasaEngine.Remote.RemoteServer(dispatcher, _pipeName, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(10));
+            _server.Start();
+            _pump = new Thread(() =>
+            {
+                while (!_stop.IsCancellationRequested)
+                {
+                    dispatcher.Pump();
+                    Thread.Sleep(5);
+                }
+            })
+            { IsBackground = true };
+            _pump.Start();
+        }
+
+        public void Announce(string directory, int processId)
+            => RemoteDiscovery.Write(directory, new RemoteDiscoveryRecord
+            {
+                ProcessId = processId,
+                ProcessStartUtcTicks = RemoteDiscovery.GetProcessStartUtcTicks(processId)!.Value,
+                PipeName = _pipeName,
+                Token = _token,
+            });
+
+        public void Dispose()
+        {
+            _stop.Cancel();
+            _pump.Join();
+            _server.Dispose();
+            _stop.Dispose();
+        }
+    }
+
     [Fact]
     public async Task Connection_AfterDispose_RefusesCalls()
     {

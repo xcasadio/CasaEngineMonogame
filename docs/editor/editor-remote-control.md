@@ -66,7 +66,7 @@ Seen in the editor (copy of `Projects/SpriteDrawOrderSample`; the verb was then 
 
 `.mcp.json` (Claude Code) and `.vscode/mcp.json` (Copilot) declare `casa-editor` on the built executable `Tools/CasaEngine.Editor.Mcp/bin/Debug/net9.0/casa-editor-mcp.exe`: build `CasaEngine.Editor.MonoGame.sln` first. They also declare `casa-game`, the same executable with `--target game`, for a game run alone that serves its debug tools ([../engine/debug-tools.md](../engine/debug-tools.md#drive-a-game-from-outside)). Each editor command except `editor.hello` and `commands.list` is one MCP tool (69 tools; `entity.create` becomes `entity_create`), with `readOnlyHint` and `destructiveHint`, so a client can allow the read tools and keep asking for the others. Captures come back as images.
 
-Without a serving editor the server lists a single tool, `editor_connection`, that says how to start one; the tool list is refreshed every 5 seconds and the client is told when it changes. `casa-editor-mcp --pid <id>` targets one editor; otherwise the only one, or the most recently started, chosen again at every call (D10: a second editor started during the session receives the following calls). Any other argument ends with exit code 2.
+Without a serving editor the server lists a single tool, `editor_connection`, that says how to start one; the tool list is refreshed every 5 seconds and the client is told when it changes. `casa-editor-mcp --pid <id>` targets one editor; otherwise, at the first command, the only one or the most recently started, which is then kept until it closes ([ADR-0624](../decisions/0624-a-remote-command-is-not-run-after-its-client-gave-up.md)). The call that follows its closing fails and says so; the next one chooses again. Any other argument ends with exit code 2.
 
 The MCP server was not started for this document: what it does comes from the code and from the tests.
 
@@ -352,7 +352,6 @@ Defects of [the review](../audits/retrodoc-review-remote-control-and-automation.
 - **D5.** The flags `readOnly` and `destructive` do not follow their definition: the five save commands are not marked destructive; `material.get`, `particle.get`, `screen.get`, `sound.get` ([D11 of the audio review](../audits/retrodoc-review-audio.md)) and `entity_asset.get` are marked read-only and open a panel, the last one running the asset's script in a preview world. The MCP hints copy the flags.
 - **D6.** `logs.read` with `source: diagnostics` has no cursor: `from_sequence` is ignored. Seen in the editor: `from_sequence: 5` returned the entry of sequence 0.
 - A client that closes its connection before its timeout (an interrupted process, a cancelled MCP request) leaves its command queued until that timeout.
-- **D10.** Without `--pid`, the MCP server chooses the editor again at every call.
 - **D12.** `--keep-open` sets no exit code from the outcome, and leaves the particle asset that `--create-particle-asset` made while the edited files are restored.
 - **D13.** The diagnostics file is written before the restore and the delete, so it does not say whether they happened.
 - **D14.** A failure answer can give a wrong reason: a refused `sound.set_property` can say `The sound is not open.`.

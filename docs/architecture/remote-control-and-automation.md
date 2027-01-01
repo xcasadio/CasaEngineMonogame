@@ -128,7 +128,7 @@ sequenceDiagram
 ### Selection of the editor
 
 - `casa-editor`: `CliApp.TrySelectEditor` takes the record whose process id is `--pid`; without `--pid` it takes the only record, and refuses when there are none or several (exit code 3).
-- `casa-editor-mcp`: `EditorConnection.ConnectAsync` reads the discovery folder at every call and takes the process id given by `--pid`; without it, for the editor, the only record, or the one with the latest `ProcessStartUtcTicks`. The connection is dropped after every call, so the choice is made again at the next call: a second editor started with `--remote` during a session takes the following calls, and the ids read from the first are then sent to the second (D10).
+- `casa-editor-mcp`: `EditorConnection.ConnectAsync` reads the discovery folder at every call and takes the process id given by `--pid`. Without it, for the editor, the first command binds the session to the only record, or the one with the latest `ProcessStartUtcTicks`, and that editor is kept while its record lives. Once it is gone, the next command is refused with the reason and unbinds. Listing the commands, which the server does on its own, neither binds nor reports the closing (ADR-0624). The connection is still dropped after every call.
 
 ### Command line
 
@@ -255,7 +255,7 @@ New assets (`material.create`, `particle.create`, `sound.create`, `entity_asset.
 - **Deferred completion by polling** (`RemoteCall.Defer`).
 - **Host interface** (`IEditorRemoteHost`) between the commands and the editor, a real boundary: the tests use a fake host.
 - **Repeated code, as the review lists it.** X1: six copies of the play-mode refusal and five of "resolve then open the asset". X2: `component.add` and `entity_asset.add_component`, `property.set` and `entity_asset.set_property`. X3: two path containment checks and two texts of the link refusal (`EditorRemoteValidation`, `EditorRemoteAssetCreation`). X4: three ways to create an asset and to roll back (see Asset pipeline). C1: the capture folder is written in two processes. C2: value checks repeated between asset families, with a different letter-case rule for enum names. See [the review](../audits/retrodoc-review-remote-control-and-automation.md).
-- **The two selection rules are not a duplicate**: the command line refuses several programs without `--pid`; the MCP server takes the latest editor, with the consequence of D10. Both share discovery and handshake through the protocol project.
+- **The two selection rules are not a duplicate**: the command line refuses several programs without `--pid`; the MCP server takes the latest editor, then keeps it until it closes. Both share discovery and handshake through the protocol project.
 
 ## Related ADRs
 

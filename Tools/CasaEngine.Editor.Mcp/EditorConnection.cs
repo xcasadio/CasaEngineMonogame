@@ -23,7 +23,8 @@ public readonly record struct EditorCallResult(EditorCallStatus Status, JsonElem
 
 /// <summary>
 /// The MCP server's link to a running editor (ADR-0092, ADR-0093): found through the discovery files, connected for each
-/// call and released right after it. An editor found but not reachable in time is reported as busy, not as absent.
+/// call and released right after it. An editor found but not reachable in time is reported as busy, not as absent. The
+/// editor of the first command is kept until it closes (ADR-0624).
 /// Thread-safe; one editor call at a time.
 /// </summary>
 public sealed class EditorConnection : IAsyncDisposable
@@ -41,6 +42,7 @@ public sealed class EditorConnection : IAsyncDisposable
     private readonly TimeSpan _connectTimeout;
     private readonly string _target;
     private int? _boundGame;
+    private int? _boundEditor;
     private RemoteEditorClient? _client;
     private bool _disposed;
 
@@ -72,7 +74,8 @@ public sealed class EditorConnection : IAsyncDisposable
         try
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            (RemoteEditorClient? client, bool busy, string? refusal) = await ConnectAsync(cancellationToken);
+            // Listing the commands, which the server does on its own, neither chooses the session's editor nor reports its end.
+            (RemoteEditorClient? client, bool busy, string? refusal) = await ConnectAsync(command != RemoteProtocol.ListCommandsMethod, cancellationToken);
             if (client == null)
             {
                 return busy
@@ -120,9 +123,9 @@ public sealed class EditorConnection : IAsyncDisposable
         }
     }
 
-    private async Task<(RemoteEditorClient? Client, bool Busy, string? Refusal)> ConnectAsync(CancellationToken cancellationToken)
+    private async Task<(RemoteEditorClient? Client, bool Busy, string? Refusal)> ConnectAsync(bool bind, CancellationToken cancellationToken)
     {
-        RemoteDiscoveryRecord? record = Select(out string? refusal);
+        RemoteDiscoveryRecord? record = Select(bind, out string? refusal);
         if (record == null)
         {
             return (null, false, refusal);
@@ -144,8 +147,9 @@ public sealed class EditorConnection : IAsyncDisposable
         }
     }
 
-    // Several editors: the latest one. A game is kept until it ends, and several games are refused, never guessed.
-    private RemoteDiscoveryRecord? Select(out string? refusal)
+    // Several editors: the latest one, then kept until it closes. A game is kept until it ends, and several games are
+    // refused, never guessed.
+    private RemoteDiscoveryRecord? Select(bool bind, out string? refusal)
     {
         refusal = null;
         List<RemoteDiscoveryRecord> records = RemoteDiscovery.ReadAll(_discoveryDirectory).Where(e => e.Kind == _target).ToList();
@@ -156,7 +160,27 @@ public sealed class EditorConnection : IAsyncDisposable
 
         if (_target != RemoteDiscovery.GameKind)
         {
-            return records.OrderByDescending(e => e.ProcessStartUtcTicks).FirstOrDefault();
+            RemoteDiscoveryRecord? kept = records.FirstOrDefault(e => e.ProcessId == _boundEditor);
+            if (kept != null)
+            {
+                return kept;
+            }
+
+            RemoteDiscoveryRecord? latest = records.OrderByDescending(e => e.ProcessStartUtcTicks).FirstOrDefault();
+            if (!bind)
+            {
+                return latest;
+            }
+
+            if (_boundEditor != null)
+            {
+                refusal = $"The editor this session was driving (process {_boundEditor}) has closed: nothing was sent. The next call chooses an editor again.";
+                _boundEditor = null;
+                return null;
+            }
+
+            _boundEditor = latest?.ProcessId;
+            return latest;
         }
 
         RemoteDiscoveryRecord? bound = records.FirstOrDefault(e => e.ProcessId == _boundGame);
