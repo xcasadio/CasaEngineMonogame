@@ -98,6 +98,54 @@ public sealed class ProcessStarterTests : IDisposable
         Assert.Equal(2, _calls);
     }
 
+    // Cancelled by the author, Windows is only a little late: the next start waits for it.
+    [Fact]
+    public async Task AfterACancelledStart_TheNextOneWaitsForItToEnd()
+    {
+        ProcessStarter starter = Starter(TimeSpan.FromSeconds(30));
+        CancelAStart(starter);
+        _ = Task.Delay(Short).ContinueWith(_ => _windows.Set(), TaskScheduler.Default);
+
+        using Process next = starter.Start(Endless());
+
+        next.Kill();
+        Assert.Equal(2, _calls);
+        Assert.True((await _born.Task.WaitAsync(Patience)).WaitForExit(Patience));
+    }
+
+    [Fact]
+    public void AfterACancelledStartThatGoesOn_TheRefusalDoesNotSayThatWindowsIsStuck()
+    {
+        ProcessStarter starter = Starter(TimeSpan.FromSeconds(30));
+        CancelAStart(starter);
+        var watch = Stopwatch.StartNew();
+
+        var refusal = Assert.Throws<ProcessStartTimeoutException>(() => starter.Start(Endless()));
+
+        Assert.True(watch.Elapsed < Patience, $"{watch.Elapsed}");
+        Assert.Contains("cancelled", refusal.Message);
+        Assert.DoesNotContain("restart the PC", refusal.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(1, _calls);
+    }
+
+    [Fact]
+    public async Task ACancelledStart_StillNotBackAfterTheTimeLimit_IsAStuckWindows()
+    {
+        ProcessStarter starter = Starter(Short);
+        CancelAStart(starter, TimeSpan.FromMilliseconds(20));
+        await Task.Delay(Short * 2);
+
+        var refusal = Assert.Throws<ProcessStartTimeoutException>(() => starter.Start(Endless()));
+
+        Assert.Contains("Restart the PC", refusal.Message);
+    }
+
+    private static void CancelAStart(ProcessStarter starter, TimeSpan? after = null)
+    {
+        using var cancellation = new CancellationTokenSource(after ?? Short);
+        Assert.ThrowsAny<OperationCanceledException>(() => starter.Start(Endless(), cancellation.Token));
+    }
+
     // The late process is seen to exit a moment before the start that bore it is over.
     private static async Task<Process> StartOnceFreed(ProcessStarter starter)
     {
