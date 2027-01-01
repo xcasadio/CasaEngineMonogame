@@ -18,8 +18,9 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 - [x] ✅ 1.4 ▶ Événement d'animation coupé avec les notifications (S14-D25).
   Fichiers : `SkinnedMeshComponent.cs`. Docs : `skeletal-animation.md`. Commit : `fix(animation): hold the event when gameplay notifications are off`.
   Fait : l'événement n'est plus levé quand la politique coupe les notifications ; le son de l'événement part toujours.
-- [ ] ⏳ 1.5 Pose en pause, axe Z et boîte d'un modèle animé (S14-D12, S14-D13, S13-D8, D4).
+- [x] ✅ 1.5 Pose en pause, axe Z et boîte d'un modèle animé (S14-D12, S14-D13, S13-D8, D4).
   Fichiers : `SkinnedMeshAnimationRuntime.cs`, `GltfRiggedModelReader.cs`, dessin des axes. Commit : `fix(animation): keep the paused pose and the model bounds exact`.
+  Fait : mesure faite par test : dix pauses sans mise à jour déplaçaient la pose, point gardé ; `PauseAnimation` et `ResumeAnimation` ne rejouent plus les contraintes. Un début de fondu les rejoue encore une fois jusqu'à la mise à jour suivante (noté dans le guide).
 - [ ] ⏳ 1.6 ▶ Nom de personnage affiché tel quel (S23-D13).
   Fichiers : `DialogueScreen.cs`. Commit : `fix(dialogue): show the speaker name as written`.
 - [ ] ⏳ 1.7 Sprite coupé et texture de remplacement (S16-D22, S01-D12).

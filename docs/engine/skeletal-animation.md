@@ -274,8 +274,7 @@ The findings below come from [the review of the system](../audits/retrodoc-revie
 - **`BlendSpace1DNode` (D9).** The samples are sorted by position with an unstable sort: two samples at one position may swap.
 - **Morphs (D10, D22).** A graph plays no morph weights. The skeleton loops on the loop period and the morphs on the morph clip duration. See [animation-deformer-support-policy.md](animation-deformer-support-policy.md).
 - **`CurrentFrame` (D11).** `SkinnedMeshAnimationRuntime.CurrentFrame` is derived from the time without wrapping, so it exceeds the clip length after the first loop turn.
-- **Constraints after a pause or a cross-fade start (D12).** `PauseAnimation` and `ResumeAnimation` refresh the pose without sampling again, so the constraints run on a pose they already changed. A constraint with a weight under 1 (bone rotation, `Slerp`) then accumulates.
-- **Skeleton debug axes (D13).** `SkeletonDebugVisualizer` draws the local Z axis as `Vector3.Forward`, which is -Z in MonoGame, while the rest of the system takes +Z as forward.
+- **Constraints at a cross-fade start (D12).** The start of a cross-fade refreshes the pose without sampling again, so until the next update the constraints have run twice on it. A pause or a resume keeps the shown pose.
 - **Retarget profile (D14).** A profile accepts two mappings to the same target joint. The clip constructor then throws "Joint track for joint index N is duplicated" at each retargeting, without naming the profile.
 - **Foot lock `Release` (D15).** After `Release`, a foot with contact re-pins at its animated position in one step; the documented blend out does not happen for that foot.
 - **Null clip (D16).** `Play(null)`, `CrossFade(null, ...)` and `SetLayerAnimation(..., null, ...)` throw `NullReferenceException`, not `ArgumentNullException`.
@@ -289,7 +288,7 @@ The findings below come from [the review of the system](../audits/retrodoc-revie
 - **Opening a `.skeletonAnim` (D23).** `GameEditor.TryLoadAnimationClipAsset` logs a warning with the file and the cause, then returns false, on an unreadable or malformed file and on a file without `skeleton_asset_id` or `joint_tracks`; nothing shows on screen outside the log. See [the review](../audits/retrodoc-review-skeletal-animation.md) (D23).
 - **No importer for morph data**, no runtime use of `RetargetProcessor`, and no motion matching: see the pages linked above.
 
-Not verified by running: the visual results of D8, D12 and D15, and the controls of the demos. They are read from the code.
+Not verified by running: the visual results of D8 and D15, and the controls of the demos. They are read from the code.
 
 ## Performance
 

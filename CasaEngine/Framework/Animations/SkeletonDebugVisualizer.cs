@@ -62,7 +62,7 @@ public static class SkeletonDebugVisualizer
             var axisLength = options.AxisLength;
             var axisX = SafeNormalize(Vector3.TransformNormal(Vector3.Right, jointWorldMatrix), Vector3.Right);
             var axisY = SafeNormalize(Vector3.TransformNormal(Vector3.Up, jointWorldMatrix), Vector3.Up);
-            var axisZ = SafeNormalize(Vector3.TransformNormal(Vector3.Forward, jointWorldMatrix), Vector3.Forward);
+            var axisZ = SafeNormalize(Vector3.TransformNormal(Vector3.UnitZ, jointWorldMatrix), Vector3.UnitZ);
             Add(lineRenderer, jointPosition, jointPosition + axisX * axisLength, options.AxisXColor, options.ThroughWalls);
             Add(lineRenderer, jointPosition, jointPosition + axisY * axisLength, options.AxisYColor, options.ThroughWalls);
             Add(lineRenderer, jointPosition, jointPosition + axisZ * axisLength, options.AxisZColor, options.ThroughWalls);
