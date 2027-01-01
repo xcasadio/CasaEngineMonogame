@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Reflection;
 using CasaEngine.Core.Inspection;
 using CasaEngine.Editor.Controls;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Editor.Runtime;
 using MGUI.Core.UI.Inspector;
@@ -122,6 +123,7 @@ public static class EditorInspectorOptions
         registry.Register<int>(SliderEditorKey, window => new EditorSliderValueEditor<int>(window));
         registry.Register<Vector3>(HdrColorEditorKey, window => new EditorHdrColorValueEditor(window));
         registry.Register<bool?>(LoopOverrideEditorKey, window => new LoopOverrideValueEditor(window));
+        registry.Register<LightingLayers>(window => new LightingLayersValueEditor(window));
         registry.Register<float?>(window => new EditorOptionalNumberValueEditor<float>(window));
         registry.Register<int?>(window => new EditorOptionalNumberValueEditor<int>(window));
         registry.Register<byte?>(window => new EditorOptionalNumberValueEditor<byte>(window));

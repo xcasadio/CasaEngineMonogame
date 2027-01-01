@@ -1,4 +1,6 @@
 ﻿
+using System.ComponentModel;
+using CasaEngine.Framework.Rendering;
 using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Scene.Entities.Components;
@@ -15,6 +17,16 @@ public abstract class PrimitiveComponent : SceneComponent
 
     public bool ReceiveShadows { get; set; } = true;
 
+    /// <summary>
+    /// The lighting layers of this model (ADR-0608): it receives the lights that share at least one with it. A model taken off the
+    /// first layer leaves the lights that set no layer, the sun included. The layers change neither its ambient nor the shadow it casts.
+    /// </summary>
+    [Category("Rendering"), DisplayName("Lighting Layers"), DefaultValue(LightingLayers.Default)]
+    public LightingLayers LightingLayers { get; set; } = LightingLayers.Default;
+
+    /// <summary>What this component decides of the light it receives, for its submission to a renderer.</summary>
+    internal ModelLighting Lighting => new(LightingLayers);
+
     protected PrimitiveComponent()
     {
 
@@ -24,6 +36,7 @@ public abstract class PrimitiveComponent : SceneComponent
     {
         CastShadows = other.CastShadows;
         ReceiveShadows = other.ReceiveShadows;
+        LightingLayers = other.LightingLayers;
     }
 
     protected override void InitializePrivate()
@@ -51,6 +64,7 @@ public abstract class PrimitiveComponent : SceneComponent
         base.Load(element);
         CastShadows = element["cast_shadows"]?.Value<bool>() ?? true;
         ReceiveShadows = element["receive_shadows"]?.Value<bool>() ?? true;
+        LightingLayers = LightingLayersText.Read(element, $"component '{Name}'");
     }
 
 }

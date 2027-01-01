@@ -31,6 +31,9 @@ public class LightComponent : SceneComponent, IRenderLightSource
 
     public bool CastShadows { get; set; }
 
+    /// <summary>The lighting layers this light reaches (ADR-0608): the models that share at least one with it.</summary>
+    public LightingLayers LightingLayers { get; set; } = LightingLayers.Default;
+
     [InspectorStep(0.1)]
     public float Intensity
     {
@@ -88,6 +91,7 @@ public class LightComponent : SceneComponent, IRenderLightSource
         Color = other.Color;
         SpecularColor = other.SpecularColor;
         CastShadows = other.CastShadows;
+        LightingLayers = other.LightingLayers;
         _intensity = other._intensity;
         _range = other._range;
         _innerConeAngleDegrees = other._innerConeAngleDegrees;
@@ -148,6 +152,8 @@ public class LightComponent : SceneComponent, IRenderLightSource
             CastShadows = castShadowsNode.Value<bool>();
         }
 
+        LightingLayers = LightingLayersText.Read(element, $"light '{Name}'");
+
         if (element["intensity"] is JToken intensityNode)
         {
             Intensity = intensityNode.GetSingle();
@@ -176,7 +182,10 @@ public class LightComponent : SceneComponent, IRenderLightSource
             DiffuseColorVector,
             SpecularColorVector,
             Intensity,
-            CastShadows));
+            CastShadows)
+        {
+            LightingLayers = LightingLayers,
+        });
     }
 
     private void AppendPointLight(LightingContext lightingContext)
@@ -192,7 +201,10 @@ public class LightComponent : SceneComponent, IRenderLightSource
             SpecularColorVector,
             Range,
             Intensity,
-            CastShadows));
+            CastShadows)
+        {
+            LightingLayers = LightingLayers,
+        });
     }
 
     private void AppendSpotLight(LightingContext lightingContext)
@@ -211,6 +223,9 @@ public class LightComponent : SceneComponent, IRenderLightSource
             InnerConeAngleRadians,
             OuterConeAngleRadians,
             Intensity,
-            CastShadows));
+            CastShadows)
+        {
+            LightingLayers = LightingLayers,
+        });
     }
 }
