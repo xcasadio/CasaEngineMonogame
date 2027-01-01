@@ -47,9 +47,11 @@ internal static class PublicationFolder
             return new Dictionary<string, string>();
         }
 
-        var written = ReadMarker(Path.Combine(output, MarkerFileName), gameName)
-            ?? throw new PublishException(
-                $"The output folder is not empty and is not a publication of '{gameName}' made by this tool: {output}");
+        var marker = Path.Combine(output, MarkerFileName);
+        var written = ReadMarker(marker, gameName)
+            ?? throw new PublishException(ReadOtherFormat(marker, gameName) is { } other
+                ? $"The output folder is a publication of '{gameName}' written in another format (version {other}; this tool writes {FormatVersion}): it is not replaced. Empty it, or choose another folder: {output}"
+                : $"The output folder is not empty and is not a publication of '{gameName}' made by this tool: {output}");
 
         var unknown = Walk(output)
             .Where(entry => entry != MarkerFileName && !written.ContainsKey(entry))
@@ -131,6 +133,32 @@ internal static class PublicationFolder
         {
             return false;
         }
+    }
+
+    // The version of a marker this tool wrote for the same game in another format, or null.
+    private static string? ReadOtherFormat(string path, string gameName)
+    {
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        JObject marker;
+        try
+        {
+            marker = JsonHelper.ParseObject(File.ReadAllText(path));
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        return marker["Name"] is { Type: JTokenType.String } name && (string)name! == gameName
+               && marker["FormatVersion"] is { Type: JTokenType.Integer } version
+               && version.ToString(Formatting.None) != FormatVersion.ToString()
+               && marker["Files"] is JArray or JObject
+            ? version.ToString(Formatting.None)
+            : null;
     }
 
     private static Dictionary<string, string>? ReadMarker(string path, string gameName)

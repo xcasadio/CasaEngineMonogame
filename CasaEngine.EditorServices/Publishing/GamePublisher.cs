@@ -167,8 +167,10 @@ public sealed class GamePublisher
         var modules = PublishScripts.FindModules(plan)
             .SelectMany(module => new[] { module.AssemblyPath, Path.ChangeExtension(module.AssemblyPath, ".deps.json") })
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return plan.Secrets
-            .Select(file => $"Not published, it may hold a key or a password: {file}")
+        return plan.SecretFields
+            .Select(field =>
+                $"project.json is published with what its name says is a key or a password, in '{field}': remove it before giving the game away.")
+            .Concat(plan.Secrets.Select(file => $"Not published, it may hold a key or a password: {file}"))
             .Concat(plan.IncludeWarnings)
             .Concat(plan.Links.Select(folder => $"Not published, a link is not followed: {folder}"))
             .Concat(plan.Unknown
@@ -284,7 +286,7 @@ public sealed class GamePublisher
                 throw new PublishException($"A publication into this output is already running: {work}", exception);
             }
 
-            Directory.Delete(work, recursive: true);
+            DeleteTree(work);
         }
 
         Directory.CreateDirectory(work);
@@ -331,11 +333,24 @@ public sealed class GamePublisher
         }
     }
 
+    // A copy keeps the read-only mark of its source, and a publication that failed left them so: they would stop the removal
+    // half way. Nothing is changed or removed through a link.
+    private static void DeleteTree(string folder)
+    {
+        var everything = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", everything))
+        {
+            file.IsReadOnly = false;
+        }
+
+        Directory.Delete(folder, recursive: true);
+    }
+
     private static void DeleteIfPossible(string folder)
     {
         try
         {
-            Directory.Delete(folder, recursive: true);
+            DeleteTree(folder);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

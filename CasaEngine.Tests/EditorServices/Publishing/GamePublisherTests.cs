@@ -317,6 +317,60 @@ public sealed partial class GamePublisherTests : IDisposable
         }
     }
 
+    // A failed publication must not leave a work folder the next one cannot remove.
+    [Fact]
+    public void AReadOnlyAssetAndAnEffectThatDoesNotCompileDoNotBlockTheNextPublication()
+    {
+        _project.Asset("a.world");
+        _project.Asset("Effects/Ripple.fx");
+        var asset = Path.Combine(_project.Root, "a.world");
+        File.SetAttributes(asset, FileAttributes.ReadOnly);
+        var output = Path.Combine(_folder, "out");
+        var request = new GamePublishRequest(_project.ProjectFile, output, Engine);
+        var broken = new GamePublisher(
+            _ => new CompiledEffect(null, "Ripple.fx(3): syntax error"), FakeLauncher(null));
+        var repaired = new GamePublisher(_ => new CompiledEffect([1], string.Empty), FakeLauncher(null));
+        try
+        {
+            Assert.Throws<PublishException>(() => broken.Publish(request));
+
+            Assert.False(Directory.Exists(output + ".work"));
+            repaired.Publish(request);
+        }
+        finally
+        {
+            foreach (var file in Directory.EnumerateFiles(_folder, "*", SearchOption.AllDirectories).Append(asset))
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
+        }
+    }
+
+    // A run that was stopped leaves its read-only copies behind.
+    [Fact]
+    public void AStoppedRunWithReadOnlyCopiesIsRemovedByTheNextPublication()
+    {
+        var output = Path.Combine(_folder, "out");
+        var left = Directory.CreateDirectory(Path.Combine(output + ".work", "publication")).FullName;
+        File.WriteAllText(Path.Combine(output + ".work", ".casaengine-publication-work"), string.Empty);
+        var copy = Path.Combine(left, "a.world");
+        File.WriteAllText(copy, "x");
+        File.SetAttributes(copy, FileAttributes.ReadOnly);
+        try
+        {
+            Publisher().Publish(new GamePublishRequest(_project.ProjectFile, output, Engine));
+
+            Assert.False(Directory.Exists(output + ".work"));
+        }
+        finally
+        {
+            if (File.Exists(copy))
+            {
+                File.SetAttributes(copy, FileAttributes.Normal);
+            }
+        }
+    }
+
     // The second one would remove the work folder of the first.
     [Fact]
     public void ASecondPublicationIntoTheSameOutputIsRefusedWhileOneRuns()
