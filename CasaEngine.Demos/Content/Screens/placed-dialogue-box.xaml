@@ -1,0 +1,31 @@
+<Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core"
+        Left="0" Top="0" Width="180" Height="116"
+        IsTitleBarVisible="False"
+        IsTopmost="True"
+        IsUserResizable="False"
+        Padding="8"
+        Background="rgba(12,18,26,235)">
+
+  <!-- The boxes of the placed dialogue demo: the markup the project gives instead of the one of the engine. The engine finds
+       its parts by their names. -->
+  <StackPanel Name="pnlContent" Orientation="Vertical" Spacing="6">
+    <TextBlock Name="lblLine" Text="A question?" WrapText="True" Foreground="White" />
+    <StackPanel Name="pnlChoices" Orientation="Vertical" Spacing="2">
+
+      <!-- The look of the answers (ADR-0613): each one is a copy of this button, which the game never shows itself.
+           The marked one has the focus, so FocusedBackground gives its mark. -->
+      <Button Name="btnChoice" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="14,4,6,4" BorderThickness="0"
+              Background="rgba(40,58,80,255)">
+        <Button.FocusedBackground>
+          <CompositedFillBrush>
+            <SolidFillBrush Color="rgba(74,104,140,255)" />
+            <PaddedFillBrush Padding="5,0,0,0" MaxWidth="4" MaxHeight="4" HorizontalAlignment="Left" VerticalAlignment="Center">
+              <SolidFillBrush Color="Gold" />
+            </PaddedFillBrush>
+          </CompositedFillBrush>
+        </Button.FocusedBackground>
+        <TextBlock Text="Sample answer" Foreground="White" />
+      </Button>
+    </StackPanel>
+  </StackPanel>
+</Window>

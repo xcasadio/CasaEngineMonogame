@@ -54,7 +54,7 @@ Depends on this system: `UIOverlayDemo` (`CasaEngine.Demos/Demos/UIOverlayDemo.c
 | `DialogueService` (`Runtime/`) | Holds the box state (`State`, `CurrentLine`, `Choices`) and raises the events. Implements `IDialoguePresenter`. |
 | `IDialoguePresenter` (`Presentation/`) | The seam between a source of lines (the Yarn runner, or a game) and a presenter. |
 | `DialogueLine`, `DialogueMarkupAttribute` | Immutable line data. |
-| `DialogueScreen` (`UI/`) | Draws the presenter's current line and choices; reports choices and close requests. Loads project replacement markup. |
+| `DialogueScreen` (`UI/`) | Draws the presenter's current line and choices; reports choices and close requests. Loads project replacement markup, and takes `btnChoice` out of it before the window is built: a `ContentTemplate` copied for each answer (ADR-0613). |
 | `DialogueValues` (`Runtime/`) | The named numbers the lines show ([ADR-0569](../decisions/0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md)). |
 | `DialogueValueLine` (`Presentation/`, internal) | The text of a line with live values: one fixed-width MGUI block per value, its room, and what changed since the last read. |
 | `DialogueBoxes`, `DialogueBoxOptions` (`UI/`) | The named boxes of a world (`World.DialogueBoxes`): opens each on the active view of the game with its own service, forgets it when its view takes it off (`DialogueScreen.Hidden`), takes them all off in `WorldRuntimeSystems.Clear`. |
@@ -123,7 +123,8 @@ No threading found in `Dialogue/`, `Fonts/`, `BitmapFontLoader` or `UIFontRegist
 |---|---|---|---|
 | `StateChanged` | `DialogueService` | `ChangeState`, `ShowChoices`, `SelectChoice` | Tests only. It is not raised by `ShowLine` on an open box, and `ShowChoices` raises it without comparing states (D8). |
 | `PresentationChanged` | `IDialoguePresenter` | every change | `DialogueScreen.Show` (unsubscribed in `Hide`). |
-| `ChoiceSelected` | `IDialoguePresenter` | `SelectChoice`, after the state change | Tests only. |
+| `ChoiceSelected` | `IDialoguePresenter` | `SelectChoice`, after the state change | The placed dialogue demo, tests. |
+| `MarkedChoiceChanged` | `DialogueScreen` | `Update`, when the focus shown moved to another answer | The placed dialogue demo, tests. |
 | `UnhandledCommand` | `YarnDialogueRunner` | `OnCommand` for a name with no handler | Tests only. |
 | `Disposed` | `BitmapFont` | `Dispose`, once | `UIFontRegistry.OnFontDisposed`. |
 | `WindowClosed` | MGUI window | the user closes it | `DialogueScreen.OnWindowLoaded` calls `requestClose`. |
