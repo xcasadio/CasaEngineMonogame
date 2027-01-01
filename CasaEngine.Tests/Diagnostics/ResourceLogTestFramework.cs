@@ -47,6 +47,12 @@ public sealed class ResourceLogTestFramework : XunitTestFramework
 
         protected override void RunTestCases(IEnumerable<IXunitTestCase> testCases, IMessageSink executionMessageSink, ITestFrameworkExecutionOptions executionOptions)
         {
+            if (TestTempRoot.PurgeWarning != null)
+            {
+                // Shown by the runner because xunit.runner.json turns the diagnostic messages on.
+                DiagnosticMessageSink.OnMessage(new DiagnosticMessage(TestTempRoot.PurgeWarning));
+            }
+
             IMessageSink sink = _logPath == null ? executionMessageSink : new ResourceLogSink(executionMessageSink, _logPath);
             base.RunTestCases(testCases, new TempCleanupSink(sink), executionOptions);
         }
