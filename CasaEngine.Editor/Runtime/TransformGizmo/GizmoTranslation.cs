@@ -48,6 +48,10 @@ public sealed class GizmoTranslation : GizmoGesture
         _hasPressOffset = _plane.TryGetOffset(camera.PixelLine(pointer), camera.IsOrthographic, out _pressOffset);
     }
 
+    internal GizmoSnap Snap => _snap;
+
+    internal TransformSpace Space => _space;
+
     /// <summary>The move of the gizmo, in the world.</summary>
     public Vector3 Delta { get; private set; }
 

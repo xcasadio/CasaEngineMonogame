@@ -227,6 +227,13 @@ public sealed class GizmoRenderer : IDisposable
 
     private const float PlaneOpacity = 0.42f;
     private const float PlaneEdgeHalfWidth = 0.75f;
+    private const float FullDiscOpacity = 0.12f;
+    private const float SectorOpacity = 0.3f;
+    private const float MarkHalfWidth = 0.75f;
+    private const float OutlineHalfWidth = 1.75f;
+    private const float DashLength = 6f;
+    private const float DashGap = 4f;
+    private const float MaxDashedLength = 2000f;
 
     private readonly GizmoTriangles _triangles;
     private readonly int[] _order = new int[64];
@@ -245,7 +252,9 @@ public sealed class GizmoRenderer : IDisposable
     /// <param name="layout">The layout built with the camera and the viewport of the frame.</param>
     /// <param name="hovered">The handle under the pointer.</param>
     /// <param name="held">The handle of the gesture in progress, or None.</param>
-    public void Draw(GraphicsDevice device, in RenderFrame frame, GizmoLayout layout, GizmoHandle hovered, GizmoHandle held)
+    /// <param name="readout">The marks of the gesture in progress, or null.</param>
+    internal void Draw(
+        GraphicsDevice device, in RenderFrame frame, GizmoLayout layout, GizmoHandle hovered, GizmoHandle held, GizmoReadout? readout = null)
     {
         ArgumentNullException.ThrowIfNull(device);
         ArgumentNullException.ThrowIfNull(layout);
@@ -253,15 +262,86 @@ public sealed class GizmoRenderer : IDisposable
         _orderCount = 0;
         ReadOnlySpan<GizmoShape> shapes = layout.Shapes;
         Sort(shapes);
+        if (readout != null)
+        {
+            WriteSector(readout);
+        }
+
         for (int index = 0; index < _orderCount; index++)
         {
             Write(in shapes[_order[index]], layout, held == GizmoHandle.None ? hovered : held, held);
+        }
+
+        if (readout != null)
+        {
+            WriteLines(readout);
         }
 
         _triangles.Draw(device, in frame);
     }
 
     public void Dispose() => _triangles.Dispose();
+
+    // Under the handles: the sector of a turn, over a lighter disc from more than one turn.
+    private void WriteSector(GizmoReadout readout)
+    {
+        ReadOnlySpan<Vector2> disc = readout.FullDisc;
+        for (int index = 1; index < disc.Length; index++)
+        {
+            Span<Vector2> slice = [readout.Sector[0], disc[index - 1], disc[index]];
+            _triangles.Polygon(slice, WithOpacity(Color.White, FullDiscOpacity, 1f));
+        }
+
+        ReadOnlySpan<Vector2> sector = readout.Sector;
+        for (int index = 2; index < sector.Length; index++)
+        {
+            Span<Vector2> slice = [sector[0], sector[index - 1], sector[index]];
+            _triangles.Polygon(slice, WithOpacity(HighlightColor, SectorOpacity, 1f));
+        }
+    }
+
+    // Over the handles: the old place, the dashed way and the steps, white with a dark outline.
+    private void WriteLines(GizmoReadout readout)
+    {
+        ReadOnlySpan<Vector2> ticks = readout.Ticks;
+        for (int index = 0; index + 1 < ticks.Length; index += 2)
+        {
+            Outlined(ticks[index], ticks[index + 1]);
+        }
+
+        if (!readout.HasLine)
+        {
+            return;
+        }
+
+        Vector2 way = readout.LineEnd - readout.LineStart;
+        float length = way.Length();
+        if (length > 1e-3f)
+        {
+            way /= length;
+            for (float at = readout.StartCircleRadius; at < length && at < MaxDashedLength; at += DashLength + DashGap)
+            {
+                Outlined(readout.LineStart + way * at, readout.LineStart + way * MathF.Min(at + DashLength, length));
+            }
+        }
+
+        Span<Vector2> circle = stackalloc Vector2[17];
+        for (int index = 0; index < circle.Length; index++)
+        {
+            (float sin, float cos) = MathF.SinCos(index * MathHelper.TwoPi / (circle.Length - 1));
+            circle[index] = readout.LineStart + new Vector2(cos, sin) * readout.StartCircleRadius;
+        }
+
+        _triangles.Line(circle, OutlineHalfWidth, CentreOutline);
+        _triangles.Line(circle, MarkHalfWidth, Color.White);
+    }
+
+    private void Outlined(Vector2 from, Vector2 to)
+    {
+        Span<Vector2> line = [from, to];
+        _triangles.Line(line, OutlineHalfWidth, CentreOutline);
+        _triangles.Line(line, MarkHalfWidth, Color.White);
+    }
 
     // The farthest first; shapes at the same depth keep the order of the layout.
     private void Sort(ReadOnlySpan<GizmoShape> shapes)

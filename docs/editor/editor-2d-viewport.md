@@ -1,7 +1,7 @@
 # Editor 2D viewport
 
 > **Status:** Implemented
-> **Verified against:** `93c158860`; the viewport gizmo against `65577726d` + this change (tests)
+> **Verified against:** `93c158860`; the viewport gizmo against `65577726d` + this change (tests); the drag readout against `7198ec416` + this change (tests)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** The world viewport can switch between a 3D perspective view and an orthographic 2D view with its own camera controller, tile grid, XY-constrained gizmo and persisted view state.
 > **Code:** `CasaEngine.Editor/Controls/WorldViewportPanel.cs` (`WorldViewportPanel`), `CasaEngine.Editor/Runtime/EditorViewport2dCameraController.cs`, `CasaEngine.Editor/Runtime/DebugTools/GridComponent.cs` (`GridComponent.DrawForView2d`), `CasaEngine.Editor/Runtime/TransformGizmo/`, `CasaEngine.Editor/Runtime/EditorViewportGizmoController.cs`, `CasaEngine.Editor/Runtime/EditorViewportViewStateSerializer.cs`, `CasaEngine.Editor/GameEditor.cs` (`SavePersistedViewportViewState`, `LoadPersistedViewportViewState`)
@@ -52,6 +52,8 @@ In a 2D view the gizmo has the X and Y handles, the XY square, the centre handle
 
 - In rotate mode, only the X and Y handles remain (the XY plane box is used by translate and scale only), so no handle rotates around Z, and the X and Y handles rotate around the X and Y axes, which tilts the object out of the XY plane ([D21 of the review](../audits/retrodoc-review-world-editing.md)).
 - 2D views pick on the left press, not on a released click: Ctrl adds to the selection and Alt removes the nearest selected object under the pointer, without adding any (`EditorViewportGizmoInput.ReadSelection`). Pressing again at the same place, on an already selected object and away from a gizmo handle, takes the object behind ([world-editing.md](world-editing.md#selection)).
+
+While a handle is dragged, the view shows the distance, the angle or the ratio of the drag ([what a drag shows](world-editing.md#what-a-drag-shows)). When the pointer leaves the 2D view, the drawing stays and the label waits at the edge of the view.
 
 ## Persisting the view state
 

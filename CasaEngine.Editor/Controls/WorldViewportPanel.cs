@@ -283,6 +283,8 @@ public class WorldViewportPanel : IDisposable
 
     // The preview of the selected camera in the corner of the main view (P4): created at the first use, never otherwise.
     private MGOverlayPanel _viewportOverlay;
+    private MGBorder _gizmoReadoutBox;
+    private MGTextBlock _gizmoReadoutLabel;
     private RenderTargetSurface _cameraPreviewSurface;
     private EditorCameraPreviewView _cameraPreview;
     private MGBorder _cameraPreviewBox;
@@ -701,22 +703,15 @@ public class WorldViewportPanel : IDisposable
 
         RegisterViewportInput();
 
-        if (ShowGizmoToolbar || AcceptsMaterialDrop)
+        // The image is wrapped in an overlay panel: the label of a gizmo gesture and the camera preview (P4) are laid over it.
+        _viewportOverlay = new MGOverlayPanel(_window)
         {
-            // The main view wraps its image in an overlay panel: the camera preview is laid over it, in a corner (P4).
-            _viewportOverlay = new MGOverlayPanel(_window)
-            {
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                VerticalAlignment = VerticalAlignment.Stretch,
-                IsHitTestVisible = false,
-            };
-            _viewportOverlay.TryAddChild(_viewportImage);
-            _viewportHost.TryAddChild(_viewportOverlay, Dock.Top);
-        }
-        else
-        {
-            _viewportHost.TryAddChild(_viewportImage, Dock.Top);
-        }
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsHitTestVisible = false,
+        };
+        _viewportOverlay.TryAddChild(_viewportImage);
+        _viewportHost.TryAddChild(_viewportOverlay, Dock.Top);
 
         _playModeBorder = new MGBorder(
             _window,
@@ -786,8 +781,72 @@ public class WorldViewportPanel : IDisposable
 
         RefreshComponentHandles();
         SynchronizeCameraPreview();
+        SynchronizeGizmoReadout();
         SynchronizePilotToolbar();
     }
+
+    // The label follows the pointer by a render transform: no layout for a move (D5).
+    private void SynchronizeGizmoReadout()
+    {
+        if (_viewportOverlay == null)
+        {
+            return;
+        }
+
+        Vector2 size = _gizmoReadoutBox == null
+            ? Vector2.Zero
+            : new Vector2(_gizmoReadoutBox.LayoutBounds.Width, _gizmoReadoutBox.LayoutBounds.Height);
+        if (!_gizmoController.TryPlaceReadout(size, new Vector2(_rtWidth, _rtHeight), out string text, out Vector2 position))
+        {
+            if (_gizmoReadoutBox != null && _gizmoReadoutBox.Visibility != Visibility.Collapsed)
+            {
+                _gizmoReadoutBox.Visibility = Visibility.Collapsed;
+            }
+
+            return;
+        }
+
+        if (_gizmoReadoutBox == null)
+        {
+            _gizmoReadoutLabel = CreateGizmoReadoutLabel(_window);
+            _gizmoReadoutBox = new MGBorder(
+                _window,
+                new Thickness(1),
+                new MGUniformBorderBrush(new MGSolidFillBrush(new Color(255, 255, 255, 110))))
+            {
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+                IsHitTestVisible = false,
+            };
+            _gizmoReadoutBox.SetContent(_gizmoReadoutLabel);
+            _viewportOverlay.TryAddChild(_gizmoReadoutBox);
+        }
+
+        if (!ReferenceEquals(_gizmoReadoutLabel.Text, text))
+        {
+            _gizmoReadoutLabel.Text = text;
+        }
+
+        if (_gizmoReadoutBox.Visibility != Visibility.Visible)
+        {
+            _gizmoReadoutBox.Visibility = Visibility.Visible;
+        }
+
+        var translation = new Vector2(MathF.Round(position.X), MathF.Round(position.Y));
+        if (_gizmoReadoutBox.RenderTransform.Translation != translation)
+        {
+            _gizmoReadoutBox.RenderTransform.Translation = translation;
+        }
+    }
+
+    // Plain text, not markup.
+    internal static MGTextBlock CreateGizmoReadoutLabel(MGWindow window)
+        => new(window, string.Empty, Color.White, 13, false)
+        {
+            Padding = new Thickness(6, 2, 6, 2),
+            BackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(new Color(0, 0, 0, 170))),
+            IsHitTestVisible = false,
+        };
 
     /// <summary>True while a play-in-editor session drives this viewport.</summary>
     public bool IsPlayModeActive => _isPlayModeActive;

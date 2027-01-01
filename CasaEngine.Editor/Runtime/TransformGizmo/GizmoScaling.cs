@@ -73,6 +73,10 @@ public sealed class GizmoScaling : GizmoGesture
         _hasPressOffset = _plane.TryGetOffset(camera.PixelLine(pointer), camera.IsOrthographic, out _pressOffset);
     }
 
+    internal GizmoSnap Snap => _snap;
+
+    internal bool IsUniform => _isUniform;
+
     /// <summary>The factor of each axis of the objects.</summary>
     public Vector3 Factors { get; private set; }
 

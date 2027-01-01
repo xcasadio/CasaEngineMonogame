@@ -91,6 +91,11 @@ public sealed class GizmoRotation : GizmoGesture
         }
     }
 
+    internal GizmoSnap Snap => _snap;
+
+    /// <summary>The pointer of the press, in pixels of the viewport.</summary>
+    internal Vector2 PressPixel => _press;
+
     /// <summary>The axis of the turn, in the world.</summary>
     public Vector3 Axis { get; }
 

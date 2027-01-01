@@ -59,6 +59,9 @@ internal sealed class TransformGizmo
 
     public GizmoGesture? Gesture { get; private set; }
 
+    /// <summary>The length of an axis in the world at the press of the gesture.</summary>
+    public float PressAxisLength { get; private set; }
+
     public bool Contains(ITransformableObject item)
     {
         for (int index = 0; index < _selection.Count; index++)
@@ -151,7 +154,8 @@ internal sealed class TransformGizmo
 
     /// <summary>The picture of the gizmo for a camera. The selection is not empty.</summary>
     public void Build(GizmoLayout layout, in GizmoCamera camera)
-        => layout.Build(in camera, PivotPosition, Axes, EffectiveMode, Is2d, Size);
+        => layout.Build(
+            in camera, PivotPosition, Axes, EffectiveMode, Is2d, Size, Gesture is GizmoScaling scaling ? scaling.Factors : Vector3.One);
 
     /// <summary>Starts a gesture on the handle under the pointer. False when there is none.</summary>
     public bool TryBeginGesture(in GizmoCamera camera, Vector2 pointer)
@@ -180,6 +184,7 @@ internal sealed class TransformGizmo
                 : default);
         }
 
+        PressAxisLength = _layout.AxisLength;
         Vector3 pivot = PivotPosition;
         Quaternion axes = Axes;
         var snap = new GizmoSnap(SnapEnabled, SnapToGrid, TranslationStep, MathHelper.ToRadians(RotationStep), ScaleStep);

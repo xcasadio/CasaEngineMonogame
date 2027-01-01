@@ -59,6 +59,8 @@ internal sealed class EditorViewportGizmoController : IDisposable
     private GizmoRenderer _renderer;
     private SelectionBracketRenderer _brackets;
     private readonly GizmoLayout _drawnLayout = new();
+    private readonly GizmoReadout _readout = new();
+    private Vector2 _readoutPointer;
     private readonly List<BoundingBox> _bracketBoxes = [];
     private World _selectionWorld;
     private CameraComponent _camera;
@@ -321,7 +323,10 @@ internal sealed class EditorViewportGizmoController : IDisposable
         _brackets.Draw(device, in frame, _bracketBoxes);
         var camera = new GizmoCamera(frame.View, frame.Projection, new Viewport(frame.ViewportRect));
         _gizmo.Build(_drawnLayout, in camera);
-        _renderer.Draw(device, in frame, _drawnLayout, _gizmo.Hovered, _gizmo.Gesture?.Handle ?? GizmoHandle.None);
+        _readout.BuildMarks(_gizmo, in camera);
+        _renderer.Draw(
+            device, in frame, _drawnLayout, _gizmo.Hovered, _gizmo.Gesture?.Handle ?? GizmoHandle.None,
+            _gizmo.Gesture != null ? _readout : null);
     }
 
     // The camera of the view as it is now, in the pixels the pointer is given in.
@@ -356,6 +361,25 @@ internal sealed class EditorViewportGizmoController : IDisposable
         {
             SetHover(new Vector2(mouseState.X, mouseState.Y));
         }
+    }
+
+    /// <summary>
+    /// The label of the gesture in progress in this view: its text and where it goes, for a label of the given size. False
+    /// without a gesture.
+    /// </summary>
+    public bool TryPlaceReadout(Vector2 size, Vector2 view, out string text, out Vector2 position)
+    {
+        GizmoGesture gesture = _gizmo.Gesture;
+        if (gesture == null || _readout.Text.Length == 0)
+        {
+            text = string.Empty;
+            position = Vector2.Zero;
+            return false;
+        }
+
+        text = _readout.Text;
+        position = _readout.Place(_readoutPointer, size, view, _drawnLayout, gesture.Handle);
+        return true;
     }
 
     /// <summary>For a frame the gizmo takes no input: no handle stays under the pointer.</summary>
@@ -662,6 +686,8 @@ internal sealed class EditorViewportGizmoController : IDisposable
             && TryGetCamera(out var view))
         {
             _gizmo.UpdateGesture(in view, pointer, precise);
+            _readout.Update(_gizmo, in view, precise);
+            _readoutPointer = pointer;
         }
 
         MoveDraggedHandle();

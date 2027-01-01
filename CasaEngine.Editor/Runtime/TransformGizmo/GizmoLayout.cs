@@ -118,7 +118,9 @@ public sealed class GizmoLayout
 
     /// <param name="axes">The rotation of the axes of the gizmo.</param>
     /// <param name="is2d">The 2D view: X, Y and XY, and one ring around Z.</param>
-    public void Build(in GizmoCamera camera, Vector3 pivot, Quaternion axes, GizmoMode mode, bool is2d, float size = DefaultSize)
+    /// <param name="stretch">The factors of a scale in progress: the handles of the axes follow them. Null for none.</param>
+    public void Build(
+        in GizmoCamera camera, Vector3 pivot, Quaternion axes, GizmoMode mode, bool is2d, float size = DefaultSize, Vector3? stretch = null)
     {
         _shapeCount = 0;
         _pointCount = 0;
@@ -158,12 +160,13 @@ public sealed class GizmoLayout
         }
 
         bool isScale = mode != GizmoMode.Translate;
-        AddAxis(GizmoHandle.X, matrix.Right, matrix, isScale);
-        AddAxis(GizmoHandle.Y, matrix.Up, matrix, isScale);
+        Vector3 factors = stretch ?? Vector3.One;
+        AddAxis(GizmoHandle.X, matrix.Right, matrix, isScale, factors.X);
+        AddAxis(GizmoHandle.Y, matrix.Up, matrix, isScale, factors.Y);
         AddPlane(GizmoHandle.XY, matrix.Right, matrix.Up);
         if (!is2d)
         {
-            AddAxis(GizmoHandle.Z, matrix.Backward, matrix, isScale);
+            AddAxis(GizmoHandle.Z, matrix.Backward, matrix, isScale, factors.Z);
             AddPlane(GizmoHandle.YZ, matrix.Up, matrix.Backward);
             AddPlane(GizmoHandle.ZX, matrix.Backward, matrix.Right);
         }
@@ -270,14 +273,14 @@ public sealed class GizmoLayout
         return isLeft != isRight ? 0f : nearest;
     }
 
-    private void AddAxis(GizmoHandle handle, Vector3 direction, in Matrix axes, bool isScale)
+    private void AddAxis(GizmoHandle handle, Vector3 direction, in Matrix axes, bool isScale, float factor)
     {
         float angle = MathHelper.ToDegrees(MathF.Acos(Math.Clamp(MathF.Abs(Vector3.Dot(direction, _sight)), 0f, 1f)));
         float opacity = MathHelper.Lerp(FadedOpacity, 1f, Math.Clamp((angle - FadeToDegrees) / (FadeFromDegrees - FadeToDegrees), 0f, 1f));
 
         Vector3 start = _pivot + direction * (AxisLength * AxisStart);
-        Vector3 end = _pivot + direction * (AxisLength * (isScale ? 1f : ArrowStart));
-        Vector3 tip = _pivot + direction * AxisLength;
+        Vector3 end = _pivot + direction * (AxisLength * (isScale ? factor : ArrowStart));
+        Vector3 tip = _pivot + direction * (AxisLength * (isScale ? factor : 1f));
         if (!_camera.TryProject(start, out Vector2 from) || !_camera.TryProject(end, out Vector2 to) || !_camera.TryProject(tip, out Vector2 point))
         {
             return;

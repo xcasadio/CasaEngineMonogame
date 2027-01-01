@@ -76,6 +76,7 @@ flowchart LR
 | `EditorViewportGizmoController` | Between the view and the gizmo: the objects a click can take, selection, mode and space, drag sessions and their history entries. |
 | `TransformGizmo` (`Runtime/TransformGizmo/`) | The state of the gizmo of one view: mode, space, pivot, snap, held objects, hovered handle, gesture. It chooses no object and records nothing; no graphics device ([ADR-0596](../decisions/0596-a-gizmo-gesture-is-computed-from-the-press.md)). |
 | `GizmoLayout`, `GizmoGesture` and its three kinds, `GizmoRenderer` | The handles as shapes in pixels, drawn and grabbed from the same description ([ADR-0597](../decisions/0597-the-gizmo-handles-have-one-description-in-pixels.md)); the move, rotation and scale computed from the press; the drawing in one call that gives the device states back. |
+| `GizmoReadout` | What the view tells during a gesture: the text, its place and the marks, drawn by `GizmoRenderer` in the same call as the handles. The controller updates it after the gesture; the panel moves one label over the view by a render transform. No allocation while the value shown does not change. |
 
 ## Entry points
 
