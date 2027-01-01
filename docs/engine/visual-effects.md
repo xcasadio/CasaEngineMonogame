@@ -343,7 +343,7 @@ The place is `A + (B − A) × p`, A and B being the two anchors now, each with 
 | Key of `path` | Meaning |
 |---|---|
 | `speed` | above 0; not with a `path_progress` track |
-| `at_arrival` | `hold` (default): the element stays at the arrival until its end. `end`: it ends on the first step where p is 1 |
+| `at_arrival` | `hold` (default): the element stays at the arrival until its end. `end`: it ends on the first step where p is 1, and a `particles` element takes its living particles with it. To let them finish their life, keep `hold` and stop the emission at the arrival (an emitter that does not loop) |
 | `orient` | `none` (default) or `along`: the forward of the model (−Z) follows the path, arc included, wave excluded. Not with `inherit_bone_rotation` nor `facing` |
 | `arc` | `side` and `up` in metres, the distance to the line half way, zero at both ends (`4p(1 − p)`) |
 | `wave` | `side` and `up` in metres, `frequency_hz`, `phase_degrees`: a sine of the age of the element. `taper` makes it zero at both ends |
