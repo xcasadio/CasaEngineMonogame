@@ -45,11 +45,12 @@ if (engine == null)
     return 2;
 }
 
+using var cancellation = new CancellationTokenSource();
 var publisher = new GamePublisher(source =>
 {
     try
     {
-        var compiled = ShaderCompiler.Compile(source, string.Empty, TargetPlatform.DesktopGL);
+        var compiled = ShaderCompiler.Compile(source, string.Empty, TargetPlatform.DesktopGL, cancellation: cancellation.Token);
         return new CompiledEffect(compiled.ByteCode, compiled.Logs);
     }
     catch (InvalidOperationException exception)
@@ -59,7 +60,6 @@ var publisher = new GamePublisher(source =>
 });
 
 // Ctrl+C stops the builds and the game this started, and removes the work folder.
-using var cancellation = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) =>
 {
     e.Cancel = true;
@@ -82,7 +82,7 @@ catch (OperationCanceledException)
     Console.Error.WriteLine("Publication cancelled; any previous publication is unchanged.");
     return 1;
 }
-catch (Exception exception) when (exception is PublishException or IOException or UnauthorizedAccessException)
+catch (Exception exception) when (exception is PublishException or IOException or UnauthorizedAccessException or TimeoutException)
 {
     Console.Error.WriteLine($"Publication failed: {exception.Message}");
     return 1;
