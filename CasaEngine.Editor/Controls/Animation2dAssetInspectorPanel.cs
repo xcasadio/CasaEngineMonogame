@@ -3525,7 +3525,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         if (existingIndex >= 0 && existingIndex != keyframeIndex)
         {
             keyframes[existingIndex] = keyframe;
-            keyframes.RemoveAt(keyframeIndex > existingIndex ? keyframeIndex : keyframeIndex + 1);
+            keyframes.RemoveAt(keyframeIndex);
         }
         else
         {

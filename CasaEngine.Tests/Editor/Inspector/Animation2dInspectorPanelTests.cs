@@ -387,6 +387,82 @@ public sealed class Animation2dInspectorPanelTests : IDisposable
         Assert.False(rig.Panel.IsModified);
     }
 
+    // Keys A, B and C at 0, 1 and 2 seconds: the moved key replaces the one at its new time, and no other is lost.
+    [Theory]
+    [InlineData(Animation2dTrackProperty.Position)]
+    [InlineData(Animation2dTrackProperty.Visible)]
+    [InlineData(Animation2dTrackProperty.DrawOrder)]
+    [InlineData(Animation2dTrackProperty.FlipX)]
+    [InlineData(Animation2dTrackProperty.FlipY)]
+    [InlineData(Animation2dTrackProperty.Rotation)]
+    public void A_Keyframe_Moved_Onto_Another_Replaces_It_And_One_Undo_Puts_Both_Back(Animation2dTrackProperty property)
+    {
+        foreach (var (count, moved, target) in new[] { (2, 0, 1), (2, 1, 0), (3, 0, 1), (3, 0, 2), (3, 2, 0), (3, 2, 1), (3, 1, 0), (3, 1, 2) })
+        {
+            EditorHistoryService.Current.Remove(Context);
+            var animation = new Animation2dData { Name = "walk" };
+            animation.Parts.Add(new Animation2dPartData { Id = "hero", Name = "Hero" });
+            var track = new Animation2dTrackData { LaneId = "hero", Name = "Lane", TargetPartId = "hero", Property = property };
+            animation.Tracks.Add(track);
+            for (var key = 0; key < count; key++)
+            {
+                AddKey(track, key);
+            }
+
+            string[] before = Keys(track);
+            var rig = Open(animation, Path.Combine(_projectDirectory, "walk.anim2d"));
+            Invoke(rig, "SelectEvent", moved);
+
+            Assert.True(Prop<float>(rig, "event/time").TrySetValue(target));
+
+            var expected = new List<string>();
+            for (var time = 0; time < count; time++)
+            {
+                if (time != moved)
+                {
+                    expected.Add($"{time}:{before[time == target ? moved : time].Split(':')[1]}");
+                }
+            }
+
+            Assert.Equal(expected, Keys(rig.Animation.Tracks[0]));
+
+            Stack().Undo();
+            Assert.Equal(before, Keys(rig.Animation.Tracks[0]));
+            Assert.False(Stack().CanUndo);
+        }
+    }
+
+    private static void AddKey(Animation2dTrackData track, int key)
+    {
+        switch (track.Property)
+        {
+            case Animation2dTrackProperty.Position:
+                track.PositionKeyframes.Add(new Animation2dVector2KeyframeData(key, new Vector2(10 + key, 0f)));
+                break;
+            case Animation2dTrackProperty.Visible:
+                track.VisibleKeyframes.Add(new Animation2dBoolKeyframeData(key, key == 0));
+                break;
+            case Animation2dTrackProperty.DrawOrder:
+                track.DrawOrderKeyframes.Add(new Animation2dIntKeyframeData(key, 10 + key));
+                break;
+            case Animation2dTrackProperty.Rotation:
+                track.RotationKeyframes.Add(new Animation2dFloatKeyframeData(key, 10 + key));
+                break;
+            default:
+                track.FlipKeyframes.Add(new Animation2dBoolKeyframeData(key, key == 0));
+                break;
+        }
+    }
+
+    private static string[] Keys(Animation2dTrackData track) => track.Property switch
+    {
+        Animation2dTrackProperty.Position => track.PositionKeyframes.Select(key => $"{key.TimeSeconds}:{key.Value.X}").ToArray(),
+        Animation2dTrackProperty.Visible => track.VisibleKeyframes.Select(key => $"{key.TimeSeconds}:{key.Value}").ToArray(),
+        Animation2dTrackProperty.DrawOrder => track.DrawOrderKeyframes.Select(key => $"{key.TimeSeconds}:{key.Value}").ToArray(),
+        Animation2dTrackProperty.Rotation => track.RotationKeyframes.Select(key => $"{key.TimeSeconds}:{key.Value}").ToArray(),
+        _ => track.FlipKeyframes.Select(key => $"{key.TimeSeconds}:{key.Value}").ToArray(),
+    };
+
     [Fact]
     public void An_Empty_Animation_Offers_Add_Track_As_A_Row_Of_The_Host_And_Adding_It_Is_Undoable()
     {

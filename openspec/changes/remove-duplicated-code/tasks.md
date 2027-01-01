@@ -15,6 +15,7 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
   Validation : tests de création (nom déjà pris, dossier absent, échec d'écriture). Commit : `refactor(editor): create every asset file through one helper`.
 - [x] ✅ 1.3 Clés d'Animation2D : recherche, tri, affichage et écriture écrits une fois pour tous les types.
   Validation : tests d'Animation2D, fichier écrit identique. Commit : `refactor(editor): handle animation keyframes once for every type`.
+  Correction hors plan, demandée par l'auteur (2027-01-01) : donner à une clé le temps d'une clé placée après elle supprimait la mauvaise (bug ancien, présent avant le regroupement). La clé déplacée remplace celle qui occupe ce temps, aucune autre n'est perdue, une annulation rend l'état d'origine (position, visibilité, ordre, retournement, rotation). Les clés de sprite ne changent pas : les deux restent au même temps.
 - [x] ✅ 1.4 Commandes à distance et types de composants ajoutables : une seule garde, un seul ajout.
   Validation : tests `Editor.Remote`, mêmes messages d'erreur. Commit : `refactor(remote): share the guards of the editing commands`.
 - [x] ✅ 1.5 Propriété à choix, hôtes de vues d'inspecteur, boutons et textes d'état des panneaux ; chaque bouton garde sa largeur.
