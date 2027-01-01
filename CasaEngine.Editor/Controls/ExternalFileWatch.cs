@@ -2,6 +2,7 @@
 
 using System;
 using System.IO;
+using CasaEngine.Engine.Environment;
 
 namespace CasaEngine.Editor.Controls;
 
@@ -27,9 +28,6 @@ internal sealed class ExternalFileWatch : IDisposable
         _signalled = false;
         return true;
     }
-
-    /// <summary>Reports again at the next <see cref="TakeSignal"/>, for a file that could not be read yet.</summary>
-    public void SignalAgain() => _signalled = true;
 
     /// <summary>Takes the present content of <paramref name="fullPath"/> as the one the document holds.</summary>
     public void Follow(string fullPath)
@@ -99,14 +97,28 @@ internal sealed class ExternalFileWatch : IDisposable
             return;
         }
 
-        // Dispose releases the handlers with the watcher.
+        // Dispose releases the handlers with the watcher. The project folder is watched, not the folder of the file: Windows
+        // refuses to move or delete a folder while a folder under it is watched.
+        string project = EngineEnvironment.ProjectPath;
+        if (!string.IsNullOrEmpty(project))
+        {
+            string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(project));
+            if (_path!.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                directory = root;
+            }
+        }
+
         _watcher = new FileSystemWatcher(directory, Path.GetFileName(_path!))
         {
+            IncludeSubdirectories = true,
             NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.CreationTime | NotifyFilters.Size,
         };
         _watcher.Changed += (_, _) => _signalled = true;
         _watcher.Created += (_, _) => _signalled = true;
         _watcher.Renamed += (_, _) => _signalled = true;
+        // Events were lost: the file is compared again.
+        _watcher.Error += (_, _) => _signalled = true;
         _watcher.EnableRaisingEvents = true;
     }
 }
