@@ -225,7 +225,7 @@ flowchart LR
 
 The 34 systems of the retrodocumentation (S01 to S34), the splines added later (S35), and where each one is documented. A document is in one folder only: an architecture page here, a guide for someone who makes a game in [`docs/engine/`](../engine/README.md), a guide for someone who uses the editor in [`docs/editor/`](../editor/README.md). `n/a` means the coverage tracker records no document of that kind for the system. S27 and S34 were reviewed only for duplicates and imitations and have no guide.
 
-The code column gives the main folders. A path that starts with a project name (`CasaEngine.Editor/`, `CasaEngine.EditorServices/`, `CasaEngine.Shaders/`, `CasaEngine.Compiler/`, `CasaEngine.AposShapes/`, `CasaEngine.Demos/`, `CasaEngine.Launcher/`, `Projects/`, `Tools/`) is relative to the repository root; any other path is relative to `CasaEngine/`. The source of the folders is the system sheets of [the systems inventory](../audits/retrodoc-audit-systems.md), checked against the directory listing.
+The code column gives the main folders. A path that starts with a project name (`CasaEngine.Editor/`, `CasaEngine.EditorServices/`, `CasaEngine.Shaders/`, `CasaEngine.Compiler/`, `CasaEngine.Demos/`, `CasaEngine.Launcher/`, `Projects/`, `Tools/`) is relative to the repository root; any other path is relative to `CasaEngine/`. The source of the folders is the system sheets of [the systems inventory](../audits/retrodoc-audit-systems.md), checked against the directory listing.
 
 | Id | System | Main code | Architecture | Engine guide | Editor guide | Review |
 |---|---|---|---|---|---|---|
