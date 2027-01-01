@@ -23,7 +23,7 @@ namespace CasaEngine.WalkMeshSample;
 /// the segment events, the moves); this script only gives the intentions: the keyboard of the player, the two scripted
 /// characters, the lock of the gate, the jump over the pit and the ladder. It reads its places from the data: the points of the
 /// walk mesh (waypoints, ends of the ladder) and the flag of the gate triangles. The walk of the startup cutscene (a FollowPath,
-/// ADR-0401) raises a step event on its points, which the script answers with the step sound; <c>P</c> plays the walk again.
+/// ADR-0401) raises a step event on its points, which the script answers with the step sound; <c>P</c> plays the walk again and <c>C</c> the curved path of the guide.
 /// </summary>
 public sealed class WalkMeshSampleScript : GameplayProxy
 {
@@ -61,6 +61,9 @@ public sealed class WalkMeshSampleScript : GameplayProxy
     public const string StepEventName = "step";
 
     public const string StepSoundName = "step-sound";
+
+    /// <summary>The cutscene of the curved path of the guide (ADR-0638).</summary>
+    public const string StrollCutsceneName = "stroll-cutscene";
 
     private World _world;
     private TriangleMeshCollisionField _field;
@@ -203,6 +206,11 @@ public sealed class WalkMeshSampleScript : GameplayProxy
             PlayWalk();
         }
 
+        if (Pressed(keyboard, Keys.C))
+        {
+            PlayStroll();
+        }
+
         // The walk of the cutscene holds the controller in Disabled while it moves the player (ADR-0401): the keys wait for it.
         if (_playerController.ControlMode == CharacterControlMode.Disabled)
         {
@@ -257,6 +265,19 @@ public sealed class WalkMeshSampleScript : GameplayProxy
         // ADR-0037: a cutscene is read as a copy that the play owns. The walk starts at its first point, where the player is put.
         director.Play(_world.Game.AssetContentManager.LoadCopy<CutsceneAsset>(_world.StartupCutsceneAssetId));
         Logs.WriteInfo("WalkMeshSample: the walk plays again from its first point.");
+    }
+
+    private void PlayStroll()
+    {
+        var director = _world.CutsceneDirector;
+        var stroll = AssetCatalog.Get(StrollCutsceneName);
+        if (director.IsPlaying || stroll == null || _world.Game == null)
+        {
+            return;
+        }
+
+        director.Play(_world.Game.AssetContentManager.LoadCopy<CutsceneAsset>(stroll.Id));
+        Logs.WriteInfo("WalkMeshSample: the guide follows its curved path.");
     }
 
     private void OnCutsceneEvent(in CutsceneEventNotification notification)

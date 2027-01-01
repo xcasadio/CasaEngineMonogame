@@ -1,0 +1,89 @@
+{
+  "id": "7a1f002b-5c3e-4b6d-9a20-0000000f7f00",
+  "name": "stroll-cutscene",
+  "type": "CutsceneAsset",
+  "version": 2,
+  "schema_version": 2,
+  "root_action": {
+    "type": "FollowPath",
+    "entity": "guide",
+    "orient": "Path",
+    "shape": "Smooth",
+    "ease": "InOut",
+    "turn_seconds": 0.4,
+    "points": [
+      {
+        "time": 0.0,
+        "position": {
+          "x": -7.5,
+          "y": -3.4,
+          "z": 0.2
+        }
+      },
+      {
+        "time": 1.75,
+        "position": {
+          "x": -3.0,
+          "y": -3.2,
+          "z": 0.2
+        }
+      },
+      {
+        "time": 3.0,
+        "position": {
+          "x": -0.8,
+          "y": -2.4,
+          "z": 0.2
+        }
+      },
+      {
+        "time": 3.9,
+        "position": {
+          "x": -0.8,
+          "y": -0.7,
+          "z": 0.2
+        }
+      },
+      {
+        "time": 4.5,
+        "position": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.2
+        }
+      },
+      {
+        "time": 5.1,
+        "position": {
+          "x": 1.0,
+          "y": 0.0,
+          "z": 0.7
+        }
+      },
+      {
+        "time": 6.3,
+        "position": {
+          "x": 3.0,
+          "y": 0.0,
+          "z": 1.7
+        }
+      },
+      {
+        "time": 6.9,
+        "position": {
+          "x": 4.0,
+          "y": 0.0,
+          "z": 2.2
+        }
+      },
+      {
+        "time": 8.5,
+        "position": {
+          "x": 6.5,
+          "y": 0.8,
+          "z": 2.2
+        }
+      }
+    ]
+  }
+}

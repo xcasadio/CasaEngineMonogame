@@ -1,7 +1,7 @@
 # Cutscenes architecture
 
 > **Status:** Implemented
-> **Verified against:** `0d8e0c04b`; the version 2 format, the upgrade of version 1 files and the end step of a driven duration (ADR-0392) against `5a4351c74`; the reading of the action values against `099cc7688`; the random branches and delays (ADR-0544) against `a533e0905`; the paths edited in the editor preview against `2aed80cb9`
+> **Verified against:** `0d8e0c04b`; the version 2 format, the upgrade of version 1 files and the end step of a driven duration (ADR-0392) against `5a4351c74`; the reading of the action values against `099cc7688`; the random branches and delays (ADR-0544) against `a533e0905`; the paths edited in the editor preview against `2aed80cb9`; smooth and eased paths (ADR-0638) against `be594a370`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a `.cutscene` asset becomes a play: the action data and their format, the director and its states, the coroutine factory that executes each action, validation and save, role bindings, the integration with coroutines, audio and video, and the line between runtime and editor.
 > **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneActionCoroutineFactory`, `CutsceneActionData` and its subclasses, `CutsceneAsset`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `CutsceneInputWatch`, `ICutsceneEffectHost`, `CutsceneDebugSnapshot`, `Serialization/CutsceneAssetJsonSerializer`), `CasaEngine/Framework/Assets/Loaders/CutsceneAssetLoader.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine.EditorServices/Cutscenes/`, `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`
@@ -129,7 +129,7 @@ flowchart LR
 
 ## Editing paths in the editor preview
 
-All of it is editor code ([ADR-0638](../decisions/0638-cutscene-paths-are-edited-in-the-preview-and-can-be-smooth.md)); the runtime gains `CutscenePath`, a path of timed points that only the editor evaluates so far.
+All of it is editor code ([ADR-0638](../decisions/0638-cutscene-paths-are-edited-in-the-preview-and-can-be-smooth.md)); the runtime gains `CutscenePath`, the computation of a path of timed points. A `FollowPath` with a `shape`, an `ease` or a turn time is played through it, and the editor draws its lines with the same class, so that the curve shown is the curve played; a path without those fields keeps its linear computation.
 
 - The preview view has its own handle source, `CutsceneViewportHandles`, on the contracts of the viewport handles (`IViewportHandleContent`, `IViewportHandleSource`); the World Viewport keeps its own.
 - A content (`FollowPathHandleContent`, `AnimateTransformHandleContent`) moves a draft during a drag and writes the action on release, as one history entry of the document.

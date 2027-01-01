@@ -1,5 +1,6 @@
 using CasaEngine.Core.Time;
 using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Scene.CharacterMotion;
@@ -468,6 +469,37 @@ public sealed class WalkMeshSampleDataTests
         // The controller walks again from where the walk left the player.
         var (_, arrived, _) = rig.Go(rig.Player, new Vector3(6f, -3f, 0f));
         Assert.True(arrived);
+    }
+
+    [Fact]
+    public void PlayingTheStroll_LeadsTheGuideAlongTheCurve_AndTurnsItIntoItsWay()
+    {
+        var rig = CreateRig();
+        // The world of the sample is Z up (space_policy identity_3d_z_up): the turn of the path is about Z.
+        using var physicsWorld = new PhysicsWorld(useExternalViewManagement: false, spacePolicy: new Identity3dZUpSimulationSpacePolicy());
+        typeof(World).GetProperty(nameof(World.PhysicsWorld))!.SetValue(rig.World, physicsWorld);
+        var node = EntityNodes()[WalkMeshSampleData.GuideName]["root_component"]!["coordinates"]!;
+        var guide = new Entity { Name = WalkMeshSampleData.GuideName, RootComponent = new TestSceneComponent() };
+        guide.RootComponent.Position = new Vector3((float)node["position"]!["x"]!, (float)node["position"]!["y"]!, (float)node["position"]!["z"]!);
+        guide.RootComponent.Orientation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathHelper.PiOver2);
+        rig.World.AddEntity(guide);
+        rig.World.Update(FrameTime.FromElapsedTime(0f));
+        var stroll = new CutsceneAsset();
+        stroll.Load(JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "Cutscenes", "stroll.cutscene"))));
+        var action = Assert.IsType<FollowPathCutsceneActionData>(stroll.RootAction);
+
+        Assert.Empty(CutsceneValidator.Validate(stroll).Messages);
+        Assert.Equal(guide.RootComponent!.Position, action.Points[0].Position!.Value);
+
+        rig.World.CutsceneDirector.Play(stroll);
+        rig.Run(30 * 10);
+
+        Assert.Equal(CutsceneRuntimeState.Completed, rig.World.CutsceneDirector.GetDebugSnapshot().State);
+        Assert.Equal(action.Points[^1].Position!.Value, guide.RootComponent.Position);
+        // The last segment goes to +X and a little to +Y: the arrow ends turned that way, level.
+        var forward = Vector3.Transform(Vector3.Forward, guide.RootComponent.Orientation);
+        Assert.True(forward.X > 0.8f, forward.ToString());
+        Assert.Equal(0f, forward.Z, Tolerance);
     }
 
     private static CutsceneAsset LoadWalk()
