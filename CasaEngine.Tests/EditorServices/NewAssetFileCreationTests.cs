@@ -17,6 +17,7 @@ public class NewAssetFileCreationTests
     [InlineData("mixer", "NewAudioMixer")]
     [InlineData("particle", "NewParticleEffect")]
     [InlineData("gameplayMode", "NewGameplayMode")]
+    [InlineData("textureFlipbooks", "NewTextureFlipbooks")]
     public void Creation_ReservesTheFile_BeforeAnythingElseCanTakeIt(string kind, string name)
     {
         WithProject(directory =>
@@ -44,6 +45,7 @@ public class NewAssetFileCreationTests
     [InlineData("mixer", "NewAudioMixer")]
     [InlineData("particle", "NewParticleEffect")]
     [InlineData("gameplayMode", "NewGameplayMode")]
+    [InlineData("textureFlipbooks", "NewTextureFlipbooks")]
     public void Creation_WhoseFileIsHeldByAnotherProgram_LeavesNoEntry(string kind, string name)
     {
         WithProject(directory =>
@@ -72,6 +74,7 @@ public class NewAssetFileCreationTests
         "sound" => GameEditor.TryCreateSoundAssetInFolder,
         "mixer" => GameEditor.TryCreateAudioMixerAssetInFolder,
         "gameplayMode" => GameEditor.TryCreateGameplayModeAssetInFolder,
+        "textureFlipbooks" => GameEditor.TryCreateTextureFlipbooksAssetInFolder,
         _ => GameEditor.TryCreateParticleAssetInFolder,
     };
 
