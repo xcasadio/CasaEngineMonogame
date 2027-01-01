@@ -21,5 +21,5 @@ Names are not unique. `AssetCatalog.Get(name)` gives the homonym listed last in 
 - A look-up by name finds the same asset as before.
 - New assets are spread over the file instead of appended at its end.
 - The first save of a project whose catalog is in another order rewrites most of the file, once.
-- Between homonyms the order still comes from the history of the file: two catalogs with the same entries can differ there.
+- Between homonyms the order still comes from the history of the file: two catalogs with the same entries can differ there. Two entries with the same `file_name` under different names mean the catalog is already abnormal; `GetByFileName` gives the one read last, and since the sort ignores file names, a save and a reload can change which one that is.
 - Renaming an asset moves its entry.
