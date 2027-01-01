@@ -93,6 +93,9 @@ public sealed class GizmoRotation : GizmoGesture
 
     internal GizmoSnap Snap => _snap;
 
+    /// <summary>The value the steps are counted from: zero, or the value reached when Shift last changed.</summary>
+    internal Vector3 StepBase => _precision.Base;
+
     /// <summary>The pointer of the press, in pixels of the viewport.</summary>
     internal Vector2 PressPixel => _press;
 

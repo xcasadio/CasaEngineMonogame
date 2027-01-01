@@ -28,9 +28,11 @@ public sealed class GizmoSnapTests
 
     [Theory]
     [InlineData(520f, 6.3f)]
-    [InlineData(490f, 1.3f)]
+    [InlineData(260f, 6.3f)]
+    [InlineData(-260f, -3.7f)]
+    [InlineData(240f, 1.3f)]
+    [InlineData(-240f, 1.3f)]
     [InlineData(-520f, -3.7f)]
-    [InlineData(-490f, 1.3f)]
     public void RelativeSteps_AdvanceFromTheStartBothWays(float pixels, float expected)
     {
         GizmoTranslation gesture = Move(Relative, null, At(1.3f));
@@ -156,8 +158,8 @@ public sealed class GizmoSnapTests
     }
 
     [Theory]
-    [InlineData(490f, 0f)]
-    [InlineData(520f, 5f)]
+    [InlineData(240f, 0f)]
+    [InlineData(490f, 5f)]
     public void ShiftPressedOrReleasedAtRest_DoesNotMoveASnappedObject(float pixels, float expected)
     {
         GizmoTranslation gesture = Move(Relative, null, At(0f));
@@ -208,7 +210,7 @@ public sealed class GizmoSnapTests
     {
         var press = Press + new Vector2(200f, 0f);
         var gesture = new GizmoRotation(GizmoHandle.Z, Camera, press, Vector3.Zero, Quaternion.Identity, [At(0f)], 2f, false, Relative);
-        (float sin, float cos) = MathF.SinCos(MathHelper.ToRadians(27f));
+        (float sin, float cos) = MathF.SinCos(MathHelper.ToRadians(14f));
 
         AssertShiftDoesNotJump(gesture, Press + new Vector2(200f * cos, -200f * sin), () => gesture.Angle, 0f);
     }
@@ -219,14 +221,18 @@ public sealed class GizmoSnapTests
         var press = Press + new Vector2(100f, 0f);
         var gesture = new GizmoScaling(GizmoHandle.X, Camera, press, Vector3.Zero, Quaternion.Identity, [At(0f)], 1f, 100f, false, false, false, Relative);
 
-        AssertShiftDoesNotJump(gesture, press + new Vector2(45f, 0f), () => gesture.Factors.X, 1f);
+        AssertShiftDoesNotJump(gesture, press + new Vector2(20f, 0f), () => gesture.Factors.X, 1f);
     }
 
     [Theory]
-    [InlineData(50f, 30f)]
+    [InlineData(50f, 60f)]
+    [InlineData(-50f, -60f)]
     [InlineData(-70f, -60f)]
-    [InlineData(29f, 0f)]
-    public void AnAngle_AdvancesByWholeSteps(float degrees, float expected)
+    [InlineData(16f, 30f)]
+    [InlineData(-16f, -30f)]
+    [InlineData(14f, 0f)]
+    [InlineData(-14f, 0f)]
+    public void AnAngle_GoesToTheNearestStep(float degrees, float expected)
     {
         var press = Press + new Vector2(200f, 0f);
         var gesture = new GizmoRotation(GizmoHandle.Z, Camera, press, Vector3.Zero, Quaternion.Identity, [At(0f)], 2f, false, Relative);
@@ -238,18 +244,44 @@ public sealed class GizmoSnapTests
     }
 
     [Theory]
-    [InlineData(70f, 1.5f)]
-    [InlineData(-70f, 0.5f)]
-    [InlineData(-5000f, 0.5f)]
-    public void AFactor_AdvancesByStepsAndNeverReachesZero(float pixels, float expected)
+    [InlineData(0.5f, 20f, 1f)]
+    [InlineData(0.5f, 80f, 2f)]
+    [InlineData(0.5f, -70f, 0.5f)]
+    [InlineData(0.5f, -80f, 0.5f)]
+    [InlineData(0.5f, -5000f, 0.5f)]
+    [InlineData(0.25f, -5000f, 0.25f)]
+    [InlineData(1f, -70f, 1f)]
+    [InlineData(1f, -5000f, 1f)]
+    public void AFactor_GoesToTheNearestStepAndNeverReachesZero(float step, float pixels, float expected)
     {
         var press = Press + new Vector2(100f, 0f);
-        var gesture = new GizmoScaling(GizmoHandle.X, Camera, press, Vector3.Zero, Quaternion.Identity, [At(0f)], 1f, 100f, false, false, false, Relative);
+        var gesture = new GizmoScaling(
+            GizmoHandle.X, Camera, press, Vector3.Zero, Quaternion.Identity, [At(0f)], 1f, 100f, false, false, false, Relative with { ScaleStep = step });
 
         gesture.Update(Camera, press + new Vector2(pixels, 0f), false);
 
         Assert.Equal(expected, gesture.Factors.X, 4);
         Assert.Equal(1f, gesture.Factors.Y);
+    }
+
+    // The two decisions of the author: +2.60 on a step of 1 is +3, -1.70 is -2, and a half step goes away from zero both ways.
+    [Theory]
+    [InlineData(2.6f, 3f)]
+    [InlineData(-1.7f, -2f)]
+    [InlineData(2.4f, 2f)]
+    [InlineData(-2.4f, -2f)]
+    [InlineData(2.5f, 3f)]
+    [InlineData(-2.5f, -3f)]
+    [InlineData(0.5f, 1f)]
+    [InlineData(-0.5f, -1f)]
+    public void AValue_GoesToTheNearestStep_TheSameBothWays(float value, float expected)
+    {
+        var snap = new GizmoSnap(true, false, 1f, 1f, 1f);
+
+        Assert.Equal(expected, snap.Distance(value, false), 4);
+        Assert.Equal(expected, snap.Angle(value, false), 4);
+        Assert.Equal(expected, snap.ScaleChange(value, false), 4);
+        Assert.Equal(expected * 0.1f, snap.Distance(value * 0.1f, true), 4);
     }
 
     [Fact]

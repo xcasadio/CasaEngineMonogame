@@ -115,6 +115,60 @@ public sealed class GizmoReadoutTests
         Assert.True(Vector3.Distance(other.Position, new Vector3(2f, 2.5f, 0f)) < 0.01f);
     }
 
+    // After Shift, the steps are counted from the fine value: the marks go through the value the label says.
+    [Theory]
+    [InlineData(GizmoMode.Translate)]
+    [InlineData(GizmoMode.Rotate)]
+    [InlineData(GizmoMode.NonUniformScale)]
+    public void AfterShift_AMarkStandsAtTheValueWritten(GizmoMode mode)
+    {
+        var gizmo = NewGizmo(mode);
+        gizmo.SnapEnabled = true;
+        gizmo.TranslationStep = 1f;
+        gizmo.RotationStep = 30f;
+        gizmo.ScaleStep = 0.5f;
+        float length = AxisLength(gizmo);
+        const float Start = MathHelper.PiOver4;
+        Vector3 On(float value) => mode switch
+        {
+            GizmoMode.Rotate => new Vector3(MathF.Cos(Start + value), MathF.Sin(Start + value), 0f) * length,
+            _ => Vector3.UnitX * (length * 0.6f + value),
+        };
+        var readout = Press(gizmo, On(0f), mode == GizmoMode.Rotate ? GizmoHandle.Z : GizmoHandle.X);
+        float far = mode switch
+        {
+            GizmoMode.Translate => 3f,
+            GizmoMode.Rotate => MathHelper.ToRadians(60f),
+            _ => length,
+        };
+        float nudge = far * 1.3f;
+
+        // A fine move with Shift, then Shift released: the value keeps its fine part, and the steps go on from it.
+        Move(gizmo, readout, Pixel(On(0f)));
+        gizmo.UpdateGesture(in Camera, Pixel(On(0f)), true);
+        gizmo.UpdateGesture(in Camera, Pixel(On(nudge)), true);
+        gizmo.UpdateGesture(in Camera, Pixel(On(nudge)), false);
+        gizmo.UpdateGesture(in Camera, Pixel(On(nudge + far)), false);
+        readout.Update(gizmo, in Camera, false);
+        readout.BuildMarks(gizmo, in Camera);
+
+        Vector2 value = gizmo.Gesture switch
+        {
+            GizmoTranslation move => Pixel(move.Pivot + move.Delta),
+            GizmoRotation turn => Pixel(On(turn.Angle)),
+            GizmoScaling scale => Pixel(Vector3.UnitX * (length * scale.Factors.X)),
+            _ => throw new InvalidOperationException(),
+        };
+        ReadOnlySpan<Vector2> ticks = readout.Ticks;
+        float nearest = float.MaxValue;
+        for (int index = 0; index + 1 < ticks.Length; index += 2)
+        {
+            nearest = MathF.Min(nearest, Vector2.Distance((ticks[index] + ticks[index + 1]) * 0.5f, value));
+        }
+
+        Assert.True(nearest < 2f, $"{readout.Text}: the nearest mark is {nearest} pixels from the value.");
+    }
+
     [Fact]
     public void ASectorThatCannotBeDrawn_LeavesNoWholeDisc()
     {

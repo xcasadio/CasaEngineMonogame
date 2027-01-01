@@ -212,12 +212,22 @@ Le texte SHALL utiliser un point décimal quelle que soit la langue du système,
 
 ### Requirement: Accrochage réglable et visible
 
-L'accrochage, ses trois pas, la grille et le pivot SHALL être montrés et réglables dans la barre d'outils. L'accrochage SHALL être relatif au départ, ou à la grille du monde pour un déplacement en espace World quand la grille est choisie. Avec la grille, un axe SHALL rejoindre une ligne seulement quand la main l'a déplacé d'au moins un demi-pas depuis l'appui, ou depuis le dernier changement de Maj ; en deçà il garde sa valeur. Cela vaut pour un axe, un plan et la poignée centrale : l'objet MUST NOT reculer contre la main, ni avancer sur un axe que la main n'a pas vraiment déplacé. La valeur écrite SHALL être la valeur accrochée, avec des repères de pas.
+L'accrochage, ses trois pas, la grille et le pivot SHALL être montrés et réglables dans la barre d'outils. L'accrochage SHALL aller au pas le plus proche, pour un déplacement, une rotation et une échelle, Maj comprise ; un demi-pas va vers le pas le plus éloigné de zéro, dans les deux sens, et un facteur d'échelle MUST NOT être arrondi à zéro ou en dessous. L'accrochage SHALL être relatif au départ, ou à la grille du monde pour un déplacement en espace World quand la grille est choisie. Avec la grille, un axe SHALL rejoindre une ligne seulement quand la main l'a déplacé d'au moins un demi-pas depuis l'appui, ou depuis le dernier changement de Maj ; en deçà il garde sa valeur. Cela vaut pour un axe, un plan et la poignée centrale : l'objet MUST NOT reculer contre la main, ni avancer sur un axe que la main n'a pas vraiment déplacé. La valeur écrite SHALL être la valeur accrochée, avec des repères de pas.
 
 #### Scenario: Pas relatif
 
 - **WHEN** un objet en X = 1,3 est tiré avec un pas de 5
 - **THEN** il passe par 6,3 et le texte est `+5.00`
+
+#### Scenario: Pas le plus proche
+
+- **WHEN** la main fait +2,60, puis -1,70, avec un pas de 1
+- **THEN** l'objet va à +3, puis à -2
+
+#### Scenario: Échelle tirée vers zéro
+
+- **WHEN** l'échelle est tirée bien au-delà de zéro avec un pas de 0,25
+- **THEN** le facteur reste à 0,25
 
 #### Scenario: Grille
 
