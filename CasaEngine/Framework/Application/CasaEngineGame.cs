@@ -1138,7 +1138,7 @@ public partial class CasaEngineGame : Game, IObservableUpdate
             var debugOverlay = _renderPipeline?.DebugOverlay;
             if (debugOverlay != null)
             {
-                debugOverlay.RecordUpdate(GetElapsedMilliseconds(updateStartTimestamp));
+                debugOverlay.RecordUpdate(Stopwatch.GetElapsedTime(updateStartTimestamp).TotalMilliseconds);
             }
         }
     }
@@ -1369,7 +1369,7 @@ public partial class CasaEngineGame : Game, IObservableUpdate
             if (debugOverlay != null)
             {
                 debugOverlay.RecordDraw(
-                    GetElapsedMilliseconds(drawStartTimestamp),
+                    Stopwatch.GetElapsedTime(drawStartTimestamp).TotalMilliseconds,
                     (float)gameTime.ElapsedGameTime.TotalSeconds);
             }
         }
@@ -2241,11 +2241,6 @@ public partial class CasaEngineGame : Game, IObservableUpdate
                 effectClone.Dispose();
             }
         }
-    }
-
-    private static double GetElapsedMilliseconds(long startTimestamp)
-    {
-        return (Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / Stopwatch.Frequency;
     }
 
     private static IEnumerable<Entity> EnumerateEntities(IEnumerable<Entity> entities)
