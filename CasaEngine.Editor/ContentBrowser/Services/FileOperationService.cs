@@ -636,6 +636,7 @@ public sealed class FileOperationService : IDisposable
             var imported = new List<string>();
             var refusedNames = new List<string>();
             var sources = new List<(ImportSourceRecord Record, string OriginalPath)>();
+            var skippedLinks = new List<string>();
             var warnings = new List<string>();
             using (SuspendWatcherNotifications())
             {
@@ -649,8 +650,10 @@ public sealed class FileOperationService : IDisposable
                     if (Directory.Exists(externalPath))
                     {
                         string folderName = Path.GetFileName(Path.TrimEndingDirectorySeparator(externalPath));
-                        // The copy would be found again by the walk of its own source.
-                        if (IsSameOrInside(targetDirectory.FullPath, externalPath))
+                        // The copy would be found again by the walk of its own source. The dropped folder can be a link.
+                        string walked = new DirectoryInfo(externalPath).ResolveLinkTarget(returnFinalTarget: true)?.FullName
+                                        ?? externalPath;
+                        if (IsSameOrInside(targetDirectory.FullPath, walked))
                         {
                             refused.Add($"Folder '{folderName}' is not imported: it holds the folder it is dropped into.");
                             refusedNames.Add(folderName);
@@ -660,10 +663,12 @@ public sealed class FileOperationService : IDisposable
                         var folderImported = new List<string>();
                         var folderCopied = new List<string>();
                         int refusedBefore = refused.Count;
+                        skippedLinks.Clear();
                         ImportFolder(externalPath, GetUniqueDestinationPath(targetDirectory.FullPath, folderName, true), folderImported, folderCopied);
                         string copiedNames = folderCopied.Count == 0 ? string.Empty : $" ({string.Join(", ", folderCopied)})";
+                        string links = skippedLinks.Count == 0 ? string.Empty : $" Links not followed: {string.Join(", ", skippedLinks)}.";
                         warnings.Add($"Folder '{folderName}': {folderImported.Count} imported, {folderCopied.Count} copied without import{copiedNames}, "
-                                     + $"{refused.Count - refusedBefore} refused.");
+                                     + $"{refused.Count - refusedBefore} refused.{links}");
                     }
                     else if (File.Exists(externalPath))
                     {
@@ -711,6 +716,14 @@ public sealed class FileOperationService : IDisposable
 
                 foreach (string directoryPath in directories)
                 {
+                    // A junction or a symbolic link can lead back up, and the same files would be imported at each level. A
+                    // cloud placeholder is a reparse point too, but it has no link target.
+                    if (new DirectoryInfo(directoryPath).LinkTarget != null)
+                    {
+                        skippedLinks.Add(Path.GetFileName(directoryPath));
+                        continue;
+                    }
+
                     ImportFolder(directoryPath, Path.Combine(destinationDirectory, Path.GetFileName(directoryPath)), done, copied);
                 }
             }

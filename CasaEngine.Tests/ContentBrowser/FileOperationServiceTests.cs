@@ -1931,6 +1931,65 @@ public sealed class FileOperationServiceTests : IDisposable
     }
 
     [Fact]
+    public void ALinkInADroppedFolder_IsNotFollowed_AndIsNamed()
+    {
+        WithJunction((outside, link) =>
+        {
+            Directory.CreateDirectory(Path.Combine(outside, "elsewhere"));
+            File.WriteAllText(Path.Combine(outside, "elsewhere", "other.txt"), "other");
+            link(Path.Combine(outside, "pack", "link"), Path.Combine(outside, "elsewhere"));
+        }, (project, warnings) =>
+        {
+            Assert.True(File.Exists(Path.Combine(project, "pack", "note.txt")));
+            Assert.False(Directory.Exists(Path.Combine(project, "pack", "link")));
+            Assert.Contains(warnings, warning => warning.Contains("link"));
+        });
+    }
+
+    [Fact]
+    public void ALinkToAParentInADroppedFolder_ImportsTheFilesOnce()
+    {
+        WithJunction((outside, link) => link(Path.Combine(outside, "pack", "up"), outside),
+            (project, _) => Assert.Single(Directory.GetFiles(project, "note.txt", SearchOption.AllDirectories)));
+    }
+
+    // "pack/note.txt" outside a project, with the junctions the arrangement makes, dropped at the root of the project.
+    private void WithJunction(Action<string, Action<string, string>> arrange, Action<string, List<string>> assert)
+    {
+        string project = Directory.CreateTempSubdirectory("casa-drop-link-").FullName;
+        string outside = Directory.CreateTempSubdirectory("casa-drop-link-source-").FullName;
+        var links = new List<string>();
+        var warnings = new List<string>();
+        string previous = EngineEnvironment.ProjectPath;
+        EngineEnvironment.ProjectPath = project;
+        _service.WarningOccurred += warnings.Add;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(outside, "pack"));
+            File.WriteAllText(Path.Combine(outside, "pack", "note.txt"), "kept");
+            arrange(outside, (link, target) =>
+            {
+                using var command = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                    "cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"") { CreateNoWindow = true })!;
+                Assert.True(command.WaitForExit(10000));
+                Assert.Equal(0, command.ExitCode);
+                links.Add(link);
+            });
+
+            Assert.True(_service.Import(new[] { Path.Combine(outside, "pack") }, new ContentItem(project, true)));
+
+            assert(project, warnings);
+        }
+        finally
+        {
+            EngineEnvironment.ProjectPath = previous;
+            links.ForEach(link => Directory.Delete(link));
+            Directory.Delete(project, recursive: true);
+            Directory.Delete(outside, recursive: true);
+        }
+    }
+
+    [Fact]
     public void ARolledBackCopy_KeepsWhatTheAuthorPutInTheCopiedFolderMeanwhile()
     {
         WithHeroInTheCatalog((_, _) =>

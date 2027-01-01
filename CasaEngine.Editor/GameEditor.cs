@@ -3661,6 +3661,8 @@ public partial class GameEditor : Game, IObservableUpdate
 
         // Before any document is written: none may hold the provisional content of a gesture (ADR-0441).
         _editorHistory.CancelInteractiveEdit();
+        // A save asked from outside takes no focus from the field: the name is applied before anything is written.
+        CommitPendingNames();
 
         SaveSelectedAnimation2dInspector();
         SaveSelectedCutsceneInspector();
@@ -4419,12 +4421,17 @@ public partial class GameEditor : Game, IObservableUpdate
     private IReadOnlyList<string> GetModifiedDocumentTitles()
     {
         // A name typed in an Inspector that still has the focus is a change too: the window can be closed over it.
-        _entityDetailsPanel?.CommitPendingName();
-        _entityAssetInspectorPanel?.CommitPendingName();
+        CommitPendingNames();
 
         var documents = new List<EditorSavableDocument>();
         CollectSavableDocuments(documents, includeWorld: true);
         return ModifiedDocuments.GetModifiedTitles(documents);
+    }
+
+    private void CommitPendingNames()
+    {
+        _entityDetailsPanel?.CommitPendingName();
+        _entityAssetInspectorPanel?.CommitPendingName();
     }
 
     private static void LogDocumentsAbandonedByAutomatedExit(IReadOnlyList<string> titles)

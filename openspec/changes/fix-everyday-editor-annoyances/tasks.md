@@ -56,6 +56,7 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
   Joué (captures `essai-lotd-*.png`) : tous les gestes sauf le dossier déposé depuis Windows, que `input.replay` ne sait pas rejouer (couvert par les tests seulement). La carte rouverte vient d'une copie de `RPGDemo`, `SampleProject` n'en a pas. Deux modèles déposés ensemble en vue 2D : x = -214 et -213,23, invisibles au zoom de départ (lus par `entity.get`).
 - [ ] 🧪 5.2 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the editor fixes`.
   Relecture faite, ses quatre défauts corrigés (79cdd264f, 121c833d2, 1ce51666b) et un de ses doutes confirmé puis corrigé (5c7cc7451). Tests `Editor.` et `ContentBrowser.` : 4584 verts. `openspec validate --all` : 115 sur 115. `check_docs.py --strict` : 0. Suite complète non lancée, à la demande du coordinateur.
+  Seconde relecture : un lien dans un dossier déposé n'est plus suivi, et un enregistrement demandé pendant la saisie d'un nom écrit ce nom. `FileOperationServiceTests`, `EntityDetailsNameHistoryTests`, `ProjectSaveTypedNameTests` et `Editor.Remote.` : 789 verts.
 
 ## Points ouverts
 
