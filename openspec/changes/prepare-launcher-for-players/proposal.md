@@ -30,7 +30,8 @@ Le launcher est fait pour un développeur. Un joueur qui double-clique dessus n'
 ## Hors périmètre
 
 - L'assemblage du dossier du jeu, les effets sans sources et les fichiers `.pdb` : changement `add-game-publishing`.
-- Une fenêtre d'erreur pour le joueur, l'envoi de rapports et la conservation de plusieurs journaux.
+- L'envoi de rapports et la conservation de plus d'un journal précédent.
+- La fenêtre d'erreur pour le joueur, d'abord écartée, a été ajoutée après la relecture du 2027-01-01 (défaut M1), dans un commit à part que l'auteur peut encore refuser.
 - Le journal des démos (`CasaEngine.Demos`) garde son emplacement ; il profite seulement de l'écriture protégée.
 - Le bloc `#if FINAL`, déjà connu comme défaut S01-D10.
 

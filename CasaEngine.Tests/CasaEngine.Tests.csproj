@@ -33,6 +33,7 @@
        The XAML lands where DemoScreenXaml looks for it: Content/Screens beside the test assembly. -->
   <ItemGroup>
     <Compile Include="..\CasaEngine.Launcher\LauncherCommandLine.cs" Link="Launcher\LauncherCommandLine.cs" />
+    <Compile Include="..\CasaEngine.Launcher\LauncherStartupError.cs" Link="Launcher\LauncherStartupError.cs" />
     <Compile Include="..\CasaEngine.Launcher\LauncherLogFile.cs" Link="Launcher\LauncherLogFile.cs" />
     <Compile Include="..\CasaEngine.Demos\Demos\DemoUI\MainMenuScreen.cs" Link="Demos\MainMenuScreen.cs" />
     <Compile Include="..\CasaEngine.Demos\Demos\DemoUI\DemoScreenXaml.cs" Link="Demos\DemoScreenXaml.cs" />

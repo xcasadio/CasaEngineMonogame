@@ -15,6 +15,7 @@
 - A log that cannot be created or written never stops the game.
 - At start the launcher renames the log of the previous start to `log.previous.txt`, one file only (not a file chosen with `CASAENGINE_LOG_FILE`). A `FileLogger` stops at 10 million characters, with a last line that says so.
 - A project name that cannot name a folder is reported by a warning in the log.
+- When the game does not start, stops on an error of its main thread, or no project is found, the launcher logs the error, disposes of the game and shows a message box that gives the log file. The exit code is what it was (`0xE0434352` for an error, 1 without a project). A launch nobody watches gets no box: `CASAENGINE_NO_ERROR_DIALOG=1`, `CASAENGINE_LOG_FILE` or `CASAENGINE_DEBUG_REMOTE=1`.
 - A launcher built without the debug tools (ADR-0485) logs from the `Info` level; with them, every message.
 - A publication gives the game its name and icon through the MSBuild properties `CasaEngineGameName` and `CasaEngineGameIcon` (absolute path to an `.ico`), read by the launcher project only, since `AssemblyName` on the command line would rename every library. The icon is set on the executable. The same file is also embedded as `Icon.bmp`, the resource MonoGame gives its window instead of its own logo: SDL cannot read an `.ico` there (`SDL_LoadBMP_RW` refuses it), so MonoGame sets no window icon and Windows shows the icon of the executable.
 
@@ -22,6 +23,8 @@
 
 - A double click starts a published game, and no file of the game folder is written by the log.
 - `log.txt` is no longer in the current folder: a script that reads it sets `CASAENGINE_LOG_FILE`.
+- A tool that starts the launcher must set one of those variables, or it waits on the box.
+- A caught error no longer reaches Windows error reporting: no crash dump and no event log entry for it. An error on another thread is not caught and behaves as before.
 - Two games with the same `ProjectName` share their log, as they already share their save games.
 - A second copy of a running game finds the file taken and runs without a log.
 - The window icon rests on a load that fails silently: another version of MonoGame or SDL may show its own logo again, and then the launcher must ship a real bitmap.

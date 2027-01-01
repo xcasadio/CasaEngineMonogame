@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Diagnostics;
 using System.IO;
+using System.Windows.Forms;
 using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Application;
@@ -12,10 +13,49 @@ using CasaEngine.Remote;
 
 public static class Program
 {
+    // The code Windows gives a process that ends on an unhandled .NET exception: catching it changes nothing for a caller.
+    private const int UnhandledExceptionExitCode = unchecked((int)0xE0434352);
+
+    private static FileLogger _fileLog;
+    private static string _logFile;
+
     [STAThread]
     static int Main(string[] args)
     {
         Logs.AddLogger(new DebugLogger());
+        try
+        {
+            return Run(args);
+        }
+        // The filter logs before the game is disposed of, so that a failing disposal cannot hide the first error.
+        catch (Exception exception) when (LogFailure(exception))
+        {
+            // The game is disposed of by now: nothing, a full screen included, stays in front of the dialog.
+            TellThePlayer(LauncherStartupError.Failed(WrittenLogFile()));
+            return UnhandledExceptionExitCode;
+        }
+    }
+
+    private static bool LogFailure(Exception exception)
+    {
+        Logs.WriteException(exception);
+        return true;
+    }
+
+    private static string WrittenLogFile() => _fileLog?.IsWriting == true ? _logFile : null;
+
+    private static void TellThePlayer(string message)
+    {
+        Console.Error.WriteLine(message);
+        if (LauncherStartupError.ShowsDialog(Environment.GetEnvironmentVariable))
+        {
+            var title = Path.GetFileNameWithoutExtension(Environment.ProcessPath);
+            MessageBox.Show(message, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private static int Run(string[] args)
+    {
         var commandLine = LauncherCommandLine.Resolve(AppContext.BaseDirectory, args, File.Exists);
         var projectFileName = commandLine.ProjectFile;
         var projectName = projectFileName == null ? null : ProjectSettingsHelper.ReadProjectName(projectFileName);
@@ -36,6 +76,7 @@ public static class Program
             const string usage = "No project file given. Usage: CasaEngine.Launcher <project.json> [game arguments...]";
             Logs.WriteError(usage);
             Console.Error.WriteLine(usage);
+            TellThePlayer(LauncherStartupError.NoGame(WrittenLogFile()));
             return 1;
         }
 
@@ -90,6 +131,8 @@ public static class Program
         }
 
         Trace.WriteLine($"Log file: {logFile}");
-        Logs.AddLogger(new FileLogger(logFile));
+        _logFile = Path.GetFullPath(logFile);
+        _fileLog = new FileLogger(logFile);
+        Logs.AddLogger(_fileLog);
     }
 }

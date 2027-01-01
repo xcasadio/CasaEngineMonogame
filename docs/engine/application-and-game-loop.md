@@ -225,6 +225,8 @@ With a `Game/project.json` beside the executable, the launcher opens it instead 
 
 The launcher writes `%LOCALAPPDATA%\<ProjectName>\Logs\log.txt`, beside the save games, and replaces it at each start ([ADR-0601](../decisions/0601-the-launcher-takes-the-project-beside-it-and-logs-in-the-users-folder.md)). A project whose `ProjectName` is missing or cannot name a folder (1 to 64 ASCII letters, digits, spaces, `_` and `-`) logs under `%LOCALAPPDATA%\CasaEngine\Logs`, with a warning that says so. The log of the previous start is kept once, as `log.previous.txt` beside it. A log stops at 10 million characters, with a last line that says so. `CASAENGINE_LOG_FILE` gives the file instead, for tools and trials. The path is written to the debug output at start. A log that cannot be created or written stops nothing: a second copy of a running game runs without a log. A launcher built without the debug tools logs from `Info`, one built with them logs every message.
 
+When the game does not start or stops on an error of its main thread, and when no project is found, the launcher logs it and shows a message box with the log file; the exit code does not change. Set `CASAENGINE_NO_ERROR_DIALOG=1` in any automatic launch (`CASAENGINE_LOG_FILE` and `CASAENGINE_DEBUG_REMOTE=1` silence the box too).
+
 ### Build the first world in code
 
 `Projects/SandBoxGame/SandBoxGame.cs` derives from `CasaEngineGame`, overrides `LoadContent`, builds a `World` and hands it over (the body of its `LoadContent`, shortened to show the two calls; in the source `SetWorldToLoad` is at the start of the method and `base.LoadContent()` near its end):

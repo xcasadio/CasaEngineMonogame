@@ -48,6 +48,9 @@ public class FileLogger : ILogger
         _stream = writer;
     }
 
+    /// <summary>False when the file could not be created, could not be written, is full or is closed.</summary>
+    public bool IsWriting => _stream != null;
+
     public void Close()
     {
         lock (_gate)

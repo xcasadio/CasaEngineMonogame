@@ -115,7 +115,7 @@ echo "publish-launcher: the publication holds no remote access DLL"
 # The game runs on a copy of the sample, from a folder of its own; CASAENGINE_LOG_FILE puts its log there (ADR-0601).
 cp -r "$REPO/Projects/$PROJECT" "$WORK/sample" || fail "cannot copy Projects/$PROJECT"
 mkdir -p "$WORK/run"
-(cd "$WORK/run" && CASAENGINE_LOG_FILE="$(win "$WORK/run/log.txt")" CASAENGINE_DEBUG_TOOLS=1 CASAENGINE_DEBUG_REMOTE=1 timeout 30 "$OUT/$NAME.exe" "$(win "$WORK/sample/$PROJECT.json")")
+(cd "$WORK/run" && CASAENGINE_LOG_FILE="$(win "$WORK/run/log.txt")" CASAENGINE_NO_ERROR_DIALOG=1 CASAENGINE_DEBUG_TOOLS=1 CASAENGINE_DEBUG_REMOTE=1 timeout 30 "$OUT/$NAME.exe" "$(win "$WORK/sample/$PROJECT.json")")
 code=$?
 # 124: the game was still running when the time was up. 0: it left by itself.
 [ "$code" = 124 ] || [ "$code" = 0 ] || fail "the published game exited with code $code"
@@ -136,7 +136,7 @@ cp -r "$OUT" "$WORK/player" || fail "cannot copy the publication"
 cp -r "$REPO/Projects/$PROJECT" "$WORK/player/Game" || fail "cannot copy Projects/$PROJECT"
 mv "$WORK/player/Game/$PROJECT.json" "$WORK/player/Game/project.json"
 sed -i "s/\"ProjectName\": *\"[^\"]*\"/\"ProjectName\": \"$trial\"/" "$WORK/player/Game/project.json"
-(cd "$WORK/run" && timeout 20 "$WORK/player/$NAME.exe")
+(cd "$WORK/run" && CASAENGINE_NO_ERROR_DIALOG=1 timeout 20 "$WORK/player/$NAME.exe")
 code=$?
 [ "$code" = 124 ] || [ "$code" = 0 ] || fail "the game started without an argument exited with code $code"
 [ -f "$trial_folder/Logs/log.txt" ] || fail "no log in $trial_folder/Logs"
