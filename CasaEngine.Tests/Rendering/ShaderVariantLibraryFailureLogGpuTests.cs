@@ -54,7 +54,7 @@ public sealed class ShaderVariantLibraryFailureLogGpuTests
             }
             finally
             {
-                Logs.Close();
+                Logs.RemoveLogger(logger);
             }
         });
     }

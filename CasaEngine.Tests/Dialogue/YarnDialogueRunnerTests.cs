@@ -669,7 +669,7 @@ public sealed class YarnDialogueRunnerTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 
@@ -691,7 +691,7 @@ public sealed class YarnDialogueRunnerTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 

@@ -181,7 +181,7 @@ public class AnimatedSpriteWorldInitializationTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 
@@ -227,7 +227,7 @@ public class AnimatedSpriteWorldInitializationTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 
