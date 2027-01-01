@@ -11,8 +11,9 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 - [x] ✅ 1.2 Refuser les valeurs inconnues et les propriétés non publiques (S09-D15, S06-D6, S09-D23, D2, D3).
   Fichiers : `JsonHelper.cs`, `SerializedProperties.cs`, `CharacterControllerSettings.cs`. Test rouge : `SerializedPropertiesTests`, options multiples comprises. Docs : `component-persistence.md`, ADR et index. Commit : `fix(serialization): refuse unknown enum values and non-public properties`.
   Fait (ADR-0625) : `GetEnum` refuse aussi, pour l'état du personnage (`CharacterControllerStateSnapshot.cs`, cité par S06-D6). Vérifié en lecture seule sur `D:/development/repo` le 2027-01-01 : aucun fichier d'asset ni script ne serait refusé.
-- [ ] ⏳ 1.3 Importer les groupes Tiled (S17-D14, S17-D15, D4, Q1).
+- [x] ✅ 1.3 Importer les groupes Tiled (S17-D14, S17-D15, D4, Q1).
   Fichiers : `TiledMapImporter.cs`. Test rouge : groupe, groupe dans un groupe, calque d'objets, tuile sans `gid`, en JSON et en XML. Docs : `tilemaps.md`, `tilemaps-editor.md`. Commit : `feat(tilemap): import the layers of a Tiled group`.
+  Fait le 2027-01-01. Écart avec D4, accord du coordinateur : les calques d'objets restent importés (ceux de premier niveau l'étaient déjà), ceux des groupes compris, avec un avertissement unique. Les tests XML et JSON sont dans `TiledMapGroupImportTests.cs`.
 
 ## 2. Erreur locale
 
