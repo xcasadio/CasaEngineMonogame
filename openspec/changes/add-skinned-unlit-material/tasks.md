@@ -29,7 +29,8 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 4. Intégration
 
-- [ ] ⏳ 4.1 Relecture indépendante, les deux builds, puis la suite complète par `Tools/test-resources/run-test-groups.sh`. Validation : résultats notés ici.
+- [ ] 🧪 4.1 Relecture indépendante, les deux builds, puis la suite complète par `Tools/test-resources/run-test-groups.sh`. Validation : résultats notés ici.
+  Résultat : relecture indépendante faite, aucun défaut important, remarques mineures corrigées (documents, commentaires, tests ajoutés) ; les deux builds sans erreur. La suite complète n'est pas lancée ici : elle est planifiée pour tous les lots réunis. Limite connue, la même que pour le PBR : un effet rechargé qui n'aurait pas les techniques sans lumière ne se replie pas sur les techniques éclairées.
 
 ## Points ouverts
 
