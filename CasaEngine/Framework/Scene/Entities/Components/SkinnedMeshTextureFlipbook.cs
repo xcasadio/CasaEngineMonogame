@@ -237,6 +237,9 @@ internal sealed class TextureFlipbookPlayer
     /// <summary>The index of the frame of the sequence, -1 without a frame.</summary>
     public int Frame { get; private set; }
 
+    /// <summary>The index of the image held over the sequence, -1 when none is (ADR-0610).</summary>
+    public int HeldImage { get; set; } = -1;
+
     /// <summary>Seconds since the start of the current cycle.</summary>
     public double TimeSeconds { get; private set; }
 
@@ -267,7 +270,7 @@ internal sealed class TextureFlipbookPlayer
 
     public void Advance(double elapsedSeconds, Random random)
     {
-        if (!IsPlaying || !(elapsedSeconds > 0d))
+        if (!IsPlaying || HeldImage >= 0 || !(elapsedSeconds > 0d))
         {
             return;
         }

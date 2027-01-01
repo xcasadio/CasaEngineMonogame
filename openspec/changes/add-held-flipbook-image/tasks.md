@@ -9,7 +9,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 ## 1. Runtime
 
 - [x] ✅ 1.1 (petite) Ajouter les images nommées à la définition, et rendre `frames` facultatif avec elles : lecture, copie, écriture et état sans suite (décision 2 bis), ensemble. Validation : tests « Données » et « Hasard » de `design.md`, et chaque méthode sans suite dans les deux modes, écrits d'abord ; un fichier sans `images` enregistré à l'octet près ; les deux builds.
-- [ ] ⏳ 1.2 (petite) Ajouter `ShowTextureFlipbookImage`, `GetTextureFlipbookImage`, la reprise par `Play` et `Restart`, et `SetTextureFlipbooks`, qui remplace la liste et refait le lien. Validation : tests « État », « Remplacement » et « Pixels », écrits d'abord ; images sans image tenue identiques au bit près, par empreinte entre le commit de départ et le nouveau ; aucune allocation par `Update`.
+- [x] ✅ 1.2 (petite) Ajouter `ShowTextureFlipbookImage`, `GetTextureFlipbookImage`, la reprise par `Play` et `Restart`, et `SetTextureFlipbooks`, qui remplace la liste et refait le lien. Validation : tests « État », « Remplacement » et « Pixels », écrits d'abord ; images sans image tenue identiques au bit près, par empreinte entre le commit de départ et le nouveau ; aucune allocation par `Update`. Fait le 2027-01-01 : 688 empreintes de pixels (couleur, profondeur, ombre) identiques entre `79af2e688` et la tâche, sur la même machine.
 
 ## 2. Cutscene
 
