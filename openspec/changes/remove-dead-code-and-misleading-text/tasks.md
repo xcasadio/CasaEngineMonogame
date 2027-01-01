@@ -6,8 +6,9 @@ Pour chaque tâche : relire les points sur le `main` du jour ; les deux solution
 
 ## 1. Textes
 
-- [ ] ⏳ 1.1 ▶ Corriger les documents faux et `AGENTS.md`.
+- [x] ✅ 1.1 ▶ Corriger les documents faux et `AGENTS.md`.
   Fichiers : les quatre documents de `proposal.md`. Contrôle : `check_docs.py --strict`. Commit : `docs: correct four statements the code no longer matches`.
+  Fait : relu sur `main` 48f0779c1 : les entités enfants sont enregistrées (phrases retirées) ; dans `sprites.md` D7 et D3 sont corrigés (phrases retirées, le reste gardé). `AGENTS.md` ne cite plus `GizmoTool` : rien à y changer.
 - [ ] ⏳ 1.2 ▶ Corriger les commentaires et les textes des démos.
   Fichiers : ceux des points cités, aucune ligne de code. Commit : `docs(code): correct misleading comments and demo texts`.
 
