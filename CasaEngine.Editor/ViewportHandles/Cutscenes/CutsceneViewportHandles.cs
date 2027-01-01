@@ -19,16 +19,16 @@ namespace CasaEngine.Editor.ViewportHandles.Cutscenes;
 internal delegate IReadOnlyList<string> EntityPicker(in Ray ray);
 
 /// <summary>
-/// The handles of the preview of one cutscene (ADR-0638): those of the chosen movement action. It has its own selected handle,
-/// which follows the chosen key of the document both ways, and its own edit session in the history of the document, apart from
-/// the handles of the World Viewport.
-/// </summary>
-/// <summary>
 /// The point of the ground under a ray, where the entity named <paramref name="entityName"/> would stand; false when the ray
 /// meets nothing in reach. <paramref name="depth"/> is the height a view without ground keeps.
 /// </summary>
 internal delegate bool GroundPicker(in Ray ray, float depth, string entityName, out Vector3 point);
 
+/// <summary>
+/// The handles of the preview of one cutscene (ADR-0638): those of the chosen movement action. It has its own selected handle,
+/// which follows the chosen key of the document both ways, and its own edit session in the history of the document, apart from
+/// the handles of the World Viewport.
+/// </summary>
 internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposable
 {
     private const string UnknownPoseMessage = "Go to the start of this action to see its path: the preview has not played it.";
