@@ -48,6 +48,22 @@ public sealed class ShadowCasterGpuTests
         });
     }
 
+    [GpuFact]
+    public void TheShadowCastersOfTheAnimatedCharacters_AllocateNothing()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene();
+            scene.MeasureFlushes(skinnedFirst: false, casters: true);
+            scene.SkinnedShadowBytes = 0;
+
+            scene.MeasureFlushes(skinnedFirst: false, casters: true);
+
+            Assert.True(scene.ShadowAtlasMinimum() < 0.99f, "The measured flushes did not draw a caster.");
+            Assert.Equal(0, scene.SkinnedShadowBytes);
+        });
+    }
+
     private static void AssertTheShadowOfAnOffScreenCaster(bool skinned)
     {
         GpuDeviceHost.Instance.Invoke(() =>
@@ -88,13 +104,21 @@ public sealed class ShadowCasterGpuTests
         private readonly RenderTargetPool _previousPool = RenderTargetPool.Shared;
         private readonly RenderTargetPool _pool;
 
+        // Allocated by the shadow casters of the skinned renderer, summed over the flushes.
+        public long SkinnedShadowBytes { get; set; }
+
         public Scene()
         {
             _staticRenderer = new StaticMeshRendererComponent(_game);
             _skinnedRenderer = new SkinnedMeshRendererComponent(_game);
             _staticRenderer.Initialize();
             _skinnedRenderer.Initialize();
-            _staticRenderer.RegisterPostShadowCallback(context => _skinnedRenderer.DrawShadowCasters(in context));
+            _staticRenderer.RegisterPostShadowCallback(context =>
+            {
+                var before = AllocationWindow.Start();
+                _skinnedRenderer.DrawShadowCasters(in context);
+                SkinnedShadowBytes += GC.GetAllocatedBytesForCurrentThread() - before;
+            });
 
             GraphicsDevice device = _game.GraphicsDevice;
             // As in a running game: the pooled atlas keeps its content when the skinned casters rebind it.
