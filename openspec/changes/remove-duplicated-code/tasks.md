@@ -34,16 +34,21 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
 
 ## 3. MGUI
 
-- [ ] ⏳ 3.1 Navigation au focus : garder `UIFocusNavigationService`, retirer les copies de `MGDesktop`, diriger les tests et `FocusInputPolicy` vers le code gardé.
+- [x] ✅ 3.1 Navigation au focus : garder `UIFocusNavigationService`, retirer les copies de `MGDesktop`, diriger les tests et `FocusInputPolicy` vers le code gardé.
   Validation : tests de focus et de manette. Commit MGUI : `refactor(input): keep one copy of the focus navigation`.
-- [ ] ⏳ 3.2 Dictionnaires de `MouseTracker` et abonnements de `MGContextMenu`.
+  Fait : MGUI `de029d41`, tests Focus, Input et Architecture verts (3123).
+- [x] ✅ 3.2 Dictionnaires de `MouseTracker` et abonnements de `MGContextMenu`.
   Validation : tests de souris et de menus (ajout, retrait, remplacement, déplacement). Commit MGUI : `refactor(input): build the mouse tables and the menu links once`.
-- [ ] ⏳ 3.3 Damier (cinq copies) et bord des contrôles de couleur ; le bord d'un pixel de `MGColorField` reste d'un pixel.
+  Fait : MGUI `e1e54481` (tests d'ajout, retrait, remplacement et déplacement ajoutés) et `aee389cf` (ligne épinglée par l'inventaire des écritures).
+- [x] ✅ 3.3 Damier (cinq copies) et bord des contrôles de couleur ; le bord d'un pixel de `MGColorField` reste d'un pixel.
   Validation : pixels identiques des contrôles de couleur. Commit MGUI : `refactor(color): draw the checkerboard and the border in one place`.
-- [ ] ⏳ 3.4 Sélection et traits de `MGGrid` et `MGUniformGrid` ; propriétés publiques inchangées.
+  Fait : MGUI `2ab8d958`, mêmes pixels avant et après (capture GPU temporaire de chaque méthode des cinq contrôles) ; le bord de `MGColorPreview`, différent (épaisseur nulle possible), reste.
+- [x] ✅ 3.4 Sélection et traits de `MGGrid` et `MGUniformGrid` ; propriétés publiques inchangées.
   Validation : tests des grilles, pixels identiques. Commit MGUI : `refactor(grid): share the selection and the grid lines`.
-- [ ] ⏳ 3.5 `GetWordLength`, `AppendOriginalIndices`, `GrownLength` partagées par les mises en page de texte.
+  Fait : MGUI `3606dfec`, mêmes pixels avant et après (capture GPU temporaire des deux grilles), tests de clic ajoutés ; les propriétés publiques restent déclarées dans chaque grille.
+- [x] ✅ 3.5 `GetWordLength`, `AppendOriginalIndices`, `GrownLength` partagées par les mises en page de texte.
   Validation : tests de texte et d'allocation. Commit MGUI : `refactor(text): share three helpers of the text layouts`.
+  Fait : MGUI `8acf2e43`, tests de texte et d'allocation verts ; `DerivedDrawSettingsCacheTests.AChangeThatWasDerivedBefore_AllocatesNothing` (non touché) a mesuré 528 octets une fois dans un lot mêlé et passe seul.
 
 ## 4. Dessin d'interface : une seule transaction (Q1, MGUI 39810855 fusionné)
 
