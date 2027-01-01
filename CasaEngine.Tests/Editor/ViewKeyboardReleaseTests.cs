@@ -18,14 +18,7 @@ public sealed class ViewKeyboardReleaseTests
     [Fact]
     public void EveryViewThatReadsInput_ReleasesItOnAClickElsewhere()
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(root!.FullName, "CasaEngine.Editor.MonoGame.sln")))
-        {
-            root = root.Parent;
-        }
-
-        // Read in the sources: the editor needs a window and a device.
-        string source = File.ReadAllText(Path.Combine(root.FullName, "CasaEngine.Editor/GameEditor.cs"));
+        string source = File.ReadAllText(Path.Combine(EditorFolder(), "GameEditor.cs"));
         int start = source.IndexOf("private void HookViewportInputCoordination()", StringComparison.Ordinal);
         int end = source.IndexOf("private void QueueProjectOpen", start, StringComparison.Ordinal);
         string hook = source[start..end];
@@ -34,6 +27,22 @@ public sealed class ViewKeyboardReleaseTests
 
         Assert.NotEmpty(views);
         Assert.Empty(views.Where(view => !Regex.IsMatch(hook, $@"\b{view}\??\.ReleaseInputIfOutside\(")));
+    }
+
+    [Fact]
+    public void EveryReleaseMethod_HandsTheClickToItsView()
+    {
+        var methods = Directory.EnumerateFiles(Path.Combine(EditorFolder(), "Controls"), "*.cs", SearchOption.AllDirectories)
+            .SelectMany(file => Regex.Matches(File.ReadAllText(file),
+                    @"void ReleaseInputIfOutside\(Point \w+\)\s*(?<body>=>[^;]*;|\{(?>[^{}]+|\{(?<depth>)|\}(?<-depth>))*(?(depth)(?!))\})")
+                .Select(match => (File: Path.GetFileName(file), Body: match.Groups["body"].Value)))
+            .ToList();
+
+        Assert.NotEmpty(methods);
+        // The view itself drops the keyboard; every document passes the click on to its view.
+        Assert.Empty(methods
+            .Where(method => !Regex.IsMatch(method.Body, method.File == "WorldViewportPanel.cs" ? @"\.ClearKeyboardFocus\(" : @"\.ReleaseInputIfOutside\("))
+            .Select(method => method.File));
     }
 
     [Fact]
@@ -50,5 +59,17 @@ public sealed class ViewKeyboardReleaseTests
         Assert.True(WorldViewportPanel.IsOnView(view, bounds, new Point(20, 20)));
         Assert.False(WorldViewportPanel.IsOnView(view, bounds, new Point(150, 90)));
         Assert.False(WorldViewportPanel.IsOnView(view, Rectangle.Empty, new Point(20, 20)));
+    }
+
+    // Read in the sources: the editor needs a window and a device.
+    private static string EditorFolder()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(root!.FullName, "CasaEngine.Editor.MonoGame.sln")))
+        {
+            root = root.Parent;
+        }
+
+        return Path.Combine(root.FullName, "CasaEngine.Editor");
     }
 }
