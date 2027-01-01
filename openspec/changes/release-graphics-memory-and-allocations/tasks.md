@@ -1,0 +1,30 @@
+Branche `perf/graphics-memory`, depuis `main`, worktree séparé. **Plan à approuver par l'auteur avant tout code.** ▶ : faisable tout de suite, seule, sans décision.
+
+Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
+
+Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord ; les deux solutions compilent ; tests graphiques en série, sous le chien de garde ; documents cités, ligne de couverture et ce fichier dans le commit.
+
+## 1. Mémoire
+
+- [ ] ⏳ 1.1 Libérer les surfaces des anciennes tailles (S03-D6, D1, D2).
+  Fichiers : `RenderTargetPool.cs`, `RenderTargetSurface.cs`. Mesure avant et après écrite ici. Test rouge : cent tailles ; surface temporaire réutilisée. Docs : les deux `render-pipeline.md`, ADR et index. Commit : `fix(rendering): release the render targets of old sizes`.
+- [ ] ⏳ 1.2 Borner les ciels générés (S11-D4, D3, Q1).
+  Fichiers : `GeneratedAssetHandleCache` et ses appelants. Test rouge : deux cents réglages ; ciel affiché gardé. Docs : les deux `environment-and-sky.md`, même ADR. Commit : `fix(sky): bound the generated skies kept in memory`.
+- [ ] ⏳ 1.3 ▶ Rendre la place d'un son en erreur (S20-D3, D4).
+  Fichiers : `MonoGameAudioBackend.cs`. Commit : `fix(audio): give the voice back after any playback error`.
+- [ ] ⏳ 1.4 Mesurer les modèles déchargés (S13-D5, D6). Retirer le point ou écrire la mesure dans « Points ouverts ».
+  Aucun code. Commit : `docs(openspec): record the memory of unloaded models`.
+
+## 2. Allocations
+
+- [ ] ⏳ 2.1 Supprimer les trois allocations par image (S12-D1, S13-D4, S03-D14, D5).
+  Fichiers : `LitDiffuseMaterial.cs`, `SkinnedMeshRendererComponent.cs`, `RenderPipeline.cs`. Test rouge : `AllocationWindow`, et état graphique restauré après une erreur. Commit : `perf(rendering): stop three allocations per frame`.
+
+## 3. Fin
+
+- [ ] ⏳ 3.1 Essai joué par l'agent, sur une copie de `Projects/SampleProject` dans `E:/temp-ai` : vue redimensionnée cent fois, puis ciel changé deux cents fois. Mémoire graphique du processus notée avant, pendant et après, et captures.
+- [ ] ⏳ 3.2 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the graphics memory`.
+
+## Points ouverts
+
+- Q1. Ciel qui change sans cesse : garder seulement les derniers ciels créés ? Conseil : oui, avec une petite limite fixée après mesure.
