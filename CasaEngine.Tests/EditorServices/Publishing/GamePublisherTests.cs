@@ -100,6 +100,33 @@ public sealed partial class GamePublisherTests : IDisposable
     }
 
     [Fact]
+    public void APreviousPublicationThatCannotBePutBackIsKeptAndNamed()
+    {
+        var output = Path.Combine(_folder, "out");
+        var request = new GamePublishRequest(_project.ProjectFile, output, Engine);
+        Publisher().Publish(request);
+        var moves = 0;
+        var failing = new GamePublisher(
+            publishLauncher: FakeLauncher(null),
+            moveFolder: (from, to) =>
+            {
+                // The old publication leaves its place, then nothing can take it: neither the new one nor itself.
+                if (moves++ > 0)
+                {
+                    throw new IOException("locked");
+                }
+
+                Directory.Move(from, to);
+            });
+
+        var error = Assert.Throws<PublishException>(() => failing.Publish(request));
+
+        var previous = output + ".previous";
+        Assert.True(File.Exists(Path.Combine(previous, "Sample.exe")));
+        Assert.Contains(previous, error.Message);
+    }
+
+    [Fact]
     public void AForeignFolderAtThePlaceOfTheWorkFolderIsRefused()
     {
         var output = Path.Combine(_folder, "out");
@@ -113,14 +140,16 @@ public sealed partial class GamePublisherTests : IDisposable
 
     private static GamePublisher Publisher(
         Action<string>? afterLauncher = null, Func<string, int, string, int?>? startGame = null) => new(
-        publishLauncher: launcher =>
-        {
-            Directory.CreateDirectory(launcher.OutputFolder);
-            File.WriteAllText(Path.Combine(launcher.OutputFolder, launcher.GameName + ".exe"), "exe");
-            File.WriteAllText(Path.Combine(launcher.OutputFolder, "library.pdb"), "symbols");
-            // Any assembly stands for the engine: the check reads the names of its types.
-            File.Copy(typeof(GamePublisherTests).Assembly.Location, Path.Combine(launcher.OutputFolder, "CasaEngine.dll"));
-            afterLauncher?.Invoke(launcher.OutputFolder);
-        },
+        publishLauncher: FakeLauncher(afterLauncher),
         startGame: startGame);
+
+    private static Action<LauncherPublication> FakeLauncher(Action<string>? afterLauncher) => launcher =>
+    {
+        Directory.CreateDirectory(launcher.OutputFolder);
+        File.WriteAllText(Path.Combine(launcher.OutputFolder, launcher.GameName + ".exe"), "exe");
+        File.WriteAllText(Path.Combine(launcher.OutputFolder, "library.pdb"), "symbols");
+        // Any assembly stands for the engine: the check reads the names of its types.
+        File.Copy(typeof(GamePublisherTests).Assembly.Location, Path.Combine(launcher.OutputFolder, "CasaEngine.dll"));
+        afterLauncher?.Invoke(launcher.OutputFolder);
+    };
 }

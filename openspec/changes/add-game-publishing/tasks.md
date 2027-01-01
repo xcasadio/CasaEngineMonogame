@@ -62,3 +62,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
   - Attendu : le jeu démarre par un double-clic, avec son nom ; `git status` reste vide. Un second essai sur un PC sans .NET est souhaitable.
   - Essai de l'agent le 2027-01-01, sur une copie, avec `--publish-game` à la place du clic : publication en 84 s, 228 Mo, copie ailleurs, écran titre pendant 60 s sans erreur au journal, sources identiques octet pour octet. **Reste à l'auteur** : cliquer le menu, choisir le dossier, jouer une minute (l'agent n'envoie ni souris ni clavier), et `replace-microsoft-fonts`.
   - Commit : `docs(publishing): record the author's check`
+
+## 5. Corrections après relecture (2027-01-01)
+
+- [x] ✅ 5.7 Mineur 7 : une publication précédente n'est jamais perdue. Elle passe dans `<sortie>.previous`, hors du dossier de travail, et n'est supprimée qu'une fois la nouvelle en place ; si rien ne peut être remis, le message la nomme. La publication refuse de commencer si `<sortie>.previous` existe.

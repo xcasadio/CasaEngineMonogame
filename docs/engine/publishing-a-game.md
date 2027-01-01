@@ -53,7 +53,7 @@ casa-publish <project.json> <output-folder> [--no-run] [--run-seconds <n>] [--en
 
 Exit code 0: published. 1: refused or failed, and any previous publication is unchanged. 2: wrong usage.
 
-The work is done in `<output-folder>.work`, which is removed at the end. The output folder is replaced only when it is empty or holds `publication.json`, and it must be apart from the project folder. At the end the report lists the files left out, the assets removed from the catalogue, the published files the catalogue does not name, and the warnings.
+The work is done in `<output-folder>.work`, which is removed at the end. The previous publication steps aside as `<output-folder>.previous` while the new one takes its place; if it stays, the next publication is refused until you move or remove it. The output folder is replaced only when it is empty or holds `publication.json`, and it must be apart from the project folder. At the end the report lists the files left out, the assets removed from the catalogue, the published files the catalogue does not name, and the warnings.
 
 ## C# usage
 

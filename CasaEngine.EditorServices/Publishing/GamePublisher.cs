@@ -16,7 +16,8 @@ public sealed record GamePublishReport(string OutputFolder, PublishPlan Plan, IR
 
 /// <summary>
 /// Publishes a project into a folder that runs on its own (ADR-0602). The work is done in <c>&lt;output&gt;.work</c>; the folder
-/// takes its name only when it is complete, so a previous publication stays until the new one is ready. Only an empty folder
+/// takes its name only when it is complete, so a previous publication stays until the new one is in place; meanwhile it is
+/// <c>&lt;output&gt;.previous</c>. Only an empty folder
 /// or a previous publication is ever replaced.
 /// </summary>
 public sealed class GamePublisher
@@ -25,18 +26,22 @@ public sealed class GamePublisher
 
     private const string WorkMarkerFileName = ".casaengine-publication-work";
     private const int FormatVersion = 1;
+    private const string PreviousSuffix = ".previous";
 
     private readonly Func<string, CompiledEffect>? _compileEffect;
     private readonly Action<LauncherPublication> _publishLauncher;
     private readonly Func<string, int, string, int?> _startGame;
+    private readonly Action<string, string> _moveFolder;
 
     /// <param name="compileEffect">Compiles an effect source; required when the project has one.</param>
     /// <param name="publishLauncher">Replaces <c>dotnet publish</c> in the tests.</param>
     /// <param name="startGame">Replaces the start of the published game in the tests.</param>
+    /// <param name="moveFolder">Replaces <see cref="Directory.Move"/> in the tests.</param>
     public GamePublisher(
         Func<string, CompiledEffect>? compileEffect = null, Action<LauncherPublication>? publishLauncher = null,
-        Func<string, int, string, int?>? startGame = null)
+        Func<string, int, string, int?>? startGame = null, Action<string, string>? moveFolder = null)
     {
+        _moveFolder = moveFolder ?? Directory.Move;
         _compileEffect = compileEffect;
         _publishLauncher = publishLauncher ?? LauncherPublisher.Publish;
         _startGame = startGame ?? PublishChecks.StartGame;
@@ -101,7 +106,7 @@ public sealed class GamePublisher
             PublishChecks.ThrowIfChanged(before, PublishChecks.Snapshot(sources));
 
             progress?.Invoke("Replacing the output folder...");
-            Replace(game, output, Path.Combine(work, "previous"));
+            Replace(game, output);
             return new GamePublishReport(output, plan, warnings);
         }
         finally
@@ -120,6 +125,12 @@ public sealed class GamePublisher
         if (File.Exists(output))
         {
             throw new PublishException($"The output is a file: {output}");
+        }
+
+        if (Directory.Exists(output + PreviousSuffix) || File.Exists(output + PreviousSuffix))
+        {
+            throw new PublishException(
+                $"'{output + PreviousSuffix}' holds an older publication, or something else: move or remove it.");
         }
 
         if (Directory.Exists(output)
@@ -179,29 +190,44 @@ public sealed class GamePublisher
         }
     }
 
-    private static void Replace(string publication, string output, string previous)
+    // The previous publication steps aside, outside the work folder: nothing deletes it before the new one is in place.
+    private void Replace(string publication, string output)
     {
+        var previous = output + PreviousSuffix;
+        var movedAside = false;
         try
         {
             if (Directory.Exists(output))
             {
-                Directory.Move(output, previous);
+                _moveFolder(output, previous);
+                movedAside = true;
             }
 
-            try
-            {
-                Directory.Move(publication, output);
-            }
-            catch when (Directory.Exists(previous))
-            {
-                Directory.Move(previous, output);
-                throw;
-            }
+            _moveFolder(publication, output);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            var kept = movedAside && !TryMove(previous, output) ? $" The previous publication is kept in {previous}" : string.Empty;
             throw new PublishException(
-                $"The output folder cannot be replaced; is the game still running? {exception.Message}", exception);
+                $"The output folder cannot be replaced; is the game still running? {exception.Message}{kept}", exception);
+        }
+
+        if (movedAside)
+        {
+            DeleteIfPossible(previous);
+        }
+    }
+
+    private bool TryMove(string from, string to)
+    {
+        try
+        {
+            _moveFolder(from, to);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 
@@ -213,7 +239,7 @@ public sealed class GamePublisher
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // The next publication removes it: it holds the marker of a work folder.
+            // A work folder is removed by the next publication; a previous one is reported by it.
         }
     }
 }
