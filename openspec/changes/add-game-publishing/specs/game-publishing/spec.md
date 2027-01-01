@@ -24,19 +24,23 @@ Le dossier publié SHALL contenir le texte de licence du moteur et de chaque dé
 - **WHEN** le launcher livre un paquet dont le moteur n'a pas la licence
 - **THEN** la publication échoue et nomme le fichier attendu
 
-### Requirement: Contenu du projet publié
+### Requirement: Fichiers privés ou inconnus
 
-`Game/` SHALL contenir le fichier de projet sous le nom `project.json`, le catalogue, les assets du catalogue, les fichiers d'un type que le moteur lit et les fichiers que `publish.json` nomme, sauf ceux que les règles d'exclusion écartent. Tout autre fichier SHALL être écarté et signalé. Un fichier qui contient d'habitude une clé ou un mot de passe MUST ne jamais être publié, même catalogué ou nommé, et SHALL être signalé dans la commande et dans l'éditeur. L'outil SHALL lister les fichiers publiés qui ne sont pas au catalogue.
-
-#### Scenario: Asset sans utilisateur connu
-
-- **WHEN** un asset du catalogue n'est cité par aucun fichier
-- **THEN** il est publié
+Tout fichier qui n'est ni au catalogue, ni nommé par `publish.json`, ni d'un type que le moteur lit SHALL être écarté et signalé. Un fichier qui contient d'habitude une clé ou un mot de passe MUST ne jamais être publié, même catalogué ou nommé. Ces signalements SHALL apparaître dans la commande et dans l'éditeur.
 
 #### Scenario: Fichier privé
 
 - **WHEN** le dossier du projet contient `.env` et `notes.txt` que rien ne nomme
 - **THEN** ni l'un ni l'autre n'est publié, et les deux sont signalés
+
+### Requirement: Contenu du projet publié
+
+`Game/` SHALL contenir le fichier de projet sous le nom `project.json`, le catalogue, les assets du catalogue, les fichiers d'un type que le moteur lit et les fichiers que `publish.json` nomme, sauf ceux que les règles d'exclusion écartent. L'outil SHALL lister les fichiers publiés qui ne sont pas au catalogue.
+
+#### Scenario: Asset sans utilisateur connu
+
+- **WHEN** un asset du catalogue n'est cité par aucun fichier
+- **THEN** il est publié
 
 #### Scenario: Fichier voisin
 
@@ -104,7 +108,7 @@ Deux publications du même projet, avec le même moteur et le même SDK, SHALL d
 
 ### Requirement: Dossier de sortie protégé
 
-L'outil SHALL travailler à côté de la sortie et ne donner son nom définitif au dossier qu'après les contrôles. Il MUST refuser une sortie placée dans le projet. Il MUST ne remplacer un dossier non vide que s'il est une publication du même jeu et ne contient que ce que cette publication a écrit, d'après la liste de son marqueur ; sinon il nomme ce qui est en trop. Il MUST ne supprimer que les entrées de cette liste et ne jamais passer par un lien. Une ancienne publication MUST rester sur le disque tant que la nouvelle n'est pas en place.
+L'outil SHALL travailler à côté de la sortie et ne donner son nom définitif au dossier qu'après les contrôles. Il MUST refuser une sortie placée dans le projet. Une ancienne publication MUST rester sur le disque tant que la nouvelle n'est pas en place.
 
 #### Scenario: Dossier personnel
 
@@ -115,6 +119,15 @@ L'outil SHALL travailler à côté de la sortie et ne donner son nom définitif 
 
 - **WHEN** un contrôle échoue alors qu'une ancienne publication existe
 - **THEN** l'ancienne publication reste intacte
+
+### Requirement: Rien d'étranger n'est effacé
+
+L'outil MUST ne remplacer un dossier non vide que s'il est une publication du même jeu et ne contient que ce que cette publication a écrit, d'après la liste de son marqueur ; sinon il nomme ce qui est en trop. Il MUST ne supprimer que les entrées de cette liste et ne jamais passer par un lien.
+
+#### Scenario: Fichier ajouté à une publication
+
+- **WHEN** un fichier a été ajouté à la publication précédente
+- **THEN** l'outil nomme ce fichier et ne supprime rien
 
 ### Requirement: Contrôles avant la fin
 
