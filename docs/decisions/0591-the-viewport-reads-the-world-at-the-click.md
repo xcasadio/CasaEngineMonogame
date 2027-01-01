@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-31
-- **Source**: this chantier: `openspec/changes/remove-viewport-selection-pool/design.md` (D1 to D3), approved by the author; findings in `docs/audits/viewport-selection-audit.md`
+- **Source**: this chantier: `openspec/changes/archive/2027-01-01-remove-viewport-selection-pool/design.md` (D1 to D3), approved by the author; findings in `docs/audits/viewport-selection-audit.md`
 
 ## Context
 
