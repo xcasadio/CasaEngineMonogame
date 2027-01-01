@@ -21,6 +21,7 @@ A window of progress that blocks the editor was rejected: the author would wait 
 ## Consequences
 
 - The world can be edited during a build. Its undo history is emptied when the scripts are loaded, later than the click.
+- Between two editors on one project, the file that names the running compiler is written after it starts: two builds asked at nearly the same moment can run side by side and one can fail.
 - An editor that is killed stops nothing, and what `dotnet` had started itself (build server, `Exec` target) goes on after the editor is closed.
 - `casa-editor` without `--timeout` waits 120 s for `play.start`, less than the command.
 - The creation of a project still builds on the thread of the editor.

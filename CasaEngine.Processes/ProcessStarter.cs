@@ -16,6 +16,9 @@ public sealed class ProcessStarter
     /// <summary>How long a start is waited for.</summary>
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
 
+    /// <summary>How long a start waits for one that was cancelled and has not returned, before it is refused.</summary>
+    private static readonly TimeSpan CancelledStartGrace = TimeSpan.FromSeconds(2);
+
     /// <summary>How long to wait for a process that was forced to stop.</summary>
     public static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(10);
 
@@ -48,14 +51,7 @@ public sealed class ProcessStarter
         cancellation.ThrowIfCancellationRequested();
 
         var name = Path.GetFileName(startInfo.FileName);
-        lock (_lock)
-        {
-            if (_givenUp.Count > 0)
-            {
-                throw new ProcessStartTimeoutException(
-                    $"'{name}' is not started: Windows did not finish creating the process '{_givenUp[0].Name}' earlier. Restart the PC.");
-            }
-        }
+        WaitForTheGivenUpStarts(name, cancellation);
 
         var attempt = new Attempt(new Process { StartInfo = startInfo }, name);
         try
@@ -85,6 +81,7 @@ public sealed class ProcessStarter
             if (!attempt.HasReturned)
             {
                 // The thread owns the process from here on.
+                attempt.Cancelled = cancellation.IsCancellationRequested;
                 _givenUp.Add(attempt);
                 cancellation.ThrowIfCancellationRequested();
                 var seconds = _timeout.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture);
@@ -107,6 +104,48 @@ public sealed class ProcessStarter
         }
 
         return attempt.Process;
+    }
+
+    // A cancelled start is most often Windows being a little slow: it is waited for a moment. One that is not back after the
+    // time limit, cancelled or not, is a stuck Windows.
+    private void WaitForTheGivenUpStarts(string name, CancellationToken cancellation)
+    {
+        var waited = Stopwatch.StartNew();
+        while (true)
+        {
+            Attempt earlier;
+            lock (_lock)
+            {
+                if (_givenUp.Count == 0)
+                {
+                    return;
+                }
+
+                earlier = _givenUp.Find(attempt => !attempt.Cancelled || attempt.Age.Elapsed >= _timeout) ?? _givenUp[0];
+            }
+
+            if (!earlier.Cancelled || earlier.Age.Elapsed >= _timeout)
+            {
+                throw new ProcessStartTimeoutException(
+                    $"'{name}' is not started: Windows did not finish creating the process '{earlier.Name}' earlier. Restart the PC.");
+            }
+
+            var left = CancelledStartGrace - waited.Elapsed;
+            if (left <= TimeSpan.Zero)
+            {
+                throw new ProcessStartTimeoutException(
+                    $"'{name}' is not started: the start of '{earlier.Name}', which was cancelled, has not finished yet. Try again in a moment.");
+            }
+
+            var untilStuck = _timeout - earlier.Age.Elapsed;
+            if (untilStuck < left)
+            {
+                left = untilStuck > TimeSpan.Zero ? untilStuck : TimeSpan.Zero;
+            }
+
+            // Set once the late process is stopped and the attempt is out of the list.
+            earlier.Returned.Wait(left, cancellation);
+        }
     }
 
     private void Run(Attempt attempt)
@@ -169,6 +208,12 @@ public sealed class ProcessStarter
         public ManualResetEventSlim Returned { get; } = new();
 
         public bool HasReturned { get; set; }
+
+        /// <summary>Given up because the caller cancelled, not because the time limit was reached.</summary>
+        public bool Cancelled { get; set; }
+
+        /// <summary>Since the start was asked.</summary>
+        public Stopwatch Age { get; } = Stopwatch.StartNew();
 
         public ExceptionDispatchInfo? Failure { get; set; }
     }

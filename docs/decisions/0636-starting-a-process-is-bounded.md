@@ -14,7 +14,8 @@ On 2027-01-01 `Process.Start` did not return for programs Windows had not seen b
 
 - A new project without dependency, `CasaEngine.Processes`, referenced by `CasaEngine.Shaders` and `CasaEngine.EditorServices`. The runtime and published games do not reference it.
 - `ProcessStarter.Start` starts the process on a thread of its own and waits 30 seconds at most, or until cancelled.
-- While a start that was given up has not returned, every later start is refused. A process it then gives is stopped, that one only.
+- While a start that was given up at the time limit has not returned, every later start is refused. A process it then gives is stopped, that one only.
+- A start given up because it was cancelled is most often Windows being a little late: the next start waits for it for 2 seconds at most, then is refused with a message that asks to try again. Past the 30 seconds it is treated as the other case.
 - Only the start is bounded. A compilation or a build keeps the time limits it had, and none where it had none.
 
 ## Consequences
