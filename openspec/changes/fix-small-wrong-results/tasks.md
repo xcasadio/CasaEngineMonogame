@@ -50,7 +50,8 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 
 - [x] ✅ 3.1 Essai joué par l'agent : les quatre démos, un modèle décalé en bord d'écran, dix pauses d'un personnage contraint, un nom avec crochets. Captures avant et après.
   Fait : captures avant et après dans `E:/temp-ai/CasaEngineMonogame/loti-trial-20270101/shots` : lampe avec une sauvegarde abîmée (grise, puis verte), orateur `[b]Ana\` (cassé, puis tel quel), SandBoxGame (identique), démo de carte (après seulement). Dix pauses et boîte décalée : mesurées par les tests, sans capture ; la boîte ne sert pas au découpage des modèles animés (boîtes par os), un bord d'écran n'y montrerait rien.
-- [ ] ⏳ 3.2 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the small fixes`.
+- [x] ✅ 3.2 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the small fixes`.
+  Fait : relecture indépendante (opus) REFUTED sur un nettoyage de monde incomplet, des documents périmés, la caméra de Play de l'éditeur et une marge de test, tous corrigés. Non changés : une caméra activée dans `OnBeginPlay` n'est plus prise au démarrage (D3) ; un second `NavigateTo` parallèle peut ajouter une ligne « Cancelled » au journal. `openspec validate --all` 118/0, `check_docs.py --strict` 0. Pas de suite complète (règle du lot) : 12531 tests ciblés, un échec corrigé puis 1983/1983 sur Application et Scene.
 
 ## Points ouverts
 
