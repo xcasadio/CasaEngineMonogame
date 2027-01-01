@@ -281,7 +281,7 @@ Loading a camera never stops on one value ([ADR-0500](../decisions/0500-a-bad-va
 
 Defects of [the review](../audits/retrodoc-review-cameras-and-views.md) that touch the behaviour described here:
 
-- **Unused hosts, D8.** `RenderTargetHost`, `BackBufferHost` and `TexturePresenter` have no caller outside the tests. To show a view in the window, use `VirtualResolutionPresenter`.
+- **Unused hosts, D8.** `RenderTargetHost` and `TexturePresenter` have no caller outside the tests. To show a view in the window, use `VirtualResolutionPresenter`.
 - **Loading.** A missing or wrong camera value takes its default and is warned about with the camera, its entity and the key; see [Messages of a camera file](#messages-of-a-camera-file).
 - **Camera data, D15.** The view distance is not stored: `CameraComponent.Load` computes it as `max_depth - min_depth`, and the `view_distance` key of older files is not read ([ADR-0529](../decisions/0529-old-keys-of-the-project-files.md)). The window size replaces the viewport of a camera in a world, but a save writes the authored position and size: those of the file, or, for a camera without them, the ones it first got from the window. The depth range is written as it is now.
 - **Ray position, D13 (open question).** `ViewManager.ViewToWorldRay` takes a view-local point and `RayHelper` also subtracts the `x` and `y` of the camera viewport read from the file; with a non-zero `x` or `y` in the file the ray is shifted.

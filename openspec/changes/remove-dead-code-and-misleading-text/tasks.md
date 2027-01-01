@@ -18,8 +18,9 @@ Pour chaque tâche : relire les points sur le `main` du jour ; les deux solution
 - [x] ✅ 2.1 ▶ Retirer les méthodes privées sans appelant et les directives `#if !FINAL` (D1, D3).
   Fichiers : les deux panneaux d'assets et les neuf blocs. Commit : `refactor: remove unused private methods and dead directives`.
   Fait : Fait : quatre méthodes du plan retirées, avec `ResolveSelectedLaneTargetPartId` qui ne servait plus qu'à `AddAnimationEvent`, et les neuf blocs (la branche `#else` de `CasaEngineGame` part avec eux). Avec elles : `TileMapDemo.LoadSprites` (S33-D6), le cadre jamais dessiné de `RenderToTextureDemo` (S03-D18) et la règle de copie des images `PsxBackdropLayers` (S33-D11 ; les fichiers sont gardés). Gardé et signalé : `SpriteAssetInspectorPanel.SaveLoadedAsset`, lui aussi sans appelant, que le plan ne cite pas. 168 tests ciblés verts.
-- [ ] ⏳ 2.2 Retirer les types et membres sans usage (D1, D2, Q1).
+- [x] ✅ 2.2 Retirer les types et membres sans usage (D1, D2, Q1).
   Fichiers : ceux de `proposal.md`, et les pages qui les citent. Commit : `refactor!: remove unused public types`.
+  Fait : Fait : retirés `BackBufferHost`, `InputConfigurations`, `Win32WindowInputSource`, `EventCollisionArgs`, `EnvironmentLightingResolver`, `AnimationData`, `AutoTileSetData`, `AutoTileTileSetData`, `CursorLoader` et `KeyboardManager.KeyToString`. Noms cherchés dans le dépôt (code, fichiers de contenu, XAML, documents) et, en lecture seule, dans les jeux. Quatre éléments gardés, voir Q2. 864 tests ciblés verts.
 
 ## 3. Fin
 
@@ -29,3 +30,8 @@ Pour chaque tâche : relire les points sur le `main` du jour ; les deux solution
 ## Points ouverts
 
 - Q1. Supprimer les types et membres publics sans usage dans ce dépôt, sans période de transition ? Conseil : oui, après une recherche de leur nom dans les jeux de l'auteur, par lui ou par leur coordinateur.
+- Q2. Gardés à la tâche 2.2, contre la liste de `proposal.md`, parce que le code du jour ne permet pas de les retirer sans risque :
+  - `GameExtension` : ses méthodes `GetGameComponent`, `GetService`, `RemoveGameComponent` et `RemoveService` sont appelées dans le moteur, l'éditeur, les démos et les exemples. Seuls `GetDrawableGameComponent`, `EnableAllGameComponent`, `SetEnableGameComponent`, `SetVisibleAllDrawableGameComponent` et `SetVisibleDrawableGameComponent` n'ont pas d'appelant ; le plan ne les cite pas.
+  - `RenderTargetHost` : un test de rendu (`RenderTargetScaleGpuTests`) s'en sert pour une vue hébergée.
+  - `TexturePresenter` : utilisé hors du dépôt par `Game-AI-by-Example-src-master/CasaEngine.AISamples/Game1.cs` ; le test garde donc la classe du moteur.
+  - `RenderPassType.OverlayPass` : `SceneDepthShaderCoverageTests` fixe les valeurs numériques de `ShadowPass` et `SceneDepthPass` (D2).

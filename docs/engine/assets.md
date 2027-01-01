@@ -211,7 +211,6 @@ Notes on the table:
 
 - The pages of the systems that own a format describe it; this page only maps type to loader. `.shader` and `.screen` have a constant in `Constants.FileNameExtensions` but no loader in the registry (the comment on the `.screen` constant says that nothing reads it).
 - `AssetLoader<T>` (`T : ISerializable, new()`) parses the file as a `JObject`, creates a `T` and calls its `Load`. The dedicated JSON loaders do the same.
-- `CursorLoader` is not registered: its registration line in `AssetLoaderRegistry` is commented out.
 - `Texture2DLoader` and `TextureCubeLoader` read an image or a DDS file directly. A texture asset (`.texture`) is a separate type that holds its image through a handle on the `Texture2D` ([ADR-0037](../decisions/0037-counted-handles-replace-load-and-categories.md)).
 - A texture cube is read from a DDS file with all six faces, square, with one mip level, compressed as DXT1, DXT3 or DXT5 or uncompressed 24 or 32 bits (`TextureCubeLoader`).
 
@@ -246,7 +245,6 @@ Defects of [the review](../audits/retrodoc-review-assets.md) that touch the beha
 - **Type caches and threads, D5 (open question).** The caches of `ElementFactory` are plain dictionaries written without a lock, although the code comments plan concurrent reads. Whether a second thread resolves types was not checked.
 - **Image loader file access, D10.** `Texture2DLoader` opens the file with `new FileStream(fileName, FileMode.Open)`. This constructor opens it for reading and writing: checked on .NET 10 with PowerShell 7 (the project targets .NET 9, not checked there), a read-only image fails with an `UnauthorizedAccessException`. `EffectLoader` does the same.
 - **Cube map check, D11.** The test `header.IsCubeMap` of `TextureCubeLoader` can never be false, so the message "is not a cubemap" is never produced. A damaged file throws an `InvalidDataException` that names it.
-- **Cursor loader, D12.** `CursorLoader` is internal, not registered, and its `LoadAsset` always returns `null`.
 - **Replaced instances, D14 (open question).** After `Replace`, the old instance is no longer in the cache, so `CollectUnreferenced` never frees it nor the holds it has on its dependencies; whoever replaces it has to dispose it. The editor replaces sprite instances for thumbnails and for the sprite document ([D17 of the sprite review](../audits/retrodoc-review-sprites.md)).
 - **Marked properties, D23.** A marked property that is not public is a developer error: it throws at the first use of the type, with the type and the property.
 - **Enum values, D15.** `JsonHelper.GetEnum` and `SerializedProperties.ReadValue` refuse a value that the enumeration does not have, a number written as a string included ([ADR-0625](../decisions/0625-an-unknown-value-of-a-list-and-a-non-public-serialized-property-are-refused.md)).
