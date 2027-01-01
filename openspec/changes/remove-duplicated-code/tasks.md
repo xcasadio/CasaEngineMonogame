@@ -28,6 +28,7 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
 
 - [x] ✅ 2.1 Durées par `Stopwatch.GetElapsedTime` ; `SteeringPerformanceDiagnostics.GetElapsedMilliseconds` reste publique.
   Validation : tests de diagnostic, aucune allocation. Commit : `refactor: measure elapsed time with the .NET helper`.
+  Après relecture : `Line3dRendererComponent` utilise aussi `Stopwatch.GetElapsedTime`.
   Note : ParticleSystemComponent.cs garde sa copie (fichier modifié par feat/finish-trails).
 - [x] ✅ 2.2 Un seul écrivain JSON des vecteurs, quaternions et couleurs dans `EditorServices` (D1, D5).
   Validation : texte complet identique pour chaque type de fichier touché. Commit : `refactor(serialization): write vectors and colors in one place`.
