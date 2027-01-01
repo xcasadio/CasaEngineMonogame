@@ -17,12 +17,17 @@ La publication SHALL produire un dossier qui contient l'exécutable au nom du je
 
 ### Requirement: Contenu du projet publié
 
-`Game/` SHALL contenir le fichier de projet sous le nom `project.json`, le catalogue, tous les assets du catalogue et les autres fichiers du projet, sauf ceux que les règles d'exclusion écartent. L'outil SHALL lister les fichiers publiés qui ne sont pas au catalogue.
+`Game/` SHALL contenir le fichier de projet sous le nom `project.json`, le catalogue, les assets du catalogue, les fichiers d'un type que le moteur lit et les fichiers que `publish.json` nomme, sauf ceux que les règles d'exclusion écartent. Tout autre fichier SHALL être écarté et signalé. Un fichier qui contient d'habitude une clé ou un mot de passe MUST ne jamais être publié, même catalogué ou nommé, et SHALL être signalé dans la commande et dans l'éditeur. L'outil SHALL lister les fichiers publiés qui ne sont pas au catalogue.
 
 #### Scenario: Asset sans utilisateur connu
 
 - **WHEN** un asset du catalogue n'est cité par aucun fichier
 - **THEN** il est publié
+
+#### Scenario: Fichier privé
+
+- **WHEN** le dossier du projet contient `.env` et `notes.txt` que rien ne nomme
+- **THEN** ni l'un ni l'autre n'est publié, et les deux sont signalés
 
 #### Scenario: Fichier voisin
 

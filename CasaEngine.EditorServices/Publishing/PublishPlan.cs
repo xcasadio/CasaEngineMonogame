@@ -21,6 +21,14 @@ public sealed class PublishPlan
 
     public required IReadOnlyList<string> Excluded { get; init; }
 
+    /// <summary>Files left out because they usually hold a key, a password or the settings of a machine.</summary>
+    public required IReadOnlyList<string> Secrets { get; init; }
+
+    /// <summary>
+    /// Files left out because the engine does not read their type and neither the catalogue nor <c>Include</c> names them.
+    /// </summary>
+    public required IReadOnlyList<string> Unknown { get; init; }
+
     /// <summary>Catalogued <c>.fx</c> sources: published compiled, with the same id and name.</summary>
     public required IReadOnlyList<string> Effects { get; init; }
 
@@ -42,24 +50,29 @@ public sealed class PublishPlan
         var folder = Path.GetDirectoryName(projectFile)!;
         var settings = PublishSettings.Read(folder, projectName);
         var icon = settings.IconPath == null ? null : ToRelative(folder, settings.IconPath);
-        var exclusions = new PublishExclusions(settings.Exclude, icon);
+        var exclusions = new PublishExclusions(settings.Exclude, settings.Include, icon);
 
         var files = new List<string>();
         var excluded = new List<string>();
+        var secrets = new List<string>();
         Walk(new DirectoryInfo(folder), string.Empty, parentName: string.Empty, parentIsPlugin: false, grandParentIsPlugin: false);
 
         var projectFileName = Path.GetFileName(projectFile);
         files.RemoveAll(file => string.Equals(file, projectFileName, StringComparison.OrdinalIgnoreCase)
                                 || string.Equals(file, CatalogueFileName, StringComparison.OrdinalIgnoreCase));
 
+        var inCatalogue = ReadCatalogueFiles(folder).ToList();
+        var catalogued = inCatalogue.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var unknown = files.Where(file => !catalogued.Contains(file) && !exclusions.IsTakenUncatalogued(file)).ToList();
+        excluded.AddRange(unknown);
+        files.RemoveAll(unknown.Contains);
+
         var published = files.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var catalogued = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var effects = new List<string>();
         var removed = new List<string>();
         var missing = new List<string>();
-        foreach (var asset in ReadCatalogueFiles(folder))
+        foreach (var asset in inCatalogue)
         {
-            catalogued.Add(asset);
             var path = Path.GetFullPath(Path.Combine(folder, asset));
             if (!File.Exists(path))
             {
@@ -90,6 +103,8 @@ public sealed class PublishPlan
             Settings = settings,
             Files = Sorted(files),
             Excluded = Sorted(excluded),
+            Secrets = Sorted(secrets),
+            Unknown = Sorted(unknown),
             Effects = Sorted(effects),
             RemovedAssets = Sorted(removed),
             Unlisted = Sorted(files.Where(file => !catalogued.Contains(file))),
@@ -102,7 +117,15 @@ public sealed class PublishPlan
             foreach (var file in directory.EnumerateFiles())
             {
                 var relative = prefix + file.Name;
-                (exclusions.IsExcludedFile(relative) ? excluded : files).Add(relative);
+                if (PublishExclusions.IsSecret(relative))
+                {
+                    secrets.Add(relative);
+                    excluded.Add(relative);
+                }
+                else
+                {
+                    (exclusions.IsExcludedFile(relative) ? excluded : files).Add(relative);
+                }
             }
 
             foreach (var child in directory.EnumerateDirectories())

@@ -44,7 +44,7 @@ public static class PublishScripts
             {
                 // It moves to the root of the game: the copy made at its place in the project is not kept.
                 var copied = Path.Combine(gameFolder, Path.GetRelativePath(plan.ProjectFolder, module.AssemblyPath));
-                if (!SamePath(copied, target))
+                if (!SamePath(copied, target) && File.Exists(copied))
                 {
                     File.Delete(copied);
                 }

@@ -9,7 +9,24 @@ public sealed record LauncherPublication(
     string EngineFolder, string GameName, string? IconPath, string WorkFolder, string OutputFolder);
 
 /// <summary>What a publication did, for the author of the game.</summary>
-public sealed record GamePublishReport(string OutputFolder, PublishPlan Plan, IReadOnlyList<string> Warnings);
+public sealed record GamePublishReport(string OutputFolder, PublishPlan Plan, IReadOnlyList<string> Warnings)
+{
+    private const int WarningsInSummary = 8;
+
+    /// <summary>What the author is told at the end: where the game is, and the first warnings.</summary>
+    public string Summary()
+    {
+        var summary = $"The game is published in\n{OutputFolder}";
+        if (Warnings.Count == 0)
+        {
+            return summary;
+        }
+
+        var shown = string.Concat(Warnings.Take(WarningsInSummary).Select(warning => $"- {warning}\n"));
+        var more = Warnings.Count > WarningsInSummary ? $"and {Warnings.Count - WarningsInSummary} more, in the log." : string.Empty;
+        return $"{summary}\n\n{Warnings.Count} warning{(Warnings.Count > 1 ? "s" : string.Empty)}:\n{shown}{more}".TrimEnd();
+    }
+}
 
 /// <summary>
 /// Publishes a project into a folder that runs on its own (ADR-0602). The work is done in <c>&lt;output&gt;.work</c>; the folder
@@ -80,8 +97,11 @@ public sealed class GamePublisher
             PublishChecks.ThrowIfScreenBoundToAbsolutePath(gameFolder);
 
             progress?.Invoke("Building the scripts and plugins...");
-            var warnings = PublishScripts.Build(
-                plan, gameFolder, new PublishScriptsOptions(Path.Combine(work, "scripts"), game, engine));
+            IReadOnlyList<string> warnings =
+            [
+                .. LeftOutWarnings(plan),
+                .. PublishScripts.Build(plan, gameFolder, new PublishScriptsOptions(Path.Combine(work, "scripts"), game, engine)),
+            ];
 
             CopyLicences(engine, Path.Combine(game, "Licences"));
             foreach (var symbols in Directory.GetFiles(game, "*.pdb", SearchOption.AllDirectories))
@@ -117,6 +137,19 @@ public sealed class GamePublisher
         {
             DeleteIfPossible(work);
         }
+    }
+
+    // Secrets first. A module of the project is published by its build, so it is not one of the files left out.
+    private static IEnumerable<string> LeftOutWarnings(PublishPlan plan)
+    {
+        var modules = PublishScripts.FindModules(plan)
+            .Select(module => module.AssemblyPath)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return plan.Secrets
+            .Select(file => $"Not published, it may hold a key or a password: {file}")
+            .Concat(plan.Unknown
+                .Where(file => !modules.Contains(Path.GetFullPath(Path.Combine(plan.ProjectFolder, file))))
+                .Select(file => $"Not published, the engine does not read this type (name it in 'Include' of publish.json to ship it): {file}"));
     }
 
     private static void ThrowIfOutputNotReplaceable(PublishPlan plan, string output)

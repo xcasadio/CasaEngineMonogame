@@ -4,9 +4,10 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.EditorServices.Publishing;
 
 /// <summary>
-/// The optional <c>publish.json</c> beside a project file (ADR-0602): <c>Name</c>, <c>Icon</c> and <c>Exclude</c>.
+/// The optional <c>publish.json</c> beside a project file (ADR-0602): <c>Name</c>, <c>Icon</c>, <c>Include</c>
+/// and <c>Exclude</c>.
 /// </summary>
-public sealed record PublishSettings(string Name, string? IconPath, IReadOnlyList<string> Exclude)
+public sealed record PublishSettings(string Name, string? IconPath, IReadOnlyList<string> Include, IReadOnlyList<string> Exclude)
 {
     public const string FileName = "publish.json";
 
@@ -24,6 +25,7 @@ public sealed record PublishSettings(string Name, string? IconPath, IReadOnlyLis
         var path = Path.Combine(projectFolder, FileName);
         var name = projectName;
         string? icon = null;
+        var include = new List<string>();
         var exclude = new List<string>();
 
         if (File.Exists(path))
@@ -48,22 +50,27 @@ public sealed record PublishSettings(string Name, string? IconPath, IReadOnlyLis
                     case "Icon":
                         icon = ReadIcon(projectFolder, ReadText(property));
                         break;
+                    case "Include":
+                        include.AddRange(ReadPatterns(property));
+                        break;
                     case "Exclude":
-                        if (property.Value is not JArray patterns || patterns.Any(entry => entry.Type != JTokenType.String))
-                        {
-                            throw new PublishException($"{FileName}: 'Exclude' must be an array of patterns.");
-                        }
-
-                        exclude.AddRange(patterns.Select(entry => (string)entry!));
+                        exclude.AddRange(ReadPatterns(property));
                         break;
                     default:
-                        throw new PublishException($"{FileName}: unknown key '{property.Name}' (known: Name, Icon, Exclude).");
+                        throw new PublishException($"{FileName}: unknown key '{property.Name}' (known: Name, Icon, Include, Exclude).");
                 }
             }
         }
 
         ThrowIfNotAFileName(name);
-        return new PublishSettings(name, icon, exclude);
+        return new PublishSettings(name, icon, include, exclude);
+    }
+
+    private static IEnumerable<string> ReadPatterns(JProperty property)
+    {
+        return property.Value is JArray patterns && patterns.All(entry => entry.Type == JTokenType.String)
+            ? patterns.Select(entry => (string)entry!)
+            : throw new PublishException($"{FileName}: '{property.Name}' must be an array of patterns.");
     }
 
     private static string ReadText(JProperty property)

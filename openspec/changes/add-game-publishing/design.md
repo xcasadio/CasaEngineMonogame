@@ -36,9 +36,9 @@ La logique est dans `CasaEngine.EditorServices/Publishing/`. `CasaEngine.EditorS
 
 Commande : `casa-publish <projet.json> <sortie> [--no-run] [--run-seconds N] [--engine <dossier>]`. La racine du moteur est cherchée en remontant depuis l'outil. Code de sortie : 0 réussite, 1 refus ou échec, 2 mauvais usage.
 
-### 2. Publier tout, sauf ce que l'on sait inutile
+### 2. Publier ce que le moteur lit et ce que l'auteur nomme
 
-Le contenu part de tous les fichiers du projet, moins une liste d'exclusions. L'inverse, ne copier que ce qui est cité, oublierait les assets cherchés par un nom fabriqué dans un script.
+Changé après la relecture du 2027-01-01 : « tout sauf ce que l'on sait inutile » publiait des fichiers privés (`.env`, clés, certificats, archives, fichiers de travail). Un fichier est publié s'il est au catalogue, s'il est nommé par `Include` dans `publish.json`, ou s'il a un type que le moteur lit (liste dans `PublishExclusions`). Tout autre fichier est écarté et nommé dans un avertissement, dans la commande et dans l'éditeur. Ce qui contient d'habitude une clé ou un mot de passe n'est jamais publié, même catalogué, et est signalé. Aucun asset du catalogue n'est perdu, et un fichier lu par un script par son chemin se déclare dans `Include`.
 
 Exclusions fixes, écrites à un seul endroit et testées une par une :
 
@@ -48,12 +48,12 @@ Exclusions fixes, écrites à un seul endroit et testées une par une :
 
 La tâche 1.1 vérifie chaque extension contre les loaders enregistrés. Une extension que le runtime lit sort de la liste.
 
-Les fichiers publiés sans entrée au catalogue sont listés dans le rapport. L'auteur du jeu voit ainsi un fichier de travail oublié et l'ajoute à `Exclude`.
+Les fichiers publiés sans entrée au catalogue restent listés dans le rapport, et `Exclude` permet d'en écarter.
 
 ### 3. `publish.json` plutôt que des clés du projet (ADR-0602)
 
 ```json
-{ "Name": "Mon Jeu", "Icon": "Publish/game.ico", "Exclude": ["Skins/**", "Models/sources/**"] }
+{ "Name": "Mon Jeu", "Icon": "Publish/game.ico", "Include": ["Data/*.json"], "Exclude": ["Skins/**", "Models/sources/**"] }
 ```
 
 Choix confirmé par l'auteur le 2026-12-31 : les réglages de publication vont dans `publish.json`, à part. Le runtime n'a pas besoin de ces valeurs, et il ne doit rien charger qui serve seulement à l'édition. Un fichier à part évite aussi que `ProjectSettingsJsonWriter` les perde. Toutes les clés sont facultatives. Les motifs utilisent `/`, sans tenir compte des majuscules.

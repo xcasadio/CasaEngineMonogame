@@ -32,14 +32,21 @@ The .NET SDK and the sources of the engine on the machine that publishes. The pl
 An optional `publish.json` beside the project file. Every key is optional; an unknown key or an absent icon stops the publication.
 
 ```json
-{ "Name": "Mon Jeu", "Icon": "Publish/game.ico", "Exclude": ["Skins/**", "Models/sources/**"] }
+{ "Name": "Mon Jeu", "Icon": "Publish/game.ico", "Include": ["Data/*.json"], "Exclude": ["Skins/**", "Models/sources/**"] }
 ```
 
 - `Name`: the name of the executable and of the publication. Default: `ProjectName`.
 - `Icon`: an `.ico` of the project. Default: the icon of the launcher, which is the MonoGame logo: the engine has no icon of its own.
-- `Exclude`: patterns of files left out, with `/`, `*`, `**` and `?`, whatever the case.
+- `Include`: patterns of files to publish although the engine does not read their type and the catalogue does not name them: a data file your scripts read, a plugin dependency.
+- `Exclude`: patterns of files left out, with `/`, `*`, `**` and `?`, whatever the case. It wins over `Include`.
 
-Never published: folders whose name starts with a dot, `bin`, `obj`, the sources and editor module of a plugin, effect and script sources (`.fx`, `.fxh`, `.cs`, `.csproj`, `.props`, `.targets`, `.sln`), Tiled and Yarn sources (`.tmj`, `.tsx`, `.yarn`), `ImportSources.json`, `publish.json`, `*.editor.json`, `.pdb`, `.md`, `.ps1`, `.sh`, `.py` and the leftovers of an interrupted save. Everything else is published.
+A file is published when the catalogue names it, when `Include` names it, or when it has a type the engine reads: its own formats, `.casaplugin`, `.png` `.gif` `.jpg` `.jpeg` `.bmp` `.tga` `.dds` `.hdr`, `.wav` `.ogg`, `.cur`, `.gltf` `.glb` `.bin`, `.fnt` `.ttf` `.otf`, `.xaml`, `.mgfxc`. Any other file is left out and named in a warning, so a file a script reads by its path goes in `Include`.
+
+Never published, even when catalogued or included:
+
+- what usually holds a key, a password or the settings of a machine, each named in a warning: `.env` files, `.key`, `.pem`, `.pfx`, `.p12`, `.snk`, `.ppk`, `.keystore`, `.jks`, `.kdbx`, `.user`, `.publishsettings`, `.pubxml`, SSH keys, `.npmrc`, `.netrc`, `.pypirc`, `.git-credentials`, `NuGet.config`, `launchSettings.json`, `secrets.json`, `credentials.json`, `appsettings*.json`, `client_secret*.json`, `service-account*.json`. A list of names cannot find a secret written in another file: look at what you publish;
+- folders whose name starts with a dot, `bin`, `obj`, `node_modules`, the sources and editor module of a plugin;
+- effect and script sources (`.fx`, `.fxh`, `.cs`, `.csproj`, `.props`, `.targets`, `.sln`), Tiled and Yarn sources (`.tmj`, `.tsx`, `.yarn`), `ImportSources.json`, `publish.json`, `*.editor.json`, `.pdb`, `.md`, `.ps1`, `.sh`, `.py` and the leftovers of an interrupted save.
 
 ## Required components
 

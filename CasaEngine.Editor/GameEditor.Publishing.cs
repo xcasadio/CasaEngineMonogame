@@ -99,7 +99,7 @@ public partial class GameEditor
 
             Logs.WriteInfo($"[Publish] Published in {report.OutputFolder}");
             var folder = report.OutputFolder;
-            _messageBoxes.Show(PublishTitle, $"The game is published in\n{folder}", ["Open Folder", "Close"], 0, 1, index =>
+            _messageBoxes.Show(PublishTitle, report.Summary(), ["Open Folder", "Close"], 0, 1, index =>
             {
                 if (index == 0 && Directory.Exists(folder))
                 {

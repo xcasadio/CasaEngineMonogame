@@ -41,12 +41,13 @@ public sealed class PublishPlanTests
     }
 
     [Fact]
-    public void TheAuthorsOwnTemporaryFileIsPublished()
+    public void TheAuthorsOwnTemporaryFileIsNotTakenForALeftover()
     {
         using var project = new PublishProject();
         project.Write("notes.tmp");
 
-        Assert.Contains("notes.tmp", PublishPlan.Create(project.ProjectFile).Files);
+        // It is left out for its type, and said, unlike what an interrupted save leaves.
+        Assert.Equal(["notes.tmp"], PublishPlan.Create(project.ProjectFile).Unknown);
     }
 
     [Fact]
@@ -89,9 +90,8 @@ public sealed class PublishPlanTests
 
         var plan = PublishPlan.Create(project.ProjectFile);
 
-        Assert.Equal(
-            new[] { "Plugins/Spinner/Binaries/Runtime/Spinner.dll", "Plugins/Spinner/Spinner.casaplugin", "Source/level.world" },
-            plan.Files);
+        // The runtime module is not taken here: its build or its copy publishes it.
+        Assert.Equal(new[] { "Plugins/Spinner/Spinner.casaplugin", "Source/level.world" }, plan.Files);
         Assert.Contains("Plugins/Spinner/Source/", plan.Excluded);
         Assert.Contains("Plugins/Spinner/Binaries/Editor/", plan.Excluded);
     }

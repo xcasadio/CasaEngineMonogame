@@ -1,17 +1,19 @@
 using System.Text.RegularExpressions;
+using CasaEngine.Framework.Configuration;
 
 namespace CasaEngine.EditorServices.Publishing;
 
 /// <summary>
-/// What a published game never holds, written in one place, and the patterns <c>publish.json</c> adds. Paths are
-/// relative to the project folder, with <c>/</c>; nothing here depends on the case.
+/// What a published game holds, written in one place: never a secret, never a source; otherwise what the engine reads,
+/// what the catalogue names and what <c>publish.json</c> includes. Paths are relative to the project folder, with
+/// <c>/</c>; nothing here depends on the case.
 /// </summary>
 internal sealed class PublishExclusions
 {
     public const string PluginManifestPattern = "*.casaplugin";
     public const string EffectSourceExtension = ".fx";
 
-    private static readonly HashSet<string> Folders = new(StringComparer.OrdinalIgnoreCase) { "bin", "obj" };
+    private static readonly HashSet<string> Folders = new(StringComparer.OrdinalIgnoreCase) { "bin", "obj", "node_modules" };
 
     // Sources of effects, scripts, Tiled and Yarn, then tooling. No loader of the runtime reads one of them but .fx, and a
     // published game gets that one compiled.
@@ -26,12 +28,45 @@ internal sealed class PublishExclusions
         "ImportSources.json", PublishSettings.FileName,
     };
 
+    // The formats of the engine, what its loaders read, and what is read beside such a file (screen source, glTF buffer,
+    // font, compiled effect). Anything else is published only if the catalogue or 'Include' names it.
+    private static readonly HashSet<string> EngineExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        Constants.FileNameExtensions.Entity, Constants.FileNameExtensions.World, Constants.FileNameExtensions.PlayerStartupSettings,
+        Constants.FileNameExtensions.GameplayMode, Constants.FileNameExtensions.ButtonsMapping,
+        Constants.FileNameExtensions.Texture, Constants.FileNameExtensions.Sprite, Constants.FileNameExtensions.Animation2d,
+        Constants.FileNameExtensions.TileMap, Constants.FileNameExtensions.TileSet, Constants.FileNameExtensions.UIScreen,
+        Constants.FileNameExtensions.Model, Constants.FileNameExtensions.StaticModel, Constants.FileNameExtensions.Skeleton,
+        Constants.FileNameExtensions.SkeletonAnimation, Constants.FileNameExtensions.RetargetProfile,
+        Constants.FileNameExtensions.Material, Constants.FileNameExtensions.Environment, Constants.FileNameExtensions.Shader,
+        Constants.FileNameExtensions.Particle, Constants.FileNameExtensions.VisualEffect, Constants.FileNameExtensions.Cutscene,
+        Constants.FileNameExtensions.Dialogue, Constants.FileNameExtensions.Sound, Constants.FileNameExtensions.AudioMixer,
+        Constants.FileNameExtensions.MdecVideo, Constants.FileNameExtensions.CameraTrack,
+        Constants.FileNameExtensions.CollisionMesh, Constants.FileNameExtensions.Spline, Constants.FileNameExtensions.Plugin,
+        ".png", ".gif", ".jpg", ".jpeg", ".bmp", ".tga", ".dds", ".hdr", ".wav", ".ogg", ".cur", ".gltf", ".glb", ".bin",
+        ".fnt", ".ttf", ".otf", ".xaml", ".mgfxc",
+    };
+
+    private static readonly HashSet<string> SecretExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".env", ".key", ".pem", ".pfx", ".p12", ".snk", ".ppk", ".keystore", ".jks", ".kdbx", ".user",
+        ".publishsettings", ".pubxml",
+    };
+
+    private static readonly HashSet<string> SecretNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", ".npmrc", ".netrc", ".pypirc", ".git-credentials", "NuGet.config",
+        "launchSettings.json", "secrets.json", "credentials.json",
+    };
+
     private readonly List<Regex> _patterns;
+    private readonly List<Regex> _included;
     private readonly string? _icon;
 
-    public PublishExclusions(IEnumerable<string> patterns, string? relativeIconPath)
+    public PublishExclusions(IEnumerable<string> patterns, IEnumerable<string> included, string? relativeIconPath)
     {
         _patterns = patterns.Select(ToRegex).ToList();
+        _included = included.Select(ToRegex).ToList();
         _icon = relativeIconPath;
     }
 
@@ -46,6 +81,26 @@ internal sealed class PublishExclusions
             || grandParentIsPlugin
                 && string.Equals(parentName, "Binaries", StringComparison.OrdinalIgnoreCase)
                 && string.Equals(name, "Editor", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>A file that usually holds a key, a password or the settings of a machine.</summary>
+    public static bool IsSecret(string relativePath)
+    {
+        var name = Path.GetFileName(relativePath);
+        var isJson = name.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
+        return SecretExtensions.Contains(Path.GetExtension(name))
+            || SecretNames.Contains(name)
+            || name.StartsWith(".env", StringComparison.OrdinalIgnoreCase)
+            || isJson && (name.StartsWith("appsettings", StringComparison.OrdinalIgnoreCase)
+                          || name.StartsWith("client_secret", StringComparison.OrdinalIgnoreCase)
+                          || name.StartsWith("service-account", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>A file published although the catalogue does not name it.</summary>
+    public bool IsTakenUncatalogued(string relativePath)
+    {
+        return EngineExtensions.Contains(Path.GetExtension(relativePath))
+            || _included.Exists(pattern => pattern.IsMatch(relativePath));
     }
 
     public bool IsMatchedByPattern(string relativePath) => _patterns.Exists(pattern => pattern.IsMatch(relativePath));
