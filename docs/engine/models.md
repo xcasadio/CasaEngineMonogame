@@ -92,8 +92,8 @@ The skeleton and clip ids are applied only when the skeleton id and at least one
 
 | Component | Keys written | Keys read and not written |
 | --- | --- | --- |
-| `StaticModelComponent` | `static_model_asset_id`, `cast_shadows`, `receive_shadows`, `material_slot_overrides` (only when not empty) | none |
-| `SkinnedMeshComponent` | `skinned_mesh_id`, `cast_shadows`, `receive_shadows`, `skinning_mode_selection` (the name of the value, only when it is not `RiggedModelDefault`; an integer is read too), `root_motion_mode` (the author's choice, only when it is not `Observe`) | none |
+| `StaticModelComponent` | `static_model_asset_id`, `cast_shadows`, `receive_shadows`, `lighting_layers` and `ambient_override` (only when set), `material_slot_overrides` (only when not empty) | none |
+| `SkinnedMeshComponent` | `skinned_mesh_id`, `cast_shadows`, `receive_shadows`, `lighting_layers` and `ambient_override` (only when set), `skinning_mode_selection` (the name of the value, only when it is not `RiggedModelDefault`; an integer is read too), `root_motion_mode` (the author's choice, only when it is not `Observe`) | none |
 
 The sub-mesh children of a `StaticModelComponent` are not saved (`IsGeneratedFromModel`); they are rebuilt from the model at load. An override entry in `material_slot_overrides` is `{ "slot_name": "Mesh", "slot_index": 0, "material_asset_id": "<guid>" }` in `Projects/WalkMeshSample/WalkMeshWorld.world`, with an optional `material_instance` block for property overrides (the older key `property_overrides` is also read, `MaterialSlotOverrideJsonSerializer`).
 
@@ -102,7 +102,7 @@ The sub-mesh children of a `StaticModelComponent` are not saved (`IsGeneratedFro
 ## Required components
 
 - `StaticModelComponent` is a primitive component (`PrimitiveComponent`) and a scene component: it is the root component of an entity or a child of a scene component. It needs a model (`StaticModelAssetId`, or `StaticModel` set in code). When the world initialises it, it deletes the sub-mesh children it generated before, and builds one `StaticModelSubMeshComponent` per node of the model tree, with the local transform of the node, the mesh of the node and the overrides of the component. These children draw the meshes.
-- `StaticModelSubMeshComponent` is generated; its shadow flags come from the parent `StaticModelComponent`.
+- `StaticModelSubMeshComponent` is generated; its shadow flags, its [lighting layers](light-component.md#lighting-layers) and its [ambient](light-component.md#the-ambient-of-a-model) come from the parent `StaticModelComponent`.
 - `SkinnedMeshComponent` needs a `.model` (`SkinnedMeshAssetId`) or a `SkinnedMesh` set in code. Its animation is run by the runtime described in [skinned-mesh-animation.md](skinned-mesh-animation.md). `SkinnedMeshComponent.Draw` does not draw the child components of the component. See [the review of the world and entities system](../audits/retrodoc-review-world-and-entities.md) (D10).
 - Setting `StaticModelAssetId` or `SkinnedMeshAssetId` on a component that is in a world loads the asset at once; `Guid.Empty` removes what was shown, and an asset that cannot be used (not a `.model` or a `.staticModel`, unreadable, or without the texture of a flipbook of the component) is logged and the current one is kept ([ADR-0533](../decisions/0533-a-model-chosen-in-a-world-is-loaded-at-once.md)).
 - `ArrowComponent` derives from `StaticModelComponent` and builds a small model of its own.
