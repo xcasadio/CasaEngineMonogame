@@ -149,7 +149,7 @@ The `DialogueScreen` calls its `requestClose` action when its Close button is pr
 From `CasaEngine.Tests/Dialogue/DialogueServiceChoiceTests.cs` (`ShowChoices_ExposesLabelsAndEntersAwaitingChoiceState`, `SelectChoice_CompletesWithTheSelectedIndex`):
 
 ```csharp
-service.ShowChoices(new[] { "Yes", "No" });
+service.ShowChoices(new[] { "Yes", "No" });      // or ShowChoices(labels, 1): the second answer is marked at first
 service.ChoiceSelected += (_, e) => { /* e.SelectedIndex, e.Labels */ };
 service.SelectChoice(1);
 ```
@@ -264,6 +264,7 @@ These come from the [review of the system](../audits/retrodoc-review-dialogue-an
 | `InvalidDataException` "Bitmap font '...': no 'info face=' entry" or "no 'page' entry" or "malformed page line" | The `.fnt` file lacks a `face`, a page, or has a bad `page` line. |
 | `InvalidOperationException` "page '...' is not in the asset catalog" | The page PNG named in the `.fnt` is not catalogued under the folder of the `.fnt`. |
 | Warning "the project's dialogue screen '...' is not used" or "is used, but ..." | The replacement markup failed to load, or lacks `pnlContent`, `lblLine`, `pnlChoices` or `btnClose`. |
+| Warning "'btnChoice' of the project's dialogue screen '...' is not used" | The button that gives the answers their look cannot be used; the warning says why ([the look of the answers](dialogue-choices-and-bitmap-fonts.md#the-look-of-the-answers)). |
 
 ## Links
 

@@ -37,6 +37,8 @@ bool HasChoices { get; }                 // Choices.Count > 0
 event EventHandler<DialogueChoiceSelectedEventArgs> ChoiceSelected;
 
 bool ShowChoices(IReadOnlyList<string> labels);  // labels not empty, otherwise ArgumentException
+bool ShowChoices(IReadOnlyList<string> labels, int initialIndex);  // the answer marked at first, 0 otherwise
+int InitialChoiceIndex { get; }                  // of the current list, 0 outside AwaitingChoice
 bool SelectChoice(int index);                    // the UI reports the selected index
 ```
 
@@ -57,6 +59,8 @@ Close()                    → Closed, Choices empty
 - `SelectChoice` outside `AwaitingChoice` returns `false` with no effect. An index out of range throws
   `ArgumentOutOfRangeException`.
 - `Close()` clears `Choices` whatever the current state.
+- `ShowChoices(labels, initialIndex)` throws `ArgumentOutOfRangeException` for an index outside the list, before anything changes.
+  A presenter of a game that only has the older method marks its first answer, and refuses another index with `NotSupportedException`.
 
 All the logic of "what the choice stands for" (YES/NO, system text, etc.) is decided by the caller
 (the DLL): the engine only carries `string` values and an index.
@@ -74,15 +78,20 @@ already selects the item), which would have made the moment when "selection = va
 on the `SelectChoice` side; independent buttons keep Submit as the only explicit trigger.
 
 **The chosen answer shows it.** The button that has the focus draws a frame inside its border, from the theme (MGUI ADR-0062).
-The first answer has it as soon as the list opens, in a modal box or not and whatever the player used before, so one press validates it. The mouse moving does not hide it. The mouse over an answer lightens it,
+The answer marked at first, the first one unless `ShowChoices` says otherwise, has it as soon as the list opens, in a modal box or not and whatever the player used before, so one press validates it. The mouse moving does not hide it. The mouse over an answer lightens it,
 which is another mark: hovering chooses nothing until the click. A click on an answer gives no frame, since it validates.
 The answers have a vertical padding of 3 pixels, so the frame does not touch their text: each one is up to 4 pixels higher than a button with the
 default padding (19 pixels instead of 16 with the font of the demo). A `Placement` with room to spare keeps its size; one that just held its answers
 grows downwards by as much, with the warning of §12: give it a higher rectangle.
 When the list closes, the element that had the focus before gets it back, with its frame only if it showed it or if the keyboard or the gamepad closed the list.
-The engine makes these buttons with the look of the theme: a style or a `Background` of the box markup does not reach them. Another frame comes from
-the theme of the game. The buttons of a screen of the project choose theirs with `FocusedBackground`: see
-[Screen authoring conventions](../editor/ui-screen-editor/screen-authoring-conventions.md#the-look-of-the-element-that-has-the-focus).
+The engine makes these buttons with the look of the theme, unless the markup of the box declares another one: see
+[the look of the answers](#the-look-of-the-answers).
+
+**When the mark moves** ([ADR-0613](../decisions/0613-dialogue-answers-take-their-look-from-the-box-markup-and-tell-when-the-mark-moves.md)).
+`DialogueScreen.MarkedChoice` is the index of the marked answer, or -1 without a list. `DialogueScreen.MarkedChoiceChanged` tells that the
+player moved the mark to another answer, with `PreviousIndex`, `Index` and `Label`: the place for the sound of a cursor. It tells nothing
+when a list opens, is replaced or closes, for a hover or a click, or while another box has the keys. A handler may choose the answer, show another
+list or close the box.
 
 ```csharp
 var screen = new DialogueScreen(dialogueService, closeRequestAction);
@@ -155,6 +164,7 @@ The replacement markup declares the elements that the screen drives:
 | `pnlContent` | `StackPanel` | container of the box; its preferred width follows the window width |
 | `lblLine` | `TextBlock` | the line (speaker in bold, then the text); receives `fontFamily` |
 | `pnlChoices` | `StackPanel` | receives one `Button` per choice; hidden when there is no choice |
+| `btnChoice` | `Button` | optional, without a warning: the look of the answers; a direct child of `pnlChoices` ([below](#the-look-of-the-answers)) |
 | `btnClose` | `Button` | required only if `ShowCloseButton` is true; a direct child of `pnlContent` in the embedded markup, but its place is not imposed |
 | `imgTailLeft`, `imgTailRight` | any element | optional, without a warning: the tail shown according to `TailSide` (§7) |
 
@@ -170,6 +180,40 @@ elsewhere (or of another type) is hidden (`Visibility="Collapsed"`). At each win
 **one** warning that names the setting and lists every problem found. Only a load failure (unknown id or name, missing file,
 unreadable envelope, invalid XAML) makes the screen fall back
 to the embedded markup, with a warning that names the setting and the reason.
+
+### The look of the answers
+
+Decision: [ADR-0613](../decisions/0613-dialogue-answers-take-their-look-from-the-box-markup-and-tell-when-the-mark-moves.md). The replacement markup may declare
+a button named `btnChoice` in `pnlChoices`. Each answer is a copy of it. The screen editor shows the button; the game never does.
+
+```xml
+<StackPanel Name="pnlChoices" Orientation="Vertical" Spacing="2">
+  <Button Name="btnChoice" HorizontalAlignment="Stretch" Padding="8,4" Background="Transparent">
+    <Button.FocusedBackground>
+      <BorderedFillBrush BorderThickness="1" BorderBrush="White" FillBrush="rgba(255,255,255,40)" />
+    </Button.FocusedBackground>
+    <TextBlock Text="Sample answer" />
+  </Button>
+</StackPanel>
+```
+
+- **The mark** is `FocusedBackground`, as on any button
+  ([authoring conventions](../editor/ui-screen-editor/screen-authoring-conventions.md#the-look-of-the-element-that-has-the-focus)). With a
+  `Background` and no `FocusedBackground`, the marked answer does not show.
+- **The text.** In a button with no content, or whose content is a `TextBlock`, the engine writes the answer, in the font of the box: the text
+  of the markup is a sample. With another content, bindings read the answer: `Text="{dataBinding:MGBinding Path=Text, Mode=OneTime}"`, and
+  `Path=Index` from 0. The font is then the one the markup gives.
+- **The alignment and the padding** are those of the button: the engine no longer adds its 3 pixels above and below.
+- **The styles** of the markup reach the button, so the answers too.
+- **A button that cannot be used** gives one warning with the reason, and the answers keep the look of the theme, so the player can always
+  answer. It is the case when it is outside `pnlChoices`, is not a `Button`, holds an element with a `Name`, is disabled, hidden or not
+  hit-testable, or has a binding or a resource on `IsEnabled`, `Visibility` or `IsHitTestVisible`.
+- One look for the whole project: a project has one markup for its boxes.
+
+The "Placed dialogue boxes demo" declares one in `CasaEngine.Demos/Content/Screens/placed-dialogue-box.xaml`, with a small square at the left of
+the marked answer.
+
+![A question box with two answers on a blue background; the second one is lighter, with a yellow square at its left](../images/engine/dialogue-styled-answers.png)
 
 ---
 
@@ -231,6 +275,10 @@ These come from [the review](../audits/retrodoc-review-dialogue-and-fonts.md) an
   warning that names it. In all these cases the replacement stays in use: only a load failure
   falls back to the embedded markup. The removal of the bindings of a window at the end of its life (Dispose) is covered
   generically by `CasaEngine.Tests/UI/XamlUIScreenBaseBindingReleaseTests.cs`.
+- `CasaEngine.Tests/Dialogue/DialogueScreenMarkedChoiceTests.cs`: the answer marked at first, and what `MarkedChoiceChanged` tells with the
+  keyboard, the gamepad, the mouse, the close button and another box above.
+- `CasaEngine.Tests/Dialogue/DialogueScreenChoiceTemplateTests.cs`: what the answers take from `btnChoice`, and each reason not to use it, the
+  question being answered afterwards. `DialogueScreenChoiceTemplateGpuTests.cs` reads the picture of the marked answer.
 - `CasaEngine.Tests/Configuration/ProjectSettingsDialogueScreenTests.cs`: `DialogueScreenAsset` is written only
   if it is set and reads back unchanged; a file without the field leaves it empty.
 

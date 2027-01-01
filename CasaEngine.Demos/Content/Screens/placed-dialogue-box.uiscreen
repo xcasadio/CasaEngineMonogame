@@ -1,0 +1,11 @@
+{
+  "id": "e0c6a1c4-7f0b-4b7e-9f3d-5d3a1b8e6c27",
+  "name": "placed-dialogue-box",
+  "source_xaml_file": "placed-dialogue-box.xaml",
+  "theme_name": "",
+  "preview_resolution": {
+    "x": 320,
+    "y": 224
+  },
+  "resource_files": []
+}

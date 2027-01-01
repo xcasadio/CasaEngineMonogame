@@ -4,6 +4,7 @@ using System.Globalization;
 using CasaEngine.Engine.Primitives.ThreeD;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Dialogue.Runtime;
@@ -24,6 +25,8 @@ namespace CasaEngine.Demos.Demos;
 ///   <item>A cutscene opens two boxes: one counts down and waits for nobody, the other talks and waits for the player. It is data:
 ///   <c>Content/Cutscenes/placed_dialogue.cutscene</c>, which the cutscene editor opens and previews.</item>
 ///   <item>At its end, however it ends, this code opens a third box with a choice, by name, on <see cref="World.DialogueBoxes"/>.</item>
+///   <item>The look of its answers is in <c>Content/Screens/placed-dialogue-box.xaml</c>, in a button named <c>btnChoice</c>; this code
+///   chooses the answer marked at first and plays a sound when the mark moves (ADR-0613).</item>
 ///   <item>The clock belongs to the game: <see cref="Update"/> gives its value to the boxes, which only show it.</item>
 /// </list>
 /// Read <see cref="Update"/> first, then <see cref="OnCutsceneEnded"/>.
@@ -33,6 +36,10 @@ public sealed class PlacedDialogueDemo : Demo
     // Content/Fonts/dialogue-pixel.fnt, in Content/AssetInfos.json: a cell of a glyph per design pixel.
     private static readonly Guid FontAssetId = new("c7ae2471-088a-4d5d-b7d7-e9f30ce82975");
     private const string FontFamily = "dialogue-pixel";
+
+    // The markup of every box while this demo runs (ProjectSettings.DialogueScreenAsset), and the sound of the mark.
+    private const string BoxScreenId = "e0c6a1c4-7f0b-4b7e-9f3d-5d3a1b8e6c27";
+    private static readonly Guid MarkSoundAssetId = new("b41f0a6c-2d58-4a19-9f73-0c5e8a91d2b4");
     private const string CutsceneFileName = @"Cutscenes\placed_dialogue.cutscene";
 
     // The box of the cutscene that talks, and the one this code opens. The box of the clock never blocks the player.
@@ -50,6 +57,7 @@ public sealed class PlacedDialogueDemo : Demo
     private const float FieldHalfSize = 5f;
 
     private static readonly string[] Answers = { "Add 30 seconds", "I will manage" };
+    private const int FirstMarkedAnswer = 1;
 
     // CASAENGINE_PLACED_DIALOGUE_SKIP=<seconds>: skips the cutscene at that time, as the key does, so that a capture without any input
     // shows the third box.
@@ -64,6 +72,8 @@ public sealed class PlacedDialogueDemo : Demo
     private PlayerController? _player;
     private CutsceneAsset? _cutscene;
     private IDisposable? _fontHold;
+    private AssetHandle<SoundAsset>? _markSound;
+    private string? _previousDialogueScreen;
     private bool _isWalking;
     private bool _areBoxesBlocking;
     private float _secondsLeft;
@@ -92,6 +102,7 @@ public sealed class PlacedDialogueDemo : Demo
         "The clock runs in both boxes: neither its box nor the line around it moves or types again.",
         "Enter goes on with the box that talks only; the clock waits for nobody.",
         "The question takes the arrows to move between its answers: the character stops until one is picked.",
+        "Its second answer is marked first, with a square and a lighter background; a sound plays when the mark moves, not when it appears.",
         "Skipping the cutscene closes its two boxes at once, and the question opens.",
     };
 
@@ -163,6 +174,9 @@ public sealed class PlacedDialogueDemo : Demo
 
         // What the boxes of this world have when nobody says otherwise, those of the cutscene included.
         _fontHold = _game.UIFonts.Acquire(FontAssetId);
+        _markSound = _game.AssetContentManager.Acquire<SoundAsset>(MarkSoundAssetId);
+        _previousDialogueScreen = _game.RuntimeContext.ProjectSettings.DialogueScreenAsset;
+        _game.RuntimeContext.ProjectSettings.DialogueScreenAsset = BoxScreenId;
         _world.DialogueBoxes.DefaultOptions = new DialogueBoxOptions
         {
             FontFamily = FontFamily,
@@ -228,12 +242,20 @@ public sealed class PlacedDialogueDemo : Demo
         }
 
         _fontHold?.Dispose();
+        _markSound?.Dispose();
         if (_game != null)
         {
+            if (_previousDialogueScreen != null)
+            {
+                _game.RuntimeContext.ProjectSettings.DialogueScreenAsset = _previousDialogueScreen;
+            }
+
             RestoreDisplay(_game);
         }
 
         _fontHold = null;
+        _markSound = null;
+        _previousDialogueScreen = null;
         _cutscene = null;
         _player = null;
         _character = null;
@@ -279,8 +301,18 @@ public sealed class PlacedDialogueDemo : Demo
             return;
         }
 
-        box.Presenter.ShowChoices(Answers);
+        box.Presenter.ShowChoices(Answers, FirstMarkedAnswer);
         box.Presenter.ChoiceSelected += OnAnswered;
+        box.MarkedChoiceChanged += OnMarkMoved;
+    }
+
+    /// <summary>The player moved the mark to another answer. Nothing is told when the question opens.</summary>
+    private void OnMarkMoved(object? sender, DialogueMarkedChoiceChangedEventArgs e)
+    {
+        if (_game?.AudioSystemComponent?.Service is { } audio && _markSound is { } sound)
+        {
+            audio.PlaySound(sound.Asset, _world);
+        }
     }
 
     private void OnAnswered(object? sender, DialogueChoiceSelectedEventArgs e)

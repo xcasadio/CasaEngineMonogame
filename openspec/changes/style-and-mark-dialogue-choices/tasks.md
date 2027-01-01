@@ -16,7 +16,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 3. Démo et documentation
 
-- [ ] ⏳ 3.1 (petite) Dans `PlacedDialogueDemo`, donner un aspect aux réponses, marquer la seconde au départ et jouer un son quand la marque bouge. Montrer un repère à gauche de la réponse marquée, par une image dans `FocusedBackground`, si MGUI le permet sans code (lu, non essayé). Compléter les documents de « Documentation Impact ». Validation : démo lancée et capturée par elle-même ; `python -I Tools/check_docs.py --strict` ; `openspec validate style-and-mark-dialogue-choices --strict` ; 🧪 jusqu'à la recette de l'auteur. Commit : `docs(dialogue): show styled answers in the placed dialogue demo`
+- [ ] 🧪 3.1 (petite) Dans `PlacedDialogueDemo`, donner un aspect aux réponses, marquer la seconde au départ et jouer un son quand la marque bouge. Montrer un repère à gauche de la réponse marquée, par une image dans `FocusedBackground`, si MGUI le permet sans code (lu, non essayé). Compléter les documents de « Documentation Impact ». Validation : démo lancée et capturée par elle-même ; `python -I Tools/check_docs.py --strict` ; `openspec validate style-and-mark-dialogue-choices --strict` ; 🧪 jusqu'à la recette de l'auteur. Commit : `docs(dialogue): show styled answers in the placed dialogue demo`
 - [ ] ⏳ 3.2 Lancer la suite complète une seule fois, par groupes, avec l'accord du coordinateur.
 
 ## Workflow follow-up

@@ -137,6 +137,7 @@ The keyboard and the gamepad act on the element that has the focus, so a screen 
 ```
 
 - One style gives the mark to every button of a screen, those with their own `Background` too: `<Setter Property="FocusedBackground" Value="Orange" />`.
+- In the screen of the dialogue box, the button named `btnChoice` gives its look, this mark included, to every answer: see [the look of the answers](../../engine/dialogue-choices-and-bitmap-fonts.md#the-look-of-the-answers).
 - Every element takes the attribute, with `SelectedBackground` and `DisabledBackground`. A disabled element shows its disabled look, and a selected or checked one its selected look, whether it has the focus or not.
 - `BackgroundFocusedColor` is not the focus: it is the veil laid under the mouse.
 - A focus given by the keyboard, the gamepad or code stays shown when the mouse moves. A click gives the focus without showing it, until the next key. A modifier, a function key or a shortcut such as Ctrl+S does not count.
