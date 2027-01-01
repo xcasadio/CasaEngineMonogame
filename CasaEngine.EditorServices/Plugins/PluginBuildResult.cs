@@ -36,6 +36,12 @@ public sealed class PluginBuildResult
 
     public IReadOnlyList<string> Errors { get; init; } = Array.Empty<string>();
 
+    /// <summary>The folder of the built modules, until the build is installed or discarded.</summary>
+    internal EditorScratchFolder? Folder { get; init; }
+
+    /// <summary>Deletes what a build that will not be installed left.</summary>
+    public void Discard() => Folder?.Dispose();
+
     /// <summary>The built assembly of each module, in build order.</summary>
     public IReadOnlyList<(PluginBuildModule Module, string BuiltAssemblyPath)> Outputs { get; init; } = Array.Empty<(PluginBuildModule, string)>();
 }

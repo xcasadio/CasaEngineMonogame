@@ -168,15 +168,61 @@ public static class EditorScriptReloadCoordinator
     /// </summary>
     public static bool TryRebuildAndReload(Action? prepareWorldsForReload)
     {
-        var result = BuildForCanonicalDll();
-        if (result == null)
+        if (PrepareBuild() is not { } request)
         {
             return false;
         }
 
+        var result = Compile(request);
+        if (!result.Success)
+        {
+            return false;
+        }
+
+        Load(request, result, prepareWorldsForReload);
+        return true;
+    }
+
+    /// <summary>
+    /// The first of the three steps of a rebuild: reads what the build needs from the open project. Null, with a warning,
+    /// when the project has no csproj to build.
+    /// </summary>
+    public static ScriptBuildRequest? PrepareBuild()
+    {
+        if (!IsRebuildConfigured)
+        {
+            Logs.WriteWarning("No gameplay csproj is configured (GameplayCsprojName); nothing to build.");
+            return null;
+        }
+
+        var dllName = GameSettings.ProjectSettings.GameplayDllName;
+        var csprojPath = ResolveCsprojPath();
+        return new ScriptBuildRequest(
+            EngineEnvironment.ProjectPath,
+            csprojPath,
+            GetBuildOutputRoot(),
+            string.IsNullOrWhiteSpace(dllName) ? null : dllName,
+            // Listed before the build: a file added while it runs is not in the assembly.
+            ListSources(csprojPath));
+    }
+
+    /// <summary>The second step, for any thread: it reads only the request, and writes only its own build folder.</summary>
+    public static ScriptBuildResult Compile(ScriptBuildRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return EditorScriptBuildService.Build(
+            request.CsprojPath,
+            request.OutputRoot,
+            request.GameplayDllName == null ? null : Path.GetFileName(request.GameplayDllName));
+    }
+
+    /// <summary>The last step, on the thread of the editor, for a successful build: installs it and loads it.</summary>
+    public static void Load(ScriptBuildRequest request, ScriptBuildResult result, Action? prepareWorldsForReload)
+    {
+        Record(request, result);
         prepareWorldsForReload?.Invoke();
 
-        RefreshCanonicalGameplayDll(result.OutputAssemblyPath!);
+        RefreshCanonicalGameplayDll(request, result.OutputAssemblyPath!);
 
         // Routed through the pluggable loader: in the editor this unloads the previous
         // collectible context and loads the fresh build (shadow-copied), then runs the
@@ -184,7 +230,6 @@ public static class EditorScriptReloadCoordinator
         GameSettings.AssemblyManager.Load(result.OutputAssemblyPath!);
 
         Logs.WriteInfo("Gameplay scripts reloaded.");
-        return true;
     }
 
     /// <summary>
@@ -198,13 +243,19 @@ public static class EditorScriptReloadCoordinator
     /// </summary>
     public static bool TryBuildCanonicalDll()
     {
-        var result = BuildForCanonicalDll();
-        if (result == null)
+        if (PrepareBuild() is not { } request)
         {
             return false;
         }
 
-        RefreshCanonicalGameplayDll(result.OutputAssemblyPath!);
+        var result = Compile(request);
+        if (!result.Success)
+        {
+            return false;
+        }
+
+        Record(request, result);
+        RefreshCanonicalGameplayDll(request, result.OutputAssemblyPath!);
 
         Logs.WriteInfo("Gameplay scripts built (canonical dll refreshed, not loaded).");
         return true;
@@ -282,31 +333,10 @@ public static class EditorScriptReloadCoordinator
         }
     }
 
-    private static ScriptBuildResult? BuildForCanonicalDll()
+    private static void Record(ScriptBuildRequest request, ScriptBuildResult result)
     {
-        if (!IsRebuildConfigured)
-        {
-            Logs.WriteWarning("No gameplay csproj is configured (GameplayCsprojName); nothing to build.");
-            return null;
-        }
-
-        string csprojPath = ResolveCsprojPath();
-        string outputRoot = GetBuildOutputRoot();
-        string? expectedAssemblyFileName = string.IsNullOrWhiteSpace(GameSettings.ProjectSettings.GameplayDllName)
-            ? null
-            : Path.GetFileName(GameSettings.ProjectSettings.GameplayDllName);
-
-        // Listed before the build: a file added while it runs is not in the assembly.
-        var sources = ListSources(csprojPath);
-        var result = EditorScriptBuildService.Build(csprojPath, outputRoot, expectedAssemblyFileName);
-        if (!result.Success)
-        {
-            return null;
-        }
-
-        WriteSourceList(EngineEnvironment.ProjectPath, result.OutputAssemblyPath!, File.GetLastWriteTimeUtc(result.OutputAssemblyPath!), sources);
-        DeleteOldBuilds(outputRoot, result.BuildDirectory, EditorScriptAssemblyService.LoadedSourcePath);
-        return result;
+        WriteSourceList(request.ProjectPath, result.OutputAssemblyPath!, File.GetLastWriteTimeUtc(result.OutputAssemblyPath!), request.Sources);
+        DeleteOldBuilds(request.OutputRoot, result.BuildDirectory, EditorScriptAssemblyService.LoadedSourcePath);
     }
 
     /// <summary>
@@ -315,17 +345,17 @@ public static class EditorScriptReloadCoordinator
     /// editor session and the standalone runtime pick up the rebuilt scripts, and the
     /// out-of-date detection stays accurate across sessions. Best effort.
     /// </summary>
-    private static void RefreshCanonicalGameplayDll(string builtAssemblyPath)
+    private static void RefreshCanonicalGameplayDll(ScriptBuildRequest request, string builtAssemblyPath)
     {
-        string dllName = GameSettings.ProjectSettings.GameplayDllName;
-        if (string.IsNullOrWhiteSpace(dllName))
+        string? dllName = request.GameplayDllName;
+        if (dllName == null)
         {
             return;
         }
 
         try
         {
-            string canonicalPath = Path.GetFullPath(Path.Combine(EngineEnvironment.ProjectPath, dllName));
+            string canonicalPath = Path.GetFullPath(Path.Combine(request.ProjectPath, dllName));
             if (string.Equals(canonicalPath, Path.GetFullPath(builtAssemblyPath), StringComparison.OrdinalIgnoreCase))
             {
                 return;

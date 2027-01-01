@@ -87,6 +87,26 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
         Assert.Equal(LoadedPluginState.Loaded, Assert.Single(_manager.Plugins).State);
     }
 
+    // The author goes on working while the modules are built.
+    [Fact]
+    public void AModificationMadeDuringTheBuild_RefusesTheLoad_AndLeavesNoBuild()
+    {
+        Reload();
+        var modified = new List<string>();
+        _coordinator.AddUnsavedCheck(() => modified);
+        var modules = _coordinator.PrepareReload(_project.Settings, _project.Path);
+        var build = _coordinator.Compile(modules, _project.Path);
+        _project.Events.Clear();
+        modified.Add("rules");
+        string refusal = null;
+
+        Assert.False(_coordinator.Load(build, _project.Settings, _project.Path, () => _project.Events.Add("release"), () => { }, message => refusal = message));
+
+        Assert.Contains("rules", refusal);
+        Assert.Empty(_project.Events);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(build.Outputs[0].BuiltAssemblyPath)));
+    }
+
     [Theory]
     [InlineData(typeof(IOException))]
     [InlineData(typeof(UnauthorizedAccessException))]

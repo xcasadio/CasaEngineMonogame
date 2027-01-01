@@ -11,7 +11,7 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.Editor.MonoGame.sln` compi
   Fichiers : `EditorScriptBuildService.cs`, `EditorScriptBuildServiceTests.cs`, `docs/architecture/scripting-and-coroutines.md`.
   Validation : un faux compilateur sort en laissant un enfant qui garde la sortie ; les erreurs d'un build normal restent complètes ; tests `EditorServices.Publishing.` verts.
   Commit : `fix(scripting): stop waiting for the output of a build that has ended`
-- [ ] ⏳ 1.2 Séparer préparation, compilation et chargement (D1, D4), sans changer l'éditeur.
+- [x] ✅ 1.2 Séparer préparation, compilation et chargement (D1, D4), sans changer l'éditeur.
   Dépend de : 1.1.
   Fichiers : `EditorScriptReloadCoordinator.cs`, `EditorPluginReloadCoordinator.cs`, nouvelle classe `BackgroundScriptBuild` dans `CasaEngine.EditorServices/Scripting/`, leurs tests.
   Validation : aucun réglage global lu en arrière-plan ; résultat rendu une fois ; abandon ; deux demandes de suite ; échec du compilateur.

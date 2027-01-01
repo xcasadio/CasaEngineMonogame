@@ -106,9 +106,7 @@ public static class EditorScriptBuildService
         ArgumentException.ThrowIfNullOrWhiteSpace(outputRootDirectory);
 
         string fullCsprojPath = Path.GetFullPath(csprojPath);
-        string buildDirectory = Path.Combine(
-            Path.GetFullPath(outputRootDirectory),
-            DateTime.UtcNow.ToString(BuildDirectoryNameFormat));
+        string buildDirectory = NewBuildDirectory(outputRootDirectory);
 
         if (!File.Exists(fullCsprojPath))
         {
@@ -125,6 +123,18 @@ public static class EditorScriptBuildService
             return new ScriptBuildResult { Success = false, BuildDirectory = buildDirectory, Errors = new[] { error } };
         }
 
+        // A publication builds into its own artifacts folder, not into the obj of the project.
+        using var turn = ownedByPublication ? null : ProjectBuildTurn.Take(fullCsprojPath, timeoutMilliseconds);
+        if (turn == null && !ownedByPublication)
+        {
+            string error = $"A previous build of this project is still running after {timeoutMilliseconds / 1000}s: {fullCsprojPath}";
+            Logs.WriteError(error);
+            return new ScriptBuildResult { Success = false, BuildDirectory = buildDirectory, Errors = new[] { error } };
+        }
+
+        // Named at the start of the build, which may have waited for its turn.
+        buildDirectory = NewBuildDirectory(outputRootDirectory);
+        var startedUtc = DateTime.UtcNow;
         Directory.CreateDirectory(buildDirectory);
         // The system deletes it when the build ends, also when the editor is killed.
         using var runningMarker = new FileStream(
@@ -176,6 +186,7 @@ public static class EditorScriptBuildService
             return new ScriptBuildResult { Success = false, BuildDirectory = buildDirectory, Errors = new[] { error }, CompilerNotStarted = true };
         }
 
+        turn?.Started(process);
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
         if (ownedByPublication)
@@ -239,6 +250,11 @@ public static class EditorScriptBuildService
             return new ScriptBuildResult { Success = false, BuildDirectory = buildDirectory, Errors = new[] { error } };
         }
 
+        if (!ownedByPublication)
+        {
+            DateAsBuiltFrom(fullCsprojPath, assemblyPath, startedUtc);
+        }
+
         Logs.WriteInfo($"Gameplay scripts built: {assemblyPath}");
         return new ScriptBuildResult
         {
@@ -246,6 +262,37 @@ public static class EditorScriptBuildService
             BuildDirectory = buildDirectory,
             OutputAssemblyPath = assemblyPath,
         };
+    }
+
+    private static string NewBuildDirectory(string outputRootDirectory)
+        => Path.Combine(Path.GetFullPath(outputRootDirectory), DateTime.UtcNow.ToString(BuildDirectoryNameFormat));
+
+    // The editor and MSBuild compare the dates of the sources with those of the assemblies. Dated at the start of the build,
+    // an assembly is older than a source saved while the compiler ran, which is then built again.
+    private static void DateAsBuiltFrom(string csprojPath, string assemblyPath, DateTime startedUtc)
+    {
+        try
+        {
+            File.SetLastWriteTimeUtc(assemblyPath, startedUtc);
+            var intermediate = Path.Combine(Path.GetDirectoryName(csprojPath)!, "obj");
+            if (!Directory.Exists(intermediate))
+            {
+                return;
+            }
+
+            foreach (var file in Directory.EnumerateFiles(intermediate, Path.GetFileName(assemblyPath), SearchOption.AllDirectories))
+            {
+                // Only what this build wrote.
+                if (File.GetLastWriteTimeUtc(file) > startedUtc)
+                {
+                    File.SetLastWriteTimeUtc(file, startedUtc);
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Logs.WriteWarning($"Could not date the built assembly, a change made during the build may be missed: {exception.Message}");
+        }
     }
 
     // A process the build started, as a build server, may keep the output open long after the compiler ended.

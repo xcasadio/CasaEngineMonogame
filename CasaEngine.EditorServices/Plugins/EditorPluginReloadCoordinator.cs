@@ -57,34 +57,76 @@ public sealed class EditorPluginReloadCoordinator
     /// <param name="reportRefusal">Receives the message for the author when the reload is refused.</param>
     public bool TryReload(ProjectSettings settings, string projectPath, Action releaseEditor, Action restoreEditor, Action<string>? reportRefusal = null)
     {
-        ArgumentNullException.ThrowIfNull(settings);
-        ArgumentNullException.ThrowIfNull(projectPath);
-        ArgumentNullException.ThrowIfNull(releaseEditor);
-        ArgumentNullException.ThrowIfNull(restoreEditor);
-
-        var unsaved = _unsavedChecks.SelectMany(check => check()).ToList();
-        if (unsaved.Count > 0)
+        if (PrepareReload(settings, projectPath, reportRefusal) is not { } modules)
         {
-            return Refuse($"Save or undo first: {string.Join(", ", unsaved)}.");
+            return false;
         }
 
         PluginBuildResult build;
         try
         {
-            var modules = EditorPluginBuildService.FindModules(settings, projectPath);
-            EditorPluginBuildService.EnsureEnginePathProps(modules, AppContext.BaseDirectory);
-            build = _buildService.Build(modules, projectPath);
+            build = Compile(modules, projectPath);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             // The build could not even run: a full disk, a folder held by another program.
-            return Refuse(exception.Message);
+            return Refuse(exception.Message, reportRefusal);
         }
+
+        return Load(build, settings, projectPath, releaseEditor, restoreEditor, reportRefusal);
+    }
+
+    /// <summary>
+    /// The first of the three steps of a reload, on the thread of the editor: the modules to build. Null when the reload is
+    /// refused, with the reason reported.
+    /// </summary>
+    public IReadOnlyList<PluginBuildModule>? PrepareReload(ProjectSettings settings, string projectPath, Action<string>? reportRefusal = null)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(projectPath);
+
+        if (RefusedForUnsavedWork(reportRefusal))
+        {
+            return null;
+        }
+
+        try
+        {
+            var modules = EditorPluginBuildService.FindModules(settings, projectPath);
+            EditorPluginBuildService.EnsureEnginePathProps(modules, AppContext.BaseDirectory);
+            return modules;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Refuse(exception.Message, reportRefusal);
+            return null;
+        }
+    }
+
+    /// <summary>The second step, for any thread: it builds and installs nothing.</summary>
+    public PluginBuildResult Compile(IReadOnlyList<PluginBuildModule> modules, string projectPath) => _buildService.Build(modules, projectPath);
+
+    /// <summary>The last step, on the thread of the editor: <see cref="TryReload"/> describes it.</summary>
+    public bool Load(PluginBuildResult build, ProjectSettings settings, string projectPath, Action releaseEditor, Action restoreEditor,
+        Action<string>? reportRefusal = null)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(projectPath);
+        ArgumentNullException.ThrowIfNull(releaseEditor);
+        ArgumentNullException.ThrowIfNull(restoreEditor);
 
         if (!build.Success)
         {
             // A module that does not compile has its errors in the log; a compiler that did not start is told to the author.
-            return build.CompilerNotStarted ? Refuse(string.Join(" ", build.Errors)) : false;
+            return build.CompilerNotStarted && Refuse(string.Join(" ", build.Errors), reportRefusal);
+        }
+
+        // Read again: something may have been modified while the modules were built.
+        if (RefusedForUnsavedWork(reportRefusal))
+        {
+            build.Discard();
+            return false;
         }
 
         try
@@ -93,7 +135,8 @@ public sealed class EditorPluginReloadCoordinator
         }
         catch (Exception exception)
         {
-            return Refuse(exception.Message);
+            build.Discard();
+            return Refuse(exception.Message, reportRefusal);
         }
 
         try
@@ -111,13 +154,26 @@ public sealed class EditorPluginReloadCoordinator
         var succeeded = _manager.Failures.Count == 0;
         Logs.WriteInfo(succeeded ? "Plugins reloaded." : "Plugins reloaded with failures.");
         return succeeded;
+    }
 
-        bool Refuse(string reason)
+    private bool RefusedForUnsavedWork(Action<string>? reportRefusal)
+    {
+        var unsaved = _unsavedChecks.SelectMany(check => check()).ToList();
+        if (unsaved.Count == 0)
         {
-            var message = $"The plugins are not reloaded. {reason}";
-            Logs.WriteWarning(message);
-            reportRefusal?.Invoke(message);
             return false;
         }
+
+        Refuse($"Save or undo first: {string.Join(", ", unsaved)}.", reportRefusal);
+        return true;
+    }
+
+    // Always false, for the callers that refuse and return.
+    private static bool Refuse(string reason, Action<string>? reportRefusal)
+    {
+        var message = $"The plugins are not reloaded. {reason}";
+        Logs.WriteWarning(message);
+        reportRefusal?.Invoke(message);
+        return false;
     }
 }
