@@ -2,7 +2,6 @@
 paths:
   - "CasaEngine.Editor/**"
   - "CasaEngine.EditorServices/**"
-  - "GizmoTool/**"
 ---
 
 <!-- Jumeau de .github/instructions/editor-mgui.instructions.md : modifier les deux. -->

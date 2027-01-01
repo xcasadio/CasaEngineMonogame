@@ -72,6 +72,16 @@ internal sealed class EditorPreferencesPanel
         stack.TryAddChild(CheckBox("Invert Y (pan)",
             p => p.Camera2d.InvertY, (p, v) => p with { Camera2d = p.Camera2d with { InvertY = v } }));
 
+        stack.TryAddChild(Header("Gizmo"));
+        stack.TryAddChild(Number("Size (px)", EditorPreferenceBounds.GizmoSize, 5f,
+            p => p.Gizmo.Size, (p, v) => p with { Gizmo = p.Gizmo with { Size = v } }));
+        stack.TryAddChild(Number("Move step (units)", EditorPreferenceBounds.TranslationStep, 0.1f,
+            p => p.Gizmo.TranslationStep, (p, v) => p with { Gizmo = p.Gizmo with { TranslationStep = v } }));
+        stack.TryAddChild(Number("Rotate step (deg)", EditorPreferenceBounds.RotationStep, 1f,
+            p => p.Gizmo.RotationStep, (p, v) => p with { Gizmo = p.Gizmo with { RotationStep = v } }));
+        stack.TryAddChild(Number("Scale step (factor)", EditorPreferenceBounds.ScaleStep, 0.05f,
+            p => p.Gizmo.ScaleStep, (p, v) => p with { Gizmo = p.Gizmo with { ScaleStep = v } }));
+
         var resetButton = new MGButton(_window, _ => _store.Update(EditorPreferences.Default))
         {
             Margin = new Thickness(0, 6, 0, 0),

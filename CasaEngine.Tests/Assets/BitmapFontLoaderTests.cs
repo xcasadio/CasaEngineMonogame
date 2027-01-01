@@ -128,7 +128,7 @@ public class BitmapFontLoaderTests
     private static SpriteFontBase CpuFont()
     {
         var fontSystem = new FontSystem();
-        fontSystem.AddFont(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Content", "Fonts", "ttf", "arial.ttf")));
+        fontSystem.AddFont(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Content", "Fonts", "ttf", "LiberationSans-Regular.ttf")));
         return fontSystem.GetFont(16);
     }
 

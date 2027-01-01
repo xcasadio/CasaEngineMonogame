@@ -22,7 +22,7 @@ public sealed class DebugOverlayGpuTests
             var device = GpuDeviceHost.Instance.GraphicsDevice;
             using var spriteBatch = new SpriteBatch(device);
             using var fontSystem = new FontSystem();
-            fontSystem.AddFont(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Content", "Fonts", "ttf", "arial.ttf")));
+            fontSystem.AddFont(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Content", "Fonts", "ttf", "LiberationSans-Regular.ttf")));
             using var surface = new RenderTargetSurface(device, 256, 256);
             var view = new RenderView(new World(), new Camera2dComponent(), surface) { Name = "overlay" };
             long now = 0;

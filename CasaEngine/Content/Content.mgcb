@@ -40,8 +40,14 @@
 #begin Fonts/JetBrainsMono/ttf/JetBrainsMono-Regular.ttf
 /copy:Fonts/JetBrainsMono/ttf/JetBrainsMono-Regular.ttf
 
-#begin Fonts/tahoma.ttf
-/copy:Fonts/tahoma.ttf
+#begin Fonts/LiberationSans-Regular.ttf
+/copy:Fonts/LiberationSans-Regular.ttf
+
+#begin Fonts/LiberationSans.txt
+/copy:../../Licences/LiberationSans.txt;Fonts/LiberationSans.txt
+
+#begin Fonts/JetBrainsMono/ttf/JetBrainsMono.txt
+/copy:../../Licences/JetBrainsMono.txt;Fonts/JetBrainsMono/ttf/JetBrainsMono.txt
 
 #begin Shaders/DebugPrimitiveColor.fx
 /importer:EffectImporter

@@ -95,11 +95,17 @@ internal sealed class RemoteDispatcher
         for (int i = _deferred.Count - 1; i >= 0; i--)
         {
             RemoteCall call = _deferred[i];
-            if (!call.IsCompleted && Refusal != null && _registry.TryGet(call.Method, out var command)
+            if (call.IsCompleted)
+            {
+                // Answered by someone else (the pipe thread timed it out): the command is told, so that nothing it started
+                // outlives the call.
+                Abandon(call);
+            }
+            else if (Refusal != null && _registry.TryGet(call.Method, out var command)
                 && Refusal(command) is { } refused)
             {
                 call.Fail(refused);
-                call.Abandoned?.Invoke();
+                Abandon(call);
             }
 
             if (!call.IsCompleted)
@@ -222,12 +228,26 @@ internal sealed class RemoteDispatcher
             if (!call.DeferredPoll(call) && !call.IsCompleted && now >= call.DeferredDeadline)
             {
                 call.Fail(RemoteError.Refused(RemoteErrorReasons.Timeout, $"'{call.Method}' did not finish in time."));
-                call.Abandoned?.Invoke();
+                Abandon(call);
             }
         }
         catch (Exception ex)
         {
             FailWith(call, ex);
+            Abandon(call);
+        }
+    }
+
+    // A cleanup that fails is logged: it must neither leave the pump nor keep the call in the deferred list.
+    private void Abandon(RemoteCall call)
+    {
+        try
+        {
+            call.Abandoned?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            _warn($"[Remote] '{call.Method}' failed to clean up: {ex}");
         }
     }
 

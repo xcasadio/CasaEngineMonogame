@@ -18,14 +18,13 @@ Out of scope, only named where they touch input: `ViewManager` (`ScreenToView`, 
 | `CasaEngine.EditorServices` (editor solution) | The writer of `.buttonsMapping`: `EditorAssetJsonSerializer.SaveButtonsMapping`, `SaveInputMapping`, `SaveKeyButton`. |
 | `CasaEngine.Editor` (editor solution) | The editor registers its viewport views with the router (`WorldViewportPanel`) and owns its own `FrameCachedWindowInputSource` (`GameEditor`). |
 | `CasaEngine.Demos` (`CasaEngine.MonoGame.sln`) | `DemoInput` registers a mapping file into the game; `PlayerInputDemo` reads through `PlayerInput`; `WorldSpaceUIDemo` uses `ProjectedMouseInputSource`. |
-| `GizmoTool` (editor solution) | Reads the mouse buttons with its own helper (`Gizmo.GetButtonState`), see Patterns in use (C1). |
 | `CasaEngine.Tests` | `CasaEngine.Tests/Input/` (10 files, namespace `CasaEngine.Tests.Input`), and tests of the consumers (`UI/DemoInputConfigurationTests.cs`, `UI/UINavigationInputTests.cs`, `RPGDemo/ScriptSignInputMappingTests.cs`, `Cutscenes/ExitOnInputCutsceneActionTests.cs`, `Configuration/ProjectSettingsUIInputMappingTests.cs`). |
 
 `CasaEngine` references the `MGUI` projects (`MGUI.Core`, `MGUI.Shared`, `MGUI.FontStashSharp`, `CasaEngine/CasaEngine.csproj`). The window sources implement `MGUI.Shared.Input.IRawInputSource` and the text and file queues take MGUI's `IKeyboardTextInputSink`.
 
 ## Runtime and editor boundary
 
-- The runtime owns every type of the system. The editor adds no type to the input model: it uses `InputRouter.RegisterViewInput`, `SetKeyboardFocus` and `ViewManager.CaptureInput` from `WorldViewportPanel`, and `FrameCachedWindowInputSource.CaptureFrameInput` and `QueueNextSnapshot` from `GameEditor`.
+- The runtime owns every type of the system. The editor adds no type to the input model: it uses `InputRouter.RegisterViewInput`, `SetKeyboardFocus` and `ViewManager.CaptureInput` from `WorldViewportPanel`, and `FrameCachedWindowInputSource.CaptureFrameInput` from `GameEditor`.
 - The editor takes the frame snapshot itself: its `FrameCachedWindowInputSource` is built with `captureAutomatically: false` (`GameEditor.Initialize`) and `CaptureFrameInput` is called from the editor's update (`GameEditor.cs`, "Input.CaptureAndPreview" phase). The game's source captures automatically (`CasaEngineGame.Update`).
 - Saving a `.buttonsMapping` is an editor and tooling duty (`EditorAssetJsonSerializer`); loading is runtime (`ButtonsMapping.Load` through `AssetLoader<ButtonsMapping>`, registered in `AssetLoaderRegistry`). The runtime has no writer.
 - Per-view routing is used only by the editor. `RegisterViewInput` has one caller in the repository, `WorldViewportPanel.RegisterViewportInput`; the game registers only a fallback source (see Entry points).
@@ -240,7 +239,7 @@ AGENTS.md section 9.3 forbids allocation in `Update` paths. In the code read:
   - X3: two systems of button mapping, `InputConfigurations` with `ButtonConfiguration`, `ButtonMapper` and `CommandButton` (no caller, D7) and `ButtonsMapping` with `InputMapping`, `InputMappingManager` and `KeyButton`.
   - X4: a property per button next to `ButtonPressed(Buttons)` and `ButtonJustPressed` on `GamePad` and `MouseManager`.
   - X5: the lookup of a mapping by name is written four times in `InputMappingManager`.
-  - C1: `GizmoTool` has its own mouse button reader and enum. C2: `KeyboardManager` and `MouseManager` next to MGUI's trackers. C3: "pressed this frame" of a mapping is written in `DemoInput.WasPressed`, `InputMappingManager.IsJustPressed` and `CutsceneInputWatch.Run`.
+  - C2: `KeyboardManager` and `MouseManager` next to MGUI's trackers. C3: "pressed this frame" of a mapping is written in `DemoInput.WasPressed`, `InputMappingManager.IsJustPressed` and `CutsceneInputWatch.Run`.
   - See [the review](../audits/retrodoc-review-input.md).
 - **Intended or not.** The code shows that `ButtonsMapping` is not registered into the manager by the engine; it does not show why the UI mapping and the gameplay mappings are kept apart.
 

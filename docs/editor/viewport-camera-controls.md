@@ -1,7 +1,7 @@
 # Viewport camera controls
 
 > **Status:** Implemented
-> **Verified against:** `93c158860`
+> **Verified against:** `93c158860`; the viewport gizmo against `65577726d` + this change (tests)
 > **Verification:** code, tests, manual check missing
 > **Summary:** Mouse and keyboard controls of the editor 3D world viewport and of the demos' arc-ball camera, which share `ViewportCameraNavigation` and follow Unreal's perspective viewport.
 > **Code:** `CasaEngine/Framework/Scene/Cameras/ViewportCameraNavigation.cs`, `EditorViewportCameraController`, `EditorViewportGizmoInput`
@@ -69,7 +69,7 @@ The 3D grid of the main view and of the previews scales and follows the camera (
 | Key | Editor | Demos |
 | --- | --- | --- |
 | F (right button up) | Frame the selected entity. | Put the pivot on `ScriptArcBallCamera.FocusPoint` (world origin by default). |
-| W / E / R (right button up, no Ctrl) | Gizmo mode: translate / rotate / scale. 4 stays the uniform scale. | — |
+| W / E / R (right button up, no Ctrl) | Gizmo mode: translate / rotate / scale. 4 is the uniform scale (no Ctrl). | — |
 
 ## Selection in the editor's perspective view
 
@@ -81,7 +81,7 @@ The 2D camera and the front-2D view keep their own navigation (see [editor-2d-vi
 
 ## Limits
 
-- The gizmo handle under the cursor is the one hovered at the previous frame.
+- The gizmo handle under the cursor is read with the pointer of the current frame, before the camera runs.
 - A Z/C field-of-view change is lost when the viewport is resized: the camera recomputes its field of view from the aspect ratio. Play mode does not save it.
 - In the demos, the camera script reads and writes the `OrbitCameraComponent` of the camera entity each frame, so a demo can set the initial camera on that component (`DemoCameraFraming.Frame`). See [camera-behaviour-components.md](../engine/camera-behaviour-components.md).
 - The camera follows the up axis of the world's space policy (Y, or Z for `identity_3d_z_up`), and the grid with it: see [world-viewport-hidden-entities-and-up-axis.md](world-viewport-hidden-entities-and-up-axis.md) (ADR-0273).

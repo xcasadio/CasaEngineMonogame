@@ -53,7 +53,7 @@ MGUI is a git submodule with its own documentation. This page describes what Cas
 ## Prerequisites
 
 - A project with a view that hosts a UI. The runtime creates the `UIRoot` of a view itself.
-- For a screen written in XAML: the XAML file. For a data-driven screen: a `.uiscreen` asset in the project catalogue, and its XAML file. `UIScreenLoader` looks for the XAML in this order: an absolute path, then relative to the `.uiscreen` file, then relative to the project folder.
+- For a screen written in XAML: the XAML file. For a data-driven screen: a `.uiscreen` asset in the project catalogue, and its XAML file. `UIScreenLoader` looks for the XAML in this order: an absolute path, then relative to the `.uiscreen` file, then relative to the project folder. An absolute path loads with a warning that names the screen: it works on one machine only.
 - For a project with no gameplay DLL: `FirstScreenName` in the project file, and the world that follows. See [Data-driven screens](data-driven-screens.md#opening-the-first-screen).
 
 ## Configuration

@@ -7,6 +7,24 @@ namespace CasaEngine.Tests.Log;
 public class LoggerEditorTests
 {
     [Fact]
+    public void WhatAnotherThreadWritesWaitsForTheOwner()
+    {
+        var logger = new LoggerEditor();
+        var raisedOn = new List<int>();
+        logger.EntryAdded += (_, _) => raisedOn.Add(Environment.CurrentManagedThreadId);
+
+        var other = new Thread(() => logger.WriteInfo("from a build"));
+        other.Start();
+        other.Join();
+
+        Assert.Empty(logger.Entries);
+        logger.AppendPending();
+
+        Assert.Equal("from a build", Assert.Single(logger.Entries).Message);
+        Assert.Equal([Environment.CurrentManagedThreadId], raisedOn);
+    }
+
+    [Fact]
     public void Entries_AreCappedAtMaxEntries()
     {
         var logger = new LoggerEditor { MaxEntries = 100 };

@@ -632,6 +632,7 @@ internal static class WalkMeshSampleData
             ["IsMouseVisible"] = true,
             ["FirstWorldLoaded"] = WorldFile,
             ["GameplayDllName"] = "CasaEngine.WalkMeshSample.dll",
+            ["GameplayCsprojName"] = "../CasaEngine.WalkMeshSample/CasaEngine.WalkMeshSample.csproj",
             ["ExternalToolsDirectory"] = "ExternalTools",
             ["DebugIsFullScreen"] = false,
             ["DebugHeight"] = WindowHeight,

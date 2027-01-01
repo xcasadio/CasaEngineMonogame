@@ -1,12 +1,12 @@
 # Editor preferences
 
 > **Status:** Implemented
-> **Verified against:** `738f78376`; the safe writes and the copy of an unreadable file against the change that adds them
-> **Verification:** manual check missing
-> **Summary:** The per-user mouse and camera preferences of the editor viewports: the `Windows > Editor Preferences` panel and the `%APPDATA%/CasaEngine/editor.preferences.json` file with its keys, defaults and bounds.
+> **Verified against:** `738f78376`; the safe writes and the copy of an unreadable file against the change that adds them; the gizmo block against `1d825f6a8` + this change (tests)
+> **Verification:** code, tests, manual check missing
+> **Summary:** The per-user mouse, camera and gizmo preferences of the editor viewports: the `Windows > Editor Preferences` panel and the `%APPDATA%/CasaEngine/editor.preferences.json` file with its keys, defaults and bounds.
 > **Code:** `CasaEngine.Editor/Runtime/EditorPreferences.cs`, `EditorPreferencesSerializer`, `EditorPreferencesStore`, `CasaEngine.Editor/Controls/EditorPreferencesPanel.cs`
 
-`Windows > Editor Preferences` edits the per-user mouse and camera preferences of the editor's viewports. Decision: [ADR-0091](../decisions/0091-editor-user-preferences-file.md); the fly speed and grid keys: [ADR-0275](../decisions/0275-the-editor-viewport-scales-its-fly-speed-and-its-grid-with-the-camera-distance.md); the camera preview key: [ADR-0276](../decisions/0276-the-editor-viewport-shows-the-cameras-of-the-world-previews-and-pilots-the-selected-one.md). The controls themselves are described in [viewport-camera-controls.md](viewport-camera-controls.md).
+`Windows > Editor Preferences` edits the per-user mouse, camera and gizmo preferences of the editor's viewports. Decision: [ADR-0091](../decisions/0091-editor-user-preferences-file.md); the fly speed and grid keys: [ADR-0275](../decisions/0275-the-editor-viewport-scales-its-fly-speed-and-its-grid-with-the-camera-distance.md); the camera preview key: [ADR-0276](../decisions/0276-the-editor-viewport-shows-the-cameras-of-the-world-previews-and-pilots-the-selected-one.md). The controls themselves are described in [viewport-camera-controls.md](viewport-camera-controls.md).
 
 ## Panel
 
@@ -27,6 +27,10 @@ Windows > Editor Preferences docks the panel, or brings it to the front (see [ed
 | 2D viewport | "Pan speed" | `camera_2d.pan_speed` |
 | 2D viewport | "Zoom steps per notch" | `camera_2d.zoom_steps_per_notch` |
 | 2D viewport | "Invert Y (pan)" (check box) | `camera_2d.invert_y` |
+| Gizmo | "Size (px)" | `gizmo.size` |
+| Gizmo | "Move step (units)" | `gizmo.translation_step` |
+| Gizmo | "Rotate step (deg)" | `gizmo.rotation_step` |
+| Gizmo | "Scale step (factor)" | `gizmo.scale_step` |
 
 - Every change applies at once to every viewport: the world viewport, material viewports and asset previews.
 - `Reset to defaults` restores every preference of the file, the four `viewport.*` toggles of the toolbar included (the panel itself has no row for them).
@@ -63,6 +67,12 @@ Windows > Editor Preferences docks the panel, or brings it to the front (see [ed
     "show_grid": true,
     "show_camera_preview": true,
     "show_joints": false
+  },
+  "gizmo": {
+    "size": 100.0,
+    "translation_step": 5.0,
+    "rotation_step": 30.0,
+    "scale_step": 0.5
   }
 }
 ```
@@ -86,6 +96,10 @@ Windows > Editor Preferences docks the panel, or brings it to the front (see [ed
 | `viewport.show_grid` | The "Grid" toolbar button of the main view: shows or hides the grid (3D and 2D) (ADR-0275). The asset previews always draw their grid. Set by the button, not by the panel. | true | — |
 | `viewport.show_joints` | The "Joints" toolbar button of the world viewport: draws the bones and attach points of the skinned models (ADR-0381, see [world-viewport-joints-and-attach-points.md](world-viewport-joints-and-attach-points.md)). The cutscene and visual effect previews follow it. Set by the button, not by the panel. | false | — |
 | `viewport.show_camera_preview` | The "Camera preview" toolbar button of the main view: shows in a corner what the selected perspective camera sees (ADR-0276, see [world-viewport-cameras.md](world-viewport-cameras.md)). Set by the button, not by the panel. | true | — |
+| `gizmo.size` | Length of a gizmo axis on the screen, in pixels (ADR-0599). | 100 | 50 – 200 |
+| `gizmo.translation_step` | Snap step of a move, in units. Also chosen in the toolbar. | 5 | 0.1 – 50 |
+| `gizmo.rotation_step` | Snap step of a rotation, in degrees. Also chosen in the toolbar. | 30 | 1 – 90 |
+| `gizmo.scale_step` | Snap step of the scale factor. Also chosen in the toolbar. | 0.5 | 0.1 – 0.5 |
 
 - A missing key takes its default.
 - A value out of its bounds is clamped; a value of the wrong type takes its default. Both are reported once as a warning naming the key.

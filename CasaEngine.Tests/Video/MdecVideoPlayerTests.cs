@@ -438,7 +438,7 @@ public class MdecVideoPlayerTests : IDisposable
     }
 
     private static CasaUIAssetProvider NewProvider(AssetContentManager manager)
-        => new(new ContentManager(NullServiceProvider.Instance), new FontManager(new ContentManager(NullServiceProvider.Instance), "Arial"), manager);
+        => new(new ContentManager(NullServiceProvider.Instance), new FontManager(new ContentManager(NullServiceProvider.Instance), "Sans"), manager);
 
     private static AssetContentManager NewManager(GraphicsDevice device, VideoLoader loader)
     {

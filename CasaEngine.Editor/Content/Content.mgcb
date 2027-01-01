@@ -13,6 +13,9 @@
 
 #---------------------------------- Content ---------------------------------#
 
+#begin fonts/JetBrainsMono/JetBrainsMono.txt
+/copy:../../Licences/JetBrainsMono.txt;fonts/JetBrainsMono/JetBrainsMono.txt
+
 #begin fonts/JetBrainsMono/JetBrainsMono-Bold.ttf
 /copy:fonts/JetBrainsMono/JetBrainsMono-Bold.ttf
 
