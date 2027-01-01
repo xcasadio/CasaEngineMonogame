@@ -85,6 +85,32 @@ public sealed class PublishContentTests : IDisposable
         Assert.Contains("Reference/", plan.Excluded);
     }
 
+    // An Include that is not followed is said: a typing mistake, or a file a publication never takes.
+    [Fact]
+    public void AnIncludeThatIsNotFollowedIsSaid()
+    {
+        _project.Write("Data/notes.md");
+        _project.Write("Data/draft.json");
+        _project.Write("Data/kept.json");
+        _project.Write("publish.json", """{ "Include": [ "Data/*.json", "Data/notes.md", "Datas/*.csv" ], "Exclude": [ "**/draft.json" ] }""");
+
+        var warnings = PublishPlan.Create(_project.ProjectFile).IncludeWarnings;
+
+        Assert.Equal(3, warnings.Count);
+        Assert.Contains(warnings, warning => warning.Contains("Data/notes.md", StringComparison.Ordinal));
+        Assert.Contains(warnings, warning => warning.Contains("Data/draft.json", StringComparison.Ordinal));
+        Assert.Contains(warnings, warning => warning.Contains("Datas/*.csv", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AnIncludeThatIsFollowedSaysNothing()
+    {
+        _project.Write("Data/kept.json");
+        _project.Write("publish.json", """{ "Include": [ "Data/*.json" ] }""");
+
+        Assert.Empty(PublishPlan.Create(_project.ProjectFile).IncludeWarnings);
+    }
+
     [Fact]
     public void ExcludeWinsOverInclude()
     {

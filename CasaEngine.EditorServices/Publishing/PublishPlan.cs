@@ -36,6 +36,9 @@ public sealed class PublishPlan
     /// <summary>Catalogue files left out of the published catalogue.</summary>
     public required IReadOnlyList<string> RemovedAssets { get; init; }
 
+    /// <summary>What <c>Include</c> asks for and the publication does not do, one sentence each.</summary>
+    public required IReadOnlyList<string> IncludeWarnings { get; init; }
+
     /// <summary>Folders of the project that are junctions or symbolic links: they are not followed.</summary>
     public required IReadOnlyList<string> Links { get; init; }
 
@@ -117,6 +120,7 @@ public sealed class PublishPlan
             Secrets = Sorted(secrets),
             Unknown = Sorted(unknown),
             Links = Sorted(links),
+            IncludeWarnings = exclusions.IncludeWarnings(files.Concat(effects).ToList(), excluded.Except(secrets).ToList()),
             Effects = Sorted(effects),
             RemovedAssets = Sorted(removed),
             Unlisted = Sorted(files.Where(file => !catalogued.Contains(file))),

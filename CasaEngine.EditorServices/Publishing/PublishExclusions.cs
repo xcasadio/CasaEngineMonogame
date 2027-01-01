@@ -61,12 +61,14 @@ internal sealed class PublishExclusions
 
     private readonly List<Regex> _patterns;
     private readonly List<Regex> _included;
+    private readonly List<string> _includeTexts;
     private readonly string? _icon;
 
     public PublishExclusions(IEnumerable<string> patterns, IEnumerable<string> included, string? relativeIconPath)
     {
         _patterns = patterns.Select(ToRegex).ToList();
-        _included = included.Select(ToRegex).ToList();
+        _includeTexts = included.ToList();
+        _included = _includeTexts.Select(ToRegex).ToList();
         _icon = relativeIconPath;
     }
 
@@ -101,6 +103,28 @@ internal sealed class PublishExclusions
     {
         return EngineExtensions.Contains(Path.GetExtension(relativePath))
             || _included.Exists(pattern => pattern.IsMatch(relativePath));
+    }
+
+    /// <summary>
+    /// For each <c>Include</c> pattern: the files it names that are left out all the same, or, when it names none at all,
+    /// the pattern. A secret has its own warning.
+    /// </summary>
+    public IReadOnlyList<string> IncludeWarnings(IReadOnlyList<string> published, IReadOnlyList<string> leftOut)
+    {
+        var warnings = new List<string>();
+        foreach (var (text, pattern) in _includeTexts.Zip(_included))
+        {
+            var refused = leftOut.Where(file => !file.EndsWith('/') && pattern.IsMatch(file)).Order(StringComparer.Ordinal).ToList();
+            warnings.AddRange(refused.Select(file =>
+                $"Not published although 'Include' names it (a source, an editing file, or 'Exclude' names it too): {file}"));
+            if (refused.Count == 0 && !published.Any(pattern.IsMatch))
+            {
+                warnings.Add(
+                    $"The 'Include' pattern '{text}' publishes nothing: check its spelling. Nothing is taken from bin, obj, node_modules or a folder whose name starts with a dot.");
+            }
+        }
+
+        return warnings.Distinct().ToList();
     }
 
     public bool IsMatchedByPattern(string relativePath) => _patterns.Exists(pattern => pattern.IsMatch(relativePath));
