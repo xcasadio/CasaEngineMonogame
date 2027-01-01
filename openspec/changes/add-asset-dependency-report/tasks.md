@@ -13,7 +13,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
   - Fichiers : `CasaEngine.EditorServices/Dependencies/`, ADR-0603 et son index.
   - Validation : tests ciblés ; résultats sur PixelUiSample, RPGDemo et SkinnedAnimationSample comparés à la main avec leurs fichiers ; build éditeur.
   - Commit : `feat(assets): find which files use an asset`
-- [ ] ⏳ 1.2 Relire seulement les fichiers changés, et mesurer le premier calcul sur un projet fabriqué de 25 000 fichiers et 2 Go, hors du dépôt. Tests rouges d'abord : fichier modifié, ajouté, supprimé, illisible.
+- [ ] ⚠️ 1.2 Relire seulement les fichiers changés, et mesurer le premier calcul sur un projet fabriqué de 25 000 fichiers et 2 Go, hors du dépôt. Tests rouges d'abord : fichier modifié, ajouté, supprimé, illisible.
   - Dépend de : 1.1.
   - Fichiers : `CasaEngine.EditorServices/Dependencies/`, document d'architecture des assets (mesure écrite).
   - Validation : tests ciblés ; premier calcul sous 5 s, sinon ⚠️ ; projet fabriqué supprimé.
@@ -51,3 +51,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
   - Dépend de : 1.3, 2.1 et 3.1.
   - Attendu : les utilisateurs nommés sont justes, l'annulation ramène le sprite, le rapport se comprend sans aide.
   - Commit : `docs(assets): record the author's check of the dependency report`
+
+## Points ouverts
+
+- **O1 (1.2, question au coordinateur, 2027-01-01)** : le critère « premier calcul sous 5 s » dépend de l'état des fichiers. Mesure sur 25 001 fichiers et 1,8 Go : 1,2 à 1,4 s quand le système a déjà lu les fichiers, 11 à 13 s sur des fichiers tout juste écrits et jamais lus, dont 10,9 s pour les ouvrir et les lire seulement, sans rien analyser (cause supposée : analyse antivirus à la première ouverture, non prouvée). Accepte-t-on ces chiffres, ou faut-il changer la conception (calcul à l'ouverture du projet en arrière-plan, index gardé sur le disque) ?

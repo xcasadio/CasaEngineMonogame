@@ -9,6 +9,8 @@ namespace CasaEngine.EditorServices.Dependencies;
 /// </summary>
 public sealed class AssetDependencyIndex
 {
+    private const int ParallelReads = 8;
+
     // Files that name assets without using them: the catalogue itself and the settings of the editor.
     private static readonly string[] IgnoredRootFiles = [PublishPlan.CatalogueFileName, PublishSettings.FileName];
     private const string ImportSourcesFileName = "ImportSources.json";
@@ -16,6 +18,11 @@ public sealed class AssetDependencyIndex
 
     private readonly string _folder;
     private readonly Func<string, IReadOnlyList<string>>? _effectSources;
+
+    // What each file said, as long as its size and its date do not change. A computation at a time.
+    private readonly Dictionary<string, Scan> _scans = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _computing = new();
+    private int _filesRead;
 
     /// <param name="projectFolder">The folder of the project file.</param>
     /// <param name="effectSources">
@@ -28,6 +35,13 @@ public sealed class AssetDependencyIndex
         _effectSources = effectSources;
     }
 
+    /// <summary>How many files have been read since the index was created.</summary>
+    internal int FilesRead => _filesRead;
+
+    /// <summary>
+    /// Reads the files that are new or whose size or date changed since the last call, and links them all to the catalogue.
+    /// It can be long on a large project: call it away from the thread of the interface.
+    /// </summary>
     /// <param name="catalogue">A copy of the catalogue.</param>
     /// <param name="assemblies">The scripts and plugin assemblies; one that does not exist is ignored.</param>
     public AssetDependencyGraph Compute(
@@ -37,52 +51,105 @@ public sealed class AssetDependencyIndex
         ArgumentNullException.ThrowIfNull(catalogue);
         ArgumentNullException.ThrowIfNull(assemblies);
 
-        var files = new List<string>();
-        var unreadable = new List<string>();
-        Walk(new DirectoryInfo(_folder), string.Empty, files, unreadable);
-        var lookup = new Lookup(catalogue, files);
-
-        var nodes = new Dictionary<string, AssetDependencyGraph.Node>(StringComparer.OrdinalIgnoreCase);
-        foreach (var file in files)
+        lock (_computing)
         {
-            cancellation.ThrowIfCancellationRequested();
-            if (Read(file, Path.Combine(_folder, file), unreadable, AssetFileCitations.ReadFile) is { } citations)
-            {
-                var node = new AssetDependencyGraph.Node(file, isAssembly: false);
-                lookup.Link(node, citations);
-                AddEffectSources(lookup, node);
-                nodes[file] = node;
-            }
-        }
+            var unreadable = new List<string>();
+            var found = new List<Source>();
+            Walk(new DirectoryInfo(_folder), string.Empty, found, unreadable);
+            var files = found.ConvertAll(source => source.Name);
+            var lookup = new Lookup(catalogue, files);
 
-        foreach (var assembly in assemblies.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            cancellation.ThrowIfCancellationRequested();
-            if (File.Exists(assembly)
-                && Read(assembly, assembly, unreadable, AssetFileCitations.ReadAssembly) is { } citations)
+            foreach (var assembly in assemblies.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                var node = new AssetDependencyGraph.Node(assembly, isAssembly: true);
-                lookup.Link(node, citations);
-                nodes[assembly] = node;
+                var file = new FileInfo(assembly);
+                if (file.Exists)
+                {
+                    found.Add(new Source(assembly, file, IsAssembly: true));
+                }
             }
-        }
 
-        unreadable.Sort(StringComparer.Ordinal);
-        return new AssetDependencyGraph(nodes, lookup.Assets, unreadable);
+            var citations = ReadChanged(found, unreadable, cancellation);
+
+            var nodes = new Dictionary<string, AssetDependencyGraph.Node>(StringComparer.OrdinalIgnoreCase);
+            for (var index = 0; index < found.Count; index++)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                if (citations[index] is { } said)
+                {
+                    var node = new AssetDependencyGraph.Node(found[index].Name, found[index].IsAssembly);
+                    lookup.Link(node, said);
+                    AddEffectSources(lookup, node);
+                    nodes[node.Path] = node;
+                }
+            }
+
+            unreadable.Sort(StringComparer.Ordinal);
+            return new AssetDependencyGraph(nodes, lookup.Assets, unreadable);
+        }
     }
 
-    private static AssetFileCitations? Read(
-        string name, string path, List<string> unreadable, Func<string, AssetFileCitations> read)
+    // What each source says, in their order; null for one that cannot be read, which is tried again the next time.
+    private AssetFileCitations?[] ReadChanged(List<Source> sources, List<string> unreadable, CancellationToken cancellation)
     {
-        try
+        var citations = new AssetFileCitations?[sources.Count];
+        var changed = new List<int>();
+        for (var index = 0; index < sources.Count; index++)
         {
-            return read(path);
+            var source = sources[index];
+            if (_scans.TryGetValue(source.File.FullName, out var scan)
+                && scan.Length == source.File.Length && scan.Written == source.File.LastWriteTimeUtc)
+            {
+                citations[index] = scan.Citations;
+            }
+            else
+            {
+                changed.Add(index);
+            }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+
+        var options = new ParallelOptions { CancellationToken = cancellation, MaxDegreeOfParallelism = ParallelReads };
+        Parallel.ForEach(changed, options, index =>
         {
-            unreadable.Add(name);
-            return null;
+            var source = sources[index];
+            try
+            {
+                citations[index] = source.IsAssembly
+                    ? AssetFileCitations.ReadAssembly(source.File.FullName)
+                    : AssetFileCitations.ReadFile(source.File.FullName);
+                Interlocked.Increment(ref _filesRead);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                citations[index] = null;
+            }
+        });
+
+        var present = new HashSet<string>(sources.Count, StringComparer.OrdinalIgnoreCase);
+        foreach (var source in sources)
+        {
+            present.Add(source.File.FullName);
         }
+
+        foreach (var gone in _scans.Keys.Where(path => !present.Contains(path)).ToList())
+        {
+            _scans.Remove(gone);
+        }
+
+        foreach (var index in changed)
+        {
+            var source = sources[index];
+            if (citations[index] is { } said)
+            {
+                _scans[source.File.FullName] = new Scan(source.File.Length, source.File.LastWriteTimeUtc, said);
+            }
+            else
+            {
+                _scans.Remove(source.File.FullName);
+                unreadable.Add(source.Name);
+            }
+        }
+
+        return citations;
     }
 
     private void AddEffectSources(Lookup lookup, AssetDependencyGraph.Node node)
@@ -96,7 +163,7 @@ public sealed class AssetDependencyIndex
         }
     }
 
-    private static void Walk(DirectoryInfo directory, string prefix, List<string> files, List<string> unreadable)
+    private static void Walk(DirectoryInfo directory, string prefix, List<Source> files, List<string> unreadable)
     {
         FileInfo[] found;
         DirectoryInfo[] children;
@@ -119,7 +186,7 @@ public sealed class AssetDependencyIndex
                 || SafeFileWrite.IsLeftover(file.Name);
             if (!ignored)
             {
-                files.Add(prefix + file.Name);
+                files.Add(new Source(prefix + file.Name, file, IsAssembly: false));
             }
         }
 
@@ -132,6 +199,11 @@ public sealed class AssetDependencyIndex
             }
         }
     }
+
+    // A file or an assembly, with its size and date as they were listed.
+    private sealed record Source(string Name, FileInfo File, bool IsAssembly);
+
+    private sealed record Scan(long Length, DateTime Written, AssetFileCitations Citations);
 
     // The catalogue by everything a file may call an asset.
     private sealed class Lookup
