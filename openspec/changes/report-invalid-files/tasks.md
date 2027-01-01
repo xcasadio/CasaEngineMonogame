@@ -41,8 +41,11 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 
 ## 4. Fin
 
-- [ ] ⏳ 4.1 Essai joué par l'agent, sur une copie de `Projects/SampleProject` dans `E:/temp-ai` : import d'une carte Tiled groupée faite pour l'essai, entité sans son animation, son au volume mal écrit. Captures de la carte et du journal.
-- [ ] ⏳ 4.2 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the invalid files`.
+- [x] ✅ 4.1 Essai joué par l'agent, sur une copie de `Projects/SampleProject` dans `E:/temp-ai` : import d'une carte Tiled groupée faite pour l'essai, entité sans son animation, son au volume mal écrit. Captures de la carte et du journal.
+  Fait le 2027-01-01 sur une copie : carte groupée affichée (trois calques, calque d'objets gardé, avertissements d'import), entité `ghost` démarrée sans son animation, volume `"loud"` signalé. L'éditeur n'a pas de commande d'import : la carte est importée par `EditorAssetImportService.ImportTiledMap`, hors de l'éditeur. Captures `essai-lotf-*.png`.
+- [x] ✅ 4.2 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the invalid files`.
+  Fait le 2027-01-01 : relecture Opus « REFUTED » (sept points), corrigés ; 5599 tests ciblés verts, `openspec validate --all` 113/0, `check_docs.py --strict` 0. La suite complète n'est pas lancée (consigne du coordinateur).
+  Restes : `SoundEmitterComponent.Load` lit six clés sans contrôle ; une valeur de projet mal typée nomme le fichier, pas toujours le champ ; non testés : libération de la texture en cube, `ExitOnInput`, filtres des aperçus de l'éditeur, avertissement de forme de tuile par tileset.
 
 ## Points ouverts
 
