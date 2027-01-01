@@ -718,7 +718,7 @@ public class DrawTransactionRearmGpuTests
             CasaDesktopRuntime runtime = CasaMonoGameBackendBootstrap.Create(_host).Runtime;
             Desktop = new MGDesktop(runtime);
 
-            byte[] ttfData = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Content", "Fonts", "ttf", "arial.ttf"));
+            byte[] ttfData = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Content", "Fonts", "ttf", "LiberationSans-Regular.ttf"));
             FontStashSharpTextEngine engine = new();
             FontSystem fontSystem = new();
             fontSystem.AddFont(ttfData);

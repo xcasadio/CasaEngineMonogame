@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Scene.Transform;
 using CasaEngine.Framework.Application.Components.DebugTools;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -298,7 +299,7 @@ public class SceneComponentWorldPoseTests
     public void RestoringWhatTheGizmoCaptured_LeavesTheLocalRotation(ParentKind kind)
     {
         var (_, child) = CreateTurnedPair<TransformComponent>(kind, AroundX, AroundY);
-        var adapter = new GizmoTransformableAdapter(child);
+        ITransformableObject adapter = child;
         var captured = adapter.Orientation;
 
         adapter.Orientation = captured;

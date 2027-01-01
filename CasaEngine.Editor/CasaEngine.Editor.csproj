@@ -22,7 +22,6 @@
     <ProjectReference Include="..\CasaEngine.EditorServices\CasaEngine.EditorServices.csproj" />
     <ProjectReference Include="..\CasaEngine.Editor.Extensibility\CasaEngine.Editor.Extensibility.csproj" />
     <ProjectReference Include="..\CasaEngine.Shaders\CasaEngine.Shaders.csproj" />
-    <ProjectReference Include="..\GizmoTool\GizmoTools.csproj" />
     <ProjectReference Include="..\MGUI\MGUI.Core\MGUI.Core.csproj" />
     <ProjectReference Include="..\MGUI\MGUI.FontStashSharp\MGUI.FontStashSharp.csproj" />
     <ProjectReference Include="..\MGUI\MGUI.Shared\MGUI.Shared.csproj" />

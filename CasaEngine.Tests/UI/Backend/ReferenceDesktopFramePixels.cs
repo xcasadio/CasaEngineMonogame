@@ -16,15 +16,15 @@ internal static class ReferenceDesktopFramePixels
 
     private static readonly Entry[] Entries =
     {
-        //  Taken from the code before the clip scopes of the backend were reused.
+        //  Taken from the code before the clip scopes of the backend were reused, with the default font of that time. The default font is
+        //  Liberation Sans since ADR-0600: that machine has to record its two hashes again.
         new("first development machine (adapter not recorded)",
             "921600:124E0E0FFD9AB38C0A9FE580081317A93241F77B68177662060220B0438C9F36",
             "921600:A627D0D33AC2F348C4248983F467DA0000D31EA9DA8EA74A0022D86194D7BFA9"),
-        //  Taken on 2026-11-16 from the code of that day, which draws the frame of the first entry on the first machine. The renderer of
-        //  MGUI (MGUI.MonoGame.Integration) draws the same two frames to the same two hashes on this machine.
+        //  Taken on 2027-01-01 with Liberation Sans (ADR-0600), after looking at the two frames.
         new("AMD Radeon RX 9060 XT",
-            "921600:D297B9493AB953FDE465AFF8D2946A7C73EC5ABCCAC25BF4A988EF9F413C9A6C",
-            "921600:251A6C0ED7AA64B21B1CDE40B02509A73863D2EDB0DF67A1F0A01BABBFA15A47"),
+            "921600:691A9C63B6104D48BBA00EFB4D0A6E03740FBE9C504CB4FD2DE6D05693EF8A94",
+            "921600:46ACB12B4E3530A3BBB7ED874946DC95258981C86D6D37B3C30AEA88F7E74320"),
     };
 
     /// <summary>Whether the pixels are those of the frame at rest on one of the known machines.</summary>

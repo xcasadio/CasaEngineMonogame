@@ -50,10 +50,6 @@ internal sealed class SaveGameFileStorage
 
     public const string DefaultFolderName = "SaveGames";
 
-    // ProjectSettings.ProjectName's default value (ProjectSettings.cs): a project that never set its name must
-    // not share a save folder with every other such project.
-    private const string UndefinedProjectName = "Project name undefined";
-
     private readonly Func<string> _localApplicationDataProvider;
     private readonly Func<string> _projectNameProvider;
     private string _folderPath;
@@ -331,13 +327,13 @@ internal sealed class SaveGameFileStorage
                 "Save games: the LocalApplicationData folder path is not fully qualified.");
         }
 
-        if (string.IsNullOrEmpty(projectName) || string.Equals(projectName, UndefinedProjectName, StringComparison.Ordinal))
+        if (string.IsNullOrEmpty(projectName) || string.Equals(projectName, GameUserFolder.UndefinedProjectName, StringComparison.Ordinal))
         {
             throw new InvalidOperationException(
                 "Save games: ProjectSettings.ProjectName is not set; the project name names the save-game folder.");
         }
 
-        if (!SaveGameNames.IsValidProjectFolderName(projectName))
+        if (!GameUserFolder.IsUsableName(projectName))
         {
             throw new InvalidOperationException(
                 $"Save games: ProjectSettings.ProjectName is not a valid folder name: expected 1 to {SaveGameNames.MaxProjectFolderNameLength} ASCII letters, digits, spaces, '_' and '-', starting with a letter or a digit, not ending with a space, and not a Windows reserved device name. It is not sanitized, so that two projects never share a folder.");

@@ -54,7 +54,7 @@ The status of a guide (`Implemented` or `Partial`) is on its first lines. A `Par
   dotnet build CasaEngine.Editor.MonoGame.sln
   ```
 
-  The first builds the engine, the demos, the launcher and four code projects of `Projects/`: three gameplay DLL projects (`CasaEngine.RPGDemo`, `CasaEngine.PerspectiveCameraSample`, `CasaEngine.WalkMeshSample`) and the `SandBoxGame` executable. The second builds the editor, its services, the compilers, the shaders, `GizmoTool` and the remote-control tools (`casa-editor` and its MCP server).
+  The first builds the engine, the demos, the launcher and four code projects of `Projects/`: three gameplay DLL projects (`CasaEngine.RPGDemo`, `CasaEngine.PerspectiveCameraSample`, `CasaEngine.WalkMeshSample`) and the `SandBoxGame` executable. The second builds the editor, its services, the compilers, the shaders and the remote-control tools (`casa-editor` and its MCP server).
 
 - **Tests**, from the repository root:
 
@@ -93,7 +93,7 @@ dotnet run --project CasaEngine.Launcher -- Projects/PerspectiveCameraSample/Per
 
 This command needs `dotnet build CasaEngine.MonoGame.sln` done first, because the sample has gameplay code: `Projects/PerspectiveCameraSample/PerspectiveCameraSample.json` names `CasaEngine.PerspectiveCameraSample.dll` in `GameplayDllName`. `OrientedSpriteSample` (the same DLL), `WalkMeshSample` (`CasaEngine.WalkMeshSample.dll`) and `RPGDemo` (`CasaEngine.RPGDemo.dll`) are in the same case; the other project files leave `GameplayDllName` empty.
 
-The launcher executable started without an argument stops with an `IndexOutOfRangeException` and no usage message (defect D1 of [the review](../audits/retrodoc-review-demos-and-samples.md)). `dotnet run --project CasaEngine.Launcher` without `--` was not tried: `CasaEngine.Launcher/Properties/launchSettings.json` declares a profile whose arguments name the RPGDemo project file. The game writes `log.txt` in the current folder.
+The launcher executable started without an argument opens `Game/project.json` beside it, and otherwise writes its usage to the log and stops with code 1. `dotnet run --project CasaEngine.Launcher` without `--` was not tried: `CasaEngine.Launcher/Properties/launchSettings.json` declares a profile whose arguments name the RPGDemo project file. The game writes its log to `%LOCALAPPDATA%\<ProjectName>\Logs\log.txt` ([application-and-game-loop.md](application-and-game-loop.md)).
 
 ## Open a project in the editor
 

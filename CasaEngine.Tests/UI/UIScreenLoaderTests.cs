@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.UI.MGUI;
 using MGUI.Core.UI;
@@ -71,6 +72,97 @@ public class UIScreenLoaderTests
         var window = UIScreenLoader.Load(desktop, ReadAsset(assetPath), assetPath);
 
         Assert.True(window.TryGetElementByName("lblTitle", out MGTextBlock _));
+    }
+
+    [Fact]
+    public void Load_NamesTheFileAndBothRoots_WhenTheRootIsNotAWindow()
+    {
+        using var project = new TempProject();
+        var assetPath = project.WriteAsset("Popup.uiscreen", "Popup.xaml");
+        var xamlPath = project.WriteXaml("Popup.xaml", """
+            <Border xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core">
+              <TextBlock Text="Hello" />
+            </Border>
+            """);
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+
+        var exception = Assert.Throws<XamlLoaderException>(() => UIScreenLoader.Load(desktop, ReadAsset(assetPath), assetPath));
+
+        Assert.Equal(XamlLoaderDiagnosticCode.UnsupportedDocumentRoot, exception.Diagnostic.Code);
+        Assert.Contains(Path.GetFullPath(xamlPath), exception.Message);
+        Assert.Contains("'Border'", exception.Message);
+        Assert.Contains("'Window'", exception.Message);
+    }
+
+    [Fact]
+    public void Load_Warns_AboutAScreenTiedToThisMachine()
+    {
+        using var project = new TempProject();
+        var xamlPath = project.WriteXaml("Elsewhere.xaml", ValidWindow);
+        var assetPath = project.WriteAsset("MainMenu.uiscreen", xamlPath);
+
+        var warnings = LoadAndCollectWarnings(assetPath);
+
+        var warning = Assert.Single(warnings);
+        Assert.Contains(assetPath, warning);
+        Assert.Contains("absolute", warning);
+    }
+
+    [Fact]
+    public void Load_SaysNothing_AboutARelativeSourcePath()
+    {
+        using var project = new TempProject();
+        var assetPath = project.WriteAsset("MainMenu.uiscreen", "MainMenu.xaml");
+        project.WriteXaml("MainMenu.xaml", ValidWindow);
+
+        Assert.Empty(LoadAndCollectWarnings(assetPath));
+    }
+
+    private static List<string> LoadAndCollectWarnings(string assetPath)
+    {
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+        var logger = new WarningLogger();
+        var verbosity = Logs.Verbosity;
+        Logs.Verbosity = LogVerbosity.Warning;
+        Logs.AddLogger(logger);
+        try
+        {
+            UIScreenLoader.Load(desktop, ReadAsset(assetPath), assetPath);
+        }
+        finally
+        {
+            Logs.RemoveLogger(logger);
+            Logs.Verbosity = verbosity;
+        }
+
+        return logger.Warnings.Where(warning => warning.Contains(assetPath)).ToList();
+    }
+
+    private sealed class WarningLogger : ILogger
+    {
+        public List<string> Warnings { get; } = [];
+
+        public void Close()
+        {
+        }
+
+        public void WriteTrace(string msg)
+        {
+        }
+
+        public void WriteDebug(string msg)
+        {
+        }
+
+        public void WriteInfo(string msg)
+        {
+        }
+
+        public void WriteWarning(string msg) => Warnings.Add(msg);
+
+        public void WriteError(string msg)
+        {
+        }
     }
 
     [Fact]

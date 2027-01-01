@@ -8,7 +8,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Transform;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Tests.Editor.ViewportHandles;
-using GizmoTools;
+using CasaEngine.Editor.Runtime.TransformGizmos;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -212,8 +212,8 @@ public sealed class ViewportSelectionWorldEventsTests : IDisposable
     [Fact]
     public void ThePrimaryObjectChosenInTheViewport_GivenBackByTheEditor_KeepsTheSelection()
     {
-        _rig.Component.AddToSelection(_second.RootComponent!);
-        _rig.Component.AddToSelection(_third.RootComponent!);
+        _rig.AddToSelection(_second.RootComponent!);
+        _rig.AddToSelection(_third.RootComponent!);
 
         RefreshFromEditor(_second);
 
@@ -242,8 +242,7 @@ public sealed class ViewportSelectionWorldEventsTests : IDisposable
     // A press on the X arrow of the gizmo, without the mouse.
     private void BeginMove()
     {
-        _rig.Gizmo.ActiveAxis = GizmoAxis.X;
-        ViewportSelectionRig.Call(_rig.Controller, "BeginManipulationIfNeeded", ViewportSelectionRig.Middle);
+        ViewportSelectionRig.Call(_rig.Controller, "BeginManipulationIfNeeded", _rig.OnGizmoHandle());
         Assert.NotNull(ViewportSelectionRig.Get(_rig.Controller, "_activeManipulation"));
     }
 }

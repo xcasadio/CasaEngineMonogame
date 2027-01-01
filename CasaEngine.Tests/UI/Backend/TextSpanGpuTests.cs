@@ -13,7 +13,7 @@ namespace CasaEngine.Tests.UI.Backend;
 
 /// <summary>
 /// Real-GPU proof that <see cref="CasaDrawTransaction"/> draws a span of characters (MGUI ADR-0026) exactly like the string with the
-/// same characters, and without allocating. The text engine is FontStashSharp on <c>arial.ttf</c>, the engine the editor and the games
+/// same characters, and without allocating. The text engine is FontStashSharp on <c>LiberationSans-Regular.ttf</c>, the engine the editor and the games
 /// use. All GPU work goes through <see cref="GpuDeviceHost"/>.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]
@@ -47,14 +47,14 @@ public class TextSpanGpuTests
     private static CasaDesktopRuntime CreateRuntime(out ResolvedFont font)
     {
         CasaDesktopRuntime runtime = CasaMonoGameBackendBootstrap.Create(new TestRenderHost(GpuDeviceHost.Instance.Game)).Runtime;
-        byte[] ttfData = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Content", "Fonts", "ttf", "arial.ttf"));
+        byte[] ttfData = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Content", "Fonts", "ttf", "LiberationSans-Regular.ttf"));
         FontStashSharpTextEngine engine = new();
         FontSystem fontSystem = new();
         fontSystem.AddFont(ttfData);
-        engine.AddFontSystem("Arial", CustomFontStyles.Normal, fontSystem, ttfData);
+        engine.AddFontSystem("Sans", CustomFontStyles.Normal, fontSystem, ttfData);
         runtime.TextEngine = engine;
 
-        font = runtime.TextEngine.ResolveFont(FontSpec.Normal("Arial", 12));
+        font = runtime.TextEngine.ResolveFont(FontSpec.Normal("Sans", 12));
         Assert.NotNull(font.NativeFont);
         return runtime;
     }

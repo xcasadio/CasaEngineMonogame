@@ -90,6 +90,27 @@ public sealed class EntitiesPanelRowUpdateTests
         _harness.AdvanceFrame(_clock += 16);
     }
 
+    [Fact]
+    public void AnEntityEnteringLast_IsPlacedWithoutReadingTheSiblingsBeforeIt()
+    {
+        for (var i = 0; i < 50; i++)
+        {
+            Add("e" + i);
+        }
+
+        Show();
+        int read = _panel.SiblingReadCount;
+
+        Add("a");
+        Add("b");
+        Add("c");
+        Frame();
+
+        // Each one reads only the siblings that entered after it: two, one and none, plus itself.
+        Assert.Equal(6, _panel.SiblingReadCount - read);
+        Assert.Equal(["e49", "a", "b", "c"], Names().TakeLast(4));
+    }
+
     /// <summary>The rows built, and the trees built again, by a change and the next frames.</summary>
     private (int Rows, int Rebuilds) CostOf(Action change)
     {
@@ -117,6 +138,22 @@ public sealed class EntitiesPanelRowUpdateTests
         Assert.Equal(1001, Rows.Count);
         Assert.Equal(before, Rows.Take(1000));
         Assert.Equal("new", EntityOf(Rows[^1])!.Name);
+    }
+
+    [Fact]
+    public void AnEntityPutBackAtItsPlace_GetsItsRowThere()
+    {
+        Add("a");
+        var b = Add("b");
+        Add("c");
+        Show();
+        var placement = new EntityWorldPlacement(b, null);
+        placement.Leave(_world);
+        Frame();
+
+        Assert.Equal((1, 0), CostOf(() => placement.Enter(_world)));
+
+        Assert.Equal(["a", "b", "c"], Names());
     }
 
     [Fact]

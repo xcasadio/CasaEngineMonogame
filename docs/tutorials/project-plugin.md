@@ -248,7 +248,7 @@ The dark disc moves up and down about once every two seconds, in the editor duri
 |---|---|
 | Logs panel after step 6 | `Plugin loaded: Tutorial.Bob`, then `Plugins reloaded.` |
 | `Plugins/Bob/Binaries/Runtime` | `Bob.Runtime.dll`, its `.pdb` and `.deps.json`, and no engine assembly |
-| `log.txt` in the folder the launcher is started from, after step 11 | `Plugin loaded: Tutorial.Bob`, and no line about the editor module |
+| `%LOCALAPPDATA%\empty\Logs\log.txt`, after step 11 | `Plugin loaded: Tutorial.Bob`, and no line about the editor module |
 
 If the build says that `CasaEngine` is not found, the project was not opened in the editor since the csproj files were added: open it once, then build.
 
