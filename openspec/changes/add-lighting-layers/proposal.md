@@ -31,7 +31,7 @@ Unity, Unreal et Godot règlent la partie « lumières » de la même façon : d
 **Les composants et l'éditeur**
 
 - `PrimitiveComponent`, base des modèles statiques et à squelette, porte déjà `cast_shadows` et `receive_shadows`. Les parties d'un modèle statique prennent les valeurs du composant parent.
-- L'inspecteur montre de lui-même toute propriété publique d'un type connu, énumérations comprises, sur un modèle statique (`StaticModelComponentEditor`) et à squelette (`GenericComponentEditor`). L'enregistrement, lui, est écrit à la main clé par clé (`EditorEntityJsonSerializer`) : une propriété ajoutée sans sa clé se règle, puis se perd.
+- L'inspecteur montre de lui-même toute propriété publique d'un type connu, énumérations comprises, sur un modèle statique (`StaticModelComponentEditor`) et à squelette (`TransformComponentEditor`). L'enregistrement, lui, est écrit à la main clé par clé (`EditorEntityJsonSerializer`) : une propriété ajoutée sans sa clé se règle, puis se perd.
 - Une énumération y est une liste à choix unique, et une couleur optionnelle un texte en lecture seule : les deux réglages demandent leur éditeur de valeur.
 - `NavigationLayerMask` est une énumération `[Flags]` enregistrée par ses noms : un précédent pour le format.
 
