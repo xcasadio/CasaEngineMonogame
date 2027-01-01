@@ -215,31 +215,22 @@ public class Entity : ObjectBase
         }
     }
 
-    // The legacy notification first, then the inherited state and the OnEnable / OnDisable pair (ADR-0255). A toggle lets
-    // an exception of a callback go up to the caller, after the deactivation went to its end; Destroy, which is a way
-    // out of the world, tolerates them (ADR-0257).
+    // The inherited state and the OnEnable / OnDisable pair (ADR-0255). A toggle lets an exception of a callback go up to
+    // the caller, after the deactivation went to its end; Destroy, which is a way out of the world, tolerates them
+    // (ADR-0257).
     private void ApplyEnabled(bool value, bool tolerateFailures)
     {
         _isEnabled = value;
         //Logs.WriteTrace($"Entity {Name} is {(_isEnabled ? "enabled" : "disabled")}");
 
-        if (!tolerateFailures)
+        if (tolerateFailures)
         {
-            OnEnabledValueChange();
+            RefreshState(tolerateFailures: true);
+        }
+        else
+        {
             RefreshState();
-            return;
         }
-
-        try
-        {
-            OnEnabledValueChange();
-        }
-        catch (Exception exception)
-        {
-            Logs.WriteException(exception);
-        }
-
-        RefreshState(tolerateFailures: true);
     }
 
     /// <summary>
@@ -947,47 +938,6 @@ public class Entity : ObjectBase
             _children[i].AttachDetachedComponents();
         }
     }
-
-    // The legacy notification (EntityComponent.OnEnabledValueChange, obsolete since ADR-0257), kept for the games that
-    // override it: the engine's components no longer do. It goes parent scene component first, then its children, as the
-    // override of SceneComponent used to forward it; the warning of the obsolete member is suppressed here, the only
-    // place that calls it.
-    private void OnEnabledValueChange()
-    {
-#pragma warning disable CS0618
-        // Only the components attached to this entity are told: a detached component (the entity left a world)
-        // reads Owner in its handler, and one still owned by another entity (a clone being built) is not ours yet.
-        if (RootComponent != null && RootComponent.Owner == this)
-        {
-            NotifyEnabledValueChange(RootComponent);
-        }
-
-        for (int i = 0; i < _components.Count; i++)
-        {
-            if (_components[i] is SceneComponent sceneComponent && sceneComponent.Owner == this)
-            {
-                NotifyEnabledValueChange(sceneComponent);
-            }
-        }
-#pragma warning restore CS0618
-
-        for (int i = 0; i < _children.Count; i++)
-        {
-            _children[i].OnEnabledValueChange();
-        }
-    }
-
-#pragma warning disable CS0618
-    private static void NotifyEnabledValueChange(SceneComponent component)
-    {
-        component.OnEnabledValueChange();
-
-        for (int i = 0; i < component.Children.Count; i++)
-        {
-            NotifyEnabledValueChange(component.Children[i]);
-        }
-    }
-#pragma warning restore CS0618
 
     public void AddChild(Entity actor)
     {

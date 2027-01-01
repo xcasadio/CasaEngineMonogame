@@ -17,7 +17,7 @@ namespace CasaEngine.Tests.Physics;
 
 /// <summary>
 /// Covers the RPGDemo crash where a thrown rock hits the player: a NullReferenceException out of
-/// <c>Entity.Destroy</c> -> <c>AnimatedSpriteComponent.OnEnabledValueChange</c>, called from
+/// <c>Entity.Destroy</c> -> <c>AnimatedSpriteComponent's activation handler</c>, called from
 /// <c>ScriptEnemyWeapon.HitWithPlayer</c> through <see cref="BepuPhysicsEngine.SendEvents"/>.
 ///
 /// The physics engine clears its contact buffer only before a sub-step. With a fixed physics step and a

@@ -1,4 +1,3 @@
-#pragma warning disable CS0618, CS0672 // the legacy OnEnabledValueChange hook is exercised on purpose (obsolete since ADR-0257)
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.EditorServices;
@@ -27,16 +26,12 @@ public class ComponentActivityLifecycleTests
     private const string EvEnable = "OnEnable";
     private const string EvDisable = "OnDisable";
     private const string EvDetach = "Detach";
-    private const string EvLegacy = "OnEnabledValueChange";
 
     // ---- the journaling components ----
 
     internal sealed class Journal
     {
         public List<string> Events { get; } = [];
-
-        /// <summary>Whether the legacy <c>OnEnabledValueChange</c> is journaled too (only the order test wants it).</summary>
-        public bool LogLegacy { get; set; }
 
         public void Add(string label, string callback) => Events.Add($"{label}:{callback}");
 
@@ -141,16 +136,6 @@ public class ComponentActivityLifecycleTests
         {
             Probe.Record(EvDetach, this);
             base.Detach();
-        }
-
-        public override void OnEnabledValueChange()
-        {
-            if (Probe.Journal.LogLegacy)
-            {
-                Probe.Record(EvLegacy, this);
-            }
-
-            base.OnEnabledValueChange();
         }
     }
 
@@ -666,7 +651,7 @@ public class ComponentActivityLifecycleTests
 
         tree.Parent.Destroy();
 
-        // The legacy notification and the OnDisable cascade happen in Destroy, children first.
+        // The OnDisable cascade happens in Destroy, children first.
         Assert.Equal(Events(EvDisable, ExitOrder), tree.Journal.Events);
         AssertActivity(tree, false, false);
         Assert.Equal(EntityWorldPhase.Entered, tree.Parent.WorldPhase);
@@ -978,28 +963,6 @@ public class ComponentActivityLifecycleTests
 
         Assert.Empty(tree.Journal.Events);
         Assert.True(tree.Child.IsVisibleInHierarchy);
-    }
-
-    [Fact]
-    public void TheLegacyNotificationComesBeforeOnEnableAndOnDisable()
-    {
-        var tree = EnteredImmediately();
-        tree.Journal.LogLegacy = true;
-
-        tree.Parent.IsEnabled = false;
-        var events = tree.Journal.Events;
-        var lastLegacy = events.FindLastIndex(e => e.EndsWith(":" + EvLegacy));
-        var firstDisable = events.FindIndex(e => e.EndsWith(":" + EvDisable));
-        Assert.True(lastLegacy >= 0);
-        Assert.True(lastLegacy < firstDisable, string.Join(", ", events));
-
-        tree.Journal.Clear();
-        tree.Parent.IsEnabled = true;
-        events = tree.Journal.Events;
-        lastLegacy = events.FindLastIndex(e => e.EndsWith(":" + EvLegacy));
-        var firstEnable = events.FindIndex(e => e.EndsWith(":" + EvEnable));
-        Assert.True(lastLegacy >= 0);
-        Assert.True(lastLegacy < firstEnable, string.Join(", ", events));
     }
 
     [Fact]

@@ -244,3 +244,9 @@ Two statements of this record are corrected by the closing verification of the s
 ## Amendment (2027-01-01): the Always Visible registration follows the pair
 
 `ParticleSystemComponent` told the world about an Always Visible effect ([ADR-0584](0584-the-effect-decides-its-loop-and-emitter-flags-take-effect.md)) at initialization and at each update, and withdrew it only in `Detach`. It now registers only while it is active: in `OnEnable` and at each update, and it withdraws in `OnDisable`. Nothing changes on screen, an inactive entity is not drawn. Test: `CasaEngine.Tests/Particles/ParticleAlwaysVisibleTests.cs`.
+
+## Amendment of 2027-01-01: obsolete member removed
+
+- **Source**: the author's request, see [ADR-0610](0610-the-obsolete-members-are-removed.md).
+
+`EntityComponent.OnEnabledValueChange`, which the record kept as obsolete and still called for the games that override it, is removed with its calls in `Entity`. A component reacts to activation through `OnEnable` and `OnDisable` only.
