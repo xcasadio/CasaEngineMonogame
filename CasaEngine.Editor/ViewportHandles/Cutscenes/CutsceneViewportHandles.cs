@@ -69,6 +69,9 @@ internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposab
     /// <summary>While true, a click beside the handles adds a point to the chosen path. Escape and another action end it.</summary>
     public bool IsAdding => _isAdding;
 
+    // The gizmo of the point just added would take the next click of the ground beside it.
+    public bool HidesGizmo => _isAdding;
+
     public IReadOnlyList<ViewportHandleItem> Items => _items;
 
     public IReadOnlyList<ViewportHandleLine> Lines => _lines;

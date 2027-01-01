@@ -165,6 +165,22 @@ public sealed class CutsceneViewportHandlesTests : IDisposable
     }
 
     [Fact]
+    public void WhileAddingPoints_NoGizmoTakesTheClickBesideThem()
+    {
+        Show();
+        _panel.SelectKey(Key(1));
+        var source = (IViewportHandleSource)_handles;
+        Assert.False(source.HidesGizmo);
+
+        _handles.SetAdding(true);
+
+        Assert.True(source.HidesGizmo);
+        Assert.True(source.CancelMode());
+        Assert.False(source.HidesGizmo);
+        Assert.Equal(Key(1), _panel.SelectedKey);
+    }
+
+    [Fact]
     public void ACancelledDrag_LeavesTheDocumentAndTheHistoryAsBefore()
     {
         Show();

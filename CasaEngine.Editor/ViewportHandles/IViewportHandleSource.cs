@@ -50,6 +50,12 @@ internal interface IViewportHandleSource
     /// </summary>
     void WorldReplaced() => Selection.Clear();
 
+    /// <summary>
+    /// True while clicks beside the handles matter more than dragging them: the selected handle stays, without a gizmo to take
+    /// the click that falls next to it. False by default.
+    /// </summary>
+    bool HidesGizmo => false;
+
     /// <summary>Escape in the view: true when it ended a mode of this source, and then does nothing else.</summary>
     bool CancelMode() => false;
 }

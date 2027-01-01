@@ -606,7 +606,8 @@ internal sealed class EditorViewportGizmoController : IDisposable
         _deleteKeyBelongsToHandles = EditorViewportGizmoInput.KeepsDeleteForHandles(
             keyboardState, _deleteKeyBelongsToHandles, isHandleSelected);
         string handleAction = EditorViewportGizmoInput.ReadHandleAction(
-            keyboardState, _previousKeyboardState, isKeyboardFocused, _isHandleInGizmo, _isDraggingHandle);
+            keyboardState, _previousKeyboardState, isKeyboardFocused,
+            _isHandleInGizmo || (_handles is { HidesGizmo: true } && _handles.TryGetSelectedHandle(out _, out _)), _isDraggingHandle);
         if (handleAction != null)
         {
             _handles.ExecuteAction(handleAction);
@@ -1041,7 +1042,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
         IViewportHandleContent target = null;
         ViewportHandle handle = default;
-        bool hasHandle = _handles != null && _handles.TryGetSelectedHandle(out target, out handle);
+        bool hasHandle = _handles is { HidesGizmo: false } && _handles.TryGetSelectedHandle(out target, out handle);
         if (_isDraggingHandle
             && (!hasHandle || !ReferenceEquals(_handles.Session.Target, target) || _handles.Session.Handle != handle.Id))
         {
