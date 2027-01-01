@@ -55,6 +55,7 @@ Une tâche cochée correspond à un commit qui inclut la mise à jour de ce fich
 
 - Recette de l'auteur, phase par phase, d'après les captures.
   - Phase 2 : faite, captures acceptées par l'auteur le 2027-01-01.
+  - Phase 3 : faite, animations `Linear` et `Smooth` acceptées par l'auteur le 2027-01-01.
 - Archivage après l'accord de l'auteur. Les changements `add-cutscene-timed-path-action` et `add-entity-transform-track` s'archivent avant celui-ci.
 - Étapes 4 (courbe de vitesse) et 5 (caméra, rail en asset `.spline`) : un changement chacune.
 
