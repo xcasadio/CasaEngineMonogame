@@ -670,6 +670,13 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
 
     private void OnTimelineItemTrackChangeCommitted(TimelineItem item, TimelineTrack track, float seconds)
     {
+        // A key has no other row: a release on one is a change of its time (ADR-0638).
+        if (item.Source is CutsceneTimelineKeyInfo)
+        {
+            OnTimelineItemTimeEditCommitted(item, seconds);
+            return;
+        }
+
         // ADR-0314 (P6): a drop on a role row or a named entity row gives the action that role or entity, and places its time by the
         // same entry; a drop on a row of a kind (Flow, Screen, Audio...) is refused and changes nothing.
         if (_document == null || item.Source is not CutsceneTimelineItemInfo info)

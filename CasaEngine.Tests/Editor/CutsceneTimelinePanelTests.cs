@@ -1088,6 +1088,21 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
     }
 
     [Fact]
+    public void AKeyReleasedOnAnotherRow_MovesInTime_AsOnItsOwnRow()
+    {
+        var rig = OpenKeyTree();
+        var path = PathOf(rig);
+
+        DragToRow(rig, KeyItem(rig, 1), 2f, TrackLabelled(rig.Panel, "Walker"));
+
+        Assert.InRange(path.Points[1].Time!.Value, 1.05f, 2f - FollowPathEditing.MinimumGapSeconds);
+        Assert.Equal(new CutsceneMovementKey(path, CutsceneMovementKeyKind.Point, 1), rig.Document.SelectedKey);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(1f, path.Points[1].Time);
+        Assert.False(EditorHistoryService.Current.CanUndo);
+    }
+
+    [Fact]
     public void SnappingADraggedKey_AllocatesNothing()
     {
         var rig = OpenKeyTree();
