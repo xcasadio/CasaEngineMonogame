@@ -17,6 +17,7 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 using CasaEngine.Remote;
+using static CasaEngine.Editor.Remote.EditorRemoteGuards;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -394,13 +395,5 @@ internal static class EditorRemoteMaterialCommands
         }
 
         return asset;
-    }
-
-    private static void RequireEditable(IEditorRemoteHost host)
-    {
-        if (host.IsPlaySessionActive)
-        {
-            throw new RemoteRefusedException(RemoteErrorReasons.PlayModeActive, "The editor is in play mode: call play.stop first.");
-        }
     }
 }

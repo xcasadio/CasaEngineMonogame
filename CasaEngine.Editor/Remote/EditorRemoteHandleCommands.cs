@@ -8,6 +8,7 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 using CasaEngine.Remote;
+using static CasaEngine.Editor.Remote.EditorRemoteGuards;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -204,14 +205,6 @@ internal static class EditorRemoteHandleCommands
         => "{\"type\":\"object\",\"properties\":{" + properties + "}"
             + (required.Length == 0 ? string.Empty : ",\"required\":[" + required + "]")
             + ",\"additionalProperties\":false}";
-
-    private static void RequireEditable(IEditorRemoteHost host)
-    {
-        if (host.IsPlaySessionActive)
-        {
-            throw Refused(RemoteErrorReasons.PlayModeActive, "The editor is in play mode: call play.stop first.");
-        }
-    }
 
     private static void RequireDrag(IEditorRemoteHandleHost handles)
     {

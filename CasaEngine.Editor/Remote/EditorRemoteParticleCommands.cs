@@ -9,6 +9,7 @@ using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Remote;
+using static CasaEngine.Editor.Remote.EditorRemoteGuards;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -277,13 +278,5 @@ internal static class EditorRemoteParticleCommands
         }
 
         return asset;
-    }
-
-    private static void RequireEditable(IEditorRemoteHost host)
-    {
-        if (host.IsPlaySessionActive)
-        {
-            throw new RemoteRefusedException(RemoteErrorReasons.PlayModeActive, "The editor is in play mode: call play.stop first.");
-        }
     }
 }
