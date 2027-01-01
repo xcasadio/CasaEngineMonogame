@@ -37,6 +37,34 @@ public sealed class UIScreenPreviewBuilderDesignTimeDataTests
     private static UIScreenAsset NewAsset(string designTimeDataFile) => new() { DesignTimeDataFile = designTimeDataFile };
 
     [Fact]
+    public void Build_InDesignTime_KeepsTheContentAButtonAlreadyHas()
+    {
+        var document = new CasaEngine.EditorServices.ScreenEditor.DocumentModel.UIScreenDocument();
+        var root = new CasaEngine.EditorServices.ScreenEditor.DocumentModel.UIScreenNode("StackPanel");
+        var button = new CasaEngine.EditorServices.ScreenEditor.DocumentModel.UIScreenNode("Button") { Name = "btnPlay" };
+        button.SetProperty("Content", "Play");
+        root.AddChild(button);
+        document.SetRoot(root);
+
+        CasaEngine.EditorServices.ScreenEditor.UIDesignModeContext.EnterDesignTime();
+        try
+        {
+            // The preview panel builds the tagged markup, the only one that gets sample texts.
+            var tagged = typeof(UIScreenPreviewBuilder).GetMethod("CreateTaggedMarkup",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            var names = new Dictionary<CasaEngine.EditorServices.ScreenEditor.DocumentModel.DocumentNodeId, string>();
+            var markup = (string)tagged.Invoke(new UIScreenPreviewBuilder(), new object[] { document, names, 1280, 720 })!;
+
+            var drawn = System.Xml.Linq.XDocument.Parse(markup).Descendants().Single(element => element.Name.LocalName == "Button");
+            Assert.Equal("Play", drawn.Attribute("Content")?.Value);
+        }
+        finally
+        {
+            CasaEngine.EditorServices.ScreenEditor.UIDesignModeContext.ExitDesignTime();
+        }
+    }
+
+    [Fact]
     public void Build_WithNoDesignTimeDataFile_HasNoErrorAndNoDataContext()
     {
         var (desktop, _) = HeadlessUiTestHarness.NewDesktop();

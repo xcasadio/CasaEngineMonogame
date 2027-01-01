@@ -61,9 +61,9 @@ public sealed class SpriteAssetInspectorPanelTests : IDisposable
         public SpriteData Sprite => Panel.LoadedSpriteData!;
     }
 
-    private Rig Open(bool withShapes = true)
+    private Rig Open(bool withShapes = true, int width = 900)
     {
-        var harness = ContentBrowserViewTestHarness.Create(900, 900, surfaceHeight: 1600);
+        var harness = ContentBrowserViewTestHarness.Create(width, 900, surfaceHeight: 1600);
         var sprite = new SpriteData
         {
             PositionInTexture = new Rectangle(4, 8, 16, 32),
@@ -83,6 +83,20 @@ public sealed class SpriteAssetInspectorPanelTests : IDisposable
         harness.Window.SetContent(content);
         panel.LoadAsset(sprite, Path.Combine(_projectDirectory, "hero.sprite"));
         return new Rig { Harness = harness, Panel = panel, Content = content };
+    }
+
+    [Fact]
+    public void The_Collision_Tools_Stay_Inside_A_Narrow_Inspector()
+    {
+        var rig = Open(width: 260);
+        rig.Harness.AdvanceFrame(0);
+        rig.Harness.AdvanceFrame(16);
+
+        var tools = (MGMultiContentHost)CustomRow(rig, "collisions/tools");
+        Assert.Equal(2, tools.Children.Count);
+        Assert.All(tools.Children, button => Assert.True(
+            button.LayoutBounds.Right <= rig.Panel.Inspector!.LayoutBounds.Right && button.LayoutBounds.Width >= 60,
+            $"{button.LayoutBounds} is not inside {rig.Panel.Inspector!.LayoutBounds}."));
     }
 
     private static IInspectorProperty<T> Prop<T>(Rig rig, string id) => InspectorAdoptionAssert.Property<T>(rig.Panel.Inspector!, id);
@@ -203,7 +217,7 @@ public sealed class SpriteAssetInspectorPanelTests : IDisposable
         Assert.Equal(4f, Prop<float>(rig, "collisions/collision1/radius").GetValue());
         Assert.Equal(30f, Prop<float>(rig, "collisions/collision1/rotation").GetValue());
         Assert.Equal("Circle", Prop<string>(rig, "collisions/collision1/shape").GetValue());
-        Assert.IsType<MGStackPanel>(CustomRow(rig, "collisions/tools"));
+        Assert.IsType<MGWrapPanel>(CustomRow(rig, "collisions/tools"));
         Assert.IsType<MGButton>(CustomRow(rig, "collisions/collision1/remove"));
         Assert.False(rig.Panel.IsModified);
     }
@@ -287,11 +301,11 @@ public sealed class SpriteAssetInspectorPanelTests : IDisposable
         Click(rig, CustomRow(rig, "sockets/socket0/remove"));
         Assert.Equal(new[] { "Head", "Socket3" }, rig.Sprite.Sockets.Select(socket => socket.Name));
 
-        var tools = Assert.IsType<MGStackPanel>(CustomRow(rig, "collisions/tools"));
+        var tools = Assert.IsType<MGWrapPanel>(CustomRow(rig, "collisions/tools"));
         var buttons = tools.GetVisualTreeChildren(true, true).OfType<MGButton>().ToList();
         Assert.Equal(2, buttons.Count);
         Click(rig, buttons[0]);
-        Click(rig, ((MGStackPanel)CustomRow(rig, "collisions/tools")).GetVisualTreeChildren(true, true).OfType<MGButton>().ToList()[1]);
+        Click(rig, ((MGWrapPanel)CustomRow(rig, "collisions/tools")).GetVisualTreeChildren(true, true).OfType<MGButton>().ToList()[1]);
         Assert.Equal(4, rig.Sprite.CollisionShapes.Count);
         Assert.IsType<ShapeRectangle>(rig.Sprite.CollisionShapes[2].Shape);
         Assert.IsType<ShapeCircle>(rig.Sprite.CollisionShapes[3].Shape);

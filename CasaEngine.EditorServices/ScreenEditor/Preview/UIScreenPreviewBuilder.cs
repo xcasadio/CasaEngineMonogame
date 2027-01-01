@@ -231,8 +231,8 @@ public sealed class UIScreenPreviewBuilder
 
             case "Button":
             {
-                // Inject button label only when no content is set yet (i.e. no child elements)
-                if (!xmlElement.HasElements)
+                // Inject a button label only when the screen gives it none: no attribute, child element nor text.
+                if (xmlElement.Attribute("Content") == null && !xmlElement.HasElements && string.IsNullOrWhiteSpace(xmlElement.Value))
                 {
                     var key = !string.IsNullOrWhiteSpace(docNode.Name) ? docNode.Name : "Label";
                     xmlElement.SetAttributeValue("Content", UIScreenMockDataContext.GetText(key));

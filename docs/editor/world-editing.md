@@ -277,7 +277,7 @@ The editor-wide keys are ignored while a text box that can be edited, a context 
 - D14: the viewport can select several entities; the Hierarchy shows them, deletes and duplicates them all, but selects only one by a click, and the Inspector only edits the first. See [the review](../audits/retrodoc-review-world-editing.md).
 - D15: there is no way with the pointer to remove a component or to move an entity under another one. See [the review](../audits/retrodoc-review-world-editing.md).
 - D17: names with `[` in the Hierarchy and in component labels are read as markup. See [the review](../audits/retrodoc-review-world-editing.md).
-- D19: nothing prevents `Near Plane` from exceeding `Far Plane`; the pilot then refuses the camera. See [the review](../audits/retrodoc-review-world-editing.md).
+- `Near Plane` and `Far Plane` of a camera refuse a value that would put the near plane at or beyond the far one: nothing changes and the log says why.
 - A child component turned under a parent with a non-uniform scale can have its drawn axes sheared: the scale read gives the drawn length of each axis, not that shape; `Position` and `Orientation` compose like the matrices ([ADR-0432](../decisions/0432-world-pose-follows-the-matrices.md)).
 - The component list of the Add Component dialog is built when the dialog opens; the remote `component.types` keeps the list of its first call (X1 of [the review](../audits/retrodoc-review-world-editing.md)).
 - Not verified: the menu entry `Create Gameplay Mode` and the `Mode Class` list were not clicked with a pointer: a temporary driver called the same methods and set the same list in the running editor.

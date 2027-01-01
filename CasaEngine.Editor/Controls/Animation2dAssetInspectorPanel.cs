@@ -332,6 +332,8 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };
+        // Above the inspector: the refusals and results of the document are read there.
+        _inspectorRoot.TryAddChild(_statusText, Dock.Top);
         _inspectorRoot.TryAddChild(_inspector, Dock.Top);
 
         RefreshInspector();
