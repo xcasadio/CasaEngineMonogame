@@ -188,7 +188,7 @@ The global shortcuts are read in `GameEditor.Update`.
 | Ctrl+S | Save the project |
 | F5, Shift+F5 | Start and stop Play. See [play-in-editor.md](play-in-editor.md). |
 
-- A view (the world view, the view of an entity or asset document, a preview) gives up the keyboard on a left click anywhere else, including a click on a floating panel drawn over it, so its keys no longer act (`GameEditor.HookViewportInputCoordination`, `WorldViewportPanel.IsOnView`). A right or middle click elsewhere does not take the keyboard from it.
+- A view that reads keys (the world view, the view of an entity or asset document, a preview with such a view) gives up the keyboard on a left click anywhere else, including a click on a floating panel drawn over it, so its keys no longer act (`GameEditor.HookViewportInputCoordination`, `WorldViewportPanel.IsOnView`). A right or middle click elsewhere does not take the keyboard from it. A view that gives up its input ends its own mouse capture only, not the one another view holds (`WorldViewportPanel.ReleaseInputOf`).
 - The shortcuts are off while a menu is open, while a message box is open, and while a text field that can be edited holds the keyboard focus (`GameEditor.IsEditorShellCapturingKeyboard`). Ctrl+Z in a text field therefore does not undo the world.
 - The keyboard is read directly, also when the editor window is not the active window, and without asking whether a focused control handled the same keys (D14, a question of the review). The review found no double effect today.
 

@@ -419,7 +419,7 @@ public class WorldViewportPanel : IDisposable
         _windowInputSource = windowInputSource;
         _gizmoController = new EditorViewportGizmoController(editorRuntime);
         _gizmoController.CanDraw = ShouldSynchronizeGizmo;
-        _releaseViewInputAction = () => _editorRuntime.GameManager.ViewManager.ReleaseInput();
+        _releaseViewInputAction = () => ReleaseInputOf(_editorRuntime.GameManager.ViewManager, _renderView);
         _gizmoController.SelectedEntityChanged += OnGizmoSelectedEntityChanged;
         _gizmoController.DeleteEntitiesRequested += OnGizmoDeleteEntitiesRequested;
         _gizmoController.ActiveModeChanged += OnGizmoActiveModeChanged;
@@ -1092,7 +1092,7 @@ public class WorldViewportPanel : IDisposable
 
         if (isBlockedByEditorModal && _renderView != null)
         {
-            _editorRuntime.GameManager.ViewManager.ReleaseInput();
+            ReleaseInputOf(_editorRuntime.GameManager.ViewManager, _renderView);
             router?.ClearKeyboardFocus(_renderView.Id);
         }
 
@@ -3347,7 +3347,7 @@ public class WorldViewportPanel : IDisposable
 
         if (_viewportHost.SelfOrParentWindow?.HasModalWindow == true)
         {
-            _editorRuntime.GameManager.ViewManager.ReleaseInput();
+            ReleaseInputOf(_editorRuntime.GameManager.ViewManager, _renderView);
             _editorRuntime.InputComponent.InputRouter?.ClearKeyboardFocus(_renderView.Id);
             return;
         }
@@ -3359,7 +3359,7 @@ public class WorldViewportPanel : IDisposable
             return;
         }
 
-        _editorRuntime.GameManager.ViewManager.ReleaseInput();
+        ReleaseInputOf(_editorRuntime.GameManager.ViewManager, _renderView);
         _editorRuntime.InputComponent.InputRouter?.ClearKeyboardFocus(_renderView.Id);
     }
 
@@ -3368,6 +3368,14 @@ public class WorldViewportPanel : IDisposable
     /// panel.</summary>
     internal static bool IsOnView(MGElement viewportHost, Rectangle screenBounds, Point screenPosition)
         => screenBounds.Contains(screenPosition) && ((IMouseViewport)viewportHost).IsInside(screenPosition.ToVector2());
+
+    internal static void ReleaseInputOf(ViewManager views, RenderView view)
+    {
+        if (view != null && views.InputCaptureView == view)
+        {
+            views.ReleaseInput();
+        }
+    }
 
     private World GetRenderWorld()
     {
