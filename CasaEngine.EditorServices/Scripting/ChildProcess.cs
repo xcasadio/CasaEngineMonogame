@@ -5,8 +5,9 @@ using System.Runtime.InteropServices;
 namespace CasaEngine.EditorServices.Scripting;
 
 /// <summary>
-/// Waits for a child process that must not outlive what started it: a cancellation stops it with its own children, and
-/// Windows stops it when this process ends, however it ends (a job that closes with its last handle).
+/// For the processes of a publication, which must not outlive what started them: a cancellation stops one with its own
+/// children, and Windows stops it when this process ends, however it ends (a job that closes with its last handle).
+/// Nothing else belongs in the job: a build server stopped with it would fail the builds of others that use it.
 /// </summary>
 internal static class ChildProcess
 {
@@ -44,8 +45,23 @@ internal static class ChildProcess
         }
     }
 
+    /// <summary>
+    /// Keeps a <c>dotnet</c> command from starting or reusing a build server, on top of <c>--disable-build-servers</c>:
+    /// what it starts is then its own.
+    /// </summary>
+    public static void KeepFromBuildServers(ProcessStartInfo startInfo)
+    {
+        startInfo.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
+        startInfo.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        startInfo.Environment["UseSharedCompilation"] = "false";
+    }
+
+    /// <summary>True when <paramref name="process"/> stops with this one.</summary>
+    public static bool IsAdopted(Process process)
+        => Job.Value != IntPtr.Zero && IsProcessInJob(process.Handle, Job.Value, out var inJob) && inJob;
+
     // Best effort: when Windows refuses, the cancellation above still stops the process.
-    private static void Adopt(Process process)
+    public static void Adopt(Process process)
     {
         try
         {
@@ -113,4 +129,7 @@ internal static class ChildProcess
 
     [DllImport("kernel32.dll")]
     private static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool IsProcessInJob(IntPtr process, IntPtr job, out bool result);
 }

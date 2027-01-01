@@ -71,7 +71,7 @@ public static class EditorScriptBuildService
             + string.Concat(properties.Select(property => $" \"-p:{property}\""));
 
         return BuildWithCompiler(
-            "dotnet", csprojPath, outputRootDirectory, expectedAssemblyFileName, timeoutMilliseconds, "Release", arguments, cancellation);
+            "dotnet", csprojPath, outputRootDirectory, expectedAssemblyFileName, timeoutMilliseconds, "Release", arguments, cancellation, ownedByPublication: true);
     }
 
     // Ends with '/': a '\' before the closing quote of an argument would escape it.
@@ -97,7 +97,9 @@ public static class EditorScriptBuildService
         int timeoutMilliseconds = 180000,
         string configuration = "Debug",
         string additionalArguments = "",
-        CancellationToken cancellation = default)
+        CancellationToken cancellation = default,
+        bool ownedByPublication = false,
+        Action<Process>? started = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(csprojPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputRootDirectory);
@@ -141,6 +143,10 @@ public static class EditorScriptBuildService
             CreateNoWindow = true,
             WorkingDirectory = Path.GetDirectoryName(fullCsprojPath)!,
         };
+        if (ownedByPublication)
+        {
+            ChildProcess.KeepFromBuildServers(startInfo);
+        }
 
         var output = new StringBuilder();
         using var process = new Process { StartInfo = startInfo };
@@ -160,8 +166,17 @@ public static class EditorScriptBuildService
 
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
+        if (ownedByPublication)
+        {
+            // Never an ordinary build: it may start the build servers the other builds of the machine use.
+            ChildProcess.Adopt(process);
+        }
 
-        if (!ChildProcess.WaitForExit(process, timeoutMilliseconds, cancellation))
+        started?.Invoke(process);
+
+        if (!(ownedByPublication
+                ? ChildProcess.WaitForExit(process, timeoutMilliseconds, cancellation)
+                : process.WaitForExit(timeoutMilliseconds)))
         {
             try
             {
