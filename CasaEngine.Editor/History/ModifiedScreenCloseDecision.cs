@@ -34,42 +34,14 @@ public static class ModifiedScreenCloseDecision
     }
 
     /// <summary>
-    /// Decides whether to proceed. Rules (D17):
-    /// <list type="bullet">
-    /// <item><paramref name="isModified"/> false: proceed, nothing asked.</item>
-    /// <item><paramref name="isAutomationActive"/> true: proceed, nothing asked (the caller logs the
-    /// abandoned screen(s) itself - this helper never logs).</item>
-    /// <item>Otherwise <paramref name="askUser"/> is called exactly once. Yes: <paramref name="trySave"/>
-    /// is called exactly once - success proceeds, failure cancels (so unsaved changes are not lost). No:
-    /// proceed without saving. Cancel: cancel.</item>
-    /// </list>
-    /// <paramref name="trySave"/> is never called unless the user answered Yes.
-    /// </summary>
-    [Obsolete("Asks synchronously. The editor's questions answer later (ADR-0041): use NeedsAnswer, then ApplyAnswer once the answer arrives.")]
-    public static Result Decide(bool isModified, bool isAutomationActive, Func<Answer> askUser, Func<bool> trySave)
-    {
-        if (!NeedsAnswer(isModified, isAutomationActive))
-        {
-            return new Result(Outcome.Proceed, SaveAttempted: false);
-        }
-
-        if (askUser == null)
-        {
-            throw new ArgumentNullException(nameof(askUser));
-        }
-
-        return ApplyAnswer(askUser(), trySave);
-    }
-
-    /// <summary>
-    /// First half of <see cref="Decide"/>, for a caller whose answer arrives later (ADR-0041: an MGUI message box answers
-    /// in a callback): true when the user must be asked - a modified document, outside automation. When false, the
-    /// close/exit proceeds without asking.
+    /// First half of the decision (D17), in two halves because the answer arrives later (ADR-0041: an MGUI message box
+    /// answers in a callback): true when the user must be asked - a modified document, outside automation. When false, the
+    /// close/exit proceeds without asking, and the caller logs what automation abandons (this helper never logs).
     /// </summary>
     public static bool NeedsAnswer(bool isModified, bool isAutomationActive) => isModified && !isAutomationActive;
 
     /// <summary>
-    /// Second half of <see cref="Decide"/>: what the user's <paramref name="answer"/> means once it arrives. Yes:
+    /// Second half: what the user's <paramref name="answer"/> means once it arrives. Yes:
     /// <paramref name="trySave"/> is called exactly once - success proceeds, failure cancels (so unsaved changes are not
     /// lost). No: proceed without saving. Cancel: cancel. <paramref name="trySave"/> is never called unless the answer is Yes.
     /// </summary>

@@ -1,4 +1,3 @@
-#pragma warning disable CS0618, CS0672 // the legacy OnEnabledValueChange hook is overridden on purpose (a game's override)
 using System.Collections;
 using System.Reflection;
 using CasaEngine.Core.Time;
@@ -709,45 +708,5 @@ public sealed class MotionAndSteeringRegistrationTests
 
         Assert.DoesNotContain(listeners, handler => handler.Target is CharacterMotionSystem or UniformGridSteeringSpatialIndex);
         Assert.DoesNotContain(listeners, handler => handler.Target is UniformGridSteeringNeighborhoodService);
-    }
-
-    // ---- the legacy hook is still called for the games that override it ----
-
-    private sealed class LegacyScene : SceneComponent
-    {
-        public int Calls { get; private set; }
-
-        public override void OnEnabledValueChange()
-        {
-            Calls++;
-            base.OnEnabledValueChange();
-        }
-
-        public override EntityComponent Clone() => new LegacyScene();
-    }
-
-    [Fact]
-    public void ALegacyOnEnabledValueChange_OfARootItsSceneChildrenTheListAndAChildEntity_IsStillCalledOnce()
-    {
-        var rig = new Rig();
-        var root = new LegacyScene();
-        var sceneChild = new LegacyScene();
-        root.Children.Add(sceneChild);
-        sceneChild.Parent = root;
-        var entity = new Entity { Name = "Legacy", RootComponent = root };
-        var listed = new LegacyScene();
-        entity.AddComponent(listed);
-        var childEntityRoot = new LegacyScene();
-        entity.AddChild(new Entity { Name = "LegacyChild", RootComponent = childEntityRoot });
-        rig.Enter(entity);
-        var all = new[] { root, sceneChild, listed, childEntityRoot };
-
-        entity.IsEnabled = false;
-
-        Assert.All(all, component => Assert.Equal(1, component.Calls));
-
-        entity.IsEnabled = true;
-
-        Assert.All(all, component => Assert.Equal(2, component.Calls));
     }
 }

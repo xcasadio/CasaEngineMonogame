@@ -1,4 +1,3 @@
-#pragma warning disable CS0618, CS0672 // the legacy OnEnabledValueChange hook is exercised on purpose (obsolete since ADR-0257)
 using System.Reflection;
 using CasaEngine.EditorServices;
 using CasaEngine.Engine.Geometry;
@@ -389,27 +388,6 @@ public class CollisionComponentLifecycleTests
     }
 
     // ---- what is left of the old registration ----
-
-    [Fact]
-    public void TheLegacyEnabledNotification_DoesNotTouchTheBodies()
-    {
-        using var rig = new Rig();
-        var collision = CreateCollision();
-        var entity = CreateEntity("entity", collision);
-        rig.Enter(entity);
-        var bodies = collision.Bodies.ToArray();
-
-        collision.OnEnabledValueChange();
-        entity.IsEnabled = false;
-        collision.OnEnabledValueChange();
-
-        // The component does not override the legacy notification any more: it answers to the pair only.
-        Assert.Empty(collision.Bodies);
-        Assert.Equal(0, rig.Bodies);
-        entity.IsEnabled = true;
-        Assert.Equal(BodiesOfOneCollision, collision.Bodies.Count);
-        Assert.NotEqual(bodies, collision.Bodies);
-    }
 
     [Fact]
     public void ADisabledEntity_ThatAGameInitializesAgain_StillHasNoBody()
