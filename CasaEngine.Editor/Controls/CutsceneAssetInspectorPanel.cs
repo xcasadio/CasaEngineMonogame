@@ -2473,6 +2473,14 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     {
         ArgumentNullException.ThrowIfNull(action);
 
+        // The curve turns about the vertical axis of the world: without the world of the cutscene, the times would be those of
+        // another curve than the one the game plays.
+        bool neutral = !_hasPreviewWorldForTests && _preview?.IsNeutralWorld == true;
+        if (action.Shape == FollowPathShape.Smooth && (PreviewWorld == null || neutral))
+        {
+            return "Choose the preview world of the cutscene first: the curve of a smooth path depends on its vertical axis.";
+        }
+
         var points = FollowPathEditing.TryDistributeTimes(action.Points, action.Shape, PreviewUp, out string error);
         if (points == null)
         {

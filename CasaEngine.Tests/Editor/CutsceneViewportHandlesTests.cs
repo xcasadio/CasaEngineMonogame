@@ -432,6 +432,7 @@ public sealed class CutsceneViewportHandlesTests : IDisposable
         Assert.False(EditorHistoryService.Current.GetOrCreate(Context).CanUndo);
 
         Set("shape", FollowPathShape.Smooth);
+        _panel.SetPreviewWorldForTests(new CasaEngine.Framework.Scene.World.World(), CutscenePreviewBinding.None);
         Assert.Null(_panel.DistributeTimes(Path_));
         Assert.NotEqual(1f, Path_.Points[1].Time);
 
@@ -456,6 +457,18 @@ public sealed class CutsceneViewportHandlesTests : IDisposable
         _panel.SetPreviewWorldForTests(new CasaEngine.Framework.Scene.World.World(), CutscenePreviewBinding.None);
         _panel.DistributeTimes(Path_);
         _handles.Refresh(true);
+    }
+
+    [Fact]
+    public void ASmoothPath_IsNotDistributedWithoutAPreviewWorld_WhoseVerticalAxisShapesIt()
+    {
+        Show();
+        Set("shape", FollowPathShape.Smooth);
+
+        string? refusal = _panel.DistributeTimes(Path_);
+
+        Assert.Contains("preview world", refusal);
+        Assert.Equal(new float?[] { 0f, 1f, 3f }, Path_.Points.Select(point => point.Time));
     }
 
     [Fact]
