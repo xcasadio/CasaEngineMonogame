@@ -56,6 +56,7 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
   Validation : test vert deux fois de suite sur la même machine. Commit : `test(ui): pin the pixels of a representative desktop`.
   Fait : `UiRepresentativeDesktopPixelsGpuTests` (vue décalée, textes, formes, découpages rectangle et pochoir imbriqués, triangles texturés, image, opacité, transformation), verte deux fois sur la AMD Radeon RX 9060 XT. Le masque n'est pas dessiné : le résolveur ne le choisit que sans tampon de pochoir, que le produit a toujours.
   Complété après relecture : ellipses, textures tournées et retournées, modes de mélange additif, non prémultiplié et opaque, échantillonnage linéaire borné et répété, texte ombré, effet, cible temporaire, enregistrés sur l'ancien dessin (`CasaDrawTransaction`), verts deux fois.
+  Défaut 2 de la relecture : MGUI garde les réglages d'un dégradé (`DerivedDrawSettingsCache.WithSampler`) ; test rouge avant (60 000 o pour 500 dégradés), vert après.
 - [x] ✅ 4.2 MGUI : découpage dans le repère de la vue ; ADR 0071 de MGUI.
   Validation : test d'une vue décalée, rouge avant ; pixels identiques pour une vue en 0, 0. Commit MGUI : `fix(rendering): clip in the space of the view`.
   Fait : MGUI `04be13f5` et ADR MGUI 0071 ; test d'une vue décalée rouge avant (2 échecs sur 3, la vue en 0, 0 passait), vert après ; tests Integration, Architecture et Rendering de MGUI verts (2594).
