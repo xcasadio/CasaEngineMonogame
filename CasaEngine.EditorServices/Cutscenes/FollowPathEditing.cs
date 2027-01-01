@@ -58,6 +58,34 @@ public static class FollowPathEditing
         return copies;
     }
 
+    /// <summary>True when both lists hold the same times, positions and events.</summary>
+    public static bool AreSame(IReadOnlyList<FollowPathPoint> first, IReadOnlyList<FollowPathPoint> second)
+    {
+        ArgumentNullException.ThrowIfNull(first);
+        ArgumentNullException.ThrowIfNull(second);
+
+        if (first.Count != second.Count)
+        {
+            return false;
+        }
+
+        for (int index = 0; index < first.Count; index++)
+        {
+            FollowPathPoint a = first[index];
+            FollowPathPoint b = second[index];
+            if (a.Time != b.Time
+                || a.Position != b.Position
+                || (a.Event == null) != (b.Event == null)
+                || a.Event?.Name != b.Event?.Name
+                || a.Event?.Payload != b.Event?.Payload)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public static List<FollowPathPoint>? TrySetPosition(IReadOnlyList<FollowPathPoint> points, int index, Vector3 position, out string error)
     {
         if (!HasPoint(points, index, out error))

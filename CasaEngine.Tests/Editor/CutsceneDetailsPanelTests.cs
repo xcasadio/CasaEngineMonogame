@@ -314,6 +314,59 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
     }
 
     [Fact]
+    public void ThePointsOfAFollowPath_AreEditedOneByOne_EachInOneHistoryEntry()
+    {
+        var rig = Open();
+        var path = rig.Add<FollowPathCutsceneActionData>(CutsceneActionTypes.FollowPath);
+        Assert.Equal(["properties", "points", "messages"], InspectorAdoptionAssert.CategoryIds(rig.Inspector));
+        Assert.True(InspectorAdoptionAssert.HasNode(rig.Inspector, "points/point1/position"));
+
+        ClearHistory();
+        Assert.True(InspectorAdoptionAssert.Property<Vector3>(rig.Inspector, "points/point1/position").TrySetValue(new Vector3(4f, 0f, 2f)));
+        Assert.Equal(new Vector3(4f, 0f, 2f), path.Points[1].Position);
+        Assert.Equal(Vector3.Zero, path.Points[0].Position);
+        UndoTheOnlyEntry();
+        Assert.Equal(Vector3.UnitX, path.Points[1].Position);
+
+        ClearHistory();
+        Assert.True(InspectorAdoptionAssert.Property<float>(rig.Inspector, "points/point1/time").TrySetValue(2.5f));
+        Assert.Equal(2.5f, path.Points[1].Time);
+        UndoTheOnlyEntry();
+
+        ClearHistory();
+        Assert.True(InspectorAdoptionAssert.Property<string>(rig.Inspector, "points/point0/event").TrySetValue("step"));
+        Assert.Equal("step", path.Points[0].Event!.Name);
+        UndoTheOnlyEntry();
+        Assert.Null(path.Points[0].Event);
+
+        // Out of order: refused under its row, nothing written.
+        ClearHistory();
+        var time = InspectorAdoptionAssert.Property<float>(rig.Inspector, "points/point1/time");
+        Assert.False(time.TrySetValue(0f));
+        Assert.Equal("The time must be greater than 0 s, the time of the point before it.", time.ErrorMessage);
+        Assert.Equal(1f, path.Points[1].Time);
+        Assert.False(CanUndo());
+    }
+
+    [Fact]
+    public void AChosenPoint_IsUnfolded_AndMalformedPointsHaveNoRow()
+    {
+        var rig = Open();
+        var path = rig.Add<FollowPathCutsceneActionData>(CutsceneActionTypes.FollowPath);
+        Assert.True(rig.Inspector.Tree.TryFind("points/point1", out InspectorNode node));
+        rig.Inspector.SetExpanded(node, false);
+
+        Assert.True(rig.Document.SelectKey(new CutsceneMovementKey(path, CutsceneMovementKeyKind.Point, 1)));
+        Assert.True(rig.Inspector.IsExpanded(node));
+
+        path.FormatErrors["points"] = "points is wrong";
+        Assert.NotNull(rig.Document.SetFollowPathPoints(path, FollowPathEditing.Append(path.Points), "Add a point"));
+        rig.Details.CommitPendingText();
+        Assert.False(InspectorAdoptionAssert.HasNode(rig.Inspector, "points/point0"));
+        Assert.Equal(2, path.Points.Count);
+    }
+
+    [Fact]
     public void ARefusedKey_IsExplainedUnderItsRow_AndWritesNothing()
     {
         var rig = Open();

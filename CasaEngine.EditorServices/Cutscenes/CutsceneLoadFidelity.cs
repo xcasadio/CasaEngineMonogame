@@ -105,7 +105,7 @@ public static class CutsceneLoadFidelity
             }
         }
 
-        // The points of a FollowPath are not an Inspector property (read-only, ADR-0401), but they are known keys: what a
+        // The points of a FollowPath are not a property of CutsceneActionPropertyEditor (ADR-0638), but they are known keys: what a
         // point of the file holds must come back from a save.
         if (action is FollowPathCutsceneActionData && source[PointsKey] is { } sourcePoints)
         {

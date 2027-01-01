@@ -9,8 +9,8 @@ namespace CasaEngine.Tests.EditorServices.Cutscenes;
 
 /// <summary>
 /// The FollowPath action in the cutscene editor (ADR-0401): the catalogue, the summary, the simple fields of the inspector,
-/// the bar of the timeline, its resize and the read-only document that lists the points. The points themselves are not
-/// edited in the editor: they are shown read-only.
+/// the bar of the timeline, its resize and the read-only document that lists the points. The points are not Inspector
+/// properties: they have their own rows and command (ADR-0638).
 /// </summary>
 public sealed class FollowPathEditorTests
 {

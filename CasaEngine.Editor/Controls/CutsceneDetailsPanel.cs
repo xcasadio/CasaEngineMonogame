@@ -63,6 +63,7 @@ internal sealed class CutsceneDetailsPanel
     private bool _isFlushing;
     private string _builtRolesKey = string.Empty;
     private string _builtTracksKey = string.Empty;
+    private string _builtPointsKey = string.Empty;
     private string _builtJointsKey = string.Empty;
     private string _builtDialogueKey = string.Empty;
     private bool _builtWaitDelays;
@@ -158,6 +159,7 @@ internal sealed class CutsceneDetailsPanel
             _document.SessionReplacing -= OnSessionReplacing;
             _document.DocumentChanged -= OnDocumentChanged;
             _document.SelectionChanged -= OnSelectionChanged;
+            _document.SelectedKeyChanged -= OnSelectedKeyChanged;
             _document.RuntimeDisplayChanged -= OnRuntimeDisplayChanged;
             _document.PreviewWorldChanged -= OnPreviewWorldChanged;
         }
@@ -169,6 +171,7 @@ internal sealed class CutsceneDetailsPanel
             _document.SessionReplacing += OnSessionReplacing;
             _document.DocumentChanged += OnDocumentChanged;
             _document.SelectionChanged += OnSelectionChanged;
+            _document.SelectedKeyChanged += OnSelectedKeyChanged;
             _document.RuntimeDisplayChanged += OnRuntimeDisplayChanged;
             _document.PreviewWorldChanged += OnPreviewWorldChanged;
         }
@@ -209,6 +212,37 @@ internal sealed class CutsceneDetailsPanel
         CommitPendingText();
     }
 
+    private void OnSelectedKeyChanged(CutsceneAssetInspectorPanel document) => ExpandSelectedKey();
+
+    // The group of the chosen key is unfolded (ADR-0638), even when the user had folded it.
+    private void ExpandSelectedKey()
+    {
+        if (_inspector == null || _document?.SelectedKey is not { } key || !ReferenceEquals(key.Action, _builtFor))
+        {
+            return;
+        }
+
+        string id = key.Kind == CutsceneMovementKeyKind.Point
+            ? FollowPathPointRows.GroupId(key.Index)
+            : string.Create(CultureInfo.InvariantCulture, $"tracks/track_{VisualEffectProperties.GetName(GetTrackProperty(key.Kind))}/key{key.Index}");
+        if (!_inspector.Tree.TryFind(id, out InspectorNode node))
+        {
+            return;
+        }
+
+        for (InspectorNode? current = node; current != null; current = current.Parent)
+        {
+            _inspector.SetExpanded(current, true);
+        }
+    }
+
+    private static VisualEffectProperty GetTrackProperty(CutsceneMovementKeyKind kind) => kind switch
+    {
+        CutsceneMovementKeyKind.Position => VisualEffectProperty.Position,
+        CutsceneMovementKeyKind.Rotation => VisualEffectProperty.Rotation,
+        _ => VisualEffectProperty.Scale,
+    };
+
     private void OnDocumentChanged(CutsceneAssetInspectorPanel document)
     {
         if (_isFlushing)
@@ -224,6 +258,7 @@ internal sealed class CutsceneDetailsPanel
             && string.Equals(GetRolesKey(document), _builtRolesKey, StringComparison.Ordinal)
             && string.Equals(GetJointsKey(document, selected), _builtJointsKey, StringComparison.Ordinal)
             && string.Equals(GetTracksKey(selected), _builtTracksKey, StringComparison.Ordinal)
+            && string.Equals(GetPointsKey(selected), _builtPointsKey, StringComparison.Ordinal)
             && string.Equals(GetDialogueKey(document, selected), _builtDialogueKey, StringComparison.Ordinal)
             && IsDelayingWait(document.Session, selected) == _builtWaitDelays
             && ReferenceEquals(GetChoice(document.Session, selected), _builtChoice))
@@ -371,6 +406,23 @@ internal sealed class CutsceneDetailsPanel
     // Building
     // ---------------------------------------------------------------------------------------------------------------------
 
+    // What the rows of the points are made of: their number and their times, and why they cannot be edited.
+    private static string GetPointsKey(CutsceneActionData action)
+    {
+        if (action is not FollowPathCutsceneActionData path)
+        {
+            return string.Empty;
+        }
+
+        var key = new System.Text.StringBuilder(FollowPathEditing.GetEditRefusal(path));
+        foreach (FollowPathPoint point in path.Points)
+        {
+            key.Append(CultureInfo.InvariantCulture, $"|{point.Time:R}");
+        }
+
+        return key.ToString();
+    }
+
     private void Rebuild()
     {
         if (_header == null || _inspector == null)
@@ -395,6 +447,7 @@ internal sealed class CutsceneDetailsPanel
         _builtJointsKey = string.Empty;
         _builtDialogueKey = string.Empty;
         _builtTracksKey = string.Empty;
+        _builtPointsKey = string.Empty;
         _builtJointsWorld = _document?.PreviewWorld;
         _builtJointsBinding = _document?.PreviewBinding;
 
@@ -419,6 +472,7 @@ internal sealed class CutsceneDetailsPanel
 
         DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);
         _inspector.Tree = builder.Build();
+        ExpandSelectedKey();
     }
 
     private void BuildCutsceneView(CutsceneAssetInspectorPanel document, CutsceneEditSession session, InspectorBuilder builder)
@@ -571,10 +625,26 @@ internal sealed class CutsceneDetailsPanel
                 .Build(builder.Category("tracks", "Tracks"), animate.Tracks, GetAddableTracks(animate));
         }
 
+        if (action is FollowPathCutsceneActionData path && _document != null)
+        {
+            _builtPointsKey = GetPointsKey(action);
+            new FollowPathPointRows(_window, _document, path, ShowRefusal, () => _inspector?.RefreshValues())
+                .Build(builder.Category("points", "Points"));
+        }
+
         var messages = builder.Category("messages", "Messages");
         _messagesStack = NewStack();
         messages.CustomRow("list", _messagesStack, spansRow: true);
         FillMessages(session, action);
+    }
+
+    // A button has no row of its own to show the reason under.
+    private void ShowRefusal(string refusal)
+    {
+        if (_messagesStack != null)
+        {
+            AddMessage(_messagesStack, refusal);
+        }
     }
 
     private static List<VisualEffectProperty> GetAddableTracks(AnimateTransformCutsceneActionData action)
