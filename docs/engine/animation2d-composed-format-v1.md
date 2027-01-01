@@ -202,6 +202,9 @@ precomputed `DurationSeconds` and `AnimationType`.
   clamps to `[0, DurationSeconds]` otherwise, or `0` if `DurationSeconds <= 0`), recomputes
   `IsFinished` for non-looping clips when the raw requested time is at/after the duration, and
   re-applies tracks — but does **not** dispatch events.
+- **Events at 0 s:** dispatched once by the first `Update` after `Reset` (a start or a restart), and once at each
+  turn of a `Loop`, in the update that makes the turn. A clip without duration dispatches them once. A `Seek`,
+  even to 0, cancels those that were waiting.
 - **Event dispatch (`DispatchEventRange`):** fires an event when
   `startExclusive < event.TimeSeconds <= endInclusive`, i.e. start-exclusive /
   end-inclusive, in `Events` list order (which is lane-then-time sorted at load time, not
@@ -278,7 +281,7 @@ Rules of the logical clock:
 - No sorting is applied to `Parts`, `Tracks`, or any track's keyframe list at load time; only
   `Events` (by lane then time then name) and `CollisionKeyframes` (by time) are sorted.
 - `Seek` does not dispatch events; only `Update` does.
-- Track keyframes out of order are sorted at load (equal times keep their order), with one warning for the file; a numeric `property` or `interpolation` value loads, then throws when the sampler is built (D13); an event at 0 s never fires (D14); `AnimationType.PingPong` is accepted and played as `Once` (D10). See [the review](../audits/retrodoc-review-animation2d.md).
+- Track keyframes out of order are sorted at load (equal times keep their order), with one warning for the file; a numeric `property` or `interpolation` value loads, then throws when the sampler is built (D13); `AnimationType.PingPong` is accepted and played as `Once` (D10). See [the review](../audits/retrodoc-review-animation2d.md).
 - Usage and notifications: [animation2d.md](animation2d.md). Internals: [the architecture document](../architecture/animation2d.md).
 
 ## Example

@@ -30,8 +30,15 @@ public sealed class AnimationState
     /// <summary>True once the controller has raised the finished signal of this state, which it raises only once.</summary>
     internal bool EndSignalled { get; set; }
 
+    /// <summary>
+    /// True until the state has moved or been moved by a <see cref="Seek"/>: the events at 0 s still wait for the clip to start
+    /// playing (ADR-0617).
+    /// </summary>
+    internal bool StartEventsPending { get; set; } = true;
+
     public void Seek(float timeSeconds)
     {
+        StartEventsPending = false;
         TimeSeconds = timeSeconds;
     }
 
@@ -49,6 +56,7 @@ public sealed class AnimationState
     {
         TimeSeconds = 0f;
         IsPlaying = false;
+        StartEventsPending = true;
     }
 
     public void Update(float elapsedSeconds)

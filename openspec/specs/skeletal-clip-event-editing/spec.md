@@ -69,7 +69,7 @@ Avec un événement choisi, l'Inspector SHALL montrer ses paramètres et MUST NO
 #### Scenario: Événement à 0 s
 
 - **WHEN** l'utilisateur tape 0 comme temps d'un événement
-- **THEN** la valeur est acceptée, et un avertissement dit que le jeu ne le déclenchera pas
+- **THEN** la valeur est acceptée, sans avertissement
 
 ### Requirement: Ne rien répéter dans l'Inspector
 

@@ -25,7 +25,7 @@ public sealed record AnimationEventListEdit(
 /// </summary>
 public static class AnimationEventListEdits
 {
-    /// <summary>The first instant a placed event can take: the game never fires an event at time 0.</summary>
+    /// <summary>The first instant a placed event can take. A time of 0 typed in the Inspector is kept (ADR-0617).</summary>
     public const float FirstImageSeconds = 1f / 60f;
 
     public const string DefaultName = "NewEvent";

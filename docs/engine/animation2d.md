@@ -40,7 +40,7 @@ An old file without `animation_type` that holds an event named `restart` loads a
 
 `AnimatedSpriteComponent` raises three C# events:
 
-- `AnimationEventTriggered` (`EventHandler<AnimationEventAsset>`): an authored event crossed by a normal update. An event fires when `previous time < event time <= new time`. A `Seek` fires none.
+- `AnimationEventTriggered` (`EventHandler<AnimationEventAsset>`): an authored event crossed by a normal update. An event fires when `previous time < event time <= new time`. An event at 0 s fires once at the first update after the animation is started or restarted, and once each time a loop returns to its start. A `Seek` fires none, and neither does a start moved later than 0 by `SeekCurrentAnimation` ([ADR-0617](../decisions/0617-an-event-at-time-zero-fires.md)).
 - `AnimationFinished` (`EventHandler<Animation2d>`): a `Once` animation reached its end.
 - `AnimationLooped` (`EventHandler<Animation2d>`): one raise per turn of a `Loop` animation.
 
@@ -170,7 +170,6 @@ The defects below come from the [review](../audits/retrodoc-review-animation2d.m
 - **D11.** `AnimatedSpriteComponent.Load` throws a `NullReferenceException` when `animations` or `color` is missing, and a second `Load` appends the ids again.
 - **D12.** Fixed: `lane_id` is written when it differs from the part of its track ([ADR-0529](../decisions/0529-old-keys-of-the-project-files.md)).
 - **D13.** A numeric value for `property` or `interpolation` loads, then throws at the registration of the animation, not at the load of the asset.
-- **D14.** An event placed at 0 s never fires: the interval is start-exclusive.
 - **D15.** `Seek(Duration)` on a `Loop` clip shows the state of the last key until the next update; a test fixes that behaviour. The spec text may say the opposite; this is a question for the author.
 - **D16.** `AnimatedSpriteComponent.Draw` does not call `base.Draw`: a child component of an animated sprite is not drawn.
 - **D17.** Events of one step fire in list order (part, then time), not global time order.

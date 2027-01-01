@@ -256,7 +256,7 @@ public class AnimationControllerTests
     // controller does today, they do not state a wanted behaviour.
 
     [Fact]
-    public void Update_NeverDispatchesAnEventAtTimeZero_OfALoopingClip()
+    public void Update_DispatchesAnEventAtTimeZero_AtTheStartAndOncePerTurnOfALoopingClip()
     {
         var skeleton = CreateSkeleton();
         var clip = CreateClip(skeleton, "Events", Vector3.Zero, Vector3.Zero, CreateNamedEventTrack((0f, "Start")));
@@ -268,7 +268,7 @@ public class AnimationControllerTests
         controller.Update(0.6f);
         controller.Update(2f);
 
-        Assert.Empty(triggeredEvents);
+        Assert.Equal(new[] { "Start", "Start", "Start", "Start" }, triggeredEvents);
     }
 
     [Fact]

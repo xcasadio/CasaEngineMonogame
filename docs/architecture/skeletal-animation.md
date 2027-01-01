@@ -207,7 +207,7 @@ No threading found: `rg` finds no `Task`, `Thread`, `lock`, `Interlocked` or `Pa
 - The component subscribes to the runtime in `EnsureAnimationRuntime` and unsubscribes in `ReleaseAnimationRuntime`. The runtime subscribes to the controller in its constructor and unsubscribes in `Dispose`.
 - A handler may stop or replace the state: the controller re-reads `_currentState` after dispatching events and skips the signals and the promotion for a replaced state.
 - The component relays `AnimationEventTriggered` without testing the execution policy, while it filters the two signals (D25 of [the review](../audits/retrodoc-review-skeletal-animation.md)).
-- An event at time 0 is never dispatched, because the test is `start < time <= end` (D20).
+- The crossing test is `start < time <= end`, so the events at time 0 are dispatched apart: at the first advance of a state (`AnimationState.StartEventsPending`, cleared by an advance or a `Seek`) and at each turn ([ADR-0617](../decisions/0617-an-event-at-time-zero-fires.md)).
 
 ## Serialization
 

@@ -89,7 +89,7 @@ The **Events** row of the Clip Timeline is always there, a clip without events i
 
 - A new event is named `NewEvent` and is selected. A paste into the timeline of another clip works.
 - With several events, the gestures apply to all of them and keep their distances; the first one goes to the asked time. A group stops as a block at the limits.
-- A placed or moved event lands on an image of 1/60 s, attracted by the playhead and the other events within 8 pixels. It cannot go before the first image (the game never fires an event at time 0) nor after the end of the clip.
+- A placed or moved event lands on an image of 1/60 s, attracted by the playhead and the other events within 8 pixels. It cannot go before the first image nor after the end of the clip; a time of 0 can be typed in the Inspector, and the game fires that event.
 - A pasted event may name a bone that the skeleton of the clip lacks. Its other fields stay writable, the **Bone** row says which bone is missing, and saving is refused until another one is chosen. A surface that cannot be added or removed is explained under **Add surface**.
 - Events at one instant cover each other: the tooltip names them all and the right-click menu offers `Select <name>` for each.
 - Two events equal in everything are refused, with a message in the Inspector.
@@ -120,7 +120,7 @@ The Inspector follows the selection of the timeline ([ADR-0557](../decisions/055
 
 Each written field is one entry of the history. A value the game would refuse (an empty name, two surfaces with one tag) is not written, and the reason is shown under the row.
 
-**Root Motion Δ** is the length of the root translation of the last frame, with three decimals; it is shown whether or not **Root Motion** is ticked. **Last event** is `<none>` until the playback passes the time of an event, a new loop turn included; it then keeps that name until another event is passed or another asset is loaded. The tool finds it from the time of the clip, because a graph raises no event (ADR-0444): a game that plays the clip as a graph receives none. As at run time, an event at time 0 is never passed, and one step longer than a whole loop can miss an event. In **Mode: Blend**, the events are those of the clip of the tab.
+**Root Motion Δ** is the length of the root translation of the last frame, with three decimals; it is shown whether or not **Root Motion** is ticked. **Last event** is `<none>` until the playback passes the time of an event, a new loop turn included; it then keeps that name until another event is passed or another asset is loaded. The tool finds it from the time of the clip, because a graph raises no event (ADR-0444): a game that plays the clip as a graph receives none. As at run time, an event at time 0 is passed when the playback leaves the start and when the loop starts again, and one step longer than a whole loop can miss an event. In **Mode: Blend**, the events are those of the clip of the tab.
 
 The rows are covered by `AnimationClipEventInspectorTests`; they were not driven on screen.
 

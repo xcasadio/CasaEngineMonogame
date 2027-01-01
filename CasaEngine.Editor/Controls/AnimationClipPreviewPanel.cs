@@ -836,19 +836,22 @@ internal sealed partial class AnimationClipPreviewPanel : ITimelineTransport, ID
             return -1;
         }
 
-        // Same interval as the controller: open at the previous time, closed at the current one. A current time lower
-        // than the previous one means the loop started again. The keyframes are sorted by time.
+        // Same rule as the controller: open at the previous time, closed at the current one, and an event at 0 s when the
+        // playback leaves the start or the loop starts again. A current time lower than the previous one means the loop started
+        // again. The keyframes are sorted by time.
+        bool leavesStart = previousTimeSeconds == 0f && currentTimeSeconds > 0f;
         bool wrapped = currentTimeSeconds < previousTimeSeconds;
         int beforeWrap = -1;
         int afterWrap = -1;
         for (int index = 0; index < events.Count; index++)
         {
             AnimationEventKeyframe keyframe = events.GetKeyframe(index);
-            if (wrapped && keyframe.TimeSeconds > 0f && keyframe.TimeSeconds <= currentTimeSeconds)
+            if (wrapped && keyframe.TimeSeconds >= 0f && keyframe.TimeSeconds <= currentTimeSeconds)
             {
                 afterWrap = index;
             }
-            else if (keyframe.TimeSeconds > previousTimeSeconds && (wrapped || keyframe.TimeSeconds <= currentTimeSeconds))
+            else if ((keyframe.TimeSeconds > previousTimeSeconds || (leavesStart && keyframe.TimeSeconds == 0f))
+                && (wrapped || keyframe.TimeSeconds <= currentTimeSeconds))
             {
                 beforeWrap = index;
             }

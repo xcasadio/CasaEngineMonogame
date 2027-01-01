@@ -167,7 +167,7 @@ History uses the native asset serializer so that non-editable data such as `coll
 - **`PingPong` is offered and plays as `Once` (D10).** See [the review](../audits/retrodoc-review-animation2d.md).
 - **A `Once` clip is stopped by the preview when its time reaches the duration (D2, X1).** The runtime sampler declares it finished only at a later update; the preview is not the runtime in this. See [the review](../audits/retrodoc-review-animation2d.md).
 - **At the end of a `Loop` clip the playhead shows the last keyframes (D15).** A click in the ruler at the duration seeks the sampler, which keeps the end state until the next update. See [the review](../audits/retrodoc-review-animation2d.md).
-- **An event at 0 s never fires (D14).** The timeline lets you insert one at 0. See [the review](../audits/retrodoc-review-animation2d.md).
+- **An event at 0 s fires in the game, not in the preview.** The timeline lets you insert one at 0: the game raises it at the first update of the animation and at each turn of a loop. The preview moves the time with `Seek`, which raises no event.
 - **Keyframes out of order in a file are not detected (D6).** See [the review](../audits/retrodoc-review-animation2d.md).
 - **A part without a resolved sprite logs an error at every frame (D3).** A part whose sprite id is empty, or whose sprite failed to load, makes the preview log at each draw. See [the review](../audits/retrodoc-review-animation2d.md).
 - **Two texts of the timeline panel are rebuilt at every update (D18)**: the time text and the zoom text. See [the review](../audits/retrodoc-review-animation2d.md).

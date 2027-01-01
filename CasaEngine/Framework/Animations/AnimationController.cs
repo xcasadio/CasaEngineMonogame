@@ -513,6 +513,12 @@ public sealed class AnimationController
             targetState.Update(elapsedSeconds);
         }
 
+        // The target raises no event during the fade, so the start it leaves is not owed afterwards.
+        if (targetState.TimeSeconds != previousTargetTime)
+        {
+            targetState.StartEventsPending = false;
+        }
+
         var fadeFrozen = _isPaused && !forced;
         if (!fadeFrozen)
         {
@@ -946,6 +952,7 @@ public sealed class AnimationController
             var state = layer.Enabled && layer.Weight > 0f ? layer.State : null;
             layer.EventState = state;
             layer.EventPreviousTimeSeconds = state?.TimeSeconds ?? 0f;
+            var layerTimeSeconds = layer.State?.TimeSeconds ?? 0f;
             if (forced)
             {
                 layer.AdvanceForced(elapsedSeconds);
@@ -956,6 +963,10 @@ public sealed class AnimationController
             }
 
             layer.EventCurrentTimeSeconds = state?.TimeSeconds ?? 0f;
+            if (state == null && layer.State != null && layer.State.TimeSeconds != layerTimeSeconds)
+            {
+                layer.State.StartEventsPending = false;
+            }
         }
     }
 
@@ -1255,6 +1266,13 @@ public sealed class AnimationController
 
     private void DispatchAnimationEvents(AnimationState state, float previousTimeSeconds, float currentTimeSeconds)
     {
+        // Cleared before any handler runs: a handler may restart this very playback.
+        var startEventsPending = state.StartEventsPending;
+        if (currentTimeSeconds != previousTimeSeconds)
+        {
+            state.StartEventsPending = false;
+        }
+
         var eventTrack = state.Clip.EventTrack;
         if (eventTrack == null || eventTrack.Count == 0)
         {
@@ -1266,6 +1284,11 @@ public sealed class AnimationController
         {
             DispatchAnimationEventsBackward(eventTrack, previousTimeSeconds, currentTimeSeconds, state.Loop ? durationSeconds : 0f);
             return;
+        }
+
+        if (startEventsPending && currentTimeSeconds > previousTimeSeconds)
+        {
+            DispatchStartEvents(eventTrack);
         }
 
         if (!state.Loop || durationSeconds <= 0f)
@@ -1285,11 +1308,14 @@ public sealed class AnimationController
             return;
         }
 
+        // At each turn: the events of the end of the turn, then those at 0 s of the next one.
         DispatchAnimationEventsInRange(eventTrack, previousWrappedTime, durationSeconds);
+        DispatchStartEvents(eventTrack);
 
         for (var loopIndex = previousLoopIndex + 1; loopIndex < currentLoopIndex; loopIndex++)
         {
             DispatchAnimationEventsInRange(eventTrack, 0f, durationSeconds);
+            DispatchStartEvents(eventTrack);
         }
 
         DispatchAnimationEventsInRange(eventTrack, 0f, currentWrappedTime);
@@ -1323,9 +1349,15 @@ public sealed class AnimationController
         {
             DispatchAnimationEventsInBackwardRange(
                 eventTrack,
-                turn == currentTurn ? currentTurnTime : 0f,
+                turn == currentTurn ? currentTurnTime : float.Epsilon,
                 turn == previousTurn ? previousTurnTime : float.PositiveInfinity,
                 loopDurationSeconds);
+
+            // The start of this turn has been reached: its events at 0 s, before the end of the turn before.
+            if (turn > currentTurn)
+            {
+                DispatchAnimationEventsInBackwardRange(eventTrack, 0f, float.Epsilon);
+            }
         }
     }
 
@@ -1336,7 +1368,7 @@ public sealed class AnimationController
         {
             var keyframe = eventTrack.GetKeyframe(eventIndex);
             var timeSeconds = keyframe.TimeSeconds;
-            if (timeSeconds > 0f && timeSeconds >= startTimeSeconds && timeSeconds < endTimeSeconds && timeSeconds <= maximumTimeSeconds)
+            if (timeSeconds >= startTimeSeconds && timeSeconds < endTimeSeconds && timeSeconds <= maximumTimeSeconds)
             {
                 AnimationEventTriggered?.Invoke(keyframe);
             }
@@ -1349,6 +1381,18 @@ public sealed class AnimationController
         var turnTimeSeconds = WrapTime(timeSeconds, durationSeconds);
         var turn = (int)MathF.Round((timeSeconds - turnTimeSeconds) / durationSeconds);
         return turnTimeSeconds > 0f ? (turn, turnTimeSeconds) : (turn - 1, durationSeconds);
+    }
+
+    private void DispatchStartEvents(AnimationEventTrack eventTrack)
+    {
+        for (var eventIndex = 0; eventIndex < eventTrack.Count; eventIndex++)
+        {
+            var keyframe = eventTrack.GetKeyframe(eventIndex);
+            if (keyframe.TimeSeconds == 0f)
+            {
+                AnimationEventTriggered?.Invoke(keyframe);
+            }
+        }
     }
 
     private static float WrapTime(float timeSeconds, float durationSeconds)

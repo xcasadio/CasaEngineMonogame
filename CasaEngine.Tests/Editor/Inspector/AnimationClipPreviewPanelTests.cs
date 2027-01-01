@@ -84,11 +84,16 @@ public sealed class AnimationClipPreviewPanelTests : IDisposable
     [InlineData(0.2f, 0.3f, null)]
     [InlineData(0.3f, 0.3f, null)]
     [InlineData(0.9f, 0.1f, "Start")]
-    [InlineData(0.5f, 0.01f, "Hit")]
+    [InlineData(0.5f, 0.01f, "Zero")]
+    // The event at 0 s: at the start of the playback and after the loop starts again, not while it stays there.
+    [InlineData(0f, 0.01f, "Zero")]
+    [InlineData(0.9f, 0f, "Zero")]
+    [InlineData(0f, 0f, null)]
     public void The_Last_Event_Crossed_By_The_Playback_Is_Found_Loop_Included(float previousTime, float currentTime, string? expected)
     {
         var events = new AnimationEventTrack(new[]
         {
+            new AnimationEventKeyframe(0f, "Zero"),
             new AnimationEventKeyframe(0.05f, "Start"),
             new AnimationEventKeyframe(0.2f, "Step"),
             new AnimationEventKeyframe(0.6f, "Hit"),
