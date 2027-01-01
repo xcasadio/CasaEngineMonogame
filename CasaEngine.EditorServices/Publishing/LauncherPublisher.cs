@@ -81,6 +81,7 @@ public static class LauncherPublisher
             WorkingDirectory = workingDirectory,
         };
         arguments.ForEach(startInfo.ArgumentList.Add);
+        ChildProcess.KeepFromBuildServers(startInfo);
 
         var output = new StringBuilder();
         using var process = new Process { StartInfo = startInfo };

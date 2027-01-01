@@ -67,6 +67,10 @@ public sealed class GamePublisher
         GamePublishRequest request, Action<string>? progress = null, CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (string.IsNullOrWhiteSpace(request.OutputFolder))
+        {
+            throw new PublishException("No output folder was given.");
+        }
 
         var plan = PublishPlan.Create(request.ProjectFile);
         var output = Path.TrimEndingDirectorySeparator(Path.GetFullPath(request.OutputFolder));
@@ -84,7 +88,7 @@ public sealed class GamePublisher
         var work = Path.Combine(
             Path.GetDirectoryName(output) ?? output, Path.GetFileName(output).Replace("'", "_") + ".work");
         ThrowIfThePathCannotBeCompiled([engine, work, .. codeFolders]);
-        CreateWorkFolder(work);
+        var running = CreateWorkFolder(work);
         try
         {
             // The proof that the project stays as it is: its folder and those of its C# projects.
@@ -102,6 +106,7 @@ public sealed class GamePublisher
             progress?.Invoke("Writing the Game folder...");
             var gameFolder = Path.Combine(game, "Game");
             PublishGameFolder.Write(plan, gameFolder, _compileEffect);
+            MakeWritable(game);
 
             PublishChecks.ThrowIfCatalogueFileMissing(gameFolder);
             PublishChecks.ThrowIfScreenBoundToAbsolutePath(gameFolder);
@@ -119,17 +124,19 @@ public sealed class GamePublisher
                 File.Delete(symbols);
             }
 
-            var written = PublicationFolder.ListEntries(game);
-            PublicationFolder.WriteMarker(game, plan.Settings.Name, written);
+            // A copy keeps the read-only mark of its source, and a later publication could not remove it.
+            MakeWritable(game);
+            PublicationFolder.WriteMarker(game, plan.Settings.Name);
 
             if (request.RunSeconds > 0)
             {
                 progress?.Invoke($"Starting the published game for {request.RunSeconds}s...");
+                // On a copy: what the game writes or rewrites while it is tried does not go out.
+                var trial = Path.Combine(work, "trial");
+                CopyFolder(game, trial);
                 PublishChecks.ThrowIfTheGameFails(
-                    Path.Combine(game, plan.Settings.Name + ".exe"), request.RunSeconds, Path.Combine(work, "game-log.txt"),
+                    Path.Combine(trial, plan.Settings.Name + ".exe"), request.RunSeconds, Path.Combine(work, "game-log.txt"),
                     (executable, seconds, logFile) => _startGame(executable, seconds, logFile, cancellation));
-                // The publication is what was published: what the game wrote while it was tried does not go out.
-                PublicationFolder.DiscardAllBut(game, written);
             }
 
             PublishChecks.ThrowIfChanged(before, PublishChecks.Snapshot(sources));
@@ -148,6 +155,7 @@ public sealed class GamePublisher
         }
         finally
         {
+            running.Dispose();
             DeleteIfPossible(work);
         }
     }
@@ -155,11 +163,13 @@ public sealed class GamePublisher
     // Secrets first. A module of the project is published by its build, so it is not one of the files left out.
     private static IEnumerable<string> LeftOutWarnings(PublishPlan plan)
     {
+        // With the dependency list that a build puts beside a module.
         var modules = PublishScripts.FindModules(plan)
-            .Select(module => module.AssemblyPath)
+            .SelectMany(module => new[] { module.AssemblyPath, Path.ChangeExtension(module.AssemblyPath, ".deps.json") })
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         return plan.Secrets
             .Select(file => $"Not published, it may hold a key or a password: {file}")
+            .Concat(plan.IncludeWarnings)
             .Concat(plan.Links.Select(folder => $"Not published, a link is not followed: {folder}"))
             .Concat(plan.Unknown
                 .Where(file => !modules.Contains(Path.GetFullPath(Path.Combine(plan.ProjectFolder, file))))
@@ -223,6 +233,28 @@ public sealed class GamePublisher
             : here.FullName;
     }
 
+    private static void MakeWritable(string folder)
+    {
+        foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories))
+        {
+            file.IsReadOnly = false;
+        }
+    }
+
+    private static void CopyFolder(string source, string target)
+    {
+        Directory.CreateDirectory(target);
+        foreach (var directory in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))
+        {
+            Directory.CreateDirectory(Path.Combine(target, Path.GetRelativePath(source, directory)));
+        }
+
+        foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+        {
+            File.Copy(file, Path.Combine(target, Path.GetRelativePath(source, file)));
+        }
+    }
+
     private static bool IsSameOrInside(string path, string folder)
     {
         var parent = Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar;
@@ -230,7 +262,8 @@ public sealed class GamePublisher
             .StartsWith(parent, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static void CreateWorkFolder(string work)
+    // The marker of the work folder, held open while the publication runs: another one cannot take the folder from under it.
+    private static FileStream CreateWorkFolder(string work)
     {
         PublicationFolder.ThrowIfLink(work);
         if (Directory.Exists(work))
@@ -241,15 +274,25 @@ public sealed class GamePublisher
                 throw new PublishException($"'{work}' exists and is not the work folder of a publication: remove or rename it.");
             }
 
+            try
+            {
+                using var stopped = new FileStream(
+                    Path.Combine(work, WorkMarkerFileName), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException exception)
+            {
+                throw new PublishException($"A publication into this output is already running: {work}", exception);
+            }
+
             Directory.Delete(work, recursive: true);
         }
 
         Directory.CreateDirectory(work);
-        File.WriteAllText(Path.Combine(work, WorkMarkerFileName), string.Empty);
+        return new FileStream(Path.Combine(work, WorkMarkerFileName), FileMode.CreateNew, FileAccess.Write, FileShare.None);
     }
 
     /// <returns>A warning when something of the previous publication could not be removed.</returns>
-    private string? Replace(string publication, string output, IReadOnlySet<string> previousEntries)
+    private string? Replace(string publication, string output, IReadOnlyDictionary<string, string> previousEntries)
     {
         var previous = output + PreviousSuffix;
         var movedAside = false;

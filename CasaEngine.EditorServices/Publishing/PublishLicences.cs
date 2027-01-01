@@ -20,7 +20,6 @@ internal static class PublishLicences
     [
         ("LICENSE", "LICENSE", null),
         ("MGUI/LICENSE.txt", "MGUI.txt", "MGUI.Core.dll"),
-        ("NvgSharp/LICENSE.txt", "NvgSharp.txt", "NvgSharp.dll"),
         ("CasaEngine/Content/Fonts/JetBrainsMono/OFL.txt", "JetBrainsMono-OFL.txt", "Content/Fonts/JetBrainsMono"),
         ("CasaEngine/Content/Fonts/JetBrainsMono/AUTHORS.txt", "JetBrainsMono-AUTHORS.txt", "Content/Fonts/JetBrainsMono"),
         // Liberation Sans goes out as the font of the engine content, and compiled as the Sans family of MGUI (ADR-0600).

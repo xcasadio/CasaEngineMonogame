@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Configuration.Project;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -34,6 +35,9 @@ public sealed class PublishPlan
 
     /// <summary>Catalogue files left out of the published catalogue.</summary>
     public required IReadOnlyList<string> RemovedAssets { get; init; }
+
+    /// <summary>What <c>Include</c> asks for and the publication does not do, one sentence each.</summary>
+    public required IReadOnlyList<string> IncludeWarnings { get; init; }
 
     /// <summary>Folders of the project that are junctions or symbolic links: they are not followed.</summary>
     public required IReadOnlyList<string> Links { get; init; }
@@ -116,6 +120,7 @@ public sealed class PublishPlan
             Secrets = Sorted(secrets),
             Unknown = Sorted(unknown),
             Links = Sorted(links),
+            IncludeWarnings = exclusions.IncludeWarnings(files.Concat(effects).ToList(), excluded.Except(secrets).ToList()),
             Effects = Sorted(effects),
             RemovedAssets = Sorted(removed),
             Unlisted = Sorted(files.Where(file => !catalogued.Contains(file))),
@@ -178,7 +183,7 @@ public sealed class PublishPlan
 
         try
         {
-            var entries = JObject.Parse(File.ReadAllText(path))["asset_infos"] as JArray
+            var entries = JsonHelper.ParseObject(File.ReadAllText(path))["asset_infos"] as JArray
                 ?? throw new PublishException($"{CatalogueFileName} has no 'asset_infos' array.");
             if (entries.Any(entry => entry is not JObject document
                                      || document["file_name"] is { Type: not (JTokenType.String or JTokenType.Null) }))

@@ -73,5 +73,12 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
 - [x] ✅ 5.6 Mineur 4 : un fichier du catalogue absent est signalé avant toute compilation.
 - [x] ✅ 5.8 Mineur 3 : un fichier cassé (écran, catalogue, projet, manifeste de plugin) ou un exécutable qui ne démarre pas arrête la publication avec son nom ; la commande ne plante plus.
 - [x] ✅ 5.9 Mineur 5 : une publication s'annule (Ctrl+C dans la commande ; `Publish Game…` de nouveau dans l'éditeur) ; les compilations et le jeu d'essai s'arrêtent avec leurs enfants, aussi quand l'outil est tué (job Windows).
+- [x] ✅ 5.17 n7 : sortie vide ou version de marqueur démesurée donnent un message ; le `.deps.json` d'un module n'est plus signalé comme inconnu.
+- [x] ✅ 5.16 n5 : une seconde publication vers la même sortie est refusée tant que la première tourne.
+- [x] ✅ 5.15 n3 : les copies publiées ne gardent pas l'attribut « lecture seule » de leurs sources.
+- [x] ✅ 5.14 n2 : un motif d'`Include` qui ne publie rien, ou un fichier qu'il nomme et qui est écarté malgré tout, donne un avertissement.
+- [x] ✅ 5.13 n1 : le marqueur garde l'empreinte de chaque fichier ; un fichier publié puis modifié arrête la publication en le nommant (choix pris en l'absence de l'auteur).
+- [x] ✅ 5.12 n4 : l'essai du jeu se fait sur une copie ; ce qu'il réécrit ne part pas dans la publication.
+- [x] ✅ 5.11 N1 (contre-relecture) : seuls les processus d'une publication sont dans le job Windows, et ils ne démarrent ni ne réutilisent aucun serveur de compilation. Les compilations ordinaires de l'éditeur reprennent leur comportement d'avant.
 - [x] ✅ 5.10 Mineur 6 : une sortie dans le dossier du projet ou d'un de ses projets C#, même atteinte par une jonction, est refusée dès le début.
 - [x] ✅ 5.7 Mineur 7 : une publication précédente n'est jamais perdue. Elle passe dans `<sortie>.previous`, hors du dossier de travail, et n'est supprimée qu'une fois la nouvelle en place ; si rien ne peut être remis, le message la nomme. La publication refuse de commencer si `<sortie>.previous` existe.

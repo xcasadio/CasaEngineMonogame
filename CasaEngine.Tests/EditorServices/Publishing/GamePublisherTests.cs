@@ -46,7 +46,7 @@ public sealed partial class GamePublisherTests : IDisposable
         var marker = JObject.Parse(File.ReadAllText(Path.Combine(output, "publication.json")));
         Assert.Equal(["Name", "FormatVersion", "Files"], marker.Properties().Select(property => property.Name));
         Assert.Equal("Sample", (string?)marker["Name"]);
-        var listed = marker["Files"]!.Values<string>().ToList();
+        var listed = ((JObject)marker["Files"]!).Properties().Select(property => property.Name).ToList();
         Assert.Contains("Sample.exe", listed);
         Assert.Contains("Game/project.json", listed);
         Assert.Contains("Licences/LICENSE", listed);
@@ -107,6 +107,12 @@ public sealed partial class GamePublisherTests : IDisposable
     }
 
     [Fact]
+    public void AnEmptyOutputIsRefusedWithAMessage()
+    {
+        Assert.Throws<PublishException>(() => Publisher().Publish(new GamePublishRequest(_project.ProjectFile, " ", Engine)));
+    }
+
+    [Fact]
     public void AForeignFolderIsRefusedAndLeftAsItIs()
     {
         var output = Directory.CreateDirectory(Path.Combine(_folder, "documents")).FullName;
@@ -142,6 +148,7 @@ public sealed partial class GamePublisherTests : IDisposable
     [InlineData("""{ "Name": "Sample", "FormatVersion": 2, "Files": "chapter.docx" }""")]
     [InlineData("""{ "Name": "Other", "FormatVersion": 2, "Files": [ "chapter.docx" ] }""")]
     [InlineData("not json")]
+    [InlineData("""{ "Name": "Sample", "FormatVersion": 99999999999999999999, "Files": {} }""")]
     public void AFolderWhosePublicationJsonDoesNotProveItIsRefused(string marker)
     {
         var output = Directory.CreateDirectory(Path.Combine(_folder, "documents")).FullName;
@@ -172,6 +179,25 @@ public sealed partial class GamePublisherTests : IDisposable
         Assert.Contains(added.Split('/')[0], error.Message);
         Assert.Equal("mine", File.ReadAllText(file));
         Assert.True(File.Exists(Path.Combine(output, "Sample.exe")));
+    }
+
+    // The marker records what each file held: a name alone would let a retouched file be overwritten.
+    [Theory]
+    [InlineData("Game/project.json", "retouched by hand")]
+    [InlineData("Sample.exe", "EXE")]
+    public void APublishedFileChangedSinceIsNamedAndNothingIsErased(string file, string content)
+    {
+        var output = Path.Combine(_folder, "out");
+        var request = new GamePublishRequest(_project.ProjectFile, output, Engine);
+        Publisher().Publish(request);
+        File.WriteAllText(Path.Combine(output, file), content);
+
+        var error = Assert.Throws<PublishException>(() => Publisher().Publish(request));
+
+        Assert.Contains(file, error.Message);
+        Assert.Contains("changed", error.Message);
+        Assert.Equal(content, File.ReadAllText(Path.Combine(output, file)));
+        Assert.True(File.Exists(Path.Combine(output, "publication.json")));
     }
 
     [Fact]
@@ -234,6 +260,22 @@ public sealed partial class GamePublisherTests : IDisposable
         Assert.False(File.Exists(Path.Combine(output, "first-run.cfg")));
     }
 
+    [Fact]
+    public void WhatTheTrialOfTheGameChangesIsPublishedUnchanged()
+    {
+        var output = Path.Combine(_folder, "out");
+        var publisher = Publisher(startGame: (executable, _, logFile, _) =>
+        {
+            File.WriteAllText(logFile, "[Info] started");
+            File.WriteAllText(Path.Combine(Path.GetDirectoryName(executable)!, "Game", "project.json"), "rewritten by the game");
+            return null;
+        });
+
+        publisher.Publish(new GamePublishRequest(_project.ProjectFile, output, Engine, RunSeconds: 1));
+
+        Assert.NotEqual("rewritten by the game", File.ReadAllText(Path.Combine(output, "Game", "project.json")));
+    }
+
     private static void CreateJunction(string link, string target)
     {
         using var process = System.Diagnostics.Process.Start(
@@ -245,6 +287,49 @@ public sealed partial class GamePublisherTests : IDisposable
             })!;
         process.WaitForExit();
         Assert.Equal(0, process.ExitCode);
+    }
+
+    // Perforce and others leave assets read-only: the copies are not, or the next publications could not remove them.
+    [Fact]
+    public void AReadOnlyAssetDoesNotBlockTheNextPublications()
+    {
+        _project.Asset("a.world");
+        var asset = Path.Combine(_project.Root, "a.world");
+        File.SetAttributes(asset, FileAttributes.ReadOnly);
+        var output = Path.Combine(_folder, "out");
+        var request = new GamePublishRequest(_project.ProjectFile, output, Engine);
+        try
+        {
+            Publisher().Publish(request);
+            Publisher().Publish(request);
+            Publisher().Publish(request);
+
+            Assert.False(Directory.Exists(output + ".previous"));
+            Assert.Equal(FileAttributes.ReadOnly, File.GetAttributes(asset) & FileAttributes.ReadOnly);
+        }
+        finally
+        {
+            File.SetAttributes(asset, FileAttributes.Normal);
+            foreach (var file in Directory.EnumerateFiles(_folder, "*", SearchOption.AllDirectories))
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
+        }
+    }
+
+    // The second one would remove the work folder of the first.
+    [Fact]
+    public void ASecondPublicationIntoTheSameOutputIsRefusedWhileOneRuns()
+    {
+        var output = Path.Combine(_folder, "out");
+        var request = new GamePublishRequest(_project.ProjectFile, output, Engine);
+        PublishException? second = null;
+        var first = Publisher(afterLauncher: _ => second = Assert.Throws<PublishException>(() => Publisher().Publish(request)));
+
+        first.Publish(request);
+
+        Assert.Contains("already", second!.Message);
+        Assert.True(File.Exists(Path.Combine(output, "Sample.exe")));
     }
 
     [Fact]
