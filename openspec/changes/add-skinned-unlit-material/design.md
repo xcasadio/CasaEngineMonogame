@@ -119,9 +119,11 @@ Rien de cela n'est mesuré : la tâche 1.3 compare les deux chemins sur la même
 
 - Un jeu existant avec un `.glb` marqué change d'image. C'est la correction ; la note de version le dit. Avec un ambiant de 1, aucune lumière et le pipeline `Legacy`, un facteur blanc donne la même couleur qu'avant.
 - Un shader de projet posé sur un modèle à squelette n'est pas concerné : il passe par le matériau du composant.
-- Les modèles statiques importés restent éclairés tant que O1 n'est pas traité ; l'import le dit.
+- Les modèles statiques importés restent éclairés tant que le changement séparé d'O1 n'est pas fait ; l'import le dit.
 
-## Open Questions
+## Décisions de l'auteur (2027-01-01)
+
+Les deux recommandations sont acceptées.
 
 - **O1. Modèles statiques.** Leur import perd la même marque. Écrire `unlit-texture` à l'import demande d'abord les couleurs de sommet dans ce matériau. Recommandation : un changement séparé, après celui-ci, et dès maintenant l'avertissement. Un fichier qui exige l'extension est importé avec l'avertissement ; l'autre choix est de garder le refus, pour le statique seulement.
 - **O2. Réglage dans l'éditeur.** Recommandation : aucun ; la marque vient du fichier, comme le mélange et la découpe. À reprendre si les matériaux des modèles à squelette deviennent un jour des assets.

@@ -2,7 +2,9 @@
 
 > **Règle moderne.** Toute décision suit cette règle : le moteur implémente les features comme un moteur de jeu moderne (Unity, Unreal, Godot). On ne reproduit pas le fonctionnement interne d'une plateforme d'origine ; on n'ajoute pas d'exception de feature qui ne soit pas « moderne » ; un jeu ne doit pas avoir à contourner les features du moteur dans son code de gameplay.
 
-Plan écrit le 2027-01-01, branche `feat/skinned-lighting-plan`. Rien ne démarre sans l'accord de l'auteur. Un commit par tâche, qui contient la mise à jour de ce fichier.
+Plan écrit le 2027-01-01, branche `feat/skinned-lighting-plan`. Un commit par tâche, qui contient la mise à jour de ce fichier.
+
+L'auteur a accepté ce plan et toutes les recommandations le 2027-01-01 ; l'ADR reste `Proposed` jusqu'à sa recette. Exécution sur la branche `feat/skinned-lighting`, avec `origin/main` `d7474c7ac` fusionné : les fichiers cités n'ont pas changé depuis le plan. Il commence après les tâches 1 à 3 d'`add-skinned-unlit-material`.
 
 Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests graphiques en série.
 
@@ -32,4 +34,4 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## Points ouverts
 
-- **O1** (ambiant), **O2** (nombre de couches), **O3** (ombre projetée) et **O4** (couche par défaut d'une lumière) de `design.md` attendent la réponse de l'auteur. Ce plan applique les recommandations.
+Aucun. **O1** (ambiant), **O2** (nombre de couches), **O3** (ombre projetée) et **O4** (couche par défaut d'une lumière) de `design.md` sont tranchées selon les recommandations, que ce plan applique.

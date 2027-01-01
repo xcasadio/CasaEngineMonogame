@@ -173,7 +173,9 @@ Rien n'est encore mesuré : la tâche 1.4 mesure 1, 8 et 16 masques sur 100 mod�
 - **Monde de plus de 8 directionnelles** : la lumière à ombre peut maintenant être au-delà du huitième rang. L'image par défaut ne change pas, mais la carte d'ombre est alors calculée (décision 5).
 - **Une seule lumière à ombre par vue** : un modèle éclairé par sa propre directionnelle n'en reçoit pas d'ombre.
 
-## Open Questions
+## Décisions de l'auteur (2027-01-01)
+
+Les quatre recommandations sont acceptées.
 
 - **O1. L'ambiant.** Recommandation : un remplacement par modèle (option A).
 - **O2. Le nombre de couches.** Recommandation : 16. Unreal en a 3, Unity HDRP en utilise 16, et Godot numérote les couches d'un `VisualInstance3D` de 1 à 20 ([VisualInstance3D](https://docs.godotengine.org/en/stable/classes/class_visualinstance3d.html)).

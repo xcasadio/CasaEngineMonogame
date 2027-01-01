@@ -2,7 +2,9 @@
 
 > **Règle moderne.** Toute décision suit cette règle : le moteur implémente les features comme un moteur de jeu moderne (Unity, Unreal, Godot). On ne reproduit pas le fonctionnement interne d'une plateforme d'origine ; on n'ajoute pas d'exception de feature qui ne soit pas « moderne » ; un jeu ne doit pas avoir à contourner les features du moteur dans son code de gameplay.
 
-Plan écrit le 2027-01-01, branche `feat/skinned-lighting-plan`. Rien ne démarre sans l'accord de l'auteur. Un commit par tâche, qui contient la mise à jour de ce fichier.
+Plan écrit le 2027-01-01, branche `feat/skinned-lighting-plan`. Un commit par tâche, qui contient la mise à jour de ce fichier.
+
+L'auteur a accepté ce plan et toutes les recommandations le 2027-01-01 ; l'ADR reste `Proposed` jusqu'à sa recette. Exécution sur la branche `feat/skinned-lighting`, avec `origin/main` `d7474c7ac` fusionné : les fichiers cités n'ont pas changé depuis le plan.
 
 Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests graphiques en série.
 
@@ -26,4 +28,4 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## Points ouverts
 
-- **O1** et **O2** de `design.md` attendent la réponse de l'auteur. La recommandation est appliquée dans ce plan : dessin des modèles statiques et réglage d'éditeur hors périmètre, avertissement à l'import statique compris.
+Aucun. **O1** et **O2** de `design.md` sont tranchées selon la recommandation : dessin des modèles statiques et réglage d'éditeur hors périmètre, avertissement à l'import statique compris.
