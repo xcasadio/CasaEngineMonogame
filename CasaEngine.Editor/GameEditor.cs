@@ -3579,6 +3579,12 @@ public partial class GameEditor : Game, IObservableUpdate
             return false;
         }
 
+        if (IsProjectWorldNotLoaded)
+        {
+            ShowWorldPersistenceError("Save Project", "Nothing is saved: the world of the project is not loaded yet. Open a world, or open the project again.");
+            return false;
+        }
+
         // Before any document is written: none may hold the provisional content of a gesture (ADR-0441).
         _editorHistory.CancelInteractiveEdit();
 
@@ -3610,6 +3616,11 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             // The world shown is an empty one: the content of the real one, if it was ever opened, is what must reach its file.
             _reloadedWorld.Save(GameSettings.ProjectSettings.FirstWorldLoaded);
+            currentWorld = null;
+        }
+        else if (ShowsWorldLeftByProject && currentWorld.Entities.Count == 0)
+        {
+            // A project without first world: there is nothing of it to write but its settings.
             currentWorld = null;
         }
 

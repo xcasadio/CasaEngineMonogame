@@ -38,6 +38,19 @@ public partial class GameEditor
     // Set until the frame that loads it.
     private string _firstWorldToOpen;
 
+    // The world still shown when the last project was closed: never a world of the project opened since.
+    private WeakReference<World> _worldLeftByProject;
+
+    private bool ShowsWorldLeftByProject => _worldLeftByProject != null && _worldLeftByProject.TryGetTarget(out var world)
+        && ReferenceEquals(world, _editorRuntime?.GameManager.CurrentWorld);
+
+    /// <summary>True while the first world of the open project is still to come: saving would write another world over it.</summary>
+    private bool IsProjectWorldNotLoaded => _firstWorldToOpen != null
+        || (ShowsWorldLeftByProject && !string.IsNullOrWhiteSpace(GameSettings.ProjectSettings.FirstWorldLoaded));
+
+    private void RememberWorldLeftByProject()
+        => _worldLeftByProject = _editorRuntime?.GameManager.CurrentWorld is { } world ? new WeakReference<World>(world) : null;
+
     // The assets opened by a plugin, by id of their panel.
     private readonly Dictionary<string, PluginAssetDocumentPanel> _pluginDocuments = new(StringComparer.Ordinal);
     private PluginAssetDocumentPanel _activePluginDocument;
@@ -124,6 +137,7 @@ public partial class GameEditor
         _reloadedWorld.Forget();
         if (GameSettings.PluginManager.Plugins.Count == 0 && EditorScriptAssemblyService.LoadedSourcePath == null)
         {
+            RememberWorldLeftByProject();
             return;
         }
 
@@ -136,6 +150,7 @@ public partial class GameEditor
         // Panels and renderers may hold that world until their next update, and the scripts are unloaded before it.
         EditorScriptAssemblyService.ReleaseWorldScript(world);
         StopEditorPlugins();
+        RememberWorldLeftByProject();
     }
 
     /// <summary>Clears the edited world and shows an empty one, so that no view, tree or selection keeps an object of the old one.</summary>
