@@ -147,6 +147,26 @@ public sealed class AssetSelectorNarrowTests : IDisposable
     }
 
     [Fact]
+    public void TheFlipbooksDocument_ShowsTheWholeNameOfItsPreviewModel()
+    {
+        var harness = ContentBrowserViewTestHarness.Create(WideWidth, 300, surfaceWidth: 800);
+        harness.Window.SetContent(new TextureFlipbooksAssetInspectorPanel(harness.Window).CreateContent());
+        var field = new Field { Harness = harness };
+        field.Settle();
+        field.Selector = harness.Window.TraverseVisualTree().OfType<AssetSelector>().Single();
+
+        field.Selector.AssetId = LongId;
+        field.Settle();
+
+        Assert.Equal(LongName, field.Name.Text);
+        Assert.Null(field.Name.ToolTip);
+
+        field.Resize(NarrowWidth);
+        Assert.True(field.Button.LayoutBounds.Right <= NarrowWidth, field.Button.LayoutBounds.ToString());
+        Assert.EndsWith(Ellipsis.ToString(), field.Name.Text);
+    }
+
+    [Fact]
     public void ANarrowField_AtRest_AllocatesNothingOfItsOwn()
     {
         var field = Create(LongId, NarrowWidth);
