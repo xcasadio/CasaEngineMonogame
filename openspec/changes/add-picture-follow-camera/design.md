@@ -131,9 +131,9 @@ Le masque de visibilité, la désignation à la souris et l'interface attachée 
 
 Additif. Un moteur plus ancien signale le composant inconnu et garde la caméra fixe.
 
-## Open Questions
+## Choix acceptés
 
-Sept choix attendent l'auteur, chacun avec la valeur retenue ici :
+L'auteur a accepté le plan et les sept choix le 2027-01-01, avec la valeur retenue ici :
 
 1. Un composant à part, et non une extension du suivi 2D (décision 1).
 2. Une cutscene prend toute l'image (décision 6).

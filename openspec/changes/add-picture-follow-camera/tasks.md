@@ -1,6 +1,6 @@
 # Tasks
 
-Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked. **Aucune tâche ne commence avant l'accord de l'auteur**, y compris sur les sept choix de `design.md`. Rien n'est livré entre 1.2 et 1.4 : une cutscene y serait décalée. Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests ciblés par tâche ; tests graphiques en série.
+Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked. L'auteur a accepté le plan et les sept choix de `design.md` le 2027-01-01 ; l'ADR-0609 reste `Proposed` jusqu'à sa recette. Branche `feat/follow-camera`, sur `main` `d7474c7ac` : les fichiers de caméra et de cutscene cités n'ont pas changé depuis `f65e42c5a`. Rien n'est livré entre 1.2 et 1.4 : une cutscene y serait décalée. Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests ciblés par tâche ; tests graphiques en série.
 
 ## 1. Runtime
 
