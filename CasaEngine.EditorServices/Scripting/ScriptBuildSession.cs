@@ -1,0 +1,140 @@
+using CasaEngine.Core.Logging;
+using CasaEngine.EditorServices.PlayMode;
+
+namespace CasaEngine.EditorServices.Scripting;
+
+/// <summary>
+/// The rebuild the editor runs in the background, and the Play that waits for it. Every member is for the thread of the
+/// editor, which calls <see cref="Update"/> at each frame.
+/// </summary>
+public sealed class ScriptBuildSession
+{
+    private readonly BackgroundScriptBuild<ScriptBuildWork> _build = new();
+    private readonly Func<bool> _mayLoad;
+    private readonly Action<EditorPlayOptions> _startPlay;
+
+    private Func<ScriptBuildWork?>? _prepare;
+    private ScriptBuildWork? _built;
+    private EditorPlayOptions? _play;
+
+    /// <param name="mayLoad">False while the author holds something that a load would take away, such as a drag.</param>
+    /// <param name="startPlay">Starts the session of a Play that waited, once the code it needs is loaded.</param>
+    public ScriptBuildSession(Func<bool> mayLoad, Action<EditorPlayOptions> startPlay)
+    {
+        _mayLoad = mayLoad;
+        _startPlay = startPlay;
+    }
+
+    /// <summary>True from a request until its result is loaded.</summary>
+    public bool IsBuilding => _build.IsRunning || _built != null;
+
+    /// <summary>True while the build is over and waits for <c>mayLoad</c>.</summary>
+    public bool IsWaitingToLoad => _built != null;
+
+    public bool IsPlayPending => _play != null;
+
+    /// <summary>
+    /// Starts a build, unless one runs already. With <paramref name="play"/>, Play starts once the build is loaded.
+    /// </summary>
+    /// <param name="prepare">
+    /// Reads what the build needs from the editor; null when there is nothing to build or it is refused. Called again when a
+    /// source changed during a build that a Play waits for.
+    /// </param>
+    public void Request(Func<ScriptBuildWork?> prepare, EditorPlayOptions? play = null)
+    {
+        _play = play ?? _play;
+        if (!IsBuilding)
+        {
+            _prepare = prepare;
+            Start();
+        }
+    }
+
+    /// <summary>The build goes on and is loaded; Play does not follow it.</summary>
+    public void WithdrawPlay() => _play = null;
+
+    /// <summary>The project is left: what is being built is never loaded.</summary>
+    public void Abandon()
+    {
+        _play = null;
+        _prepare = null;
+        _built?.Discard();
+        _built = null;
+        _build.Abandon(work => work.Discard());
+    }
+
+    public void Update()
+    {
+        if (_built == null)
+        {
+            if (!_build.TryTakeResult(out var result, out var error))
+            {
+                return;
+            }
+
+            if (result == null)
+            {
+                Logs.WriteError($"The build could not run: {error}");
+                Cancel();
+                return;
+            }
+
+            _built = result;
+        }
+
+        if (!_mayLoad())
+        {
+            return;
+        }
+
+        var work = _built;
+        _built = null;
+        if (_play != null && work.HasSourcesChanged())
+        {
+            Logs.WriteInfo("A source changed during the build: building again before play.");
+            work.Discard();
+            Start();
+            return;
+        }
+
+        var ready = work.Load();
+        if (_play is not { } play)
+        {
+            return;
+        }
+
+        _play = null;
+        if (ready)
+        {
+            _startPlay(play);
+        }
+        else
+        {
+            Cancel();
+        }
+    }
+
+    private void Start()
+    {
+        if (_prepare?.Invoke() is not { } work)
+        {
+            Cancel();
+            return;
+        }
+
+        _build.Start(() =>
+        {
+            work.Compile();
+            return work;
+        });
+    }
+
+    private void Cancel()
+    {
+        if (_play != null)
+        {
+            _play = null;
+            Logs.WriteError("Play mode canceled: the gameplay code or the world is not ready.");
+        }
+    }
+}

@@ -2826,6 +2826,14 @@ public class WorldViewportPanel : IDisposable
         gizmoRow.TryAddChild(_gizmoSettings.RotateStep);
         gizmoRow.TryAddChild(_gizmoSettings.ScaleStep);
         gizmoRow.TryAddChild(_gizmoSettings.Pivot);
+        _scriptBuildStatus = new MGTextBlock(_window, string.Empty)
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            FontSize = 11,
+            Margin = new Thickness(8, 0, 0, 0),
+            Visibility = Visibility.Collapsed,
+        };
+        gizmoRow.TryAddChild(_scriptBuildStatus);
         toolbar.TryAddChild(new MGSeparator(_window, Orientation.Vertical)
         {
             Margin = new Thickness(4, 2, 4, 2),
@@ -3042,7 +3050,7 @@ public class WorldViewportPanel : IDisposable
     /// Reflects the play mode state on the toolbar toggles without re-triggering
     /// their callbacks.
     /// </summary>
-    public void SynchronizePlayToolbarState(bool isSessionActive, bool isPaused)
+    public void SynchronizePlayToolbarState(bool isSessionActive, bool isPaused, bool isPlayPending = false)
     {
         if (!ShowGizmoToolbar || _playToggleButton == null)
         {
@@ -3052,7 +3060,8 @@ public class WorldViewportPanel : IDisposable
         _suspendToolbarCallbacks = true;
         try
         {
-            _playToggleButton.IsChecked = isSessionActive;
+            // Checked while Play waits for the scripts: unchecking it takes the request back.
+            _playToggleButton.IsChecked = isSessionActive || isPlayPending;
             _pauseToggleButton.IsChecked = isPaused;
             _stepButton.IsEnabled = isSessionActive;
             _playModeComboBox.IsEnabled = !isSessionActive;
@@ -3062,6 +3071,20 @@ public class WorldViewportPanel : IDisposable
         {
             _suspendToolbarCallbacks = false;
         }
+    }
+
+    private MGTextBlock _scriptBuildStatus;
+
+    /// <summary>Says in the toolbar that the scripts are being built; null shows nothing.</summary>
+    public void SetScriptBuildStatus(string status)
+    {
+        if (_scriptBuildStatus == null || _scriptBuildStatus.Text == (status ?? string.Empty))
+        {
+            return;
+        }
+
+        _scriptBuildStatus.Text = status ?? string.Empty;
+        _scriptBuildStatus.Visibility = status == null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void SynchronizeViewModeToolbarState()

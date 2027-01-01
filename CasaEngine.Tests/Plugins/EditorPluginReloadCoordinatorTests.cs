@@ -19,7 +19,7 @@ namespace CasaEngine.Tests.Plugins;
 
 /// <summary>The reload of all the plugins: order of the steps, refusals, and nothing of the old code left behind (ADR-0406).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
-public sealed class EditorPluginReloadCoordinatorTests : IDisposable
+public sealed partial class EditorPluginReloadCoordinatorTests : IDisposable
 {
     private const string Schema = "test.reloaded-rules";
     private static readonly Guid DocumentId = Guid.Parse("3a6c4c0e-6f1c-4b55-8f7e-5d1e0a9c7b11");
@@ -85,6 +85,26 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
 
         Assert.Equal(new[] { "build" }, _project.Events);
         Assert.Equal(LoadedPluginState.Loaded, Assert.Single(_manager.Plugins).State);
+    }
+
+    // The author goes on working while the modules are built.
+    [Fact]
+    public void AModificationMadeDuringTheBuild_RefusesTheLoad_AndLeavesNoBuild()
+    {
+        Reload();
+        var modified = new List<string>();
+        _coordinator.AddUnsavedCheck(() => modified);
+        var modules = _coordinator.PrepareReload(_project.Settings, _project.Path);
+        var build = _coordinator.Compile(modules, _project.Path);
+        _project.Events.Clear();
+        modified.Add("rules");
+        string refusal = null;
+
+        Assert.False(_coordinator.Load(build, _project.Settings, _project.Path, () => _project.Events.Add("release"), () => { }, message => refusal = message));
+
+        Assert.Contains("rules", refusal);
+        Assert.Empty(_project.Events);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(build.Outputs[0].BuiltAssemblyPath)));
     }
 
     [Theory]

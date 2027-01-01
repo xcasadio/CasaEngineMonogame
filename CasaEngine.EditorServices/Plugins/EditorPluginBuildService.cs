@@ -21,9 +21,8 @@ public sealed class EditorPluginBuildService
 
     private readonly PluginModuleBuilder _build;
 
-    // The last successful build: a module that could not be replaced is loaded from it. Kept until the next one is installed.
+    // The last installed build: a module that could not be replaced is loaded from it. Kept until the next one is installed.
     private EditorScratchFolder? _installedBuild;
-    private EditorScratchFolder? _currentBuild;
 
     /// <param name="build">Replaces the call to <c>dotnet build</c> in the tests.</param>
     public EditorPluginBuildService(PluginModuleBuilder? build = null)
@@ -134,16 +133,15 @@ public sealed class EditorPluginBuildService
         ArgumentNullException.ThrowIfNull(modules);
         ArgumentNullException.ThrowIfNull(projectPath);
 
-        _currentBuild?.Dispose();
-        _currentBuild = null;
         if (modules.Count == 0)
         {
             return new PluginBuildResult { Success = true, Outputs = Array.Empty<(PluginBuildModule, string)>() };
         }
 
-        _currentBuild = new EditorScratchFolder(
+        // Carried by the result: an abandoned build may still run when the next one starts.
+        var folderOfBuild = new EditorScratchFolder(
             Path.Combine(projectPath, ".casaeditor", "plugin-build"), $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}-{Environment.ProcessId}");
-        var root = _currentBuild.Path;
+        var root = folderOfBuild.Path;
         var outputs = new List<(PluginBuildModule, string)>();
         var sourceLists = new Dictionary<PluginBuildModule, IReadOnlyList<string>>();
         foreach (var module in modules)
@@ -154,8 +152,7 @@ public sealed class EditorPluginBuildService
             if (!result.Success)
             {
                 Logs.WriteError($"The {module.Kind} module of '{module.OwnerId}' does not build: nothing was replaced.");
-                _currentBuild.Dispose();
-                _currentBuild = null;
+                folderOfBuild.Dispose();
                 return new PluginBuildResult
                 {
                     Success = false, FailedModule = module, Errors = result.Errors, CompilerNotStarted = result.CompilerNotStarted,
@@ -165,7 +162,7 @@ public sealed class EditorPluginBuildService
             outputs.Add((module, result.OutputAssemblyPath!));
         }
 
-        return new PluginBuildResult { Success = true, Outputs = outputs, Sources = sourceLists };
+        return new PluginBuildResult { Success = true, Outputs = outputs, Sources = sourceLists, Folder = folderOfBuild };
     }
 
     /// <summary>
@@ -197,8 +194,7 @@ public sealed class EditorPluginBuildService
 
         // The build of before is no longer loaded from: the modules it stood for have a new one.
         _installedBuild?.Dispose();
-        _installedBuild = _currentBuild;
-        _currentBuild = null;
+        _installedBuild = build.Folder;
         return notReplaced;
     }
 

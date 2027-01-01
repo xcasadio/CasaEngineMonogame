@@ -17,7 +17,7 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile, et 
 
 - [x] ✅ 2.1 Choisir une animation par elle-même (S16-D9, D4).
   Fichiers : `AnimatedSpriteComponent.cs`. Test rouge : nouveau `Animation/AnimatedSpriteSameNameTests.cs`. Docs : `docs/engine/animation2d.md`. Commit : `fix(animation2d): play the requested animation when names are equal`.
-- [ ] ⏳ 2.2 Réaliser PingPong (S16-D10, D3). Après la fusion ou l'abandon de `xcasadio/animation2d-event-at-zero`.
+- [ ] ⏳ 2.2 Réaliser PingPong (S16-D10, D3). Proposé le 2027-01-01 : ne plus attendre `xcasadio/animation2d-event-at-zero` (voir « Points ouverts »).
   Fichiers : `Animation2dCompositionSampler.cs`, `AnimatedSpriteComponent.cs` (horloge logique), `Animation2dAssetInspectorPanel.cs` (transport). Test rouge : nouveau `Animation/Animation2dPingPongTests.cs`, `Editor/Animation2dTransportTests`. Docs : `docs/engine/animation2d.md`, `docs/editor/animation2d_editor_casaengine.md`, ADR-0580 et index. Commit : `feat(animation2d): play PingPong back and forth`.
 
 ## 3. Polices et calques
@@ -42,4 +42,5 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile, et 
 
 ## Points ouverts
 
-- Aucun. Réponses de l'auteur du 2026-12-31 : un calque est dessiné une seule fois par image (S18-D3) ; PingPong fait l'aller-retour sans fin.
+- **PingPong sans attendre la branche (2.2).** Au 2027-01-01, `xcasadio/animation2d-event-at-zero` n'est pas dans `main` (`d7474c7ac`). Son correctif tient en un commit, `d74579341`, et ne change que les événements placés à 0 s. Tout le reste de PingPong peut avancer : images, retour, signal de boucle, événements après 0 s, transport de l'éditeur. Conseil : faire 2.2 avec la règle actuelle (un événement à 0 s ne part pas), puis reprendre `d74579341` à part si l'auteur veut cette règle ; il part alors une fois par période, au retour à 0 s.
+- Réponses de l'auteur du 2026-12-31 : un calque est dessiné une seule fois par image (S18-D3) ; PingPong fait l'aller-retour sans fin.
