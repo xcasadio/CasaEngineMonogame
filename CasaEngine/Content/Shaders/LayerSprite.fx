@@ -11,6 +11,8 @@
 // cell, rejects what lies between two copies, and reads the centre of the texel inside the source rectangle: two copies have no
 // edge between them, and a neighbour in the sheet is never read. The mip level is chosen from the place before it is brought
 // back, so that it does not jump from one copy to the next.
+// With the screen texel snap (ADR-0301) the place comes from the position of the pixel on the screen and from the grid of that
+// copy, as in ScreenTexelSprite.fx, and the read is at the first level: the layer picks the texels a snapped sprite would.
 // Otherwise the pixel logic of SpriteBatch.fx: raw-alpha window, then the rejection of a texel whose alpha is at most 0.01.
 
 float4x4 ViewProj;
@@ -24,6 +26,14 @@ float ColorPipelineIsLinear = 0.0f;
 
 // Distance between two copies, in texels of the image; 0 on an axis without repetition.
 float2 Cell = float2(0.0f, 0.0f);
+
+// Size of the viewport in pixels.
+float2 ViewportSize = float2(1.0f, 1.0f);
+
+// Grid of the copy the places are measured from, in pixels of the viewport: top-left corner of its first texel, size of a
+// texel. A size of 0 is no screen texel snap.
+float2 GridOrigin = float2(0.0f, 0.0f);
+float2 GridTexelSize = float2(0.0f, 0.0f);
 
 // Source rectangle in the texture, in texels: x, y, width, height.
 float4 SourceRectangle = float4(0.0f, 0.0f, 1.0f, 1.0f);
@@ -80,13 +90,23 @@ float4 SampleLayer(VS_OUTPUT input)
     float2 alongY = ddy(place);
     float level = 0.5f * log2(max(max(dot(alongX, alongX), dot(alongY, alongY)), 1.0f));
 
+    bool isSnapped = GridTexelSize.x != 0.0f;
+    if (isSnapped)
+    {
+        float2 ndc = input.clipPosition.xy / input.clipPosition.w;
+        float2 screen = float2(ndc.x + 1.0f, 1.0f - ndc.y) * 0.5f * ViewportSize;
+        place = (floor(screen) + 0.5f - GridOrigin) / GridTexelSize;
+        level = 0.0f;
+    }
+
     float2 biased = place + 1.0f / 4096.0f;
     float2 texel = floor(float2(WrapAxis(biased.x, Cell.x), WrapAxis(biased.y, Cell.y)));
 
-    // On an axis without repetition the quad ends with the image: what is past its edge is a rounding.
-    texel.x = Cell.x <= 0.0f ? clamp(texel.x, 0.0f, SourceRectangle.z - 1.0f) : texel.x;
-    texel.y = Cell.y <= 0.0f ? clamp(texel.y, 0.0f, SourceRectangle.w - 1.0f) : texel.y;
-    if (texel.x >= SourceRectangle.z || texel.y >= SourceRectangle.w)
+    // On an axis without repetition the quad ends with the image: what is past its edge is a rounding. On the screen grid it is
+    // not: the grid says where the image ends.
+    texel.x = Cell.x <= 0.0f && !isSnapped ? clamp(texel.x, 0.0f, SourceRectangle.z - 1.0f) : texel.x;
+    texel.y = Cell.y <= 0.0f && !isSnapped ? clamp(texel.y, 0.0f, SourceRectangle.w - 1.0f) : texel.y;
+    if (texel.x < 0.0f || texel.y < 0.0f || texel.x >= SourceRectangle.z || texel.y >= SourceRectangle.w)
     {
         discard;
     }

@@ -504,13 +504,14 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
         bool isMoved = false;
         bool isRepeated = false;
+        Vector3 shift = Vector3.Zero;
         LayerRepeat repeat = default;
         if (Owner?.ParallaxLayer is { IsNeutral: false } layer
             && ReferenceEquals(Owner.RootComponent, this)
             && Owner.World?.CurrentRenderFrame is { } frame)
         {
             isRepeated = layer.IsRepeated;
-            if (!TryPlaceLayer(layer, in frame, ref worldTransform, out repeat))
+            if (!TryPlaceLayer(layer, in frame, ref worldTransform, out shift, out repeat))
             {
                 return;
             }
@@ -524,6 +525,11 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         try
         {
             Queue(in worldTransform, scissorRectangle, faceCamera, mirrorX, mirrorY, isMoved);
+            if (isMoved)
+            {
+                _spriteRendererComponent.SetLastSpriteLayerShift(shift);
+            }
+
             if (isRepeated)
             {
                 _spriteRendererComponent.RepeatLastSprite(in repeat);
@@ -555,8 +561,10 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
     // Moves the sprite where the view shows the layer, and finds the quad of its copies when it is repeated. False when there is
     // nothing to draw in this view.
-    private bool TryPlaceLayer(ParallaxLayerComponent layer, in RenderFrame frame, ref Matrix worldTransform, out LayerRepeat repeat)
+    private bool TryPlaceLayer(ParallaxLayerComponent layer, in RenderFrame frame, ref Matrix worldTransform, out Vector3 shift,
+        out LayerRepeat repeat)
     {
+        shift = Vector3.Zero;
         repeat = default;
 
         // The place is measured without the shakes of the camera, and so is the plane of a sprite that faces it.
@@ -575,7 +583,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         }
 
         if (!LayerPlane.TryCreate(worldTransform.Translation, axisX, axisY, out LayerPlane plane)
-            || !layer.TryGetShift(in plane, in frame, out Vector3 shift))
+            || !layer.TryGetShift(in plane, in frame, out shift))
         {
             return false;
         }
@@ -589,7 +597,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             layer.CheckImageSize(source.Width * texelX.Length(), source.Height * texelY.Length());
             return LayerPlane.TryCreate(worldTransform.Translation, texelX, texelY, out LayerPlane drawnPlane)
                 && LayerPlacement.TryGetVisibleArea(in drawnPlane, frame.View, frame.Projection, out LayerVisibleArea area)
-                && LayerRepeat.TryCreate(in area, drawnPlane.Origin, texelX, texelY, origin, source.Size, layer.RepeatSize, out repeat);
+                && LayerRepeat.TryCreate(in area, drawnPlane.Origin, texelX, texelY, origin, source.Size, layer.RepeatSize, ScreenTexelSnap, out repeat);
         }
 
         Vector3 corner = worldTransform.Translation - texelX * origin.X + texelY * origin.Y;
@@ -621,8 +629,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
     private void Queue(in Matrix worldTransform, Rectangle scissorRectangle, bool faceCamera, bool mirrorX, bool mirrorY, bool isMoved)
     {
-        // The screen grid of a sprite is computed from its component, which does not know where its layer is shown.
-        object screenTexelOwner = ScreenTexelSnap && !isMoved ? this : null;
+        object screenTexelOwner = ScreenTexelSnap ? this : null;
         if (_depthSortable2DComponent != null)
         {
             var sortKey = _depthSortable2DComponent.BuildSortKey(isMoved ? worldTransform.Translation : Position, Owner.World.CurrentRenderFrame);

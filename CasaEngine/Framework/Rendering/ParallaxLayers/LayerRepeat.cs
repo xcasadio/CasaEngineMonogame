@@ -23,9 +23,11 @@ internal readonly record struct LayerRepeat(Matrix World, Vector2 From, Vector2 
     /// <param name="origin">The origin of the image, in texels.</param>
     /// <param name="size">The size of the image, in texels.</param>
     /// <param name="repeatSize">The distance between two copies, in world units; 0 or less on an axis without repetition.</param>
+    /// <param name="keepsPlacedCopy">Measures the places from the placed copy while the view shows it, so that its screen grid
+    /// (ADR-0301) is the one of the same sprite without repetition.</param>
     /// <returns>False when the view shows no copy.</returns>
     public static bool TryCreate(in LayerVisibleArea area, Vector3 placedOrigin, Vector3 texelX, Vector3 texelY, Point origin, Point size,
-        Vector2 repeatSize, out LayerRepeat repeat)
+        Vector2 repeatSize, bool keepsPlacedCopy, out LayerRepeat repeat)
     {
         double texelWidth = texelX.Length();
         double texelHeight = texelY.Length();
@@ -34,9 +36,9 @@ internal readonly record struct LayerRepeat(Matrix World, Vector2 From, Vector2 
 
         // The places go down when the axis of the plane goes up.
         if (!TryGetSpan(area.Min.X / texelWidth + origin.X, area.Max.X / texelWidth + origin.X, area.Nearest.X / texelWidth + origin.X,
-                size.X, cellX, out double left, out double right, out double copyX)
+                size.X, cellX, keepsPlacedCopy, out double left, out double right, out double copyX)
             || !TryGetSpan(origin.Y - area.Max.Y / texelHeight, origin.Y - area.Min.Y / texelHeight, origin.Y - area.Nearest.Y / texelHeight,
-                size.Y, cellY, out double top, out double bottom, out double copyY))
+                size.Y, cellY, keepsPlacedCopy, out double top, out double bottom, out double copyY))
         {
             repeat = default;
             return false;
@@ -62,8 +64,8 @@ internal readonly record struct LayerRepeat(Matrix World, Vector2 From, Vector2 
     }
 
     // The places the quad covers on one axis, and the number of the copy nearest to the camera.
-    private static bool TryGetSpan(double visibleFrom, double visibleTo, double nearest, int size, double cell, out double from, out double to,
-        out double copy)
+    private static bool TryGetSpan(double visibleFrom, double visibleTo, double nearest, int size, double cell, bool keepsPlacedCopy,
+        out double from, out double to, out double copy)
     {
         copy = 0.0;
         if (cell <= 0.0)
@@ -76,7 +78,8 @@ internal readonly record struct LayerRepeat(Matrix World, Vector2 From, Vector2 
         double margin = (visibleTo - visibleFrom) * Margin;
         from = visibleFrom - margin;
         to = visibleTo + margin;
-        copy = Math.Round((nearest - size * 0.5) / cell);
+        bool showsPlacedCopy = from < size && to > 0.0;
+        copy = keepsPlacedCopy && showsPlacedCopy ? 0.0 : Math.Round((nearest - size * 0.5) / cell);
 
         // The whole view may be between two copies.
         double first = Math.Floor(from / cell);

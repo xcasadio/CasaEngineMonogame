@@ -68,6 +68,12 @@ internal static class ScreenTexelGrid
     /// </summary>
     internal static bool TryCompute(SceneComponent owner, in Matrix quad, CameraComponent camera, in Matrix view, in Matrix projection,
         int viewportWidth, int viewportHeight, int sourceWidth, int sourceHeight, out Vector2 origin, out Vector2 texelSize)
+        => TryCompute(owner, in quad, Vector3.Zero, camera, in view, in projection, viewportWidth, viewportHeight, sourceWidth, sourceHeight,
+            out origin, out texelSize);
+
+    /// <summary>The same for an entry drawn <paramref name="shift"/> away from its owner, in the world: a parallax layer (ADR-0612).</summary>
+    internal static bool TryCompute(SceneComponent owner, in Matrix quad, Vector3 shift, CameraComponent camera, in Matrix view,
+        in Matrix projection, int viewportWidth, int viewportHeight, int sourceWidth, int sourceHeight, out Vector2 origin, out Vector2 texelSize)
     {
         origin = default;
         texelSize = default;
@@ -78,6 +84,9 @@ internal static class ScreenTexelGrid
 
         var transform = Matrix4d.From(quad);
         AppendWorld(owner, ref transform);
+        transform.M41 += shift.X;
+        transform.M42 += shift.Y;
+        transform.M43 += shift.Z;
         transform = Matrix4d.Multiply(in transform, ViewOf(camera, in view));
         transform = Matrix4d.Multiply(in transform, Matrix4d.From(projection));
         return TryCompute(in transform, viewportWidth, viewportHeight, sourceWidth, sourceHeight, out origin, out texelSize);

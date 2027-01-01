@@ -110,6 +110,10 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         // ADR-0612: the quad of an entry repeated over the view, by its index in _layerRepeats; -1 for every other entry. The
         // other fields stay those of the placed copy, which the sort reads. Assigned on every entry, like DrawOrder.
         public int LayerRepeatIndex;
+
+        // ADR-0612: how far from its ScreenTexelOwner a parallax layer is drawn, in the world; zero for every other entry.
+        // WorldMatrix holds it already. Assigned on every entry, like DrawOrder.
+        public Vector3 LayerShift;
     }
 
     private const int NbSprites = 10000;
@@ -654,11 +658,22 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
                 if (!layerFramePosed)
                 {
                     layerEffect.Parameters["ViewProj"].SetValue(viewProjection);
+                    layerEffect.Parameters["ViewportSize"].SetValue(new Vector2(graphicsDevice.Viewport.Width, graphicsDevice.Viewport.Height));
                     PoseColorPipeline(layerEffect, _linearColor);
                     layerFramePosed = true;
                 }
 
-                DrawLayerEntry(layerEffect, in spriteDisplayData, i, graphicsDevice);
+                // A texel size of 0 is no screen grid: the place is the interpolated one.
+                var layerGridOrigin = Vector2.Zero;
+                var layerGridTexelSize = Vector2.Zero;
+                if (spriteDisplayData.ScreenTexelOwner != null
+                    && !TryComputeScreenGrid(in spriteDisplayData, in drawWorld, camera, in view, in projection, in viewProjection,
+                        graphicsDevice.Viewport, out layerGridOrigin, out layerGridTexelSize))
+                {
+                    WarnNoScreenGrid(spriteDisplayData.ScreenTexelOwner);
+                }
+
+                DrawLayerEntry(layerEffect, in spriteDisplayData, layerGridOrigin, layerGridTexelSize, i, graphicsDevice);
                 continue;
             }
 
@@ -1283,6 +1298,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         spriteDisplayData.NoCull = true;
         spriteDisplayData.PsxQuad = true;
         spriteDisplayData.LayerRepeatIndex = -1;
+        spriteDisplayData.LayerShift = Vector3.Zero;
         spriteDisplayData.FaceCamera = false;
         spriteDisplayData.ScreenTexelOwner = null;
         spriteDisplayData.TransitionMask = null;
@@ -1303,18 +1319,22 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     /// The screen grid of a snapped entry (ADR-0301). An entry owned by a scene component is computed along its whole chain,
     /// and the camera's, in double precision, so that layers far from the origin of the world agree; any other owner from the
     /// world matrix of the entry. An entry drawn facing the camera (ADR-0452) is computed from its drawn matrix
-    /// <paramref name="drawWorld"/>: the chain of its component does not carry the rotation it is drawn with.
+    /// <paramref name="drawWorld"/>: the chain of its component does not carry the rotation it is drawn with. The grid of a
+    /// repeated layer (ADR-0612) is the one of the copy its places are measured from.
     /// </summary>
-    private static bool TryComputeScreenGrid(in SpriteDisplayData entry, in Matrix drawWorld, CameraComponent camera, in Matrix view,
+    private bool TryComputeScreenGrid(in SpriteDisplayData entry, in Matrix drawWorld, CameraComponent camera, in Matrix view,
         in Matrix projection, in Matrix viewProjection, Viewport viewport, out Vector2 gridOrigin, out Vector2 gridTexelSize)
     {
+        var copyShift = entry.LayerRepeatIndex >= 0 ? _layerRepeats[entry.LayerRepeatIndex].CopyShift : Vector3.Zero;
         if (entry.ScreenTexelOwner is SceneComponent owner && !entry.FaceCamera)
         {
-            return ScreenTexelGrid.TryCompute(owner, in entry.QuadMatrix, camera, in view, in projection, viewport.Width, viewport.Height,
+            return ScreenTexelGrid.TryCompute(owner, in entry.QuadMatrix, entry.LayerShift + copyShift, camera, in view, in projection, viewport.Width, viewport.Height,
                 entry.SourceInTexture.Width, entry.SourceInTexture.Height, out gridOrigin, out gridTexelSize);
         }
 
-        return ScreenTexelGrid.TryCompute(in drawWorld, in viewProjection, viewport.Width, viewport.Height,
+        var world = drawWorld;
+        world.Translation += copyShift;
+        return ScreenTexelGrid.TryCompute(in world, in viewProjection, viewport.Width, viewport.Height,
             entry.SourceInTexture.Width, entry.SourceInTexture.Height, out gridOrigin, out gridTexelSize);
     }
 
@@ -1420,6 +1440,12 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     }
 
     /// <summary>
+    /// Tells how far the sprite queued last is from its component, in the world, for its screen grid (ADR-0612); the world
+    /// transform it was queued with holds that movement already.
+    /// </summary>
+    internal void SetLastSpriteLayerShift(Vector3 shift) => CollectionsMarshal.AsSpan(_spriteDatas)[^1].LayerShift = shift;
+
+    /// <summary>
     /// Repeats the sprite queued last over the quad of <paramref name="repeat"/> (ADR-0612): one entry, whatever the number of
     /// copies. The entry keeps its place in the order, that of its placed copy.
     /// </summary>
@@ -1438,7 +1464,8 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     /// Draws one repeated layer (ADR-0612): the effect brings each pixel into one copy of the image. Same blend, depth, culling
     /// and scissor as the plain entry.
     /// </summary>
-    private void DrawLayerEntry(Effect effect, in SpriteDisplayData entry, int index, GraphicsDevice graphicsDevice)
+    private void DrawLayerEntry(Effect effect, in SpriteDisplayData entry, Vector2 gridOrigin, Vector2 gridTexelSize, int index,
+        GraphicsDevice graphicsDevice)
     {
         ref readonly var repeat = ref CollectionsMarshal.AsSpan(_layerRepeats)[entry.LayerRepeatIndex];
         var source = entry.SourceInTexture;
@@ -1446,6 +1473,8 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         effect.Parameters["TextureSize"].SetValue(new Vector2(entry.Texture.Width, entry.Texture.Height));
         effect.Parameters["SourceRectangle"].SetValue(new Vector4(source.X, source.Y, source.Width, source.Height));
         effect.Parameters["Cell"].SetValue(repeat.Cell);
+        effect.Parameters["GridOrigin"].SetValue(gridOrigin);
+        effect.Parameters["GridTexelSize"].SetValue(gridTexelSize);
         effect.Parameters["Color"].SetValue(ToShaderColor(entry.Color, entry.ColorScale));
         effect.Parameters["World"].SetValue(repeat.World);
         effect.Parameters["AlphaWindow"].SetValue(new Vector2(entry.AlphaMin, entry.AlphaMax));
@@ -2067,6 +2096,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         spriteDisplayData.NoCull = SubmissionTwoSided;
         spriteDisplayData.PsxQuad = false;
         spriteDisplayData.LayerRepeatIndex = -1;
+        spriteDisplayData.LayerShift = Vector3.Zero;
         spriteDisplayData.DrawOrder = drawOrder;
         spriteDisplayData.Translucent = translucent;
         spriteDisplayData.ColorScale = colorScale;

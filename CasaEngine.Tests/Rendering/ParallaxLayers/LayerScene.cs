@@ -156,8 +156,8 @@ internal sealed class LayerScene : IDisposable
 
     public void Clear() => typeof(SpriteRendererComponent).GetMethod("Clear", Hidden)!.Invoke(Renderer, null);
 
-    /// <summary>The picture of <paramref name="frame"/>, on <paramref name="background"/>.</summary>
-    public Color[] Render(in RenderFrame frame, Color background)
+    /// <summary>The picture of <paramref name="frame"/>, on <paramref name="background"/>; <paramref name="submit"/> queues more.</summary>
+    public Color[] Render(in RenderFrame frame, Color background, Action submit = null)
     {
         int width = frame.ViewportRect.Width;
         int height = frame.ViewportRect.Height;
@@ -168,6 +168,7 @@ internal sealed class LayerScene : IDisposable
         Device.ScissorRectangle = target.Bounds;
         Device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer | ClearOptions.Stencil, background, 1f, 0);
         World.Draw(in frame);
+        submit?.Invoke();
         Renderer.Flush(in frame);
         Device.SetRenderTargets(previous);
         var pixels = new Color[width * height];
