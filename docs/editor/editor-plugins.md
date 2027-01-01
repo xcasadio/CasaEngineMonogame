@@ -1,7 +1,7 @@
 # Editor plugins
 
 > **Status:** Implemented
-> **Verified against:** `ac43ebc09`; the rebuild after an added, renamed or removed source against `2020d9962 + this change`
+> **Verified against:** `ac43ebc09`; the rebuild after an added, renamed or removed source against `2020d9962 + this change`; the build of the plugins in the background against `1134f7409` + this change (tests)
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How the editor module of a project plugin adds component details, panels, menu commands, asset types and viewport handles to the editor, and how the editor builds and reloads the plugins.
 > **Code:** `CasaEngine.Editor.Extensibility/`, `CasaEngine.EditorServices/Plugins/`, `CasaEngine.Editor/Extensibility/`, `CasaEngine.Editor/GameEditor.Plugins.cs`, `Projects/PluginSample/Plugins/Spinner/Source/Spinner.Editor/`
@@ -99,7 +99,7 @@ An `AssetTypeContribution` gives an extension a name in the content browser and,
 | Play | Does the same first, when a source is newer than the loaded module, was added, renamed or removed, or when an IDE rebuilt it |
 
 1. A modified document of a plugin, or a shared asset edited in the viewport and not saved, refuses the reload, with a message that names it: save or undo first.
-2. All the modules are built, in `.casaeditor/plugin-build/`. If one does not build, nothing changes: the old code stays in use. When `dotnet` cannot be started, the reload is refused with a message.
+2. All the modules are built, in `.casaeditor/plugin-build/`, in the background: the editor stays usable and the World Viewport says `Building scripts...`. Play waits and starts by itself; Play or Stop asked again takes the request back (see [scripting-and-coroutines-editor.md](scripting-and-coroutines-editor.md)). The result is loaded once no drag and no field being typed in is in progress, and the documents of step 1 are checked again then. If one does not build, nothing changes: the old code stays in use. When `dotnet` cannot be started, the reload is refused with a message.
 3. The world is kept in memory, the plugins are stopped, the new modules are copied to `Binaries` and loaded, and the world is created again with the new types. The contents of the panels are created after the world, here and when a project opens.
 
 Each installed build writes the list of the sources of a module to `.casaeditor/script-build/<assembly name>.sources.txt`, with the date of the assembly it describes; nothing is added to `Binaries`. A module that has no list for the date of its DLL, delivered with its sources, built by an older editor or by an IDE, is built once at the next Play.

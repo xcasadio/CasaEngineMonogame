@@ -26,7 +26,7 @@ Play SHALL démarrer de lui-même après une compilation réussie. Il MUST NOT d
 
 #### Scenario: Source modifiée entre-temps
 - **WHEN** un fichier source change pendant la compilation demandée par Play
-- **THEN** l'éditeur compile de nouveau avant de démarrer
+- **THEN** l'éditeur compile de nouveau, une seule fois, avant de démarrer
 
 ### Requirement: Un résultat abandonné ne touche à rien
 Si le projet est changé ou fermé pendant une compilation, son résultat MUST NOT être chargé ni installé.

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices.Scripting;
 using Xunit;
 
@@ -197,6 +199,66 @@ public class EditorScriptBuildServiceTests
         finally
         {
             DeleteDirectory(directory);
+        }
+    }
+
+    // The ping outlives the compiler and keeps its output open, as a build server can.
+    [Fact]
+    public void Build_OutputHeldOpenAfterTheCompilerEnded_ReturnsWithWhatWasReceived()
+    {
+        string directory = CreateFixtureProject("namespace Fixture; public class Script { }");
+        var logger = new WarningLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            string compiler = Path.Combine(directory, "compiler.cmd");
+            File.WriteAllText(compiler, "@echo off\r\n"
+                + "for /L %%i in (1,1,500) do echo Script.cs(%%i,1): error CS0001: number %%i\r\n"
+                + "start /b ping -n 20 127.0.0.1\r\n"
+                + "exit /b 1\r\n");
+            var watch = Stopwatch.StartNew();
+
+            var result = EditorScriptBuildService.BuildWithCompiler(
+                compiler,
+                Path.Combine(directory, "FixtureScripts.csproj"),
+                Path.Combine(directory, "build-output"));
+
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(15), $"The build returned after {watch.Elapsed}.");
+            Assert.False(result.Success);
+            Assert.Equal(500, result.Errors.Count);
+            Assert.Contains(logger.Lines, line => line.Contains("output", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Logs.RemoveLogger(logger);
+            DeleteDirectory(directory);
+        }
+    }
+
+    private sealed class WarningLogger : ILogger
+    {
+        public List<string> Lines { get; } = [];
+
+        public void Close()
+        {
+        }
+
+        public void WriteTrace(string msg)
+        {
+        }
+
+        public void WriteDebug(string msg)
+        {
+        }
+
+        public void WriteInfo(string msg)
+        {
+        }
+
+        public void WriteWarning(string msg) => Lines.Add(msg);
+
+        public void WriteError(string msg)
+        {
         }
     }
 

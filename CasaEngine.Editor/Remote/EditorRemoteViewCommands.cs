@@ -28,6 +28,11 @@ internal static class EditorRemoteViewCommands
     public const string ViewportCapture = "viewport";
     public const double CaptureTimeoutSeconds = 30;
 
+    // Beyond the time limit of a build, which Play may wait for.
+    public const double PlayStartTimeoutSeconds = 200;
+
+    private const string PlayDidNotStart = "Play mode did not start: see logs.read for the reason.";
+
     public static void Register(RemoteCommandRegistry registry, IEditorRemoteHost host, Func<string> newCapturePath)
     {
         registry.Register(new RemoteCommand(
@@ -56,23 +61,50 @@ internal static class EditorRemoteViewCommands
 
         registry.Register(new RemoteCommand(
             "play.start",
-            "Builds the gameplay scripts if needed and starts play mode: runs the project's code. mode: open_world (default, the edited world) or full_game (from the first world of the game); arguments: the launch arguments of the game. The choice of the author in the toolbar is not used. During a session, changes nothing. Fails, with the reason in logs.read, when it does not start.",
+            "Builds the gameplay scripts if needed and starts play mode: runs the project's code. mode: open_world (default, the edited world) or full_game (from the first world of the game); arguments: the launch arguments of the game. The choice of the author in the toolbar is not used. During a session, changes nothing. Answers once the session runs, after the scripts are built; a Play already waiting for them keeps its own choice. Fails, with the reason in logs.read, when it does not start. When it times out, Play is still waiting for the build: see play.status, or withdraw it with play.stop.",
             PlayStartSchema,
             readOnly: false,
             destructive: true,
             call =>
             {
                 EditorPlayOptions options = ReadPlayOptions(call);
-                if (!host.IsPlaySessionActive)
+                // Not while one is waiting: asking again would take it back.
+                if (!host.IsPlaySessionActive && !host.IsPlayPending)
                 {
                     host.StartPlay(options);
-                    if (!host.IsPlaySessionActive)
-                    {
-                        throw new RemoteRefusedException(RemoteErrorReasons.Failed, "Play mode did not start: see logs.read for the reason.");
-                    }
                 }
 
-                call.Succeed(DescribePlay(host));
+                if (host.IsPlaySessionActive)
+                {
+                    call.Succeed(DescribePlay(host));
+                    return;
+                }
+
+                if (!host.IsPlayPending)
+                {
+                    throw new RemoteRefusedException(RemoteErrorReasons.Failed, PlayDidNotStart);
+                }
+
+                call.Defer(
+                    c =>
+                    {
+                        if (host.IsPlayPending)
+                        {
+                            return false;
+                        }
+
+                        if (host.IsPlaySessionActive)
+                        {
+                            c.Succeed(DescribePlay(host));
+                        }
+                        else
+                        {
+                            c.Fail(RemoteError.Refused(RemoteErrorReasons.Failed, PlayDidNotStart));
+                        }
+
+                        return true;
+                    },
+                    PlayStartTimeoutSeconds);
             }));
 
         registry.Register(new RemoteCommand(
@@ -83,7 +115,7 @@ internal static class EditorRemoteViewCommands
             destructive: false,
             call =>
             {
-                if (host.IsPlaySessionActive)
+                if (host.IsPlaySessionActive || host.IsPlayPending)
                 {
                     host.StopPlay();
                 }

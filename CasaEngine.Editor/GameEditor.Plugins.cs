@@ -461,42 +461,41 @@ public partial class GameEditor
     private void RefreshPluginInspector()
         => _pluginInspectorView?.SetContent(_activePluginDocument?.GetInspectorContent(_mainWindow) ?? new MGSpacer(_mainWindow, 0, 0));
 
-    /// <summary>False when the project has no plugin: its gameplay assembly is then rebuilt alone.</summary>
-    /// <param name="ready">True when the plugins are the ones of the current sources.</param>
-    private bool TryRebuildPlugins(bool onlyWhenOutOfDate, out bool ready)
+    private static bool HasEnabledPlugin => PluginManager.HasEnabledPlugin(GameSettings.ProjectSettings);
+
+    /// <summary>The reload of the plugins to run in the background; null when it is refused.</summary>
+    private PluginReloadWork PreparePluginReload()
     {
-        ready = false;
         var settings = GameSettings.ProjectSettings;
-        if (!PluginManager.HasEnabledPlugin(settings))
-        {
-            return false;
-        }
-
         var projectPath = GetCurrentProjectDirectory();
-        if (!onlyWhenOutOfDate || _pluginReload.IsOutOfDate(settings, projectPath))
+        var modules = _pluginReload.PrepareReload(settings, projectPath, ReportReloadRefusal);
+        if (modules == null)
         {
-            string worldError = null;
-            var reloaded = _pluginReload.TryReload(
-                settings,
-                projectPath,
-                ReleasePluginObjects,
-                () => worldError = RestorePluginObjects(),
-                message => _messageBoxes.ShowMessage("Build Scripts", message));
-            if (worldError != null)
-            {
-                ShowReloadedWorldError(worldError);
-                return true;
-            }
-
-            if (!reloaded && _pluginReload.FindNotRunning().Count == 0)
-            {
-                return true;
-            }
+            return null;
         }
 
-        ready = !onlyWhenOutOfDate || CanPlayWithPlugins();
-        return true;
+        string worldError = null;
+        return new PluginReloadWork(
+            _pluginReload,
+            modules,
+            settings,
+            projectPath,
+            ReleasePluginObjects,
+            () => worldError = RestorePluginObjects(),
+            () =>
+            {
+                if (worldError == null)
+                {
+                    return true;
+                }
+
+                ShowReloadedWorldError(worldError);
+                return false;
+            },
+            ReportReloadRefusal);
     }
+
+    private void ReportReloadRefusal(string message) => _messageBoxes.ShowMessage("Build Scripts", message);
 
     /// <summary>False, with a message, when the game would run without a plugin or without the world of the author.</summary>
     private bool CanPlayWithPlugins()

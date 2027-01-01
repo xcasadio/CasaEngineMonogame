@@ -13,7 +13,7 @@ This page tells a contributor or an AI agent where things are and which architec
 Two solutions hold the code, both at the repository root. `CasaEngine.Tests` and `CasaEngine.AposShapes` are in neither. The projects of this repository take their target from `Directory.Build.props`: `DotNetVersion` is 9.0, so a project is `net9.0` (`BaseTargetFramework`) or `net9.0-windows` (`WindowsTargetFramework`). `Directory.Packages.props` turns on central package versions (`ManagePackageVersionsCentrally`).
 
 - `CasaEngine.MonoGame.sln` (14 projects): the runtime, the demos, the launcher, the sample games, the game module of a sample plugin and the MGUI projects the runtime needs.
-- `CasaEngine.Editor.MonoGame.sln` (19 projects): the runtime again, the editor, its services, its plugin contract, the two modules of a sample plugin, the dialogue compiler, the shader tool, the gizmo, the remote-control tools, the MGUI projects and two NvgSharp projects.
+- `CasaEngine.Editor.MonoGame.sln` (20 projects): the runtime again, the editor, its services, the process starter of the tools, its plugin contract, the two modules of a sample plugin, the dialogue compiler, the shader tool, the gizmo, the remote-control tools, the MGUI projects and two NvgSharp projects.
 
 The build and test commands are in [AGENTS.md](../../AGENTS.md) section 6.
 
@@ -26,6 +26,7 @@ The build and test commands are in [AGENTS.md](../../AGENTS.md) section 6.
 | `CasaEngine.Editor/CasaEngine.Editor.csproj` | WinExe | `net9.0-windows` | The editor application. `Program.Main` creates `GameEditor`. | editor |
 | `CasaEngine.Editor.Extensibility/CasaEngine.Editor.Extensibility.csproj` | Library | `net9.0-windows` | The contract of an editor plugin: `IEditorPlugin`, `IEditorPluginContext` and the registries of asset types, component editors, menus, panels and viewport handles ([ADR-0407](../decisions/0407-editor-plugins-use-a-separate-contract.md)). | editor |
 | `CasaEngine.Shaders/CasaEngine.Shaders.csproj` | not declared | `net9.0` | Shader compilation (`ShaderCompiler`, `ProjectEffectCache`). | editor |
+| `CasaEngine.Processes/CasaEngine.Processes.csproj` | not declared | `net9.0` | The bounded start of another program (`ProcessStarter`), for the tools only ([ADR-0636](../decisions/0636-starting-a-process-is-bounded.md)). | editor |
 | `CasaEngine.Compiler/CasaEngine.Compiler.csproj` | not declared | `net9.0` | The Yarn dialogue compiler (`YarnDialogueCompiler`). | editor |
 | `Tools/CasaEngine.Editor.Remote.Protocol/CasaEngine.Editor.Remote.Protocol.csproj` | Library | `net9.0` | The wire protocol of the remote control (`RemoteEditorClient`, `RemoteProtocol` and the other message types of `RemoteMessages.cs`, `RemoteMessageCodec`, `RemoteDiscovery`). | editor |
 | `CasaEngine.Remote/CasaEngine.Remote.csproj` | Library | `net9.0-windows` | The remote server and the commands shared by the editor and a running game (`RemoteAccess`, `RemoteDebugCommands`; [ADR-0504](../decisions/0504-one-remote-server-shared-by-the-editor-and-a-game.md)). | both |
@@ -118,6 +119,7 @@ flowchart LR
   subgraph Tooling["Editor side"]
     Services[CasaEngine.EditorServices]
     Shaders[CasaEngine.Shaders]
+    Proc[CasaEngine.Processes]
     Proto[Editor.Remote.Protocol]
     Remote[CasaEngine.Remote]
     Comp[CasaEngine.Compiler]
@@ -141,6 +143,8 @@ flowchart LR
   Editor --> Services
   Editor --> Ext
   Editor --> Shaders
+  Shaders --> Proc
+  Services --> Proc
   Editor --> Proto
   Editor --> Remote
   Remote --> Proto
@@ -194,7 +198,7 @@ flowchart LR
 | Project | `ProjectReference` entries |
 |---|---|
 | `CasaEngine` | `MGUI.FontStashSharp`, `MGUI.Core`, `MGUI.Shared` |
-| `CasaEngine.EditorServices` | `CasaEngine`, `MGUI.Core`, `MGUI.Shared` |
+| `CasaEngine.EditorServices` | `CasaEngine`, `CasaEngine.Processes`, `MGUI.Core`, `MGUI.Shared` |
 | `CasaEngine.Editor.Extensibility` | `CasaEngine`, `CasaEngine.EditorServices`, `MGUI.Core` |
 | `CasaEngine.Editor` | `CasaEngine`, `CasaEngine.EditorServices`, `CasaEngine.Editor.Extensibility`, `CasaEngine.Shaders`, `MGUI.Core`, `MGUI.FontStashSharp`, `MGUI.Shared`, `NvgSharp.MonoGame`, `NvgSharp.Text.MonoGame`, `CasaEngine.Editor.Remote.Protocol`, `CasaEngine.Remote` |
 | `CasaEngine.Remote` | `CasaEngine`, `CasaEngine.Editor.Remote.Protocol` |
@@ -204,7 +208,8 @@ flowchart LR
 | `Spinner.Editor` | `Spinner.Runtime`, `CasaEngine`, `CasaEngine.EditorServices`, `CasaEngine.Editor.Extensibility`, `MGUI.Core`, `MGUI.Shared` |
 | `CasaEngine.Editor.Cli`, `CasaEngine.Editor.Mcp` | `CasaEngine.Editor.Remote.Protocol` |
 | `CasaEngine.Tests` | `CasaEngine.Compiler`, `CasaEngine`, `CasaEngine.Editor`, `CasaEngine.Editor.Extensibility`, `CasaEngine.EditorServices`, `CasaEngine.Shaders`, `CasaEngine.Editor.Remote.Protocol`, `CasaEngine.Remote`, `CasaEngine.Editor.Cli`, `CasaEngine.Editor.Mcp`, `CasaEngine.RPGDemo`, `CasaEngine.GameInstanceSample`, `Spinner.Editor` (built only, `ReferenceOutputAssembly` false); plus linked sources (`Compile Include`) of `CasaEngine.Demos` and `MGUI.Tests`, not project references |
-| `CasaEngine.Compiler`, `CasaEngine.Shaders`, `CasaEngine.Editor.Remote.Protocol` | none |
+| `CasaEngine.Shaders` | `CasaEngine.Processes` |
+| `CasaEngine.Compiler`, `CasaEngine.Processes`, `CasaEngine.Editor.Remote.Protocol` | none |
 | `MGUI.Core` | `MGUI.MonoGame.Integration`, `MGUI.Rendering.Abstractions`, `MGUI.Shared` |
 | `MGUI.Shared` | `MGUI.Rendering.Abstractions` |
 | `MGUI.MonoGame.Integration` | `MGUI.Rendering.Abstractions`, `MGUI.Shared` |
