@@ -2,13 +2,13 @@
 
 > **Règle moderne.** Toute décision suit cette règle : le moteur implémente les features comme un moteur de jeu moderne (Unity, Unreal, Godot). On ne reproduit pas le fonctionnement interne d'une plateforme d'origine ; on n'ajoute pas d'exception de feature qui ne soit pas « moderne » ; un jeu ne doit pas avoir à contourner les features du moteur dans son code de gameplay.
 
-Plan écrit le 2027-01-01, branche `feat/flipbook-hold-plan`. Rien ne démarre sans l'accord de l'auteur. Un commit par tâche, qui contient la mise à jour de ce fichier.
+Plan écrit le 2027-01-01, branche `feat/flipbook-hold-plan`. Le 2027-01-01, l'auteur a accepté le plan et tous les choix recommandés (O1 à O5) ; le code est écrit sur `feat/flipbook-hold`, après fusion d'`origin/main` `d7474c7ac`. Les ADR-0610 et ADR-0611 restent `Proposed` jusqu'à la recette. La suite complète (tâche 6.1) est planifiée à part, pour tous les lots réunis. Un commit par tâche, qui contient la mise à jour de ce fichier.
 
 Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests graphiques en série.
 
 ## 1. Runtime
 
-- [ ] ⏳ 1.1 (petite) Ajouter les images nommées à la définition, et rendre `frames` facultatif avec elles : lecture, copie, écriture et état sans suite (décision 2 bis), ensemble. Validation : tests « Données » et « Hasard » de `design.md`, et chaque méthode sans suite dans les deux modes, écrits d'abord ; un fichier sans `images` enregistré à l'octet près ; les deux builds.
+- [x] ✅ 1.1 (petite) Ajouter les images nommées à la définition, et rendre `frames` facultatif avec elles : lecture, copie, écriture et état sans suite (décision 2 bis), ensemble. Validation : tests « Données » et « Hasard » de `design.md`, et chaque méthode sans suite dans les deux modes, écrits d'abord ; un fichier sans `images` enregistré à l'octet près ; les deux builds.
 - [ ] ⏳ 1.2 (petite) Ajouter `ShowTextureFlipbookImage`, `GetTextureFlipbookImage`, la reprise par `Play` et `Restart`, et `SetTextureFlipbooks`, qui remplace la liste et refait le lien. Validation : tests « État », « Remplacement » et « Pixels », écrits d'abord ; images sans image tenue identiques au bit près, par empreinte entre le commit de départ et le nouveau ; aucune allocation par `Update`.
 
 ## 2. Cutscene
@@ -37,6 +37,4 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## Points ouverts
 
-- **O1** à **O5** de `design.md` attendent la réponse de l'auteur. Le plan applique la recommandation : images nommées, image gardée après la cutscene, pas de `.sprite`, dessin au pas, asset partagé.
-- Si O4 est refusée, la tâche 2.2 disparaît et la limite est écrite dans la documentation.
-- Si O5 est refusée, la tâche 3.1 et l'ADR-0611 disparaissent. Les champs de 3.2 et les vignettes de 3.3 vont dans l'inspecteur du modèle, qui vérifie alors le nom de texture avant d'appliquer, annulation et rétablissement compris.
+- **O1** à **O5** de `design.md` : acceptées par l'auteur le 2027-01-01, comme recommandé : images nommées, image gardée après la cutscene, pas de `.sprite`, dessin au pas, asset partagé.

@@ -45,15 +45,37 @@ public static class SkinnedMeshTextureFlipbookJsonWriter
             });
         }
 
-        return new JObject
+        var node = new JObject
         {
             ["texture"] = flipbook.TextureName,
             ["source"] = new JArray(flipbook.Source.X, flipbook.Source.Y, flipbook.Source.Width, flipbook.Source.Height),
-            ["frames"] = frames,
-            ["mode"] = flipbook.Mode.ToString(),
-            ["hold_min_seconds"] = flipbook.HoldMinSeconds,
-            ["hold_max_seconds"] = flipbook.HoldMaxSeconds,
-            ["auto_start"] = flipbook.AutoStart,
         };
+        if (frames.Count > 0)
+        {
+            node["frames"] = frames;
+        }
+
+        node["mode"] = flipbook.Mode.ToString();
+        node["hold_min_seconds"] = flipbook.HoldMinSeconds;
+        node["hold_max_seconds"] = flipbook.HoldMaxSeconds;
+        node["auto_start"] = flipbook.AutoStart;
+
+        if (flipbook.Images.Count > 0)
+        {
+            var images = new JArray();
+            for (int index = 0; index < flipbook.Images.Count; index++)
+            {
+                var image = flipbook.Images[index];
+                images.Add(new JObject
+                {
+                    ["name"] = image.Name,
+                    ["rect"] = new JArray(image.Origin.X, image.Origin.Y),
+                });
+            }
+
+            node["images"] = images;
+        }
+
+        return node;
     }
 }

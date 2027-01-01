@@ -75,9 +75,13 @@ public static class SkinnedMeshTextureFlipbookJsonSerializer
             throw Invalid(component, texture, "source", $"[{source.X}, {source.Y}, {source.Width}, {source.Height}] must start at 0 or more and be at least one texel wide and high");
         }
 
-        if (node["frames"] is not JArray framesNode || framesNode.Count == 0)
+        var images = ReadImages(component, texture, source, node["images"]);
+        var framesToken = node["frames"];
+        bool framesAbsent = framesToken == null || framesToken.Type == JTokenType.Null;
+        var framesNode = framesAbsent ? new JArray() : framesToken as JArray;
+        if (framesNode == null || (framesNode.Count == 0 && images.Length == 0))
         {
-            throw Invalid(component, texture, "frames", "a non-empty array is required");
+            throw Invalid(component, texture, "frames", images.Length == 0 ? "a non-empty array is required when there is no image" : "expected an array");
         }
 
         var frames = new TextureFlipbookFrame[framesNode.Count];
@@ -89,29 +93,14 @@ public static class SkinnedMeshTextureFlipbookJsonSerializer
                 throw Invalid(component, texture, key, "expected an object");
             }
 
-            int[] rect = ReadIntegers(component, texture, frameNode["rect"], key + ".rect", 2, 4);
-            if (rect.Length == 3)
-            {
-                throw Invalid(component, texture, key + ".rect", "expected [x, y] or [x, y, width, height]");
-            }
-
-            if (rect.Length == 4 && (rect[2] != source.Width || rect[3] != source.Height))
-            {
-                throw Invalid(component, texture, key + ".rect", $"the size {rect[2]} x {rect[3]} is not the size {source.Width} x {source.Height} of the source rectangle");
-            }
-
-            if (rect[0] < 0 || rect[1] < 0)
-            {
-                throw Invalid(component, texture, key + ".rect", $"[{rect[0]}, {rect[1]}] must start at 0 or more");
-            }
-
+            var origin = ReadOrigin(component, texture, source, frameNode["rect"], key + ".rect");
             float seconds = ReadSeconds(component, texture, frameNode["seconds"], key + ".seconds", required: true, 0f);
             if (!(seconds > 0f))
             {
                 throw Invalid(component, texture, key + ".seconds", $"{seconds} must be greater than 0");
             }
 
-            frames[index] = new TextureFlipbookFrame(new Point(rect[0], rect[1]), seconds);
+            frames[index] = new TextureFlipbookFrame(origin, seconds);
         }
 
         var mode = TextureFlipbookMode.Loop;
@@ -150,7 +139,68 @@ public static class SkinnedMeshTextureFlipbookJsonSerializer
             autoStart = autoStartNode.Value<bool>();
         }
 
-        return new SkinnedMeshTextureFlipbook(texture, source, frames, mode, holdMin, holdMax, autoStart);
+        return new SkinnedMeshTextureFlipbook(texture, source, frames, mode, holdMin, holdMax, autoStart, images);
+    }
+
+    private static TextureFlipbookImage[] ReadImages(SkinnedMeshComponent component, string texture, Rectangle source, JToken node)
+    {
+        if (node == null || node.Type == JTokenType.Null)
+        {
+            return Array.Empty<TextureFlipbookImage>();
+        }
+
+        if (node is not JArray array)
+        {
+            throw Invalid(component, texture, "images", "expected an array");
+        }
+
+        var images = new TextureFlipbookImage[array.Count];
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        for (int index = 0; index < array.Count; index++)
+        {
+            string key = $"images[{index}]";
+            if (array[index] is not JObject imageNode)
+            {
+                throw Invalid(component, texture, key, "expected an object");
+            }
+
+            string name = imageNode["name"]?.Type == JTokenType.String ? imageNode["name"].Value<string>() : null;
+            if (string.IsNullOrEmpty(name))
+            {
+                throw Invalid(component, texture, key + ".name", "a non-empty string is required");
+            }
+
+            if (!names.Add(name))
+            {
+                throw Invalid(component, texture, key + ".name", $"another image is already named '{name}'");
+            }
+
+            images[index] = new TextureFlipbookImage(name, ReadOrigin(component, texture, source, imageNode["rect"], key + ".rect"));
+        }
+
+        return images;
+    }
+
+    // The rectangle of a frame or of an image: [x, y], or four integers of the size of the source rectangle.
+    private static Point ReadOrigin(SkinnedMeshComponent component, string texture, Rectangle source, JToken node, string key)
+    {
+        int[] rect = ReadIntegers(component, texture, node, key, 2, 4);
+        if (rect.Length == 3)
+        {
+            throw Invalid(component, texture, key, "expected [x, y] or [x, y, width, height]");
+        }
+
+        if (rect.Length == 4 && (rect[2] != source.Width || rect[3] != source.Height))
+        {
+            throw Invalid(component, texture, key, $"the size {rect[2]} x {rect[3]} is not the size {source.Width} x {source.Height} of the source rectangle");
+        }
+
+        if (rect[0] < 0 || rect[1] < 0)
+        {
+            throw Invalid(component, texture, key, $"[{rect[0]}, {rect[1]}] must start at 0 or more");
+        }
+
+        return new Point(rect[0], rect[1]);
     }
 
     private static int[] ReadIntegers(SkinnedMeshComponent component, string texture, JToken node, string key, int minCount, int maxCount)

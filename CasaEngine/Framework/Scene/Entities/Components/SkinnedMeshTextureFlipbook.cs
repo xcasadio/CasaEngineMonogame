@@ -29,16 +29,34 @@ public readonly struct TextureFlipbookFrame
     public float Seconds { get; }
 }
 
+/// <summary>An image of a texture flipbook chosen by its name (ADR-0610): the top-left texel of its rectangle.</summary>
+public readonly struct TextureFlipbookImage
+{
+    public TextureFlipbookImage(string name, Point origin)
+    {
+        Name = name;
+        Origin = origin;
+    }
+
+    /// <summary>Name of the image, unique in its flipbook (ordinal).</summary>
+    public string Name { get; }
+
+    /// <summary>Top-left texel of the image rectangle, which has the size of the source rectangle.</summary>
+    public Point Origin { get; }
+}
+
 /// <summary>
 /// A flipbook of a texture region of a skinned model (ADR-0450, ADR-0425): on the meshes whose
 /// <see cref="RiggedModel.RiggedModelMesh.TextureName"/> is <see cref="TextureName"/>, the texture coordinates inside
 /// <see cref="Source"/> show, in turn, the frame rectangles of <see cref="Frames"/>, found elsewhere in the same texture.
-/// Coordinates are in texels, origin top left. Immutable: several components may share one definition.
+/// <see cref="Images"/> are rectangles of the same texture that are shown on request and are not part of the sequence
+/// (ADR-0610); a flipbook with images may have no frame. Coordinates are in texels, origin top left. Immutable: several components may share one definition.
 /// </summary>
 public sealed class SkinnedMeshTextureFlipbook
 {
     private readonly TextureFlipbookFrame[] _frames;
     private readonly double[] _frameEnds;
+    private readonly TextureFlipbookImage[] _images;
 
     public SkinnedMeshTextureFlipbook(
         string textureName,
@@ -47,7 +65,8 @@ public sealed class SkinnedMeshTextureFlipbook
         TextureFlipbookMode mode = TextureFlipbookMode.Loop,
         float holdMinSeconds = 0f,
         float holdMaxSeconds = 0f,
-        bool autoStart = true)
+        bool autoStart = true,
+        IReadOnlyList<TextureFlipbookImage> images = null)
     {
         if (string.IsNullOrEmpty(textureName))
         {
@@ -60,9 +79,10 @@ public sealed class SkinnedMeshTextureFlipbook
         }
 
         ArgumentNullException.ThrowIfNull(frames);
-        if (frames.Count == 0)
+        int imageCount = images?.Count ?? 0;
+        if (frames.Count == 0 && imageCount == 0)
         {
-            throw new ArgumentException($"Texture flipbook '{textureName}': at least one frame is needed.", nameof(frames));
+            throw new ArgumentException($"Texture flipbook '{textureName}': at least one frame or one image is needed.", nameof(frames));
         }
 
         if (!Enum.IsDefined(mode))
@@ -101,6 +121,31 @@ public sealed class SkinnedMeshTextureFlipbook
             _frameEnds[index] = end;
         }
 
+        _images = new TextureFlipbookImage[imageCount];
+        for (int index = 0; index < imageCount; index++)
+        {
+            var image = images[index];
+            if (string.IsNullOrEmpty(image.Name))
+            {
+                throw new ArgumentException($"Texture flipbook '{textureName}': image {index} has no name.", nameof(images));
+            }
+
+            for (int other = 0; other < index; other++)
+            {
+                if (string.Equals(_images[other].Name, image.Name, StringComparison.Ordinal))
+                {
+                    throw new ArgumentException($"Texture flipbook '{textureName}': two images are named '{image.Name}'.", nameof(images));
+                }
+            }
+
+            if (image.Origin.X < 0 || image.Origin.Y < 0)
+            {
+                throw new ArgumentException($"Texture flipbook '{textureName}': image '{image.Name}' starts at {image.Origin}, it must start at 0 or more.", nameof(images));
+            }
+
+            _images[index] = image;
+        }
+
         TextureName = textureName;
         Source = source;
         Mode = mode;
@@ -115,7 +160,25 @@ public sealed class SkinnedMeshTextureFlipbook
     /// <summary>The region of the texture, in texels, whose coordinates show the current frame.</summary>
     public Rectangle Source { get; }
 
+    /// <summary>The frames played in turn; empty for a flipbook that only has images.</summary>
     public IReadOnlyList<TextureFlipbookFrame> Frames => _frames;
+
+    /// <summary>The images that can be shown by their name, in declaration order.</summary>
+    public IReadOnlyList<TextureFlipbookImage> Images => _images;
+
+    /// <summary>The index in <see cref="Images"/> of the image named <paramref name="name"/> (ordinal), or -1.</summary>
+    public int FindImage(string name)
+    {
+        for (int index = 0; index < _images.Length; index++)
+        {
+            if (string.Equals(_images[index].Name, name, StringComparison.Ordinal))
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
 
     public TextureFlipbookMode Mode { get; }
 
@@ -128,8 +191,8 @@ public sealed class SkinnedMeshTextureFlipbook
     /// <summary>True when the flipbook plays as soon as a component gets it.</summary>
     public bool AutoStart { get; }
 
-    /// <summary>The sum of the frame durations, in seconds.</summary>
-    public double FramesSeconds => _frameEnds[^1];
+    /// <summary>The sum of the frame durations, in seconds; 0 without a frame.</summary>
+    public double FramesSeconds => _frameEnds.Length > 0 ? _frameEnds[^1] : 0d;
 
     /// <summary>Index of the frame shown <paramref name="timeSeconds"/> after the start of a cycle; the last one past the frames.</summary>
     internal int FindFrame(double timeSeconds)
@@ -151,16 +214,27 @@ internal sealed class TextureFlipbookPlayer
 {
     private static readonly RiggedModel.RiggedModelMesh[] NoMeshes = Array.Empty<RiggedModel.RiggedModelMesh>();
 
+    private bool _isPlaying;
+
     public TextureFlipbookPlayer(SkinnedMeshTextureFlipbook definition)
     {
         Definition = definition;
         IsPlaying = definition.AutoStart;
+        Frame = HasFrames ? 0 : -1;
     }
 
     public SkinnedMeshTextureFlipbook Definition { get; }
 
-    public bool IsPlaying { get; set; }
+    /// <summary>A flipbook without frames never plays, and draws no random number (ADR-0610).</summary>
+    public bool HasFrames => Definition.Frames.Count > 0;
 
+    public bool IsPlaying
+    {
+        get => _isPlaying;
+        set => _isPlaying = value && HasFrames;
+    }
+
+    /// <summary>The index of the frame of the sequence, -1 without a frame.</summary>
     public int Frame { get; private set; }
 
     /// <summary>Seconds since the start of the current cycle.</summary>
@@ -174,13 +248,18 @@ internal sealed class TextureFlipbookPlayer
 
     public void Restart(Random random)
     {
-        Frame = 0;
+        Frame = HasFrames ? 0 : -1;
         TimeSeconds = 0d;
         DrawHold(random);
     }
 
     public void DrawHold(Random random)
     {
+        if (!HasFrames)
+        {
+            return;
+        }
+
         double min = Definition.HoldMinSeconds;
         double max = Definition.HoldMaxSeconds;
         HoldSeconds = min + (max - min) * random.NextDouble();

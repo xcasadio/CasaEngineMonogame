@@ -1323,7 +1323,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
         GetTextureFlipbookPlayer(index).Restart(_textureFlipbookRandom);
     }
 
-    /// <summary>The index of the frame the flipbook at <paramref name="index"/> shows.</summary>
+    /// <summary>The index of the frame of the sequence of the flipbook at <paramref name="index"/>, -1 when it has no frame.</summary>
     public int GetTextureFlipbookFrame(int index) => GetTextureFlipbookPlayer(index).Frame;
 
     /// <summary>True while the flipbook at <paramref name="index"/> advances.</summary>
@@ -1430,6 +1430,14 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
             {
                 if (ReferenceEquals(meshes[meshIndex], mesh))
                 {
+                    // Without a frame there is nothing to show: the texture of the model stays, and no later flipbook takes the mesh.
+                    if (!player.HasFrames)
+                    {
+                        source = default;
+                        frameOrigin = default;
+                        return false;
+                    }
+
                     source = player.Definition.Source;
                     frameOrigin = player.Definition.Frames[player.Frame].Origin;
                     return true;
