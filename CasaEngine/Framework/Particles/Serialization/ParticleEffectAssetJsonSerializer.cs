@@ -27,6 +27,11 @@ public static class ParticleEffectAssetJsonSerializer
         ArgumentNullException.ThrowIfNull(node);
 
         int version = node["version"]?.GetInt32() ?? ParticleEffectAsset.LegacyWriteVersion;
+        if (version <= 0)
+        {
+            throw new InvalidOperationException($"Particle effect asset version {version} is not valid: versions start at 1.");
+        }
+
         if (!CanMigrate(version))
         {
             throw new InvalidOperationException($"Particle effect asset version {version} is newer than supported version {ParticleEffectAsset.CurrentVersion}.");
@@ -47,7 +52,8 @@ public static class ParticleEffectAssetJsonSerializer
         {
             if (emittersNode[emitterIndex] is not JObject emitterNode)
             {
-                continue;
+                // Skipping it would remove it from the file at the next save.
+                throw new JsonSerializationException($"emitters[{emitterIndex}]: expected an object.");
             }
 
             asset.Emitters.Add(LoadEmitter(emitterNode, version, emitterIndex, allowIncompleteConfiguration));

@@ -1,4 +1,4 @@
-Branche `fix/report-invalid-files`, depuis `main`, worktree séparé. **Plan à approuver par l'auteur avant tout code.** ▶ : faisable tout de suite, seule, sans décision.
+Branche `fix/truthful-remote-and-invalid-files`, depuis `plan/retrodoc-d-to-i`, partagée avec `make-remote-answers-truthful`. **Plan approuvé par l'auteur le 2027-01-01.** ▶ : faisable tout de suite, seule, sans décision.
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
 
@@ -6,7 +6,7 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 
 ## 1. Contenu perdu
 
-- [ ] ⏳ 1.1 ▶ Refuser un émetteur invalide, et corriger le message de version des particules et des dialogues (S19-D2, S19-D18, S23-D5, D1).
+- [x] ✅ 1.1 ▶ Refuser un émetteur invalide, et corriger le message de version des particules et des dialogues (S19-D2, S19-D18, S23-D5, D1).
   Fichiers : `ParticleEffectAssetJsonSerializer.cs`, `DialogueAssetJsonSerializer.cs`. Docs : `particles.md`, `dialogue-and-fonts.md`. Commit : `fix(assets): refuse an invalid particle emitter instead of dropping it`.
 - [ ] ⏳ 1.2 Refuser les valeurs inconnues et les propriétés non publiques (S09-D15, S06-D6, S09-D23, D2, D3).
   Fichiers : `JsonHelper.cs`, `SerializedProperties.cs`, `CharacterControllerSettings.cs`. Test rouge : `SerializedPropertiesTests`, options multiples comprises. Docs : `component-persistence.md`, ADR et index. Commit : `fix(serialization): refuse unknown enum values and non-public properties`.
@@ -38,4 +38,4 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 
 ## Points ouverts
 
-- Q1. Calques groupés de Tiled : les importer à plat sous « Groupe/Calque », ou seulement avertir ? Conseil : les importer.
+- Q1, répondue le 2027-01-01 : oui. Les calques groupés de Tiled sont importés à plat, sous le nom « Groupe/Calque ».

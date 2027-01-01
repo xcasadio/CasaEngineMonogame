@@ -396,6 +396,33 @@ public class ParticleEffectAssetJsonSerializerTests
         return asset;
     }
 
+    [Theory]
+    [InlineData("null")]
+    [InlineData("42")]
+    [InlineData("\"Sparks\"")]
+    [InlineData("[]")]
+    public void Load_RefusesAnEmitterThatIsNotAnObject_AndNamesItsRank(string entry)
+    {
+        var node = JObject.Parse($$"""{ "version": 2, "emitters": [ { "name": "Kept" }, {{entry}} ] }""");
+
+        var exception = Assert.Throws<JsonSerializationException>(() => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), node));
+
+        Assert.Contains("emitters[1]", exception.Message);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Load_DoesNotCallAVersionBelowOneNewer(int version)
+    {
+        var node = JObject.Parse($$"""{ "version": {{version}}, "emitters": [] }""");
+
+        var exception = Assert.Throws<InvalidOperationException>(() => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), node));
+
+        Assert.DoesNotContain("newer", exception.Message);
+        Assert.Contains($"version {version}", exception.Message);
+    }
+
     private static string FindRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

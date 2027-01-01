@@ -140,7 +140,7 @@ Writer: `ParticleEffectAssetJsonWriter.Save`; reader: `ParticleEffectAssetJsonSe
 - `Load` reads `version` (absent: `LegacyWriteVersion`, 2), asks `CanMigrate` (`0 < version <= CurrentVersion`, 8), throws `InvalidOperationException` naming the version, not the file, when it refuses, rewrites both headers of the `JObject` it is given to `max(version, 2)` (the caller's node is modified in place) and sets `asset.Version` to 8.
 - There is no transformation between versions. A key that needs a higher version than the file declares throws `JsonSerializationException` with its path. The public `MigrateToCurrent` rewrites the headers to 8 and is not called by `Load`.
 - Effect on files (silent version 1, absent version read as 2, default flipbook, D12): [../engine/particles.md#versions](../engine/particles.md#versions). The serializer tests (`ParticleEffectAssetJsonSerializerTests`) have changed since the review and were not reread.
-- Most other keys fall back to their default without a message (the newer modules check theirs and throw with the path); an emitter that is not a JSON object is skipped; a missing `emitters` array leaves the asset empty (D2).
+- Most other keys fall back to their default without a message (the newer modules check theirs and throw with the path); an emitter that is not a JSON object is refused with its rank; a missing `emitters` array leaves the asset empty (D2).
 - `GetEnum` of `JsonHelper` throws on an unknown enum name without the key (the review records this under the assets system, D1 of its review).
 
 The component keys are written by `EditorEntityJsonSerializer.SaveParticleSystemComponent` and read by `ParticleSystemComponent.Load`.

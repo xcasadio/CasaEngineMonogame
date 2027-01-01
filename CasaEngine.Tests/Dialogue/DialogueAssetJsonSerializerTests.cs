@@ -162,6 +162,19 @@ public sealed class DialogueAssetJsonSerializerTests
         Assert.False(DialogueAssetJsonSerializer.CanMigrate(DialogueAsset.CurrentVersion + 1));
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Load_DoesNotCallAVersionBelowOneNewer(int version)
+    {
+        var node = new JObject { ["version"] = version };
+
+        var exception = Assert.Throws<InvalidOperationException>(() => DialogueAssetJsonSerializer.Load(new DialogueAsset(), node));
+
+        Assert.DoesNotContain("newer", exception.Message);
+        Assert.Contains($"version {version}", exception.Message);
+    }
+
     private static DialogueAsset CreateAsset()
     {
         var asset = new DialogueAsset

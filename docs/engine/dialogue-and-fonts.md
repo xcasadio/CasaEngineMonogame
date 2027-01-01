@@ -82,7 +82,7 @@ The generic choice state and the font registration path are also described in th
 
 | Key | Meaning | When absent |
 |---|---|---|
-| `version` | Format version; the current one is 1. | Read as the current version. A value of 0 or less, or above 1, throws. |
+| `version` | Format version; the current one is 1. | Read as the current version. Above 1 throws "newer than supported"; 0 or less throws "versions start at 1". |
 | `start_node` | The node the runner starts on. | `"Start"`. |
 | `program_base64` | The compiled Yarn program, as protobuf bytes in base64. | An empty program: the runner's `Start` returns `false`. |
 | `line_texts` | Line id to raw text. | No lines: each line shows its own id. |
@@ -226,7 +226,7 @@ These come from the [review of the system](../audits/retrodoc-review-dialogue-an
 2. **Nothing attaches the service to a world (D2).** `DialogueService` references neither `World` nor `GameManager`, and nothing closes a dialogue when the world changes. The game owns the service: it creates it and calls `Close` (or `YarnDialogueRunner.Stop`) when the world changes; attaching it to the world is left for later (dated note in ADR-0022). [ADR-0022](../decisions/0022-yarn-spinner-dialogue-integration.md) says it is attached to the world or the game context and that the first version blocks gameplay input during a dialogue: no code of the dialogue folder does either. The only trace is `DialogueScreen.IsModal`. The named boxes of `World.DialogueBoxes` ([ADR-0569](../decisions/0569-dialogue-boxes-can-be-placed-live-together-and-show-live-values.md)) are attached to the world: they close with it.
 3. **Invalid markup is only a warning (D3).** `YarnLineTextParser.Parse` does not throw: it writes a warning with the text of the line. An unhandled `<<command>>` writes a warning, once per name, and raises `UnhandledCommand`.
 4. **No chain from `.yarn` to `.dialogue` (D4).** In this repository `YarnDialogueCompiler` has no caller outside the tests (the Alundra converter, another repository, calls it), and `DialogueAssetJsonWriter.Save` is called only by tests. The only `.dialogue` in the repository is `CasaEngine.Demos/Content/Dialogues/greeting.dialogue`. To get a `.dialogue` you must call the compiler and the serializer yourself.
-5. **Loading is lenient (D5).** A missing `version`, `start_node`, `program_base64` or `line_texts` is accepted without a warning. A version of 0 or less is refused with the message "newer than supported". `Load` does not guard a `null` line text, which `FromCompiledProgram` does. `DialogueAssetLoader` logs the failure with the file name and returns `null`.
+5. **Loading is lenient (D5).** A missing `version`, `start_node`, `program_base64` or `line_texts` is accepted without a warning. A version of 0 or less is refused with the message "versions start at 1". `Load` does not guard a `null` line text, which `FromCompiledProgram` does. `DialogueAssetLoader` logs the failure with the file name and returns `null`.
 6. **`Start` says nothing when it refuses (D6).** An asset with no program and a node that does not exist both return `false` with no log. A corrupted program throws the protobuf exception with no asset name.
 7. **A line with no text shows its id (D7).** `line:f9fb0874` is shown to the player, with no log.
 8. **`StateChanged` is not a clean transition event (D8).** `ShowLine` on an open box never raises it, even from `AwaitingChoice` to `Open`; a second `ShowChoices` raises it from `AwaitingChoice` to `AwaitingChoice`. Use `PresentationChanged` to follow the box. It is raised on every change.
@@ -256,7 +256,7 @@ These come from the [review of the system](../audits/retrodoc-review-dialogue-an
 | `ArgumentException` from `ShowChoices` | The label list is empty. |
 | `ArgumentOutOfRangeException` from `SelectChoice` | The index is outside the current list. |
 | `ArgumentException` from `AddCommandHandler` or `RegisterFunction` | The name is already registered on this runner. |
-| `InvalidOperationException` "newer than supported" at load | The `version` of the `.dialogue` is 0 or less, or above 1. The asset loader logs it and returns `null`; a demo that gets `null` does nothing. |
+| `InvalidOperationException` "newer than supported" at load | The `version` of the `.dialogue` is above 1 (a version of 0 or less says "is not valid: versions start at 1" instead). The asset loader logs it and returns `null`; a demo that gets `null` does nothing. |
 | `Start` returns `false` | No compiled program, or the node name is not in the program. No message. |
 | The dialogue closes on a choice, with an error in the log | Yarn options are not supported (D1). |
 | A line shows `line:xxxxxxxx` | The id is missing from `line_texts`. |
