@@ -22,13 +22,17 @@ namespace CasaEngine.Tests.Particles;
 /// Existing <c>.particle</c> files play the same, bit for bit, whatever the emitter model becomes (ADR-0656). The references of
 /// <c>ParticleStackReferences.txt</c> were captured from the fixed setting groups, before any change. To capture them again, set
 /// <c>CASA_PARTICLE_CAPTURE</c> to a folder: the test rewrites the file, writes one hash per document in that folder for a
-/// comparison, and fails on purpose.
+/// comparison, and fails on purpose. A line carries the number of its documents that the reader refuses, which play nothing.
+/// To find the document that changed, set <c>CASA_PARTICLE_DETAILS</c> to a folder at a commit that passes and again at the one
+/// that fails: the run writes one line per document there, its hash or <c>refused</c>, without touching the references.
 /// </summary>
 public sealed class ParticleStackReferenceTests
 {
     private static readonly string ReferenceFile = Path.Combine(Root(), "CasaEngine.Tests", "Particles", "ParticleStackReferences.txt");
 
     private static string CaptureFolder => Environment.GetEnvironmentVariable("CASA_PARTICLE_CAPTURE");
+
+    private static string DetailsFolder => Environment.GetEnvironmentVariable("CASA_PARTICLE_DETAILS");
 
     [Fact]
     public void ProjectFiles_PlayAsTheCapturedReference()
@@ -65,6 +69,7 @@ public sealed class ParticleStackReferenceTests
         {
             ulong combined = 14695981039346656037UL;
             int count = 0;
+            int refused = 0;
             foreach (ParticleStackReferenceDocuments.Document document in ParticleStackReferenceDocuments.Create(profile, version))
             {
                 ulong hash = reference.Play(document.Json);
@@ -72,12 +77,13 @@ public sealed class ParticleStackReferenceTests
                     $"The full document of {name} at version {version?.ToString() ?? "none"} is refused: {reference.LastError}");
                 combined = (combined ^ hash) * 1099511628211UL;
                 count++;
-                details.AppendLine($"{name}@{version?.ToString() ?? "none"} {hash:X16} {document.Variant}");
+                refused += hash == ParticleStackReference.Refused ? 1 : 0;
+                details.AppendLine($"{name}@{version?.ToString() ?? "none"} {Describe(hash)} {document.Variant}");
             }
 
             if (count > 0)
             {
-                actual.Add(($"written:{name}@{version?.ToString() ?? "none"}:{count}", combined));
+                actual.Add(($"written:{name}@{version?.ToString() ?? "none"}:{count}:refused={refused}", combined));
             }
         }
 
@@ -124,7 +130,7 @@ public sealed class ParticleStackReferenceTests
                 {
                     ulong hash = reference.Play(document.Json);
                     combined = (combined ^ hash) * 1099511628211UL;
-                    details.AppendLine($"{name}-drawn@{version} {hash:X16} {document.Variant}");
+                    details.AppendLine($"{name}-drawn@{version} {Describe(hash)} {document.Variant}");
                 }
 
                 Check($"drawn:{name}@{version}:", [($"drawn:{name}@{version}:", combined)], details);
@@ -173,6 +179,15 @@ public sealed class ParticleStackReferenceTests
         }
     }
 
+    private static string Describe(ulong hash)
+        => hash == ParticleStackReference.Refused ? "refused" : hash.ToString("X16", CultureInfo.InvariantCulture);
+
+    private static void WriteDetails(string folder, string prefix, StringBuilder details)
+    {
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, prefix.Replace(':', '_').Replace('@', '_') + ".txt"), details.ToString());
+    }
+
     private static void Check(string prefix, IReadOnlyList<(string Key, ulong Hash)> actual, StringBuilder details)
     {
         var lines = File.Exists(ReferenceFile)
@@ -185,9 +200,13 @@ public sealed class ParticleStackReferenceTests
             lines.Sort(StringComparer.Ordinal);
             lines.Insert(0, "# Captured by ParticleStackReferenceTests; x64 and .NET 9.");
             File.WriteAllText(ReferenceFile, string.Join('\n', lines) + '\n');
-            Directory.CreateDirectory(folder);
-            File.WriteAllText(Path.Combine(folder, prefix.Replace(':', '_').Replace('@', '_') + ".txt"), details.ToString());
+            WriteDetails(folder, prefix, details);
             Assert.Fail($"Captured {actual.Count} references with prefix {prefix}.");
+        }
+
+        if (DetailsFolder is { Length: > 0 } detailsFolder)
+        {
+            WriteDetails(detailsFolder, prefix, details);
         }
 
         var expected = lines.Where(line => line.StartsWith(prefix, StringComparison.Ordinal)).ToList();
@@ -196,7 +215,7 @@ public sealed class ParticleStackReferenceTests
         string[] differences = expected.Except(got).Select(line => "expected " + line)
             .Concat(got.Except(expected).Select(line => "actual   " + line))
             .ToArray();
-        Assert.True(differences.Length == 0, "The playback differs from the captured reference:\n" + string.Join('\n', differences));
+        Assert.True(differences.Length == 0, "The playback differs from the captured reference (CASA_PARTICLE_DETAILS names the documents):\n" + string.Join('\n', differences));
     }
 
     private static StaticModel CreateModel()
