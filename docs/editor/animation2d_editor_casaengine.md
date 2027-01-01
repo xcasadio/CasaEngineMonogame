@@ -2,7 +2,7 @@
 
 > **Status:** Partial
 > **Verified against:** `400d3b82`; the warning for an unreadable animation against `c83ab91bc` with the change that adds it; the lane of a track in the asset save against `7f6b0ec3e` + this change (tests)
-> **Verification:** manual check missing
+> **Verification:** editor, manual check missing
 > **Summary:** The document of a `.anim2d` asset: a preview of the composed animation, an Inspector for the animation type and for the part, keyframe or event selected, a timeline panel with the shared playback bar, and keyframe and event editing with undo, redo and save. Corner tracks and collision keyframes are not shown or editable.
 > **Code:** `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/Animation2dTimelineControl.cs`, `CasaEngine.Editor/Controls/Animation2dTimelinePanel.cs`, `CasaEngine.Editor/Controls/Animation2dInspectorView.cs`, `CasaEngine.Editor/Controls/Animation2dTimelineEditPolicy.cs`, `CasaEngine.Editor/Controls/Animation2dPreviewTransport.cs`, `CasaEngine.Editor/Controls/Timeline/TimelineControl.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveAnimation2dData`), `CasaEngine.Editor/GameEditor.cs` (`TryOpenAnimation2dAsset`, `TrySaveAnimation2dDocument`), `CasaEngine/Framework/Assets/Animations/Animation2dData.cs`
 
@@ -69,7 +69,7 @@ The preview (`RebuildPreviewState`) rebuilds a composition from the animation, r
 | **Speed** | Playback bar | x0.25 to x2; a view setting, like the loop. |
 | Click in the ruler | Timeline | Moves the playhead and the preview to that time (the drag in the ruler is not enabled in this timeline). |
 | Click an item or a lane | Timeline | Selects it; the Inspector shows its category. A click in an empty area of a lane also moves the playhead and the preview to that time. |
-| Drag an item | Timeline | Moves it in time (a keyframe dropped on another keyframe of the same track replaces it). |
+| Drag an item | Timeline | Moves it in time, whether it was selected or not: the press selects it and the same gesture moves it, as one history entry (a keyframe dropped on another keyframe of the same track replaces it). One item is selected at a time. |
 | `Add at cursor`, `Add at playhead` | Right-click menu of a lane | Sub-menu with `attachment`, `localPositionOffset`, `visible`, `flipX`, `flipY`, `rotation`, `drawOrder` (a keyframe) and `custom event`, at the time of the click or at the playhead. A keyframe takes the value that the part has at that time. A custom event is named `NewEvent`. On the event lane the sub-menu offers only `custom event`. |
 | `Copy <item>`, `Paste <item> at cursor`, `Delete <item>` | Right-click menu of an item | Copy, paste on a lane, delete. |
 | `Add new track` | Right-click menu of a lane header | Adds a part named `Track <n>` (id `track_<n>`, visible). |
@@ -171,7 +171,7 @@ History uses the native asset serializer so that non-editable data such as `coll
 - **A part without a resolved sprite logs an error at every frame (D3).** A part whose sprite id is empty, or whose sprite failed to load, makes the preview log at each draw. See [the review](../audits/retrodoc-review-animation2d.md).
 - **Two texts of the timeline panel are rebuilt at every update (D18)**: the time text and the zoom text. See [the review](../audits/retrodoc-review-animation2d.md).
 - **The validation messages are never shown.** `BuildValidationMessages` has no caller, and neither have `SaveLoadedAsset`, `ReloadLoadedAsset` and `AddAnimationEvent` (D24); the design notes keep the idea. See [the review](../audits/retrodoc-review-animation2d.md).
-- Not checked: every mouse and keyboard operation of this document (selection, drag, menus, **Play**, **Insert**, the Inspector fields, `File > Save`, undo and redo), the effect of the shortcuts `Ctrl+C`, `Ctrl+D` and `Ctrl+V` when the timeline has the focus, and the preview of a sprite that cannot be loaded.
+- Not checked: the mouse and keyboard operations of this document other than selection and drag in the timeline (menus, **Play**, **Insert**, the Inspector fields, `File > Save`, undo and redo), the effect of the shortcuts `Ctrl+C`, `Ctrl+D` and `Ctrl+V` when the timeline has the focus, and the preview of a sprite that cannot be loaded.
 - `manual check missing`: a manual session should confirm the operations above on a copy of a sample.
 
 ## Screenshots
