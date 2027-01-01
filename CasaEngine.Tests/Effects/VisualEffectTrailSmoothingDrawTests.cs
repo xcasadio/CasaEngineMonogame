@@ -163,33 +163,50 @@ public sealed partial class VisualEffectRuntimeTests
         Assert.InRange(actual.A, expected.A - 1, expected.A + 1);
     }
 
-    // T-3: what is followed rests; the head and the point where it stopped are one place, which the jitter moves apart.
+    // T-3: what is followed rests; the head stays on it (ADR-0409) and no piece of ribbon shows around it.
     [Fact]
-    public void ASmoothedJitteredLine_AtRest_StartsWhereItsStraightFormDoes()
+    public void ASmoothedJitteredLine_AtRest_StartsOnWhatItFollows()
     {
-        Vector3 Start(RibbonSmoothing smoothing)
-        {
-            (EffectTrailComponent component, ParticleRendererComponent renderer, _) = DrawnArc(
-                VisualEffectTrailMode.Line, smoothing, configure: trail => trail.Jitter = 0.2f);
-            component.Follow(component.Head.Position, component.Head.Axis, component.Head.Time + 1.0 / Rate);
-            component.LogicTime = component.Head.Time;
-            renderer.ClearSubmissions();
-            component.Draw(0f);
-            // The first quad that covers something: the flat one between the head and the stop point shows nothing.
-            for (int quad = 0; ; quad++)
-            {
-                ReadOnlySpan<VertexPositionColorTexture> corners = renderer.ExplicitQuads.Get(quad);
-                Vector3 newer = (corners[0].Position + corners[3].Position) * 0.5f;
-                Vector3 older = (corners[1].Position + corners[2].Position) * 0.5f;
-                Vector3 width = corners[3].Position - corners[0].Position;
-                if (Vector3.Cross(older - newer, width).Length() > 1e-6f)
-                {
-                    return newer;
-                }
-            }
-        }
+        (EffectTrailComponent component, ParticleRendererComponent renderer, _) = DrawnArc(VisualEffectTrailMode.Line,
+            new RibbonSmoothing { MaxSegmentLength = 0.01f, MaxSubdivisions = 8 }, configure: trail => trail.Jitter = 0.2f);
+        Vector3 stop = component.Head.Position;
 
-        AssertNear(Start(null), Start(new RibbonSmoothing { MaxSegmentLength = 0.01f, MaxSubdivisions = 8 }));
+        component.Follow(stop, component.Head.Axis, component.Head.Time + 1.0 / Rate);
+        component.LogicTime = component.Head.Time;
+        renderer.ClearSubmissions();
+        component.Draw(0f);
+
+        List<Vector3> path = DrawnPath(renderer, component.LastSubmittedSegmentCount);
+        AssertNear(stop, path[0]);
+        // The stretches dated at the stop have no length.
+        Assert.All(path.TakeWhile(point => Vector3.Distance(point, stop) < 0.05f), point => AssertNear(stop, point));
+    }
+
+    // A step leaves a point under the head, which weighs nothing there and little just after: the curve does not jump.
+    [Fact]
+    public void ASmoothedJitteredLine_DoesNotJump_WhenAPointIsLeftUnderItsHead()
+    {
+        (EffectTrailComponent component, ParticleRendererComponent renderer, _) = DrawnArc(VisualEffectTrailMode.Line,
+            new RibbonSmoothing { MaxSegmentLength = 0.01f, MaxSubdivisions = 8 }, configure: trail => trail.Jitter = 0.2f);
+        List<Vector3> before = DrawnPath(renderer, component.LastSubmittedSegmentCount);
+
+        Vector3 head = component.Head.Position;
+        component.Follow(head + Vector3.Normalize(head - OnArc(ArcStep * 4)) * 1e-4f, component.Head.Axis, component.Head.Time + 1.0 / Rate);
+        component.LogicTime = component.Head.Time;
+        renderer.ClearSubmissions();
+        component.Draw(0f);
+
+        List<Vector3> after = DrawnPath(renderer, component.LastSubmittedSegmentCount);
+        // The same line, whatever the places it is sampled at.
+        static float FromPath(Vector3 point, List<Vector3> path) => Enumerable.Range(0, path.Count - 1).Min(index =>
+        {
+            Vector3 along = path[index + 1] - path[index];
+            float part = along.LengthSquared() > 0f ? Math.Clamp(Vector3.Dot(point - path[index], along) / along.LengthSquared(), 0f, 1f) : 0f;
+            return Vector3.Distance(point, path[index] + along * part);
+        });
+
+        Assert.All(before, point => Assert.InRange(FromPath(point, after), 0f, 5e-3f));
+        Assert.All(after, point => Assert.InRange(FromPath(point, before), 0f, 5e-3f));
     }
 
     // T-5: the jitter of two neighbours lengthens their segment, so the reach of the curve, by as much again.
@@ -306,17 +323,17 @@ public sealed partial class VisualEffectRuntimeTests
             return (corners[0].Position + corners[3].Position) * 0.5f;
         }
 
-        // At rest the ribbon starts at the stop point, where the jitter puts it.
-        Vector3 atRest = Draw(stop, component.Head.Time + 1.0 / Rate);
+        Draw(stop, component.Head.Time + 1.0 / Rate);
         // It then leaves along the line it came by.
         Vector3 along = Vector3.Normalize(stop - OnArc(ArcStep * 4));
-        Draw(stop + along * distance, component.Head.Time + 1.0 / Rate);
+        Vector3 drawnHead = Draw(stop + along * distance, component.Head.Time + 1.0 / Rate);
+        AssertNear(stop + along * distance, drawnHead);
 
         ReadOnlySpan<VertexPositionColorTexture> first = renderer.ExplicitQuads.Get(0);
         Vector3 newer = (first[0].Position + first[3].Position) * 0.5f;
         Vector3 older = (first[1].Position + first[2].Position) * 0.5f;
         Assert.True(Vector3.Distance(newer, older) <= 2f * distance, $"{Vector3.Distance(newer, older)} m for a head {distance} m away");
-        Assert.True(Vector3.Distance(atRest, older) <= 2f * distance, $"{Vector3.Distance(atRest, older)}");
+        Assert.True(Vector3.Distance(stop, older) <= 2f * distance, $"{Vector3.Distance(stop, older)}");
 
         // Two points date the stop, its start and its end: they stay one place, whatever their jitter.
         ReadOnlySpan<VertexPositionColorTexture> rest = renderer.ExplicitQuads.Get(1);

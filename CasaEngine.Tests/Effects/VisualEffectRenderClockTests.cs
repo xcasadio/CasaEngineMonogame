@@ -871,6 +871,18 @@ public sealed class VisualEffectRenderClockTests
 
         public CutsceneDirector Director { get; }
 
+        /// <summary><see cref="Frame"/>, and the bytes the step of the director and the commit allocated.</summary>
+        public long FrameMeasuringTheStep()
+        {
+            Clock.Advance(StepSeconds);
+            _step++;
+            MoveBody(Body, _step);
+            long start = AllocationWindow.Start();
+            Director.Step();
+            Clock.Commit();
+            return GC.GetAllocatedBytesForCurrentThread() - start;
+        }
+
         /// <summary>Advances the clock, moves the body, steps the director, then commits.</summary>
         public void Frame(double advance = StepSeconds)
         {
@@ -1033,7 +1045,7 @@ public sealed class VisualEffectRenderClockTests
         Vector3 previous = default;
         for (int frame = 0; frame < 40; frame++)
         {
-            scene.Frame();
+            long stepBytes = scene.FrameMeasuringTheStep();
             scene.Clock.Advance(StepSeconds / 2d);
             renderer.ClearSubmissions();
             scene.Clock.OpenRenderScope();
@@ -1043,13 +1055,13 @@ public sealed class VisualEffectRenderClockTests
             Vector3 followed = scene.Body.WorldMatrixWithScale.Translation;
             scene.Clock.CloseRenderScope();
             // The first frames warm the code up.
-            allocated += frame < 4 ? 0 : bytes;
+            allocated += frame < 20 ? 0 : stepBytes + bytes;
 
             Assert.NotEqual(previous, followed);
             previous = followed;
-            // The head is less than the jitter from the point of the step: it leans towards where the jitter puts that point.
+            // The head is on what it follows (ADR-0409), whatever the jitter.
             ReadOnlySpan<VertexPositionColorTexture> head = renderer.ExplicitQuads.Get(0);
-            Assert.InRange(Vector3.Distance(followed, (head[0].Position + head[3].Position) * 0.5f), 0f, 2f);
+            Assert.InRange(Vector3.Distance(followed, (head[0].Position + head[3].Position) * 0.5f), 0f, 1e-4f);
         }
 
         Assert.Equal(0, allocated);
