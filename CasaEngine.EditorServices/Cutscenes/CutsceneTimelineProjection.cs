@@ -274,6 +274,10 @@ public static class CutsceneTimelineProjection
                     AddBar(action, CutsceneTimelineRowKind.Entity, tintSprite.EntityName, start, Clamp(tintSprite.Duration ?? 0f), false, false);
                     return 0;
 
+                case ScrollLayerCutsceneActionData scrollLayer:
+                    AddBar(action, CutsceneTimelineRowKind.Entity, scrollLayer.EntityName, start, Clamp(scrollLayer.Duration), false, false);
+                    return 0;
+
                 case PlayMusicCutsceneActionData playMusic:
                     AddBar(action, CutsceneTimelineRowKind.Audio, null, start, Clamp(playMusic.FadeInSeconds), false, false);
                     return 0;
@@ -341,6 +345,10 @@ public static class CutsceneTimelineProjection
                         AddBar(action, CutsceneTimelineRowKind.RenderGroups, null, start, seconds, false, false);
                         return seconds;
                     }
+
+                case SetTextureFlipbookCutsceneActionData setTextureFlipbook:
+                    AddMarker(action, CutsceneTimelineRowKind.Entity, setTextureFlipbook.EntityName, start);
+                    return 0;
 
                 case SetVisibleCutsceneActionData setVisible:
                     bool hidesGroup = !string.IsNullOrEmpty(setVisible.Group);

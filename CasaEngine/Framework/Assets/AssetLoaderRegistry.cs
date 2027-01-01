@@ -80,6 +80,7 @@ public static class AssetLoaderRegistry
         assetContentManager.RegisterAssetLoader(typeof(MdecVideoAsset), new MdecVideoAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(CameraTrackAsset), new CameraTrackAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(SplineAsset), new SplineAssetLoader());
+        assetContentManager.RegisterAssetLoader(typeof(TextureFlipbooksAsset), new TextureFlipbooksAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(CollisionTriangleMesh), new CollisionTriangleMeshLoader());
     }
 }

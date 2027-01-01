@@ -1,4 +1,5 @@
 using CasaEngine.Editor.Runtime.Overlays;
+using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -136,6 +137,90 @@ public class EditorCameraFrustumTests
             AssertNear(finiteCorners[index].Y, infiniteCorners[index].Y);
             AssertNear(finiteCorners[index].Z, infiniteCorners[index].Z);
         }
+    }
+
+    [Fact]
+    public void Frustum_WithAnInfiniteFarPlaneAndAComponentThatShiftsThePicture_ReadsTheShownOffset()
+    {
+        PerspectiveCameraComponent authored = CreateCamera(MathHelper.PiOver2, 160, 90, 2.0f, float.PositiveInfinity);
+        authored.PictureOffset = new Vector2(0.35f, -0.1f);
+        PerspectiveCameraComponent shifted = CreateCamera(MathHelper.PiOver2, 160, 90, 2.0f, float.PositiveInfinity);
+        shifted.PictureOffset = new Vector2(0.1f, 0.0f);
+        var entity = new Entity { RootComponent = shifted };
+        entity.AddComponent(new PictureShift(new Vector2(0.25f, -0.1f)));
+        var expected = new Vector3[EditorCameraFrustum.CornerCount];
+        var corners = new Vector3[EditorCameraFrustum.CornerCount];
+
+        Assert.Equal(EditorCameraFrustumShape.OpenEnded, EditorCameraFrustum.Compute(authored, expected));
+        Assert.Equal(EditorCameraFrustumShape.OpenEnded, EditorCameraFrustum.Compute(shifted, corners));
+
+        for (int index = 0; index < EditorCameraFrustum.CornerCount; index++)
+        {
+            AssertNear(expected[index].X, corners[index].X);
+            AssertNear(expected[index].Y, corners[index].Y);
+            AssertNear(expected[index].Z, corners[index].Z);
+        }
+    }
+
+    [Fact]
+    public void PictureBounds_AreAtTheDepthOfTheFollowedPoint_WhereTheWindowStops()
+    {
+        PerspectiveCameraComponent camera = CreateCamera(MathHelper.PiOver2, 160, 90, 1.0f, 50.0f);
+        camera.LocalPosition = new Vector3(3.0f, 2.0f, 1.0f);
+        camera.LocalOrientation = Quaternion.CreateFromYawPitchRoll(0.3f, -0.4f, 0.0f);
+        Matrix pose = Matrix.Invert(camera.ViewMatrix);
+        var hero = new Entity { RootComponent = new TransformComponent { LocalPosition = Vector3.Transform(new Vector3(-90.0f, -1.0f, -10.0f), pose) } };
+        var follow = new PictureFollowCameraComponent
+        {
+            Target = hero,
+            TargetOffset = Vector3.Transform(Vector3.Up, camera.LocalOrientation),
+            HasBounds = true,
+            BoundsMin = new Vector2(-1.5f, -0.75f),
+            BoundsMax = new Vector2(2.0f, 1.0f),
+        };
+        var entity = new Entity { RootComponent = camera };
+        entity.AddComponent(follow);
+        var corners = new Vector3[EditorCameraFrustum.CornerCount];
+
+        Assert.True(EditorCameraFrustum.TryComputePictureBounds(camera, corners));
+
+        // A height of the picture is twice the depth for a quarter turn.
+        Vector3[] expected = [new(-30.0f, 15.0f, -10.0f), new(40.0f, 15.0f, -10.0f), new(40.0f, -20.0f, -10.0f), new(-30.0f, -20.0f, -10.0f)];
+        for (int index = 0; index < 4; index++)
+        {
+            Assert.True(Vector3.Distance(expected[index], Vector3.Transform(corners[index], camera.ViewMatrix)) < 1e-3f);
+        }
+
+        // The target is far left of the bounds: the left edge of the window is on their left edge.
+        Vector4 left = Vector4.Transform(new Vector4(corners[0], 1.0f), camera.ViewMatrix * camera.ProjectionMatrix);
+        AssertNear(-1.0f, left.X / left.W);
+
+        follow.HasBounds = false;
+        Assert.False(EditorCameraFrustum.TryComputePictureBounds(camera, corners));
+        Assert.False(EditorCameraFrustum.TryComputePictureBounds(CreateCamera(1.0f, 160, 90, 1.0f, 50.0f), corners));
+    }
+
+    [Fact]
+    public void PictureBounds_WithoutATarget_AreOnTheFarPlane()
+    {
+        PerspectiveCameraComponent camera = CreateCamera(MathHelper.PiOver2, 160, 90, 1.0f, 50.0f);
+        var entity = new Entity { RootComponent = camera };
+        entity.AddComponent(new PictureFollowCameraComponent { HasBounds = true });
+        var corners = new Vector3[EditorCameraFrustum.CornerCount];
+
+        Assert.True(EditorCameraFrustum.TryComputePictureBounds(camera, corners));
+        Assert.True(Vector3.Distance(new Vector3(-200.0f, 50.0f, -50.0f), corners[0]) < 1e-2f, $"{corners[0]}");
+
+        camera.FarPlane = float.PositiveInfinity;
+        Assert.True(EditorCameraFrustum.TryComputePictureBounds(camera, corners));
+        AssertNear(-EditorCameraFrustum.OpenEdgeLength, corners[0].Z);
+    }
+
+    private sealed class PictureShift(Vector2 shift) : EntityComponent, IPictureShift
+    {
+        public override EntityComponent Clone() => new PictureShift(shift);
+
+        Vector2 IPictureShift.ShiftPicture(PerspectiveCameraComponent camera, Vector2 pictureOffset) => pictureOffset + shift;
     }
 
     [Theory]

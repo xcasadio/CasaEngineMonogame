@@ -240,7 +240,7 @@ public class SkinnedMeshDissolveShaderGpuTests
             {
                 string suffix = dualQuaternion ? "DualQuaternion" : string.Empty;
                 bool[] colour = Kept(rig.Draw("RiggedModelDraw" + suffix, false, amount, EdgeColor, 0.1f, Noise));
-                foreach (string depth in new[] { "RiggedModelShadowDepth" + suffix, "RiggedModelSceneDepth" + suffix, "RiggedModelDrawPbr" + suffix })
+                foreach (string depth in new[] { "RiggedModelShadowDepth" + suffix, "RiggedModelSceneDepth" + suffix, "RiggedModelDrawPbr" + suffix, "RiggedModelDrawUnlit" + suffix })
                 {
                     bool[] other = Kept(rig.Draw(depth, false, amount, EdgeColor, 0.1f, Noise));
                     int differences = 0;

@@ -75,6 +75,35 @@ public class UIScreenXamlLosslessRoundTripTests
         AssertUnmodifiedSaveIsByteIdentical(new UTF8Encoding(false).GetBytes(xaml.Replace("\n", "\r\n")));
     }
 
+    /// <summary>The button that gives the answers of a dialogue box their look (ADR-0613) is an ordinary element for the editor.</summary>
+    [Fact]
+    public void TheButtonOfTheDialogueAnswers_IsInThePreview_AndAnUnmodifiedSaveIsByteIdentical()
+    {
+        const string xaml = """
+<Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core">
+  <StackPanel Name="pnlChoices" Orientation="Vertical" Spacing="2">
+    <!-- Copied for each answer. -->
+    <Button Name="btnChoice" HorizontalAlignment="Stretch" Padding="8,4" Background="Transparent">
+      <Button.FocusedBackground>
+        <BorderedFillBrush BorderThickness="1" BorderBrush="White" FillBrush="rgba(255,255,255,40)" />
+      </Button.FocusedBackground>
+      <TextBlock Text="Sample answer" />
+    </Button>
+  </StackPanel>
+</Window>
+""";
+        byte[] bytes = new UTF8Encoding(false).GetBytes(xaml.ReplaceLineEndings("\r\n"));
+        AssertUnmodifiedSaveIsByteIdentical(bytes);
+
+        using var fixture = ScreenFixture.Create(bytes);
+        var session = new UIScreenEditorSession();
+        session.Open(fixture.Asset, fixture.AssetPath);
+        System.Xml.Linq.XDocument preview = System.Xml.Linq.XDocument.Parse(
+            new CasaEngine.EditorServices.ScreenEditor.Preview.UIScreenPreviewBuilder().CreatePreviewMarkup(session.Document));
+        System.Xml.Linq.XElement button = Assert.Single(preview.Descendants(), x => x.Attribute("Name")?.Value == "btnChoice");
+        Assert.Equal("pnlChoices", button.Parent?.Attribute("Name")?.Value);
+    }
+
     private static void AssertUnmodifiedSaveIsByteIdentical(byte[] originalBytes)
     {
         using var fixture = ScreenFixture.Create(originalBytes);

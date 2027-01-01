@@ -409,6 +409,7 @@ internal static class CutsceneActionCoroutineFactory
                     else
                     {
                         cameraTrack.Play(givenTrack, follow);
+                        owner.HoldPicture(cameraTrack, playToken, endsWithPlay: true);
                     }
 
                     int trackGeneration = cameraTrack.PlayGeneration;
@@ -534,6 +535,9 @@ internal static class CutsceneActionCoroutineFactory
                     // Nothing of the cutscene stays with the track: a stop, a replacement or a failure of the play leaves it
                     // running to its end. The component holds the track the action names until its next play or its stop.
                     startTrack.Play(startGivenTrack, null);
+
+                    // The picture is held by both: up to the end of the cutscene and to the end of the track.
+                    owner.HoldPicture(startTrack, playToken, endsWithPlay: false);
                     break;
                 }
 
@@ -558,6 +562,18 @@ internal static class CutsceneActionCoroutineFactory
                     }
 
                     tintSprite.StartTint(tintSpriteAction.Color.Value, tintSpriteAction.Duration.Value);
+                    break;
+                }
+
+            case ScrollLayerCutsceneActionData scrollLayerAction:
+                {
+                    if (!TryGetParallaxLayer(world, owner, scrollLayerAction.EntityName, out ParallaxLayerComponent layer, out string scrollLayerFailure))
+                    {
+                        FailPlay(owner, scrollLayerFailure, playToken);
+                        yield break;
+                    }
+
+                    layer.StartScrollSpeed(scrollLayerAction.Speed.Value, scrollLayerAction.Duration);
                     break;
                 }
 
@@ -1103,6 +1119,17 @@ internal static class CutsceneActionCoroutineFactory
                     // The exact value, never what an interpolation lands on.
                     fadeMesh.Opacity = fadeTo;
                     EndFadeEntity(fadeMesh, fadeTo);
+                    break;
+                }
+
+            case SetTextureFlipbookCutsceneActionData setTextureFlipbookAction:
+                {
+                    if (!TrySetTextureFlipbook(setTextureFlipbookAction, world, owner, out string flipbookFailure))
+                    {
+                        FailPlay(owner, flipbookFailure, playToken);
+                        yield break;
+                    }
+
                     break;
                 }
 
@@ -2740,6 +2767,22 @@ internal static class CutsceneActionCoroutineFactory
         return true;
     }
 
+    /// <summary>Finds the parallax layer of the entity, the one that is applied when it has several, or says why it cannot.</summary>
+    private static bool TryGetParallaxLayer(World world, CutsceneDirector owner, string entityName, out ParallaxLayerComponent layer, out string failure)
+    {
+        layer = null;
+        Entity entity = ResolveEntity(world, owner, entityName);
+        if (entity == null)
+        {
+            failure = $"ScrollLayer: entity '{entityName}' was not found in the world.";
+            return false;
+        }
+
+        layer = entity.ParallaxLayer ?? entity.GetComponent<ParallaxLayerComponent>();
+        failure = layer == null ? $"ScrollLayer: entity '{entityName}' has no {nameof(ParallaxLayerComponent)}." : null;
+        return layer != null;
+    }
+
     /// <summary>Finds the entity and its root video component, or says why it cannot.</summary>
     private static bool TryGetVideoSpriteEntity(World world, CutsceneDirector owner, string entityName, string actionName, out Entity entity, out VideoSpriteComponent video, out string failure)
     {
@@ -3129,6 +3172,55 @@ internal static class CutsceneActionCoroutineFactory
         mesh.BlendLayering = action.Layering ?? SkinnedBlendLayering.NearestLayer;
         from = mesh.Opacity;
         to = Math.Clamp(opacity, 0f, 1f);
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// A SetTextureFlipbook action (ADR-0648): the mesh is the one PlayClip would use. Everything is checked before anything
+    /// changes.
+    /// </summary>
+    private static bool TrySetTextureFlipbook(SetTextureFlipbookCutsceneActionData action, World world, CutsceneDirector owner, out string failure)
+    {
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"SetTextureFlipbook: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        SkinnedMeshComponent mesh = entity.RootComponent as SkinnedMeshComponent ?? entity.GetComponent<SkinnedMeshComponent>();
+        if (mesh == null)
+        {
+            failure = $"SetTextureFlipbook: entity '{action.EntityName}' has no SkinnedMeshComponent.";
+            return false;
+        }
+
+        int flipbook = mesh.FindTextureFlipbook(action.Texture);
+        if (flipbook < 0)
+        {
+            string what = action.Play ? "to play" : $"to show the image '{action.Image}'";
+            failure = $"SetTextureFlipbook: entity '{action.EntityName}' has no texture flipbook of texture '{action.Texture}' {what}.";
+            return false;
+        }
+
+        if (!action.Play && mesh.TextureFlipbooks[flipbook].FindImage(action.Image) < 0)
+        {
+            failure = $"SetTextureFlipbook: the texture flipbook of texture '{action.Texture}' of entity '{action.EntityName}' has no image '{action.Image}'.";
+            return false;
+        }
+
+        // Attached before the change, with the image of now, so that it is drawn with its step (ADR-0648).
+        owner.AttachFlipbookForRendering(mesh);
+        if (action.Play)
+        {
+            mesh.PlayTextureFlipbook(flipbook);
+        }
+        else
+        {
+            mesh.ShowTextureFlipbookImage(flipbook, action.Image);
+        }
+
         failure = null;
         return true;
     }
@@ -3618,7 +3710,7 @@ internal static class CutsceneActionCoroutineFactory
     /// reference, else the entity with that exact name. Null when there is none, or when the bound entity is no longer in
     /// the world.
     /// </summary>
-    private static Entity ResolveEntity(World world, CutsceneDirector owner, string entityReference)
+    internal static Entity ResolveEntity(World world, CutsceneDirector owner, string entityReference)
     {
         if (CutsceneRoles.IsRoleReference(entityReference))
         {

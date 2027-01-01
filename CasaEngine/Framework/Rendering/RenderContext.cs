@@ -22,6 +22,12 @@ public struct RenderContext
     /// <summary>Lighting data (directional lights, ambient). Null until Phase 5.</summary>
     public LightingContext Lighting;
 
+    /// <summary>
+    /// The ambient of the model being drawn (ADR-0608), a display colour that replaces the flat ambient of the world, its intensity
+    /// and the diffuse light of its environment map; null for a model that keeps them.
+    /// </summary>
+    internal Microsoft.Xna.Framework.Color? AmbientOverride;
+
     /// <summary>Effective environment data resolved for the current view.</summary>
     public ResolvedEnvironmentSettings Environment;
 

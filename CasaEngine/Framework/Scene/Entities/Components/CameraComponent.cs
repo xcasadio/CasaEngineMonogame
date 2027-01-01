@@ -41,6 +41,9 @@ public abstract class CameraComponent : SceneComponent
     /// <summary>Notes a cut of this camera: see <see cref="CutCount"/>.</summary>
     internal void NoteCut() => CutCount = unchecked(CutCount + 1);
 
+    /// <summary>Takes back the last <see cref="NoteCut"/>, when the camera returns to where it was before any picture of it.</summary>
+    internal void ForgetCut() => CutCount = unchecked(CutCount - 1);
+
     // The offsets of the view, one per shake; null until the first one (ADR-0417).
     private List<CameraOffsetLayer> _offsets;
 
@@ -117,7 +120,7 @@ public abstract class CameraComponent : SceneComponent
                 return projection;
             }
 
-            if (_needToComputeProjectionMatrix)
+            if (_needToComputeProjectionMatrix || IsProjectionOutOfDate())
             {
                 ComputeProjectionMatrix();
                 _needToComputeProjectionMatrix = false;
@@ -226,6 +229,15 @@ public abstract class CameraComponent : SceneComponent
     /// not told about, such as the world transform of its component. Consulted at each read of <see cref="ViewMatrix"/>.
     /// </summary>
     protected virtual bool IsViewOutOfDate()
+    {
+        return false;
+    }
+
+    /// <summary>
+    /// True when the projection must be recomputed although nothing set the flag: for a camera whose projection follows a state
+    /// it is not told about. Consulted at each read of <see cref="ProjectionMatrix"/>.
+    /// </summary>
+    protected virtual bool IsProjectionOutOfDate()
     {
         return false;
     }

@@ -2,12 +2,14 @@ using System.ComponentModel;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Runtime;
+using CasaEngine.Editor.Runtime.Overlays;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
+using Microsoft.Xna.Framework;
 using Xunit;
 using Newtonsoft.Json.Linq;
 
@@ -71,6 +73,29 @@ public sealed class EditorWorldOperationsTests : IDisposable
     private string[] WorldNames() => _world.Entities.Select(entity => entity.Name).ToArray();
 
     private string[] SavedNames() => EditorEntityJsonSerializer.GetEntityReferences(_world).Select(reference => reference.Entity.Name).ToArray();
+
+    [Fact]
+    public void TheBoundsOfAPictureFollow_AreDrawnAtOnce_AndUndone()
+    {
+        var camera = new PerspectiveCameraComponent { FieldOfView = MathHelper.PiOver2, FarPlane = 50f };
+        var entity = new Entity { RootComponent = camera };
+        var follow = new PictureFollowCameraComponent { HasBounds = true };
+        entity.AddComponent(follow);
+        camera.OnScreenResized(160, 90);
+        PropertyDescriptor property = EditorPropertyRules.FindEditableProperty(follow, nameof(follow.BoundsMax));
+
+        Assert.True(EditorWorldOperations.SetProperty(Context, "Bounds", follow, property, new Vector2(3f, 1f)));
+
+        // Without a target they are on the far plane, where a height is twice the depth.
+        UndoRedo(() => AssertCorner(new Vector3(300f, -100f, -50f)), () => AssertCorner(new Vector3(200f, -50f, -50f)));
+
+        void AssertCorner(Vector3 expected)
+        {
+            var corners = new Vector3[EditorCameraFrustum.CornerCount];
+            Assert.True(EditorCameraFrustum.TryComputePictureBounds(camera, corners));
+            Assert.True(Vector3.Distance(expected, corners[2]) < 1e-2f, $"{corners[2]}");
+        }
+    }
 
     [Fact]
     public void UndoingADeletion_PutsTheEntityBackWhereItWas()

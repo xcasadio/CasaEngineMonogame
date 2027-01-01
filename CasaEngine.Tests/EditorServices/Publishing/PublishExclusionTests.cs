@@ -1,5 +1,6 @@
 using CasaEngine.EditorServices.Publishing;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Configuration;
 using Xunit;
 
 namespace CasaEngine.Tests.EditorServices.Publishing;
@@ -25,5 +26,15 @@ public sealed class PublishExclusionTests
             .ToList();
 
         Assert.Equal(new[] { ".fx: EffectLoader" }, read);
+    }
+
+    [Fact]
+    public void AFileOfTextureFlipbooks_IsPublishedWithoutTheCatalogue()
+    {
+        var exclusions = new PublishExclusions([], [], null);
+        var file = "models/face" + Constants.FileNameExtensions.TextureFlipbooks;
+
+        Assert.True(exclusions.IsTakenUncatalogued(file));
+        Assert.False(exclusions.IsExcludedFile(file));
     }
 }

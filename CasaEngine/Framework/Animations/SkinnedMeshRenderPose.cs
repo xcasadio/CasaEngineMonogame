@@ -49,6 +49,7 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
     private readonly SkinnedMeshComponent _materialSource;
     private SkinnedMaterialValues _previousValues;
     private SkinnedMaterialValues _currentValues;
+    private readonly SteppedFlipbookImages _images = new();
     private bool _canUseDualQuaternion;
     private bool _pending;
     private bool _pendingKeepPrevious;
@@ -105,6 +106,11 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
         Array.Copy(_current, _previous, _current.Length);
         _currentValues = ReadValues();
         _previousValues = _currentValues;
+        if (_materialSource != null)
+        {
+            _images.Reset(_materialSource);
+        }
+
         HasAnimationChanged();
 
         if (!_captureSynchronously)
@@ -159,6 +165,21 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
         Flush();
         values = Scope.Alpha >= 1f ? _currentValues : _previousValues;
         return true;
+    }
+
+    /// <summary>
+    /// The held flipbook images to draw inside the render scope, those of the drawn step, like
+    /// <see cref="TryGetDrawnMaterialValues"/>; null where the logic images are drawn.
+    /// </summary>
+    public int[] GetDrawnFlipbookImages()
+    {
+        if (_materialSource == null || !Scope.IsRenderScopeOpen)
+        {
+            return null;
+        }
+
+        Flush();
+        return _images.Drawn(_materialSource, Scope.Alpha >= 1f);
     }
 
     /// <summary>The dual quaternion palette: interpolated inside the render scope, the logic one outside.</summary>
@@ -303,6 +324,7 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
             _renderTimeState = null;
             Array.Copy(_current, _previous, _current.Length);
             _previousValues = _currentValues;
+            _images.Cut();
             _drawnVersion = -1;
             return;
         }
@@ -349,6 +371,7 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
             _pendingReset = false;
             Array.Copy(_current, _previous, _current.Length);
             _previousValues = _currentValues;
+            _images.Cut();
         }
 
         if (_pendingNote.IsSet)
@@ -405,6 +428,7 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
 
         Array.Copy(_current, _previous, _current.Length);
         _previousValues = _currentValues;
+        _images.Cut();
         _materialSource?.HandFadeOverToRenderPose();
         RequestVisibilityCut(commit);
     }
@@ -473,6 +497,7 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
 
         // The material values are drawn by step: they take the step before whatever fromAlpha (ADR-0378).
         _previousValues = _currentValues;
+        _images.Advance();
         if (fromAlpha >= 1f)
         {
             Array.Copy(_current, _previous, _current.Length);
@@ -493,6 +518,10 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
         }
 
         _currentValues = ReadValues();
+        if (_materialSource != null)
+        {
+            _images.Capture(_materialSource);
+        }
     }
 
     private SkinnedMaterialValues ReadValues() => _materialSource?.LogicMaterialValues ?? default;

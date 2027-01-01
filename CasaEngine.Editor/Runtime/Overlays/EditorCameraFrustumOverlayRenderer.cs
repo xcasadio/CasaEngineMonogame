@@ -11,6 +11,7 @@ namespace CasaEngine.Editor.Runtime.Overlays;
 
 /// <summary>
 /// Draws the frustum of the selected perspective camera as wireframe lines (docs/tasks/editor-camera-gizmo-tasks.md, P3).
+/// With it, the bounds of the picture of a camera that follows an entity (ADR-0609 D8).
 /// Fixed vertex buffer, no depth test, same effect as the light wireframes; nothing is allocated per frame. The 2D camera
 /// has no frustum: it keeps only its icon.
 /// </summary>
@@ -18,8 +19,10 @@ public sealed class EditorCameraFrustumOverlayRenderer : IDisposable
 {
     private const int MaxLineVertices = 512;
     private const int LinesPerFrustum = 12;
+    private const int LinesPerBounds = 4;
 
     private static readonly Color FrustumColor = Color.FromNonPremultiplied(255, 214, 92, 230);
+    private static readonly Color BoundsColor = Color.FromNonPremultiplied(92, 214, 255, 230);
 
     private readonly Vector3[] _corners = new Vector3[EditorCameraFrustum.CornerCount];
     private readonly VertexPositionColor[] _vertices = new VertexPositionColor[MaxLineVertices];
@@ -57,6 +60,8 @@ public sealed class EditorCameraFrustumOverlayRenderer : IDisposable
             {
                 LastDrawnItemCount++;
             }
+
+            AddPictureBounds(perspective);
         }
 
         if (_vertexCount == 0)
@@ -105,20 +110,33 @@ public sealed class EditorCameraFrustumOverlayRenderer : IDisposable
         for (int index = 0; index < 4; index++)
         {
             int next = (index + 1) & 3;
-            AddLine(_corners[index], _corners[next]);
-            AddLine(_corners[index], _corners[index + 4]);
+            AddLine(_corners[index], _corners[next], FrustumColor);
+            AddLine(_corners[index], _corners[index + 4], FrustumColor);
             if (shape == EditorCameraFrustumShape.Full)
             {
-                AddLine(_corners[index + 4], _corners[next + 4]);
+                AddLine(_corners[index + 4], _corners[next + 4], FrustumColor);
             }
         }
 
         return true;
     }
 
-    private void AddLine(Vector3 start, Vector3 end)
+    private void AddPictureBounds(PerspectiveCameraComponent camera)
     {
-        _vertices[_vertexCount++] = new VertexPositionColor(start, FrustumColor);
-        _vertices[_vertexCount++] = new VertexPositionColor(end, FrustumColor);
+        if (_vertexCount + LinesPerBounds * 2 > _vertices.Length || !EditorCameraFrustum.TryComputePictureBounds(camera, _corners))
+        {
+            return;
+        }
+
+        for (int index = 0; index < 4; index++)
+        {
+            AddLine(_corners[index], _corners[(index + 1) & 3], BoundsColor);
+        }
+    }
+
+    private void AddLine(Vector3 start, Vector3 end, Color color)
+    {
+        _vertices[_vertexCount++] = new VertexPositionColor(start, color);
+        _vertices[_vertexCount++] = new VertexPositionColor(end, color);
     }
 }

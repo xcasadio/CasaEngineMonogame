@@ -119,6 +119,14 @@ public class ShaderTechniqueCoverageTests
             ShaderVariantLibrary.BuildDualQuaternionSkinnedPbrEffectAliases(),
             LoadTechniqueNames("skinEffect.fx"),
             "skinEffect.fx");
+        AssertAliasMapResolvesToExistingTechniques(
+            ShaderVariantLibrary.BuildSkinnedUnlitEffectAliases(),
+            LoadTechniqueNames("skinEffect.fx"),
+            "skinEffect.fx");
+        AssertAliasMapResolvesToExistingTechniques(
+            ShaderVariantLibrary.BuildDualQuaternionSkinnedUnlitEffectAliases(),
+            LoadTechniqueNames("skinEffect.fx"),
+            "skinEffect.fx");
     }
 
     [Fact]
@@ -204,6 +212,20 @@ public class ShaderTechniqueCoverageTests
         // The Blinn-Phong tables are untouched.
         Assert.Equal("RiggedModelDraw", ShaderVariantLibrary.BuildSkinnedEffectAliases()["Skinned_Textured"]);
         Assert.Equal("RiggedModelDrawDualQuaternion", ShaderVariantLibrary.BuildDualQuaternionSkinnedEffectAliases()["Skinned_Textured"]);
+    }
+
+    [Fact]
+    public void SkinnedUnlitAliases_SendEveryCanonicalNameToTheirOwnTechnique()
+    {
+        var linear = ShaderVariantLibrary.BuildSkinnedUnlitEffectAliases();
+        var dualQuaternion = ShaderVariantLibrary.BuildDualQuaternionSkinnedUnlitEffectAliases();
+
+        foreach (var features in EnumerateCanonicalFeatureSets())
+        {
+            string canonical = ShaderVariantLibrary.BuildTechniqueName(features)!;
+            Assert.Equal("RiggedModelDrawUnlit", linear[canonical]);
+            Assert.Equal("RiggedModelDrawUnlitDualQuaternion", dualQuaternion[canonical]);
+        }
     }
 
     [Fact]

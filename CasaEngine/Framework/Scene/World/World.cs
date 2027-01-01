@@ -61,9 +61,10 @@ public sealed class World : ObjectBase
     private readonly List<Entity> _unboundedEntities = new();
     private readonly HashSet<Guid> _warnedUnboundedEntities = [];
 
-    // ADR-0584: the particle effects with an "Always Visible" emitter. Their entity stays in the spatial index, so queries
-    // still find it, and every view draws it too. The second set is the work of one view.
-    private readonly HashSet<ParticleSystemComponent> _alwaysVisibleEffects = [];
+    // ADR-0584, ADR-0612: the components whose picture may be out of their bounds: the particle effects with an "Always
+    // Visible" emitter and the parallax layers. Their entity stays in the spatial index, so queries still find it, and every
+    // view draws it too. The second set is the work of one view.
+    private readonly HashSet<EntityComponent> _alwaysDrawnComponents = [];
     private readonly HashSet<Entity> _alwaysDrawnEntities = [];
 
     // ADR-0585: the tile maps that have collision bodies, to follow the ones that move.
@@ -94,6 +95,7 @@ public sealed class World : ObjectBase
     // ADR-0323: the shifts asked during Update, applied at its end; true while Update runs its body.
     private readonly List<PendingEntityShift> _pendingEntityShifts = [];
     private bool _isUpdating;
+    private float _updatingSeconds;
 
     private readonly record struct PendingEntityShift(Entity[] Entities, Vector3 Offset);
 
@@ -240,6 +242,12 @@ public sealed class World : ObjectBase
     public GameplayModeRunner GameplayModeRunner { get; } = new();
     public GameplayEventBus GameplayEvents => GameplayModeRunner.Events;
     public int UpdateSequence { get; private set; }
+
+    /// <summary>
+    /// The scaled time of the update that runs now, and zero outside an update: what a component already updated in it has counted,
+    /// and the others still have to.
+    /// </summary>
+    internal float UpdatingSeconds => _isUpdating ? _updatingSeconds : 0f;
 
     /// <summary>
     /// Scaled time, in seconds, this world has been updated for: the sum of the <see cref="FrameTime.DeltaTime"/> of every
@@ -988,7 +996,7 @@ public sealed class World : ObjectBase
 
         _unboundedEntities.Clear();
         _warnedUnboundedEntities.Clear();
-        _alwaysVisibleEffects.Clear();
+        _alwaysDrawnComponents.Clear();
         _observedEntities.Clear();
         _warnedPolicyEntities.Clear();
         // The world time runs on after a clear: the delays asked from now on count from it.
@@ -1602,8 +1610,10 @@ public sealed class World : ObjectBase
         _poseFollowers.Clear();
 
         float elapsedTime = frameTime.DeltaTime;
+        _updatingSeconds = 0.0f;
         if (float.IsFinite(elapsedTime) && elapsedTime > 0.0f)
         {
+            _updatingSeconds = elapsedTime;
             ScaledTime += elapsedTime;
         }
 
@@ -2286,22 +2296,22 @@ public sealed class World : ObjectBase
         }
     }
 
-    internal void RegisterAlwaysVisibleEffect(ParticleSystemComponent effect) => _alwaysVisibleEffects.Add(effect);
+    internal void RegisterAlwaysDrawn(EntityComponent component) => _alwaysDrawnComponents.Add(component);
 
-    internal void UnregisterAlwaysVisibleEffect(ParticleSystemComponent effect) => _alwaysVisibleEffects.Remove(effect);
+    internal void UnregisterAlwaysDrawn(EntityComponent component) => _alwaysDrawnComponents.Remove(component);
 
-    //  The effect may be on a child entity: the entity to draw is the one the world lists. An unbounded or view entity is
+    //  The component may be on a child entity: the entity to draw is the one the world lists. An unbounded or view entity is
     //  already drawn by every view.
     private void CollectAlwaysDrawnEntities()
     {
-        if (_alwaysVisibleEffects.Count == 0)
+        if (_alwaysDrawnComponents.Count == 0)
         {
             return;
         }
 
-        foreach (ParticleSystemComponent effect in _alwaysVisibleEffects)
+        foreach (EntityComponent component in _alwaysDrawnComponents)
         {
-            Entity owner = effect.Owner?.FindBoundsOwner();
+            Entity owner = component.Owner?.FindBoundsOwner();
             if (owner?.RootComponent != null && ReferenceEquals(owner.ListingWorld, this) && owner.SpatialIndex != null)
             {
                 _alwaysDrawnEntities.Add(owner);

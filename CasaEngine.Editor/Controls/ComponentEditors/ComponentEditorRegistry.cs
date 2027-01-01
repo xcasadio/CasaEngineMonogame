@@ -14,6 +14,7 @@ public static class ComponentEditorRegistry
     [
         (typeof(StaticModelComponent), (window, component, refreshRequested) => new StaticModelComponentEditor(window, (StaticModelComponent)component, refreshRequested)),
         (typeof(StaticModelSubMeshComponent), (window, component, refreshRequested) => new StaticModelSubMeshComponentEditor(window, (StaticModelSubMeshComponent)component, refreshRequested)),
+        (typeof(SkinnedMeshComponent), (window, component, refreshRequested) => new SkinnedMeshComponentEditor(window, (SkinnedMeshComponent)component, refreshRequested)),
         (typeof(LightComponent), (window, component, refreshRequested) => new LightComponentEditor(window, (LightComponent)component, refreshRequested)),
         (typeof(CutsceneBindingComponent), (window, component, refreshRequested) => new CutsceneBindingComponentEditor(window, (CutsceneBindingComponent)component, refreshRequested)),
         (typeof(CameraComponent), (window, component, _) => new CameraComponentEditor(window, (CameraComponent)component)),
@@ -21,6 +22,7 @@ public static class ComponentEditorRegistry
         (typeof(SplineComponent), (window, component, _) => new SplineComponentEditor(window, (SplineComponent)component)),
         (typeof(SteeringAgentComponent), (window, component, _) => new SteeringAgentComponentEditor(window, (SteeringAgentComponent)component)),
         (typeof(NavigationAgentComponent), (window, component, _) => new NavigationAgentComponentEditor(window, (NavigationAgentComponent)component)),
+        (typeof(ParallaxLayerComponent), (window, component, _) => new ParallaxLayerComponentEditor(window, (ParallaxLayerComponent)component)),
         (typeof(SceneComponent), (window, component, _) => new TransformComponentEditor(window, (SceneComponent)component)),
         (typeof(EntityComponent), (window, component, _) => new GenericComponentEditor(window, component)),
     ];

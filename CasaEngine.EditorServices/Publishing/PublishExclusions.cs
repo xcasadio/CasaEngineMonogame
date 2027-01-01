@@ -45,6 +45,7 @@ internal sealed class PublishExclusions
         Constants.FileNameExtensions.Dialogue, Constants.FileNameExtensions.Sound, Constants.FileNameExtensions.AudioMixer,
         Constants.FileNameExtensions.MdecVideo, Constants.FileNameExtensions.CameraTrack,
         Constants.FileNameExtensions.CollisionMesh, Constants.FileNameExtensions.Spline, Constants.FileNameExtensions.Plugin,
+        Constants.FileNameExtensions.TextureFlipbooks,
         ".png", ".gif", ".jpg", ".jpeg", ".bmp", ".tga", ".dds", ".hdr", ".wav", ".ogg", ".cur", ".gltf", ".glb", ".bin",
         ".fnt", ".ttf", ".otf", ".xaml", ".mgfxc",
     };

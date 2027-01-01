@@ -107,6 +107,7 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.StartCameraTrack => LoadStartCameraTrack(node),
             CutsceneActionTypes.MoveSprite => LoadMoveSprite(node),
             CutsceneActionTypes.TintSprite => LoadTintSprite(node),
+            CutsceneActionTypes.ScrollLayer => LoadScrollLayer(node),
             CutsceneActionTypes.Sequence => LoadSequence(node),
             CutsceneActionTypes.Parallel => LoadParallel(node),
             CutsceneActionTypes.Repeat => LoadRepeat(node),
@@ -123,6 +124,7 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.RestoreTransform => LoadRestoreTransform(node),
             CutsceneActionTypes.SetVisible => LoadSetVisible(node),
             CutsceneActionTypes.FadeEntity => LoadFadeEntity(node),
+            CutsceneActionTypes.SetTextureFlipbook => LoadSetTextureFlipbook(node),
             CutsceneActionTypes.CameraShot => LoadCameraShot(node),
             CutsceneActionTypes.TintGroup => LoadTintGroup(node),
             CutsceneActionTypes.CameraShake => LoadCameraShake(node),
@@ -317,6 +319,15 @@ public static class CutsceneAssetJsonSerializer
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
         action.Color = ReadColor(node, "color", action.FormatErrors);
         action.Duration = ReadNumber(node, "duration", action.FormatErrors);
+        return action;
+    }
+
+    private static ScrollLayerCutsceneActionData LoadScrollLayer(JObject node)
+    {
+        var action = new ScrollLayerCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Speed = ReadVector2(node, "speed", action.FormatErrors);
+        action.Duration = ReadNumber(node, "duration", action.FormatErrors) ?? 0f;
         return action;
     }
 
@@ -616,6 +627,16 @@ public static class CutsceneAssetJsonSerializer
         action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
         action.Blend = ReadEnum<RiggedMaterialBlendMode>(node, "blend", action.FormatErrors);
         action.Layering = ReadEnum<SkinnedBlendLayering>(node, "layering", action.FormatErrors);
+        return action;
+    }
+
+    private static SetTextureFlipbookCutsceneActionData LoadSetTextureFlipbook(JObject node)
+    {
+        var action = new SetTextureFlipbookCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Texture = ReadString(node, "texture", action.FormatErrors);
+        action.Image = ReadString(node, "image", action.FormatErrors);
+        action.Play = ReadBoolean(node, "play", action.FormatErrors) ?? false;
         return action;
     }
 
@@ -972,6 +993,25 @@ public static class CutsceneAssetJsonSerializer
         }
 
         errors[key] = $"{key} must be [r, g, b] or [r, g, b, a], each an integer from 0 to 255, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return null;
+    }
+
+    /// <summary><c>{ "x", "y" }</c>, two finite numbers. A malformed value is reported as a format error, not thrown.</summary>
+    private static Vector2? ReadVector2(JObject node, string key, Dictionary<string, string> errors)
+    {
+        if (node[key] is not { } value)
+        {
+            return null;
+        }
+
+        if (value is JObject components
+            && components["x"] is { } xNode && TryGetFiniteNumber(xNode, out float x)
+            && components["y"] is { } yNode && TryGetFiniteNumber(yNode, out float y))
+        {
+            return new Vector2(x, y);
+        }
+
+        errors[key] = $"{key} must be {{ \"x\", \"y\" }}, two finite numbers, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
         return null;
     }
 

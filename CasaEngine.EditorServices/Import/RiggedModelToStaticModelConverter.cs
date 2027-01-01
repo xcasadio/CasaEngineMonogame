@@ -121,6 +121,16 @@ internal static class RiggedModelToStaticModelConverter
             Add(mesh.ImportedMaterial);
         }
 
+        // The static renderer has its own materials: the mark has no effect there (ADR-0607), the author of the model is told.
+        foreach (var (index, material) in sourceMaterials)
+        {
+            if (material.Unlit)
+            {
+                string name = string.IsNullOrEmpty(material.Name) ? $"#{index}" : $"'{material.Name}'";
+                Logs.WriteWarning($"Static model '{modelFilePath}': material {name} is marked unlit (KHR_materials_unlit), but an imported static model stays lit.");
+            }
+        }
+
         foreach (var material in riggedModel.UnusedMaterials)
         {
             Add(material);

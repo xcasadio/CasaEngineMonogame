@@ -33,7 +33,7 @@ Windows > Editor Preferences docks the panel, or brings it to the front (see [ed
 | Gizmo | "Scale step (factor)" | `gizmo.scale_step` |
 
 - Every change applies at once to every viewport: the world viewport, material viewports and asset previews.
-- `Reset to defaults` restores every preference of the file, the four `viewport.*` toggles of the toolbar included (the panel itself has no row for them).
+- `Reset to defaults` restores every preference of the file, the five `viewport.*` toggles of the toolbar included (the panel itself has no row for them).
 - The panel follows the fly speed changed with right button + wheel in any viewport.
 - Over a numeric field, the mouse wheel scrolls the panel instead of changing the preference. Type the value or use the field buttons to edit it.
 - The bottom line shows the path of the file in use.
@@ -66,7 +66,8 @@ Windows > Editor Preferences docks the panel, or brings it to the front (see [ed
     "show_hidden_entities": true,
     "show_grid": true,
     "show_camera_preview": true,
-    "show_joints": false
+    "show_joints": false,
+    "show_parallax": false
   },
   "gizmo": {
     "size": 100.0,
@@ -96,6 +97,7 @@ Windows > Editor Preferences docks the panel, or brings it to the front (see [ed
 | `viewport.show_grid` | The "Grid" toolbar button of the main view: shows or hides the grid (3D and 2D) (ADR-0275). The asset previews always draw their grid. Set by the button, not by the panel. | true | — |
 | `viewport.show_joints` | The "Joints" toolbar button of the world viewport: draws the bones and attach points of the skinned models (ADR-0381, see [world-viewport-joints-and-attach-points.md](world-viewport-joints-and-attach-points.md)). The cutscene and visual effect previews follow it. Set by the button, not by the panel. | false | — |
 | `viewport.show_camera_preview` | The "Camera preview" toolbar button of the main view: shows in a corner what the selected perspective camera sees (ADR-0276, see [world-viewport-cameras.md](world-viewport-cameras.md)). Set by the button, not by the panel. | true | — |
+| `viewport.show_parallax` | The "Parallax" toolbar button of the main view: the parallax layers move with the camera of the view, as in the game; off, each one is shown at the place of its sprite (ADR-0612, see [parallax-layers.md](../engine/parallax-layers.md#in-the-editor)). Set by the button, not by the panel. | false | — |
 | `gizmo.size` | Length of a gizmo axis on the screen, in pixels (ADR-0599). | 100 | 50 – 200 |
 | `gizmo.translation_step` | Snap step of a move, in units. Also chosen in the toolbar. | 5 | 0.1 – 50 |
 | `gizmo.rotation_step` | Snap step of a rotation, in degrees. Also chosen in the toolbar. | 30 | 1 – 90 |

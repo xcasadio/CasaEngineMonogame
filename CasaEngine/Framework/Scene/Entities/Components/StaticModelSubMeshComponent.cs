@@ -100,7 +100,7 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
         var owningModel = IsGeneratedFromModel ? FindOwningModel() : null;
         var world = GetDrawnWorld(owningModel);
         var invTranspose = Matrix.Transpose(Matrix.Invert(world));
-        var shadowFlagSource = owningModel ?? (PrimitiveComponent)this;
+        var flagSource = owningModel ?? (PrimitiveComponent)this;
         _meshRendererComponent.AddMesh(
             GetDrawnMesh(owningModel),
             world,
@@ -108,8 +108,8 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
             materialOverridesBySlotIndex: MaterialOverridesBySlotIndex,
             propertyOverrides: PropertyOverrides,
             propertyOverridesBySlotIndex: PropertyOverridesBySlotIndex,
-            castShadows: shadowFlagSource.CastShadows,
-            receiveShadows: shadowFlagSource.ReceiveShadows,
+            castShadows: flagSource.CastShadows,
+            receiveShadows: flagSource.ReceiveShadows,
             effectDraw: owningModel?.EffectDraw,
             renderLayer: owningModel?.RenderLayer ?? MeshRenderLayer.Default,
             backgroundPriority: owningModel?.BackgroundPriority ?? 0,
@@ -117,7 +117,8 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
             uvOffsetOverrides: UvOffsetOverrides,
             cameraOcclusion: GetCameraOcclusion(),
             cameraOccluder: Owner?.CameraOccluder,
-            groupTint: Owner?.World?.RuntimeSystems.RenderGroups.GetDrawnTint(Owner) ?? default);
+            groupTint: Owner?.World?.RuntimeSystems.RenderGroups.GetDrawnTint(Owner) ?? default,
+            lighting: flagSource.Lighting);
     }
 
     internal override void SubmitShadowCasters()

@@ -143,6 +143,7 @@ public sealed class CutsceneActionCatalogTests
             ["HideSprite"] = "HideSprite  (none)",
             ["MoveSprite"] = "MoveSprite  (none) → (?, ?) @ ?",
             ["TintSprite"] = "TintSprite  (none) → ? over ? s",
+            ["ScrollLayer"] = "ScrollLayer  (none) → (?, ?) over 0 s",
             ["PlayVideoSprite"] = "PlayVideoSprite  (none)",
             ["StartVideoSprite"] = "StartVideoSprite  (none)",
             ["PlayCameraTrack"] = "PlayCameraTrack  (none)",
@@ -165,6 +166,7 @@ public sealed class CutsceneActionCatalogTests
             ["CameraShake"] = "CameraShake  (none)  0 Hz over 0 s",
             ["ShowDialogue"] = "ShowDialogue  (none): (none)",
             ["CloseDialogue"] = "CloseDialogue  (none)",
+            ["SetTextureFlipbook"] = "SetTextureFlipbook  (none) (none) → (none)",
         };
 
         foreach (string type in AllTypes)

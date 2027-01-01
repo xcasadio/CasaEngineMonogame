@@ -4,7 +4,7 @@
 > **Verified against:** `766750000`; the four view limit of the automatic layout against `e1068fa70` + this change; the requested size of a scaled render target against `5a30348af` + this change; the camera loading messages against `93c5daebf` + this change; the removal of the back buffer presenter against `d71e1d9a5` + this change; the refresh of the debug overlay text against `9bea60fa0` + this change; the pose written after the physics step against `b2e46af06` + this change; the removal of the `view_distance` key against `a49813c42` + this change (tests); the viewport size written by a save against `cc11d9b38` + this change (tests)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the camera and view system: the camera components, the camera behaviours and tracks, the `RenderView` and its `ViewManager`, split screen, render to a texture, the virtual resolution, the presenters and the debug overlay; it links the detailed pages instead of repeating them.
-> **Code:** `CasaEngine/Framework/Scene/Cameras/`, `CasaEngine/Framework/Scene/Entities/Components/CameraComponent.cs`, `Camera2dComponent.cs`, `PerspectiveCameraComponent.cs`, `OrbitCameraComponent.cs`, `Follow2dCameraComponent.cs`, `CameraTrackComponent.cs`, `CasaEngine/Framework/Rendering/RenderView.cs`, `ViewManager.cs`, `ViewDefinition.cs`, `SplitScreenLayout.cs`, `RenderTargetSurface.cs`, `RenderTargetPool.cs`, `VirtualResolutionLayout.cs`, `VirtualResolutionPresenter.cs`, `DebugOverlay.cs`, `PixelPerfectDiagnostics.cs`, `CasaEngine/Framework/Application/DefaultRuntimeViewBootstrapper.cs`, `VirtualResolutionRuntime.cs`
+> **Code:** `CasaEngine/Framework/Scene/Cameras/`, `CasaEngine/Framework/Scene/Entities/Components/CameraComponent.cs`, `Camera2dComponent.cs`, `PerspectiveCameraComponent.cs`, `OrbitCameraComponent.cs`, `Follow2dCameraComponent.cs`, `PictureFollowCameraComponent.cs`, `CameraTrackComponent.cs`, `CasaEngine/Framework/Rendering/RenderView.cs`, `ViewManager.cs`, `ViewDefinition.cs`, `SplitScreenLayout.cs`, `RenderTargetSurface.cs`, `RenderTargetPool.cs`, `VirtualResolutionLayout.cs`, `VirtualResolutionPresenter.cs`, `DebugOverlay.cs`, `PixelPerfectDiagnostics.cs`, `CasaEngine/Framework/Application/DefaultRuntimeViewBootstrapper.cs`, `VirtualResolutionRuntime.cs`
 
 ## Objective
 
@@ -15,7 +15,7 @@ This page is the entry point. The detailed pages are [perspective-camera-compone
 ## Concepts
 
 - **Camera.** A `CameraComponent` (`CasaEngine/Framework/Scene/Entities/Components/CameraComponent.cs`) is an abstract scene component that gives a view matrix, a projection matrix and a `Viewport`. Two concrete cameras exist: `PerspectiveCameraComponent` (3D) and `Camera2dComponent` (orthographic, world units are pixels). Both are posed by the transform of their component.
-- **Camera behaviour.** A component of the same entity that writes the transform of the camera: `OrbitCameraComponent`, `Follow2dCameraComponent`, `CameraTrackComponent`. `ScriptArcBallCamera` (`CasaEngine/Framework/Scripting/ScriptArcBallCamera.cs`) is a script that drives an orbit from the mouse and keyboard. They are not cameras: they find the camera of their entity.
+- **Camera behaviour.** A component of the same entity that writes the transform of the camera: `OrbitCameraComponent`, `Follow2dCameraComponent`, `CameraTrackComponent`. `ScriptArcBallCamera` (`CasaEngine/Framework/Scripting/ScriptArcBallCamera.cs`) is a script that drives an orbit from the mouse and keyboard. They are not cameras: they find the camera of their entity. `PictureFollowCameraComponent` finds it too, but shifts its picture instead of moving it.
 - **View.** `RenderView` (`CasaEngine/Framework/Rendering/RenderView.cs`) carries the world, the camera, the surface, the clear colour, how often it redraws (`UpdateMode`), a resolution scale, an optional pipeline, presenter and host, its own UI runtime and its own render statistics.
 - **Surface.** `IRenderSurface`: `BackBufferSurface` draws in a rectangle of the back buffer, `RenderTargetSurface` draws in a texture (`Texture`).
 - **View manager.** `ViewManager` (`GameManager.ViewManager`) owns the list of views, gives each a `ViewId`, keeps the active view, lays out back-buffer views, and maps a screen point to a view and to a world ray.
@@ -32,7 +32,7 @@ This page is the entry point. The detailed pages are [perspective-camera-compone
 - Both: `NearPlane` and `FarPlane` (the depth range of the viewport), `SetPositionAndTarget(position, target)`, `OnScreenResized(width, height)`.
 - A camera that stops being active (`OnDisable`) tells its world. The game manager then moves the views of the game (`GameManager.GameViews`) that looked through it to the first active camera of the world (ADR-0260, [decision](../decisions/0260-a-view-keeps-an-active-camera.md)). It does this once, after the whole update, and logs one warning when the world has no active camera (the view keeps its camera).
 - Shakes of a perspective camera: an additive offset of its view, see [Camera shakes](#camera-shakes-adr-0417).
-- Behaviours: orbit, 2D follow, camera track. See [camera-behaviour-components.md](camera-behaviour-components.md). The viewport navigation of the editor (`ViewportCameraNavigation`) is shared with `ScriptArcBallCamera` (ADR-0089).
+- Behaviours: orbit, 2D follow, picture follow (a scene on a large painted backdrop), camera track. See [camera-behaviour-components.md](camera-behaviour-components.md). The viewport navigation of the editor (`ViewportCameraNavigation`) is shared with `ScriptArcBallCamera` (ADR-0089).
 - A camera that follows an entity driven by a dynamic body (2D follow, a camera track with a follow, a camera shot) shows it at the same instant: it is applied again after the physics step, once per frame for dead zones and damping ([ADR-0499](../decisions/0499-a-dynamic-body-pose-is-written-again-after-the-step.md)).
 
 ### Camera shakes (ADR-0417)
@@ -145,9 +145,10 @@ Keys read by the camera components (all in the world file, in the entity data):
 | `Camera2dComponent` | `zoom`, `pixel_snap` | [rendering-2d-3d-spaces.md](rendering-2d-3d-spaces.md) |
 | `OrbitCameraComponent` | `target`, `distance`, `yaw`, `pitch` | [camera-behaviour-components.md](camera-behaviour-components.md#orbitcameracomponent) |
 | `Follow2dCameraComponent` | `target_entity_name`, `dead_zone`, `limits` | [camera-behaviour-components.md](camera-behaviour-components.md#follow2dcameracomponent) |
+| `PictureFollowCameraComponent` | `target_entity_name`, `target_offset`, `has_bounds`, `bounds_min`, `bounds_max` | [camera-behaviour-components.md](camera-behaviour-components.md#picturefollowcameracomponent) |
 | `CameraTrackComponent` | `track`, `clock` | [camera-behaviour-components.md](camera-behaviour-components.md#cameratrackcomponent) |
 
-Component names in the editor (the `DisplayName` attribute of each class): "Camera 2d", "Perspective Camera", "Orbit Camera", "Follow Camera 2d", "Camera Track".
+Component names in the editor (the `DisplayName` attribute of each class): "Camera 2d", "Perspective Camera", "Orbit Camera", "Follow Camera 2d", "Follow Camera (picture)", "Camera Track".
 
 A view is not declared in a file: a world file declares its cameras and an optional `virtual_resolution` block, and views are built in code or by the runtime. The project file `VirtualResolution` block, as in `Projects/BufferedResolutionSample/BufferedResolutionSample.json`:
 

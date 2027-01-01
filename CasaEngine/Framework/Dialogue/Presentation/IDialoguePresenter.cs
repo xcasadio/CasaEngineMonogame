@@ -17,6 +17,10 @@ public interface IDialoguePresenter
     /// <summary>Shorthand for <c>Choices.Count &gt; 0</c>.</summary>
     bool HasChoices { get; }
 
+    /// <summary>The index of the choice marked when the list opens, 0 without a list. 0 for a presenter written before this
+    /// member.</summary>
+    int InitialChoiceIndex => 0;
+
     event EventHandler<DialoguePresentationChangedEventArgs> PresentationChanged;
 
     /// <summary>
@@ -34,6 +38,19 @@ public interface IDialoguePresenter
     /// </summary>
     /// <param name="labels">The choice labels to display, in order. Must contain at least one entry.</param>
     bool ShowChoices(IReadOnlyList<string> labels);
+
+    /// <summary>
+    /// Presents a choice list as <see cref="ShowChoices(IReadOnlyList{string})"/> does, and marks the choice at
+    /// <paramref name="initialIndex"/> instead of the first: one press then validates it.
+    /// </summary>
+    /// <param name="labels">The choice labels to display, in order. Must contain at least one entry.</param>
+    /// <param name="initialIndex">Zero-based index into <paramref name="labels"/>.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The index is outside the list. Nothing changes.</exception>
+    /// <exception cref="NotSupportedException">The presenter was written before this member, and the index is not 0.</exception>
+    bool ShowChoices(IReadOnlyList<string> labels, int initialIndex)
+        => initialIndex == 0
+            ? ShowChoices(labels)
+            : throw new NotSupportedException($"{GetType().Name} always marks the first choice: it does not implement {nameof(ShowChoices)} with an index.");
 
     /// <summary>
     /// Called by the UI to report which choice the player selected while

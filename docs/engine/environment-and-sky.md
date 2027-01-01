@@ -74,7 +74,7 @@ The `environment` object of a `.world` file is optional; a missing key keeps its
 | `background_cubemap_asset_id` | empty GUID | Catalog cube drawn as background. |
 | `specular_cubemap_asset_id` | empty GUID | Catalog cube used for reflections and IBL. |
 | `ambient_color` | `0.05, 0.05, 0.05` (x, y, z) | Linear tint; each channel is raised to 0 if negative or NaN. |
-| `ambient_intensity` | 1 | Multiplier; negative or NaN becomes 0. |
+| `ambient_intensity` | 1 | Multiplier; negative or NaN becomes 0. A model may replace the ambient of the world by [its own](light-component.md#the-ambient-of-a-model). |
 | `specular_intensity` | 1 | Multiplier; negative or NaN becomes 0. |
 | `ambient_source` | `Auto` | `Auto` or `Flat`; written only when not `Auto`. See [lit-ambient-and-ambient-source.md](lit-ambient-and-ambient-source.md). |
 | `shadows` | defaults | See [shadow-settings.md](shadow-settings.md). |

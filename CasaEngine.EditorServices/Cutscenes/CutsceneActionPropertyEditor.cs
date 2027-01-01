@@ -87,6 +87,7 @@ public static class CutsceneActionPropertyEditor
             StartCameraTrackCutsceneActionData startCameraTrack => startCameraTrack.FormatErrors,
             MoveSpriteCutsceneActionData moveSprite => moveSprite.FormatErrors,
             TintSpriteCutsceneActionData tintSprite => tintSprite.FormatErrors,
+            ScrollLayerCutsceneActionData scrollLayer => scrollLayer.FormatErrors,
             RepeatCutsceneActionData repeat => repeat.FormatErrors,
             AtCutsceneActionData at => at.FormatErrors,
             WaitCutsceneActionData wait => wait.FormatErrors,
@@ -103,6 +104,7 @@ public static class CutsceneActionPropertyEditor
             RestoreTransformCutsceneActionData restoreTransform => restoreTransform.FormatErrors,
             SetVisibleCutsceneActionData setVisible => setVisible.FormatErrors,
             FadeEntityCutsceneActionData fadeEntity => fadeEntity.FormatErrors,
+            SetTextureFlipbookCutsceneActionData setTextureFlipbook => setTextureFlipbook.FormatErrors,
             CameraShotCutsceneActionData cameraShot => cameraShot.FormatErrors,
             PlayEffectCutsceneActionData playEffect => playEffect.FormatErrors,
             TintGroupCutsceneActionData tintGroup => tintGroup.FormatErrors,
@@ -258,6 +260,12 @@ public static class CutsceneActionPropertyEditor
                 NullableColor<TintSpriteCutsceneActionData>("color", a => a.Color, (a, v) => a.Color = v),
                 NullableNumber<TintSpriteCutsceneActionData>("duration", a => a.Duration, (a, v) => a.Duration = v).Within(0),
             ],
+            [CutsceneActionTypes.ScrollLayer] =
+            [
+                Text<ScrollLayerCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                NullableVector2<ScrollLayerCutsceneActionData>("speed", a => a.Speed, (a, v) => a.Speed = v),
+                Number<ScrollLayerCutsceneActionData>("duration", a => a.Duration, (a, v) => a.Duration = v).Within(0),
+            ],
             [CutsceneActionTypes.WaitSignal] =
             [
                 Text<WaitSignalCutsceneActionData>("name", a => a.Name, (a, v) => a.Name = v),
@@ -373,6 +381,13 @@ public static class CutsceneActionPropertyEditor
                 Number<FadeEntityCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
                 NullableChoice<FadeEntityCutsceneActionData, RiggedMaterialBlendMode>("blend", a => a.Blend, (a, v) => a.Blend = v),
                 NullableChoice<FadeEntityCutsceneActionData, SkinnedBlendLayering>("layering", a => a.Layering, (a, v) => a.Layering = v),
+            ],
+            [CutsceneActionTypes.SetTextureFlipbook] =
+            [
+                Text<SetTextureFlipbookCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Text<SetTextureFlipbookCutsceneActionData>("texture", a => a.Texture, (a, v) => a.Texture = v).Means(CutsceneActionPropertySemantic.TextureFlipbook),
+                Text<SetTextureFlipbookCutsceneActionData>("image", a => a.Image, (a, v) => a.Image = v).Means(CutsceneActionPropertySemantic.TextureFlipbookImage),
+                Flag<SetTextureFlipbookCutsceneActionData>("play", a => a.Play, (a, v) => a.Play = v).OmittedAtDefault(),
             ],
             [CutsceneActionTypes.TintGroup] =
             [
@@ -555,6 +570,10 @@ public static class CutsceneActionPropertyEditor
     private static CutsceneActionProperty NullableColor<TAction>(string key, Func<TAction, Color?> get, Action<TAction, Color?> set)
         where TAction : CutsceneActionData
         => new(key, CutsceneActionPropertyKind.Color, true, typeof(Color), a => get((TAction)a), (a, v) => set((TAction)a, (Color?)v));
+
+    private static CutsceneActionProperty NullableVector2<TAction>(string key, Func<TAction, Vector2?> get, Action<TAction, Vector2?> set)
+        where TAction : CutsceneActionData
+        => new(key, CutsceneActionPropertyKind.Vector2, true, typeof(Vector2), a => get((TAction)a), (a, v) => set((TAction)a, (Vector2?)v));
 
     private static CutsceneActionProperty Vector<TAction>(string key, Func<TAction, Vector3> get, Action<TAction, Vector3> set)
         where TAction : CutsceneActionData

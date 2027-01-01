@@ -1,9 +1,9 @@
 # Demos and sample projects
 
 > **Status:** Implemented
-> **Verified against:** `f041715a5`; `SandBoxGame` against `ec1ebf184 + this change`; the scene management demo against `911b1e7cf` + this change (demo)
+> **Verified against:** `f041715a5`; `SandBoxGame` against `ec1ebf184 + this change`; the scene management demo against `911b1e7cf` + this change (demo); the flipbook demo against `d3107dd65 with the change add-held-flipbook-image`
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** Catalogue of what `CasaEngine.Demos` (74 demos, in 11 themes) and the 27 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
+> **Summary:** Catalogue of what `CasaEngine.Demos` (77 demos, in 11 themes) and the 27 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
 > **Code:** `CasaEngine.Demos/Program.cs`, `CasaEngine.Demos/DemosGame.cs` (`LoadContentPrivate`, `AddDemo`, `ResolveStartupDemoIndex`), `CasaEngine.Demos/Demo.cs`, `CasaEngine.Demos/DemoCycleAutomation.cs`, `CasaEngine.Demos/DemoFrameStats.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `CasaEngine.Launcher/Program.cs`, `Projects/`
 
 ## Objective
@@ -48,6 +48,8 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 | Render group tint | `RenderGroupTintDemo` | A cutscene tints the whole scenery, one render group named on its root entity; the character in front and a lamp taken out of the group keep their colours. | [render-groups.md](render-groups.md) |
 | Screen veils | `ScreenVeilsDemo` | One effect with three screen veils: a night held over the scene and three additive flashes, both under the interface, then a red veil that covers the interface too. | [screen-effects.md](screen-effects.md) |
 | Translucent meshes among sprites | `TranslucentDrawOrderDemo` | Three translucent plates that go back and forth through an opaque, a cut-out and a blended sprite, in front of a large opaque sprite. | [render-pipeline.md](render-pipeline.md) |
+| Lit and unlit characters | `SkinnedUnlitDemo` | The same animated character twice under a light that turns: the right one has a material marked unlit in its glTF file and keeps its colours. | [skinned-mesh-animation.md](skinned-mesh-animation.md#unlit-materials) |
+| Lighting layers | `LightingLayersDemo` | Three identical characters on one floor, each on its lighting layer with its own lights and ambient; the sun only reaches the floor, where they cast their shadow. | [light-component.md](light-component.md#lighting-layers) |
 
 ### Animation
 
@@ -109,6 +111,7 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 | Tile map 3d demo | `TileMap3dDemo` | The same map placed twice in a 3D scene, as a ground plane and as a wall. | [rendering-2d-3d-spaces.md](rendering-2d-3d-spaces.md) |
 | Tile map surface screen demo | `TileMapSurfaceScreenDemo` | A tile map rendered off-screen in pixel-perfect space, shown on the screen of a 3D arcade cabinet. | [rendering-2d-3d-spaces.md](rendering-2d-3d-spaces.md) |
 | 2D layers demo | `Layers2dDemo` | Background layers with parallax, drifting clouds and a snow layer made of independent cells. | [scrolling-layers.md](scrolling-layers.md) |
+| Parallax layers | `ParallaxLayersDemo` | A sky that scrolls alone, far hills, a fixed additive mist and near bushes around ordinary boxes, with a 2D then a perspective camera; a cutscene stops the sky and shakes the camera. | [parallax-layers.md](parallax-layers.md) |
 
 ### UI
 
@@ -159,7 +162,7 @@ Only `RPGDemo` is a game project, with its code project `CasaEngine.RPGDemo`. Al
 | `CasaEngine.RPGDemo` | The C# library of the RPG game (47 `.cs` files: components, controllers, game modes, scripts, weapons, `Plugin`). | Library, built by `CasaEngine.MonoGame.sln`. | none | [application-and-game-loop.md](application-and-game-loop.md) |
 | `SandBoxGame` | A stand-alone MonoGame executable (`OutputType` `WinExe`) used as a sandbox: one box built in code and drawn by the engine (D4). | Its own executable, built by `CasaEngine.MonoGame.sln`. Launched on 2026-12-25. | none | [application-and-game-loop.md](application-and-game-loop.md) |
 | `CasaEngine.GameInstanceSample` | The gameplay DLL with `SampleGameInstance` and its screens; its post-build step copies the DLL to `GameInstanceSample`. | Library, built by `CasaEngine.MonoGame.sln`. | none | [game-instance.md](game-instance.md) |
-| `CasaEngine.PerspectiveCameraSample` | The gameplay DLL with the script `PictureOffsetKeys`; its post-build step copies the DLL to `PerspectiveCameraSample` and `OrientedSpriteSample`. | Library, built by `CasaEngine.MonoGame.sln`. | none | [perspective-camera-component.md](perspective-camera-component.md) |
+| `CasaEngine.PerspectiveCameraSample` | The gameplay DLL with the scripts `PictureOffsetKeys` and `PictureFollowTour`; its post-build step copies the DLL to `PerspectiveCameraSample` and `OrientedSpriteSample`. | Library, built by `CasaEngine.MonoGame.sln`. | none | [perspective-camera-component.md](perspective-camera-component.md) |
 | `CasaEngine.WalkMeshSample` | The gameplay DLL with `WalkMeshSampleScript`; its post-build step copies the DLL to `WalkMeshSample`. | Library, built by `CasaEngine.MonoGame.sln`. | none | [scripting-and-coroutines.md](scripting-and-coroutines.md) |
 
 #### Starter and editor samples
@@ -194,7 +197,7 @@ Only `RPGDemo` is a game project, with its code project `CasaEngine.RPGDemo`. Al
 | --- | --- | --- | --- | --- |
 | `BufferedResolutionSample` | Five worlds, each declaring its own virtual resolution and fit mode in a window that never changes size (ADR-0087, ADR-0300). | Launcher. | yes | [cameras-and-views.md](cameras-and-views.md) |
 | `PixelUiSample` | Screens written in design pixels, a bitmap font, navigation from a buttons mapping, a fade, a cursor (ADR-0079, ADR-0080). | Launcher. | yes | [data-driven-screens.md](data-driven-screens.md) |
-| `PerspectiveCameraSample` | A `PerspectiveCameraComponent` with `PictureOffset` and `PictureScale`, driven by the `PictureOffsetKeys` script (ADR-0147, ADR-0169). | Launcher, after building the solution for the DLL. | yes | [perspective-camera-component.md](perspective-camera-component.md) |
+| `PerspectiveCameraSample` | A `PerspectiveCameraComponent` with `PictureOffset` and `PictureScale`, driven by the `PictureOffsetKeys` script (ADR-0147, ADR-0169). A second project file, `PictureFollowSample.json`, opens a world whose picture follows an entity (ADR-0609). | Launcher, after building the solution for the DLL. | yes | [perspective-camera-component.md](perspective-camera-component.md) |
 | `OrientedSpriteSample` | A sprite drawn under the full transform of its component, including as a child of a camera (ADR-0151). | Launcher, after building the solution for the DLL of `CasaEngine.PerspectiveCameraSample`. | yes | [oriented-sprites.md](oriented-sprites.md) |
 | `WalkMeshSample` | A two-level walk mesh, a keyboard-driven character, a patrol and a follower driven by a script (ADR-0267 to ADR-0271, ADR-0282). | Launcher, after building the solution for the DLL. | yes | [walk-mesh.md](walk-mesh.md) |
 
@@ -267,6 +270,7 @@ Read by one demo only (the exact effect is in the class summary of the demo; the
 | Colour pipeline demo | `CASAENGINE_COLOR_DEMO_LIGHT_INTENSITY`, `_BUFFERED`, `_PBR`, `_GLASS`, `_IBL`, `_IBL_FORCE_BASE_LEVEL`, `_IBL_CHANGE_ENVIRONMENT`, `_PROBES`, `_PROBE_CASE`, `_SSAO` |
 | Cutscene MoveTo demo | `CASAENGINE_CUTSCENE_RESTART_AT_MS` (restarts the cutscene after that delay) |
 | Render group tint, Screen veils, Entity transform track, Camera shake, Translucent meshes among sprites | `CASAENGINE_RENDER_GROUP_TINT_DEMO_TIME`, `CASAENGINE_SCREEN_VEILS_DEMO_TIME`, `CASAENGINE_ENTITY_TRANSFORM_TRACK_DEMO_TIME`, `CASAENGINE_CAMERA_SHAKE_DEMO_TIME`, `CASAENGINE_TRANSLUCENT_ORDER_DEMO_TIME` (seconds: freezes the demo at that time, for a capture; [demos-check-notes.md](demos-check-notes.md)) |
+| Parallax layers | `CASAENGINE_PARALLAX_LAYERS_DEMO_CAMERA` (`2D` or `Perspective`: keeps one camera; [demos-check-notes.md](demos-check-notes.md#parallax-layers)) |
 | PBR material demo | `CASAENGINE_PBR_DEMO_VALIDATION`, `_IBL`, `_BLOOM`, `_GLASS`, `_SKINNED`, `_CLEARCOAT`, `_AMBIENT` ([demos-check-notes.md](demos-check-notes.md#pbr-material-demo)) |
 | Screen feedback demo | `CASAENGINE_DEMO_VIEW`, `CASAENGINE_DEMO_SCOPE`, `CASAENGINE_SCREEN_FEEDBACK_REFERENCE_HASH` ([screen-feedback-pass.md](screen-feedback-pass.md)) |
 | Skinned mesh demo | `CASAENGINE_SKINNED_DEMO_FREEZE`, `_PBR`, `_SHADOWS` ([demos-check-notes.md](demos-check-notes.md#skinned-mesh-demo)) |
@@ -337,6 +341,7 @@ The defects below come from [the review of this system](../audits/retrodoc-revie
 - **D12.** If the map `Maps\map_1_1.tileMap` is missing from the catalogue, the Tile map, Tile map 3d and Tile map surface screen demos throw a `NullReferenceException` with no message that names the file (the host's `DemoInput.Load` names its file).
 - X2. The Cutscene gestures demo and the Cutscene manual clock demo each build their own attack asset, with two differences: the turn lasts 0.3 s in the first and 0.2 s in the second, and the first plays its sound on the head bone of the target while the second plays it on the target without a bone.
 - Not verified: the README claims of the samples were not checked by running them, except `VideoSample` (started, picture not looked at); `RPGDemo` was not started; the buttons of the gamepad were not checked.
+- `TextureFlipbookBoneAttachmentDemo` ("Texture flipbook and bone attachments") also plays a cutscene that holds the named image "closed" on the left character with `SetTextureFlipbook`, then releases it, while the right one keeps blinking.
 - The tables above lack 17 demos registered after they were written: `FogDemo`, `DepthWarpDemo`, `UvScrollDemo`, `DepthOffsetDemo`, `StackedFloorsDemo`, `EntityShiftDemo`, `RenderInterpolationDemo`, `CutsceneEntityPresenceDemo`, `CutsceneCameraFollowDemo`, `CutsceneDrivenCameraDemo`, `CutsceneCameraShotDemo`, `EffectAssetDemo`, `BackgroundLayerDemo`, `ScreenEffectCoverageDemo`, `CameraOccluderDemo`, `TextureFlipbookBoneAttachmentDemo` and `WorldDialogueDemo`. The dated measurements with 46 demos were not taken again.
 
 ## Performance

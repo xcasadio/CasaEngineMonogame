@@ -3,6 +3,7 @@
 // Skinned (rigged) model shader with skeletal animation.
 //
 // Techniques: RiggedModelDraw, RiggedModelDrawDualQuaternion, RiggedModelDrawPbr, RiggedModelDrawPbrDualQuaternion,
+// RiggedModelDrawUnlit, RiggedModelDrawUnlitDualQuaternion (imported materials marked unlit, ADR-0607),
 // RiggedModelDebug{Unlit,Normals,Depth,Overdraw} with their DualQuaternion forms (debug views, ADR-0509)
 //
 // Uses the same direct-light model as LitForward.fx
@@ -177,6 +178,7 @@ BEGIN_CONSTANTS
 
     // Material constants of the PBR techniques (RiggedModelDrawPbr*), written by LitPbrMaterial.Bind. The Blinn-Phong
     // techniques never read them. No slot is pinned: the compiler places them. The base colour is a display colour.
+    // The unlit techniques read the rgb of BaseColor only, the colour factor of the imported material (ADR-0607).
     float4 BaseColor;
     float Metallic;
     float Roughness;
@@ -186,12 +188,12 @@ BEGIN_CONSTANTS
     float SkinnedDoubleSided;
     float SkinnedPremultiplyOutput;
     // Per-component tint (ADR-0295): the final colour tends to SkinnedTintColor (a display colour) by SkinnedTintAmount, 0 to 1.
-    // No slot is pinned. Only the lit techniques read them.
+    // No slot is pinned. The lit and unlit techniques read them.
     float3 SkinnedTintColor;
     float SkinnedTintAmount;
-    // Per-component base colour tint (ADR-0296): the modulation colour m (the vertex colour, times BaseColor in the PBR techniques)
+    // Per-component base colour tint (ADR-0296): the modulation colour m (the vertex colour, times BaseColor in the PBR and unlit techniques)
     // tends to SkinnedBaseTintColor by SkinnedBaseTintAmount, 0 to 1, before its product with the texel: texel * lerp(m, target, amount).
-    // Both are display colours, mixed before DecodeColor. No slot is pinned. Only the lit techniques read them.
+    // Both are display colours, mixed before DecodeColor. No slot is pinned. The lit and unlit techniques read them.
     float3 SkinnedBaseTintColor;
     float SkinnedBaseTintAmount;
     // Texture flipbook region (ADR-0450), written for every mesh by the skinned renderer: xy = minimum, zw = size of the source
@@ -201,7 +203,7 @@ BEGIN_CONSTANTS
     // Per-component dissolve (ADR-0386): a value noise fixed to the body, read at the bind position, is compared with the amount. Under it
     // the pixel is rejected; in the band [amount, amount + edge width) it takes the edge colour (a display colour, above 1 allowed).
     // SkinnedDissolveNoise is (scale, offset xyz): noise position = bind position * scale + offset. An amount of 0 disables the effect.
-    // No slot is pinned. The lit and depth techniques read them; the debug view techniques cut with them.
+    // No slot is pinned. The lit, unlit and depth techniques read them; the debug view techniques cut with them.
     float SkinnedDissolveAmount;
     float3 SkinnedDissolveEdgeColor;
     float SkinnedDissolveEdgeWidth;
@@ -739,6 +741,39 @@ float4 PixelShaderRiggedModelDrawPbr(VsOutputSkinnedQuad input) : COLOR0
 
 TECHNIQUE(RiggedModelDrawPbr, VertexShaderRiggedModelDraw, PixelShaderRiggedModelDrawPbr)
 TECHNIQUE(RiggedModelDrawPbrDualQuaternion, VertexShaderRiggedModelDrawDualQuaternion, PixelShaderRiggedModelDrawPbr)
+
+
+//_______________________________________________________________
+// RiggedModelDrawUnlit / RiggedModelDrawUnlitDualQuaternion — no lighting (ADR-0607)
+//
+// The colour is texel * vertex colour * colour factor of the material (BaseColor), whatever the lights, the ambient and the shadows.
+// Everything else follows the order of the lit techniques above: camera occlusion, flipbook, base tint, coverage, final tint,
+// dissolve, fog, premultiplication.
+//_______________________________________________________________
+
+float4 PixelShaderRiggedModelDrawUnlit(VsOutputSkinnedQuad input) : COLOR0
+{
+    ClipCameraOcclusion(input.OcclusionClip);
+    float4 texel = SAMPLE_TEXTURE(Texture, ApplySkinnedFlipbook(input.TexureCoordinateA));
+    // Base tint (ADR-0296): as in the PBR techniques the modulation colour m is BaseColor * vertex colour.
+    float3 modulation = lerp(BaseColor.rgb * input.Color.rgb, SkinnedBaseTintColor, SkinnedBaseTintAmount);
+    float3 color = DecodeColor(texel.rgb * modulation);
+    // The alpha of the colour factor is in the coverage, and nowhere else.
+    float coverage = ComputeSkinnedCoverage(texel.a, input.Color.a, input.TexureCoordinateA);
+
+    color = lerp(color, DecodeColor(SkinnedTintColor), SkinnedTintAmount);
+    color = ApplySkinnedDissolve(color, input.BindPosition);
+    color = ApplyFog(color, input.Position3D, 1.0f);
+    if (SkinnedPremultiplyOutput > 0.5f)
+    {
+        color *= coverage;
+    }
+
+    return float4(color, coverage);
+}
+
+TECHNIQUE(RiggedModelDrawUnlit, VertexShaderRiggedModelDraw, PixelShaderRiggedModelDrawUnlit)
+TECHNIQUE(RiggedModelDrawUnlitDualQuaternion, VertexShaderRiggedModelDrawDualQuaternion, PixelShaderRiggedModelDrawUnlit)
 
 
 VsShadowDepthOutput VertexShaderRiggedModelShadowDepth(VsInputSkinnedQuad input)

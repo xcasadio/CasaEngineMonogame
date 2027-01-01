@@ -281,7 +281,8 @@ public sealed class ComponentSettingsRoundTripTests
         if (valueType == typeof(Vector2)) return (value as Vector2? ?? Vector2.Zero) + new Vector2(0.5f, 0.25f);
         if (valueType == typeof(Vector3)) return (value as Vector3? ?? Vector3.Zero) + new Vector3(0.5f, 0.25f, 0.125f);
         if (valueType == typeof(Color)) return new Color(10, 20, 30, 40);
-        var values = Enum.GetValues(valueType);
+        // Two names may share a value: the next one has to differ.
+        var values = Enum.GetValues(valueType).Cast<object>().Distinct().ToArray();
         return values.GetValue((value == null ? 0 : Array.IndexOf(values, value) + 1) % values.Length)!;
     }
 

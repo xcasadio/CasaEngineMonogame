@@ -191,8 +191,8 @@ Two views of one world. The overlay of the left view reads `Draws: 9`, `O: 6`, `
 
 - The pass order is fixed. The renderer order is fixed by `CasaEngineGame`.
 - A view that keeps the previous content of its colour buffer (`ClearColorBuffer` false), or has an empty rectangle, never uses the HDR target.
-- Lights: 8 directional, 8 point and 8 spot per view. A point or spot light of `Range` 0, a light of `Intensity` 0, or a spot of outer angle 0 is not collected.
-- One shadow-casting light per view: the first collected directional light with `CastShadows`.
+- Lights: 8 directional, 8 point and 8 spot per view and per mask of [lighting layers](light-component.md#lighting-layers); a world that sets no layer has one mask. At most 64 candidates of each type are kept for a view, and past them a warning is logged once when a mask other than the default one is used. A point or spot light of `Range` 0, a light of `Intensity` 0, or a spot of outer angle 0 is not collected.
+- One shadow-casting light per view: the first collected directional light with `CastShadows`, whatever its lighting layers. Only the models it reaches receive the shadow; every model casts it.
 - Shadow map resolution is a free integer bounded below by 1; the pipeline does not bound it above.
 - Opaque and alpha-tested items are grouped by state, not sorted by depth.
 - A transparent mesh whose view-space depth is not finite is left out of the image, with one warning that names the mesh and its material.

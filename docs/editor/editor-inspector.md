@@ -1,9 +1,9 @@
 # Editor inspector
 
 > **Status:** Implemented
-> **Verified against:** `354bcf49c`; the fields of the navigation and steering components against `47f7e5677` + this change; the asset picker against `d5899ecae` + this change
+> **Verified against:** `354bcf49c`; the fields of the navigation and steering components against `47f7e5677` + this change; the asset picker against `d5899ecae` + this change; texture flipbooks against `d3107dd65 with the change add-held-flipbook-image`
 > **Verification:** code, build, tests, editor, manual check missing
-> **Summary:** Every view of the contextual Inspector dock (14 views) shows its properties in the MGUI inspector control: collapsible categories, search, one label column, a reset button, an error message under a row and saved folding. Every value committed from the Inspector of a document is one entry of the editor history.
+> **Summary:** Every view of the contextual Inspector dock (15 views) shows its properties in the MGUI inspector control: collapsible categories, search, one label column, a reset button, an error message under a row and saved folding. Every value committed from the Inspector of a document is one entry of the editor history.
 > **Code:** `CasaEngine.Editor/Inspector/`, `CasaEngine.Editor/Controls/AssetSelector.cs`, `CasaEngine.Editor/Controls/EditorListDialog.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/Controls/ComponentEditors/`, `CasaEngine.Editor/Controls/MaterialAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/TileMapInspectorPanel.cs`, `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `CasaEngine.Editor/Controls/TextureAssetDocumentPanel.cs`, `CasaEngine.Editor/Controls/StaticModelAssetDocumentPanel.cs`, `CasaEngine.Editor/Controls/AnimationClipPreviewPanel.cs`, `CasaEngine.Editor/Controls/SoundAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/SpriteAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/CutsceneDetailsPanel.cs`, `CasaEngine.Editor/Controls/UIScreenInspectorPanel.cs`, `CasaEngine.Editor/GameEditor.DocumentUndoSmoke.cs`, `CasaEngine/Core/Inspection/`
 
 The editor shows the properties of the selected object in `MGInspector`, the MGUI control modelled on the Unreal Details panel and the Unity Inspector (MGUI ADR-0042). Decisions: [ADR-0308](../decisions/0308-the-editor-inspector-uses-the-mgui-inspector-control.md) and [ADR-0315](../decisions/0315-every-inspector-view-uses-the-inspector-control-and-the-editor-history.md), with its open points in [ADR-0318](../decisions/0318-inspector-open-points-of-the-adoption.md); the error message of a row is MGUI ADR-0045 (`MGUI/Docs/decisions/0045-a-property-row-shows-an-error-message-under-its-value.md`), the message of an unreadable number MGUI ADR-0046 (`MGUI/Docs/decisions/0046-a-row-shows-why-a-typed-number-was-not-applied.md`). The control itself (tree model, rows, editors, theme values) is described in `MGUI/Docs/controls-architecture.md`.
@@ -32,7 +32,7 @@ The browse button of an asset row opens `Select Asset` (`AssetSelector`, built o
 
 The picture shows the filter. The keys, the clicks and the scrolling are covered by tests, not tried by hand in the editor.
 
-## The 14 views
+## The 15 views
 
 Every panel of the table creates an `MGInspector` (the World, Entity and Component views share `EntityDetailsPanel`, which the entity-asset Inspector also uses). No Inspector view of the editor builds its own rows. Not seen in the running editor: the views were not opened in this pass.
 
@@ -48,11 +48,14 @@ Every panel of the table creates an `MGInspector` (the World, Entity and Compone
 | StaticModel | `StaticModelAssetDocumentPanel` | `staticmodel` | `DocumentInspectorHistory`, value form |
 | AnimationClip | `AnimationClipPreviewPanel` | `animationclip` | `DocumentInspectorHistory` (one entry per written field of an event, [ADR-0557](../decisions/0557-the-events-of-a-skeletal-clip-are-edited-in-its-timeline.md)) |
 | Sound | `SoundAssetInspectorPanel` | `sound` | `DocumentInspectorHistory`, snapshot form |
+| TextureFlipbooks | `TextureFlipbooksAssetInspectorPanel` | `textureflipbooks` | `DocumentInspectorHistory`, snapshot form |
 | Sprite | `SpriteAssetInspectorPanel` | `sprite` | `DocumentInspectorHistory`, snapshot form |
 | Particle | `ParticleAssetInspectorPanel` | `particle` | `ApplyChange`: serialized snapshots before and after |
 | Animation2D | `Animation2dAssetInspectorPanel` | `animation2d` | `ExecuteHistoryMutation` |
 | Cutscene | `CutsceneDetailsPanel` (history in `CutsceneAssetInspectorPanel`) | `cutscene` | cutscene document `SetProperty`, recorded by the cutscene panel |
 | UIScreen | `UIScreenInspectorPanel` | `uiscreen` | `UICommandStack` |
+
+The Skinned Mesh component (`SkinnedMeshComponentEditor`, [ADR-0649](../decisions/0649-texture-flipbooks-can-be-shared-by-an-asset.md)) adds a "Texture Flipbooks" category: the `.textureFlipbooks` asset it cites, `Fixed seed` and `Seed`, then `Open asset`, or `Make asset from list` for a list written in the world. Choosing an asset drops that list in the same history entry; undo gives it back.
 
 Notes: the Physics, StaticModel and SubMesh component sections are rows of the control, not a separate grid. `CutsceneBindingComponentEditor` (ADR-0313) edits the cutscene of a `CutsceneBindingComponent` and its roles as properties shown by `CutsceneChoiceValueEditor` ("(none)", the choices, a stored value that is none of them marked "(missing)" and kept), and one number per play parameter, then a "Companions" category (ADR-0383): one group per companion cutscene, with its cutscene, its `Start seconds` and Up, Down and Remove buttons, and an "Add companion" button. Each change of the list is one history entry.
 
@@ -76,6 +79,8 @@ The Steering Agent component shows its `Settings` in a "Steering" category (the 
 - `DocumentInspectorSettings`: `Attach` applies the remembered folding and label column width of a key, `RememberLabelColumnWidth` stores the width.
 - `EditorSliderValueEditor`: editor chosen by the key `slider` (`EditorInspectorOptions.SliderEditorKey`), used by the material inspector and the AnimationClip speed and blend weight. A thumb drag is one history gesture.
 - `EditorOptionalNumberValueEditor<T>`: registered for `float?`, `int?` and `byte?`. It shows empty while the value is null; an empty text validated clears it, a text that is not a number shows MGUI ADR-0046's message. Used by the optional Number, Integer and Byte properties of a cutscene action.
+- `LightingLayersValueEditor`: registered for `LightingLayers`, the mask of a light or a model ([light-component.md](../engine/light-component.md#lighting-layers)). A button shows the layers that are set (`Default`, `1, 3`, `All`, `None`) and opens sixteen check boxes under it, on as many columns as fit; each box ticked or unticked is one entry of the history.
+- `EditorOptionalColorValueEditor`: registered for `Color?`, the ambient of a model. A check box, and the colour while it is ticked; unticking it gives back the ambient of the world.
 - Asset editors, chosen by key: `asset` (a `Guid` named `...AssetId`), `asset:<type>` (`EntityDetailsPanel.GetAssetEditorKey`), `particle-texture`, `static-model-material`, `sound-audio-file`, `animation2d-sprite`, `material-texture`.
 - Other value editors: `script` (`ScriptValueEditor`), `IntChoiceValueEditor` (an `int` in a short list, for the shadow resolution and filter taps), `cutscene-choice` (`CutsceneChoiceValueEditor`), `sound-bus` (`SoundBusValueEditor`), `material-enum`.
 

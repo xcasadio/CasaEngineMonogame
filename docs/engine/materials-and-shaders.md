@@ -79,7 +79,7 @@ Source: `BuiltInMaterialDefinitions.CreateLitDiffuseDefinition`.
 | `reflection_texture` (`texture_reflection_asset_id`) | cube texture (`dds`), none | Reflection cube of the material. |
 | `diffuse_color` | colour, white | Diffuse tint; an alpha below 255 makes the material transparent. |
 | `alpha_cutoff` | float 0 to 1, 0.5 | Cut-out threshold, read in the `AlphaTest` queue only. |
-| `ambient_color`, `emissive_color` | vector3, zero | Per-material ambient and emitted colour. |
+| `ambient_color`, `emissive_color` | vector3, zero | Per-material ambient and emitted colour. With a zero `ambient_color` neither the ambient of the world nor [the one of the model](light-component.md#the-ambient-of-a-model) shows. |
 | `specular_color`, `specular_power` | vector3 0.5; float 0 to 128, 16 | Specular highlight. |
 | `detail_texture` (`texture_detail_asset_id`), `detail_tiling` | texture, none; float at least 0, 1 | Detail texture: see [lit-detail-texture.md](lit-detail-texture.md). |
 | `use_scene_reflection_cube` | boolean, false | Reflects the specular cube of the world environment when no reflection texture is set. |

@@ -27,6 +27,7 @@ using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Serialization;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Splines;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.UI.MGUI;
@@ -130,6 +131,10 @@ internal static class EditorAssetJsonSerializer
 
             case VisualEffectAsset visualEffectAsset:
                 VisualEffectAssetJsonWriter.Save(visualEffectAsset, rootObject);
+                return true;
+
+            case TextureFlipbooksAsset textureFlipbooksAsset:
+                SkinnedMeshTextureFlipbookJsonWriter.Save(textureFlipbooksAsset, rootObject);
                 return true;
 
             case SplineAsset splineAsset:

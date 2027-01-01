@@ -357,7 +357,7 @@ public abstract class ComponentEditorBase
             });
     }
 
-    private EditorHistoryContext EffectiveHistoryContext => HistoryContext.IsEmpty ? DefaultHistoryContext : HistoryContext;
+    protected EditorHistoryContext EffectiveHistoryContext => HistoryContext.IsEmpty ? DefaultHistoryContext : HistoryContext;
 
     private EditorInspectorValueWriter GetWriter()
     {

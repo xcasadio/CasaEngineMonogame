@@ -166,6 +166,13 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("box", closeDialogueAction.Box ?? string.Empty);
                 break;
 
+            case SetTextureFlipbookCutsceneActionData setTextureFlipbookAction:
+                node.AddProperty("entity", setTextureFlipbookAction.EntityName ?? string.Empty);
+                node.AddProperty("texture", setTextureFlipbookAction.Texture ?? string.Empty);
+                node.AddProperty("image", setTextureFlipbookAction.Image ?? string.Empty);
+                node.AddProperty("play", FormatBool(setTextureFlipbookAction.Play));
+                break;
+
             case OpenScreenCutsceneActionData openScreenAction:
                 node.AddProperty("target", openScreenAction.Target ?? string.Empty);
                 break;
@@ -243,6 +250,14 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("entity", tintSpriteAction.EntityName ?? string.Empty);
                 node.AddProperty("color", FormatColor(tintSpriteAction.Color));
                 node.AddProperty("duration", tintSpriteAction.Duration?.ToString("0.###", CultureInfo.InvariantCulture) ?? string.Empty);
+                break;
+
+            case ScrollLayerCutsceneActionData scrollLayerAction:
+                node.AddProperty("entity", scrollLayerAction.EntityName ?? string.Empty);
+                node.AddProperty("speed", scrollLayerAction.Speed is { } scrollSpeed
+                    ? string.Create(CultureInfo.InvariantCulture, $"{scrollSpeed.X:0.###}, {scrollSpeed.Y:0.###}")
+                    : string.Empty);
+                node.AddProperty("duration", scrollLayerAction.Duration.ToString("0.###", CultureInfo.InvariantCulture));
                 break;
 
             case ExitOnInputCutsceneActionData exitOnInputAction:

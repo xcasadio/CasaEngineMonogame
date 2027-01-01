@@ -1153,6 +1153,14 @@
       "file_name": "SkinnedMesh\\flipbook_character.model"
     },
     {
+      "id": "cfa12cb5-4801-4398-890b-81b73995dbd6",
+      "file_name": "SkinnedMesh\\flipbook_character_unlit.gltf"
+    },
+    {
+      "id": "c8faa51f-39b6-4c04-97a5-5ce82c84d0bf",
+      "file_name": "SkinnedMesh\\flipbook_character_unlit.model"
+    },
+    {
       "id": "97f4f8cc-82d7-4f79-912b-a2d76f8b8c71",
       "file_name": "SkinnedMesh\\blend_discs.gltf"
     },
@@ -1424,6 +1432,12 @@
       "id": "5b0c1c6e-6f0a-4d5b-9b53-0d2f3a9e7c41",
       "name": "world-attached-ui",
       "file_name": "Screens\\world-attached-ui.uiscreen",
+      "asset_type": "uiscreen"
+    },
+    {
+      "id": "e0c6a1c4-7f0b-4b7e-9f3d-5d3a1b8e6c27",
+      "name": "placed-dialogue-box",
+      "file_name": "Screens\\placed-dialogue-box.uiscreen",
       "asset_type": "uiscreen"
     }
   ]

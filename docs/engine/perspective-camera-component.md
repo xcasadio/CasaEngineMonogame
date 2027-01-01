@@ -55,15 +55,17 @@ It is the 3d camera of the engine (ADR-0149); there is no arc ball, look-at, tar
 
 - A static sprite is drawn with its world transform (ADR-0151): a sprite of the world faces the camera only if its own orientation makes it. To keep a picture facing the camera whatever its orientation, make the sprite a child component of the camera: see [oriented-sprites.md](oriented-sprites.md).
 - No cutscene action drives the offset or the scale.
-- **Inspector, D20 (open question).** The inspector does not show the offset nor the scale: `PictureOffset` and `PictureScale` carry `[InspectorAdvanced]`, but `EditorPropertyRules` does not accept `Vector2` and `EditorInspectorOptions` keeps only the properties it accepts. They are set in the file or by code. See [the review](../audits/retrodoc-review-cameras-and-views.md).
+- **Inspector.** The offset and the scale are in the advanced properties of the camera (`[InspectorAdvanced]`).
 - A negative scale (a mirrored picture) is refused: it would reverse the winding of the triangles.
 - `KeptTarget` (read-only) is the last target posed by `SetPositionAndTarget` or by a `CameraShot` (ADR-0355); a camera track that poses the camera clears it. A direct write of `LocalOrientation` by the game does not clear it: the next shot starts its focus from the old target. See "CameraShot" in [the cutscene document](cutscene_commandes_sequentielles_async_coroutine.md#camerashot-adr-0355). `KeptTarget` is also the aimed point of the camera occluders: marked scenery between the eye and it gives way ([camera-occluders.md](camera-occluders.md)).
-- The offset shifts the whole picture: it is not a per-layer parallax.
+- The offset shifts the whole picture: it is not a per-layer parallax. A sprite with a `ParallaxLayerComponent` keeps its own share of that shift ([parallax-layers.md](parallax-layers.md)).
 - **Loading, D5.** `PerspectiveCameraComponent.Load` reads `fieldOfView` into the field, so the clamp of the setter does not apply: a value above pi - 0.1 is kept, and a value of 0 or less becomes 45 degrees at world entry without a log. A missing `fieldOfView` or `viewport` key takes the default, with a warning that names the camera, its entity and the key. See [the review](../audits/retrodoc-review-cameras-and-views.md).
 - **View distance, D15 and D32.** It is not stored: `CameraComponent.Load` computes it as `max_depth - min_depth`. The `view_distance` key of older files is not read, and an editor save drops it ([ADR-0529](../decisions/0529-old-keys-of-the-project-files.md)). An editor save writes the authored position and size of the viewport, not the window size. See [the review](../audits/retrodoc-review-cameras-and-views.md) and [the sprite review](../audits/retrodoc-review-sprites.md) (D32).
-- Not checked in the 2026-12-23 pass: the editor statement (the "Perspective Camera" entry of the Add Component dialog; the absence of the offset and the scale in the inspector was read in the code only) and the measured figures of "Projection" (the tests named in "Tests" ran and passed; their values were not compared with the figures). The rest of the page was read against `PerspectiveCameraComponent` and `CameraComponent`.
+- Not checked in the 2026-12-23 pass: the editor statement (the "Perspective Camera" entry of the Add Component dialog) and the measured figures of "Projection" (the tests named in "Tests" ran and passed; their values were not compared with the figures). The rest of the page was read against `PerspectiveCameraComponent` and `CameraComponent`.
 
 ## Sample
+
+`PictureFollowCameraComponent` shifts the picture to keep an entity in it: see [camera-behaviour-components.md](camera-behaviour-components.md#picturefollowcameracomponent). `ShownPictureOffset` is the offset the picture is shown with, the follow included; `PictureOffset` stays the one of the author.
 
 `Projects/PerspectiveCameraSample`: a backdrop wider than the window, a box standing on it, the arrow keys scrolling the picture under a camera that never moves, and Page Up / Page Down stretching it vertically.
 

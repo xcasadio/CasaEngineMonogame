@@ -400,13 +400,14 @@ public sealed class CutsceneActionPropertyEditorTests
         [
             CutsceneActionTypes.Wait, CutsceneActionTypes.FadeScreen, CutsceneActionTypes.ShowSprite,
             CutsceneActionTypes.HideSprite, CutsceneActionTypes.PlayVideoSprite, CutsceneActionTypes.StartVideoSprite,
-            CutsceneActionTypes.MoveSprite, CutsceneActionTypes.TintSprite, CutsceneActionTypes.Repeat,
+            CutsceneActionTypes.MoveSprite, CutsceneActionTypes.TintSprite, CutsceneActionTypes.ScrollLayer, CutsceneActionTypes.Repeat,
             CutsceneActionTypes.At, CutsceneActionTypes.ExitOnInput, CutsceneActionTypes.PlayCameraTrack,
             CutsceneActionTypes.StartCameraTrack,
             CutsceneActionTypes.PlaySound, CutsceneActionTypes.PlayMusic, CutsceneActionTypes.Event, CutsceneActionTypes.PlayClip, CutsceneActionTypes.FaceEntity, CutsceneActionTypes.MoveRelative,
             CutsceneActionTypes.MoveBy, CutsceneActionTypes.RestoreTransform, CutsceneActionTypes.SetVisible, CutsceneActionTypes.FadeEntity, CutsceneActionTypes.CameraShot,
             CutsceneActionTypes.PlayEffect, CutsceneActionTypes.WaitSignal, CutsceneActionTypes.FollowPath, CutsceneActionTypes.StopSound, CutsceneActionTypes.TintGroup,
             CutsceneActionTypes.AnimateTransform, CutsceneActionTypes.CameraShake, CutsceneActionTypes.ShowDialogue, CutsceneActionTypes.CloseDialogue,
+            CutsceneActionTypes.SetTextureFlipbook,
         ];
 
         foreach (string type in ActionTypes)
@@ -501,6 +502,9 @@ public sealed class CutsceneActionPropertyEditorTests
             case CutsceneActionPropertyKind.Color:
                 yield return new Color(10, 20, 30, 40);
                 yield return Color.Transparent;
+                break;
+            case CutsceneActionPropertyKind.Vector2:
+                yield return new Vector2(0.1f, -2.5f);
                 break;
             case CutsceneActionPropertyKind.Vector3:
                 yield return new Vector3(0.1f, -2.5f, 1234.5678f);

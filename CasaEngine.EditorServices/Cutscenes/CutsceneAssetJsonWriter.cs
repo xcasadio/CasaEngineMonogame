@@ -332,6 +332,20 @@ public static class CutsceneAssetJsonWriter
 
                 break;
 
+            case ScrollLayerCutsceneActionData scrollLayerAction:
+                if (scrollLayerAction.EntityName != null)
+                {
+                    node["entity"] = scrollLayerAction.EntityName;
+                }
+
+                if (scrollLayerAction.Speed is { } scrollSpeed)
+                {
+                    node["speed"] = new JObject { ["x"] = scrollSpeed.X, ["y"] = scrollSpeed.Y };
+                }
+
+                node["duration"] = scrollLayerAction.Duration;
+                break;
+
             case TintSpriteCutsceneActionData tintSpriteAction:
                 if (tintSpriteAction.EntityName != null)
                 {
@@ -389,6 +403,22 @@ public static class CutsceneAssetJsonWriter
 
             case CloseDialogueCutsceneActionData closeDialogueAction:
                 SaveText("box", closeDialogueAction.Box, node);
+                break;
+
+            case SetTextureFlipbookCutsceneActionData setTextureFlipbookAction:
+                SaveText("entity", setTextureFlipbookAction.EntityName, node);
+                SaveText("texture", setTextureFlipbookAction.Texture, node);
+                // A cleared field leaves an empty text: an absent image.
+                if (!string.IsNullOrEmpty(setTextureFlipbookAction.Image))
+                {
+                    node["image"] = setTextureFlipbookAction.Image;
+                }
+
+                if (setTextureFlipbookAction.Play)
+                {
+                    node["play"] = true;
+                }
+
                 break;
 
             case EventCutsceneActionData eventAction:

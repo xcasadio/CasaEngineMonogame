@@ -1610,6 +1610,20 @@ public partial class CasaEngineGame : Game, IObservableUpdate
         InvalidateAllViews();
     }
 
+    /// <summary>
+    /// Replaces the cached instance of the <c>.textureFlipbooks</c> asset <paramref name="assetId"/> (ADR-0649). An editor
+    /// operation, between two frames.
+    /// </summary>
+    /// <param name="refreshShownWorlds">
+    /// False while a Play session runs: the components already in a world keep their list, later loads take the new one.
+    /// </param>
+    public void ReloadTextureFlipbooksAsset(Guid assetId, Animations.TextureFlipbooksAsset replacement, bool refreshShownWorlds = true)
+    {
+        var worlds = refreshShownWorlds ? GetShownWorlds() : new List<CasaEngine.Framework.Scene.World.World>();
+        TextureFlipbooksReloader.Reload(AssetContentManager, assetId, replacement, worlds);
+        InvalidateAllViews();
+    }
+
     public ParticleHotReloadMetrics ReloadParticleAsset(Guid particleAssetId)
         => ReloadParticleAsset(particleAssetId, null);
 

@@ -327,7 +327,10 @@ internal sealed class SceneCaptureService : IDisposable
 
             if (capture.Shot == null || description.UpdatesEveryRender)
             {
-                RenderFrame frame = RenderFrameFactory.From(source.Camera, source.Surface.ViewportRect, in environment);
+                RenderFrame frame = RenderFrameFactory.From(source.Camera, source.Surface.ViewportRect, in environment) with
+                {
+                    ShowsParallaxLayersInPlace = source.ShowsParallaxLayersInPlace,
+                };
                 if (source.ViewpointOverride is { } viewpoint)
                 {
                     // The lights of a view under the free camera are sorted from its eye, which has no shake (RenderView.RenderEye).

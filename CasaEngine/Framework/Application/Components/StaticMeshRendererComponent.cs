@@ -171,7 +171,8 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         MaterialUvOffsetOverrides uvOffsetOverrides = null,
         float cameraOcclusion = 0f,
         CasaEngine.Framework.Scene.Entities.Components.CameraOccluderComponent cameraOccluder = null,
-        RenderGroupTint groupTint = default)
+        RenderGroupTint groupTint = default,
+        ModelLighting lighting = default)
     {
         if (!staticModelMesh.HasValidRanges)
         {
@@ -201,6 +202,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         info.CameraOcclusion = cameraOcclusion;
         info.CameraOccluder = cameraOccluder;
         info.GroupTint = groupTint;
+        info.Lighting = lighting;
         submissions.Add(info);
     }
 
@@ -423,6 +425,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
     private void Flush(in RenderFrame frame, RenderStats stats, ViewTransparentQueue transparentQueue)
     {
         GiveDebugViewShader(in frame);
+        (frame.Lighting ?? DefaultLighting).BeginDraws();
         stats ??= new RenderStats();
         bool skipSky = frame.BackgroundMeshesComposited;
         try
@@ -753,6 +756,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             UvTransform = ResolveUvTransform(material, info.UvTime, info.UvOffsetOverrides, slot),
             CameraOcclusion = info.CameraOcclusion,
             CameraOccluder = info.CameraOccluder,
+            Lighting = info.Lighting,
             // A model an effect draws has its own tint (ADR-0351), never the one of its group (ADR-0436 D3).
             GroupTint = info.EffectDraw is not null || info.GroupTint.IsNone ? default : info.GroupTint,
         };
@@ -882,5 +886,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         public CasaEngine.Framework.Scene.Entities.Components.CameraOccluderComponent CameraOccluder;
         /// <summary>The tint of the render group of the submitting entity (ADR-0436).</summary>
         public RenderGroupTint GroupTint;
+        /// <summary>The light the submitting component receives (ADR-0608).</summary>
+        public ModelLighting Lighting;
     }
 }

@@ -1,0 +1,235 @@
+{
+  "id": "c0d60900-0000-4000-8000-000000000001",
+  "name": "FollowWorld",
+  "entity_references": [
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "c0d60900-0000-4000-8000-000000000002",
+        "name": "camera",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "PerspectiveCameraComponent",
+          "type": "PerspectiveCameraComponent",
+          "coordinates": {
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": 193.1371
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": [],
+          "viewport": {
+            "x": 0,
+            "y": 0,
+            "w": 960,
+            "h": 720,
+            "min_depth": 1,
+            "max_depth": 1000
+          },
+          "fieldOfView": 0.7853982,
+          "picture_offset": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        "components": [
+          {
+            "id": "c0d60900-0000-4000-8000-000000000003",
+            "name": "PictureFollowCameraComponent",
+            "type": "PictureFollowCameraComponent",
+            "target_entity_name": "hero",
+            "target_offset": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "has_bounds": true,
+            "bounds_min": {
+              "x": -2,
+              "y": -0.75
+            },
+            "bounds_max": {
+              "x": 2,
+              "y": 0.75
+            }
+          }
+        ],
+        "script_class_name": "CasaEngine.PerspectiveCameraSample.PictureFollowTour",
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "c0d60900-0000-4000-8000-000000000004",
+        "name": "backdrop",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticSpriteComponent",
+          "type": "StaticSpriteComponent",
+          "coordinates": {
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": [],
+          "spriteDataName": "backdrop",
+          "blend_mode": "AlphaBlend",
+          "draw_order": 0
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "c0d60900-0000-4000-8000-000000000005",
+        "name": "hero",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": -240,
+              "y": -60,
+              "z": 15
+            },
+            "scale": {
+              "x": 30,
+              "y": 30,
+              "z": 30
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "5cbc44f3-ae47-429f-bc20-de1bc8ee9ae6",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "1fb5d6a9-c54d-4491-a89e-dbdc873d9950"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "c0d60900-0000-4000-8000-000000000006",
+        "name": "friend",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": -200,
+              "y": 20,
+              "z": 10
+            },
+            "scale": {
+              "x": 20,
+              "y": 20,
+              "z": 20
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0.3826834,
+              "z": 0,
+              "w": 0.9238795
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "5cbc44f3-ae47-429f-bc20-de1bc8ee9ae6",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "1fb5d6a9-c54d-4491-a89e-dbdc873d9950"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    }
+  ],
+  "script_class_name": null,
+  "game_mode_asset_id": "00000000-0000-0000-0000-000000000000",
+  "environment": {
+    "type": "None",
+    "background_mode": "SolidColor",
+    "background_color": {
+      "r": 20,
+      "g": 20,
+      "b": 28,
+      "a": 255
+    }
+  }
+}
