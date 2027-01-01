@@ -163,6 +163,35 @@ public sealed partial class VisualEffectRuntimeTests
         Assert.InRange(actual.A, expected.A - 1, expected.A + 1);
     }
 
+    // T-3: what is followed rests; the head and the point where it stopped are one place, which the jitter moves apart.
+    [Fact]
+    public void ASmoothedJitteredLine_AtRest_StartsWhereItsStraightFormDoes()
+    {
+        Vector3 Start(RibbonSmoothing smoothing)
+        {
+            (EffectTrailComponent component, ParticleRendererComponent renderer, _) = DrawnArc(
+                VisualEffectTrailMode.Line, smoothing, configure: trail => trail.Jitter = 0.2f);
+            component.Follow(component.Head.Position, component.Head.Axis, component.Head.Time + 1.0 / Rate);
+            component.LogicTime = component.Head.Time;
+            renderer.ClearSubmissions();
+            component.Draw(0f);
+            // The first quad that covers something: the flat one between the head and the stop point shows nothing.
+            for (int quad = 0; ; quad++)
+            {
+                ReadOnlySpan<VertexPositionColorTexture> corners = renderer.ExplicitQuads.Get(quad);
+                Vector3 newer = (corners[0].Position + corners[3].Position) * 0.5f;
+                Vector3 older = (corners[1].Position + corners[2].Position) * 0.5f;
+                Vector3 width = corners[3].Position - corners[0].Position;
+                if (Vector3.Cross(older - newer, width).Length() > 1e-6f)
+                {
+                    return newer;
+                }
+            }
+        }
+
+        AssertNear(Start(null), Start(new RibbonSmoothing { MaxSegmentLength = 0.01f, MaxSubdivisions = 8 }));
+    }
+
     [Theory]
     [InlineData(VisualEffectTrailMode.Band)]
     [InlineData(VisualEffectTrailMode.Line)]
