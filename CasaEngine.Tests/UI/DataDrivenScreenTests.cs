@@ -666,11 +666,11 @@ public sealed class DataDrivenScreenTests : IDisposable
         Assert.Equal(new[] { "sound:Confirm" }, _calls);
     }
 
-    private DataDrivenScreen BuildNothingToFocus(UIScreenAsset asset)
+    private DataDrivenScreen BuildNothingToFocus(UIScreenAsset asset, int left = 400, int top = 400)
     {
         string xaml = Path.Combine(_root, "menu.xaml");
         string markup = File.ReadAllText(xaml);
-        File.WriteAllText(xaml, NothingToFocus);
+        File.WriteAllText(xaml, NothingToFocus.Replace("Left=\"400\" Top=\"400\"", $"Left=\"{left}\" Top=\"{top}\""));
         var screen = Build(asset);
         File.WriteAllText(xaml, markup);
         return screen;
@@ -2270,6 +2270,30 @@ public sealed class DataDrivenScreenTests : IDisposable
         RootStep(stack);
 
         Assert.Equal(new[] { "open:Options", "quit" }, _calls);
+    }
+
+    /// <summary>The mouse rests on a button, and a modal screen opens over it with nothing to focus.</summary>
+    [Fact]
+    public void AConfirm_OverAButtonCoveredByAModalScreen_NeitherMarksNorRunsIt()
+    {
+        var below = Build(new UIScreenAsset(), PlayCommand(("quit", null)));
+        var stack = StackOf(below);
+        var centre = ButtonCentre(below, "btnPlay");
+        RootStep(stack, mouse: centre);
+        RootStep(stack, mouse: centre);
+        var modal = BuildNothingToFocus(new UIScreenAsset { IsModal = true }, left: 50, top: 50);
+        stack.PushBuilt(modal);
+        RootStep(stack, mouse: centre);
+        RootStep(stack, mouse: centre);
+
+        for (int i = 0; i < 2; i++)
+        {
+            RootStep(stack, new KeyboardState(Keys.Enter), mouse: centre);
+            RootStep(stack, mouse: centre);
+            Assert.Null(_desktop.FocusedKeyboardHandler);
+        }
+
+        Assert.Empty(_calls);
     }
 
     /// <summary>A new world has a new interface: what is held when it starts was pressed on the world before.</summary>
