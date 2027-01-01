@@ -6,7 +6,7 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 
 ## 1. Travail perdu
 
-- [ ] ⏳ 1.1 ▶ Limiter copier, couper, coller et dupliquer au document actif (S28-D23, D1).
+- [x] ✅ 1.1 ▶ Limiter copier, couper, coller et dupliquer au document actif (S28-D23, D1).
   Fichiers : `GameEditor.cs`. Docs : `editor-shell.md`. Commit : `fix(editor): keep the clipboard shortcuts in the active document`.
 - [ ] ⏳ 1.2 Relire ou demander quand un fichier a changé ailleurs (S02-D22, S31-D16, D2, Q2).
   Fichiers : `EntityAssetEditorPanel.cs`, `AssetPreviewPanel.cs`, `GameEditor.cs`. Docs : `asset-documents.md`, ADR et index. Commit : `fix(editor): ask before overwriting an asset changed outside`.

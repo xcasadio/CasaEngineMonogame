@@ -133,10 +133,10 @@ The menu is built each time it opens.
 |---|---|
 | Undo, or "Undo <description>" | Undoes the last entry of the active history. Greyed when there is nothing to undo. |
 | Redo, or "Redo <description>" | Redoes the last undone entry. Greyed when there is nothing to redo. |
-| Duplicate | In a cutscene document: duplicates the selected action. Otherwise: duplicates the selected node of the last screen opened. |
+| Duplicate | In a cutscene document: duplicates the selected action. In a screen document: duplicates the selected node. In any other document: nothing. |
 | Cut, Copy, Paste | In a cutscene document: act on the selected action. Otherwise: act on the selected node of the last screen opened, through a text clipboard private to the editor. |
 
-Duplicate, Cut, Copy and Paste are never greyed, and they do nothing when no screen has been opened (D12). The entries act on "the last screen opened", not on the document in front: with the world active, Ctrl+C and Ctrl+X (and Edit > Cut) replace the editor's node clipboard with a node of that last screen, without cutting anything (D23), and Duplicate and Paste do nothing. The entities of the world have their own duplicate command (`EntitiesPanel`), which neither this menu nor Ctrl+D reaches (D12).
+Duplicate, Cut, Copy and Paste are never greyed (D12). They act on the document in front, and only when it is a screen or a cutscene: with the world active they do nothing and the node clipboard keeps what it held. The entities of the world have their own duplicate command (`EntitiesPanel`), which neither this menu nor Ctrl+D reaches (D12), and they cannot be copied yet.
 
 ### Windows menu
 
@@ -254,8 +254,8 @@ Defects of [the review](../audits/retrodoc-review-editor-shell.md) that touch th
 - **D9** Closing the launcher at start-up leaves the editor unusable until restarted.
 - **D10** A new project is listed before it is created; the name is not validated; the path is inserted without escaping in the formatted text of the list.
 - **D11** Without a project, layout and viewport state are written in the working folder.
-- **D12** About CasaEngine does nothing; New Project opens the same window as Open Project; Duplicate, Cut, Copy and Paste are always enabled and act on the last screen opened.
-- **D23** Edit > Cut and Ctrl+X outside a screen or cutscene document call the copy first (`GameEditor.ExecuteCut` calls `ExecuteCopy` before the check of the active screen), so they replace the node clipboard with the selected node of the last screen opened and cut nothing. D12 states that Duplicate, Cut and Paste do nothing outside a screen; for Cut, D23 shows the clipboard is overwritten.
+- **D12** About CasaEngine does nothing; New Project opens the same window as Open Project; Duplicate, Cut, Copy and Paste are always enabled, and act only in a screen or cutscene document.
+- **D23** (fixed) Outside a screen or cutscene document, Copy, Cut, Paste and Duplicate do nothing and leave the node clipboard as it was.
 - **D13** Undo reports success during a text transaction without undoing; Ctrl+Z during Play does nothing and says nothing; Clear on a history undoes an open transaction.
 - **D14** The global shortcuts read the raw keyboard, also when the window is inactive (a question of the review, not a confirmed defect).
 - **D18** (fixed for an unreadable file) A preferences file that cannot be read is copied to `<name>.invalid`; the keys of a newer version are still dropped by the first change, without a copy.

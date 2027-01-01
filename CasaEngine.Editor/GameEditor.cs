@@ -1,4 +1,4 @@
-﻿using CasaEngine.Core.Serialization;
+using CasaEngine.Core.Serialization;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Remote;
 using CasaEngine.Framework.Gameplay;
@@ -2783,6 +2783,12 @@ public partial class GameEditor : Game, IObservableUpdate
         return _editorContext.ActiveDocument?.Kind == EditorDocumentKind.Cutscene;
     }
 
+    // The screen commands act on the document in front: a screen opened earlier keeps its selection behind the others.
+    private bool IsScreenDocumentActive()
+    {
+        return _editorContext.ActiveDocument?.Kind == EditorDocumentKind.UIScreen;
+    }
+
     private void ReportCutsceneRefusal(string refusal)
     {
         _cutsceneOutlinerPanel?.ShowRefusal(refusal);
@@ -2793,6 +2799,11 @@ public partial class GameEditor : Game, IObservableUpdate
         if (IsCutsceneDocumentActive())
         {
             ReportCutsceneRefusal(_activeCutsceneInspectorPanel?.DuplicateSelectedAction());
+            return;
+        }
+
+        if (!IsScreenDocumentActive())
+        {
             return;
         }
 
@@ -2825,6 +2836,11 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        if (!IsScreenDocumentActive())
+        {
+            return;
+        }
+
         if (_activeScreenPreviewPanel == null || !_screenSelection.SelectedNodeId.HasValue) return;
         var document = _activeScreenPreviewPanel.CurrentDocument;
         if (document == null) return;
@@ -2843,6 +2859,11 @@ public partial class GameEditor : Game, IObservableUpdate
         if (IsCutsceneDocumentActive())
         {
             ReportCutsceneRefusal(_activeCutsceneInspectorPanel?.CutSelectedAction());
+            return;
+        }
+
+        if (!IsScreenDocumentActive())
+        {
             return;
         }
 
@@ -2886,6 +2907,11 @@ public partial class GameEditor : Game, IObservableUpdate
         if (IsCutsceneDocumentActive())
         {
             ReportCutsceneRefusal(_activeCutsceneInspectorPanel?.PasteAction());
+            return;
+        }
+
+        if (!IsScreenDocumentActive())
+        {
             return;
         }
 
