@@ -446,7 +446,7 @@ public class ScreenEffectComponent : DrawableGameComponent, IPostUIOverlay, IScr
                 || veil.IsAboveInterface != aboveInterface
                 || (!aboveInterface && veil.ScreenLayerOrderOrDefault != order)
                 || !veil.TryGetDrawColor(out Color color)
-                || GetOrCreatePixelTexture() is not { } pixel)
+                || LayerDrawResources.GetOrCreateWhitePixel(_game, ref _pixelTexture) is not { } pixel)
             {
                 continue;
             }
@@ -762,7 +762,7 @@ public class ScreenEffectComponent : DrawableGameComponent, IPostUIOverlay, IScr
             return;
         }
 
-        var texture = OverlayPicture ?? overlayTexture ?? GetOrCreatePixelTexture();
+        var texture = OverlayPicture ?? overlayTexture ?? LayerDrawResources.GetOrCreateWhitePixel(_game, ref _pixelTexture);
         var source = OverlayPicture != null ? OverlayPictureSource : PixelSource;
         if (texture == null)
         {
@@ -824,36 +824,6 @@ public class ScreenEffectComponent : DrawableGameComponent, IPostUIOverlay, IScr
             sortKey,
             scissorRectangle ?? new Rectangle(0, 0, viewportWidth, viewportHeight),
             Service.Blend);
-    }
-
-    private Texture2D GetOrCreatePixelTexture()
-    {
-        if (_pixelTexture != null)
-        {
-            return _pixelTexture;
-        }
-
-        GraphicsDevice graphicsDevice;
-        try
-        {
-            // Guards against more than a null _game: a headless/partially-constructed Game (as used
-            // by this component's own unit tests) can throw from the GraphicsDevice getter itself
-            // rather than returning null - either way, no device means bypass, never an exception.
-            graphicsDevice = _game?.GraphicsDevice;
-        }
-        catch (Exception)
-        {
-            return null;
-        }
-
-        if (graphicsDevice == null)
-        {
-            return null;
-        }
-
-        _pixelTexture = new Texture2D(graphicsDevice, 1, 1, false, SurfaceFormat.Color);
-        _pixelTexture.SetData(new[] { Color.White });
-        return _pixelTexture;
     }
 
     protected override void Dispose(bool disposing)

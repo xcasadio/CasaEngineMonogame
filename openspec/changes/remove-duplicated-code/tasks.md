@@ -31,8 +31,9 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
 - [x] ✅ 2.2 Un seul écrivain JSON des vecteurs, quaternions et couleurs dans `EditorServices` (D1, D5).
   Validation : texte complet identique pour chaque type de fichier touché. Commit : `refactor(serialization): write vectors and colors in one place`.
   Note : SaveVector3 et SaveColor (objet r,g,b,a) réunis dans JsonValueWriter ; les formes différentes (couleurs en tableau, Vector4) restent ; les écrivains de VisualEffect et de particules gardent leurs copies (feat/finish-trails).
-- [ ] ⏳ 2.3 Découpage et pixel blanc des calques, retournement des tuiles, générateurs de cubes d'environnement.
+- [x] ✅ 2.3 Découpage et pixel blanc des calques, retournement des tuiles, générateurs de cubes d'environnement.
   Validation : tests des calques, des tuiles et de l'éclairage, tests graphiques à l'image identique. Commit : `refactor(rendering): share the scissor, tile flip and cube helpers`.
+  Note : EffectQuadComponent garde son chargement de texture (il ne charge que si besoin : différence réelle, 5 tests rouges sinon) ; NormalizeCubemapSize du panorama garde ses valeurs 256/1024 ; ajout public TileCellFlagsExtensions.ToSpriteEffects.
 - [ ] ⏳ 2.4 Petites aides identiques : `IsFinite(Vector3)`, `Clamp01` des courbes, `AxisIndexOf` du même contrat, chemin relatif au projet, chemin du XAML d'un écran, enfants des actions de cutscene (lire d'abord les trois copies de `CutsceneActionCatalog.cs:150` et `CutsceneDirector.cs:915,969`).
   Le repli sur Y de `CharacterControllerComponent.cs:853` reste. Validation : tests de chaque système touché. Commit : `refactor: remove the copies of six small helpers`.
 
