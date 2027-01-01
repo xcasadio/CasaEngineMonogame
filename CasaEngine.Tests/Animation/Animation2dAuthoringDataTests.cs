@@ -151,7 +151,7 @@ public class Animation2dAuthoringDataTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(warnings);
         }
 
         Assert.Equal(late, loaded.GetDurationSeconds());

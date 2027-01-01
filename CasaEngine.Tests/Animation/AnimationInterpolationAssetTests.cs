@@ -170,7 +170,7 @@ public class AnimationInterpolationAssetTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         var warning = Assert.Single(logger.Warnings);

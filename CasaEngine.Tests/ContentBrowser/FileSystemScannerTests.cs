@@ -76,7 +76,7 @@ public sealed class FileSystemScannerTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
             security.RemoveAccessRule(rule);
             refused.SetAccessControl(security);
         }

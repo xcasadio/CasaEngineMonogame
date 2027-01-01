@@ -48,7 +48,7 @@ public class ShaderVariantLibraryTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
             AssetCatalog.ClearInternal();
         }
     }

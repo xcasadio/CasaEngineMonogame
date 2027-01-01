@@ -3,12 +3,14 @@ namespace CasaEngine.Framework.Animations;
 public sealed class AnimationClipNode : IAnimationGraphRuntimeNode, IAnimationGraphRootMotionNode
 {
     private readonly AnimationClipSampler _sampler = new();
+    private bool _loop;
+    private bool _loopChanged;
     private float _rootMotionSeconds; // played since the step began, loop wraps not taken out
 
     public AnimationClipNode(AnimationClip clip, bool loop = true)
     {
         Clip = clip ?? throw new ArgumentNullException(nameof(clip));
-        Loop = loop;
+        _loop = loop;
     }
 
     public AnimationClip Clip { get; }
@@ -17,7 +19,15 @@ public sealed class AnimationClipNode : IAnimationGraphRuntimeNode, IAnimationGr
 
     public float TimeSeconds { get; set; }
 
-    public bool Loop { get; set; }
+    public bool Loop
+    {
+        get => _loop;
+        set
+        {
+            _loopChanged |= _loop != value;
+            _loop = value;
+        }
+    }
 
     public float Speed { get; set; } = 1f;
 
@@ -54,10 +64,16 @@ public sealed class AnimationClipNode : IAnimationGraphRuntimeNode, IAnimationGr
         _rootMotionSeconds = 0f;
     }
 
-    bool IAnimationGraphRootMotionNode.TryGetRootMotion(AnimationController controller, out RootMotionDelta delta)
+    bool IAnimationGraphRootMotionNode.TryGetRootMotion(AnimationController controller, out RootMotionStep step)
     {
+        if (_loopChanged)
+        {
+            _loopChanged = false;
+            controller.RestartSway();
+        }
+
         // From the time before the step, which is before the start of the cycle when the step wrapped.
-        delta = controller.ComputeClipRootMotion(
+        step = controller.ComputeClipRootMotionStep(
             Clip, Loop, TimeSeconds - _rootMotionSeconds, TimeSeconds, controller.GetGraphClipFacing(this));
         return true;
     }

@@ -5,18 +5,31 @@ public sealed class AnimationState
     public AnimationState(AnimationClip clip, bool loop, float speed = 1f)
     {
         Clip = clip ?? throw new ArgumentNullException(nameof(clip));
-        Loop = loop;
+        _loop = loop;
         Speed = speed;
         IsPlaying = true;
     }
 
     public AnimationClip Clip { get; }
 
+    private bool _loop;
+
     public float TimeSeconds { get; private set; }
 
     public float Speed { get; set; } = 1f;
 
-    public bool Loop { get; set; } = true;
+    public bool Loop
+    {
+        get => _loop;
+        set
+        {
+            LoopChanged |= _loop != value;
+            _loop = value;
+        }
+    }
+
+    /// <summary>Set when <see cref="Loop"/> changes during the playback, until the controller reads the next move.</summary>
+    internal bool LoopChanged { get; set; }
 
     public bool IsPlaying { get; private set; }
 
@@ -30,8 +43,15 @@ public sealed class AnimationState
     /// <summary>True once the controller has raised the finished signal of this state, which it raises only once.</summary>
     internal bool EndSignalled { get; set; }
 
+    /// <summary>
+    /// True until the state has moved or been moved by a <see cref="Seek"/>: the events at 0 s still wait for the clip to start
+    /// playing (ADR-0617).
+    /// </summary>
+    internal bool StartEventsPending { get; set; } = true;
+
     public void Seek(float timeSeconds)
     {
+        StartEventsPending = false;
         TimeSeconds = timeSeconds;
     }
 
@@ -49,6 +69,7 @@ public sealed class AnimationState
     {
         TimeSeconds = 0f;
         IsPlaying = false;
+        StartEventsPending = true;
     }
 
     public void Update(float elapsedSeconds)

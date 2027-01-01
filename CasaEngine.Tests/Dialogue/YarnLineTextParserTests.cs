@@ -58,6 +58,7 @@ public sealed class YarnLineTextParserTests
         YarnLineTextParser.Parse("Warned [b foo=] line.");
 
         Assert.Contains(log.Warnings, warning => warning.Contains("Warned [b foo=] line."));
+        Logs.RemoveLogger(log);
     }
 
     [Fact]

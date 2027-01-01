@@ -218,7 +218,7 @@ public sealed class PlayCameraTrackFollowRuntimeTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         scene.Frame();

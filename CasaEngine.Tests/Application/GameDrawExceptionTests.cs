@@ -16,7 +16,7 @@ public sealed class GameDrawExceptionTests : IDisposable
 
     public GameDrawExceptionTests() => Logs.AddLogger(_logger);
 
-    public void Dispose() => Logs.Close();
+    public void Dispose() => Logs.RemoveLogger(_logger);
 
     [Fact]
     public void OutsidePlay_AnErrorOfEveryDraw_IsLoggedOnce_AndTheGameGoesOn()

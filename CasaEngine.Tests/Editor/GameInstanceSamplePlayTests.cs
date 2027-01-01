@@ -78,7 +78,7 @@ public sealed class GameInstanceSamplePlayTests : IDisposable
 
     public void Dispose()
     {
-        Logs.Close();
+        Logs.RemoveLogger(_logger);
         GameSettings.ProjectSettings.FirstWorldLoaded = _firstWorldBefore;
         EngineEnvironment.ProjectPath = _projectBefore;
         AssetCatalog.ClearInternal();

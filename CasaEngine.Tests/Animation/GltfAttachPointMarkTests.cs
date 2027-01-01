@@ -71,7 +71,7 @@ public sealed class GltfAttachPointMarkTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
             AttachPointJointTests.DeleteProbeDirectory(path);
         }
 

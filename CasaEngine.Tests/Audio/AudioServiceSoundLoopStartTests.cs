@@ -252,7 +252,7 @@ public class AudioServiceSoundLoopStartTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Contains("short one", Assert.Single(logger.Warnings));

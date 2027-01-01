@@ -106,7 +106,7 @@ public class ProjectAudioMixerTests
 
         public void Dispose()
         {
-            Logs.Close();
+            Logs.RemoveLogger(_logger);
             AssetCatalog.ClearInternal();
             EngineEnvironment.ProjectPath = _previousProjectPath;
             Service.Dispose();

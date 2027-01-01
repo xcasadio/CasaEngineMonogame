@@ -192,7 +192,7 @@ public class AssimpToGltfConverterTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
             DeleteTemporaryDirectory(directory);
         }
     }

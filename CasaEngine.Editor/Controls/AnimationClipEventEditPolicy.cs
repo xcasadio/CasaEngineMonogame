@@ -4,14 +4,13 @@ using System;
 using System.Collections.Generic;
 using CasaEngine.Editor.Controls.Timeline;
 using CasaEngine.Editor.Controls.Timeline.Editing;
-using CasaEngine.EditorServices.Animations;
 using CasaEngine.EditorServices.Cutscenes;
 
 namespace CasaEngine.Editor.Controls;
 
 /// <summary>
 /// Where a dragged event of a clip may go (ADR-0557): on an image of 1/60 s, attracted by the playhead and the other events
-/// within 8 pixels, and never before the first image nor after the end of the clip, the selected events moving as a block.
+/// within 8 pixels, and never before 0 nor after the end of the clip, the selected events moving as a block.
 /// Allocates nothing on the mouse-move path once its list has grown.
 /// </summary>
 internal sealed class AnimationClipEventEditPolicy : ITimelineEditPolicy
@@ -62,8 +61,7 @@ internal sealed class AnimationClipEventEditPolicy : ITimelineEditPolicy
         _candidates.Add(_timeline.CurrentTimeSeconds);
 
         float duration = context.Model.DurationSeconds;
-        float lowestImage = MathF.Min(AnimationEventListEdits.FirstImageSeconds, duration);
-        float lowest = lowestImage + (dragged.StartTime - earliest);
+        float lowest = dragged.StartTime - earliest;
         float highest = duration - (latest - dragged.StartTime);
 
         // The end of the clip is a limit that is reached exactly, even between two images.
@@ -73,7 +71,7 @@ internal sealed class AnimationClipEventEditPolicy : ITimelineEditPolicy
         }
 
         float snapped = (float)CutsceneTimelineSnap.Snap(time, 0d, CutsceneSnapEdge.Start, _candidates,
-            SnapPixels / _timeline.ViewTransform.PixelsPerSecond, ImagesPerSecond, lowestImage);
+            SnapPixels / _timeline.ViewTransform.PixelsPerSecond, ImagesPerSecond, 0d);
         return MathF.Max(MathF.Min(snapped, highest), MathF.Min(lowest, highest));
     }
 

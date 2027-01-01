@@ -44,7 +44,7 @@ public sealed class DialogueBoxesTests : IDisposable
         Logs.AddLogger(_log);
     }
 
-    public void Dispose() => Logs.Close();
+    public void Dispose() => Logs.RemoveLogger(_log);
 
     private FakeUi Ui => (FakeUi)_rig.Manager.ViewManager.ActiveView.UIView;
 

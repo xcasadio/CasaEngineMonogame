@@ -105,21 +105,21 @@ public sealed class BlendSpace2DNode : IAnimationGraphRuntimeNode, IAnimationGra
     }
 
     // The same choice of samples as Evaluate.
-    bool IAnimationGraphRootMotionNode.TryGetRootMotion(AnimationController controller, out RootMotionDelta delta)
+    bool IAnimationGraphRootMotionNode.TryGetRootMotion(AnimationController controller, out RootMotionStep step)
     {
         if (_samples.Length == 1)
         {
-            return AnimationGraphRootMotion.TryGet(_samples[0].Node, controller, out delta);
+            return AnimationGraphRootMotion.TryGet(_samples[0].Node, controller, out step);
         }
 
         if (_samples.Length == 2)
         {
-            return TryGetSegmentRootMotion(_samples[0], _samples[1], controller, out delta);
+            return TryGetSegmentRootMotion(_samples[0], _samples[1], controller, out step);
         }
 
         if (TryFindContainingTriangle(Parameter, out var sampleIndexA, out var sampleIndexB, out var sampleIndexC, out var weights))
         {
-            delta = RootMotionDelta.Identity;
+            step = RootMotionStep.Identity;
             if (!AnimationGraphRootMotion.TryGet(_samples[sampleIndexA].Node, controller, out var first)
                 || !AnimationGraphRootMotion.TryGet(_samples[sampleIndexB].Node, controller, out var second)
                 || !AnimationGraphRootMotion.TryGet(_samples[sampleIndexC].Node, controller, out var third))
@@ -128,34 +128,34 @@ public sealed class BlendSpace2DNode : IAnimationGraphRuntimeNode, IAnimationGra
             }
 
             var firstTwo = weights.X + weights.Y;
-            delta = firstTwo > 0f ? AnimationController.BlendRootMotion(first, second, weights.Y / firstTwo) : first;
-            delta = AnimationController.BlendRootMotion(delta, third, weights.Z);
+            step = firstTwo > 0f ? AnimationController.BlendRootMotion(first, second, weights.Y / firstTwo) : first;
+            step = AnimationController.BlendRootMotion(step, third, weights.Z);
             return true;
         }
 
         if (TryFindClosestSegment(Parameter, out sampleIndexA, out sampleIndexB))
         {
-            return TryGetSegmentRootMotion(_samples[sampleIndexA], _samples[sampleIndexB], controller, out delta);
+            return TryGetSegmentRootMotion(_samples[sampleIndexA], _samples[sampleIndexB], controller, out step);
         }
 
-        return AnimationGraphRootMotion.TryGet(_samples[FindNearestSampleIndex()].Node, controller, out delta);
+        return AnimationGraphRootMotion.TryGet(_samples[FindNearestSampleIndex()].Node, controller, out step);
     }
 
     private bool TryGetSegmentRootMotion(
         BlendSpace2DSample start,
         BlendSpace2DSample end,
         AnimationController controller,
-        out RootMotionDelta delta)
+        out RootMotionStep step)
     {
         var segment = end.Position - start.Position;
         var segmentLengthSquared = segment.LengthSquared();
         if (segmentLengthSquared <= float.Epsilon)
         {
-            return AnimationGraphRootMotion.TryGet(start.Node, controller, out delta);
+            return AnimationGraphRootMotion.TryGet(start.Node, controller, out step);
         }
 
         var projection = Vector2.Dot(Parameter - start.Position, segment) / segmentLengthSquared;
-        return AnimationGraphRootMotion.TryBlend(start.Node, end.Node, Math.Clamp(projection, 0f, 1f), controller, out delta);
+        return AnimationGraphRootMotion.TryBlend(start.Node, end.Node, Math.Clamp(projection, 0f, 1f), controller, out step);
     }
 
     private void EvaluateTriangle(int sampleIndexA, int sampleIndexB, int sampleIndexC, Vector3 weights, SkeletonPoseLocal outputPose)

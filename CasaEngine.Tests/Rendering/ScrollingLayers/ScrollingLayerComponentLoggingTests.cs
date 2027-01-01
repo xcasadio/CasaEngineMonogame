@@ -10,7 +10,7 @@ namespace CasaEngine.Tests.Rendering.ScrollingLayers;
 /// Pins <see cref="ScrollingLayerComponent.ResolveLayerFrames"/>'s warning on both D-E9-9 failure
 /// branches (S0 fix item 1: the ported <c>BackdropRenderer.LoadLayerFrames</c> logged on both, this
 /// port originally logged on neither). Uses the engine's own log seam - <see cref="Logs.AddLogger"/>
-/// to attach a capturing <see cref="ILogger"/>, <see cref="Logs.Close"/> to detach it again in
+/// to attach a capturing <see cref="ILogger"/>, <see cref="Logs.RemoveLogger"/> to detach it again in
 /// <c>finally</c> - since <see cref="Logs"/> is process-global state with no dedicated remove method;
 /// <see cref="ProjectEnvironmentCollection"/> (<c>DisableParallelization = true</c>) keeps this class
 /// from running concurrently with anything else that might touch it.
@@ -40,7 +40,7 @@ public class ScrollingLayerComponentLoggingTests
         }
         finally
         {
-            Logs.Close(); // detaches every logger added during this test, including `logger`.
+            Logs.RemoveLogger(logger);
         }
 
         return logger.Warnings;

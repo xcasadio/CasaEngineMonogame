@@ -322,7 +322,7 @@ public sealed partial class VisualEffectRuntimeTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         string warning = Assert.Single(logger.Warnings);

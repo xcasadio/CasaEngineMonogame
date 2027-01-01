@@ -104,7 +104,7 @@ public class ParticleSystemComponentAssetHandleTests
     {
         var manager = NewManager(out var loader);
         loader.Make = WithoutRoomForAParticle;
-        var warnings = WarningCapture.Start();
+        using var warnings = WarningCapture.Start();
 
         var component = CreateAttachedComponent(manager, ParticleEffectId, out _);
 
@@ -119,7 +119,7 @@ public class ParticleSystemComponentAssetHandleTests
     {
         var manager = NewManager(out var loader);
         loader.Make = () => throw new JsonReaderException("Unexpected character");
-        var warnings = WarningCapture.Start();
+        using var warnings = WarningCapture.Start();
 
         var component = CreateAttachedComponent(manager, ParticleEffectId, out _);
 

@@ -10,7 +10,7 @@ public class ShadowPassAtlasCreationTests
     [Fact]
     public void ARefusedSize_IsWarnedOnce_AndNotTriedAgain()
     {
-        var warnings = WarningCapture.Start();
+        using var warnings = WarningCapture.Start();
         var requested = new List<int>();
         var pass = new ShadowPass
         {

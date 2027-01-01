@@ -263,7 +263,9 @@ public class ScreenVeilTests
         veil.SortOrder = sortOrder;
 
         rig.Update();
+        rig.Component.Draw(new GameTime());
         rig.Update();
+        rig.Component.Draw(new GameTime());
 
         Assert.Equal(isLayer, view.TryGetScreenLayerOrder(rig.Component, out _));
         Assert.Equal(isLayer ? 0 : 2, rig.Harness.Queue.Count);
@@ -278,6 +280,7 @@ public class ScreenVeilTests
         rig.Service.AddVeil(rig.NewWorld("Other")).SortOrder = 50;
 
         rig.Update();
+        rig.Component.Draw(new GameTime());
 
         Assert.Empty(view.ScreenLayers);
         Assert.Single(rig.Harness.Queue);

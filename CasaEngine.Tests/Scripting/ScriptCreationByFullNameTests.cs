@@ -300,7 +300,7 @@ public class ScriptCreationByFullNameTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Contains(world.Entities, entity => entity.Name == "fine");
@@ -415,7 +415,7 @@ public class ScriptCreationByFullNameTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         // The inline entity, the entity of the prefab and the entity born from the world script are all there.
@@ -455,7 +455,7 @@ public class ScriptCreationByFullNameTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Null(world.GameplayProxy);
@@ -566,7 +566,7 @@ public class ScriptCreationByFullNameTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         var warning = Assert.Single(logger.Warnings);

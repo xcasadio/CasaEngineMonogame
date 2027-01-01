@@ -107,7 +107,7 @@ public sealed class DepthSortable2DComponentTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(warnings);
         }
 
         var warning = Assert.Single(warnings.Warnings);
@@ -128,7 +128,7 @@ public sealed class DepthSortable2DComponentTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(warnings);
         }
 
         Assert.Empty(warnings.Warnings);

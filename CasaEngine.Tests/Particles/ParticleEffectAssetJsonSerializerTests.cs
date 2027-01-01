@@ -106,7 +106,7 @@ public class ParticleEffectAssetJsonSerializerTests
             var node = new JObject();
             ParticleEffectAssetJsonWriter.Save(asset, node);
             File.WriteAllText(fileName, node.ToString(Formatting.Indented));
-            var warnings = WarningCapture.Start();
+            using var warnings = WarningCapture.Start();
 
             Assert.NotNull(new ParticleEffectAssetLoader().LoadAsset(fileName, new AssetContentManager()));
 

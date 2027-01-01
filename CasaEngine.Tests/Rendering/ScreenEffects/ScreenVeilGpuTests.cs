@@ -247,6 +247,7 @@ public sealed class ScreenVeilGpuTests
         public Color Compose(RenderView view, Rectangle? viewport = null, int x = Width / 2)
         {
             _component.Update(new GameTime());
+            _component.Draw(new GameTime());
             var rectangle = viewport ?? new Rectangle(0, 0, Width, Height);
             var frame = Frame(rectangle);
             using var target = new RenderTarget2D(Device, Width, Height, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);

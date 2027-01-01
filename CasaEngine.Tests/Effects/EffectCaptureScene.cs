@@ -357,7 +357,7 @@ internal sealed class EffectCaptureScene : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(log);
         }
 
         return log.Messages;

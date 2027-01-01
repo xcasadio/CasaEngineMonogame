@@ -256,7 +256,7 @@ public class AnimationControllerTests
     // controller does today, they do not state a wanted behaviour.
 
     [Fact]
-    public void Update_NeverDispatchesAnEventAtTimeZero_OfALoopingClip()
+    public void Update_DispatchesAnEventAtTimeZero_AtTheStartAndOncePerTurnOfALoopingClip()
     {
         var skeleton = CreateSkeleton();
         var clip = CreateClip(skeleton, "Events", Vector3.Zero, Vector3.Zero, CreateNamedEventTrack((0f, "Start")));
@@ -268,7 +268,7 @@ public class AnimationControllerTests
         controller.Update(0.6f);
         controller.Update(2f);
 
-        Assert.Empty(triggeredEvents);
+        Assert.Equal(new[] { "Start", "Start", "Start", "Start" }, triggeredEvents);
     }
 
     [Fact]
@@ -306,7 +306,7 @@ public class AnimationControllerTests
     }
 
     [Fact]
-    public void Update_BackwardWithinOneTurnOfALoopingClip_DispatchesNothing()
+    public void Update_BackwardWithinOneTurnOfALoopingClip_DispatchesTheCrossedEvent()
     {
         var skeleton = CreateSkeleton();
         var clip = CreateClip(skeleton, "Events", Vector3.Zero, Vector3.Zero, CreateNamedEventTrack((0.5f, "Middle")));
@@ -318,11 +318,11 @@ public class AnimationControllerTests
         controller.Update(0.2f);
 
         Assert.Equal(0.4f, controller.CurrentState!.TimeSeconds, 4);
-        Assert.Empty(triggeredEvents);
+        Assert.Equal(new[] { "Middle" }, triggeredEvents);
     }
 
     [Fact]
-    public void Update_BackwardAcrossATurnOfALoopingClip_DispatchesThroughTheForwardRanges()
+    public void Update_BackwardAcrossATurnOfALoopingClip_DispatchesOnlyTheCrossedEvents()
     {
         var skeleton = CreateSkeleton();
         var clip = CreateClip(
@@ -338,9 +338,8 @@ public class AnimationControllerTests
         controller.Seek(0.2f);
         controller.Update(0.3f);
 
-        // Time goes from 0.2 to -0.1 (0.9 wrapped): the controller dispatches (0.2, 1] then (0, 0.9], as for a
-        // forward step, instead of the events crossed backward (A only).
-        Assert.Equal(new[] { "B", "C", "A", "B", "C" }, triggeredEvents);
+        // Time goes from 0.2 to -0.1 (0.9 wrapped): only A is crossed.
+        Assert.Equal(new[] { "A" }, triggeredEvents);
     }
 
     [Fact]

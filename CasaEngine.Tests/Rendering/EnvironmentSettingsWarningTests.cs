@@ -10,9 +10,11 @@ namespace CasaEngine.Tests.Rendering;
 
 /// <summary>A wrong setting of the environment block of a world: the world loads, and a warning names the block and key.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
-public class EnvironmentSettingsWarningTests
+public class EnvironmentSettingsWarningTests : IDisposable
 {
     private readonly WarningCapture _warnings = WarningCapture.Start();
+
+    public void Dispose() => _warnings.Dispose();
 
     private WorldEnvironmentSettings Load(string json)
     {

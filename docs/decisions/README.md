@@ -546,6 +546,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0574](0574-the-world-sorts-its-entities-in-a-flat-array-tested-with-simd.md) | The world sorts its entities in a flat array tested with SIMD | Accepted | 2026-12-31 |
 | [ADR-0575](0575-a-root-entity-is-drawn-when-the-bounds-of-its-child-entities-are-in-view.md) | A root entity is drawn when the bounds of its child entities are in view | Accepted | 2026-12-31 |
 | [ADR-0579](0579-root-motion-of-a-looping-clip-and-events-of-the-layers.md) | Root motion goes on across the loop, and a layer raises the events of its clip | Accepted | 2026-12-31 |
+| [ADR-0580](0580-a-pingpong-2d-animation-goes-forth-and-back.md) | A PingPong 2D animation goes forth and back, without end | Accepted | 2027-01-01 |
 | [ADR-0581](0581-the-backdrop-layers-and-effect-quads-are-submitted-at-draw.md) | The backdrop layers and the effect quads are submitted once per drawn frame | Accepted | 2026-12-31 |
 | [ADR-0576](0576-the-open-documents-survive-the-layout.md) | The open documents survive the layout | Accepted | 2026-12-31 |
 | [ADR-0577](0577-a-copied-asset-gets-its-own-id.md) | A copied asset gets its own id | Accepted | 2026-12-31 |
@@ -559,6 +560,9 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0588](0588-a-jump-has-a-duration-in-seconds.md) | A jump has a duration in seconds | Accepted | 2026-12-31 |
 | [ADR-0589](0589-sixty-updates-per-second-is-the-reference-of-per-update-settings.md) | Sixty updates per second is the reference of the settings that were per update | Accepted | 2026-12-31 |
 | [ADR-0590](0590-a-particle-effect-is-sorted-as-one-object-among-translucent-ones.md) | A particle effect is sorted as one object among the translucent ones | Accepted | 2026-12-31 |
+| [ADR-0616](0616-screen-effects-are-not-an-entity-component.md) | The screen effects are not an entity component | Accepted | 2027-01-01 |
+| [ADR-0617](0617-an-event-at-time-zero-fires.md) | An animation event at 0 s fires | Accepted | 2027-01-01 |
+| [ADR-0618](0618-the-sway-of-a-looping-clip-follows-the-blend-weight.md) | The sway of a looping clip follows the blend weight | Accepted | 2027-01-01 |
 | [ADR-0591](0591-the-viewport-reads-the-world-at-the-click.md) | The viewport reads the objects a click can take in the world, at the click | Accepted | 2026-12-31 |
 | [ADR-0592](0592-a-viewport-click-selects-what-is-drawn-under-the-pointer.md) | A viewport click selects what is drawn under the pointer | Accepted | 2026-12-31 |
 | [ADR-0593](0593-a-disabled-character-pauses-its-orders-and-the-last-order-gives-the-mode-back.md) | A disabled character pauses its orders, and the last order gives the mode back | Accepted | 2026-12-31 |
