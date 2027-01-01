@@ -47,9 +47,10 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
 
 ## 4. Essai de l'auteur (3 minutes)
 
-- [ ] ⏳ 4.1 L'auteur supprime un sprite utilisé dans une copie de RPGDemo, lit la question, continue, puis annule. Il lit ensuite le rapport de ce projet.
+- [ ] 🧪 4.1 L'auteur supprime un sprite utilisé dans une copie de RPGDemo, lit la question, continue, puis annule. Il lit ensuite le rapport de ce projet.
   - Dépend de : 1.3, 2.1 et 3.1.
   - Attendu : les utilisateurs nommés sont justes, l'annulation ramène le sprite, le rapport se comprend sans aide.
+  - Joué par l'agent le 2027-01-01 (suppression, question, annulation, rapport) ; le jugement de l'auteur reste à donner.
   - Commit : `docs(assets): record the author's check of the dependency report`
 
 ## Points ouverts
