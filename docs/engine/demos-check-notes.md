@@ -446,7 +446,7 @@ $env:CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS = '1500'
 dotnet run --project CasaEngine.Demos/CasaEngine.Demos.csproj -c Debug --no-build
 ```
 
-Run from the repository root, this command stops with a `DirectoryNotFoundException` on `Content\DemosGame.json` (tried on 2026-12-23 at `ccaa3ad81`; D2 of [the review](../audits/retrodoc-review-demos-and-samples.md)): the demos read their project file from the current folder. Set the same variables and start `CasaEngine.Demos.exe` from its output folder instead, as [demos-main-menu.md](demos-main-menu.md) does.
+Run from the repository root, this command stops with a `DirectoryNotFoundException` on `Content\DemosGame.json` (tried on 2026-12-23 at `ccaa3ad81`; D2 of [the review](../audits/retrodoc-review-demos-and-samples.md)): the demos read their project file from the current folder at that commit (they read it from the folder of the executable since the fix of D2). Set the same variables and start `CasaEngine.Demos.exe` from its output folder instead, as [demos-main-menu.md](demos-main-menu.md) does.
 
 ## Skinned mesh demo
 

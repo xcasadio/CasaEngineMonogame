@@ -42,8 +42,9 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 - [ ] 🧪 2.2 Accents du compilateur de shaders et clavier hors focus (S12-D11, S28-D14, D6).
   Fichiers : `ProcessLauncher.cs`, et `GameEditor.cs` seulement si l'essai montre un effet. Commit : `fix(shaders): read the compiler output with its accents`.
   Fait : les accents sont déjà corrigés sur `main` (`7f21b57c3`, testé par `ProcessOutputAccentTests`). Clavier : lu dans le code de MonoGame 3.8.4, `Keyboard.GetState` ne connaît que les touches reçues par la fenêtre, donc aucun changement ; l'essai à deux fenêtres reste à faire par l'auteur (le clavier de l'auteur n'est pas utilisé par l'agent).
-- [ ] ⏳ 2.3 Démos (S01-D25, S08-D4, S33-D2, S33-D5).
+- [x] ✅ 2.3 Démos (S01-D25, S08-D4, S33-D2, S33-D5).
   Fichiers : `SandBoxGame.cs`, `SaveGameDemo.cs`, `DemosGame.cs`, `PlayerComponent.cs`. Chaque démo est lancée une fois. Commit : `fix(demos): correct four small demo mistakes`.
+  Fait : les quatre programmes lancés une fois, `DemosGame` depuis un autre dossier. La touche tenue de la démo de carte n'a pas été jouée (pas de clavier) : corrigée d'après le code.
 
 ## 3. Fin
 

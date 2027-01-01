@@ -80,13 +80,13 @@ public class PlayerComponent : EntityComponent
             _animatedSpriteComponent.SetCurrentAnimation(_animatedSpriteComponent.CurrentAnimation.Animation2dData.Name.Replace("walk", "stand"), true);
         }
 
-        if (DemoInput.IsDown(game, "TileMap.NextAnimation"))
+        if (DemoInput.WasPressed(game, "TileMap.NextAnimation"))
         {
             index = MathHelper.Min(index + 1, _animatedSpriteComponent.Animations.Count - 1);
             _animatedSpriteComponent.SetCurrentAnimation(index, true);
         }
 
-        if (DemoInput.IsDown(game, "TileMap.PreviousAnimation"))
+        if (DemoInput.WasPressed(game, "TileMap.PreviousAnimation"))
         {
             index = MathHelper.Max(index - 1, 0);
             _animatedSpriteComponent.SetCurrentAnimation(index, true);

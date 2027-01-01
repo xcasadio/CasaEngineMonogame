@@ -22,7 +22,7 @@ Beginner, about 10 minutes.
 
 ## Starting project or scene
 
-The demo has no project under `Projects/`. It is a demo of `CasaEngine.Demos` (`TileMapDemo`, title "Tile map demo"). It reads its assets from `Content/` next to the executable: `DemosGame` builds its project path from the current directory (`Path.Combine(Environment.CurrentDirectory, "Content", "DemosGame.json")`), so it must be started with the output folder as the current directory.
+The demo has no project under `Projects/`. It is a demo of `CasaEngine.Demos` (`TileMapDemo`, title "Tile map demo"). It reads its assets from `Content/` next to the executable: `DemosGame` builds its project path from the folder of the executable.
 
 Work on a copy of the output folder outside the repository, so that the build output stays as it is. In a POSIX shell, from the repository root (`<copy>` is the folder that receives the copy):
 

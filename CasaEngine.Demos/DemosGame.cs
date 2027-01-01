@@ -121,7 +121,7 @@ public class DemosGame : CasaEngineGame
     // through ProjectSettingsHelper, which keeps RuntimeContext.ProjectPath and
     // EngineEnvironment.ProjectPath synchronized and loads the asset catalog.
     public DemosGame()
-        : base(Path.Combine(Environment.CurrentDirectory, "Content", "DemosGame.json"))
+        : base(Path.Combine(AppContext.BaseDirectory, "Content", "DemosGame.json"))
     {
     }
 
