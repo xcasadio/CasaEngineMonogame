@@ -48,6 +48,11 @@ public sealed class PublishPlan
     /// <summary>Catalogue files that do not exist.</summary>
     public required IReadOnlyList<string> Missing { get; init; }
 
+    /// <summary>
+    /// Fields of the project file whose name says they hold a key or a password, as paths; never their value.
+    /// </summary>
+    public IReadOnlyList<string> SecretFields { get; init; } = [];
+
     /// <exception cref="PublishException">The project or its publication settings cannot be used.</exception>
     public static PublishPlan Create(string projectFile)
     {
@@ -63,6 +68,8 @@ public sealed class PublishPlan
         var excluded = new List<string>();
         var secrets = new List<string>();
         var links = new List<string>();
+        // Where a wide 'Include' may name files the author wants and does not get.
+        var unread = new List<string>();
         Walk(new DirectoryInfo(folder), string.Empty, parentName: string.Empty, parentIsPlugin: false, grandParentIsPlugin: false);
 
         var projectFileName = Path.GetFileName(projectFile);
@@ -120,11 +127,13 @@ public sealed class PublishPlan
             Secrets = Sorted(secrets),
             Unknown = Sorted(unknown),
             Links = Sorted(links),
-            IncludeWarnings = exclusions.IncludeWarnings(files.Concat(effects).ToList(), excluded.Except(secrets).ToList()),
+            IncludeWarnings = exclusions.IncludeWarnings(files.Concat(effects).ToList(), excluded.Except(secrets).ToList(),
+                Sorted(unread).Select(relative => (relative, FilesOf(folder, relative)))),
             Effects = Sorted(effects),
             RemovedAssets = Sorted(removed),
             Unlisted = Sorted(files.Where(file => !catalogued.Contains(file))),
             Missing = Sorted(missing),
+            SecretFields = ProjectSecrets.Find(projectFile),
         };
 
         void Walk(DirectoryInfo directory, string prefix, string parentName, bool parentIsPlugin, bool grandParentIsPlugin)
@@ -156,6 +165,10 @@ public sealed class PublishPlan
                 else if (PublishExclusions.IsExcludedFolder(child.Name, isPlugin, directory.Name, parentIsPlugin))
                 {
                     excluded.Add(relative);
+                    if (PublishExclusions.IsUnreadFolder(child.Name, directory))
+                    {
+                        unread.Add(relative);
+                    }
                 }
                 else
                 {
@@ -163,6 +176,14 @@ public sealed class PublishPlan
                 }
             }
         }
+    }
+
+    // Read only when an 'Include' asks; links are not followed.
+    private static IEnumerable<string> FilesOf(string projectFolder, string relativeFolder)
+    {
+        var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        return Directory.EnumerateFiles(Path.Combine(projectFolder, relativeFolder), "*", options)
+            .Select(file => ToRelative(projectFolder, file));
     }
 
     // A catalogued effect source is compiled, unless the author excluded it or it lies in a folder nothing is taken from.

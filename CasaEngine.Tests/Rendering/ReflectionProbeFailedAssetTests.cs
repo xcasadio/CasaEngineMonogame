@@ -120,7 +120,7 @@ public class ReflectionProbeFailedAssetTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Equal(1, loader.Attempts);
@@ -196,7 +196,7 @@ public class ReflectionProbeFailedAssetTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Single(logger.Entries);
@@ -222,7 +222,7 @@ public class ReflectionProbeFailedAssetTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 
@@ -278,7 +278,7 @@ public class ReflectionProbeFailedAssetTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Single(logger.Entries);

@@ -8,14 +8,14 @@ internal static class AnimationGraphRootMotion
         (node as IAnimationGraphRootMotionNode)?.BeginRootMotionStep(controller);
     }
 
-    public static bool TryGet(IAnimationGraphNode node, AnimationController controller, out RootMotionDelta delta)
+    public static bool TryGet(IAnimationGraphNode node, AnimationController controller, out RootMotionStep step)
     {
         if (node is IAnimationGraphRootMotionNode source)
         {
-            return source.TryGetRootMotion(controller, out delta);
+            return source.TryGetRootMotion(controller, out step);
         }
 
-        delta = RootMotionDelta.Identity;
+        step = RootMotionStep.Identity;
         return false;
     }
 
@@ -25,15 +25,15 @@ internal static class AnimationGraphRootMotion
         IAnimationGraphNode target,
         float weight,
         AnimationController controller,
-        out RootMotionDelta delta)
+        out RootMotionStep step)
     {
-        delta = RootMotionDelta.Identity;
-        if (!TryGet(source, controller, out var sourceDelta) || !TryGet(target, controller, out var targetDelta))
+        step = RootMotionStep.Identity;
+        if (!TryGet(source, controller, out var sourceStep) || !TryGet(target, controller, out var targetStep))
         {
             return false;
         }
 
-        delta = AnimationController.BlendRootMotion(sourceDelta, targetDelta, weight);
+        step = AnimationController.BlendRootMotion(sourceStep, targetStep, weight);
         return true;
     }
 }

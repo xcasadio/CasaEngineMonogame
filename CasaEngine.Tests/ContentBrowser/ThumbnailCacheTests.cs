@@ -79,7 +79,7 @@ public sealed class ThumbnailCacheTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 

@@ -36,7 +36,7 @@ public class MaterialCompilerTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(recorder);
         }
 
         string texture = Assert.Single(recorder.Warnings, warning => warning.Contains(textureId.ToString()));
@@ -65,7 +65,7 @@ public class MaterialCompilerTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(recorder);
             File.Delete(path);
         }
 

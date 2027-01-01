@@ -1,7 +1,7 @@
 # Assets: catalog, loading and serialization
 
 > **Status:** Implemented
-> **Verified against:** `14837dac0`; the name index after a removal or a rename against `e0d34a935` + this change; named reads against `1b2584c88` + this change; the writing of a gameplay mode against `55aa51769` + this change (tests); the loading errors against `762349751` + this change
+> **Verified against:** `14837dac0`; the name index after a removal or a rename against `e0d34a935` + this change; named reads against `1b2584c88` + this change; the writing of a gameplay mode against `55aa51769` + this change (tests); the loading errors against `762349751` + this change;  the removal of the obsolete sound loader against `d7474c7ac` + this change;  the warning on name lookups against the change that adds it (tests, demo);  the release of unused sounds against `7c8fb2396` + this change
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** Entry point of the asset system: the catalog file `AssetInfos.json` and the `AssetCatalog` that reads it, the id and the name of an asset, loading by type through counted handles, the asset types and their file extensions, the JSON conventions and readers of the asset files, the `.texture` asset, and the errors a game meets when an asset does not load.
 > **Code:** `CasaEngine/Framework/Assets/` (`AssetCatalog`, `AssetInfo`, `AssetContentManager`, `AssetHandle<T>`, `AssetLoaderRegistry`, `AssetLoader<T>`, `IAssetLoader`, `IAssetable`, `ElementFactory`, `Loaders/`, `Textures/Texture.cs`), `CasaEngine/Core/Serialization/` (`JsonHelper`, `SerializedProperties`, `SerializedPropertyAttribute`, `ISerializable`), `CasaEngine/Framework/Configuration/Constants.cs`, `CasaEngine/Framework/Configuration/Project/ProjectSettingsHelper.cs`
@@ -26,6 +26,7 @@ A project is a folder of asset files plus one catalog file. The catalog gives ev
 ## Features
 
 - Reads the catalog of a project (`AssetCatalog.Load`) and answers `Get(Guid)`, `Get(string name)` and `GetByFileName(string)`.
+- Warns about lookups by name in game code: when `AssetCatalog.ReportNameLookups` is true, `Get(string)` and `GetByFileName` write one warning per name, and so do `SetWorldToLoad(string)`, `StaticSpriteComponent.TryLoadSpriteData`, `ProjectAudioMixer.TryResolveAssetId`, `World.SpawnEntity<T>(name)` and the screen constructors that take a name. The result does not change. Names that the engine reads in the files of a project are not reported. It is off by default; the launcher turns it on in a build that has the debug tools (ADR-0603), so a published game reports nothing.
 - Loads an asset by id and type, once, and shares it (`Acquire<T>`).
 - Reads a fresh private copy for templates (`LoadCopy<T>`), which is how entities, worlds, cutscenes and authoring materials are read.
 - Stores an object made at run time under an id (`Register<T>`) and swaps a shared instance (`Replace<T>`).
@@ -75,6 +76,8 @@ Origin: `Projects/SpriteDrawOrderSample/AssetInfos.json`; reader `AssetCatalog.R
 | `asset_type` | string | lower-case extension of `file_name` | Type label. The loader does not read it, but the runtime paths listed under Asset type refuse an asset whose type does not match. |
 
 The reader is tolerant on the form: a UTF-8 byte order mark is skipped, comments are skipped, trailing commas are allowed, unknown keys of an entry are ignored, and an element of `asset_infos` that is not an object is skipped (`AssetCatalog.ParseAssetInfos`; `AssetCatalogTests`). A catalog whose root is not an object throws an `InvalidDataException`, as do a file that is not valid JSON and a text key holding something else than a text. The catalog is read entirely or not at all: after a failed load the previous catalog is unchanged. A file without `asset_infos` loads as an empty catalog and `IsLoaded` is true.
+
+The editor writes the entries by `name`, compared by the code of each character with letter case ignored (`StringComparer.OrdinalIgnoreCase`), so the order does not depend on the culture of the machine. Entries whose names differ only by case, or not at all, keep the order they had, because a look-up by name depends on it ([ADR-0633](../decisions/0633-the-asset-catalog-is-written-by-name.md)). A catalog in another order loads the same way, and takes this order at its next save.
 
 The file name index is an exact string comparison: `Images\discs.png` and `Images/discs.png` are two different keys. Code that looks a file up by name has to give the separator the catalog holds; the editor tries both (`GameEditor`, `FileOperationService`).
 
@@ -134,7 +137,7 @@ Not applicable: the asset system has no component of its own. Components that us
 3. **Acquire.** `Acquire<T>(id)` returns the cached instance, or loads it: the loader of `T` is found, the catalog entry of the id is resolved, the full path is `project path + file_name`, and the loader reads the file. If the result is an `ObjectBase`, its `AssetId`, `Name` and `FileName` are set from the catalog entry.
 4. **Use.** Every holder keeps its `AssetHandle<T>`. Handles on one id share one instance.
 5. **Give back.** Disposing a handle gives the hold back. An asset nobody holds stays in memory, pending.
-6. **World change.** `GameManager.UpdateWorld` calls `CollectUnreferenced()` when a world change starts and logs `World change: N unreferenced asset(s) freed.` Pending assets are disposed and dropped from the cache. Details and the rules for dependencies: [asset-handles-and-bitmap-fonts.md](asset-handles-and-bitmap-fonts.md#lifetime-rules).
+6. **World change.** `GameManager.UpdateWorld` gives back the sounds the previous world did not use ([audio-system.md](audio-system.md), ADR-0634), then calls `CollectUnreferenced()` when a world change starts and logs `World change: N unreferenced asset(s) freed.` Pending assets are disposed and dropped from the cache, a static model with its vertex and index buffers. Details and the rules for dependencies: [asset-handles-and-bitmap-fonts.md](asset-handles-and-bitmap-fonts.md#lifetime-rules).
 7. **Device loss.** On `GraphicsDevice.DeviceReset` the manager calls `OnDeviceReset` on every cached `IAssetable` (`Texture` is one).
 
 ## C# usage
@@ -209,7 +212,6 @@ Notes on the table:
 - The pages of the systems that own a format describe it; this page only maps type to loader. `.shader` and `.screen` have a constant in `Constants.FileNameExtensions` but no loader in the registry (the comment on the `.screen` constant says that nothing reads it).
 - `AssetLoader<T>` (`T : ISerializable, new()`) parses the file as a `JObject`, creates a `T` and calls its `Load`. The dedicated JSON loaders do the same.
 - `CursorLoader` is not registered: its registration line in `AssetLoaderRegistry` is commented out.
-- `SoundEffectLoader` is marked `[Obsolete]` and is not registered; `AudioClipLoader` replaces it ([ADR-0055](../decisions/0055-engine-owned-software-audio-mixer-with-thin-native-outputs.md)).
 - `Texture2DLoader` and `TextureCubeLoader` read an image or a DDS file directly. A texture asset (`.texture`) is a separate type that holds its image through a handle on the `Texture2D` ([ADR-0037](../decisions/0037-counted-handles-replace-load-and-categories.md)).
 - A texture cube is read from a DDS file with all six faces, square, with one mip level, compressed as DXT1, DXT3 or DXT5 or uncompressed 24 or 32 bits (`TextureCubeLoader`).
 
@@ -248,7 +250,6 @@ Defects of [the review](../audits/retrodoc-review-assets.md) that touch the beha
 - **Replaced instances, D14 (open question).** After `Replace`, the old instance is no longer in the cache, so `CollectUnreferenced` never frees it nor the holds it has on its dependencies; whoever replaces it has to dispose it. The editor replaces sprite instances for thumbnails and for the sprite document ([D17 of the sprite review](../audits/retrodoc-review-sprites.md)).
 - **Marked properties, D23.** A marked property that is not public is a developer error: it throws at the first use of the type, with the type and the property.
 - **Enum values, D15.** `JsonHelper.GetEnum` and `SerializedProperties.ReadValue` refuse a value that the enumeration does not have, a number written as a string included ([ADR-0625](../decisions/0625-an-unknown-value-of-a-list-and-a-non-public-serialized-property-are-refused.md)).
-- **Order of the catalog on disk, D9.** The editor writes the entries in the enumeration order of a dictionary, so the file can change order without a change of content.
 - **Duplicated readers.** `AssetInfo.Load(JObject)` is a second reader of a catalog entry that nothing in the repository calls by its name; the catalog is read by `AssetCatalog.ReadAssetInfo`. See the duplicates in [the architecture document](../architecture/assets.md#patterns-in-use).
 - **Unused path setting.** `AssetContentManager.RootDirectory` is set by `CasaEngineGame` (to the content path) but nothing in `AssetContentManager` reads it: asset files are resolved against the project path (D21 of [the review](../audits/retrodoc-review-assets.md)).
 - Not verified: the type conversions and the loading of every format other than `.texture`, the catalog and the cube map are documented by their own systems and were not read here. The `.texture` loading was read in the code and in the tests, and no game was started to load one.

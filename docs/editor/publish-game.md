@@ -26,7 +26,7 @@ A Windows folder dialog asks for the output folder, which must be empty or hold 
 
 ## Panels
 
-The steps, the warnings and the errors go to the Logs panel, prefixed `[Publish]`. The published files the catalogue does not name are logged at the Debug level.
+The steps, the warnings and the errors go to the Logs panel, prefixed `[Publish]`. The published files the catalogue does not name are logged there too, at the Info level.
 
 ## Actions
 
@@ -60,6 +60,7 @@ Not applicable: nothing of the project changes.
 - The command is refused while a document is not saved, during play, and while a publication runs.
 - A file saved during a publication fails it: the project must not change while it is read.
 - To cancel, choose `Publish Game…` again, then `Cancel Publication`. Closing the editor stops the builds and the game too, and leaves the work folder `<output>.work`, which the next publication removes.
+- When Windows does not finish creating a process (the published game, the build of the launcher, the effect compiler or the build of the gameplay scripts), the publication fails after 30 seconds and asks to restart the PC; `Cancel Publication` works during that wait. Until Windows answers, the next publication is refused with a message.
 - The folder dialog was not tried by hand.
 
 ## Screenshots

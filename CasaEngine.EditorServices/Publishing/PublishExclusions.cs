@@ -15,6 +15,8 @@ internal sealed class PublishExclusions
 
     private static readonly HashSet<string> Folders = new(StringComparer.OrdinalIgnoreCase) { "bin", "obj", "node_modules" };
 
+    private static readonly HashSet<string> ToolFolders = new(StringComparer.OrdinalIgnoreCase) { ".git", ".vs", ".casaeditor" };
+
     // Sources of effects, scripts, Tiled and Yarn, then tooling. No loader of the runtime reads one of them but .fx, and a
     // published game gets that one compiled.
     private static readonly HashSet<string> Extensions = new(StringComparer.OrdinalIgnoreCase)
@@ -74,6 +76,9 @@ internal sealed class PublishExclusions
 
     internal static IReadOnlyCollection<string> ExcludedExtensions => Extensions;
 
+    /// <summary>The types the engine reads; the dependency index must declare how it reads each one.</summary>
+    internal static IReadOnlyCollection<string> ReadExtensions => EngineExtensions;
+
     /// <summary>A folder nothing is taken from: hidden, build output, or the parts of a plugin a game does not get.</summary>
     public static bool IsExcludedFolder(string name, bool parentIsPlugin, string parentName, bool grandParentIsPlugin)
     {
@@ -83,6 +88,22 @@ internal sealed class PublishExclusions
             || grandParentIsPlugin
                 && string.Equals(parentName, "Binaries", StringComparison.OrdinalIgnoreCase)
                 && string.Equals(name, "Editor", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// A folder left out for its name that may hold what the author means to ship: not the build output of a C# project,
+    /// and not the state of a tool.
+    /// </summary>
+    public static bool IsUnreadFolder(string name, DirectoryInfo parent)
+    {
+        if (ToolFolders.Contains(name))
+        {
+            return false;
+        }
+
+        var isBuildOutput = string.Equals(name, "bin", StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(name, "obj", StringComparison.OrdinalIgnoreCase);
+        return isBuildOutput ? !parent.EnumerateFiles("*.csproj").Any() : name.StartsWith('.') || Folders.Contains(name);
     }
 
     /// <summary>A file that usually holds a key, a password or the settings of a machine.</summary>
@@ -107,17 +128,27 @@ internal sealed class PublishExclusions
 
     /// <summary>
     /// For each <c>Include</c> pattern: the files it names that are left out all the same, or, when it names none at all,
-    /// the pattern. A secret has its own warning.
+    /// the pattern. A secret has its own warning. A folder nothing is taken from is named once when a pattern matches
+    /// something in it.
     /// </summary>
-    public IReadOnlyList<string> IncludeWarnings(IReadOnlyList<string> published, IReadOnlyList<string> leftOut)
+    public IReadOnlyList<string> IncludeWarnings(
+        IReadOnlyList<string> published, IReadOnlyList<string> leftOut,
+        IEnumerable<(string Folder, IEnumerable<string> Files)> unread)
     {
+        var folders = unread.ToList();
         var warnings = new List<string>();
         foreach (var (text, pattern) in _includeTexts.Zip(_included))
         {
             var refused = leftOut.Where(file => !file.EndsWith('/') && pattern.IsMatch(file)).Order(StringComparer.Ordinal).ToList();
             warnings.AddRange(refused.Select(file =>
                 $"Not published although 'Include' names it (a source, an editing file, or 'Exclude' names it too): {file}"));
-            if (refused.Count == 0 && !published.Any(pattern.IsMatch))
+            var unreadMatches = folders
+                .Where(folder => folder.Files.Any(file => pattern.IsMatch(file) && !IsMatchedByPattern(file)))
+                .Select(folder =>
+                    $"Not published although 'Include' matches files in it (nothing is taken from bin, obj, node_modules or a folder whose name starts with a dot): {folder.Folder}")
+                .ToList();
+            warnings.AddRange(unreadMatches);
+            if (refused.Count == 0 && unreadMatches.Count == 0 && !published.Any(pattern.IsMatch))
             {
                 warnings.Add(
                     $"The 'Include' pattern '{text}' publishes nothing: check its spelling. Nothing is taken from bin, obj, node_modules or a folder whose name starts with a dot.");
@@ -141,7 +172,7 @@ internal sealed class PublishExclusions
     }
 
     // ** crosses folders, * and ? stay inside one name.
-    private static Regex ToRegex(string pattern)
+    internal static Regex ToRegex(string pattern)
     {
         var expression = Regex.Escape(pattern.Replace('\\', '/'))
             .Replace(@"\*\*/", "(.*/)?")

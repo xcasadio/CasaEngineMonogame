@@ -17,7 +17,7 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile, et 
 
 - [x] ✅ 2.1 Choisir une animation par elle-même (S16-D9, D4).
   Fichiers : `AnimatedSpriteComponent.cs`. Test rouge : nouveau `Animation/AnimatedSpriteSameNameTests.cs`. Docs : `docs/engine/animation2d.md`. Commit : `fix(animation2d): play the requested animation when names are equal`.
-- [ ] ⏳ 2.2 Réaliser PingPong (S16-D10, D3). Après la fusion ou l'abandon de `xcasadio/animation2d-event-at-zero`.
+- [x] ✅ 2.2 Réaliser PingPong (S16-D10, D3). Fait le 2027-01-01 sans attendre `xcasadio/animation2d-event-at-zero` (voir « Points ouverts »). L'essai d'un `.anim2d` en PingPong par l'auteur reste dans 4.2.
   Fichiers : `Animation2dCompositionSampler.cs`, `AnimatedSpriteComponent.cs` (horloge logique), `Animation2dAssetInspectorPanel.cs` (transport). Test rouge : nouveau `Animation/Animation2dPingPongTests.cs`, `Editor/Animation2dTransportTests`. Docs : `docs/engine/animation2d.md`, `docs/editor/animation2d_editor_casaengine.md`, ADR-0580 et index. Commit : `feat(animation2d): play PingPong back and forth`.
 
 ## 3. Polices et calques
@@ -36,10 +36,13 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.MonoGame.sln` compile, et 
 
 ## Restes
 
-- `ScreenEffectComponent` met encore le voile sous l'interface en file à chaque `Update` : même défaut que S18-D3, petite tâche à part avec son test.
-- Lecture à l'envers : les événements ne partent qu'aux images de boucle, parfois deux fois (état courant et couches). Test ignoré dans `AnimationRootMotionChangeTests`.
+- Fait le 2027-01-01, sur `fix/animation-and-screen-veil` : le voile sous une caméra 2D est mis en file au dessin (`71d9b67ca`).
+- Fait le 2027-01-01, sur la même branche : la lecture à l'envers lance les événements qu'elle franchit, une fois par tour (`21b70899d`).
 - Une couche `Override` qui couvre la racine, ou une couche `Additive` qui l'anime, remet la mesure sur la pose, retour de boucle compris.
 
 ## Points ouverts
 
-- Aucun. Réponses de l'auteur du 2026-12-31 : un calque est dessiné une seule fois par image (S18-D3) ; PingPong fait l'aller-retour sans fin.
+- **PingPong sans attendre la branche (2.2).** Réponse de l'auteur du 2027-01-01 : oui, 2.2 se fait sans `xcasadio/animation2d-event-at-zero`.
+- **Événement placé à 0 s.** Réponse de l'auteur du 2027-01-01 : il se déclenche, en 2D comme en 3D. Elle remplace la réponse du 2026-12-31 (il ne partait pas en 3D).
+- **Composant d'entité pour les effets d'écran.** Réponse de l'auteur du 2027-01-01 : abandonné (ADR-0616).
+- Réponses de l'auteur du 2026-12-31 : un calque est dessiné une seule fois par image (S18-D3) ; PingPong fait l'aller-retour sans fin.

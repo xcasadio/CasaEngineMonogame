@@ -18,6 +18,12 @@ public sealed class AnimationController
     private bool _hasPreviousSampledRootTransform;
     private bool _rootMotionTrackingReset;
     private Quaternion _rootMotionStartRotation = Quaternion.Identity;
+
+    // The sway the character has been given by the last step read from the clips; null when a playback starts or the move was
+    // measured on the pose, and the next step then takes the sway of the pose it starts from (ADR-0618).
+    private Quaternion? _appliedSway;
+    private int _rootJointIndex;
+    private readonly Dictionary<AnimationClip, bool> _swayingClips = new();
     // Per clip node of the playing graph, the root rotation the character takes as facing forward. Held here: a node can be shared.
     private readonly Dictionary<AnimationClipNode, Quaternion> _graphStartRotations = new();
     private float _lastFrameDeltaSeconds;
@@ -40,7 +46,7 @@ public sealed class AnimationController
     public AnimationController(SkeletonDefinition skeleton)
     {
         Skeleton = skeleton ?? throw new ArgumentNullException(nameof(skeleton));
-        RootJointIndex = skeleton.RootIndex;
+        _rootJointIndex = skeleton.RootIndex;
         OutputPose = skeleton.CreateLocalBindPose();
         _sourcePose = skeleton.CreateLocalBindPose();
         _targetPose = skeleton.CreateLocalBindPose();
@@ -80,7 +86,16 @@ public sealed class AnimationController
 
     public SkeletonPoseLocal OutputPose { get; }
 
-    public int RootJointIndex { get; set; }
+    public int RootJointIndex
+    {
+        get => _rootJointIndex;
+        set
+        {
+            _rootJointIndex = value;
+            _swayingClips.Clear();
+            RestartSway();
+        }
+    }
 
     public RootMotionMode RootMotionMode { get; set; } = RootMotionMode.Observe;
 
@@ -513,6 +528,12 @@ public sealed class AnimationController
             targetState.Update(elapsedSeconds);
         }
 
+        // The target raises no event during the fade, so the start it leaves is not owed afterwards.
+        if (targetState.TimeSeconds != previousTargetTime)
+        {
+            targetState.StartEventsPending = false;
+        }
+
         var fadeFrozen = _isPaused && !forced;
         if (!fadeFrozen)
         {
@@ -545,7 +566,7 @@ public sealed class AnimationController
 
         // Each state gives its own move and the fade mixes them: the gap between the two clips is not a move. Read before the
         // events, so a handler that starts another fade does not change the move of this step.
-        RootMotionDelta? fadeDelta = LayersLeaveTheRootAlone()
+        RootMotionStep? fadeDelta = LayersLeaveTheRootAlone()
             ? BlendRootMotion(
                 ComputeStateRootMotion(currentState, previousCurrentTime, currentState.TimeSeconds),
                 ComputeStateRootMotion(targetState, previousTargetTime, targetState.TimeSeconds),
@@ -694,10 +715,11 @@ public sealed class AnimationController
         _previousSampledRootTransform = GetCurrentRootTransform();
         _hasPreviousSampledRootTransform = true;
         _rootMotionTrackingReset = true;
+        _appliedSway = null;
     }
 
     /// <summary>The move of a state from its clip, or null when the output pose has to tell it.</summary>
-    private RootMotionDelta? ReadStateRootMotion(AnimationState state, float previousTimeSeconds, float currentTimeSeconds)
+    private RootMotionStep? ReadStateRootMotion(AnimationState state, float previousTimeSeconds, float currentTimeSeconds)
     {
         return LayersLeaveTheRootAlone()
             ? ComputeStateRootMotion(state, previousTimeSeconds, currentTimeSeconds)
@@ -727,19 +749,25 @@ public sealed class AnimationController
     }
 
     /// <summary>The move of the graph from its clips, or null when the output pose has to tell it.</summary>
-    private RootMotionDelta? ReadGraphRootMotion()
+    private RootMotionStep? ReadGraphRootMotion()
     {
         return LayersLeaveTheRootAlone()
             && _graphRoot is IAnimationGraphRootMotionNode node
-            && node.TryGetRootMotion(this, out var delta)
-            ? delta
+            && node.TryGetRootMotion(this, out var step)
+            ? step
             : null;
     }
 
     /// <summary>A state plays its clip from time 0: the root rotation there is facing forward.</summary>
-    private RootMotionDelta ComputeStateRootMotion(AnimationState state, float previousTimeSeconds, float currentTimeSeconds)
+    private RootMotionStep ComputeStateRootMotion(AnimationState state, float previousTimeSeconds, float currentTimeSeconds)
     {
-        return ComputeClipRootMotion(state.Clip, state.Loop, previousTimeSeconds, currentTimeSeconds, ClipStartRotation(state.Clip));
+        if (state.LoopChanged)
+        {
+            state.LoopChanged = false;
+            RestartSway();
+        }
+
+        return ComputeClipRootMotionStep(state.Clip, state.Loop, previousTimeSeconds, currentTimeSeconds, ClipStartRotation(state.Clip));
     }
 
     /// <summary>
@@ -760,10 +788,117 @@ public sealed class AnimationController
     }
 
     /// <summary>
+    /// The next step takes the sway of the pose it starts from, without turning the character: a clip that stops or starts looping
+    /// stops or starts having a sway while its pose does not jump.
+    /// </summary>
+    internal void RestartSway() => _appliedSway = null;
+
+    /// <summary>The move of a clip, with the sway of a looping clip set apart so that it can be blended like the pose (ADR-0618).</summary>
+    internal RootMotionStep ComputeClipRootMotionStep(
+        AnimationClip clip,
+        bool loop,
+        float previousTimeSeconds,
+        float currentTimeSeconds,
+        Quaternion startRotation)
+    {
+        var delta = ComputeClipRootMotion(clip, loop, previousTimeSeconds, currentTimeSeconds, startRotation);
+        var translation = delta.Translation - RootPivotOffset(delta.Rotation);
+        var periodSeconds = clip.LoopPeriodSeconds;
+        if (!loop || periodSeconds <= 0f || !IsSwaying(clip))
+        {
+            return new RootMotionStep(delta with { Translation = translation }, Quaternion.Identity, Quaternion.Identity);
+        }
+
+        var swayBefore = Sway(clip, previousTimeSeconds, periodSeconds, startRotation);
+        var sway = Sway(clip, currentTimeSeconds, periodSeconds, startRotation);
+        var move = new RootMotionDelta(
+            Vector3.Transform(translation, swayBefore),
+            Quaternion.Normalize(swayBefore * delta.Rotation * Quaternion.Inverse(sway)))
+        {
+            ModelTranslation = delta.ModelTranslation,
+        };
+        return new RootMotionStep(move, swayBefore, sway);
+    }
+
+    /// <summary>How the root of a looping clip is turned from the facing it is held at, as a rotation of the character.</summary>
+    private Quaternion Sway(AnimationClip clip, float timeSeconds, float periodSeconds, Quaternion startRotation)
+    {
+        var timeInTurn = timeSeconds - MathF.Floor(timeSeconds / periodSeconds) * periodSeconds;
+        var bindRotation = RotationOrIdentity(Skeleton.GetBindLocalTransform(RootJointIndex).Rotation);
+        var rotation = Quaternion.Inverse(startRotation) * RotationOrIdentity(SampleRoot(clip, timeInTurn).Rotation);
+        return Quaternion.Normalize(bindRotation * rotation * Quaternion.Inverse(bindRotation));
+    }
+
+    /// <summary>
+    /// True when the root of the looping clip comes back to the rotation it starts with, within 1 degree, and never leaves it by 90
+    /// degrees or more: it sways. A clip that really turns is not one of them. Decided once for each clip.
+    /// </summary>
+    private bool IsSwaying(AnimationClip clip)
+    {
+        if (_swayingClips.TryGetValue(clip, out var swaying))
+        {
+            return swaying;
+        }
+
+        swaying = false;
+        if (clip.TryGetJointTrack(RootJointIndex, out var track) && track?.RotationTrack is { KeyframeCount: > 0 } rotations)
+        {
+            var start = RotationOrIdentity(SampleRoot(clip, 0f).Rotation);
+            swaying = AngleBetween(start, RotationOrIdentity(SampleRoot(clip, clip.DurationSeconds).Rotation)) <= MathHelper.ToRadians(1f);
+            var previousTimeSeconds = 0f;
+            for (var index = 0; swaying && index < rotations.KeyframeCount; index++)
+            {
+                // The keys and the middle of each interval: a spline can go further between two keys.
+                var timeSeconds = rotations.GetKeyframe(index).TimeSeconds;
+                swaying = AngleBetween(start, RotationOrIdentity(SampleRoot(clip, timeSeconds).Rotation)) < MathHelper.PiOver2
+                    && AngleBetween(start, RotationOrIdentity(SampleRoot(clip, (previousTimeSeconds + timeSeconds) * 0.5f).Rotation))
+                    < MathHelper.PiOver2;
+                previousTimeSeconds = timeSeconds;
+            }
+        }
+
+        _swayingClips.Add(clip, swaying);
+        return swaying;
+    }
+
+    private static float AngleBetween(Quaternion first, Quaternion second)
+    {
+        var dot = Math.Abs(Quaternion.Dot(Quaternion.Normalize(first), Quaternion.Normalize(second)));
+        return 2f * MathF.Acos(Math.Min(dot, 1f));
+    }
+
+    /// <summary>The move the component makes to turn about the root joint instead of about its own origin.</summary>
+    private Vector3 RootPivotOffset(Quaternion rotation)
+    {
+        var bind = RootJointIndex >= 0 && RootJointIndex < Skeleton.Count
+            ? Skeleton.GetBindLocalTransform(RootJointIndex).Translation
+            : Vector3.Zero;
+        return bind != Vector3.Zero && rotation != Quaternion.Identity ? bind - Vector3.Transform(bind, rotation) : Vector3.Zero;
+    }
+
+    internal static RootMotionStep BlendRootMotion(in RootMotionStep source, in RootMotionStep target, float weight)
+    {
+        return new RootMotionStep(
+            BlendRootMotion(source.Move, target.Move, weight),
+            Quaternion.Slerp(source.SwayBefore, target.SwayBefore, weight),
+            Quaternion.Slerp(source.Sway, target.Sway, weight));
+    }
+
+    /// <summary>The move given to the game: the sway the character had is replaced by the sway of the blend.</summary>
+    private RootMotionDelta ApplySway(in RootMotionStep step)
+    {
+        var inverseApplied = Quaternion.Inverse(_appliedSway ?? step.SwayBefore);
+        var rotation = Quaternion.Normalize(inverseApplied * step.Move.Rotation * step.Sway);
+        var translation = Vector3.Transform(step.Move.Translation, inverseApplied) + RootPivotOffset(rotation);
+        _appliedSway = step.Sway;
+        return new RootMotionDelta(translation, rotation) { ModelTranslation = step.Move.ModelTranslation };
+    }
+
+    /// <summary>
     /// The move of the character while a clip goes from one time to another (ADR-0579). Looped, a step that leaves a turn is the move to
     /// the end of the clip, the whole turns, then the move from the start of the clip, so it never goes back to where the clip began.
     /// </summary>
-    internal RootMotionDelta ComputeClipRootMotion(
+    private RootMotionDelta ComputeClipRootMotion(
         AnimationClip clip,
         bool loop,
         float previousTimeSeconds,
@@ -834,7 +969,7 @@ public sealed class AnimationController
         };
     }
 
-    private void UpdateRootMotionDelta(RootMotionDelta? clipDelta)
+    private void UpdateRootMotionDelta(RootMotionStep? clipStep)
     {
         // An event handler restarted or sought the playback during this step: it starts from there, as outside an update.
         if (_rootMotionTrackingReset && _hasPreviousSampledRootTransform)
@@ -857,8 +992,17 @@ public sealed class AnimationController
             return;
         }
 
-        CurrentRootMotionDelta = clipDelta
-            ?? ComputeRootMotionDelta(_previousSampledRootTransform, currentRootTransform, _rootMotionStartRotation);
+        if (clipStep is { } step)
+        {
+            CurrentRootMotionDelta = ApplySway(step);
+        }
+        else
+        {
+            _appliedSway = null;
+            CurrentRootMotionDelta =
+                ComputeRootMotionDelta(_previousSampledRootTransform, currentRootTransform, _rootMotionStartRotation);
+        }
+
         _previousSampledRootTransform = currentRootTransform;
 
         if (RootMotionMode == RootMotionMode.Apply)
@@ -946,6 +1090,7 @@ public sealed class AnimationController
             var state = layer.Enabled && layer.Weight > 0f ? layer.State : null;
             layer.EventState = state;
             layer.EventPreviousTimeSeconds = state?.TimeSeconds ?? 0f;
+            var layerTimeSeconds = layer.State?.TimeSeconds ?? 0f;
             if (forced)
             {
                 layer.AdvanceForced(elapsedSeconds);
@@ -956,6 +1101,10 @@ public sealed class AnimationController
             }
 
             layer.EventCurrentTimeSeconds = state?.TimeSeconds ?? 0f;
+            if (state == null && layer.State != null && layer.State.TimeSeconds != layerTimeSeconds)
+            {
+                layer.State.StartEventsPending = false;
+            }
         }
     }
 
@@ -1255,6 +1404,13 @@ public sealed class AnimationController
 
     private void DispatchAnimationEvents(AnimationState state, float previousTimeSeconds, float currentTimeSeconds)
     {
+        // Cleared before any handler runs: a handler may restart this very playback.
+        var startEventsPending = state.StartEventsPending;
+        if (currentTimeSeconds != previousTimeSeconds)
+        {
+            state.StartEventsPending = false;
+        }
+
         var eventTrack = state.Clip.EventTrack;
         if (eventTrack == null || eventTrack.Count == 0)
         {
@@ -1262,6 +1418,17 @@ public sealed class AnimationController
         }
 
         var durationSeconds = state.Clip.LoopPeriodSeconds; // one cycle of a looping state
+        if (currentTimeSeconds < previousTimeSeconds)
+        {
+            DispatchAnimationEventsBackward(eventTrack, previousTimeSeconds, currentTimeSeconds, state.Loop ? durationSeconds : 0f);
+            return;
+        }
+
+        if (startEventsPending && currentTimeSeconds > previousTimeSeconds)
+        {
+            DispatchStartEvents(eventTrack);
+        }
+
         if (!state.Loop || durationSeconds <= 0f)
         {
             DispatchAnimationEventsInRange(eventTrack, previousTimeSeconds, currentTimeSeconds);
@@ -1279,11 +1446,14 @@ public sealed class AnimationController
             return;
         }
 
+        // At each turn: the events of the end of the turn, then those at 0 s of the next one.
         DispatchAnimationEventsInRange(eventTrack, previousWrappedTime, durationSeconds);
+        DispatchStartEvents(eventTrack);
 
         for (var loopIndex = previousLoopIndex + 1; loopIndex < currentLoopIndex; loopIndex++)
         {
             DispatchAnimationEventsInRange(eventTrack, 0f, durationSeconds);
+            DispatchStartEvents(eventTrack);
         }
 
         DispatchAnimationEventsInRange(eventTrack, 0f, currentWrappedTime);
@@ -1295,6 +1465,68 @@ public sealed class AnimationController
         {
             var keyframe = eventTrack.GetKeyframe(eventIndex);
             if (keyframe.TimeSeconds > startTimeSeconds && keyframe.TimeSeconds <= endTimeSeconds)
+            {
+                AnimationEventTriggered?.Invoke(keyframe);
+            }
+        }
+    }
+
+    // The forward rule mirrored (ADR-0579): the same events, in the reverse order, on [current, previous). A duration of 0 is a
+    // clip that does not loop.
+    private void DispatchAnimationEventsBackward(AnimationEventTrack eventTrack, float previousTimeSeconds, float currentTimeSeconds, float loopDurationSeconds)
+    {
+        if (loopDurationSeconds <= 0f)
+        {
+            DispatchAnimationEventsInBackwardRange(eventTrack, currentTimeSeconds, previousTimeSeconds);
+            return;
+        }
+
+        var (previousTurn, previousTurnTime) = SplitTurn(previousTimeSeconds, loopDurationSeconds);
+        var (currentTurn, currentTurnTime) = SplitTurn(currentTimeSeconds, loopDurationSeconds);
+        for (var turn = previousTurn; turn >= currentTurn; turn--)
+        {
+            DispatchAnimationEventsInBackwardRange(
+                eventTrack,
+                turn == currentTurn ? currentTurnTime : float.Epsilon,
+                turn == previousTurn ? previousTurnTime : float.PositiveInfinity,
+                loopDurationSeconds);
+
+            // The start of this turn has been reached: its events at 0 s, before the end of the turn before.
+            if (turn > currentTurn)
+            {
+                DispatchAnimationEventsInBackwardRange(eventTrack, 0f, float.Epsilon);
+            }
+        }
+    }
+
+    private void DispatchAnimationEventsInBackwardRange(
+        AnimationEventTrack eventTrack, float startTimeSeconds, float endTimeSeconds, float maximumTimeSeconds = float.PositiveInfinity)
+    {
+        for (var eventIndex = eventTrack.Count - 1; eventIndex >= 0; eventIndex--)
+        {
+            var keyframe = eventTrack.GetKeyframe(eventIndex);
+            var timeSeconds = keyframe.TimeSeconds;
+            if (timeSeconds >= startTimeSeconds && timeSeconds < endTimeSeconds && timeSeconds <= maximumTimeSeconds)
+            {
+                AnimationEventTriggered?.Invoke(keyframe);
+            }
+        }
+    }
+
+    /// <summary>The turn a looping time is in and its time within it, in (0, duration]: the end of a turn belongs to that turn.</summary>
+    private static (int Turn, float TimeSeconds) SplitTurn(float timeSeconds, float durationSeconds)
+    {
+        var turnTimeSeconds = WrapTime(timeSeconds, durationSeconds);
+        var turn = (int)MathF.Round((timeSeconds - turnTimeSeconds) / durationSeconds);
+        return turnTimeSeconds > 0f ? (turn, turnTimeSeconds) : (turn - 1, durationSeconds);
+    }
+
+    private void DispatchStartEvents(AnimationEventTrack eventTrack)
+    {
+        for (var eventIndex = 0; eventIndex < eventTrack.Count; eventIndex++)
+        {
+            var keyframe = eventTrack.GetKeyframe(eventIndex);
+            if (keyframe.TimeSeconds == 0f)
             {
                 AnimationEventTriggered?.Invoke(keyframe);
             }

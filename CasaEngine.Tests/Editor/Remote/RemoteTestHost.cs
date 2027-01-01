@@ -129,6 +129,11 @@ internal sealed class RemoteTestHost : IEditorRemoteHost
 
     public int StartPlayCount { get; private set; }
 
+    /// <summary>When true, a Play asked for stays waiting, as while scripts are built.</summary>
+    public bool PlayWaits { get; set; }
+
+    public bool IsPlayPending { get; set; }
+
     public EditorPlayOptions PlayOptions { get; private set; }
 
     public GameStartMode? PlayMode => IsPlaySessionActive ? PlayOptions?.Mode ?? GameStartMode.OpenWorld : null;
@@ -137,10 +142,11 @@ internal sealed class RemoteTestHost : IEditorRemoteHost
     {
         PlayOptions = options;
         StartPlayCount++;
-        IsPlaySessionActive = PlayStarts;
+        IsPlayPending = PlayWaits;
+        IsPlaySessionActive = !PlayWaits && PlayStarts;
     }
 
-    public void StopPlay() => IsPlaySessionActive = false;
+    public void StopPlay() => IsPlaySessionActive = IsPlayPending = false;
 
     public List<(string Kind, string Path)> CaptureRequests { get; } = new();
 

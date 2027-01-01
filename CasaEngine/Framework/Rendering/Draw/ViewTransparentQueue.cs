@@ -79,17 +79,26 @@ internal sealed class ViewTransparentQueue
     internal int Count => _entries.Count;
 
     internal void Draw(GraphicsDevice device, in RenderFrame frame, RenderStats stats)
-        => Draw(device, in frame, stats, null, 0, 0);
+        => Draw(device, in frame, stats, null, 0, 0, null);
 
     /// <summary>
-    /// Draws the meshes, merged with the entries of <paramref name="sprites"/> from <paramref name="spriteStart"/> to
-    /// <paramref name="spriteEnd"/>, excluded, in one order (ADR-0571): both are sorted by it. A mesh of the overlay queue comes
-    /// after every sprite.
+    /// Draws the meshes, merged in one order with the entries of <paramref name="sprites"/> from <paramref name="spriteStart"/> to
+    /// <paramref name="spriteEnd"/>, excluded (ADR-0571), and with the effects of <paramref name="particles"/> (ADR-0590), both
+    /// sorted by it. A mesh of the overlay queue comes after every sprite and effect. The effects that come after all the meshes
+    /// and sprites are left to the flush of <paramref name="particles"/>, after the last sprite of the view: a film covers what is
+    /// drawn before it.
     /// </summary>
     internal void Draw(
-        GraphicsDevice device, in RenderFrame frame, RenderStats stats, SpriteRendererComponent sprites, int spriteStart, int spriteEnd)
+        GraphicsDevice device, in RenderFrame frame, RenderStats stats, SpriteRendererComponent sprites, int spriteStart, int spriteEnd,
+        ParticleRendererComponent particles)
     {
-        if (_entries.Count == 0 || frame.DebugState is { HideTransparent: true })
+        if (frame.DebugState is { HideTransparent: true })
+        {
+            Clear();
+        }
+
+        AddEffects(particles, in frame, stats);
+        if (_entries.Count == 0)
         {
             Clear();
             sprites?.FlushRun(in frame, spriteStart, spriteEnd);
@@ -106,11 +115,12 @@ internal sealed class ViewTransparentQueue
             _entries.Sort(EntryComparison);
             object previousSource = null;
             int sprite = spriteStart;
-            for (int i = 0; i < _entries.Count; i++)
+            int count = GetSharedCount(sprites, spriteStart, spriteEnd);
+            for (int i = 0; i < count; i++)
             {
                 var entry = _entries[i];
                 int runStart = sprite;
-                while (sprite < spriteEnd && (entry.Overlay || sprites.IsDrawnBeforeMesh(sprite, entry.Depth)))
+                while (sprite < spriteEnd && IsSpriteBefore(sprites, sprite, in entry))
                 {
                     sprite++;
                 }
@@ -119,6 +129,20 @@ internal sealed class ViewTransparentQueue
                 if (sprite > runStart && sprites.FlushRun(in frame, runStart, sprite))
                 {
                     previousSource = null;
+                }
+
+                if (entry.Effects is not null)
+                {
+                    // The effects that follow each other are drawn together: those of the same state take one call.
+                    while (i + 1 < count && _entries[i + 1].Effects is not null
+                        && (sprite == spriteEnd || !IsSpriteBefore(sprites, sprite, _entries[i + 1])))
+                    {
+                        i++;
+                    }
+
+                    entry.Effects.DrawGroups(in frame, stats, _entries[i].Index + 1);
+                    previousSource = null;
+                    continue;
                 }
 
                 object source = (object)entry.StaticSource ?? entry.SkinnedSource;
@@ -159,6 +183,33 @@ internal sealed class ViewTransparentQueue
             device.SamplerStates[1] = savedSampler1;
             Clear();
         }
+    }
+
+    private void AddEffects(ParticleRendererComponent particles, in RenderFrame frame, RenderStats stats)
+    {
+        int count = particles?.PrepareGroups(in frame, stats) ?? 0;
+        for (int i = 0; i < count; i++)
+        {
+            ref readonly var effect = ref particles.GetGroup(i);
+            _entries.Add(new Entry(null, null, i, effect.ViewDepth, false, i, 0, 0, particles, effect.DrawOrder));
+        }
+    }
+
+    private static bool IsSpriteBefore(SpriteRendererComponent sprites, int sprite, in Entry entry)
+        => entry.Overlay || sprites.IsDrawnBefore(sprite, entry.DrawOrder, entry.Depth, firstWhenEqual: entry.Effects is not null);
+
+    // The entries up to the last mesh, and the effects drawn before the last sprite of the run.
+    private int GetSharedCount(SpriteRendererComponent sprites, int spriteStart, int spriteEnd)
+    {
+        int lastSprite = sprites?.GetLastInPass(spriteStart, spriteEnd) ?? -1;
+        int count = _entries.Count;
+        while (count > 0 && _entries[count - 1].Effects is not null
+            && (lastSprite < 0 || IsSpriteBefore(sprites, lastSprite, _entries[count - 1])))
+        {
+            count--;
+        }
+
+        return count;
     }
 
     internal void Clear()
@@ -218,12 +269,38 @@ internal sealed class ViewTransparentQueue
         bool Overlay,
         long SubmissionOrder,
         int ItemOrder,
-        int SourceOrder);
+        int SourceOrder,
+        ParticleRendererComponent Effects = null,
+        int DrawOrder = 0);
 
+    // A mesh has the draw order 0. At the same depth it comes before an effect.
     private static int CompareEntries(Entry left, Entry right)
-        => CompareOrder(
-            left.Overlay, left.Depth, left.SubmissionOrder, left.ItemOrder, left.SourceOrder,
-            right.Overlay, right.Depth, right.SubmissionOrder, right.ItemOrder, right.SourceOrder);
+    {
+        if (left.Effects is null && right.Effects is null)
+        {
+            return CompareOrder(
+                left.Overlay, left.Depth, left.SubmissionOrder, left.ItemOrder, left.SourceOrder,
+                right.Overlay, right.Depth, right.SubmissionOrder, right.ItemOrder, right.SourceOrder);
+        }
+
+        int order = left.Overlay.CompareTo(right.Overlay);
+        if (order == 0)
+        {
+            order = left.DrawOrder.CompareTo(right.DrawOrder);
+        }
+
+        if (order == 0)
+        {
+            order = left.Depth.CompareTo(right.Depth);
+        }
+
+        if (order == 0)
+        {
+            order = (left.Effects is not null).CompareTo(right.Effects is not null);
+        }
+
+        return order != 0 ? order : left.Index.CompareTo(right.Index);
+    }
 }
 
 internal sealed class RenderSubmissionOrder

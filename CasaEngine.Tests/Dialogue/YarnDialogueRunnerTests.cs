@@ -604,6 +604,7 @@ public sealed class YarnDialogueRunnerTests
         Assert.False(runner.Continue());
         Assert.True(runner.Start(CreateGreetingAsset()));
         Assert.Equal("Bonjour depuis CasaEngine.", presenter.CurrentLine.Text);
+        Logs.RemoveLogger(log);
     }
 
     [Fact]
@@ -625,6 +626,7 @@ public sealed class YarnDialogueRunnerTests
         runner.Start(asset);
 
         Assert.Contains(log.Warnings, warning => warning.Contains("'warnedmystery'"));
+        Logs.RemoveLogger(log);
     }
 
     [Fact]
@@ -667,7 +669,7 @@ public sealed class YarnDialogueRunnerTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 
@@ -689,7 +691,7 @@ public sealed class YarnDialogueRunnerTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 

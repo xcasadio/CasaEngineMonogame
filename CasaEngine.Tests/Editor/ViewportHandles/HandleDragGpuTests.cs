@@ -521,7 +521,8 @@ public sealed class HandleDragGpuTests
             bool isScale = subject == DragSubject.EntityScale;
             // A scale reads the pointer in lengths of the axis of the gizmo, a move in world units.
             float unit = isScale ? scene.GizmoAxisLength(center) : 1f;
-            float distance = isScale ? 1.025f * unit : is2d ? 51f : 5.1f;
+            // A step is reached from half of it: these distances end just past a half step, and one frame earlier short of it.
+            float distance = isScale ? 0.775f * unit : is2d ? 48.5f : 7.75f;
             Vector2 pressed = scene.OnAxisX(center);
             Vector3 pressedOnPlane = scene.OnPlaneOfAxisX(pressed, center);
             Vector2 released = scene.Project(pressedOnPlane + Vector3.UnitX * distance);
@@ -553,8 +554,8 @@ public sealed class HandleDragGpuTests
             Assert.Equal(startPoints, scene.Asset.Points);
             Assert.Equal(startPose.Bits, Pose.Of(scene.EntityRoot).Bits);
 
-            // A value a rounding away from a step has reached it, as for the gizmo.
-            float Snap(float value) => (int)(value / snap + 1e-3f) * snap;
+            // The nearest step, and away from zero from half a step, as for the gizmo.
+            float Snap(float value) => MathF.Round(value / snap, MidpointRounding.AwayFromZero) * snap;
 
             float Read() => subject switch
             {
@@ -581,7 +582,7 @@ public sealed class HandleDragGpuTests
         Assert.Equal(atRest, moving, 2);
         if (isSnapped)
         {
-            Assert.Equal(30f, moving, 2);
+            Assert.Equal(60f, moving, 2);
         }
         else
         {
@@ -614,13 +615,15 @@ public sealed class HandleDragGpuTests
                 scene.MoveTo(pressed);
                 var angles = new List<float>();
                 scene.Moved = _ => angles.Add(Angle());
-                // A little more than thirty degrees along the ring, the snapping step, which is passed during the last frame only.
-                scene.MoveTo(scene.TurnedAroundTheGizmo(pressed, center, ring, 31f), isReleasedWhileMoving);
+                // Along the ring, a little more than thirty degrees. With the snapping, a step of thirty degrees is reached from half
+                // of it: forty-six degrees pass the half step of sixty during the last frame only.
+                scene.MoveTo(scene.TurnedAroundTheGizmo(pressed, center, ring, isSnapped ? 46f : 31f), isReleasedWhileMoving);
                 scene.Moved = null;
                 if (isSnapped)
                 {
-                    // A smaller step would turn the entity before the last frame.
-                    Assert.All(angles.SkipLast(1), value => Assert.Equal(0f, value, 2));
+                    // A smaller step would give other angles on the way, and the frame before the last is still on the step before.
+                    Assert.All(angles.SkipLast(1), value => Assert.True(value < 0.01f || MathF.Abs(value - 30f) < 0.01f, $"{value}"));
+                    Assert.Equal(30f, angles[^2], 2);
                 }
 
                 scene.IsLeftDown = false;

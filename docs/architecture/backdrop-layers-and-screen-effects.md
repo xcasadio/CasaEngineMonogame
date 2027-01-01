@@ -52,7 +52,7 @@ flowchart LR
 | `FrameRetention` | GPU side of the frozen frame: the retained and captured `RenderTarget2D`. |
 | `ScreenFeedbackPass`, `ScreenFeedbackPlanner` | GPU side and pure decision of the feedback pass. |
 
-The six components derive from `Microsoft.Xna.Framework.GameComponent`, not from `SceneComponent`: none is an entity component. `ScreenEffectComponent` and `FrozenFrameComponent` also implement `IPostUIOverlay`.
+The six components derive from `Microsoft.Xna.Framework.GameComponent`, not from `SceneComponent`: none is an entity component ([ADR-0616](../decisions/0616-screen-effects-are-not-an-entity-component.md) keeps it so for the screen effects). The three layer and quad components and `ScreenEffectComponent` are `DrawableGameComponent`s. `ScreenEffectComponent` and `FrozenFrameComponent` also implement `IPostUIOverlay`.
 
 ## Entry points
 
@@ -64,7 +64,7 @@ The six components derive from `Microsoft.Xna.Framework.GameComponent`, not from
 
 - **Services**: created with their component, live as long as the game. Layers and quads are replaced by `SetLayers`, `SetSheets`, `Clear`; `LayersVersion` and `SheetsVersion` only increase and tell the component to resolve again.
 - **Layer components**: `Update` resolves textures when the version changed and calls `Advance` if a frame is pending; `Draw`, before the views, submits if at least one frame was pushed ([ADR-0581](../decisions/0581-the-backdrop-layers-and-effect-quads-are-submitted-at-draw.md)). `EffectQuadComponent` does the same without an advance. `Dispose` releases the white texture (scrolling) and the texture handles.
-- **Veil**: `Update` advances the ramp, updates the overlay registration, and submits below the interface. `Dispose` unregisters and frees the pixel.
+- **Veil**: `Update` advances the ramp, updates the overlay registration; `Draw`, before the views, submits the quad of the scene under a 2D camera. `Dispose` unregisters and frees the pixel.
 - **Frozen frame**: `Update` points the retention at the active view, mirrors `RetainLastFrame`, frees the captured target when neither an image nor a request remains, and updates the registration. `FrameRetention.Dispose` frees both targets.
 - **Feedback**: `Update` sets the target view and, while the service is inactive, gives the history targets back. `Dispose` of the component disposes the pass.
 
@@ -75,7 +75,7 @@ Update (per frame), in `CasaEngineGame.Update`:
 1. UI views update; `GameManager.UpdateWorld` runs (the game pushes its state here).
 2. Game components update by `UpdateOrder` (`ComponentUpdateOrder`): `ScreenEffects`, `ScrollingLayers`, `CellularLayers`, `EffectQuads`, `FrozenFrames`, `ScreenFeedback`, appended in that order at the end of the enum. The enum comments say the relative order of the layers, the quads and the veil does not matter, because they only queue sprites that the sprite pass sorts by `RenderSortKey2D`.
 
-At the start of `CasaEngineGame.Draw`, before the pipeline, the three layer and quad components submit (draw order `DebugManager`).
+At the start of `CasaEngineGame.Draw`, before the pipeline, the three layer and quad components and the veil (its quad under a 2D camera) submit (draw order `DebugManager`).
 
 Draw (per view), in `RenderPipeline.Render`:
 
@@ -155,8 +155,8 @@ Hot paths: `Update` of the components, `Advance`, `Submit`, the render of the vi
 - Follows AGENTS.md 9.3: plain `for` loops, no LINQ, no per-frame allocation in `Advance` and `Submit` (covering origins are counted), preallocated overlay lists (capacity 4), cached `EffectParameter` lookups in `ScreenFeedbackPass.BindInputs`, cached blend states in the sprite renderer.
 - Breaks AGENTS.md 9.10 at every frame: D5 swallows exceptions per `Update`.
 - GPU state (AGENTS.md 9.4): `ScreenFeedbackPass.Run` saves and restores blend, depth, rasterizer and two samplers by hand, and the render pipeline restores the rest with a `GraphicsStateGuard`; `FrozenFrameComponent.Draw` calls `SpriteBatch.Begin(..., BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone)` and `End` without reading or restoring the states, so the states that follow in the view are the ones it left (D7). The next overlay, the veil, goes through `SpriteRendererComponent.Flush`, which sets and restores its own. The guard of the view restores them at its end. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D7.
-- Scissor: the layers and quads read the device scissor in `Draw`, the veil in `Update` (D3 and D4 in [the guide](../engine/backdrop-layers-and-screen-effects.md#limitations)).
-- Submission count: the layers and quads queue once per drawn frame, the veil below the interface at each `Update`; the queue is emptied at `Flush`.
+- Scissor: the layers, the quads and the veil read the device scissor in `Draw` (D4 in [the guide](../engine/backdrop-layers-and-screen-effects.md#limitations)).
+- Submission count: the layers, the quads and the veil queue once per drawn frame; the queue is emptied at `Flush`.
 
 ## Patterns in use
 

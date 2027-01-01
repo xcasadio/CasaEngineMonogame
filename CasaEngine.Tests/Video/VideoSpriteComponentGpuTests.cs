@@ -218,7 +218,8 @@ public sealed class VideoSpriteComponentGpuTests : IDisposable
     {
         var path = NewVideo(3, 10, corruptFrame: 0);
         var errors = new List<string>();
-        Logs.AddLogger(new CapturingLogger(errors));
+        var logger = new CapturingLogger(errors);
+        Logs.AddLogger(logger);
         try
         {
             GpuDeviceHost.Instance.Invoke(() =>
@@ -243,7 +244,7 @@ public sealed class VideoSpriteComponentGpuTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Single(errors, message => message.Contains("frame 0"));
@@ -254,7 +255,8 @@ public sealed class VideoSpriteComponentGpuTests : IDisposable
     {
         var path = NewVideo(3, 10);
         var errors = new List<string>();
-        Logs.AddLogger(new CapturingLogger(errors));
+        var logger = new CapturingLogger(errors);
+        Logs.AddLogger(logger);
         try
         {
             GpuDeviceHost.Instance.Invoke(() =>
@@ -272,7 +274,7 @@ public sealed class VideoSpriteComponentGpuTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         var logged = Assert.Single(errors, message => message.Contains(VideoName));

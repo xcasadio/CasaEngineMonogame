@@ -8,9 +8,11 @@ namespace CasaEngine.Tests.Scene;
 
 /// <summary>A camera loaded from a file at fault: the value is corrected as before, and a warning names it (ADR-0500).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
-public class CameraLoadWarningTests
+public class CameraLoadWarningTests : IDisposable
 {
     private readonly WarningCapture _warnings = WarningCapture.Start();
+
+    public void Dispose() => _warnings.Dispose();
     private readonly string _name = "camera " + Guid.NewGuid().ToString("N");
 
     private JObject Node() => new()

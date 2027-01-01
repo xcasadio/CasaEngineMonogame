@@ -17,7 +17,7 @@ namespace CasaEngine.Tests.Editor;
 /// repaired. Compiles with mgfxc; no graphics device.
 /// </summary>
 /// <remarks>
-/// <see cref="Logs"/> is global and many tests call <see cref="Logs.Close"/>, which detaches every logger: each test attaches its
+/// <see cref="Logs"/> is global: other tests write to it in parallel. Each test attaches its
 /// own, and the class runs without any other test beside it.
 /// </remarks>
 [Collection(ProjectEnvironmentCollection.Name)]
@@ -65,7 +65,7 @@ public sealed class ShaderCompileLogTests : IDisposable
 
     public ShaderCompileLogTests() => Logs.AddLogger(_logger);
 
-    public void Dispose() => Logs.Close();
+    public void Dispose() => Logs.RemoveLogger(_logger);
 
     [Fact]
     public void AProjectEffect_IsToldOncePerSave_AndWhenItIsRepaired()
@@ -141,12 +141,12 @@ public sealed class ShaderCompileLogTests : IDisposable
     [InlineData("(7,29)")]
     public void TheMessage_KeepsTheFileAndTheLine_WhateverThePositionForm(string position)
     {
-        // Its own logger: many tests call Logs.Close, which detaches every logger.
         var logger = new CapturingLogger();
         Logs.AddLogger(logger);
         string source = $"Span{Guid.NewGuid():N}.fx";
 
         new ShaderCompileLog().Failed(source, 1, $"E:/Project/fx/Part.fxh{position}: error X3000: broken", false);
+        Logs.RemoveLogger(logger);
 
         var (_, message) = Assert.Single(logger.About(source));
         Assert.Contains($"{source}, in Part.fxh line 7: error X3000: broken", message);

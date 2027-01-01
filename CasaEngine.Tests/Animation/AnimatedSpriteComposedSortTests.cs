@@ -127,7 +127,7 @@ public class AnimatedSpriteComposedSortTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(errors);
         }
 
         var error = Assert.Single(errors.Errors);

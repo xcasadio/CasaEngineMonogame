@@ -63,7 +63,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     public void AnEffectThatDoesNotOpen_SaysItsFileAndTheCause(string text, string cause)
     {
         string path = ParticleFile(text);
-        var warnings = WarningCapture.Start();
+        using var warnings = WarningCapture.Start();
 
         Assert.False(ParticleAssetInspectorPanel.TryLoadAsset(path, out _));
 
@@ -74,7 +74,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     public void TheThumbnailOfAnInvalidEffect_WarnsOnce()
     {
         string path = ParticleFile("{ \"id\": \"11111111-1111-1111-1111-111111111111\", \"name\": \"empty\", \"emitters\": [] }");
-        var warnings = WarningCapture.Start();
+        using var warnings = WarningCapture.Start();
 
         Assert.Null(ParticleSceneThumbnailRenderer.TryLoadParticleAsset(path));
 

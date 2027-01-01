@@ -31,6 +31,9 @@ public class AssetContentManager
     private readonly List<RetiredAsset> _retired = new();
     private readonly List<IDisposable> _releasedAtNextCollection = new();
 
+    // ADR-0637: the static models freed since the last ReleaseFreedModelBuffers.
+    private readonly List<StaticModel> _freedModels = new();
+
     public GraphicsDevice GraphicsDevice { get; private set; }
 
     public string RootDirectory { get; set; }
@@ -132,6 +135,9 @@ public class AssetContentManager
             }
         }
         while (freedThisPass);
+
+        // Before the held ones leave the cache, whose meshes stay.
+        ReleaseFreedModelBuffers();
 
         var heldIds = FindInCache(isWithdrawn);
         foreach (var id in heldIds)
@@ -384,14 +390,6 @@ public class AssetContentManager
                 try
                 {
                     DisposeFreedAsset(retired.Asset);
-                    // A replaced static model takes its GPU buffers with it: Dispose only gives back its textures.
-                    if (retired.Asset is StaticModel model)
-                    {
-                        foreach (var mesh in model.Meshes)
-                        {
-                            mesh.ReleaseGraphicsBuffers();
-                        }
-                    }
                 }
                 catch (Exception exception)
                 {
@@ -400,6 +398,8 @@ public class AssetContentManager
             }
         }
         while (freedThisPass);
+
+        ReleaseFreedModelBuffers();
     }
 
     /// <summary>Grows at each <see cref="Replace{T}(Guid, T)"/>: a holder compares it to know when to look for new instances.</summary>
@@ -424,7 +424,7 @@ public class AssetContentManager
 
     // IAssetable declares its own Dispose without deriving from IDisposable (IAssetable.cs); a type that
     // implements both usually satisfies them with one method, so it is called once.
-    private static void DisposeFreedAsset(object asset)
+    private void DisposeFreedAsset(object asset)
     {
         if (asset is IDisposable disposable)
         {
@@ -434,6 +434,64 @@ public class AssetContentManager
         {
             assetable.Dispose();
         }
+
+        // ADR-0637: Dispose of a static model only gives back its textures; its GPU buffers go with it, once everything
+        // of this pass is freed (ReleaseFreedModelBuffers).
+        if (asset is StaticModel model)
+        {
+            _freedModels.Add(model);
+        }
+    }
+
+    /// <summary>How many times the models of the cache were gone through to find the meshes that stay.</summary>
+    internal int KeptMeshScanCount { get; private set; }
+
+    // Releases the buffers of the models just freed, except those of the meshes a remaining model also holds. The remaining
+    // meshes are gathered once for all of them: a large world frees thousands of models.
+    private void ReleaseFreedModelBuffers()
+    {
+        if (_freedModels.Count == 0)
+        {
+            return;
+        }
+
+        KeptMeshScanCount++;
+        var keptMeshes = new HashSet<StaticModelMesh>();
+        foreach (var asset in _assets.Values)
+        {
+            if (asset is StaticModel model)
+            {
+                keptMeshes.UnionWith(model.Meshes);
+            }
+        }
+
+        foreach (var retired in _retired)
+        {
+            if (retired.Asset is StaticModel model)
+            {
+                keptMeshes.UnionWith(model.Meshes);
+            }
+        }
+
+        foreach (var model in _freedModels)
+        {
+            var released = false;
+            foreach (var mesh in model.Meshes)
+            {
+                if (!keptMeshes.Contains(mesh))
+                {
+                    mesh.ReleaseGraphicsBuffers();
+                    released = true;
+                }
+            }
+
+            if (released)
+            {
+                model.ForgetGraphicsBuffers();
+            }
+        }
+
+        _freedModels.Clear();
     }
 
     internal static void Release(AssetLease lease)
@@ -572,7 +630,7 @@ public class AssetContentManager
         var catalogFileName = Fonts.BitmapFontDescriptor.CatalogFileNameNextTo(ProjectRoot, fullFileName, relativeFileName);
         return RuntimeContext?.ResolveAssetInfoByFileName != null
             ? RuntimeContext.ResolveAssetInfoByFileName(catalogFileName)
-            : AssetCatalog.GetByFileName(catalogFileName);
+            : AssetCatalog.FindByFileName(catalogFileName);
     }
 
     internal void OnDeviceReset(object sender, EventArgs e)

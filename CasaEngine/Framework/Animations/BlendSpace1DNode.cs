@@ -123,11 +123,11 @@ public sealed class BlendSpace1DNode : IAnimationGraphRuntimeNode, IAnimationGra
         }
     }
 
-    bool IAnimationGraphRootMotionNode.TryGetRootMotion(AnimationController controller, out RootMotionDelta delta)
+    bool IAnimationGraphRootMotionNode.TryGetRootMotion(AnimationController controller, out RootMotionStep step)
     {
         if (_samples.Length == 1 || Parameter <= _samples[0].Position)
         {
-            return AnimationGraphRootMotion.TryGet(_samples[0].Node, controller, out delta);
+            return AnimationGraphRootMotion.TryGet(_samples[0].Node, controller, out step);
         }
 
         for (var sampleIndex = 1; sampleIndex < _samples.Length; sampleIndex++)
@@ -145,10 +145,10 @@ public sealed class BlendSpace1DNode : IAnimationGraphRuntimeNode, IAnimationGra
                 currentSample.Node,
                 Math.Clamp((Parameter - previousSample.Position) / range, 0f, 1f),
                 controller,
-                out delta);
+                out step);
         }
 
-        return AnimationGraphRootMotion.TryGet(_samples[^1].Node, controller, out delta);
+        return AnimationGraphRootMotion.TryGet(_samples[^1].Node, controller, out step);
     }
 
     private static void AdvanceNode(IAnimationGraphNode node, float elapsedSeconds)

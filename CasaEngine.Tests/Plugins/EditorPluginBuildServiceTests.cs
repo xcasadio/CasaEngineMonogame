@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CasaEngine.EditorServices.Plugins;
 using CasaEngine.EditorServices.Scripting;
 using CasaEngine.Engine.Plugins;
@@ -204,6 +205,32 @@ public sealed class EditorPluginBuildServiceTests : IDisposable
             File.WriteAllText(Path.Combine(folder, $"{id}.{kind}.csproj"), "<Project />");
             File.WriteAllText(Path.Combine(folder, "Code.cs"), string.Empty);
         }
+    }
+
+    // The build of an editor module compiles the runtime module it references: the compiler an editor left on the former
+    // is waited for before the latter is built.
+    [Fact]
+    public void ABuildWaitsForTheCompilerLeftOnAnyModule_BeforeItBuildsOne()
+    {
+        AddPluginWithSources("Bob");
+        var modules = FindModules();
+        string editorCsproj = modules.Single(module => module.Kind == PluginModuleKind.Editor).CsprojPath;
+        using var left = Process.Start(new ProcessStartInfo("ping", "-n 5 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
+        left.BeginOutputReadLine();
+        string obj = Path.Combine(Path.GetDirectoryName(editorCsproj)!, "obj");
+        Directory.CreateDirectory(obj);
+        File.WriteAllLines(Path.Combine(obj, Path.GetFileName(editorCsproj) + ".casaeditor-build"),
+            [left.Id.ToString(), left.StartTime.ToUniversalTime().Ticks.ToString()]);
+
+        bool ranBeside = false;
+        var service = new EditorPluginBuildService((csprojPath, outputFolder, assemblyFileName) =>
+        {
+            ranBeside |= !left.HasExited;
+            return FakeBuild(csprojPath, outputFolder, assemblyFileName);
+        });
+
+        Assert.True(service.Build(modules, _project.Path).Success);
+        Assert.False(ranBeside, "A module was built beside the compiler that was still running.");
     }
 
     private IReadOnlyList<PluginBuildModule> FindModules() => EditorPluginBuildService.FindModules(_project.Settings, _project.Path);

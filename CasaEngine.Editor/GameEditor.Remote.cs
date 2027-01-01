@@ -952,6 +952,8 @@ public partial class GameEditor
 
         public void StartPlay(EditorPlayOptions options) => _editor.StartPlayMode(options);
 
+        public bool IsPlayPending => _editor.IsPlayPending;
+
         public void StopPlay() => _editor.StopPlayMode();
 
         public bool RequestCapture(string kind, string path, out string error)

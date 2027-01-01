@@ -86,6 +86,12 @@ public class ParticleSystemComponent : SceneComponent
     public Color ColorTint { get; set; } = Color.White;
 
     /// <summary>
+    /// The order of the whole effect among the translucent objects of the view (ADR-0590), compared before the distance: the
+    /// smaller value is drawn first. 0 by default, as a mesh; an aura of 1 always stays over the translucent model it surrounds.
+    /// </summary>
+    public int DrawOrder { get; set; }
+
+    /// <summary>
     /// The HDR factor of the colour of every particle, after <see cref="ColorTint"/>, components 0 or more, above 1 allowed
     /// (ADR-0397): set by the colour track of a particles element of a visual effect. Runtime only, not saved.
     /// </summary>
@@ -194,6 +200,7 @@ public class ParticleSystemComponent : SceneComponent
         ColorTint = other.ColorTint;
         ColorScale = other.ColorScale;
         EmissionScale = other.EmissionScale;
+        DrawOrder = other.DrawOrder;
     }
 
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
@@ -358,7 +365,10 @@ public class ParticleSystemComponent : SceneComponent
         }
 
         ExtractPackets(in frame);
-        _particleRendererComponent.Submit(_renderPackets);
+        using (_particleRendererComponent.OpenGroup(DrawOrder))
+        {
+            _particleRendererComponent.Submit(_renderPackets);
+        }
     }
 
     /// <summary>Puts in <see cref="RenderPackets"/> the particles as the view of <paramref name="frame"/> draws them.</summary>
@@ -408,6 +418,9 @@ public class ParticleSystemComponent : SceneComponent
         SimulationSpeed = element["simulation_speed"]?.GetSingle() ?? SimulationSpeed;
         EmissionScale = element["emission_scale"]?.GetSingle() ?? EmissionScale;
         ColorTint = element["color_tint"] is { } colorTintNode ? colorTintNode.GetColor() : ColorTint;
+        DrawOrder = element.ContainsKey("draw_order")
+            ? StaticSpriteComponent.ReadDrawOrder(element["draw_order"], nameof(ParticleSystemComponent))
+            : DrawOrder;
     }
 
     protected void RebuildRuntime(ParticleEffectAsset particleEffectAsset)

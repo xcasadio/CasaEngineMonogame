@@ -17,24 +17,21 @@ namespace CasaEngine.Framework.Application.Components;
 /// <see cref="SpriteRendererComponent"/> - the same house pattern as
 /// <see cref="AudioSystemComponent"/>/<see cref="Audio.AudioService"/>.
 ///
-/// Submission happens from this component's own <see cref="Update"/> while
-/// <see cref="ScreenEffectService.Layer"/> is <see cref="ScreenEffectLayer.BelowUI"/> (the default),
-/// not <c>Draw</c>: <c>CasaEngineGame.Update</c> runs <c>GameManager.UpdateWorld</c> (where the game
-/// DLL pushes this frame's fade/tint state to <see cref="Service"/>) before every
-/// <c>GameComponent.Update</c>, so by the time this component runs, the state for the frame is
-/// already final. Submitting queues one quad into <see cref="SpriteRendererComponent"/>'s sorted
-/// list, consumed at <see cref="Rendering.Depth.RenderPass2D.ScreenEffects"/> on the next
-/// <c>Flush</c>.
+/// <see cref="Update"/> advances <see cref="Service"/> and chooses how the overlay reaches the screen. The quad of the scene, used
+/// below the interface under a 2D camera, is queued by <see cref="Draw(GameTime)"/>, so once per drawn frame however many updates
+/// ran before it (ADR-0581): it goes into <see cref="SpriteRendererComponent"/>'s sorted list, consumed at
+/// <see cref="Rendering.Depth.RenderPass2D.ScreenEffects"/> on the next <c>Flush</c>. The draw order puts it before the views are
+/// drawn.
 ///
-/// While <see cref="ScreenEffectLayer.AboveUI"/>, <see cref="Update"/> submits nothing: this
+/// While <see cref="ScreenEffectLayer.AboveUI"/>, no quad of the scene is queued: this
 /// component instead registers itself as an <see cref="IPostUIOverlay"/> on the active view (D2/D3,
-/// docs/tasks/archive/screen-effect-above-ui-tasks.md, T1.2), and <see cref="Draw"/> submits the same
+/// docs/tasks/archive/screen-effect-above-ui-tasks.md, T1.2), and <see cref="Draw(GraphicsDevice, RenderView, in RenderFrame)"/> submits the same
 /// quad and flushes it immediately, the same out-of-pipeline pattern as
 /// <see cref="Rendering.TileMapSurfaceComponent"/>'s own direct <c>Flush</c> call.
 ///
 /// Screen-space layer (ADR-0391): while <see cref="ScreenEffectService.SortOrder"/> is set, or while the overlay is
 /// <see cref="ScreenEffectLayer.BelowUI"/> under a camera that is not 2D, or under a 2D camera whose view has another
-/// screen-space layer at or under <see cref="ScreenLayerOrder.Veil"/>, <see cref="Update"/> submits nothing and registers
+/// screen-space layer at or under <see cref="ScreenLayerOrder.Veil"/>, no quad of the scene is queued and <see cref="Update"/> registers
 /// this component as an <see cref="IScreenLayer"/> of the active view instead, at <c>SortOrder ?? ScreenLayerOrder.Veil</c>.
 /// The view then draws the overlay among its screen-space layers, in screen space over the rectangle of the view.
 ///
@@ -42,7 +39,7 @@ namespace CasaEngine.Framework.Application.Components;
 /// only the active one. The veils of a view that share an order share one registered layer, so their order is defined; when
 /// the main overlay is a layer of that view at the same order, it draws them after itself instead.
 /// </remarks>
-public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
+public class ScreenEffectComponent : DrawableGameComponent, IPostUIOverlay, IScreenLayer
 {
     private static readonly Rectangle PixelSource = new(0, 0, 1, 1);
 
@@ -87,7 +84,7 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
         /// <summary>Nothing is drawn: the overlay is not active.</summary>
         None,
 
-        /// <summary>A world quad under the 2D camera, queued by <see cref="Update"/> and drawn with the scene.</summary>
+        /// <summary>A world quad under the 2D camera, queued by <see cref="Draw(GameTime)"/> and drawn with the scene.</summary>
         World2D,
 
         /// <summary>A screen-space layer of the active view, at <c>SortOrder ?? ScreenLayerOrder.Veil</c>.</summary>
@@ -105,6 +102,7 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
         Service = new ScreenEffectService();
 
         UpdateOrder = (int)ComponentUpdateOrder.ScreenEffects;
+        DrawOrder = (int)ComponentDrawOrder.DebugManager; // before the views are drawn
         game.Components.Add(this);
     }
 
@@ -162,8 +160,14 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
         UpdateScreenLayerRegistration(activeView, _path == OverlayPath.ScreenLayer, ScreenLayerOrderOf(Service));
         RegisterVeilLayers(activeView);
 
+        base.Update(gameTime);
+    }
+
+    public override void Draw(GameTime gameTime)
+    {
         if (_path == OverlayPath.World2D && _game?.SpriteRendererComponent != null)
         {
+            var activeView = _game.GameManager?.ViewManager?.ActiveView;
             var camera = activeView?.Camera as Camera2dComponent;
             var cameraPosition = ResolveOverlayCentre(camera);
 
@@ -185,7 +189,7 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
             SubmitOverlay(_game.SpriteRendererComponent, cameraPosition, viewportWidth, viewportHeight, scissorRectangle: scissorRectangle);
         }
 
-        base.Update(gameTime);
+        base.Draw(gameTime);
     }
 
     /// <summary>
@@ -477,7 +481,7 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
     /// <see cref="IPostUIOverlay"/> entry point: called by
     /// <see cref="DefaultUICompositionService.Compose"/> right after the view's own UI has drawn,
     /// while <see cref="ScreenEffectLayer.AboveUI"/> keeps this component registered on <paramref
-    /// name="view"/>. Submits the same overlay quad <see cref="Update"/> submits in
+    /// name="view"/>. Submits the same overlay quad <see cref="Draw(GameTime)"/> submits in
     /// <see cref="ScreenEffectLayer.BelowUI"/> mode, then flushes it immediately (D3): the
     /// out-of-pipeline pattern already used by <see cref="Rendering.TileMapSurfaceComponent"/>'s own
     /// direct <c>Flush</c> call, so nothing from this overlay is ever left queued from one frame to
@@ -543,7 +547,7 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
     /// space over the rectangle of the view, then flushes it at once. The path chosen by <see cref="Update"/> holds for the
     /// whole frame: it is not chosen again here, so a screen-space layer that moves after <see cref="Update"/> (the 2D layer
     /// going back above the veil, for instance) never leaves a frame without the overlay. The overlay is never drawn twice:
-    /// <see cref="Update"/> queues it with the scene only on the world path, where this component is not registered.
+    /// <see cref="Draw(GameTime)"/> queues it with the scene only on the world path, where this component is not registered.
     /// </summary>
     void IScreenLayer.Draw(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)
     {
@@ -666,7 +670,7 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
     /// Pure seam (D-E9b-12): the camera's view size in world units - <c>(Viewport.Width / Zoom,
     /// Viewport.Height / Zoom)</c> - for a non-null <paramref name="camera"/> with a non-empty
     /// viewport (Alundra: 320x236); <see langword="false"/> for a null camera or an empty viewport
-    /// (e.g. no active view yet). Neither this method nor <see cref="Update"/>'s use of it reads
+    /// (e.g. no active view yet). Neither this method nor <see cref="Draw(GameTime)"/>'s use of it reads
     /// <c>_game</c> or any device - testable with a bare <see cref="Camera2dComponent"/> and no game
     /// at all.
     /// </summary>
@@ -697,9 +701,9 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay, IScreenLayer
     }
 
     /// <summary>
-    /// The scissor of the below-UI overlay, resolved in <see cref="Update"/>, outside any render pass. A view that renders
+    /// The scissor of the below-UI overlay, resolved in <see cref="Draw(GameTime)"/>, outside any render pass. A view that renders
     /// into a target, as a buffered virtual resolution does (ADR-0087), is bounded by its target. The device scissor
-    /// read at update time belongs to the back buffer, and would cut the overlay in a window smaller than the target.
+    /// read at that time belongs to the back buffer, and would cut the overlay in a window smaller than the target.
     /// A back-buffer view keeps <paramref name="deviceScissor"/>, as before.
     /// </summary>
     internal static Rectangle ResolveOverlayScissor(IRenderSurface activeSurface, Rectangle deviceScissor)

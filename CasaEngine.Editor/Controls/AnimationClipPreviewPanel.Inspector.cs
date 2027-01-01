@@ -30,7 +30,6 @@ internal sealed partial class AnimationClipPreviewPanel
     private const string FollowRow = "follow";
     private const string GroupRow = "group";
     private const string SurfacesRow = "surfaces";
-    private const string NeverFiredWarning = "The game never fires an event at time 0.";
 
     private InspectorShape? _shownShape;
     private MGButton? _backButton;
@@ -162,7 +161,7 @@ internal sealed partial class AnimationClipPreviewPanel
                     () => EventOf(id).TimeSeconds,
                     value => TryEditEvent(TimeRow, "Set event time", id, item => item with { TimeSeconds = Math.Clamp(value, 0f, duration) }))
                 .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Maximum = duration, Step = 1.0 / 60.0 })
-                .WithErrorMessage(() => ErrorOf(TimeRow) ?? (EventOf(id).TimeSeconds <= 0f ? NeverFiredWarning : null)),
+                .WithErrorMessage(() => ErrorOf(TimeRow)),
             "Time (s)");
         category.Property(
             "name",

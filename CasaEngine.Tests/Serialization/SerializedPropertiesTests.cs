@@ -203,7 +203,7 @@ public sealed class SerializedPropertiesTests : IDisposable
 
     public void Dispose()
     {
-        Logs.Close();
+        Logs.RemoveLogger(_logger);
     }
 
     private static readonly Guid TrackId = new("0f3b5a2c-6c3e-4f61-8a54-0d3f1c2b9e10");

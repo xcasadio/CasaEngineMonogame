@@ -7,5 +7,5 @@ internal interface IAnimationGraphRootMotionNode : IAnimationGraphNode
     void BeginRootMotionStep(AnimationController controller);
 
     /// <summary>False when an input of the node cannot give its move.</summary>
-    bool TryGetRootMotion(AnimationController controller, out RootMotionDelta delta);
+    bool TryGetRootMotion(AnimationController controller, out RootMotionStep step);
 }

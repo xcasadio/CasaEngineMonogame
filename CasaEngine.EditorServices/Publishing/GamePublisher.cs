@@ -1,3 +1,5 @@
+using CasaEngine.EditorServices.Dependencies;
+
 namespace CasaEngine.EditorServices.Publishing;
 
 /// <param name="EngineFolder">The root of the engine sources.</param>
@@ -13,6 +15,9 @@ public sealed record LauncherPublication(
 public sealed record GamePublishReport(string OutputFolder, PublishPlan Plan, IReadOnlyList<string> Warnings)
 {
     private const int WarningsInSummary = 8;
+
+    /// <summary>The asset report of the published project, or null when it could not be made (a warning says why).</summary>
+    public AssetReport? Assets { get; init; }
 
     /// <summary>What the author is told at the end: where the game is, and the first warnings.</summary>
     public string Summary()
@@ -118,6 +123,8 @@ public sealed class GamePublisher
                 .. PublishScripts.Build(plan, gameFolder, new PublishScriptsOptions(Path.Combine(work, "scripts"), game, engine, cancellation)),
             ];
 
+            var assets = ReportAssets(plan, gameFolder, cancellation, ref warnings);
+
             PublishLicences.Copy(engine, game);
             foreach (var symbols in Directory.GetFiles(game, "*.pdb", SearchOption.AllDirectories))
             {
@@ -151,12 +158,31 @@ public sealed class GamePublisher
                 warnings = [.. warnings, left];
             }
 
-            return new GamePublishReport(output, plan, warnings);
+            return new GamePublishReport(output, plan, warnings) { Assets = assets };
         }
         finally
         {
             running.Dispose();
             DeleteIfPossible(work);
+        }
+    }
+
+    // It informs only: a publication does not fail on it.
+    private static AssetReport? ReportAssets(
+        PublishPlan plan, string gameFolder, CancellationToken cancellation, ref IReadOnlyList<string> warnings)
+    {
+        try
+        {
+            // The assemblies this publication has just built, not those the editor last built.
+            var assemblies = PublishScripts.FindModules(plan)
+                .Select(module => PublishScripts.PublishedPath(plan, gameFolder, module))
+                .ToList();
+            return AssetReport.Create(plan.ProjectFile, assemblies, cancellation: cancellation);
+        }
+        catch (Exception exception) when (exception is PublishException or IOException or UnauthorizedAccessException)
+        {
+            warnings = [.. warnings, $"The asset report could not be made: {exception.Message}"];
+            return null;
         }
     }
 
@@ -167,8 +193,10 @@ public sealed class GamePublisher
         var modules = PublishScripts.FindModules(plan)
             .SelectMany(module => new[] { module.AssemblyPath, Path.ChangeExtension(module.AssemblyPath, ".deps.json") })
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return plan.Secrets
-            .Select(file => $"Not published, it may hold a key or a password: {file}")
+        return plan.SecretFields
+            .Select(field =>
+                $"project.json is published with what its name says is a key or a password, in '{field}': remove it before giving the game away.")
+            .Concat(plan.Secrets.Select(file => $"Not published, it may hold a key or a password: {file}"))
             .Concat(plan.IncludeWarnings)
             .Concat(plan.Links.Select(folder => $"Not published, a link is not followed: {folder}"))
             .Concat(plan.Unknown
@@ -284,7 +312,7 @@ public sealed class GamePublisher
                 throw new PublishException($"A publication into this output is already running: {work}", exception);
             }
 
-            Directory.Delete(work, recursive: true);
+            DeleteTree(work);
         }
 
         Directory.CreateDirectory(work);
@@ -331,11 +359,24 @@ public sealed class GamePublisher
         }
     }
 
+    // A copy keeps the read-only mark of its source, and a publication that failed left them so: they would stop the removal
+    // half way. Nothing is changed or removed through a link.
+    private static void DeleteTree(string folder)
+    {
+        var everything = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", everything))
+        {
+            file.IsReadOnly = false;
+        }
+
+        Directory.Delete(folder, recursive: true);
+    }
+
     private static void DeleteIfPossible(string folder)
     {
         try
         {
-            Directory.Delete(folder, recursive: true);
+            DeleteTree(folder);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

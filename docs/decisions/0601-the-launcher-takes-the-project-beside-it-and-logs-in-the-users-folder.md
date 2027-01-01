@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-31
-- **Source**: this chantier: `openspec/changes/prepare-launcher-for-players/design.md`; the log folder confirmed by the author on 2026-12-31
+- **Source**: this chantier: `openspec/changes/archive/2027-01-01-prepare-launcher-for-players/design.md`; the log folder confirmed by the author on 2026-12-31
 
 ## Context
 

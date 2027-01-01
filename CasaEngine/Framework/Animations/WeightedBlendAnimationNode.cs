@@ -108,9 +108,9 @@ public sealed class WeightedBlendAnimationNode : IAnimationGraphRuntimeNode, IAn
         }
     }
 
-    bool IAnimationGraphRootMotionNode.TryGetRootMotion(AnimationController controller, out RootMotionDelta delta)
+    bool IAnimationGraphRootMotionNode.TryGetRootMotion(AnimationController controller, out RootMotionStep step)
     {
-        delta = RootMotionDelta.Identity;
+        step = RootMotionStep.Identity;
         var mixedWeight = 0f;
         for (var inputIndex = 0; inputIndex < Inputs.Count; inputIndex++)
         {
@@ -120,18 +120,18 @@ public sealed class WeightedBlendAnimationNode : IAnimationGraphRuntimeNode, IAn
                 continue;
             }
 
-            if (!AnimationGraphRootMotion.TryGet(Inputs[inputIndex], controller, out var inputDelta))
+            if (!AnimationGraphRootMotion.TryGet(Inputs[inputIndex], controller, out var inputStep))
             {
                 return false;
             }
 
             // A running weighted mean: the move of each input ends up counted by its share of the total weight.
             mixedWeight += weight;
-            delta = AnimationController.BlendRootMotion(delta, inputDelta, weight / mixedWeight);
+            step = AnimationController.BlendRootMotion(step, inputStep, weight / mixedWeight);
         }
 
         // Without any weight the pose is the one of the first input.
-        return mixedWeight > 0f || AnimationGraphRootMotion.TryGet(Inputs[0], controller, out delta);
+        return mixedWeight > 0f || AnimationGraphRootMotion.TryGet(Inputs[0], controller, out step);
     }
 
     private void ValidateIndex(int index)

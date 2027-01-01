@@ -262,7 +262,7 @@ public class CollisionMeshComponent : EntityComponent, IDisposable, IEntityExten
             throw CreateInvalidData("no collision mesh is named.", null);
         }
 
-        var assetInfo = Guid.TryParse(CollisionMesh, out var assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Get(CollisionMesh);
+        var assetInfo = Guid.TryParse(CollisionMesh, out var assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Find(CollisionMesh);
         if (assetInfo == null)
         {
             throw CreateInvalidData("it is not in the asset catalog.", null);

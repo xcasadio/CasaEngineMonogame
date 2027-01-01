@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Rendering;
@@ -13,14 +14,21 @@ namespace CasaEngine.Framework.Rendering;
 /// RenderTargetPool.Shared.Release(rt);
 /// </code>
 ///
-/// Lifetime: call <see cref="DisposeAll"/> when the game exits or the device is reset.
+/// Lifetime: call <see cref="DisposeAll"/> when the game exits or the device is reset. While the game runs,
+/// the engine frees the targets nobody took for a while (ADR-0630).
 /// </summary>
 public sealed class RenderTargetPool : IDisposable
 {
     // Key = (width, height, surfaceFormat, depthFormat, mipMap)
-    private readonly Dictionary<(int, int, SurfaceFormat, DepthFormat, bool), Queue<RenderTarget2D>> _pool = new();
+    private readonly Dictionary<(int, int, SurfaceFormat, DepthFormat, bool), List<(RenderTarget2D Target, long ReleasedAt)>> _pool = new();
+
+    // A free target unused for this long is freed (ADR-0630). Elapsed time, not frames: the frame rate does not change it.
+    private static readonly long IdleDelay = 5 * Stopwatch.Frequency;
     private readonly GraphicsDevice _graphicsDevice;
     private bool _disposed;
+
+    // Stamps the releases, in Stopwatch ticks. A test replaces it.
+    internal Func<long> Clock { get; set; } = Stopwatch.GetTimestamp;
 
     /// <summary>A process-wide shared pool. Assign to the engine's GameManager or CasaEngineGame.</summary>
     public static RenderTargetPool Shared { get; set; }
@@ -37,7 +45,7 @@ public sealed class RenderTargetPool : IDisposable
         get
         {
             int count = 0;
-            foreach (var queue in _pool.Values) count += queue.Count;
+            foreach (var free in _pool.Values) count += free.Count;
             return count;
         }
     }
@@ -68,9 +76,12 @@ public sealed class RenderTargetPool : IDisposable
 
         var key = (width, height, surfaceFormat, depthFormat, mipMap);
 
-        if (_pool.TryGetValue(key, out var queue) && queue.Count > 0)
+        if (_pool.TryGetValue(key, out var free) && free.Count > 0)
         {
-            return queue.Dequeue();
+            // The most recently released first, so the targets a frame does not need grow old and are freed.
+            var target = free[^1].Target;
+            free.RemoveAt(free.Count - 1);
+            return target;
         }
 
         // Create a brand-new RT. The count grows once the target exists: a format the device refuses throws from the
@@ -101,13 +112,45 @@ public sealed class RenderTargetPool : IDisposable
 
         var key = (rt.Width, rt.Height, rt.Format, rt.DepthStencilFormat, rt.LevelCount > 1);
 
-        if (!_pool.TryGetValue(key, out var queue))
+        if (!_pool.TryGetValue(key, out var free))
         {
-            queue = new Queue<RenderTarget2D>();
-            _pool[key] = queue;
+            free = new List<(RenderTarget2D Target, long ReleasedAt)>();
+            _pool[key] = free;
         }
 
-        queue.Enqueue(rt);
+        free.Add((rt, Clock()));
+    }
+
+    /// <summary>
+    /// Disposes the free targets released more than five seconds before <paramref name="now"/> (a
+    /// <see cref="Stopwatch.GetTimestamp"/> value) and returns how many. The engine calls it between two frames, so a
+    /// target is never disposed while a draw still uses it. A target taken again every frame is never that old.
+    /// </summary>
+    internal int ReleaseIdle(long now)
+    {
+        var disposed = 0;
+        foreach (var pair in _pool)
+        {
+            // Released in order, so the oldest are at the front.
+            var free = pair.Value;
+            var idle = 0;
+            while (idle < free.Count && now - free[idle].ReleasedAt > IdleDelay)
+            {
+                free[idle].Target.Dispose();
+                idle++;
+            }
+
+            free.RemoveRange(0, idle);
+            TotalCount -= idle;
+            disposed += idle;
+
+            if (free.Count == 0)
+            {
+                _pool.Remove(pair.Key);
+            }
+        }
+
+        return disposed;
     }
 
     /// <summary>
@@ -116,12 +159,12 @@ public sealed class RenderTargetPool : IDisposable
     /// </summary>
     public void Trim()
     {
-        foreach (var queue in _pool.Values)
+        foreach (var free in _pool.Values)
         {
-            while (queue.TryDequeue(out var rt))
+            foreach (var entry in free)
             {
                 TotalCount--;
-                rt.Dispose();
+                entry.Target.Dispose();
             }
         }
         _pool.Clear();
@@ -134,17 +177,17 @@ public sealed class RenderTargetPool : IDisposable
     public int TrimFree(int width, int height, SurfaceFormat surfaceFormat, DepthFormat depthFormat, bool mipMap = false)
     {
         var key = (width, height, surfaceFormat, depthFormat, mipMap);
-        if (!_pool.TryGetValue(key, out var queue))
+        if (!_pool.TryGetValue(key, out var free))
         {
             return 0;
         }
 
         int disposed = 0;
-        while (queue.TryDequeue(out var rt))
+        foreach (var entry in free)
         {
             TotalCount--;
             disposed++;
-            rt.Dispose();
+            entry.Target.Dispose();
         }
 
         _pool.Remove(key);

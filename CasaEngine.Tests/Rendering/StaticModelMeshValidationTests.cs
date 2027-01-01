@@ -116,7 +116,7 @@ public class StaticModelMeshValidationTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         return logger.Errors;

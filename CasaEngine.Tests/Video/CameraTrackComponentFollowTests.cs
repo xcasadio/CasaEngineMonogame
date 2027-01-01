@@ -171,7 +171,7 @@ public sealed class CameraTrackComponentFollowTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         // The last offset added (200, 0, 0) stays; the keys go on: key 2 is (30, 0, 0).
@@ -401,7 +401,7 @@ public sealed class CameraTrackComponentFollowTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 

@@ -105,9 +105,10 @@ public static class ProjectEffectCache
         {
             compiled = ShaderCompiler.Compile(sourceFullPath, string.Empty, platform, EffectProcessorDebugMode.Optimize);
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is InvalidOperationException or TimeoutException)
         {
-            // ShaderCompiler reports a failed build by throwing, with the formatted diagnostics in the message.
+            // ShaderCompiler reports a failed build by throwing, with the formatted diagnostics in the message. A compiler
+            // that Windows does not start (TimeoutException) is reported the same way: a project still opens.
             return Failed(relative, cachePath, ex.Message);
         }
 

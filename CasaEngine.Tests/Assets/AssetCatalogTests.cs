@@ -6,9 +6,11 @@ using Xunit;
 namespace CasaEngine.Tests.Assets;
 
 [Collection(ProjectEnvironmentCollection.Name)]
-public class AssetCatalogTests
+public class AssetCatalogTests : IDisposable
 {
     private readonly WarningCapture _warnings = WarningCapture.Start();
+
+    public void Dispose() => _warnings.Dispose();
 
     private static readonly Guid FirstHomonym = Guid.Parse("10000000-0000-0000-0000-000000000000");
     private static readonly Guid SecondHomonym = Guid.Parse("20000000-0000-0000-0000-000000000000");

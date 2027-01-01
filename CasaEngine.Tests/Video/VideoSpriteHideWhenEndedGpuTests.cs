@@ -176,7 +176,8 @@ public sealed class VideoSpriteHideWhenEndedGpuTests : IDisposable
     {
         var path = NewVideo(3, 10, corruptFrame: 1);
         var errors = new List<string>();
-        Logs.AddLogger(new CapturingLogger(errors));
+        var logger = new CapturingLogger(errors);
+        Logs.AddLogger(logger);
         try
         {
             GpuDeviceHost.Instance.Invoke(() =>
@@ -198,7 +199,7 @@ public sealed class VideoSpriteHideWhenEndedGpuTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Single(errors, message => message.Contains("frame 1"));

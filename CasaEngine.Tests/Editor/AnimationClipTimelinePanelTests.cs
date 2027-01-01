@@ -63,11 +63,11 @@ public sealed class AnimationClipTimelinePanelTests
     }
 
     [Fact]
-    public void A_Dragged_Event_Stays_Between_The_First_Image_And_The_End_Of_The_Clip()
+    public void A_Dragged_Event_Stays_Between_The_Start_And_The_End_Of_The_Clip()
     {
         var (timeline, _) = Open();
 
-        Assert.Equal(1f / 60f, Snap(timeline, 0, -1f), 5);
+        Assert.Equal(0f, Snap(timeline, 0, -1f), 5);
         Assert.Equal(2f, Snap(timeline, 0, 5f), 5);
     }
 
@@ -80,8 +80,8 @@ public sealed class AnimationClipTimelinePanelTests
 
         // The events are 0.9 s apart: the first one stops there before the end.
         Assert.Equal(1.1f, Snap(timeline, 0, 5f), 5);
-        Assert.Equal(1f / 60f, Snap(timeline, 0, -1f), 5);
-        Assert.Equal(1f / 60f + 0.9f, Snap(timeline, 1, -1f), 5);
+        Assert.Equal(0f, Snap(timeline, 0, -1f), 5);
+        Assert.Equal(0.9f, Snap(timeline, 1, -1f), 5);
     }
 
     private static float Snap(AnimationClipTimelinePanel timeline, int index, float time)

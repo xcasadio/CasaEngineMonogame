@@ -311,6 +311,9 @@ public class WorldViewportPanel : IDisposable
     private static readonly Color DropTargetColor = new(80, 200, 255, 255);
     private readonly ViewportMaterialDrop _materialDrop = new();
     private Vector3 _dropPoint;
+    // True when the point of the drop is on a surface or on the grid; the up axis across which it was found.
+    private bool _dropRests;
+    private Vector3 _dropUp;
     private EditorHiddenEntityWireOverlayRenderer _dropTargetWireOverlayRenderer;
     private MGTextBlock _dropTargetLabel;
     private IReadOnlyList<ContentItem> _draggedItems;
@@ -813,7 +816,7 @@ public class WorldViewportPanel : IDisposable
             _gizmoReadoutBox = new MGBorder(
                 _window,
                 new Thickness(1),
-                new MGUniformBorderBrush(new MGSolidFillBrush(new Color(255, 255, 255, 110))))
+                new MGUniformBorderBrush(new MGSolidFillBrush(Color.FromNonPremultiplied(255, 255, 255, 110))))
             {
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top,
@@ -1873,7 +1876,8 @@ public class WorldViewportPanel : IDisposable
         }
     }
 
-    private Action CaptureSelection()
+    // What is selected now, as an action that selects it again.
+    internal Action CaptureSelection()
         => ViewportSelectionSnapshot.Capture(_selectedEntity, _selectedComponent, _gizmoController.Selection,
             ApplySelection, RestoreSelectedComponent, RestoreGizmoSelection);
 
@@ -2131,6 +2135,10 @@ public class WorldViewportPanel : IDisposable
             placements[index] = new EntityWorldPlacement(createdEntities[index], null);
         }
 
+        // Their size is known once they are in the world; redo finds them where the first entry left them.
+        bool stands = _dropRests;
+        Vector3 up = _dropUp;
+
         ExecuteWorldCommand(
             description,
             () =>
@@ -2138,8 +2146,13 @@ public class WorldViewportPanel : IDisposable
                 for (int index = 0; index < placements.Length; index++)
                 {
                     placements[index].Enter(world);
+                    if (stands)
+                    {
+                        StandOnDropPoint(createdEntities[index], up);
+                    }
                 }
 
+                stands = false;
                 ApplySelection(lastCreatedEntity);
             },
             () =>
@@ -2365,13 +2378,15 @@ public class WorldViewportPanel : IDisposable
         }
 
         var context = new EditorHistoryContext(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport);
-        if (!DeleteEntities(context, world, entities, ApplySelection))
+        if (!DeleteEntities(context, world, entities, ApplySelection, CaptureSelection()))
         {
             new EditorMessageBoxes(_window.Desktop).ShowMessage("Entity hierarchy", "Cannot change a referenced hierarchy. Edit the source entity asset instead.");
         }
     }
 
-    internal static bool DeleteEntities(EditorHistoryContext context, World world, IReadOnlyList<Entity> entities, Action<Entity> select = null)
+    /// <param name="restoreSelection">Selects again what was selected before, for the undo of a deletion of several entities.</param>
+    internal static bool DeleteEntities(EditorHistoryContext context, World world, IReadOnlyList<Entity> entities, Action<Entity> select = null,
+        Action restoreSelection = null)
     {
         var deletions = new List<EntityWorldPlacement>(entities.Count);
         for (int index = 0; index < entities.Count; index++)
@@ -2409,7 +2424,14 @@ public class WorldViewportPanel : IDisposable
                     deletions[index].Enter(world);
                 }
 
-                select?.Invoke(deletions.Count == 1 ? deletions[0].Entity : null);
+                if (deletions.Count > 1 && restoreSelection != null)
+                {
+                    restoreSelection();
+                }
+                else
+                {
+                    select?.Invoke(deletions.Count == 1 ? deletions[0].Entity : null);
+                }
             }));
         return true;
     }
@@ -2436,12 +2458,22 @@ public class WorldViewportPanel : IDisposable
         SelectedEntityChanged?.Invoke(entity);
     }
 
+    // The entity was created with its origin on the point: it is moved so that what it draws stands there (ADR-0614).
+    private static void StandOnDropPoint(Entity entity, Vector3 up)
+    {
+        if (entity.RootComponent is { } root && EditorDrawnBounds.TryGetSolidBounds(entity, out BoundingBox bounds))
+        {
+            root.Position = EditorDropPlacement.Standing(root.Position, in bounds, up);
+        }
+    }
+
     // Under the pointer (ADR-0606); the target of the view when the view gives no ray.
     private Vector3 GetDropPoint(World world, Point screenPosition)
     {
         Vector3 target = _is2dViewMode
             ? _camera2dController.Target
             : _cameraOrbit?.Target ?? _cameraController.Target;
+        _dropRests = false;
         if (!TryGetDropRay(screenPosition, out Ray ray))
         {
             return target;
@@ -2455,7 +2487,8 @@ public class WorldViewportPanel : IDisposable
         float? surface = ViewportEntityPicker.NearestSurfaceDistance(
             world, in ray, _showHiddenEntities, Matrix.Invert(ActiveCamera.ViewMatrix));
         Vector3 up = _cameraController.UpAxis == ViewportUpAxis.Z ? Vector3.UnitZ : Vector3.UnitY;
-        return EditorDropPlacement.InSpace(in ray, surface, up, Vector3.Distance(ray.Position, target));
+        _dropUp = up;
+        return EditorDropPlacement.InSpace(in ray, surface, up, Vector3.Distance(ray.Position, target), out _dropRests);
     }
 
     private Vector3 GetDropSpawnPosition(int dropIndex)
@@ -2803,6 +2836,14 @@ public class WorldViewportPanel : IDisposable
         gizmoRow.TryAddChild(_gizmoSettings.RotateStep);
         gizmoRow.TryAddChild(_gizmoSettings.ScaleStep);
         gizmoRow.TryAddChild(_gizmoSettings.Pivot);
+        _scriptBuildStatus = new MGTextBlock(_window, string.Empty)
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            FontSize = 11,
+            Margin = new Thickness(8, 0, 0, 0),
+            Visibility = Visibility.Collapsed,
+        };
+        gizmoRow.TryAddChild(_scriptBuildStatus);
         toolbar.TryAddChild(new MGSeparator(_window, Orientation.Vertical)
         {
             Margin = new Thickness(4, 2, 4, 2),
@@ -3019,7 +3060,7 @@ public class WorldViewportPanel : IDisposable
     /// Reflects the play mode state on the toolbar toggles without re-triggering
     /// their callbacks.
     /// </summary>
-    public void SynchronizePlayToolbarState(bool isSessionActive, bool isPaused)
+    public void SynchronizePlayToolbarState(bool isSessionActive, bool isPaused, bool isPlayPending = false)
     {
         if (!ShowGizmoToolbar || _playToggleButton == null)
         {
@@ -3029,7 +3070,8 @@ public class WorldViewportPanel : IDisposable
         _suspendToolbarCallbacks = true;
         try
         {
-            _playToggleButton.IsChecked = isSessionActive;
+            // Checked while Play waits for the scripts: unchecking it takes the request back.
+            _playToggleButton.IsChecked = isSessionActive || isPlayPending;
             _pauseToggleButton.IsChecked = isPaused;
             _stepButton.IsEnabled = isSessionActive;
             _playModeComboBox.IsEnabled = !isSessionActive;
@@ -3039,6 +3081,20 @@ public class WorldViewportPanel : IDisposable
         {
             _suspendToolbarCallbacks = false;
         }
+    }
+
+    private MGTextBlock _scriptBuildStatus;
+
+    /// <summary>Says in the toolbar that the scripts are being built; null shows nothing.</summary>
+    public void SetScriptBuildStatus(string status)
+    {
+        if (_scriptBuildStatus == null || _scriptBuildStatus.Text == (status ?? string.Empty))
+        {
+            return;
+        }
+
+        _scriptBuildStatus.Text = status ?? string.Empty;
+        _scriptBuildStatus.Visibility = status == null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void SynchronizeViewModeToolbarState()
@@ -3738,6 +3794,8 @@ public class WorldViewportPanel : IDisposable
         overlayPipeline.RenderGridAction = RenderEditorGrid2d;
         overlayPipeline.RenderGroundGridAction = RenderEditorGroundGrid;
         overlayPipeline.RenderAxisAction = RenderEditorAxis;
+        overlayPipeline.RenderIconsAction = RenderEditorIcons;
+        overlayPipeline.RenderHandlesAction = RenderEditorHandles;
         if (overlayPipeline.RenderVectorOverlayAction != RenderEditorVectorOverlay)
         {
             _externalVectorOverlayAction = overlayPipeline.RenderVectorOverlayAction;
@@ -3839,8 +3897,11 @@ public class WorldViewportPanel : IDisposable
         }
 
         DrawJointOverlay(graphicsDevice, view, in frame);
+    }
 
-        // Last, so that no other helper hides a handle.
+    // After the gizmo and the other helpers, so that nothing hides a handle.
+    private void RenderEditorHandles(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
+    {
         if (_handles != null)
         {
             _handleOverlayRenderer?.Draw(
@@ -3875,7 +3936,11 @@ public class WorldViewportPanel : IDisposable
     {
         _externalUiOverlayAction?.Invoke(graphicsDevice, view, frame);
         CaptureLightingDiagnostics(in frame);
+    }
 
+    // Before the gizmo: the icon of a light or of a camera must not hide a handle.
+    private void RenderEditorIcons(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
+    {
         var lightItems = CollectLightItems(view.World);
         _lightBillboardOverlayRenderer?.Draw(graphicsDevice, in frame, lightItems);
 

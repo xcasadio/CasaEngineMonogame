@@ -92,7 +92,7 @@ public sealed class AssetLoadMessageTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 

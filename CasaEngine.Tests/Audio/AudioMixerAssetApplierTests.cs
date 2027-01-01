@@ -48,7 +48,7 @@ public class AudioMixerAssetApplierTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 

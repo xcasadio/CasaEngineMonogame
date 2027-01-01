@@ -184,7 +184,7 @@ public sealed partial class VisualEffectRuntimeTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Equal(3, Samples(effects, id).Logic.Count);
@@ -216,7 +216,7 @@ public sealed partial class VisualEffectRuntimeTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         EffectTrailSamples samples = Samples(director, id);

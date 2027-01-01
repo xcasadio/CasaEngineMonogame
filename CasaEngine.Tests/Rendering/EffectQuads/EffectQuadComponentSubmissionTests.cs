@@ -293,7 +293,7 @@ public class EffectQuadComponentSubmissionTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         var warning = Assert.Single(logger.Warnings);
@@ -322,7 +322,7 @@ public class EffectQuadComponentSubmissionTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Single(logger.Warnings);
@@ -349,7 +349,7 @@ public class EffectQuadComponentSubmissionTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Equal(new[] { SheetA }, asked);

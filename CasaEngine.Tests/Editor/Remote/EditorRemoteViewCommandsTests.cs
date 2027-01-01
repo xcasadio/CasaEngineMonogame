@@ -99,6 +99,57 @@ public sealed class EditorRemoteViewCommandsTests : IDisposable
         Assert.False(File.Exists(path));
     }
 
+    // The scripts are built in the background: the answer comes once Play has started or not.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PlayStart_AnswersOnceTheBuildIsOver(bool started)
+    {
+        _host.PlayWaits = true;
+
+        RemoteCall call = Start("play.start");
+        _control.Pump();
+        Assert.False(call.Completion.IsCompleted);
+        // A second request must not take the first one back.
+        RemoteCall again = Start("play.start");
+        Assert.Equal(1, _host.StartPlayCount);
+
+        _host.IsPlayPending = false;
+        _host.IsPlaySessionActive = started;
+        _control.Pump();
+
+        Assert.Equal(started, call.Completion.Result.Error == null);
+        Assert.Equal(started, again.Completion.Result.Error == null);
+    }
+
+    [Fact]
+    public void PlayStop_TakesBackAWaitingPlay()
+    {
+        _host.PlayWaits = true;
+        RemoteCall call = Start("play.start");
+
+        Start("play.stop");
+        _control.Pump();
+
+        Assert.False(_host.IsPlayPending);
+        Assert.Equal(RemoteErrorReasons.Failed, call.Completion.Result.Error!.Data!.Reason);
+    }
+
+    [Fact]
+    public void PlayStart_WaitsLongerThanABuildMayLast()
+    {
+        _host.PlayWaits = true;
+        RemoteCall call = Start("play.start");
+
+        _now = 181;
+        _control.Pump();
+        Assert.False(call.Completion.IsCompleted);
+
+        _now = EditorRemoteViewCommands.PlayStartTimeoutSeconds + 1;
+        _control.Pump();
+        Assert.Equal(RemoteErrorReasons.Timeout, call.Completion.Result.Error!.Data!.Reason);
+    }
+
     [Fact]
     public void PlayStart_ReportsAFailedStart()
     {

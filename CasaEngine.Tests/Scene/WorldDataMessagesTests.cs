@@ -14,9 +14,11 @@ namespace CasaEngine.Tests.Scene;
 
 /// <summary>A world file at fault: each missing key is named with its object, and refused only when nothing can stand for it (ADR-0500).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
-public class WorldDataMessagesTests
+public class WorldDataMessagesTests : IDisposable
 {
     private readonly WarningCapture _warnings = WarningCapture.Start();
+
+    public void Dispose() => _warnings.Dispose();
 
     private static string UniqueName() => "data " + Guid.NewGuid().ToString("N");
 

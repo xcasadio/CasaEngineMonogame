@@ -17,6 +17,7 @@ using CasaEngine.Editor.ContentBrowser.Views;
 using CasaEngine.Editor.Extensibility.Registries;
 using CasaEngine.Editor.Styling;
 using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.Dependencies;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
@@ -52,6 +53,7 @@ namespace CasaEngine.Editor.Controls;
 /// </summary>
 public class ContentBrowserPanel
 {
+    private const int ToolTipMaxWidth = 480;
     private const int ToolTipMaxHeight = 600;
 
     private static readonly Color ToolbarBackgroundColor = EditorThemePalette.ToolbarBackground;
@@ -277,6 +279,14 @@ public class ContentBrowserPanel
 
     private readonly MGWindow _window;
     private readonly EditorMessageBoxes _messageBoxes;
+    private AssetDeletionPrompt _deletionPrompt;
+    private AssetUsersLookup _usersLookup;
+
+    /// <summary>The dependency search asked before a deletion; without one the question stays the plain one.</summary>
+    internal AssetDependencySearch AssetSearch { get; set; }
+
+    /// <summary>The modified documents, which a search does not see.</summary>
+    internal Func<IReadOnlyList<string>> UnsavedDocuments { get; set; }
 
     public ContentBrowserConfig Config { get; }
 
@@ -595,6 +605,9 @@ public class ContentBrowserPanel
             RefreshItemTypes(_rootItem);
             RefreshAssetList();
         }
+
+        _deletionPrompt?.Update();
+        _usersLookup?.Update();
 
         if (!string.IsNullOrEmpty(_pendingOperationError))
         {
@@ -1085,6 +1098,12 @@ public class ContentBrowserPanel
             AppendContextMenuExtensions(menu, selected);
         }
 
+        if (selected is { IsDirectory: false } && AssetSearch != null)
+        {
+            menu.AddSeparator();
+            menu.AddButton("Find Users", _ => FindUsers(selected));
+        }
+
         if (selected == null || selected.IsDirectory)
         {
             AppendPluginAssetCreation(menu, selected ?? _currentFolder);
@@ -1157,13 +1176,41 @@ public class ContentBrowserPanel
             return;
         }
 
-        _messageBoxes.AskYesNo("Content Browser", $"Delete '{item.Name}'?", confirmed =>
+        AskBeforeDeleting($"Delete '{item.Name}'?", new[] { item }, () => DeleteItem(item));
+    }
+
+    // The answer goes to the console; nothing waits for it.
+    private void FindUsers(ContentItem item)
+    {
+        if (AssetSearch?.Start() is not { } search)
         {
-            if (confirmed)
+            return;
+        }
+
+        _usersLookup ??= new AssetUsersLookup(Logs.WriteInfo);
+        _usersLookup.Find(
+            search.Graph, search.ProjectFolder, item.FullPath, UnsavedDocuments?.Invoke() ?? Array.Empty<string>());
+    }
+
+    // One and several items are asked about the same way.
+    private void AskBeforeDeleting(string question, IReadOnlyList<ContentItem> items, Action delete)
+    {
+        if (AssetSearch?.Start() is not { } search)
+        {
+            _messageBoxes.AskYesNo("Content Browser", question, confirmed =>
             {
-                DeleteItem(item);
-            }
-        });
+                if (confirmed)
+                {
+                    delete();
+                }
+            });
+            return;
+        }
+
+        _deletionPrompt ??= new AssetDeletionPrompt(_messageBoxes);
+        _deletionPrompt.Ask(
+            "Content Browser", question, search.Graph, search.ProjectFolder, items.Select(item => item.FullPath).ToList(),
+            UnsavedDocuments?.Invoke() ?? Array.Empty<string>(), delete);
     }
 
     private void DeleteItem(ContentItem item)
@@ -2143,13 +2190,7 @@ public class ContentBrowserPanel
             return;
         }
 
-        _messageBoxes.AskYesNo("Content Browser", $"Delete {selectedItems.Count} items?", confirmed =>
-        {
-            if (confirmed)
-            {
-                DeleteItems(selectedItems);
-            }
-        });
+        AskBeforeDeleting($"Delete {selectedItems.Count} items?", selectedItems, () => DeleteItems(selectedItems));
     }
 
     private void DeleteItems(List<ContentItem> selectedItems)
@@ -2928,11 +2969,12 @@ public class ContentBrowserPanel
         FitToolTipHeight(binding);
     }
 
-    //  The width depends on the type, the height on the content; MGUI measures it again when a text changes
+    //  The width depends on the type and grows for a line that does not wrap, up to ToolTipMaxWidth; MGUI measures it again
+    //  when a text changes
     private static void FitToolTipHeight(ItemToolTipBinding binding)
     {
         int width = binding.IsTexture ? 280 : 260;
-        binding.ToolTip.ApplySizeToContent(SizeToContent.Height, width, 1, width, ToolTipMaxHeight, false);
+        binding.ToolTip.ApplySizeToContent(SizeToContent.WidthAndHeight, width, 1, ToolTipMaxWidth, ToolTipMaxHeight, false);
     }
 
     private static void SetToolTipText(MGTextBlock textBlock, string value)

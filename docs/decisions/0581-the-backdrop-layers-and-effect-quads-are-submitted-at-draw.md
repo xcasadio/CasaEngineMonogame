@@ -26,4 +26,4 @@ of entries with the same sort key does not change between them.
   measured.
 - The device scissor is read when the frame starts to be drawn.
 - Code that drives these components by hand calls `Draw` after `Update` to queue them.
-- The screen effect veil below the interface is still queued in `Update`: it is not part of this decision.
+- The screen effect veil below the interface was left queued in `Update` by this decision. It follows the same rule since 2027-01-01: its quad under a 2D camera is queued in `Draw`.

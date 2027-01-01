@@ -1,7 +1,7 @@
 # CasaEngine audio system — V1
 
 > **Status:** Partial
-> **Verified against:** `4696b8f74`; link to the sounds per surface of animation events against `05448a848`; the loading of a wrongly typed setting and of an unreadable clip against `8b9a8692f` + this change (tests)
+> **Verified against:** `4696b8f74`; link to the sounds per surface of animation events against `05448a848`; the loading of a wrongly typed setting and of an unreadable clip against `8b9a8692f` + this change (tests);  the release of unused sounds against `7c8fb2396` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** The engine audio runtime: sound assets, voices, streamed music, mixing buses with effects, spatial sound, the software mixer backend and the audio demo. What is not built (persisted player volumes, a PSX sequencer) is in the design notes.
 > **Code:** `CasaEngine/Framework/Audio/` (`AudioService`, `SoundAsset`, `MusicPlayer`, `SoftwareAudioBackend`, `AudioMixer`), `AudioSystemComponent`, `SoundEmitterComponent`, `AudioListenerComponent`
@@ -417,8 +417,14 @@ is clamped (volume in [0, 1], pitch in [-1, 1]). One draw per playback: a looped
 keeps its own. The random source is `AudioService.VariationRandom` (`Random.Shared` by default,
 game thread only), replaceable for a test or a deterministic replay. If the drawn file does not
 load, nothing plays (throttled log), with no fallback to another file. Each drawn file
-is loaded and decoded at its first playback, on the game thread, then stays in memory for
-the life of the clip provider.
+is loaded and decoded at its first playback, on the game thread, then stays in memory while it is used.
+
+**When a sound is freed** ([ADR-0634](../decisions/0634-sounds-a-whole-world-did-not-use-are-freed.md)). At the start of a
+world change, the engine's clip provider gives back every sound that was not asked for (played or preloaded) since the
+previous change and that no voice plays, paused voices included. So a sound stays through the world that last used it
+and the next one, and a sound two worlds in a row use is read once. A freed sound is read again at its next use. Streamed
+music is not concerned. Do not keep an `IAudioClip` of `ClipProvider` across worlds: ask for it again, or take your own
+handle with `AssetContentManager.Acquire<IAudioClip>`.
 
 **Priorities and voice stealing.** When all the voices of the backend are taken, a sound without priority
 is refused. A sound of priority `p > 0` (that of the asset, or
@@ -753,7 +759,7 @@ tag of the ground under the entity (ADR-0545, ADR-0546): see
 **Preloading.** `AudioService.PreloadSound(asset)` loads at once, through the clip provider, the
 main file and the variations of the asset, so that the first play reads no file. It returns the
 number of files loaded; without a provider, for a streamed sound or after `Dispose`, it loads
-nothing. The skinned mesh component calls it for the sounds of its events, on the service of its
+nothing. A preload counts as a use for one world change, see above. The skinned mesh component calls it for the sounds of its events, on the service of its
 world's game and again on any other service its events are played on.
 
 ---

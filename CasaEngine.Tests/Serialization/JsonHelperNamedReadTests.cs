@@ -6,9 +6,11 @@ using Xunit;
 
 namespace CasaEngine.Tests.Serialization;
 
-public class JsonHelperNamedReadTests
+public class JsonHelperNamedReadTests : IDisposable
 {
     private readonly WarningCapture _warnings = WarningCapture.Start();
+
+    public void Dispose() => _warnings.Dispose();
 
     private static string Owner() => "thing " + Guid.NewGuid().ToString("N");
 

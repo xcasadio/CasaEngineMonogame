@@ -32,7 +32,7 @@ public class ViewTransparentQueueTests
     [Fact]
     public void AMeshWithANonFiniteDepthIsSkippedAndWarnedOnce()
     {
-        var warnings = WarningCapture.Start();
+        using var warnings = WarningCapture.Start();
         var queue = new ViewTransparentQueue();
         var wrong = new StaticModelMesh { Name = "nan " + Guid.NewGuid().ToString("N") };
         var valid = new StaticModelMesh();

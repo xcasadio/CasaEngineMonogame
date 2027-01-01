@@ -75,7 +75,7 @@ public sealed class ViewportHandleEditSessionTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         return logger.Errors;

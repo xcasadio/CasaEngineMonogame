@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
 using CasaEngine.Core.Logging;
+using CasaEngine.Processes;
 
 namespace CasaEngine.EditorServices.Scripting;
 
@@ -20,6 +21,8 @@ public static class EditorScriptBuildService
     internal const string RunningMarkerName = ".casaeditor-building";
 
     private const int ReportedOutputLines = 10;
+    private const int LastOutputTimeoutMilliseconds = 5000;
+    internal const int BuildTimeoutMilliseconds = 180000;
 
     private static readonly Regex PercentEncodedCharacter = new("%[0-9A-Fa-f]{2}", RegexOptions.Compiled);
 
@@ -27,8 +30,9 @@ public static class EditorScriptBuildService
         string csprojPath,
         string outputRootDirectory,
         string? expectedAssemblyFileName = null,
-        int timeoutMilliseconds = 180000)
-        => BuildWithCompiler("dotnet", csprojPath, outputRootDirectory, expectedAssemblyFileName, timeoutMilliseconds);
+        int timeoutMilliseconds = BuildTimeoutMilliseconds,
+        CancellationToken cancellation = default)
+        => BuildWithCompiler("dotnet", csprojPath, outputRootDirectory, expectedAssemblyFileName, timeoutMilliseconds, cancellation: cancellation);
 
     /// <summary>
     /// Builds a module for a published game (ADR-0602): Release, no debug tools, no symbols, every intermediate file under
@@ -94,20 +98,19 @@ public static class EditorScriptBuildService
         string csprojPath,
         string outputRootDirectory,
         string? expectedAssemblyFileName = null,
-        int timeoutMilliseconds = 180000,
+        int timeoutMilliseconds = BuildTimeoutMilliseconds,
         string configuration = "Debug",
         string additionalArguments = "",
         CancellationToken cancellation = default,
         bool ownedByPublication = false,
-        Action<Process>? started = null)
+        Action<Process>? started = null,
+        ProcessStarter? starter = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(csprojPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputRootDirectory);
 
         string fullCsprojPath = Path.GetFullPath(csprojPath);
-        string buildDirectory = Path.Combine(
-            Path.GetFullPath(outputRootDirectory),
-            DateTime.UtcNow.ToString(BuildDirectoryNameFormat));
+        string buildDirectory = NewBuildDirectory(outputRootDirectory);
 
         if (!File.Exists(fullCsprojPath))
         {
@@ -124,6 +127,18 @@ public static class EditorScriptBuildService
             return new ScriptBuildResult { Success = false, BuildDirectory = buildDirectory, Errors = new[] { error } };
         }
 
+        // A publication builds into its own artifacts folder, not into the obj of the project.
+        using var turn = ownedByPublication ? null : ProjectBuildTurn.Take(fullCsprojPath, timeoutMilliseconds);
+        if (turn == null && !ownedByPublication)
+        {
+            string error = $"A previous build of this project is still running after {timeoutMilliseconds / 1000}s: {fullCsprojPath}";
+            Logs.WriteError(error);
+            return new ScriptBuildResult { Success = false, BuildDirectory = buildDirectory, Errors = new[] { error } };
+        }
+
+        // Named at the start of the build, which may have waited for its turn.
+        buildDirectory = NewBuildDirectory(outputRootDirectory);
+        var startedUtc = DateTime.UtcNow;
         Directory.CreateDirectory(buildDirectory);
         // The system deletes it when the build ends, also when the editor is killed.
         using var runningMarker = new FileStream(
@@ -139,6 +154,9 @@ public static class EditorScriptBuildService
             Arguments = $"build \"{fullCsprojPath}\" -c {configuration} -o \"{outputProperty}\" --nologo -v q {additionalArguments}".TrimEnd(),
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            // dotnet writes UTF-8 when redirected; the default of a program without console is the ANSI code page.
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
             UseShellExecute = false,
             CreateNoWindow = true,
             WorkingDirectory = Path.GetDirectoryName(fullCsprojPath)!,
@@ -149,21 +167,36 @@ public static class EditorScriptBuildService
         }
 
         var output = new StringBuilder();
-        using var process = new Process { StartInfo = startInfo };
-        process.OutputDataReceived += (_, e) => { if (e.Data != null) { output.AppendLine(e.Data); } };
-        process.ErrorDataReceived += (_, e) => { if (e.Data != null) { output.AppendLine(e.Data); } };
+        void Receive(object sender, DataReceivedEventArgs line)
+        {
+            if (line.Data != null)
+            {
+                lock (output)
+                {
+                    output.AppendLine(line.Data);
+                }
+            }
+        }
 
+        Process compilation;
         try
         {
-            process.Start();
+            // Bounded, and cancellable: Windows may never finish creating a process (ADR-0636).
+            compilation = (starter ?? ProcessStarter.Shared).Start(startInfo, cancellation, prepared =>
+            {
+                prepared.OutputDataReceived += Receive;
+                prepared.ErrorDataReceived += Receive;
+            });
         }
-        catch (Win32Exception ex)
+        catch (Exception ex) when (ex is Win32Exception or ProcessStartTimeoutException)
         {
             string error = $"dotnet could not be started: {ex.Message}";
             Logs.WriteError(error);
             return new ScriptBuildResult { Success = false, BuildDirectory = buildDirectory, Errors = new[] { error }, CompilerNotStarted = true };
         }
 
+        using var process = compilation;
+        turn?.Started(process);
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
         if (ownedByPublication)
@@ -172,11 +205,16 @@ public static class EditorScriptBuildService
             ChildProcess.Adopt(process);
         }
 
+        // The editor closes: nothing would watch the compiler. That process alone is stopped, never its tree, which may hold a
+        // build server that the builds of others use. A publication stops its own, which starts none.
+        using var stop = ownedByPublication ? default : cancellation.Register(() => StopCompiler(process));
         started?.Invoke(process);
 
-        if (!(ownedByPublication
-                ? ChildProcess.WaitForExit(process, timeoutMilliseconds, cancellation)
-                : process.WaitForExit(timeoutMilliseconds)))
+        var ended = ownedByPublication
+            ? ChildProcess.WaitForExit(process, timeoutMilliseconds, cancellation)
+            : process.WaitForExit(timeoutMilliseconds);
+        cancellation.ThrowIfCancellationRequested();
+        if (!ended)
         {
             try
             {
@@ -192,16 +230,20 @@ public static class EditorScriptBuildService
             return new ScriptBuildResult { Success = false, BuildDirectory = buildDirectory, Errors = new[] { error } };
         }
 
-        // Flush the async readers.
-        process.WaitForExit();
+        ReadLastOutput(process);
+        string received;
+        lock (output)
+        {
+            received = output.ToString();
+        }
 
-        var errors = ExtractErrors(output.ToString());
+        var errors = ExtractErrors(received);
 
         if (process.ExitCode != 0 || errors.Count > 0)
         {
             if (errors.Count == 0)
             {
-                errors.Add(DescribeExit(process.ExitCode, output.ToString()));
+                errors.Add(DescribeExit(process.ExitCode, received));
             }
 
             foreach (var error in errors)
@@ -223,6 +265,11 @@ public static class EditorScriptBuildService
             return new ScriptBuildResult { Success = false, BuildDirectory = buildDirectory, Errors = new[] { error } };
         }
 
+        if (!ownedByPublication)
+        {
+            DateAsBuiltFrom(fullCsprojPath, assemblyPath, startedUtc);
+        }
+
         Logs.WriteInfo($"Gameplay scripts built: {assemblyPath}");
         return new ScriptBuildResult
         {
@@ -230,6 +277,66 @@ public static class EditorScriptBuildService
             BuildDirectory = buildDirectory,
             OutputAssemblyPath = assemblyPath,
         };
+    }
+
+    private static void StopCompiler(Process process)
+    {
+        try
+        {
+            process.Kill();
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
+        {
+            // It has ended by itself.
+        }
+    }
+
+    private static string NewBuildDirectory(string outputRootDirectory)
+        => Path.Combine(Path.GetFullPath(outputRootDirectory), DateTime.UtcNow.ToString(BuildDirectoryNameFormat));
+
+    // The editor and MSBuild compare the dates of the sources with those of the assemblies. Dated at the start of the build,
+    // an assembly is older than a source saved while the compiler ran, which is then built again.
+    private static void DateAsBuiltFrom(string csprojPath, string assemblyPath, DateTime startedUtc)
+    {
+        try
+        {
+            File.SetLastWriteTimeUtc(assemblyPath, startedUtc);
+            var intermediate = Path.Combine(Path.GetDirectoryName(csprojPath)!, "obj");
+            if (!Directory.Exists(intermediate))
+            {
+                return;
+            }
+
+            foreach (var file in Directory.EnumerateFiles(intermediate, Path.GetFileName(assemblyPath), SearchOption.AllDirectories))
+            {
+                // Only what this build wrote.
+                if (File.GetLastWriteTimeUtc(file) > startedUtc)
+                {
+                    File.SetLastWriteTimeUtc(file, startedUtc);
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Logs.WriteWarning($"Could not date the built assembly, a change made during the build may be missed: {exception.Message}");
+        }
+    }
+
+    // A process the build started, as a build server, may keep the output open long after the compiler ended.
+    private static void ReadLastOutput(Process process)
+    {
+        using var timeout = new CancellationTokenSource(LastOutputTimeoutMilliseconds);
+        try
+        {
+            // Unlike WaitForExit(int), this also waits for the end of both outputs.
+            process.WaitForExitAsync(timeout.Token).GetAwaiter().GetResult();
+        }
+        catch (OperationCanceledException)
+        {
+            process.CancelOutputRead();
+            process.CancelErrorRead();
+            Logs.WriteWarning($"The build ended but its output was still open after {LastOutputTimeoutMilliseconds / 1000}s: what was received is used.");
+        }
     }
 
     // A failure without error line, as when no installed SDK fits, is only explained by what dotnet wrote.

@@ -189,7 +189,7 @@ public class SoundEmitterComponentTests
     [Fact]
     public void AnotherSceneComponent_WithoutATransformOrChildren_LoadsWithTheDefault_AndSaysWhichKeyIsMissing()
     {
-        var warnings = WarningCapture.Start();
+        using var warnings = WarningCapture.Start();
         string name = $"root {Guid.NewGuid()}";
         var withoutTransform = new JObject
         {

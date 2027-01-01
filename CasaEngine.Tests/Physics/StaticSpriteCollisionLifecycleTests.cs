@@ -1,4 +1,3 @@
-#pragma warning disable CS0618, CS0672 // the legacy OnEnabledValueChange hook is exercised on purpose (obsolete since ADR-0257)
 using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -1000,7 +999,7 @@ public class StaticSpriteCollisionLifecycleTests
     }
 
     [Fact]
-    public void AnEnabledNotificationBeforeTheEntry_DoesNotThrow_AndBuildsNothing()
+    public void AnEnabledToggleBeforeTheEntry_DoesNotThrow_AndBuildsNothing()
     {
         var assets = new SpriteAssets();
         using var rig = new Rig(assets);
@@ -1012,7 +1011,6 @@ public class StaticSpriteCollisionLifecycleTests
         {
             entity.IsEnabled = false;
             entity.IsEnabled = true;
-            sprite.OnEnabledValueChange();
         });
 
         Assert.Null(exception);
@@ -1021,16 +1019,6 @@ public class StaticSpriteCollisionLifecycleTests
 
         EditorWorldEditingService.AddEntityReference(rig.World, new EntityReference { AssetId = Guid.Empty, Entity = entity });
         Assert.Equal(2, rig.Physics.CollisionObjectCount);
-    }
-
-    [Fact]
-    public void AnEnabledNotificationWithoutOwner_DoesNotThrow()
-    {
-        var sprite = new StaticSpriteComponent();
-
-        var exception = Record.Exception(() => sprite.OnEnabledValueChange());
-
-        Assert.Null(exception);
     }
 
     [Fact]
@@ -1070,9 +1058,8 @@ public class StaticSpriteCollisionLifecycleTests
         Assert.Equal(2, rig.Physics.CollisionObjectCount);
         Assert.Equal(2, HeldCollisions(sprite));
 
-        // A notification that changes nothing (enabled again, called directly) does not append a second set.
-        sprite.OnEnabledValueChange();
-        sprite.OnEnabledValueChange();
+        // Enabling an enabled entity again does not append a second set.
+        entity.IsEnabled = true;
         Assert.Equal(2, rig.Physics.CollisionObjectCount);
         Assert.Equal(2, HeldCollisions(sprite));
         Assert.Equal(2, ShapeReferences(rig.Physics));

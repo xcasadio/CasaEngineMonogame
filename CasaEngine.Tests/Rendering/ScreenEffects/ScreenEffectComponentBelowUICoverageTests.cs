@@ -36,6 +36,7 @@ public class ScreenEffectComponentBelowUICoverageTests
         component.Service.SetOverlay(10, 20, 30, 255, SpriteBlendMode.AlphaBlend);
 
         component.Update(new GameTime());
+        component.Draw(new GameTime());
 
         var entry = Assert.Single(GetSpriteDatas(renderer).Cast<object>());
         var world = (Matrix)GetField(entry, "WorldMatrix");
@@ -67,6 +68,7 @@ public class ScreenEffectComponentBelowUICoverageTests
         component.Service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 0f, SpriteBlendMode.Opaque, edge, 0.5f, 0.5f);
 
         component.Update(new GameTime());
+        component.Draw(new GameTime());
 
         var entry = Assert.Single(GetSpriteDatas(renderer).Cast<object>());
         var world = (Matrix)GetField(entry, "WorldMatrix");

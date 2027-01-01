@@ -128,7 +128,7 @@ No threading found in the runtime files of the system (no `Task`, lock or thread
 | `AnimatedSpriteComponent.AnimationEventTriggered` | component | `OnAnimationEventTriggered`, gated by `RaisesGameplayNotifications` | game code |
 | `AnimationFinished`, `AnimationLooped` | component | `Update` (logical clock off) or `AdvanceLogicalTicks` (on), gated by `RaisesGameplayNotifications` | game code |
 
-An event fires when its time is greater than the start of the step and not greater than its end (D14 for time 0, D17 for the order). `Seek` dispatches none. The editor preview passes through `Seek`.
+An event fires when its time is greater than the start of the step and not greater than its end (D17 for the order). The events at 0 s are a case of their own, dispatched before the others by `DispatchStartEvents`: once in the first `Update` after `Reset`, whatever its elapsed time (`_startEventsPending`), and once at each turn of a loop, in the update that makes the turn. So a step that lands exactly on the duration fires them at once and the next one does not, and a clip without duration fires them once. `Seek` dispatches none and cancels the pending ones, even when it goes to 0: a playback started later than 0 does not fire them. The logical clock plays no part: the authored events follow `Update`. An event at 0 s fires for the 3D animation too ([ADR-0617](../decisions/0617-an-event-at-time-zero-fires.md), see [skeletal-animation.md](../engine/skeletal-animation.md)). The editor preview passes through `Seek`.
 
 ## Serialization
 
@@ -158,7 +158,7 @@ The extension `.anim2d` is `Constants.FileNameExtensions.Animation2d`. Assets re
 
 - A new track property: add a value to `Animation2dTrackProperty`, a keyframe list and `Load*` in `Animation2dTrackData`, a `TryEvaluate*` and a `switch` case in `Animation2dCompositionSampler.ApplyTrack`, a field in `Animation2dPartRuntimeState`, the adapter's `CloneTrack`, the duration in `Animation2dData`, the sprite collector if it names sprites, the draw, and both editor serializers. The review counts six copies of the same evaluation (X5).
 - A new interpolation: `Animation2dInterpolationMode` has one value and `ApplyTrack` throws for any other; the six `TryEvaluate*` would change.
-- A new playback mode: `AnimationType` has `PingPong` declared with no behaviour (D10); the sampler tests only `Loop`.
+- A new playback mode: the sampler branches on `AnimationType` in `Update` and `Seek`; the component's logical clock (`ResetLogicalClock`) and the editor preview transport (`Animation2dPreviewTransport`) need the same branch.
 - No registry or interface exists for these: the sites above are the real ones.
 
 ## Performance constraints

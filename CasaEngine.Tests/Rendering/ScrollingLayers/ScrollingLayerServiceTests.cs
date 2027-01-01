@@ -39,7 +39,7 @@ public class ScrollingLayerServiceTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         return logger.Warnings;

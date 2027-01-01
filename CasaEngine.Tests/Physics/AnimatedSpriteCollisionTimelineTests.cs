@@ -77,7 +77,7 @@ public class AnimatedSpriteCollisionTimelineTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(warnings);
         }
 
         var warning = Assert.Single(warnings.Messages, message => message.Contains("RenamedAway"));

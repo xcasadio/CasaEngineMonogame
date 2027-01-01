@@ -52,6 +52,20 @@ public sealed class AnimationEventSoundPlaybackTests
     }
 
     [Fact]
+    public void AnEventAtTimeZero_PlaysItsSoundAtTheFirstUpdate_Once()
+    {
+        var fixture = new Fixture();
+        var mesh = fixture.AddActor(Event(0f, "Footstep", fixture.CreateSound()));
+        Assert.True(mesh.PlayAnimation(ClipName, false));
+        Assert.Equal(0, fixture.Backend.PlayCount);
+
+        mesh.Update(0.25f);
+        mesh.Update(0.25f);
+
+        Assert.Equal(1, fixture.Backend.PlayCount);
+    }
+
+    [Fact]
     public void TheGameIsStillSignalled_WithTheSound_AndTheSoundPlaysOnce()
     {
         var fixture = new Fixture();

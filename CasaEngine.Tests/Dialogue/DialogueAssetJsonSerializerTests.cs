@@ -112,6 +112,7 @@ public sealed class DialogueAssetJsonSerializerTests
         }
         finally
         {
+            AssetCatalog.ClearInternal();
             EngineEnvironment.ProjectPath = previousProjectPath;
             if (Directory.Exists(rootDirectory))
             {

@@ -22,14 +22,14 @@ Une fumée, un faisceau ou une traînée placés derrière un sprite mélangé o
 
 - Chaque système de particules, chaque traînée et chaque faisceau devient **un objet** de l'ordre commun de l'ADR-0571, à la profondeur dans la vue du centre de ce qu'il dessine.
 - `RenderQueue`, `Layer` et `SortMode` d'un émetteur ordonnent les particules **à l'intérieur** de leur système. Ils ne classent plus deux systèmes entre eux.
-- `ParticleSystemComponent` reçoit `draw_order` (entier, défaut 0), la même priorité que celle d'un sprite, comparée avant la distance (question P2).
+- `ParticleSystemComponent` reçoit `draw_order` (entier, défaut 0), la même priorité que celle d'un sprite, comparée avant la distance (P2).
 - Un effet visuel (`.vfx`) reçoit aussi `draw_order`, donné à ses particules, à ses traînées et à ses faisceaux. C'est leur seul réglage possible : une traînée et un faisceau n'existent que dans un `.vfx` (`VisualEffectRuntime.cs:739` et `:774`).
 - Les quads des particules passent par un tampon de la carte graphique, rempli une fois par vue (`design.md`, § 4).
 - Aucun réglage pour revenir à l'ancien ordre.
 
 ### Hors périmètre
 
-- Trier un effet visuel composé (`.vfx`) comme un seul objet (question P1).
+- Trier un effet visuel composé (`.vfx`) comme un seul objet (P1).
 - `draw_order` sur les maillages, ceux d'un effet visuel compris : aucun composant de maillage n'a de priorité aujourd'hui. Celui d'un `.vfx` ne s'applique donc pas à ses éléments `mesh`.
 - `draw_order` élément par élément dans un `.vfx`.
 - La clé de tri d'un `DepthSortable2DComponent` sur un effet (`design.md`, § 7).

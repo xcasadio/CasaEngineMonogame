@@ -428,7 +428,7 @@ One view, one `World.Draw`, two resolutions (`LayeredViewPipeline`, plugged in b
    edges are those of the colour, in virtual pixels;
 4. the other renderers are flushed into the native target with the native frame and the same projection (a perspective
    projection depends only on the width/height ratio, which the whole factor keeps): meshes, then, in place of the
-   sprites, their translucent entries in one order with the transparent meshes (ADR-0571) and their `IgnoresDepth`
+   sprites, their translucent entries in one order with the transparent meshes (ADR-0571) and the particle effects (ADR-0590), and their `IgnoresDepth`
    (ADR-0034) entries, at the native resolution, then particles, 3D lines, halos and any renderer added by a project;
 5. the interface is composed into the native target, above the 3D, with the screen-space layers of the view in their order, the 2D layer of `Renderer2DComponent` among them (ADR-0391); the full-screen pass (`View` and `Window` scopes) and
    the presentation are those of `NativeFit`.

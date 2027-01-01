@@ -99,13 +99,15 @@ public static class PublishScripts
     internal sealed record Module(string OwnerId, PluginModuleKind Kind, string? CsprojPath, string AssemblyPath);
 
     // The gameplay assembly and the runtime modules: a game loads no editor module.
-    internal static List<Module> FindModules(PublishPlan plan)
+    internal static List<Module> FindModules(PublishPlan plan) => FindModules(plan.ProjectFile, plan.ProjectFolder);
+
+    internal static List<Module> FindModules(string projectFile, string projectFolder)
     {
-        var projectName = Path.GetFileName(plan.ProjectFile);
+        var projectName = Path.GetFileName(projectFile);
         JObject settings;
         try
         {
-            settings = JsonHelper.ParseObject(File.ReadAllText(plan.ProjectFile));
+            settings = JsonHelper.ParseObject(File.ReadAllText(projectFile));
         }
         catch (JsonException exception)
         {
@@ -130,7 +132,7 @@ public static class PublishScripts
             PluginManifest plugin;
             try
             {
-                plugin = EditorPluginManifest.Read(Path.GetFullPath(Path.Combine(plan.ProjectFolder, path))).Plugin;
+                plugin = EditorPluginManifest.Read(Path.GetFullPath(Path.Combine(projectFolder, path))).Plugin;
             }
             catch (Exception exception) when (exception is InvalidDataException or JsonException or IOException or UnauthorizedAccessException)
             {
@@ -145,9 +147,9 @@ public static class PublishScripts
 
         if ((string?)settings["GameplayDllName"] is { Length: > 0 } dll)
         {
-            var assembly = Path.GetFullPath(Path.Combine(plan.ProjectFolder, dll));
+            var assembly = Path.GetFullPath(Path.Combine(projectFolder, dll));
             var csproj = (string?)settings["GameplayCsprojName"] is { Length: > 0 } name
-                ? Path.GetFullPath(Path.Combine(plan.ProjectFolder, name))
+                ? Path.GetFullPath(Path.Combine(projectFolder, name))
                 : null;
             modules.Add(new Module(Path.GetFileNameWithoutExtension(dll), PluginModuleKind.Gameplay, csproj, assembly));
         }
@@ -155,7 +157,7 @@ public static class PublishScripts
         return modules;
     }
 
-    private static string PublishedPath(PublishPlan plan, string gameFolder, Module module)
+    internal static string PublishedPath(PublishPlan plan, string gameFolder, Module module)
     {
         if (module.Kind == PluginModuleKind.Gameplay)
         {

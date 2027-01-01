@@ -326,7 +326,7 @@ public class AudioServiceDuckingSnapshotTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Single(logger.Warnings, warning => warning.Contains("ducking"));

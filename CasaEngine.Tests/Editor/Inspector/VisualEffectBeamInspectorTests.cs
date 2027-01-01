@@ -326,6 +326,30 @@ public sealed class VisualEffectBeamInspectorTests : IDisposable
     }
 
     [Fact]
+    public void TheDrawOrder_IsARowOfTheEffect_UndoneRedoneSavedAndOpenedAgain()
+    {
+        using (VisualEffectAssetInspectorPanel panel = Open())
+        {
+            IInspectorProperty<int> row = InspectorAdoptionAssert.Property<int>(panel.Inspector!, "effect/draw_order");
+            Assert.Equal(0, row.GetValue());
+            Assert.True(row.TrySetValue(1));
+            Assert.Equal(1, panel.Asset!.DrawOrder);
+            EditorHistoryService.Current.SetActiveContext(Context);
+            Assert.True(EditorHistoryService.Current.Undo());
+            Assert.Equal(0, panel.Asset!.DrawOrder);
+            Assert.True(EditorHistoryService.Current.Redo());
+            Assert.Equal(1, panel.Asset!.DrawOrder);
+            Assert.True(panel.TrySaveLoadedAsset(out string error), error);
+        }
+
+        var written = new VisualEffectAsset();
+        written.Load(Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(FilePath)));
+        Assert.Empty(written.LoadErrors);
+        using VisualEffectAssetInspectorPanel opened = Open(written);
+        Assert.Equal(1, InspectorAdoptionAssert.Property<int>(opened.Inspector!, "effect/draw_order").GetValue());
+    }
+
+    [Fact]
     public void TheBoneOfEachEnd_IsHighlightedOnTheStandIn()
     {
         using VisualEffectAssetInspectorPanel panel = Open();

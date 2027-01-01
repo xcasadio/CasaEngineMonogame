@@ -199,7 +199,7 @@ public class WorldStartupCutsceneTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Equal(CutsceneRuntimeState.Invalid, world.CutsceneDirector.GetDebugSnapshot().State);

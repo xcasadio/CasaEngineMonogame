@@ -47,7 +47,7 @@ public sealed class CutscenePreviewDialogueTests : IDisposable
     public void Dispose()
     {
         _session.Dispose();
-        Logs.Close();
+        Logs.RemoveLogger(_log);
     }
 
     private DialogueBoxes Boxes => _session.World!.DialogueBoxes;

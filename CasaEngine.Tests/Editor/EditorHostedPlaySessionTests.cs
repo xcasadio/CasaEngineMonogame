@@ -128,7 +128,7 @@ public sealed class EditorHostedPlaySessionTests : IDisposable
 
     public void Dispose()
     {
-        Logs.Close();
+        Logs.RemoveLogger(_logger);
         GameSettings.ProjectSettings.FirstWorldLoaded = _firstWorldBefore;
         AssetCatalog.ClearInternal();
         Directory.Delete(_folder, true);

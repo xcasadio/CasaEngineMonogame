@@ -137,7 +137,7 @@ public class GameManagerWorldLoadTests
     /// <summary>
     /// ADR-0037 (P7): the number of assets freed at the start of a world change is traced at Info level -
     /// the visible proof, in the recipe of the plan's parent task, that the map-switch collection runs.
-    /// Uses the engine's own log seam (<see cref="Logs.AddLogger"/>/<see cref="Logs.Close"/>), like
+    /// Uses the engine's own log seam (<see cref="Logs.AddLogger"/>/<see cref="Logs.RemoveLogger"/>), like
     /// <c>ScrollingLayerComponentLoggingTests</c>; <see cref="ProjectEnvironmentCollection"/>
     /// (<c>DisableParallelization = true</c>) keeps this from running concurrently with anything else
     /// touching that process-global state.
@@ -160,7 +160,7 @@ public class GameManagerWorldLoadTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         var info = Assert.Single(logger.Infos);

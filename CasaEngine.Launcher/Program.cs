@@ -5,6 +5,7 @@ using System.Windows.Forms;
 using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.UI;
 #if CASAENGINE_DEBUG_TOOLS
@@ -63,6 +64,8 @@ public static class Program
         // A game published without the debug tools keeps its log short.
 #if CASAENGINE_DEBUG_TOOLS
         Logs.Verbosity = LogVerbosity.Trace;
+        // A development build says which assets the scripts look up by name (ADR-0603).
+        AssetCatalog.ReportNameLookups = true;
 #else
         Logs.Verbosity = LogVerbosity.Info;
 #endif

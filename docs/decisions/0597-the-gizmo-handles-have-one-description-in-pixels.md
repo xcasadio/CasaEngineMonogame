@@ -14,7 +14,7 @@
 
 `GizmoLayout` projects the gizmo into shapes in pixels of the view: lines, discs and convex polygons. The drawing fills these shapes and the pick measures the distance of the pointer to the same ones.
 
-An axis is 100 pixels long by default (50 to 200 by setting), in perspective as in orthographic. A view lower than four times that size shrinks the gizmo in proportion.
+An axis is 100 pixels long by default (50 to 200 by setting), in perspective as in orthographic. A view lower than four times that size shortens the axes, rings and squares in proportion. Lines, centre and heads keep their thickness (decision of the author, amended 2027-01-01, after the trial showed that a size of 200 drew thinner handles than a size of 100).
 
 Pick margins: 8 pixels around the centre of the centre handle, 6 around an axis or a ring, 4 around a plane square. The centre goes first, then the nearest shape, then the closest to the camera; the front of a ring goes before the back of another.
 

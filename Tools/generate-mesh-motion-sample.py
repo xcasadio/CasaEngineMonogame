@@ -244,7 +244,9 @@ def generate(root):
     effect_path = Path("Effects/MeshMotion.vfx")
     effect_id = register(effect_path, "MeshMotion", "vfx")
     write_document(root / effect_path, dict(
-        id=effect_id, name="MeshMotion", type="VisualEffectAsset", version=6, schema_version=6, duration_seconds=2.0,
+        id=effect_id, name="MeshMotion", type="VisualEffectAsset", version=16, schema_version=16, duration_seconds=2.0,
+        # The particles stay over the card: without it, the death of one of them moves their centre across the card (ADR-0590).
+        draw_order=1,
         elements=[
             dict(type="mesh", name="Numbered card", model=model_id, double_sided=True, anchor=dict(position=vec(0, 1.2, 0)),
                  flipbook=dict(columns=4, rows=2, cells_per_page=4, frames_per_page=8, frames_per_second=15.0),

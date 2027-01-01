@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using System.Windows.Forms;
 using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
@@ -18,7 +19,8 @@ public partial class GameEditor
     private BackgroundPublication _publication;
 
     private BackgroundPublication Publication => _publication ??= new BackgroundPublication(
-        (request, progress, cancellation) => new GamePublisher(CompilePublishedEffect).Publish(request, progress, cancellation));
+        (request, progress, cancellation) => new GamePublisher(source => CompilePublishedEffect(source, cancellation))
+            .Publish(request, progress, cancellation));
 
     private void RequestPublishGame()
     {
@@ -100,14 +102,11 @@ public partial class GameEditor
         }
         else
         {
-            foreach (var warning in report.Warnings)
-            {
-                Logs.WriteWarning($"[Publish] {warning}");
-            }
+            LogPublicationReport(report);
 
-            foreach (var file in report.Plan.Unlisted)
+            foreach (var line in report.Assets?.Lines() ?? [])
             {
-                Logs.WriteDebug($"[Publish] Published but not in the catalogue: {file}");
+                Logs.WriteInfo($"[Publish] {line}");
             }
 
             Logs.WriteInfo($"[Publish] Published in {report.OutputFolder}");
@@ -122,6 +121,19 @@ public partial class GameEditor
         }
 
         OnPublicationEnded(report != null);
+    }
+
+    internal static void LogPublicationReport(GamePublishReport report)
+    {
+        foreach (var warning in report.Warnings)
+        {
+            Logs.WriteWarning($"[Publish] {warning}");
+        }
+
+        foreach (var file in report.Plan.Unlisted)
+        {
+            Logs.WriteInfo($"[Publish] Published but not in the catalogue: {file}");
+        }
     }
 
     private bool _automationPublicationStarted;
@@ -182,11 +194,11 @@ public partial class GameEditor
         }
     }
 
-    private static CompiledEffect CompilePublishedEffect(string source)
+    private static CompiledEffect CompilePublishedEffect(string source, CancellationToken cancellation)
     {
         try
         {
-            var compiled = ShaderCompiler.Compile(source, string.Empty, TargetPlatform.DesktopGL);
+            var compiled = ShaderCompiler.Compile(source, string.Empty, TargetPlatform.DesktopGL, cancellation: cancellation);
             return new CompiledEffect(compiled.ByteCode, compiled.Logs);
         }
         catch (InvalidOperationException exception)

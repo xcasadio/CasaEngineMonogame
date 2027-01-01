@@ -394,7 +394,7 @@ public sealed class SpriteAssetInspectorPanelTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
             Directory.Delete(directory, recursive: true);
         }
     }

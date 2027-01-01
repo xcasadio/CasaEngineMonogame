@@ -1,6 +1,6 @@
 # ADR-0568: An effect captures the scene and the view as named images
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
 - **Source**: this chantier: the OpenSpec changes [add-visual-effect-scene-captures](../../openspec/changes/add-visual-effect-scene-captures/design.md) and [add-view-captures-and-post-process](../../openspec/changes/add-view-captures-and-post-process/design.md), branches `chantier/effect-captures` and `feat/effect-captures`; updated images, render groups and the provided distortion added at the request of the author of 2026-12-25
 - **See also**: ADR-0086, ADR-0288, ADR-0289, ADR-0294, ADR-0322, ADR-0351, ADR-0378, ADR-0391, ADR-0412, and ADR-0414 (amended for the colours and the opacity of the run-time texture)
@@ -62,3 +62,12 @@ Set aside: a catalogued render texture asset (shared between plays, one more ass
 - An updated image costs one more drawing of its entities per render, two with a transparent background.
 - A member of a captured group is drawn even when it is hidden: a member that is absent has to be disabled, or out of the group.
 - Deferred: captures outside an effect, a refresh rate for updated images, scene depth as an input of a `post_process`.
+
+## Not built at acceptance
+
+The author accepted this decision on 2027-01-01. The acceptance covers the decision, not its realisation. Checked on the code of `d7474c7ac`:
+
+- The **`view` source** of a capture: `VisualEffectCaptureSource` only has `Entities`.
+- The **`post_process` element** and its `distortion` preset.
+- The captures of entities and of a render group, their camera modes and the opaque effect meshes are built.
+- The rest is carried by the OpenSpec change [`add-view-captures-and-post-process`](../../openspec/changes/add-view-captures-and-post-process/tasks.md).

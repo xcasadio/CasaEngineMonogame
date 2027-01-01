@@ -191,6 +191,57 @@ public sealed class GizmoLayoutTests
         }
     }
 
+    // A view too low for the size shortens the axes; the lines, the centre and the heads keep the thickness they have at 100.
+    [Theory]
+    [InlineData(GizmoMode.Translate)]
+    [InlineData(GizmoMode.NonUniformScale)]
+    [InlineData(GizmoMode.Rotate)]
+    public void InAViewTooLowForTheSize_OnlyTheLengthIsLess(GizmoMode mode)
+    {
+        var viewport = new Viewport(0, 0, 917, 516);
+        GizmoCamera camera = LookFrom(Vector3.UnitZ, view: viewport);
+        var usual = new GizmoLayout();
+        var large = new GizmoLayout();
+
+        usual.Build(camera, Vector3.Zero, Quaternion.Identity, mode, false, 100f);
+        large.Build(camera, Vector3.Zero, Quaternion.Identity, mode, false, 200f);
+
+        Assert.Equal(129f, large.AxisPixels);
+        Assert.Equal(usual.Shapes.Length, large.Shapes.Length);
+        for (int index = 0; index < usual.Shapes.Length; index++)
+        {
+            Assert.Equal(usual.Shapes[index].Radius, large.Shapes[index].Radius, 4);
+        }
+
+        // The width of an arrow and the side of a cube, seen from the front.
+        Assert.Equal(HeadWidth(usual), HeadWidth(large), 1);
+    }
+
+    // Across the X axis, the widest polygon of its head.
+    private static float HeadWidth(GizmoLayout layout)
+    {
+        float width = 0f;
+        foreach (GizmoShape shape in layout.Shapes)
+        {
+            if (shape.Handle != GizmoHandle.X || shape.Kind != GizmoShapeKind.Polygon)
+            {
+                continue;
+            }
+
+            float low = float.MaxValue;
+            float high = float.MinValue;
+            foreach (Vector2 point in layout.Points.Slice(shape.First, shape.Count))
+            {
+                low = MathF.Min(low, point.Y);
+                high = MathF.Max(high, point.Y);
+            }
+
+            width = MathF.Max(width, high - low);
+        }
+
+        return width;
+    }
+
     [Fact]
     public void AtTheEdgeOfTheView_TheSizeIsTheSame()
     {

@@ -1,6 +1,6 @@
 # Tasks
 
-Écrit le 2026-12-26 sur `4c8815398`. **Approuvé par l'auteur le 2026-12-26 (« oui partout »), pour l'essentiel : groupes 1 et 3, 6 tâches.** Le groupe 2 est reporté : ne pas le commencer sans son accord. Lire d'abord [design.md](design.md).
+Écrit le 2026-12-26 sur `4c8815398`. **Approuvé par l'auteur le 2026-12-26 (« oui partout »), pour l'essentiel : groupes 1 et 3, 6 tâches.** Le 2027-01-01, l'auteur a demandé la tâche 2.3 ; 2.1 et 2.2 restent reportées : ne pas les commencer sans son accord. Lire d'abord [design.md](design.md).
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
 
@@ -11,7 +11,7 @@ Règles communes :
 - Un test se voit d'abord rouge, puis vert.
 - Une tâche qui touche un document lance `python -I Tools/check_docs.py --strict`.
 - Rien de propre à Windows dans le lecteur Ogg (D10).
-- ADR réservés : 0549 (écrit d'abord sous le numéro qui suit 0546, pris entre-temps par `main`), et 0548 pour le groupe 2. Vérifier qu'ils sont libres avant de les écrire.
+- ADR : 0549 pour le groupe 1. Numéro à attribuer pour le groupe 2 : 0548, réservé à l'origine, a été pris par un autre sujet.
 - Tailles : S = quelques fichiers, M = plusieurs fichiers.
 
 ## 1. Lire l'Ogg en flux
@@ -28,13 +28,29 @@ Règles communes :
 - [x] ✅ 1.4 Signaler une musique qui manque de données (S, après 1.3). D4 : un avertissement par musique, un compteur dans le panneau Audio. Validation : lecteur ralenti exprès, silence, reprise à la bonne trame, un seul message. Docs : `audio-profiler-panel.md` et sa capture. Commit : `feat(audio): report music that runs out of data`
   Fait : `MusicPlayer.UnderrunCount`, affiché sur la ligne des voix du panneau Audio ; un avertissement par piste. Testé avec un flux bloqué exprès.
 
-## 2. Boucle et éditeur (reporté)
+## 2. Boucle et éditeur (2.3 demandée, 2.1 et 2.2 reportées)
 
-Reporté par l'auteur le 2026-12-26. Rien dans les groupes 1 et 3 n'en dépend.
+Réponse de l'auteur, 2027-01-01 : **la forme d'onde (2.3) maintenant, la fin de boucle (2.1 et 2.2) plus tard**. Relance de 2.1 et 2.2 : un jeu demande une fin de boucle.
 
-- [ ] ⏳ 2.1 Fin de boucle dans le format (M, après 1.3). D6 : `loop_end_sample` lu et écrit, pour les musiques et les sons chargés en entier. ADR-0548. Validation : WAV et Ogg, en flux et en entier ; valeurs impossibles ; un ancien `.sound` s'enregistre à l'identique. Docs : `audio-system.md`. Commit : `feat(audio): add an optional loop end to sounds`
-- [ ] ⏳ 2.2 Fin de boucle dans l'éditeur (S, après 2.1). Inspector, aperçu et commande `sound_set_property`. Validation : modifier, annuler, enregistrer, rouvrir ; écouter l'aperçu. Docs : `audio-editor.md` et sa capture. Commit : `feat(editor): edit the loop end of a sound`
-- [ ] ⏳ 2.3 Forme d'onde d'un long Ogg (S, après 1.2). Calcul par morceaux dans `AudioWaveformBuilder`. Validation : même dessin qu'avant sur les fichiers courts ; mémoire bornée sur un Ogg de cinq minutes. Docs : `audio-editor.md`. Commit : `perf(editor): draw the waveform of a long Ogg without loading it`
+Reporté par l'auteur le 2026-12-26. Rien dans les groupes 1 et 3 n'en dépend. **Repris et vérifié le 2027-01-01 sur `d7474c7ac` : rien n'est fait, l'accord de l'auteur est attendu.** Encoder les musiques reste le travail des convertisseurs des jeux.
+
+Conseil : faire 2.3 seule. Attendre qu'un jeu demande une fin de boucle pour 2.1 et 2.2 : un convertisseur peut aussi couper le fichier à la fin de la boucle.
+
+- [ ] ⏳ 2.1 Fin de boucle dans le format (M, après 1.3). D6 : `loop_end_sample` lu et écrit, pour les musiques et les sons chargés en entier. ADR (numéro à attribuer : 0548 est pris).
+  - Fichiers : `SoundAsset.cs`, `EditorAssetJsonSerializer.cs`, `MusicPlayer.cs` et `StreamingWorker.cs` (les deux endroits qui reviennent au début de boucle), `AudioService.ApplyLoopStart`.
+  - Limite connue : le backend MonoGame ne sait pas répéter une partie d'un son chargé en entier (`MonoGameAudioBackend.cs`, `ApplyParameters`). La fin de boucle y est sans effet, comme le début aujourd'hui. Les musiques en flux ne sont pas concernées.
+  - Validation : WAV et Ogg, en flux et en entier ; valeurs impossibles ; un ancien `.sound` s'enregistre à l'identique. Docs : `audio-system.md`. Commit : `feat(audio): add an optional loop end to sounds`
+- [ ] ⏳ 2.2 Fin de boucle dans l'éditeur (S, après 2.1). `SoundAssetInspectorPanel.cs`, aperçu, et commande `sound_set_property` (`EditorRemoteSoundCommands.cs`). Validation : modifier, annuler, enregistrer, rouvrir ; essai joué par l'agent dans l'éditeur sur une copie, avec captures ; 🧪 écoute de l'auteur, une minute. Docs : `audio-editor.md` et sa capture. Commit : `feat(editor): edit the loop end of a sound`
+- [x] ✅ 2.3 Forme d'onde d'un long Ogg (S, après 1.2, indépendante de 2.1 et 2.2). `AudioWaveformBuilder` décode aujourd'hui le fichier entier, environ 50 Mo pour cinq minutes, puis le jette. Le lire par morceaux avec `OggStreamReader`. Validation : même dessin qu'avant sur les fichiers courts ; mémoire bornée sur un Ogg de cinq minutes fabriqué par le test ; capture de l'éditeur avant et après. Docs : `audio-editor.md`. Commit : `perf(editor): draw the waveform of a long Ogg without loading it`
+  Fait le 2027-01-01. Mesure en Release, 3 processus par cas, Ogg stéréo de qualité 10 :
+
+  | | Ogg de 5 min, 44 100 Hz (synthétique) | Musique de la démo, 4 min 40, 22 050 Hz |
+  |---|---|---|
+  | Mémoire allouée, avant puis après | 307 Mo puis 1,0 Mo | 172 Mo puis 0,9 Mo |
+  | Hausse du pic de mémoire du processus | 138 Mo puis 2,5 Mo | 88 Mo puis 2,3 à 2,9 Mo |
+  | Temps médian de 7 appels | 571 à 690 ms puis 178 à 200 ms | 346 à 458 ms puis 143 à 187 ms |
+
+  Essai joué dans l'éditeur sur une copie de projet : les captures avant et après sont identiques pour les deux fichiers. Un Ogg abîmé se dessine maintenant jusqu'où le décodeur de lecture va (l'ancien décodeur sautait le passage), avec un avertissement. Écart : le test de mémoire utilise l'Ogg de 3 minutes du dépôt, le test ne pouvant pas encoder ; les cinq minutes sont mesurées à part, avec ffmpeg.
 
 ## 3. Démo et fin
 

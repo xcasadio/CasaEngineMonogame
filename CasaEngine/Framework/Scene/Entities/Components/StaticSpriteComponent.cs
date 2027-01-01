@@ -573,7 +573,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
         Color = element.ContainsKey("color") ? ReadColor(element["color"]) : Color.White;
         BlendMode = element.ContainsKey("blend_mode") ? ReadBlendMode(element["blend_mode"]) : SpriteBlendMode.Opaque;
-        DrawOrder = element.ContainsKey("draw_order") ? ReadDrawOrder(element["draw_order"]) : 0;
+        DrawOrder = element.ContainsKey("draw_order") ? ReadDrawOrder(element["draw_order"], nameof(StaticSpriteComponent)) : 0;
         Translucent = element.ContainsKey("translucent") && ReadTranslucent(element["translucent"]);
         ColorScale = element.ContainsKey("color_scale") ? ReadColorScale(element["color_scale"]) : 1f;
         ScreenTexelSnap = element.ContainsKey("screen_texel_snap") && ReadScreenTexelSnap(element["screen_texel_snap"]);
@@ -635,7 +635,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             $"{nameof(StaticSpriteComponent)}: invalid 'translucent' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected a JSON boolean.");
     }
 
-    private static int ReadDrawOrder(JToken token)
+    internal static int ReadDrawOrder(JToken token, string component)
     {
         // An integer outside the Int64 range is held as a BigInteger: it falls through to the error below.
         if (token is JValue { Type: JTokenType.Integer, Value: long value } && value is >= int.MinValue and <= int.MaxValue)
@@ -644,7 +644,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         }
 
         throw new InvalidDataException(
-            $"{nameof(StaticSpriteComponent)}: invalid 'draw_order' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected a JSON integer.");
+            $"{component}: invalid 'draw_order' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected a JSON integer.");
     }
 
     private static Color ReadColor(JToken token)
@@ -737,7 +737,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// <summary>Resolves a sprite data by its catalog name, then holds it through a handle (P6).</summary>
     private void LoadSpriteData(string spriteDataName)
     {
-        var assetInfo = AssetCatalog.Get(spriteDataName);
+        var assetInfo = AssetCatalog.Find(spriteDataName);
         if (assetInfo == null)
         {
             RemoveCollisions();
@@ -958,6 +958,13 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     }
 
     public void TryLoadSpriteData(string spriteDataName)
+    {
+        AssetCatalog.ReportNameLookup(spriteDataName);
+        TryLoadSpriteDataFromFile(spriteDataName);
+    }
+
+    // For a name read from a file of the project, a cutscene for instance.
+    internal void TryLoadSpriteDataFromFile(string spriteDataName)
     {
         if (spriteDataName == null)
         {

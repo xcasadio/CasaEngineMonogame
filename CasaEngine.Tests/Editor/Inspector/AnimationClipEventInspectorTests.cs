@@ -227,7 +227,7 @@ public sealed class AnimationClipEventInspectorTests : IDisposable
     }
 
     [Fact]
-    public void AnEventAtTimeZeroWarnsThatTheGameNeverFiresIt()
+    public void AnEventAtTimeZeroIsAcceptedWithoutAWarning()
     {
         var rig = Open();
         Select(rig, 0);
@@ -236,7 +236,7 @@ public sealed class AnimationClipEventInspectorTests : IDisposable
 
         Assert.True(time.TrySetValue(0f));
 
-        Assert.Contains("never fires", time.ErrorMessage);
+        Assert.Null(time.ErrorMessage);
     }
 
     [Fact]

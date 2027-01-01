@@ -244,7 +244,7 @@ public class VideoSpriteComponent : SceneComponent, IDisposable
             throw CreateFailure("no video is named.", null);
         }
 
-        var assetInfo = Guid.TryParse(VideoName, out var assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Get(VideoName);
+        var assetInfo = Guid.TryParse(VideoName, out var assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Find(VideoName);
         if (assetInfo == null)
         {
             throw CreateFailure("it is not in the asset catalog.", null);

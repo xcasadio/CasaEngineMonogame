@@ -282,6 +282,28 @@ public sealed class InspectorHistoryShortcutTests : IDisposable
         }
     }
 
+    // F5 is read from the arguments box of Play: the load Play waits for cannot wait for that box to lose the keyboard.
+    [Theory]
+    [InlineData("arguments", false)]
+    [InlineData("other", true)]
+    [InlineData("none", false)]
+    public void AFieldBeingTypedIn_HoldsTheLoadOfScripts_ButNotTheArgumentsBoxOfPlay(string focus, bool isTyping)
+    {
+        var arguments = new MGTextBox(_window) { MinWidth = 100 };
+        var other = new MGTextBox(_window) { MinWidth = 100 };
+        var panel = new MGStackPanel(_window, Orientation.Vertical);
+        panel.TryAddChild(arguments);
+        panel.TryAddChild(other);
+        _window.SetContent(panel);
+        Frame();
+        if (focus != "none")
+        {
+            Focus(focus == "other" ? other : arguments);
+        }
+
+        Assert.Equal(isTyping, GameEditor.IsTextBeingTyped(_desktop, arguments));
+    }
+
     [Fact]
     public void WhileTheGameHasTheKeyboard_ItsKeysDoNotNavigateInTheEditor()
     {

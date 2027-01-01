@@ -7,9 +7,11 @@ namespace CasaEngine.Tests.Scene;
 
 /// <summary>The old key 'updates_enabled' is applied as before and names the current setting (ADR-0529).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
-public sealed class EntityOldUpdatesEnabledKeyTests
+public sealed class EntityOldUpdatesEnabledKeyTests : IDisposable
 {
     private readonly WarningCapture _warnings = WarningCapture.Start();
+
+    public void Dispose() => _warnings.Dispose();
     private readonly string _name = "entity " + Guid.NewGuid().ToString("N");
 
     private JObject Node() => new()

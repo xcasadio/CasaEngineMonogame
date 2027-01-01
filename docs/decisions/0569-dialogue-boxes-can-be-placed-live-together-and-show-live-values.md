@@ -1,6 +1,6 @@
 # ADR-0569: Dialogue boxes can be placed, live together and show live values
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-27
 - **Source**: this chantier: the OpenSpec change [`add-placed-dialogue-boxes`](../../openspec/changes/add-placed-dialogue-boxes/design.md), decisions D1 to D10 and its review of 2026-12-27.
 
@@ -48,3 +48,9 @@ Rejected:
 - Under existing modal screens, the gamepad still reaches the game. This is unchanged and left to a separate decision.
 - Open boxes are not part of a saved game.
 - The author tried the demo and accepted the try on 2026-12-31. The try showed that nothing marked the chosen answer: MGUI ADR-0062 corrects it for every button.
+
+## Not built at acceptance
+
+The author accepted this decision on 2027-01-01. The acceptance covers the decision, not its realisation. Checked on the code of `d7474c7ac`:
+
+- Nothing: every task of the OpenSpec change [`add-placed-dialogue-boxes`](../../openspec/changes/add-placed-dialogue-boxes/tasks.md) is done.
