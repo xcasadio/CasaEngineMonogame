@@ -9,7 +9,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 
 /// <summary>
 /// Makes a layer of the static sprite that is the root of this entity (ADR-0612): the layer keeps a share of the movement of
-/// the view and repeats over it. The image, the blend, the tint and the order stay those of the sprite; nothing else of the entity is changed.
+/// the view, scrolls alone and repeats over the view. The image, the blend, the tint and the order stay those of the sprite; nothing else of the entity is changed.
 /// <para/>
 /// Every setting is measured along the axes of the sprite, x towards its right and y towards its top, in world units that the
 /// scale of the sprite does not change. With the default settings the sprite is drawn as without the component.
@@ -22,6 +22,7 @@ public class ParallaxLayerComponent : EntityComponent
     private Vector2 _viewShare = Vector2.One;
     private Vector2 _offset;
     private Vector2 _repeatSize;
+    private LayerScroll _scroll;
     private bool _cutImageReported;
     private World.World _alwaysDrawnWorld;
 
@@ -53,6 +54,30 @@ public class ParallaxLayerComponent : EntityComponent
             Refresh();
         }
     }
+
+    /// <summary>
+    /// How fast the layer moves alone, in world units per second of the time of the world: a pause stops it. Writing it replaces
+    /// a <see cref="StartScrollSpeed"/> in progress. The layer never jumps: it goes on from where it is.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">A component is infinite or not a number.</exception>
+    [SerializedProperty("scroll_speed"), Category(CategoryName), DisplayName("Scroll Speed")]
+    [Description("World units per second the layer moves alone, along the axes of the sprite.")]
+    public Vector2 ScrollSpeed
+    {
+        get => _scroll.Speed;
+        set
+        {
+            _scroll.Speed = CheckFinite(value);
+            Refresh();
+        }
+    }
+
+    /// <summary>
+    /// How far the layer has scrolled, in world units. On an axis that repeats, whole cells are taken out of it: the picture is
+    /// the same. Not saved, and not copied by <see cref="Clone"/>.
+    /// </summary>
+    [Browsable(false)]
+    public Vector2 Scroll => _scroll.Distance;
 
     /// <summary>Moves the layer from the place of its sprite, in world units; <see cref="ViewShare"/> does not multiply it.</summary>
     /// <exception cref="ArgumentOutOfRangeException">A component is infinite or not a number.</exception>
@@ -90,7 +115,39 @@ public class ParallaxLayerComponent : EntityComponent
     internal bool IsRepeated => _repeatSize.X > 0f || _repeatSize.Y > 0f;
 
     /// <summary>True when the settings leave the sprite where it is.</summary>
-    internal bool IsNeutral => _viewShare == Vector2.One && _offset == Vector2.Zero && !IsRepeated;
+    internal bool IsNeutral => _viewShare == Vector2.One && _offset == Vector2.Zero && !IsRepeated && _scroll.IsStill;
+
+    /// <summary>
+    /// Brings <see cref="ScrollSpeed"/> to <paramref name="target"/> in a straight line over <paramref name="seconds"/> of the
+    /// time of the world, at once for 0. Replaces a change in progress, from the speed it has reached.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="target"/> is not finite, or <paramref name="seconds"/> is
+    /// not a finite number of at least 0.</exception>
+    public void StartScrollSpeed(Vector2 target, float seconds)
+    {
+        CheckFinite(target);
+        if (!(seconds >= 0f) || float.IsInfinity(seconds))
+        {
+            throw new ArgumentOutOfRangeException(nameof(seconds), seconds, "The duration must be a finite number of at least 0.");
+        }
+
+        _scroll.ChangeSpeed(target, seconds);
+        Refresh();
+    }
+
+    /// <summary>Puts the layer back where it was before it scrolled. Its speed does not change.</summary>
+    public void ResetScroll()
+    {
+        _scroll.Reset();
+        Refresh();
+    }
+
+    /// <summary>Scrolls the layer, hidden or not.</summary>
+    public override void Update(float elapsedTime)
+    {
+        base.Update(elapsedTime);
+        _scroll.Advance(elapsedTime, _repeatSize);
+    }
 
     /// <summary>
     /// Where <paramref name="frame"/> shows the layer whose sprite lies in <paramref name="plane"/>, as a movement from the
@@ -98,7 +155,7 @@ public class ParallaxLayerComponent : EntityComponent
     /// </summary>
     /// <returns>False when the view gives no finite place.</returns>
     internal bool TryGetShift(in LayerPlane plane, in RenderFrame frame, out Vector3 shift)
-        => LayerPlacement.TryGetShift(in plane, frame.UnshakenView, frame.PictureProjection, _viewShare, _offset, out shift);
+        => LayerPlacement.TryGetShift(in plane, frame.UnshakenView, frame.PictureProjection, _viewShare, _offset + _scroll.Distance, out shift);
 
     /// <summary>Warns, once, when the copies are closer than the size of the image, in world units: each one is cut.</summary>
     internal void CheckImageSize(float width, float height)

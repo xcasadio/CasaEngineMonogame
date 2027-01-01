@@ -46,6 +46,7 @@ public sealed class ParallaxLayerComponentTests : IDisposable
         Assert.Equal(Vector2.One, layer.ViewShare);
         Assert.Equal(Vector2.Zero, layer.Offset);
         Assert.Equal(Vector2.Zero, layer.RepeatSize);
+        Assert.Equal(Vector2.Zero, layer.ScrollSpeed);
         Assert.True(layer.IsNeutral);
     }
 
@@ -62,6 +63,9 @@ public sealed class ParallaxLayerComponentTests : IDisposable
         Assert.Equal(0.3f, (float)layerNode["view_share"]!["x"]!);
         Assert.Equal(-7f, (float)layerNode["offset"]!["y"]!);
         Assert.Equal(64f, (float)layerNode["repeat_size"]!["x"]!);
+
+        Assert.Equal(5f, (float)layerNode["scroll_speed"]!["x"]!);
+        Assert.Null(layerNode["scroll"]);
 
         var loaded = new Entity();
         loaded.Load(node);
@@ -83,6 +87,8 @@ public sealed class ParallaxLayerComponentTests : IDisposable
             Assert.Throws<ArgumentOutOfRangeException>(() => layer.ViewShare = invalid);
             Assert.Throws<ArgumentOutOfRangeException>(() => layer.Offset = invalid);
             Assert.Throws<ArgumentOutOfRangeException>(() => layer.RepeatSize = invalid);
+            Assert.Throws<ArgumentOutOfRangeException>(() => layer.ScrollSpeed = invalid);
+            Assert.Throws<ArgumentOutOfRangeException>(() => layer.StartScrollSpeed(invalid, 1f));
         }
 
         AssertSame(CreateChanged(), layer);
@@ -149,6 +155,7 @@ public sealed class ParallaxLayerComponentTests : IDisposable
         ViewShare = new Vector2(0.3f, -0.5f),
         Offset = new Vector2(12f, -7f),
         RepeatSize = new Vector2(64f, 32f),
+        ScrollSpeed = new Vector2(5f, -3f),
     };
 
     private static void AssertSame(ParallaxLayerComponent expected, ParallaxLayerComponent actual)
@@ -156,5 +163,6 @@ public sealed class ParallaxLayerComponentTests : IDisposable
         Assert.Equal(expected.ViewShare, actual.ViewShare);
         Assert.Equal(expected.Offset, actual.Offset);
         Assert.Equal(expected.RepeatSize, actual.RepeatSize);
+        Assert.Equal(expected.ScrollSpeed, actual.ScrollSpeed);
     }
 }
