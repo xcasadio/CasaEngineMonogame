@@ -16,7 +16,7 @@ Publication is tooling: the runtime reads the published folder as it reads any p
 
 ## Dependencies
 
-`CasaEngine.EditorServices` does not reference `CasaEngine.Shaders`: the compiler comes as a delegate. The launcher and the scripts are built by `dotnet`.
+`CasaEngine.EditorServices` does not reference `CasaEngine.Shaders`: the compiler comes as a delegate. The launcher and the scripts are built by `dotnet`. Both projects reference `CasaEngine.Processes`, which starts the other programs.
 
 ## Engine icon
 
@@ -62,7 +62,7 @@ Not applicable: a tool that runs once.
 
 ## Threading
 
-Each `dotnet` process is read asynchronously. The editor runs `Publish` on a task and polls it from `Update`; `LoggerEditor` queues what another thread logs until its owner appends it.
+Each `dotnet` process is read asynchronously. The start of a process goes through `ProcessStarter.Shared` (`CasaEngine.Processes`, [ADR-0636](../decisions/0636-starting-a-process-is-bounded.md)): on a thread of its own, waited for 30 seconds at most, and given up when the publication is cancelled. This covers the published game, the build of the launcher and the effect compiler; the build of the gameplay scripts (`EditorScriptBuildService`) does not use it yet. After a forced stop the wait is 10 seconds at most. The editor runs `Publish` on a task and polls it from `Update`; `LoggerEditor` queues what another thread logs until its owner appends it.
 
 ## Events
 
@@ -78,7 +78,7 @@ Catalogued assets are published whether or not something cites them. Effects are
 
 ## Errors
 
-Every refusal is a `PublishException` with a message for the author of the game. The output is moved into place only after every check.
+Every refusal is a `PublishException` with a message for the author of the game; an effect compiler that Windows does not start is the exception, a `ProcessStartTimeoutException`. The output is moved into place only after every check.
 
 ## Extension points
 
@@ -95,4 +95,5 @@ Delegates as the boundaries the tests replace: effect compiler, launcher publica
 ## Related ADRs
 
 - [ADR-0602](../decisions/0602-a-published-game-is-a-folder-assembled-from-its-project.md)
+- [ADR-0636](../decisions/0636-starting-a-process-is-bounded.md)
 - [ADR-0485](../decisions/0485-debug-tool-registry-per-game.md): a published game has no debug tools.

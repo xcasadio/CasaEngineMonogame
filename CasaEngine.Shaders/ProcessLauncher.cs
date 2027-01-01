@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using System.IO;
 using System.Threading;
+using CasaEngine.Processes;
 
 namespace CasaEngine.Shaders;
 
@@ -11,7 +12,7 @@ namespace CasaEngine.Shaders;
 public static class ProcessLauncher
 {
     public static int Run(string command, string arguments, out string stdout, out string stderr, string stdin = null,
-        string workingDirectory = null)
+        string workingDirectory = null, CancellationToken cancellation = default)
     {
         // This particular case is likely to be the most common and thus
         // warrants its own specific error message rather than falling
@@ -41,10 +42,8 @@ public static class ProcessLauncher
             RedirectStandardInput = true,
         };
 
-        using var process = new Process();
-        process.StartInfo = processInfo;
-
-        process.Start();
+        // The start is bounded; the compilation itself takes the time it takes.
+        using var process = ProcessStarter.Shared.Start(processInfo, cancellation);
 
         // We have to run these in threads, because using ReadToEnd
         // on one stream can deadlock if the other stream's buffer is

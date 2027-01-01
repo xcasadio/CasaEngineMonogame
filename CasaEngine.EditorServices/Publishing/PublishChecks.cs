@@ -2,6 +2,7 @@ using Newtonsoft.Json;
 using System.ComponentModel;
 using System.Diagnostics;
 using CasaEngine.EditorServices.Scripting;
+using CasaEngine.Processes;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
@@ -173,25 +174,26 @@ internal static class PublishChecks
         startInfo.Environment["CASAENGINE_LOG_FILE"] = logFile;
         startInfo.Environment["CASAENGINE_NO_ERROR_DIALOG"] = "1";
 
-        Process? started;
+        Process started;
         try
         {
-            started = Process.Start(startInfo);
+            // The game is a program Windows has never seen: the start most likely to stay stuck.
+            started = ProcessStarter.Shared.Start(startInfo, cancellation);
         }
-        catch (Win32Exception exception)
+        catch (Exception exception) when (exception is Win32Exception or ProcessStartTimeoutException)
         {
             throw new PublishException(
                 $"The published game '{Path.GetFileName(executable)}' does not start: {exception.Message}", exception);
         }
 
-        using var process = started!;
+        using var process = started;
         if (ChildProcess.WaitForExit(process, seconds * 1000, cancellation))
         {
             return process.ExitCode;
         }
 
         ChildProcess.Kill(process);
-        process.WaitForExit();
+        process.WaitForExit(ProcessStarter.StopTimeout);
         return null;
     }
 
