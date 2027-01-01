@@ -14,7 +14,7 @@ Mêmes règles et builds que `add-subtractive-particle-blend`. **Cinquième** ch
 
 - [x] ✅ 2.1 Ajouter `smoothing` à l'élément `trail`, avec sa validation et son format. Validation : aller-retour, refus de chaque erreur avec son chemin, octets inchangés pour chaque `.vfx` de `Projects/`. Version 17, la même que le mode `line` (proposal : « les mêmes versions » qu'`add-particle-ribbons-and-stretch`).
 - [x] ✅ 2.2 Lisser les modes `band` et `line`. Validation : scénarios de la spec, pause et retour arrière, un paquet pour un ruban lissé, aucune allocation ; tests des rubans sans lissage verts sans modification. Build runtime. En `band`, les segments vivants restent dessinés entiers comme sans lissage (l'échantillon suivant ne donne que la direction) ; en `line`, la queue est coupée sur la courbe.
-- [ ] ⏳ 2.3 Ajouter le réglage à l'inspecteur d'effet. Validation : tests de modification, d'annulation et de sauvegarde. Build éditeur.
+- [x] ✅ 2.3 Ajouter le réglage à l'inspecteur d'effet. Validation : tests de modification, d'annulation et de sauvegarde. Build éditeur.
 - [ ] ⏳ 2.4 Montrer l'arc avec et sans lissage dans `EffectAssetDemo`. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur.
 - [ ] ⏳ 2.5 Mettre à jour `visual-effects.md` et sa ligne de couverture. Validation : contrôles de `Tools/check_docs.py` et `openspec validate add-smoothed-trails --strict`.
 

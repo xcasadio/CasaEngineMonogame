@@ -2218,6 +2218,40 @@ internal sealed partial class VisualEffectAssetInspectorPanel : ITimelineTranspo
                 }),
             "Max samples",
             "The samples kept, the oldest overwritten first.");
+        BuildTrailSmoothingRows(group, index);
+    }
+
+    // ADR-0418: the same settings as the ribbon of a particle. The object is replaced, not changed in place, so a refused value
+    // leaves the element as it was.
+    private void BuildTrailSmoothingRows(InspectorNodeBuilder group, int index)
+    {
+        group.Property(
+            "smoothing",
+            TrailProperty(index, "Trail smoothing", t => t.Smoothing != null, (t, value) => t.Smoothing = value ? t.Smoothing ?? new RibbonSmoothing() : null, false, rebuild: true),
+            "Smoothing",
+            "Draws a curve through the samples instead of straight segments.");
+        if (ElementAt<VisualEffectTrailElement>(index)?.Smoothing == null)
+        {
+            return;
+        }
+
+        var defaults = new RibbonSmoothing();
+        group.Property(
+            "smoothing_length",
+            TrailProperty(index, "Trail max segment length", t => t.Smoothing?.MaxSegmentLength ?? defaults.MaxSegmentLength,
+                    (t, value) => t.Smoothing = new RibbonSmoothing { MaxSegmentLength = MathF.Round(value, 6), MaxSubdivisions = t.Smoothing?.MaxSubdivisions ?? defaults.MaxSubdivisions },
+                    defaults.MaxSegmentLength)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.001, Step = 0.01 }),
+            "Max segment length (m)",
+            "The length a piece of the curve should not exceed. Smaller is rounder and draws more quads.");
+        group.Property(
+            "smoothing_subdivisions",
+            TrailProperty(index, "Trail max subdivisions", t => t.Smoothing?.MaxSubdivisions ?? defaults.MaxSubdivisions,
+                    (t, value) => t.Smoothing = new RibbonSmoothing { MaxSegmentLength = t.Smoothing?.MaxSegmentLength ?? defaults.MaxSegmentLength, MaxSubdivisions = value },
+                    defaults.MaxSubdivisions)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = RibbonSmoothing.MinSubdivisions, Maximum = RibbonSmoothing.MaxSubdivisionsLimit, Step = 1 }),
+            "Max subdivisions",
+            "The pieces between two samples at most.");
     }
 
     // ADR-0409: the shape of a line is that of the ribbon of a particle.

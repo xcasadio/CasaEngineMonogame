@@ -110,6 +110,33 @@ public sealed class VisualEffectTrailLineInspectorTests : IDisposable
         Assert.Equal(new Vector3(0f, 2f, 0f), Trail(panel).Tip);
     }
 
+    [Theory]
+    [InlineData(VisualEffectTrailMode.Band)]
+    [InlineData(VisualEffectTrailMode.Line)]
+    public void TheSmoothingRows_EditIt_UndoIt_AndSaveIt(VisualEffectTrailMode mode)
+    {
+        using VisualEffectAssetInspectorPanel panel = Open();
+        Set(panel, "elements/element1/binding/mode", mode);
+        Assert.False(Has(panel, "elements/element1/ribbon/smoothing_length"));
+
+        Set(panel, "elements/element1/ribbon/smoothing", true);
+        Set(panel, "elements/element1/ribbon/smoothing_length", 0.2f);
+        Set(panel, "elements/element1/ribbon/smoothing_subdivisions", 4);
+
+        Assert.Equal(0.2f, Trail(panel).Smoothing!.MaxSegmentLength);
+        Assert.Equal(4, Trail(panel).Smoothing!.MaxSubdivisions);
+        Assert.True(panel.TrySaveLoadedAsset(out string error), error);
+        var read = new VisualEffectAsset();
+        read.Load(Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(FilePath)));
+        Assert.Equal(4, Assert.IsType<VisualEffectTrailElement>(read.Elements[1]).Smoothing.MaxSubdivisions);
+
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(8, Trail(panel).Smoothing!.MaxSubdivisions);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Null(Trail(panel).Smoothing);
+    }
+
     [Fact]
     public void ALine_IsSavedAndReadBack()
     {
