@@ -61,7 +61,7 @@ internal static class EditorRemoteViewCommands
 
         registry.Register(new RemoteCommand(
             "play.start",
-            "Builds the gameplay scripts if needed and starts play mode: runs the project's code. mode: open_world (default, the edited world) or full_game (from the first world of the game); arguments: the launch arguments of the game. The choice of the author in the toolbar is not used. During a session, changes nothing. Answers once the session runs, after the scripts are built; a Play already waiting for them keeps its own choice. Fails, with the reason in logs.read, when it does not start.",
+            "Builds the gameplay scripts if needed and starts play mode: runs the project's code. mode: open_world (default, the edited world) or full_game (from the first world of the game); arguments: the launch arguments of the game. The choice of the author in the toolbar is not used. During a session, changes nothing. Answers once the session runs, after the scripts are built; a Play already waiting for them keeps its own choice. Fails, with the reason in logs.read, when it does not start. When it times out, Play is still waiting for the build: see play.status, or withdraw it with play.stop.",
             PlayStartSchema,
             readOnly: false,
             destructive: true,

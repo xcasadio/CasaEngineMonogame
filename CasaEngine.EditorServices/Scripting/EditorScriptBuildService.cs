@@ -21,6 +21,7 @@ public static class EditorScriptBuildService
 
     private const int ReportedOutputLines = 10;
     private const int LastOutputTimeoutMilliseconds = 5000;
+    internal const int BuildTimeoutMilliseconds = 180000;
 
     private static readonly Regex PercentEncodedCharacter = new("%[0-9A-Fa-f]{2}", RegexOptions.Compiled);
 
@@ -28,7 +29,7 @@ public static class EditorScriptBuildService
         string csprojPath,
         string outputRootDirectory,
         string? expectedAssemblyFileName = null,
-        int timeoutMilliseconds = 180000)
+        int timeoutMilliseconds = BuildTimeoutMilliseconds)
         => BuildWithCompiler("dotnet", csprojPath, outputRootDirectory, expectedAssemblyFileName, timeoutMilliseconds);
 
     /// <summary>
@@ -95,7 +96,7 @@ public static class EditorScriptBuildService
         string csprojPath,
         string outputRootDirectory,
         string? expectedAssemblyFileName = null,
-        int timeoutMilliseconds = 180000,
+        int timeoutMilliseconds = BuildTimeoutMilliseconds,
         string configuration = "Debug",
         string additionalArguments = "",
         CancellationToken cancellation = default,

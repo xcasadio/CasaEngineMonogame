@@ -138,6 +138,13 @@ public sealed class EditorPluginBuildService
             return new PluginBuildResult { Success = true, Outputs = Array.Empty<(PluginBuildModule, string)>() };
         }
 
+        // Before anything is deleted or built: a compiler an editor left may write in the scratch folder of its build, and
+        // the build of an editor module also compiles the runtime module it references.
+        foreach (var module in modules)
+        {
+            ProjectBuildTurn.Take(module.CsprojPath, EditorScriptBuildService.BuildTimeoutMilliseconds)?.Dispose();
+        }
+
         // Carried by the result: an abandoned build may still run when the next one starts.
         var folderOfBuild = new EditorScratchFolder(
             Path.Combine(projectPath, ".casaeditor", "plugin-build"), $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}-{Environment.ProcessId}");

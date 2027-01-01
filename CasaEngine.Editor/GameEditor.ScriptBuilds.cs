@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices.PlayMode;
@@ -22,6 +23,20 @@ public partial class GameEditor
     private bool IsPlayPending => _scriptBuilds?.IsPlayPending == true;
 
     private bool MustBuildScriptsBeforePlay()
+    {
+        try
+        {
+            return AreGameplayBinariesOutOfDate();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The request of the build reads the same files, and reports what cannot be read.
+            Logs.WriteWarning($"Could not tell whether the scripts are out of date: {exception.Message}");
+            return true;
+        }
+    }
+
+    private bool AreGameplayBinariesOutOfDate()
     {
         if (HasEnabledPlugin)
         {
@@ -76,8 +91,13 @@ public partial class GameEditor
                && mouse.LeftButton != ButtonState.Pressed
                && mouse.RightButton != ButtonState.Pressed
                && !_editorHistory.HasInteractiveEdit
-               && _desktop?.FocusedKeyboardHandler is not MGTextBox { IsReadonly: false };
+               && !IsTextBeingTyped(_desktop, _worldViewportPanel?.PlayArgumentsBox);
     }
+
+    // The arguments box of Play keeps the keyboard after F5, and a load leaves it alone: Play does not wait for it.
+    internal static bool IsTextBeingTyped(MGDesktop desktop, MGElement argumentsBox)
+        => desktop?.FocusedKeyboardHandler is MGTextBox { IsReadonly: false } textBox
+           && !ReferenceEquals(textBox, argumentsBox);
 
     private void UpdateScriptBuild()
     {

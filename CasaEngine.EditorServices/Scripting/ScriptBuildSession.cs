@@ -16,6 +16,7 @@ public sealed class ScriptBuildSession
     private Func<ScriptBuildWork?>? _prepare;
     private ScriptBuildWork? _built;
     private EditorPlayOptions? _play;
+    private bool _builtAgain;
 
     /// <param name="mayLoad">False while the author holds something that a load would take away, such as a drag.</param>
     /// <param name="startPlay">Starts the session of a Play that waited, once the code it needs is loaded.</param>
@@ -38,7 +39,8 @@ public sealed class ScriptBuildSession
     /// </summary>
     /// <param name="prepare">
     /// Reads what the build needs from the editor; null when there is nothing to build or it is refused. Called again when a
-    /// source changed during a build that a Play waits for.
+    /// source changed during a build that a Play waits for, once only: sources that always look changed, such as a file
+    /// dated in the future, must not hold Play back for ever.
     /// </param>
     public void Request(Func<ScriptBuildWork?> prepare, EditorPlayOptions? play = null)
     {
@@ -46,6 +48,7 @@ public sealed class ScriptBuildSession
         if (!IsBuilding)
         {
             _prepare = prepare;
+            _builtAgain = false;
             Start();
         }
     }
@@ -89,15 +92,33 @@ public sealed class ScriptBuildSession
 
         var work = _built;
         _built = null;
-        if (_play != null && work.HasSourcesChanged())
+        bool ready;
+        try
         {
-            Logs.WriteInfo("A source changed during the build: building again before play.");
+            if (_play != null && work.HasSourcesChanged())
+            {
+                if (!_builtAgain)
+                {
+                    _builtAgain = true;
+                    Logs.WriteInfo("A source changed during the build: building again before play.");
+                    work.Discard();
+                    Start();
+                    return;
+                }
+
+                Logs.WriteWarning("The sources changed again while building: play starts with what was just built.");
+            }
+
+            ready = work.Load();
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteError($"The build could not be loaded: {exception}");
             work.Discard();
-            Start();
+            Cancel();
             return;
         }
 
-        var ready = work.Load();
         if (_play is not { } play)
         {
             return;
@@ -116,7 +137,17 @@ public sealed class ScriptBuildSession
 
     private void Start()
     {
-        if (_prepare?.Invoke() is not { } work)
+        ScriptBuildWork? work = null;
+        try
+        {
+            work = _prepare?.Invoke();
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteError($"The build could not start: {exception}");
+        }
+
+        if (work == null)
         {
             Cancel();
             return;

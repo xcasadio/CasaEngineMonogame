@@ -10,9 +10,9 @@
 
 ## Decision
 
-- A rebuild has three steps: prepare on the thread of the editor, compile on another thread from those values only, load on the thread of the editor. The load waits for the end of a drag or of a field being typed in.
-- Play asked for before the build is over starts by itself once it is loaded, with the world as it is then. A source changed meanwhile is built again first. Play or Stop asked again takes the request back; the build goes on. A failed build does not start Play and the old code stays.
-- A project that is closed or changed abandons its build: its result is never loaded, and the compiler is not killed, because that could stop a build server others use. The 180 s limit holds while the editor lives. The builds of one csproj run one after the other, also across two runs of the editor, and a built assembly is dated at the start of its build.
+- A rebuild has three steps: prepare on the thread of the editor, compile on another thread from those values only, load on the thread of the editor. The load waits for the end of a drag or of a field being typed in, the Arguments field of Play excepted.
+- Play asked for before the build is over starts by itself once it is loaded, with the world as it is then. A source changed meanwhile is built again first, once only: a file dated in the future must not hold Play back for ever. Play or Stop asked again takes the request back; the build goes on. A failed build does not start Play and the old code stays.
+- A project that is closed or changed abandons its build: its result is never loaded, and the compiler is not killed, because that could stop a build server others use. The 180 s limit holds while the editor lives. The builds of one csproj run one after the other, also across two runs of the editor, and a built assembly is dated at the start of its build. A plugin build first waits for the compilers left on all its modules, since an editor module also compiles the runtime module it references.
 - The remote command `play.start` answers once Play has started or not, within 200 s.
 - Once `dotnet` has ended, the end of its output is waited for 5 s at most.
 

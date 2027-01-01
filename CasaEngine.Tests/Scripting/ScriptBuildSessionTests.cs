@@ -15,6 +15,7 @@ public sealed class ScriptBuildSessionTests : IDisposable
     private bool _mayLoad = true;
     private bool _buildSucceeds = true;
     private int _sourceChanges;
+    private string? _throwsFrom;
     private int _builds;
     private EditorPlayOptions? _started;
 
@@ -148,11 +149,48 @@ public sealed class ScriptBuildSessionTests : IDisposable
         Assert.False(_session.IsPlayPending);
     }
 
+    // A future date on a file, or a target that writes a source at each build: it is never up to date.
+    [Fact]
+    public void SourcesThatAlwaysLookChanged_AreBuiltAgainOnceOnly()
+    {
+        _sourceChanges = int.MaxValue;
+        _session.Request(Prepare, new EditorPlayOptions());
+
+        Finish();
+
+        Assert.Equal(new[] { "prepare", "discard", "prepare", "load", "play" }, _events);
+    }
+
+    // A folder of the project that cannot be read, or a load that fails: the editor goes on.
+    [Theory]
+    [InlineData("prepare")]
+    [InlineData("changed")]
+    [InlineData("load")]
+    public void AnExceptionOfAStep_CancelsPlay_AndLeavesTheEditorRunning(string step)
+    {
+        _throwsFrom = step;
+
+        _session.Request(Prepare, new EditorPlayOptions());
+        Finish();
+
+        Assert.False(_session.IsPlayPending);
+        Assert.DoesNotContain("play", _events);
+    }
+
     private ScriptBuildWork Prepare()
     {
+        ThrowFrom("prepare");
         _events.Add("prepare");
         _builds++;
         return new FakeWork(this);
+    }
+
+    private void ThrowFrom(string step)
+    {
+        if (_throwsFrom == step)
+        {
+            throw new UnauthorizedAccessException(step);
+        }
     }
 
     private void Finish()
@@ -183,12 +221,17 @@ public sealed class ScriptBuildSessionTests : IDisposable
             _compiled = true;
         }
 
-        public override bool HasSourcesChanged() => test._sourceChanges-- > 0;
+        public override bool HasSourcesChanged()
+        {
+            test.ThrowFrom("changed");
+            return test._sourceChanges-- > 0;
+        }
 
         public override bool Load()
         {
             Assert.True(_compiled);
             Assert.Equal(test._editorThread, Environment.CurrentManagedThreadId);
+            test.ThrowFrom("load");
             test._events.Add("load");
             return test._buildSucceeds;
         }
