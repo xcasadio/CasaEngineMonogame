@@ -107,13 +107,9 @@ public static class CutsceneLoadFidelity
 
         // The points of a FollowPath are not a property of CutsceneActionPropertyEditor (ADR-0638), but they are known keys: what a
         // point of the file holds must come back from a save.
-        if (action is FollowPathCutsceneActionData && source[PointsKey] is { } sourcePoints)
+        if (action is FollowPathCutsceneActionData followPath && source[PointsKey] is { } sourcePoints)
         {
-            string? difference = Compare(sourcePoints, saved[PointsKey]);
-            if (difference != null)
-            {
-                losses.Add(new CutsceneLoadLoss(action, PointsKey, path, $"{PointsKey} {difference}"));
-            }
+            ComparePoints(sourcePoints, saved[PointsKey], followPath, path, losses);
         }
 
         var children = GetChildren(action);
@@ -154,6 +150,33 @@ public static class CutsceneLoadFidelity
             }
 
             child++;
+        }
+    }
+
+    // One loss for each point that a save would not write back, so that editing another point keeps it (ADR-0638). A list that
+    // does not match the points one for one is a loss of the whole field.
+    private static void ComparePoints(JToken source, JToken? saved, FollowPathCutsceneActionData action, string path, List<CutsceneLoadLoss> losses)
+    {
+        if (source is JArray sourceArray && saved is JArray savedArray
+            && sourceArray.Count == savedArray.Count && sourceArray.Count == action.Points.Count)
+        {
+            for (int index = 0; index < sourceArray.Count; index++)
+            {
+                if (Compare(sourceArray[index], savedArray[index]) is { } pointDifference)
+                {
+                    losses.Add(new CutsceneLoadLoss(action, PointsKey, path, $"{PointsKey} [{index}] {pointDifference}")
+                    {
+                        Point = FollowPathEditing.Copy([action.Points[index]])[0],
+                    });
+                }
+            }
+
+            return;
+        }
+
+        if (Compare(source, saved) is { } difference)
+        {
+            losses.Add(new CutsceneLoadLoss(action, PointsKey, path, $"{PointsKey} {difference}"));
         }
     }
 

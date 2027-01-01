@@ -78,6 +78,8 @@ Le clic reprend `EditorDropPlacement.InSpace`, `Standing` et `InPlane`, déjà u
 
 « Add key at playhead » insère sur le trajet, à l'heure affichée. Pour `AnimateTransform`, `EffectTrackEditing.TryAddKeyAt` le fait déjà.
 
+**Réglages inconnus d'un point (M-3, décision de l'auteur du 2027-01-01).** La protection de l'enregistrement vaut point par point : modifier ou supprimer un point lève la sienne, les autres restent. L'annulation la rétablit. Une liste qui ne correspond pas aux points un pour un reste protégée en bloc, levée par toute modification de la liste.
+
 ### D7. Forme `Smooth`
 
 Calculée une fois au début de l'action dans un type public du runtime, `CutscenePath`, que l'éditeur utilise aussi pour dessiner.

@@ -43,11 +43,14 @@ public static class CutsceneSaveGuard
             return true;
         }
 
-        if (losses.Count > 0)
+        for (int index = 0; index < losses.Count; index++)
         {
-            var loss = losses[0];
-            reason = $"{loss.Path} ({loss.Key}): {loss.Message}";
-            return true;
+            CutsceneLoadLoss loss = losses[index];
+            if (loss.IsInForce)
+            {
+                reason = $"{loss.Path} ({loss.Key}): {loss.Message}";
+                return true;
+            }
         }
 
         reason = string.Empty;

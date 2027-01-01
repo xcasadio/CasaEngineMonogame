@@ -83,12 +83,15 @@ public sealed class CutsceneEditSession
         _loadLosses.Add(loss);
     }
 
-    /// <summary>The loss of a field of an action, or of a field of the cutscene itself when the action is null; null when there is none.</summary>
+    /// <summary>
+    /// The loss of a field of an action, or of a field of the cutscene itself when the action is null; null when there is none.
+    /// The losses of single points are not fields: <see cref="CutsceneLoadLoss.IsInForce"/> follows them.
+    /// </summary>
     internal CutsceneLoadLoss? FindLoadLoss(CutsceneActionData? action, string key)
     {
         for (int index = 0; index < _loadLosses.Count; index++)
         {
-            if (ReferenceEquals(_loadLosses[index].Action, action) && _loadLosses[index].Key == key)
+            if (ReferenceEquals(_loadLosses[index].Action, action) && _loadLosses[index].Key == key && _loadLosses[index].Point == null)
             {
                 return _loadLosses[index];
             }

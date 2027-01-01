@@ -36,6 +36,51 @@ public sealed class FollowPathEditingTests
     }
 
     [Fact]
+    public void AnUnknownFieldOfAPoint_KeepsBlockingTheSave_WhileThatPointIsNotEdited()
+    {
+        CutsceneEditSession session = CutsceneEditSession.Load(JObject.Parse("""
+            {
+              "version": 2,
+              "id": "3f2b1c9e-5d4a-4a7f-9a0b-1c2d3e4f5a6b",
+              "name": "Walk",
+              "root_action": {
+                "type": "FollowPath",
+                "entity": "Walker",
+                "points": [
+                  { "time": 0, "position": { "x": 0, "y": 0, "z": 0 }, "speed": 3 },
+                  { "time": 1, "position": { "x": 1, "y": 0, "z": 0 } },
+                  { "time": 2, "position": { "x": 2, "y": 0, "z": 0 }, "speed": 4 }
+                ]
+              }
+            }
+            """));
+        var action = (FollowPathCutsceneActionData)session.Asset.RootAction!;
+        void Move(int index) => _history.Execute(new SetFollowPathPointsCommand(
+            session, action, FollowPathEditing.TrySetPosition(action.Points, index, new Vector3(9f, index, 0f), out _)!, "Move"));
+        bool Blocked() => CutsceneSaveGuard.TryGetBlockingReason(session, out _);
+
+        Move(1);
+        Assert.True(Blocked());
+        Move(0);
+        Assert.True(CutsceneSaveGuard.TryGetBlockingReason(session, out string reason));
+        Assert.Contains("[2] speed", reason);
+
+        // A removed point has nothing left to lose; undoing brings the point and its protection back.
+        _history.Execute(new SetFollowPathPointsCommand(session, action, FollowPathEditing.TryRemove(action.Points, 2, out _)!, "Remove"));
+        Assert.False(Blocked());
+        _history.Undo();
+        Assert.True(Blocked());
+
+        // A gesture of the preview is held to the same rule.
+        var points = FollowPathEditing.TrySetPosition(action.Points, 2, new Vector3(5f, 5f, 0f), out _)!;
+        FollowPathPointsState before = FollowPathPointsState.Capture(session, action);
+        FollowPathPointsState.Write(session, action, points);
+        Assert.False(Blocked());
+        before.Restore();
+        Assert.True(Blocked());
+    }
+
+    [Fact]
     public void AnActionOfTheCatalog_IsValid_AsSoonAsItHasAnEntity()
     {
         var action = (FollowPathCutsceneActionData)CutsceneActionCatalog.Create(CutsceneActionTypes.FollowPath);
