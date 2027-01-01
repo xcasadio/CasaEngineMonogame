@@ -63,15 +63,15 @@ The graph of this section comes from the project files and from `rg` on the call
 | `EditorScriptReloadCoordinator` | Orders build, world teardown callback, canonical DLL copy and load; the out-of-date test. |
 | `EditorScriptAssemblyService` | Shadow copy and load through `ScriptAssemblyHost`; registration with `ElementFactory`. |
 | `EditorGameplayProjectScaffolder` | Generates the gameplay project and the engine path props. |
-| `GameEditor` (`RebuildScriptsNow`, `PrepareWorldsForScriptReload`, `EnsureScriptsUpToDateForPlay`) | The editor side of the reload: menu handler, world capture and swap, Play precondition. |
+| `GameEditor` (`RebuildScriptsNow`, `PrepareWorldsForScriptReload`, `MustBuildScriptsBeforePlay`, and `GameEditor.ScriptBuilds.cs`) | The editor side of the reload: menu handler, world capture and swap, Play precondition. |
 
 ## Entry points
 
 - Project open: `ProjectSettingsHelper.Load` calls `GameSettings.AssemblyManager.Load(GameplayDllName)` when the name is not blank.
 - Script creation: `World.CreateGameplayProxy` (the world), and `Entity.InitializePrivate` (an entity), both call `ElementFactory.CreateScriptObject<GameplayProxy>(name, "script_class_name", owner)`. By code, an entity takes a ready instance through `Entity.SetGameplayProxy(IGameplayProxy)`, which does not go through `ElementFactory` (see Lifecycles); `World` has no equivalent.
 - Coroutines: `Entity.StartCoroutine`, the protected `EntityComponent.StartCoroutine`, and `World.CoroutineManager.StartCoroutine`; the update is `WorldRuntimeSystems.Update`.
-- Editor: `File > Build Scripts` calls `GameEditor.RebuildScriptsNow`; Play calls `GameEditor.StartPlayMode`, which calls `EnsureScriptsUpToDateForPlay`; New Project ends in `EditorProjectAuthoringService.CreateProject`, which calls `EditorGameplayProjectScaffolder.Scaffold` and then `EditorScriptReloadCoordinator.TryBuildCanonicalDll`.
-- Editor, project with plugins: both paths go first to `GameEditor.TryRebuildPlugins`, which calls `EditorPluginReloadCoordinator.TryReload`; the sequence below is then not used.
+- Editor: `File > Build Scripts` calls `GameEditor.RebuildScriptsNow`; Play calls `GameEditor.StartPlayMode`, which asks `ScriptBuildSession` for a build when `MustBuildScriptsBeforePlay`; New Project ends in `EditorProjectAuthoringService.CreateProject`, which calls `EditorGameplayProjectScaffolder.Scaffold` and then `EditorScriptReloadCoordinator.TryBuildCanonicalDll`.
+- Editor, project with plugins: both paths build with `PluginReloadWork`, the steps of `EditorPluginReloadCoordinator`; the sequence below is then not used.
 
 ## Lifecycles
 
@@ -196,7 +196,7 @@ Nothing draws or flushes outside this order for this system.
 
 ## Threading
 
-Coroutines, proxies and the editor reload run on the thread of the frame: no thread, task or lock is used in `CoroutineManager`, `GameplayProxy` or `EditorScriptAssemblyService`. The compile step of a rebuild runs on a pool thread (`BackgroundScriptBuild`); `ScriptBuildSession`, polled by `GameEditor.Update`, loads its result on the thread of the frame, and holds the Play that waits for it (ADR-0620). The synchronous paths that remain are the creation of a project and a project with plugins. `CoroutineManager` takes its id with `Interlocked.Increment`, because the counter is static. `EditorScriptBuildService.Build` starts a process and receives its output on the process's own callbacks (the two `DataReceived` handlers append to one `StringBuilder` under a lock), then the caller waits for the exit and, for at most 5 s more, for the readers to finish; the build is therefore synchronous for the caller (D2, with the unverified question of the MGUI callback thread). `ElementFactory` copies its cache fields to locals because the `AssemblyLoad` event handler may invalidate them while another thread resolves a type.
+Coroutines, proxies and the editor reload run on the thread of the frame: no thread, task or lock is used in `CoroutineManager`, `GameplayProxy` or `EditorScriptAssemblyService`. The compile step of a rebuild runs on a pool thread (`BackgroundScriptBuild`); `ScriptBuildSession`, polled by `GameEditor.Update`, loads its result on the thread of the frame, and holds the Play that waits for it (ADR-0620). The plugins are built the same way (`PluginReloadWork`). The synchronous path that remains is the creation of a project. `CoroutineManager` takes its id with `Interlocked.Increment`, because the counter is static. `EditorScriptBuildService.Build` starts a process and receives its output on the process's own callbacks (the two `DataReceived` handlers append to one `StringBuilder` under a lock), then the caller waits for the exit and, for at most 5 s more, for the readers to finish; the build is therefore synchronous for the caller (D2, with the unverified question of the MGUI callback thread). `ElementFactory` copies its cache fields to locals because the `AssemblyLoad` event handler may invalidate them while another thread resolves a type.
 
 ## Events
 
@@ -247,7 +247,7 @@ The gameplay assembly is not catalogued: it is named by project settings, not by
 - A proxy's `Update` and `Draw` run inside `Entity.Update` and `Entity.Draw`; a proxy that allocates costs every frame, and nothing in the engine prevents it.
 - `ElementFactory` builds its script index lazily and again after each registration change; building uses reflection over `GetTypes()`. This happens at load and reload, not per frame. `CreateScriptObject` uses `Activator.CreateInstance`.
 - The out-of-date test enumerates every `*.cs` of the project tree each time Play starts; it is cheap for small projects and linear in the file count.
-- The first build of a new project, and the builds of a project with plugins, block the frame for their whole duration (D2).
+- The first build of a new project blocks the frame for its whole duration (D2).
 
 ## Patterns in use
 

@@ -2,29 +2,37 @@ using System;
 using System.Linq;
 using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices.PlayMode;
+using CasaEngine.EditorServices.Plugins;
 using CasaEngine.EditorServices.Scripting;
-using CasaEngine.Engine.Environment;
+using CasaEngine.Framework.Application;
 using MGUI.Core.UI;
 using Microsoft.Xna.Framework.Input;
 
 namespace CasaEngine.Editor;
 
-/// <summary>The gameplay scripts built in the background: Build Scripts, and the Play that waits for them.</summary>
+/// <summary>The scripts and the plugins built in the background: Build Scripts, and the Play that waits for them.</summary>
 public partial class GameEditor
 {
     private ScriptBuildSession _scriptBuilds;
 
     private ScriptBuildSession ScriptBuilds => _scriptBuilds ??= new ScriptBuildSession(
         MayLoadScripts,
-        options => StartPlaySession(options, CanPlayWorld));
+        options => StartPlaySession(options, IsReadyToPlay));
 
     private bool IsPlayPending => _scriptBuilds?.IsPlayPending == true;
 
-    // Plugins are still built before Play starts.
     private bool MustBuildScriptsBeforePlay()
-        => !HasEnabledPlugin
-           && EditorScriptReloadCoordinator.IsRebuildConfigured
-           && (ScriptBuilds.IsBuilding || EditorScriptReloadCoordinator.AreScriptsOutOfDate());
+    {
+        if (HasEnabledPlugin)
+        {
+            return ScriptBuilds.IsBuilding || _pluginReload.IsOutOfDate(GameSettings.ProjectSettings, GetCurrentProjectDirectory());
+        }
+
+        return EditorScriptReloadCoordinator.IsRebuildConfigured
+               && (ScriptBuilds.IsBuilding || EditorScriptReloadCoordinator.AreScriptsOutOfDate());
+    }
+
+    private bool IsReadyToPlay() => HasEnabledPlugin ? CanPlayWithPlugins() : CanPlayWorld();
 
     private void RequestScriptBuild(EditorPlayOptions play = null)
     {
@@ -44,7 +52,14 @@ public partial class GameEditor
     }
 
     private ScriptBuildWork PrepareScriptBuild()
-        => EditorScriptReloadCoordinator.PrepareBuild() is { } request ? new EditorScriptWork(this, request) : null;
+    {
+        if (HasEnabledPlugin)
+        {
+            return PreparePluginReload();
+        }
+
+        return EditorScriptReloadCoordinator.PrepareBuild() is { } request ? new EditorScriptWork(this, request) : null;
+    }
 
     private void WithdrawPendingPlay()
     {

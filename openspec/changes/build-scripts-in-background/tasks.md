@@ -24,7 +24,7 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.Editor.MonoGame.sln` compi
   Fichiers : `GameEditor.cs`, barre de la vue du monde, `EditorRemoteViewCommands.cs`, tests de l'éditeur et de la commande distante, guides, ADR et son index.
   Validation : scénarios de la spec avec un faux compilateur lent ; `--play-smoke` réussi sur une copie de projet ; `play.start` répond une fois Play démarré.
   Commit : `feat(editor): build the scripts without freezing the editor`
-- [ ] ⏳ 2.2 La même chose pour un projet à plugins (D3).
+- [x] ✅ 2.2 La même chose pour un projet à plugins (D3).
   Dépend de : 2.1.
   Fichiers : `GameEditor.Plugins.cs`, tests, `docs/editor/editor-plugins.md`.
   Validation : document de plugin modifié pendant la compilation, chargement refusé avec son nom ; module qui ne compile pas, plugins actuels gardés.

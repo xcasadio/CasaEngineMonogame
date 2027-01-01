@@ -19,7 +19,7 @@ namespace CasaEngine.Tests.Plugins;
 
 /// <summary>The reload of all the plugins: order of the steps, refusals, and nothing of the old code left behind (ADR-0406).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
-public sealed class EditorPluginReloadCoordinatorTests : IDisposable
+public sealed partial class EditorPluginReloadCoordinatorTests : IDisposable
 {
     private const string Schema = "test.reloaded-rules";
     private static readonly Guid DocumentId = Guid.Parse("3a6c4c0e-6f1c-4b55-8f7e-5d1e0a9c7b11");

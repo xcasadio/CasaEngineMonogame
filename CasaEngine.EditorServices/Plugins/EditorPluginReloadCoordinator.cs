@@ -62,18 +62,7 @@ public sealed class EditorPluginReloadCoordinator
             return false;
         }
 
-        PluginBuildResult build;
-        try
-        {
-            build = Compile(modules, projectPath);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
-        {
-            // The build could not even run: a full disk, a folder held by another program.
-            return Refuse(exception.Message, reportRefusal);
-        }
-
-        return Load(build, settings, projectPath, releaseEditor, restoreEditor, reportRefusal);
+        return Load(Compile(modules, projectPath), settings, projectPath, releaseEditor, restoreEditor, reportRefusal);
     }
 
     /// <summary>
@@ -104,7 +93,18 @@ public sealed class EditorPluginReloadCoordinator
     }
 
     /// <summary>The second step, for any thread: it builds and installs nothing.</summary>
-    public PluginBuildResult Compile(IReadOnlyList<PluginBuildModule> modules, string projectPath) => _buildService.Build(modules, projectPath);
+    public PluginBuildResult Compile(IReadOnlyList<PluginBuildModule> modules, string projectPath)
+    {
+        try
+        {
+            return _buildService.Build(modules, projectPath);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            // The build could not even run: a full disk, a folder held by another program. It is told as a compiler not started.
+            return new PluginBuildResult { Success = false, Errors = [exception.Message], CompilerNotStarted = true };
+        }
+    }
 
     /// <summary>The last step, on the thread of the editor: <see cref="TryReload"/> describes it.</summary>
     public bool Load(PluginBuildResult build, ProjectSettings settings, string projectPath, Action releaseEditor, Action restoreEditor,

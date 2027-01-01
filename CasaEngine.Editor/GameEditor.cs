@@ -1499,14 +1499,11 @@ public partial class GameEditor : Game, IObservableUpdate
         }
     }
 
-    private bool EnsureScriptsUpToDateForPlay()
-        => TryRebuildPlugins(onlyWhenOutOfDate: true, out bool ready) ? ready : CanPlayWorld();
-
     private bool CanPlayWorld() => CanPlay(IsWorldWaiting ? [WorldWaitingProblem] : []);
 
     /// <summary>
-    /// Build Scripts. The scripts are compiled in the background and loaded when done; a project with plugins, and a world to
-    /// open again without anything to build, are still treated before this returns.
+    /// Build Scripts. The scripts, or the plugins, are compiled in the background and loaded when done; a world to open again
+    /// without anything to build is treated before this returns.
     /// </summary>
     private bool RebuildScriptsNow()
     {
@@ -1518,9 +1515,10 @@ public partial class GameEditor : Game, IObservableUpdate
 
         // The world is about to be copied: it must not hold the provisional content of a gesture.
         _editorHistory.CancelInteractiveEdit();
-        if (TryRebuildPlugins(onlyWhenOutOfDate: false, out bool ready))
+        if (HasEnabledPlugin)
         {
-            return ready;
+            RequestScriptBuild();
+            return true;
         }
 
         var shownWorld = _editorRuntime?.GameManager.CurrentWorld;
@@ -1667,7 +1665,7 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
-        StartPlaySession(options, EnsureScriptsUpToDateForPlay);
+        StartPlaySession(options, IsReadyToPlay);
     }
 
     private void StartPlaySession(EditorPlayOptions options, Func<bool> updateScripts)
