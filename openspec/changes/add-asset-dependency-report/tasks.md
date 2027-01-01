@@ -31,7 +31,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
   - Fichiers : `ContentBrowserPanel.cs`, `CasaEngine.EditorServices/Dependencies/`, `docs/editor/content-browser.md`, capture d'écran.
   - Validation : build éditeur ; suppression puis annulation d'un sprite utilisé, sur une copie de RPGDemo.
   - Commit : `feat(editor): name the users of an asset before deleting it`
-- [ ] ⏳ 2.2 Ajouter `Find Users` au menu d'un asset, avec le résultat dans la console de l'éditeur.
+- [x] ✅ 2.2 Ajouter `Find Users` au menu d'un asset, avec le résultat dans la console de l'éditeur.
   - Dépend de : 2.1.
   - Fichiers : `ContentBrowserPanel.cs`, `docs/editor/content-browser.md`.
   - Validation : build éditeur ; essai sur la même copie.

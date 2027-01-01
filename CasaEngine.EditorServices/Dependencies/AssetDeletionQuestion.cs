@@ -14,9 +14,55 @@ public static class AssetDeletionQuestion
         string question, AssetDependencyGraph graph, string projectFolder, IReadOnlyList<string> deletedPaths,
         IReadOnlyList<string> unsavedDocuments)
     {
+        var users = UsersOfDeleted(graph, projectFolder, deletedPaths);
+
+        var text = new StringBuilder(question);
+        if (users.Count > 0)
+        {
+            text.Append("\n\nUsed by:");
+            foreach (var user in users.Take(ShownUsers))
+            {
+                text.Append("\n- ").Append(Describe(user));
+            }
+
+            if (users.Count > ShownUsers)
+            {
+                text.Append("\nand ").Append(users.Count - ShownUsers).Append(" more");
+            }
+        }
+
+        Section("The search is incomplete, these files could not be read:", graph.UnreadableFiles);
+        Section("Unsaved documents are not searched:", unsavedDocuments);
+        return text.ToString();
+
+        void Section(string title, IReadOnlyList<string> entries)
+        {
+            if (entries.Count > 0)
+            {
+                text.Append("\n\n").Append(title);
+                foreach (var entry in entries.Take(ShownUsers))
+                {
+                    text.Append("\n- ").Append(entry);
+                }
+
+                if (entries.Count > ShownUsers)
+                {
+                    text.Append("\nand ").Append(entries.Count - ShownUsers).Append(" more");
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Who uses <paramref name="paths"/> (full paths of files and folders) and would be left without them: the certain ones
+    /// first, then by path. What is among those paths is not a user.
+    /// </summary>
+    public static IReadOnlyList<AssetUser> UsersOfDeleted(
+        AssetDependencyGraph graph, string projectFolder, IReadOnlyList<string> paths)
+    {
         ArgumentNullException.ThrowIfNull(graph);
         var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectFolder));
-        var deleted = deletedPaths
+        var deleted = paths
             .Select(path => AssetFileCitations.Normalize(Path.GetRelativePath(folder, Path.GetFullPath(path))))
             .ToList();
 
@@ -32,25 +78,7 @@ public static class AssetDeletionQuestion
             Add(graph.UsersOfFile(file));
         }
 
-        var text = new StringBuilder(question);
-        if (users.Count > 0)
-        {
-            text.Append("\n\nUsed by:");
-            var ordered = users.Values.OrderByDescending(user => user.Kind).ThenBy(user => user.Path, StringComparer.Ordinal);
-            foreach (var user in ordered.Take(ShownUsers))
-            {
-                text.Append("\n- ").Append(Describe(user));
-            }
-
-            if (users.Count > ShownUsers)
-            {
-                text.Append("\nand ").Append(users.Count - ShownUsers).Append(" more");
-            }
-        }
-
-        Section("The search is incomplete, these files could not be read:", graph.UnreadableFiles);
-        Section("Unsaved documents are not searched:", unsavedDocuments);
-        return text.ToString();
+        return users.Values.OrderByDescending(user => user.Kind).ThenBy(user => user.Path, StringComparer.Ordinal).ToList();
 
         bool IsDeleted(string path) => deleted.Exists(entry =>
             string.Equals(path, entry, StringComparison.OrdinalIgnoreCase)
@@ -64,23 +92,6 @@ public static class AssetDeletionQuestion
                 if (!users.TryGetValue(user.Path, out var known) || known.Kind < user.Kind)
                 {
                     users[user.Path] = user;
-                }
-            }
-        }
-
-        void Section(string title, IReadOnlyList<string> entries)
-        {
-            if (entries.Count > 0)
-            {
-                text.Append("\n\n").Append(title);
-                foreach (var entry in entries.Take(ShownUsers))
-                {
-                    text.Append("\n- ").Append(entry);
-                }
-
-                if (entries.Count > ShownUsers)
-                {
-                    text.Append("\nand ").Append(entries.Count - ShownUsers).Append(" more");
                 }
             }
         }

@@ -279,6 +279,7 @@ public class ContentBrowserPanel
     private readonly MGWindow _window;
     private readonly EditorMessageBoxes _messageBoxes;
     private AssetDeletionPrompt _deletionPrompt;
+    private AssetUsersLookup _usersLookup;
 
     /// <summary>The dependency search asked before a deletion; without one the question stays the plain one.</summary>
     internal AssetDependencySearch AssetSearch { get; set; }
@@ -605,6 +606,7 @@ public class ContentBrowserPanel
         }
 
         _deletionPrompt?.Update();
+        _usersLookup?.Update();
 
         if (!string.IsNullOrEmpty(_pendingOperationError))
         {
@@ -1095,6 +1097,12 @@ public class ContentBrowserPanel
             AppendContextMenuExtensions(menu, selected);
         }
 
+        if (selected is { IsDirectory: false } && AssetSearch != null)
+        {
+            menu.AddSeparator();
+            menu.AddButton("Find Users", _ => FindUsers(selected));
+        }
+
         if (selected == null || selected.IsDirectory)
         {
             AppendPluginAssetCreation(menu, selected ?? _currentFolder);
@@ -1168,6 +1176,19 @@ public class ContentBrowserPanel
         }
 
         AskBeforeDeleting($"Delete '{item.Name}'?", new[] { item }, () => DeleteItem(item));
+    }
+
+    // The answer goes to the console; nothing waits for it.
+    private void FindUsers(ContentItem item)
+    {
+        if (AssetSearch?.Start() is not { } search)
+        {
+            return;
+        }
+
+        _usersLookup ??= new AssetUsersLookup(Logs.WriteInfo);
+        _usersLookup.Find(
+            search.Graph, search.ProjectFolder, item.FullPath, UnsavedDocuments?.Invoke() ?? Array.Empty<string>());
     }
 
     // One and several items are asked about the same way.
