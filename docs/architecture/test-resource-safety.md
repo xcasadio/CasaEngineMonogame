@@ -97,9 +97,11 @@ The counters are those of the whole process: a per-test difference only means so
 
 Each test process of `CasaEngine.Tests` has its own temporary folder, `%TEMP%\casa-test-run\<pid>-<id>` (`TestTempRoot`). A module initializer points `TMP` and `TEMP` at it when the test assembly is loaded, so `Path.GetTempPath()` and every process a test starts write there, and no test has to know about it. The test framework deletes the folder when the assembly has run; the end of the process does it for a run that executed no test. A link inside it is removed, never followed. Before deleting, the framework runs the finalizers, which close the files a test left open. An assembly a test loaded from the folder stays locked until the process ends, so a run of the assembly-loading tests leaves those few DLLs for a later run to remove.
 
-A process that is killed leaves its folder. The next run removes the folders of `casa-test-run` that are more than two days old, and nothing else in `%TEMP%`.
+A process that is killed leaves its folder. A later run removes the folders of `casa-test-run` that are more than two days old, are named `<pid>-<6 hex digits>` and whose `<pid>` no process holds (an identifier given again to another process keeps the folder for a later run), and nothing else in `%TEMP%`. Nothing is purged when `casa-test-run` is a link. A purge that cannot run does not fail the tests and is shown by the runner as a warning (`xunit.runner.json` turns the diagnostic messages on for that); a folder that cannot be created does.
 
 The same initializer turns off MSBuild node reuse, the MSBuild server and the shared compiler for the processes the tests start: a build server would outlive the run and keep using a folder that is deleted.
+
+The folder goes whatever the result of the tests, so the files of a failed test are gone with it: to examine them, have the test write them outside the temporary folder.
 
 A test keeps deleting what it creates when it needs to, for instance to start from an empty folder; it does not have to for the machine to stay clean.
 
