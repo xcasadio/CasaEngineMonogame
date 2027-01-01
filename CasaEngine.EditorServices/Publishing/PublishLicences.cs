@@ -23,6 +23,9 @@ internal static class PublishLicences
         ("NvgSharp/LICENSE.txt", "NvgSharp.txt", "NvgSharp.dll"),
         ("CasaEngine/Content/Fonts/JetBrainsMono/OFL.txt", "JetBrainsMono-OFL.txt", "Content/Fonts/JetBrainsMono"),
         ("CasaEngine/Content/Fonts/JetBrainsMono/AUTHORS.txt", "JetBrainsMono-AUTHORS.txt", "Content/Fonts/JetBrainsMono"),
+        // Liberation Sans goes out as the font of the engine content, and compiled as the Sans family of MGUI (ADR-0600).
+        ("Licences/LiberationSans.txt", "LiberationSans.txt", "Content/Fonts/LiberationSans-Regular.ttf"),
+        ("Licences/LiberationSans.txt", "LiberationSans.txt", "Content/Fonts/Sans"),
     ];
 
     /// <exception cref="PublishException">A licence of something <paramref name="game"/> ships cannot be found.</exception>

@@ -1,7 +1,7 @@
 # Publishing a game
 
 > **Status:** Implemented
-> **Verified against:** `f3b21c024`
+> **Verified against:** `f3b21c024`; the Licences section against `ad1d252a6` + this change (code, tests, a publication of RPGDemo)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** `casa-publish` turns a project into a folder that runs on another 64-bit Windows PC with nothing to install: the executable under the name of the game, .NET, the engine, the project without its sources and editing files, and the licences.
 > **Code:** `Tools/CasaEngine.Publish/Program.cs`, `CasaEngine.EditorServices/Publishing/`
@@ -33,9 +33,9 @@ A folder of the project that is a junction or a symbolic link is not followed: i
 
 ## Licences
 
-`Licences/` of the publication holds the licence of the engine, of MGUI, of the JetBrains Mono font, and one text per package and .NET runtime pack the launcher ships, from `Licences/ThirdParty/` of the engine. A dependency without its text stops the publication and is named; add the text taken from the package or from the official repository of the library.
+`Licences/` of the publication holds the licence of the engine, of MGUI, of the Liberation Sans and JetBrains Mono fonts, and one text per package and .NET runtime pack the launcher ships, from `Licences/ThirdParty/` of the engine. A dependency without its text stops the publication and is named; add the text taken from the package or from the official repository of the library.
 
-The publication also carries the Arial and Tahoma fonts of the engine content, and the icon sheet of MGUI: no licence text for them is in the engine. Check that you may distribute them before you give your game to someone.
+A publication that ships one of the two fonts without its licence text stops. The publication also carries the icon sheet of MGUI: no licence text for it is in the engine. Check that you may distribute it before you give your game to someone.
 
 ## Configuration
 

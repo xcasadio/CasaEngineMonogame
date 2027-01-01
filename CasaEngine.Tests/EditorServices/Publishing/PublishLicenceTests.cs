@@ -88,4 +88,21 @@ public sealed class PublishLicenceTests : IDisposable
 
         Assert.Contains("OFL.txt", error.Message);
     }
+
+    [Theory]
+    [InlineData("Content/Fonts/LiberationSans-Regular.ttf")]
+    [InlineData("Content/Fonts/Sans/10_Normal.xnb")]
+    public void ALiberationFontShippedWithoutItsLicenceStopsThePublication(string font)
+    {
+        var engine = Path.Combine(_folder, "engine");
+        var game = Path.Combine(_folder, "game");
+        Directory.CreateDirectory(engine);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(game, font))!);
+        File.WriteAllText(Path.Combine(game, font), "font");
+        File.WriteAllText(Path.Combine(engine, "LICENSE"), "engine licence");
+
+        var error = Assert.Throws<PublishException>(() => PublishLicences.Copy(engine, game));
+
+        Assert.Contains("LiberationSans.txt", error.Message);
+    }
 }
