@@ -117,7 +117,7 @@ public class TextureAssetMipmapsGpuTests
     }
 
     [GpuFact]
-    public void WithTheField_TheTextureOwnsTheFullChain_AndTheSharedImageStaysAtOneLevel()
+    public void WithTheField_TheTextureOwnsTheFullChain_AndTheImageOnlyItUsesIsFreedDuringTheLoad()
     {
         GpuDeviceHost.Instance.Invoke(() =>
         {
@@ -135,11 +135,31 @@ public class TextureAssetMipmapsGpuTests
             Assert.Equal(level0, ReadLevel(texture.Resource, 0));
             Assert.Equal(MipmapChain.ComputeNextLevel(level0, ImageWidth, ImageHeight), ReadLevel(texture.Resource, 1));
 
-            // The shared image is untouched: one level, still the same pixels, and not the texture of the asset.
+            Assert.True(loader.Images[0].IsDisposed);
+            Assert.False(manager.IsCached<Texture2D>(ImageId));
+            Assert.Equal(1, loader.Loads);
+            Assert.Equal(0, manager.CollectUnreferenced());
+
+            texture.Dispose();
+        });
+    }
+
+    [GpuFact]
+    public void AnImageSomeoneElseHolds_IsKeptIntact()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var loader = new PixelImageLoader();
+            var manager = NewManager(GpuDeviceHost.Instance.GraphicsDevice, loader);
             using var image = manager.Acquire<Texture2D>(ImageId);
+            var texture = NewTexture(GpuDeviceHost.Instance.GraphicsDevice, generateMipmaps: true);
+
+            texture.Load(manager);
+
             Assert.NotSame(image.Asset, texture.Resource);
+            Assert.False(image.Asset.IsDisposed);
             Assert.Equal(1, image.Asset.LevelCount);
-            Assert.Equal(level0, ReadLevel(image.Asset, 0));
+            Assert.Equal(ImagePixels(), ReadLevel(image.Asset, 0));
             Assert.Equal(1, loader.Loads);
 
             texture.Dispose();
@@ -149,7 +169,27 @@ public class TextureAssetMipmapsGpuTests
     }
 
     [GpuFact]
-    public void LoadingTwice_KeepsTheSameChain_AndTheSharedImageIsNoLongerHeld()
+    public void AnImageAlreadyLoadedButNoLongerHeld_IsKeptUntilTheCollection()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var loader = new PixelImageLoader();
+            var manager = NewManager(GpuDeviceHost.Instance.GraphicsDevice, loader);
+            manager.Acquire<Texture2D>(ImageId).Dispose();
+            var texture = NewTexture(GpuDeviceHost.Instance.GraphicsDevice, generateMipmaps: true);
+
+            texture.Load(manager);
+
+            Assert.False(loader.Images[0].IsDisposed);
+            Assert.Equal(1, loader.Loads);
+            Assert.Equal(1, manager.CollectUnreferenced());
+
+            texture.Dispose();
+        });
+    }
+
+    [GpuFact]
+    public void LoadingTwice_KeepsTheSameChain_AndReadsTheImageOnce()
     {
         GpuDeviceHost.Instance.Invoke(() =>
         {
@@ -164,11 +204,6 @@ public class TextureAssetMipmapsGpuTests
             Assert.Same(first, texture.Resource);
             Assert.False(first.IsDisposed);
             Assert.Equal(1, loader.Loads);
-
-            // Nobody holds the shared image once the chain is built: a collection frees it, and not the chain.
-            Assert.Equal(1, manager.CollectUnreferenced());
-            Assert.True(loader.Images[0].IsDisposed);
-            Assert.False(first.IsDisposed);
 
             texture.Dispose();
         });
@@ -195,7 +230,7 @@ public class TextureAssetMipmapsGpuTests
     }
 
     [GpuFact]
-    public void AfterADeviceLoss_TheChainIsBuiltAgainFromTheImage_AndTheImageIsNotHeld()
+    public void AfterADeviceLoss_TheChainIsBuiltAgain_AndTheImageReadForItIsFreed()
     {
         GpuDeviceHost.Instance.Invoke(() =>
         {
@@ -206,7 +241,7 @@ public class TextureAssetMipmapsGpuTests
             texture.Load(manager);
             Texture2D lost = texture.Resource;
 
-            // The device loss: the owned texture goes, the shared image survived.
+            // The device loss: the owned texture goes.
             lost.Dispose();
             texture.OnDeviceReset(device, manager);
 
@@ -216,42 +251,41 @@ public class TextureAssetMipmapsGpuTests
             Color[] level0 = ImagePixels();
             Assert.Equal(level0, ReadLevel(texture.Resource, 0));
             Assert.Equal(MipmapChain.ComputeNextLevel(level0, ImageWidth, ImageHeight), ReadLevel(texture.Resource, 1));
-            Assert.Equal(1, loader.Loads);
 
-            // The shared image was acquired for the copy and given back.
-            Assert.Equal(1, manager.CollectUnreferenced());
-            Assert.True(loader.Images[0].IsDisposed);
-            Assert.False(texture.Resource.IsDisposed);
+            Assert.Equal(2, loader.Loads);
+            Assert.True(loader.Images[1].IsDisposed);
+            Assert.False(manager.IsCached<Texture2D>(ImageId));
 
             texture.Dispose();
         });
     }
 
     [GpuFact]
-    public void AfterADeviceLoss_TheImageThatWentWithTheDeviceIsReadAgain()
+    public void AfterADeviceLoss_ASharedImageThatWentWithTheDeviceIsReadAgainAndStaysInTheCache()
     {
         GpuDeviceHost.Instance.Invoke(() =>
         {
             GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
             var loader = new PixelImageLoader();
             var manager = NewManager(device, loader);
+            using var holder = manager.Acquire<Texture2D>(ImageId);
             var texture = NewTexture(device, generateMipmaps: true);
             texture.Load(manager);
 
-            // Both the owned chain and the cached image are gone.
+            // Both the owned chain and the shared image are gone.
             texture.Resource.Dispose();
             loader.Images[0].Dispose();
             texture.OnDeviceReset(device, manager);
 
             Assert.Equal(2, loader.Loads);
             Assert.False(texture.Resource.IsDisposed);
-            Assert.Equal(MipmapChain.GetLevelCount(ImageWidth, ImageHeight), texture.Resource.LevelCount);
             Assert.Equal(ImagePixels(), ReadLevel(texture.Resource, 0));
-
-            Assert.Equal(1, manager.CollectUnreferenced());
-            Assert.True(loader.Images[1].IsDisposed);
+            Assert.True(manager.IsCached<Texture2D>(ImageId));
+            Assert.False(loader.Images[1].IsDisposed);
 
             texture.Dispose();
+            holder.Dispose();
+            manager.CollectUnreferenced();
         });
     }
 
@@ -269,6 +303,7 @@ public class TextureAssetMipmapsGpuTests
             Assert.Contains("mipmap-test-texture", error.Message);
             Assert.Contains(ImageId.ToString(), error.Message);
             Assert.Contains(nameof(SurfaceFormat.Bgr565), error.Message);
+            Assert.True(loader.Images[0].IsDisposed);
 
             manager.CollectUnreferenced();
         });

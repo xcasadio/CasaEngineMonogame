@@ -378,6 +378,27 @@ public sealed class MonoGameAudioBackend : IAudioBackend
         _freeSlotCount = 0;
     }
 
+    /// <summary>
+    /// Disposes the idle instances kept for <paramref name="clip"/>, before it is freed: an instance left on a disposed
+    /// sound would keep it, and its native buffer, attached to a source.
+    /// </summary>
+    internal void ForgetClip(IAudioClip clip)
+    {
+        var monoGameClip = clip as MonoGameAudioClip ?? (clip as PcmAudioClip)?.BackendResource as MonoGameAudioClip;
+        if (monoGameClip == null || _isDisposed)
+        {
+            return;
+        }
+
+        for (var i = 0; i < _slots.Length; i++)
+        {
+            if (!_slots[i].InUse && ReferenceEquals(_slots[i].Clip, monoGameClip))
+            {
+                _slots[i].DisposeInstance();
+            }
+        }
+    }
+
     // A PcmAudioClip is played through a MonoGame SoundEffect built once from its samples and kept
     // in the clip's BackendResource, so it is released with the clip and slot reuse keeps working.
     private MonoGameAudioClip GetOrCreateMonoGameClip(PcmAudioClip pcmClip)

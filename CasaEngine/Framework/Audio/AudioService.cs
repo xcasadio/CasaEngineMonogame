@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Audio.Backends;
 using System.Numerics;
 using CasaEngine.Framework.Audio.Effects;
 using CasaEngine.Framework.Audio.Mixing;
@@ -312,6 +313,7 @@ public sealed class AudioService : IDisposable
         entry.Handle = handle;
         entry.BusName = busName;
         entry.BaseParameters = parameters;
+        entry.Clip = clip;
         entry.Owner = owner;
         entry.InUse = true;
         entry.Priority = priority;
@@ -688,9 +690,40 @@ public sealed class AudioService : IDisposable
     }
 
     /// <summary>
+    /// At the start of a world change, lets the clip provider give back the sounds nobody asked for since the previous
+    /// change and no voice plays.
+    /// </summary>
+    internal void ReleaseUnrequestedClips()
+    {
+        (ClipProvider as AssetContentManagerAudioClipProvider)?.ReleaseUnrequested(this);
+    }
+
+    /// <summary>True while a voice that has not ended, playing or paused, was started from <paramref name="clip"/>.</summary>
+    internal bool IsClipInUse(IAudioClip clip)
+    {
+        for (var i = 0; i < _voices.Count; i++)
+        {
+            var entry = _voices[i];
+            if (entry.InUse && ReferenceEquals(entry.Clip, clip))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Drops what the backend keeps of a clip that is about to be freed.</summary>
+    internal void ForgetClip(IAudioClip clip)
+    {
+        (_backend as MonoGameAudioBackend)?.ForgetClip(clip);
+    }
+
+    /// <summary>
     /// Loads now, through <see cref="ClipProvider"/>, the audio files <paramref name="asset"/> can play: its main file
     /// and its variations (ADR-0444). A later <see cref="PlaySound(SoundAsset, in SoundPlaybackOverrides, object)"/>
-    /// then reads no file. The provider keeps the files, as it does for a played sound. Without a provider, for a
+    /// then reads no file. The provider keeps the files, as it does for a played sound: until a world change finds that
+    /// they were not asked for since the previous one. Without a provider, for a
     /// streamed sound or after <see cref="Dispose"/>, nothing is loaded; a file that cannot be loaded is logged by the
     /// provider.
     /// </summary>
@@ -940,13 +973,19 @@ public sealed class AudioService : IDisposable
 
         var voiceParameters = parameters.WithPan(0f).WithPitch(0f);
 
-        return _stereoVoiceMixer.Play(
+        var voice = _stereoVoiceMixer.Play(
             clipSamples,
             busName,
             voiceParameters,
             SanitizeGain(leftGain),
             SanitizeGain(rightGain),
             owner);
+        if (TryGetEntry(voice, out var voiceEntry))
+        {
+            voiceEntry.Clip = clip;
+        }
+
+        return voice;
     }
 
     /// <summary>
@@ -1017,6 +1056,7 @@ public sealed class AudioService : IDisposable
         entry.Handle = handle;
         entry.BusName = busName;
         entry.BaseParameters = voiceParameters;
+        entry.Clip = clip;
         entry.Owner = owner;
         entry.InUse = true;
         entry.IsBackendStereo = true;
@@ -2770,6 +2810,10 @@ public sealed class AudioService : IDisposable
         public string BusName;
         public AudioVoiceParameters BaseParameters;
         public object Owner;
+
+        /// <summary>The clip a resident or software stereo voice plays, null for a streaming voice.</summary>
+        public IAudioClip Clip;
+
         public bool InUse;
         public bool IsStreaming;
         public bool IsBackendStereo;
@@ -2872,6 +2916,7 @@ public sealed class AudioService : IDisposable
             Handle = AudioVoiceHandle.None;
             BusName = null;
             Owner = null;
+            Clip = null;
             InUse = false;
             IsStreaming = false;
             StreamBytesPerFrame = 0;
