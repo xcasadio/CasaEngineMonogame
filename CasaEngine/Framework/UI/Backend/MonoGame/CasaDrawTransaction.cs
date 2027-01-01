@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Shaders;
 using CasaEngine.Framework.UI.Backend.MonoGame.Clipping;
 using CasaEngine.Framework.UI.Backend.MonoGame.Primitives;
@@ -115,8 +116,8 @@ public class CasaDrawTransaction : IMonoGameDrawContext, IClipSlotRestorer
 
     /// <summary>Puts the transaction in the state a new <see cref="CasaDrawTransaction"/> built with the same arguments would be in at this
     /// moment: the initial settings, no previous settings, no batch open, the projection of the primitives from the current viewport, the clip
-    /// diagnostics at zero, and the context started unless <paramref name="DeferBegin"/>. What the previous use left on the
-    /// <see cref="GraphicsDevice"/> (render target, scissor, states) stays, as it does for a new transaction.<para/>
+    /// diagnostics at zero, and the context started unless <paramref name="DeferBegin"/>. The state of the <see cref="GraphicsDevice"/> at this moment
+    /// is the one <see cref="Dispose"/> gives back, as for a new transaction (MGUI ADR-0069).<para/>
     /// The previous use must have ended its batch (<see cref="Dispose"/>): an open batch is not ended here. Scopes that the previous use did not
     /// dispose are abandoned; they must not be disposed afterwards. A mask clip left open keeps the render target it rented.<para/>
     /// What is kept, because a new transaction could not tell it from what it creates: the shape renderer, the free clip slots, the buffers of
@@ -145,8 +146,21 @@ public class CasaDrawTransaction : IMonoGameDrawContext, IClipSlotRestorer
     private Matrix CreatePrimitiveProjectionMatrix()
         => Matrix.CreateOrthographicOffCenter(0, GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height, 0, 0, 1);
 
+    //  What the caller had on the device when it opened the transaction, given back by Dispose (MGUI ADR-0069).
+    private readonly RenderTargetBinding[] _openingTarget = new RenderTargetBinding[1];
+    private GraphicsStateSnapshot? _openingState;
+
+    private void RestoreDeviceState()
+    {
+        _openingState?.Restore(GraphicsDevice);
+        _openingState = null;
+        _openingTarget[0] = default;
+    }
+
     private void StartUse(bool DeferBegin, DrawContext DefaultContext)
     {
+        _openingState = GraphicsStateSnapshot.CaptureInto(GraphicsDevice, _openingTarget);
+
         if (!DeferBegin)
         {
             BeginDraw(DefaultContext);
@@ -934,8 +948,9 @@ public class CasaDrawTransaction : IMonoGameDrawContext, IClipSlotRestorer
         }
     }
 
-    /// <summary>Ends the batch and closes the transaction: the runtime hands this same object to its next draw, so it is not to be used after
-    /// this call. The transaction is closed whether ending the batch succeeds or throws.</summary>
+    /// <summary>Ends the batch, gives the <see cref="GraphicsDevice"/> back the render targets, viewport, scissor rectangle and rasterizer, blend,
+    /// depth and sampler states it had when the transaction was opened (MGUI ADR-0069), and closes the transaction: the runtime hands this same
+    /// object to its next draw, so it is not to be used after this call. This holds whether ending the batch succeeds or throws.</summary>
     public void Dispose()
     {
         try
@@ -944,7 +959,14 @@ public class CasaDrawTransaction : IMonoGameDrawContext, IClipSlotRestorer
         }
         finally
         {
-            Renderer.CloseDrawTransaction(this);
+            try
+            {
+                RestoreDeviceState();
+            }
+            finally
+            {
+                Renderer.CloseDrawTransaction(this);
+            }
         }
     }
 }
