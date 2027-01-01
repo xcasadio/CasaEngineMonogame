@@ -14,6 +14,10 @@ namespace CasaEngine.Framework.Cutscenes;
 /// <see cref="FollowPathShape.Smooth"/> joins the points with a centripetal Catmull-Rom curve in the horizontal plane, its
 /// height staying between those of the two points of each segment. With a smooth shape or an ease, the distance along the path is
 /// a monotone cubic of the time through every point: the speed does not jump and the entity never goes back.
+/// <para/>
+/// Points that <see cref="CutsceneValidator"/> refuses are still read without an exception, for a tool that shows them: a time
+/// that is not finite or goes back counts as that of the point before it, a position that is not finite as that of the point
+/// before it, and two points at the same time are a jump.
 /// </summary>
 public sealed class CutscenePath
 {
@@ -94,8 +98,12 @@ public sealed class CutscenePath
 
         for (int index = 0; index < Count; index++)
         {
-            _times[index] = points[index].Time.GetValueOrDefault();
-            _positions[index] = points[index].Position.GetValueOrDefault();
+            float time = points[index].Time.GetValueOrDefault();
+            float previous = index > 0 ? _times[index - 1] : float.MinValue;
+            _times[index] = float.IsFinite(time) && time >= previous ? time : index > 0 ? previous : 0f;
+            Vector3 position = points[index].Position.GetValueOrDefault();
+            bool finite = float.IsFinite(position.X) && float.IsFinite(position.Y) && float.IsFinite(position.Z);
+            _positions[index] = finite ? position : index > 0 ? _positions[index - 1] : Vector3.Zero;
         }
 
         _shape = shape;
@@ -259,6 +267,11 @@ public sealed class CutscenePath
     private double DistanceAt(int segment, double seconds)
     {
         double span = (double)_times[segment + 1] - _times[segment];
+        if (span <= 0.0)
+        {
+            return _distances[segment];
+        }
+
         double u = (seconds - _times[segment]) / span;
         double u2 = u * u;
         double u3 = u2 * u;
@@ -308,8 +321,8 @@ public sealed class CutscenePath
         {
             double before = _times[index] - _times[index - 1];
             double after = _times[index + 1] - _times[index];
-            double slopeBefore = (_distances[index] - _distances[index - 1]) / before;
-            double slopeAfter = (_distances[index + 1] - _distances[index]) / after;
+            double slopeBefore = SegmentSpeed(index - 1);
+            double slopeAfter = SegmentSpeed(index);
             if (slopeBefore <= 0.0 || slopeAfter <= 0.0)
             {
                 _speeds[index] = 0.0;
@@ -323,10 +336,17 @@ public sealed class CutscenePath
 
         _speeds[0] = ease is FollowPathEase.In or FollowPathEase.InOut
             ? 0.0
-            : (_distances[1] - _distances[0]) / ((double)_times[1] - _times[0]);
+            : SegmentSpeed(0);
         _speeds[last] = ease is FollowPathEase.Out or FollowPathEase.InOut
             ? 0.0
-            : (_distances[last] - _distances[last - 1]) / ((double)_times[last] - _times[last - 1]);
+            : SegmentSpeed(last - 1);
+    }
+
+    // The mean speed on a segment, 0 for one without duration.
+    private double SegmentSpeed(int segment)
+    {
+        double span = (double)_times[segment + 1] - _times[segment];
+        return span > 0.0 ? (_distances[segment + 1] - _distances[segment]) / span : 0.0;
     }
 
     // Centripetal Catmull-Rom of the horizontal parts, written as Bezier tangents; the height has its own slope at each place,

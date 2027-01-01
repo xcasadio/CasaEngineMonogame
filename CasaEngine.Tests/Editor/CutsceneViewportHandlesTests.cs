@@ -439,6 +439,39 @@ public sealed class CutsceneViewportHandlesTests : IDisposable
         Assert.Equal(1f, Path_.Points[1].Time);
     }
 
+    [Theory]
+    [InlineData(1f, 2f)]     // a block of the file copied twice: same time, same place
+    [InlineData(1f, 5f)]     // same time, another place
+    [InlineData(float.NaN, 2f)]
+    [InlineData(2f, float.PositiveInfinity)]
+    public void APointThatAFileWroteWrong_NeverThrowsInTheEditor(float time, float x)
+    {
+        Path_.Points.Insert(2, new FollowPathPoint { Time = time, Position = new Vector3(x, 0, 0) });
+        Path_.Shape = FollowPathShape.Smooth;
+        Show();
+
+        _handles.Refresh(true);
+        _panel.SetPreviewSecondsForTests(1.5d);
+        _handles.AddKeyAtPlayhead();
+        _panel.SetPreviewWorldForTests(new CasaEngine.Framework.Scene.World.World(), CutscenePreviewBinding.None);
+        _panel.DistributeTimes(Path_);
+        _handles.Refresh(true);
+    }
+
+    [Fact]
+    public void APathWithoutDuration_IsNotDistributed_AndSaysWhy()
+    {
+        _panel.SetPreviewWorldForTests(new CasaEngine.Framework.Scene.World.World(), CutscenePreviewBinding.None);
+        foreach (var point in Path_.Points)
+        {
+            point.Time = 1f;
+        }
+
+        string? refusal = _panel.DistributeTimes(Path_);
+
+        Assert.Contains("later than the first", refusal);
+    }
+
     [Fact]
     public void WhenNothingChanges_ARefreshFillsNothing_AndAllocatesNothing()
     {

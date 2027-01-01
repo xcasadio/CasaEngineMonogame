@@ -1,3 +1,4 @@
+using System.Globalization;
 using CasaEngine.Framework.Cutscenes;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -253,4 +254,44 @@ public sealed class CutscenePathTests
 
     private static void AssertNear(Vector3 expected, Vector3 actual, float tolerance)
         => Assert.True(Vector3.Distance(expected, actual) <= tolerance, $"expected {expected}, got {actual}");
+
+    // A file written by hand can hold any of these: the validator reports them, and reading the path must never throw.
+    [Theory]
+    [InlineData("0:0,1:1,1:1,2:2")]   // two points in a row at the same time and place
+    [InlineData("0:0,1:1,1:3,2:4")]   // same time, two places
+    [InlineData("0:0,0:0")]           // two points, no duration
+    [InlineData("0:0,0:2")]
+    [InlineData("1:0,1:1,1:2")]       // the whole path without duration
+    [InlineData("0:0,1:0,2:0")]       // every point at the same place
+    [InlineData("1:1,1:1,1:1")]
+    [InlineData("2:0,1:1,0:2")]       // times going back
+    [InlineData("1:5")]               // one point
+    public void AMalformedOrDegeneratePath_IsReadWithoutAnException(string text)
+    {
+        var points = text.Split(',').Select(part => part.Split(':')).Select(part => new FollowPathPoint
+        {
+            Time = float.Parse(part[0], CultureInfo.InvariantCulture),
+            Position = new Vector3(float.Parse(part[1], CultureInfo.InvariantCulture), 0f, 0f),
+        }).ToList();
+        foreach (FollowPathShape shape in Enum.GetValues<FollowPathShape>())
+        {
+            foreach (FollowPathEase ease in Enum.GetValues<FollowPathEase>())
+            {
+                foreach (float turnSeconds in new[] { 0f, 0.5f })
+                {
+                    var path = new CutscenePath();
+                    path.SetPoints(points, shape, ease, Vector3.Up, turnSeconds);
+                    for (int step = -5; step <= 25; step++)
+                    {
+                        Vector3 position = path.PositionAt(step / 10d);
+                        Assert.True(float.IsFinite(position.X) && float.IsFinite(position.Y) && float.IsFinite(position.Z), $"{shape} {ease} at {step}: {position}");
+                        if (path.TryGetHeading(step / 10d, out Vector3 heading))
+                        {
+                            Assert.True(float.IsFinite(heading.X) && float.IsFinite(heading.Z), $"{shape} {ease} heading at {step}");
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

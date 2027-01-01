@@ -178,6 +178,15 @@ public static class FollowPathEditing
         return result;
     }
 
+    /// <summary>True when the point has a finite time and a finite position.</summary>
+    public static bool HasPlace(FollowPathPoint point)
+    {
+        ArgumentNullException.ThrowIfNull(point);
+
+        return point.Time is { } time && float.IsFinite(time)
+            && point.Position is { } position && float.IsFinite(position.X) && float.IsFinite(position.Y) && float.IsFinite(position.Z);
+    }
+
     /// <summary>
     /// A new list where the times of the points between the first and the last one follow the distance travelled, so that the
     /// path is walked at a regular speed (ADR-0638). Positions and the two end times are kept. <paramref name="up"/> is the
@@ -191,9 +200,9 @@ public static class FollowPathEditing
 
         error = string.Empty;
         List<FollowPathPoint> result = Copy(points);
-        if (result.Exists(point => !point.Time.HasValue || !point.Position.HasValue))
+        if (result.Exists(point => !HasPlace(point)))
         {
-            error = "Every point needs a time and a position.";
+            error = "Every point needs a finite time and position.";
             return null;
         }
 
@@ -208,6 +217,12 @@ public static class FollowPathEditing
         double length = path.DistanceToPoint(last);
         double start = result[0].Time!.Value;
         double duration = result[last].Time!.Value - start;
+        if (!(duration > 0d))
+        {
+            error = "The time of the last point must be later than the first one.";
+            return null;
+        }
+
         float previous = result[0].Time!.Value;
         for (int index = 1; index <= last; index++)
         {

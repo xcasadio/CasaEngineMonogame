@@ -80,11 +80,11 @@ internal sealed class FollowPathHandleContent : ICutsceneMovementContent
         }
 
         _draft = FollowPathEditing.Copy(_action.Points);
-        // A point without a time or a position has no place: nothing is drawn until the file is corrected.
+        // A point without a finite time or position has no place: nothing is drawn until the file is corrected.
         _isDrawable = _draft.Count > 0;
         for (int index = 0; index < _draft.Count; index++)
         {
-            _isDrawable &= _draft[index].Time.HasValue && _draft[index].Position.HasValue;
+            _isDrawable &= FollowPathEditing.HasPlace(_draft[index]);
         }
 
         Redraw();
