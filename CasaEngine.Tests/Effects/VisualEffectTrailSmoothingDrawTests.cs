@@ -224,11 +224,11 @@ public sealed partial class VisualEffectRuntimeTests
         }
     }
 
-    // Integration: a pause draws the same curve; a head that moves at every step allocates nothing.
+    // Integration: drawing again gives the same curve; a head that moves at every step allocates nothing.
     [Theory]
     [InlineData(VisualEffectTrailMode.Band)]
     [InlineData(VisualEffectTrailMode.Line)]
-    public void ASmoothedTrailInAnEffect_IsTheSameWhilePaused_AndStepsAndDrawsAMovingHeadWithoutAllocating(VisualEffectTrailMode mode)
+    public void ASmoothedTrailInAnEffect_IsTheSameDrawnAgain_AndStepsAndDrawsAMovingHeadWithoutAllocating(VisualEffectTrailMode mode)
     {
         (EffectTrailComponent component, ParticleRendererComponent renderer, Fixture fixture) =
             DrawnArc(mode, new RibbonSmoothing());
@@ -284,5 +284,42 @@ public sealed partial class VisualEffectRuntimeTests
         long after = GC.GetAllocatedBytesForCurrentThread();
         Assert.True(component.LastSubmittedSegmentCount >= 5);
         Assert.Equal(0, after - before);
+    }
+
+    // T-3: just off the place where it stopped, the head must not open a piece of ribbon to the side.
+    [Theory]
+    [InlineData(1e-4f)]
+    [InlineData(1e-3f)]
+    public void ASmoothedJitteredLine_JustOffItsStopPoint_ShowsNoPieceOfRibbonToTheSide(float distance)
+    {
+        (EffectTrailComponent component, ParticleRendererComponent renderer, _) = DrawnArc(VisualEffectTrailMode.Line,
+            new RibbonSmoothing { MaxSegmentLength = 100f }, configure: trail => trail.Jitter = 0.2f);
+        Vector3 stop = component.Head.Position;
+
+        Vector3 Draw(Vector3 head, double time)
+        {
+            component.Follow(head, component.Head.Axis, time);
+            component.LogicTime = time;
+            renderer.ClearSubmissions();
+            component.Draw(0f);
+            ReadOnlySpan<VertexPositionColorTexture> corners = renderer.ExplicitQuads.Get(0);
+            return (corners[0].Position + corners[3].Position) * 0.5f;
+        }
+
+        // At rest the ribbon starts at the stop point, where the jitter puts it.
+        Vector3 atRest = Draw(stop, component.Head.Time + 1.0 / Rate);
+        // It then leaves along the line it came by.
+        Vector3 along = Vector3.Normalize(stop - OnArc(ArcStep * 4));
+        Draw(stop + along * distance, component.Head.Time + 1.0 / Rate);
+
+        ReadOnlySpan<VertexPositionColorTexture> first = renderer.ExplicitQuads.Get(0);
+        Vector3 newer = (first[0].Position + first[3].Position) * 0.5f;
+        Vector3 older = (first[1].Position + first[2].Position) * 0.5f;
+        Assert.True(Vector3.Distance(newer, older) <= 2f * distance, $"{Vector3.Distance(newer, older)} m for a head {distance} m away");
+        Assert.True(Vector3.Distance(atRest, older) <= 2f * distance, $"{Vector3.Distance(atRest, older)}");
+
+        // Two points date the stop, its start and its end: they stay one place, whatever their jitter.
+        ReadOnlySpan<VertexPositionColorTexture> rest = renderer.ExplicitQuads.Get(1);
+        AssertNear((rest[0].Position + rest[3].Position) * 0.5f, (rest[1].Position + rest[2].Position) * 0.5f);
     }
 }

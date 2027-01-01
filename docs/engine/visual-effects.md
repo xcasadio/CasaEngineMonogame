@@ -248,7 +248,7 @@ A `trail` element ([ADR-0380](../decisions/0380-visual-effect-trail-element.md))
 
 #### Smoothing
 
-A `trail` of either mode may carry `smoothing` ([ADR-0418](../decisions/0418-smoothed-trails.md), v17): `{"max_segment_length": 0.05, "max_subdivisions": 8}`, the defaults. The ribbon then follows a curve through its samples (centripetal Catmull-Rom) instead of straight segments. Each segment is cut into pieces of at most `max_segment_length` metres (above 0), at most `max_subdivisions` of them (2 to 16). Without the key the ribbon is drawn as before.
+A `trail` of either mode may carry `smoothing` ([ADR-0418](../decisions/0418-smoothed-trails.md), v17): `{"max_segment_length": 0.05, "max_subdivisions": 8}`, the defaults. The ribbon then follows a curve through its samples (centripetal Catmull-Rom) instead of straight segments. Each segment is cut into pieces of at most `max_segment_length` metres (above 0), at most `max_subdivisions` of them (2 to 16). Without the key the ribbon is drawn as before. With `jitter`, two samples of one place (the line rested there) stay together, and a head closer than `jitter` to the sample behind it follows the sideways move of that sample, less the farther it is, so that the curve shows no piece of ribbon to the side of a resting or slow head.
 
 - A smoothed ribbon is one packet of the particle renderer. Its capacity is `max_samples` times `max_subdivisions` quads.
 - In `band` the two edges are smoothed with the same number of pieces. The living segments are drawn whole; the next sample only gives the direction of the curve.
