@@ -125,11 +125,12 @@ public sealed class GamePublisher
             if (request.RunSeconds > 0)
             {
                 progress?.Invoke($"Starting the published game for {request.RunSeconds}s...");
+                // On a copy: what the game writes or rewrites while it is tried does not go out.
+                var trial = Path.Combine(work, "trial");
+                CopyFolder(game, trial);
                 PublishChecks.ThrowIfTheGameFails(
-                    Path.Combine(game, plan.Settings.Name + ".exe"), request.RunSeconds, Path.Combine(work, "game-log.txt"),
+                    Path.Combine(trial, plan.Settings.Name + ".exe"), request.RunSeconds, Path.Combine(work, "game-log.txt"),
                     (executable, seconds, logFile) => _startGame(executable, seconds, logFile, cancellation));
-                // The publication is what was published: what the game wrote while it was tried does not go out.
-                PublicationFolder.DiscardAllBut(game, written);
             }
 
             PublishChecks.ThrowIfChanged(before, PublishChecks.Snapshot(sources));
@@ -221,6 +222,20 @@ public sealed class GamePublisher
         return here.LinkTarget != null && here.ResolveLinkTarget(returnFinalTarget: true) is { } end
             ? RealPath(end.FullName)
             : here.FullName;
+    }
+
+    private static void CopyFolder(string source, string target)
+    {
+        Directory.CreateDirectory(target);
+        foreach (var directory in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))
+        {
+            Directory.CreateDirectory(Path.Combine(target, Path.GetRelativePath(source, directory)));
+        }
+
+        foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+        {
+            File.Copy(file, Path.Combine(target, Path.GetRelativePath(source, file)));
+        }
     }
 
     private static bool IsSameOrInside(string path, string folder)

@@ -234,6 +234,22 @@ public sealed partial class GamePublisherTests : IDisposable
         Assert.False(File.Exists(Path.Combine(output, "first-run.cfg")));
     }
 
+    [Fact]
+    public void WhatTheTrialOfTheGameChangesIsPublishedUnchanged()
+    {
+        var output = Path.Combine(_folder, "out");
+        var publisher = Publisher(startGame: (executable, _, logFile, _) =>
+        {
+            File.WriteAllText(logFile, "[Info] started");
+            File.WriteAllText(Path.Combine(Path.GetDirectoryName(executable)!, "Game", "project.json"), "rewritten by the game");
+            return null;
+        });
+
+        publisher.Publish(new GamePublishRequest(_project.ProjectFile, output, Engine, RunSeconds: 1));
+
+        Assert.NotEqual("rewritten by the game", File.ReadAllText(Path.Combine(output, "Game", "project.json")));
+    }
+
     private static void CreateJunction(string link, string target)
     {
         using var process = System.Diagnostics.Process.Start(

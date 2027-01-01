@@ -70,24 +70,6 @@ internal static class PublicationFolder
         }
     }
 
-    /// <summary>Removes from a folder being published what came after <paramref name="written"/> was listed.</summary>
-    public static void DiscardAllBut(string folder, IReadOnlyList<string> written)
-    {
-        var kept = written.ToHashSet(StringComparer.Ordinal);
-        foreach (var entry in ListEntries(folder).Where(entry => !kept.Contains(entry)).OrderByDescending(entry => entry.Length))
-        {
-            var path = Path.Combine(folder, entry);
-            if (entry.EndsWith('/'))
-            {
-                Directory.Delete(path);
-            }
-            else
-            {
-                File.Delete(path);
-            }
-        }
-    }
-
     /// <summary>
     /// Removes from <paramref name="folder"/> the entries a publication wrote, and the folder if nothing else is left.
     /// A folder that still holds something stays.
