@@ -1,11 +1,13 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using CasaEngine.EditorServices.Particles;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Loaders;
 using CasaEngine.Framework.Materials;
 using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Rendering;
 using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Rendering.Models;
@@ -91,8 +93,72 @@ public sealed class ParticleStackReferenceTests
         Check($"written:{name}@", actual, details);
     }
 
+    /// <summary>What the writer makes of each document is the same text, byte for byte, as before the stack.</summary>
+    [Fact]
+    public void Documents_AreWrittenAsTheCapturedReference()
+    {
+        var actual = new List<(string Key, ulong Hash)>();
+        var details = new StringBuilder();
+        foreach (string path in Directory.EnumerateFiles(Path.Combine(Root(), "Projects"), "*.particle", SearchOption.AllDirectories)
+                     .OrderBy(p => p.Replace('\\', '/'), StringComparer.Ordinal))
+        {
+            string name = "bytes:project:" + Path.GetRelativePath(Path.Combine(Root(), "Projects"), path).Replace('\\', '/');
+            ulong hash = HashWritten(File.ReadAllText(path));
+            actual.Add((name, hash));
+            details.AppendLine($"{name} {Describe(hash)}");
+        }
+
+        foreach (ParticleStackReferenceDocuments.Profile profile in ParticleStackReferenceDocuments.Profiles)
+        {
+            foreach (int? version in Versions())
+            {
+                ulong combined = 14695981039346656037UL;
+                int count = 0;
+                foreach (ParticleStackReferenceDocuments.Document document in ParticleStackReferenceDocuments.Create(profile, version))
+                {
+                    ulong hash = HashWritten(document.Json);
+                    combined = (combined ^ hash) * 1099511628211UL;
+                    count++;
+                    details.AppendLine($"bytes:{profile.Name}@{version?.ToString() ?? "none"} {Describe(hash)} {document.Variant}");
+                }
+
+                if (count > 0)
+                {
+                    actual.Add(($"bytes:{profile.Name}@{version?.ToString() ?? "none"}:{count}", combined));
+                }
+            }
+        }
+
+        Check("bytes:", actual, details);
+    }
+
+    // The hash of the text the writer makes of a document, or Refused when the reader does not accept it.
+    private static ulong HashWritten(string json)
+    {
+        var asset = new ParticleEffectAsset();
+        try
+        {
+            asset.Load(JObject.Parse(json));
+        }
+        catch (Exception)
+        {
+            return ParticleStackReference.Refused;
+        }
+
+        var node = new JObject();
+        ParticleEffectAssetJsonWriter.Save(asset, node);
+        ulong hash = 14695981039346656037UL;
+        foreach (char character in node.ToString())
+        {
+            hash = (hash ^ character) * 1099511628211UL;
+        }
+
+        return hash;
+    }
+
     [GpuTheory]
     [InlineData("mesh", 3)]
+    [InlineData("mesh", 10)]
     [InlineData("mesh", 10)]
     [InlineData("mesh_forces", 10)]
     public void WrittenMeshDocuments_DrawAsTheCapturedReference(string name, int version)
