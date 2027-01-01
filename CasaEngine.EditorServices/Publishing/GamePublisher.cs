@@ -69,6 +69,8 @@ public sealed class GamePublisher
         var output = Path.TrimEndingDirectorySeparator(Path.GetFullPath(request.OutputFolder));
         var engine = Path.GetFullPath(request.EngineFolder);
         ThrowIfOutputNotReplaceable(plan, output);
+        // Known from the plan: said before the minutes of a build.
+        PublishChecks.ThrowIfCatalogueFileMissing(plan.ProjectFolder);
 
         // A sibling of the output, so the moves at the end stay on one disk.
         var work = Path.Combine(

@@ -36,6 +36,18 @@ public sealed partial class GamePublisherTests
         Assert.Contains("00000000-0000-0000-0000-000000000001", error.Message, StringComparison.Ordinal);
     }
 
+    // Known from the start: nothing is published first.
+    [Fact]
+    public void AMissingCatalogueFileStopsThePublicationBeforeAnythingIsBuilt()
+    {
+        _project.Asset("Levels/lost.world", write: false);
+        var publisher = new GamePublisher(publishLauncher: _ => Assert.Fail("The launcher was published."));
+
+        var error = AssertFails(publisher, Engine);
+
+        Assert.Contains("lost.world", error.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AScreenBoundToAnAbsolutePathFailsThePublication()
     {
