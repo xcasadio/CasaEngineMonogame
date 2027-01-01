@@ -954,6 +954,8 @@ public partial class GameEditor
 
         public bool IsPlayPending => _editor.IsPlayPending;
 
+        public string? PlayRefusal => _editor.PlayRefusal;
+
         public void StopPlay() => _editor.StopPlayMode();
 
         public bool RequestCapture(string kind, string path, out string error)

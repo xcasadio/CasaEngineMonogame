@@ -43,6 +43,7 @@ internal sealed class UninitializedGameEditor : IDisposable
         GC.SuppressFinalize(runtime);
         typeof(CasaEngineGame).GetField("<GameManager>k__BackingField", Members)!.SetValue(runtime, Manager);
 
+        Runtime = runtime;
         Set("_editorRuntime", runtime);
         Set("_reloadedWorld", Keeper);
         Set("_clipsToReloadAfterPlay", new HashSet<Guid>());
@@ -55,6 +56,9 @@ internal sealed class UninitializedGameEditor : IDisposable
     }
 
     internal GameEditor Instance => _editor;
+
+    /// <summary>The hosted runtime, for a test that puts it back after <see cref="PrepareUpdate"/>.</summary>
+    internal HostedEditorGameAdapter Runtime { get; }
 
     public GameManager Manager { get; } = new HeadlessGameRig(GameplayExecutionPolicies.EditorPreview).Manager;
 

@@ -28,6 +28,8 @@ public partial class GameEditor
 
     private bool IsPlayPending => _scriptBuilds?.IsPlayPending == true;
 
+    private string? PlayRefusal => _scriptBuilds?.PlayRefusal;
+
     private bool MustBuildScriptsBeforePlay()
     {
         try

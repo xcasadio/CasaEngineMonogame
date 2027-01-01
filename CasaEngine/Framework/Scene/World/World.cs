@@ -1075,6 +1075,9 @@ public sealed class World : ObjectBase
         InternalAddEntities();
     }
 
+    /// <summary>For a world that is closed for good, before its script assembly is unloaded.</summary>
+    internal void ReleaseGameplayProxy() => GameplayProxy = null;
+
     //internal so tests can drive proxy creation without a full game behind the world
     internal void CreateGameplayProxy()
     {
