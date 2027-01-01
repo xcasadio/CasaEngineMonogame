@@ -2,7 +2,7 @@
 
 ## Why
 
-Un jeu veut donner son propre aspect aux réponses d'un dialogue, ouvrir la question sur une réponse précise (« Non » par défaut, par exemple) et jouer un son quand la marque change de réponse. La boîte de dialogue du moteur ne permet aucun des trois. Le jeu devrait écrire sa propre boîte, ou contourner celle du moteur. Unity et Godot donnent ces possibilités (`design.md`, Sources).
+Un jeu veut donner son propre aspect aux réponses d'un dialogue, ouvrir la question sur une réponse précise (« Non » par défaut, par exemple) et jouer un son quand la marque change de réponse. La boîte de dialogue du moteur ne permet aucun des trois. Le jeu devrait écrire sa propre boîte, ou contourner celle du moteur. Les moteurs modernes donnent ces possibilités (`design.md`, Sources).
 
 ### Faits vérifiés dans le code, au commit `4d46c94bb`
 
@@ -20,7 +20,8 @@ Un jeu veut donner son propre aspect aux réponses d'un dialogue, ouvrir la ques
 - **La réponse marquée au départ** : `ShowChoices(labels, initialIndex)`. Sans elle, la première, comme aujourd'hui.
 - **`DialogueScreen.MarkedChoice` et `MarkedChoiceChanged`** : la réponse marquée, et un événement quand la marque passe d'une réponse à une autre.
 - **Dans MGUI** : pouvoir retirer un élément nommé d'un balisage lu, avant de construire la fenêtre. C'est ce qui permet d'en faire un modèle. MGUI sait déjà copier un modèle (`ContentTemplate`).
-- Sans ces réglages, rien ne change. Aucun format de fichier ne change de version.
+- **Aucun blocage** : un modèle désactivé, caché ou mal déclaré est signalé, et les réponses prennent l'aspect d'aujourd'hui.
+- Sans ces réglages, rien ne change, et les cutscenes non plus : aucune de leurs actions ne montre de réponses. Aucun format de fichier ne change de version.
 
 ## Capabilities
 
@@ -59,4 +60,4 @@ Aucune : `openspec/specs/` ne contient encore aucune capacité de dialogue.
 - **Examples** : `PlacedDialogueDemo`, avec sa description.
 - **Documentation validation** : `python -I Tools/check_docs.py --strict` et la ligne S23 de `docs/documentation-coverage.md`.
 
-Statut : **proposé le 2027-01-01**. Aucun code avant l'accord de l'auteur et ses réponses aux questions de `design.md`.
+Statut : **proposé le 2027-01-01**, corrigé le même jour après une relecture indépendante. Aucun code avant l'accord de l'auteur et ses réponses aux questions de `design.md`.

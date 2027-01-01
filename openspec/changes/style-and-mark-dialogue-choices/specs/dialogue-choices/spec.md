@@ -32,12 +32,26 @@ Si le modèle n'a pas de contenu, ou a un `TextBlock` pour contenu direct, la bo
 
 ### Requirement: Modèle inutilisable
 
-Un `btnChoice` placé hors de `pnlChoices`, d'un autre type que `Button`, ou qui contient un élément nommé SHALL donner un avertissement qui nomme l'écran et la cause. Les réponses SHALL alors garder l'aspect sans modèle.
+Un `btnChoice` placé hors de `pnlChoices`, d'un autre type que `Button`, ou qui contient un élément nommé SHALL donner un avertissement qui nomme l'écran et la cause. Il MUST NOT rester visible dans la boîte. Les réponses SHALL alors garder l'aspect sans modèle.
 
 #### Scenario: Mauvais type
 
 - **WHEN** `btnChoice` est un `TextBlock`
 - **THEN** un avertissement le dit, et les réponses s'affichent et se valident
+
+### Requirement: Réponses toujours validables
+
+Un modèle MUST NOT empêcher le joueur de répondre. Si une réponse construite avec lui est désactivée, cachée, hors d'atteinte de la souris ou incapable de prendre le focus, ou si une liaison du modèle peut la rendre ainsi, toute la liste SHALL prendre l'aspect sans modèle, avec un avertissement.
+
+#### Scenario: Modèle désactivé
+
+- **WHEN** le modèle a `IsEnabled="False"`, et que la boîte montre deux réponses
+- **THEN** un avertissement le dit, la réponse de départ est marquée, et une pression la valide
+
+#### Scenario: Modèle caché
+
+- **WHEN** le modèle a `Visibility="Collapsed"`, par un attribut ou par un style
+- **THEN** un avertissement le dit, et les deux réponses sont visibles et se valident
 
 ### Requirement: Réponse marquée au départ
 
@@ -62,6 +76,11 @@ La boîte SHALL donner l'index de la réponse marquée, et envoyer un événemen
 - **WHEN** la première réponse est marquée et que le joueur appuie sur Bas
 - **THEN** un seul événement part, de l'index 0 à l'index 1
 
+#### Scenario: Bord de la liste
+
+- **WHEN** la dernière réponse est marquée et que le joueur appuie sur Bas dans une boîte sans bouton de fermeture
+- **THEN** la marque reste en place et aucun événement ne part
+
 #### Scenario: Ouverture
 
 - **WHEN** la liste s'ouvre
@@ -71,3 +90,17 @@ La boîte SHALL donner l'index de la réponse marquée, et envoyer un événemen
 
 - **WHEN** le gestionnaire ferme la boîte
 - **THEN** la boîte se ferme sans erreur
+
+### Requirement: Dernière réponse marquée
+
+Quand le focus est sur un autre élément de la boîte, ou qu'il a changé sans se montrer, l'index de la réponse marquée SHALL rester celui de la dernière réponse marquée à l'écran, et aucun événement ne SHALL partir.
+
+#### Scenario: Bouton de fermeture
+
+- **WHEN** la marque passe de la réponse 2 au bouton `btnClose`, puis revient sur la réponse 2
+- **THEN** l'index marqué reste 2 et aucun événement ne part
+
+#### Scenario: Souris relâchée ailleurs
+
+- **WHEN** la réponse 0 est marquée parmi trois, que le joueur enfonce la souris sur la réponse 1, la relâche ailleurs, puis appuie sur Bas
+- **THEN** un seul événement part, de l'index 0 à l'index 2

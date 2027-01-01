@@ -15,13 +15,13 @@ Ce qui existe et sert tel quel :
 
 ## Sources
 
-| Besoin | Unity | Godot |
-|---|---|---|
-| Aspect d'un élément de liste | `ListView`, attribut `item-template` : « A UXML template that constructs each recycled and rebound element within the list » ([manuel, ListView](https://docs.unity3d.com/Manual/UIE-uxml-element-ListView.html)) | une scène instanciée par élément ([Instancing with signals](https://docs.godotengine.org/en/stable/tutorials/scripting/instancing_with_signals.html)) |
-| Élément marqué au départ | `EventSystem`, `First Selected` : « The GameObject that was selected first » ([uGUI, Event System](https://docs.unity3d.com/Packages/com.unity.ugui@2.0/manual/script-EventSystem.html)) | `Control.grab_focus()`, donné comme exemple de focus initial ([navigation de l'interface](https://docs.godotengine.org/en/stable/tutorials/ui/gui_navigation.html)) |
-| Changement de marque | `ISelectHandler.OnSelect` : « Called when the object becomes the selected object » ; `OnSubmit` est un autre événement ([uGUI, Supported Events](https://docs.unity3d.com/Packages/com.unity.ugui@2.0/manual/SupportedEvents.html)) | signal `focus_entered` : « Emitted when the node gains focus » ([Control](https://docs.godotengine.org/en/stable/classes/class_control.html)) |
+| Besoin | Unity | Unreal | Godot |
+|---|---|---|---|
+| Aspect d'un élément de liste | `ListView`, attribut `item-template` : « A UXML template that constructs each recycled and rebound element within the list » ([manuel, ListView](https://docs.unity3d.com/Manual/UIE-uxml-element-ListView.html)) | `entry_widget_class` : « The type of widget to create for each entry displayed in the list » ([ListViewBase](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/ListViewBase?application_version=5.2)) | pas de modèle de liste trouvé ; une scène s'instancie autant de fois que voulu, `PackedScene.instantiate` ([PackedScene](https://docs.godotengine.org/en/stable/classes/class_packedscene.html)). L'usage pour une liste est notre déduction |
+| Élément marqué au départ | `EventSystem`, `First Selected` : « The GameObject that was selected first » ([uGUI, Event System](https://docs.unity3d.com/Packages/com.unity.ugui@2.0/manual/script-EventSystem.html)) | rien trouvé | `Control.grab_focus()`, donné comme exemple de focus initial ([navigation de l'interface](https://docs.godotengine.org/en/stable/tutorials/ui/gui_navigation.html)) |
+| Changement de marque | `ISelectHandler.OnSelect` : « Called when the object becomes the selected object » ; `OnSubmit` est un autre événement ([uGUI, Supported Events](https://docs.unity3d.com/Packages/com.unity.ugui@2.0/manual/SupportedEvents.html)) | `bp_on_item_selection_changed` ([ListView](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/ListView?application_version=5.2)) | signal `focus_entered` : « Emitted when the node gains focus » ([Control](https://docs.godotengine.org/en/stable/classes/class_control.html)) |
 
-Pages lues le 2027-01-01. Les pages d'Unreal (`UListView`) ne livrent pas leur texte hors d'un navigateur : rien n'est affirmé sur Unreal.
+Pages lues le 2027-01-01. Pour Unreal, ce sont celles de l'API Python, version 5.2.
 
 ## Goals / Non-Goals
 
@@ -47,7 +47,21 @@ Pages lues le 2027-01-01. Les pages d'Unreal (`UListView`) ne livrent pas leur t
 - **Le texte.** Sans contenu, ou avec un `TextBlock` pour contenu direct, le moteur y écrit la réponse : « Sample answer » est un texte d'exemple. Avec un autre contenu (une image et un texte, par exemple), les liaisons lisent la réponse, comme dans un `ItemTemplate` : `Text="{MGBinding Path=Text, Mode=OneTime}"`. La donnée porte `Text` et `Index`.
 - **Ce que le moteur n'impose plus** quand le modèle existe : l'alignement à gauche et la marge de 3 pixels. Le modèle les donne.
 - **La police de la boîte** (`FontFamily`) s'applique au texte que le moteur écrit, comme aujourd'hui.
-- **Modèle inutilisable** : absent, rien ne change et rien n'est signalé. Déclaré hors de `pnlChoices`, d'un autre type que `Button`, ou avec un élément nommé à l'intérieur, il donne un avertissement et les réponses gardent l'aspect d'aujourd'hui. Un nom ne peut pas être copié : MGUI refuse deux éléments du même nom dans une fenêtre (MGUI ADR-0013).
+- **Le nom `btnChoice` est retiré avant la copie** : MGUI refuse deux éléments du même nom dans une fenêtre (MGUI ADR-0013).
+- **Sans `btnChoice`**, rien ne change et rien n'est signalé.
+- **Modèle inutilisable** : il donne un avertissement qui nomme l'écran et la cause, et les réponses gardent l'aspect d'aujourd'hui. Il est retiré de la boîte dans tous les cas, il n'y reste jamais visible. Il est inutilisable quand :
+  - il est déclaré hors de `pnlChoices`, ou d'un autre type que `Button` ;
+  - il contient un élément nommé, qui ne peut pas être copié ;
+  - une réponse faite avec lui ne peut pas prendre le focus (voir D1 bis).
+
+### D1 bis. Le joueur n'est jamais bloqué par le modèle
+
+Une boîte qui montre des réponses bloque le joueur et attend une validation. Si aucune réponse ne prend le focus, la question reste sans issue. Une copie prend aussi `IsEnabled="False"` ou `Visibility="Collapsed"`, que l'auteur d'un écran peut écrire pour cacher son exemple.
+
+- Une fois les réponses construites, la boîte vérifie que **chacune** est activée, visible, atteinte par la souris et capable de prendre le focus. Le contrôle lit le bouton construit : un attribut, un style et une liaison sont donc tous couverts.
+- Si une seule ne l'est pas, **toute la liste** est refaite avec l'aspect d'aujourd'hui, avec l'avertissement. Une liste ne mélange jamais deux aspects.
+- Une liaison ou une ressource du modèle sur `IsEnabled`, `Visibility` ou `IsHitTestVisible` le rend inutilisable : elle pourrait cacher une réponse après le contrôle. Une réponse désactivée n'existe pas dans le moteur ; c'est une autre feature.
+- Limite qui existe déjà et ne change pas : un écran de remplacement qui désactive `pnlChoices`, ou un élément qui le contient, bloque aussi les réponses créées par code.
 
 Écarté :
 
@@ -69,11 +83,16 @@ La recherche dans les éléments lus n'est pas publique aujourd'hui (`Element.Ge
 ### D4. L'événement suit la marque visible
 
 - `MarkedChoice` : l'index de la réponse marquée, ou -1 sans réponse.
-- `MarkedChoiceChanged` : `PreviousIndex`, `Index` et `Label`. Il part quand la marque **passe d'une réponse à une autre**, au clavier ou à la manette, y compris quand elle fait le tour de la liste.
+- `MarkedChoiceChanged` : `PreviousIndex`, `Index` et `Label`. Il part quand la marque **passe d'une réponse à une autre**, au clavier ou à la manette, touche gardée comprise.
+- **Aux bords, la marque reste en place** et rien ne part : Haut sur la première réponse et Bas sur la dernière ne font pas le tour de la liste (`MGDesktop.FindDirectionalNavigationTarget` ne cherche que dans le sens de la touche). Tab, lui, revient au début : c'est un changement comme un autre.
+- **Un autre élément de la boîte a le focus**, comme `btnClose`, montré par défaut : `MarkedChoice` garde la dernière réponse marquée et rien ne part. Revenir sur cette réponse n'envoie rien ; arriver sur une autre envoie un événement depuis elle. Aujourd'hui, `FocusChoices` retient 0 dans ce cas (`DialogueScreen.cs:571-572`) : la tâche 1.2 le corrige.
 - Il ne part pas à l'ouverture de la liste, à une nouvelle liste, à la fermeture, ni quand la boîte retrouve le focus sur la même réponse.
 - Un clic valide tout de suite et ne montre aucune marque (MGUI ADR-0062) : il ne l'envoie pas. Le survol non plus.
+- **Bouton de souris enfoncé sur une réponse, puis relâché ailleurs** : le focus a changé sans se montrer. La boîte lit `MGDesktop.IsFocusShown` : `MarkedChoice` garde la dernière réponse marquée à l'écran. À la touche suivante, la marque se montre, et l'événement part de cette réponse-là (`PreviousIndex`) vers celle qui est marquée, si elles diffèrent.
 - Il part dans la mise à jour de la boîte, une image au plus après la touche, en dernier : un gestionnaire peut valider une réponse, changer la liste ou fermer la boîte. Une boîte gelée sous un menu ne l'envoie pas.
+- **Limite** : deux déplacements lus avant une même mise à jour de la boîte ne font qu'un événement. Une validation lue avant cette mise à jour peut le faire manquer ; `ChoiceSelected` donne alors la réponse.
 - Aucune allocation tant que la marque ne bouge pas.
+- Les cutscenes ne changent pas : aucune de leurs actions ne montre de réponses.
 
 ## Risks / Trade-offs
 
