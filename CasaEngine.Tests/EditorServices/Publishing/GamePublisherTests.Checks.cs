@@ -48,6 +48,41 @@ public sealed partial class GamePublisherTests
         Assert.Contains("lost.world", error.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("Screens/menu.uiscreen", "{ not json", "menu.uiscreen")]
+    [InlineData("AssetInfos.json", "{ \"asset_infos\": [ 1 ] }", "AssetInfos.json")]
+    [InlineData("AssetInfos.json", "{ \"asset_infos\": [ { \"file_name\": {} } ] }", "AssetInfos.json")]
+    [InlineData("Sample.json", "{ \"ProjectName\": \"Sample\", \"Plugins\": [ 1 ] }", "Sample.json")]
+    [InlineData("Sample.json", "{ \"ProjectName\": \"Sample\", \"Plugins\": [ { \"Path\": {} } ] }", "Sample.json")]
+    public void ABrokenFileStopsThePublicationAndIsNamed(string file, string content, string named)
+    {
+        _project.Write(file, content);
+
+        var error = AssertFails(Publisher(), Engine);
+
+        Assert.Contains(named, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void APluginManifestThatCannotBeReadIsNamed()
+    {
+        _project.Write("Sample.json", """{ "ProjectName": "Sample", "Plugins": [ { "Path": "Plugins/A/A.casaplugin" } ] }""");
+        _project.Write("Plugins/A/A.casaplugin", "{ not json");
+
+        var error = AssertFails(Publisher(), Engine);
+
+        Assert.Contains("A.casaplugin", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnExecutableThatDoesNotStartIsNamed()
+    {
+        var error = Assert.Throws<PublishException>(() => new GamePublisher(publishLauncher: FakeLauncher(null))
+            .Publish(new GamePublishRequest(_project.ProjectFile, Path.Combine(_folder, "out"), Engine, RunSeconds: 1)));
+
+        Assert.Contains("Sample.exe", error.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AScreenBoundToAnAbsolutePathFailsThePublication()
     {

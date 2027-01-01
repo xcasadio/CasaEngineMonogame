@@ -2,6 +2,7 @@ using CasaEngine.Core.Serialization;
 using CasaEngine.EditorServices.Plugins;
 using CasaEngine.EditorServices.Scripting;
 using CasaEngine.Engine.Plugins;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.EditorServices.Publishing;
@@ -97,11 +98,27 @@ public static class PublishScripts
     // The gameplay assembly and the runtime modules: a game loads no editor module.
     internal static List<Module> FindModules(PublishPlan plan)
     {
-        var settings = JsonHelper.ParseObject(File.ReadAllText(plan.ProjectFile));
+        var projectName = Path.GetFileName(plan.ProjectFile);
+        JObject settings;
+        try
+        {
+            settings = JsonHelper.ParseObject(File.ReadAllText(plan.ProjectFile));
+        }
+        catch (JsonException exception)
+        {
+            throw new PublishException($"{projectName} cannot be read: {exception.Message}", exception);
+        }
         var modules = new List<Module>();
 
         foreach (var reference in settings["Plugins"] as JArray ?? [])
         {
+            if (reference is not JObject
+                || reference["Path"] is { Type: not (JTokenType.String or JTokenType.Null) }
+                || reference["Enabled"] is { Type: not (JTokenType.Boolean or JTokenType.Null) })
+            {
+                throw new PublishException($"{projectName} has a plugin reference that is not a path and a switch: {reference.ToString(Formatting.None)}");
+            }
+
             if ((bool?)reference["Enabled"] == false || (string?)reference["Path"] is not { Length: > 0 } path)
             {
                 continue;
@@ -112,7 +129,7 @@ public static class PublishScripts
             {
                 plugin = EditorPluginManifest.Read(Path.GetFullPath(Path.Combine(plan.ProjectFolder, path))).Plugin;
             }
-            catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+            catch (Exception exception) when (exception is InvalidDataException or JsonException or IOException or UnauthorizedAccessException)
             {
                 throw new PublishException($"The plugin '{path}' cannot be read: {exception.Message}", exception);
             }

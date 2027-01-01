@@ -73,6 +73,12 @@ catch (Exception exception) when (exception is PublishException or IOException o
     Console.Error.WriteLine($"Publication failed: {exception.Message}");
     return 1;
 }
+catch (Exception exception)
+{
+    // Not foreseen: the exit code stays that of a failure, and the whole trace is what to report.
+    Console.Error.WriteLine($"Publication failed on an unexpected error: {exception}");
+    return 1;
+}
 
 static void Print(string title, IReadOnlyList<string> lines)
 {

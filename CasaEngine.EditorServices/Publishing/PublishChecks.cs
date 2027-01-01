@@ -1,3 +1,5 @@
+using Newtonsoft.Json;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
@@ -72,7 +74,16 @@ internal static class PublishChecks
     {
         foreach (var screen in Directory.EnumerateFiles(gameFolder, "*.uiscreen", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
-            var source = (string?)JsonHelper.ParseObject(File.ReadAllText(screen))["source_xaml_file"];
+            string? source;
+            try
+            {
+                source = (string?)JsonHelper.ParseObject(File.ReadAllText(screen))["source_xaml_file"];
+            }
+            catch (Exception exception) when (exception is JsonException or ArgumentException)
+            {
+                throw new PublishException(
+                    $"The screen '{Path.GetRelativePath(gameFolder, screen)}' cannot be read: {exception.Message}", exception);
+            }
             if (!string.IsNullOrWhiteSpace(source) && Path.IsPathRooted(source))
             {
                 throw new PublishException(
@@ -161,7 +172,18 @@ internal static class PublishChecks
         startInfo.Environment["CASAENGINE_LOG_FILE"] = logFile;
         startInfo.Environment["CASAENGINE_NO_ERROR_DIALOG"] = "1";
 
-        using var process = Process.Start(startInfo)!;
+        Process? started;
+        try
+        {
+            started = Process.Start(startInfo);
+        }
+        catch (Win32Exception exception)
+        {
+            throw new PublishException(
+                $"The published game '{Path.GetFileName(executable)}' does not start: {exception.Message}", exception);
+        }
+
+        using var process = started!;
         if (process.WaitForExit(seconds * 1000))
         {
             return process.ExitCode;

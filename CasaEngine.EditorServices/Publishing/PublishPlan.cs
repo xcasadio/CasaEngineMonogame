@@ -180,6 +180,12 @@ public sealed class PublishPlan
         {
             var entries = JObject.Parse(File.ReadAllText(path))["asset_infos"] as JArray
                 ?? throw new PublishException($"{CatalogueFileName} has no 'asset_infos' array.");
+            if (entries.Any(entry => entry is not JObject document
+                                     || document["file_name"] is { Type: not (JTokenType.String or JTokenType.Null) }))
+            {
+                throw new PublishException($"{CatalogueFileName} has an entry that is not an asset with a file name.");
+            }
+
             return entries
                 .Select(entry => ((string?)entry["file_name"])?.Replace('\\', '/'))
                 .Where(file => !string.IsNullOrWhiteSpace(file))
