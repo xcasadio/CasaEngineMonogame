@@ -1,6 +1,6 @@
 # ADR-0257: Components register in OnEnable and OnDisable
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-23
 - **Source**: this chantier: `ai-agent/tasks/component-lifecycle-tasks.md` (tranche 2, proposals K6 and K10, approved by the
   author on 2026-11-23; decision D3, task B5) and the audit `ai-agent/audits/analysis-component-lifecycle.md` (L9, L10, L29,
@@ -240,3 +240,7 @@ Superseded intermediate sentences: the migration of B5 is done (groups G1 to G4)
 ## Note (task B9, 2026-11-23)
 
 Two statements of this record are corrected by the closing verification of the slice: RPGDemo uses none of the migrated listener, emitter, particle, video, controller or steering components (the "Games touched" sentence of the decision, written before the migration, lists a listener and controllers; the group notes are right); and a consuming project does rely on `CharacterMotionSystem` for its NPC controllers, so once its engine copy moves to this contract its controllers register in `OnEnable` and stop being driven while their entity is disabled (its entities enter normally through `World.AddEntity`, so nothing breaks).
+
+## Amendment (2027-01-01): the Always Visible registration follows the pair
+
+`ParticleSystemComponent` told the world about an Always Visible effect ([ADR-0584](0584-the-effect-decides-its-loop-and-emitter-flags-take-effect.md)) at initialization and at each update, and withdrew it only in `Detach`. It now registers only while it is active: in `OnEnable` and at each update, and it withdraws in `OnDisable`. Nothing changes on screen, an inactive entity is not drawn. Test: `CasaEngine.Tests/Particles/ParticleAlwaysVisibleTests.cs`.

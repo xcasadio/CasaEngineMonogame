@@ -257,7 +257,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0241](0241-backfill-tilemap-depth-settings.md) | TileMap depth settings applied at render time, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0242](0242-backfill-timeline-generic.md) | Generic timeline Track/Item base, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0243](0243-backfill-unreal-viewport-camera.md) | Unreal-style viewport camera controls, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
-| [ADR-0244](0244-backfill-viewmanager-v2.md) | ViewManager v2 multi-view evolution, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0244](0244-backfill-viewmanager-v2.md) | ViewManager v2 multi-view evolution, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0245](0245-backfill-world-message-bus-migration.md) | World-scoped message bus migration, decisions of the plan (backfill) | Accepted (superseded in part) | 2026-11-30 (backfill) |
 | [ADR-0246](0246-backfill-xaml-runtime-bridge.md) | XAML runtime bridge for MGUI screens, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
 | [ADR-0247](0247-backfill-yarn-extension-points.md) | YarnDialogueRunner generic extension points, decisions of the plan (backfill) | Accepted | 2026-11-30 (backfill) |
@@ -270,7 +270,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0254](0254-a-static-sprites-collision-contacts-are-dispatched-like-those-of-the-other-collideable-components.md) | A static sprite's collision contacts are dispatched like those of the other collideable components (numbered ADR-0163 until 2026-11-30, ADR-0179 until 2026-12-02) | Accepted | 2026-11-23 |
 | [ADR-0255](0255-the-component-life-cycle-contract.md) | The component life cycle contract (replaces the `World != null` entry rule of ADR-0250) (numbered ADR-0164 until 2026-11-30, ADR-0180 until 2026-12-02) | Accepted | 2026-11-23 |
 | [ADR-0256](0256-an-inactive-component-is-neither-updated-nor-drawn-and-visibility-only-affects-rendering.md) | An inactive component is neither updated nor drawn, and visibility only affects rendering (numbered ADR-0165 until 2026-11-30, ADR-0181 until 2026-12-02) | Accepted | 2026-11-23 |
-| [ADR-0257](0257-components-register-in-onenable-and-ondisable.md) | Components register in OnEnable and OnDisable (numbered ADR-0166 until 2026-11-30, ADR-0182 until 2026-12-02) | Proposed | 2026-11-23 |
+| [ADR-0257](0257-components-register-in-onenable-and-ondisable.md) | Components register in OnEnable and OnDisable (numbered ADR-0166 until 2026-11-30, ADR-0182 until 2026-12-02) | Accepted | 2026-11-23 |
 | [ADR-0258](0258-play-begins-and-ends-once-per-entity-the-worlds-end-always-runs.md) | Play begins and ends once per entity, the world's end always runs (numbered ADR-0167 until 2026-11-30, ADR-0183 until 2026-12-02) | Accepted | 2026-11-23 |
 | [ADR-0259](0259-the-edit-world-sleeps-during-play.md) | The edit world sleeps during play (numbered ADR-0168 until 2026-11-30, ADR-0184 until 2026-12-02) | Accepted | 2026-11-23 |
 | [ADR-0260](0260-a-view-keeps-an-active-camera.md) | A view keeps an active camera (numbered ADR-0169 until 2026-11-30, ADR-0185 until 2026-12-02) | Accepted | 2026-11-23 |
@@ -285,7 +285,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0269](0269-solid-cylinders-block-characters-on-a-walk-mesh-and-tell-who-to-talk-to.md) | Solid cylinders block characters on a walk mesh and tell who to talk to (numbered ADR-0166 until 2026-12-04) | Accepted, amended by ADR-0282 and ADR-0257 | 2026-11-30 |
 | [ADR-0270](0270-trigger-segments-raise-touch-cross-and-facing-events-for-walking-characters.md) | Trigger segments raise touch, cross and facing events for walking characters (numbered ADR-0167 until 2026-12-04) | Accepted, amended by ADR-0282 | 2026-11-30 |
 | [ADR-0271](0271-a-character-hands-its-position-to-a-jump-or-a-ladder-move.md) | A character hands its position to a jump or a ladder move (numbered ADR-0168 until 2026-12-04) | Accepted, amended by ADR-0283 and ADR-0588 | 2026-11-30 |
-| [ADR-0272](0272-the-editor-viewport-draws-hidden-entities-without-changing-them.md) | The editor viewport draws hidden entities without changing them (numbered ADR-0169 until 2026-12-04) | Proposed | 2026-12-01 |
+| [ADR-0272](0272-the-editor-viewport-draws-hidden-entities-without-changing-them.md) | The editor viewport draws hidden entities without changing them (numbered ADR-0169 until 2026-12-04) | Accepted | 2026-12-01 |
 | [ADR-0273](0273-the-editor-viewport-follows-the-up-axis-of-the-worlds-space-policy.md) | The editor viewport follows the up axis of the world's space policy (numbered ADR-0170 until 2026-12-04) | Accepted | 2026-12-01 |
 | [ADR-0274](0274-the-bounds-of-an-entity-count-the-extent-of-its-walk-mesh.md) | The bounds of an entity count the extent of its walk mesh (numbered ADR-0171 until 2026-12-04) | Accepted, amended by ADR-0282 and ADR-0257 | 2026-12-01 |
 | [ADR-0275](0275-the-editor-viewport-scales-its-fly-speed-and-its-grid-with-the-camera-distance.md) | The editor viewport scales its fly speed and its grid with the camera distance (numbered ADR-0172 until 2026-12-04) | Accepted | 2026-12-01 |
@@ -317,7 +317,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0301](0301-a-sprite-may-pick-its-texel-from-its-position-on-the-screen.md) | A sprite may pick its texel from its position on the screen | Accepted | 2026-12-11 |
 | [ADR-0302](0302-cutscenes-take-roles-run-concurrently-and-raise-events.md) | Cutscenes take roles, run concurrently and raise events | Accepted | 2026-12-11 |
 | [ADR-0303](0303-cutscenes-drive-entity-gestures.md) | Cutscenes drive entity gestures | Accepted (P6 no-follow superseded in part by ADR-0317, P5 amended by ADR-0354) | 2026-12-11 |
-| [ADR-0304](0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md) | Cutscene directors may run on a clock the game advances | Proposed, amended by ADR-0352 and ADR-0392 | 2026-12-11 |
+| [ADR-0304](0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md) | Cutscene directors may run on a clock the game advances | Accepted, amended by ADR-0352 and ADR-0392 | 2026-12-11 |
 | [ADR-0305](0305-cutscene-clips-may-start-at-a-given-time.md) | Cutscene clips may start at a given time | Accepted | 2026-12-11 |
 | [ADR-0306](0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md) | Parallel branches start on the step of a game-driven clock | Accepted | 2026-12-11 |
 | [ADR-0307](0307-a-viewable-asset-opens-in-the-standard-viewport-with-its-details-in-the-inspector.md) | A viewable asset opens in the standard viewport, with its details in the Inspector | Accepted | 2026-12-11 |
@@ -336,7 +336,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0320](0320-tooling-reads-a-static-model-through-the-import-read.md) | Tooling reads a static model through the import read | Accepted | 2026-12-14 |
 | [ADR-0321](0321-fog-settings-are-a-world-environment-block.md) | Fog settings are a world environment block resolved per view (numbered ADR-0288 until 2026-12-21) | Accepted | 2026-12-07 |
 | [ADR-0322](0322-render-only-depth-based-height-warp.md) | The depth-based height warp is render-only, resolved per view and applied identically in every pass (numbered ADR-0289 until 2026-12-21) | Accepted | 2026-12-08 |
-| [ADR-0323](0323-shifting-a-group-of-entities-is-an-origin-change.md) | Shifting a group of entities is an origin change applied by the world (numbered ADR-0290 until 2026-12-21) | Proposed | 2026-12-08 |
+| [ADR-0323](0323-shifting-a-group-of-entities-is-an-origin-change.md) | Shifting a group of entities is an origin change applied by the world (numbered ADR-0290 until 2026-12-21) | Accepted | 2026-12-08 |
 | [ADR-0324](0324-animated-uv-transform-per-material.md) | A static model material carries one animated UV transform, driven by the time of its world | Accepted | 2026-12-21 |
 | [ADR-0325](0325-uv-scroll-wrapped-in-a-texture-sub-rectangle.md) | The UV scroll of a material can wrap inside a sub-rectangle of its textures | Accepted | 2026-12-21 |
 | [ADR-0326](0326-nearest-floor-query-of-the-triangle-field.md) | The triangle field answers the nearest floor above or below a height | Accepted | 2026-12-21 |

@@ -641,6 +641,9 @@ public partial class GameEditor : Game, IObservableUpdate
             {
                 tileMapEditorPanel.Dispose();
             }
+
+            // The hosted runtime is never disposed, so its pool is released here, after the panels (ADR-0244).
+            _editorRuntime?.RenderTargetPool?.DisposeAll();
         }
 
         base.Dispose(disposing);
