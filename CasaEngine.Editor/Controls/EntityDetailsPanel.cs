@@ -485,7 +485,16 @@ public sealed class EntityDetailsPanel
     private void OnSelectedEntityNameChanged(object sender, EntityNameChangedEventArgs e)
     {
         RefreshEntityHeader();
+
+        // With no component selected the title above the properties is the name: its text alone changes.
+        if (_selectedComponent == null && _componentHeaderText != null)
+        {
+            _componentHeaderText.Text = GetEntityTitle();
+        }
     }
+
+    private string GetEntityTitle()
+        => EditorMarkup.Bold(string.IsNullOrWhiteSpace(_selectedEntity.Name) ? "Entity" : _selectedEntity.Name);
 
     private void OnEntityComponentChanged(object sender, EntityComponent component)
     {
@@ -690,7 +699,7 @@ public sealed class EntityDetailsPanel
         {
             _activeComponentEditor = null;
             ShowTree(
-                EditorMarkup.Bold(string.IsNullOrWhiteSpace(_selectedEntity.Name) ? "Entity" : _selectedEntity.Name),
+                GetEntityTitle(),
                 EntityInspectorSettingsKey,
                 BuildEntityTree());
             return;
