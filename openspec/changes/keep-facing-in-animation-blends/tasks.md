@@ -4,7 +4,7 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 
 ## 1. Correction
 
-- [ ] ⏳ 1.1 Mélanger le balancement comme la pose (D1 à D4).
+- [x] ✅ 1.1 Mélanger le balancement comme la pose (D1 à D4).
   Dépend de : accord de l'auteur ; ne pas mener en même temps que la correction des événements à l'envers (même fichier `AnimationController.cs`).
   Fichiers : ceux de la section « Impact » ; nouveau `AnimationBlendFacingTests.cs` dans `CasaEngine.Tests/Animation/` ; documents, ADR et son index, ligne S14 de la couverture.
   Validation : tests rouges d'abord, avec les quatre rythmes de `proposal.md`, graphe et fondu, 30, 60 et 120 mises à jour par seconde ; demi-tour interrompu, pirouette, clip seul inchangé ; aucune allocation ; tests existants du root motion verts sans changer leurs attentes ; `CasaEngine.MonoGame.sln` compile.

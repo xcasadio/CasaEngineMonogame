@@ -561,6 +561,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0589](0589-sixty-updates-per-second-is-the-reference-of-per-update-settings.md) | Sixty updates per second is the reference of the settings that were per update | Accepted | 2026-12-31 |
 | [ADR-0616](0616-screen-effects-are-not-an-entity-component.md) | The screen effects are not an entity component | Accepted | 2027-01-01 |
 | [ADR-0617](0617-an-event-at-time-zero-fires.md) | An animation event at 0 s fires | Accepted | 2027-01-01 |
+| [ADR-0618](0618-the-sway-of-a-looping-clip-follows-the-blend-weight.md) | The sway of a looping clip follows the blend weight | Accepted | 2027-01-01 |
 | [ADR-0590](0590-a-particle-effect-is-sorted-as-one-object-among-translucent-ones.md) | A particle effect is sorted as one object among the translucent ones | Proposed | 2026-12-31 |
 | [ADR-0591](0591-the-viewport-reads-the-world-at-the-click.md) | The viewport reads the objects a click can take in the world, at the click | Accepted | 2026-12-31 |
 | [ADR-0592](0592-a-viewport-click-selects-what-is-drawn-under-the-pointer.md) | A viewport click selects what is drawn under the pointer | Accepted | 2026-12-31 |

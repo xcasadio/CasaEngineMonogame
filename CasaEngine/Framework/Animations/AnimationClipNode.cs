@@ -54,10 +54,10 @@ public sealed class AnimationClipNode : IAnimationGraphRuntimeNode, IAnimationGr
         _rootMotionSeconds = 0f;
     }
 
-    bool IAnimationGraphRootMotionNode.TryGetRootMotion(AnimationController controller, out RootMotionDelta delta)
+    bool IAnimationGraphRootMotionNode.TryGetRootMotion(AnimationController controller, out RootMotionStep step)
     {
         // From the time before the step, which is before the start of the cycle when the step wrapped.
-        delta = controller.ComputeClipRootMotion(
+        step = controller.ComputeClipRootMotionStep(
             Clip, Loop, TimeSeconds - _rootMotionSeconds, TimeSeconds, controller.GetGraphClipFacing(this));
         return true;
     }
