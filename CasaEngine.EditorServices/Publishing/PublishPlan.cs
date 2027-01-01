@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Configuration.Project;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -178,7 +179,7 @@ public sealed class PublishPlan
 
         try
         {
-            var entries = JObject.Parse(File.ReadAllText(path))["asset_infos"] as JArray
+            var entries = JsonHelper.ParseObject(File.ReadAllText(path))["asset_infos"] as JArray
                 ?? throw new PublishException($"{CatalogueFileName} has no 'asset_infos' array.");
             if (entries.Any(entry => entry is not JObject document
                                      || document["file_name"] is { Type: not (JTokenType.String or JTokenType.Null) }))

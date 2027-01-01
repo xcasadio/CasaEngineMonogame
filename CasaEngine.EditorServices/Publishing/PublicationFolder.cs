@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -140,7 +141,7 @@ internal static class PublicationFolder
         JObject marker;
         try
         {
-            marker = JObject.Parse(File.ReadAllText(path));
+            marker = JsonHelper.ParseObject(File.ReadAllText(path));
         }
         catch (JsonException)
         {

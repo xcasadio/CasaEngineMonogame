@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -33,7 +34,7 @@ public sealed record PublishSettings(string Name, string? IconPath, IReadOnlyLis
             JObject document;
             try
             {
-                document = JObject.Parse(File.ReadAllText(path));
+                document = JsonHelper.ParseObject(File.ReadAllText(path));
             }
             catch (JsonException exception)
             {
