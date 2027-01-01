@@ -12,7 +12,7 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
   Validation : tests des collecteurs, un test par type (entité enfant, composant seul, caméra exclue, particule non sélectionnée). Commit : `refactor(editor): share the entity walk of the overlay collectors`.
 - [x] ✅ 1.2 Un seul squelette de création d'asset et une seule lecture de matériau dans `GameEditor`.
   Validation : tests de création (nom déjà pris, dossier absent, échec d'écriture). Commit : `refactor(editor): create every asset file through one helper`.
-- [ ] ⏳ 1.3 Clés d'Animation2D : recherche, tri, affichage et écriture écrits une fois pour tous les types.
+- [x] ✅ 1.3 Clés d'Animation2D : recherche, tri, affichage et écriture écrits une fois pour tous les types.
   Validation : tests d'Animation2D, fichier écrit identique. Commit : `refactor(editor): handle animation keyframes once for every type`.
 - [ ] ⏳ 1.4 Commandes à distance et types de composants ajoutables : une seule garde, un seul ajout.
   Validation : tests `Editor.Remote`, mêmes messages d'erreur. Commit : `refactor(remote): share the guards of the editing commands`.
