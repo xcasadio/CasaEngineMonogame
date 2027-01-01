@@ -4,7 +4,7 @@
 > **Verified against:** `c0790fec7`
 > **Verification:** code, build, tests
 > **Summary:** How the test projects keep their native resources bounded: the GPU test host and its window, when the graphics device is created, the categories of the graphics tests, and the watchdog tools that run test groups safely.
-> **Code:** `CasaEngine.Tests/UI/Backend/GpuDeviceHost.cs`, `CasaEngine.Tests/UI/Backend/MissingDevice.cs`, `CasaEngine.Tests/UI/Backend/GpuDeviceHostResourceTests.cs`, `CasaEngine.Tests/UI/Backend/GpuDeviceHostWindowTests.cs`, `CasaEngine.Tests/Video/WorldVideoHarness.cs`, `CasaEngine.Tests/Diagnostics/ResourceLogTestFramework.cs`, `Tools/test-resources/watchdog.ps1`, `Tools/test-resources/run-test-groups.sh`, `Tools/test-resources/check_test_binaries.py`, `Tools/test-resources/summarize-samples.py`
+> **Code:** `CasaEngine.Tests/UI/Backend/GpuDeviceHost.cs`, `CasaEngine.Tests/UI/Backend/MissingDevice.cs`, `CasaEngine.Tests/UI/Backend/GpuDeviceHostResourceTests.cs`, `CasaEngine.Tests/UI/Backend/GpuDeviceHostWindowTests.cs`, `CasaEngine.Tests/Video/WorldVideoHarness.cs`, `CasaEngine.Tests/Diagnostics/ResourceLogTestFramework.cs`, `CasaEngine.Tests/Diagnostics/TestTempRoot.cs`, `Tools/test-resources/watchdog.ps1`, `Tools/test-resources/run-test-groups.sh`, `Tools/test-resources/check_test_binaries.py`, `Tools/test-resources/summarize-samples.py`
 
 This page is for contributors and AI agents who run or write tests. The decision is [ADR-0390](../decisions/0390-gpu-test-host-owns-no-leaking-window.md); the incident that led to it and its measurements are in the [root cause analysis](../audits/testhost-user-object-exhaustion.md).
 
@@ -79,7 +79,7 @@ The test project must be built first: the runner passes `--no-build` and compile
 
 `TEST_CONFIGURATION` selects `Debug` (the default) or `Release`, printed at the start and written to `groups.log`. `TEST_NO_BUILD=0` lets `dotnet test` build and skips the check. `TEST_EXTRA_FILTER` adds a filter term to every group, `TEST_USER_LIMIT` and `TEST_SAMPLE_MS` change the threshold and the sampling period.
 
-Exit code 0 means every group passed, 1 that a group failed or matched no test, 2 that the watchdog stopped a process, 3 that the watchdog itself was not running, in which case no further group is started, 4 that the binaries are missing or stale. A group that matches no test fails on purpose, so that a misspelled name is not read as a success; `Diagnostics` holds no test (only the framework of the resource log), so do not list it. The output folder holds `samples.csv`, `groups.log` and one `test-<group>.log` per group.
+Exit code 0 means every group passed, 1 that a group failed or matched no test, 2 that the watchdog stopped a process, 3 that the watchdog itself was not running, in which case no further group is started, 4 that the binaries are missing or stale. A group that matches no test fails on purpose, so that a misspelled name is not read as a success; `Diagnostics` holds the tests of the temporary folder of a run. The output folder holds `samples.csv`, `groups.log` and one `test-<group>.log` per group.
 
 The watchdog only looks at `testhost` processes whose command line contains the `bin` folder of the test project given to the runner, trailing separator included, so a sibling working tree whose path starts with the same text is not matched. It never touches another process.
 
@@ -92,6 +92,16 @@ CASAENGINE_TEST_RESOURCE_LOG="$(cygpath -w "$TEMP/casa-tests-core.csv")" dotnet 
 ```
 
 The counters are those of the whole process: a per-test difference only means something when the tests do not run in parallel.
+
+## Temporary files of a run
+
+Each test process of `CasaEngine.Tests` has its own temporary folder, `%TEMP%\casa-test-run\<pid>-<id>` (`TestTempRoot`). A module initializer points `TMP` and `TEMP` at it when the test assembly is loaded, so `Path.GetTempPath()` and every process a test starts write there, and no test has to know about it. The test framework deletes the folder when the assembly has run; the end of the process does it for a run that executed no test. A link inside it is removed, never followed. Before deleting, the framework runs the finalizers, which close the files a test left open. An assembly a test loaded from the folder stays locked until the process ends, so a run of the assembly-loading tests leaves those few DLLs for a later run to remove.
+
+A process that is killed leaves its folder. The next run removes the folders of `casa-test-run` that are more than two days old, and nothing else in `%TEMP%`.
+
+The same initializer turns off MSBuild node reuse, the MSBuild server and the shared compiler for the processes the tests start: a build server would outlive the run and keep using a folder that is deleted.
+
+A test keeps deleting what it creates when it needs to, for instance to start from an empty folder; it does not have to for the machine to stay clean.
 
 ## Regression tests
 
