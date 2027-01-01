@@ -8,6 +8,6 @@
 
 ## Next steps
 
-- Freeing audio clips and environment assets per map.
+- Freeing environment assets per map.
 - A UI root that survives world changes (ADR-0036, deferred).
 - Asynchronous loading.

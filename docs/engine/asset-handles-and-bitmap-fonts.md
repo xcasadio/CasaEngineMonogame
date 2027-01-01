@@ -1,7 +1,7 @@
 # Counted asset handles, deferred release, and bitmap fonts for the UI
 
 > **Status:** Partial
-> **Verified against:** `14837dac0`
+> **Verified against:** `14837dac0`; the holders of sounds and environment assets against the change that adds ADR-0634 (code)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** Reference-counted `AssetHandle<T>` holds on shared assets with deferred release at world change, `LoadCopy` for templates, and BMFont bitmap fonts handed to every UI text engine through `UIFontRegistry`.
 > **Code:** `CasaEngine/Framework/Assets/AssetContentManager.cs`, `CasaEngine/Framework/UI/UIFontRegistry.cs`, `GameManager.UpdateWorld`
@@ -190,8 +190,10 @@ or until the application explicitly uses `Replace` for later acquisitions.
   instance: it leaves the cache, so `CollectUnreferenced` never frees it nor the holds it has on its
   dependencies (D14, open question). `Acquire<T>` on an id cached as another type throws an
   `InvalidCastException` without context (D13). See [the review](../audits/retrodoc-review-assets.md).
-- **Game-lifetime holders.** Audio clips (held by the audio service) and environment assets (held by the
-  environment lookup) are held for the whole game. They are not freed per map (see the design notes).
+- **Game-lifetime holders.** Environment assets (held by the environment lookup) are held for the whole
+  game. They are not freed per map (see the design notes).
+- **Sounds.** The audio clip provider gives back, at a world change, a sound that was not asked for since the
+  previous change and that no voice plays or holds paused ([ADR-0634](../decisions/0634-sounds-a-whole-world-did-not-use-are-freed.md)).
 - **Resolved fonts.** Removing a font from a text engine only changes later resolutions. A text element
   that already resolved the family keeps the font it got, so whoever displays a font must hold it.
 - **Silent fallback.** MGUI ignores a XAML `FontFamily` it cannot resolve, without any message. A window
@@ -202,4 +204,4 @@ or until the application explicitly uses `Replace` for later acquisitions.
 
 ## Design notes
 
-Planned work (audio clips and environment assets freed per map, a UI root that survives world changes, asynchronous loading): [asset-handles-and-bitmap-fonts-design-notes.md](asset-handles-and-bitmap-fonts-design-notes.md).
+Planned work (environment assets freed per map, a UI root that survives world changes, asynchronous loading): [asset-handles-and-bitmap-fonts-design-notes.md](asset-handles-and-bitmap-fonts-design-notes.md).
