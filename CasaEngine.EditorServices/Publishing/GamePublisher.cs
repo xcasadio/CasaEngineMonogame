@@ -71,6 +71,11 @@ public sealed class GamePublisher
         var plan = PublishPlan.Create(request.ProjectFile);
         var output = Path.TrimEndingDirectorySeparator(Path.GetFullPath(request.OutputFolder));
         var engine = Path.GetFullPath(request.EngineFolder);
+        var codeFolders = PublishScripts.FindModules(plan)
+            .Where(module => module.CsprojPath != null)
+            .Select(module => Path.GetDirectoryName(module.CsprojPath)!)
+            .ToList();
+        ThrowIfNotApart(output, codeFolders.Prepend(plan.ProjectFolder));
         ThrowIfOutputNotReplaceable(plan, output);
         // Known from the plan: said before the minutes of a build.
         PublishChecks.ThrowIfCatalogueFileMissing(plan.ProjectFolder);
@@ -78,19 +83,12 @@ public sealed class GamePublisher
         // A sibling of the output, so the moves at the end stay on one disk.
         var work = Path.Combine(
             Path.GetDirectoryName(output) ?? output, Path.GetFileName(output).Replace("'", "_") + ".work");
-        var codeFolders = PublishScripts.FindModules(plan)
-            .Where(module => module.CsprojPath != null)
-            .Select(module => Path.GetDirectoryName(module.CsprojPath)!);
         ThrowIfThePathCannotBeCompiled([engine, work, .. codeFolders]);
         CreateWorkFolder(work);
         try
         {
             // The proof that the project stays as it is: its folder and those of its C# projects.
-            var sources = PublishScripts.FindModules(plan)
-                .Where(module => module.CsprojPath != null)
-                .Select(module => Path.GetDirectoryName(module.CsprojPath)!)
-                .Prepend(plan.ProjectFolder)
-                .ToList();
+            var sources = codeFolders.Prepend(plan.ProjectFolder).ToList();
             var before = PublishChecks.Snapshot(sources);
             var game = Path.Combine(work, "publication");
 
@@ -170,11 +168,6 @@ public sealed class GamePublisher
 
     private static void ThrowIfOutputNotReplaceable(PublishPlan plan, string output)
     {
-        if (IsSameOrInside(output, plan.ProjectFolder) || IsSameOrInside(plan.ProjectFolder, output))
-        {
-            throw new PublishException($"The output folder must be apart from the project folder: {output}");
-        }
-
         if (File.Exists(output))
         {
             throw new PublishException($"The output is a file: {output}");
@@ -198,6 +191,36 @@ public sealed class GamePublisher
             throw new PublishException(
                 $"The game cannot be built in or from a folder whose path has an apostrophe: {folder}. Rename that folder, or choose another one.");
         }
+    }
+
+    // Where the folders really are: a junction can lead the output into the sources.
+    private static void ThrowIfNotApart(string output, IEnumerable<string> sources)
+    {
+        var target = RealPath(output);
+        foreach (var source in sources)
+        {
+            var real = RealPath(source);
+            if (IsSameOrInside(target, real) || IsSameOrInside(real, target))
+            {
+                throw new PublishException(
+                    $"The output folder must be apart from the folder of the project and those of its C# projects: {output} and {source}");
+            }
+        }
+    }
+
+    private static string RealPath(string path)
+    {
+        var directory = new DirectoryInfo(Path.GetFullPath(path));
+        if (directory.Parent == null)
+        {
+            return directory.FullName;
+        }
+
+        var parent = RealPath(directory.Parent.FullName);
+        var here = new DirectoryInfo(Path.Combine(parent, directory.Name));
+        return here.LinkTarget != null && here.ResolveLinkTarget(returnFinalTarget: true) is { } end
+            ? RealPath(end.FullName)
+            : here.FullName;
     }
 
     private static bool IsSameOrInside(string path, string folder)

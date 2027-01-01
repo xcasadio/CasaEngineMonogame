@@ -65,6 +65,47 @@ public sealed partial class GamePublisherTests : IDisposable
         Assert.False(File.Exists(Path.Combine(output, "publication.json")));
     }
 
+    // Refused at once: a build would find its own output among its sources.
+    [Theory]
+    [InlineData("code/Release")]
+    [InlineData("code")]
+    [InlineData("alias-of-the-project/Release")]
+    [InlineData("alias-of-the-code/Release")]
+    public void AnOutputInAFolderOfTheSourcesIsRefusedAtOnce(string inside)
+    {
+        var code = Directory.CreateDirectory(Path.Combine(_folder, "code")).FullName;
+        File.WriteAllText(Path.Combine(code, "Sample.csproj"), "<Project />");
+        var settings = new JObject
+        {
+            ["ProjectName"] = "Sample",
+            ["GameplayDllName"] = "Sample.dll",
+            ["GameplayCsprojName"] = Path.Combine(code, "Sample.csproj"),
+        };
+        _project.Write("Sample.json", settings.ToString());
+        var aliases = new[] { (Path.Combine(_folder, "alias-of-the-project"), _project.Root), (Path.Combine(_folder, "alias-of-the-code"), code) };
+        foreach (var (link, target) in aliases)
+        {
+            CreateJunction(link, target);
+        }
+
+        try
+        {
+            var publisher = new GamePublisher(publishLauncher: _ => Assert.Fail("The launcher was published."));
+
+            var error = Assert.Throws<PublishException>(() => publisher.Publish(
+                new GamePublishRequest(_project.ProjectFile, Path.Combine(_folder, inside), Engine)));
+
+            Assert.Contains("apart from", error.Message);
+        }
+        finally
+        {
+            foreach (var (link, _) in aliases)
+            {
+                Directory.Delete(link);
+            }
+        }
+    }
+
     [Fact]
     public void AForeignFolderIsRefusedAndLeftAsItIs()
     {
