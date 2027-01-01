@@ -2530,6 +2530,29 @@ public sealed class World : ObjectBase
         }
     }
 
+    /// <summary>
+    /// Moves a listed entity to <paramref name="index"/> of the list, and its entity reference, if it has one, to
+    /// <paramref name="referenceIndex"/>: the editor gives an entity its place back when it undoes a deletion. A negative index
+    /// leaves that list as it is, and an index past the end means the end.
+    /// </summary>
+    internal void MoveListedEntity(Entity entity, int index, int referenceIndex)
+    {
+        if (index >= 0 && _entities.Remove(entity))
+        {
+            _entities.Insert(Math.Min(index, _entities.Count), entity);
+        }
+
+        var current = _entityReferences.FindIndex(reference => ReferenceEquals(reference.Entity, entity));
+        if (referenceIndex < 0 || current < 0)
+        {
+            return;
+        }
+
+        var moved = _entityReferences[current];
+        _entityReferences.RemoveAt(current);
+        _entityReferences.Insert(Math.Min(referenceIndex, _entityReferences.Count), moved);
+    }
+
     internal void AddEntityReferenceImmediate(EntityReference entityReference, Entity entity)
     {
         ThrowIfChildEntity(entity);

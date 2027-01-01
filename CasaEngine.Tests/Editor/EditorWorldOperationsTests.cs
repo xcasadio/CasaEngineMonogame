@@ -68,6 +68,56 @@ public sealed class EditorWorldOperationsTests : IDisposable
         Assert.Null(inline.Parent);
     }
 
+    private string[] WorldNames() => _world.Entities.Select(entity => entity.Name).ToArray();
+
+    private string[] SavedNames() => EditorEntityJsonSerializer.GetEntityReferences(_world).Select(reference => reference.Entity.Name).ToArray();
+
+    [Fact]
+    public void UndoingADeletion_PutsTheEntityBackWhereItWas()
+    {
+        AddEntity("a");
+        var b = AddEntity("b");
+        AddEntity("c");
+        string[] order = ["a", "b", "c"];
+
+        Assert.True(EditorWorldOperations.DeleteEntity(Context, _world, b));
+        UndoRedo(() => Assert.Equal(["a", "c"], WorldNames()), () => Assert.Equal(order, WorldNames()));
+        History.Undo();
+
+        Assert.Equal(order, WorldNames());
+        Assert.Equal(order, SavedNames());
+    }
+
+    [Fact]
+    public void UndoingTheDeletionOfAChild_PutsItBackAmongItsSiblings()
+    {
+        var parent = AddEntity("parent");
+        AddEntity("a", parent);
+        var b = AddEntity("b", parent);
+        AddEntity("c", parent);
+
+        Assert.True(EditorWorldOperations.DeleteEntity(Context, _world, b));
+        History.Undo();
+
+        Assert.Equal(["a", "b", "c"], parent.Children.Select(child => child.Name).ToArray());
+    }
+
+    [Fact]
+    public void UndoingTheDeletionOfSeveralEntities_GivesBackTheOrder()
+    {
+        var a = AddEntity("a");
+        AddEntity("b");
+        var c = AddEntity("c");
+        AddEntity("d");
+        string[] order = ["a", "b", "c", "d"];
+
+        Assert.True(WorldViewportPanel.DeleteEntities(Context, _world, [c, a]));
+        UndoRedo(() => Assert.Equal(["b", "d"], WorldNames()), () => Assert.Equal(order, WorldNames()));
+        History.Undo();
+
+        Assert.Equal(order, SavedNames());
+    }
+
     [Fact]
     public void DeleteReferencedRoot_UndoRestoresTheReference()
     {

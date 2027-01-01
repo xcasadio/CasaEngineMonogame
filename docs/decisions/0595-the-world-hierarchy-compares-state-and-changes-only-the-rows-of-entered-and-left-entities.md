@@ -33,3 +33,5 @@ rows for nothing).
   allocation.
 - A row moved in the world without leaving it would not be seen; the world only appends (`World.AddEntity`, `Entity.AddChild`), so a change of
   order is a removal and an addition.
+- Amended by ADR-0605 (2027-01-01): undoing a deletion moves the entity back to its place after its entry, in the same command. A new row
+  is therefore inserted at the place the world gives its entity, not at the end.

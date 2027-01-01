@@ -306,6 +306,7 @@ public class WorldViewportPanel : IDisposable
     // A material dragged over the view (improve-asset-picking, D6): the part aimed at, its box and the line of text.
     private static readonly Color DropTargetColor = new(80, 200, 255, 255);
     private readonly ViewportMaterialDrop _materialDrop = new();
+    private Vector3 _dropPoint;
     private EditorHiddenEntityWireOverlayRenderer _dropTargetWireOverlayRenderer;
     private MGTextBlock _dropTargetLabel;
     private IReadOnlyList<ContentItem> _draggedItems;
@@ -1366,6 +1367,15 @@ public class WorldViewportPanel : IDisposable
         return selection.Count > 0 && ReferenceEquals(selection[0], component);
     }
 
+    /// <summary>A copy of the objects the view holds selected, the edited one first.</summary>
+    internal IReadOnlyList<ITransformableObject> ViewSelection => [.. _gizmoController.Selection];
+
+    /// <summary>Selects <paramref name="items"/> in the view again, without telling the editor selection.</summary>
+    internal void RestoreViewSelection(IReadOnlyList<ITransformableObject> items) => _gizmoController.RestoreSelection(items);
+
+    /// <summary>Adds to <paramref name="target"/> the entities of the objects the view holds selected.</summary>
+    internal void FillSelectedEntities(HashSet<Entity> target) => _gizmoController.FillSelectedEntities(target);
+
     public void SetSelectedEntity(Entity entity)
     {
         _selectedEntity = entity;
@@ -1373,6 +1383,21 @@ public class WorldViewportPanel : IDisposable
         _selectedTransformable = entity?.RootComponent;
         SynchronizeHandleSelection();
         _gizmoController.SetSelectedTransformable(_selectedTransformable, TryGetSelectionWorld());
+    }
+
+    /// <summary>Shows the selection of the editor: <paramref name="entity"/>, or its <paramref name="component"/> when one is chosen.</summary>
+    internal void ShowSelection(Entity entity, EntityComponent component)
+    {
+        // The component alone is given when there is one: choosing its entity first would choose the root, and drop the rest
+        // of a selection that starts at the component.
+        if (component != null)
+        {
+            SetSelectedComponent(component);
+        }
+        else
+        {
+            SetSelectedEntity(entity);
+        }
     }
 
     public void SetSelectedComponent(EntityComponent component)
@@ -1757,7 +1782,7 @@ public class WorldViewportPanel : IDisposable
         ViewportDropKind kind = UpdateDropHover(draggedItems, e.Position);
         if (kind == ViewportDropKind.Place)
         {
-            DropAssets(draggedItems);
+            DropAssets(draggedItems, e.Position);
         }
         else if (kind == ViewportDropKind.Material && _materialDrop.IsAccepted)
         {
@@ -1996,7 +2021,7 @@ public class WorldViewportPanel : IDisposable
         RefreshTextureBinding();
     }
 
-    private void DropAssets(IReadOnlyList<ContentItem> draggedItems)
+    private void DropAssets(IReadOnlyList<ContentItem> draggedItems, Point screenPosition)
     {
         var world = _editorRuntime.GameManager.CurrentWorld;
         if (world == null || draggedItems == null || draggedItems.Count == 0)
@@ -2011,6 +2036,8 @@ public class WorldViewportPanel : IDisposable
         }
 
         var createdEntities = new List<Entity>();
+        // Read before anything enters the world, so that several files do not stack on each other.
+        _dropPoint = GetDropPoint(world, screenPosition);
 
         for (int index = 0; index < draggedItems.Count; index++)
         {
@@ -2314,7 +2341,8 @@ public class WorldViewportPanel : IDisposable
             () =>
             {
                 if (!CanDeleteEntities(world, deletions)) return;
-                for (int index = 0; index < deletions.Count; index++)
+                // The reverse of the order they left, so that each one finds its place back.
+                for (int index = deletions.Count - 1; index >= 0; index--)
                 {
                     deletions[index].Enter(world);
                 }
@@ -2346,11 +2374,31 @@ public class WorldViewportPanel : IDisposable
         SelectedEntityChanged?.Invoke(entity);
     }
 
-    private Vector3 GetDropSpawnPosition(int dropIndex)
+    // Under the pointer (ADR-0606); the target of the view when the view gives no ray.
+    private Vector3 GetDropPoint(World world, Point screenPosition)
     {
-        Vector3 basePosition = _is2dViewMode
+        Vector3 target = _is2dViewMode
             ? _camera2dController.Target
             : _cameraOrbit?.Target ?? _cameraController.Target;
+        if (!TryGetDropRay(screenPosition, out Ray ray))
+        {
+            return target;
+        }
+
+        if (_is2dViewMode)
+        {
+            return EditorDropPlacement.InPlane(in ray, target.Z);
+        }
+
+        float? surface = ViewportEntityPicker.NearestSurfaceDistance(
+            world, in ray, _showHiddenEntities, Matrix.Invert(ActiveCamera.ViewMatrix));
+        Vector3 up = _cameraController.UpAxis == ViewportUpAxis.Z ? Vector3.UnitZ : Vector3.UnitY;
+        return EditorDropPlacement.InSpace(in ray, surface, up, Vector3.Distance(ray.Position, target));
+    }
+
+    private Vector3 GetDropSpawnPosition(int dropIndex)
+    {
+        Vector3 basePosition = _dropPoint;
         Vector3 right = _cameraOrbit?.Right ?? Vector3.Right;
 
         if (right.LengthSquared() <= 0.0001f)

@@ -25,7 +25,7 @@ Out of scope, only named where they touch input: `ViewManager` (`ScreenToView`, 
 
 ## Runtime and editor boundary
 
-- The runtime owns every type of the system. The editor adds no type to the input model: it uses `InputRouter.RegisterViewInput`, `SetKeyboardFocus` and `ViewManager.CaptureInput` from `WorldViewportPanel`, and `FrameCachedWindowInputSource.CaptureFrameInput` and `QueueNextSnapshot` from `GameEditor`.
+- The runtime owns every type of the system. The editor adds no type to the input model: it uses `InputRouter.RegisterViewInput`, `SetKeyboardFocus` and `ViewManager.CaptureInput` from `WorldViewportPanel`, and `FrameCachedWindowInputSource.CaptureFrameInput` from `GameEditor`.
 - The editor takes the frame snapshot itself: its `FrameCachedWindowInputSource` is built with `captureAutomatically: false` (`GameEditor.Initialize`) and `CaptureFrameInput` is called from the editor's update (`GameEditor.cs`, "Input.CaptureAndPreview" phase). The game's source captures automatically (`CasaEngineGame.Update`).
 - Saving a `.buttonsMapping` is an editor and tooling duty (`EditorAssetJsonSerializer`); loading is runtime (`ButtonsMapping.Load` through `AssetLoader<ButtonsMapping>`, registered in `AssetLoaderRegistry`). The runtime has no writer.
 - Per-view routing is used only by the editor. `RegisterViewInput` has one caller in the repository, `WorldViewportPanel.RegisterViewportInput`; the game registers only a fallback source (see Entry points).

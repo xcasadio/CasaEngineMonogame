@@ -3,6 +3,7 @@
 using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using CasaEngine.Editor.PlayMode;
 using CasaEngine.Editor;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Extensibility;
@@ -45,6 +46,7 @@ internal sealed class UninitializedGameEditor : IDisposable
         Set("_editorRuntime", runtime);
         Set("_reloadedWorld", Keeper);
         Set("_clipsToReloadAfterPlay", new HashSet<Guid>());
+        Set("_playSelection", new PlaySelectionKeeper());
         Set("_messageBoxes", MessageBoxes);
         Set("_editorSelection", EditorSelection.Current);
         Set("_editorContext", EditorContextService.Current);
