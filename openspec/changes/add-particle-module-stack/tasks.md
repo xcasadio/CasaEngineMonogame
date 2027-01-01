@@ -21,7 +21,7 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
   - Fichiers : `CasaEngine/Framework/Particles/Runtime/`.
   - Validation : références identiques, aucune allocation, mesure comparée à 1.1 ; arrêt en ⚠️ au-delà du seuil.
   - Commit : `refactor(particles): run an emitter as compiled passes`
-  - Résultat (2027-01-01) : `ParticleEmitterProgram`. Références identiques ; 2352 tests `Particles` et `Effects`. Une courbe à 1 et un dégradé blanc n'ont pas de passe (comme D4) ; les passes présentes sont décidées à la construction de l'émetteur.
+  - Résultat (2027-01-01) : `ParticleEmitterProgram`. Références identiques ; 2352 tests `Particles` et `Effects`. Les passes de taille, couleur, opacité et flipbook dorment tant que leur réglage n'a rien changé, puis restent éveillées : un réglage modifié pendant le jeu est suivi (test `ParticleLiveDefinitionTests`, rouge puis vert). Les passes de forces, de mouvement, d'orientation et de maillage sont décidées à la construction, comme avant. Coût du correctif : à 2,5 % près des chiffres ci-dessous.
   - Mesure en Release contre 1.1, trois alternances avant/après, sans compilation étagée (`DOTNET_TieredCompilation=0` : avec elle la première mesure est bimodale), médiane en µs par pas, 0 octet alloué : simple 48,23 → 19,46 ; courbes 59,39 → 47,82 ; quatre forces 104,53 → 67,48 ; sol 56,26 → 27,55 ; rubans 57,48 → 43,71 ; 10 000 particules 529,46 → 231,55. Aucun seuil franchi.
 - [ ] ⚠️ 1.3 Créer la liste `Modules` et la description des types ; y passer les modules de mise à jour ; retirer `Simulation` et `Collision`, avec leurs appels (moteur, éditeur, démos, tests). L'écriture garde le format actuel.
   - Dépend de : 1.2.

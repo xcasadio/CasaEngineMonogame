@@ -25,7 +25,8 @@ internal abstract class ParticlePass
 /// An emitter compiled into passes (ADR-0656). A step runs: one pass per force that accelerates, into one reserved array; one
 /// single loop that ages, moves, meets the ground and dies (<see cref="Advance"/>), in the order that keeps the living
 /// particles and the random sequence as they were; then one pass per later piece of work over the survivors. The settings are
-/// read from the definition at each step, but which passes exist is decided once, here.
+/// read from the definition at each step. What depends on the forces and the renderer type (force, motion, heading and mesh
+/// passes) is decided once, here.
 /// </summary>
 internal sealed class ParticleEmitterProgram
 {
@@ -97,21 +98,16 @@ internal sealed class ParticleEmitterProgram
         return passes.ToArray();
     }
 
-    // A curve of 1 or a white gradient changes nothing of what a particle was born with, so it has no pass.
+    // A setting that changes nothing keeps its pass, idle: it may be changed while the emitter plays.
     private ParticlePass[] CompileLaterPasses()
     {
         var passes = new List<ParticlePass>();
-        ParticleSimulationModule simulation = _definition.Simulation;
         if (_forces is { HasMotions: true })
         {
             passes.Add(new MotionPass());
         }
 
-        if (simulation.Damping != Vector3.Zero)
-        {
-            passes.Add(new DampingPass());
-        }
-
+        passes.Add(new DampingPass());
         if (Headings != null)
         {
             passes.Add(new HeadingPass());
@@ -122,26 +118,10 @@ internal sealed class ParticleEmitterProgram
             passes.Add(new MeshPass());
         }
 
-        if (simulation.SizeOverLifetime is not { IsOne: true })
-        {
-            passes.Add(new SizePass());
-        }
-
-        bool colored = simulation.ColorOverLifetime is not { IsWhite: true };
-        if (colored)
-        {
-            passes.Add(new ColorPass());
-        }
-
-        if (colored || simulation.AlphaOverLifetime is not { IsOne: true })
-        {
-            passes.Add(new AlphaPass());
-        }
-
-        if (_definition.Renderer.Flipbook is { EffectiveFrameCount: > 1 })
-        {
-            passes.Add(new FlipbookPass());
-        }
+        passes.Add(new SizePass());
+        passes.Add(new ColorPass());
+        passes.Add(new AlphaPass());
+        passes.Add(new FlipbookPass());
 
         return passes.ToArray();
     }
@@ -447,6 +427,30 @@ internal sealed class ParticleEmitterProgram
         return true;
     }
 
+    /// <summary>
+    /// A pass over a value a particle is born with. It is idle while its setting has never changed anything, the birth values
+    /// being already right; from the first step where it does, it runs at every step, so that a setting changed back is followed.
+    /// </summary>
+    private abstract class LifetimePass : ParticlePass
+    {
+        private bool _awake;
+
+        protected abstract bool ChangesNothing(ParticleEmitterProgram program);
+
+        protected abstract void Apply(ParticleEmitterProgram program, in ParticlePassContext context);
+
+        public sealed override void Run(ParticleEmitterProgram program, in ParticlePassContext context)
+        {
+            if (!_awake && ChangesNothing(program))
+            {
+                return;
+            }
+
+            _awake = true;
+            Apply(program, in context);
+        }
+    }
+
     private sealed class ForcePass(int force) : ParticlePass
     {
         public override void Run(ParticleEmitterProgram program, in ParticlePassContext context)
@@ -481,6 +485,11 @@ internal sealed class ParticleEmitterProgram
         public override void Run(ParticleEmitterProgram program, in ParticlePassContext context)
         {
             Vector3 damping = program._definition.Simulation.Damping;
+            if (damping == Vector3.Zero)
+            {
+                return;
+            }
+
             float x = damping.X > 0.0f ? MathF.Exp(-damping.X * context.Seconds) : 1.0f;
             float y = damping.Y > 0.0f ? MathF.Exp(-damping.Y * context.Seconds) : 1.0f;
             float z = damping.Z > 0.0f ? MathF.Exp(-damping.Z * context.Seconds) : 1.0f;
@@ -518,9 +527,12 @@ internal sealed class ParticleEmitterProgram
         }
     }
 
-    private sealed class SizePass : ParticlePass
+    private sealed class SizePass : LifetimePass
     {
-        public override void Run(ParticleEmitterProgram program, in ParticlePassContext context)
+        protected override bool ChangesNothing(ParticleEmitterProgram program)
+            => program._definition.Simulation.SizeOverLifetime is { IsOne: true };
+
+        protected override void Apply(ParticleEmitterProgram program, in ParticlePassContext context)
         {
             FloatCurve curve = program._definition.Simulation.SizeOverLifetime;
             foreach (int particleIndex in context.Indices)
@@ -531,9 +543,12 @@ internal sealed class ParticleEmitterProgram
         }
     }
 
-    private sealed class ColorPass : ParticlePass
+    private sealed class ColorPass : LifetimePass
     {
-        public override void Run(ParticleEmitterProgram program, in ParticlePassContext context)
+        protected override bool ChangesNothing(ParticleEmitterProgram program)
+            => program._definition.Simulation.ColorOverLifetime is { IsWhite: true };
+
+        protected override void Apply(ParticleEmitterProgram program, in ParticlePassContext context)
         {
             ColorGradient gradient = program._definition.Simulation.ColorOverLifetime;
             float startIntensity = program._definition.Initial.StartColor.EvaluateIntensity(0.0f);
@@ -548,9 +563,13 @@ internal sealed class ParticleEmitterProgram
     }
 
     // After the colour: the opacity is the alpha of the colour times its curve.
-    private sealed class AlphaPass : ParticlePass
+    private sealed class AlphaPass : LifetimePass
     {
-        public override void Run(ParticleEmitterProgram program, in ParticlePassContext context)
+        protected override bool ChangesNothing(ParticleEmitterProgram program)
+            => program._definition.Simulation.AlphaOverLifetime is { IsOne: true }
+                && program._definition.Simulation.ColorOverLifetime is { IsWhite: true };
+
+        protected override void Apply(ParticleEmitterProgram program, in ParticlePassContext context)
         {
             FloatCurve curve = program._definition.Simulation.AlphaOverLifetime;
             foreach (int particleIndex in context.Indices)
@@ -561,9 +580,12 @@ internal sealed class ParticleEmitterProgram
         }
     }
 
-    private sealed class FlipbookPass : ParticlePass
+    private sealed class FlipbookPass : LifetimePass
     {
-        public override void Run(ParticleEmitterProgram program, in ParticlePassContext context)
+        protected override bool ChangesNothing(ParticleEmitterProgram program)
+            => program._definition.Renderer.Flipbook is not { EffectiveFrameCount: > 1 };
+
+        protected override void Apply(ParticleEmitterProgram program, in ParticlePassContext context)
         {
             ParticleFlipbookModule flipbook = program._definition.Renderer.Flipbook;
             foreach (int particleIndex in context.Indices)
