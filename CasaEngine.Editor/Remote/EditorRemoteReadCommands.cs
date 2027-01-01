@@ -25,8 +25,7 @@ internal static class EditorRemoteReadCommands
         RemoteEntityCommands.Register(
             registry,
             () => host.CurrentWorld,
-            () => host.IsPlaySessionActive ? null : "Only during Play: change the edited world with property.set.",
-            refusesUnknownArguments: false);
+            () => host.IsPlaySessionActive ? null : "Only during Play: change the edited world with property.set.");
 
         registry.Register(new RemoteCommand(
             "component.types",

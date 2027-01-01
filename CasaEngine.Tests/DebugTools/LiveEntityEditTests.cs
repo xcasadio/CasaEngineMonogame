@@ -51,7 +51,7 @@ public sealed class LiveEntityEditTests
     public void TheCommand_IsMarkedAsAChange()
     {
         var registry = new RemoteCommandRegistry();
-        RemoteEntityCommands.Register(registry, () => null, () => null, refusesUnknownArguments: true);
+        RemoteEntityCommands.Register(registry, () => null, () => null);
 
         Assert.True(registry.TryGet("entity.set_live", out var command));
         Assert.False(command.ReadOnly);
@@ -95,7 +95,7 @@ public sealed class LiveEntityEditTests
     private static RemoteResponse SetLive(World world, Entity entity, string property, object value, string? whyNotLive = null)
     {
         var registry = new RemoteCommandRegistry();
-        RemoteEntityCommands.Register(registry, () => world, () => whyNotLive, refusesUnknownArguments: true);
+        RemoteEntityCommands.Register(registry, () => world, () => whyNotLive);
         var dispatcher = new RemoteDispatcher(registry);
         var call = new RemoteCall(new RemoteRequest
         {
