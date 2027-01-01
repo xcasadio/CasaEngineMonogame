@@ -115,6 +115,33 @@ public sealed class GizmoReadoutTests
         Assert.True(Vector3.Distance(other.Position, new Vector3(2f, 2.5f, 0f)) < 0.01f);
     }
 
+    [Fact]
+    public void ASectorThatCannotBeDrawn_LeavesNoWholeDisc()
+    {
+        var gizmo = NewGizmo(GizmoMode.Rotate);
+        float length = AxisLength(gizmo);
+        Vector3 At(float angle) => new Vector3(MathF.Cos(angle), MathF.Sin(angle), 0f) * length;
+        const float Start = MathHelper.PiOver4;
+        var readout = Press(gizmo, At(Start), GizmoHandle.Z);
+        for (int step = 1; step <= 20; step++)
+        {
+            Move(gizmo, readout, Pixel(At(Start + MathHelper.ToRadians(410f) * step / 20f)));
+        }
+
+        // A camera that the ring passes just behind, halfway between two points of the whole disc: the disc projects, and the
+        // sector of the rest, whose points are closer together, does not.
+        Vector3 out14 = Vector3.Normalize(At(Start + MathHelper.ToRadians(14.0625f)));
+        Vector3 eye = out14 * length * 0.9994f;
+        var grazing = new GizmoCamera(
+            Matrix.CreateLookAt(eye, eye - out14, Vector3.UnitZ),
+            Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, View.AspectRatio, 0.01f, 100f),
+            View);
+        readout.BuildMarks(gizmo, in grazing);
+
+        Assert.Empty(readout.Sector.ToArray());
+        Assert.Empty(readout.FullDisc.ToArray());
+    }
+
     [Theory]
     [InlineData(410f, "+410.0°", 50f)]
     [InlineData(-725f, "-725.0°", -5f)]

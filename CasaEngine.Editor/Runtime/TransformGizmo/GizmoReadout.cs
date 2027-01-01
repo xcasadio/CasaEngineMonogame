@@ -485,6 +485,8 @@ internal sealed class GizmoReadout
         {
             if (!TryProjectRing(gesture, in camera, radius, rest * index / SectorSegments, out _sector[index + 1]))
             {
+                // The disc is filled from the centre that the sector gives.
+                _fullDiscCount = 0;
                 return;
             }
         }
