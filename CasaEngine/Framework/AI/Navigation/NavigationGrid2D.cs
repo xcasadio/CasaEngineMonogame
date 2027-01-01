@@ -15,6 +15,7 @@ public sealed class NavigationGrid2D
     public const string LayersProperty = "navigation.layers";
 
     private readonly NavigationGridCell[] _cells;
+    private float _minimumCost = float.NaN;
 
     public NavigationGrid2D(int width, int height, float cellSize)
         : this(width, height, cellSize, Vector3.Zero)
@@ -118,6 +119,31 @@ public sealed class NavigationGrid2D
     public void SetCell(int x, int y, NavigationGridCell cell)
     {
         _cells[GetCellIndex(x, y)] = cell;
+        _minimumCost = float.NaN;
+    }
+
+    /// <summary>
+    /// The smallest cost of a cell, never above 1: a path estimate multiplied by it never overshoots. Computed at the first
+    /// search after the grid changed.
+    /// </summary>
+    internal float MinimumCost
+    {
+        get
+        {
+            if (float.IsNaN(_minimumCost))
+            {
+                _minimumCost = 1f;
+                for (int cellIndex = 0; cellIndex < _cells.Length; cellIndex++)
+                {
+                    if (_cells[cellIndex].IsWalkable && _cells[cellIndex].Cost < _minimumCost)
+                    {
+                        _minimumCost = _cells[cellIndex].Cost;
+                    }
+                }
+            }
+
+            return _minimumCost;
+        }
     }
 
     public bool IsCellWalkable(int x, int y, NavigationQuery query)

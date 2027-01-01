@@ -140,17 +140,10 @@ internal sealed class EditorGameHost : IGameHost
         }
     }
 
-    /// <summary>The first camera of the root entities, as <see cref="DefaultRuntimeViewBootstrapper"/> does, or a default one.</summary>
+    /// <summary>The camera the game would start with (<see cref="DefaultRuntimeViewBootstrapper.FindStartCamera"/>), or a default one.</summary>
     private void BindCamera(World world)
     {
-        CameraComponent camera = null;
-        var entities = world.Entities;
-        for (int i = 0; i < entities.Count && camera == null; i++)
-        {
-            camera = entities[i].GetComponent<CameraComponent>();
-        }
-
-        camera ??= world.CreateDefaultCamera();
+        CameraComponent camera = DefaultRuntimeViewBootstrapper.FindStartCamera(world) ?? world.CreateDefaultCamera();
 
         // The world sized its cameras to the screen of the game: the view has its own size.
         Point size = GetViewSize();

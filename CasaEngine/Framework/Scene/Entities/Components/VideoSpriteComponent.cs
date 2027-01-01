@@ -36,7 +36,8 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// JSON: <c>video</c> (required), the name or the id of a catalogued <c>mdecvideo</c> asset; <c>color</c> (optional), an
 /// object <c>{ "r", "g", "b", "a" }</c> of integers from 0 to 255, white when absent; <c>sound_bus</c> (optional), the name of
 /// the audio bus that plays the sound of the container, <see cref="AudioBusNames.Music"/> when absent; <c>placement</c>
-/// (optional), <c>sprite</c> (the default) or <c>view_background</c> (see <see cref="Placement"/>).
+/// (optional), <c>sprite</c> (the default) or <c>view_background</c> (see <see cref="Placement"/>); <c>draw_order</c>
+/// (optional), an integer, 0 when absent (see <see cref="DrawOrder"/>).
 /// <para/>
 /// The sound of the film is played by the audio service of the game, with the world as the owner of the voice, so clearing the
 /// world stops it. It starts with the film, not with the world: <see cref="Play"/> creates it and the first update that

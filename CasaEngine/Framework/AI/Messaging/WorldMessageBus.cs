@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Scene.Entities;
 
 namespace CasaEngine.Framework.AI.Messaging;
@@ -97,6 +98,12 @@ public class WorldMessageBus : IWorldMessageBus
         {
             ScheduledMessage scheduledMessage = _scheduledMessages[0];
             _scheduledMessages.RemoveAt(0);
+            if (!_endpoints.ContainsKey(scheduledMessage.Message.RecieverID))
+            {
+                Logs.WriteWarning($"The delayed message of type {scheduledMessage.Message.Type} for '{scheduledMessage.Message.RecieverID}' is dropped: "
+                    + "its receiver is not on the bus any more.");
+            }
+
             if (TryDispatch(scheduledMessage.Message))
             {
                 dispatchCount += 1;

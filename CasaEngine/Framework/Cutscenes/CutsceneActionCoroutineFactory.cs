@@ -86,7 +86,7 @@ internal static class CutsceneActionCoroutineFactory
             case NavigateToCutsceneActionData navigateToAction:
                 if (!TryStartNavigateTo(navigateToAction, world, owner, out NavigationAgentComponent navigationAgent, out string failureReason))
                 {
-                    owner.MarkRuntimeFailure(failureReason, playToken);
+                    FailPlay(owner, failureReason, playToken);
                     yield break;
                 }
 
@@ -98,7 +98,7 @@ internal static class CutsceneActionCoroutineFactory
                     owner.UpdateNavigationAction(navigationAgent, navigationInstruction.State, navigationInstruction.StopReason);
                     if (!navigationInstruction.ReachedDestination)
                     {
-                        owner.MarkRuntimeFailure(navigationInstruction.StopReason, playToken);
+                        FailPlay(owner, navigationInstruction.StopReason, playToken);
                         yield break;
                     }
                 }

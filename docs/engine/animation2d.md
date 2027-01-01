@@ -110,7 +110,7 @@ The example entity above adds a `DepthSortable2DComponent` (`render_pass` `YSort
 
 1. Load: `animations` ids are read; nothing is acquired yet.
 2. `InitializeWithWorld`: the component clears its animations, acquires each `Animation2dData` by id, registers the animations added by code, caches the sprites of every part and sprite track, builds one sampler per animation and makes the first animation current (with a reset).
-3. `Update(elapsedTime)`: the sampler advances, the current sprite and the collision keyframe are refreshed, then `AnimationFinished` and `AnimationLooped` are raised if the logical clock is off. Children are then updated (not when the world policy sets `UpdateAnimatedSprites` to false: see D22 in [Limitations](#limitations)).
+3. `Update(elapsedTime)`: the sampler advances, the current sprite and the collision keyframe are refreshed, then `AnimationFinished` and `AnimationLooped` are raised if the logical clock is off. Children are then updated, also when the world policy sets `UpdateAnimatedSprites` to false and the sprite itself does not animate.
 4. `Draw`: each visible part of the current pose is queued in the sprite renderer, sorted by draw order.
 5. `OnDisable` destroys the collision bodies; `OnEnable` samples them again. `Detach` destroys the bodies and gives back the sprite and animation handles.
 
@@ -171,8 +171,7 @@ The defects below come from the [review](../audits/retrodoc-review-animation2d.m
 - **D15.** `Seek(Duration)` on a `Loop` clip shows the state of the last key until the next update; a test fixes that behaviour. The spec text may say the opposite; this is a question for the author.
 - **D16.** `AnimatedSpriteComponent.Draw` does not call `base.Draw`: a child component of an animated sprite is not drawn.
 - **D17.** Events of one step fire in list order (part, then time), not global time order.
-- **D19.** `Animation2d.Initialize` and `Animation2d.Reset` have empty bodies, and the class `AnimationData` has no user.
-- **D22.** `AnimatedSpriteComponent.Update` returns before `base.Update` when the world execution policy sets `UpdateAnimatedSprites` to false: the child components of the animated sprite are not updated and its world matrix cache is not refreshed. The pause (`IsPlaybackPaused`) does not have this effect. See [the review](../audits/retrodoc-review-animation2d.md), D22.
+- **D19.** `Animation2d.Initialize` and `Animation2d.Reset` have empty bodies.
 - A sprite with a PSX semi-transparency mode is drawn opaque by a part when the entity has no `DepthSortable2DComponent` (see [Corner track and PSX quads](#corner-track-and-psx-quads)); whether this is intended is a question for the author.
 - The `Corners` track has no editor in the timeline: it exists only in imported files.
 - The collision keyframes are not shown or editable in the Animation2D panels.

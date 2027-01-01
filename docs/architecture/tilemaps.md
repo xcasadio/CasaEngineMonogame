@@ -153,7 +153,7 @@ flowchart TD
 - Bodies: `_collisionObjects`, `_collisionManagersByBody` and the per-chunk lists; `RemoveCollisionObject` detaches the manager (`IsAttached` false, so a collision still queued answers `null`), clears the physics world's data for it, removes the body and disposes it.
 - Sorted overlay: `_sortedOverlayTiles` (struct list), `_overlayTileCache` (one `Tile` per `TileMapTileReference`, reference-counted by live entries, never evicted except at initialisation). The cache is keyed by a struct with `IEquatable<T>` so lookups do not box.
 - Surface: owns its `RenderTargetSurface`, the list of texture bindings (`Action<Texture2D>`), and must be disposed by its creator; the maximum side is 4096.
-- Dead state in the area: `TileMapLayer.CollisionObjects` (receives only `null`), `TileMapChunk.ContainsAnimatedTiles`, `_tileSetTexture`, `PhysicsType`, `AutoTile.RemovedTileFromLayer`, `AutoTileSetData`, `AutoTileTileSetData`, `TileMapLayerData.IsInside` and the four-argument `GetTileIndex` (D11, X6, C2).
+- Dead state in the area: `TileMapLayer.CollisionObjects` (receives only `null`), `TileMapChunk.ContainsAnimatedTiles`, `_tileSetTexture`, `PhysicsType`, `AutoTile.RemovedTileFromLayer`, `TileMapLayerData.IsInside` and the four-argument `GetTileIndex` (D11, X6, C2).
 
 ## Threading
 
@@ -235,7 +235,7 @@ At run time the loaders (`AssetLoader<TileMapData>`, `AssetLoader<TileSetData>`)
   - X4: the Tiled importer reads TMX and TMJ with parallel methods.
   - X5: tileset and texture loading is written in `TileMapComponent.LoadTileSets` and `TileMapEditorPanel.LoadTileSets`, with different checks.
   - X6: the cell index is computed by `TileMapData` and by `TileMapLayerData` (the latter has no caller).
-  - C1: two visible-range computations (component and editor panel). C2: `AutoTileSetData` and `AutoTileTileSetData` duplicate `TileSetData`'s role and have no caller.
+  - C1: two visible-range computations (component and editor panel).
 - Naming: `TileMapSurfaceComponent` is not a component of an entity (review part 4, point 3).
 
 ## Related ADRs

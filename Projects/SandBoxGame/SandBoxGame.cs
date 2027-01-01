@@ -57,7 +57,7 @@ namespace SandBoxGame
 
             base.LoadContent();
 
-            world.LoadContent(this);
+            // The engine loads the content of the world it was asked to load, at its first update.
             orbit.SetCamera(Vector3.Backward * 10 + Vector3.Up * 10, Vector3.Zero);
         }
 

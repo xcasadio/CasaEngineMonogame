@@ -322,6 +322,7 @@ public partial class GameEditor : Game, IObservableUpdate
     private bool _isSynchronizingSelection;
     private readonly EditorAutomationOptions _automationOptions;
     private KeyboardState _previousShortcutKeyboardState;
+    private bool _isSavePending;
     private bool _startupAssetOpenAttempted;
     private bool _automationWorldLoaded;
     private bool _automationSelectionApplied;
@@ -9645,6 +9646,12 @@ public partial class GameEditor : Game, IObservableUpdate
         var kb = _windowInputSource.GetKeyboardState();
         bool editorShellCapturesKeyboard;
         bool editorShellBlocksViewportPointer;
+        if (_isSavePending)
+        {
+            _isSavePending = false;
+            RequestSaveProject();
+        }
+
         switch (ReadEditorShortcut(_desktop, _worldViewportPanel?.PlayArgumentsBox, kb, _previousShortcutKeyboardState))
         {
             case EditorShortcut.Play:
@@ -9672,8 +9679,16 @@ public partial class GameEditor : Game, IObservableUpdate
                 ExecutePaste();
                 break;
             case EditorShortcut.Save:
-                // D18: the same save as File > Save, guards included (play mode, no project).
-                RequestSaveProject();
+                // D18: the same save as File > Save, guards included (play mode, no project). From a text box, one update
+                // later: what the field applies when it loses the focus has then reached its document.
+                if (CommitFocusedTextBox(_desktop))
+                {
+                    _isSavePending = true;
+                }
+                else
+                {
+                    RequestSaveProject();
+                }
                 break;
         }
 
@@ -9967,6 +9982,27 @@ public partial class GameEditor : Game, IObservableUpdate
             || (desktop?.OverlayHost?.IsModal == true && desktop.OverlayHost.ActiveOverlay != null);
 
     /// <summary>
+    /// Takes the focus from the text box that has it, so that the field applies the value being typed. True when one had it.
+    /// </summary>
+    internal static bool CommitFocusedTextBox(MGDesktop? desktop)
+    {
+        if (desktop?.FocusedKeyboardHandler is not MGTextBox)
+        {
+            return false;
+        }
+
+        desktop.ClearKeyboardFocus();
+        return true;
+    }
+
+    // A text box keeps every chord but Save. With Alt the chord can be AltGr, which types.
+    private static bool IsSaveTakenFromTextBox(MGDesktop desktop, KeyboardState current)
+        => desktop.FocusedKeyboardHandler is MGTextBox
+           && !IsEditorShellBlockingViewportPointer(desktop)
+           && current.IsKeyUp(Keys.LeftAlt)
+           && current.IsKeyUp(Keys.RightAlt);
+
+    /// <summary>
     /// The one place where the editor reads its own keys. A text box, a menu or a message box keeps the keys as each
     /// shortcut states; a modal window keeps them all, whatever has the focus in it.
     /// </summary>
@@ -9990,6 +10026,12 @@ public partial class GameEditor : Game, IObservableUpdate
                 : IsShortcutJustPressed(current, previous, Keys.V) ? EditorShortcut.Paste
                 : IsShortcutJustPressed(current, previous, Keys.S) ? EditorShortcut.Save
                 : EditorShortcut.None;
+        }
+        else if ((current.IsKeyDown(Keys.LeftControl) || current.IsKeyDown(Keys.RightControl))
+                 && IsShortcutJustPressed(current, previous, Keys.S)
+                 && IsSaveTakenFromTextBox(desktop!, current))
+        {
+            shortcut = EditorShortcut.Save;
         }
 
         // Read only once a shortcut is asked: the list of the modal windows is built at each read.

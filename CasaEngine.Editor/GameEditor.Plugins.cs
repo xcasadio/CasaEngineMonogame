@@ -135,6 +135,14 @@ public partial class GameEditor
     private void OnProjectClosedStopPlugins(object sender, EventArgs e)
     {
         _reloadedWorld.Forget();
+
+        // What the left project could still undo or save goes now: a next project that fails to open would not empty it.
+        _handleEditing.DiscardAssets();
+        _pendingGameModeEdits.DiscardAll();
+        _editorHistory.ClearAll();
+        _contentBrowserPanel?.ForgetHistoryState();
+        _editorDirtyState.ClearAll();
+
         if (GameSettings.PluginManager.Plugins.Count == 0 && EditorScriptAssemblyService.LoadedSourcePath == null)
         {
             CloseEditWorld();
@@ -142,10 +150,6 @@ public partial class GameEditor
             return;
         }
 
-        // Their states may be of a type of a plugin.
-        _handleEditing.DiscardAssets();
-        _editorHistory.ClearAll();
-        _editorDirtyState.ClearAll();
         var world = _editorRuntime?.GameManager.CurrentWorld;
         CloseEditWorld();
         // Panels and renderers may hold that world until their next update, and the scripts are unloaded before it.

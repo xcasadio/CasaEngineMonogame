@@ -89,7 +89,7 @@ public class SkinnedTintBlendDemo : Demo
     public override string Title => "Skinned tint and blend";
     public override string Description =>
         "One skinned model, changed by the game code frame by frame without touching its asset: a tint towards red, then an additive " +
-        "blend with a tint that fades, then hidden. The red tint is either the tint of the final colour or the tint of the colour " +
+        "blend with a tint that fades, an alpha blend in front of a blue copy, then hidden. The red tint is either the tint of the final colour or the tint of the colour " +
         "that multiplies the texture. The discs keep the blend mode their asset gives them.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new[]

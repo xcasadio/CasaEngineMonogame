@@ -8,7 +8,7 @@
 
 An entity asset opened here is an `Entity` read from a `.entity` file. This guide covers the document itself. Editing entities inside a world (the world Hierarchy, the details of a world entity, gizmos in the world viewport) belongs to the world editor and is not described here. For the runtime side of entities and components, see [the engine guide](../engine/world-and-entities.md).
 
-Three limits of this tool come from [the review](../audits/retrodoc-review-world-and-entities.md) and are listed under [Limitations](#limitations): child entities are not saved (D18), the preview runs the instance that is saved (D19), and a panel can stay registered without a tab (D20).
+Two limits of this tool come from [the review](../audits/retrodoc-review-world-and-entities.md) and are listed under [Limitations](#limitations): the preview runs the instance that is saved (D19), and a panel can stay registered without a tab (D20).
 
 ## Objective
 
@@ -127,7 +127,6 @@ Checked through the remote control: `entity_asset.set_property` on `SortingLayer
 ## Limitations
 
 - A `.entity` file that cannot be loaded does not open; a warning names the file and the cause, such as a JSON error or the absence of `root_component` and `components` (`EntityAssetEditorPanel.TryLoadAsset`).
-- Child entities are shown by the Hierarchy but never saved or loaded: `SaveEntity` writes no children, and a loaded `.entity` has no children. D18 of [the review](../audits/retrodoc-review-world-and-entities.md).
 - The preview world updates the same entity instance that is saved: the entity of the asset is added to the preview world and updated every frame. A component that changes its serialized state when it enters a world or updates can write that state into the file. D19 of [the review](../audits/retrodoc-review-world-and-entities.md); not observed.
 - If the tab cannot be created, `TryOpenEntityAsset` returns false after registering the panel, and the panel stays registered with its entity and preview world; `File > Save` still visits it. D20 of [the review](../audits/retrodoc-review-world-and-entities.md).
 - A `SceneComponent` added from the dialog while a root exists and no scene component is selected goes into the entity's component list. The list is not the scene tree: the engine does not draw a non-primitive `SceneComponent` that is only in the list. D10 of [the review](../audits/retrodoc-review-world-and-entities.md).

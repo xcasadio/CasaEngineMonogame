@@ -283,6 +283,30 @@ public class SkinnedMeshAnimationRuntimeTests
         Assert.Equal(0, signals);
     }
 
+    [Fact]
+    public void TenPauses_LeaveThePoseThatIsShown()
+    {
+        var runtime = CreateRuntimeWithIdleAndMove();
+        // Stands for a constraint of partial weight: each pass over the same pose moves it further.
+        runtime.PosePostProcessing += (local, _) =>
+        {
+            var joint = local.GetTransform(0);
+            local.SetTransform(0, joint with { Translation = joint.Translation + Vector3.UnitY });
+        };
+        runtime.PlayAnimation(1);
+        runtime.Update(0.25f);
+        var shown = runtime.ModelPose.GetTransform(0).Translation;
+
+        for (var pause = 0; pause < 10; pause++)
+        {
+            runtime.PauseAnimation();
+            Assert.False(runtime.IsAnimationPlaying);
+            runtime.ResumeAnimation();
+        }
+
+        Assert.Equal(shown, runtime.ModelPose.GetTransform(0).Translation);
+    }
+
     private static SkinnedMeshAnimationRuntime CreateRuntimeWithIdleAndMove()
     {
         var riggedModel = CreateRiggedModel();

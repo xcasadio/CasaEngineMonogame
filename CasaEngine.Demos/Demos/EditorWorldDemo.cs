@@ -39,7 +39,7 @@ public class EditorWorldDemo : Demo
         "The camera is the one saved in the world; the demo only frames the scene and lets the mouse move it.",
     };
 
-    public override string DocumentationPath => "docs/editor/play-in-editor.md";
+    public override string DocumentationPath => "docs/engine/demos-main-menu.md";
 
     /// <summary>
     /// The world of this demo comes from a file. This is what the engine does itself for the first world of a project

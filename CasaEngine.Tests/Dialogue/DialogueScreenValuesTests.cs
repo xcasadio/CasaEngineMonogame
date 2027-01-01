@@ -309,6 +309,22 @@ public sealed class DialogueScreenValuesTests : IDisposable
         Assert.Equal(1.6, schedule.DurationSeconds, 6);
     }
 
+    [Theory]
+    [InlineData("[b]Ana")]
+    [InlineData("Ana [the guide]")]
+    [InlineData("a\\[i]b")]
+    [InlineData("Ana\\")]
+    public void ASpeakerName_IsShownAsWritten_AndCountedAsShown(string name)
+    {
+        var screen = Open(charactersPerSecond: 60f);
+
+        _service.ShowLine(new DialogueLine("Hello there, my friend.", name));
+
+        Assert.Equal(name.Length, screen.VisibleCharacterLimitForTests);
+        Frame(screen);
+        Assert.StartsWith(name, ShownText(screen));
+    }
+
     private DialogueScreen Open(Rectangle? placement = null, float charactersPerSecond = 0f)
     {
         (_desktop, _runtime) = HeadlessUiTestHarness.NewDesktop(640, 480);

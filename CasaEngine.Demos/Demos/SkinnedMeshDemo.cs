@@ -111,7 +111,7 @@ public class SkinnedMeshDemo : Demo
         DemoControl.ForActions("switch the characters between Blinn-Phong and PBR shading", PbrAction),
     };
 
-    public override string DocumentationPath => "docs/engine/light-component.md";
+    public override string DocumentationPath => "docs/engine/skinned-mesh-animation.md";
 
     // The base Demo creates a camera posed by an orbit component, so a demo that wants another
     // camera overrides both methods together. A fixed look-at camera keeps the view the same from run to run.
