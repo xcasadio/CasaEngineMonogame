@@ -1077,6 +1077,12 @@ internal static class EditorEntityJsonSerializer
     private static void SavePrimitiveComponentLighting(PrimitiveComponent component, JObject node)
     {
         SaveLightingLayers(component.LightingLayers, node);
+        if (component.AmbientOverride is { } ambient)
+        {
+            var ambientNode = new JObject();
+            ambient.Save(ambientNode);
+            node.Add("ambient_override", ambientNode);
+        }
     }
 
     // Written only when it is not the default one, so a world that sets no layer is saved as before (ADR-0608).

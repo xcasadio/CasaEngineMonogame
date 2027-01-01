@@ -124,6 +124,7 @@ public static class EditorInspectorOptions
         registry.Register<Vector3>(HdrColorEditorKey, window => new EditorHdrColorValueEditor(window));
         registry.Register<bool?>(LoopOverrideEditorKey, window => new LoopOverrideValueEditor(window));
         registry.Register<LightingLayers>(window => new LightingLayersValueEditor(window));
+        registry.Register<Color?>(window => new EditorOptionalColorValueEditor(window));
         registry.Register<float?>(window => new EditorOptionalNumberValueEditor<float>(window));
         registry.Register<int?>(window => new EditorOptionalNumberValueEditor<int>(window));
         registry.Register<byte?>(window => new EditorOptionalNumberValueEditor<byte>(window));

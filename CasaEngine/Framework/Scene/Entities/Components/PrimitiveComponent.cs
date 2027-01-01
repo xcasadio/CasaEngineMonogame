@@ -1,6 +1,9 @@
 ﻿
 using System.ComponentModel;
+using CasaEngine.Core.Logging;
+using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Rendering;
+using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Scene.Entities.Components;
@@ -24,8 +27,16 @@ public abstract class PrimitiveComponent : SceneComponent
     [Category("Rendering"), DisplayName("Lighting Layers"), DefaultValue(LightingLayers.Default)]
     public LightingLayers LightingLayers { get; set; } = LightingLayers.Default;
 
+    /// <summary>
+    /// The ambient of this model (ADR-0608), a display colour that replaces the ambient of the world: its colour, its intensity and the
+    /// diffuse light of its environment map. Black is no ambient at all. Null, the default, keeps the ambient of the world. The
+    /// reflections do not change, and a material that takes no ambient or no light shows neither.
+    /// </summary>
+    [Category("Rendering"), DisplayName("Ambient Override"), DefaultValue(null)]
+    public Color? AmbientOverride { get; set; }
+
     /// <summary>What this component decides of the light it receives, for its submission to a renderer.</summary>
-    internal ModelLighting Lighting => new(LightingLayers);
+    internal ModelLighting Lighting => new(LightingLayers, AmbientOverride);
 
     protected PrimitiveComponent()
     {
@@ -37,6 +48,7 @@ public abstract class PrimitiveComponent : SceneComponent
         CastShadows = other.CastShadows;
         ReceiveShadows = other.ReceiveShadows;
         LightingLayers = other.LightingLayers;
+        AmbientOverride = other.AmbientOverride;
     }
 
     protected override void InitializePrivate()
@@ -65,6 +77,27 @@ public abstract class PrimitiveComponent : SceneComponent
         CastShadows = element["cast_shadows"]?.Value<bool>() ?? true;
         ReceiveShadows = element["receive_shadows"]?.Value<bool>() ?? true;
         LightingLayers = LightingLayersText.Read(element, $"component '{Name}'");
+        AmbientOverride = ReadAmbientOverride(element);
+    }
+
+    private Color? ReadAmbientOverride(JObject element)
+    {
+        if (element["ambient_override"] is not { Type: not JTokenType.Null } token)
+        {
+            return null;
+        }
+
+        try
+        {
+            return token.GetColor();
+        }
+        catch (Exception exception) when (exception is FormatException or InvalidCastException or ArgumentException or InvalidOperationException
+                                              or OverflowException or NullReferenceException or Newtonsoft.Json.JsonException)
+        {
+            Logs.WriteWarning($"Cannot read 'ambient_override' of component '{Name}' from "
+                + $"'{token.ToString(Newtonsoft.Json.Formatting.None)}': the ambient of the world is used.");
+            return null;
+        }
     }
 
 }
