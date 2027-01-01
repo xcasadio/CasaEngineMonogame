@@ -1599,13 +1599,14 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
     [Fact]
     public void Every_Interpolation_Of_A_Track_Is_A_Curve_Of_The_Drop_Down()
     {
-        foreach (EffectTrackInterpolation interpolation in Enum.GetValues<EffectTrackInterpolation>())
+        // Every curve but the smooth one of the cutscenes (ADR-0638), which an effect refuses.
+        foreach (EffectTrackInterpolation interpolation in Enum.GetValues<EffectTrackInterpolation>().Where(curve => curve != EffectTrackInterpolation.Smooth))
         {
             Assert.Equal(interpolation, EffectTrackRows.ToInterpolation(EffectTrackRows.ToChoice(interpolation)));
         }
 
         Assert.Null(EffectTrackRows.ToInterpolation(EffectTrackRows.ToChoice(null)));
-        Assert.Equal(Enum.GetValues<EffectTrackInterpolation>().Length + 1, Enum.GetValues<EffectKeyCurve>().Length);
+        Assert.Equal(Enum.GetValues<EffectTrackInterpolation>().Length, Enum.GetValues<EffectKeyCurve>().Length);
     }
 
     [Fact]

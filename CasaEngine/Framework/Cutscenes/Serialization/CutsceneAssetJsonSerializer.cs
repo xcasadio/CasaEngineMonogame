@@ -559,6 +559,9 @@ public static class CutsceneAssetJsonSerializer
         action.Seconds = ReadNumber(node, "seconds", action.FormatErrors);
         action.Orient = ReadEnum<FollowPathOrientation>(node, "orient", action.FormatErrors);
         action.YawOffsetDegrees = ReadNumber(node, "yaw_offset_degrees", action.FormatErrors);
+        action.Shape = ReadEnum<FollowPathShape>(node, "shape", action.FormatErrors) ?? FollowPathShape.Linear;
+        action.Ease = ReadEnum<FollowPathEase>(node, "ease", action.FormatErrors) ?? FollowPathEase.None;
+        action.TurnSeconds = ReadNumber(node, "turn_seconds", action.FormatErrors) ?? 0f;
         if (node["points"] is not { } pointsNode)
         {
             return action;
@@ -702,7 +705,7 @@ public static class CutsceneAssetJsonSerializer
             }
             else
             {
-                action.Tracks.Add(new VisualEffectPropertyTrack(effectProperty, VisualEffectAssetJsonSerializer.LoadTrack(effectProperty, trackNode, trackPath, errors)));
+                action.Tracks.Add(new VisualEffectPropertyTrack(effectProperty, VisualEffectAssetJsonSerializer.LoadTrack(effectProperty, trackNode, trackPath, errors, allowSmooth: true)));
             }
         }
 

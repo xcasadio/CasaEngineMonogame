@@ -25,6 +25,12 @@
       "asset_type": "cutscene"
     },
     {
+      "id": "7a1f002b-5c3e-4b6d-9a20-0000000f7f00",
+      "name": "stroll-cutscene",
+      "file_name": "Cutscenes\\stroll.cutscene",
+      "asset_type": "cutscene"
+    },
+    {
       "id": "7a1f0029-5c3e-4b6d-9a20-0000000f7f00",
       "name": "step-wav",
       "file_name": "Audio\\step.wav",

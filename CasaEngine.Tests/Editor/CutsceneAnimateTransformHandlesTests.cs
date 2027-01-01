@@ -122,6 +122,45 @@ public sealed class CutsceneAnimateTransformHandlesTests : IDisposable
     }
 
     [Fact]
+    public void ASmoothPositionTrack_IsDrawnAsItIsPlayed()
+    {
+        var tracks = new JObject
+        {
+            ["position"] = JObject.Parse("""
+                { "interpolation": "smooth", "keys": [ { "t": 0, "v": { "x": 0, "y": 0, "z": 0 } },
+                  { "t": 1, "v": { "x": 2, "y": 0, "z": 0 } }, { "t": 2, "v": { "x": 3, "y": 4, "z": 0 } } ] }
+                """),
+        };
+        var json = new JObject { ["type"] = "AnimateTransform", ["entity"] = "hero", ["tracks"] = tracks };
+        var root = new JObject
+        {
+            ["id"] = Guid.NewGuid().ToString(), ["name"] = "Curve", ["type"] = "CutsceneAsset",
+            ["version"] = CutsceneAsset.CurrentVersion, ["schema_version"] = CutsceneAsset.CurrentVersion, ["root_action"] = json,
+        };
+        string fullPath = Path.Combine(_projectDirectory, "Curve.cutscene");
+        File.WriteAllText(fullPath, root.ToString());
+        Assert.True(CutsceneAssetInspectorPanel.TryLoadAsset(fullPath, out var session));
+        _panel.LoadAsset(session!, fullPath);
+        var animate = (AnimateTransformCutsceneActionData)_panel.Session!.Asset.RootAction!;
+        _panel.StartPoses.Add(animate, Pose);
+        Select(animate);
+
+        Assert.True(_handles.Lines.Count > 2);
+        int steps = _handles.Lines.Count / 2;
+        var played = animate.FindTrack(VisualEffectProperty.Position);
+        for (int line = 0; line < _handles.Lines.Count; line++)
+        {
+            double time = (line + 1) / (double)steps;
+            Vector3 expected = Pose.WorldPosition + played.EvaluateVector3(time);
+            Assert.True(Vector3.Distance(expected, _handles.Lines[line].End) < 1e-4f, $"line {line}");
+        }
+
+        // The second segment bends away from its chord.
+        Vector3 middle = _handles.Lines[steps + steps / 2 - 1].End;
+        Assert.True(Vector3.Distance(middle, Pose.WorldPosition + new Vector3(2.5f, 2f, 0f)) > 0.05f);
+    }
+
+    [Fact]
     public void AMeasuredPose_ShowsTheKeys_AndADragWritesTheOffsetAsOneEntry()
     {
         Select(Animate);

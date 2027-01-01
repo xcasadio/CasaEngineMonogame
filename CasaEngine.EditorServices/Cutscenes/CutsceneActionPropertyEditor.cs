@@ -318,6 +318,9 @@ public static class CutsceneActionPropertyEditor
                 NullableNumber<FollowPathCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
                 NullableChoice<FollowPathCutsceneActionData, FollowPathOrientation>("orient", a => a.Orient, (a, v) => a.Orient = v),
                 NullableNumber<FollowPathCutsceneActionData>("yaw_offset_degrees", a => a.YawOffsetDegrees, (a, v) => a.YawOffsetDegrees = v),
+                Choice<FollowPathCutsceneActionData, FollowPathShape>("shape", a => a.Shape, (a, v) => a.Shape = v).OmittedAtDefault(),
+                Choice<FollowPathCutsceneActionData, FollowPathEase>("ease", a => a.Ease, (a, v) => a.Ease = v).OmittedAtDefault(),
+                Number<FollowPathCutsceneActionData>("turn_seconds", a => a.TurnSeconds, (a, v) => a.TurnSeconds = v).Within(0).OmittedAtDefault(),
             ],
             [CutsceneActionTypes.RestoreTransform] =
             [

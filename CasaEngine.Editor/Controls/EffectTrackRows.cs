@@ -43,6 +43,9 @@ internal interface IEffectTrackEditHost
     /// <summary>The label and the tooltip of the value of a key, or null for the usual ones.</summary>
     (string Label, string? Tooltip)? DescribeValue(VisualEffectProperty property);
 
+    /// <summary>True when the curves of the tracks may be <see cref="EffectTrackInterpolation.Smooth"/>: in a cutscene only.</summary>
+    bool AllowsSmoothCurve { get; }
+
     /// <summary>True when the color of a property may go above 1 (ADR-0397).</summary>
     bool IsHdrColor(VisualEffectProperty property);
 
@@ -54,6 +57,28 @@ internal interface IEffectTrackEditHost
 internal enum EffectKeyCurve
 {
     Track,
+    Step,
+    Linear,
+    Ease,
+    Accelerate,
+    Decelerate,
+}
+
+/// <summary>The curve of a key of a cutscene track: those of <see cref="EffectKeyCurve"/>, and the smooth one (ADR-0638).</summary>
+internal enum CutsceneKeyCurve
+{
+    Track,
+    Step,
+    Linear,
+    Ease,
+    Accelerate,
+    Decelerate,
+    Smooth,
+}
+
+/// <summary>The curve of a track of a visual effect: <see cref="EffectTrackInterpolation"/> without the smooth one.</summary>
+internal enum EffectTrackCurve
+{
     Step,
     Linear,
     Ease,
@@ -110,11 +135,18 @@ internal sealed class EffectTrackRows
         var group = tracks.Group($"track_{name}", $"{name}  ({track.KeyCount} key{(track.KeyCount == 1 ? string.Empty : "s")})");
         bool stepped = EffectTrackEditing.IsAlwaysStep(track.Kind);
 
-        if (!stepped)
+        if (!stepped && _host.AllowsSmoothCurve)
         {
             group.Property(
                 "interpolation",
                 TrackProperty(property, $"{name} interpolation", t => t.Interpolation, (list, value) => EffectTrackEditing.TrySetInterpolation(list, property, value), EffectTrackInterpolation.Linear, rebuild: true),
+                "Interpolation");
+        }
+        else if (!stepped)
+        {
+            group.Property(
+                "interpolation",
+                TrackProperty(property, $"{name} interpolation", t => (EffectTrackCurve)(int)t.Interpolation, (list, value) => EffectTrackEditing.TrySetInterpolation(list, property, (EffectTrackInterpolation)(int)value), EffectTrackCurve.Linear, rebuild: true),
                 "Interpolation");
         }
 
@@ -190,19 +222,14 @@ internal sealed class EffectTrackRows
         {
             string curveRow = RowOf(property, keyIndex, "curve");
             string label = $"{VisualEffectProperties.GetName(property)} key curve";
-            group.Property(
-                "curve",
-                new InspectorProperty<EffectKeyCurve>(
-                        () => ReadKey(property, keyIndex, out EffectTrackKey current) ? ToChoice(current.Interpolation) : EffectKeyCurve.Track,
-                        value => Accept(curveRow, _host.ChangeTrack(
-                            property,
-                            label,
-                            list => EffectTrackEditing.TrySetKeyCurve(list, property, keyIndex, ToInterpolation(value), out string error) ? null : error,
-                            rebuild: false)))
-                    .WithDefaultValue(EffectKeyCurve.Track)
-                    .WithErrorMessage(() => ErrorOf(curveRow)),
-                "Curve to next key",
-                "How the value goes from this key to the next one. Track: the interpolation of the track.");
+            if (_host.AllowsSmoothCurve)
+            {
+                KeyCurveRow(group, property, keyIndex, label, curveRow, ToCutsceneChoice, choice => choice == CutsceneKeyCurve.Track ? null : (EffectTrackInterpolation)((int)choice - 1));
+            }
+            else
+            {
+                KeyCurveRow(group, property, keyIndex, label, curveRow, ToChoice, ToInterpolation);
+            }
         }
 
         if (source.KeyCount > 1)
@@ -210,6 +237,34 @@ internal sealed class EffectTrackRows
             group.CustomRow("remove", CreateButton("Remove key", () => _host.RemoveKey(property, keyIndex), preferredWidth: 84), spansRow: true);
         }
     }
+
+    private void KeyCurveRow<TChoice>(
+        InspectorNodeBuilder group,
+        VisualEffectProperty property,
+        int keyIndex,
+        string label,
+        string curveRow,
+        Func<EffectTrackInterpolation?, TChoice> toChoice,
+        Func<TChoice, EffectTrackInterpolation?> toInterpolation)
+        where TChoice : struct, Enum
+    {
+        group.Property(
+            "curve",
+            new InspectorProperty<TChoice>(
+                    () => ReadKey(property, keyIndex, out EffectTrackKey current) ? toChoice(current.Interpolation) : default,
+                    value => Accept(curveRow, _host.ChangeTrack(
+                        property,
+                        label,
+                        list => EffectTrackEditing.TrySetKeyCurve(list, property, keyIndex, toInterpolation(value), out string error) ? null : error,
+                        rebuild: false)))
+                .WithDefaultValue(default)
+                .WithErrorMessage(() => ErrorOf(curveRow)),
+            "Curve to next key",
+            "How the value goes from this key to the next one. Track: the interpolation of the track.");
+    }
+
+    private static CutsceneKeyCurve ToCutsceneChoice(EffectTrackInterpolation? interpolation)
+        => interpolation is { } curve ? (CutsceneKeyCurve)((int)curve + 1) : CutsceneKeyCurve.Track;
 
     private void BuildKeyValue(InspectorNodeBuilder group, VisualEffectProperty property, EffectTrackKind kind, int keyIndex)
     {
