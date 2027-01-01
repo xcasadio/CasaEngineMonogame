@@ -9,12 +9,12 @@ namespace CasaEngine.Editor.ViewportHandles;
 
 /// <summary>
 /// The history entry of one edit made through handles: the complete content before and after, and the handle selected on each
-/// side. It holds no target and no generated entity. It has its own counted hold on the shared asset: when nothing else used it, a
+/// side, when a component owns the content. It holds no target and no generated entity. It has its own counted hold on the shared asset: when nothing else used it, a
 /// world change would free it, and an undo would change an instance that no component shows any more.
 /// </summary>
 internal sealed class ViewportHandleEditCommand : IEditorCommand, IDisposable
 {
-    private readonly EntityComponent _component;
+    private readonly EntityComponent? _component;
     private readonly ViewportSharedAsset? _sharedAsset;
     private readonly IDisposable? _hold;
     private readonly IViewportHandleState _before;
@@ -27,7 +27,7 @@ internal sealed class ViewportHandleEditCommand : IEditorCommand, IDisposable
 
     public ViewportHandleEditCommand(
         string description,
-        EntityComponent component,
+        EntityComponent? component,
         ViewportSharedAsset? sharedAsset,
         IViewportHandleState before,
         IViewportHandleState after,
@@ -90,6 +90,10 @@ internal sealed class ViewportHandleEditCommand : IEditorCommand, IDisposable
             return;
         }
 
-        _selection.RestoreFromHistory(_component, handle);
+        // Without a component, the owner of the content keeps its own chosen key: the history never holds the content.
+        if (_component != null)
+        {
+            _selection.RestoreFromHistory(_component, handle);
+        }
     }
 }

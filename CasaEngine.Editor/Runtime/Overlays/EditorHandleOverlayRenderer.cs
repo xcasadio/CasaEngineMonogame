@@ -62,7 +62,7 @@ internal sealed class EditorHandleOverlayRenderer : IDisposable
         in RenderFrame frame,
         IReadOnlyList<ViewportHandleItem> items,
         IReadOnlyList<ViewportHandleLine> lines,
-        IViewportHandleTarget? selectedTarget,
+        IViewportHandleContent? selectedTarget,
         ViewportHandleId? selectedHandle)
     {
         ArgumentNullException.ThrowIfNull(graphicsDevice);
@@ -125,7 +125,7 @@ internal sealed class EditorHandleOverlayRenderer : IDisposable
         Viewport viewport,
         in Matrix view,
         in Matrix projection,
-        IViewportHandleTarget? selectedTarget,
+        IViewportHandleContent? selectedTarget,
         ViewportHandleId? selectedHandle,
         VertexPositionColor[] vertices)
     {

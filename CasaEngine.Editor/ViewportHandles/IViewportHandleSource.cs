@@ -18,7 +18,7 @@ internal interface IViewportHandleSource
     /// The selected handle and its target; false without a selected handle or while the view shows none. Called every frame,
     /// allocates nothing.
     /// </summary>
-    bool TryGetSelectedHandle(out IViewportHandleTarget? target, out ViewportHandle handle);
+    bool TryGetSelectedHandle(out IViewportHandleContent? target, out ViewportHandle handle);
 
     /// <summary>Runs an action of the target of the selected handle, if it offers it.</summary>
     void ExecuteAction(string actionId);

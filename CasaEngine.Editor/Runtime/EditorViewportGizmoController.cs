@@ -875,7 +875,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
         }
 
         ViewportHandleItem item = _handles.Items[index];
-        _handles.Selection.Select(item.Target.Component, item.Handle.Id);
+        _handles.Selection.Select(item.Target, item.Handle.Id);
         return true;
     }
 
@@ -1024,7 +1024,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
             return;
         }
 
-        IViewportHandleTarget target = null;
+        IViewportHandleContent target = null;
         ViewportHandle handle = default;
         bool hasHandle = _handles != null && _handles.TryGetSelectedHandle(out target, out handle);
         if (_isDraggingHandle
@@ -1076,7 +1076,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
         _pressTookHandle = true;
         _clickCycle.Reset();
-        if (_handles.TryGetSelectedHandle(out IViewportHandleTarget target, out ViewportHandle handle)
+        if (_handles.TryGetSelectedHandle(out IViewportHandleContent target, out ViewportHandle handle)
             && _handles.Session.Arm(target, handle.Id))
         {
             _handleTransformable.Follow(target, in handle);
