@@ -10,8 +10,9 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
   Fichiers : `RenderTargetPool.cs`, `RenderTargetSurface.cs`. Mesure avant et après écrite ici. Test rouge : cent tailles ; surface temporaire réutilisée. Docs : les deux `render-pipeline.md`, ADR et index. Commit : `fix(rendering): release the render targets of old sizes`.
 - [ ] ⏳ 1.2 Borner les ciels générés (S11-D4, D3, Q1).
   Fichiers : `GeneratedAssetHandleCache` et ses appelants. Test rouge : deux cents réglages ; ciel affiché gardé. Docs : les deux `environment-and-sky.md`, même ADR. Commit : `fix(sky): bound the generated skies kept in memory`.
-- [ ] ⏳ 1.3 ▶ Rendre la place d'un son en erreur (S20-D3, D4).
+- [x] ✅ 1.3 ▶ Rendre la place d'un son en erreur (S20-D3, D4).
   Fichiers : `MonoGameAudioBackend.cs`. Commit : `fix(audio): give the voice back after any playback error`.
+  Fait : test `MonoGameAudioBackendPlayErrorTests` rouge (les deux places perdues) puis vert ; tests audio 1486/1486. Seul `Play` oubliait la place, le chemin en flux la rendait déjà. Point d'injection interne `StartInstance` pour le test.
 - [ ] ⏳ 1.4 Mesurer les modèles déchargés (S13-D5, D6). Retirer le point ou écrire la mesure dans « Points ouverts ».
   Aucun code. Commit : `docs(openspec): record the memory of unloaded models`.
 
@@ -27,4 +28,5 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
 
 ## Points ouverts
 
-- Q1. Ciel qui change sans cesse : garder seulement les derniers ciels créés ? Conseil : oui, avec une petite limite fixée après mesure.
+- Q1. **Répondue le 2027-01-01 (auteur)** : ne garder que les derniers ciels créés, avec une limite fixée après mesure.
+- Branche de travail : `fix/graphics-memory` (et non `perf/graphics-memory`), sur demande du coordinateur.

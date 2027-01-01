@@ -57,6 +57,9 @@ public sealed class MonoGameAudioBackend : IAudioBackend
         IsAvailable = true;
     }
 
+    /// <summary>Starts the instance bound to a voice; a test replaces it to stand for an unexpected playback error.</summary>
+    internal Action<SoundEffectInstance> StartInstance { get; set; } = static instance => instance.Play();
+
     public bool IsAvailable { get; private set; }
 
     public int VoiceCapacity => _slots.Length;
@@ -123,7 +126,7 @@ public sealed class MonoGameAudioBackend : IAudioBackend
         {
             slot.Bind(monoGameClip);
             slot.ApplyParameters(parameters);
-            slot.Instance.Play();
+            StartInstance(slot.Instance);
         }
         catch (InstancePlayLimitException)
         {
@@ -136,6 +139,12 @@ public sealed class MonoGameAudioBackend : IAudioBackend
             ReturnSlot(slotIndex, disposeInstance: true);
             DisableAfterHardwareFailure(exception);
             return AudioVoiceHandle.None;
+        }
+        catch
+        {
+            // Not a refusal: the slot still goes back so the voice is not lost, and the error surfaces.
+            ReturnSlot(slotIndex, disposeInstance: true);
+            throw;
         }
 
         slot.InUse = true;
