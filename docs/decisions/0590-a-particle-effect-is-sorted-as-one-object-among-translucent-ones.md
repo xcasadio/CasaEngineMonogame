@@ -1,6 +1,6 @@
 # ADR-0590: A particle effect is sorted as one object among the translucent ones
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-31
 - **Source**: this chantier: `openspec/changes/sort-particle-effects-with-translucent-objects/` (decisions 1 to 6 of `design.md`; questions P1 to P3 are open). The author asked on 2026-12-31 for a whole effect to be sorted as one object, right after ADR-0571. Would amend [ADR-0571](0571-blended-sprites-and-translucent-meshes-share-one-order.md).
 
@@ -37,3 +37,10 @@ Rejected:
 - Inside a visual effect, a particle was always over the translucent meshes; the distance now decides. A `draw_order` of 1 on the effect restores the former picture.
 - A `translucent` sprite with a sort key above the default one, which a default `DepthSortable2DComponent` is, covers every effect, even a nearer one: the key comes before `draw_order` and an effect has the default key. Letting an effect read the sort key of its entity is left for later.
 - With a video and a translucent object nearer than the effect, the effect is drawn before the video, which covers it, as a translucent mesh already is. A video that tests and writes depth would lift this.
+
+## Not built at acceptance
+
+The author accepted this decision on 2027-01-01. The acceptance covers the decision, not its realisation. Checked on the code of `d7474c7ac`:
+
+- Nothing of it is built: particles, trails and beams are still drawn after the translucent sprites and meshes, and no `draw_order` exists on a particle system or a visual effect.
+- Carried by the OpenSpec change [`sort-particle-effects-with-translucent-objects`](../../openspec/changes/sort-particle-effects-with-translucent-objects/tasks.md). Its `design.md` still lists questions P1 to P3 as open; the decision above states the recommended answer to each, and this record accepts it as written.

@@ -1,6 +1,6 @@
 # ADR-0571: Blended sprites and translucent meshes share one order
 
-- **Status**: Accepted
+- **Status**: Accepted, amended by [ADR-0590](0590-a-particle-effect-is-sorted-as-one-object-among-translucent-ones.md)
 - **Date**: 2026-12-31
 - **Source**: this chantier: `openspec/changes/sort-blended-sprites-with-translucent-meshes/` (decisions 2 to 6 of `design.md`; the author answered yes to questions Q1 to Q3 on 2026-12-31). Would amend [ADR-0131](0131-sprites-of-equal-depth-follow-a-draw-order.md), [ADR-0163](0163-global-transparency-across-renderer-boundaries.md), [ADR-0170](0170-translucent-sprites-are-drawn-after-the-others-farthest-first.md) and [ADR-0570](0570-opaque-sprites-are-drawn-before-translucent-meshes.md).
 
