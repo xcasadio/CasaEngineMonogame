@@ -29,7 +29,8 @@ public sealed partial class VisualEffectRuntimeTests
 
     // A blade, or the head of a line, going round an arc of 1 m with a sample every 30 degrees.
     private static (EffectTrailComponent Component, ParticleRendererComponent Renderer, Fixture Fixture) DrawnArc(
-        VisualEffectTrailMode mode, RibbonSmoothing smoothing, int samples = 6, double lifetime = 100.0)
+        VisualEffectTrailMode mode, RibbonSmoothing smoothing, int samples = 6, double lifetime = 100.0,
+        Action<VisualEffectTrailElement> configure = null)
     {
         var fixture = new Fixture();
         // Before the element, as in a game: the element reserves its room in it.
@@ -41,6 +42,7 @@ public sealed partial class VisualEffectRuntimeTests
         trail.Tip = new Vector3(0f, 0f, 1f);
         trail.Width = 0.1f;
         trail.Smoothing = smoothing;
+        configure?.Invoke(trail);
         int id = director.PlayEffect(Effect(100.0, trail));
         Assert.True(id > 0, director.LastEffectFailure);
         for (int step = 1; step < samples; step++)
@@ -136,6 +138,29 @@ public sealed partial class VisualEffectRuntimeTests
         Assert.All(path, point => Assert.InRange(MathF.Abs(new Vector2(point.X, point.Y).Length() - Radius), 0f, 0.025f));
         AssertNear(OnArc(ArcStep * 5), path[0]);
         AssertNear(OnArc(ArcStep * 3), path[16]);
+    }
+
+    // T-2: the expired point is older than the lifetime; its colour stays that of the end of the gradient.
+    [Fact]
+    public void TheCutTailOfASmoothedLine_HasTheColourOfTheEndOfItsAgeGradient()
+    {
+        var end = new Vector4(0.2f, 0.2f, 0.6f, 0.5f);
+
+        (EffectTrailComponent component, ParticleRendererComponent renderer, _) = DrawnArc(VisualEffectTrailMode.Line,
+            new RibbonSmoothing { MaxSegmentLength = 0.01f, MaxSubdivisions = 8 }, lifetime: 2.5 / Rate,
+            configure: trail =>
+            {
+                trail.AgeColorStart = new Vector4(1f, 0f, 0f, 1f);
+                trail.AgeColorEnd = end;
+            });
+
+        Color expected = new(end);
+        Color actual = renderer.ExplicitQuads.Get(component.LastSubmittedSegmentCount - 1)[1].Color;
+        // The colours of the points are mixed in bytes: one level of rounding.
+        Assert.InRange(actual.R, expected.R - 1, expected.R + 1);
+        Assert.InRange(actual.G, expected.G - 1, expected.G + 1);
+        Assert.InRange(actual.B, expected.B - 1, expected.B + 1);
+        Assert.InRange(actual.A, expected.A - 1, expected.A + 1);
     }
 
     [Theory]

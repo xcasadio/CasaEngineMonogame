@@ -216,7 +216,8 @@ internal sealed partial class EffectTrailComponent
         {
             ref RibbonPoint point = ref points[index];
             point.Width = _trail.Width * _trail.WidthOverTrail.Evaluate(point.Age);
-            point.Color = CornerColor(_trail, point.Age, color, drawn.Opacity);
+            // The expired point of a smoothed line is older than the lifetime; the gradient stops at its end.
+            point.Color = CornerColor(_trail, MathF.Min(point.Age, 1f), color, drawn.Opacity);
         }
 
         Vector3? widthAxis = _trail.Alignment == RibbonAlignment.Axis ? head.Axis : null;
