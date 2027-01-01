@@ -77,6 +77,25 @@ public class SerializedPropertiesWithPrivateSetter
     public int Value { get; private set; }
 }
 
+[Flags]
+public enum SerializedPropertiesTestOptions
+{
+    Lights = 1,
+    Shadows = 2,
+}
+
+public class SerializedPropertiesWithOptions
+{
+    [SerializedProperty("options")]
+    public SerializedPropertiesTestOptions Options { get; set; } = SerializedPropertiesTestOptions.Lights;
+}
+
+public class SerializedPropertiesWithPrivateProperty
+{
+    [SerializedProperty("hidden")]
+    private int Hidden { get; set; }
+}
+
 public class SerializedPropertiesWithUnsupportedType
 {
     [SerializedProperty("values")]
@@ -95,6 +114,74 @@ public class SerializedPropertiesWithDuplicateKey
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class SerializedPropertiesTests : IDisposable
 {
+    [Theory]
+    [InlineData("99")]
+    [InlineData("Flying")]
+    public void AValueThatIsNotInTheList_KeepsTheProperty(string value)
+    {
+        var component = new SerializedPropertiesTestComponent { Mode = SerializedPropertiesTestMode.Racing };
+
+        SerializedProperties.Load(component, new JObject { ["mode"] = value });
+
+        Assert.Equal(SerializedPropertiesTestMode.Racing, component.Mode);
+    }
+
+    [Theory]
+    [InlineData("Lights, Shadows", 3)]
+    [InlineData("3", 3)]
+    [InlineData("0", 0)]
+    [InlineData("4", 1)]
+    [InlineData("7", 1)]
+    public void Options_AcceptTheirCombinations_AndNothingElse(string value, int expected)
+    {
+        var target = new SerializedPropertiesWithOptions();
+
+        SerializedProperties.Load(target, new JObject { ["options"] = value });
+
+        Assert.Equal((SerializedPropertiesTestOptions)expected, target.Options);
+    }
+
+    [Fact]
+    public void AnUnknownValue_IsNamedWithItsField()
+    {
+        var node = new JObject { ["mode"] = 99 };
+
+        var exception = Assert.Throws<FormatException>(() => node["mode"]!.GetEnum<SerializedPropertiesTestMode>());
+
+        Assert.Contains("'mode'", exception.Message);
+        Assert.Contains("'99'", exception.Message);
+    }
+
+    [Fact]
+    public void AMarkedPrivateProperty_IsRefused()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => SerializedProperties.GetMembers(typeof(SerializedPropertiesWithPrivateProperty)));
+
+        Assert.Contains("SerializedPropertiesWithPrivateProperty.Hidden", exception.Message);
+    }
+
+    [Fact]
+    public void AnUnknownSlopeMode_IsRefused()
+    {
+        var settings = new CharacterControllerSettings();
+
+        var exception = Assert.Throws<FormatException>(() => settings.Load(new JObject { ["slope_mode"] = "7" }));
+
+        Assert.Contains("slope_mode", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("control_mode")]
+    [InlineData("movement_state")]
+    [InlineData("move_intent_source")]
+    public void AnUnknownCharacterState_IsRefused(string key)
+    {
+        var exception = Assert.Throws<FormatException>(() => CharacterControllerStateSnapshot.Load(new JObject { [key] = "99" }));
+
+        Assert.Contains(key, exception.Message);
+    }
+
     private sealed class CapturingLogger : ILogger
     {
         public List<string> Errors { get; } = new();

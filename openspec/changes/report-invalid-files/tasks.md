@@ -8,8 +8,9 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 
 - [x] ✅ 1.1 ▶ Refuser un émetteur invalide, et corriger le message de version des particules et des dialogues (S19-D2, S19-D18, S23-D5, D1).
   Fichiers : `ParticleEffectAssetJsonSerializer.cs`, `DialogueAssetJsonSerializer.cs`. Docs : `particles.md`, `dialogue-and-fonts.md`. Commit : `fix(assets): refuse an invalid particle emitter instead of dropping it`.
-- [ ] ⏳ 1.2 Refuser les valeurs inconnues et les propriétés non publiques (S09-D15, S06-D6, S09-D23, D2, D3).
+- [x] ✅ 1.2 Refuser les valeurs inconnues et les propriétés non publiques (S09-D15, S06-D6, S09-D23, D2, D3).
   Fichiers : `JsonHelper.cs`, `SerializedProperties.cs`, `CharacterControllerSettings.cs`. Test rouge : `SerializedPropertiesTests`, options multiples comprises. Docs : `component-persistence.md`, ADR et index. Commit : `fix(serialization): refuse unknown enum values and non-public properties`.
+  Fait (ADR-0625) : `GetEnum` refuse aussi, pour l'état du personnage (`CharacterControllerStateSnapshot.cs`, cité par S06-D6). Vérifié en lecture seule sur `D:/development/repo` le 2027-01-01 : aucun fichier d'asset ni script ne serait refusé.
 - [ ] ⏳ 1.3 Importer les groupes Tiled (S17-D14, S17-D15, D4, Q1).
   Fichiers : `TiledMapImporter.cs`. Test rouge : groupe, groupe dans un groupe, calque d'objets, tuile sans `gid`, en JSON et en XML. Docs : `tilemaps.md`, `tilemaps-editor.md`. Commit : `feat(tilemap): import the layers of a Tiled group`.
 

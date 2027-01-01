@@ -1,3 +1,4 @@
+using CasaEngine.Core.Serialization;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Application;
 using Newtonsoft.Json.Linq;
@@ -238,8 +239,8 @@ public sealed class CharacterControllerSettings
         MaxFallSpeed = ReadSingle(element, "max_fall_speed", MaxFallSpeed);
         MinMoveDistance = ReadSingle(element, "min_move_distance", MinMoveDistance);
         GroundOffset = ReadSingle(element, "ground_offset", GroundOffset);
-        SlopeMode = element["slope_mode"]?.Value<string>() is { } slopeMode
-            ? Enum.Parse<WalkMeshSlopeMode>(slopeMode, ignoreCase: true)
+        SlopeMode = element["slope_mode"] is { Type: not JTokenType.Null } slopeMode
+            ? slopeMode.GetEnum<WalkMeshSlopeMode>()
             : SlopeMode;
         ProbeAngle = ReadSingle(element, "probe_angle", ProbeAngle);
         DeflectStep = ReadSingle(element, "deflect_step", DeflectStep);

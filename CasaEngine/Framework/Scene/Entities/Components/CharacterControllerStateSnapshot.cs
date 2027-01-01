@@ -89,7 +89,7 @@ public readonly record struct CharacterControllerStateSnapshot(
     private static T ReadEnum<T>(JObject element, string propertyName, T defaultValue) where T : struct
     {
         var token = element[propertyName];
-        return token == null ? defaultValue : Enum.Parse<T>(token.Value<string>()!, ignoreCase: true);
+        return token == null ? defaultValue : token.GetEnum<T>();
     }
 
     private static float ReadSingle(JObject element, string propertyName)

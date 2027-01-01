@@ -111,7 +111,7 @@ public static class SerializedProperties
         if (type == typeof(double)) return token.Value<double>();
         if (type == typeof(string)) return token.GetString();
         if (type == typeof(Guid)) return token.GetGuid();
-        if (type.IsEnum) return Enum.Parse(type, token.GetString(), ignoreCase: true);
+        if (type.IsEnum) return token.GetEnum(type);
         if (type == typeof(Vector2)) return token.GetVector2();
         if (type == typeof(Vector3)) return token.GetVector3();
         if (type == typeof(Vector4)) return token.GetVector4();
@@ -133,7 +133,7 @@ public static class SerializedProperties
         var keys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var declaringType in chain)
         {
-            var properties = declaringType.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
+            var properties = declaringType.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
             Array.Sort(properties, (left, right) => left.MetadataToken.CompareTo(right.MetadataToken));
             foreach (var property in properties)
             {
