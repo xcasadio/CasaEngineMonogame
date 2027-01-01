@@ -26,7 +26,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
 
 ## 2. Éditeur
 
-- [ ] ⏳ 2.1 Montrer les utilisateurs avant une suppression, pour un ou plusieurs éléments. Tests rouges d'abord sur le texte de la question : aucun utilisateur, deux, plus de dix, dossier complet, fichier illisible.
+- [x] ✅ 2.1 Montrer les utilisateurs avant une suppression, pour un ou plusieurs éléments. Tests rouges d'abord sur le texte de la question : aucun utilisateur, deux, plus de dix, dossier complet, fichier illisible.
   - Dépend de : 1.2.
   - Fichiers : `ContentBrowserPanel.cs`, `CasaEngine.EditorServices/Dependencies/`, `docs/editor/content-browser.md`, capture d'écran.
   - Validation : build éditeur ; suppression puis annulation d'un sprite utilisé, sur une copie de RPGDemo.

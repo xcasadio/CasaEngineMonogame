@@ -12,6 +12,8 @@
 casa-publish report <project.json>
 ```
 
+The editor uses the same search before deleting files: see [Content Browser](../editor/content-browser.md).
+
 It is also printed at the end of a publication by `casa-publish`, and written to the log by a publication from the editor. It only informs: the command exits with 1 when a catalogued file is missing, or when the project cannot be read, and with 0 otherwise. A publication does not fail on it.
 
 | Section | Meaning |

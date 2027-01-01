@@ -114,6 +114,15 @@ public sealed class AssetDependencyGraph
         }
     }
 
+    /// <summary>The files that cite the project file <paramref name="path"/> by its path.</summary>
+    public IReadOnlyList<AssetUser> UsersOfFile(string path)
+    {
+        return _citingFiles.TryGetValue(path, out var nodes)
+            ? nodes.Select(node => new AssetUser(node.Path, AssetCitationKind.Probable, node.IsAssembly))
+                .OrderBy(user => user.Path, StringComparer.Ordinal).ToList()
+            : [];
+    }
+
     /// <summary>
     /// The assets that can be reached from <paramref name="rootFiles"/> (paths as in <see cref="AssetUser.Path"/>) and from
     /// <paramref name="rootAssets"/>, following the citations.

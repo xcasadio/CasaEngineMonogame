@@ -16,7 +16,8 @@ internal sealed class EditorMessageBoxQueue
         IReadOnlyList<string> ButtonLabels,
         int DefaultButtonIndex,
         int CancelButtonIndex,
-        Action<int> Answered);
+        Action<int> Answered,
+        EditorLiveMessage Live = null);
 
     private readonly Queue<Request> _pending = new();
     private readonly Action<Request, Action<int>> _present;

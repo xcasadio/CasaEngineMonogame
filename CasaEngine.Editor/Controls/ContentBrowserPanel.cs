@@ -17,6 +17,7 @@ using CasaEngine.Editor.ContentBrowser.Views;
 using CasaEngine.Editor.Extensibility.Registries;
 using CasaEngine.Editor.Styling;
 using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.Dependencies;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
@@ -277,6 +278,13 @@ public class ContentBrowserPanel
 
     private readonly MGWindow _window;
     private readonly EditorMessageBoxes _messageBoxes;
+    private AssetDeletionPrompt _deletionPrompt;
+
+    /// <summary>The dependency search asked before a deletion; without one the question stays the plain one.</summary>
+    internal AssetDependencySearch AssetSearch { get; set; }
+
+    /// <summary>The modified documents, which a search does not see.</summary>
+    internal Func<IReadOnlyList<string>> UnsavedDocuments { get; set; }
 
     public ContentBrowserConfig Config { get; }
 
@@ -595,6 +603,8 @@ public class ContentBrowserPanel
             RefreshItemTypes(_rootItem);
             RefreshAssetList();
         }
+
+        _deletionPrompt?.Update();
 
         if (!string.IsNullOrEmpty(_pendingOperationError))
         {
@@ -1157,13 +1167,28 @@ public class ContentBrowserPanel
             return;
         }
 
-        _messageBoxes.AskYesNo("Content Browser", $"Delete '{item.Name}'?", confirmed =>
+        AskBeforeDeleting($"Delete '{item.Name}'?", new[] { item }, () => DeleteItem(item));
+    }
+
+    // One and several items are asked about the same way.
+    private void AskBeforeDeleting(string question, IReadOnlyList<ContentItem> items, Action delete)
+    {
+        if (AssetSearch?.Start() is not { } search)
         {
-            if (confirmed)
+            _messageBoxes.AskYesNo("Content Browser", question, confirmed =>
             {
-                DeleteItem(item);
-            }
-        });
+                if (confirmed)
+                {
+                    delete();
+                }
+            });
+            return;
+        }
+
+        _deletionPrompt ??= new AssetDeletionPrompt(_messageBoxes);
+        _deletionPrompt.Ask(
+            "Content Browser", question, search.Graph, search.ProjectFolder, items.Select(item => item.FullPath).ToList(),
+            UnsavedDocuments?.Invoke() ?? Array.Empty<string>(), delete);
     }
 
     private void DeleteItem(ContentItem item)
@@ -2143,13 +2168,7 @@ public class ContentBrowserPanel
             return;
         }
 
-        _messageBoxes.AskYesNo("Content Browser", $"Delete {selectedItems.Count} items?", confirmed =>
-        {
-            if (confirmed)
-            {
-                DeleteItems(selectedItems);
-            }
-        });
+        AskBeforeDeleting($"Delete {selectedItems.Count} items?", selectedItems, () => DeleteItems(selectedItems));
     }
 
     private void DeleteItems(List<ContentItem> selectedItems)
