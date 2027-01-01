@@ -240,6 +240,22 @@ public sealed class CutsceneAnimateTransformHandlesTests : IDisposable
     }
 
     [Fact]
+    public void ChoosingTheMovementOfAnEntity_KeepsTheReasonWhyNothingIsDrawn()
+    {
+        _panel.ShowMessage("No action moves 'wall'.");
+
+        _panel.ChooseMovementOf(["hero"]);
+
+        Assert.Same(Animate, _panel.SelectedAction);
+        Assert.Contains("start of this action", _panel.Message);
+
+        // A second click on the same entity chooses nothing new: the reason stays.
+        _panel.ChooseMovementOf(["hero"]);
+        Assert.Contains("start of this action", _panel.Message);
+    }
+
+
+    [Fact]
     public void AStartPose_IsReadBeforeTheActionWrites_AndForgottenOnDemand()
     {
         var world = new World();

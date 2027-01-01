@@ -2489,14 +2489,21 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
                 reference => string.Equals(_preview?.Binding.ResolveEntityName(reference) ?? reference, name, StringComparison.Ordinal));
             if (action != null)
             {
+                // The reason why the chosen action draws nothing stays when it is chosen again.
+                if (!ReferenceEquals(action, SelectedAction) || _message.StartsWith(NoMovementMessage, StringComparison.Ordinal))
+                {
+                    ShowMessage(string.Empty);
+                }
+
                 SelectAction(action);
-                ShowMessage(string.Empty);
                 return;
             }
         }
 
-        ShowMessage($"No action moves '{entityNames[0]}'.");
+        ShowMessage($"{NoMovementMessage}'{entityNames[0]}'.");
     }
+
+    private const string NoMovementMessage = "No action moves ";
 
     /// <summary>The last message shown on the status line.</summary>
     internal string Message => _message;
