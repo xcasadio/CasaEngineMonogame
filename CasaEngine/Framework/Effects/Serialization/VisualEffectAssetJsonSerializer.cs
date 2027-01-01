@@ -1,4 +1,6 @@
 using CasaEngine.Core.Serialization;
+using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Serialization;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
@@ -118,6 +120,11 @@ public static partial class VisualEffectAssetJsonSerializer
             if (element is VisualEffectTrailElement && version < VisualEffectAsset.TrailVersion)
             {
                 AddError(errors, Join(path, "type"), "trail requires visual effect version 5.");
+            }
+
+            if (element is VisualEffectTrailElement lineTrail && version < VisualEffectAsset.LineTrailVersion)
+            {
+                ValidateLineTrailKeys(lineTrail, elementNode, path, errors);
             }
 
             if (element != null && version < VisualEffectAsset.MeshMotionVersion)
@@ -793,16 +800,96 @@ public static partial class VisualEffectAssetJsonSerializer
         };
     }
 
+    private static readonly string[] BandTrailKeys = ["base", "tip"];
+
+    private static readonly string[] LineTrailKeys =
+        ["width", "width_over_trail", "min_vertex_distance", "alignment", "width_axis", "jitter", "jitter_interval_seconds"];
+
+    /// <summary>The name of a mode of a trail in a <c>.vfx</c> file.</summary>
+    public static string GetTrailModeName(VisualEffectTrailMode mode)
+        => mode switch
+        {
+            VisualEffectTrailMode.Band => "band",
+            VisualEffectTrailMode.Line => "line",
+            _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown trail mode."),
+        };
+
+    // The keys and values of version 17 (ADR-0409), read from the file: a key at its default value is refused in an older version too.
+    private static void ValidateLineTrailKeys(VisualEffectTrailElement trail, JObject elementNode, string path, List<VisualEffectValidationMessage> errors)
+    {
+        string problem = $"requires visual effect version {VisualEffectAsset.LineTrailVersion}.";
+        foreach (string key in (string[])["mode", "source_element", .. LineTrailKeys])
+        {
+            if (elementNode[key] != null)
+            {
+                AddError(errors, Join(path, key), problem);
+            }
+        }
+
+        if (trail.Blend == RiggedMaterialBlendMode.Subtractive)
+        {
+            AddError(errors, Join(path, "blend"), "subtractive " + problem);
+        }
+
+        if (UsesSubtractiveKey(trail))
+        {
+            AddError(errors, Join(path, "tracks.blend"), "subtractive " + problem);
+        }
+    }
+
+    internal static bool UsesSubtractiveKey(VisualEffectElement element)
+    {
+        if (element.FindTrack(VisualEffectProperty.Blend) is not { } track)
+        {
+            return false;
+        }
+
+        for (int index = 0; index < track.KeyCount; index++)
+        {
+            if ((int)MathF.Round(track.Keys[index].Value.X) == (int)RiggedMaterialBlendMode.Subtractive)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static VisualEffectTrailElement LoadTrail(JObject node, string path, List<VisualEffectValidationMessage> errors)
     {
+        var mode = VisualEffectTrailMode.Band;
+        if (ReadString(node, "mode", path, errors) is { } trailModeName && !TryParseName(trailModeName, GetTrailModeName, out mode))
+        {
+            AddError(errors, Join(path, "mode"), $"must be one of band, line, but is \"{trailModeName}\".");
+        }
+
+        bool line = mode == VisualEffectTrailMode.Line;
+        foreach (string key in line ? BandTrailKeys : LineTrailKeys)
+        {
+            if (node[key] != null)
+            {
+                AddError(errors, Join(path, key), $"is only used with mode {(line ? "band" : "line")}.");
+            }
+        }
+
         var trail = new VisualEffectTrailElement
         {
-            Anchor = ReadTrailAnchor(node, path, errors),
-            Base = ReadRequiredVector3(node, "base", path, errors),
-            Tip = ReadRequiredVector3(node, "tip", path, errors),
+            Mode = mode,
+            SourceElement = ReadString(node, "source_element", path, errors),
+            Anchor = line ? ReadAnchor(node, "anchor", path, errors) : ReadTrailAnchor(node, path, errors),
             TextureAssetId = ReadGuid(node, "texture", path, errors),
             UvRect = ReadUvRect(node, path, errors),
         };
+
+        if (line)
+        {
+            ReadTrailLine(node, path, errors, trail);
+        }
+        else
+        {
+            trail.Base = ReadRequiredVector3(node, "base", path, errors);
+            trail.Tip = ReadRequiredVector3(node, "tip", path, errors);
+        }
 
         string? modeName = ReadString(node, "texture_mode", path, errors);
         if (modeName != null)
@@ -845,22 +932,59 @@ public static partial class VisualEffectAssetJsonSerializer
         string? blendName = ReadString(node, "blend", path, errors);
         if (blendName != null)
         {
-            if (blendName == "alpha")
+            if (TryParseName(blendName, VisualEffectProperties.GetBlendName, out RiggedMaterialBlendMode blend))
             {
-                trail.Blend = RiggedMaterialBlendMode.Alpha;
-            }
-            else if (blendName == "additive")
-            {
-                trail.Blend = RiggedMaterialBlendMode.Additive;
+                trail.Blend = blend;
             }
             else
             {
-                AddError(errors, Join(path, "blend"), $"must be one of alpha, additive, but is \"{blendName}\".");
+                AddError(errors, Join(path, "blend"), $"must be one of alpha, additive, subtractive, but is \"{blendName}\".");
             }
         }
 
         ReadAgeColor(node, path, errors, trail);
         return trail;
+    }
+
+    private static void ReadTrailLine(JObject node, string path, List<VisualEffectValidationMessage> errors, VisualEffectTrailElement trail)
+    {
+        if (ReadFloat(node, "width", path, errors) is { } width)
+        {
+            trail.Width = width;
+        }
+        else if (node["width"] == null)
+        {
+            AddError(errors, Join(path, "width"), "is missing.");
+        }
+
+        if (ReadLengthCurve(node, "width_over_trail", path, errors) is { } widths)
+        {
+            trail.WidthOverTrail = widths;
+        }
+
+        trail.MinVertexDistance = ReadFloat(node, "min_vertex_distance", path, errors) ?? trail.MinVertexDistance;
+        trail.Jitter = ReadFloat(node, "jitter", path, errors) ?? 0f;
+        trail.JitterIntervalSeconds = ReadFloat(node, "jitter_interval_seconds", path, errors) ?? 0f;
+        if (node["width_axis"] != null)
+        {
+            trail.WidthAxis = ReadRequiredVector3(node, "width_axis", path, errors);
+        }
+
+        if (ReadString(node, "alignment", path, errors) is not { } alignmentName)
+        {
+            return;
+        }
+
+        foreach ((string name, RibbonAlignment alignment) in ParticleEffectAssetJsonSerializer.RibbonAlignmentNames)
+        {
+            if (name == alignmentName)
+            {
+                trail.Alignment = alignment;
+                return;
+            }
+        }
+
+        AddError(errors, Join(path, "alignment"), $"must be one of camera, axis, but is \"{alignmentName}\".");
     }
 
     // A trail anchor only reads its target, child path, bone and pose sample: every other key is reported, and is not read, so that

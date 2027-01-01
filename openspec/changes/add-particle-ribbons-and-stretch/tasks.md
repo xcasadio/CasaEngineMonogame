@@ -20,7 +20,7 @@ Mêmes règles et builds que `add-subtractive-particle-blend`. **Quatrième** ch
 ## 3. Élément `trail` d'un `.vfx`
 
 - [x] ✅ 3.1 Établir par un test ce que fait un décalage d'origine sur un `trail` existant, puis déplacer ses points avec le groupe. Validation : le test échoue avant la correction ; sinon, la tâche est close avec ce constat. Tests `VisualEffectTrail*` verts. Constat : les points restaient à l’ancienne place ; ils suivent désormais quand l’entité de l’élément est dans le groupe décalé.
-- [ ] ⏳ 3.2 Ajouter `mode`, les réglages du mode `line`, `source_element` et `subtractive` au modèle, au validateur et au format. Validation : aller-retour, refus de chaque erreur avec son chemin, octets inchangés pour chaque `.vfx` de `Projects/`.
+- [x] ✅ 3.2 Ajouter `mode`, les réglages du mode `line`, `source_element` et `subtractive` au modèle, au validateur et au format. Validation : aller-retour, refus de chaque erreur avec son chemin, octets inchangés pour chaque `.vfx` de `Projects/`. Version 17 (`LineTrailVersion`) ; le mode `line` est refusé à l’exécution jusqu’à la tâche 3.3.
 - [ ] ⏳ 3.3 Échantillonner et dessiner le mode `line` : ancre ou élément suivi, ordre de mise à jour, horloge, tête interpolée, fin. Validation : scénarios de la spec, horloge du jeu et temps du monde, pause, redémarrage, ruban soustractif et couleur HDR sur les deux pipelines (test GPU), ancre `camera` refusée, aucune allocation. Build runtime.
 - [ ] ⏳ 3.4 Ajouter ces réglages à l'inspecteur d'effet, avec le renommage de la référence, et le choix du fond à l'aperçu d'effet. Validation : tests de modification, d'annulation, de sauvegarde, de renommage et de suppression de l'élément suivi. Build éditeur, capture de fenêtre par handle.
 

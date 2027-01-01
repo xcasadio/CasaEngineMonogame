@@ -1,3 +1,5 @@
+using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
@@ -850,6 +852,16 @@ public readonly record struct VisualEffectUvRect(float U0, float V0, float U1, f
     public static VisualEffectUvRect Full { get; } = new(0f, 0f, 1f, 1f);
 }
 
+/// <summary>How a trail element makes its ribbon (ADR-0409).</summary>
+public enum VisualEffectTrailMode
+{
+    /// <summary>Between two points of a bone, <see cref="VisualEffectTrailElement.Base"/> and <see cref="VisualEffectTrailElement.Tip"/> (the default).</summary>
+    Band,
+
+    /// <summary>Behind one point, with a width of its own, as the ribbon of a particle.</summary>
+    Line,
+}
+
 /// <summary>
 /// A ribbon drawn between two points, <see cref="Base"/> and <see cref="Tip"/>, fixed in the rigid axes of a bone (or of the root
 /// of the entity without a bone) and sampled at each step of the effect clock (ADR-0380). A segment links two successive samples
@@ -868,10 +880,47 @@ public sealed class VisualEffectTrailElement : VisualEffectElement
 
     public override VisualEffectElementType Type => VisualEffectElementType.Trail;
 
+    /// <summary>The shortest way a line moves before it keeps a point, in metres, when the file does not say.</summary>
+    public const float DefaultMinVertexDistance = 0.05f;
+
+    /// <summary>The width of a new line, in metres.</summary>
+    public const float DefaultWidth = 0.1f;
+
+    /// <summary>How the ribbon is made. <see cref="VisualEffectTrailMode.Band"/> by default.</summary>
+    public VisualEffectTrailMode Mode { get; set; }
+
     /// <summary>
-    /// The bone or entity the ribbon follows: only <see cref="EffectAnchorData.Target"/>, <see cref="EffectAnchorData.ChildPath"/>,
-    /// <see cref="EffectAnchorData.Bone"/> and <see cref="EffectAnchorData.BonePoseSample"/> are allowed. Required: a trail does not
-    /// take the anchor of the action.
+    /// With <see cref="VisualEffectTrailMode.Line"/>, the name of the mesh or particles element of the effect the ribbon follows,
+    /// in place of <see cref="Anchor"/>; null to follow the anchor.
+    /// </summary>
+    public string? SourceElement { get; set; }
+
+    /// <summary>The width of a line, in metres.</summary>
+    public float Width { get; set; } = DefaultWidth;
+
+    /// <summary>The factor of <see cref="Width"/> from the head of a line (0) to its tail (1).</summary>
+    public FloatCurve WidthOverTrail { get; set; } = FloatCurve.Constant(1f);
+
+    /// <summary>How far a line moves before it keeps a point, in metres.</summary>
+    public float MinVertexDistance { get; set; } = DefaultMinVertexDistance;
+
+    /// <summary>The side of the width of a line: facing the camera, or along <see cref="WidthAxis"/>.</summary>
+    public RibbonAlignment Alignment { get; set; }
+
+    /// <summary>With <see cref="RibbonAlignment.Axis"/>, an axis of what the line follows, without its scale.</summary>
+    public Vector3 WidthAxis { get; set; } = Vector3.Up;
+
+    /// <summary>How far each point of a line but its head can be moved sideways, in metres.</summary>
+    public float Jitter { get; set; }
+
+    /// <summary>Seconds before the jitter is drawn again; 0 draws it once.</summary>
+    public float JitterIntervalSeconds { get; set; }
+
+    /// <summary>
+    /// The bone or entity a band follows: only <see cref="EffectAnchorData.Target"/>, <see cref="EffectAnchorData.ChildPath"/>,
+    /// <see cref="EffectAnchorData.Bone"/> and <see cref="EffectAnchorData.BonePoseSample"/> are allowed. A line takes a whole
+    /// anchor, as a mesh does, that follows and is not a camera one. Required unless <see cref="SourceElement"/> is set: a trail
+    /// does not take the anchor of the action.
     /// </summary>
     public EffectAnchorData? Anchor { get; set; }
 

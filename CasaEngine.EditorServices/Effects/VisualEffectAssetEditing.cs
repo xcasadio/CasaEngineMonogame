@@ -3,6 +3,7 @@
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework;
@@ -1077,6 +1078,21 @@ public static partial class VisualEffectAssetEditing
         target.Tracks.Clear();
         target.Tracks.AddRange(source.Tracks);
         target.Anchor = CopyAnchor(source.Anchor);
+        target.Mode = source.Mode;
+        target.SourceElement = source.SourceElement;
+        target.Width = source.Width;
+        var widths = new FloatCurve();
+        foreach (FloatCurveKey key in source.WidthOverTrail.Keys)
+        {
+            widths.AddKey(key.Time, key.Value);
+        }
+
+        target.WidthOverTrail = widths;
+        target.MinVertexDistance = source.MinVertexDistance;
+        target.Alignment = source.Alignment;
+        target.WidthAxis = source.WidthAxis;
+        target.Jitter = source.Jitter;
+        target.JitterIntervalSeconds = source.JitterIntervalSeconds;
         target.Base = source.Base;
         target.Tip = source.Tip;
         target.TextureAssetId = source.TextureAssetId;

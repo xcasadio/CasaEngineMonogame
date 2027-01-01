@@ -718,6 +718,12 @@ public sealed partial class VisualEffectRuntime
     // ADR-0380: a trail reads its own anchor (never the one of the action), and its ring of samples is allocated here, once.
     private bool BuildTrail(ElementState state, VisualEffectTrailElement trail, Vector3 up, string path, out string failure)
     {
+        if (trail.Mode == VisualEffectTrailMode.Line)
+        {
+            failure = "a trail element in mode line is not drawn yet.";
+            return false;
+        }
+
         if (trail.Anchor == null)
         {
             failure = "a trail element needs an anchor with a target.";
