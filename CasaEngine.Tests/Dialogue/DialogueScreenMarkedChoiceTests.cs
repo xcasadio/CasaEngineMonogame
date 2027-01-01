@@ -15,7 +15,7 @@ using ButtonState = Microsoft.Xna.Framework.Input.ButtonState;
 namespace CasaEngine.Tests.Dialogue;
 
 /// <summary>
-/// The marked answer of a dialogue box (ADR-0613): the one marked at first. Every key, button and click goes through
+/// The marked answer of a dialogue box (ADR-0613): the one marked at first, and the event of a mark that moves. Every key, button and click goes through
 /// <see cref="UIRoot.RunFrame"/> on a headless desktop, with the UI input mapping of a project or with what MGUI reads itself.
 /// </summary>
 public sealed class DialogueScreenMarkedChoiceTests
@@ -133,17 +133,263 @@ public sealed class DialogueScreenMarkedChoiceTests
         Assert.Throws<NotSupportedException>(() => presenter.ShowChoices(["Yes", "No"], 1));
     }
 
+    [Fact]
+    public void AKeyThatMovesTheMark_TellsItOnce()
+    {
+        var box = Ask(["Yes", "No", "Later"]);
+        Assert.Equal(0, box.Screen.MarkedChoice);
+        Assert.Empty(box.Moves);
+
+        Tap(Keys.Down);
+        Frames(4);
+        Assert.Equal(["0>1 No"], box.Moves);
+        Assert.Equal(1, box.Screen.MarkedChoice);
+
+        Tap(Keys.Up);
+        Frames(4);
+        Assert.Equal(["0>1 No", "1>0 Yes"], box.Moves);
+    }
+
+    [Fact]
+    public void AtTheEndsOfTheList_AnArrowMovesNothing_AndTellsNothing()
+    {
+        var box = Ask(["Yes", "No"]);
+
+        Tap(Keys.Up);
+        Frames(2);
+        Assert.Equal(0, box.Screen.MarkedChoice);
+        Assert.Empty(box.Moves);
+
+        Tap(Keys.Down);
+        Tap(Keys.Down);
+        Frames(2);
+        Assert.Equal(1, box.Screen.MarkedChoice);
+        Assert.Equal(["0>1 No"], box.Moves);
+    }
+
+    /// <summary>Without a mapping MGUI reads the devices itself: a held direction repeats, and each answer it reaches is told.</summary>
+    [Fact]
+    public void AHeldGamepadDirection_TellsEachAnswerItReaches()
+    {
+        ReadDevicesDirectly();
+        var box = Ask(["One", "Two", "Three"]);
+        var down = new GamePadState(Vector2.Zero, Vector2.Zero, 0f, 0f, Buttons.DPadDown);
+
+        Step(default, Away, gamePad: down);
+        Assert.Equal(["0>1 Two"], box.Moves);
+
+        for (int i = 0; i < 60; i++)
+        {
+            Step(default, Away, gamePad: down);
+        }
+
+        Assert.Equal(["0>1 Two", "1>2 Three"], box.Moves);
+    }
+
+    [Fact]
+    public void Tab_GoesBackToTheStart_AndTellsIt()
+    {
+        ReadDevicesDirectly();
+        var box = Ask(["Yes", "No"]);
+
+        Tap(Keys.Tab);
+        Frames(2);
+        Tap(Keys.Tab);
+        Frames(2);
+
+        Assert.Equal(["0>1 No", "1>0 Yes"], box.Moves);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheCloseButton_KeepsTheLastMark(bool comesBackToAnother)
+    {
+        var box = Ask(["Yes", "No", "Later"], 2, showsCloseButton: true);
+        box.Screen.CloseButtonForTests.Focus();
+        Frames(4);
+        Assert.Same(box.Screen.CloseButtonForTests, _desktop.FocusedKeyboardHandler);
+        Assert.Equal(2, box.Screen.MarkedChoice);
+        Assert.Empty(box.Moves);
+
+        box.Screen.ChoiceButtonsForTests[comesBackToAnother ? 0 : 2].Focus();
+        Frames(4);
+        Assert.Equal(comesBackToAnother ? ["2>0 Yes"] : Array.Empty<string>(), box.Moves);
+    }
+
+    /// <summary>The press gives the focus without showing it: the player still saw the mark on the first answer.</summary>
+    [Fact]
+    public void AMousePressReleasedElsewhere_KeepsTheLastMark_UntilTheNextKey()
+    {
+        var box = Ask(["One", "Two", "Three"]);
+        Point second = CenterOf(box.Screen.ChoiceButtonsForTests[1]);
+        Step(default, second);
+        Step(default, second, ButtonState.Pressed);
+        Step(default, second, ButtonState.Pressed);
+        Step(default, Away);
+        Frames(4);
+        Assert.Same(box.Screen.ChoiceButtonsForTests[1], _desktop.FocusedKeyboardHandler);
+        Assert.Equal(0, box.Screen.MarkedChoice);
+        Assert.Empty(box.Moves);
+
+        Tap(Keys.Down);
+        Frames(2);
+
+        Assert.Equal(["0>2 Three"], box.Moves);
+        Assert.Null(box.Selected);
+    }
+
+    [Fact]
+    public void AHoverAndAClick_TellNothing()
+    {
+        var box = Ask(["Yes", "No"]);
+        Point second = CenterOf(box.Screen.ChoiceButtonsForTests[1]);
+
+        Step(default, second);
+        Step(default, second);
+        Assert.Equal(0, box.Screen.MarkedChoice);
+
+        Step(default, second, ButtonState.Pressed);
+        Step(default, second);
+        Frames(2);
+        Assert.Equal(1, box.Selected);
+        Assert.Empty(box.Moves);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AListThatOpens_IsReplaced_OrCloses_TellsNothing(bool isModal)
+    {
+        var box = Ask(["Yes", "No"], 1, isModal);
+        Assert.Equal(1, box.Screen.MarkedChoice);
+
+        box.Service.ShowChoices(["One", "Two", "Three"], 2);
+        Assert.Equal(2, box.Screen.MarkedChoice);
+        Frames(4);
+
+        box.Service.ShowLine(new DialogueLine("Another line."));
+        Assert.Equal(-1, box.Screen.MarkedChoice);
+        Frames(4);
+
+        Assert.Empty(box.Moves);
+    }
+
+    [Fact]
+    public void ABoxUnderAnotherOne_TellsNothing_NorWhenItTakesTheKeysBack()
+    {
+        var box = Ask(["Yes", "No"]);
+        Tap(Keys.Down);
+        box.Moves.Clear();
+        var above = Ask(["One", "Two"], 1);
+
+        Tap(Keys.Up);
+        Frames(2);
+        Assert.Equal(["1>0 One"], above.Moves);
+        Assert.Equal(1, box.Screen.MarkedChoice);
+
+        Tap(Keys.Z);
+        above.Screen.Close();
+        Frames(4);
+
+        Assert.Same(box.Screen.ChoiceButtonsForTests[1], _desktop.FocusedKeyboardHandler);
+        Assert.Empty(box.Moves);
+    }
+
+    [Fact]
+    public void AHandler_MayChooseTheAnswer()
+    {
+        var box = Ask(["Yes", "No"]);
+        box.Screen.MarkedChoiceChanged += (_, e) => box.Service.SelectChoice(e.Index);
+
+        Tap(Keys.Down);
+        Frames(4);
+
+        Assert.Equal(1, box.Selected);
+        Assert.Equal(-1, box.Screen.MarkedChoice);
+    }
+
+    [Fact]
+    public void AHandler_MayShowAnotherList()
+    {
+        var box = Ask(["Yes", "No"]);
+        bool isReplaced = false;
+        box.Screen.MarkedChoiceChanged += (_, _) =>
+        {
+            if (!isReplaced)
+            {
+                isReplaced = true;
+                box.Service.ShowChoices(["One"]);
+            }
+        };
+
+        Tap(Keys.Down);
+        Frames(4);
+
+        Assert.Equal(0, box.Screen.MarkedChoice);
+        Assert.Same(Assert.Single(box.Screen.ChoiceButtonsForTests), _desktop.FocusedKeyboardHandler);
+        Assert.Equal(["0>1 No"], box.Moves);
+    }
+
+    [Fact]
+    public void AHandler_MayCloseTheBox()
+    {
+        var box = Ask(["Yes", "No"]);
+        box.Screen.MarkedChoiceChanged += (_, _) => box.Screen.Close();
+
+        Tap(Keys.Down);
+        Frames(4);
+
+        Assert.DoesNotContain(box.Screen, _stack.Screens);
+    }
+
+    [Fact]
+    public void ABoxWhoseMarkDoesNotMove_AllocatesNothingForIt()
+    {
+        var box = Ask(["Yes", "No"]);
+        var time = new GameTime(TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(16));
+        box.Screen.Update(time);
+
+        long before = AllocationWindow.Start();
+        for (int i = 0; i < 100; i++)
+        {
+            box.Screen.Update(time);
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    private Box Ask(string[] answers, int initialIndex = 0, bool isModal = false, bool showsCloseButton = false)
+    {
+        var box = Open(isModal, showsCloseButton);
+        box.Service.ShowChoices(answers, initialIndex);
+        Frames(4);
+        Assert.Same(box.Screen.ChoiceButtonsForTests[initialIndex], _desktop.FocusedKeyboardHandler);
+        return box;
+    }
+
+    private static Point CenterOf(MGButton button)
+        => button.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.Screen, button.LayoutBounds.Center);
+
     private Box Open(bool isModal = false, bool showsCloseButton = false)
     {
         var box = new Box();
         box.Screen = new DialogueScreen(box.Service, () => _stack.Remove(box.Screen)) { Modal = isModal, ShowCloseButton = showsCloseButton };
         box.Service.ChoiceSelected += (_, e) => box.Selected = e.SelectedIndex;
+        box.Screen.MarkedChoiceChanged += (_, e) => box.Moves.Add($"{e.PreviousIndex}>{e.Index} {e.Label}");
         box.Screen.BuildWindow(_desktop);
         _desktop.Windows.Add(box.Screen.WindowForTests);
         _stack.PushBuilt(box.Screen);
         box.Screen.Show();
         box.Service.ShowLine(new DialogueLine("A question?"));
         return box;
+    }
+
+    /// <summary>A project without a UI input mapping: MGUI reads the keyboard and the gamepad itself.</summary>
+    private void ReadDevicesDirectly()
+    {
+        _navigation = null;
+        _desktop.UseRawNavigationInput = true;
     }
 
     private void Tap(Keys key)
@@ -194,6 +440,8 @@ public sealed class DialogueScreenMarkedChoiceTests
         public DialogueScreen Screen { get; set; }
 
         public int? Selected { get; set; }
+
+        public List<string> Moves { get; } = new();
     }
 
     /// <summary>A presenter of a game that only has the members the interface had before ADR-0613.</summary>

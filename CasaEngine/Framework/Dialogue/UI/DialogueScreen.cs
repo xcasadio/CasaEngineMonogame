@@ -75,6 +75,9 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     private bool _isFirstMarkWanted;
     private bool _hasTakenFocus;
     private int _lastFocusedChoice;
+
+    // The last answer the player saw marked. A focus that does not show, as the one a mouse press gives, moves only the field above.
+    private int _markedChoice;
     private bool _isChoiceFocusShown;
     private MGElement _focusBeforeChoices;
     private bool _wasFocusShownBeforeChoices;
@@ -308,6 +311,20 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     /// animation, during <see cref="Close"/> without one, or when its window is closed.
     /// </summary>
     public event EventHandler Closed;
+
+    /// <summary>
+    /// The index of the marked answer (ADR-0613), or -1 when the box shows none. It is the last one the player saw marked: it stays
+    /// while another element of the box, such as the close button, has the focus, and while a mouse press leaves no mark.
+    /// </summary>
+    public int MarkedChoice => _choiceButtons.Count == 0 ? -1 : _markedChoice;
+
+    /// <summary>
+    /// Raised when the mark goes from an answer to another (ADR-0613), with the keyboard or the gamepad: the place for a cursor sound.
+    /// Not raised when a list opens, is replaced or closes, by a hover or a click, nor when the box gets the focus back on the same
+    /// answer. Raised last in the update of the box: a handler may choose an answer, show another list or close the box. Two moves
+    /// read before the same update make one event, and a confirm read before it can make it missed.
+    /// </summary>
+    public event EventHandler<DialogueMarkedChoiceChangedEventArgs> MarkedChoiceChanged;
 
     /// <inheritdoc/>
     public bool HandleSubmit()
@@ -572,9 +589,17 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
         {
             _isChoiceFocusWanted = false;
             _isFirstMarkWanted = false;
-            int focused = _choiceButtons.IndexOf(Window.GetDesktop().FocusedKeyboardHandler as MGButton);
-            _lastFocusedChoice = Math.Max(0, focused);
             _isChoiceFocusShown = Window.GetDesktop().IsFocusShown;
+            int focused = _choiceButtons.IndexOf(Window.GetDesktop().FocusedKeyboardHandler as MGButton);
+            if (focused >= 0)
+            {
+                _lastFocusedChoice = focused;
+                if (_isChoiceFocusShown)
+                {
+                    MarkChoice(focused);
+                }
+            }
+
             return;
         }
 
@@ -599,6 +624,19 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
     {
         int focused = _choiceButtons.IndexOf(Window.GetDesktop().FocusedKeyboardHandler as MGButton);
         return focused <= 0 && focused != _lastFocusedChoice;
+    }
+
+    // The handlers come last: they may change the list or close the box.
+    private void MarkChoice(int index)
+    {
+        if (index == _markedChoice)
+        {
+            return;
+        }
+
+        int previous = _markedChoice;
+        _markedChoice = index;
+        MarkedChoiceChanged?.Invoke(this, new DialogueMarkedChoiceChangedEventArgs(previous, index, _presenter.Choices[index]));
     }
 
     /// <summary>Takes the focus off choices that leave a non-modal box, and gives it back to what had it. A button only taken out
@@ -1655,6 +1693,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
 
         _choicesPanel.Visibility = Visibility.Visible;
         _lastFocusedChoice = Math.Clamp(_presenter.InitialChoiceIndex, 0, labels.Count - 1);
+        _markedChoice = _lastFocusedChoice;
         _isChoiceFocusWanted = true;
         _isFirstMarkWanted = true;
 
