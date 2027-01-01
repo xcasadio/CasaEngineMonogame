@@ -38,6 +38,11 @@ public class OverlayViewPipeline : IViewRenderPipeline
     internal Action<GraphicsDevice, RenderView, RenderFrame> RenderGroundGridAction { get; set; }
 
     /// <summary>
+    /// Called to render the icons that stand for entities (lights, cameras), over the wire overlays and under the gizmo.
+    /// </summary>
+    public Action<GraphicsDevice, RenderView, RenderFrame> RenderIconsAction { get; set; }
+
+    /// <summary>
     /// Called to render gizmos (translation/rotation/scale handles).
     /// </summary>
     public Action<GraphicsDevice, RenderView, RenderFrame> RenderGizmosAction { get; set; }
@@ -48,9 +53,14 @@ public class OverlayViewPipeline : IViewRenderPipeline
     public Action<GraphicsDevice, RenderView, RenderFrame> RenderAxisAction { get; set; }
 
     /// <summary>
-    /// Called to render editor-only vector overlays using a dedicated canvas pass.
+    /// Called to render the editor-only wire overlays (camera frustum, light arrows, joints...), under the icons and the gizmo.
     /// </summary>
     public Action<GraphicsDevice, RenderView, RenderFrame> RenderVectorOverlayAction { get; set; }
+
+    /// <summary>
+    /// Called to render the handles of a component that the pointer drags, over the gizmo.
+    /// </summary>
+    public Action<GraphicsDevice, RenderView, RenderFrame> RenderHandlesAction { get; set; }
 
     /// <summary>
     /// Called to render the selection outline around selected entities.
@@ -78,19 +88,25 @@ public class OverlayViewPipeline : IViewRenderPipeline
         // --- Pass 3: 2D grid overlay ---
         RenderGrid(graphicsDevice, view, in frame);
 
-        // --- Pass 4: Gizmos ---
-        RenderGizmos(graphicsDevice, view, in frame);
-
-        // --- Pass 5: Axis orientation indicator ---
-        RenderAxis(graphicsDevice, view, in frame);
-
-        // --- Pass 6: Dedicated vector overlay ---
+        // --- Pass 4: Wire overlays, under the icons and the gizmo ---
         RenderVectorOverlay(graphicsDevice, view, in frame);
 
-        // --- Pass 7: Selection outline ---
+        // --- Pass 5: Entity icons, under the gizmo ---
+        RenderIcons(graphicsDevice, view, in frame);
+
+        // --- Pass 6: Gizmos ---
+        RenderGizmos(graphicsDevice, view, in frame);
+
+        // --- Pass 7: Axis orientation indicator ---
+        RenderAxis(graphicsDevice, view, in frame);
+
+        // --- Pass 8: Component handles ---
+        RenderHandles(graphicsDevice, view, in frame);
+
+        // --- Pass 9: Selection outline ---
         RenderSelectionOutline(graphicsDevice, view, in frame);
 
-        // --- Pass 8: 2D UI overlay (labels, debug info) ---
+        // --- Pass 10: 2D UI overlay (labels, debug info) ---
         RenderUIOverlay(graphicsDevice, view, in frame);
     }
 
@@ -146,6 +162,10 @@ public class OverlayViewPipeline : IViewRenderPipeline
     protected virtual void RenderGrid(GraphicsDevice gd, RenderView view, in RenderFrame frame)
         => RenderGridAction?.Invoke(gd, view, frame);
 
+    /// <summary>Renders the entity icons. Calls <see cref="RenderIconsAction"/> if set.</summary>
+    protected virtual void RenderIcons(GraphicsDevice gd, RenderView view, in RenderFrame frame)
+        => RenderIconsAction?.Invoke(gd, view, frame);
+
     /// <summary>Renders transform gizmos. Calls <see cref="RenderGizmosAction"/> if set.</summary>
     protected virtual void RenderGizmos(GraphicsDevice gd, RenderView view, in RenderFrame frame)
         => RenderGizmosAction?.Invoke(gd, view, frame);
@@ -154,9 +174,13 @@ public class OverlayViewPipeline : IViewRenderPipeline
     protected virtual void RenderAxis(GraphicsDevice gd, RenderView view, in RenderFrame frame)
         => RenderAxisAction?.Invoke(gd, view, frame);
 
-    /// <summary>Renders editor-only vector overlays. Calls <see cref="RenderVectorOverlayAction"/> if set.</summary>
+    /// <summary>Renders the editor-only wire overlays. Calls <see cref="RenderVectorOverlayAction"/> if set.</summary>
     protected virtual void RenderVectorOverlay(GraphicsDevice gd, RenderView view, in RenderFrame frame)
         => RenderVectorOverlayAction?.Invoke(gd, view, frame);
+
+    /// <summary>Renders the component handles. Calls <see cref="RenderHandlesAction"/> if set.</summary>
+    protected virtual void RenderHandles(GraphicsDevice gd, RenderView view, in RenderFrame frame)
+        => RenderHandlesAction?.Invoke(gd, view, frame);
 
     /// <summary>Renders the selection outline. Calls <see cref="RenderSelectionOutlineAction"/> if set.</summary>
     protected virtual void RenderSelectionOutline(GraphicsDevice gd, RenderView view, in RenderFrame frame)

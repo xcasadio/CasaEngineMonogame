@@ -60,7 +60,7 @@ public sealed class PlayRefusalLogTests : IDisposable
     public void Dispose()
     {
         EditorHistoryService.Current.IsSuspended = false;
-        Logs.Close();
+        Logs.RemoveLogger(_logger);
         EditorHistoryService.Current.Remove(Context);
         EditorHistoryService.Current.Deactivate();
         EngineEnvironment.ProjectPath = _previousProjectPath;

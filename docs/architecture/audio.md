@@ -1,7 +1,7 @@
 # Audio architecture
 
 > **Status:** Implemented
-> **Verified against:** `4696b8f74`
+> **Verified against:** `4696b8f74`; the release of unused sounds against `7c8fb2396` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the engine audio runtime is built: `AudioService` and its voice pool on the game thread, the three backends, the lock-free software mixer rendered on an OpenAL audio thread, the streaming worker, the decoders, and the bus graph. What a sound actually sounds like is not covered: no agent listened to it.
 > **Code:** `CasaEngine/Framework/Audio/` (`AudioService`, `IAudioBackend`, `Backends/`, `Software/SoftwareMixer`, `Output/OpenAl/`, `Streaming/`, `Decoding/`, `Mixing/`, `Effects/`, `Spatial/`), `CasaEngine/Framework/Application/Components/AudioSystemComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/SoundEmitterComponent.cs`, `AudioListenerComponent.cs`, `CasaEngine/Framework/Assets/Loaders/AudioClipLoader.cs`, `SoundAssetLoader.cs`, `AudioMixerAssetLoader.cs`
@@ -129,7 +129,7 @@ flowchart LR
 - Pre-allocated: voice slots (64 by default, `DefaultVoiceCapacity`), bus buffers, effect states, both rings (command capacity 4096, event capacity 4096 by default). The mixer's chunk pool starts at 256 chunks of 4096 samples and grows on the producer side up to 4096 chunks; a voice queues at most 128 chunks, beyond which a chunk is dropped and counted.
 - Effect DSP state lives in `EffectDspState` created on the game thread (`AudioEffect.CreateAudioState`) and handed to the mixer with the command. When the command ring is full, `SoftwareMixer.TryAddEffect` builds the state before the enqueue attempt, and `SoftwareAudioBackend` retries the call in a loop, so each failed attempt creates and discards a state (a reverb has delay lines). See [the review](../audits/retrodoc-review-audio.md) (D5).
 - Streaming: `StreamingWorker` owns each reader once `Acquire` has handed it over; channels are pooled and never removed from the array the worker walks. A reader given to `MusicPlayer.Play(WavStreamReader, ...)` is owned by the player from that call.
-- `AssetContentManagerAudioClipProvider` holds an `AssetHandle<IAudioClip>` per clip id for the life of the game, given back in `Dispose` (ADR-0037).
+- `AssetContentManagerAudioClipProvider` holds an `AssetHandle<IAudioClip>` per clip id (ADR-0037), given back in `Dispose`, or at a world change when the id was not asked for since the previous one and no voice plays the clip (`GameManager.FreeUnusedAssets` → `AudioService.ReleaseUnrequestedClips`, ADR-0634). `MonoGameAudioBackend.ForgetClip` first disposes the idle instances kept for it.
 - `SoundEmitterComponent` holds a counted handle on its `SoundAsset` and releases it in `ReleaseSoundAssetHandle`.
 - A bus created from a `.audioMixer` asset stays alive after `AudioMixerAssetApplier.Release`, because `AudioMixer` has no bus removal.
 

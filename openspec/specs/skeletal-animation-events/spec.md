@@ -8,7 +8,7 @@
 
 ### Requirement: Franchissement des événements d'un clip
 
-Le moteur SHALL signaler un événement d'un clip à squelette quand la lecture normale fait passer le temps du clip d'un instant `début` à un instant `fin` avec `début < time_seconds <= fin`, une fois par tour franchi pour un clip qui boucle ; un `Seek` ne SHALL signaler aucun événement.
+Le moteur SHALL signaler un événement d'un clip à squelette quand la lecture normale fait passer le temps du clip d'un instant `début` à un instant `fin` avec `début < time_seconds <= fin`, une fois par tour franchi pour un clip qui boucle ; un `Seek` ne SHALL signaler aucun événement. Un événement à 0 s suit l'exigence « Événement à 0 s ».
 
 Source : `CasaEngine/Framework/Animations/AnimationController.cs:948-994`, `CasaEngine.Tests/Animation/AnimationControllerTests.cs:180-252`
 
@@ -26,6 +26,48 @@ Source : `CasaEngine/Framework/Animations/AnimationController.cs:948-994`, `Casa
 
 - **WHEN** la lecture est repositionnée de 0 s à 0,5 s par `Seek` sur un clip qui porte un événement à 0,25 s
 - **THEN** aucun événement n'est signalé
+
+### Requirement: Événement à 0 s
+
+Le moteur SHALL signaler un événement placé à 0 s quand le clip commence à jouer (première mise à jour qui avance le temps), puis une fois à chaque nouveau tour ; à l'envers, chaque fois que la lecture atteint le début, et pas quand elle y commence. Il ne SHALL pas le signaler deux fois pour un même passage, ni à une pause suivie d'une reprise, ni après un `Seek`. Un événement à 0 s et un autre à la durée SHALL partir chacun une fois par tour, à l'endroit celui de la durée d'abord, à l'envers celui de 0 s d'abord. Cette règle vaut pour l'état courant et les couches. Un clip lancé avec une couche muette, ou comme cible d'une transition, ne SHALL pas signaler son début après coup.
+
+Source : `CasaEngine/Framework/Animations/AnimationController.cs`, `CasaEngine.Tests/Animation/AnimationStartEventTests.cs`
+
+#### Scenario: Début de lecture
+
+- **WHEN** un clip qui porte un événement à 0 s est lancé puis mis à jour deux fois
+- **THEN** l'événement est signalé une fois, à la première mise à jour qui avance le temps
+
+#### Scenario: Deux bornes
+
+- **WHEN** un clip qui boucle sur 1 s porte un événement à 0 s et un à 1 s, et avance de 0 s à 2,5 s
+- **THEN** l'ordre est : 0 s, 1 s, 0 s, 1 s, 0 s
+
+#### Scenario: Seek vers le début
+
+- **WHEN** la lecture est repositionnée à 0 s par `Seek` puis avance
+- **THEN** l'événement à 0 s n'est pas signalé
+
+### Requirement: Événements d'une lecture inversée
+
+Quand le temps d'un clip recule (vitesse négative), de l'état courant comme d'une couche, le moteur SHALL signaler les événements que ce recul franchit, une fois par tour pour un clip qui boucle, dans l'ordre inverse de la lecture à l'endroit : un événement est franchi quand `fin <= time_seconds < début`. L'instant où la lecture commence, ou que donne un `Seek`, ne SHALL pas être franchi.
+
+Source : `CasaEngine/Framework/Animations/AnimationController.cs`, `CasaEngine.Tests/Animation/AnimationRootMotionChangeTests.cs`
+
+#### Scenario: Ordre inverse
+
+- **WHEN** un clip qui boucle sur 1 s porte des événements à 0,25 s et 0,75 s, et que la lecture à la vitesse -1 avance d'une seconde depuis 0 s
+- **THEN** les événements sont signalés dans l'ordre 0,75 s, 0,25 s
+
+#### Scenario: Plusieurs tours en une mise à jour
+
+- **WHEN** une mise à jour de 3 s fait reculer le même clip
+- **THEN** chaque événement est signalé trois fois, dans l'ordre inverse, tour après tour
+
+#### Scenario: Demi-tour sur un événement
+
+- **WHEN** la lecture atteint à l'endroit l'instant d'un événement, puis repart à l'envers
+- **THEN** l'événement n'est pas signalé une seconde fois
 
 ### Requirement: Événements pendant une transition
 

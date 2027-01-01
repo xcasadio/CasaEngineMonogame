@@ -243,7 +243,7 @@ public class SimulationSpaceLoweringTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         using var body = created;

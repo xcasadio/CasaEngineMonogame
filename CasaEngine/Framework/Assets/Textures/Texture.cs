@@ -22,7 +22,7 @@ public class Texture : ObjectBase, IAssetable
     private AssetHandle<Texture2D> _texture2dHold;
 
     // ADR-0124: a texture that asks for mipmaps owns a Texture2D with a full chain, built from the pixels of the
-    // shared image, which stays at one level for its other users.
+    // image. An image that other users share stays at one level for them; one nobody else loaded is freed at once.
     private Texture2D _mipmappedTexture2d;
 
     public GraphicsDevice GraphicsDevice { get; private set; }
@@ -108,8 +108,21 @@ public class Texture : ObjectBase, IAssetable
             return;
         }
 
-        using var image = assetContentManager.Acquire<Texture2D>(_texture2dAssetId);
-        SetMipmappedTexture(CreateMipmappedTexture(GraphicsDevice, image.Asset));
+        SetMipmappedTexture(CreateMipmappedTextureFromImage(GraphicsDevice, assetContentManager));
+    }
+
+    // An image already in the cache may be drawn by someone else: it is taken and given back. Otherwise the chain is the
+    // only use of the pixels, so the image is read aside and disposed here instead of waiting for the next collection.
+    private Texture2D CreateMipmappedTextureFromImage(GraphicsDevice device, AssetContentManager assetContentManager)
+    {
+        if (assetContentManager.IsCached<Texture2D>(_texture2dAssetId))
+        {
+            using var shared = AcquireCurrentImage(assetContentManager);
+            return CreateMipmappedTexture(device, shared.Asset);
+        }
+
+        using var image = assetContentManager.LoadCopy<Texture2D>(_texture2dAssetId);
+        return CreateMipmappedTexture(device, image);
     }
 
     private void SetMipmappedTexture(Texture2D mipmapped)
@@ -210,8 +223,7 @@ public class Texture : ObjectBase, IAssetable
             // The owned copy went with the device: rebuild its chain from the current image (ADR-0124).
             if (_mipmappedTexture2d.IsDisposed)
             {
-                using var image = AcquireCurrentImage(assetContentManager);
-                SetMipmappedTexture(CreateMipmappedTexture(device, image.Asset));
+                SetMipmappedTexture(CreateMipmappedTextureFromImage(device, assetContentManager));
             }
         }
         else if (string.IsNullOrEmpty(FileName))

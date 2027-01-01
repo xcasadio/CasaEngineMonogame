@@ -2,6 +2,7 @@
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 
 namespace CasaEngine.Shaders;
 
@@ -16,7 +17,9 @@ public static class ShaderCompiler
         @"^(?<file>.*?)?\((?<location>\d+(?:,\d+(?:-\d+|,\d+,\d+)?)?)\)\s*:\s*(?<message>.+)$",
         RegexOptions.Compiled);
 
-    public static ShaderCompiled Compile(string sourceFile, string defines, TargetPlatform platform, EffectProcessorDebugMode debugMode = EffectProcessorDebugMode.Optimize)
+    /// <param name="cancellation">Stops the wait for the compiler to start; a compilation that has started runs to its end.</param>
+    public static ShaderCompiled Compile(string sourceFile, string defines, TargetPlatform platform, EffectProcessorDebugMode debugMode = EffectProcessorDebugMode.Optimize,
+        CancellationToken cancellation = default)
     {
         ShaderCompiled shaderCompiled = new ShaderCompiled();
         var mgfxc = ResolveMgfxcPath();
@@ -36,11 +39,19 @@ public static class ShaderCompiler
             arguments += " \"/Defines:" + defines + "\"";
         }
 
-        var success = ProcessLauncher.Run("dotnet", arguments, out var stdout, out var stderr,
-            workingDirectory: Path.GetDirectoryName(sourceFullPath)) == 0;
-        shaderCompiled.ByteCode = success ? File.ReadAllBytes(destFile) : null;
-
-        File.Delete(destFile);
+        bool success;
+        string stdout;
+        string stderr;
+        try
+        {
+            success = ProcessLauncher.Run("dotnet", arguments, out stdout, out stderr,
+                workingDirectory: Path.GetDirectoryName(sourceFullPath), cancellation: cancellation) == 0;
+            shaderCompiled.ByteCode = success ? File.ReadAllBytes(destFile) : null;
+        }
+        finally
+        {
+            File.Delete(destFile);
+        }
 
         var stdOutLines = stdout.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
         foreach (var line in stdOutLines)

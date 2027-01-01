@@ -29,7 +29,7 @@ public sealed class DialogueScreenValuesTests : IDisposable
 
     public DialogueScreenValuesTests() => Logs.AddLogger(_log);
 
-    public void Dispose() => Logs.Close();
+    public void Dispose() => Logs.RemoveLogger(_log);
 
     [Fact]
     public void AValue_IsShown_AndReadAgainAtEachUpdate()

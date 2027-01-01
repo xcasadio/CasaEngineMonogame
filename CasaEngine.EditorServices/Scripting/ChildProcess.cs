@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using CasaEngine.Processes;
 
 namespace CasaEngine.EditorServices.Scripting;
 
@@ -26,7 +27,7 @@ internal static class ChildProcess
         var exited = process.WaitForExit(timeoutMilliseconds);
         if (cancellation.IsCancellationRequested)
         {
-            process.WaitForExit();
+            process.WaitForExit(ProcessStarter.StopTimeout);
             cancellation.ThrowIfCancellationRequested();
         }
 

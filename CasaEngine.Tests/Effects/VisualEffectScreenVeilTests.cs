@@ -25,7 +25,7 @@ public sealed class VisualEffectScreenVeilTests : IDisposable
         Logs.AddLogger(_logger);
     }
 
-    public void Dispose() => Logs.Close();
+    public void Dispose() => Logs.RemoveLogger(_logger);
 
     private static VisualEffectScreenVeilElement Veil(int start = 0, int? end = null, EffectTrack opacity = null)
     {

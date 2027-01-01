@@ -41,6 +41,7 @@ public class ScreenEffectComponentAboveUIRegistrationTests
         // Layer defaults to BelowUI (D1): nothing here changes it.
 
         component.Update(new GameTime());
+        component.Draw(new GameTime());
 
         Assert.Single(GetSpriteDatas(renderer));
         Assert.Empty(view.PostUIOverlays);
@@ -80,10 +81,12 @@ public class ScreenEffectComponentAboveUIRegistrationTests
         component.Service.SetOverlay(1, 2, 3, SpriteBlendMode.Additive);
         component.Service.Layer = ScreenEffectLayer.AboveUI;
         component.Update(new GameTime());
+        component.Draw(new GameTime());
         Assert.Single(view.PostUIOverlays);
 
         component.Service.Layer = ScreenEffectLayer.BelowUI;
         component.Update(new GameTime());
+        component.Draw(new GameTime());
 
         Assert.Empty(view.PostUIOverlays);
         // BelowUI resumes submitting again once the layer flips back.

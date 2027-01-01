@@ -242,7 +242,7 @@ public sealed class RenderGroupTintGpuTests
             }
             finally
             {
-                Logs.Close();
+                Logs.RemoveLogger(logger);
             }
         });
     }

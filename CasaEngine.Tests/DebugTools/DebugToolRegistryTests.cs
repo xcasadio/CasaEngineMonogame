@@ -49,6 +49,7 @@ public class DebugToolRegistryTests
 
         string first = registry.UnavailableReason(tool);
         string second = registry.UnavailableReason(tool);
+        Logs.RemoveLogger(logger);
 
         Assert.Contains("boom", first);
         Assert.Equal(first, second);
@@ -298,7 +299,7 @@ public class DebugToolRegistryTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 

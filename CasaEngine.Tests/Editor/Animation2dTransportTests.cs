@@ -63,6 +63,65 @@ public class Animation2dTransportTests
     }
 
     [Theory]
+    [InlineData(30)]
+    [InlineData(60)]
+    public void APingPong_GoesForthAndBack_InThePreview(int framesPerSecond)
+    {
+        var transport = Create(assetLoops: true);
+        transport.SetPingPong(true);
+        transport.Play();
+        var seen = new System.Collections.Generic.List<double>();
+
+        for (int frame = 1; frame <= framesPerSecond * 5 / 2; frame++)
+        {
+            transport.Advance(1f / framesPerSecond);
+            if (frame % (framesPerSecond / 2) == 0)
+            {
+                seen.Add(System.Math.Round(_applied, 3));
+            }
+        }
+
+        Assert.Equal(new[] { 0.5, 1.0, 0.5, 0.0, 0.5 }, seen);
+        Assert.Equal(0.5, transport.TimeSeconds, 4);
+        Assert.Equal(TimelineTransportStatus.Playing, transport.Status);
+    }
+
+    [Fact]
+    public void APingPongWithoutLoop_GoesForthAndBackOnce_AndStops()
+    {
+        var transport = Create(assetLoops: true);
+        transport.SetPingPong(true);
+        transport.SetLoop(false);
+        transport.Play();
+
+        transport.Advance(1.25f);
+        Assert.Equal(0.75, transport.TimeSeconds, 4);
+
+        transport.Advance(1.25f);
+        Assert.Equal(0, transport.TimeSeconds, 4);
+        Assert.Equal(TimelineTransportStatus.Paused, transport.Status);
+
+        transport.Play();
+        transport.Advance(0.25f);
+        Assert.Equal(0.25, transport.TimeSeconds, 4);
+    }
+
+    [Fact]
+    public void ASeekOnTheWayBack_MakesThePingPongGoForthAgain()
+    {
+        var transport = Create(assetLoops: true);
+        transport.SetPingPong(true);
+        transport.Play();
+        transport.Advance(1.5f);
+
+        transport.SeekTo(0.5);
+        transport.Play();
+        transport.Advance(0.25f);
+
+        Assert.Equal(0.75, transport.TimeSeconds, 4);
+    }
+
+    [Theory]
     [InlineData(false, 1.0, false)]
     [InlineData(true, 0.25, true)]
     public void TheEnd_StopsOrWraps_FollowingTheViewLoop(bool loop, double time, bool keepsPlaying)

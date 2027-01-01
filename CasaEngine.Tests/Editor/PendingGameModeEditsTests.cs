@@ -221,7 +221,7 @@ public sealed class PendingGameModeEditsTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.False(saved);
@@ -270,7 +270,7 @@ public sealed class PendingGameModeEditsTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Single(logger.Infos, line => line.Contains("mode_a"));

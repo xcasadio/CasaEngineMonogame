@@ -93,7 +93,7 @@ A view that is not due is skipped by `RenderPipeline.Render`, and no code keeps 
 
 ### Render to a texture
 
-A `RenderTargetSurface` is a surface that is a `RenderTarget2D`. A view that uses it draws into the texture; `surface.Texture` gives it to any consumer. Views that draw into a texture are rendered before views that draw into the back buffer, so a back-buffer view can show the result in the same frame. `RenderTargetSurface.EnsureSize` resizes it; targets are taken from and returned to a `RenderTargetPool`.
+A `RenderTargetSurface` is a surface that is a `RenderTarget2D`. A view that uses it draws into the texture; `surface.Texture` gives it to any consumer. Views that draw into a texture are rendered before views that draw into the back buffer, so a back-buffer view can show the result in the same frame. `RenderTargetSurface.EnsureSize` resizes it; targets are taken from and returned to a `RenderTargetPool`, which disposes a target left unused for five seconds. Read `surface.Texture` again after a resize instead of keeping the old texture.
 
 ![A scene seen from the front, with a small inset in the bottom-right corner showing the same scene from above.](../images/engine/cameras-and-views-render-to-texture.png)
 
@@ -288,7 +288,7 @@ Defects of [the review](../audits/retrodoc-review-cameras-and-views.md) that tou
 - **Active view, D9.** `ViewManager.SetActive` does not check that the view was added.
 - **Pixel-perfect check, D12 (open question).** The diagnostic reads the zoom and the resolution scale only, so a `BufferedFit` view, shown at a non-integer factor with linear sampling, can report `PixelPerfect: OK`. After a warning it is never raised again for that view, even if its camera changes.
 - **Debug overlay, D4 and D7.** `DebugOverlay.Draw` allocates a list and about a dozen strings per view and per frame, and the overlay's 1x1 texture is never disposed.
-- **Pool, D6.** The `RenderTargetPool` is never trimmed while the game runs: each size a view has taken keeps a free target until the game is disposed, which disposes the free ones. `RenderTargetPool.Shared` is replaced by each `CasaEngineGame`.
+- **Pool.** A size a view has left keeps its free target for five seconds, then the game disposes it ([ADR-0630](../decisions/0630-idle-render-targets-and-old-generated-skies-are-freed.md)). `RenderTargetPool.Shared` is replaced by each `CasaEngineGame`.
 - **Viewport navigation, D11.** `ViewportCameraState.ApplyTo` writes five orbit properties, each of which poses the camera.
 - **Input path, D10.** `ViewManager.SynchronizeHostStates` uses LINQ when the active view stops being presented.
 - **Follow camera, D16 (open question).** The copy constructor of `Follow2dCameraComponent` copies `Target`, so a clone made after the target was resolved follows the entity of the original.

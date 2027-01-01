@@ -228,7 +228,7 @@ public class MusicPlayerLoopStartTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 

@@ -38,6 +38,8 @@ public sealed class RenderPipeline : IDisposable
     private readonly GraphicsDevice                       _graphicsDevice;
     private readonly IReadOnlyList<IViewFlushableRenderer> _renderers;
     private readonly SpriteBatch                          _spriteBatch;
+    // Each view is drawn under one state guard, never nested: the guard captures into this array instead of allocating one.
+    private readonly RenderTargetBinding[] _viewGuardTarget = new RenderTargetBinding[1];
 
     // The settings a view is drawn with while the debug tools cut its shadows.
     private static readonly Shadows.ShadowSettings NoShadows = new() { Enabled = false };
@@ -535,7 +537,7 @@ public sealed class RenderPipeline : IDisposable
             bool useHdr = colorPlan.UseHdrSceneTarget && HasTonemapShader();
             RenderTarget2D hdrTarget = null;
 
-            using var guard = new GraphicsStateGuard(_graphicsDevice);
+            using var guard = new GraphicsStateGuard(_graphicsDevice, _viewGuardTarget);
 
             // E19.TR-4a: the retained frame still holds the previous frame here, before the scene target is
             // bound and cleared; copy it to the captured image, or report the request unavailable (once).

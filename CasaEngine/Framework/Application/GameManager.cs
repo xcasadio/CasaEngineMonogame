@@ -288,7 +288,7 @@ public class GameManager
                 throw new InvalidOperationException("FirstWorldLoaded is undefined");
             }
 
-            SetWorldToLoad(GameSettings.ProjectSettings.FirstWorldLoaded);
+            RequestWorld(GameSettings.ProjectSettings.FirstWorldLoaded);
         }
     }
 
@@ -312,6 +312,16 @@ public class GameManager
         AdvanceTime(gameTime, isReplacedByTheGame);
     }
 
+    /// <summary>
+    /// What a world change frees: first the sounds the world being left did not use are given back (their files are then
+    /// unheld), then every asset nobody holds (ADR-0036).
+    /// </summary>
+    internal int FreeUnusedAssets()
+    {
+        _game?.AudioSystemComponent?.Service?.ReleaseUnrequestedClips();
+        return _assetContentManager?.CollectUnreferenced() ?? 0;
+    }
+
     /// <summary>Loads or resumes the world asked for. True when the game asked for another one as that one came.</summary>
     private bool ChangeWorld(GameTime gameTime)
     {
@@ -320,7 +330,7 @@ public class GameManager
             // ADR-0036: a world change starts. Free what nobody holds any more, before the old world is
             // cleared: its holders still hold what they use, so nothing that crosses the change is freed,
             // and whatever they give back while clearing stays pending until the next world change.
-            int freedAssetCount = _assetContentManager?.CollectUnreferenced() ?? 0;
+            int freedAssetCount = FreeUnusedAssets();
 
             // ADR-0037 (P7): visible proof, at Info level, that unreferenced assets are actually freed
             // across a world change.
@@ -336,7 +346,7 @@ public class GameManager
 
         if (!string.IsNullOrEmpty(_worldToLoad))
         {
-            var assetInfo = AssetCatalog.GetByFileName(_worldToLoad);
+            var assetInfo = AssetCatalog.FindByFileName(_worldToLoad);
 
             // ADR-0313: read before the current world is cleared, so a refused demo world leaves it as it is.
             if (assetInfo != null && RefusesDemoWorlds && IsDemoWorldFile(assetInfo))
@@ -652,7 +662,7 @@ public class GameManager
             return $"ChangeWorld: no world asset '{worldFileName}' is registered in this project.";
         }
 
-        SetWorldToLoad(worldFileName);
+        RequestWorld(worldFileName);
         return null;
     }
 
@@ -689,7 +699,7 @@ public class GameManager
     }
 
     private DataDrivenScreen CreateDataDrivenScreen(string assetIdOrName, IUIViewRuntime view)
-        => new(_game.AssetContentManager, assetIdOrName, CreateScreenActionContext(view, ReadScreenGameServices()));
+        => new(_game.AssetContentManager, assetIdOrName, CreateScreenActionContext(view, ReadScreenGameServices()), readFromProjectFile: true);
 
     private ScreenGameServices ReadScreenGameServices()
         => new(
@@ -713,7 +723,7 @@ public class GameManager
             IsTopScreen = screen => view is UIRoot root && ReferenceEquals(root.ScreenStack.InputScreen, screen),
             OpenScreen = assetIdOrName => PushNewScreen(view, CreateDataDrivenScreen(assetIdOrName, view)),
             CloseScreen = view.RemoveScreen,
-            ChangeWorld = SetWorldToLoad,
+            ChangeWorld = RequestWorld,
             PlaySound = PlaySound,
             Quit = game.Quit,
             StartFade = action => StartScreenFade(game.ScreenEffects(), action),
@@ -750,7 +760,7 @@ public class GameManager
 
     internal static bool IsScreenAsset(string assetIdOrName) => IsCataloguedAs(FindAsset(assetIdOrName), ScreenAssetType);
 
-    internal static bool IsWorldAsset(string fileName) => IsCataloguedAs(AssetCatalog.GetByFileName(fileName), WorldAssetType);
+    internal static bool IsWorldAsset(string fileName) => IsCataloguedAs(AssetCatalog.FindByFileName(fileName), WorldAssetType);
 
     /// <summary>
     /// The sound the name or id designates. The type is checked here because <c>SoundAssetLoader</c> would read any
@@ -821,7 +831,7 @@ public class GameManager
     }
 
     private static AssetInfo FindAsset(string assetIdOrName)
-        => Guid.TryParse(assetIdOrName, out var assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Get(assetIdOrName);
+        => Guid.TryParse(assetIdOrName, out var assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Find(assetIdOrName);
 
     private static bool IsCataloguedAs(AssetInfo assetInfo, string assetType)
         => assetInfo != null && string.Equals(assetInfo.AssetType, assetType, StringComparison.OrdinalIgnoreCase);
@@ -846,6 +856,13 @@ public class GameManager
     /// the manager would clear it and it could no longer be resumed (ADR-0293). Install the other world with
     /// <see cref="SetWorldToLoad(Scene.World.World)"/> instead.</exception>
     public void SetWorldToLoad(string worldNameToLoad)
+    {
+        AssetCatalog.ReportNameLookup(worldNameToLoad);
+        RequestWorld(worldNameToLoad);
+    }
+
+    /// <summary><see cref="SetWorldToLoad(string)"/> for a name read from a file of the project: never reported.</summary>
+    internal void RequestWorld(string worldNameToLoad)
     {
         if (_currentWorld is { IsAsleep: true })
         {

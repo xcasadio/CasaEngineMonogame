@@ -10,7 +10,18 @@ public static class AssetCatalog
     private static readonly Dictionary<string, AssetInfo> _assetInfosByName = new();
     private static readonly Dictionary<string, AssetInfo> _assetInfosByFileName = new();
 
+    // The names already reported; see ReportNameLookups.
+    private static readonly HashSet<string> _reportedNames = new();
+
     public static bool IsLoaded { get; private set; }
+
+    /// <summary>
+    /// When true, <see cref="Get(string)"/> and <see cref="GetByFileName"/> write a warning, once for each name: a lookup by
+    /// name finds the wrong asset, or none, after a rename, and it is invisible to the dependency report (ADR-0603). The
+    /// engine reads the names written in the files of a project without it. Off by default; the launcher turns it on in a
+    /// build that has the debug tools.
+    /// </summary>
+    public static bool ReportNameLookups { get; set; }
 
     public static IEnumerable<AssetInfo> AssetInfos => _assetInfos.Values;
 
@@ -37,11 +48,25 @@ public static class AssetCatalog
 
     public static AssetInfo Get(string name)
     {
+        ReportNameLookup(name);
+        return Find(name);
+    }
+
+    public static AssetInfo GetByFileName(string fileName)
+    {
+        ReportNameLookup(fileName);
+        return FindByFileName(fileName);
+    }
+
+    /// <summary><see cref="Get(string)"/> for a name read from a file of the project: never reported.</summary>
+    internal static AssetInfo Find(string name)
+    {
         _assetInfosByName.TryGetValue(name, out var assetInfo);
         return assetInfo;
     }
 
-    public static AssetInfo GetByFileName(string fileName)
+    /// <summary><see cref="GetByFileName"/> for a name read from a file of the project: never reported.</summary>
+    internal static AssetInfo FindByFileName(string fileName)
     {
         _assetInfosByFileName.TryGetValue(fileName, out var assetInfo);
         return assetInfo;
@@ -260,7 +285,32 @@ public static class AssetCatalog
         _assetInfos.Clear();
         _assetInfosByName.Clear();
         _assetInfosByFileName.Clear();
+        lock (_reportedNames)
+        {
+            _reportedNames.Clear();
+        }
+
         IsLoaded = false;
+    }
+
+    /// <summary>Reports a name that game code gave; see <see cref="ReportNameLookups"/>.</summary>
+    internal static void ReportNameLookup(string name)
+    {
+        // Nothing but this test when it is off: lookups happen during a game.
+        if (!ReportNameLookups || name == null)
+        {
+            return;
+        }
+
+        lock (_reportedNames)
+        {
+            if (!_reportedNames.Add(name))
+            {
+                return;
+            }
+        }
+
+        Logs.WriteWarning($"Asset looked up by name from game code: '{name}'. A rename breaks such a lookup; use the asset id.");
     }
 
     internal static bool CanRenameInternal(string newName)
@@ -300,7 +350,7 @@ public static class AssetCatalog
     /// <summary>
     /// Takes <paramref name="assetInfo"/> off <paramref name="name"/>, which it no longer has or no longer is in the catalog
     /// to have. Several assets may carry a name: when the name pointed to this one, the homonym listed last takes it, the one a
-    /// reload of the saved catalog would give it to (a save writes <see cref="AssetInfos"/> in order, a load keeps the last).
+    /// reload of the saved catalog would give it to (a save keeps homonyms in the order of <see cref="AssetInfos"/>, a load keeps the last).
     /// </summary>
     private static void ReleaseName(AssetInfo assetInfo, string name)
     {

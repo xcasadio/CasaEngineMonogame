@@ -43,7 +43,6 @@ public sealed class ScreenAndWorldCutsceneActionsTests : IDisposable
 
     public void Dispose()
     {
-        Logs.Close();
         AssetCatalog.ClearInternal();
     }
 
@@ -228,7 +227,7 @@ public sealed class ScreenAndWorldCutsceneActionsTests : IDisposable
             Assert.Equal(CutsceneRuntimeState.Failed, world.CutsceneDirector.GetDebugSnapshot().State);
             Assert.Equal(CutsceneRuntimeState.Failed, Assert.Single(ended).State);
             Assert.Single(logger.Errors);
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 
@@ -254,6 +253,7 @@ public sealed class ScreenAndWorldCutsceneActionsTests : IDisposable
         Logs.AddLogger(logger);
 
         PlayAndStep(world, new ChangeWorldCutsceneActionData { Target = "missing.world" });
+        Logs.RemoveLogger(logger);
 
         Assert.Equal(CutsceneRuntimeState.Failed, Assert.Single(ended).State);
         Assert.Null(manager.PendingWorldToLoad);
@@ -278,6 +278,7 @@ public sealed class ScreenAndWorldCutsceneActionsTests : IDisposable
                 new WaitCutsceneActionData { Seconds = 0f },
             },
         });
+        Logs.RemoveLogger(logger);
 
         Assert.Equal("second.world", manager.PendingWorldToLoad);
         Assert.Equal(CutsceneRuntimeState.Completed, Assert.Single(ended).State);

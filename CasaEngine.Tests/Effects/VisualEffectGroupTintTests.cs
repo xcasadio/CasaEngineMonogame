@@ -26,7 +26,7 @@ public sealed class VisualEffectGroupTintTests : IDisposable
         Logs.AddLogger(_logger);
     }
 
-    public void Dispose() => Logs.Close();
+    public void Dispose() => Logs.RemoveLogger(_logger);
 
     // The amount goes up by one tenth per step.
     private static VisualEffectGroupTintElement Tint(int start = 0, int? end = null, string group = Scenery)

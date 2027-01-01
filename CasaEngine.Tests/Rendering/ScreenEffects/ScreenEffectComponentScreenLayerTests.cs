@@ -75,6 +75,7 @@ public class ScreenEffectComponentScreenLayerTests
         component.Service.SetOverlay(10, 20, 30, 255, SpriteBlendMode.AlphaBlend);
 
         component.Update(new GameTime());
+        component.Draw(new GameTime());
 
         Assert.Single(Coverage.GetSpriteDatas(renderer));
         Assert.False(view.TryGetScreenLayerOrder(component, out _));
@@ -92,6 +93,19 @@ public class ScreenEffectComponentScreenLayerTests
         Assert.Empty(Coverage.GetSpriteDatas(renderer));
         Assert.True(view.TryGetScreenLayerOrder(component, out var order));
         Assert.Equal(ScreenLayerOrder.Veil, order);
+    }
+
+    [Fact]
+    public void UnderA2dCamera_TwoUpdatesBeforeADraw_QueueTheVeilOnce()
+    {
+        var (component, renderer, _) = CreateUnder2dCamera();
+        component.Service.SetOverlay(10, 20, 30, 128, SpriteBlendMode.AlphaBlend);
+
+        component.Update(new GameTime());
+        component.Update(new GameTime());
+        (component as IDrawable)?.Draw(new GameTime());
+
+        Assert.Single(Coverage.GetSpriteDatas(renderer));
     }
 
     [Fact]
@@ -130,9 +144,11 @@ public class ScreenEffectComponentScreenLayerTests
         component.Service.SortOrder = ScreenLayerOrder.Veil;
         component.Service.SetOverlay(10, 20, 30, 255, SpriteBlendMode.AlphaBlend);
         component.Update(new GameTime());
+        component.Draw(new GameTime());
 
         component.Service.SortOrder = 1500;
         component.Update(new GameTime());
+        component.Draw(new GameTime());
         Assert.True(view.TryGetScreenLayerOrder(component, out var moved));
         Assert.Equal(1500, moved);
         Assert.Single(view.ScreenLayers);
@@ -140,6 +156,7 @@ public class ScreenEffectComponentScreenLayerTests
         // Its own registration at 100 must not keep it a screen-space layer once the explicit order is gone.
         component.Service.SortOrder = null;
         component.Update(new GameTime());
+        component.Draw(new GameTime());
         Assert.False(view.TryGetScreenLayerOrder(component, out _));
         Assert.Single(Coverage.GetSpriteDatas(renderer));
     }

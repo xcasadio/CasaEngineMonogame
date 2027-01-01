@@ -50,7 +50,7 @@ public sealed class CameraOccluderSystemTests : IDisposable
 
     public void Dispose()
     {
-        Logs.Close();
+        Logs.RemoveLogger(_logger);
         _rig.Dispose();
     }
 

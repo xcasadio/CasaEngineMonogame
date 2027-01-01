@@ -72,7 +72,7 @@ public class GameSessionEndTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         return logger.Errors;

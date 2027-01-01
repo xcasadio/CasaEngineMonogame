@@ -56,6 +56,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
     private ShaderVariantLibrary _variantLibrary;
     private RenderShaderSelector _shaderSelector;
     private Texture2D _whiteTexture;
+    // The shadow pass binds one target at most: its state guard captures into this array instead of allocating one.
+    private readonly RenderTargetBinding[] _shadowGuardTarget = new RenderTargetBinding[1];
     private StaticMeshRendererComponent _staticMeshRendererComponent;
 
     /// <summary>
@@ -813,7 +815,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             return;
         }
 
-        using var guard = new GraphicsStateGuard(context.Device);
+        using var guard = new GraphicsStateGuard(context.Device, _shadowGuardTarget);
 
         Rectangle viewport = shadowLight.AtlasViewport;
         context.Device.SetRenderTarget(context.Shadows.ShadowMapAtlas);

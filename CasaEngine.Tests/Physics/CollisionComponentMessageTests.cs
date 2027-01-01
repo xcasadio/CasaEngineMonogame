@@ -34,6 +34,7 @@ public sealed class CollisionComponentMessageTests : IDisposable
     public void Dispose()
     {
         _physics.Dispose();
+        Logs.RemoveLogger(_log);
     }
 
     [Fact]

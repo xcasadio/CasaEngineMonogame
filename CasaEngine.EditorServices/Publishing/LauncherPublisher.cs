@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 using CasaEngine.EditorServices.Scripting;
+using CasaEngine.Processes;
 
 namespace CasaEngine.EditorServices.Publishing;
 
@@ -70,12 +71,14 @@ public static class LauncherPublisher
     // On the command line ';' and ',' start another property, and "%xx" stands for a character.
     private static string Escape(string value) => value.Replace("%", "%25").Replace(";", "%3B").Replace(",", "%2C");
 
-    private static void Run(List<string> arguments, string workingDirectory, CancellationToken cancellation)
+    internal static void Run(List<string> arguments, string workingDirectory, CancellationToken cancellation)
     {
         var startInfo = new ProcessStartInfo("dotnet")
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
             UseShellExecute = false,
             CreateNoWindow = true,
             WorkingDirectory = workingDirectory,
@@ -84,18 +87,25 @@ public static class LauncherPublisher
         ChildProcess.KeepFromBuildServers(startInfo);
 
         var output = new StringBuilder();
-        using var process = new Process { StartInfo = startInfo };
-        process.OutputDataReceived += (_, e) => { if (e.Data != null) { lock (output) { output.AppendLine(e.Data); } } };
-        process.ErrorDataReceived += (_, e) => { if (e.Data != null) { lock (output) { output.AppendLine(e.Data); } } };
+        Process started;
         try
         {
-            process.Start();
+            started = ProcessStarter.Shared.Start(startInfo, cancellation, prepared =>
+            {
+                prepared.OutputDataReceived += (_, e) => { if (e.Data != null) { lock (output) { output.AppendLine(e.Data); } } };
+                prepared.ErrorDataReceived += (_, e) => { if (e.Data != null) { lock (output) { output.AppendLine(e.Data); } } };
+            });
         }
         catch (Win32Exception exception)
         {
             throw new PublishException($"dotnet could not be started: the .NET SDK is needed to publish. {exception.Message}", exception);
         }
+        catch (ProcessStartTimeoutException exception)
+        {
+            throw new PublishException(exception.Message, exception);
+        }
 
+        using var process = started;
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
         if (!ChildProcess.WaitForExit(process, TimeoutMilliseconds, cancellation))

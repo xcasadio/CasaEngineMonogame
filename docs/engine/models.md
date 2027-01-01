@@ -1,7 +1,7 @@
 # Static and skinned 3D models
 
 > **Status:** Implemented
-> **Verified against:** `e249e3dc2`; the unlit mark of a glTF material against `d7474c7ac` with the change of ADR-0607; the per-model skeleton and clips against `f66aefe72` and the mesh range check against `7b6521bca` with the changes that add them; the reuse of the static mesh queue entries against `882fea7c9` with the change that adds it; what a reimport keeps of a rigged model against `8f08858df` with the change that adds it; the removal of instanced rendering against `f98e3e462` + this change; `RestoreMaterialOverrides` and the models attached under a model against `00311ce71` + the changes that add them
+> **Verified against:** `e249e3dc2`; the unlit mark of a glTF material against `d7474c7ac` with the change of ADR-0607; the per-model skeleton and clips against `f66aefe72` and the mesh range check against `7b6521bca` with the changes that add them; the reuse of the static mesh queue entries against `882fea7c9` with the change that adds it; what a reimport keeps of a rigged model against `8f08858df` with the change that adds it; the removal of instanced rendering against `f98e3e462` + this change; `RestoreMaterialOverrides` and the models attached under a model against `00311ce71` + the changes that add them; the release of the static model buffers (ADR-0637) against `2b755b412` + this change (tests)
 > **Verification:** code, build, tests, demo, editor, manual check missing
 > **Summary:** Entry point of the 3D model system: the `.staticModel` asset and its `StaticModelComponent` (a generated hierarchy of sub-mesh components, material slots and slot overrides), the `.model` asset and its `SkinnedMeshComponent` (a glTF rigged model, a skeleton and clips), how glTF files are read, the skinning modes, and how the two mesh renderers draw them.
 > **Code:** `CasaEngine/Framework/Rendering/Models/`, `CasaEngine/Framework/Scene/Entities/Components/` (`StaticModelComponent.cs`, `StaticModelSubMeshComponent.cs`, `SkinnedMeshComponent.cs`, `ArrowComponent.cs`), `CasaEngine/Framework/Assets/Animations/` (`GltfRiggedModelReader.cs`, `GltfRiggedMaterialReader.cs`, `SkinnedMeshAsset.cs`), `CasaEngine/Framework/Assets/Loaders/ModelLoader.cs`, `CasaEngine/Framework/Materials/Runtime/MaterialSlotOverride.cs`, `CasaEngine/Framework/Rendering/` (`SkinningMode.cs`, `SkinningModeSelection.cs`, `SkinningModeSelectionResolver.cs`), `CasaEngine/Framework/Application/Components/` (`StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`), `CasaEngine/Content/Shaders/skinEffect.fx`
@@ -113,7 +113,7 @@ The sub-mesh children of a `StaticModelComponent` are not saved (`IsGeneratedFro
 2. A `StaticModelComponent` initialises the model once (`StaticModel.Initialize`: slot metadata, GPU buffers, materials), then builds its sub-mesh children.
 3. Each frame, every drawing component calls `AddMesh` on its renderer during `Draw`. `Flush` runs once per view: it draws shadow casters, the scene depth, then the opaque meshes, and puts the transparent ones in the queue of the view.
 4. A skinned mesh draws the pose of the animation runtime of the component. Without an animation runtime it draws the bind pose.
-5. On unload the components give their handles back. The vertex and index buffers of a static model are not released (see Limitations).
+5. On unload the components give their handles back. The vertex and index buffers of a static model nobody holds are released when the asset manager frees it, at a world change.
 
 ## C# usage
 
@@ -194,7 +194,7 @@ Defects found by [the review of the models system](../audits/retrodoc-review-mod
 
 - **Joint limit.** A glTF with more than 127 joints does not load: one error gives the file, the number of joints and the limit, and `ModelLoader` returns null.
 - **D4.** `StaticModelSubMeshComponent.GetBoundingBox` transforms every vertex of the mesh at each request. The queue entries of both renderers are reused, so submitting allocates nothing. See [the review](../audits/retrodoc-review-models.md).
-- **D5.** The vertex and index buffers of a `StaticModel` are not released when the asset is freed (`StaticModel.Dispose` only gives back the texture handles); an `ArrowComponent` builds a new model per instance and never releases it. See [the review](../audits/retrodoc-review-models.md).
+- **D5.** The asset manager releases the vertex and index buffers of a `StaticModel` it frees ([ADR-0637](../decisions/0637-a-freed-static-model-releases-its-gpu-buffers.md)). A model made by code and never registered in the manager keeps its buffers until the finalizer: an `ArrowComponent` builds one per instance. See [the review](../audits/retrodoc-review-models.md).
 - **Bad index ranges.** A mesh whose indices or sub-mesh ranges leave its buffers logs one error at load, with its name, and is never drawn; it keeps its place and material slots, and the other meshes of the model are drawn.
 - **D7.** A malformed `material_asset_id` raises a `FormatException` that does not name the mesh or the key. See [the review](../audits/retrodoc-review-models.md).
 - **D8.** The bounds of a glTF mesh always include the origin: a mesh entirely on the positive side of an axis has a `Min` of 0 on that axis. See [the review](../audits/retrodoc-review-models.md).

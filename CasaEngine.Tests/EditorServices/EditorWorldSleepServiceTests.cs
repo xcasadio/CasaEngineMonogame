@@ -584,7 +584,7 @@ public class EditorWorldSleepServiceTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 
@@ -613,7 +613,7 @@ public class EditorWorldSleepServiceTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 
@@ -639,7 +639,7 @@ public class EditorWorldSleepServiceTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 }

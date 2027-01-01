@@ -48,7 +48,7 @@ public sealed class DialogueCutsceneActionTests : IDisposable
     public void Dispose()
     {
         AssetCatalog.ClearInternal();
-        Logs.Close();
+        Logs.RemoveLogger(_log);
     }
 
     private DialogueBoxesTests.FakeUi Ui => (DialogueBoxesTests.FakeUi)_rig.Manager.ViewManager.ActiveView.UIView;

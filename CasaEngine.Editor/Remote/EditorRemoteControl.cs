@@ -68,6 +68,9 @@ internal interface IEditorRemoteHost : IDebugRemoteHost
     /// <summary>Starts play mode as the toolbar button does (scripts built first), but with these options; failures are logged.</summary>
     void StartPlay(EditorPlayOptions options);
 
+    /// <summary>True while a Play asked before waits for the scripts to be built.</summary>
+    bool IsPlayPending { get; }
+
     void StopPlay();
 
     /// <summary>Asks for a capture (<c>window</c> or <c>viewport</c>) written to <paramref name="path"/> at the end of the next frame.</summary>

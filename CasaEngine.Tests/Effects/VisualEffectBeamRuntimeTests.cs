@@ -91,7 +91,7 @@ public sealed partial class VisualEffectRuntimeTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Contains("keeps its last placement", Assert.Single(logger.Warnings), StringComparison.Ordinal);
@@ -122,7 +122,7 @@ public sealed partial class VisualEffectRuntimeTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Contains("until both of its ends are read", Assert.Single(logger.Warnings), StringComparison.Ordinal);

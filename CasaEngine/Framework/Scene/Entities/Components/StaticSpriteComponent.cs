@@ -853,7 +853,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// <summary>Resolves a sprite data by its catalog name, then holds it through a handle (P6).</summary>
     private void LoadSpriteData(string spriteDataName)
     {
-        var assetInfo = AssetCatalog.Get(spriteDataName);
+        var assetInfo = AssetCatalog.Find(spriteDataName);
         if (assetInfo == null)
         {
             RemoveCollisions();
@@ -1074,6 +1074,13 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     }
 
     public void TryLoadSpriteData(string spriteDataName)
+    {
+        AssetCatalog.ReportNameLookup(spriteDataName);
+        TryLoadSpriteDataFromFile(spriteDataName);
+    }
+
+    // For a name read from a file of the project, a cutscene for instance.
+    internal void TryLoadSpriteDataFromFile(string spriteDataName)
     {
         if (spriteDataName == null)
         {

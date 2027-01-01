@@ -45,7 +45,7 @@ public class BoneAttachmentWorldEntryTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         // Status only tells the last read: an early read without a pose would leave a warning.

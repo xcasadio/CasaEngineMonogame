@@ -134,7 +134,7 @@ public sealed class AnimationEventSurfaceSoundLoaderTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
             skinnedMesh.Dispose();
         }
 

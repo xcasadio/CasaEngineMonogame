@@ -112,4 +112,4 @@ Not taken, to do by hand: the Inspector with the third keyframe selected, and th
 - Editor guide: [animation2d_editor_casaengine.md](../editor/animation2d_editor_casaengine.md); remote control: [editor-remote-control.md](../editor/editor-remote-control.md)
 - Architecture: [animation2d.md](../architecture/animation2d.md)
 - Sample: `Projects/SpriteCutsceneSample` and its `README.md`
-- Review: [retrodoc-review-animation2d.md](../audits/retrodoc-review-animation2d.md). Defects that touch a step: D10 (`PingPong` is listed in **Type** and plays as `Once`).
+- Review: [retrodoc-review-animation2d.md](../audits/retrodoc-review-animation2d.md).

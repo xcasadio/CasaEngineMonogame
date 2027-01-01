@@ -301,12 +301,13 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     /// <summary>Ticks per second of the logical clock of the animation ends; 0 when the clock is off (default).</summary>
     public int LogicalTickRate => _logicalTickRate;
 
-    /// <summary>Current tick of the logical clock: ticks since the last reset, modulo the duration for a Loop.</summary>
+    /// <summary>Current tick of the logical clock: ticks since the last reset, modulo the duration for a Loop or a PingPong.</summary>
     public int LogicalTick => _logicalTick;
 
     /// <summary>
     /// Duration of the current animation in logical ticks: 0 when the duration is not positive, when the clock
-    /// is off or when there is no animation, else the duration times the rate rounded to the nearest tick (at least 1).
+    /// is off or when there is no animation, else the duration times the rate rounded to the nearest tick (at least 1),
+    /// twice that for a PingPong, whose loop is forward and back.
     /// </summary>
     public int LogicalDurationTicks => _logicalDurationTicks;
 
@@ -425,11 +426,17 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             return;
         }
 
-        _logicalIsLoop = _currentCompositionSampler.AnimationType == AnimationType.Loop;
+        _logicalIsLoop = _currentCompositionSampler.AnimationType != AnimationType.Once;
         var durationSeconds = _currentCompositionSampler.DurationSeconds;
         _logicalDurationTicks = durationSeconds <= 0f
             ? 0
             : Math.Max(1, (int)Math.Round((double)durationSeconds * _logicalTickRate, MidpointRounding.AwayFromZero));
+
+        // One loop of a PingPong is forward and back, twice the same number of ticks: its turn falls on a tick.
+        if (_currentCompositionSampler.AnimationType == AnimationType.PingPong)
+        {
+            _logicalDurationTicks *= 2;
+        }
     }
 
     /// <summary>Re-aligns the logical tick on a seek, without any event.</summary>

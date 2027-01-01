@@ -63,34 +63,34 @@ public class LitDiffuseMaterial : MaterialBase
         bool hasNormalMap = hasBasColor && (features & ShaderFeature.NormalMap) != 0;
         bool hasVertexColor = (features & ShaderFeature.VertexColor) != 0;
 
-        //  Every technique has a _VertexColor variant (ADR-0299), taken when the drawn mesh carries vertex colours.
-        string vertexColorSuffix = hasVertexColor ? "_VertexColor" : string.Empty;
-
+        //  Every technique has a _VertexColor variant (ADR-0299), taken when the drawn mesh carries vertex colours. Both names are
+        //  literals: one is read at each draw, and assembling it would allocate.
         if (hasReflection)
         {
             return (hasBasColor, hasNormalMap) switch
             {
-                (true, true) => "LitForward_PixelLighting_Texture_NormalMap_Reflection",
-                (true, false) => "LitForward_PixelLighting_Texture_Reflection",
-                _ => "LitForward_PixelLighting_Reflection",
-            } + vertexColorSuffix;
+                (true, true) => Pick(hasVertexColor, "LitForward_PixelLighting_Texture_NormalMap_Reflection", "LitForward_PixelLighting_Texture_NormalMap_Reflection_VertexColor"),
+                (true, false) => Pick(hasVertexColor, "LitForward_PixelLighting_Texture_Reflection", "LitForward_PixelLighting_Texture_Reflection_VertexColor"),
+                _ => Pick(hasVertexColor, "LitForward_PixelLighting_Reflection", "LitForward_PixelLighting_Reflection_VertexColor"),
+            };
         }
 
         if (hasNormalMap)
         {
-            return "LitForward_PixelLighting_Texture_NormalMap" + vertexColorSuffix;
+            return Pick(hasVertexColor, "LitForward_PixelLighting_Texture_NormalMap", "LitForward_PixelLighting_Texture_NormalMap_VertexColor");
         }
 
-        var techniqueName = (hasBasColor, oneLight) switch
+        return (hasBasColor, oneLight) switch
         {
-            (true, true) => "LitForward_PixelLighting_OneLight_Texture",
-            (true, false) => "LitForward_PixelLighting_Texture",
-            (false, true) => "LitForward_PixelLighting_OneLight",
-            _ => "LitForward_PixelLighting",
+            (true, true) => Pick(hasVertexColor, "LitForward_PixelLighting_OneLight_Texture", "LitForward_PixelLighting_OneLight_Texture_VertexColor"),
+            (true, false) => Pick(hasVertexColor, "LitForward_PixelLighting_Texture", "LitForward_PixelLighting_Texture_VertexColor"),
+            (false, true) => Pick(hasVertexColor, "LitForward_PixelLighting_OneLight", "LitForward_PixelLighting_OneLight_VertexColor"),
+            _ => Pick(hasVertexColor, "LitForward_PixelLighting", "LitForward_PixelLighting_VertexColor"),
         };
-
-        return techniqueName + vertexColorSuffix;
     }
+
+    private static string Pick(bool vertexColor, string name, string vertexColorName)
+        => vertexColor ? vertexColorName : name;
 
     private static bool CanUseOneLightTechnique(in RenderContext context)
     {

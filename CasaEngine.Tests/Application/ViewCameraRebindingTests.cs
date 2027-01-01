@@ -138,7 +138,7 @@ public class ViewCameraRebindingTests
             => typeof(World).GetProperty(nameof(World.Game), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
                 .SetValue(World, null);
 
-        public void Dispose() => Logs.Close();
+        public void Dispose() => Logs.RemoveLogger(_logger);
     }
 
     // ---- the rebinding ----

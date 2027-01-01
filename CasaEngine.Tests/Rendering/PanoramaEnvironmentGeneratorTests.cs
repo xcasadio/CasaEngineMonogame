@@ -14,7 +14,7 @@ public class PanoramaEnvironmentGeneratorTests
     [Fact]
     public void GetOrCreateCubemap_AMissingPanoramaFile_WarnsOnce_WithItsPath()
     {
-        var warnings = WarningCapture.Start();
+        using var warnings = WarningCapture.Start();
         var info = new AssetInfo(Guid.NewGuid()) { Name = "sky", FileName = $"sky-{Guid.NewGuid():N}.png" };
         EditorAssetCatalogService.Add(info);
         try

@@ -134,7 +134,7 @@ public class CutsceneBindingComponentTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Equal(new[] { "self", "target" }, loaded.Roles.Keys);
@@ -247,7 +247,7 @@ public class CutsceneBindingComponentTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Equal(new[] { FirstCompanionId, SecondCompanionId }, loaded.Companions.Select(companion => companion.CutsceneAssetId));

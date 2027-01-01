@@ -444,7 +444,8 @@ public sealed class VideoSpriteComponentTests : IDisposable
         var harness = new WorldVideoHarness(NewLoader());
         var entity = VideoEntity("missing-film");
         var errors = new List<string>();
-        Logs.AddLogger(new CapturingLogger(errors));
+        var logger = new CapturingLogger(errors);
+        Logs.AddLogger(logger);
         try
         {
             harness.World.AddEntity(entity);
@@ -452,7 +453,7 @@ public sealed class VideoSpriteComponentTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.DoesNotContain(entity, harness.World.Entities);

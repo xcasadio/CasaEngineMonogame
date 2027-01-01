@@ -546,6 +546,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0574](0574-the-world-sorts-its-entities-in-a-flat-array-tested-with-simd.md) | The world sorts its entities in a flat array tested with SIMD | Accepted | 2026-12-31 |
 | [ADR-0575](0575-a-root-entity-is-drawn-when-the-bounds-of-its-child-entities-are-in-view.md) | A root entity is drawn when the bounds of its child entities are in view | Accepted | 2026-12-31 |
 | [ADR-0579](0579-root-motion-of-a-looping-clip-and-events-of-the-layers.md) | Root motion goes on across the loop, and a layer raises the events of its clip | Accepted | 2026-12-31 |
+| [ADR-0580](0580-a-pingpong-2d-animation-goes-forth-and-back.md) | A PingPong 2D animation goes forth and back, without end | Accepted | 2027-01-01 |
 | [ADR-0581](0581-the-backdrop-layers-and-effect-quads-are-submitted-at-draw.md) | The backdrop layers and the effect quads are submitted once per drawn frame | Accepted | 2026-12-31 |
 | [ADR-0576](0576-the-open-documents-survive-the-layout.md) | The open documents survive the layout | Accepted | 2026-12-31 |
 | [ADR-0577](0577-a-copied-asset-gets-its-own-id.md) | A copied asset gets its own id | Accepted | 2026-12-31 |
@@ -559,6 +560,9 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0588](0588-a-jump-has-a-duration-in-seconds.md) | A jump has a duration in seconds | Accepted | 2026-12-31 |
 | [ADR-0589](0589-sixty-updates-per-second-is-the-reference-of-per-update-settings.md) | Sixty updates per second is the reference of the settings that were per update | Accepted | 2026-12-31 |
 | [ADR-0590](0590-a-particle-effect-is-sorted-as-one-object-among-translucent-ones.md) | A particle effect is sorted as one object among the translucent ones | Accepted | 2026-12-31 |
+| [ADR-0616](0616-screen-effects-are-not-an-entity-component.md) | The screen effects are not an entity component | Accepted | 2027-01-01 |
+| [ADR-0617](0617-an-event-at-time-zero-fires.md) | An animation event at 0 s fires | Accepted | 2027-01-01 |
+| [ADR-0618](0618-the-sway-of-a-looping-clip-follows-the-blend-weight.md) | The sway of a looping clip follows the blend weight | Accepted | 2027-01-01 |
 | [ADR-0591](0591-the-viewport-reads-the-world-at-the-click.md) | The viewport reads the objects a click can take in the world, at the click | Accepted | 2026-12-31 |
 | [ADR-0592](0592-a-viewport-click-selects-what-is-drawn-under-the-pointer.md) | A viewport click selects what is drawn under the pointer | Accepted | 2026-12-31 |
 | [ADR-0593](0593-a-disabled-character-pauses-its-orders-and-the-last-order-gives-the-mode-back.md) | A disabled character pauses its orders, and the last order gives the mode back | Accepted | 2026-12-31 |
@@ -571,6 +575,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0600](0600-ship-liberation-sans-and-the-license-of-every-shipped-font.md) | Ship Liberation Sans, and the license text of every shipped font | Accepted | 2026-12-31 |
 | [ADR-0601](0601-the-launcher-takes-the-project-beside-it-and-logs-in-the-users-folder.md) | The launcher takes the project beside it and logs in the user's folder | Accepted | 2026-12-31 |
 | [ADR-0602](0602-a-published-game-is-a-folder-assembled-from-its-project.md) | A published game is a folder assembled from its project | Accepted | 2026-12-31 |
+| [ADR-0603](0603-the-asset-dependencies-are-found-by-searching-the-texts-of-the-project.md) | The asset dependencies are found by searching the texts of the project | Accepted | 2027-01-01 |
 | [ADR-0604](0604-the-remote-control-replays-input-inside-the-editor-window.md) | The remote control replays mouse and keyboard input inside the editor window | Accepted | 2027-01-01 |
 | [ADR-0605](0605-undoing-a-deletion-gives-the-entity-its-place-back.md) | Undoing a deletion gives the entity its place back | Accepted | 2027-01-01 |
 | [ADR-0606](0606-an-asset-dropped-in-the-view-goes-under-the-pointer.md) | An asset dropped in the view goes under the pointer | Accepted, amended by ADR-0614 | 2027-01-01 |
@@ -582,6 +587,12 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0613](0613-dialogue-answers-take-their-look-from-the-box-markup-and-tell-when-the-mark-moves.md) | Dialogue answers take their look from the box markup, and the box tells when the mark moves | Proposed | 2027-01-01 |
 | [ADR-0614](0614-what-is-dropped-in-the-view-stands-on-the-surface.md) | What is dropped in the view stands on the surface, by its bounds | Accepted | 2027-01-01 |
 | [ADR-0615](0615-the-engine-has-its-own-icon.md) | The engine has its own icon, built from one SVG | Accepted | 2027-01-01 |
+| [ADR-0620](0620-the-editor-builds-scripts-in-the-background.md) | The editor builds the scripts in the background | Accepted | 2027-01-01 |
+| [ADR-0630](0630-idle-render-targets-and-old-generated-skies-are-freed.md) | Free the idle render targets and the old generated skies | Accepted | 2027-01-01 |
+| [ADR-0633](0633-the-asset-catalog-is-written-by-name.md) | The asset catalog is written sorted by name | Accepted | 2027-01-01 |
+| [ADR-0634](0634-sounds-a-whole-world-did-not-use-are-freed.md) | Sounds a whole world did not use are freed at the next world change | Accepted | 2027-01-01 |
+| [ADR-0636](0636-starting-a-process-is-bounded.md) | Starting a process is bounded, in a project of its own | Accepted | 2027-01-01 |
+| [ADR-0637](0637-a-freed-static-model-releases-its-gpu-buffers.md) | A freed static model releases its GPU buffers | Accepted | 2027-01-01 |
 | [ADR-0648](0648-a-texture-flipbook-can-hold-a-named-image.md) | A texture flipbook can hold a named image | Proposed | 2027-01-01 |
 | [ADR-0649](0649-texture-flipbooks-can-be-shared-by-an-asset.md) | Texture flipbooks can be shared by an asset | Proposed | 2027-01-01 |
 

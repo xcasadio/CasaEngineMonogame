@@ -102,19 +102,19 @@ public sealed class LinearBlendAnimationNode : IAnimationGraphRuntimeNode, IAnim
         }
     }
 
-    bool IAnimationGraphRootMotionNode.TryGetRootMotion(AnimationController controller, out RootMotionDelta delta)
+    bool IAnimationGraphRootMotionNode.TryGetRootMotion(AnimationController controller, out RootMotionStep step)
     {
         if (Inputs.Count == 2)
         {
-            return AnimationGraphRootMotion.TryBlend(Source, Target, Math.Clamp(Parameter, 0f, 1f), controller, out delta);
+            return AnimationGraphRootMotion.TryBlend(Source, Target, Math.Clamp(Parameter, 0f, 1f), controller, out step);
         }
 
         var clampedParameter = Math.Clamp(Parameter, 0f, Inputs.Count - 1f);
         var lowerIndex = (int)MathF.Floor(clampedParameter);
         var upperIndex = Math.Min(lowerIndex + 1, Inputs.Count - 1);
         return lowerIndex == upperIndex
-            ? AnimationGraphRootMotion.TryGet(Inputs[lowerIndex], controller, out delta)
-            : AnimationGraphRootMotion.TryBlend(Inputs[lowerIndex], Inputs[upperIndex], clampedParameter - lowerIndex, controller, out delta);
+            ? AnimationGraphRootMotion.TryGet(Inputs[lowerIndex], controller, out step)
+            : AnimationGraphRootMotion.TryBlend(Inputs[lowerIndex], Inputs[upperIndex], clampedParameter - lowerIndex, controller, out step);
     }
 
     private static void AdvanceNode(IAnimationGraphNode node, float elapsedSeconds)

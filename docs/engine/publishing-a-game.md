@@ -31,6 +31,8 @@ A folder of the project that is a junction or a symbolic link is not followed: i
 
 `Ctrl+C` cancels the publication: the builds and the game it started stop, and the previous publication is unchanged. Killing the command stops them too.
 
+Windows can be stuck so that it never finishes creating a new process. The publication then fails after 30 seconds with "Windows did not finish creating the process ... restart the PC", and exit code 1; `Ctrl+C` works during that wait. The thread that waits for Windows cannot be freed: in the editor, every later publication is refused with a message until Windows answers, and a process it creates late is stopped.
+
 ## Licences
 
 `Licences/` of the publication holds the licence of the engine, of MGUI, of the Liberation Sans and JetBrains Mono fonts, of the Lucide icons (`Lucide.txt`: the docking buttons of MGUI are drawn from them, [MGUI ADR-0067](../../MGUI/Docs/decisions/0067-the-icons-come-from-lucide-and-the-sample-icons-belong-to-the-samples.md)), and one text per package and .NET runtime pack the launcher ships, from `Licences/ThirdParty/` of the engine. A dependency without its text stops the publication and is named; add the text taken from the package or from the official repository of the library.
@@ -44,13 +46,14 @@ A publication also carries a few small images of the engine and of MGUI (the che
 An optional `publish.json` beside the project file. Every key is optional; an unknown key or an absent icon stops the publication.
 
 ```json
-{ "Name": "Mon Jeu", "Icon": "Publish/game.ico", "Include": ["Data/*.json"], "Exclude": ["Skins/**", "Models/sources/**"] }
+{ "Name": "Mon Jeu", "Icon": "Publish/game.ico", "Include": ["Data/*.json"], "Exclude": ["Skins/**", "Models/sources/**"], "AlwaysInclude": ["enemy_*"] }
 ```
 
 - `Name`: the name of the executable and of the publication. Default: `ProjectName`.
 - `Icon`: an `.ico` of the project. Default: the icon of the engine, the one of the launcher ([ADR-0615](../decisions/0615-the-engine-has-its-own-icon.md)).
 - `Include`: patterns of files to publish although the engine does not read their type and the catalogue does not name them: a data file your scripts read, a plugin dependency.
 - `Exclude`: patterns of files left out, with `/`, `*`, `**` and `?`, whatever the case. It wins over `Include`.
+- `AlwaysInclude`: patterns on the name or the path of assets that code finds by a name it builds. It publishes nothing more; it keeps them out of "No user found" in the [asset report](asset-dependencies.md), which ends a publication (ADR-0603).
 
 An `Include` that is not followed gets a warning: a pattern that publishes nothing, a file it names that is left out all the same, or a folder in which it matches files although nothing is taken from it (`node_modules`, a dot folder other than `.git`, `.vs` and `.casaeditor`, a `bin` or `obj` that is not beside a `.csproj`).
 

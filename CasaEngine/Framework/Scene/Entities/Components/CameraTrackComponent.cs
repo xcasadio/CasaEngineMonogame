@@ -813,7 +813,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable, IPhysicsPoseFo
             return null;
         }
 
-        var assetInfo = Guid.TryParse(track, out var assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Get(track);
+        var assetInfo = Guid.TryParse(track, out var assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Find(track);
         if (assetInfo == null)
         {
             failure = "it is not in the asset catalog.";

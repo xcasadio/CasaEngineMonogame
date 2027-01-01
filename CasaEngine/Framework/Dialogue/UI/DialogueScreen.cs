@@ -227,7 +227,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler, I
 
         try
         {
-            _replacementHandle = AcquireScreenAsset(assetContentManager, _replacementName, out _replacementFilePath);
+            _replacementHandle = AcquireScreenAsset(assetContentManager, _replacementName, out _replacementFilePath, readFromProjectFile: true);
         }
         catch (Exception ex) when (IsMarkupFailure(ex))
         {

@@ -22,7 +22,7 @@ public sealed class UIScreenLoadWarningTests : IDisposable
 
     public void Dispose()
     {
-        Logs.Close();
+        Logs.RemoveLogger(_logger);
         EngineEnvironment.ProjectPath = _previousProjectPath;
         Directory.Delete(_directory, recursive: true);
     }

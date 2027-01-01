@@ -3602,7 +3602,7 @@ internal static class CutsceneActionCoroutineFactory
 
         if (action.Sprite != null)
         {
-            AssetInfo spriteInfo = AssetCatalog.Get(action.Sprite);
+            AssetInfo spriteInfo = AssetCatalog.Find(action.Sprite);
             if (spriteInfo == null)
             {
                 return $"ShowSprite: sprite '{action.Sprite}' is not in the asset catalog.";
@@ -3616,7 +3616,7 @@ internal static class CutsceneActionCoroutineFactory
             try
             {
                 // A sprite that fails to load leaves the current sprite of the entity in place.
-                sprite.TryLoadSpriteData(action.Sprite);
+                sprite.TryLoadSpriteDataFromFile(action.Sprite);
             }
             catch (Exception exception)
             {

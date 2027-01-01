@@ -3,6 +3,7 @@ using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices.Audio;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Audio.Decoding;
 using CasaEngine.Tests.Audio;
 using Xunit;
 
@@ -45,7 +46,7 @@ public sealed class AudioWaveformBuilderTests : IDisposable
 
     public void Dispose()
     {
-        Logs.Close();
+        Logs.RemoveLogger(_logger);
         EngineEnvironment.ProjectPath = _previousProjectPath;
         AssetCatalog.ClearInternal();
 
@@ -420,6 +421,100 @@ public sealed class AudioWaveformBuilderTests : IDisposable
         AudioWaveformResult result = AudioWaveformBuilder.BuildFromFile(path);
 
         Assert.Equal(AudioWaveformStatus.Unreadable, result.Status);
+    }
+
+    // ----- A long ogg is read block by block -----
+
+    private const string LongOgg = "sweeps-stereo-22050-180s.ogg";
+
+    [Theory]
+    [InlineData(AudioFixtures.MonoOgg22050)]
+    [InlineData(AudioFixtures.MonoOgg44100)]
+    [InlineData(AudioFixtures.StereoOgg44100)]
+    [InlineData("sweep-noise-stereo-44100-q10.ogg")]
+    [InlineData(LongOgg)]
+    public void AnOgg_DrawsAsItsWholeDecodeDoes(string fixture)
+    {
+        byte[] bytes = AudioFixtures.ReadBytes(fixture);
+        DecodedPcm decoded = OggDecoder.Decode(bytes, fixture);
+        AudioWaveform expected = AudioWaveformBuilder.BuildFromSamples(decoded.Samples, decoded.ChannelCount, 512, decoded.SampleRate);
+
+        AudioWaveform waveform = AudioWaveformBuilder.BuildFromFile(WriteFile("Music/" + fixture, bytes)).Waveform;
+
+        Assert.Equal(expected.Duration, waveform.Duration);
+        Assert.Equal(expected.ColumnCount, waveform.ColumnCount);
+        for (int column = 0; column < expected.ColumnCount; column++)
+        {
+            Assert.Equal(expected.GetMinimum(column), waveform.GetMinimum(column), 2f / 32768f);
+            Assert.Equal(expected.GetMaximum(column), waveform.GetMaximum(column), 2f / 32768f);
+        }
+    }
+
+    [Fact]
+    public void ALongOgg_IsNeverHeldWholeInMemory()
+    {
+        // Three minutes of 22050 Hz stereo: the file is 1 MB and its 16 bit samples 16 MB.
+        string path = WriteFile("Music/long.ogg", AudioFixtures.ReadBytes(LongOgg));
+        AudioWaveformBuilder.BuildFromFile(WriteFile("Music/warm.ogg", AudioFixtures.ReadBytes(AudioFixtures.StereoOgg44100)));
+
+        long before = AllocationWindow.Start();
+        AudioWaveformResult result = AudioWaveformBuilder.BuildFromFile(path);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(AudioWaveformStatus.Ready, result.Status);
+        Assert.True(allocated < 4 * 1024 * 1024, $"{allocated} bytes allocated.");
+    }
+
+    // The player stops where the decoder does, so the drawing does too, over its whole width.
+    [Fact]
+    public void ADamagedOgg_DrawsTheFramesItGives_AndWarnsOnce()
+    {
+        byte[] bytes = AudioFixtures.ReadBytes(LongOgg);
+        Array.Clear(bytes, bytes.Length / 2, 2000);
+
+        AudioWaveformResult result = AudioWaveformBuilder.BuildFromFile(WriteFile("Music/damaged.ogg", bytes));
+
+        Assert.Equal(AudioWaveformStatus.Ready, result.Status);
+        Assert.Equal(512, result.Waveform.ColumnCount);
+        Assert.InRange(result.Waveform.Duration.TotalSeconds, 1, 179);
+        Assert.True(result.Waveform.GetMaximum(511) > result.Waveform.GetMinimum(511));
+        Assert.Single(_logger.Lines);
+    }
+
+    // The headers are whole, so the file opens and announces its length, but no audio page can be decoded.
+    [Fact]
+    public void AnOggThatGivesNoSound_IsUnreadable()
+    {
+        byte[] bytes = AudioFixtures.ReadBytes(AudioFixtures.StereoOgg44100);
+        ClearAudioPageBodies(bytes);
+
+        AudioWaveformResult result = AudioWaveformBuilder.BuildFromFile(WriteFile("Music/silent.ogg", bytes));
+
+        Assert.Equal(AudioWaveformStatus.Unreadable, result.Status);
+        Assert.Equal("Audio file unreadable.", result.Reason);
+        Assert.Null(result.Waveform);
+        Assert.Single(_logger.Lines);
+    }
+
+    // An Ogg page is a 27 byte header, its segment table, then the segments. The pages of the audio have a granule position.
+    private static void ClearAudioPageBodies(byte[] bytes)
+    {
+        for (var page = 0; page + 27 <= bytes.Length && bytes.AsSpan(page, 4).SequenceEqual("OggS"u8);)
+        {
+            int body = page + 27 + bytes[page + 26];
+            var length = 0;
+            for (int segment = page + 27; segment < body; segment++)
+            {
+                length += bytes[segment];
+            }
+
+            if (BitConverter.ToInt64(bytes, page + 6) > 0)
+            {
+                Array.Clear(bytes, body, length);
+            }
+
+            page = body + length;
+        }
     }
 
     [Fact]

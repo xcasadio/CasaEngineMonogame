@@ -207,7 +207,7 @@ public class RetargetProfileAssetLoaderTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         return logger.Warnings;

@@ -35,7 +35,7 @@ Les autres formats binaires du moteur ne citent aucun asset (constaté pendant l
 
 Rien n'est écrit sur le disque. L'éditeur calcule l'index à la première demande, hors du fil de l'interface, puis ne relit que les fichiers dont la taille ou la date a changé. Un document ouvert et non enregistré n'est pas vu : la question de suppression le dit s'il y en a.
 
-La vitesse sur un très grand projet n'est pas mesurée avec du code C#. La tâche 1.2 la mesure sur un projet fabriqué de 25 000 fichiers et 2 Go, taille proche du plus grand projet compté par l'audit. Au-delà de 5 s pour le premier calcul, passer en ⚠️ et demander.
+La vitesse sur un très grand projet n'est pas mesurée avec du code C#. La tâche 1.2 la mesure sur un projet fabriqué de 25 000 fichiers et 2 Go, taille proche du plus grand projet compté par l'audit. Mesuré sur 25 001 fichiers et 1,8 Go : 1,2 à 1,4 s sur des fichiers que le système a déjà lus, 11 à 13 s sur des fichiers jamais lus, dont 10,9 s pour les ouvrir et les lire seulement. L'auteur accepte ces chiffres (2027-01-01) à la place du critère de 5 s : le calcul ne bloque pas l'éditeur.
 
 ### 4. Suppression
 

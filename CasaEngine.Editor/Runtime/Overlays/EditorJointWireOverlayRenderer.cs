@@ -18,10 +18,10 @@ public sealed class EditorJointWireOverlayRenderer : IDisposable
     public const int MaxLines = 8192;
 
     /// <summary>The color of a skeleton bone.</summary>
-    public static readonly Color BoneColor = new(90, 200, 255, 230);
+    public static readonly Color BoneColor = Color.FromNonPremultiplied(90, 200, 255, 230);
 
     /// <summary>The color of the axes of a point.</summary>
-    public static readonly Color PointColor = new(255, 215, 60, 240);
+    public static readonly Color PointColor = Color.FromNonPremultiplied(255, 215, 60, 240);
 
     /// <summary>The color of a joint the selection cites.</summary>
     public static readonly Color HighlightColor = new(255, 70, 200, 255);

@@ -370,7 +370,7 @@ public sealed class SetVisibleCutsceneActionTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
     }
 

@@ -732,7 +732,7 @@ public sealed class CameraTrackComponentTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         var error = Assert.Single(logger.Errors);
@@ -761,7 +761,7 @@ public sealed class CameraTrackComponentTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         var error = Assert.Single(logger.Errors);
@@ -786,7 +786,7 @@ public sealed class CameraTrackComponentTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         var error = Assert.Single(logger.Errors);
@@ -991,7 +991,7 @@ public sealed class CameraTrackComponentTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Single(logger.Errors);

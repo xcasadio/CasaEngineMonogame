@@ -46,7 +46,7 @@ public sealed class SoundBusChoicesTests : IDisposable
 
     public void Dispose()
     {
-        Logs.Close();
+        Logs.RemoveLogger(_logger);
         GameSettings.ProjectSettings.AudioMixerAsset = _previousSetting;
         EngineEnvironment.ProjectPath = _previousProjectPath;
         AssetCatalog.ClearInternal();

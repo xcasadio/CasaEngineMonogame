@@ -65,7 +65,7 @@ public sealed class Animation2dInspectorPanelTests : IDisposable
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.False(opened);

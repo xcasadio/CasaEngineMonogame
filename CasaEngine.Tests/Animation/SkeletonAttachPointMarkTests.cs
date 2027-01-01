@@ -85,7 +85,7 @@ public sealed class SkeletonAttachPointMarkTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
             File.Delete(file);
         }
 

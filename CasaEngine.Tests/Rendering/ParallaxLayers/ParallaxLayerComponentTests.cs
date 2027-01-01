@@ -35,7 +35,7 @@ public sealed class ParallaxLayerComponentTests : IDisposable
 
     public void Dispose()
     {
-        Logs.Close();
+        Logs.RemoveLogger(_logger);
     }
 
     [Fact]

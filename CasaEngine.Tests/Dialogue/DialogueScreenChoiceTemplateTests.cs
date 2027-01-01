@@ -338,7 +338,7 @@ public sealed class DialogueScreenChoiceTemplateTests : IDisposable
         }
         finally
         {
-            Logs.Close(); // detaches every logger added during this test, including `logger`.
+            Logs.RemoveLogger(logger);
         }
 
         return logger.Warnings;

@@ -1,7 +1,20 @@
+using CasaEngine.EditorServices.Dependencies;
 using CasaEngine.EditorServices.Publishing;
 using CasaEngine.Shaders;
 
-const string Usage = "Usage: casa-publish <project.json> <output-folder> [--no-run] [--run-seconds <n>] [--engine <engine-folder>]";
+const string Usage = "Usage: casa-publish <project.json> <output-folder> [--no-run] [--run-seconds <n>] [--engine <engine-folder>]\n"
+    + "       casa-publish report <project.json>";
+
+if (args.Length > 0 && args[0] == "report")
+{
+    if (args.Length != 2)
+    {
+        Console.Error.WriteLine(Usage);
+        return 2;
+    }
+
+    return AssetReportCommand.Run(args[1], Console.Out, Console.Error, ProjectEffectCache.ReadSources);
+}
 
 var paths = new List<string>();
 string? engine = null;
@@ -45,11 +58,12 @@ if (engine == null)
     return 2;
 }
 
+using var cancellation = new CancellationTokenSource();
 var publisher = new GamePublisher(source =>
 {
     try
     {
-        var compiled = ShaderCompiler.Compile(source, string.Empty, TargetPlatform.DesktopGL);
+        var compiled = ShaderCompiler.Compile(source, string.Empty, TargetPlatform.DesktopGL, cancellation: cancellation.Token);
         return new CompiledEffect(compiled.ByteCode, compiled.Logs);
     }
     catch (InvalidOperationException exception)
@@ -59,7 +73,6 @@ var publisher = new GamePublisher(source =>
 });
 
 // Ctrl+C stops the builds and the game this started, and removes the work folder.
-using var cancellation = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) =>
 {
     e.Cancel = true;
@@ -74,6 +87,11 @@ try
     Print("Removed from the catalogue", report.Plan.RemovedAssets);
     Print("Published but not in the catalogue", report.Plan.Unlisted);
     Print("Warnings", report.Warnings);
+    foreach (var line in report.Assets?.Lines() ?? [])
+    {
+        Console.WriteLine(line);
+    }
+
     Console.WriteLine($"Published in {report.OutputFolder}");
     return 0;
 }
@@ -82,7 +100,7 @@ catch (OperationCanceledException)
     Console.Error.WriteLine("Publication cancelled; any previous publication is unchanged.");
     return 1;
 }
-catch (Exception exception) when (exception is PublishException or IOException or UnauthorizedAccessException)
+catch (Exception exception) when (exception is PublishException or IOException or UnauthorizedAccessException or TimeoutException)
 {
     Console.Error.WriteLine($"Publication failed: {exception.Message}");
     return 1;

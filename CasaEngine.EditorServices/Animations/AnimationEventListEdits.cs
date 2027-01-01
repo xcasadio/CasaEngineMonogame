@@ -19,15 +19,12 @@ public sealed record AnimationEventListEdit(
 
 /// <summary>
 /// The edits of the list of events of a skeletal clip (ADR-0557). Every result is sorted by time; events at one instant
-/// keep their order, and a new one goes after them. A time placed by an edit stays between the first image (1/60 s) and
-/// the end of the clip; an event that the file already puts outside keeps its time until it is moved. Two events equal in
-/// everything are never created.
+/// keep their order, and a new one goes after them. A time placed by an edit stays between 0, where an event fires when
+/// the clip starts (ADR-0617), and the end of the clip; an event that the file already puts outside keeps its time until
+/// it is moved. Two events equal in everything are never created.
 /// </summary>
 public static class AnimationEventListEdits
 {
-    /// <summary>The first instant a placed event can take: the game never fires an event at time 0.</summary>
-    public const float FirstImageSeconds = 1f / 60f;
-
     public const string DefaultName = "NewEvent";
 
     public const string DuplicateMessage = "The same event is already there.";
@@ -161,8 +158,7 @@ public static class AnimationEventListEdits
     }
 
     /// <summary>
-    /// Writes one event again, as a field of the Inspector does. A changed time may be typed down to 0 (the game then never
-    /// fires the event) and up to the end of the clip.
+    /// Writes one event again, as a field of the Inspector does. A changed time stays between 0 and the end of the clip.
     /// </summary>
     public static AnimationEventListEdit Replace(
         IReadOnlyList<EditableAnimationEvent> events,
@@ -205,16 +201,13 @@ public static class AnimationEventListEdits
         => Math.Abs(left.TimeSeconds - right.TimeSeconds) < SameInstant
            && (left with { TimeSeconds = right.TimeSeconds }).Equals(right);
 
-    // A clip shorter than one image has only its end to offer.
-    private static float LowestInstant(float durationSeconds) => Math.Min(FirstImageSeconds, Math.Max(0f, durationSeconds));
-
     private static float Limit(float timeSeconds, float durationSeconds)
-        => Math.Clamp(timeSeconds, LowestInstant(durationSeconds), Math.Max(0f, durationSeconds));
+        => Math.Clamp(timeSeconds, 0f, Math.Max(0f, durationSeconds));
 
     // The shift of a block, so that its first and last events stay in the clip; the end wins when the block does not fit.
     private static float ClampShift(float shift, float earliest, float latest, float durationSeconds)
     {
-        var lowest = LowestInstant(durationSeconds) - earliest;
+        var lowest = -earliest;
         var highest = Math.Max(0f, durationSeconds) - latest;
         return lowest > highest ? highest : Math.Clamp(shift, lowest, highest);
     }

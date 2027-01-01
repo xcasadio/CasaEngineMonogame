@@ -723,7 +723,7 @@ public sealed partial class VisualEffectRuntimeTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Empty(logger.Warnings);
@@ -792,7 +792,7 @@ public sealed partial class VisualEffectRuntimeTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Equal(4, logger.Warnings.Count);
@@ -1256,7 +1256,7 @@ public sealed partial class VisualEffectRuntimeTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Collection(logger.Warnings,
@@ -1465,7 +1465,7 @@ public sealed partial class VisualEffectRuntimeTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         AssertNear(new Vector3(13, 9, 35), live.LocalPosition);
@@ -1511,7 +1511,7 @@ public sealed partial class VisualEffectRuntimeTests
         }
         finally
         {
-            Logs.Close();
+            Logs.RemoveLogger(logger);
         }
 
         Assert.Contains("without a valid placement", Assert.Single(logger.Warnings));

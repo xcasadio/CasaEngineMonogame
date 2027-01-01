@@ -159,7 +159,7 @@ public sealed class ParallaxLayerRepeatGpuTests
             }
             finally
             {
-                Logs.Close();
+                Logs.RemoveLogger(logger);
             }
         });
     }

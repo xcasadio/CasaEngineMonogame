@@ -21,8 +21,8 @@ public sealed class EditorCameraFrustumOverlayRenderer : IDisposable
     private const int LinesPerFrustum = 12;
     private const int LinesPerBounds = 4;
 
-    private static readonly Color FrustumColor = new(255, 214, 92, 230);
-    private static readonly Color BoundsColor = new(92, 214, 255, 230);
+    private static readonly Color FrustumColor = Color.FromNonPremultiplied(255, 214, 92, 230);
+    private static readonly Color BoundsColor = Color.FromNonPremultiplied(92, 214, 255, 230);
 
     private readonly Vector3[] _corners = new Vector3[EditorCameraFrustum.CornerCount];
     private readonly VertexPositionColor[] _vertices = new VertexPositionColor[MaxLineVertices];

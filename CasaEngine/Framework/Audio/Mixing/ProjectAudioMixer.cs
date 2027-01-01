@@ -45,7 +45,7 @@ public sealed class ProjectAudioMixer
             }
 
             setting = setting.Trim();
-            if (!TryResolveAssetId(setting, out Guid id))
+            if (!TryFindAssetId(setting, out Guid id))
             {
                 throw new InvalidOperationException("no asset has this id or name");
             }
@@ -74,6 +74,17 @@ public sealed class ProjectAudioMixer
     /// <summary>Resolves an asset id (<see cref="Guid.TryParse(string, out Guid)"/>) or else a catalog name.</summary>
     public static bool TryResolveAssetId(string idOrName, out Guid id)
     {
+        if (!Guid.TryParse(idOrName, out _))
+        {
+            AssetCatalog.ReportNameLookup(idOrName);
+        }
+
+        return TryFindAssetId(idOrName, out id);
+    }
+
+    // For the project setting: a name read from a file of the project is not reported.
+    private static bool TryFindAssetId(string idOrName, out Guid id)
+    {
         id = Guid.Empty;
         if (string.IsNullOrWhiteSpace(idOrName))
         {
@@ -85,7 +96,7 @@ public sealed class ProjectAudioMixer
             return true;
         }
 
-        var info = AssetCatalog.Get(idOrName);
+        var info = AssetCatalog.Find(idOrName);
         if (info == null)
         {
             return false;

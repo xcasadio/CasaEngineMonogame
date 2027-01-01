@@ -13,7 +13,7 @@ Faits relus au `c8050e70e` :
 - **Polices de même famille** : libérer l'une retire aussi l'autre des textes (S23-D15, `CasaEngine/Framework/UI/UIFontRegistry.cs:136`).
 - **Calques de décor dessinés deux fois** quand deux mises à jour précèdent un dessin (S18-D3, `ScrollingLayerComponent.cs:63`, `CellularLayerComponent.cs`). Décision de l'auteur du 2026-12-31 : une seule fois par image.
 
-Hors périmètre : la règle d'un événement placé à 0 s. Pour les clips 3D, elle est décidée (il ne part pas) et vaut aussi pour les couches. En 2D, elle attend l'auteur sur `xcasadio/animation2d-event-at-zero`.
+Hors périmètre à l'origine : la règle d'un événement placé à 0 s. L'auteur a répondu le 2027-01-01 qu'il se déclenche, en 2D et en 3D (ADR-0617).
 
 Branche voisine : `xcasadio/animation2d-event-at-zero` modifie `Animation2dCompositionSampler.cs`, le fichier de PingPong. Elle ne réalise pas PingPong. La tâche PingPong se fait après sa fusion ou son abandon.
 

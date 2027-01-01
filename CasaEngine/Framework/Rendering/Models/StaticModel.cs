@@ -106,6 +106,9 @@ public class StaticModel : ObjectBase, IDisposable
         }
     }
 
+    /// <summary>The buffers are gone: a holder that kept this instance uploads them again at its next <see cref="Initialize"/>.</summary>
+    internal void ForgetGraphicsBuffers() => _isInitialized = false;
+
     public bool ReferencesAnyMaterialAsset(ISet<Guid> materialAssetIds)
     {
         ArgumentNullException.ThrowIfNull(materialAssetIds);
