@@ -465,13 +465,20 @@ public sealed class World : ObjectBase
             }
         }
 
-        ClearEntities(true);
-        CollisionField = null;
-        MovementObstacleProbe = null;
-        SegmentTriggers.Clear();
-        GroundRegions.Clear();
-        DisposePhysicsWorldContext();
-        ReleasePlayerStartupSettings();
+        // An entity that fails to leave does not keep what the world holds: the rest is released, then its error goes on.
+        try
+        {
+            ClearEntities(true);
+        }
+        finally
+        {
+            CollisionField = null;
+            MovementObstacleProbe = null;
+            SegmentTriggers.Clear();
+            GroundRegions.Clear();
+            DisposePhysicsWorldContext();
+            ReleasePlayerStartupSettings();
+        }
     }
 
     public Entity SpawnEntity<T>(string assetName) where T : Entity
@@ -1044,7 +1051,7 @@ public sealed class World : ObjectBase
 
     private void DisposePhysicsWorldContext()
     {
-        if (Game == null)
+        if (Game?.PhysicsSystemComponent == null)
         {
             return;
         }

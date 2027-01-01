@@ -1,4 +1,6 @@
+using System.Reflection;
 using CasaEngine.EditorServices;
+using CasaEngine.Framework.Physics;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
@@ -14,6 +16,11 @@ public sealed class WorldClearAndLookupTests
         public override void Detach() => throw new InvalidOperationException("cannot leave");
 
         public override EntityComponent Clone() => new FailingOnLeave();
+    }
+
+    public class NullProxy : DispatchProxy
+    {
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => null;
     }
 
     private sealed class Marker : TransformComponent
@@ -38,7 +45,10 @@ public sealed class WorldClearAndLookupTests
             roots.Add(root);
         }
 
+        world.MovementObstacleProbe = DispatchProxy.Create<IMovementObstacleProbe, NullProxy>();
+
         var exception = Assert.Throws<InvalidOperationException>(world.Clear);
+        Assert.Null(world.MovementObstacleProbe);
 
         Assert.Equal("cannot leave", exception.Message);
         Assert.Empty(world.Entities);
