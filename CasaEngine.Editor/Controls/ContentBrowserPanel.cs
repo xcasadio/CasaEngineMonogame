@@ -52,6 +52,7 @@ namespace CasaEngine.Editor.Controls;
 /// </summary>
 public class ContentBrowserPanel
 {
+    private const int ToolTipMaxWidth = 480;
     private const int ToolTipMaxHeight = 600;
 
     private static readonly Color ToolbarBackgroundColor = EditorThemePalette.ToolbarBackground;
@@ -2928,11 +2929,12 @@ public class ContentBrowserPanel
         FitToolTipHeight(binding);
     }
 
-    //  The width depends on the type, the height on the content; MGUI measures it again when a text changes
+    //  The width depends on the type and grows for a line that does not wrap, up to ToolTipMaxWidth; MGUI measures it again
+    //  when a text changes
     private static void FitToolTipHeight(ItemToolTipBinding binding)
     {
         int width = binding.IsTexture ? 280 : 260;
-        binding.ToolTip.ApplySizeToContent(SizeToContent.Height, width, 1, width, ToolTipMaxHeight, false);
+        binding.ToolTip.ApplySizeToContent(SizeToContent.WidthAndHeight, width, 1, ToolTipMaxWidth, ToolTipMaxHeight, false);
     }
 
     private static void SetToolTipText(MGTextBlock textBlock, string value)
