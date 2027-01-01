@@ -11,6 +11,17 @@ Changer le nom d'une entité SHALL créer une seule entrée d'historique (source
 - **WHEN** l'auteur tape un nom de dix lettres, valide, puis annule une fois
 - **THEN** l'ancien nom revient
 
+### Requirement: L'annulation suit le panneau utilisé
+Annuler et rétablir SHALL agir sur l'historique du panneau où l'auteur vient d'appuyer, même si son onglet n'a jamais été activé (source : `GameEditor.cs`).
+
+#### Scenario: Suppression juste après l'ouverture
+- **WHEN** l'auteur ouvre un projet, supprime un fichier dans le Content Browser affiché, puis fait Ctrl+Z
+- **THEN** le fichier revient
+
+#### Scenario: Retour au monde
+- **WHEN** l'auteur appuie ensuite dans la vue ou la Hierarchy
+- **THEN** Ctrl+Z agit sur l'historique du monde
+
 ### Requirement: Chaque commande de menu agit
 Une commande visible du menu principal SHALL avoir un effet propre (source : `GameEditor.cs`).
 

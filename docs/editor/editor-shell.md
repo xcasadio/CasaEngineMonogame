@@ -215,7 +215,7 @@ A document with unsaved changes shows " *" at the end of its tab title. Closing 
 
 ## Undo and redo
 
-The shell keeps one history per authoring context: the world, and one per open document. Undo and Redo act on the history of the active document (World Viewport active: the world). The structure, the contexts and the plug-in of a new panel are in [editor-history.md](editor-history.md); the values written by the Inspector are in [editor-inspector.md](editor-inspector.md).
+The shell keeps one history per authoring context: the world, and one per open document. Undo and Redo act on the history of the active document (World Viewport active: the world), or on the Content Browser history once the author has pressed in that panel, until a press in the viewport, the Hierarchy or the Inspector. The structure, the contexts and the plug-in of a new panel are in [editor-history.md](editor-history.md); the values written by the Inspector are in [editor-inspector.md](editor-inspector.md).
 
 - The menu label is "Undo <description>" or "Redo <description>" with the description of the entry (`BuildHistoryMenuLabel`). Observed in the editor: adding an entity with `entity.create`, then `history.undo`, answered the description "Add Entity" (so the menu reads "Undo Add Entity"); the status went from `unsaved_changes: true` to `false` and back to `true` after `history.redo`.
 - Each history keeps 100 entries (`EditorHistoryStack`); the oldest is dropped beyond that.

@@ -47,6 +47,9 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 - [ ] ⏳ 4.5 En vue 2D, poser côte à côte les assets déposés ensemble (S29-D25 ; toujours vrai après la pose sur la surface).
   Fichiers : `EditorDropPlacement.cs`, `WorldViewportPanel.cs`. Test rouge : `EditorDropPlacementTests`. Docs : `world-editing.md`. Commit : `fix(editor): space the assets dropped together in the 2D view by their size`.
 
+- [x] ✅ 4.6 Ctrl+Z du Content Browser dès l'ouverture : l'historique suit le panneau où l'auteur appuie (ajout approuvé par l'auteur, 2027-01-01).
+  Fichiers : `GameEditor.cs`. Test rouge : `PressedPanelHistoryTests`. Docs : `content-browser.md`, `editor-shell.md`. Commit : `fix(editor): undo in the panel the author presses in`.
+
 ## 5. Fin
 
 - [ ] ⏳ 5.1 Essai joué par l'agent, sur une copie de `Projects/SampleProject` dans `E:/temp-ai` : dossier déposé, entité changée par un autre programme puis enregistrée, Ctrl+X dans le monde, menus, recherche après suppression, carte rouverte. Une capture par geste.

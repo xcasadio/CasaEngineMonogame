@@ -246,6 +246,7 @@ public partial class GameEditor : Game, IObservableUpdate
     private MGElement _tileMapToolboxContent;
     private ContentBrowserPanel _contentBrowserPanel;
     private MGElement _contentBrowserContent;
+    private bool _wasPointerPressed;
     private readonly Dictionary<string, UIScreenPreviewPanel> _screenPreviewPanels = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _screenPreviewPanelTitles = new(StringComparer.Ordinal);
     private readonly Dictionary<string, MaterialAssetInspectorPanel> _materialInspectorPanels = new(StringComparer.Ordinal);
@@ -4762,6 +4763,71 @@ public partial class GameEditor : Game, IObservableUpdate
 
         SyncActiveEditorDocumentFromDockState();
         RefreshActiveHistoryContext();
+    }
+
+    // The history follows the panel the author presses in: a tab shown since the start is never activated.
+    private void FollowPointerPress()
+    {
+        var mouse = _windowInputSource.GetMouseState();
+        bool pressed = mouse.LeftButton == ButtonState.Pressed || mouse.RightButton == ButtonState.Pressed;
+        bool newPress = pressed && !_wasPointerPressed;
+        _wasPointerPressed = pressed;
+        if (!newPress)
+        {
+            return;
+        }
+
+        // A press in a menu is not a press in the panel under it.
+        for (var menu = _desktop.ActiveContextMenu; menu != null; menu = menu.ActiveContextMenu)
+        {
+            if (menu.HoveredElement != null)
+            {
+                return;
+            }
+        }
+
+        foreach (var window in _desktop.Windows)
+        {
+            FollowPressedWindow(window);
+        }
+    }
+
+    // A window covered by another one at the pointer has no hovered element.
+    private void FollowPressedWindow(MGWindow window)
+    {
+        FollowPressedElement(window.HoveredElement);
+        foreach (var nested in window.NestedWindows)
+        {
+            FollowPressedWindow(nested);
+        }
+    }
+
+    private void FollowPressedElement(MGElement pressed)
+    {
+        if (pressed == null || _dockHost?.LayoutModel == null)
+        {
+            return;
+        }
+
+        // Asked first: floating or hidden at a side, the Content Browser is in none of the tab groups.
+        if (_contentBrowserContent?.IsSelfOrAncestorOf(pressed) == true)
+        {
+            RefreshActiveHistoryContext(EditorPanelIds.ContentBrowser);
+            return;
+        }
+
+        foreach (var group in _dockHost.LayoutModel.GetAllTabGroups())
+        {
+            foreach (var panel in group.Panels)
+            {
+                // The logs have no history: a press there leaves it where it is.
+                if (panel.Id != EditorPanelIds.Output && panel.GetCachedContent()?.IsSelfOrAncestorOf(pressed) == true)
+                {
+                    RefreshActiveHistoryContext(panel.Id);
+                    return;
+                }
+            }
+        }
     }
 
     private void RefreshActiveHistoryContext(string activePanelId = null)
@@ -9503,6 +9569,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 _playModeService?.IsPlaySessionActive == true,
                 _worldViewportPanel?.MainView is { } mainView && _editorRuntime?.InputComponent.InputRouter?.KeyboardFocusViewId == mainView.Id);
             _desktop.Update();
+            FollowPointerPress();
             editorShellCapturesKeyboard = IsEditorShellCapturingKeyboard();
             editorShellBlocksViewportPointer = IsEditorShellBlockingViewportPointer(_desktop);
             if (editorShellCapturesKeyboard)
