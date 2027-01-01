@@ -1282,6 +1282,8 @@ public partial class GameEditor : Game, IObservableUpdate
         if (!TryLoadPersistedDockLayout(logOutcome: false))
         {
             ResetDockLayoutToDefault();
+            // The view is kept at each close, the layout only by its menu command: a project without one keeps its view.
+            LoadPersistedViewportViewState();
         }
 
         SyncContextualToolPanels();
