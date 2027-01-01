@@ -50,7 +50,7 @@ An optional `publish.json` beside the project file. Every key is optional; an un
 - `Include`: patterns of files to publish although the engine does not read their type and the catalogue does not name them: a data file your scripts read, a plugin dependency.
 - `Exclude`: patterns of files left out, with `/`, `*`, `**` and `?`, whatever the case. It wins over `Include`.
 
-An `Include` that is not followed gets a warning: a pattern that publishes nothing, or a file it names that is left out all the same.
+An `Include` that is not followed gets a warning: a pattern that publishes nothing, a file it names that is left out all the same, or a folder in which it matches files although nothing is taken from it (`node_modules`, a dot folder other than `.git`, `.vs` and `.casaeditor`, a `bin` or `obj` that is not beside a `.csproj`).
 
 A file is published when the catalogue names it, when `Include` names it, or when it has a type the engine reads: its own formats, `.casaplugin`, `.png` `.gif` `.jpg` `.jpeg` `.bmp` `.tga` `.dds` `.hdr`, `.wav` `.ogg`, `.cur`, `.gltf` `.glb` `.bin`, `.fnt` `.ttf` `.otf`, `.xaml`, `.mgfxc`. Any other file is left out and named in a warning, so a file a script reads by its path goes in `Include`.
 

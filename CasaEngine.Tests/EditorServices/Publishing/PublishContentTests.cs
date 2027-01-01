@@ -45,6 +45,50 @@ public sealed class PublishContentTests : IDisposable
         Assert.Contains(file, PublishPlan.Create(_project.ProjectFile).Files);
     }
 
+    // A wide pattern finds other files, and what lies in a folder nothing is taken from would go unsaid.
+    [Theory]
+    [InlineData("data/bin/levels.json", "data/bin/")]
+    [InlineData("data/.cache/levels.json", "data/.cache/")]
+    public void AWideIncludeSaysWhichFolderItCannotTakeFrom(string file, string folder)
+    {
+        _project.Write("data/items.json");
+        _project.Write(file);
+        _project.Write("publish.json", """{ "Include": [ "data/**" ] }""");
+
+        var warning = Assert.Single(PublishPlan.Create(_project.ProjectFile).IncludeWarnings);
+
+        Assert.Contains(folder, warning, StringComparison.Ordinal);
+    }
+
+    // The build output of a C# project and the folders of the tools are not what an author means to ship.
+    [Fact]
+    public void TheBuildOutputOfAProjectAndTheStateOfTheToolsAreNotReported()
+    {
+        _project.Write("data/items.json");
+        _project.Write("Scripts/Scripts.csproj");
+        _project.Write("Scripts/obj/project.assets.json");
+        _project.Write("Scripts/bin/Debug/Scripts.deps.json");
+        _project.Write(".casaeditor/viewport.json");
+        _project.Write(".vs/settings.json");
+        _project.Write("publish.json", """{ "Include": [ "**/*.json" ] }""");
+
+        var warnings = PublishPlan.Create(_project.ProjectFile).IncludeWarnings;
+
+        // publish.json itself is named by the pattern, and said: only the folders are looked at here.
+        Assert.DoesNotContain(warnings, warning =>
+            new[] { "obj/", "bin/", ".casaeditor/", ".vs/" }.Any(folder => warning.Contains(folder, StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void AFileExcludedByTheAuthorIsNotReportedInAFolderNothingIsTakenFrom()
+    {
+        _project.Write("data/items.json");
+        _project.Write("data/bin/draft.json");
+        _project.Write("publish.json", """{ "Include": [ "data/**" ], "Exclude": [ "**/draft.json" ] }""");
+
+        Assert.Empty(PublishPlan.Create(_project.ProjectFile).IncludeWarnings);
+    }
+
     [Fact]
     public void ACataloguedFileAndAFileNamedInIncludeArePublishedWhateverTheirType()
     {
