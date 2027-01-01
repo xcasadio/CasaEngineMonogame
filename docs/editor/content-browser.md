@@ -1,7 +1,7 @@
 # Content Browser
 
 > **Status:** Implemented
-> **Verified against:** `463c8f54e`; right-click in Details view and a failed move or copy and Delete on the root and thumbnail eviction, read warnings and open screens against `e249e3dc2 + this change`; a catalog that cannot be saved against `01c35f232 + this change`; the sound, mixer and particle creations against `c41fcd8ff` + this change; the gameplay mode creation against `c981ecd8a` + this change; the tooltip preview against `a3728cc58` + this change; the reimport of a model against the change that adds it (tests, not replayed in the editor); the question about a model that is already there against the change that adds it (tests, not replayed in the editor); a selection with a file that fails against the change that adds it (tests, not replayed in the editor)
+> **Verified against:** `463c8f54e`; right-click in Details view and a failed move or copy and Delete on the root and thumbnail eviction, read warnings and open screens against `e249e3dc2 + this change`; a catalog that cannot be saved against `01c35f232 + this change`; the sound, mixer and particle creations against `c41fcd8ff` + this change; the gameplay mode creation against `c981ecd8a` + this change; the tooltip preview against `a3728cc58` + this change; the reimport of a model against the change that adds it (tests, not replayed in the editor); the question about a model that is already there against the change that adds it (tests, not replayed in the editor); a selection with a file that fails against the change that adds it (tests, not replayed in the editor); the search and the hidden folders against the change that adds it (tests)
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The Content Browser panel: a folder tree and a grid or details list of the project files, search, the file and folder menus, file operations that the editor can undo, thumbnails, drag and drop out of the panel, and what opening a file does.
 > **Code:** `CasaEngine.Editor/Controls/ContentBrowserPanel.cs`, `CasaEngine.Editor/ContentBrowser/` (`ContentBrowserConfig`, `ContentBrowserItemQuery`, `ContentItemDisplay`, `Controls/ContentContextMenu`, `Controls/InlineRenameOverlay`, `Models/ContentItem`, `Services/FileOperationService`, `Services/ContentBrowserTrashService`, `Services/RestoredScreenReferences`, `Services/ThumbnailCache`, `Services/SpriteSceneThumbnailRenderer`, `Services/ParticleSceneThumbnailRenderer`, `Views/GridView`, `Views/DetailView`), `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `CasaEngine.Editor/GameEditor.cs` (`GetOrCreateContentBrowserContent`, `OnContentBrowserFileOpened`, `TryOpenEditorAsset`, `TryOpenAssetPreview`)
@@ -62,7 +62,7 @@ The tree and the list skip names that start with `.`, the folders `bin`, `obj`, 
 
 ### Search
 
-Typing in the box filters live. A non-empty text matches the names that contain it, without regard to case, in the current folder **and in every folder under it**; the results appear in the same list, folders first. Clearing the box shows the current folder again.
+Typing in the box filters live. A non-empty text matches the names that contain it, without regard to case, in the current folder **and in every folder under it**; the results appear in the same list, folders first. A folder or file that the panel does not show, such as the editor trash or `.casaeditor`, is not searched. Clearing the box shows the current folder again.
 
 ## Panels
 
@@ -258,7 +258,7 @@ These are defects of the code as read, described in the review [retrodoc-review-
 - References between assets copied together (a folder, or a selection) are not redirected: a copied asset that names another copied asset still names the original ([ADR-0577](../decisions/0577-a-copied-asset-gets-its-own-id.md)).
 - A copied JSON asset that is not UTF-8 is left byte for byte as its original, so its `"id"` is still the one of the original; a warning names the file.
 - A reference written as a path does not follow a rename or a move, except the pages of a bitmap font that is moved ([D18](../audits/retrodoc-review-content-browser.md)).
-- The editor trash is never emptied ([D8](../audits/retrodoc-review-content-browser.md)), except the copies of the reimports in `.editor-trash/reimport/` ([assets-editor.md](assets-editor.md)). The search lists the files of the trash and of `.casaeditor`, which can then be opened, renamed or moved ([D7](../audits/retrodoc-review-content-browser.md)). The trash was seen at `.editor-trash/content-browser/<id>/<folder>/` in the copy.
+- The editor trash is never emptied ([D8](../audits/retrodoc-review-content-browser.md)), except the copies of the reimports in `.editor-trash/reimport/` ([assets-editor.md](assets-editor.md)). The trash was seen at `.editor-trash/content-browser/<id>/<folder>/` in the copy.
 - A file or folder the panel cannot read is reported in the log as a warning, once, and again only after it has changed: an image with no thumbnail, a thumbnail that cannot be rendered, a particle effect that cannot be read, a protected folder skipped by the scan (`ContentBrowserWarnings`). **Show in Explorer** failing and a rename with no anchor write a warning each time.
 
 ### Menus, selection and keys

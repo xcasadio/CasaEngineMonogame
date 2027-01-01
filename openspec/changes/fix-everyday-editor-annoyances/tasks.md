@@ -35,7 +35,7 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 
 ## 4. Content Browser et documents
 
-- [ ] ⏳ 4.1 ▶ Recherche sans dossiers cachés (S31-D7).
+- [x] ✅ 4.1 ▶ Recherche sans dossiers cachés (S31-D7).
   Fichiers : `ContentBrowserItemQuery.cs`. Test rouge : `ContentBrowserItemQueryTests`. Commit : `fix(content-browser): keep the trash out of the search`.
 - [ ] ⏳ 4.2 Renommage, infobulles et dimensions (S31-D11, S31-D20, S31-D23).
   Fichiers : `FileOperationService.cs`, `ContentBrowserPanel.cs`. Docs : `content-browser.md`. Commit : `fix(content-browser): explain a refused rename and allow a case change`.
