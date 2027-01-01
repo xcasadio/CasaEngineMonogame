@@ -23,7 +23,7 @@ Beginner, about 10 minutes.
 
 ## Starting project or scene
 
-No project: the demo builds its world and its materials in code, and loads no `.material` file (`MaterialDemo.Initialize`). It runs on the editor project of the demos, `CasaEngine.Demos/Content/DemosGame.json`, which `DemosGame` reads from the current directory (`Path.Combine(Environment.CurrentDirectory, "Content", "DemosGame.json")`). So the executable must be started from its own folder.
+No project: the demo builds its world and its materials in code, and loads no `.material` file (`MaterialDemo.Initialize`). It runs on the editor project of the demos, `CasaEngine.Demos/Content/DemosGame.json`, which `DemosGame` reads from the folder of the executable.
 
 Work on a copy of the output folder, outside the repository, so that the build output stays as it is. In a POSIX shell, from the repository root (`<copy>` is the folder that receives the copy):
 
@@ -120,7 +120,6 @@ What the picture shows, read as it is:
 - Three objects are flat white in this capture: the sphere in front, a block at the right and a square at the back left. By position they would be the reflection sphere, one object of the right side of the ring (indices 4 and 5, the alpha-test panel and the glass cube, are both on that side, so the capture does not say which) and the box with the explicit reflection. The code explains the white sphere and the white box: the scene reflection is added with a weight of 1 (`LitDiffuseMaterial`, `LitForward.fx`), multiplied by a specular colour of 1.0 or 0.9, on a diffuse colour that is almost white; the sum is expected to saturate towards white. The exact values were not computed. The two tinted spheres of the demo (`sphereMat`) have no reflection.
 - At the left, a small olive shape is the plane of imported hints: it uses the same disc texture as the alpha-test panel, and its cutout is visible there.
 - Limitation (D24, [the review](../audits/retrodoc-review-materials-and-shaders.md)): on this capture the green disc of the alpha-test panel (a plane of 2.3 on the right of the ring) is not visible, nor is the translucent glass cube; only one white block is on the right. The cause is not established, from one run. Do not expect to see a cutout or a transparency on these two objects.
-- The texts that the demo itself shows (`MaterialDemo.Description`, `MaterialDemo.Highlights`) do not match its code (D25, [the review](../audits/retrodoc-review-materials-and-shaders.md)): they speak of "a row of spheres and panels" while the demo builds a ring of 13 objects, of "cutout and transparent panels" while the transparent object is a cube, and of a reflection "on the glossy spheres" while only the reflection sphere has one.
 - No label names the objects, and no text is drawn over the scene. `DemosGame` has a debug overlay behind `CASAENGINE_SHOW_DEBUG_OVERLAY`; the variable was not set.
 
 ## Verification method

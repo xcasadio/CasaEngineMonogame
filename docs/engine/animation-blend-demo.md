@@ -43,4 +43,4 @@ Limits (from [the review of the system](../audits/retrodoc-review-skeletal-anima
 - The only clip event of the demo (`UpperBody/Peak`) is carried by the upper-body action clip, played as a layer, so it fires under the blend graph too ([ADR-0579](../decisions/0579-root-motion-of-a-looping-clip-and-events-of-the-layers.md)); the clips of the graph raise none (D3). The message was not looked at in the running demo.
 - The demo was launched and captured on its default page (see the screenshot in [skeletal-animation.md](skeletal-animation.md#verified-examples)); the keys and pages above were checked against the code, not by pressing them.
 
-System guide: [skeletal-animation.md](skeletal-animation.md). `SkeletalAnimationBlendingDemo` (the foot-lock demo, see [animation-foot-lock.md](animation-foot-lock.md)) also names this page as its documentation (`DocumentationPath`), but the page describes `AnimationBlendDemo` only.
+System guide: [skeletal-animation.md](skeletal-animation.md). This page describes `AnimationBlendDemo` only; `SkeletalAnimationBlendingDemo` is the foot-lock demo (see [animation-foot-lock.md](animation-foot-lock.md)).

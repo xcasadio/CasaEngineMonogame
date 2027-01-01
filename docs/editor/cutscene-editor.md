@@ -150,7 +150,7 @@ The clipboard is an object of the editor, shared by every cutscene document: cop
 
 #### Keyboard
 
-- Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D, and the `Cut`, `Copy`, `Paste` and `Duplicate` entries of the `Edit` menu, go through the global shortcuts of the editor (`GameEditor`). When the active document is a cutscene they act on that document and nothing else; otherwise they keep their behaviour for screen documents. The reason of a refusal is shown on the status line of the tree. The global shortcuts (these and Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, Ctrl+S, F5) are not read while a text field that is not read-only has the keyboard focus, while a context menu is open, or while a modal overlay is shown.
+- Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D, and the `Cut`, `Copy`, `Paste` and `Duplicate` entries of the `Edit` menu, go through the global shortcuts of the editor (`GameEditor`). When the active document is a cutscene they act on that document and nothing else; otherwise they keep their behaviour for screen documents. The reason of a refusal is shown on the status line of the tree. The global shortcuts (these and Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, Ctrl+S, F5) are not read while a text field that is not read-only has the keyboard focus, while a context menu is open, or while a modal overlay is shown. Ctrl+S is the exception for a text field: without Alt it saves from the field, whose typed value is applied first, and the field loses the focus (MGUI ADR-0070).
 - Delete removes the selected action only while the tree has the keyboard focus. It is not a global shortcut. The arrow keys, Home, End, Space and Enter belong to the tree. There is no keyboard move.
 
 #### Limits of the structure editing

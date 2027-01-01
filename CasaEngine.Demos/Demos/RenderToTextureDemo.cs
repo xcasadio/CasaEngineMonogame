@@ -40,12 +40,12 @@ public class RenderToTextureDemo : Demo
 
     public override string Title => "Render-to-texture demo";
     public override string Description =>
-        "A second camera renders the scene into a texture, and that texture is shown on a quad inside the " +
-        "main scene.";
+        "A second camera renders the scene into a texture, and that texture is shown as a thumbnail in the " +
+        "bottom-right corner.";
 
     public override IReadOnlyList<string> Highlights { get; } = new[]
     {
-        "The quad shows the scene from another point of view, live.",
+        "The thumbnail shows the scene from another point of view, live.",
     };
 
     public override string DocumentationPath => "docs/engine/rendering-2d-3d-spaces.md";
@@ -156,9 +156,6 @@ public class RenderToTextureDemo : Demo
             viewport.Height - thumbSize - padding,
             thumbSize,
             thumbSize);
-
-        // Draw a dark border
-        var border = new Rectangle(dest.X - 2, dest.Y - 2, dest.Width + 4, dest.Height + 4);
 
         var sb = game.SpriteBatch!;
         // Use BlendState.Opaque so the thumbnail is always fully opaque regardless of

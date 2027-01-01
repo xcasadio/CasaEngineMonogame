@@ -122,8 +122,6 @@ public class ProjectSettings
     [Category("Display")]
     public VirtualResolutionSettings VirtualResolution { get; set; }
 
-#if !FINAL
-
     [Category("Debug")]
     public bool DebugIsFullScreen { get; set; }
 
@@ -135,8 +133,6 @@ public class ProjectSettings
 
     [Category("Debug")]
     public int DebugHeight { get; set; } = 768;
-
-#endif
 
     [Category("External Tool")]
     public string ExternalToolsDirectory { get; set; } = "ExternalTools";

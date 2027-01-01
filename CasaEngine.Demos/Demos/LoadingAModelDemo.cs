@@ -36,7 +36,7 @@ public class LoadingAModelDemo : Demo
         "Nothing about the mesh or its textures is written in the demo: only the name of the asset.",
     };
 
-    public override string DocumentationPath => "docs/engine/asset-handles-and-bitmap-fonts.md";
+    public override string DocumentationPath => "docs/engine/models.md";
 
     public override void Initialize(CasaEngineGame game)
     {

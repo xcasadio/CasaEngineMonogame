@@ -25,7 +25,7 @@ Beginner. About 15 minutes; the replay of the steps took about 40 seconds of pla
 
 ## Starting project or scene
 
-The tutorial uses the demo `Audio demo` of `CasaEngine.Demos`, no project of `Projects/`. **A demo is started from a copy of its output folder, with that folder as the current directory**: `DemosGame` reads `Content/DemosGame.json` from the current directory (`DemosGame` constructor).
+The tutorial uses the demo `Audio demo` of `CasaEngine.Demos`, no project of `Projects/`. **A demo is started from a copy of its output folder, with that folder as the current directory**, so that what the run writes stays in the copy.
 
 ```text
 mkdir <temp>/audio-demo

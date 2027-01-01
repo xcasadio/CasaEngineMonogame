@@ -80,7 +80,7 @@ The editor presets and the demo use `World`.
 
 ### Bursts
 
-`ParticleBurst.Time` is in seconds inside the emitter cycle, and must be between 0 and `Duration` to fire (the XML comment of the type says "normalized"; the runtime compares it with seconds, D11). A burst fires once per cycle when the playback crosses its time. A burst at time 0 fires on the first active update. The count is drawn between `CountMin` and `CountMax` and multiplied by the component's `EmissionScale`.
+`ParticleBurst.Time` is in seconds inside the emitter cycle, and must be between 0 and `Duration` to fire. A burst fires once per cycle when the playback crosses its time. A burst at time 0 fires on the first active update. The count is drawn between `CountMin` and `CountMax` and multiplied by the component's `EmissionScale`.
 
 ### The component
 

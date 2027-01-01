@@ -16,9 +16,8 @@ using MonoGame.Extended.VectorDraw;
 using WindingOrder = MonoGame.Extended.Triangulation.WindingOrder;
 
 namespace CasaEngine.Framework.UI.Backend.MonoGame;
-//TODO: Maybe a 'SetEffect'/'SetEffectTemporary'? Could put the Effect in DrawSettings, default value = null
-//Anytime the effect is being changed, must call SetDrawSettings/SetDrawSettingsTemporary just like SetTransform/SetTransformTemporary do
-// --> SetEffect/SetEffectTemporary are now implemented via DrawSettings.Effect; see SetEffect() and SetEffectTemporary() below.
+// The effect is part of DrawSettings (null by default): SetEffect and SetEffectTemporary change it through
+// SetDrawSettings and SetDrawSettingsTemporary, as SetTransformTemporary does.
 
 public class CasaDrawTransaction : IMonoGameDrawContext, IClipSlotRestorer
 {
@@ -474,8 +473,6 @@ public class CasaDrawTransaction : IMonoGameDrawContext, IClipSlotRestorer
     /// <param name="NumSides">How many sides to use when approximating the geometry of the circle. Recommended: 16-32. Max value = <see cref="CircleMaxSides"/></param>
     public void FillCircle(Vector2 Center, Color Color, float Radius, int NumSides = 32, DrawContext? PreferredContext = null)
         => ShapeRenderer.FillCircle(Center, Color, Radius, NumSides, PreferredContext);
-
-    //TODO: StrokeAndFillEllipse StrokeEllipse FillEllipse
 
     /// <param name="NumSides">How many sides to use when approximating the geometry of the ellipse. Recommended: 16-32. Max value = <see cref="CircleMaxSides"/></param>
     public void FillEllipse(Vector2 Center, float RadiusX, float RadiusY, Color Color, int NumSides = 32, DrawContext? PreferredContext = null)

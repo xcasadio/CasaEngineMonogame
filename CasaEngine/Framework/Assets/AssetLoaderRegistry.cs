@@ -51,7 +51,6 @@ public static class AssetLoaderRegistry
         assetContentManager.RegisterAssetLoader(typeof(SkeletonDefinition), new SkeletonDefinitionLoader());
         assetContentManager.RegisterAssetLoader(typeof(AnimationClip), new AnimationClipLoader());
         assetContentManager.RegisterAssetLoader(typeof(RetargetProfile), new RetargetProfileLoader());
-        //assetContentManager.RegisterAssetLoader(typeof(Cursor), new CursorLoader());
 
         assetContentManager.RegisterAssetLoader(typeof(ObjectBase), new AssetLoader<ObjectBase>());
         assetContentManager.RegisterAssetLoader(typeof(Entity), new AssetLoader<Entity>());

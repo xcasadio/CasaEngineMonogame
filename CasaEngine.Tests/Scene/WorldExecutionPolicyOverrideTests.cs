@@ -105,6 +105,29 @@ public class WorldExecutionPolicyOverrideTests
         return asset;
     }
 
+    private sealed class CountingChildComponent : SceneComponent
+    {
+        public int Updates;
+
+        public override void Update(float elapsedTime) => Updates++;
+
+        public override CountingChildComponent Clone() => new();
+    }
+
+    [Fact]
+    public void AnAnimatedSpriteThePolicyStops_StillUpdatesItsChildren()
+    {
+        var world = CreateWorld(GameplayExecutionPolicies.EditorPreview, ownPolicy: null);
+        var sprite = CreateAnimatedSprite(world);
+        var child = new CountingChildComponent();
+        sprite.AddChildComponent(child);
+        Assert.False(world.ExecutionPolicy.UpdateAnimatedSprites);
+
+        sprite.Update(0.25f);
+
+        Assert.Equal(1, child.Updates);
+    }
+
     private sealed class CountingProxy : GameplayProxy
     {
         public int Updates;

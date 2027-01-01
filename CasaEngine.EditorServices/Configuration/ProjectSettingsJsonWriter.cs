@@ -115,12 +115,10 @@ public static class ProjectSettingsJsonWriter
             rootElement["VirtualResolution"] = virtualResolution;
         }
 
-#if !FINAL
         rootElement["DebugIsFullScreen"] = settings.DebugIsFullScreen;
         rootElement["DebugHeight"] = settings.DebugHeight;
         rootElement["DebugWidth"] = settings.DebugWidth;
         rootElement["VSyncEnabled"] = settings.VSyncEnabled;
-#endif
 
         SafeFileWrite.Write(fileName, Encoding.UTF8.GetBytes(rootElement.ToString()));
     }
