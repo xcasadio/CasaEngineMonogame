@@ -1,9 +1,9 @@
 # CasaEngine extensible MonoGame backend
 
 > **Status:** Partial
-> **Verified against:** `6ca39ee7d`
+> **Verified against:** `087ffa215` + this change
 > **Verification:** code, build, tests, manual check missing
-> **Summary:** The layering of the CasaEngine-owned MonoGame UI backend: runtime, draw transaction, swappable shape renderer (optional Apos.Shapes), clip executors, explicit surface targets, asset adapters and the editor vector overlay stage.
+> **Summary:** The layering of the CasaEngine-owned MonoGame UI backend: runtime, the draw transaction of MGUI, explicit surface targets, asset adapters and the editor vector overlay stage.
 > **Code:** `CasaEngine/Framework/UI/Backend/MonoGame/`, `CasaEngine.AposShapes/`, `CasaEngine.Editor/Runtime/Rendering/OverlayViewPipeline.cs`
 
 Not built: [casaengine-mgui-backend-extensibility-design-notes.md](casaengine-mgui-backend-extensibility-design-notes.md).
@@ -14,21 +14,19 @@ The extensible UI backend keeps a single concrete MonoGame backend owned by Casa
 
 1. Runtime orchestration
    - `CasaDesktopRuntime` owns host integration, per-frame input refresh and the backend composition root. `RegisterView` only checks its argument: the runtime keeps no list of views.
+   - It builds its drawing resources with `MainRenderer.CreateForDrawingOnly` (MGUI ADR-0073), which reads no input and subscribes to no host event.
 2. Draw orchestration
-   - `CasaDrawTransaction` coordinates draw settings, batching context switches, clip requests, and render-target transitions.
+   - The `DrawTransaction` of MGUI coordinates draw settings, batching context switches, clip requests, and render-target transitions ([ADR-0639](../decisions/0639-the-engine-draws-its-ui-with-the-drawing-code-of-mgui.md)).
 3. Primitive rendering
-   - `IShapeRenderer2D` hides the concrete primitive implementation.
-   - The default implementation preserves the current CasaEngine behavior.
-   - `CasaMonoGameBackendOptions.CreateAposShapeRendererFactory()` is meant to enable the optional `Apos.Shapes` implementation without changing MGUI code. No `.sln` or `.csproj` references `CasaEngine.AposShapes` and the factory has no caller (found by `rg`); without the assembly it throws (`CasaMonoGameBackendOptions.cs`). This is candidate C3 of [the review of the UI screens](../audits/retrodoc-review-ui-screens.md).
-   - `Apos.Shapes` lives behind that contract in the optional `CasaEngine.AposShapes` backend assembly.
+   - The primitives are those of the transaction: the engine has no shape renderer of its own.
 4. Clipping
    - Logical clip requests stay expressed through `ClipDefinition` and `ClipStrategy`.
-   - Backend executors own scissor, stencil, and mask application details.
+   - The `ClipManager` of MGUI owns the scissor, stencil and mask application details.
 5. Surface and render-target services
    - UI surfaces keep the MGUI compatibility shim `GetRenderTarget()`.
    - CasaEngine adds an explicit surface target descriptor so backbuffer and offscreen targets are modeled without relying on an implicit `null!` convention.
 6. Asset and backend adapters
-   - Image and render-target bridging uses an explicit CasaEngine adapter registry.
+   - `CasaMonoGameImageResource` derives from `MonoGameImageResource`, and a render-target surface hands MGUI a `MonoGameRenderTarget`.
    - No reflection-based property probing is required in the nominal path.
 7. Editor vector overlay canvas
    - The dedicated `IEditorVectorCanvas` / `IVectorCanvasSession` contract was removed; no vector-canvas abstraction isolates editor overlays from MGUI today.
@@ -78,6 +76,6 @@ Not done in this pass (`manual check missing`): the editor shell check was not r
 
 ## Acceptance checkpoints
 
-- Primitive rendering can be swapped without modifying `MGUI.Core`.
+- The engine and MGUI draw with the same transaction.
 - Backbuffer and render-target surfaces are explicit in CasaEngine code.
-- GPU state is restored at the end of the transaction: `CasaDrawTransaction.Dispose` gives back the render targets, viewport, scissor rectangle, rasterizer, blend, depth-stencil and sampler states (slots 0 to 2) the device had when the transaction was opened, also after a draw that throws (MGUI ADR-0069).
+- GPU state is restored at the end of the transaction: `DrawTransaction.Dispose` gives back the render targets, viewport, scissor rectangle, rasterizer, blend, depth-stencil and sampler states (slots 0 to 2) the device had when the transaction was opened, also after a draw that throws (MGUI ADR-0069).

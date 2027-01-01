@@ -10,7 +10,7 @@ using Xunit;
 namespace CasaEngine.Tests.UI.Backend;
 
 /// <summary>
-/// Real-GPU proof that a <see cref="CasaDrawTransaction"/> gives the <see cref="GraphicsDevice"/> back the state its caller had
+/// Real-GPU proof that a <see cref="DrawTransaction"/> gives the <see cref="GraphicsDevice"/> back the state its caller had
 /// when it opened it (MGUI ADR-0069).
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]
@@ -49,8 +49,8 @@ public class DrawTransactionDeviceStateGpuTests
     private static CasaDesktopRuntime CreateRuntime()
         => CasaMonoGameBackendBootstrap.Create(new TestRenderHost(GpuDeviceHost.Instance.Game)).Runtime;
 
-    private static CasaDrawTransaction Open(CasaDesktopRuntime runtime)
-        => (CasaDrawTransaction)runtime.BeginDrawTransaction(DrawSettings.Default, false);
+    private static DrawTransaction Open(CasaDesktopRuntime runtime)
+        => (DrawTransaction)runtime.BeginDrawTransaction(DrawSettings.Default, false);
 
     private static RenderTarget2D CreateTarget(GraphicsDevice device, int width, int height)
         => new(device, width, height, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
@@ -77,7 +77,7 @@ public class DrawTransactionDeviceStateGpuTests
         device.SamplerStates[0] = SamplerState.LinearWrap;
     }
 
-    private static void DrawSomething(CasaDrawTransaction transaction)
+    private static void DrawSomething(DrawTransaction transaction)
     {
         transaction.DrawTextureTo(transaction.WhitePixel, null, new Rectangle(0, 0, 64, 64));
         transaction.FillTriangle(Vector2.Zero, new Vector2(10, 10), Color.Red, new Vector2(30, 10), Color.Lime, new Vector2(10, 30), Color.Blue);
@@ -98,7 +98,7 @@ public class DrawTransactionDeviceStateGpuTests
 
                 for (var use = 0; use < 2; use++)
                 {
-                    using (CasaDrawTransaction transaction = Open(runtime))
+                    using (DrawTransaction transaction = Open(runtime))
                     {
                         DrawSomething(transaction);
                     }
@@ -129,7 +129,7 @@ public class DrawTransactionDeviceStateGpuTests
                 //  Typed: a lambda that only throws would also match a delegate that returns a task.
                 Action failingDraw = () =>
                 {
-                    using CasaDrawTransaction transaction = Open(runtime);
+                    using DrawTransaction transaction = Open(runtime);
                     transaction.SetRenderTargetTemporary(other, null);
                     transaction.PushRectangleClip(new Rectangle(10, 10, 20, 20), true);
                     DrawSomething(transaction);
@@ -160,12 +160,12 @@ public class DrawTransactionDeviceStateGpuTests
                 CasaDesktopRuntime inner = CreateRuntime();
                 DeviceState caller = SetTheStatesOfACaller(device, target);
 
-                using (CasaDrawTransaction transaction = Open(outer))
+                using (DrawTransaction transaction = Open(outer))
                 {
                     using ClipHandle clip = transaction.PushRectangleClip(new Rectangle(10, 10, 50, 50), false);
                     DeviceState middle = DeviceState.Of(device);
 
-                    using (CasaDrawTransaction nested = Open(inner))
+                    using (DrawTransaction nested = Open(inner))
                     {
                         using ClipHandle nestedClip = nested.PushRectangleClip(new Rectangle(1, 2, 3, 4), false);
                         DrawSomething(nested);

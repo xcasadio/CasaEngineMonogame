@@ -14,6 +14,7 @@ The CasaEngine backend holds a copy of the drawing code of MGUI (`CasaDrawTransa
 - `CasaEngine.csproj` references `MGUI.MonoGame.LegacyRenderer`, the project that compiles `MainRenderer` and `DrawTransaction` (author, 2027-01-01). The ban of `CasaMguiBackendOwnershipTests` on that reference is lifted for this project only. The dependency still points one way: no MGUI project references the engine.
 - The copied drawing code is removed, then `IShapeRenderer2D`, its options and the `CasaEngine.AposShapes` project, without a compatibility path.
 - Where the copies differ, the choice of design D3 applies: the clip conversion of the engine is ported into MGUI, and any other difference of pixels stops the work.
+- Porting the engine showed three more differences, and the engine behaviour was ported into MGUI (coordinator, 2027-01-01): `StrokeAndFillPolygon` gives the winding it receives to its contour; `PreviousSettings` is `DrawSettings.Default` on a new and on a re-armed transaction (no MGUI code outside its tests read the null); `StrokeCircle`, `StrokeEllipse` and the mask clip allocate nothing once their buffers exist.
 
 ## Consequences
 

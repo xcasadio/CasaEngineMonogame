@@ -227,7 +227,7 @@ public class UiRepresentativeDesktopPixelsGpuTests
     // The parts of the drawing the interface of a transaction does not offer, in the column right of the other shapes.
     private static void DrawStates(CasaDesktopRuntime runtime, CasaMonoGameImageResource image, Effect tint, RenderTarget2D temporaryTarget)
     {
-        using CasaDrawTransaction dt = (CasaDrawTransaction)runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
+        using DrawTransaction dt = (DrawTransaction)runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
         ResolvedFont font = runtime.TextEngine.ResolveFont(FontSpec.Normal(runtime.DefaultFontFamily, 14));
 
         dt.FillEllipse(new Vector2(505, 30), 25, 14, Color.Tomato);
@@ -272,7 +272,7 @@ public class UiRepresentativeDesktopPixelsGpuTests
             dt.DrawTextViaEngine(font, "Temp".AsSpan(), new Vector2(52, 10), Color.White, font.DrawOrigin, font.ExactScale);
         }
 
-        dt.GraphicsDevice.Viewport = new Viewport(ViewBounds);
+        runtime.GraphicsDevice.Viewport = new Viewport(ViewBounds);
         dt.DrawTextureTo(new CasaMonoGameImageResource(temporaryTarget), null, new Rectangle(485, 238, 100, 60), Color.White);
     }
 }

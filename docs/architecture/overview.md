@@ -82,7 +82,7 @@ What the project files and the sources show:
 | `CasaEngine.Shaders` | `CasaEngine.Tests` | `CasaEngine.Shaders/InternalsVisibleTo.Tests.cs` |
 | `MGUI.Core` | `MGUI.Tests`, `CasaEngine.Tests` | `MGUI/MGUI.Core/Properties/AssemblyInfo.cs` |
 | `MGUI.Shared` | `MGUI.Tests`, `CasaEngine.Tests` | `MGUI/MGUI.Shared/Properties/AssemblyInfo.cs` |
-| `MGUI.MonoGame.Integration` | `MGUI.MonoGame.LegacyRenderer`, `MGUI.Tests` | `MGUI/MGUI.MonoGame.Integration/Properties/AssemblyInfo.cs` |
+| `MGUI.MonoGame.Integration` | `MGUI.MonoGame.LegacyRenderer`, `MGUI.Tests`, `CasaEngine.Tests` | `MGUI/MGUI.MonoGame.Integration/Properties/AssemblyInfo.cs` |
 | `NvgSharp.MonoGame` | `NvgSharp.Text.MonoGame` (under `#if MONOGAME`, which the project defines) | `NvgSharp/src/NvgSharp/AssemblyInfo.cs`, compiled into the project by `NvgSharp/src/XNA/NvgSharp.MonoGame.csproj` |
 
 `CasaEngine` shows its internals to `CasaEngine.EditorServices` but not to `CasaEngine.Editor`: the editor reaches the runtime through public members, or through a service of `CasaEngine.EditorServices`. No project named `CasaEngine.SimpleEditor` exists in the repository (`fd -i SimpleEditor` finds only the file above). See [D26 of the editor shell review](../audits/retrodoc-review-editor-shell.md).

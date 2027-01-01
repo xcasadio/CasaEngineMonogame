@@ -1,31 +1,13 @@
-using Microsoft.Xna.Framework.Graphics;
 using MGUI.Shared.Assets;
-using MGUI.Shared.Rendering;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.UI.Backend.MonoGame.Assets;
 
-public class CasaMonoGameImageResource : IUIImageResource
+/// <summary>An image of the engine for the UI: the image the drawing code of MGUI takes.</summary>
+public class CasaMonoGameImageResource : MonoGameImageResource
 {
-    public Texture2D Texture { get; }
-    public int Width => Texture.Width;
-    public int Height => Texture.Height;
-    public bool IsDisposed => Texture.IsDisposed;
-
     public CasaMonoGameImageResource(Texture2D texture)
+        : base(texture)
     {
-        ArgumentNullException.ThrowIfNull(texture);
-        Texture = texture;
-    }
-}
-
-public sealed class CasaMonoGameRenderTarget : CasaMonoGameImageResource, IUIRenderTarget
-{
-    public RenderTarget2D RenderTarget { get; }
-
-    public CasaMonoGameRenderTarget(RenderTarget2D renderTarget)
-        : base(renderTarget)
-    {
-        ArgumentNullException.ThrowIfNull(renderTarget);
-        RenderTarget = renderTarget;
     }
 }

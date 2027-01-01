@@ -13,7 +13,7 @@ using Xunit.Abstractions;
 
 namespace CasaEngine.Tests.UI.Backend;
 
-/// <summary>Real-GPU proof of <see cref="CasaDrawTransaction.FillPolygon"/> and of <see cref="CasaDrawTransaction.FillRectangle"/> in the primitives context, on the legacy
+/// <summary>Real-GPU proof of <see cref="DrawTransaction.FillPolygon"/> and of <see cref="DrawTransaction.FillRectangle"/> in the primitives context, on the legacy
 /// shape renderer of the engine backend (T1.2): they no longer call <c>PrimitiveDrawing.DrawSolidPolygon</c> (which triangulates with MonoGame.Extended's
 /// <c>Triangulator</c> and allocates at each call); they triangulate with the <see cref="PolygonTriangulator"/> of the renderer. They allocate nothing, hand to the
 /// <c>PrimitiveBatch</c> exactly the vertices that <c>DrawSolidPolygon</c> hands to it (read back from the private buffer of the batch, see
@@ -99,11 +99,11 @@ public class FillPolygonGpuTests
     private static CasaDesktopRuntime CreateRenderer()
         => CasaMonoGameBackendBootstrap.Create(new TestRenderHost(GpuDeviceHost.Instance.Game)).Runtime;
 
-    private static CasaDrawTransaction BeginTransaction(CasaDesktopRuntime runtime)
-        => (CasaDrawTransaction)runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
+    private static DrawTransaction BeginTransaction(CasaDesktopRuntime runtime)
+        => (DrawTransaction)runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
 
     /// <summary>Clears a target, opens the batch of the primitives on a transaction, runs the drawing, ends the batch and reads the pixels back.</summary>
-    private static Color[] Render(CasaDesktopRuntime renderer, Action<CasaDrawTransaction> draw)
+    private static Color[] Render(CasaDesktopRuntime renderer, Action<DrawTransaction> draw)
     {
         GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
         using RenderTarget2D target = new(device, TargetSize, TargetSize, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
@@ -111,7 +111,7 @@ public class FillPolygonGpuTests
         try
         {
             device.Clear(ClearOptions.Target | ClearOptions.Stencil | ClearOptions.DepthBuffer, Color.Black, 1.0f, 0);
-            using (CasaDrawTransaction dt = BeginTransaction(renderer))
+            using (DrawTransaction dt = BeginTransaction(renderer))
             {
                 dt.ForceBeginDraw(DrawContext.Primitives);
                 draw(dt);
@@ -304,7 +304,7 @@ public class FillPolygonGpuTests
     };
 
     /// <summary>The rectangle as the old code drew it: the call it ended with, on a fresh array.</summary>
-    private static void DrawRectangleOfTheOldCode(CasaDrawTransaction dt, RectangleF rectangle)
+    private static void DrawRectangleOfTheOldCode(DrawTransaction dt, RectangleF rectangle)
         => dt.PrimitiveDrawing.DrawSolidPolygon(rectangle.Position + Origin,
             new Vector2[] { new(0, 0), new(rectangle.Width, 0), new(rectangle.Width, rectangle.Height), new(0, rectangle.Height) }, FillColor, false);
 
@@ -359,7 +359,7 @@ public class FillPolygonGpuTests
     /// <summary>A fractional origin: the sum <c>vertex + origin</c> must be made as <c>DrawSolidPolygon</c> makes it, bit for bit.</summary>
     private static readonly Vector2 FractionalOrigin = new(5.3f, 3.7f);
 
-    /// <summary>For every polygon of the corpus of T1.1, as an array and as a list: the vertices the batch holds after <see cref="CasaDrawTransaction.FillPolygon"/> are
+    /// <summary>For every polygon of the corpus of T1.1, as an array and as a list: the vertices the batch holds after <see cref="DrawTransaction.FillPolygon"/> are
     /// those it holds after <c>DrawSolidPolygon</c> (position with Z, colour, order), from a count of 0 to 9 vertices, and the count grows by three per triangle.</summary>
     [GpuFact]
     public void FillPolygon_SendsToTheBatch_TheVerticesOfDrawSolidPolygon_OnTheWholeCorpus()
@@ -367,7 +367,7 @@ public class FillPolygonGpuTests
         GpuDeviceHost.Instance.Invoke(() =>
         {
             CasaDesktopRuntime renderer = CreateRenderer();
-            PrimitiveBatch batch = renderer.PrimitiveBatch;
+            PrimitiveBatch batch = renderer.Renderer.PrimitiveBatch;
             PrimitiveBatchProbe.AssertReadable(batch);
 
             List<PolygonCorpus.Case> corpus = PolygonCorpus.BuildCorpus();
@@ -421,7 +421,7 @@ public class FillPolygonGpuTests
         GpuDeviceHost.Instance.Invoke(() =>
         {
             CasaDesktopRuntime renderer = CreateRenderer();
-            PrimitiveBatch batch = renderer.PrimitiveBatch;
+            PrimitiveBatch batch = renderer.Renderer.PrimitiveBatch;
             PrimitiveBatchProbe.AssertReadable(batch);
 
             List<RectangleF> rectangles = new(Rectangles) { new(0.1f, 0.2f, 7.3f, 5.9f), new(-8, -9, 100.5f, 3.25f), new(1000.5f, 2000.25f, 0.5f, 0.75f) };
@@ -454,7 +454,7 @@ public class FillPolygonGpuTests
         GpuDeviceHost.Instance.Invoke(() =>
         {
             CasaDesktopRuntime renderer = CreateRenderer();
-            PrimitiveBatch batch = renderer.PrimitiveBatch;
+            PrimitiveBatch batch = renderer.Renderer.PrimitiveBatch;
             Render(renderer, dt =>
             {
                 batch.End();
@@ -509,7 +509,7 @@ public class FillPolygonGpuTests
     /// <summary>Rounded up: a total under one byte per call must not read as zero.</summary>
     private static long PerCall(long total) => (total + MeasuredIterations - 1) / MeasuredIterations;
 
-    /// <summary>Bytes per call, after a warm-up, of <see cref="CasaDrawTransaction.FillPolygon"/> of an array and of a list and of <see cref="CasaDrawTransaction.FillRectangle"/> in
+    /// <summary>Bytes per call, after a warm-up, of <see cref="DrawTransaction.FillPolygon"/> of an array and of a list and of <see cref="DrawTransaction.FillRectangle"/> in
     /// the primitives context: zero. The call the old code ended with (<c>DrawSolidPolygon</c>) is measured too and written, for the record.</summary>
     [GpuFact]
     public void FillPolygon_OfAnArrayOrOfAList_AndFillRectangleInPrimitives_AllocateNothing()
@@ -523,7 +523,7 @@ public class FillPolygonGpuTests
             {
                 device.Clear(ClearOptions.Target | ClearOptions.Stencil | ClearOptions.DepthBuffer, Color.Black, 1.0f, 0);
                 CasaDesktopRuntime renderer = CreateRenderer();
-                using CasaDrawTransaction dt = BeginTransaction(renderer);
+                using DrawTransaction dt = BeginTransaction(renderer);
                 dt.ForceBeginDraw(DrawContext.Primitives);
 
                 List<string> failures = new();

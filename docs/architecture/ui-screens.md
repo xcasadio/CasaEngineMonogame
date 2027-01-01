@@ -1,10 +1,10 @@
 # UI screens architecture
 
 > **Status:** Implemented
-> **Verified against:** `6ca39ee7d`; a screen leaving the stack during `ScreenStack.Update` against `7713aa428`; the removal of the frame fade (ADR-0392) against `5a4351c74`; the cancel of screens written in code against `00061e5d0` (code, build and its targeted tests; its demo checked without the gamepad, the gamepad B button not checked)
+> **Verified against:** `6ca39ee7d`; a screen leaving the stack during `ScreenStack.Update` against `7713aa428`; the removal of the frame fade (ADR-0392) against `5a4351c74`; the cancel of screens written in code against `00061e5d0` (code, build and its targeted tests; its demo checked without the gamepad, the gamepad B button not checked); the backend that draws with the code of MGUI against `087ffa215` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How the runtime hosts MGUI: one `UIRoot` per view with a `ScreenStack`, the CasaEngine-owned MonoGame backend under `Backend/MonoGame/`, the order of UI update and draw in a frame, the state of the `GraphicsDevice` around the UI, who owns and disposes what, how a `.uiscreen` loads, and where the code breaks the rules of `AGENTS.md` section 9.
-> **Code:** `CasaEngine/Framework/UI/`, `CasaEngine/Framework/UI/MGUI/`, `CasaEngine/Framework/UI/Backend/MonoGame/` (`CasaDesktopRuntime`, `CasaDrawTransaction`, `CasaDrawStateController`, `CasaMonoGameRenderInterop`, `CasaClipManager`, `CasaRuntimeBackendServices`, `CasaRenderSurfaceAdapter`, `CasaGameRenderHost`, `Assets/CasaUIAssetProvider`, `Primitives/`), `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Application/GameManager.cs`, `CasaEngine/Framework/Rendering/RenderPipeline.cs`, `CasaEngine/Framework/Rendering/DefaultUICompositionService.cs`, `CasaEngine.AposShapes/`
+> **Code:** `CasaEngine/Framework/UI/`, `CasaEngine/Framework/UI/MGUI/`, `CasaEngine/Framework/UI/Backend/MonoGame/` (`CasaDesktopRuntime`, `CasaRenderSurfaceAdapter`, `CasaGameRenderHost`, `Assets/CasaUIAssetProvider`), `MGUI/MGUI.MonoGame.Integration/Rendering/` (`MainRenderer`, `DrawTransaction`, `Clipping/`), `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine/Framework/Application/GameManager.cs`, `CasaEngine/Framework/Rendering/RenderPipeline.cs`, `CasaEngine/Framework/Rendering/DefaultUICompositionService.cs`, `CasaEngine.AposShapes/`
 
 The guide for people who make a game is [UI screens](../engine/ui-screens.md); the guide of the editor tool is [UI screen editor](../editor/ui-screens-editor.md). The commands a `.uiscreen` declares are specified in [`ui-screen-commands`](../../openspec/specs/ui-screen-commands/spec.md), and the editor in [`screen-editor`](../../openspec/specs/screen-editor/spec.md). This page does not repeat them. Defects of the system are in [the review](../audits/retrodoc-review-ui-screens.md); where one touches a behaviour below, its identifier follows the sentence.
 
@@ -15,9 +15,9 @@ Verification note: the demo check was two launches with a screenshot capture (`U
 | Project | Role in this system | Solutions |
 |---|---|---|
 | `CasaEngine` | All runtime code: `Framework/UI/` (stack, roots, screens, navigation, world UI), `Framework/UI/MGUI/` (asset, loader), `Framework/UI/Backend/MonoGame/` (the MonoGame backend of MGUI) | `CasaEngine.MonoGame.sln`, `CasaEngine.Editor.MonoGame.sln` |
-| `MGUI/MGUI.Core`, `MGUI.Shared`, `MGUI.FontStashSharp` | The UI framework: desktop, windows, controls, XAML parser, rendering contracts, text engine. Referenced by `CasaEngine.csproj`. A git submodule with its own rules | both |
+| `MGUI/MGUI.Core`, `MGUI.Shared`, `MGUI.FontStashSharp`, `MGUI.MonoGame.LegacyRenderer` | The UI framework: desktop, windows, controls, XAML parser, rendering contracts, text engine, and the drawing code (`MainRenderer`, `DrawTransaction`, ADR-0639). Referenced by `CasaEngine.csproj`. A git submodule with its own rules | both |
 | `CasaEngine.EditorServices`, `CasaEngine.Editor` | The screen editor: document, commands, preview, save (`ScreenEditor/`, `Controls/UIScreen*Panel.cs`) | `CasaEngine.Editor.MonoGame.sln` |
-| `CasaEngine.AposShapes` | Optional `IShapeRenderer2D` on `Apos.Shapes`. Its `.csproj` references `CasaEngine`. No solution lists it, and no `.csproj` references it | none |
+| `CasaEngine.AposShapes` | A shape renderer on `Apos.Shapes` for a contract the backend no longer has (ADR-0639). No solution lists it, and no `.csproj` references it | none |
 | `CasaEngine.Demos` | `UIOverlayDemo` and `WorldSpaceUIDemo` | `CasaEngine.MonoGame.sln` |
 | `CasaEngine.Tests` | `CasaEngine.Tests/UI/`. Neither solution lists it; it is built and run through its own `.csproj` | none |
 
@@ -29,9 +29,9 @@ flowchart LR
     Root --> Desktop[MGDesktop - MGUI.Core]
     Root --> Stack[ScreenStack]
     Root --> Backend[CasaDesktopRuntime - Backend/MonoGame]
-    Backend --> Tx[CasaDrawTransaction]
-    Tx --> Shapes[IShapeRenderer2D]
-    Tx --> Clip[CasaClipManager]
+    Backend --> Renderer[MainRenderer - MGUI]
+    Renderer --> Tx[DrawTransaction]
+    Tx --> Clip[ClipManager]
     Backend --> Assets[CasaUIAssetProvider]
     Stack --> Screens[IUIScreen: UIScreenBase, XamlUIScreenBase, DataDrivenScreen]
     Screens --> Loader[UIScreenLoader - XAMLParser Strict]
@@ -70,13 +70,11 @@ The three readers of the envelope inside the editor (`UIScreenEditorSession`, `U
 | `UIScaler`, `UIViewMetrics` | Scale and safe area of a view from its viewport and a reference resolution |
 | `UIFontRegistry` | Reference-counted bitmap fonts shared by the text engines of all roots |
 | `WorldUIComponent` | Renders a UI runtime into a render target for a world quad |
-| `CasaDesktopRuntime` | The backend: host, surface, `SpriteBatch`, `PrimitiveBatch`, services, input tracker, one draw transaction |
-| `CasaDrawTransaction` | One draw session: batching contexts (sprites, primitives), draw settings, scissor, stencil and mask clips, render-target changes, text and shapes |
-| `CasaDrawStateController`, `CasaMonoGameRenderInterop` | Draw settings become MonoGame states and batch begin and end |
-| `CasaClipManager` and three executors | Choose and run a clip strategy: scissor, stencil, mask |
-| `CasaRuntimeBackendServices` | Content manager, font manager, asset provider, render-target pool, adapter registry, texture cache |
+| `CasaDesktopRuntime` | The backend: host, surface, input tracker, asset provider, and a `MainRenderer` of MGUI that it creates to draw only (ADR-0639) |
+| `MainRenderer` (MGUI) | `SpriteBatch`, `PrimitiveBatch`, font manager, text engine, texture caches, render-target pool and one draw transaction |
+| `DrawTransaction` (MGUI) | One draw session: batching contexts (sprites, primitives), draw settings, scissor, stencil and mask clips, render-target changes, text and shapes |
+| `ClipManager` (MGUI) | Chooses and runs a clip strategy: scissor, stencil, mask |
 | `CasaUIAssetProvider` | Resolves images (sprite assets, animations), videos and textures for MGUI by name or id |
-| `IShapeRenderer2D` | Contract for strokes and fills. `CasaLegacyShapeRenderer2D` is the default, `CasaAposShapeRenderer2D` the optional one |
 
 ## Entry points
 
@@ -96,7 +94,7 @@ The three readers of the envelope inside the editor (`UIScreenEditorSession`, `U
 
 **A `DataDrivenScreen`.** `LoadWindow` holds the fonts (before the XAML loads, because a text element resolves its family during the load), opens a video creation scope when the provider offers one, and loads the XAML. `OnWindowLoaded` then, in order: collects the `Video` elements, refuses an envelope with format errors, registers the commands (checking each action), resolves the cancel, move and open commands, collects the focus candidates, checks the buttons and videos, resolves the focus markers, prepares the design scale or the fill, sets the wrap pending, and starts the open command. A failure anywhere throws `InvalidOperationException` naming the envelope; `GameManager.PushNewScreen` or the code that built the screen disposes it. After the push, `Hide` disposes it (or the end of the running command does, when the command itself closed the screen).
 
-**The draw transaction.** `CasaDesktopRuntime` creates its `CasaDrawTransaction` on the first `BeginDrawTransaction` and reuses it: `Rearm` puts it back in the state of a new one (ADR-0097). One transaction is open at a time; a second request throws. `Dispose` of the transaction ends the open batch and closes it, also when the end throws.
+**The draw transaction.** `CasaDesktopRuntime.BeginDrawTransaction` returns the transaction of its `MainRenderer`, which is created once and re-armed: `Rearm` puts it back in the state of a new one (ADR-0097). One transaction is open at a time; a second request throws. `Dispose` of the transaction ends the open batch and closes it, also when the end throws.
 
 ## Update and render order
 
@@ -132,8 +130,8 @@ sequenceDiagram
 ### State of the `GraphicsDevice` around the UI
 
 - **Before.** `RenderPipeline.Render` opens a `GraphicsStateGuard` for the view (`using var guard`) before it draws the world, and the composition of the UI runs inside it. A resize resets the device scissor to the whole back buffer (`UiDeviceScissor.ResetToBackBuffer`, from `CasaEngineGame.OnWindowClientSizeChanged`, ADR-0054). The window UI and each `WorldUIComponent` open their own guard.
-- **During.** `CasaDrawStateController.Begin` starts a `SpriteBatch` or a `PrimitiveBatch` with the blend, sampler, depth-stencil, rasterizer and effect of the current `DrawSettings`. The primitives path also writes those four states straight on the device. Every rasterizer of the map has `CullMode.None`. A clip changes the scissor and the rasterizer type and restores them on release. A mask clip changes the render target and renders into a pooled target.
-- **After.** `CasaDrawTransaction.Dispose` ends the batch and gives the device back the render targets, viewport, scissor rectangle and rasterizer, blend, depth-stencil and sampler states it had when the transaction was opened, also when a draw throws (MGUI ADR-0069). The post-UI overlays of the view therefore start from the state the view had before its UI, not from what the UI left.
+- **During.** The transaction starts a `SpriteBatch` or a `PrimitiveBatch` with the blend, sampler, depth-stencil, rasterizer and effect of the current `DrawSettings`. The primitives path also writes those four states straight on the device. Every rasterizer of the map has `CullMode.None`. A clip changes the scissor and the rasterizer type and restores them on release. A mask clip changes the render target and renders into a pooled target.
+- **After.** `DrawTransaction.Dispose` ends the batch and gives the device back the render targets, viewport, scissor rectangle and rasterizer, blend, depth-stencil and sampler states it had when the transaction was opened, also when a draw throws (MGUI ADR-0069). The post-UI overlays of the view therefore start from the state the view had before its UI, not from what the UI left.
 
 ## Data flows
 
@@ -148,19 +146,19 @@ sequenceDiagram
 
 **Asset to window.** The catalogue entry of a `.uiscreen` gives a file; `AssetLoader<UIScreenAsset>` parses the JSON and calls `UIScreenAsset.Load` (registered in `AssetLoaderRegistry`); `XamlUIScreenBase.AcquireScreenAsset` takes a counted handle; `UIScreenLoader.Load` resolves the XAML file and calls `XAMLParser.LoadRootWindow(desktop, source, XamlLoaderMode.Strict)`; the window comes back unregistered; `ScreenStack.Push` registers it.
 
-**Draw.** `Desktop.Draw()` asks the backend for `BeginDrawTransaction`; MGUI calls the transaction (text, textures, shapes, clips); `CasaDrawTransaction.Dispose` flushes.
+**Draw.** `Desktop.Draw()` asks the backend for `BeginDrawTransaction`; MGUI calls the transaction (text, textures, shapes, clips); `DrawTransaction.Dispose` flushes.
 
 ## Memory and ownership
 
-- **`UIRoot` owns** its backend (`CasaDesktopRuntime`, with a `SpriteBatch`, a `PrimitiveBatch(1024)` and, in `CasaRuntimeBackendServices`, a `ContentManager(host, "Content")`, a `FontManager`, a render-target pool, an adapter registry, a texture cache and the `CasaUIAssetProvider`), its `MGDesktop`, its text engine and its `ScreenStack`.
+- **`UIRoot` owns** its backend (`CasaDesktopRuntime`, with the `CasaUIAssetProvider`, a `ContentManager(host, "Content")` for it, and a `MainRenderer` that has a `SpriteBatch`, a `PrimitiveBatch(1024)`, a `BasicEffect` for textured triangles, its own `ContentManager`, a `FontManager`, a render-target pool and texture caches), its `MGDesktop`, its text engine and its `ScreenStack`.
 - **What `UIRoot.Dispose` frees:** it clears the stack, detaches the text engine from `UIFontRegistry`, disposes the asset provider (which gives back the sprite handles, animated images and videos it holds). That is all.
-- **What it does not free (D5).** `CasaDesktopRuntime`, `SpriteBatch`, `PrimitiveBatch` and the content manager are not disposed, and `CasaDesktopRuntime` is not `IDisposable`. `ViewRenderHost` adds handlers to `CasaEngineGame.PreviewUpdate` and `EndUpdate` in its constructor and has no `Dispose`. `CasaDesktopRuntime` adds two lambdas to `Host.PreviewUpdate` and `Host.EndUpdate` and never removes them. `CasaTextureCache` disposes its textures only when the `SpriteBatch` raises `Disposing`, which does not happen. `CasaEngineGame` creates a `UIRoot` for each view added and disposes it when the view is removed (also at a world change, ADR-0087), so each disposed root stays reachable from the game and keeps being called each frame. By contrast `CasaGameRenderHost` removes its three handlers in `Dispose`. The visible effect of a dead root on a running game was not measured.
+- **What it does not free (D5).** `CasaDesktopRuntime`, its `MainRenderer` with its resources, and the content managers are not disposed, and neither class is `IDisposable`. `ViewRenderHost` adds handlers to `CasaEngineGame.PreviewUpdate` and `EndUpdate` in its constructor and has no `Dispose`. `CasaDesktopRuntime` adds two lambdas to `Host.PreviewUpdate` and `Host.EndUpdate` and never removes them; `MainRenderer`, created to draw only, subscribes to neither. `CasaEngineGame` creates a `UIRoot` for each view added and disposes it when the view is removed (also at a world change, ADR-0087), so each disposed root stays reachable from the game and keeps being called each frame. By contrast `CasaGameRenderHost` removes its three handlers in `Dispose`. The visible effect of a dead root on a running game was not measured.
 - **Screens (D20).** `ScreenStack.Clear` only calls `Hide`. A `DataDrivenScreen` disposes itself in `Hide`. A `XamlUIScreenBase` of another kind keeps its data bindings (in a static MGUI registry) and its asset handle until its owner calls `Dispose`; nothing in the code says who the owner is.
 - **Screen holds.** A `DataDrivenScreen` holds the sound assets it plays (`AssetHandle<SoundAsset>`), the bitmap fonts of `fonts` (through `UIFontRegistry.Acquire`), the envelope (`AssetHandle<UIScreenAsset>`) and its `Video` players, and gives them back in `Dispose`.
 - **`UIFontRegistry`.** Counts holders per font. When the last holder leaves, the asset handle is disposed and the font stays on the text engines until the asset manager frees it. `OnFontDisposed` keeps an entry that still has holders (D16).
 - **Providers.** `CasaUIAssetProvider.TryResolveImage` adds to `_heldSprites` and `_heldSpriteData` at each call and has no cache; the lists are released at `Dispose` or `ReleaseHeldAssets` (D14). Animations and videos are cached by name.
-- **Pools and buffers.** `CasaRenderTargetPool` pools render targets for mask clips (at most 16 in all, 4 per key). `CasaDrawTransaction` keeps its textured-triangle buffers and its clip slots across uses. `DataDrivenScreen` keeps its lists and clears them.
-- **Static state.** `CasaMonoGameRenderInterop` keeps static dictionaries of states; `CustomDepthStencilMap` has no bound.
+- **Pools and buffers.** The `RenderTargetPool` of MGUI pools render targets for mask clips (at most 16 in all, 4 per key). The transaction keeps its textured-triangle buffers, its outline points and its clip slots across uses. `DataDrivenScreen` keeps its lists and clears them.
+- **Static state.** `MonoGameRenderInterop` of MGUI keeps static dictionaries of states; `CustomDepthStencilMap` has no bound.
 - **`WorldUIComponent`** owns its `RenderTargetSurface` and disposes it. It does not own the `UIView` set on it: the demo's `Clean` disposes the component but not the `UIRoot` it created.
 
 ## Threading
@@ -177,7 +175,6 @@ No threading found. `rg` for `Thread`, `Task`, `lock`, `Interlocked`, `async` an
 | `ViewManager.ViewAdded`, `ViewRemoved` | `ViewManager` | `CasaEngineGame` (creates and disposes the roots) |
 | `UINavigationInput.CancelNotHandled`, `SubmitOrCancelActionPressed` | `UINavigationInput` | `UIRoot` (skips the videos of the `DataDrivenScreen` that takes the keys; `Submit` to `ScreenStack.SubmitScreen` when it is an `IUIScreenSubmitHandler`, ADR-0446 and ADR-0569; a Cancel nothing consumed to the `DataDrivenScreen` that takes the keys, otherwise to the top of the highest layer when it is an `IUIScreenCancelHandler`, ADR-0420: `UIRoot.ReportCancelToTopScreen`). `SubmitOrCancelPressed` has no subscriber in the runtime |
 | `BitmapFont.Disposed` | `BitmapFont` | `UIFontRegistry` |
-| `SpriteBatch.Disposing` | MonoGame | `CasaTextureCache` |
 | Window `WindowClosed`, button command handlers | MGUI | screens written in code (see the demos) |
 
 `DataDrivenScreen` reads the focus every `Update` and does not subscribe to `MGDesktop.FocusedKeyboardHandlerChanged`: the event also fires for a frozen screen, which gets no `Update` (comment of `ShowFocusMarkers`).
@@ -210,15 +207,14 @@ The specs [`ui-screen-commands`](../../openspec/specs/ui-screen-commands/spec.md
 - **No exception per frame.** The commands are checked at load. An action that throws at run time ends its list and is not resumed (`RunCommand`).
 - **Silent paths.** `CasaUIAssetProvider.TryLoadTexture` catches every exception and returns `false` (D8). `CasaUIAssetProvider` logs one warning per unresolvable image, animation or video name. The mistyped `FontFamily` of a text element falls back to the default font without a message (MGUI does not report it).
 - **Programming errors.** `ScreenStack.Push` throws `ArgumentNullException` for a null screen and nothing for a duplicate or disposed one (D13). `CasaDesktopRuntime.BeginDrawTransaction` throws when a transaction is already open.
-- **`NotImplementedException` and `NotSupportedException` in the backend** are guards. `CasaDrawTransaction` throws `NotImplementedException` in `FillTrianglePrimitiveCore`, `FillTriangleCore`, `DrawTexturedTriangleList` and `FillQuadrilateralLinearClampCore` when the rasterizer culls faces; `CasaDrawStateController.Begin`, `CasaMonoGameRenderInterop` (sort mode and depth-stencil type) throw it for an unknown enum value; `CasaClipManager.Push` throws `NotSupportedException` for a strategy with no executor. Every rasterizer of `CasaMonoGameRenderInterop` has `CullMode.None`, so the first group is not reached. Two `TODO` comments at the top of `CasaDrawTransaction` and before the ellipse methods describe work that exists (`SetEffect`, `FillEllipse`, `StrokeEllipse`, `StrokeAndFillEllipse`) (D17).
+- **`NotImplementedException` and `NotSupportedException` in the drawing code** are guards of MGUI: primitives throw when the rasterizer culls faces, an unknown enum value of a draw setting throws, and `ClipManager.Push` throws `NotSupportedException` for a strategy with no implementation. Every rasterizer of `MonoGameRenderInterop` has `CullMode.None`, so the first group is not reached.
 - **Mapping errors** stop the game at the first view (`UINavigationInput`, message starting `UI input mapping '<file>':`).
 
 ## Extension points
 
 - **A screen:** implement `IUIScreen`, or derive `UIScreenBase` or `XamlUIScreenBase` (`OnWindowLoaded`, `OnScreenBoundsChanged`, the protected `LoadWindow` that `DialogueScreen` overrides to try a project replacement first).
 - **A UI runtime:** `IUIViewRuntime` and `IUIViewRuntimeFactory` (`CasaEngineGame.UIViewRuntimeFactory`, from `EngineRuntimeContext`). `UIRoot` is the only implementation found in the engine.
-- **The backend:** `CasaMonoGameBackendOptions` has `AssetProvider`, `AssetContentManager`, `AudioService`, `TextEngine`, `ConfigureAdapters` (register image and render-target adapters in `CasaBackendAdapterRegistry`) and `CreateShapeRenderer` (an `IShapeRenderer2D` factory).
-- **Shapes:** `CasaMonoGameBackendOptions.CreateAposShapeRendererFactory()` creates `CasaAposShapeRenderer2D` by reflection from the `CasaEngine.AposShapes` assembly, and throws `InvalidOperationException` if the assembly is not there. No caller of that factory was found by `rg`, and no solution builds the assembly (see [the backend extensibility page](../engine/casaengine-mgui-backend-extensibility.md)).
+- **The backend:** `CasaMonoGameBackendOptions` has `AssetProvider`, `AssetContentManager`, `AudioService` and `TextEngine`. An image handed to the drawing code derives from MGUI's `MonoGameImageResource`, as `CasaMonoGameImageResource` does.
 - **Action types:** a new `UIScreenActionType` needs a name in `UIScreenActionTypeNames`, a check in `DataDrivenScreen.PrepareAction`, a delegate in `UIScreenActionContext`, a case in `DataDrivenScreen.Execute` and a case in the writer; the spec `ui-screen-commands` lists the existing types.
 - **Navigation:** a `.buttonsMapping` through `UIInputMapping`; no hook beyond the two callbacks of `UINavigationInput`.
 
@@ -231,10 +227,8 @@ Rules: `AGENTS.md` section 9.3 (no LINQ, closures, per-frame lists or strings in
 **Broken, from the review.**
 
 - `ViewRenderHost.GetMouseState` runs `Views.FirstOrDefault(v => ReferenceEquals(v.Surface, _surface))`, a LINQ call with a lambda that captures `this`, at each read by MGUI (D6).
-- `CasaDrawTransaction.FillQuadrilateralLinearClampCore` builds `CurrentSettings with { SamplerType = ... }` at each gradient fill (D7). `CasaLegacyShapeRenderer2D.StrokeCircle` and `StrokeEllipse` build arrays and lists. The mask clip makes three settings copies and a closure at each push. `StrokeAndFillPolygon` makes a list when its vertices are not already an `IReadOnlyList` (D7). `DrawSettings` is a `sealed record class` (`MGUI/MGUI.Shared/Rendering/DrawSettings.cs`), so each `with` allocates.
+- `StrokeAndFillPolygon` makes a list when its vertices are not already an `IReadOnlyList` (D7). `DrawSettings` is a `sealed record class` (`MGUI/MGUI.Shared/Rendering/DrawSettings.cs`), so each `with` allocates: the transaction keeps the settings it derives.
 - `UIRoot.IsPointerOverUI` and `IsPointerCaptured` run `Windows.Any(...)` at each read, and `InputRouter` reads them several times per frame (D18).
-- `CasaDrawTransaction.DrawTexturedTriangleList` looks up two effect parameters by name at each call (D21).
-- `CasaDrawTransaction` and the backend still allocate for a stencil clip, `SetDrawSettingsTemporary` and `SetTransformTemporary`, according to the backend page.
 - `CasaEngineGame.Update` takes `GameManager.ViewManager.Views.ToArray()` and builds `Views.Select(...).Distinct().ToList()` on every call, before the world update (`CasaEngineGame.cs`, around lines 633 and 645-648). `CasaEngineGame.Draw` also builds a list from `Components.Where(...).Cast<IDrawable>().OrderBy(...).ToList()` at each call (around lines 720-724). This is D4 of [the review of the application and game loop](../audits/retrodoc-review-application-and-game-loop.md).
 - `ViewMouseViewport` is a public class with no reference in the solution found by `rg`.
 
@@ -244,10 +238,10 @@ Rules: `AGENTS.md` section 9.3 (no LINQ, closures, per-frame lists or strings in
 - **Template method:** `UIScreenBase.Initialize` calls `OnInitialize`; `XamlUIScreenBase.BuildWindow` calls `LoadWindow` and `OnWindowLoaded`.
 - **Delegate context for testability:** `UIScreenActionContext`, and the internal `ScreenStack.PushBuilt`, `UIRoot.RunFrame` and `UIRoot.LayOutBeforeDraw`, which exist because a `UIRoot` needs a graphics device.
 - **Counted handles:** `AssetHandle<T>` for the envelope and the sounds, `UIFontRegistry` holders for fonts.
-- **Reusable transaction and slots:** one `CasaDrawTransaction` per runtime, `ClipSlots` and `GenerationSlots` for temporary changes, with generation counters in the handles.
-- **Strategy:** `IShapeRenderer2D` (two implementations), clip executors chosen by `ClipStrategy`.
+- **Reusable transaction and slots:** one draw transaction per renderer, `ClipSlots` and `GenerationSlots` for temporary changes, with generation counters in the handles.
+- **Strategy:** clip implementations chosen by `ClipStrategy`.
 - **Bootstrap and options:** `CasaMonoGameBackendBootstrap.Create` with `CasaMonoGameBackendOptions`.
-- **Duplicates listed by the review.** X1: three resolutions of the XAML path. X2: three readers of the envelope in the editor. X3: `UIScreenEditorSession` and `UIScreenPreviewPanel` both open a screen. X4: two validations of document properties (`UIScreenValidator` has no caller in the editor). X5: `ReadEnum` and `ReadColor` copied between the envelope and the cutscene serializer. X6: `GetCircleVertices` and `GetEllipseVertices` do the same calculation. Candidates: C1, `CasaDrawTransaction` and the MGUI `DrawTransaction` share an error message and not yet compared; C2, the screen `fade_screen` and the cutscene `FadeScreenFrames` were two full-screen fades with different units, until [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md) removed `FadeScreenFrames`; C3, the two shape renderers. All are in [the review](../audits/retrodoc-review-ui-screens.md).
+- **Duplicates listed by the review.** X1: three resolutions of the XAML path. X2: three readers of the envelope in the editor. X3: `UIScreenEditorSession` and `UIScreenPreviewPanel` both open a screen. X4: two validations of document properties (`UIScreenValidator` has no caller in the editor). X5: `ReadEnum` and `ReadColor` copied between the envelope and the cutscene serializer. X6: `GetCircleVertices` and `GetEllipseVertices` did the same calculation. Candidates: C2, the screen `fade_screen` and the cutscene `FadeScreenFrames` were two full-screen fades with different units, until [ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md) removed `FadeScreenFrames`. The two draw transactions and the two shape renderers of the review became one (ADR-0639). All are in [the review](../audits/retrodoc-review-ui-screens.md).
 
 ## Related ADRs
 

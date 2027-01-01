@@ -38,6 +38,9 @@ Une méthode statique ou une classe interne, pas d'interface. Une seule classe d
 | Images | `MonoGameImageResource` | registre d'adaptateurs, jamais configuré | MGUI, le fournisseur d'images du moteur rend ce type |
 | Police absente | `IsAvailable` | `NativeFont == null` | MGUI, avec un test des deux cas |
 | Réglages dérivés | cache partagé du rendu, dégradés compris | cache de huit entrées pour les dégradés | MGUI |
+| `Order` de `StrokeAndFillPolygon` | ignoré, sens recalculé | transmis au contour | porter le moteur dans MGUI (coordinateur, 2027-01-01) |
+| `PreviousSettings` au départ et après réarmement | null | `DrawSettings.Default`, le même objet | porter le moteur dans MGUI ; aucun code de MGUI hors tests ne lisait le null |
+| `StrokeCircle`, `StrokeEllipse` en primitives, découpage par masque | allouent | aucune allocation | porter le moteur dans MGUI |
 | Vues | liste tenue | aucune liste (ADR-0097) | le moteur n'inscrit pas ses vues dans le `MainRenderer` |
 | Texte saisi | par l'hôte | par la source d'entrée | moteur : `CasaDesktopRuntime` garde ses entrées, jamais lues deux fois |
 
