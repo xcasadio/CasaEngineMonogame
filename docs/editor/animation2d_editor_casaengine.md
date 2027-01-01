@@ -69,7 +69,7 @@ The preview (`RebuildPreviewState`) rebuilds a composition from the animation, r
 | **Speed** | Playback bar | x0.25 to x2; a view setting, like the loop. |
 | Click in the ruler | Timeline | Moves the playhead and the preview to that time (the drag in the ruler is not enabled in this timeline). |
 | Click an item or a lane | Timeline | Selects it; the Inspector shows its category. A click in an empty area of a lane also moves the playhead and the preview to that time. |
-| Drag an item | Timeline | Moves it in time, whether it was selected or not: the press selects it and the same gesture moves it, as one history entry (a keyframe dropped on another keyframe of the same track replaces it, and an event dropped on an identical one, with the same time, name, sprite, part and sound, leaves a single event; two events that differ both stay). One item is selected at a time. |
+| Drag an item | Timeline | Moves it in time, whether it was selected or not: the press selects it and the same gesture moves it, as one history entry (a keyframe dropped on another keyframe of the same track replaces it). One item is selected at a time. |
 | `Add at cursor`, `Add at playhead` | Right-click menu of a lane | Sub-menu with `attachment`, `localPositionOffset`, `visible`, `flipX`, `flipY`, `rotation`, `drawOrder` (a keyframe) and `custom event`, at the time of the click or at the playhead. A keyframe takes the value that the part has at that time. A custom event is named `NewEvent`. On the event lane the sub-menu offers only `custom event`. |
 | `Copy <item>`, `Paste <item> at cursor`, `Delete <item>` | Right-click menu of an item | Copy, paste on a lane, delete. |
 | `Add new track` | Right-click menu of a lane header | Adds a part named `Track <n>` (id `track_<n>`, visible). |
@@ -79,7 +79,7 @@ The preview (`RebuildPreviewState`) rebuilds a composition from the animation, r
 | Edit a field | Inspector | Changes the value; see "Editable properties". |
 | Search | Inspector search box | The search box of the Inspector control, described in [editor-inspector.md](editor-inspector.md); its filtering was not driven here. |
 
-An insert that cannot proceed, or an identical event at the same time, is refused with a message of the panel; see "Limitations" (the message is not shown).
+Two events are identical when name, sprite, part and sound are equal and their times are within 0.0001 s. Identical events make one: a move, or a change of type or sprite, that makes an event identical to another one keeps the other one; events that differ, even by the sound alone, all stay. An insert that cannot proceed, or the insert, duplication or paste of an identical event, is refused with a message of the panel; see "Limitations" (the message is not shown).
 
 ## Editable properties
 
