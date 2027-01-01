@@ -32,6 +32,8 @@ using MonoGame.Extended;
 using HorizontalAlignment = MGUI.Core.UI.HorizontalAlignment;
 using VerticalAlignment = MGUI.Core.UI.VerticalAlignment;
 
+using Microsoft.Xna.Framework.Input;
+
 namespace CasaEngine.Editor.Controls;
 
 public sealed class EntityDetailsPanel
@@ -86,7 +88,6 @@ public sealed class EntityDetailsPanel
     private EntityComponent _selectedComponent;
     private SceneComponent _observedSceneComponent;
     private ComponentEditorBase _activeComponentEditor;
-    private bool _suppressEntityNameChanged;
     private bool _suppressComponentSelectionChanged;
     private bool _selectedComponentRefreshPending;
     private EditorHistoryContext _historyContext = DefaultHistoryContext;
@@ -228,6 +229,7 @@ public sealed class EntityDetailsPanel
         }
 
         // A value typed but not validated belongs to the current world, entity or component: commit it before the target changes.
+        CommitPendingName();
         _componentInspector?.CommitPendingEdit();
 
         Trace($"SyncSelection world={DescribeWorld(world)} entity={DescribeEntity(entity)} component={DescribeComponent(component)} worldChanged={worldChanged} entityChanged={entityChanged} componentChanged={componentChanged}");
@@ -410,7 +412,22 @@ public sealed class EntityDetailsPanel
             AcceptsTab = false,
             PreferredWidth = 180,
         };
-        _entityNameTextBox.TextChanged += OnEntityNameChanged;
+        // The typed name is applied as one step of the history: on Enter, or when the field loses the keyboard focus.
+        _entityNameTextBox.KeyboardHandler.Pressed += (_, e) =>
+        {
+            if (e.Key == Keys.Enter)
+            {
+                CommitPendingName();
+                e.SetHandledBy(_entityNameTextBox, false);
+            }
+        };
+        _window.GetDesktop().FocusedKeyboardHandlerChanged += (_, e) =>
+        {
+            if (ReferenceEquals(e.PreviousValue, _entityNameTextBox) && !ReferenceEquals(e.NewValue, _entityNameTextBox))
+            {
+                CommitPendingName();
+            }
+        };
 
         _addComponentButton = new MGButton(_window, _ => ShowAddComponentDialog())
         {
@@ -477,16 +494,22 @@ public sealed class EntityDetailsPanel
         RebuildPropertyEditors();
     }
 
-    private void OnEntityNameChanged(object sender, EventArgs<string> e)
+    private void CommitPendingName()
     {
-        if (_suppressEntityNameChanged || _selectedEntity == null)
+        if (_selectedEntity == null || _entityNameTextBox == null)
         {
             return;
         }
 
-        var newName = e.NewValue?.Trim() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(newName) || newName == _selectedEntity.Name)
+        var newName = _entityNameTextBox.Text?.Trim() ?? string.Empty;
+        if (newName == _selectedEntity.Name)
         {
+            return;
+        }
+
+        if (newName.Length == 0)
+        {
+            RefreshEntityHeader();
             return;
         }
 
@@ -513,10 +536,8 @@ public sealed class EntityDetailsPanel
             return;
         }
 
-        _suppressEntityNameChanged = true;
         _entityNameTextBox.SetText(_selectedEntity?.Name ?? _selectedWorld?.Name ?? string.Empty);
         _entityNameTextBox.IsEnabled = _selectedEntity != null;
-        _suppressEntityNameChanged = false;
 
         if (_addComponentButton != null)
         {

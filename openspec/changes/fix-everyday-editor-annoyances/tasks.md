@@ -12,7 +12,7 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
   Fichiers : `EntityAssetEditorPanel.cs`, `AssetPreviewPanel.cs`, `GameEditor.cs`. Docs : `asset-documents.md`, ADR et index. Commit : `fix(editor): ask before overwriting an asset changed outside`.
 - [ ] ⏳ 1.3 Importer un dossier déposé (S09-D22, D3, Q1).
   Fichiers : `FileOperationService.cs`. Test rouge : `FileOperationServiceTests`, sous-dossier, nom déjà pris, fichier inconnu. Docs : `content-browser.md`. Commit : `feat(content-browser): import the files of a dropped folder`.
-- [ ] ⏳ 1.4 ▶ Une seule annulation par nom saisi (S29-D10, D4).
+- [x] ✅ 1.4 ▶ Une seule annulation par nom saisi (S29-D10, D4).
   Fichiers : `EntityDetailsPanel.cs`. Docs : `editor-history.md`. Commit : `fix(editor): record one undo for a typed entity name`.
 
 ## 2. Lenteurs
