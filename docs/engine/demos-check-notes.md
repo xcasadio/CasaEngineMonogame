@@ -286,7 +286,7 @@ Set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute folder of `Projects/SkinnedAni
 
 ### Effect element samples
 
-The effects below, of `Projects/SkinnedAnimationSample`, are written by one script, `Tools/generate-effect-element-samples.py`. Each plays in the editor preview with **AnchorPoseRig** as **Preview entity** and **Soldier_Run** as **Preview clip**, at 15 steps per second, and in **Visual effect asset demo**: set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute sample folder and `CASAENGINE_VFX_SAMPLE_EFFECT` to the name of the effect; `CASAENGINE_EFFECT_DEMO_PAUSE_STEP` and `CASAENGINE_EFFECT_DEMO_CAMERA` work as for the sample above. Author acceptance is pending for all of them.
+The effects below, of `Projects/SkinnedAnimationSample`, are written by one script, `Tools/generate-effect-element-samples.py`. Each plays in the editor preview with **AnchorPoseRig** as **Preview entity** and **Soldier_Run** as **Preview clip**, at 15 steps per second, and in **Visual effect asset demo**: set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute sample folder and `CASAENGINE_VFX_SAMPLE_EFFECT` to the name of the effect; `CASAENGINE_EFFECT_DEMO_PAUSE_STEP` and `CASAENGINE_EFFECT_DEMO_CAMERA` work as for the sample above. The author accepted LightningStrikes, HandArc and AnchorPath on 2027-01-01; acceptance of the others is pending.
 
 - **BackgroundSky** ([ADR-0415](../decisions/0415-effect-meshes-draw-in-the-background-layer.md)), camera `0,1.2,-4,0,1.1,4`: a dusk sky fades in over the background of the view in 9 steps, then a tunnel of light opens in front of it from step 15 and turns; both stay behind the soldier and the ground, although the wall of the tunnel is nearer than they are. The tunnel fades out by step 54, the sky by step 57.
 - **TextureFlow** ([ADR-0414](../decisions/0414-effect-meshes-animate-their-texture-coordinates-and-take-a-run-time-texture.md)), camera `0,1.5,-3.6,0,1.1,0`: two panels beside the soldier whose arrows go up. On the panel at +X they move by the same distance at every step, 4/30 of a tile; on the panel at −X they start still and end twice as fast. Both have gone up by four tiles at the end.
@@ -306,7 +306,7 @@ Set `CASAENGINE_VFX_CAPTURE_SAMPLE` to the absolute folder of `Projects/SkinnedA
 
 Check that at steps 13, 37 and 49 nothing blinks: neither an empty image, nor the original and its picture together. The picture has no shadow, and the ground gets none from the soldiers while it is raised. The screen and `log.txt` give, at each step, who is shown. `CASAENGINE_EFFECT_DEMO_PAUSE_STEP=<n>` holds the first play at that step, up to 49; the image held is the one the render clock draws at the start of that step, so what changes at step 13 is seen at 14. Space replays, S pauses or resumes, R advances one step while paused.
 
-In the editor, open one of the three effects with **AnchorPoseRig** as **Preview entity**; for `CaptureGround`, choose **Floor** as **Captured stand-in**. Checked on 2026-12-25 with the first play held at steps 13, 14, 20, 26, 32, 37, 38, 48 and 49, and with the second play running. Author acceptance is pending.
+In the editor, open one of the three effects with **AnchorPoseRig** as **Preview entity**; for `CaptureGround`, choose **Floor** as **Captured stand-in**. Checked on 2026-12-25 with the first play held at steps 13, 14, 20, 26, 32, 37, 38, 48 and 49, and with the second play running. The author accepted it on 2027-01-01.
 
 ### Catalogued dissolve
 

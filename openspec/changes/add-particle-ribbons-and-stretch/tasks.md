@@ -26,7 +26,7 @@ Mêmes règles et builds que `add-subtractive-particle-blend`. **Quatrième** ch
 
 ## 4. Démos et documentation
 
-- [ ] 🧪 4.1 Ajouter pluie étirée, traits convergents à dégradé, comètes et ruban vertical en orbite à `ParticleModulesDemo`, et un projectile suivi d'un ruban à gigue à `EffectAssetDemo`, avec leurs assets. Validation : démos lancées et capturées. Reste 🧪 jusqu'à la recette de l'auteur. États 5 (pluie, traits) et 6 (comètes, ruban en orbite) lancés et capturés, avec leurs quatre assets. Le projectile suivi d’un ruban à gigue d’`EffectAssetDemo` (`projectile_ribbon.vfx`, version 17, capturé au pas 11) est fait. Reste la recette de l’auteur.
+- [x] ✅ 4.1 Ajouter pluie étirée, traits convergents à dégradé, comètes et ruban vertical en orbite à `ParticleModulesDemo`, et un projectile suivi d'un ruban à gigue à `EffectAssetDemo`, avec leurs assets. Validation : démos lancées et capturées. Reste 🧪 jusqu'à la recette de l'auteur. États 5 (pluie, traits) et 6 (comètes, ruban en orbite) lancés et capturés, avec leurs quatre assets. Le projectile suivi d’un ruban à gigue d’`EffectAssetDemo` (`projectile_ribbon.vfx`, version 17, capturé au pas 11) est fait. Reste la recette de l’auteur. **Recette acceptée par l'auteur le 2027-01-01.**
 - [x] ✅ 4.2 Mettre à jour les documents de « Documentation Impact ». Validation : contrôles de `Tools/check_docs.py` et `openspec validate add-particle-ribbons-and-stretch --strict`. Faite pour les particules (moteur, architecture, éditeur, démos), puis pour `visual-effects.md` et sa ligne de couverture, y compris la levée de la borne à 1 de la couleur des `trail`.
 
 ## Workflow follow-up
