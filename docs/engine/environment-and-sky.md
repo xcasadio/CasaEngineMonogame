@@ -231,7 +231,7 @@ This document was written from the code and from the demos; the editor was not o
 ## Performance
 
 - Resolution is cached per view; a cache hit does no allocation. With probes in the world, the probe blend is recomputed at every call, without allocation (stack buffer).
-- Costs the game controls: the cube size (a cube is `cube size squared times 6` texels of `Vector4`, filled on the CPU), the number of distinct settings values over the game (each new value makes a cube that is not freed), the number of distinct source cubes (each gets an irradiance cube and a 512 by 1536 atlas on the first use), and the number of `lit-pbr` materials that ask for IBL (a request is made once per cube).
+- Costs the game controls: the cube size (a cube is `cube size squared times 6` texels of `Vector4`, filled on the CPU), the number of distinct settings values over the game (each new value builds a cube; only the four most recently displayed ones are kept, plus any displayed by the last drawing, and a value used again after that builds its cube and its IBL textures anew), the number of distinct source cubes (each gets an irradiance cube and a 512 by 1536 atlas on the first use), and the number of `lit-pbr` materials that ask for IBL (a request is made once per cube).
 - IBL generation reads the render target back to the CPU and writes the result texture again; it is a one-off cost per cube, executed at the start of a frame before any view.
 - The gradient sky pipeline recreates a `SpriteBatch` and its textures when `Sky` is set to another instance.
 - Lens flare costs are in [lens-flare-component.md](lens-flare-component.md).

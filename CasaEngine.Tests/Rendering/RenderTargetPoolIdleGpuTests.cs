@@ -48,20 +48,51 @@ public sealed class RenderTargetPoolIdleGpuTests(ITestOutputHelper output)
         GpuDeviceHost.Instance.Invoke(() =>
         {
             using var pool = new RenderTargetPool(GpuDeviceHost.Instance.GraphicsDevice);
+            var now = 0L;
+            pool.Clock = () => now;
             var first = pool.Acquire(32, 32);
-            var now = Stopwatch.GetTimestamp();
 
             for (var frame = 1; frame <= 100; frame++)
             {
                 pool.Release(first);
                 // One second per frame: far longer than the delay in total, never longer since the last release.
-                pool.ReleaseIdle(now + Stopwatch.Frequency * frame / 100);
+                now = Stopwatch.Frequency * frame;
+                pool.ReleaseIdle(now);
                 Assert.Same(first, pool.Acquire(32, 32));
             }
 
             Assert.False(first.IsDisposed);
             Assert.Equal(1, pool.TotalCount);
             first.Dispose();
+        });
+    }
+
+    [GpuFact]
+    public void TargetsBeyondWhatEveryFrameNeeds_AreFreed()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var now = 0L;
+            using var pool = new RenderTargetPool(GpuDeviceHost.Instance.GraphicsDevice);
+            pool.Clock = () => now;
+            var targets = new[] { pool.Acquire(32, 32), pool.Acquire(32, 32), pool.Acquire(32, 32) };
+            foreach (var target in targets)
+            {
+                pool.Release(target);
+            }
+
+            // From here a frame needs one target of that size.
+            for (var frame = 1; frame <= 10; frame++)
+            {
+                now = Stopwatch.Frequency * frame;
+                pool.ReleaseIdle(now);
+                var taken = pool.Acquire(32, 32);
+                Assert.False(taken.IsDisposed);
+                pool.Release(taken);
+            }
+
+            Assert.Equal(1, pool.TotalCount);
+            Assert.Single(targets, target => !target.IsDisposed);
         });
     }
 

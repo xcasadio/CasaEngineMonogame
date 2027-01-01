@@ -23,7 +23,7 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
 
 - [x] ✅ 2.1 Supprimer les trois allocations par image (S12-D1, S13-D4, S03-D14, D5).
   Fichiers : `LitDiffuseMaterial.cs`, `SkinnedMeshRendererComponent.cs`, `RenderPipeline.cs`. Test rouge : `AllocationWindow`, et état graphique restauré après une erreur. Commit : `perf(rendering): stop three allocations per frame`.
-  Mesure (tests rouges puis verts) : noms de technique avec couleur de sommet, 1128 octets pour neuf lectures → 0 ; ombres animées, 40 octets par appel → 0 ; pipeline, 24 octets par vue et par image → 0. Tests de rendu 704/704. Restait hors périmètre et toujours présent : `RenderPipeline.Render` lit la cible liée dans un tableau neuf une fois par appel (ligne `initialTargets`), indépendant du nombre de vues.
+  Mesure (tests rouges puis verts) : noms de technique avec couleur de sommet, 1128 octets pour neuf lectures → 0 ; ombres animées, 40 octets par appel → 0 ; pipeline, 24 octets par vue et par image → 0. Tests de rendu 704/704. Restait hors périmètre et toujours présent : `RenderPipeline.Render` lit la cible liée dans un tableau neuf une fois par appel (ligne `initialTargets`), indépendant du nombre de vues. La relecture indépendante en relève un autre hors périmètre : `ShadowPass` garde l’état graphique avec la garde qui alloue.
 
 ## 3. Fin
 

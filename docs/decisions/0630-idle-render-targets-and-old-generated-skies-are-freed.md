@@ -22,3 +22,5 @@ Every distinct set of sky settings made a new cube held for the whole game (`Gen
 - A size used again after the delay creates its target anew.
 - A day and night cycle rebuilds its cubes as it turns, as it already did on its first turn.
 - A view not drawn while its cube was freed resolves its environment again.
+- The image-based lighting of a cube goes with it. A `lit-pbr` material that returns to a freed sky draws one frame with the flat ambient while the textures are generated again, as it does for a new sky.
+- The pool hands out the most recently released target first, so that the targets a frame does not need grow old and are freed.

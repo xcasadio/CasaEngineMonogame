@@ -60,19 +60,16 @@ public sealed class GeneratedSkyLimitGpuTests(ITestOutputHelper output)
                 SetSky(world, i);
             }
 
+            var first = views.Select(view => EnvironmentResolver.Resolve(view).BackgroundCubemap).ToArray();
             for (var frame = 0; frame < 3; frame++)
             {
                 GeneratedSkies.Trim(assets);
-                foreach (var view in views)
+                for (var i = 0; i < views.Length; i++)
                 {
-                    Assert.False(EnvironmentResolver.Resolve(view).BackgroundCubemap.IsDisposed);
+                    // The same cube, not one rebuilt after it was freed.
+                    Assert.Same(first[i], EnvironmentResolver.Resolve(views[i]).BackgroundCubemap);
+                    Assert.False(first[i].IsDisposed);
                 }
-            }
-
-            GeneratedSkies.Trim(assets);
-            foreach (var view in views)
-            {
-                Assert.False(EnvironmentResolver.Resolve(view).BackgroundCubemap.IsDisposed);
             }
         });
     }
