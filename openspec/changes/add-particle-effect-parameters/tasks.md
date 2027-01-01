@@ -1,0 +1,68 @@
+# Tasks
+
+Branche : `feat/particle-module-stack`, après les tâches 1.1 à 2.2 d'`add-particle-module-stack`.
+
+**Plan non approuvé : aucun code avant l'accord de l'auteur.**
+
+Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked. Une tâche, un commit, qui contient la mise à jour de ce fichier. Après chaque tâche de code : builds des deux solutions et tests ciblés du domaine touché.
+
+## 1. Runtime et formats
+
+- [ ] ⏳ 1.1 Déclarer les paramètres et les liens, les lire, les valider et les écrire dans `.particle`.
+  - Dépend de : accord de l'auteur, `add-particle-module-stack` 2.2.
+  - Fichiers : `CasaEngine/Framework/Particles/Authoring/`, `Serialization/`, `ParticleEffectAssetJsonWriter.cs`.
+  - Validation : aller-retour, chaque refus avec son chemin, octets inchangés sans paramètre.
+  - Commit : `feat(particles): declare the parameters of an effect`
+- [ ] ⏳ 1.2 Lire les valeurs au début de chaque pas, et offrir `SetParameter`, `ResetParameter` et `TryGetParameter` sur le composant ; garder les valeurs d'une entité.
+  - Dépend de : 1.1.
+  - Fichiers : `Runtime/`, `ParticleSystemComponent.cs`, `EditorEntityJsonSerializer.cs`.
+  - Validation : scénarios de lecture, d'entité et du jeu, en `Update` et en `Step` ; aucune allocation ; références et mesure comparées à celles de la pile ; copie, rechargement et `Restart`.
+  - Commit : `feat(particles): read the effect parameters while playing`
+- [ ] ⏳ 1.3 Transmettre les paramètres d'un `.vfx` à son élément `particles`.
+  - Dépend de : 1.2.
+  - Fichiers : `VisualEffectElements.cs`, `VisualEffectValidator.cs`, `VisualEffectRuntime.cs`, `VisualEffectAssetJsonSerializer.cs`, `VisualEffectAssetJsonWriter.cs`.
+  - Validation : scénario « Puissance transmise », refus, octets inchangés pour chaque `.vfx` de `Projects/`.
+  - Commit : `feat(effects): give parameters to the particles of a visual effect`
+- [ ] ⏳ 1.4 Ajouter l'action de cutscene `SetParticleParameter`.
+  - Dépend de : 1.2.
+  - Fichiers : `CasaEngine/Framework/Cutscenes/`, catalogue d'actions de l'éditeur.
+  - Validation : plusieurs cadences, saut, entité sans composant ou avec deux, catalogue.
+  - Commit : `feat(cutscenes): change a particle parameter over time`
+
+## 2. Éditeur
+
+- [ ] ⏳ 2.1 Éditer les paramètres et les liens d'un `.particle`, avec les valeurs d'essai de l'aperçu, et les commandes à distance correspondantes.
+  - Dépend de : 1.2.
+  - Fichiers : `ParticleAssetInspectorPanel.cs`, `ParticlePreviewViewport.cs`, `EditorRemoteParticleCommands.cs`.
+  - Validation : tests d'ajout, renommage, retrait refusé, lien, annulation, enregistrement et commandes.
+  - Commit : `feat(editor): edit the parameters of a particle effect`
+- [ ] ⏳ 2.2 Montrer les paramètres sur une entité et sur l'élément `particles` d'un `.vfx`, avec retour au défaut.
+  - Dépend de : 1.3, 2.1.
+  - Fichiers : Inspector d'entité, `EditorInspectorOptions.cs`, `VisualEffectAssetInspectorPanel.cs`.
+  - Validation : tests d'édition, d'annulation et d'enregistrement ; éditeur lancé et capturé sur une copie de projet.
+  - Commit : `feat(editor): set particle parameters on entities and effects`
+
+## 3. Démo, documents, essai
+
+- [ ] ⏳ 3.1 Ajouter à `ParticleModulesDemo` un état où deux entités jouent le même effet avec des valeurs différentes, l'une changée en cours de jeu, et son `.particle`.
+  - Dépend de : 2.1.
+  - Validation : démo lancée et capturée.
+  - Commit : `feat(demos): show particle effect parameters`
+- [ ] ⏳ 3.2 Mettre à jour les documents de « Documentation Impact ».
+  - Dépend de : 1.4, 2.2, 3.1.
+  - Validation : `python -I Tools/check_docs.py --strict`, `openspec validate add-particle-effect-parameters --strict`.
+  - Commit : `docs(particles): describe the effect parameters`
+- [ ] ⏳ 3.3 Jouer l'essai : déclarer un paramètre, le lier, régler deux entités, le changer depuis un `.vfx` et une cutscene, annuler, enregistrer, relire. Relecture indépendante et suite complète par groupes sous le chien de garde.
+  - Dépend de : 3.2.
+  - Validation : captures et compte rendu pour l'auteur.
+  - Commit : `docs(openspec): record the trial of the particle effect parameters`
+
+## Points ouverts
+
+- **Q1. Trois types suffisent-ils ?** Conseil : oui. Une texture en paramètre touche au regroupement des dessins ; à faire si un jeu le demande.
+- **Q2. L'action de cutscene dès maintenant ?** Conseil : oui, un commit. Sans elle, une cutscene ne règle que les particules d'un `.vfx`.
+- **Q3. Une piste de `.vfx` qui anime un paramètre ?** Conseil : plus tard ; les courbes du `.particle` couvrent déjà la vie d'une particule.
+
+## Workflow follow-up
+
+- Une fois accepté par l'auteur, ADR-0657 passe en `Accepted`.

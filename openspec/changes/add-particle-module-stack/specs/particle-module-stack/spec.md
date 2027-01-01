@@ -1,0 +1,105 @@
+# Spec Delta
+
+## Purpose
+
+Décrire un émetteur de particules comme une pile ordonnée de modules : ce que l'on peut y changer, l'ordre d'exécution garanti, le format et l'édition, sans changer les effets existants.
+
+## ADDED Requirements
+
+### Requirement: Pile de modules
+
+Un émetteur SHALL avoir une pile de modules répartis en quatre sections : Émission, Naissance, Mise à jour, Dessin. Les modules `particle`, `move` et `draw` MUST toujours être présents, une fois et actifs. Tout autre module SHALL pouvoir être ajouté, dupliqué si son type admet plusieurs exemplaires, retiré, coupé et déplacé dans son groupe.
+
+#### Scenario: Deux exemplaires
+
+- **WHEN** un émetteur a deux modules `size_over_life`
+- **THEN** la taille d'une particule est sa taille de départ multipliée par les deux courbes
+
+#### Scenario: Module coupé
+
+- **WHEN** un module `orbit` est coupé
+- **THEN** les particules se comportent comme si ce module n'était pas dans la pile, et ses réglages sont gardés dans le fichier
+
+#### Scenario: Type limité à un exemplaire
+
+- **WHEN** un fichier a deux modules `shape` dans le même émetteur
+- **THEN** le chargement est refusé avec le chemin du second
+
+### Requirement: Ordre garanti
+
+Les groupes SHALL s'exécuter dans l'ordre : forces, déplacement, après le déplacement, aspect. Dans un groupe, les modules SHALL s'exécuter dans l'ordre de la pile. L'ordre des tirages au sort MUST dépendre du type du module, pas de sa place parmi les autres types.
+
+#### Scenario: Orbite puis radiale
+
+- **WHEN** on échange un module `orbit` et un module `radial` d'axes ou de centres différents
+- **THEN** le second part de la position laissée par le premier, dans le nouvel ordre
+
+#### Scenario: Déplacer sans redistribuer
+
+- **WHEN** on déplace un module `flip` au-dessus d'un module `add_velocity`
+- **THEN** chaque particule garde les mêmes valeurs tirées, au bit près
+
+### Requirement: Fichiers existants identiques
+
+Un `.particle` d'une version antérieure à celle de la pile SHALL se charger sans être réécrit et donner les mêmes particules, le même ordre de dessin, les mêmes limites et les mêmes paquets de dessin, au bit près, en temps écoulé et par pas entiers. Une clé absente MUST prendre la valeur par défaut qu'elle avait.
+
+#### Scenario: Chaque fichier du dépôt
+
+- **WHEN** chaque `.particle` de `Projects/` est joué avec la même graine avant et après le changement
+- **THEN** les empreintes des particules, de l'ordre des vivantes et de l'état du hasard sont égales à chaque pas
+
+#### Scenario: Morts mêlées
+
+- **WHEN** au même pas une particule meurt au sol et une autre de vieillesse
+- **THEN** l'ordre des particules restantes et les rebonds tirés ensuite sont ceux d'avant le changement
+
+### Requirement: Format de la pile
+
+Un émetteur SHALL s'écrire avec une liste `modules`, dans une nouvelle version de `.particle`. Un enregistrement MUST écrire cette version. `modules` dans une version plus ancienne, un ancien objet fixe dans la nouvelle, ou un `type` inconnu MUST être refusé avec son chemin.
+
+#### Scenario: Aller-retour
+
+- **WHEN** un effet en nouvelle version est lu puis enregistré sans modification
+- **THEN** les octets du fichier sont les mêmes
+
+#### Scenario: Ancien fichier enregistré
+
+- **WHEN** un fichier de version 8 est ouvert, modifié puis enregistré
+- **THEN** il est écrit en nouvelle version et, hors de la modification, joue les mêmes particules
+
+#### Scenario: Mélange refusé
+
+- **WHEN** un fichier en nouvelle version contient un objet `simulation`
+- **THEN** le chargement est refusé et l'erreur nomme `emitters[0].simulation`
+
+### Requirement: Coût du calcul
+
+La lecture d'un effet MUST ne rien allouer par pas ni par image, quels que soient les modules. Le calcul MUST ne faire aucun appel virtuel par particule. Son temps SHALL être mesuré avant et après sur les mêmes effets, et un écart de plus de 5 % au-delà du bruit MUST arrêter le travail pour décision.
+
+#### Scenario: Pile complète
+
+- **WHEN** un émetteur de 1 000 particules avec un exemplaire de chaque module joue 600 pas
+- **THEN** aucun octet n'est alloué
+
+### Requirement: Édition de la pile
+
+L'éditeur SHALL montrer la pile dans l'Inspector et dans System Overview. Ajouter, dupliquer, retirer, couper, déplacer et régler un module SHALL être chacun une entrée d'annulation. Chaque réglage d'un module SHALL avoir une ligne. L'aperçu SHALL revenir au même instant.
+
+#### Scenario: Annuler un ajout
+
+- **WHEN** l'auteur ajoute un module `vortex` puis annule
+- **THEN** la pile, l'aperçu et l'état « modifié » sont ceux d'avant l'ajout
+
+#### Scenario: Module non ajoutable
+
+- **WHEN** un émetteur a déjà un module `ground`
+- **THEN** la liste d'ajout le montre indisponible, avec la raison
+
+### Requirement: Commande à distance de la pile
+
+`particle.get` SHALL rendre les modules de chaque émetteur avec leurs clés. Une commande SHALL pouvoir ajouter, retirer, déplacer, couper et régler un module, avec les mêmes bornes et la même annulation que l'Inspector.
+
+#### Scenario: Adresse inconnue
+
+- **WHEN** une commande vise `emitter0.modules[12].rate` et que ce module n'existe pas
+- **THEN** elle échoue, nomme l'adresse et ne change rien
