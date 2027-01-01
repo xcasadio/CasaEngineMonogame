@@ -3749,6 +3749,7 @@ public class WorldViewportPanel : IDisposable
         overlayPipeline.RenderGroundGridAction = RenderEditorGroundGrid;
         overlayPipeline.RenderAxisAction = RenderEditorAxis;
         overlayPipeline.RenderIconsAction = RenderEditorIcons;
+        overlayPipeline.RenderHandlesAction = RenderEditorHandles;
         if (overlayPipeline.RenderVectorOverlayAction != RenderEditorVectorOverlay)
         {
             _externalVectorOverlayAction = overlayPipeline.RenderVectorOverlayAction;
@@ -3850,8 +3851,11 @@ public class WorldViewportPanel : IDisposable
         }
 
         DrawJointOverlay(graphicsDevice, view, in frame);
+    }
 
-        // Last, so that no other helper hides a handle.
+    // After the gizmo and the other helpers, so that nothing hides a handle.
+    private void RenderEditorHandles(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
+    {
         if (_handles != null)
         {
             _handleOverlayRenderer?.Draw(

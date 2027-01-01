@@ -6,26 +6,48 @@ using Xunit;
 
 namespace CasaEngine.Tests.Editor;
 
-/// <summary>The entity icons of the editor are drawn under the gizmo, and the editor overlays keep their order.</summary>
+/// <summary>From the back to the front: the wire overlays, the entity icons, the gizmo.</summary>
 public sealed class OverlayIconOrderTests
 {
     [Fact]
-    public void TheIcons_AreDrawnBeforeTheGizmo()
+    public void TheWireOverlays_AreDrawnBeforeTheGizmo()
+    {
+        var drawn = Draw();
+
+        Assert.True(drawn.IndexOf("wires") < drawn.IndexOf("gizmo"), string.Join(", ", drawn));
+    }
+
+    [Fact]
+    public void TheWireOverlays_AreDrawnBeforeTheIcons()
+    {
+        var drawn = Draw();
+
+        Assert.True(drawn.IndexOf("wires") < drawn.IndexOf("icons"), string.Join(", ", drawn));
+    }
+
+    [Fact]
+    public void TheStages_AreDrawnInOrder()
+    {
+        Assert.Equal(["grid", "wires", "icons", "gizmo", "axis", "handles", "ui"], Draw());
+    }
+
+    private static List<string> Draw()
     {
         var drawn = new List<string>();
         var pipeline = new PipelineWithoutWorld
         {
             RenderGridAction = (_, _, _) => drawn.Add("grid"),
+            RenderVectorOverlayAction = (_, _, _) => drawn.Add("wires"),
             RenderIconsAction = (_, _, _) => drawn.Add("icons"),
             RenderGizmosAction = (_, _, _) => drawn.Add("gizmo"),
-            RenderVectorOverlayAction = (_, _, _) => drawn.Add("wires"),
+            RenderAxisAction = (_, _, _) => drawn.Add("axis"),
+            RenderHandlesAction = (_, _, _) => drawn.Add("handles"),
             RenderUIOverlayAction = (_, _, _) => drawn.Add("ui"),
         };
         var view = new RenderView(new World(), null!, null!) { UICompositionService = new NoComposition() };
 
         pipeline.RenderView(null!, view, default, Array.Empty<IViewFlushableRenderer>());
-
-        Assert.Equal(["grid", "icons", "gizmo", "wires", "ui"], drawn);
+        return drawn;
     }
 
     private sealed class PipelineWithoutWorld : OverlayViewPipeline
