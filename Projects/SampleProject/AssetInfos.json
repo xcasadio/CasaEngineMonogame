@@ -5641,6 +5641,12 @@
       "asset_type": "particle"
     },
     {
+      "id": "5cdfa5bf-4ff2-4d88-a9e8-595e1113c199",
+      "name": "FastArc_Smoothed",
+      "file_name": "Particles\\FastArc_Smoothed.particle",
+      "asset_type": "particle"
+    },
+    {
       "id": "31f79cad-7d18-46a4-ba4c-af2d43d87f99",
       "name": "ryu",
       "file_name": "Spritesheets\\ryu.png",

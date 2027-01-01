@@ -7,6 +7,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Spatial;
 using CasaEngine.Remote;
+using static CasaEngine.Editor.Remote.EditorRemoteGuards;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -357,13 +358,5 @@ internal static class EditorRemoteSoundCommands
         }
 
         return asset;
-    }
-
-    private static void RequireEditable(IEditorRemoteHost host)
-    {
-        if (host.IsPlaySessionActive)
-        {
-            throw new RemoteRefusedException(RemoteErrorReasons.PlayModeActive, "The editor is in play mode: call play.stop first.");
-        }
     }
 }

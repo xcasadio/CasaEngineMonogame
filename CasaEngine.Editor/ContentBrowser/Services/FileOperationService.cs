@@ -1315,7 +1315,7 @@ public sealed class FileOperationService : IDisposable
                 string newFullPath = string.IsNullOrWhiteSpace(relativeSuffix)
                     ? pathMove.DestinationPath
                     : Path.Combine(pathMove.DestinationPath, relativeSuffix);
-                movedAssetEntry.FileName = GetRelativeProjectPath(newFullPath);
+                movedAssetEntry.FileName = EditorAssetImportService.GetRelativeProjectPath(newFullPath);
                 if (renameTopLevelFile && !pathMove.IsDirectory && relativeSuffix.Length == 0)
                 {
                     movedAssetEntry.Name = Path.GetFileNameWithoutExtension(newFullPath);
@@ -1759,16 +1759,6 @@ public sealed class FileOperationService : IDisposable
         return path.StartsWith(normalizedRootPath, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string GetRelativeProjectPath(string fullPath)
-    {
-        if (string.IsNullOrWhiteSpace(EngineEnvironment.ProjectPath))
-        {
-            throw new InvalidOperationException("Project path is not configured.");
-        }
-
-        return Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
-    }
-
     private static List<PathMove> BuildPathMoves(IReadOnlyList<string> sourcePaths, string targetDirectoryPath)
     {
         var pathMoves = new List<PathMove>(sourcePaths.Count);
@@ -2157,7 +2147,7 @@ public sealed class FileOperationService : IDisposable
             return;
         }
 
-        string relativeFilePath = GetRelativeProjectPath(filePath);
+        string relativeFilePath = EditorAssetImportService.GetRelativeProjectPath(filePath);
         var assetInfo = AssetCatalog.GetByFileName(relativeFilePath)
             ?? AssetCatalog.GetByFileName(relativeFilePath.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
         if (assetInfo == null)

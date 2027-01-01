@@ -29,7 +29,7 @@ The older steering behaviours, the graph search stack and the decision and learn
 
 Everything is runtime. No file of `CasaEngine.Editor` or `CasaEngine.EditorServices` names a navigation or steering type (`rg` on the type names of the two routes). The editor reaches these components only through generic code:
 
-- The add-component list (`EntityDetailsPanel.BuildAddableComponentTypes`) offers every `EntityComponent` with a parameterless constructor and without `[Browsable(false)]`. None of the components of the system is marked (`rg Browsable` in `AI/` finds nothing), so the seven concrete ones are offered.
+- The add-component list (`EditorWorldOperations.ComponentTypes`) offers every `EntityComponent` with a parameterless constructor and without `[Browsable(false)]`. None of the components of the system is marked (`rg Browsable` in `AI/` finds nothing), so the seven concrete ones are offered.
 - The save writes the marked properties of each component and, for the two agents, a `settings` or `query` block (see [Serialization](#serialization)).
 
 ## Dependencies

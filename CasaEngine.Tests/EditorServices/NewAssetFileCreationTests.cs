@@ -69,6 +69,45 @@ public class NewAssetFileCreationTests
         });
     }
 
+    [Theory]
+    [InlineData("sound", "NewSound")]
+    [InlineData("mixer", "NewAudioMixer")]
+    [InlineData("particle", "NewParticleEffect")]
+    [InlineData("textureFlipbooks", "NewTextureFlipbooks")]
+    public void Creation_WhoseNameIsTaken_TakesTheNextNumber(string kind, string name)
+    {
+        WithProject(directory =>
+        {
+            Assert.True(Create(kind)(directory, out string first, out _, out _));
+
+            Assert.True(Create(kind)(directory, out string second, out string relativePath, out _));
+
+            Assert.Equal(name, Path.GetFileNameWithoutExtension(first));
+            Assert.Equal(name + "_2", Path.GetFileNameWithoutExtension(second));
+            Assert.Equal(Path.GetFileName(second), relativePath);
+        });
+    }
+
+    [Theory]
+    [InlineData("sound", "sound asset")]
+    [InlineData("mixer", "audio mixer asset")]
+    [InlineData("particle", "particle asset")]
+    [InlineData("gameplayMode", "gameplay mode")]
+    [InlineData("textureFlipbooks", "the texture flipbooks asset")]
+    public void Creation_InAFolderThatIsGone_SaysWhichOne(string kind, string what)
+    {
+        WithProject(directory =>
+        {
+            string folder = Path.Combine(directory, "gone");
+
+            Assert.False(Create(kind)(folder, out string fullPath, out string relativePath, out string errorMessage));
+
+            Assert.Equal($"Cannot create {what} because folder '{folder}' does not exist.", errorMessage);
+            Assert.Empty(fullPath);
+            Assert.Empty(relativePath);
+        });
+    }
+
     private static Creation Create(string kind) => kind switch
     {
         "sound" => GameEditor.TryCreateSoundAssetInFolder,

@@ -1,3 +1,4 @@
+using CasaEngine.Editor.Runtime;
 using System.ComponentModel;
 using System.Reflection;
 using CasaEngine.Editor.Controls;
@@ -42,7 +43,7 @@ public sealed class CameraOccluderEditorTests : IDisposable
     [Fact]
     public void BothComponents_CanBeAddedToAnEntity()
     {
-        IReadOnlyDictionary<string, Type> addable = EntityDetailsPanel.BuildAddableComponentTypes();
+        IReadOnlyDictionary<string, Type> addable = EditorWorldOperations.ComponentTypes;
 
         Assert.Equal(typeof(CameraOccluderComponent), addable["Camera Occluder"]);
         Assert.Equal(typeof(CameraOcclusionTargetComponent), addable["Camera Occlusion Target"]);

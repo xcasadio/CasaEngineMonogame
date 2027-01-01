@@ -36,10 +36,11 @@ internal enum ComponentPlacement
 internal static class EditorWorldOperations
 {
     /// <summary>
-    /// The component types a user may add, by display name (case-insensitive): concrete, non-generic subclasses of
-    /// <see cref="EntityComponent"/> with a parameterless constructor, not marked <c>[Browsable(false)]</c>. This is the
-    /// only way the remote commands create a component (security review S6). Read again at each call: a table kept across a
-    /// script reload would answer with the old types, and keep their assembly loaded.
+    /// The components "Add Component" and component.add offer, by display name: the concrete component types of the assemblies
+    /// <see cref="ElementFactory"/> resolves names in (the non-collectible assemblies and the registered gameplay script
+    /// assembly), with a public parameterless constructor and not marked <c>[Browsable(false)]</c>. Built at every call, so
+    /// that a reloaded or unregistered script assembly is never offered, and that no old script assembly stays loaded. This
+    /// is the only way the remote commands create a component (security review S6).
     /// </summary>
     public static IReadOnlyDictionary<string, Type> ComponentTypes => CreateComponentTypeLookup();
 

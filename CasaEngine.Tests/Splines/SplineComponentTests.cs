@@ -1,3 +1,4 @@
+using CasaEngine.Editor.Runtime;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Core.Logging;
@@ -372,7 +373,7 @@ public sealed class SplineComponentTests : IDisposable
     [Fact]
     public void AddComponent_OffersTheSpline()
     {
-        Assert.Equal(typeof(SplineComponent), EntityDetailsPanel.BuildAddableComponentTypes()["Spline"]);
+        Assert.Equal(typeof(SplineComponent), EditorWorldOperations.ComponentTypes["Spline"]);
     }
 
     // Logs has no way to remove a logger, so this one only keeps what concerns its test.

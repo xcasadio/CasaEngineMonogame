@@ -1,5 +1,6 @@
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Cutscenes.Serialization;
+using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.EditorServices.Cutscenes;
@@ -122,7 +123,7 @@ public static class CutsceneActionCatalog
             CutsceneActionTypes.FaceEntity => new FaceEntityCutsceneActionData(),
             CutsceneActionTypes.MoveRelative => new MoveRelativeCutsceneActionData(),
             CutsceneActionTypes.MoveBy => new MoveByCutsceneActionData(),
-            CutsceneActionTypes.FollowPath => new FollowPathCutsceneActionData(),
+            CutsceneActionTypes.FollowPath => CreateFollowPath(),
             CutsceneActionTypes.RestoreTransform => new RestoreTransformCutsceneActionData(),
             CutsceneActionTypes.SetVisible => new SetVisibleCutsceneActionData(),
             CutsceneActionTypes.FadeEntity => new FadeEntityCutsceneActionData(),
@@ -137,6 +138,16 @@ public static class CutsceneActionCatalog
             CutsceneActionTypes.ExitOnInput => new ExitOnInputCutsceneActionData(),
             _ => throw new ArgumentException($"'{type}' is not an action type of the catalogue.", nameof(type)),
         };
+    }
+
+    // A path is valid with one point but draws nothing: two points, one second and one unit apart along X, the only horizontal
+    // axis of both the 2D and the 3D views (ADR-0638). Only the entity is missing.
+    private static FollowPathCutsceneActionData CreateFollowPath()
+    {
+        var action = new FollowPathCutsceneActionData();
+        action.Points.Add(new FollowPathPoint { Time = 0f, Position = Vector3.Zero });
+        action.Points.Add(new FollowPathPoint { Time = 1f, Position = Vector3.UnitX });
+        return action;
     }
 
     /// <summary>True for Sequence, Parallel, Repeat, At and RandomChoice, which hold a list of children.</summary>

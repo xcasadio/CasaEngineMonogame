@@ -265,7 +265,7 @@ public sealed class ViewportHandleEditSessionTests : IDisposable
     [Fact]
     public void AnExceptionOfTheProvider_CancelsTheGesture_LogsOneLine_AndReportsTheTarget()
     {
-        IViewportHandleTarget? failed = null;
+        IViewportHandleContent? failed = null;
         _session.ProviderFailed += target => failed = target;
         Drag(3);
         _target.ThrowOnMove = true;

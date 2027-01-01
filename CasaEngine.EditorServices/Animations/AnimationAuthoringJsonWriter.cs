@@ -8,15 +8,7 @@ namespace CasaEngine.EditorServices.Animations;
 
 internal static class AnimationAuthoringJsonWriter
 {
-    public static JObject SaveVector3(Vector3 value)
-    {
-        return new JObject
-        {
-            ["x"] = value.X,
-            ["y"] = value.Y,
-            ["z"] = value.Z,
-        };
-    }
+    public static JObject SaveVector3(Vector3 value) => JsonValueWriter.SaveVector3(value);
 
     public static JObject SaveQuaternion(Quaternion value)
     {

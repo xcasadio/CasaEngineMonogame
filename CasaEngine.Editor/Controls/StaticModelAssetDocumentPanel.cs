@@ -643,18 +643,7 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
     }
 
     private MGButton CreateButton(string label, Action onClick)
-    {
-        var button = new MGButton(_window, _ => onClick())
-        {
-            PreferredWidth = 84,
-        };
-        button.SetContent(new MGTextBlock(_window, label)
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        return button;
-    }
+        => EditorPanelControls.CreateTextButton(_window, label, onClick, 84);
 
     private static void ReleaseModel(StaticModel model)
     {
@@ -680,10 +669,6 @@ internal sealed class StaticModelAssetDocumentPanel : IDisposable
 
     private void SetStatus(string status)
     {
-        _statusMessage = status ?? string.Empty;
-        if (_statusText != null)
-        {
-            _statusText.Text = FTTokenizer.EscapeMarkdown(status);
-        }
+        _statusMessage = EditorPanelControls.ShowStatus(_statusText, status);
     }
 }

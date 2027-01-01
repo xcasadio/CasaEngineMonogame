@@ -1788,7 +1788,7 @@ public static partial class EditorAssetImportService
         return rootObject;
     }
 
-    private static string GetRelativeProjectPath(string fullPath)
+    internal static string GetRelativeProjectPath(string fullPath)
     {
         if (string.IsNullOrWhiteSpace(EngineEnvironment.ProjectPath))
         {

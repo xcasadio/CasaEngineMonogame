@@ -17,7 +17,7 @@ public readonly struct FloatCurveKey : IEquatable<FloatCurveKey>
             throw new ArgumentOutOfRangeException(nameof(value), value, "Curve key value must be finite.");
         }
 
-        Time = Clamp01(time);
+        Time = Microsoft.Xna.Framework.MathHelper.Clamp(time, 0.0f, 1.0f);
         Value = value;
     }
 
@@ -39,16 +39,6 @@ public readonly struct FloatCurveKey : IEquatable<FloatCurveKey>
 
     public static bool operator !=(FloatCurveKey left, FloatCurveKey right)
         => !left.Equals(right);
-
-    private static float Clamp01(float value)
-    {
-        if (value < 0.0f)
-        {
-            return 0.0f;
-        }
-
-        return value > 1.0f ? 1.0f : value;
-    }
 }
 
 /// <summary>
@@ -72,7 +62,7 @@ public sealed class FloatCurve
             return 0.0f;
         }
 
-        float normalizedTime = Clamp01(time);
+        float normalizedTime = CurveMath.Clamp01(time);
         FloatCurveKey firstKey = _keys[0];
         if (normalizedTime <= firstKey.Time)
         {
@@ -279,20 +269,5 @@ public sealed class FloatCurve
         curve.AddKey(0.25f, 1.25f);
         curve.AddKey(1.0f, 0.65f);
         return curve;
-    }
-
-    private static float Clamp01(float value)
-    {
-        if (float.IsNaN(value) || float.IsInfinity(value))
-        {
-            return 0.0f;
-        }
-
-        if (value < 0.0f)
-        {
-            return 0.0f;
-        }
-
-        return value > 1.0f ? 1.0f : value;
     }
 }

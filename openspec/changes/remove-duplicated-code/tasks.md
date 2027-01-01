@@ -8,29 +8,39 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
 
 ## 1. Éditeur
 
-- [ ] ⏳ 1.1 Un seul parcours d'entités pour les trois collecteurs de la vue (D2).
+- [x] ✅ 1.1 Un seul parcours d'entités pour les trois collecteurs de la vue (D2).
   Validation : tests des collecteurs, un test par type (entité enfant, composant seul, caméra exclue, particule non sélectionnée). Commit : `refactor(editor): share the entity walk of the overlay collectors`.
-- [ ] ⏳ 1.2 Un seul squelette de création d'asset et une seule lecture de matériau dans `GameEditor`.
+  Note : ajout public `EditorEntityOverlayCollector<TItem>` (`CasaEngine.Editor`), la classe de base des trois collecteurs, publique parce qu'ils le sont ; son constructeur interdit d'en dériver hors de l'assembly.
+- [x] ✅ 1.2 Un seul squelette de création d'asset et une seule lecture de matériau dans `GameEditor`.
   Validation : tests de création (nom déjà pris, dossier absent, échec d'écriture). Commit : `refactor(editor): create every asset file through one helper`.
-- [ ] ⏳ 1.3 Clés d'Animation2D : recherche, tri, affichage et écriture écrits une fois pour tous les types.
+- [x] ✅ 1.3 Clés d'Animation2D : recherche, tri, affichage et écriture écrits une fois pour tous les types.
   Validation : tests d'Animation2D, fichier écrit identique. Commit : `refactor(editor): handle animation keyframes once for every type`.
-- [ ] ⏳ 1.4 Commandes à distance et types de composants ajoutables : une seule garde, un seul ajout.
+  Correction hors plan, demandée par l'auteur (2027-01-01) : donner à une clé le temps d'une clé placée après elle supprimait la mauvaise (bug ancien, présent avant le regroupement). La clé déplacée remplace celle qui occupe ce temps, aucune autre n'est perdue, une annulation rend l'état d'origine (position, visibilité, ordre, retournement, rotation). Les clés de sprite ne changent pas : les deux restent au même temps.
+- [x] ✅ 1.4 Commandes à distance et types de composants ajoutables : une seule garde, un seul ajout.
   Validation : tests `Editor.Remote`, mêmes messages d'erreur. Commit : `refactor(remote): share the guards of the editing commands`.
-- [ ] ⏳ 1.5 Propriété à choix, hôtes de vues d'inspecteur, boutons et textes d'état des panneaux ; chaque bouton garde sa largeur.
+- [x] ✅ 1.5 Propriété à choix, hôtes de vues d'inspecteur, boutons et textes d'état des panneaux ; chaque bouton garde sa largeur.
   Validation : tests `Editor.Inspector`, captures des panneaux avant et après. Commit : `refactor(editor): share the small controls of the asset panels`.
-- [ ] ⏳ 1.6 File d'attente et cycle de rendu communs aux miniatures de particules et de sprites.
+  Note : boutons (16 panneaux), textes d'état et hôtes de vues réunis ; la propriété à choix et les boutons de VisualEffectAssetInspectorPanel/ParticleAssetInspectorPanel ne sont pas touchés (fichiers de feat/finish-trails) ; mêmes valeurs de propriétés qu'avant. Captures du 2027-01-01, éditeur de `39b38e836` et de `9e47ed446` sur les mêmes copies de projets d'exemple, même script d'entrées : les 16 panneaux touchés et les vues d'inspecteur sont identiques au pixel près, hors identifiant tiré au hasard d'un mixeur créé pendant l'essai et curseur de saisie clignotant. Les textes d'état déclenchés par une action et les vues vides n'ont pas été joués.
+- [x] ✅ 1.6 File d'attente et cycle de rendu communs aux miniatures de particules et de sprites.
   Validation : tests des miniatures, images identiques. Commit : `refactor(editor): share the queue of the scene thumbnails`.
+  Après relecture : tests de la file (attente du dessin, réussite, fermeture) et de l'avertissement de chemin absolu de l'aperçu d'écran.
+  Note : file et cycle réunis dans SceneThumbnailQueue ; préparation de scène, vue et encodage inchangés ; images comparées le 2027-01-01 : les 18 miniatures de particules et les miniatures de sprites visibles sont identiques au pixel près avant et après.
 
 ## 2. Moteur et services d'édition
 
-- [ ] ⏳ 2.1 Durées par `Stopwatch.GetElapsedTime` ; `SteeringPerformanceDiagnostics.GetElapsedMilliseconds` reste publique.
+- [x] ✅ 2.1 Durées par `Stopwatch.GetElapsedTime` ; `SteeringPerformanceDiagnostics.GetElapsedMilliseconds` reste publique.
   Validation : tests de diagnostic, aucune allocation. Commit : `refactor: measure elapsed time with the .NET helper`.
-- [ ] ⏳ 2.2 Un seul écrivain JSON des vecteurs, quaternions et couleurs dans `EditorServices` (D1, D5).
+  Après relecture : `Line3dRendererComponent` utilise aussi `Stopwatch.GetElapsedTime`.
+  Note : ParticleSystemComponent.cs garde sa copie (fichier modifié par feat/finish-trails).
+- [x] ✅ 2.2 Un seul écrivain JSON des vecteurs, quaternions et couleurs dans `EditorServices` (D1, D5).
   Validation : texte complet identique pour chaque type de fichier touché. Commit : `refactor(serialization): write vectors and colors in one place`.
-- [ ] ⏳ 2.3 Découpage et pixel blanc des calques, retournement des tuiles, générateurs de cubes d'environnement.
+  Note : SaveVector3 et SaveColor (objet r,g,b,a) réunis dans JsonValueWriter ; les formes différentes (couleurs en tableau, Vector4) restent ; les écrivains de VisualEffect et de particules gardent leurs copies (feat/finish-trails).
+- [x] ✅ 2.3 Découpage et pixel blanc des calques, retournement des tuiles, générateurs de cubes d'environnement.
   Validation : tests des calques, des tuiles et de l'éclairage, tests graphiques à l'image identique. Commit : `refactor(rendering): share the scissor, tile flip and cube helpers`.
-- [ ] ⏳ 2.4 Petites aides identiques : `IsFinite(Vector3)`, `Clamp01` des courbes, `AxisIndexOf` du même contrat, chemin relatif au projet, chemin du XAML d'un écran, enfants des actions de cutscene (lire d'abord les trois copies de `CutsceneActionCatalog.cs:150` et `CutsceneDirector.cs:915,969`).
+  Note : EffectQuadComponent garde son chargement de texture (il ne charge que si besoin : différence réelle, 5 tests rouges sinon) ; NormalizeCubemapSize du panorama garde ses valeurs 256/1024 ; ajout public TileCellFlagsExtensions.ToSpriteEffects.
+- [x] ✅ 2.4 Petites aides identiques : `IsFinite(Vector3)`, `Clamp01` des courbes, `AxisIndexOf` du même contrat, chemin relatif au projet, chemin du XAML d'un écran, enfants des actions de cutscene (lire d'abord les trois copies de `CutsceneActionCatalog.cs:150` et `CutsceneDirector.cs:915,969`).
   Le repli sur Y de `CharacterControllerComponent.cs:853` reste. Validation : tests de chaque système touché. Commit : `refactor: remove the copies of six small helpers`.
+  Note : IsFinite : VisualEffectValidator et VisualEffectRuntime gardent leur copie (feat/finish-trails) ; enfants de cutscene : CutsceneLoadFidelity et CutsceneActionCatalog non touchés (feat/cutscene-movement-editing), CutsceneDirector réuni sur CutsceneValidator ; XAML d'écran : le panneau d'aperçu prend la recherche du runtime, avec ses messages et son avertissement de chemin absolu ; ajout public MathUtils.IsFinite(Vector3). Les nouveaux messages et l'avertissement de chemin absolu sont acceptés par l'auteur (2027-01-01, design.md D7).
 
 ## 3. MGUI
 
@@ -87,6 +97,7 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
 - [ ] ⏳ 7.1 Essai joué par l'agent, avec captures : éditeur sur une copie du projet d'exemple, menu des démos, exemples MGUI ; journaux sans erreur.
 - [ ] ⏳ 7.2 Relecture indépendante, suites complètes par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`, lignes réellement gagnées notées ici.
   Commit : `docs(openspec): record the validation of the duplicate removal`.
+  **Tâches 1.1 à 4.2, lot jour 5 :** Suite complète du lot jour 5 (`integration/day-lot-5`, `c5f60d1e6`, MGUI `04be13f5`) le 2027-01-01, par groupes sous le chien de garde : MGUI 5973 tests réussis (24 groupes), moteur 25447 (43 groupes), aucun échec ni test ignoré ; les deux solutions 0 erreur, `openspec validate --all` 126/126, `check_docs.py --strict` 0. La tâche reste ouverte : les groupes 4 (fin), 5 et 6 restent à faire.
 
 ## Points ouverts
 

@@ -133,7 +133,7 @@ public sealed class LayeredViewPipeline : IViewRenderPipeline
         }
 
         view.World.RuntimeSystems.CameraOccluders.AddLastViewStats(view.RenderStats);
-        view.RenderStats.WorldDrawCpuMilliseconds += GetElapsedMilliseconds(worldDrawStartTimestamp);
+        view.RenderStats.WorldDrawCpuMilliseconds += Stopwatch.GetElapsedTime(worldDrawStartTimestamp).TotalMilliseconds;
 
         long rendererFlushStartTimestamp = Stopwatch.GetTimestamp();
         for (int i = 0; i < renderers.Count; i++)
@@ -168,12 +168,12 @@ public sealed class LayeredViewPipeline : IViewRenderPipeline
             SetSpritePass(SpriteRendererComponent.EntryPass.All);
         }
 
-        view.RenderStats.RendererFlushCpuMilliseconds += GetElapsedMilliseconds(rendererFlushStartTimestamp);
+        view.RenderStats.RendererFlushCpuMilliseconds += Stopwatch.GetElapsedTime(rendererFlushStartTimestamp).TotalMilliseconds;
 
         // 4. The interface, above the 3D.
         long uiComposeStartTimestamp = Stopwatch.GetTimestamp();
         (view.UICompositionService ?? DefaultUICompositionService.Instance).Compose(graphicsDevice, view, in frame);
-        view.RenderStats.UiComposeCpuMilliseconds += GetElapsedMilliseconds(uiComposeStartTimestamp);
+        view.RenderStats.UiComposeCpuMilliseconds += Stopwatch.GetElapsedTime(uiComposeStartTimestamp).TotalMilliseconds;
     }
 
     private void SetSpritePass(SpriteRendererComponent.EntryPass pass)
@@ -275,7 +275,4 @@ public sealed class LayeredViewPipeline : IViewRenderPipeline
         graphicsDevice.SamplerStates[0] = previousSampler0;
         graphicsDevice.SamplerStates[1] = previousSampler1;
     }
-
-    private static double GetElapsedMilliseconds(long startTimestamp)
-        => (Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / Stopwatch.Frequency;
 }

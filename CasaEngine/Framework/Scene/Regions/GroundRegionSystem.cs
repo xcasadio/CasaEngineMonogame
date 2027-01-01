@@ -1,6 +1,7 @@
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
+using static CasaEngine.Core.Math.Extensions.MathUtils;
 
 namespace CasaEngine.Framework.Scene.Regions;
 
@@ -332,8 +333,6 @@ public sealed class GroundRegionSystem
         var foot = a + edge * t;
         return Vector2.DistanceSquared(p, foot) <= BorderTolerance * BorderTolerance;
     }
-
-    private static bool IsFinite(Vector3 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
 
     private int FindIndex(int id)
     {

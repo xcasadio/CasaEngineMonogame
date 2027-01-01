@@ -41,6 +41,21 @@ public sealed class ViewportEntityPickerTests
         return entity;
     }
 
+    // A point added by a click in a preview rests on what is under the entity, not on the entity that the path moves.
+    [Fact]
+    public void TheNearestSurface_LooksThroughTheIgnoredEntityAndItsChildren()
+    {
+        Add(Model(0f), name: "ground");
+        Entity moved = Add(Model(0f), new Vector3(0f, 0f, 2f), "moved");
+        var child = new Entity { Name = "carried", RootComponent = Model(0f) };
+        child.RootComponent.LocalPosition = new Vector3(0f, 0f, 1f);
+        moved.AddChild(child);
+        Ray ray = Down(0f);
+
+        Assert.Equal(47f, ViewportEntityPicker.NearestSurfaceDistance(_world, in ray, false)!.Value, 3);
+        Assert.Equal(50f, ViewportEntityPicker.NearestSurfaceDistance(_world, in ray, false, ignored: moved)!.Value, 3);
+    }
+
     // A unit quad facing +Z, centred on (x, 0, 0).
     internal static StaticModelMesh Quad(float x)
     {

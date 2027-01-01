@@ -67,6 +67,10 @@ Pour les écrivains JSON, un test compare le texte complet avant et après. Les 
 - `UIScreenEditorSession.ResolveSourceXamlPath` : accepte un fichier absent, au contraire des deux autres.
 - Démos : chacune se lit seule.
 
+### D7. Aperçu d'un écran : la recherche du runtime, avec ses messages
+
+`UIScreenPreviewPanel` cherche le XAML par `UIScreenLoader.ResolveSourceXamlPath`, comme le runtime. Un écran qui s'ouvrait s'ouvre toujours. Deux différences, acceptées par l'auteur le 2027-01-01 : les messages d'un XAML absent ou non indiqué nomment le fichier, l'asset et les chemins essayés ; un XAML donné par un chemin absolu s'ouvre avec un avertissement dans le journal (`the screen only loads on this machine`).
+
 ## Risks / Trade-offs
 
 - [Une image change] → D4, une étape par commit, retour arrière par étape.

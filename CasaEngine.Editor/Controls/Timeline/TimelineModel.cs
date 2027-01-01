@@ -65,6 +65,9 @@ public sealed class TimelineItem
     /// </summary>
     public bool CanChangeTrack { get; set; }
 
+    /// <summary>True for an item that a drag moves by itself, even when it is one of several selected items.</summary>
+    public bool MovesAlone { get; set; }
+
     public bool CanResizeStart { get; set; }
 
     public bool CanResizeEnd { get; set; }

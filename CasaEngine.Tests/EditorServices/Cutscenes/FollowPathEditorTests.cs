@@ -9,8 +9,8 @@ namespace CasaEngine.Tests.EditorServices.Cutscenes;
 
 /// <summary>
 /// The FollowPath action in the cutscene editor (ADR-0401): the catalogue, the summary, the simple fields of the inspector,
-/// the bar of the timeline, its resize and the read-only document that lists the points. The points themselves are not
-/// edited in the editor: they are shown read-only.
+/// the bar of the timeline, its resize and the read-only document that lists the points. The points are not Inspector
+/// properties: they have their own rows and command (ADR-0638).
 /// </summary>
 public sealed class FollowPathEditorTests
 {
@@ -21,7 +21,7 @@ public sealed class FollowPathEditorTests
     {
         Assert.Contains(CutsceneActionCatalog.Kinds, kind => kind.Type == CutsceneActionTypes.FollowPath && kind.Category == CutsceneActionCatalog.MovementCategory);
         var action = Assert.IsType<FollowPathCutsceneActionData>(CutsceneActionCatalog.Create(CutsceneActionTypes.FollowPath));
-        Assert.Empty(action.Points);
+        Assert.Equal(2, action.Points.Count);
         Assert.False(CutsceneActionCatalog.CanHaveChildren(action));
     }
 
@@ -89,7 +89,7 @@ public sealed class FollowPathEditorTests
         Assert.True(CutsceneActionDuration.TryGetProperty(path, out var property, out var unit));
         Assert.Equal("seconds", property.Key);
         Assert.Equal(CutsceneDurationUnit.Seconds, unit);
-        Assert.Equal("A FollowPath lasts at least the time of its last point (1.5 s): move the points in the file to shorten the path.", CutsceneActionDuration.GetResizeRefusal(session, path, 1));
+        Assert.Equal("A FollowPath lasts at least the time of its last point (1.5 s): move its last point to shorten the path.", CutsceneActionDuration.GetResizeRefusal(session, path, 1));
 
         IEditorCommand? command = CutsceneActionDuration.TryCreateResize(session, path, 2.5, out string error);
         Assert.Equal(string.Empty, error);

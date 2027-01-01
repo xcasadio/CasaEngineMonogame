@@ -11,18 +11,7 @@ namespace CasaEngine.Framework.Rendering.Environment;
 internal static class PanoramaEnvironmentGenerator
 {
     public const int DefaultCubemapSize = 256;
-    private const int MinCubemapSize = 16;
     private const int MaxCubemapSize = 1024;
-
-    private static readonly CubeMapFace[] Faces =
-    [
-        CubeMapFace.PositiveX,
-        CubeMapFace.NegativeX,
-        CubeMapFace.PositiveY,
-        CubeMapFace.NegativeY,
-        CubeMapFace.PositiveZ,
-        CubeMapFace.NegativeZ,
-    ];
 
     public static XnaTextureCube GetOrCreateCubemap(RenderView view, Guid panoramaAssetId, int requestedCubemapSize)
     {
@@ -119,14 +108,7 @@ internal static class PanoramaEnvironmentGenerator
     private static bool IsCubemapDisposed(XnaTextureCube cubemap) => cubemap.IsDisposed;
 
     internal static int NormalizeCubemapSize(int requestedCubemapSize)
-    {
-        if (requestedCubemapSize <= 0)
-        {
-            return DefaultCubemapSize;
-        }
-
-        return Math.Clamp(requestedCubemapSize, MinCubemapSize, MaxCubemapSize);
-    }
+        => GeneratedCubemaps.NormalizeSize(requestedCubemapSize, DefaultCubemapSize, MaxCubemapSize);
 
     internal static Guid CreateGeneratedCubemapAssetId(Guid panoramaAssetId, int cubemapSize)
     {
@@ -176,7 +158,7 @@ internal static class PanoramaEnvironmentGenerator
     {
         var cubemap = new XnaTextureCube(graphicsDevice, cubemapSize, mipMap: false, SurfaceFormat.Vector4);
 
-        for (int faceIndex = 0; faceIndex < Faces.Length; faceIndex++)
+        for (int faceIndex = 0; faceIndex < GeneratedCubemaps.Faces.Length; faceIndex++)
         {
             var facePixels = new Vector4[cubemapSize * cubemapSize];
             int pixelIndex = 0;
@@ -187,13 +169,13 @@ internal static class PanoramaEnvironmentGenerator
                 for (int x = 0; x < cubemapSize; x++)
                 {
                     float faceU = (2.0f * (x + 0.5f) / cubemapSize) - 1.0f;
-                    Vector3 direction = GetDirectionForFace(Faces[faceIndex], faceU, faceV);
+                    Vector3 direction = GetDirectionForFace(GeneratedCubemaps.Faces[faceIndex], faceU, faceV);
                     Vector2 uv = GetPanoramaUv(direction);
                     facePixels[pixelIndex++] = SampleBilinear(panorama, uv);
                 }
             }
 
-            cubemap.SetData(Faces[faceIndex], facePixels);
+            cubemap.SetData(GeneratedCubemaps.Faces[faceIndex], facePixels);
         }
 
         return cubemap;

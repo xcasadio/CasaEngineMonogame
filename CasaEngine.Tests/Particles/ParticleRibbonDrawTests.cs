@@ -270,13 +270,16 @@ public sealed class ParticleRibbonDrawTests
         Near(there.TailPosition + Vector3.Normalize(Eye - there.TailPosition) * 2f, closer.TailPosition);
     }
 
-    [Fact]
-    public void ASnapshot_DrawsTheRibbonOfItsStep_PlacedByTheDrawnRoot_AfterTheNextStep()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASnapshot_DrawsTheRibbonOfItsStep_PlacedByTheDrawnRoot_AfterTheNextStep(bool smoothed)
     {
         foreach (ParticleSimulationSpace space in new[] { ParticleSimulationSpace.Local, ParticleSimulationSpace.World })
         {
             ParticleEffectAsset asset = Asset(space);
             asset.Emitters[0].Trail.MaxPoints = 6;
+            asset.Emitters[0].Trail.Smoothing = smoothed ? new RibbonSmoothing { MaxSegmentLength = 0.02f } : null;
             asset.Emitters[0].Trail.Jitter = 0.1f;
             asset.Emitters[0].Trail.JitterIntervalSeconds = 1f / 60f;
             ParticleRuntimeInstance instance = Played(asset);
@@ -303,12 +306,15 @@ public sealed class ParticleRibbonDrawTests
     }
 
     [Theory]
-    [InlineData(ParticleSimulationSpace.Local)]
-    [InlineData(ParticleSimulationSpace.World)]
-    public void TheBounds_HoldTheRibbon_FromAnyCamera(ParticleSimulationSpace space)
+    [InlineData(ParticleSimulationSpace.Local, false)]
+    [InlineData(ParticleSimulationSpace.World, false)]
+    [InlineData(ParticleSimulationSpace.Local, true)]
+    [InlineData(ParticleSimulationSpace.World, true)]
+    public void TheBounds_HoldTheRibbon_FromAnyCamera(ParticleSimulationSpace space, bool smoothed)
     {
         ParticleEffectAsset asset = Asset(space);
         ParticleEmitterDefinition emitter = asset.Emitters[0];
+        emitter.Trail.Smoothing = smoothed ? new RibbonSmoothing() : null;
         emitter.Renderer.CameraOffset = 0.75f;
         emitter.Trail.Jitter = 0.5f;
         emitter.Trail.WidthOverTrail = FloatCurve.Constant(2f);
@@ -325,6 +331,48 @@ public sealed class ParticleRibbonDrawTests
     }
 
     [Fact]
+    public void ASmoothedRibbonInOrbit_IsRound_KeepsItsLengthInTime_AndPassesThroughItsSamples()
+    {
+        Drawn straight = Orbit(null);
+        Drawn smoothed = Orbit(new RibbonSmoothing { MaxSegmentLength = 0.01f, MaxSubdivisions = 8 });
+
+        // A quarter of a turn, with one sample every 15 degrees.
+        Assert.Equal(6, straight.Quads);
+        Assert.Equal(48, smoothed.Quads);
+        Assert.True(Farthest(straight, 0) > 0.015f);
+        // The stretch at the head has no sample past it to give its direction.
+        Assert.True(Farthest(smoothed, 0) < 0.0125f);
+        Assert.True(Farthest(smoothed, 8) < 0.001f);
+        Near(straight.HeadPosition, smoothed.HeadPosition);
+        Near(straight.TailPosition, smoothed.TailPosition, 1e-3f);
+        for (int quad = 0; quad < straight.Quads; quad++)
+        {
+            Near(Middle(straight, quad), Middle(smoothed, quad * 8));
+        }
+        Assert.Equal(1f, smoothed.Tail.TextureCoordinate.X, 1e-4f);
+
+        static Drawn Orbit(RibbonSmoothing smoothing)
+        {
+            ParticleEffectAsset asset = Asset();
+            ParticleEmitterDefinition emitter = asset.Emitters[0];
+            emitter.Initial.Speed = FloatRange.Constant(0f);
+            emitter.Shape.ShapeType = ParticleShapeType.Circle;
+            emitter.Shape.Radius = 2f;
+            emitter.Shape.EmitFromShell = true;
+            emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Orbit, Axis = Vector3.UnitZ, Strength = FloatRange.Constant(180f) });
+            emitter.Trail.MinVertexDistance = 0.5f;
+            emitter.Trail.Smoothing = smoothing;
+            return Draw(Played(asset));
+        }
+
+        static Vector3 Middle(Drawn drawn, int quad) => (drawn.Corners[quad * 4].Position + drawn.Corners[quad * 4 + 3].Position) * 0.5f;
+
+        // The farthest a line between two drawn points goes from the circle of the orbit.
+        static float Farthest(Drawn drawn, int first) => Enumerable.Range(first, drawn.Quads - first).Max(quad =>
+            MathF.Abs(2f - ((Middle(drawn, quad) + (drawn.Corners[quad * 4 + 1].Position + drawn.Corners[quad * 4 + 2].Position) * 0.5f) * 0.5f).Length()));
+    }
+
+    [Fact]
     public void WithoutTheQuadsOfARenderer_TheExtractionSaysWhy()
     {
         ParticleRuntimeInstance instance = Played(Asset(), 1);
@@ -332,8 +380,10 @@ public sealed class ParticleRibbonDrawTests
             Assert.Throws<InvalidOperationException>(() => ParticleRenderPacketExtractor.Extract(instance, Eye, Color.White, [])).Message);
     }
 
-    [Fact]
-    public void AComponent_ReservesItsRibbons_DrawsThemWithoutAllocation_AndMovesThemWithItsEntity()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AComponent_ReservesItsRibbons_DrawsThemWithoutAllocation_AndMovesThemWithItsEntity(bool smoothed)
     {
         var fixture = new BaselineFixture();
         var renderer = new ParticleRendererComponent(fixture.Game);
@@ -342,6 +392,7 @@ public sealed class ParticleRibbonDrawTests
         ParticleEffectAsset asset = Asset(capacity: 100);
         asset.Emitters[0].Shape.ShapeType = ParticleShapeType.Sphere;
         asset.Emitters[0].Trail.DieWithParticle = false;
+        asset.Emitters[0].Trail.Smoothing = smoothed ? new RibbonSmoothing { MaxSegmentLength = 0.02f, MaxSubdivisions = 4 } : null;
         var component = new ParticleSystemComponent { PlayOnStart = true, OwnerDriven = true };
         var entity = new Entity { Name = "Comets", RootComponent = component };
         component.SetParticleEffectAsset(asset);
@@ -349,7 +400,7 @@ public sealed class ParticleRibbonDrawTests
         fixture.World.Entities.Add(entity);
         entity.InitializeWithWorld(fixture.World);
         Assert.Equal(100, component.Emit(100));
-        Assert.True(renderer.ExplicitQuads.Capacity >= 200 * 31);
+        Assert.True(renderer.ExplicitQuads.Capacity >= 200 * 31 * (smoothed ? 4 : 1));
         for (int step = 0; step < 40; step++)
         {
             component.RuntimeInstance!.Step(60);
@@ -392,5 +443,35 @@ public sealed class ParticleRibbonDrawTests
             return Enumerable.Range(0, renderer.ExplicitQuads.Count).Select(quad =>
                 (renderer.ExplicitQuads.Get(quad)[0].Position + renderer.ExplicitQuads.Get(quad)[3].Position) * 0.5f).ToArray();
         }
+    }
+
+    // T-3: the same for the ribbon of a particle that rests, or hardly moves.
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(1e-4f)]
+    public void ASmoothedJitteredRibbon_OfAParticleThatAlmostRests_ShowsNoPieceOfRibbonToTheSide(float speedLeft)
+    {
+        ParticleEffectAsset asset = Asset();
+        ParticleEmitterDefinition emitter = asset.Emitters[0];
+        // 4 m/s for a quarter of a second, then almost nothing.
+        var velocity = new FloatCurve();
+        velocity.AddKey(0f, 1f);
+        velocity.AddKey(0.005f, 1f);
+        velocity.AddKey(0.0051f, speedLeft);
+        velocity.AddKey(1f, speedLeft);
+        emitter.Simulation.VelocityOverLifetime = velocity;
+        emitter.Trail.LifetimeSeconds = 2f;
+        emitter.Trail.Jitter = 2f;
+
+        // The straight form is flat up to the point dated when the particle slowed down, which the jitter moves.
+        Drawn straight = Draw(Played(asset, 30));
+        emitter.Trail.Smoothing = new RibbonSmoothing { MaxSegmentLength = 100f };
+        Drawn smoothed = Draw(Played(asset, 30));
+
+        Vector3 older = (straight.Corners[1].Position + straight.Corners[2].Position) * 0.5f;
+        Assert.True(Vector3.Distance(straight.HeadPosition, older) > 0.01f);
+        // The head is on the particle (ADR-0409), and the stretch behind it is no longer than the way made since.
+        Near(straight.HeadPosition, smoothed.HeadPosition);
+        Near(smoothed.HeadPosition, (smoothed.Corners[1].Position + smoothed.Corners[2].Position) * 0.5f, 1e-3f);
     }
 }

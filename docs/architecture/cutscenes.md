@@ -1,7 +1,7 @@
 # Cutscenes architecture
 
 > **Status:** Implemented
-> **Verified against:** `0d8e0c04b`; the version 2 format, the upgrade of version 1 files and the end step of a driven duration (ADR-0392) against `5a4351c74`; the reading of the action values against `099cc7688`; the random branches and delays (ADR-0544) against `a533e0905`
+> **Verified against:** `0d8e0c04b`; the version 2 format, the upgrade of version 1 files and the end step of a driven duration (ADR-0392) against `5a4351c74`; the reading of the action values against `099cc7688`; the random branches and delays (ADR-0544) against `a533e0905`; the paths edited in the editor preview against `2aed80cb9`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a `.cutscene` asset becomes a play: the action data and their format, the director and its states, the coroutine factory that executes each action, validation and save, role bindings, the integration with coroutines, audio and video, and the line between runtime and editor.
 > **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneActionCoroutineFactory`, `CutsceneActionData` and its subclasses, `CutsceneAsset`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `CutsceneInputWatch`, `ICutsceneEffectHost`, `CutsceneDebugSnapshot`, `Serialization/CutsceneAssetJsonSerializer`), `CasaEngine/Framework/Assets/Loaders/CutsceneAssetLoader.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine.EditorServices/Cutscenes/`, `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`
@@ -127,6 +127,14 @@ flowchart LR
 - **Roles.** `CutsceneRoles.IsRoleReference` tests the `$` prefix; the factory resolves the name through `CutsceneDirector.GetBoundEntity` when the action starts and checks, by reference, that the entity is still in the world. The ten actions that had an `entity` field, the gestures, `toward` and `PlaySound` accept a role.
 - **Events.** `Event` calls `RaiseEvent`, which builds a `CutsceneEventNotification` (name, payload, action, play clock) and calls `EventRaised` if the play is not aborted.
 
+## Editing paths in the editor preview
+
+All of it is editor code ([ADR-0638](../decisions/0638-cutscene-paths-are-edited-in-the-preview-and-can-be-smooth.md)); the runtime gains `CutscenePath`, a path of timed points that only the editor evaluates so far.
+
+- The preview view has its own handle source, `CutsceneViewportHandles`, on the contracts of the viewport handles (`IViewportHandleContent`, `IViewportHandleSource`); the World Viewport keeps its own.
+- A content (`FollowPathHandleContent`, `AnimateTransformHandleContent`) moves a draft during a drag and writes the action on release, as one history entry of the document.
+- `CutscenePreviewSession.StartPoses` records the pose of the entity of a movement action from `ActionStarted`, which the director raises before the action writes anything. The poses are forgotten with the measured durations when the document changes, and with the preview world.
+
 ## Memory and ownership
 
 - The director owns its dictionaries (`_roleBindings`, `_playParameters`, `_rolePoses`), kept and cleared, not recreated, and `_activeNavigationAgents`. The caller's dictionaries are copied.
@@ -202,7 +210,7 @@ Subscribers in this repository: the demos (`CutsceneGesturesDemo`, `CutsceneManu
 
 Duplicates found by the review, stated as facts:
 
-- The loop over the children of a container is written three times (X1): `CutsceneDirector.ReportMissingParameters`, `CutsceneDirector.ReportWorldTimeActions` and `CutsceneLoadFidelity.GetChildren`.
+- The list of the children of a container is written twice (X1): `CutsceneValidator.GetChildren`, which the runtime uses (`CutsceneDirector` included), and `CutsceneLoadFidelity.GetChildren` in the editor tooling.
 - The "catalogued as this asset type" test exists twice (X2): in `ShowSprite` and in `GameManager.IsCataloguedAs`.
 - `FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform` and `AnimateTransform` repeat one interpolation loop (X3).
 - `MoveToCutsceneActionData` and `NavigateToCutsceneActionData` have the same four properties, and their reading, writing and validation are copied (X4).

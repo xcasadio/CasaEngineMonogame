@@ -159,7 +159,7 @@ No .NET event is declared by this system. Callbacks and registrations:
 - **Sky settings**: written by `ProceduralSkySettingsJsonWriter` and `PhysicalAtmosphereSettingsJsonWriter` of `CasaEngine.EditorServices`, read by `ProceduralSkySettingsJsonSerializer` and `PhysicalAtmosphereSettingsJsonSerializer` (all internal); each `Load` accepts `null` and returns defaults; the cube sizes are normalised on load.
 - `SkySettings` has no serializer. `ReflectionProbe` has none (D9).
 - `LensFlareComponent`: loaded by `LensFlareComponent.Load`, written by the editor serializer (keys in the lens flare guide).
-- No version field in these JSON objects; a missing key keeps its default. Duplicated writers: `SaveColor` and `SaveVector3` exist in four files (X6); the world and the asset read the same keys in two code paths (X5).
+- No version field in these JSON objects; a missing key keeps its default. The writers of colours and vectors are shared (`JsonValueWriter`); the world and the asset read the same keys in two code paths (X5).
 - There is no OpenSpec spec for this system.
 
 ## Asset pipeline
@@ -212,7 +212,7 @@ AGENTS.md section 9.3 and the rendering rule ("no allocation during rendering") 
   - X3: the "six faces, one texel per direction" loop and the `Faces` table written in four files.
   - X4: two handle caches of the same structure.
   - X5: the world block and the asset describe the same fields and are read twice.
-  - X6: `SaveColor` and `SaveVector3` copied in four files; `NormalizeNonNegative` copied with a different rule.
+  - X6: `NormalizeNonNegative` copied with a different rule.
   - X7: hand-written save and restore of the device state in several drawers.
   - C1: two projections of a sun on the screen (`SkyBackgroundViewPipeline.DrawSun`, `LensFlareLayout.TryComputeSourcePoint`).
 - The IBL generation reads a render target back to the CPU and uploads it again to a texture that is not a render target (documented in the class comment of `IblCubeGenerator`).

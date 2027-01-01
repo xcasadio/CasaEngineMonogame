@@ -158,6 +158,17 @@ public sealed class CutsceneTimelineItem
     internal string? EntityKey { get; init; }
 }
 
+/// <summary>
+/// A point of a <c>FollowPath</c> or a key of a track of an <c>AnimateTransform</c>, at its time in the cutscene (ADR-0638). Inside
+/// a <c>Repeat</c> it is the one of the drawn lap.
+/// </summary>
+/// <param name="Key">The action, the kind and the index of the key.</param>
+/// <param name="ActionStartSeconds">When its action starts in the cutscene.</param>
+/// <param name="Seconds">When the key is reached in the cutscene.</param>
+/// <param name="RowIndex">The row of the bar of its action in <see cref="CutsceneTimelineLayout.Rows"/>.</param>
+/// <param name="IsPicked">False in a branch of a RandomChoice that the shown draws do not pick.</param>
+public readonly record struct CutsceneTimelineKey(CutsceneMovementKey Key, double ActionStartSeconds, double Seconds, int RowIndex, bool IsPicked);
+
 /// <summary>The rows and dated items of a cutscene, built by <see cref="CutsceneTimelineProjection"/>.</summary>
 public sealed class CutsceneTimelineLayout
 {
@@ -172,8 +183,10 @@ public sealed class CutsceneTimelineLayout
         double? loopStartSeconds,
         double? loopEndSeconds,
         IReadOnlyDictionary<CutsceneActionData, double>? containerStarts = null,
-        bool loopVaries = false)
+        bool loopVaries = false,
+        IReadOnlyList<CutsceneTimelineKey>? keys = null)
     {
+        Keys = keys ?? [];
         LoopVaries = loopVaries;
         _containerStarts = containerStarts;
         Rows = rows;
@@ -189,6 +202,9 @@ public sealed class CutsceneTimelineLayout
     public IReadOnlyList<CutsceneTimelineItem> Items { get; }
 
     public double DurationSeconds { get; }
+
+    /// <summary>The points and keys of the movement actions, in the order of the actions, of their kinds and of their indexes.</summary>
+    public IReadOnlyList<CutsceneTimelineKey> Keys { get; }
 
     /// <summary>When the cutscene ends with an endless loop: where the drawn lap starts.</summary>
     public double? LoopStartSeconds { get; }

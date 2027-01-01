@@ -2,6 +2,8 @@ using CasaEngine.Core.Serialization;
 using CasaEngine.EditorServices.Particles;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Effects.Serialization;
+using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Serialization;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
@@ -103,6 +105,11 @@ public static partial class VisualEffectAssetJsonWriter
         if (asset.DrawOrder != 0)
         {
             version = VisualEffectAsset.DrawOrderVersion;
+        }
+
+        if (asset.Elements.Exists(UsesLineTrail))
+        {
+            version = VisualEffectAsset.LineTrailVersion;
         }
 
         node["version"] = version;
@@ -404,15 +411,81 @@ public static partial class VisualEffectAssetJsonWriter
         };
     }
 
+    private static bool UsesLineTrail(VisualEffectElement element)
+        => element is VisualEffectTrailElement trail
+            && (trail.Mode == VisualEffectTrailMode.Line || trail.SourceElement != null || trail.Smoothing != null || trail.Blend == RiggedMaterialBlendMode.Subtractive
+                || VisualEffectAssetJsonSerializer.UsesSubtractiveKey(trail));
+
+    private static void SaveSmoothing(VisualEffectTrailElement trail, JObject node)
+    {
+        if (trail.Smoothing is { } smoothing)
+        {
+            node["smoothing"] = new JObject { ["max_segment_length"] = smoothing.MaxSegmentLength, ["max_subdivisions"] = smoothing.MaxSubdivisions };
+        }
+    }
+
+    // A line writes its width and what differs from the defaults in place of base and tip (ADR-0409).
+    private static void SaveTrailLine(VisualEffectTrailElement trail, JObject node)
+    {
+        node["width"] = trail.Width;
+        if (!trail.WidthOverTrail.IsOne)
+        {
+            node["width_over_trail"] = ParticleEffectAssetJsonWriter.SaveFloatCurve(trail.WidthOverTrail);
+        }
+
+        if (trail.MinVertexDistance != VisualEffectTrailElement.DefaultMinVertexDistance)
+        {
+            node["min_vertex_distance"] = trail.MinVertexDistance;
+        }
+
+        if (trail.Alignment != RibbonAlignment.Camera)
+        {
+            node["alignment"] = Array.Find(ParticleEffectAssetJsonSerializer.RibbonAlignmentNames, entry => entry.Value == trail.Alignment).Name;
+        }
+
+        if (trail.WidthAxis != Vector3.Up)
+        {
+            node["width_axis"] = SaveVector3(trail.WidthAxis);
+        }
+
+        if (trail.Jitter != 0f)
+        {
+            node["jitter"] = trail.Jitter;
+        }
+
+        if (trail.JitterIntervalSeconds != 0f)
+        {
+            node["jitter_interval_seconds"] = trail.JitterIntervalSeconds;
+        }
+    }
+
     private static void SaveTrail(VisualEffectTrailElement trail, JObject node)
     {
+        if (trail.Mode != VisualEffectTrailMode.Band)
+        {
+            node["mode"] = VisualEffectAssetJsonSerializer.GetTrailModeName(trail.Mode);
+        }
+
+        if (trail.SourceElement != null)
+        {
+            node["source_element"] = trail.SourceElement;
+        }
+
         if (trail.Anchor != null)
         {
             node["anchor"] = SaveAnchor(trail.Anchor);
         }
 
-        node["base"] = SaveVector3(trail.Base);
-        node["tip"] = SaveVector3(trail.Tip);
+        if (trail.Mode == VisualEffectTrailMode.Line)
+        {
+            SaveTrailLine(trail, node);
+        }
+        else
+        {
+            node["base"] = SaveVector3(trail.Base);
+            node["tip"] = SaveVector3(trail.Tip);
+        }
+
         if (trail.TextureAssetId is { } texture)
         {
             node["texture"] = texture.ToString();
@@ -460,6 +533,8 @@ public static partial class VisualEffectAssetJsonWriter
 
             node["age_color"] = ageColor;
         }
+
+        SaveSmoothing(trail, node);
     }
 
     private static void SaveBeam(VisualEffectBeamElement beam, JObject node)
