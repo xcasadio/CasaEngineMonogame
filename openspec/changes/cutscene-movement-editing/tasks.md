@@ -18,6 +18,7 @@ Une tâche cochée correspond à un commit qui inclut la mise à jour de ce fich
 - [x] ✅ 1.5 Essayer la phase 1 et la documenter. Essai rejoué : ajouter un `FollowPath`, choisir l'entité, modifier un point, glisser une clé, annuler tout, enregistrer, rouvrir ; puis glisser une clé d'`AnimateTransform`. Documents : `docs/editor/cutscene-editor.md`, `docs/editor/cutscene-editor-design-notes.md`, une image dans `docs/images/editor/` et sa table, ligne S22 de `docs/documentation-coverage.md`. Validation : captures regardées, `python -I Tools/check_docs.py --strict`. Commit : `docs(editor): describe the movement keys of a cutscene`
 - [x] ✅ 1.6 Relecture de la phase 1 (M-1) : une clé relâchée sur une autre ligne change son heure. Fichier : `CutsceneTimelinePanel.cs`. Test rouge puis vert : relâchement sur la ligne de la barre. Commit : `fix(editor): move a key released on another row of the timeline`
 - [x] ✅ 1.7 Relecture de la phase 1 (M-2) : après la suppression d’une clé, la clé voisine est choisie, pour qu’un second Suppr n’efface pas l’action. Fichiers : `CutsceneAssetInspectorPanel.cs`, guide de l’éditeur. Test rouge puis vert : deux appuis sur Suppr. Commit : `fix(editor): keep a key chosen after a key is deleted`
+- [x] ✅ 1.8 Relecture de la phase 1 (M-4) : glisser une clé sélectionnée avec une action ne déplace que la clé. Fichiers : `TimelineModel.cs`, `TimelineControl.cs`, `CutsceneTimelinePanel.cs`. Test rouge puis vert. Commit : `fix(editor): drag a selected key by itself`
 
 ## 2. Trajectoire dans l'aperçu (format inchangé)
 

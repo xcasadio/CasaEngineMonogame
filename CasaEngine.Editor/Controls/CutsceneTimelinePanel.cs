@@ -1651,6 +1651,8 @@ internal sealed class CutsceneTimelinePanel : ITimelineContextMenuProvider, ITim
                     IsEditable = true,
                     CanMove = true,
                     CanChangeTrack = false,
+                    // Keys are edited one at a time: a selection with other items does not turn the drag of a key into a group move.
+                    MovesAlone = true,
                     Source = new CutsceneTimelineKeyInfo(key),
                 });
             }

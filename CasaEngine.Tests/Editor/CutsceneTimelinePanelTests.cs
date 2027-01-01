@@ -1125,6 +1125,23 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
     }
 
     [Fact]
+    public void DraggingAKeySelectedWithAnotherAction_MovesTheKeyOnly()
+    {
+        var rig = OpenKeyTree();
+        var path = PathOf(rig);
+        var wait = rig.Timeline.Model!.Items.Single(item => item.Source is CutsceneTimelineItemInfo info && info.Item.Action is WaitCutsceneActionData);
+        rig.Timeline.SetSelectedItemId(KeyItem(rig, 1).Id, notify: true);
+        rig.Timeline.ToggleItemSelection(wait.Id, notify: true);
+
+        Drag(rig, KeyItem(rig, 1), 2f, 2.5f);
+
+        Assert.InRange(path.Points[1].Time!.Value, 1.48f, 1.52f);
+        Assert.Equal(1f, ((WaitCutsceneActionData)rig.Root.Actions[0]).Seconds);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.False(EditorHistoryService.Current.CanUndo);
+    }
+
+    [Fact]
     public void SnappingADraggedKey_AllocatesNothing()
     {
         var rig = OpenKeyTree();
