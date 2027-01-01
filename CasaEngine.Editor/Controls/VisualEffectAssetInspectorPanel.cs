@@ -2942,6 +2942,8 @@ internal sealed partial class VisualEffectAssetInspectorPanel : ITimelineTranspo
     {
         public EffectTrack? FindTrack(VisualEffectProperty property) => owner.TrackAt(elementIndex, property);
 
+        public bool AllowsSmoothCurve => false;
+
         public string? AddTrack(VisualEffectProperty property) => Shown(owner.AddTrack(elementIndex, property));
 
         public string? RemoveTrack(VisualEffectProperty property) => Shown(owner.RemoveTrack(elementIndex, property));

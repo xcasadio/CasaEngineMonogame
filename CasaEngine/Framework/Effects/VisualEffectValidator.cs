@@ -1145,6 +1145,18 @@ public static partial class VisualEffectValidator
             }
         }
 
+        // The smooth curve belongs to the cutscenes (ADR-0638): no version of the visual effect format holds it.
+        bool smooth = track.Interpolation == EffectTrackInterpolation.Smooth;
+        for (int index = 0; index < track.KeyCount; index++)
+        {
+            smooth |= track.Keys[index].Interpolation == EffectTrackInterpolation.Smooth;
+        }
+
+        if (smooth)
+        {
+            result.AddError($"{path}.interpolation", $"must be one of {EffectTrackInterpolations.NamesText}, but is \"smooth\".");
+        }
+
         bool steppedKind = track.Kind is EffectTrackKind.Boolean or EffectTrackKind.Enum;
         if (track.ScaleByParameter != null)
         {

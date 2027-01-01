@@ -834,7 +834,7 @@ public static partial class VisualEffectAssetEditing
     {
         ArgumentNullException.ThrowIfNull(element);
 
-        return EffectTrackEditing.TrySetInterpolation(element.Tracks, property, interpolation);
+        return interpolation != EffectTrackInterpolation.Smooth && EffectTrackEditing.TrySetInterpolation(element.Tracks, property, interpolation);
     }
 
     /// <summary>

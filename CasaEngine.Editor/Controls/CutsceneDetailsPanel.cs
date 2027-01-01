@@ -799,6 +799,8 @@ internal sealed class CutsceneDetailsPanel
             return Edit(property, "Set a key of", tracks => EffectTrackEditing.TrySetKeyValue(tracks, property, keyIndex, value, out string error) ? null : error);
         }
 
+        public bool AllowsSmoothCurve => true;
+
         public string? ChangeTrack(VisualEffectProperty property, string label, Func<List<VisualEffectPropertyTrack>, string?> change, bool rebuild)
             => Edit(property, "Change the track of", change);
 

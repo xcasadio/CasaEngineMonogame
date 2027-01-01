@@ -705,7 +705,7 @@ public static class CutsceneAssetJsonSerializer
             }
             else
             {
-                action.Tracks.Add(new VisualEffectPropertyTrack(effectProperty, VisualEffectAssetJsonSerializer.LoadTrack(effectProperty, trackNode, trackPath, errors)));
+                action.Tracks.Add(new VisualEffectPropertyTrack(effectProperty, VisualEffectAssetJsonSerializer.LoadTrack(effectProperty, trackNode, trackPath, errors, allowSmooth: true)));
             }
         }
 

@@ -332,7 +332,7 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         Assert.Equal(VisualEffectAssetEditing.DefaultKeySpacingSeconds, animate.DurationSeconds);
 
         ClearHistory();
-        Assert.True(InspectorAdoptionAssert.Property<EffectKeyCurve>(rig.Inspector, "tracks/track_scale/key0/curve").TrySetValue(EffectKeyCurve.Accelerate));
+        Assert.True(InspectorAdoptionAssert.Property<CutsceneKeyCurve>(rig.Inspector, "tracks/track_scale/key0/curve").TrySetValue(CutsceneKeyCurve.Accelerate));
         Assert.Equal(EffectTrackInterpolation.Accelerate, Scale().Keys[0].Interpolation);
         UndoTheOnlyEntry();
         Assert.Null(Scale().Keys[0].Interpolation);

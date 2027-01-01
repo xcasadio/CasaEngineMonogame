@@ -1214,7 +1214,7 @@ public static partial class VisualEffectAssetJsonSerializer
     }
 
     /// <summary>Reads a keyed track as a file holds it, the one the editor services write; what is malformed is added to <paramref name="errors"/> under <paramref name="path"/>.</summary>
-    internal static EffectTrack LoadTrack(VisualEffectProperty property, JObject node, string path, List<VisualEffectValidationMessage> errors)
+    internal static EffectTrack LoadTrack(VisualEffectProperty property, JObject node, string path, List<VisualEffectValidationMessage> errors, bool allowSmooth = false)
     {
         JArray? keysNode = null;
         if (node[TrackKeysKey] is { } keysToken)
@@ -1231,7 +1231,7 @@ public static partial class VisualEffectAssetJsonSerializer
 
         EffectTrackKind kind = VisualEffectProperties.GetFixedKind(property) ?? GetScaleKind(keysNode);
         bool alwaysStep = kind is EffectTrackKind.Boolean or EffectTrackKind.Enum;
-        EffectTrackInterpolation interpolation = ReadInterpolation(node, path, alwaysStep, errors);
+        EffectTrackInterpolation interpolation = ReadInterpolation(node, path, alwaysStep, allowSmooth, errors);
         var track = new EffectTrack(kind, interpolation);
 
         track.ScaleByParameter = ReadString(node, TrackScaleByKey, path, errors);
@@ -1258,7 +1258,7 @@ public static partial class VisualEffectAssetJsonSerializer
                 AddError(errors, Join(keyPath, TrackKeyTimeKey), "is missing.");
             }
 
-            EffectTrackInterpolation? curve = ReadKeyInterpolation(keyNode, keyPath, alwaysStep, errors);
+            EffectTrackInterpolation? curve = ReadKeyInterpolation(keyNode, keyPath, alwaysStep, allowSmooth, errors);
             if (!TryReadKeyValue(property, kind, keyNode, keyPath, errors, out Vector4 value) || time == null)
             {
                 continue;
@@ -1292,7 +1292,7 @@ public static partial class VisualEffectAssetJsonSerializer
         return EffectTrackKind.Number;
     }
 
-    private static EffectTrackInterpolation ReadInterpolation(JObject node, string path, bool alwaysStep, List<VisualEffectValidationMessage> errors)
+    private static EffectTrackInterpolation ReadInterpolation(JObject node, string path, bool alwaysStep, bool allowSmooth, List<VisualEffectValidationMessage> errors)
     {
         EffectTrackInterpolation interpolation = alwaysStep ? EffectTrackInterpolation.Step : EffectTrackInterpolation.Linear;
         if (node[TrackInterpolationKey] is not { } token)
@@ -1301,7 +1301,7 @@ public static partial class VisualEffectAssetJsonSerializer
         }
 
         string interpolationPath = Join(path, TrackInterpolationKey);
-        if (!TryReadInterpolationName(token, interpolationPath, errors, out EffectTrackInterpolation read))
+        if (!TryReadInterpolationName(token, interpolationPath, allowSmooth, errors, out EffectTrackInterpolation read))
         {
             return interpolation;
         }
@@ -1316,7 +1316,7 @@ public static partial class VisualEffectAssetJsonSerializer
     }
 
     /// <summary>The curve of a key (ADR-0437 D3), or null when the key has none. A track always read as steps refuses one.</summary>
-    private static EffectTrackInterpolation? ReadKeyInterpolation(JObject keyNode, string keyPath, bool alwaysStep, List<VisualEffectValidationMessage> errors)
+    private static EffectTrackInterpolation? ReadKeyInterpolation(JObject keyNode, string keyPath, bool alwaysStep, bool allowSmooth, List<VisualEffectValidationMessage> errors)
     {
         if (keyNode[TrackInterpolationKey] is not { } token)
         {
@@ -1330,17 +1330,19 @@ public static partial class VisualEffectAssetJsonSerializer
             return null;
         }
 
-        return TryReadInterpolationName(token, path, errors, out EffectTrackInterpolation interpolation) ? interpolation : null;
+        return TryReadInterpolationName(token, path, allowSmooth, errors, out EffectTrackInterpolation interpolation) ? interpolation : null;
     }
 
-    private static bool TryReadInterpolationName(JToken token, string path, List<VisualEffectValidationMessage> errors, out EffectTrackInterpolation interpolation)
+    private static bool TryReadInterpolationName(JToken token, string path, bool allowSmooth, List<VisualEffectValidationMessage> errors, out EffectTrackInterpolation interpolation)
     {
-        if (EffectTrackInterpolations.TryParse(token.Type == JTokenType.String ? token.GetString() : null, out interpolation))
+        if (EffectTrackInterpolations.TryParse(token.Type == JTokenType.String ? token.GetString() : null, out interpolation)
+            && (allowSmooth || interpolation != EffectTrackInterpolation.Smooth))
         {
             return true;
         }
 
-        AddError(errors, path, $"must be one of {EffectTrackInterpolations.NamesText}, but is {Describe(token)}.");
+        interpolation = EffectTrackInterpolation.Linear;
+        AddError(errors, path, $"must be one of {(allowSmooth ? EffectTrackInterpolations.CutsceneNamesText : EffectTrackInterpolations.NamesText)}, but is {Describe(token)}.");
         return false;
     }
 
