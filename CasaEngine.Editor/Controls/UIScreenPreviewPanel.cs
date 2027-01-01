@@ -1601,11 +1601,19 @@ public sealed class UIScreenPreviewPanel
         return errors.Length == 0 ? string.Empty : $" {FTTokenizer.EscapeMarkdown(errors)}";
     }
 
+    // The game opens a Window and what derives from it, such as a ToolTip.
+    private static bool IsWindowType(string controlType)
+    {
+        var window = typeof(MGUI.Core.UI.XAML.Window);
+        var type = window.Assembly.GetType($"{window.Namespace}.{controlType}");
+        return type != null && window.IsAssignableFrom(type);
+    }
+
     // The preview wraps another root in a window of its own, so it shows a screen the game cannot open.
     private IEnumerable<string> RootErrors()
     {
         string rootType = _currentDocument?.Root?.ControlType;
-        if (rootType != null && !string.Equals(rootType, "Window", StringComparison.Ordinal))
+        if (rootType != null && !IsWindowType(rootType))
         {
             yield return $"The root is '{rootType}': the game cannot open this screen, its root must be a 'Window'.";
         }

@@ -158,6 +158,38 @@ public class UIScreenPreviewPanelTests
         }
     }
 
+    [Fact]
+    public void LoadAsset_SaysNothingAboutTheRoot_ForATypeOfWindow()
+    {
+        string tempDirectory = CreateTempDirectory();
+        string assetPath = Path.Combine(tempDirectory, "Tip.uiscreen");
+        string xamlPath = Path.Combine(tempDirectory, "Tip.xaml");
+
+        try
+        {
+            // A ToolTip is a Window: the game loads it as a screen.
+            File.WriteAllText(xamlPath, """
+<ToolTip xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core">
+  <TextBlock Name="Label" Text="Hello" />
+</ToolTip>
+""");
+            File.WriteAllText(assetPath, "{}");
+            var asset = new UIScreenAsset { Name = "Tip", FileName = "Tip.uiscreen", SourceXamlFile = xamlPath };
+            var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+            var window = new MGWindow(desktop, 0, 0, 400, 300);
+            desktop.Windows.Add(window);
+            var panel = new UIScreenPreviewPanel(window);
+
+            panel.LoadAsset(asset, assetPath);
+
+            Assert.DoesNotContain("The root is", panel.StatusTextForTests);
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
     // ── a change made by another program ────────────────────────────────────
 
     [Theory]

@@ -22,7 +22,7 @@ The engine opens it once, after the first `WorldLoaded`, on the active view. In 
 
 ## The envelope
 
-The root element of the XAML source is a `Window`. With another root the game does not open the screen: `UIScreenLoader` names the file, the root it found and the root it expects. The preview of the screen editor still shows such a screen and says so on its status line.
+The root element of the XAML source is a `Window`, or a type derived from it such as `ToolTip`. With another root the game does not open the screen: `UIScreenLoader` names the file, the root it found and the root it expects. The preview of the screen editor still shows such a screen and says so on its status line.
 
 A `.uiscreen` has optional fields besides its XAML source. A field left out keeps its default and is not written back. The fields below are read by `UIScreenAsset.Load` and acted on by `DataDrivenScreen`; the other fields of the file (`theme_name`, `preview_resolution`, `design_time_data_file`, `resource_files`) are listed in [UI screens](ui-screens.md#configuration).
 
