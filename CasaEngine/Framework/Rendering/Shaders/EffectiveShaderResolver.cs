@@ -50,6 +50,15 @@ public static class EffectiveShaderResolver
     /// <summary>As <see cref="LinearBlendSkinnedPbrEffectShaderId"/>, for dual quaternion skinning (<c>RiggedModelDrawPbrDualQuaternion</c>).</summary>
     public static readonly Guid DualQuaternionSkinnedPbrEffectShaderId = Guid.Parse("a60ccce5-5a8d-4bb8-a5cb-f284a6e75e36");
 
+    /// <summary>
+    /// The <c>skinEffect</c> effect under the id of its unlit linear blend technique (<c>RiggedModelDrawUnlit</c>), the one of a submesh
+    /// whose imported material is marked unlit (ADR-0607).
+    /// </summary>
+    public static readonly Guid LinearBlendSkinnedUnlitEffectShaderId = Guid.Parse("4a36bf5d-c73d-4d48-8eac-4f4160feb985");
+
+    /// <summary>As <see cref="LinearBlendSkinnedUnlitEffectShaderId"/>, for dual quaternion skinning (<c>RiggedModelDrawUnlitDualQuaternion</c>).</summary>
+    public static readonly Guid DualQuaternionSkinnedUnlitEffectShaderId = Guid.Parse("2558c4fa-0eae-47d9-93bd-b61161036d2c");
+
     public const string LitForwardContentName = "Shaders\\LitForward";
     public const string UnlitTextureContentName = "Shaders\\UnlitTexture";
     public const string LitPbrContentName = "Shaders\\LitPbr";

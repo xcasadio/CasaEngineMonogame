@@ -262,6 +262,12 @@ public sealed class RiggedModelMaterial
     /// </summary>
     public bool Unlit { get; internal set; }
 
+    /// <summary>
+    /// The <c>BaseColor</c> constant of the unlit techniques: <see cref="BaseColorFactor"/> as a display colour, which is what the
+    /// skinning effect multiplies. Its alpha is not read there: it goes through <see cref="SkinnedMaterialCoverage"/>.
+    /// </summary>
+    internal Vector4 UnlitBaseColor => ColorSpace.Encode(BaseColorFactor);
+
     public RiggedMaterialTexture BaseColorTexture { get; internal set; }
     public RiggedMaterialTexture MetallicRoughnessTexture { get; internal set; }
     public RiggedMaterialTexture NormalTexture { get; internal set; }
