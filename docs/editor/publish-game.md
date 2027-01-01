@@ -60,7 +60,7 @@ Not applicable: nothing of the project changes.
 - The command is refused while a document is not saved, during play, and while a publication runs.
 - A file saved during a publication fails it: the project must not change while it is read.
 - To cancel, choose `Publish Game…` again, then `Cancel Publication`. Closing the editor stops the builds and the game too, and leaves the work folder `<output>.work`, which the next publication removes.
-- When Windows does not finish creating a process (the published game, the build of the launcher or the effect compiler), the publication fails after 30 seconds and asks to restart the PC; `Cancel Publication` works during that wait. Until Windows answers, the next publication is refused with a message. The build of the gameplay scripts is not covered yet.
+- When Windows does not finish creating a process (the published game, the build of the launcher, the effect compiler or the build of the gameplay scripts), the publication fails after 30 seconds and asks to restart the PC; `Cancel Publication` works during that wait. Until Windows answers, the next publication is refused with a message.
 - The folder dialog was not tried by hand.
 
 ## Screenshots

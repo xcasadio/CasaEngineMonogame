@@ -112,7 +112,7 @@ The Inspector follows the selection of the timeline ([ADR-0557](../decisions/055
 
 | Field | Note |
 |---|---|
-| Time | In seconds, between 0 and the end of the clip. At 0 the row warns that the game never fires the event. |
+| Time | In seconds, between 0 and the end of the clip. An event at 0 s fires too. |
 | Sound | A `.sound` asset. Without one, this is the only row of the category; emptying it removes the whole sound, surfaces included. |
 | Volume, Follow, Group | As in the file format. |
 | Bone | A list of the joints of the skeleton of the clip; `(none)` plays at the root. A stored name the skeleton lacks is shown marked `(missing)`. |

@@ -62,7 +62,7 @@ Not applicable: a tool that runs once.
 
 ## Threading
 
-Each `dotnet` process is read asynchronously. The start of a process goes through `ProcessStarter.Shared` (`CasaEngine.Processes`, [ADR-0636](../decisions/0636-starting-a-process-is-bounded.md)): on a thread of its own, waited for 30 seconds at most, and given up when the publication is cancelled. This covers the published game, the build of the launcher and the effect compiler; the build of the gameplay scripts (`EditorScriptBuildService`) does not use it yet. After a forced stop the wait is 10 seconds at most. The editor runs `Publish` on a task and polls it from `Update`; `LoggerEditor` queues what another thread logs until its owner appends it.
+Each `dotnet` process is read asynchronously. The start of a process goes through `ProcessStarter.Shared` (`CasaEngine.Processes`, [ADR-0636](../decisions/0636-starting-a-process-is-bounded.md)): on a thread of its own, waited for 30 seconds at most, and given up when the publication is cancelled. This covers the published game, the build of the launcher, the effect compiler and the build of the gameplay scripts (`EditorScriptBuildService`). After a forced stop the wait is 10 seconds at most. The editor runs `Publish` on a task and polls it from `Update`; `LoggerEditor` queues what another thread logs until its owner appends it.
 
 ## Events
 

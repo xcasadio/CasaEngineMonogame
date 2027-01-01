@@ -31,7 +31,7 @@ A folder of the project that is a junction or a symbolic link is not followed: i
 
 `Ctrl+C` cancels the publication: the builds and the game it started stop, and the previous publication is unchanged. Killing the command stops them too.
 
-Windows can be stuck so that it never finishes creating a new process. The publication then fails after 30 seconds with "Windows did not finish creating the process ... restart the PC", and exit code 1; `Ctrl+C` works during that wait. The thread that waits for Windows cannot be freed: in the editor, every later publication is refused with a message until Windows answers, and a process it creates late is stopped. The build of the gameplay scripts is not covered yet.
+Windows can be stuck so that it never finishes creating a new process. The publication then fails after 30 seconds with "Windows did not finish creating the process ... restart the PC", and exit code 1; `Ctrl+C` works during that wait. The thread that waits for Windows cannot be freed: in the editor, every later publication is refused with a message until Windows answers, and a process it creates late is stopped.
 
 ## Licences
 

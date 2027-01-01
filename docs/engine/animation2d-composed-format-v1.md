@@ -284,7 +284,7 @@ Rules of the logical clock:
 - No sorting is applied to `Parts`, `Tracks`, or any track's keyframe list at load time; only
   `Events` (by lane then time then name) and `CollisionKeyframes` (by time) are sorted.
 - `Seek` does not dispatch events; only `Update` does.
-- Track keyframes out of order are sorted at load (equal times keep their order), with one warning for the file; a numeric `property` or `interpolation` value loads, then throws when the sampler is built (D13); `AnimationType.PingPong` is accepted and played as `Once` (D10). See [the review](../audits/retrodoc-review-animation2d.md).
+- Track keyframes out of order are sorted at load (equal times keep their order), with one warning for the file; a numeric `property` or `interpolation` value loads, then throws when the sampler is built (D13). See [the review](../audits/retrodoc-review-animation2d.md).
 - Usage and notifications: [animation2d.md](animation2d.md). Internals: [the architecture document](../architecture/animation2d.md).
 
 ## Example
