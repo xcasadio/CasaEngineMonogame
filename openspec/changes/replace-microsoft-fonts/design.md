@@ -31,7 +31,7 @@ Pas de second nom « Arial » gardé pour compatibilité : l'auteur ne veut pas 
 
 ### 3. Les `.spritefont` désignent le fichier du dépôt
 
-`<FontName>` contient le nom du `.ttf` voisin. La construction ne dépend plus des polices installées. Les 39 combinaisons de tailles et de styles restent.
+`<FontName>` contient le nom du `.ttf` voisin. La construction ne dépend plus des polices installées. Les 42 combinaisons de tailles et de styles restent.
 
 ### 4. Licences
 

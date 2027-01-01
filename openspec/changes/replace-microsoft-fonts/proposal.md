@@ -10,7 +10,7 @@ Chaque jeu publié avec le moteur contient aujourd'hui des polices de Microsoft,
 
 - `CasaEngine/Framework/Application/CasaEngineGame.cs:782` lit `Content/Fonts/tahoma.ttf` : c'est la police du texte des jeux et du calque de débogage. `CasaEngine/Content/Content.mgcb:43` la copie. `tahomabd.ttf` est suivie par git, mais aucun code ne la lit.
 - `CasaEngine/Framework/UI/UIRoot.cs` enregistre cette police sous le nom de famille « Arial », en style normal seulement. Ce nom vient de `CasaEngine/Framework/UI/Backend/MonoGame/CasaRuntimeBackendServices.cs:32`.
-- MGUI suit quatre fichiers Arial (`MGUI/MGUI.Core/Content/Fonts/ttf/`) et construit 39 `.spritefont` à partir de l'Arial installée sur la machine qui compile. `FontManager.cs:40` ne connaît que la famille « Arial ».
+- MGUI suit quatre fichiers Arial (`MGUI/MGUI.Core/Content/Fonts/ttf/`) et construit 42 `.spritefont` à partir de l'Arial installée sur la machine qui compile. `FontManager.cs:40` ne connaît que la famille « Arial ».
 - L'interface de l'éditeur utilise déjà JetBrains Mono (`CasaEngine.Editor/GameEditor.cs:455-483`). Elle ne change pas, sauf là où elle montre l'interface d'un jeu.
 - `CasaEngine.Editor/Runtime/DebugTools/TransformGizmoComponent.cs:49-53` lit Arial dans le dossier Windows, sans la distribuer.
 - `CasaEngine/Content/Fonts/JetBrainsMono/OFL.txt` existe, mais n'est pas copié avec la police.

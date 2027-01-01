@@ -4,7 +4,7 @@ using Xunit;
 namespace CasaEngine.Tests.Assets;
 
 /// <summary>
-/// Every font file the engine and editor content projects ship must be one that may be redistributed: its license text is
+/// Every font file the content projects of this repository ship must be one that may be redistributed: its license text is
 /// shipped in the same folder, and its <c>name</c> table does not name Microsoft or Monotype as the manufacturer
 /// (ADR-0600). The fonts of MGUI have the same test in MGUI.
 /// </summary>
@@ -15,7 +15,10 @@ public class ShippedFontsTests
     private static readonly string[] ContentProjects =
     {
         Path.Combine("CasaEngine", "Content", "Content.mgcb"),
-        Path.Combine("CasaEngine.Editor", "Content", "Content.mgcb")
+        Path.Combine("CasaEngine.Editor", "Content", "Content.mgcb"),
+        Path.Combine("CasaEngine.Demos", "Content", "Content.mgcb"),
+        Path.Combine("CasaEngine.Launcher", "Content", "Content.mgcb"),
+        Path.Combine("Projects", "SandBoxGame", "Content", "Content.mgcb")
     };
 
     /// <summary>The <c>/copy:source[;destination]</c> entries of a content project.</summary>
