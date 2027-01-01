@@ -600,11 +600,8 @@ public sealed class GridView : IContentView
         card.Border.BackgroundBrush = new VisualStateFillBrush(new MGSolidFillBrush(backgroundColor));
     }
 
-    private static bool IsControlDown()
-    {
-        var state = Keyboard.GetState();
-        return state.IsKeyDown(Keys.LeftControl) || state.IsKeyDown(Keys.RightControl);
-    }
+    // The keyboard of the editor window, which a replay drives (ADR-0604), not the one of the computer.
+    private bool IsControlDown() => _root.GetDesktop()?.InputTracker.Keyboard.IsControlDown == true;
 
     private static string GetDisplayName(string name)
     {

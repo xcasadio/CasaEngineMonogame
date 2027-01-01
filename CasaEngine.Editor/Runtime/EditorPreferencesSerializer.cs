@@ -16,6 +16,7 @@ internal static class EditorPreferencesSerializer
     private const string Camera3dKey = "camera_3d";
     private const string Camera2dKey = "camera_2d";
     private const string ViewportKey = "viewport";
+    private const string GizmoKey = "gizmo";
     private const string ShowHiddenEntitiesKey = "show_hidden_entities";
     private const string ShowGridKey = "show_grid";
     private const string ShowJointsKey = "show_joints";
@@ -57,6 +58,13 @@ internal static class EditorPreferencesSerializer
                 [ShowGridKey] = preferences.Viewport.ShowGrid,
                 [ShowCameraPreviewKey] = preferences.Viewport.ShowCameraPreview,
                 [ShowJointsKey] = preferences.Viewport.ShowJoints,
+            },
+            [GizmoKey] = new JObject
+            {
+                [EditorPreferenceBounds.GizmoSize.Key] = preferences.Gizmo.Size,
+                [EditorPreferenceBounds.TranslationStep.Key] = preferences.Gizmo.TranslationStep,
+                [EditorPreferenceBounds.RotationStep.Key] = preferences.Gizmo.RotationStep,
+                [EditorPreferenceBounds.ScaleStep.Key] = preferences.Gizmo.ScaleStep,
             },
         };
 
@@ -106,9 +114,11 @@ internal static class EditorPreferencesSerializer
         var defaults3d = new Camera3dPreferences();
         var defaults2d = new Camera2dPreferences();
         var defaultsViewport = new ViewportPreferences();
+        var defaultsGizmo = new GizmoPreferences();
         JObject c3 = ReadBlock(json, Camera3dKey, warn);
         JObject c2 = ReadBlock(json, Camera2dKey, warn);
         JObject viewport = ReadBlock(json, ViewportKey, warn);
+        JObject gizmo = ReadBlock(json, GizmoKey, warn);
 
         var read = new EditorPreferences
         {
@@ -137,6 +147,13 @@ internal static class EditorPreferencesSerializer
                 ShowGrid = ReadBool(viewport, ShowGridKey, defaultsViewport.ShowGrid, warn),
                 ShowCameraPreview = ReadBool(viewport, ShowCameraPreviewKey, defaultsViewport.ShowCameraPreview, warn),
                 ShowJoints = ReadBool(viewport, ShowJointsKey, defaultsViewport.ShowJoints, warn),
+            },
+            Gizmo = new GizmoPreferences
+            {
+                Size = ReadFloat(gizmo, EditorPreferenceBounds.GizmoSize.Key, defaultsGizmo.Size, warn),
+                TranslationStep = ReadFloat(gizmo, EditorPreferenceBounds.TranslationStep.Key, defaultsGizmo.TranslationStep, warn),
+                RotationStep = ReadFloat(gizmo, EditorPreferenceBounds.RotationStep.Key, defaultsGizmo.RotationStep, warn),
+                ScaleStep = ReadFloat(gizmo, EditorPreferenceBounds.ScaleStep.Key, defaultsGizmo.ScaleStep, warn),
             },
         };
 

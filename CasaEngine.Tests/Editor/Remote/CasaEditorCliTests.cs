@@ -184,6 +184,17 @@ public sealed class CasaEditorCliTests : IDisposable
         => Assert.Equal(target, CliArguments.Parse(args).Target);
 
     [Fact]
+    public void AnInputReplay_IsWaitedForLongerThanItMayLast_UnlessTheTimeoutIsAsked()
+    {
+        var arguments = CliArguments.Parse(new[] { "call", "input.replay", "{}" });
+        Assert.True(arguments.TimeoutFor("input.replay").TotalSeconds > CasaEngine.Editor.Remote.EditorRemoteInputCommands.TimeoutSeconds);
+        Assert.Equal(arguments.Timeout, arguments.TimeoutFor("entity.get"));
+
+        var asked = CliArguments.Parse(new[] { "call", "input.replay", "{}", "--timeout", "5" });
+        Assert.Equal(TimeSpan.FromSeconds(5), asked.TimeoutFor("input.replay"));
+    }
+
+    [Fact]
     public void Target_RefusesAnotherWord() => Assert.NotNull(CliArguments.Parse(new[] { "commands", "--target", "server" }).Error);
 
     [Fact]

@@ -22,6 +22,8 @@ The engine opens it once, after the first `WorldLoaded`, on the active view. In 
 
 ## The envelope
 
+The root element of the XAML source is a `Window`, or a type derived from it such as `ToolTip`. With another root the game does not open the screen: `UIScreenLoader` names the file, the root it found and the root it expects. The preview of the screen editor still shows such a screen and says so on its status line.
+
 A `.uiscreen` has optional fields besides its XAML source. A field left out keeps its default and is not written back. The fields below are read by `UIScreenAsset.Load` and acted on by `DataDrivenScreen`; the other fields of the file (`theme_name`, `preview_resolution`, `design_time_data_file`, `resource_files`) are listed in [UI screens](ui-screens.md#configuration).
 
 ```json
@@ -225,6 +227,10 @@ public sealed class StatusScreen : XamlUIScreenBase
 ```
 
 A screen that places its window itself overrides `PlaceAtDesignScale(bounds)`, called at build before `OnWindowLoaded` and whenever `DesignScale` changes; the default implementation refuses a window placed by alignment. The engine's dialogue box follows the scale this way (see `dialogue-choices-and-bitmap-fonts.md`). Tests: `CasaEngine.Tests/UI/XamlUIScreenBaseDesignScaleTests.cs`.
+
+### Default font
+
+A text element that names no `FontFamily` is drawn with the game's default font, registered under the family `Sans`: Liberation Sans Regular, read from `Content/Fonts/LiberationSans-Regular.ttf` (`CasaEngineGame`, `UIRoot`; ADR-0600). Its license, `LiberationSans.txt`, ships next to it. There is no `Arial` family any more.
 
 ### Bitmap fonts
 
@@ -704,7 +710,7 @@ A project's mapping stops the game at one of two moments. While the game initial
 - The left stick of the sample has not been tried on a real gamepad: half axes are proved on injected values only.
 - `FirstScreenName` runs once, on the first world. A world loaded later opens a screen from its startup cutscene, see [Timed screens from a cutscene](#timed-screens-from-a-cutscene).
 - A marker of `focus_markers` jumps with the focus, nothing slides it, and it stays hidden until a focus arrives. With `default_focus`, that is the third `Update` after the load, a little later for an element of a list that scrolls. Without it, a first screen gets no focus before the first key or gamepad press or a click: MGUI's input mode starts as Pointer, and MGUI gives no focus in that mode.
-- A navigation key or a gamepad button held through a `change_world` runs nothing on the next world until it is released and pressed again, with and without a mapping (MGUI ADR-0064). A mouse button held through it still counts as a press on the next world. Test: `DataDrivenScreenTests.AButtonHeldThroughAChangeOfWorld_DoesNotConfirmTheFirstScreenOfTheNextWorld_UntilItIsPressedAgain`.
+- A navigation key or a gamepad button held through a `change_world` runs nothing on the next world until it is released and pressed again, with and without a mapping (MGUI ADR-0066). A mouse button held through it still counts as a press on the next world. Test: `DataDrivenScreenTests.AButtonHeldThroughAChangeOfWorld_DoesNotConfirmTheFirstScreenOfTheNextWorld_UntilItIsPressedAgain`.
 - No action removes a fade. Its overlay outlives `change_world` and stays on the last value, so a list that fades out ends on a world that stays hidden. `Projects/PixelUiSample` goes to a black world for that reason. `layer` also stays on the service.
 - A `BelowUI` fade started by the `on_open_command` of a first screen stacks two quads on frame 1: in that layer `ScreenEffectComponent` submits one per `Update`, frame 1 has two, and the sprite queue only empties when it is drawn. Measured in the Launcher on both kinds of step, two runs each: 2 quads on frame 1, then 1. Both carry `from`, so from reading the code a value that does not saturate is applied twice on that frame. `AboveUI` draws one.
   > **Unverified:** the 2 quads on frame 1, then 1, are a measurement made in the Launcher (two runs per kind of step), not reproduced here; no test counts the quads. The code does show the cause: `ScreenEffectComponent.Update` submits one quad per call while `Service.Layer` is `BelowUI` and the sprite renderer exists. Question: does a `BelowUI` fade on a first screen still draw 2 quads on frame 1?
@@ -751,7 +757,7 @@ A project's mapping stops the game at one of two moments. While the game initial
   > **Unverified:** the two measurements on a headless desktop (mouse and key on one frame) were not repeated; `DataDrivenScreenTests.AMoveCommand_DoesNotRun_ForAFocusTheMouseGave` covers only the pointer-mode half. Question: on one frame with a mouse move and a key, is `move_command` lost without a mapping and kept with one?
 - The Apps key, and gamepad buttons the mapping does not name, do nothing under a mapping. X and the shoulders are examples.
 - Under a mapping, Ctrl+Tab does not exist, and a focused control that reads a key itself sees the key as well.
-- Without a mapping, a held A repeats Submit, so a held button can run its own command again, except across a wait. It never runs a button of the screen it opened, nor another button of the same screen: a press belongs to the screen where it began (MGUI ADR-0064, `DataDrivenScreenTests.AButtonHeld_DoesNotConfirmTheScreenItOpens_UntilItIsPressedAgain`). That is MGUI's reading, and a mapping is what changes it. It is proved on injected states, not on a real gamepad.
+- Without a mapping, a held A repeats Submit, so a held button can run its own command again, except across a wait. It never runs a button of the screen it opened, nor another button of the same screen: a press belongs to the screen where it began (MGUI ADR-0066, `DataDrivenScreenTests.AButtonHeld_DoesNotConfirmTheScreenItOpens_UntilItIsPressedAgain`). That is MGUI's reading, and a mapping is what changes it. It is proved on injected states, not on a real gamepad.
   > **Unverified:** that the tracker repeats a held button is read: the comment of `MGDesktop.IsNavigationInputSuspended` (`MGUI/MGUI.Core/UI/MGDesktop.cs`) says "The gamepad tracker repeats a held button whoever is looking", and the setter calls `InputTracker.GamePad.ForgetHeldButtons()` when the suspension ends. The repeat itself in the tracker was not read, no test of this repository covers it, and no real gamepad was used. Question: does a held A on a real gamepad repeat Submit without a mapping?
 - The threshold of a stick direction such as `LeftThumbstickUp` comes from MonoGame's `GamePadState.IsButtonDown`, and has not been read.
   > **Unverified:** `GamePadState.IsButtonDown` belongs to MonoGame, outside this repository; it was not read. `UINavigationInput.IsHeldOnDevices` calls it through the desktop's input tracker. Question: at what stick deflection does `LeftThumbstickUp` count as held?

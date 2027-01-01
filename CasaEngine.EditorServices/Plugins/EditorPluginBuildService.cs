@@ -202,7 +202,7 @@ public sealed class EditorPluginBuildService
         return notReplaced;
     }
 
-    private static void Copy(PluginBuildModule module, string builtPath, HashSet<string> moduleNames)
+    internal static void Copy(PluginBuildModule module, string builtPath, HashSet<string> moduleNames)
     {
         var source = Path.GetDirectoryName(builtPath)!;
         var target = Path.GetDirectoryName(module.AssemblyPath)!;

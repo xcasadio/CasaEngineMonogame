@@ -6,7 +6,7 @@ using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Tests.UI.Backend;
 using CasaEngine.Tests.Video;
-using GizmoTools;
+using CasaEngine.Editor.Runtime.TransformGizmos;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Xunit;
@@ -163,6 +163,38 @@ public sealed class GizmoGestureCancelGpuTests
             Assert.Equal("Move Entity", scene.History.UndoDescription);
             Assert.True(scene.History.Undo());
             Assert.Equal(initial, scene.ReadWorlds());
+        });
+
+    [GpuFact]
+    public void ChangingTheSpaceDuringADrag_MovesNothingWhileThePointerRests()
+        => Run(GizmoMode.Translate, scene =>
+        {
+            scene.Drag();
+            var reached = scene.ReadWorlds();
+
+            scene.Controller.ActiveSpace = TransformSpace.Local;
+            scene.Frame();
+            scene.Frame();
+
+            Assert.Equal(reached, scene.ReadWorlds());
+        });
+
+    [GpuFact]
+    public void ChangingTheSelectionDuringADrag_MovesNothingWhileThePointerRests()
+        => GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new DragScene(GizmoMode.Translate, "1", GizmoParentChildGpuTests.Layout.Siblings);
+            scene.Drag();
+            var other = scene.Component(2).WorldMatrixWithScale;
+
+            scene.Controller.RestoreSelection([scene.Component(2)]);
+            scene.Frame();
+            var reached = scene.ReadWorlds();
+            scene.Frame();
+            scene.Frame();
+
+            Assert.Equal(reached, scene.ReadWorlds());
+            Assert.Equal(other, scene.Component(2).WorldMatrixWithScale);
         });
 
     [GpuTheory]

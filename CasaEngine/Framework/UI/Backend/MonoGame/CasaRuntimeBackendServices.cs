@@ -29,7 +29,7 @@ internal sealed class CasaRuntimeBackendServices
         ArgumentNullException.ThrowIfNull(options);
 
         Content = new ContentManager(host, "Content");
-        FontManager = new FontManager(Content, "Arial");
+        FontManager = new FontManager(Content, "Sans");
         AssetProvider = assetProvider ?? options.AssetProvider ?? new CasaUIAssetProvider(Content, FontManager, options.AssetContentManager, options.AudioService);
         TextureCache = new CasaTextureCache(graphicsDevice, spriteBatch);
 

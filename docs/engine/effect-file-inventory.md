@@ -34,8 +34,8 @@ This inventory distinguishes material-facing shaders from debug and utility shad
 | `CaptureCoverage.fx` | utility/post-process | `RenderPipeline.SetCaptureCoverageEffect`, `SceneCapturePass` (ADR-0568) | pixel-only effect drawn through `SpriteBatch`: the coverage of a scene capture with a transparent background, from its images over black and over white; parameter `CaptureOnWhiteTexture` | low |
 | `TexturedPrimitive.fx` | utility/2D | `CasaDrawTransaction` (CasaEngine MGUI backend, through `CasaDesktopRuntime.TexturedPrimitiveEffect`), `ParticleRendererComponent` | unlit textured vertex-color triangle lists, for UI textured paints mapped onto rounded box geometry and for particles | low |
 | `DebugView.fx` | debug utility | none yet | the debug views of static meshes (ADR-0509): techniques `DebugUnlit`, `DebugNormals`, `DebugDepth` and `DebugOverdraw`; parameters `WorldViewProj`, `World`, `WorldInverseTranspose`, `EyePosition`, `BaseColor`, `HasBaseColorTexture`, `Texture`, `AlphaCutoff`, `DebugDepthRange`, the depth warp, camera occlusion and texture coordinate constants; content name `BuiltInShaderCatalog.DebugViewContentName` | low |
-| `DebugPrimitiveColor.fx` | debug utility | `Line3dRendererComponent`, `LensFlareRendererComponent`, editor `GridComponent`, `AxisComponent`, `TransformGizmoComponent` (lines), `EditorLightWireOverlayRenderer`, `EditorParticleWireOverlayRenderer`, `EditorHiddenEntityWireOverlayRenderer`, `EditorCameraFrustumOverlayRenderer` | shared vertex-color debug primitive shader | medium |
-| `DebugSolidColor.fx` | debug utility | editor `TransformGizmoComponent` (solid meshes/quads) | shared solid-color debug shader | medium |
+| `DebugPrimitiveColor.fx` | debug utility | `Line3dRendererComponent`, `LensFlareRendererComponent`, editor `GridComponent`, `AxisComponent`, `GizmoRenderer`, `SelectionBracketRenderer`, `EditorLightWireOverlayRenderer`, `EditorParticleWireOverlayRenderer`, `EditorHiddenEntityWireOverlayRenderer`, `EditorCameraFrustumOverlayRenderer` | shared vertex-color debug primitive shader | medium |
+| `DebugSolidColor.fx` | debug utility | none since the gizmo of the editor was replaced (ADR-0598) | shared solid-color debug shader | medium |
 
 ## Include files (`.fxh`)
 
@@ -56,7 +56,7 @@ This inventory distinguishes material-facing shaders from debug and utility shad
 - `LitForward.fx` is the critical static-rendering shader; its name is distinct from MonoGame `BasicEffect`.
 - `skinEffect.fx` is loaded directly by `SkinnedMeshRendererComponent` (four registered shader ids: linear-blend and dual-quaternion, each Blinn-Phong and PBR), then goes through `ShaderManager`, `ShaderVariantLibrary` alias tables and `EffectiveShaderResolver.Resolve(material, features, skinningMode)` like the static effects.
 - `DebugPrimitiveColor.fx` is the shared effect of the debug and runtime overlays; no code uses MonoGame `BasicEffect`.
-- `DebugSolidColor.fx` is used by the editor gizmo for solid meshes and translucent quads.
+- `DebugSolidColor.fx` has no consumer since the gizmo of the editor was replaced (ADR-0598).
 - `BuiltInShaderCatalog.RuntimeShaders` lists the effects the editor shader-source watcher reloads; `TexturedPrimitive.fx`, `DebugSolidColor.fx`, `LegacySkyCube.fx`, `PsxQuad.fx`, `ScreenTexelSprite.fx` and `ScreenTransitionMask.fx` are not in it.
 - `TexturedPrimitive.fx` backs `IUIDrawContext.DrawTexturedTriangleList` in the CasaEngine MGUI backend. Its texture is declared with a bare `DECLARE_TEXTURE(Texture, 0)` on purpose: no sampler state is baked into the effect, so the caller's `GraphicsDevice.SamplerStates[0]` still governs and a Wrap sampler keeps tiling the texture.
 - `axisComponent.fx` and `simple.fx` are not in `CasaEngine/Content/Content.mgcb` and have no C# consumer in the engine.

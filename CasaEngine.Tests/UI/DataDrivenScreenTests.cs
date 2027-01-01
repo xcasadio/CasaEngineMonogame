@@ -2253,7 +2253,7 @@ public sealed class DataDrivenScreenTests : IDisposable
         Assert.Equal(new[] { StartedFade, "open:Options", "quit" }, _calls);
     }
 
-    /// <summary>Same rule with no wait: the tracker repeats a held A, and the press began on the first screen (MGUI ADR-0064).</summary>
+    /// <summary>Same rule with no wait: the tracker repeats a held A, and the press began on the first screen (MGUI ADR-0066).</summary>
     [Fact]
     public void AButtonHeld_DoesNotConfirmTheScreenItOpens_UntilItIsPressedAgain()
     {
@@ -2866,7 +2866,7 @@ public sealed class DataDrivenScreenTests : IDisposable
             Path.Combine(_root, "menu.xaml"),
             Markup.Replace("""<TextBlock Name="lblTitle" """, $"""<TextBlock Name="lblTitle" FontFamily="{family}" """));
 
-        var ttf = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Content", "Fonts", "ttf", "arial.ttf"));
+        var ttf = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Content", "Fonts", "ttf", "LiberationSans-Regular.ttf"));
         var fontSystem = new FontSystem();
         fontSystem.AddFont(ttf);
         var engine = new FontStashSharpTextEngine();

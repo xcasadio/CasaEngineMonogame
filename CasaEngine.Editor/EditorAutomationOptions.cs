@@ -47,6 +47,9 @@ public sealed class EditorAutomationOptions
     public string SetScreenPropertyName { get; private set; }
     public string SetScreenPropertyValue { get; private set; }
     public bool SaveProject { get; private set; }
+
+    /// <summary>The folder to publish the opened project into (<c>--publish-game</c>, ADR-0602), or null.</summary>
+    public string PublishGameFolder { get; private set; }
     public string EntityName { get; private set; }
     public int EntityIndex { get; private set; }
     public string ComponentName { get; private set; }
@@ -145,6 +148,7 @@ public sealed class EditorAutomationOptions
         || !string.IsNullOrWhiteSpace(SetStaticModelMaterialMeshIndex)
         || !string.IsNullOrWhiteSpace(SetScreenPropertyNodeName)
         || SaveProject
+        || PublishGameFolder != null
         || !string.IsNullOrWhiteSpace(DiagnosticsOutputPath)
         || PlaySmoke
         || CutscenePreviewPlay
@@ -503,6 +507,14 @@ public sealed class EditorAutomationOptions
                     if (TryTakeValue(args, ref index, options._errors, out string previewInput))
                     {
                         options.CutscenePreviewInput = previewInput;
+                    }
+
+                    break;
+
+                case "--publish-game":
+                    if (TryTakeValue(args, ref index, options._errors, out string publishGameFolder))
+                    {
+                        options.PublishGameFolder = publishGameFolder;
                     }
 
                     break;

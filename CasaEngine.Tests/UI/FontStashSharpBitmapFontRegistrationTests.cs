@@ -45,7 +45,7 @@ public sealed class FontStashSharpBitmapFontRegistrationTests
 {
     private static SpriteFontBase BuildFixedSizeFont(int pixelSize)
     {
-        string ttfPath = Path.Combine(AppContext.BaseDirectory, "Content", "Fonts", "ttf", "arial.ttf");
+        string ttfPath = Path.Combine(AppContext.BaseDirectory, "Content", "Fonts", "ttf", "LiberationSans-Regular.ttf");
         var fontSystem = new FontSystem();
         fontSystem.AddFont(File.ReadAllBytes(ttfPath));
         return fontSystem.GetFont(pixelSize);

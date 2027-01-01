@@ -44,6 +44,48 @@ public sealed class EditorRemoteDispatcherTests
         Assert.Equal("hi", call.Completion.Result.Result!.Value.GetProperty("text").GetString());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnAbandonedCallbackThatThrows_IsLoggedOnce_AndTheCallIsRemoved(bool pollThrows)
+    {
+        var (registry, dispatcher) = Create();
+        Register(registry, "wait", call => call.Defer(
+            _ => pollThrows ? throw new InvalidOperationException("poll") : false,
+            timeoutSeconds: 2,
+            abandoned: () => throw new IOException("cleanup")));
+        RemoteCall call = Call("wait");
+        dispatcher.Enqueue(call);
+
+        _now = 0;
+        dispatcher.Pump();
+        _now = 3;
+        dispatcher.Pump();
+        dispatcher.Pump();
+
+        Assert.True(call.IsCompleted);
+        Assert.Equal(0, dispatcher.DeferredCount);
+        Assert.Single(_warnings, warning => warning.Contains("cleanup"));
+    }
+
+    [Fact]
+    public void AnAbandonedCallbackThatThrows_ForACallAnsweredElsewhere_DoesNotLeaveThePump()
+    {
+        var (registry, dispatcher) = Create();
+        Register(registry, "wait", call => call.Defer(_ => false, timeoutSeconds: 60,
+            abandoned: () => throw new IOException("cleanup")));
+        RemoteCall call = Call("wait");
+        dispatcher.Enqueue(call);
+        dispatcher.Pump();
+        call.Fail(RemoteError.Refused(RemoteErrorReasons.Timeout, "the pipe gave up"));
+
+        dispatcher.Pump();
+        dispatcher.Pump();
+
+        Assert.Equal(0, dispatcher.DeferredCount);
+        Assert.Single(_warnings, warning => warning.Contains("cleanup"));
+    }
+
     [Fact]
     public void UnknownCommand_IsMethodNotFound()
     {

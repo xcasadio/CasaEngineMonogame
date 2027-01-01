@@ -29,7 +29,7 @@ public class UIFontRegistryTests
         public CpuBitmapFontLoader()
         {
             var fontSystem = new FontSystem();
-            fontSystem.AddFont(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Content", "Fonts", "ttf", "arial.ttf")));
+            fontSystem.AddFont(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Content", "Fonts", "ttf", "LiberationSans-Regular.ttf")));
             _font = fontSystem.GetFont(16);
         }
 

@@ -1009,6 +1009,18 @@ public class Entity : ObjectBase
         MarkChildEntitiesChanged();
     }
 
+    /// <summary>
+    /// Moves a child to <paramref name="index"/> among the children (an index past the end means the end): the editor gives an
+    /// entity its place back when it undoes a deletion. Nobody is told: the child neither leaves nor enters.
+    /// </summary>
+    internal void MoveChild(Entity child, int index)
+    {
+        if (index >= 0 && _children.Remove(child))
+        {
+            _children.Insert(Math.Min(index, _children.Count), child);
+        }
+    }
+
     public void RemoveChild(Entity actor)
     {
         _children.Remove(actor);

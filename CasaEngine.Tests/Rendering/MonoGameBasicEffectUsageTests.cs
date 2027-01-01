@@ -10,7 +10,6 @@ public class MonoGameBasicEffectUsageTests
         "CasaEngine.Demos",
         "CasaEngine.Editor",
         "CasaEngine.EditorServices",
-        "GizmoTool",
     };
 
     [Fact]

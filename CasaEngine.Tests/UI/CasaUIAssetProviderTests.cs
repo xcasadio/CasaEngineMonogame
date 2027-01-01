@@ -147,7 +147,7 @@ public class CasaUIAssetProviderTests : IDisposable
     }
 
     private static CasaUIAssetProvider NewProvider(AssetContentManager assetContentManager)
-        => new(new ContentManager(NullServiceProvider.Instance), new FontManager(new ContentManager(NullServiceProvider.Instance), "Arial"), assetContentManager);
+        => new(new ContentManager(NullServiceProvider.Instance), new FontManager(new ContentManager(NullServiceProvider.Instance), "Sans"), assetContentManager);
 
     /// <summary>A <see cref="ContentManager"/> needs an <see cref="IServiceProvider"/>; the provider under test
     /// never calls into it for a sprite resolution (only <see cref="AssetContentManager"/> is used), so an

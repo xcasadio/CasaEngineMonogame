@@ -7,7 +7,7 @@ using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Tests.Editor.ViewportHandles;
-using GizmoTools;
+using CasaEngine.Editor.Runtime.TransformGizmos;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Xunit;
@@ -128,10 +128,8 @@ public sealed class ViewportClickCycleTests : IDisposable
     public void AGizmoGesture_EvenCancelled_EndsTheSeries()
     {
         _rig.Click();
-        _rig.Gizmo.ActiveAxis = GizmoAxis.X;
-        ViewportSelectionRig.Call(_rig.Controller, "BeginManipulationIfNeeded", ViewportSelectionRig.Middle);
+        ViewportSelectionRig.Call(_rig.Controller, "BeginManipulationIfNeeded", _rig.OnGizmoHandle());
         ViewportSelectionRig.Call(_rig.Controller, "CancelManipulation");
-        _rig.Gizmo.ActiveAxis = GizmoAxis.None;
 
         _rig.Click();
 
@@ -200,7 +198,7 @@ public sealed class ViewportClickCycleTests : IDisposable
     public void ASelectionChangedOtherwise_EndsTheSeries()
     {
         _rig.Click();
-        _rig.Component.AddToSelection(_c.RootComponent!);
+        _rig.AddToSelection(_c.RootComponent!);
 
         _rig.Click();
 
@@ -208,12 +206,10 @@ public sealed class ViewportClickCycleTests : IDisposable
     }
 
     [Fact]
-    public void AGizmoAxisUnderThePointer_DoesNotGoBehind()
+    public void AGizmoHandleUnderThePointer_DoesNotGoBehind()
     {
         _rig.Click();
-        _rig.Gizmo.ActiveAxis = GizmoAxis.X;
-
-        _rig.Click();
+        _rig.Click(at: _rig.OnGizmoHandle());
 
         _rig.AssertSelection(_a);
     }

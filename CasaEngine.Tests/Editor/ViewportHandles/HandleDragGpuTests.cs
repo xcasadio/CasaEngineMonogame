@@ -1,8 +1,10 @@
 #nullable enable
+using CasaEngine.Core.Math.Geometry;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
+using CasaEngine.Editor.Runtime.TransformGizmos;
 using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.EditorServices.History;
 using CasaEngine.EditorServices.ViewportHandles;
@@ -16,7 +18,6 @@ using CasaEngine.Framework.Scene.World;
 using CasaEngine.Tests.UI.Backend;
 using CasaEngine.Tests.Video;
 using FontStashSharp;
-using GizmoTools;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -150,16 +151,65 @@ public sealed class HandleDragGpuTests
         public Vector3 OnPlaneOfAxisX(Vector2 pointer, Vector3 center)
         {
             var pixel = new Vector2(MathF.Round(pointer.X), MathF.Round(pointer.Y));
-            Ray ray = GizmoRay.FromScreen(pixel, new Viewport(0, 0, Width, Height), Camera.ViewMatrix, Camera.ProjectionMatrix);
+            Ray ray = RayHelper.CalculateRayFromScreenCoordinate(pixel, Camera.ProjectionMatrix, Camera.ViewMatrix, new Viewport(0, 0, Width, Height));
             return ray.Position + ray.Direction * ((center.Z - ray.Position.Z) / ray.Direction.Z);
         }
 
         /// <summary>A position on the X axis of the gizmo when it is at <paramref name="center"/>: 2.5 units of its own size along it.</summary>
         public Vector2 OnAxisX(Vector3 center)
         {
-            float scale = Vector3.Distance(Camera.Position, center) / 25f;
-            return Project(center + new Vector3(2.5f, 0.1f, 0.1f) * scale);
+            var view = new GizmoCamera(
+                Camera.ViewMatrix, Camera.ProjectionMatrix, new Microsoft.Xna.Framework.Graphics.Viewport(0, 0, Width, Height));
+            var gizmo = Gizmo.Gizmo;
+            // A 2D view has one ring, around Z.
+            var handle = gizmo.Is2d && gizmo.EffectiveMode == GizmoMode.Rotate ? GizmoHandle.Z : GizmoHandle.X;
+            return GizmoHandlePoints.On(in view, center, gizmo.Axes, gizmo.EffectiveMode, gizmo.Is2d, handle);
         }
+
+        /// <summary>The length of an axis of the gizmo placed there, in the world.</summary>
+        public float GizmoAxisLength(Vector3 center)
+        {
+            var view = GizmoView();
+            var layout = new GizmoLayout();
+            layout.Build(in view, center, Gizmo.Gizmo.Axes, GizmoMode.NonUniformScale, Gizmo.Gizmo.Is2d);
+            return layout.AxisLength;
+        }
+
+        public GizmoHandle MostFacingRing(Vector3 center)
+        {
+            Vector3 sight = GizmoView().SightTo(center);
+            float x = Gizmo.Gizmo.Is2d ? 0f : MathF.Abs(sight.X);
+            float y = Gizmo.Gizmo.Is2d ? 0f : MathF.Abs(sight.Y);
+            float z = MathF.Abs(sight.Z);
+            return z >= x && z >= y ? GizmoHandle.Z : x >= y ? GizmoHandle.X : GizmoHandle.Y;
+        }
+
+        public Vector2 OnHandle(Vector3 center, GizmoHandle handle)
+        {
+            var view = GizmoView();
+            return GizmoHandlePoints.On(in view, center, Gizmo.Gizmo.Axes, Gizmo.Gizmo.EffectiveMode, Gizmo.Gizmo.Is2d, handle);
+        }
+
+        public void Press(Vector2 pointer)
+        {
+            MoveTo(pointer);
+            Assert.True(Gizmo.IsHoveringHandle);
+            IsLeftDown = true;
+            Frame();
+        }
+
+        /// <summary>The pixel of the point of the ring under <paramref name="pointer"/>, turned by that angle.</summary>
+        public Vector2 TurnedAroundTheGizmo(Vector2 pointer, Vector3 center, GizmoHandle ring, float degrees)
+        {
+            Matrix axes = Matrix.CreateFromQuaternion(Gizmo.Gizmo.Axes);
+            Vector3 axis = ring == GizmoHandle.X ? axes.Right : ring == GizmoHandle.Y ? axes.Up : axes.Backward;
+            Ray line = GizmoView().PixelLine(pointer);
+            Vector3 arm = line.Position + line.Direction * (Vector3.Dot(center - line.Position, axis) / Vector3.Dot(line.Direction, axis)) - center;
+            return Project(center + Vector3.Transform(arm, Quaternion.CreateFromAxisAngle(axis, MathHelper.ToRadians(degrees))));
+        }
+
+        private GizmoCamera GizmoView() => new(
+            Camera.ViewMatrix, Camera.ProjectionMatrix, new Microsoft.Xna.Framework.Graphics.Viewport(0, 0, Width, Height));
 
         public void Frame(params Keys[] keys)
         {
@@ -172,7 +222,7 @@ public sealed class HandleDragGpuTests
                 InputRoutingState.Empty);
 
             Handles.Refresh(isAvailable: true);
-            Gizmo.Deactivate();
+            Gizmo.ReadHover(mouse, receivesInput: true, Camera, _surface);
             // The 2D views have no navigation result: they pick on the press.
             ViewportNavigationResult? navigation = _camera2d != null ? null : _navigation.Update(
                 _frameTime, _orbit, _camera, input, receivesInput: true, isKeyboardFocused: true, allowFreeCameraMovement: true,
@@ -365,7 +415,7 @@ public sealed class HandleDragGpuTests
             Assert.Equal(subject == DragSubject.Handle, scene.Handles.Session.IsActive);
 
             Vector2 pressed = scene.OnAxisX(center);
-            Vector2 axis = Vector2.Normalize(scene.OnAxisX(center + Vector3.UnitX) - pressed);
+            Vector2 axis = Vector2.Normalize(scene.Project(center + Vector3.UnitX) - scene.Project(center));
             scene.MoveTo(pressed + axis * 60f, isReleased: isReleasedWhileMoving);
             scene.IsLeftDown = false;
             scene.Frame();
@@ -458,13 +508,6 @@ public sealed class HandleDragGpuTests
                 scene.Handles.Selection.Select(scene.EntityRoot, FakeHandleTarget.Point(1));
             }
 
-            bool isScale2d = is2d && subject == DragSubject.EntityScale;
-            if (isScale2d)
-            {
-                // At zoom 1 a pixel is a whole unit, so each pixel is on a step of 0.5 with or without snapping.
-                scene.Zoom2d(7);
-            }
-
             scene.Gizmo.ActiveMode = subject == DragSubject.EntityScale ? GizmoMode.NonUniformScale : GizmoMode.Translate;
             scene.Frame(Keys.I);
             scene.Frame();
@@ -475,13 +518,16 @@ public sealed class HandleDragGpuTests
             Vector3 center = isHandle ? startPoints[1] : scene.EntityRoot.Position;
 
             // The pointer passes a step during the last frame only: without the move of the release, the step before would stay.
-            float distance = isScale2d ? 10.2f : is2d ? 51f : subject == DragSubject.EntityScale ? 1.025f : 5.1f;
+            bool isScale = subject == DragSubject.EntityScale;
+            // A scale reads the pointer in lengths of the axis of the gizmo, a move in world units.
+            float unit = isScale ? scene.GizmoAxisLength(center) : 1f;
+            float distance = isScale ? 1.025f * unit : is2d ? 51f : 5.1f;
             Vector2 pressed = scene.OnAxisX(center);
             Vector3 pressedOnPlane = scene.OnPlaneOfAxisX(pressed, center);
             Vector2 released = scene.Project(pressedOnPlane + Vector3.UnitX * distance);
-            float expected = Snap(scene.OnPlaneOfAxisX(released, center).X - pressedOnPlane.X);
+            float expected = Snap((scene.OnPlaneOfAxisX(released, center).X - pressedOnPlane.X) / unit);
             Vector2 before = Vector2.Lerp(pressed, released, 1f - 30f / (10f * framesPerSecond));
-            Assert.True(Snap(scene.OnPlaneOfAxisX(before, center).X - pressedOnPlane.X) < expected);
+            Assert.True(Snap((scene.OnPlaneOfAxisX(before, center).X - pressedOnPlane.X) / unit) < expected);
 
             // Each frame is on the step of its pointer: the last one alone could be on a step of another size too.
             var expectedSteps = new List<float>();
@@ -489,7 +535,7 @@ public sealed class HandleDragGpuTests
             scene.PressAxisX(center);
             scene.Moved = pointer =>
             {
-                expectedSteps.Add(Snap(scene.OnPlaneOfAxisX(pointer, center).X - pressedOnPlane.X));
+                expectedSteps.Add(Snap((scene.OnPlaneOfAxisX(pointer, center).X - pressedOnPlane.X) / unit));
                 steps.Add(MathF.Round(Read() - start, 3));
             };
             scene.MoveTo(released, isReleased: true);
@@ -507,7 +553,8 @@ public sealed class HandleDragGpuTests
             Assert.Equal(startPoints, scene.Asset.Points);
             Assert.Equal(startPose.Bits, Pose.Of(scene.EntityRoot).Bits);
 
-            float Snap(float value) => (int)(value / snap) * snap;
+            // A value a rounding away from a step has reached it, as for the gizmo.
+            float Snap(float value) => (int)(value / snap + 1e-3f) * snap;
 
             float Read() => subject switch
             {
@@ -517,8 +564,6 @@ public sealed class HandleDragGpuTests
             };
         });
 
-    // The angle depends on the frame rate (D12 of the review of the world editing): the releases are compared at the same rate, and
-    // the pointer distance is chosen for each rate.
     [GpuTheory]
     [InlineData(false, 30, false)]
     [InlineData(false, 60, false)]
@@ -530,8 +575,6 @@ public sealed class HandleDragGpuTests
     [InlineData(true, 60, true)]
     public void ReleasingARotationWhileMoving_KeepsTheLastMove(bool is2d, int framesPerSecond, bool isSnapped)
     {
-        // A little more than thirty degrees, the snapping step, which is passed during the last frame only.
-        int pixels = framesPerSecond == 30 ? 17 : 33;
         float atRest = Rotate(isReleasedWhileMoving: false);
         float moving = Rotate(isReleasedWhileMoving: true);
 
@@ -561,15 +604,18 @@ public sealed class HandleDragGpuTests
 
                 Pose start = Pose.Of(scene.EntityRoot);
                 Vector3 center = scene.EntityRoot.Position;
-                scene.PressAxisX(center);
+                // The ring seen the most from the front: the pointer then turns around the centre, on the plane of the ring.
+                GizmoHandle ring = scene.MostFacingRing(center);
+                scene.Press(scene.OnHandle(center, ring));
 
                 // From a whole pixel, so that the rounding of the pointer does not depend on the view.
-                Vector2 pressed = scene.OnAxisX(center);
+                Vector2 pressed = scene.OnHandle(center, ring);
                 pressed = new Vector2(MathF.Round(pressed.X), MathF.Round(pressed.Y));
                 scene.MoveTo(pressed);
                 var angles = new List<float>();
                 scene.Moved = _ => angles.Add(Angle());
-                scene.MoveTo(pressed + new Vector2(pixels, 0f), isReleasedWhileMoving);
+                // A little more than thirty degrees along the ring, the snapping step, which is passed during the last frame only.
+                scene.MoveTo(scene.TurnedAroundTheGizmo(pressed, center, ring, 31f), isReleasedWhileMoving);
                 scene.Moved = null;
                 if (isSnapped)
                 {

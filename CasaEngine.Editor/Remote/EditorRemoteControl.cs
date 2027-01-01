@@ -4,6 +4,7 @@ using System.IO;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Log;
 using CasaEngine.Editor.Remote.Protocol;
+using CasaEngine.Editor.Runtime;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
@@ -186,16 +187,20 @@ internal sealed class EditorRemoteControl : IDisposable
     private readonly IEditorRemoteHost _host;
     private readonly RemoteAccess _access;
     private readonly EditorRemoteLogReader _logReader;
+    private readonly EditorInputReplay _inputReplay;
 
+    /// <param name="inputReplay">The input source of the editor; null serves no <c>input.replay</c> command.</param>
     /// <param name="handles">The viewport handles of the editor; null serves no <c>viewport.*</c> command.</param>
     public EditorRemoteControl(
         IEditorRemoteHost host,
         string discoveryDirectory = null,
         Func<double> clockSeconds = null,
-        IEditorRemoteHandleHost handles = null)
+        IEditorRemoteHandleHost handles = null,
+        EditorInputReplay inputReplay = null)
     {
         ArgumentNullException.ThrowIfNull(host);
         _host = host;
+        _inputReplay = inputReplay;
         _access = new RemoteAccess(
             RemoteDiscovery.EditorKind, () => host.EditorVersion, () => host.ProjectFilePath, discoveryDirectory, clockSeconds, new EditorPointerGestureGuard());
         _logReader = host.Logger != null ? new EditorRemoteLogReader(host.Logger) : null;
@@ -217,6 +222,10 @@ internal sealed class EditorRemoteControl : IDisposable
             EditorRemoteHandleCommands.Register(Registry, host, handles);
         }
         EditorRemoteCameraTrackCommands.Register(Registry, host);
+        if (inputReplay != null)
+        {
+            EditorRemoteInputCommands.Register(Registry, host, inputReplay, NewCapturePath);
+        }
     }
 
     // The picture of a report is the one of the world viewport, which shows the game during a play session.
@@ -301,7 +310,12 @@ internal sealed class EditorRemoteControl : IDisposable
 
     public bool Start(bool refuseWhenElevated = true) => _access.Start(refuseWhenElevated);
 
-    public void Stop() => _access.Stop();
+    public void Stop()
+    {
+        // The dispatcher drops the waiting calls: a replay they started releases its buttons and keys here.
+        _inputReplay?.Cancel();
+        _access.Stop();
+    }
 
     public void Pump() => _access.Pump();
 

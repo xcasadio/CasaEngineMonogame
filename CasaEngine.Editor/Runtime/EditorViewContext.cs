@@ -23,7 +23,6 @@ public sealed class EditorViewContext : IDisposable
 
     public RenderTargetSurface Surface { get; set; }
 
-    public TransformGizmoComponent Gizmo { get; set; }
 
     public GridComponent Grid { get; set; }
 

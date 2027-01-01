@@ -34,7 +34,7 @@ cp -r Projects/WalkMeshSample <copy>/
 
 ## Ordered steps
 
-1. Run the sample on the copy, from the folder where you want `log.txt` written (the log goes to the working directory of the process). With the Launcher built in Debug:
+1. Run the sample on the copy. With the Launcher built in Debug:
 
    ```bash
    <repository>/CasaEngine.Launcher/bin/Debug/net9.0-windows/CasaEngine.Launcher.exe <copy>/WalkMeshSample/WalkMeshSample.json
@@ -42,7 +42,7 @@ cp -r Projects/WalkMeshSample <copy>/
 
    A window titled `Walk Mesh Sample` opens (976x579 with its title bar). A game does not close by itself: close the window when you have looked at it. The equivalent `dotnet run --project CasaEngine.Launcher -- <copy>/WalkMeshSample/WalkMeshSample.json` rebuilds the Launcher first; it was not replayed.
 2. Look at the scene (see [Expected result](#expected-result)). The yellow box and the green box are at the lower left, the pillar at the east edge of the lower level, next to the ramp, the pole of the ladder at the top left, the blue patrol on the plateau at the right. Wait a few seconds: the blue patrol moves from waypoint to waypoint, by itself, and the green follower, which starts three metres from the player, walks to it and then waits.
-3. Open `log.txt`, written in the folder you started from. Near its end it holds the lines of the script, each written after a time stamp (the long time format of the machine) and `[Info] ` (`FileLogger`):
+3. Open `%LOCALAPPDATA%\WalkMeshSample\Logs\log.txt` (replaced at each start). Near its end it holds the lines of the script, each written after a time stamp (the long time format of the machine) and `[Info] ` (`FileLogger`):
 
    ```text
    WalkMeshSample: the gate is locked.

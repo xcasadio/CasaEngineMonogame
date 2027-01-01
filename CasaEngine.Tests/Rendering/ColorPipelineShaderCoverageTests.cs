@@ -211,9 +211,9 @@ public class ColorPipelineShaderCoverageTests
     }
 
     [Fact]
-    public void TheEditorGizmoShader_IsNotPartOfTheSceneRenderers()
+    public void TheSolidDebugShader_IsNotPartOfTheSceneRenderers()
     {
-        // DebugSolidColor.fx draws the editor transform gizmo on top of the view (an editor overlay, not a scene renderer):
+        // DebugSolidColor.fx is a debug shader that no scene renderer uses:
         // it is not decoded, so it never takes the constant.
         Assert.DoesNotContain("ColorPipelineIsLinear", LoadShaderSource("DebugSolidColor.fx"));
     }

@@ -231,7 +231,7 @@ The current folder must be the output folder (or the project folder): `DemosGame
 dotnet run --project CasaEngine.Launcher -- Projects/VideoSample/VideoSample.json
 ```
 
-This form is the one the READMEs give. `CasaEngine.Launcher/Program.cs` takes the project file as its first argument (`args[0]`), sets the project path to the folder of that file and runs the game; it writes `log.txt` in the current folder. There is no other argument and no capture option.
+This form is the one the READMEs give. `CasaEngine.Launcher/Program.cs` opens `Game/project.json` beside the executable when it exists and otherwise takes the project file as its first argument, sets the project path to the folder of that file and runs the game; it writes its log to `%LOCALAPPDATA%\<ProjectName>\Logs\log.txt` ([application-and-game-loop.md](application-and-game-loop.md)). The other arguments go to the game ([launch-arguments.md](launch-arguments.md)). There is no capture option.
 
 ### Environment variables of the demos
 
@@ -302,7 +302,7 @@ Run on 2026-12-23 at `f041715a5` (no code change since `8ae432136`), on a copy o
   The capture is 1024 x 768. The title reads "CasaEngine demos (46)"; the sheet shows the description, "What to look at" and `Documentation: docs/engine/demos-main-menu.md`.
 - Three demos of three themes, started with `CASAENGINE_START_DEMO` and a capture at 2500 ms: `Coroutine demo` (Gameplay), `Cutscene MoveTo demo` (Cutscenes) and `Static model demo` (Rendering). Each exited with code 0 and `log.txt` holds no error. Only the exit code and the log were checked; the three images were not looked at.
 - `CASAENGINE_DEMO_CYCLE=20`: exit code 0, `[DemoCycle] result=PASS steps=185 failedChecks=0 errors=0 defaultCameraWarnings=0`, with 92 demo visits (46 demos, twice).
-- `VideoSample` started by `CasaEngine.Launcher.exe` from a copy in a temporary folder: the process ran for 12 seconds, was ended by its process id, and `log.txt` holds no error. The picture was not looked at.
+- `VideoSample` started by `CasaEngine.Launcher.exe` from a copy in a temporary folder: the process ran for 12 seconds, was ended by its process id, and `log.txt` holds no error (the log was then in the folder of the launch; the launcher now writes it in the user's folder, ADR-0601). The picture was not looked at.
 - Tests: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter` on `DemoMainMenuTests`, `DemoInputConfigurationTests`, `DemoHelpOverlayTests` and `MainMenuScreenTests`: 37 passed, 0 failed.
 - `Debug tools demo`, run on 2026-12-25 with a temporary capture harness, not committed: running, paused (two captures 180 frames apart are identical) and paused from the free camera. The in-game menu was not opened and nothing was listened to.
 - `Debug tools demo`, run on 2026-12-26 with a temporary capture harness, not committed, after the walker, the jumper and the shapes of the script were added: the three captures of [debug-tools.md](debug-tools.md) were looked at, and `DebugToolsDemoTests` passed (3 tests). Nothing was listened to.
