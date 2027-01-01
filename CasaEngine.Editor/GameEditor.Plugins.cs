@@ -11,6 +11,7 @@ using CasaEngine.Editor.PlayMode;
 using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices.Plugins;
+using CasaEngine.EditorServices.Scripting;
 using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Scene.World;
@@ -115,13 +116,13 @@ public partial class GameEditor
     }
 
     /// <summary>
-    /// The plugins are unloaded once this returns: nothing of the project may still be shown or held. A project without plugin is
-    /// closed as before, when the next world replaces its own.
+    /// The code of the project, plugins and gameplay scripts, is unloaded after this returns: nothing of the project may still be
+    /// shown or held. A project without any is closed as before, when the next world replaces its own.
     /// </summary>
     private void OnProjectClosedStopPlugins(object sender, EventArgs e)
     {
         _reloadedWorld.Forget();
-        if (GameSettings.PluginManager.Plugins.Count == 0)
+        if (GameSettings.PluginManager.Plugins.Count == 0 && EditorScriptAssemblyService.LoadedSourcePath == null)
         {
             return;
         }
@@ -130,7 +131,10 @@ public partial class GameEditor
         _handleEditing.DiscardAssets();
         _editorHistory.ClearAll();
         _editorDirtyState.ClearAll();
+        var world = _editorRuntime?.GameManager.CurrentWorld;
         CloseEditWorld();
+        // Panels and renderers may hold that world until their next update, and the scripts are unloaded before it.
+        EditorScriptAssemblyService.ReleaseWorldScript(world);
         StopEditorPlugins();
     }
 
