@@ -378,15 +378,6 @@ public class Entity : ObjectBase
         set => Policies.RenderDynamicPolicy = value;
     }
 
-    [EditorBrowsable(EditorBrowsableState.Never)]
-    [Browsable(false)]
-    [Obsolete("Use PolicySourceMode and TickPolicy instead of UpdatesEnabled.")]
-    public bool UpdatesEnabled
-    {
-        get => EntityPolicyResolver.ResolveRuntimePolicies(this).ShouldUpdateThisFrame;
-        set => Policies.SetLegacyUpdatesEnabledOverride(value);
-    }
-
     public bool ToBeRemoved { get; private set; }
 
     public Entity()
@@ -1738,7 +1729,7 @@ public class Entity : ObjectBase
         if (element.ContainsKey("updates_enabled"))
         {
             bool updatesEnabled = element["updates_enabled"]!.GetBoolean();
-            UpdatesEnabled = updatesEnabled;
+            Policies.SetLegacyUpdatesEnabledOverride(updatesEnabled);
             Logs.WriteWarning($"Entity '{Name}' has the old key 'updates_enabled' ({(updatesEnabled ? "true" : "false")}). The editor drops it at the next save and in Play: to keep it, set Policy Source to Explicit and Tick Policy to {(updatesEnabled ? TickPolicy.EveryFrame : TickPolicy.Never)}.");
         }
 
