@@ -115,6 +115,7 @@ A cutscene that plays a camera track or a `CameraShot` on the camera frames the 
 
 ### Limits
 
+- **Steps longer than an update.** A game that moves its entities at 30 steps per second in a world updated 60 times per second moves them by a whole step, while the blend counts only the update that asked for it. The picture then stays about 1/60 s behind an entity that left in the same step, during the whole blend. The delay is constant: no jolt, and the blend ends at the right place.
 - **Perspective camera only.** The component looks for the `PerspectiveCameraComponent` of its entity and logs a warning without one.
 - **Ambient occlusion.** SSAO rebuilds positions without the offset of the projection: its result is wrong as soon as the picture is shifted, by this component or by `PictureOffset`. Do not use both together.
 - **Shadows.** A shadow map without cascades is centred on the camera or on `ShadowSettings.FocusPosition`. On a large backdrop, set the focus to the target.

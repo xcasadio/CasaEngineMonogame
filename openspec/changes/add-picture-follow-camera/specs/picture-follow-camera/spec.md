@@ -124,6 +124,11 @@ Une transition lancée pendant une mise à jour du monde SHALL compter tout le t
 - **WHEN** un pas du jeu lance une transition et fait partir une entité à la même vitesse
 - **THEN** l'image et l'entité avancent ensemble dès cette mise à jour, que l'appel vienne avant ou après la mise à jour de la caméra
 
+#### Scenario: Pas du jeu plus long qu'une mise à jour
+
+- **WHEN** la logique avance à 30 pas par seconde dans un monde mis à jour 60 fois par seconde, et qu'un pas lance une transition et fait partir une entité
+- **THEN** l'image garde sur l'entité un retard fixe d'environ 1/60 s pendant la transition, sans à-coup, et arrive à la bonne place
+
 #### Scenario: Fenêtre agrandie pendant une transition
 
 - **WHEN** une transition part d'un bord du décor et que la fenêtre passe de 4:3 à 21:9 en route
