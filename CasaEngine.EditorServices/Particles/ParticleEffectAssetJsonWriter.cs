@@ -30,7 +30,7 @@ public static class ParticleEffectAssetJsonWriter
         {
             version = ParticleEffectAsset.MotionModulesVersion;
         }
-        else if (asset.Emitters.Exists(static emitter => emitter.Initial.StartColor.HasIntensity || emitter.Modules.OfType<ColorOverLifeModule>().Any(static color => color.Gradient.HasIntensity)))
+        else if (asset.Emitters.Exists(static emitter => emitter.FindModule<ParticleModule>()?.StartColor.HasIntensity == true || emitter.Modules.OfType<ColorOverLifeModule>().Any(static color => color.Gradient.HasIntensity)))
         {
             version = ParticleEffectAsset.HdrColorVersion;
         }
@@ -46,8 +46,8 @@ public static class ParticleEffectAssetJsonWriter
         {
             version = ParticleEffectAssetJsonSerializer.RestSpeedVersion;
         }
-        else if (subEmitterTargets != null || preserveEditorIds || asset.Emitters.Exists(static emitter => emitter.Initial.MeshYawDegrees != null
-            || emitter.Initial.HasVelocityAddGrid || emitter.Renderer.RenderMode == ParticleRenderMode.Mesh
+        else if (subEmitterTargets != null || preserveEditorIds || asset.Emitters.Exists(static emitter => emitter.FindModule<MeshRotationModule>()?.YawDegrees != null
+            || emitter.FindModule<AddVelocityModule>()?.HasGrid == true || emitter.Renderer.RenderMode == ParticleRenderMode.Mesh
             || emitter.Renderer.ModelAssetId != Guid.Empty || emitter.FindModule<GroundModule>() != null))
         {
             version = ParticleEffectAssetJsonSerializer.ExtendedModulesVersion;
@@ -93,15 +93,16 @@ public static class ParticleEffectAssetJsonWriter
         node["start_delay"] = emitter.StartDelay;
         node["max_particles"] = emitter.MaxParticles;
 
-        node["emission"] = SaveEmission(emitter.Emission);
-        node["shape"] = SaveShape(emitter.Shape);
-        node["initial"] = SaveInitial(emitter.Initial);
-        if (emitter.Flip != null && !emitter.Flip.IsDefault)
+        RequireWritableStack(emitter);
+        node["emission"] = SaveEmission(emitter);
+        node["shape"] = SaveShape(emitter.FindModule<ShapeModule>() ?? new ShapeModule());
+        node["initial"] = SaveInitial(emitter);
+        if (emitter.FindModule<FlipModule>() is { IsDefault: false } flip)
         {
             node["flip"] = new JObject
             {
-                ["x_probability"] = emitter.Flip.XProbability,
-                ["y_probability"] = emitter.Flip.YProbability,
+                ["x_probability"] = flip.XProbability,
+                ["y_probability"] = flip.YProbability,
             };
         }
 
@@ -152,17 +153,18 @@ public static class ParticleEffectAssetJsonWriter
         }
     }
 
-    private static JObject SaveEmission(ParticleEmissionModule emission)
+    private static JObject SaveEmission(ParticleEmitterDefinition emitter)
     {
         var node = new JObject
         {
-            ["rate_over_time"] = emission.RateOverTime,
+            ["rate_over_time"] = emitter.FindModule<RateModule>()?.Rate ?? 0.0f,
         };
 
         var burstsNode = new JArray();
-        for (int burstIndex = 0; burstIndex < emission.Bursts.Count; burstIndex++)
+        List<ParticleBurst> bursts = emitter.FindModule<BurstsModule>()?.Bursts;
+        for (int burstIndex = 0; burstIndex < bursts?.Count; burstIndex++)
         {
-            ParticleBurst burst = emission.Bursts[burstIndex];
+            ParticleBurst burst = bursts[burstIndex];
             burstsNode.Add(new JObject
             {
                 ["time"] = burst.Time,
@@ -175,7 +177,7 @@ public static class ParticleEffectAssetJsonWriter
         return node;
     }
 
-    private static JObject SaveShape(ParticleShapeModule shape)
+    private static JObject SaveShape(ShapeModule shape)
     {
         var node = new JObject
         {
@@ -205,8 +207,11 @@ public static class ParticleEffectAssetJsonWriter
         return node;
     }
 
-    private static JObject SaveInitial(ParticleInitialModule initial)
+    private static JObject SaveInitial(ParticleEmitterDefinition emitter)
     {
+        ParticleModule initial = emitter.FindModule<ParticleModule>();
+        AddVelocityModule added = emitter.FindModule<AddVelocityModule>();
+        MeshRotationModule mesh = emitter.FindModule<MeshRotationModule>();
         var node = new JObject
         {
             ["lifetime"] = SaveFloatRange(initial.Lifetime),
@@ -218,9 +223,9 @@ public static class ParticleEffectAssetJsonWriter
         };
 
         // Additive keys (ADR-0356): written only when they differ from their default.
-        if (!initial.VelocityAdd.IsZero)
+        if (added != null && !added.Velocity.IsZero)
         {
-            node["velocity_add"] = SaveVector3Range(initial.VelocityAdd);
+            node["velocity_add"] = SaveVector3Range(added.Velocity);
         }
 
         if (initial.UniformSize)
@@ -228,36 +233,36 @@ public static class ParticleEffectAssetJsonWriter
             node["uniform_size"] = true;
         }
 
-        if (initial.MeshYawDegrees is { } yaw)
+        if (mesh?.YawDegrees is { } yaw)
         {
             node["mesh_yaw_degrees"] = SaveDiscreteRange(yaw);
         }
 
         // ADR-0408.
-        if (!initial.MeshRotationDegrees.IsZero)
+        if (mesh != null && !mesh.RotationDegrees.IsZero)
         {
-            node["mesh_rotation_degrees"] = SaveVector3Range(initial.MeshRotationDegrees);
+            node["mesh_rotation_degrees"] = SaveVector3Range(mesh.RotationDegrees);
         }
 
-        if (!initial.MeshAngularVelocity.IsZero)
+        if (mesh != null && !mesh.AngularVelocity.IsZero)
         {
-            node["mesh_angular_velocity"] = SaveVector3Range(initial.MeshAngularVelocity);
+            node["mesh_angular_velocity"] = SaveVector3Range(mesh.AngularVelocity);
         }
 
-        if (initial.HasVelocityAddGrid)
+        if (added is { HasGrid: true })
         {
             var velocity = new JObject();
-            if (initial.VelocityAddXGrid is { } x)
+            if (added.XGrid is { } x)
             {
                 velocity["x"] = SaveDiscreteRange(x);
             }
 
-            if (initial.VelocityAddYGrid is { } y)
+            if (added.YGrid is { } y)
             {
                 velocity["y"] = SaveDiscreteRange(y);
             }
 
-            if (initial.VelocityAddZGrid is { } z)
+            if (added.ZGrid is { } z)
             {
                 velocity["z"] = SaveDiscreteRange(z);
             }
@@ -288,11 +293,15 @@ public static class ParticleEffectAssetJsonWriter
                     $"Emitter '{emitter.Name}': the particle format cannot hold a switched-off or repeated {module.Type.Key} module.");
             }
         }
+
+        if (emitter.FindModule<ParticleModule>() == null)
+        {
+            throw new InvalidOperationException($"Emitter '{emitter.Name}': the particle module is missing.");
+        }
     }
 
     private static JObject SaveSimulation(ParticleEmitterDefinition emitter)
     {
-        RequireWritableStack(emitter);
         GravityModule gravity = emitter.FindModule<GravityModule>();
         var node = new JObject
         {

@@ -1,5 +1,6 @@
 #nullable enable
 
+using CasaEngine.Framework.Particles.Authoring;
 using System;
 using System.Globalization;
 using CasaEngine.Editor.Controls.Timeline;
@@ -47,9 +48,10 @@ internal static class ParticleTimelineProjection
                 Source = new Address(index),
             });
 
-            for (int burstIndex = 0; burstIndex < emitter.Emission.Bursts.Count; burstIndex++)
+            var bursts = emitter.FindModule<BurstsModule>()?.Bursts;
+            for (int burstIndex = 0; burstIndex < bursts?.Count; burstIndex++)
             {
-                var burst = emitter.Emission.Bursts[burstIndex];
+                var burst = bursts[burstIndex];
                 float time = emitter.StartDelay + burst.Time;
                 if (!float.IsFinite(time) || burst.Time < 0f || burst.Time > emitter.Duration)
                 {

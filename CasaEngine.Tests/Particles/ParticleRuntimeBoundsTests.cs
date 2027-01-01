@@ -152,11 +152,11 @@ public class ParticleRuntimeBoundsTests
             ParticleEmitterDefinition definition = CreateDefinition(space, new Vector2(1f, 0.5f));
             definition.MaxParticles = count;
             definition.Duration = 100f;
-            definition.Emission.RateOverTime = 0f;
-            definition.Shape.ShapeType = ParticleShapeType.Sphere;
-            definition.Shape.Radius = 3f;
-            definition.Initial.Lifetime = FloatRange.Constant(50f);
-            definition.Initial.Speed = FloatRange.Constant(6f);
+            definition.GetOrAddModule<RateModule>().Rate = 0f;
+            definition.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+            definition.GetOrAddModule<ShapeModule>().Radius = 3f;
+            definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(50f);
+            definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(6f);
             definition.Renderer.CameraOffset = 0.25f;
             definition.Renderer.BillboardPivot = look == "pivot" ? new Vector2(0.25f, -0.5f) : Vector2.Zero;
             definition.Renderer.RenderMode = look == "stretched" ? ParticleRenderMode.StretchedBillboard : ParticleRenderMode.Billboard;
@@ -256,7 +256,7 @@ public class ParticleRuntimeBoundsTests
     {
         var emitter = CreateDefinition(ParticleSimulationSpace.Local, Vector2.One);
         emitter.StartDelay = 4f;
-        emitter.Emission.RateOverTime = 10f;
+        emitter.GetOrAddModule<RateModule>().Rate = 10f;
         var asset = new ParticleEffectAsset();
         asset.Emitters.Add(emitter);
         var instance = new ParticleRuntimeInstance(asset, asset.Seed);
@@ -285,17 +285,18 @@ public class ParticleRuntimeBoundsTests
     {
         var definition = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             MaxParticles = 4,
             Duration = 10.0f,
         };
 
-        definition.Emission.RateOverTime = 0.0f;
-        definition.Initial.Lifetime = FloatRange.Constant(10.0f);
-        definition.Initial.Speed = FloatRange.Constant(0.0f);
-        definition.Initial.Size = Vector2Range.Constant(size);
-        definition.Initial.Rotation = FloatRange.Constant(0.0f);
-        definition.Initial.AngularVelocity = FloatRange.Constant(0.0f);
-        definition.Initial.StartColor = ColorGradient.Constant(Color.White);
+        definition.GetOrAddModule<RateModule>().Rate = 0.0f;
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(10.0f);
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().Size = Vector2Range.Constant(size);
+        definition.FindModule<ParticleModule>().Rotation = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().AngularVelocity = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(Color.White);
         definition.SimulationSpace = simulationSpace;
         definition.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
         definition.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(1.0f);

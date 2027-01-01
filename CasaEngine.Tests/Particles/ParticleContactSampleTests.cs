@@ -77,8 +77,8 @@ public sealed class ParticleContactSampleTests(ITestOutputHelper output)
     public void AutomaticGroundRestKeepsTheLegacyTraceAndSampleBytes()
     {
         var definition = Load("CasingContacts").Emitters[0];
-        definition.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1, -1, 0));
-        new ParticleUpdateSettings(definition).Gravity = new Vector3(0, -4, 0);
+        definition.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(1, -1, 0));
+        new ParticleEmitterSettings(definition).Gravity = new Vector3(0, -4, 0);
         definition.FindModule<GroundModule>().GroundHeight = 0;
         definition.FindModule<GroundModule>().Restitution = 0.25f;
         definition.FindModule<GroundModule>().TangentialRetention = 1;

@@ -13,12 +13,12 @@ public sealed class ParticleTrailTests
     /// <summary>One particle that leaves the origin along +Y at the first step.</summary>
     private static ParticleEmitterDefinition Emitter(ParticleTrailModule trail, float speed = 4f, float life = 10f, int particles = 1)
     {
-        var emitter = new ParticleEmitterDefinition { Name = "Comet", Duration = 0.01f, Looping = false, MaxParticles = particles, Trail = trail };
-        emitter.Emission.RateOverTime = 0f;
-        emitter.Emission.Bursts.Add(new ParticleBurst { CountMin = particles, CountMax = particles });
-        emitter.Initial.Lifetime = FloatRange.Constant(life);
-        emitter.Initial.Speed = FloatRange.Constant(speed);
-        emitter.Initial.Size = Vector2Range.Constant(new Vector2(0.01f));
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Comet", Duration = 0.01f, Looping = false, MaxParticles = particles, Trail = trail };
+        emitter.GetOrAddModule<RateModule>().Rate = 0f;
+        emitter.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { CountMin = particles, CountMax = particles });
+        emitter.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(life);
+        emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(speed);
+        emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(0.01f));
         emitter.SimulationSpace = ParticleSimulationSpace.World;
         return emitter;
     }
@@ -224,7 +224,7 @@ public sealed class ParticleTrailTests
         ParticleTrailModule trail = Trail(lifetime: 5f);
         trail.DieWithParticle = false;
         ParticleEmitterDefinition definition = Emitter(trail, life: 0.1f);
-        definition.Emission.Bursts.Clear();
+        definition.GetOrAddModule<BurstsModule>().Bursts.Clear();
         ParticleEmitterRuntime runtime = Play(definition);
         for (int birth = 1; birth <= 4; birth++)
         {
@@ -281,7 +281,7 @@ public sealed class ParticleTrailTests
         parent.EmitterId = Guid.NewGuid();
         ParticleEmitterDefinition child = Emitter(Trail(), speed: 2f);
         child.EmitterId = childId;
-        child.Emission.Bursts.Clear();
+        child.GetOrAddModule<BurstsModule>().Bursts.Clear();
         asset.Emitters.Add(parent);
         asset.Emitters.Add(child);
         var instance = new ParticleRuntimeInstance(asset);
@@ -314,7 +314,7 @@ public sealed class ParticleTrailTests
         {
             definition.Looping = true;
             definition.Duration = 0.5f;
-            definition.Shape.ShapeType = ParticleShapeType.Sphere;
+            definition.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
         }
 
         ParticleEmitterRuntime first = Play(with);

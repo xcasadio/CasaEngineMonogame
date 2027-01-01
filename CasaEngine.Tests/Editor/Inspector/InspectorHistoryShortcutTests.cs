@@ -120,7 +120,7 @@ public sealed class InspectorHistoryShortcutTests : IDisposable
         panel.SetHistoryContextId(_contexts[1].Id);
         _window.SetContent(panel.CreateContent());
         var asset = new ParticleEffectAsset { Name = "Emitter test" };
-        asset.Emitters.Add(new ParticleEmitterDefinition { Name = "Emitter", Duration = 1 });
+        asset.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Emitter", Duration = 1 });
         panel.LoadAsset(asset, Path.Combine(_projectPath, "emitter.particle"));
         _history.SetActiveContext(_contexts[1]);
         var inspector = panel.Inspector;

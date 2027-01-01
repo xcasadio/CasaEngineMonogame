@@ -39,6 +39,18 @@ public sealed class EmitterModuleType
     /// <summary>A new module of this type, with its defaults.</summary>
     public Func<EmitterModule> Create { get; }
 
+    public static EmitterModuleType Rate { get; } = new("rate", "Rate", EmitterModuleGroup.Emission, true, false, static () => new RateModule());
+
+    public static EmitterModuleType Bursts { get; } = new("bursts", "Bursts", EmitterModuleGroup.Emission, true, false, static () => new BurstsModule());
+
+    public static EmitterModuleType Particle { get; } = new("particle", "Particle", EmitterModuleGroup.Birth, false, true, static () => new ParticleModule());
+
+    public static EmitterModuleType Shape { get; } = new("shape", "Shape", EmitterModuleGroup.Birth, false, false, static () => new ShapeModule());
+
+    public static EmitterModuleType AddVelocity { get; } = new("add_velocity", "Add Velocity", EmitterModuleGroup.Birth, true, false, static () => new AddVelocityModule());
+
+    public static EmitterModuleType Flip { get; } = new("flip", "Flip", EmitterModuleGroup.Birth, false, false, static () => new FlipModule());
+
     public static EmitterModuleType Gravity { get; } = new("gravity", "Gravity", EmitterModuleGroup.Forces, true, false, static () => new GravityModule());
 
     public static EmitterModuleType Attraction { get; } = new("attraction", "Attraction", EmitterModuleGroup.Forces, true, false, static () => new AttractionModule());
@@ -72,7 +84,7 @@ public sealed class EmitterModuleType
     /// <summary>Every type, in the order of the groups. The list is closed: a plugin cannot add one.</summary>
     public static IReadOnlyList<EmitterModuleType> All { get; } =
     [
-        MeshRotation, Gravity, Attraction, Vortex, Directional, Drag, Move, SpeedOverLife, Ground, Orbit, Radial, Damping,
+        Rate, Bursts, Particle, Shape, AddVelocity, Flip, MeshRotation, Gravity, Attraction, Vortex, Directional, Drag, Move, SpeedOverLife, Ground, Orbit, Radial, Damping,
         SizeOverLife, AlphaOverLife, ColorOverLife,
     ];
 }

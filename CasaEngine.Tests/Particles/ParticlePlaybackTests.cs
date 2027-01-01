@@ -110,11 +110,13 @@ public class ParticlePlaybackTests
         var asset = new ParticleEffectAsset();
         asset.Emitters.Add(new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Duration = 5.0f,
             MaxParticles = 2,
         });
         asset.Emitters.Add(new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Duration = 5.0f,
             MaxParticles = 2,
         });
@@ -136,6 +138,7 @@ public class ParticlePlaybackTests
     private static ParticleEmitterRuntime CreateEmitterRuntime(float duration, bool looping, float startDelay)
         => new(new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Duration = duration,
             Looping = looping,
             StartDelay = startDelay,

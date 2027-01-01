@@ -95,7 +95,7 @@ public class ParticleSystemComponentAssetHandleTests
     private static ParticleEffectAsset WithoutRoomForAParticle()
     {
         var asset = new ParticleEffectAsset();
-        asset.Emitters.Add(new ParticleEmitterDefinition { MaxParticles = 0 });
+        asset.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() }, MaxParticles = 0 });
         return asset;
     }
 

@@ -529,7 +529,7 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
             return;
         }
 
-        bool canEmit = _particleAsset.Emitters.Exists(emitter => emitter.Emission.RateOverTime > 0f || emitter.Emission.Bursts.Count > 0);
+        bool canEmit = _particleAsset.Emitters.Exists(emitter => emitter.FindModule<RateModule>() is { Rate: > 0f } || emitter.FindModule<BurstsModule>() is { Bursts.Count: > 0 });
         int step = 0;
         if (canEmit && ParticlePreviewOpening.TryFindFirstFrame(runtime, _ => AdvanceStep(), out step))
         {

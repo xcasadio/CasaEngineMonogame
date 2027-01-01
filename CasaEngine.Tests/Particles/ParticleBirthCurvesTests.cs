@@ -100,7 +100,7 @@ public sealed class ParticleBirthCurvesTests
     public void TheContinuousPlayback_ShowsAParticleAtTheAgeOfItsFirstUpdate()
     {
         ParticleEmitterDefinition definition = Emitter("all", ParticleSimulationSpace.Local);
-        definition.Emission.RateOverTime = 12f;
+        definition.GetOrAddModule<RateModule>().Rate = 12f;
         var instance = new ParticleRuntimeInstance(Asset(definition), 7u);
         instance.Play();
         instance.Update(0.25f);
@@ -119,7 +119,7 @@ public sealed class ParticleBirthCurvesTests
         ParticleEmitterDefinition definition = Emitter("none", ParticleSimulationSpace.Local);
         var instance = new ParticleRuntimeInstance(Asset(definition), 7u);
         instance.Emit(20);
-        Color start = definition.Initial.StartColor.Evaluate(0f);
+        Color start = definition.FindModule<ParticleModule>().StartColor.Evaluate(0f);
         Assert.All(Alive(instance.Emitters[0]), particle =>
         {
             Assert.Equal(particle.StartSize, particle.Size);
@@ -152,9 +152,9 @@ public sealed class ParticleBirthCurvesTests
         ParticleRuntimeInstance Play(string curve)
         {
             ParticleEmitterDefinition definition = Emitter(curve, ParticleSimulationSpace.World);
-            definition.Emission.RateOverTime = 12f;
-            definition.Initial.Rotation = new FloatRange(0f, 360f);
-            definition.Flip = new ParticleFlipModule { XProbability = 0.5f };
+            definition.GetOrAddModule<RateModule>().Rate = 12f;
+            definition.FindModule<ParticleModule>().Rotation = new FloatRange(0f, 360f);
+            definition.GetOrAddModule<FlipModule>().XProbability = 0.5f;
             var instance = new ParticleRuntimeInstance(Asset(definition), 7u);
             instance.Play();
             for (int step = 0; step < 20; step++)
@@ -171,7 +171,7 @@ public sealed class ParticleBirthCurvesTests
     public void BirthsWithCurves_AllocateNothing()
     {
         ParticleEmitterDefinition definition = Emitter("all", ParticleSimulationSpace.Local);
-        definition.Emission.RateOverTime = 12f;
+        definition.GetOrAddModule<RateModule>().Rate = 12f;
         definition.Trail = new ParticleTrailModule { LifetimeSeconds = 0.5f, MaxPoints = 8, Width = 0.1f };
         var instance = new ParticleRuntimeInstance(Asset(definition), 7u);
         instance.Play();
@@ -199,11 +199,11 @@ public sealed class ParticleBirthCurvesTests
     public void TheBoxAndTheQuad_HaveTheSizeOfTheCurve_FromTheBirthOn(float startSize, float first, float last)
     {
         ParticleEmitterDefinition definition = Emitter("none", ParticleSimulationSpace.Local);
-        definition.Shape.ShapeType = ParticleShapeType.Point;
-        definition.Initial.Speed = FloatRange.Constant(0f);
-        definition.Initial.Size = Vector2Range.Constant(new Vector2(startSize));
+        definition.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Point;
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(0f);
+        definition.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(startSize));
         definition.GetOrAddModule<SizeOverLifeModule>().Curve = Curve((0f, first), (1f, last));
-        definition.Emission.Bursts.Add(new ParticleBurst { CountMin = 1, CountMax = 1 });
+        definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { CountMin = 1, CountMax = 1 });
         var instance = new ParticleRuntimeInstance(Asset(definition), 7u) { WorldMatrix = Matrix.CreateTranslation(10f, 20f, 30f) };
         instance.Play();
         var packets = new List<ParticleRenderPacket>();
@@ -223,7 +223,7 @@ public sealed class ParticleBirthCurvesTests
     public void TheRibbon_HasTheColourOfItsParticle_FromTheBirthOn()
     {
         ParticleEmitterDefinition definition = Emitter("all", ParticleSimulationSpace.Local);
-        definition.Emission.RateOverTime = 4f;
+        definition.GetOrAddModule<RateModule>().Rate = 4f;
         definition.Trail = new ParticleTrailModule { LifetimeSeconds = 1f, MaxPoints = 8, Width = 0.1f };
         var instance = new ParticleRuntimeInstance(Asset(definition), 7u);
         instance.Play();
@@ -237,7 +237,7 @@ public sealed class ParticleBirthCurvesTests
             {
                 Particle particle = Alive(emitter)[index];
                 float life = particle.Age / particle.Lifetime;
-                Color color = Multiply(definition.Initial.StartColor.Evaluate(0f), definition.GetOrAddModule<ColorOverLifeModule>().Gradient.Evaluate(life));
+                Color color = Multiply(definition.FindModule<ParticleModule>().StartColor.Evaluate(0f), definition.GetOrAddModule<ColorOverLifeModule>().Gradient.Evaluate(life));
                 Assert.Equal(color, ribbons.Items[index].Color);
                 Assert.Equal(color.A / 255f * definition.GetOrAddModule<AlphaOverLifeModule>().Curve.Evaluate(life), ribbons.Items[index].Alpha);
                 Assert.Equal(3f * definition.GetOrAddModule<ColorOverLifeModule>().Gradient.EvaluateIntensity(life), ribbons.Items[index].Intensity);
@@ -250,9 +250,9 @@ public sealed class ParticleBirthCurvesTests
     public void TheOtherModules_AreAlreadyAtTheAgeZero()
     {
         ParticleEmitterDefinition definition = Emitter("none", ParticleSimulationSpace.Local);
-        definition.Initial.Rotation = FloatRange.Constant(30f);
-        definition.Initial.AngularVelocity = FloatRange.Constant(90f);
-        definition.Initial.Speed = FloatRange.Constant(2f);
+        definition.FindModule<ParticleModule>().Rotation = FloatRange.Constant(30f);
+        definition.FindModule<ParticleModule>().AngularVelocity = FloatRange.Constant(90f);
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(2f);
         definition.GetOrAddModule<SpeedOverLifeModule>().Curve = Curve((0f, 0.5f), (1f, 0f));
         definition.Renderer.RenderMode = ParticleRenderMode.StretchedBillboard;
         definition.Renderer.Flipbook.Columns = 4;
@@ -278,15 +278,15 @@ public sealed class ParticleBirthCurvesTests
 
     private static ParticleEmitterDefinition Emitter(string curve, ParticleSimulationSpace space)
     {
-        var emitter = new ParticleEmitterDefinition { EmitterId = Guid.NewGuid(), Name = "Curved", Duration = 100f, MaxParticles = 64 };
-        emitter.Emission.RateOverTime = 0f;
-        emitter.Shape.ShapeType = ParticleShapeType.Sphere;
-        emitter.Shape.Radius = 1f;
-        emitter.Initial.Lifetime = FloatRange.Constant(Life);
-        emitter.Initial.Speed = new FloatRange(1f, 3f);
-        emitter.Initial.Size = new Vector2Range(new Vector2(1f, 2f), new Vector2(3f, 4f));
-        emitter.Initial.StartColor = Gradient((0f, new Color(200, 100, 50), 3f), (1f, Color.Black, 9f));
-        emitter.Initial.StartColor.AddAlphaKey(0f, 0.8f);
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, EmitterId = Guid.NewGuid(), Name = "Curved", Duration = 100f, MaxParticles = 64 };
+        emitter.GetOrAddModule<RateModule>().Rate = 0f;
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+        emitter.GetOrAddModule<ShapeModule>().Radius = 1f;
+        emitter.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(Life);
+        emitter.FindModule<ParticleModule>().Speed = new FloatRange(1f, 3f);
+        emitter.FindModule<ParticleModule>().Size = new Vector2Range(new Vector2(1f, 2f), new Vector2(3f, 4f));
+        emitter.FindModule<ParticleModule>().StartColor = Gradient((0f, new Color(200, 100, 50), 3f), (1f, Color.Black, 9f));
+        emitter.FindModule<ParticleModule>().StartColor.AddAlphaKey(0f, 0.8f);
         emitter.SimulationSpace = space;
         bool all = curve == "all";
         if (all || curve == "size")
@@ -317,7 +317,7 @@ public sealed class ParticleBirthCurvesTests
         if (route.EndsWith("event", StringComparison.Ordinal))
         {
             ParticleEmitterDefinition source = Emitter("none", ParticleSimulationSpace.World);
-            source.Emission.RateOverTime = Rate;
+            source.GetOrAddModule<RateModule>().Rate = Rate;
             source.SubEmitters.Add(new(ParticleEventKind.Birth, definition.EmitterId, 2));
             asset = Asset(source, definition);
         }
@@ -325,11 +325,11 @@ public sealed class ParticleBirthCurvesTests
         {
             if (route is "step rate" or "update emission")
             {
-                definition.Emission.RateOverTime = 2 * Rate;
+                definition.GetOrAddModule<RateModule>().Rate = 2 * Rate;
             }
             else if (route == "step burst")
             {
-                definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.5f, CountMin = 3, CountMax = 3 });
+                definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.5f, CountMin = 3, CountMax = 3 });
             }
 
             asset = Asset(definition);
@@ -366,8 +366,8 @@ public sealed class ParticleBirthCurvesTests
 
     private static void AssertCurves(ParticleEmitterDefinition definition, in Particle particle, float life)
     {
-        var simulation = new ParticleUpdateSettings(definition);
-        Color color = Multiply(definition.Initial.StartColor.Evaluate(0f), simulation.ColorOverLifetime.Evaluate(life));
+        var simulation = new ParticleEmitterSettings(definition);
+        Color color = Multiply(definition.FindModule<ParticleModule>().StartColor.Evaluate(0f), simulation.ColorOverLifetime.Evaluate(life));
         Assert.Equal(particle.StartSize * simulation.SizeOverLifetime.Evaluate(life), particle.Size);
         Assert.Equal(color, particle.Color);
         Assert.Equal(3f * simulation.ColorOverLifetime.EvaluateIntensity(life), particle.ColorIntensity);

@@ -208,7 +208,7 @@ public sealed class EditorRemoteParticleCommandsTests : IDisposable
     {
         Guid id = Catalog("Particles/Fire.particle");
         var effect = new ParticleEffectAsset { Name = "Fire" };
-        effect.Emitters.Add(new ParticleEmitterDefinition { Name = "Flames", MaxParticles = 64 });
+        effect.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Flames", MaxParticles = 64 });
         _host.ParticleAsset = effect;
 
         JsonElement result = Ok(Call("particle.get", new { asset = id.ToString() }));

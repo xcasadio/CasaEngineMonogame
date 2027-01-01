@@ -23,9 +23,9 @@ public class ParticleSubEmitterTests
         AddGround(source, limit: 2);
         source.SubEmitters.Add(new(ParticleEventKind.Contact, target.EmitterId, 1));
         source.SubEmitters.Add(new(ParticleEventKind.Death, target.EmitterId, 1));
-        source.Emission.Bursts.Add(new ParticleBurst());
-        target.Shape.ShapeType = ParticleShapeType.Box;
-        target.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(3, 0, 0));
+        source.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst());
+        target.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Box;
+        target.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(3, 0, 0));
         if (targetFirst)
         {
             asset.Emitters.Reverse();
@@ -69,7 +69,7 @@ public class ParticleSubEmitterTests
     {
         var (asset, source, _) = CreateEffect(ParticleEventKind.Contact, 1);
         AddGround(source, limit: 0);
-        source.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1, -2, 0));
+        source.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(1, -2, 0));
         source.FindModule<GroundModule>().Restitution = 0.5f;
         source.FindModule<GroundModule>().TangentialRetention = 0.5f;
         var runtime = new ParticleRuntimeInstance(asset) { WorldMatrix = Matrix.CreateTranslation(0, 0.75f, 0) };
@@ -91,8 +91,8 @@ public class ParticleSubEmitterTests
         AddGround(source, limit: 2);
         source.FindModule<GroundModule>().RestSpeed = 0.25f;
         source.FindModule<GroundModule>().Restitution = 0.25f;
-        new ParticleUpdateSettings(source).Gravity = new Vector3(0, -4, 0);
-        source.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1, -1, 0));
+        new ParticleEmitterSettings(source).Gravity = new Vector3(0, -4, 0);
+        source.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(1, -1, 0));
         var runtime = new ParticleRuntimeInstance(asset) { WorldMatrix = Matrix.CreateTranslation(0, height, 0) };
         var parent = runtime.Emitters[0];
         var children = runtime.Emitters[1];
@@ -119,9 +119,9 @@ public class ParticleSubEmitterTests
         source.MaxParticles = 1;
         source.FindModule<GroundModule>().RestSpeed = 0.25f;
         source.FindModule<GroundModule>().Restitution = 0.25f;
-        new ParticleUpdateSettings(source).Gravity = new Vector3(0, -4, 0);
-        source.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1, -1, 0));
-        source.Initial.Lifetime = FloatRange.Constant(0.5f);
+        new ParticleEmitterSettings(source).Gravity = new Vector3(0, -4, 0);
+        source.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(1, -1, 0));
+        source.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(0.5f);
         var captured = new ParticleEventBuffer(1);
         var emitter = new ParticleEmitterRuntime(source)
         {
@@ -162,9 +162,9 @@ public class ParticleSubEmitterTests
     public void PlayingTargetDoesNotEmitItsAuthoredRateOrBurstDuringElapsedPlayback(bool emissionOnly)
     {
         var (asset, source, target) = CreateEffect(ParticleEventKind.Birth, 3);
-        source.Emission.RateOverTime = 8f;
-        target.Emission.RateOverTime = 80f;
-        target.Emission.Bursts.Add(new ParticleBurst { CountMin = 5, CountMax = 5 });
+        source.GetOrAddModule<RateModule>().Rate = 8f;
+        target.GetOrAddModule<RateModule>().Rate = 80f;
+        target.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { CountMin = 5, CountMax = 5 });
         var runtime = new ParticleRuntimeInstance(asset);
         runtime.Play();
         var children = runtime.Emitters[1];
@@ -184,8 +184,8 @@ public class ParticleSubEmitterTests
     {
         var (asset, source, _) = CreateEffect(ParticleEventKind.Death, 1);
         source.SimulationSpace = ParticleSimulationSpace.Local;
-        source.Initial.Lifetime = FloatRange.Constant(0.75f);
-        source.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(2, 0, 0));
+        source.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(0.75f);
+        source.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(2, 0, 0));
         var instance = new ParticleRuntimeInstance(asset) { WorldMatrix = Matrix.CreateTranslation(10, 2, 3) };
         int Advance() => stepped ? instance.Step(4) : instance.Update(0.25f);
 
@@ -230,7 +230,7 @@ public class ParticleSubEmitterTests
         Assert.Equal(3, terminal.Length);
 
         captured.Clear();
-        source.Initial.Lifetime = FloatRange.Constant(0.25f);
+        source.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(0.25f);
         emitter.WorldMatrix = Matrix.CreateTranslation(7, 9, 0);
         Assert.Equal(1, emitter.Emit(1));
         Assert.Equal(0, emitter.Step(4));
@@ -246,9 +246,9 @@ public class ParticleSubEmitterTests
     public void EmissionOnlyCallsDrainBirthsButNeverRunTargetRatesBurstsOrClocks(bool updateEmission)
     {
         var (asset, source, target) = CreateEffect(ParticleEventKind.Birth, 2);
-        source.Emission.Bursts.Add(new ParticleBurst { Time = 0.5f });
-        target.Emission.RateOverTime = 50f;
-        target.Emission.Bursts.Add(new ParticleBurst { Time = 0.5f, CountMin = 4, CountMax = 4 });
+        source.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.5f });
+        target.GetOrAddModule<RateModule>().Rate = 50f;
+        target.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.5f, CountMin = 4, CountMax = 4 });
         var instance = new ParticleRuntimeInstance(asset) { WorldMatrix = Matrix.CreateTranslation(1, 2, 3) };
         instance.Play();
         instance.AdvancePlayback(0.25f);
@@ -279,7 +279,7 @@ public class ParticleSubEmitterTests
         var second = CreateEmitter();
         second.SubEmitters.Add(new(ParticleEventKind.Death, target.EmitterId, int.MaxValue));
         asset.Emitters.Insert(1, second);
-        source.Initial.Lifetime = second.Initial.Lifetime = FloatRange.Constant(0.25f);
+        source.FindModule<ParticleModule>().Lifetime = second.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(0.25f);
         target.MaxParticles = 3;
         var instance = new ParticleRuntimeInstance(asset);
         var children = instance.Emitters[2];
@@ -328,10 +328,10 @@ public class ParticleSubEmitterTests
         var (asset, source, target) = CreateEffect(ParticleEventKind.Birth, 1);
         source.Looping = false;
         source.Duration = 0.25f;
-        source.Initial.Lifetime = FloatRange.Constant(0.25f);
-        source.Emission.Bursts.Add(new ParticleBurst());
-        target.Initial.Lifetime = FloatRange.Constant(1.25f);
-        target.Initial.VelocityAddXGrid = new DiscreteFloatRange(-2, 0.5f, 9);
+        source.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(0.25f);
+        source.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst());
+        target.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(1.25f);
+        target.GetOrAddModule<AddVelocityModule>().XGrid = new DiscreteFloatRange(-2, 0.5f, 9);
         var instance = new ParticleRuntimeInstance(asset, 109u);
         instance.Play();
         Assert.Equal(2, instance.Step(4));
@@ -455,18 +455,18 @@ public class ParticleSubEmitterTests
 
     private static ParticleEmitterDefinition CreateEmitter()
     {
-        var emitter = new ParticleEmitterDefinition { EmitterId = Guid.NewGuid(), MaxParticles = 16 };
-        emitter.Emission.RateOverTime = 0f;
-        emitter.Shape.ShapeType = ParticleShapeType.Point;
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, EmitterId = Guid.NewGuid(), MaxParticles = 16 };
+        emitter.GetOrAddModule<RateModule>().Rate = 0f;
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Point;
         emitter.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Initial.Speed = FloatRange.Constant(0f);
-        emitter.Initial.Lifetime = FloatRange.Constant(20f);
+        emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(0f);
+        emitter.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(20f);
         return emitter;
     }
 
     private static void AddGround(ParticleEmitterDefinition source, int limit)
     {
-        source.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(2, -1, 0));
+        source.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(2, -1, 0));
         source.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0, -2, 0) * 1;
         source.Modules.Add(new GroundModule { Restitution = 1, ContactLimit = limit });
     }

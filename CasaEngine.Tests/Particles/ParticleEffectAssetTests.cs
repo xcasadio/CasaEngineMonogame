@@ -23,7 +23,7 @@ public class ParticleEffectAssetTests
     public void Validate_WithDefaultEmitter_ReturnsNoErrors()
     {
         var asset = new ParticleEffectAsset();
-        asset.Emitters.Add(new ParticleEmitterDefinition());
+        asset.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() } });
 
         var errors = asset.Validate();
 
@@ -40,13 +40,17 @@ public class ParticleEffectAssetTests
             Duration = -1.0f,
             StartDelay = float.NaN,
             MaxParticles = 0,
-            Shape = new ParticleShapeModule
+            Modules =
             {
+                new RateModule(),
+                new ShapeModule
+                {
                 Radius = -1.0f,
                 AngleDegrees = 270.0f,
                 Size = new Vector3(-1.0f, 1.0f, 1.0f),
+                },
+                new DragModule { Drag = -0.5f },
             },
-            Modules = { new DragModule { Drag = -0.5f } },
             Renderer = new ParticleRendererModule
             {
                 RenderQueue = -1,

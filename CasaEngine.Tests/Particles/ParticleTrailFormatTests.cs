@@ -45,7 +45,7 @@ public sealed class ParticleTrailFormatTests
     private static ParticleEffectAsset Asset(ParticleTrailModule trail)
     {
         var asset = new ParticleEffectAsset();
-        asset.Emitters.Add(new ParticleEmitterDefinition { Name = "Comet", Trail = trail });
+        asset.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Comet", Trail = trail });
         return asset;
     }
 

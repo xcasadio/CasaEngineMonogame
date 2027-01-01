@@ -179,7 +179,7 @@ public sealed class ParticleAlwaysVisibleTests : IDisposable
         var effect = new ParticleSystemComponent();
         root.AddChildComponent(effect);
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition { MaxParticles = 4 };
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, MaxParticles = 4 };
         emitter.Renderer.AlwaysVisible = alwaysVisible;
         asset.Emitters.Add(emitter);
         effect.SetParticleEffectAsset(asset);

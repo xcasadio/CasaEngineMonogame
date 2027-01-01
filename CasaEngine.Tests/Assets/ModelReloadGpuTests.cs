@@ -440,7 +440,7 @@ public sealed class ModelReloadGpuTests
     private static ParticleEffectAsset MeshParticles()
     {
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition { Name = "boxes", MaxParticles = 1, Looping = false };
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "boxes", MaxParticles = 1, Looping = false };
         emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
         emitter.Renderer.ModelAssetId = BoxId;
         asset.Emitters.Add(emitter);

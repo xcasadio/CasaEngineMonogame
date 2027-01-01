@@ -11,6 +11,7 @@ public class ParticleRuntimeBufferTests
     {
         var runtime = new ParticleEmitterRuntime(new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             MaxParticles = 2,
         });
 
@@ -29,6 +30,7 @@ public class ParticleRuntimeBufferTests
     {
         var runtime = new ParticleEmitterRuntime(new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             MaxParticles = 3,
         });
 
@@ -50,6 +52,7 @@ public class ParticleRuntimeBufferTests
     {
         var runtime = new ParticleEmitterRuntime(new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             MaxParticles = 1,
         });
 
@@ -63,6 +66,7 @@ public class ParticleRuntimeBufferTests
     {
         var runtime = new ParticleEmitterRuntime(new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             MaxParticles = 2,
         });
 
@@ -83,10 +87,12 @@ public class ParticleRuntimeBufferTests
         var asset = new ParticleEffectAsset();
         asset.Emitters.Add(new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             MaxParticles = 2,
         });
         asset.Emitters.Add(new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             MaxParticles = 5,
         });
 

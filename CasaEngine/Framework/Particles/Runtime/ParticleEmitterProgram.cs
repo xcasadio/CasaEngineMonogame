@@ -40,6 +40,11 @@ internal sealed class ParticleEmitterProgram
     internal ParticleHeading[] Headings { get; }
 
     // The enabled modules of the stack, read once here.
+    private readonly ParticleModule _particle;
+    private readonly ShapeModule _shape;
+    private readonly AddVelocityModule[] _velocityAdds;
+    private readonly FlipModule _flip;
+    private readonly MeshRotationModule _meshRotation;
     private readonly GravityModule[] _gravities;
     private readonly DragModule _drag;
     private readonly SpeedOverLifeModule[] _speeds;
@@ -51,6 +56,9 @@ internal sealed class ParticleEmitterProgram
 
     // What a step accelerates by without a gravity: -0 on Y, as the product of the default gravity and factor of a file.
     private static readonly Vector3 NoGravity = new(0.0f, -0.0f, 0.0f);
+
+    // Where an emitter without a shape module places its particles. Never changed.
+    private static readonly ShapeModule PointShape = new();
 
     private readonly ParticlePass[] _forcePasses;
     private readonly ParticlePass[] _laterPasses;
@@ -69,6 +77,11 @@ internal sealed class ParticleEmitterProgram
     {
         ArgumentNullException.ThrowIfNull(definition);
         _definition = definition;
+        _particle = definition.FindModule<ParticleModule>();
+        _shape = definition.FindEnabled<ShapeModule>();
+        _velocityAdds = definition.GetEnabled<AddVelocityModule>();
+        _flip = definition.FindEnabled<FlipModule>();
+        _meshRotation = definition.FindEnabled<MeshRotationModule>();
         _gravities = definition.GetEnabled<GravityModule>();
         _drag = definition.FindEnabled<DragModule>();
         _speeds = definition.GetEnabled<SpeedOverLifeModule>();
@@ -220,22 +233,23 @@ internal sealed class ParticleEmitterProgram
     internal void Initialize(Matrix worldMatrix, Quaternion? worldEmissionRotation, Quaternion? worldInitialVelocityRotation,
         ref ParticleRandom random, ref Particle particle)
     {
-        ParticleShapeSampler.Sample(_definition.Shape, ref random, out Vector3 localPosition, out Vector3 direction);
+        ParticleShapeSampler.Sample(_shape ?? PointShape, ref random, out Vector3 localPosition, out Vector3 direction);
 
-        float lifetime = _definition.Initial.Lifetime.Sample(ref random);
-        float speed = _definition.Initial.Speed.Sample(ref random);
+        ParticleModule born = _particle;
+        float lifetime = born.Lifetime.Sample(ref random);
+        float speed = born.Speed.Sample(ref random);
         Vector2 size;
-        if (_definition.Initial.UniformSize)
+        if (born.UniformSize)
         {
-            Vector2Range sizeRange = _definition.Initial.Size;
+            Vector2Range sizeRange = born.Size;
             size = Vector2.Lerp(sizeRange.Min, sizeRange.Max, random.NextFloat01());
         }
         else
         {
-            size = _definition.Initial.Size.Sample(ref random);
+            size = born.Size.Sample(ref random);
         }
 
-        Color startColor = _definition.Initial.StartColor.Evaluate(0.0f);
+        Color startColor = born.StartColor.Evaluate(0.0f);
 
         Quaternion? velocityRotation = worldInitialVelocityRotation ?? worldEmissionRotation;
         if (_definition.SimulationSpace == ParticleSimulationSpace.World)
@@ -253,8 +267,8 @@ internal sealed class ParticleEmitterProgram
         particle.InitialVelocity = direction * speed;
         particle.Velocity = particle.InitialVelocity;
         particle.StartSize = size;
-        particle.Rotation = MathHelper.ToRadians(_definition.Initial.Rotation.Sample(ref random));
-        particle.AngularVelocity = MathHelper.ToRadians(_definition.Initial.AngularVelocity.Sample(ref random));
+        particle.Rotation = MathHelper.ToRadians(born.Rotation.Sample(ref random));
+        particle.AngularVelocity = MathHelper.ToRadians(born.AngularVelocity.Sample(ref random));
         particle.StartColor = startColor;
         ApplyLifetimeCurves(ref particle, 0.0f);
 
@@ -264,7 +278,7 @@ internal sealed class ParticleEmitterProgram
             : 0;
 
         // Drawn last and only for a probability above 0, so an emitter without flips keeps the random sequence it always had.
-        ParticleFlipModule flip = _definition.Flip;
+        FlipModule flip = _flip;
         if (flip != null)
         {
             particle.FlipX = flip.XProbability > 0.0f && random.NextFloat01() < flip.XProbability;
@@ -272,16 +286,20 @@ internal sealed class ParticleEmitterProgram
         }
 
         // Keep the legacy draw order and skip the zero range unless a grid explicitly overrides an axis.
-        ParticleInitialModule initial = _definition.Initial;
-        Vector3Range velocityAdd = initial.VelocityAdd;
-        bool useVelocityGrid = initial.HasVelocityAddGrid;
-        if (!velocityAdd.IsZero || useVelocityGrid)
+        foreach (AddVelocityModule velocity in _velocityAdds)
         {
+            Vector3Range velocityAdd = velocity.Velocity;
+            bool useVelocityGrid = velocity.HasGrid;
+            if (velocityAdd.IsZero && !useVelocityGrid)
+            {
+                continue;
+            }
+
             Vector3 added = useVelocityGrid
                 ? new Vector3(
-                    initial.VelocityAddXGrid?.Sample(ref random) ?? random.NextFloat(velocityAdd.Min.X, velocityAdd.Max.X),
-                    initial.VelocityAddYGrid?.Sample(ref random) ?? random.NextFloat(velocityAdd.Min.Y, velocityAdd.Max.Y),
-                    initial.VelocityAddZGrid?.Sample(ref random) ?? random.NextFloat(velocityAdd.Min.Z, velocityAdd.Max.Z))
+                    velocity.XGrid?.Sample(ref random) ?? random.NextFloat(velocityAdd.Min.X, velocityAdd.Max.X),
+                    velocity.YGrid?.Sample(ref random) ?? random.NextFloat(velocityAdd.Min.Y, velocityAdd.Max.Y),
+                    velocity.ZGrid?.Sample(ref random) ?? random.NextFloat(velocityAdd.Min.Z, velocityAdd.Max.Z))
                 : velocityAdd.Sample(ref random);
             if (_definition.SimulationSpace == ParticleSimulationSpace.World)
             {
@@ -294,7 +312,7 @@ internal sealed class ParticleEmitterProgram
             particle.Velocity = particle.InitialVelocity;
         }
 
-        particle.MeshYawDegrees = initial.MeshYawDegrees?.Sample(ref random) ?? 0.0f;
+        particle.MeshYawDegrees = _meshRotation?.YawDegrees?.Sample(ref random) ?? 0.0f;
         if (_definition.Renderer.RenderMode == ParticleRenderMode.Mesh
             && _definition.SimulationSpace == ParticleSimulationSpace.World)
         {
@@ -616,7 +634,7 @@ internal sealed class ParticleEmitterProgram
 
         protected override void Apply(ParticleEmitterProgram program, in ParticlePassContext context)
         {
-            float startIntensity = program._definition.Initial.StartColor.EvaluateIntensity(0.0f);
+            float startIntensity = program._particle.StartColor.EvaluateIntensity(0.0f);
             float[] lives = program._toLife;
             ColorGradient gradient = program._colors[0].Gradient;
             foreach (int particleIndex in context.Indices)
@@ -705,7 +723,7 @@ internal sealed class ParticleEmitterProgram
     private void ApplyLifetimeCurves(ref Particle particle, float normalizedLifetime)
     {
         particle.Size = particle.StartSize * SizeFactor(normalizedLifetime);
-        ApplyColors(ref particle, _definition.Initial.StartColor.EvaluateIntensity(0.0f), normalizedLifetime);
+        ApplyColors(ref particle, _particle.StartColor.EvaluateIntensity(0.0f), normalizedLifetime);
         particle.Alpha = (particle.Color.A / 255.0f) * AlphaFactor(normalizedLifetime);
     }
 

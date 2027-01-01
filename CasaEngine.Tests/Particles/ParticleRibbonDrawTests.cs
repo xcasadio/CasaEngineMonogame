@@ -24,11 +24,11 @@ public sealed class ParticleRibbonDrawTests
     /// <summary>An emitter whose particles go along +Y at 4 m/s, with a ribbon of half a second.</summary>
     private static ParticleEffectAsset Asset(ParticleSimulationSpace space = ParticleSimulationSpace.World, int capacity = 1)
     {
-        var emitter = new ParticleEmitterDefinition { Name = "Comet", Duration = 100f, MaxParticles = capacity };
-        emitter.Emission.RateOverTime = 0f;
-        emitter.Initial.Lifetime = FloatRange.Constant(50f);
-        emitter.Initial.Speed = FloatRange.Constant(4f);
-        emitter.Initial.Size = Vector2Range.Constant(new Vector2(0.1f));
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Comet", Duration = 100f, MaxParticles = capacity };
+        emitter.GetOrAddModule<RateModule>().Rate = 0f;
+        emitter.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(50f);
+        emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(4f);
+        emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(0.1f));
         emitter.SimulationSpace = space;
         emitter.Trail = new ParticleTrailModule { LifetimeSeconds = 0.5f, MaxPoints = 32, Width = 0.4f };
         var asset = new ParticleEffectAsset();
@@ -134,10 +134,10 @@ public sealed class ParticleRibbonDrawTests
     {
         ParticleEffectAsset asset = Asset(space);
         ParticleEmitterDefinition emitter = asset.Emitters[0];
-        emitter.Initial.Speed = FloatRange.Constant(0f);
-        emitter.Shape.ShapeType = ParticleShapeType.Circle;
-        emitter.Shape.Radius = 2f;
-        emitter.Shape.EmitFromShell = true;
+        emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(0f);
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Circle;
+        emitter.GetOrAddModule<ShapeModule>().Radius = 2f;
+        emitter.GetOrAddModule<ShapeModule>().EmitFromShell = true;
         emitter.Modules.Add(new OrbitModule { Axis = Vector3.UnitZ, Strength = FloatRange.Constant(180f) });
         emitter.Trail.Alignment = RibbonAlignment.Axis;
         emitter.Trail.WidthAxis = new Vector3(0f, 0f, 3f);
@@ -161,8 +161,8 @@ public sealed class ParticleRibbonDrawTests
     {
         ParticleEffectAsset asset = Asset();
         ParticleEmitterDefinition emitter = asset.Emitters[0];
-        emitter.Initial.StartColor = new ColorGradient();
-        emitter.Initial.StartColor.AddColorKey(0f, new Color(255, 51, 255), 2f);
+        emitter.FindModule<ParticleModule>().StartColor = new ColorGradient();
+        emitter.FindModule<ParticleModule>().StartColor.AddColorKey(0f, new Color(255, 51, 255), 2f);
         emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(0.4f);
         emitter.Trail.ColorOverTrail = new ColorGradient();
         emitter.Trail.ColorOverTrail.AddColorKey(0f, new Color(255, 255, 102), 4f);
@@ -355,10 +355,10 @@ public sealed class ParticleRibbonDrawTests
         {
             ParticleEffectAsset asset = Asset();
             ParticleEmitterDefinition emitter = asset.Emitters[0];
-            emitter.Initial.Speed = FloatRange.Constant(0f);
-            emitter.Shape.ShapeType = ParticleShapeType.Circle;
-            emitter.Shape.Radius = 2f;
-            emitter.Shape.EmitFromShell = true;
+            emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(0f);
+            emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Circle;
+            emitter.GetOrAddModule<ShapeModule>().Radius = 2f;
+            emitter.GetOrAddModule<ShapeModule>().EmitFromShell = true;
             emitter.Modules.Add(new OrbitModule { Axis = Vector3.UnitZ, Strength = FloatRange.Constant(180f) });
             emitter.Trail.MinVertexDistance = 0.5f;
             emitter.Trail.Smoothing = smoothing;
@@ -390,7 +390,7 @@ public sealed class ParticleRibbonDrawTests
         var submitted = (List<ParticleRenderPacket>)typeof(ParticleRendererComponent).GetField("_packets", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(renderer)!;
         fixture.World.SetCurrentRenderFrame(new RenderFrame(Matrix.Identity, Matrix.Identity, Eye, new Rectangle(0, 0, 64, 64)));
         ParticleEffectAsset asset = Asset(capacity: 100);
-        asset.Emitters[0].Shape.ShapeType = ParticleShapeType.Sphere;
+        asset.Emitters[0].GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
         asset.Emitters[0].Trail.DieWithParticle = false;
         asset.Emitters[0].Trail.Smoothing = smoothed ? new RibbonSmoothing { MaxSegmentLength = 0.02f, MaxSubdivisions = 4 } : null;
         var component = new ParticleSystemComponent { PlayOnStart = true, OwnerDriven = true };

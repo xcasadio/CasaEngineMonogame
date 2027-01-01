@@ -163,15 +163,15 @@ public sealed class CylinderAndConeShapeTests : IDisposable
     public void TheConeShapeOfAParticleEmitter_IsSavedAndReadAsBefore()
     {
         var effect = new ParticleEffectAsset { Name = "sparks" };
-        var emitter = new ParticleEmitterDefinition { Name = "Sparks" };
-        emitter.Shape.ShapeType = ParticleShapeType.Cone;
-        emitter.Shape.AngleDegrees = 20f;
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Sparks" };
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Cone;
+        emitter.GetOrAddModule<ShapeModule>().AngleDegrees = 20f;
         effect.Emitters.Add(emitter);
 
         var loaded = SaveLoadAndSaveAgain(effect);
 
-        Assert.Equal(ParticleShapeType.Cone, loaded.Emitters[0].Shape.ShapeType);
-        Assert.Equal(20f, loaded.Emitters[0].Shape.AngleDegrees);
+        Assert.Equal(ParticleShapeType.Cone, loaded.Emitters[0].GetOrAddModule<ShapeModule>().ShapeType);
+        Assert.Equal(20f, loaded.Emitters[0].GetOrAddModule<ShapeModule>().AngleDegrees);
     }
 
     private static void AssertCylinder(ColliderFixture fixture)

@@ -506,7 +506,7 @@ public sealed class ParticleHdrColorGpuTests
     internal static ParticleEffectAsset CreateMeshAsset()
     {
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition { Name = "Hdr mesh", MaxParticles = 1, Looping = false };
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Hdr mesh", MaxParticles = 1, Looping = false };
         emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
         emitter.Renderer.ModelAssetId = ModelId;
         asset.Emitters.Add(emitter);

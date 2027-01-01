@@ -21,8 +21,8 @@ public sealed class ParticleSubtractiveBlendFormatTests
     private static ParticleEffectAsset Asset(ParticleBlendMode blend)
     {
         var asset = new ParticleEffectAsset();
-        asset.Emitters.Add(new ParticleEmitterDefinition());
-        asset.Emitters.Add(new ParticleEmitterDefinition { Name = "Dark" });
+        asset.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() } });
+        asset.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Dark" });
         asset.Emitters[1].Renderer.BlendMode = blend;
         return asset;
     }
@@ -75,7 +75,7 @@ public sealed class ParticleSubtractiveBlendFormatTests
     [InlineData(ParticleBlendMode.Subtractive, true)]
     public void MeshRendering_AcceptsEveryBlendButMultiply(ParticleBlendMode blend, bool accepted)
     {
-        var emitter = new ParticleEmitterDefinition();
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() } };
         emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
         emitter.Renderer.ModelAssetId = Guid.NewGuid();
         emitter.Renderer.BlendMode = blend;

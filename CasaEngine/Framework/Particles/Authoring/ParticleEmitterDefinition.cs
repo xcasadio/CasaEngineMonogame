@@ -25,22 +25,13 @@ public sealed class ParticleEmitterDefinition
 
     public int MaxParticles { get; set; } = 1000;
 
-    public ParticleEmissionModule Emission { get; set; } = new();
-
-    public ParticleShapeModule Shape { get; set; } = new();
-
-    public ParticleInitialModule Initial { get; set; } = new();
-
-    /// <summary>The chance, drawn when a particle is born, that it is mirrored (default: never).</summary>
-    public ParticleFlipModule Flip { get; set; } = new();
-
     public ParticleSimulationSpace SimulationSpace { get; set; } = ParticleSimulationSpace.Local;
 
     /// <summary>
-    /// The modules of the emitter (ADR-0656), which so far are those of the update of its particles and the rotation of mesh
-    /// particles. Read when the runtime is built. The groups run in a fixed order; within a group, in the order of the list.
+    /// The modules of the emitter (ADR-0656): so far those of its emission, of the birth of its particles and of their update.
+    /// Read when the runtime is built. The groups run in a fixed order; within a group, in the order of the list.
     /// </summary>
-    public List<EmitterModule> Modules { get; } = new() { new MoveModule() };
+    public List<EmitterModule> Modules { get; } = new() { new ParticleModule(), new MoveModule() };
 
     /// <summary>The first module of type <typeparamref name="T"/>, enabled or not, or null.</summary>
     public T FindModule<T>() where T : EmitterModule
@@ -110,6 +101,11 @@ public sealed class ParticleEmitterDefinition
             }
         }
 
+        if (!types.Contains(EmitterModuleType.Particle))
+        {
+            return "modules: the particle module is missing.";
+        }
+
         return types.Contains(EmitterModuleType.Move) ? null : "modules: the move module is missing.";
     }
 
@@ -137,38 +133,6 @@ public sealed class ParticleEmitterDefinition
         if (MaxParticles <= 0)
         {
             errors.Add($"{label} max particles must be greater than zero.");
-        }
-
-        if (Emission == null)
-        {
-            errors.Add($"{label} emission module is missing.");
-        }
-        else
-        {
-            Emission.Validate(errors, label);
-        }
-
-        if (Shape == null)
-        {
-            errors.Add($"{label} shape module is missing.");
-        }
-        else
-        {
-            Shape.Validate(errors, label);
-        }
-
-        if (Initial == null)
-        {
-            errors.Add($"{label} initial module is missing.");
-        }
-
-        if (Flip == null)
-        {
-            errors.Add($"{label} flip module is missing.");
-        }
-        else
-        {
-            Flip.Validate(errors, label);
         }
 
         if (GetStackError() is { } stackError)
@@ -283,7 +247,7 @@ public sealed class ParticleEmitterDefinition
         {
             return "Mesh rendering does not support a nonzero billboard_pivot.";
         }
-        if (Renderer.TextureAssetId != Guid.Empty || Flip is { IsDefault: false }
+        if (Renderer.TextureAssetId != Guid.Empty || FindEnabled<FlipModule>() is { IsDefault: false }
             || Renderer.Flipbook is { IsDefault: false })
         {
             return "Mesh rendering does not support quad textures, flipbooks or mirroring; textures come from the model.";
@@ -299,8 +263,8 @@ public sealed class ParticleEmitterDefinition
 
     /// <summary>The key of the first rotation setting of a mesh particle (ADR-0408) that is not at its default, or null.</summary>
     internal string FirstMeshRotationKey
-        => Initial is { MeshRotationDegrees.IsZero: false } ? "mesh_rotation_degrees"
-            : Initial is { MeshAngularVelocity.IsZero: false } ? "mesh_angular_velocity"
+        => FindEnabled<MeshRotationModule>() is { RotationDegrees.IsZero: false } ? "mesh_rotation_degrees"
+            : FindEnabled<MeshRotationModule>() is { AngularVelocity.IsZero: false } ? "mesh_angular_velocity"
             : FindEnabled<MeshRotationModule>() is { } rotation && rotation.AngularDamping != 0f ? "mesh_angular_damping"
             : FindEnabled<MeshRotationModule>() is { AngularVelocityOverLife: not { IsOne: true } } ? "mesh_angular_velocity_over_lifetime"
             : FindEnabled<GroundModule>() is { } ground && ground.AngularRetention != 1f ? "angular_retention"
@@ -335,13 +299,13 @@ public sealed class ParticleEmitterDefinition
     /// <summary>Puts every rotation setting of a mesh particle (ADR-0408) back to its default, for an emitter that leaves Mesh mode.</summary>
     public void ClearMeshRotation()
     {
-        Initial.MeshRotationDegrees = default;
-        Initial.MeshAngularVelocity = default;
         Renderer.MeshAlignment = ParticleMeshAlignment.Emitter;
         foreach (EmitterModule module in Modules)
         {
             if (module is MeshRotationModule rotation)
             {
+                rotation.RotationDegrees = default;
+                rotation.AngularVelocity = default;
                 rotation.AngularDamping = 0f;
                 rotation.AngularVelocityOverLife = FloatCurve.Constant(1f);
             }
@@ -367,204 +331,6 @@ public enum ParticleEventKind
 public readonly record struct ParticleSubEmitterRule(ParticleEventKind Event, Guid TargetEmitterId, int Count);
 
 internal readonly record struct ResolvedParticleSubEmitter(ParticleEventKind Event, int TargetIndex, int Count);
-
-/// <summary>
-/// Authoring data for continuous and burst emission.
-/// </summary>
-public sealed class ParticleEmissionModule
-{
-    public float RateOverTime { get; set; } = 10.0f;
-
-    public List<ParticleBurst> Bursts { get; } = new();
-
-    internal void Validate(List<string> errors, string label)
-    {
-        if (!IsFinite(RateOverTime) || RateOverTime < 0.0f)
-        {
-            errors.Add($"{label} rate over time must be finite and non-negative.");
-        }
-
-        for (int burstIndex = 0; burstIndex < Bursts.Count; burstIndex++)
-        {
-            ParticleBurst burst = Bursts[burstIndex];
-            if (burst == null)
-            {
-                errors.Add($"{label} burst {burstIndex} is null.");
-                continue;
-            }
-
-            if (!IsFinite(burst.Time) || burst.Time < 0.0f)
-            {
-                errors.Add($"{label} burst {burstIndex} time must be finite and non-negative.");
-            }
-
-            if (burst.CountMin < 0 || burst.CountMax < 0)
-            {
-                errors.Add($"{label} burst {burstIndex} counts must be non-negative.");
-            }
-        }
-    }
-
-    private static bool IsFinite(float value)
-        => !float.IsNaN(value) && !float.IsInfinity(value);
-}
-
-/// <summary>
-/// Authoring data for emitter shape sampling.
-/// </summary>
-public sealed class ParticleShapeModule
-{
-    public ParticleShapeType ShapeType { get; set; } = ParticleShapeType.Point;
-
-    public Vector3 Size { get; set; } = Vector3.One;
-
-    public float Radius { get; set; } = 1.0f;
-
-    public float AngleDegrees { get; set; } = 25.0f;
-
-    public bool EmitFromShell { get; set; }
-
-    /// <summary>
-    /// The arc of a <see cref="ParticleShapeType.Circle"/>, in degrees, in ]0, 360] (default 360, the whole circle): the angle of a
-    /// birth is drawn in [0, arc[. Other shapes ignore it.
-    /// </summary>
-    public float ArcDegrees { get; set; } = 360.0f;
-
-    /// <summary>
-    /// The orientation of the shape, in degrees about X (pitch), Y (yaw) and Z (roll), default zero. It turns the position and the
-    /// direction of a birth, before the matrix of the entity. Every shape uses it.
-    /// </summary>
-    public Vector3 RotationDegrees { get; set; }
-
-    /// <summary>
-    /// True makes a <see cref="ParticleShapeType.Circle"/> emit along its drawn angle, <c>(cos a, sin a, 0)</c>, even for a
-    /// radius of zero; false (default) emits away from the centre, along the position of the birth.
-    /// </summary>
-    public bool DirectionFromAngle { get; set; }
-
-    internal void Validate(List<string> errors, string label)
-    {
-        if (!IsFinite(ArcDegrees) || ArcDegrees <= 0.0f || ArcDegrees > 360.0f)
-        {
-            errors.Add($"{label} shape arc must be greater than 0 and at most 360 degrees.");
-        }
-
-        if (!IsFinite(RotationDegrees.X) || !IsFinite(RotationDegrees.Y) || !IsFinite(RotationDegrees.Z))
-        {
-            errors.Add($"{label} shape rotation must be finite.");
-        }
-
-        if (!IsFinite(Size.X) || !IsFinite(Size.Y) || !IsFinite(Size.Z)
-            || Size.X < 0.0f || Size.Y < 0.0f || Size.Z < 0.0f)
-        {
-            errors.Add($"{label} shape size must be finite and non-negative.");
-        }
-
-        if (!IsFinite(Radius) || Radius < 0.0f)
-        {
-            errors.Add($"{label} shape radius must be finite and non-negative.");
-        }
-
-        if (!IsFinite(AngleDegrees) || AngleDegrees < 0.0f || AngleDegrees > 180.0f)
-        {
-            errors.Add($"{label} shape angle must be between 0 and 180 degrees.");
-        }
-    }
-
-    private static bool IsFinite(float value)
-        => !float.IsNaN(value) && !float.IsInfinity(value);
-}
-
-/// <summary>
-/// Authoring data for initial particle attributes.
-/// </summary>
-public sealed class ParticleInitialModule
-{
-    public FloatRange Lifetime { get; set; } = new(1.0f, 2.0f);
-
-    public FloatRange Speed { get; set; } = new(1.0f, 3.0f);
-
-    public FloatRange Rotation { get; set; } = new(0.0f, 360.0f);
-
-    public FloatRange AngularVelocity { get; set; } = new(-90.0f, 90.0f);
-
-    public Vector2Range Size { get; set; } = Vector2Range.Constant(Vector2.One);
-
-    /// <summary>
-    /// A velocity drawn per axis, in the axes of the emitter, and added to the start velocity (<c>direction * speed</c>); in
-    /// <see cref="ParticleSimulationSpace.World"/> space it is turned by the rotation of the entity, without its scale. The zero
-    /// range (default) draws nothing and adds nothing.
-    /// </summary>
-    public Vector3Range VelocityAdd { get; set; }
-
-    /// <summary>Optional local mesh yaw in degrees, sampled at birth independently of billboard rotation.</summary>
-    public DiscreteFloatRange MeshYawDegrees { get; set; }
-
-    /// <summary>
-    /// The start rotation of a mesh particle, in degrees drawn per axis (ADR-0408), added after <see cref="MeshYawDegrees"/> in the
-    /// axes of <see cref="ParticleRendererModule.MeshAlignment"/>: Z, then X, then Y, as the rotation of a mesh effect element.
-    /// </summary>
-    public Vector3Range MeshRotationDegrees { get; set; }
-
-    /// <summary>
-    /// The angular velocity of a mesh particle, in degrees per second drawn per axis (ADR-0408): one vector in the axes of
-    /// <see cref="ParticleRendererModule.MeshAlignment"/>, whose direction is the axis of the turn and whose length is its rate.
-    /// </summary>
-    public Vector3Range MeshAngularVelocity { get; set; }
-
-    /// <summary>When set, replaces the continuous velocity addition on the X axis, in world units per second.</summary>
-    public DiscreteFloatRange VelocityAddXGrid { get; set; }
-
-    /// <summary>When set, replaces the continuous velocity addition on the Y axis, in world units per second.</summary>
-    public DiscreteFloatRange VelocityAddYGrid { get; set; }
-
-    /// <summary>When set, replaces the continuous velocity addition on the Z axis, in world units per second.</summary>
-    public DiscreteFloatRange VelocityAddZGrid { get; set; }
-
-    internal bool HasVelocityAddGrid => VelocityAddXGrid != null || VelocityAddYGrid != null || VelocityAddZGrid != null;
-
-    /// <summary>
-    /// True draws the start size once, <c>t</c> in [0, 1[, and uses <c>lerp(min, max, t)</c> on both axes of <see cref="Size"/>, so
-    /// a range whose two axes are proportional gives quads of one shape (a square range gives squares). False (default) draws
-    /// each axis on its own.
-    /// </summary>
-    public bool UniformSize { get; set; }
-
-    public ColorGradient StartColor { get; set; } = ColorGradient.White;
-}
-
-/// <summary>
-/// Authoring data for the random mirroring of particles. Each particle draws, once, when it is born, whether it is mirrored
-/// horizontally and whether it is mirrored vertically. A probability of 0 never mirrors (and draws no random number, so
-/// an effect without this module keeps its particles), 1 always mirrors.
-/// </summary>
-public sealed class ParticleFlipModule
-{
-    /// <summary>The chance, between 0 and 1, that a particle is mirrored along X.</summary>
-    public float XProbability { get; set; }
-
-    /// <summary>The chance, between 0 and 1, that a particle is mirrored along Y.</summary>
-    public float YProbability { get; set; }
-
-    /// <summary>True when neither axis can be mirrored.</summary>
-    public bool IsDefault => XProbability <= 0.0f && YProbability <= 0.0f;
-
-    internal void Validate(List<string> errors, string label)
-    {
-        if (!IsProbability(XProbability))
-        {
-            errors.Add($"{label} flip X probability must be between 0 and 1.");
-        }
-
-        if (!IsProbability(YProbability))
-        {
-            errors.Add($"{label} flip Y probability must be between 0 and 1.");
-        }
-    }
-
-    private static bool IsProbability(float value)
-        => !float.IsNaN(value) && value >= 0.0f && value <= 1.0f;
-}
 
 /// <summary>
 /// Authoring data for particle rendering.

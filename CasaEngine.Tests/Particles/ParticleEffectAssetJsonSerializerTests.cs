@@ -44,15 +44,15 @@ public class ParticleEffectAssetJsonSerializerTests
         Assert.False(emitter.Looping);
         Assert.Equal(2.5f, emitter.Duration);
         Assert.Equal(128, emitter.MaxParticles);
-        Assert.Equal(12.0f, emitter.Emission.RateOverTime);
-        Assert.Single(emitter.Emission.Bursts);
-        Assert.Equal(20, emitter.Emission.Bursts[0].CountMin);
-        Assert.Equal(30, emitter.Emission.Bursts[0].CountMax);
-        Assert.Equal(ParticleShapeType.Cone, emitter.Shape.ShapeType);
-        Assert.Equal(20.0f, emitter.Shape.AngleDegrees);
-        Assert.Equal(new Vector3(1.0f, 2.0f, 3.0f), emitter.Shape.Size);
-        Assert.Equal(new FloatRange(0.25f, 0.75f), emitter.Initial.Lifetime);
-        Assert.Equal(new Vector2(0.5f, 0.5f), emitter.Initial.Size.Min);
+        Assert.Equal(12.0f, emitter.FindModule<RateModule>().Rate);
+        Assert.Single(emitter.GetOrAddModule<BurstsModule>().Bursts);
+        Assert.Equal(20, emitter.GetOrAddModule<BurstsModule>().Bursts[0].CountMin);
+        Assert.Equal(30, emitter.GetOrAddModule<BurstsModule>().Bursts[0].CountMax);
+        Assert.Equal(ParticleShapeType.Cone, emitter.GetOrAddModule<ShapeModule>().ShapeType);
+        Assert.Equal(20.0f, emitter.GetOrAddModule<ShapeModule>().AngleDegrees);
+        Assert.Equal(new Vector3(1.0f, 2.0f, 3.0f), emitter.GetOrAddModule<ShapeModule>().Size);
+        Assert.Equal(new FloatRange(0.25f, 0.75f), emitter.FindModule<ParticleModule>().Lifetime);
+        Assert.Equal(new Vector2(0.5f, 0.5f), emitter.FindModule<ParticleModule>().Size.Min);
         Assert.Equal(ParticleSimulationSpace.World, emitter.SimulationSpace);
         Assert.Equal(0.5f, emitter.GetOrAddModule<DragModule>().Drag);
         Assert.Equal(0.25f, emitter.GetOrAddModule<AlphaOverLifeModule>().Curve.Evaluate(0.75f));
@@ -171,7 +171,7 @@ public class ParticleEffectAssetJsonSerializerTests
     public void BillboardPivotRoundTripsInV5AndClearingItRestoresTheMinimumVersion()
     {
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition();
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() } };
         asset.Emitters.Add(emitter);
         emitter.SimulationSpace = ParticleSimulationSpace.World;
         emitter.Modules.Add(new GroundModule { RestSpeed = 0f });
@@ -226,7 +226,7 @@ public class ParticleEffectAssetJsonSerializerTests
             Logs.RemoveLogger(logger);
         }
 
-        Assert.Single(asset.Emitters[0].Emission.Bursts);
+        Assert.Single(asset.Emitters[0].GetOrAddModule<BurstsModule>().Bursts);
         foreach (var entry in new[] { "bursts[0]", "keys[0]", "color_keys[0]", "alpha_keys[0]" })
         {
             Assert.Contains(logger.Warnings, warning => warning.Contains(entry));
@@ -249,7 +249,7 @@ public class ParticleEffectAssetJsonSerializerTests
     public void MeshAndNonfinitePivotsAreRejectedByAuthoringValidation()
     {
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition();
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() } };
         asset.Emitters.Add(emitter);
         emitter.Renderer.BillboardPivot = new Vector2(float.NaN, 0f);
         Assert.Contains(asset.Validate(), error => error.Contains("billboard_pivot") && error.Contains("finite"));
@@ -275,7 +275,7 @@ public class ParticleEffectAssetJsonSerializerTests
     public void GroundRestSpeed_UsesVersionFourOnlyForAnExplicitValue(float speed)
     {
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition { Modules = { new GroundModule { RestSpeed = speed } } };
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule(), new GroundModule { RestSpeed = speed } } };
         emitter.SimulationSpace = ParticleSimulationSpace.World;
         asset.Emitters.Add(emitter);
 
@@ -334,11 +334,11 @@ public class ParticleEffectAssetJsonSerializerTests
     public void DiscreteOverridesRequireVersionThreeAndRemovalRestoresVersionTwo(string setting)
     {
         var asset = new ParticleEffectAsset { Version = 1 };
-        var emitter = new ParticleEmitterDefinition();
-        asset.Emitters.Add(new ParticleEmitterDefinition());
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() } };
+        asset.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() } });
         asset.Emitters.Add(emitter);
         var grid = new DiscreteFloatRange(-0.75f, 0.25f, 7);
-        SetGrid(emitter.Initial, grid);
+        SetGrid(emitter, grid);
 
         var node = new JObject();
         ParticleEffectAssetJsonWriter.Save(asset, node);
@@ -354,7 +354,7 @@ public class ParticleEffectAssetJsonSerializerTests
         ParticleEffectAssetJsonWriter.Save(reloaded, rewritten);
         Assert.True(JToken.DeepEquals(node, rewritten));
 
-        SetGrid(reloaded.Emitters[1].Initial, null);
+        SetGrid(reloaded.Emitters[1], null);
         ParticleEffectAssetJsonWriter.Save(reloaded, rewritten);
         Assert.Equal(2, (int)rewritten["version"]!);
         Assert.Equal(2, (int)rewritten["schema_version"]!);
@@ -362,14 +362,14 @@ public class ParticleEffectAssetJsonSerializerTests
         Assert.Null(cleared["mesh_yaw_degrees"]);
         Assert.Null(cleared["velocity_add_grid"]);
 
-        void SetGrid(ParticleInitialModule module, DiscreteFloatRange value)
+        void SetGrid(ParticleEmitterDefinition target, DiscreteFloatRange value)
         {
             switch (setting)
             {
-                case "mesh_yaw_degrees": module.MeshYawDegrees = value; break;
-                case "x": module.VelocityAddXGrid = value; break;
-                case "y": module.VelocityAddYGrid = value; break;
-                default: module.VelocityAddZGrid = value; break;
+                case "mesh_yaw_degrees": target.GetOrAddModule<MeshRotationModule>().YawDegrees = value; break;
+                case "x": target.GetOrAddModule<AddVelocityModule>().XGrid = value; break;
+                case "y": target.GetOrAddModule<AddVelocityModule>().YGrid = value; break;
+                default: target.GetOrAddModule<AddVelocityModule>().ZGrid = value; break;
             }
         }
     }
@@ -398,6 +398,7 @@ public class ParticleEffectAssetJsonSerializerTests
 
         var emitter = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Name = "Sparks",
             Duration = 2.5f,
             Looping = false,
@@ -405,19 +406,19 @@ public class ParticleEffectAssetJsonSerializerTests
             MaxParticles = 128,
         };
 
-        emitter.Emission.RateOverTime = 12.0f;
-        emitter.Emission.Bursts.Add(new ParticleBurst
+        emitter.GetOrAddModule<RateModule>().Rate = 12.0f;
+        emitter.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst
         {
             Time = 0.2f,
             CountMin = 20,
             CountMax = 30,
         });
-        emitter.Shape.ShapeType = ParticleShapeType.Cone;
-        emitter.Shape.Size = new Vector3(1.0f, 2.0f, 3.0f);
-        emitter.Shape.Radius = 0.75f;
-        emitter.Shape.AngleDegrees = 20.0f;
-        emitter.Initial.Lifetime = new FloatRange(0.25f, 0.75f);
-        emitter.Initial.Size = new Vector2Range(new Vector2(0.5f, 0.5f), new Vector2(2.0f, 2.0f));
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Cone;
+        emitter.GetOrAddModule<ShapeModule>().Size = new Vector3(1.0f, 2.0f, 3.0f);
+        emitter.GetOrAddModule<ShapeModule>().Radius = 0.75f;
+        emitter.GetOrAddModule<ShapeModule>().AngleDegrees = 20.0f;
+        emitter.FindModule<ParticleModule>().Lifetime = new FloatRange(0.25f, 0.75f);
+        emitter.FindModule<ParticleModule>().Size = new Vector2Range(new Vector2(0.5f, 0.5f), new Vector2(2.0f, 2.0f));
         emitter.SimulationSpace = ParticleSimulationSpace.World;
         emitter.GetOrAddModule<DragModule>().Drag = 0.5f;
         emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.FadeOut();

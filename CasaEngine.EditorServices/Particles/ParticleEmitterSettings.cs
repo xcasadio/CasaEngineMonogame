@@ -4,13 +4,42 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.EditorServices.Particles;
 
 /// <summary>
-/// The update settings of an emitter as the current format and inspector hold them, one value of each, over its module stack
-/// (ADR-0656). It goes when the format and the editor hold the stack. Reading a value adds nothing, except a curve or a gradient:
-/// its keys are edited in place, so its module is added, with a neutral value.
+/// The settings of an emitter as the current format and inspector hold them, one value of each, over its module stack
+/// (ADR-0656). It goes when the format and the editor hold the stack. Reading a value adds nothing, except what is edited in
+/// place (a curve, a gradient, a list or the settings of a module): its module is added, with a neutral value.
 /// </summary>
-public sealed class ParticleUpdateSettings(ParticleEmitterDefinition emitter)
+public sealed class ParticleEmitterSettings(ParticleEmitterDefinition emitter)
 {
     private static readonly Vector3 DefaultGravity = new(0.0f, -9.81f, 0.0f);
+
+    public float RateOverTime
+    {
+        get => emitter.FindModule<RateModule>()?.Rate ?? 0.0f;
+        set
+        {
+            if (emitter.FindModule<RateModule>() is { } rate)
+            {
+                rate.Rate = value;
+            }
+            else
+            {
+                emitter.Modules.Add(new RateModule { Rate = value });
+            }
+        }
+    }
+
+    public List<ParticleBurst> Bursts => emitter.GetOrAddModule<BurstsModule>().Bursts;
+
+    public ShapeModule Shape => emitter.GetOrAddModule<ShapeModule>();
+
+    /// <summary>What every particle is born with: a module every emitter has.</summary>
+    public ParticleModule Particle => emitter.FindModule<ParticleModule>();
+
+    public AddVelocityModule AddedVelocity => emitter.GetOrAddModule<AddVelocityModule>();
+
+    public MeshRotationModule MeshRotation => emitter.GetOrAddModule<MeshRotationModule>();
+
+    public FlipModule Flip => emitter.GetOrAddModule<FlipModule>();
 
     public Vector3 Gravity
     {

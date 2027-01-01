@@ -119,7 +119,7 @@ public sealed partial class VisualEffectRuntimeTests
                 mesh.Anchor = anchor;
                 return mesh;
             case "particles":
-                VisualEffectParticlesElement particles = fixture.Particles(new ParticleEmitterDefinition());
+                VisualEffectParticlesElement particles = fixture.Particles(new ParticleEmitterDefinition { Modules = { new RateModule() } });
                 particles.Anchor = anchor;
                 return particles;
             default:
@@ -1032,12 +1032,12 @@ public sealed class VisualEffectCullingRenderClockTests
             cloud.SimulationSpace = space;
             ParticleEmitterDefinition shell = VisualEffectRenderClockBaselineTests.BaselineFixture.Emitter();
             shell.SimulationSpace = space;
-            shell.Emission.RateOverTime = 0f;
-            shell.Emission.Bursts.Add(new ParticleBurst { Time = 4f / 15f, CountMax = 64, CountMin = 64 });
-            shell.Shape.Radius = 40f;
-            shell.Shape.EmitFromShell = true;
-            shell.Initial.Speed = FloatRange.Constant(0f);
-            shell.Initial.Lifetime = FloatRange.Constant(5.5f / 15f);
+            shell.GetOrAddModule<RateModule>().Rate = 0f;
+            shell.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 4f / 15f, CountMax = 64, CountMin = 64 });
+            shell.GetOrAddModule<ShapeModule>().Radius = 40f;
+            shell.GetOrAddModule<ShapeModule>().EmitFromShell = true;
+            shell.FindModule<ParticleModule>().Speed = FloatRange.Constant(0f);
+            shell.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(5.5f / 15f);
             asset.Emitters.Add(shell);
             asset.Emitters.Add(cloud);
             element.ParticleAssetId = Scene.Fixture.Add(asset, "shell");

@@ -13,7 +13,7 @@ public sealed class ParticleFlipbookRowFormatTests
     private static ParticleEffectAsset AssetWithFlipbook(Action<ParticleFlipbookModule> configure)
     {
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition();
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() } };
         emitter.Renderer.Flipbook = new ParticleFlipbookModule { Columns = 8, Rows = 2, FrameCount = 8, FramesPerSecond = 15f };
         configure(emitter.Renderer.Flipbook);
         asset.Emitters.Add(emitter);

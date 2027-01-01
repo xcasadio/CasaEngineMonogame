@@ -66,6 +66,7 @@ public class ParticleRenderPacketExtractorTests
         var asset = new ParticleEffectAsset();
         var emitter = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             MaxParticles = 4,
         };
 
@@ -76,11 +77,11 @@ public class ParticleRenderPacketExtractorTests
         emitter.Renderer.Layer = 2;
         emitter.Renderer.DepthTest = true;
         emitter.Renderer.DepthWrite = false;
-        emitter.Emission.RateOverTime = 0.0f;
-        emitter.Initial.Lifetime = FloatRange.Constant(10.0f);
-        emitter.Initial.Speed = FloatRange.Constant(0.0f);
-        emitter.Initial.Size = Vector2Range.Constant(Vector2.One);
-        emitter.Initial.StartColor = ColorGradient.Constant(Color.White);
+        emitter.GetOrAddModule<RateModule>().Rate = 0.0f;
+        emitter.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(10.0f);
+        emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(0.0f);
+        emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(Vector2.One);
+        emitter.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(Color.White);
         emitter.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
         emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
         emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(1.0f);

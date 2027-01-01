@@ -15,12 +15,12 @@ public class ParticleSimulationTests
     public void Emit_InitializesParticleFromAuthoringModules()
     {
         ParticleEmitterDefinition definition = CreateDefinition();
-        definition.Initial.Lifetime = FloatRange.Constant(2.0f);
-        definition.Initial.Speed = FloatRange.Constant(3.0f);
-        definition.Initial.Size = Vector2Range.Constant(new Vector2(2.0f, 4.0f));
-        definition.Initial.Rotation = FloatRange.Constant(90.0f);
-        definition.Initial.AngularVelocity = FloatRange.Constant(45.0f);
-        definition.Initial.StartColor = ColorGradient.Constant(Color.Red);
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(2.0f);
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(3.0f);
+        definition.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(2.0f, 4.0f));
+        definition.FindModule<ParticleModule>().Rotation = FloatRange.Constant(90.0f);
+        definition.FindModule<ParticleModule>().AngularVelocity = FloatRange.Constant(45.0f);
+        definition.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(Color.Red);
         var runtime = new ParticleEmitterRuntime(definition);
 
         Assert.Equal(1, runtime.Emit(1));
@@ -39,8 +39,8 @@ public class ParticleSimulationTests
     public void Update_AdvancesMotionAndRotation()
     {
         ParticleEmitterDefinition definition = CreateDefinition();
-        definition.Initial.Speed = FloatRange.Constant(2.0f);
-        definition.Initial.AngularVelocity = FloatRange.Constant(90.0f);
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(2.0f);
+        definition.FindModule<ParticleModule>().AngularVelocity = FloatRange.Constant(90.0f);
         var runtime = new ParticleEmitterRuntime(definition);
         runtime.Emit(1);
 
@@ -56,7 +56,7 @@ public class ParticleSimulationTests
     public void Update_AppliesGravityAndDrag()
     {
         ParticleEmitterDefinition definition = CreateDefinition();
-        definition.Initial.Speed = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(0.0f);
         definition.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0.0f, 4.0f, 0.0f);
         definition.GetOrAddModule<DragModule>().Drag = 0.5f;
         var runtime = new ParticleEmitterRuntime(definition);
@@ -391,7 +391,7 @@ public class ParticleSimulationTests
     public void ExplicitGroundRest_TakeoffAtTheStepBoundaryHasNoContactUntilItReturns(float gravityY, float expectedHeight)
     {
         var definition = WeakBounceDefinition(0);
-        new ParticleUpdateSettings(definition).Gravity = new Vector3(0, gravityY, 0);
+        new ParticleEmitterSettings(definition).Gravity = new Vector3(0, gravityY, 0);
         definition.FindModule<GroundModule>().ContactLimit = 2;
         var modules = new ParticleEmitterProgram(definition);
         var particle = GroundParticle(new Vector3(0, 0.5f, 0), new Vector3(1, -2f - gravityY / 4f, 0));
@@ -553,7 +553,7 @@ public class ParticleSimulationTests
         var definition = GroundDefinition();
         definition.MaxParticles = 1;
         definition.FindModule<GroundModule>().ContactLimit = 1;
-        definition.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(0, -4, 0));
+        definition.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(0, -4, 0));
         var runtime = new ParticleEmitterRuntime(definition)
         {
             WorldMatrix = Matrix.CreateTranslation(0, 0.5f, 0),
@@ -594,8 +594,8 @@ public class ParticleSimulationTests
     {
         var definition = GroundDefinition(2f);
         definition.StartDelay = 30f;
-        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0, CountMin = 1, CountMax = 1 });
-        definition.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(2, -4, 0));
+        definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0, CountMin = 1, CountMax = 1 });
+        definition.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(2, -4, 0));
         definition.FindModule<GroundModule>().Restitution = 0.5f;
         definition.FindModule<GroundModule>().TangentialRetention = 0.5f;
         var runtime = new ParticleEmitterRuntime(definition) { WorldMatrix = Matrix.CreateTranslation(100, 99, 0) };
@@ -625,7 +625,7 @@ public class ParticleSimulationTests
         baseline.SimulationSpace = ParticleSimulationSpace.World;
         foreach (var definition in new[] { baseline, candidate })
         {
-            definition.Initial.Speed = new FloatRange(1, 2);
+            definition.FindModule<ParticleModule>().Speed = new FloatRange(1, 2);
             definition.GetOrAddModule<GravityModule>().Acceleration = new Vector3(1, -8, 4) * 1;
             definition.GetOrAddModule<DragModule>().Drag = 0.15f;
             definition.GetOrAddModule<DampingModule>().Damping = new Vector3(2, 0.5f, 1);
@@ -648,8 +648,8 @@ public class ParticleSimulationTests
     {
         var definition = GroundDefinition();
         definition.MaxParticles = 16;
-        definition.Initial.Lifetime = FloatRange.Constant(0.125f);
-        definition.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(0, -4, 0));
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(0.125f);
+        definition.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(0, -4, 0));
         definition.FindModule<GroundModule>().JitterX = new DiscreteFloatRange(-1, 0.5f, 5);
         var runtime = new ParticleEmitterRuntime(definition) { WorldMatrix = Matrix.CreateTranslation(0, 0.1f, 0) };
         void Playback(int steps)
@@ -755,8 +755,8 @@ public class ParticleSimulationTests
     public void Update_Damping_IsAppliedAfterTheMoveOnEachAxis()
     {
         ParticleEmitterDefinition definition = CreateDefinition();
-        definition.Initial.Speed = FloatRange.Constant(0.0f);
-        definition.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(4.0f, 4.0f, 4.0f));
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(0.0f);
+        definition.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(4.0f, 4.0f, 4.0f));
         definition.GetOrAddModule<DampingModule>().Damping = new Vector3(2.0f, 0.0f, 0.5f);
         var runtime = new ParticleEmitterRuntime(definition);
         runtime.Emit(1);
@@ -777,13 +777,13 @@ public class ParticleSimulationTests
         foreach (Vector3 damping in new[] { new Vector3(-1.0f, 0.0f, 0.0f), new Vector3(0.0f, float.NaN, 0.0f), new Vector3(0.0f, 0.0f, float.PositiveInfinity) })
         {
             var asset = new ParticleEffectAsset();
-            asset.Emitters.Add(new ParticleEmitterDefinition { Name = "E", Modules = { new DampingModule { Damping = damping } } });
+            asset.Emitters.Add(new ParticleEmitterDefinition { Name = "E", Modules = { new RateModule(), new DampingModule { Damping = damping } } });
 
             Assert.Contains("Emitter 'E' damping must be finite and non-negative on every axis.", asset.Validate());
         }
 
         var valid = new ParticleEffectAsset();
-        valid.Emitters.Add(new ParticleEmitterDefinition { Name = "E", Modules = { new DampingModule { Damping = new Vector3(2.0f, 0.0f, 0.5f) } } });
+        valid.Emitters.Add(new ParticleEmitterDefinition { Name = "E", Modules = { new RateModule(), new DampingModule { Damping = new Vector3(2.0f, 0.0f, 0.5f) } } });
         Assert.Empty(valid.Validate());
     }
 
@@ -791,13 +791,13 @@ public class ParticleSimulationTests
     public void Damping_Serialization_IsWrittenOnlyWhenNotZero_AndRoundTrips()
     {
         var plain = new ParticleEffectAsset();
-        plain.Emitters.Add(new ParticleEmitterDefinition());
+        plain.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() } });
         var plainNode = new JObject();
         ParticleEffectAssetJsonWriter.Save(plain, plainNode);
         Assert.Null(plainNode["emitters"]![0]!["simulation"]!["damping"]);
 
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition();
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() } };
         emitter.GetOrAddModule<DampingModule>().Damping = new Vector3(2.0f, 0.0f, 0.5f);
         asset.Emitters.Add(emitter);
         var node = new JObject();
@@ -815,10 +815,10 @@ public class ParticleSimulationTests
     public void Update_AppliesLifetimeCurvesAndGradient()
     {
         ParticleEmitterDefinition definition = CreateDefinition();
-        definition.Initial.Lifetime = FloatRange.Constant(2.0f);
-        definition.Initial.Speed = FloatRange.Constant(0.0f);
-        definition.Initial.Size = Vector2Range.Constant(new Vector2(4.0f, 6.0f));
-        definition.Initial.StartColor = ColorGradient.Constant(Color.White);
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(2.0f);
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(4.0f, 6.0f));
+        definition.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(Color.White);
         definition.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.FadeOut();
         definition.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.FadeOut();
         definition.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Constant(Color.Blue);
@@ -837,8 +837,8 @@ public class ParticleSimulationTests
     public void Update_KillsParticlesAtLifetimeEnd()
     {
         ParticleEmitterDefinition definition = CreateDefinition();
-        definition.Initial.Lifetime = FloatRange.Constant(1.0f);
-        definition.Initial.Speed = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(1.0f);
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(0.0f);
         var runtime = new ParticleEmitterRuntime(definition);
         runtime.Emit(1);
 
@@ -854,7 +854,7 @@ public class ParticleSimulationTests
     {
         ParticleEmitterDefinition definition = CreateDefinition();
         definition.MaxParticles = 4;
-        definition.Initial.Lifetime = FloatRange.Constant(0.5f);
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(0.5f);
         var asset = new ParticleEffectAsset();
         asset.Emitters.Add(definition);
         var runtime = new ParticleRuntimeInstance(asset);
@@ -900,7 +900,7 @@ public class ParticleSimulationTests
     public void Update_DoesNotSimulateWhilePaused()
     {
         ParticleEmitterDefinition definition = CreateDefinition();
-        definition.Initial.Speed = FloatRange.Constant(2.0f);
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(2.0f);
         var runtime = new ParticleEmitterRuntime(definition);
         runtime.Emit(1);
         runtime.Play();
@@ -916,17 +916,18 @@ public class ParticleSimulationTests
     {
         var definition = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Duration = 10.0f,
             MaxParticles = 8,
         };
 
-        definition.Emission.RateOverTime = 0.0f;
-        definition.Initial.Lifetime = FloatRange.Constant(10.0f);
-        definition.Initial.Speed = FloatRange.Constant(0.0f);
-        definition.Initial.Rotation = FloatRange.Constant(0.0f);
-        definition.Initial.AngularVelocity = FloatRange.Constant(0.0f);
-        definition.Initial.Size = Vector2Range.Constant(Vector2.One);
-        definition.Initial.StartColor = ColorGradient.Constant(Color.White);
+        definition.GetOrAddModule<RateModule>().Rate = 0.0f;
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(10.0f);
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().Rotation = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().AngularVelocity = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().Size = Vector2Range.Constant(Vector2.One);
+        definition.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(Color.White);
         definition.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
         definition.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
         definition.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(1.0f);

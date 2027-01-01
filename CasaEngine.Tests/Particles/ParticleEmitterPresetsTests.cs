@@ -21,7 +21,7 @@ public class ParticleEmitterPresetsTests
     {
         ParticleEmitterDefinition definition = ParticleEmitterPresets.Create((ParticleEffectPresetKind)preset);
 
-        Assert.True(definition.Initial.StartColor.Evaluate(0.0f).A > 0);
+        Assert.True(definition.FindModule<ParticleModule>().StartColor.Evaluate(0.0f).A > 0);
     }
 
     [Theory]

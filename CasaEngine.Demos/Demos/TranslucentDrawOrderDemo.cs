@@ -190,15 +190,15 @@ public sealed class TranslucentDrawOrderDemo : Demo
     private static ParticleSystemComponent AddSmoke(World world, float x)
     {
         var asset = new ParticleEffectAsset { Name = "Demo_TranslucentOrderSmoke" };
-        var emitter = new ParticleEmitterDefinition { Name = "Smoke", Duration = 1f, Looping = true, MaxParticles = 64 };
-        emitter.Emission.RateOverTime = 16f;
-        emitter.Shape.ShapeType = ParticleShapeType.Cone;
-        emitter.Shape.AngleDegrees = 12f;
-        emitter.Initial.Lifetime = new FloatRange(1.2f, 1.8f);
-        emitter.Initial.Speed = new FloatRange(0.7f, 1.1f);
-        emitter.Initial.Rotation = new FloatRange(-0.4f, 0.4f);
-        emitter.Initial.Size = new Vector2Range(new Vector2(0.7f), new Vector2(1.1f));
-        emitter.Initial.StartColor = ColorGradient.White;
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Smoke", Duration = 1f, Looping = true, MaxParticles = 64 };
+        emitter.GetOrAddModule<RateModule>().Rate = 16f;
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Cone;
+        emitter.GetOrAddModule<ShapeModule>().AngleDegrees = 12f;
+        emitter.FindModule<ParticleModule>().Lifetime = new FloatRange(1.2f, 1.8f);
+        emitter.FindModule<ParticleModule>().Speed = new FloatRange(0.7f, 1.1f);
+        emitter.FindModule<ParticleModule>().Rotation = new FloatRange(-0.4f, 0.4f);
+        emitter.FindModule<ParticleModule>().Size = new Vector2Range(new Vector2(0.7f), new Vector2(1.1f));
+        emitter.FindModule<ParticleModule>().StartColor = ColorGradient.White;
 
         // In the space of the entity: the whole smoke goes back and forth with it.
         emitter.SimulationSpace = ParticleSimulationSpace.Local;

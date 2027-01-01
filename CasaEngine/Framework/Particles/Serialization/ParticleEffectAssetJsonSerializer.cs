@@ -100,13 +100,13 @@ public static class ParticleEffectAssetJsonSerializer
             Looping = node["looping"]?.GetBoolean() ?? true,
             StartDelay = node["start_delay"]?.GetSingle() ?? 0.0f,
             MaxParticles = node["max_particles"]?.GetInt32() ?? 1000,
-            Emission = LoadEmission(node["emission"] as JObject),
-            Shape = LoadShape(node["shape"] as JObject),
-            Initial = LoadInitial(node["initial"] as JObject, version, emitterIndex),
-            Flip = LoadFlip(node["flip"] as JObject),
             Renderer = LoadRenderer(node["renderer"] as JObject, version, emitterIndex),
             Trail = node["trail"] is { } trail ? LoadTrail(trail, version, $"emitters[{emitterIndex}].trail") : null,
         };
+        LoadEmission(emitter, node["emission"] as JObject);
+        LoadShape(emitter, node["shape"] as JObject);
+        LoadInitial(emitter, node["initial"] as JObject, version, emitterIndex);
+        LoadFlip(emitter, node["flip"] as JObject);
         LoadSimulation(emitter, node["simulation"] as JObject, version, emitterIndex);
         if (node["collision"] is { } collision)
         {
@@ -191,20 +191,22 @@ public static class ParticleEffectAssetJsonSerializer
             ? id
             : throw new JsonSerializationException($"{path}: expected a non-empty emitter GUID.");
 
-    private static ParticleEmissionModule LoadEmission(JObject node)
+    // A module is added only for a value that differs from what the writer writes without it.
+    private static void LoadEmission(ParticleEmitterDefinition emitter, JObject node)
     {
-        var emission = new ParticleEmissionModule();
-        if (node == null)
+        var rate = new RateModule();
+        rate.Rate = node?["rate_over_time"]?.GetSingle() ?? rate.Rate;
+        if (!HasBits(rate.Rate, 0f))
         {
-            return emission;
+            emitter.Modules.Add(rate);
         }
 
-        emission.RateOverTime = node["rate_over_time"]?.GetSingle() ?? emission.RateOverTime;
-        emission.Bursts.Clear();
-        if (node["bursts"] is not JArray burstsNode)
+        if (node?["bursts"] is not JArray burstsNode)
         {
-            return emission;
+            return;
         }
+
+        var bursts = new BurstsModule();
 
         for (int burstIndex = 0; burstIndex < burstsNode.Count; burstIndex++)
         {
@@ -214,7 +216,7 @@ public static class ParticleEffectAssetJsonSerializer
                 continue;
             }
 
-            emission.Bursts.Add(new ParticleBurst
+            bursts.Bursts.Add(new ParticleBurst
             {
                 Time = burstNode["time"]?.GetSingle() ?? 0.0f,
                 CountMin = burstNode["count_min"]?.GetInt32() ?? 1,
@@ -222,16 +224,20 @@ public static class ParticleEffectAssetJsonSerializer
             });
         }
 
-        return emission;
+        if (bursts.Bursts.Count > 0)
+        {
+            emitter.Modules.Add(bursts);
+        }
     }
 
-    private static ParticleShapeModule LoadShape(JObject node)
+    private static void LoadShape(ParticleEmitterDefinition emitter, JObject node)
     {
-        var shape = new ParticleShapeModule();
         if (node == null)
         {
-            return shape;
+            return;
         }
+
+        var shape = new ShapeModule();
 
         shape.ShapeType = node["shape_type"] is { } shapeTypeToken ? shapeTypeToken.GetEnum<ParticleShapeType>() : shape.ShapeType;
         shape.Size = node["size"] is { } sizeToken ? sizeToken.GetVector3() : shape.Size;
@@ -241,16 +247,35 @@ public static class ParticleEffectAssetJsonSerializer
         shape.ArcDegrees = node["arc_degrees"]?.GetSingle() ?? shape.ArcDegrees;
         shape.RotationDegrees = node["rotation_degrees"] is { } rotationToken ? rotationToken.GetVector3() : shape.RotationDegrees;
         shape.DirectionFromAngle = node["direction_from_angle"]?.GetBoolean() ?? shape.DirectionFromAngle;
-        return shape;
+        if (!IsDefaultShape(shape))
+        {
+            emitter.Modules.Add(shape);
+        }
     }
 
-    private static ParticleInitialModule LoadInitial(JObject node, int version, int emitterIndex)
+    private static bool IsDefaultShape(ShapeModule shape)
     {
-        var initial = new ParticleInitialModule();
+        var absent = new ShapeModule();
+        return shape.ShapeType == absent.ShapeType
+            && HasBits(shape.Size, absent.Size)
+            && HasBits(shape.Radius, absent.Radius)
+            && HasBits(shape.AngleDegrees, absent.AngleDegrees)
+            && shape.EmitFromShell == absent.EmitFromShell
+            && HasBits(shape.ArcDegrees, absent.ArcDegrees)
+            && HasBits(shape.RotationDegrees, absent.RotationDegrees)
+            && shape.DirectionFromAngle == absent.DirectionFromAngle;
+    }
+
+    private static void LoadInitial(ParticleEmitterDefinition emitter, JObject node, int version, int emitterIndex)
+    {
         if (node == null)
         {
-            return initial;
+            return;
         }
+
+        ParticleModule initial = emitter.FindModule<ParticleModule>();
+        var addVelocity = new AddVelocityModule();
+        var meshRotation = new MeshRotationModule();
 
         initial.Lifetime = LoadFloatRange(node["lifetime"] as JObject, initial.Lifetime);
         initial.Speed = LoadFloatRange(node["speed"] as JObject, initial.Speed);
@@ -258,22 +283,22 @@ public static class ParticleEffectAssetJsonSerializer
         initial.AngularVelocity = LoadFloatRange(node["angular_velocity"] as JObject, initial.AngularVelocity);
         initial.Size = LoadVector2Range(node["size"] as JObject, initial.Size);
         initial.StartColor = LoadColorGradient(node["start_color"] as JObject, initial.StartColor, version, $"emitters[{emitterIndex}].initial.start_color");
-        initial.VelocityAdd = LoadVector3Range(node["velocity_add"] as JObject, initial.VelocityAdd);
+        addVelocity.Velocity = LoadVector3Range(node["velocity_add"] as JObject, addVelocity.Velocity);
         initial.UniformSize = node["uniform_size"]?.GetBoolean() ?? initial.UniformSize;
 
         if (node["mesh_yaw_degrees"] is { } yaw)
         {
-            initial.MeshYawDegrees = LoadDiscreteRange(yaw, $"emitters[{emitterIndex}].initial.mesh_yaw_degrees", version);
+            meshRotation.YawDegrees = LoadDiscreteRange(yaw, $"emitters[{emitterIndex}].initial.mesh_yaw_degrees", version);
         }
 
         if (node["mesh_rotation_degrees"] is { } rotation)
         {
-            initial.MeshRotationDegrees = ReadFiniteVector3Range(rotation, $"emitters[{emitterIndex}].initial.mesh_rotation_degrees", version);
+            meshRotation.RotationDegrees = ReadFiniteVector3Range(rotation, $"emitters[{emitterIndex}].initial.mesh_rotation_degrees", version);
         }
 
         if (node["mesh_angular_velocity"] is { } angularVelocity)
         {
-            initial.MeshAngularVelocity = ReadFiniteVector3Range(angularVelocity, $"emitters[{emitterIndex}].initial.mesh_angular_velocity", version);
+            meshRotation.AngularVelocity = ReadFiniteVector3Range(angularVelocity, $"emitters[{emitterIndex}].initial.mesh_angular_velocity", version);
         }
 
         if (node["velocity_add_grid"] is { } velocity)
@@ -286,21 +311,29 @@ public static class ParticleEffectAssetJsonSerializer
 
             if (axes["x"] is { } x)
             {
-                initial.VelocityAddXGrid = LoadDiscreteRange(x, $"{path}.x", version);
+                addVelocity.XGrid = LoadDiscreteRange(x, $"{path}.x", version);
             }
 
             if (axes["y"] is { } y)
             {
-                initial.VelocityAddYGrid = LoadDiscreteRange(y, $"{path}.y", version);
+                addVelocity.YGrid = LoadDiscreteRange(y, $"{path}.y", version);
             }
 
             if (axes["z"] is { } z)
             {
-                initial.VelocityAddZGrid = LoadDiscreteRange(z, $"{path}.z", version);
+                addVelocity.ZGrid = LoadDiscreteRange(z, $"{path}.z", version);
             }
         }
 
-        return initial;
+        if (!addVelocity.Velocity.IsZero || addVelocity.HasGrid)
+        {
+            emitter.Modules.Add(addVelocity);
+        }
+
+        if (meshRotation.YawDegrees != null || !meshRotation.RotationDegrees.IsZero || !meshRotation.AngularVelocity.IsZero)
+        {
+            emitter.Modules.Add(meshRotation);
+        }
     }
 
     private static DiscreteFloatRange LoadDiscreteRange(JToken token, string path, int version)
@@ -345,17 +378,21 @@ public static class ParticleEffectAssetJsonSerializer
         return value;
     }
 
-    private static ParticleFlipModule LoadFlip(JObject node)
+    private static void LoadFlip(ParticleEmitterDefinition emitter, JObject node)
     {
-        var flip = new ParticleFlipModule();
         if (node == null)
         {
-            return flip;
+            return;
         }
+
+        var flip = new FlipModule();
 
         flip.XProbability = node["x_probability"]?.GetSingle() ?? flip.XProbability;
         flip.YProbability = node["y_probability"]?.GetSingle() ?? flip.YProbability;
-        return flip;
+        if (!HasBits(flip.XProbability, 0f) || !HasBits(flip.YProbability, 0f))
+        {
+            emitter.Modules.Add(flip);
+        }
     }
 
     private static void LoadForces(List<EmitterModule> modules, JToken token, int version, string path)
@@ -576,7 +613,7 @@ public static class ParticleEffectAssetJsonSerializer
             LoadForces(emitter.Modules, forces, version, $"emitters[{emitterIndex}].simulation.forces");
         }
 
-        var rotation = new MeshRotationModule();
+        MeshRotationModule rotation = emitter.FindModule<MeshRotationModule>() ?? new MeshRotationModule();
         if (node["mesh_angular_damping"] is { } angularDamping)
         {
             string path = $"emitters[{emitterIndex}].simulation.mesh_angular_damping";
@@ -589,7 +626,7 @@ public static class ParticleEffectAssetJsonSerializer
             RequireMotionModules(version, path);
             rotation.AngularVelocityOverLife = ReadFiniteCurve(curve, path);
         }
-        if (rotation.AngularDamping != 0f || !rotation.AngularVelocityOverLife.IsOne)
+        if ((rotation.AngularDamping != 0f || !rotation.AngularVelocityOverLife.IsOne) && !emitter.Modules.Contains(rotation))
         {
             emitter.Modules.Add(rotation);
         }
@@ -597,6 +634,9 @@ public static class ParticleEffectAssetJsonSerializer
 
     private static bool HasBits(float value, float expected)
         => BitConverter.SingleToInt32Bits(value) == BitConverter.SingleToInt32Bits(expected);
+
+    private static bool HasBits(Vector3 value, Vector3 expected)
+        => HasBits(value, expected.X, expected.Y, expected.Z);
 
     private static bool HasBits(Vector3 value, float x, float y, float z)
         => HasBits(value.X, x) && HasBits(value.Y, y) && HasBits(value.Z, z);

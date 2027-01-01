@@ -26,7 +26,7 @@ public sealed class ParticleStretchedBillboardFormatTests
     private static ParticleEffectAsset Asset(ParticleRenderMode mode = ParticleRenderMode.StretchedBillboard)
     {
         var asset = new ParticleEffectAsset();
-        asset.Emitters.Add(new ParticleEmitterDefinition { Name = "Rain" });
+        asset.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Rain" });
         asset.Emitters[0].Renderer.RenderMode = mode;
         return asset;
     }

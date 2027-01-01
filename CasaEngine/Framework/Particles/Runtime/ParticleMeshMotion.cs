@@ -46,9 +46,9 @@ internal sealed class ParticleMeshMotion
     {
         ref ParticleMeshState state = ref States[particleIndex];
         state = default;
-        Vector3 start = _definition.Initial.MeshRotationDegrees.Sample(ref random);
+        Vector3 start = (_rotation?.RotationDegrees ?? default).Sample(ref random);
         state.Spin = Quaternion.Concatenate(ParticleMeshResources.Yaw(particle.MeshYawDegrees), VisualEffectRuntime.ComposeRotation(start));
-        state.AngularVelocity = _definition.Initial.MeshAngularVelocity.Sample(ref random) * (MathHelper.Pi / 180f);
+        state.AngularVelocity = (_rotation?.AngularVelocity ?? default).Sample(ref random) * (MathHelper.Pi / 180f);
     }
 
     /// <summary>

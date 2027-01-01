@@ -23,8 +23,8 @@ public sealed class ParticleForceFormatTests
     private static ParticleEffectAsset Asset(params ForceModule[] forces)
     {
         var asset = new ParticleEffectAsset();
-        asset.Emitters.Add(new ParticleEmitterDefinition());
-        asset.Emitters.Add(new ParticleEmitterDefinition { Name = "Ring" });
+        asset.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() } });
+        asset.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Ring" });
         asset.Emitters[1].Modules.AddRange(forces);
         return asset;
     }

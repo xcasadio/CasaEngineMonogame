@@ -126,6 +126,10 @@ public sealed class ParticleEmitterRuntime
 
     public BoundingBox WorldBounds { get; private set; }
 
+    // The enabled emission modules of the stack, read once, when the runtime is built.
+    private readonly RateModule[] _rates;
+    private readonly BurstsModule[] _bursts;
+
     public ParticleEmitterRuntime(ParticleEmitterDefinition definition, uint randomSeed = 1u)
     {
         ArgumentNullException.ThrowIfNull(definition);
@@ -160,6 +164,8 @@ public sealed class ParticleEmitterRuntime
         }
 
         Definition = definition;
+        _rates = definition.GetEnabled<RateModule>();
+        _bursts = definition.GetEnabled<BurstsModule>();
         _program = new ParticleEmitterProgram(definition);
         _randomSeed = randomSeed == 0u ? 1u : randomSeed;
         _random = new ParticleRandom(_randomSeed);
@@ -649,7 +655,7 @@ public sealed class ParticleEmitterRuntime
     private int EmitContinuous(float previousActiveTime, float currentActiveTime)
     {
         float activeDeltaSeconds = GetActiveDeltaSeconds(previousActiveTime, currentActiveTime);
-        float scaledRate = Definition.Emission.RateOverTime * _emissionScale;
+        float scaledRate = SummedRate() * _emissionScale;
         if (activeDeltaSeconds <= 0.0f || scaledRate <= 0.0f)
         {
             return 0;
@@ -668,7 +674,7 @@ public sealed class ParticleEmitterRuntime
 
     private int EmitBursts(float previousActiveTime, float currentActiveTime)
     {
-        if (Definition.Emission.Bursts.Count == 0 || currentActiveTime < 0.0f)
+        if (_bursts.Length == 0 || currentActiveTime < 0.0f)
         {
             return 0;
         }
@@ -700,28 +706,43 @@ public sealed class ParticleEmitterRuntime
     private int EmitBurstsForCycle(float previousActiveTime, float currentActiveTime, float cycleStartTime, float duration)
     {
         int emittedCount = 0;
-        for (int burstIndex = 0; burstIndex < Definition.Emission.Bursts.Count; burstIndex++)
+        foreach (BurstsModule module in _bursts)
         {
-            ParticleBurst burst = Definition.Emission.Bursts[burstIndex];
-            if (burst.Time < 0.0f || burst.Time > duration)
+            List<ParticleBurst> bursts = module.Bursts;
+            for (int burstIndex = 0; burstIndex < bursts.Count; burstIndex++)
             {
-                continue;
-            }
+                ParticleBurst burst = bursts[burstIndex];
+                if (burst.Time < 0.0f || burst.Time > duration)
+                {
+                    continue;
+                }
 
-            float triggerTime = cycleStartTime + burst.Time;
-            if (!ShouldTriggerBurst(previousActiveTime, currentActiveTime, triggerTime))
-            {
-                continue;
-            }
+                float triggerTime = cycleStartTime + burst.Time;
+                if (!ShouldTriggerBurst(previousActiveTime, currentActiveTime, triggerTime))
+                {
+                    continue;
+                }
 
-            int scaledCount = (int)(burst.SampleCount(ref _random) * _emissionScale);
-            if (scaledCount > 0)
-            {
-                emittedCount += EmitParticles(scaledCount);
+                int scaledCount = (int)(burst.SampleCount(ref _random) * _emissionScale);
+                if (scaledCount > 0)
+                {
+                    emittedCount += EmitParticles(scaledCount);
+                }
             }
         }
 
         return emittedCount;
+    }
+
+    private float SummedRate()
+    {
+        float rate = 0.0f;
+        foreach (RateModule module in _rates)
+        {
+            rate += module.Rate;
+        }
+
+        return rate;
     }
 
     private float GetActiveDeltaSeconds(float previousActiveTime, float currentActiveTime)
@@ -795,7 +816,7 @@ public sealed class ParticleEmitterRuntime
 
     private int EmitContinuousStep(int activeStep, int stepsPerSecond)
     {
-        double rate = Definition.Emission.RateOverTime * (double)_emissionScale;
+        double rate = SummedRate() * (double)_emissionScale;
         if (rate <= 0.0)
         {
             return 0;
@@ -809,30 +830,34 @@ public sealed class ParticleEmitterRuntime
     private int EmitBurstsStep(int cycleStep, int cycleLength, int stepsPerSecond)
     {
         int emittedCount = 0;
-        for (int burstIndex = 0; burstIndex < Definition.Emission.Bursts.Count; burstIndex++)
+        foreach (BurstsModule module in _bursts)
         {
-            ParticleBurst burst = Definition.Emission.Bursts[burstIndex];
-            if (burst.Time < 0.0f || burst.Time > Definition.Duration)
+            List<ParticleBurst> bursts = module.Bursts;
+            for (int burstIndex = 0; burstIndex < bursts.Count; burstIndex++)
             {
-                continue;
-            }
+                ParticleBurst burst = bursts[burstIndex];
+                if (burst.Time < 0.0f || burst.Time > Definition.Duration)
+                {
+                    continue;
+                }
 
-            double burstStep = Math.Round(burst.Time * (double)stepsPerSecond, MidpointRounding.AwayFromZero);
-            if (cycleLength > 0 && (burst.Time == Definition.Duration || burstStep >= cycleLength))
-            {
-                // A burst at the cycle boundary still belongs to the cycle that ends there.
-                burstStep = cycleLength - 1;
-            }
+                double burstStep = Math.Round(burst.Time * (double)stepsPerSecond, MidpointRounding.AwayFromZero);
+                if (cycleLength > 0 && (burst.Time == Definition.Duration || burstStep >= cycleLength))
+                {
+                    // A burst at the cycle boundary still belongs to the cycle that ends there.
+                    burstStep = cycleLength - 1;
+                }
 
-            if (burstStep != cycleStep)
-            {
-                continue;
-            }
+                if (burstStep != cycleStep)
+                {
+                    continue;
+                }
 
-            int scaledCount = (int)(burst.SampleCount(ref _random) * _emissionScale);
-            if (scaledCount > 0)
-            {
-                emittedCount += EmitParticles(scaledCount);
+                int scaledCount = (int)(burst.SampleCount(ref _random) * _emissionScale);
+                if (scaledCount > 0)
+                {
+                    emittedCount += EmitParticles(scaledCount);
+                }
             }
         }
 

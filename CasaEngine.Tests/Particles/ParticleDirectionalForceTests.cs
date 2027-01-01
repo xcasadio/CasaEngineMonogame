@@ -33,10 +33,10 @@ public sealed class ParticleDirectionalForceTests
 
     private static ParticleEmitterDefinition Definition(ParticleSimulationSpace simulation, params ForceModule[] forces)
     {
-        var definition = new ParticleEmitterDefinition { Duration = 100f, MaxParticles = 32 };
-        definition.Emission.RateOverTime = 0f;
-        definition.Initial.Lifetime = FloatRange.Constant(100f);
-        definition.Initial.Speed = FloatRange.Constant(0f);
+        var definition = new ParticleEmitterDefinition { Modules = { new RateModule() }, Duration = 100f, MaxParticles = 32 };
+        definition.GetOrAddModule<RateModule>().Rate = 0f;
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(100f);
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(0f);
         definition.SimulationSpace = simulation;
         definition.Modules.AddRange(forces);
         return definition;
@@ -90,7 +90,7 @@ public sealed class ParticleDirectionalForceTests
         ForceModule push = Push(Vector3.UnitZ, -6f, World);
         push.OverLifetime = FloatCurve.FadeIn();
         ParticleEmitterDefinition definition = Definition(simulation, push);
-        definition.Initial.Lifetime = FloatRange.Constant(2f);
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(2f);
         definition.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(0.5f);
         ParticleEmitterRuntime runtime = Born(definition);
         Play(runtime, cadence, cadence, stepped);
@@ -265,8 +265,8 @@ public sealed class ParticleDirectionalForceTests
         {
             ParticleEmitterDefinition definition = Definition(World, forces);
             definition.GetOrAddModule<GravityModule>().Acceleration = gravity;
-            definition.Initial.Speed = new FloatRange(0f, 4f);
-            definition.Shape.ShapeType = ParticleShapeType.Sphere;
+            definition.FindModule<ParticleModule>().Speed = new FloatRange(0f, 4f);
+            definition.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
             definition.Modules.Add(new GroundModule { GroundHeight = 1f, Restitution = 0.6f, RestSpeed = restSpeed });
             return definition;
         }

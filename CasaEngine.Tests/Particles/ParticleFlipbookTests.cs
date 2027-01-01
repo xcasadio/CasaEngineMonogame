@@ -107,17 +107,18 @@ public class ParticleFlipbookTests
     {
         var definition = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Duration = 10.0f,
             MaxParticles = 4,
         };
 
-        definition.Emission.RateOverTime = 0.0f;
-        definition.Initial.Lifetime = FloatRange.Constant(10.0f);
-        definition.Initial.Speed = FloatRange.Constant(0.0f);
-        definition.Initial.Rotation = FloatRange.Constant(0.0f);
-        definition.Initial.AngularVelocity = FloatRange.Constant(0.0f);
-        definition.Initial.Size = Vector2Range.Constant(Vector2.One);
-        definition.Initial.StartColor = ColorGradient.Constant(Color.White);
+        definition.GetOrAddModule<RateModule>().Rate = 0.0f;
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(10.0f);
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().Rotation = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().AngularVelocity = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().Size = Vector2Range.Constant(Vector2.One);
+        definition.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(Color.White);
         definition.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
         definition.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
         definition.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(1.0f);

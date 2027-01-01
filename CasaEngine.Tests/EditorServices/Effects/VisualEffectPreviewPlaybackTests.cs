@@ -691,7 +691,7 @@ public sealed class VisualEffectPreviewPlaybackTests
         using var fixture = new Fixture();
         var assets = fixture.World.Game.AssetContentManager;
         var textureId = Guid.NewGuid();
-        var emitter = new ParticleEmitterDefinition { Name = "Spark" };
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Spark" };
         emitter.Renderer.TextureAssetId = textureId;
         var particles = new ParticleEffectAsset();
         particles.Emitters.Add(emitter);
@@ -837,11 +837,11 @@ public sealed class VisualEffectPreviewPlaybackTests
 
     private static ParticleEmitterDefinition NewSpawnEmitter()
     {
-        var emitter = new ParticleEmitterDefinition();
-        emitter.Shape.ShapeType = ParticleShapeType.Point;
-        emitter.Emission.RateOverTime = Rate;
-        emitter.Initial.Lifetime = FloatRange.Constant(2);
-        emitter.Initial.Speed = FloatRange.Constant(1);
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() } };
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Point;
+        emitter.GetOrAddModule<RateModule>().Rate = Rate;
+        emitter.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(2);
+        emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(1);
         emitter.SimulationSpace = ParticleSimulationSpace.World;
         return emitter;
     }

@@ -13,11 +13,11 @@ public sealed class ParticleLiveDefinitionTests
     [InlineData(true)]
     public void ANeutralSettingChangedWhilePlaying_Acts(bool stepped)
     {
-        var definition = new ParticleEmitterDefinition { MaxParticles = 1 };
-        definition.Emission.RateOverTime = 0f;
-        definition.Initial.Lifetime = FloatRange.Constant(10f);
-        definition.Initial.Speed = FloatRange.Constant(2f);
-        definition.Initial.Size = Vector2Range.Constant(Vector2.One);
+        var definition = new ParticleEmitterDefinition { Modules = { new RateModule() }, MaxParticles = 1 };
+        definition.GetOrAddModule<RateModule>().Rate = 0f;
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(10f);
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(2f);
+        definition.FindModule<ParticleModule>().Size = Vector2Range.Constant(Vector2.One);
         definition.Renderer.Flipbook.Columns = 4;
         // The stack is read when the runtime is built: the modules are there, with neutral values.
         definition.GetOrAddModule<SizeOverLifeModule>();

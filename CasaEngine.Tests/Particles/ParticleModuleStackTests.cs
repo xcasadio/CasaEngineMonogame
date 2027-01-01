@@ -13,12 +13,12 @@ public sealed class ParticleModuleStackTests
 {
     private static ParticleEmitterDefinition Definition(params EmitterModule[] modules)
     {
-        var definition = new ParticleEmitterDefinition { MaxParticles = 8, SimulationSpace = ParticleSimulationSpace.World };
-        definition.Emission.RateOverTime = 0f;
-        definition.Shape.ShapeType = ParticleShapeType.Sphere;
-        definition.Initial.Lifetime = FloatRange.Constant(100f);
-        definition.Initial.Speed = FloatRange.Constant(2f);
-        definition.Initial.Size = Vector2Range.Constant(Vector2.One);
+        var definition = new ParticleEmitterDefinition { Modules = { new RateModule() }, MaxParticles = 8, SimulationSpace = ParticleSimulationSpace.World };
+        definition.GetOrAddModule<RateModule>().Rate = 0f;
+        definition.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(100f);
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(2f);
+        definition.FindModule<ParticleModule>().Size = Vector2Range.Constant(Vector2.One);
         definition.Modules.AddRange(modules);
         return definition;
     }
@@ -97,6 +97,98 @@ public sealed class ParticleModuleStackTests
     }
 
     [Fact]
+    public void ABirthOrEmissionModuleMovedAcrossGroups_ChangesNoDraw()
+    {
+        ParticleEmitterDefinition straight = Births();
+        ParticleEmitterDefinition reversed = Births();
+        reversed.Modules.Reverse();
+
+        Assert.Equal(PlayEmission(straight), PlayEmission(reversed));
+    }
+
+    [Fact]
+    public void WithoutARateModuleNothingIsEmitted_AndWithoutAShapeAParticleIsBornAtTheOriginLeavingUpward()
+    {
+        var definition = new ParticleEmitterDefinition { MaxParticles = 8 };
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(2f);
+
+        Assert.Empty(PlayEmission(definition));
+
+        var emitter = new ParticleEmitterRuntime(definition, 7u);
+        emitter.Play();
+        emitter.Emit(1);
+        Particle particle = emitter.GetParticle(emitter.AliveParticleIndices[0]);
+        Assert.Equal(Vector3.Zero, particle.Position);
+        Assert.Equal(new Vector3(0f, 2f, 0f), particle.Velocity);
+    }
+
+    [Fact]
+    public void TheRatesBurstsAndAddedVelocitiesOfSeveralModules_AddUp()
+    {
+        static ParticleEmitterDefinition Make(params EmitterModule[] modules)
+        {
+            var definition = new ParticleEmitterDefinition { MaxParticles = 100 };
+            definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(0f);
+            definition.Modules.AddRange(modules);
+            return definition;
+        }
+
+        static AddVelocityModule Added(float x) => new() { Velocity = Vector3Range.Constant(new Vector3(x, 0f, 0f)) };
+
+        static BurstsModule Burst(int count) => new() { Bursts = { new ParticleBurst { CountMin = count, CountMax = count } } };
+
+        Particle[] twice = PlayEmission(Make(new RateModule { Rate = 5f }, new RateModule { Rate = 7f }, Burst(2), Burst(3), Added(1f), Added(2f)));
+        Particle[] once = PlayEmission(Make(new RateModule { Rate = 12f }, Burst(5), Added(3f)));
+
+        Assert.Equal(once, twice);
+    }
+
+    [Fact]
+    public void AnEmitterWithoutItsParticleModule_IsRefused()
+    {
+        var definition = new ParticleEmitterDefinition();
+        definition.Modules.RemoveAll(static module => module is ParticleModule);
+
+        Assert.Throws<ArgumentException>(() => new ParticleEmitterRuntime(definition));
+        var asset = new ParticleEffectAsset();
+        asset.Emitters.Add(definition);
+        Assert.Throws<InvalidOperationException>(() => ParticleEffectAssetJsonWriter.Save(asset, new JObject()));
+    }
+
+    private static ParticleEmitterDefinition Births()
+    {
+        var definition = new ParticleEmitterDefinition { MaxParticles = 16, SimulationSpace = ParticleSimulationSpace.World };
+        definition.Modules.AddRange(
+        [
+            new RateModule { Rate = 6f },
+            new BurstsModule { Bursts = { new ParticleBurst { CountMin = 1, CountMax = 5 } } },
+            new ShapeModule { ShapeType = ParticleShapeType.Sphere },
+            new AddVelocityModule { Velocity = new Vector3Range(-Vector3.One, Vector3.One) },
+            new FlipModule { XProbability = 0.5f, YProbability = 0.5f },
+            new MeshRotationModule { YawDegrees = new DiscreteFloatRange(0f, 90f, 4) },
+        ]);
+        return definition;
+    }
+
+    private static Particle[] PlayEmission(ParticleEmitterDefinition definition)
+    {
+        var emitter = new ParticleEmitterRuntime(definition, 7u);
+        emitter.Play();
+        for (int step = 0; step < 30; step++)
+        {
+            emitter.Update(1f / 30f);
+        }
+
+        var particles = new List<Particle>();
+        foreach (int index in emitter.AliveParticleIndices)
+        {
+            particles.Add(emitter.GetParticle(index));
+        }
+
+        return particles.ToArray();
+    }
+
+    [Fact]
     public void AnOrbitAndARadial_RunInTheOrderOfTheStack()
     {
         // Constant strengths: only the order of the moves changes, not what is drawn.
@@ -160,6 +252,7 @@ public sealed class ParticleModuleStackTests
     public void AStackWithEveryModule_AllocatesNothingWhileItPlays()
     {
         ParticleEmitterDefinition definition = Definition(
+            new AddVelocityModule { Velocity = Vector3Range.Constant(Vector3.One) }, new FlipModule { XProbability = 0.5f },
             new GravityModule(), Attraction(), new VortexModule(), new DirectionalModule(), new DragModule { Drag = 0.1f },
             new SpeedOverLifeModule { Curve = FloatCurve.FadeOut() }, new GroundModule { GroundHeight = -5f, Restitution = 0.5f },
             Orbit(45f), Radial(0.1f), new DampingModule { Damping = Vector3.One },

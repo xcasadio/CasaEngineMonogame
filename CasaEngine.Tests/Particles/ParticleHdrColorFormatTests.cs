@@ -30,11 +30,11 @@ public sealed class ParticleHdrColorFormatTests
     private static ParticleEffectAsset HdrAsset()
     {
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition();
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() } };
         var start = new ColorGradient();
         start.AddColorKey(0f, new Color(255, 192, 128), 2f);
         start.AddColorKey(1f, new Color(255, 64, 0));
-        emitter.Initial.StartColor = start;
+        emitter.FindModule<ParticleModule>().StartColor = start;
         var lifetime = new ColorGradient();
         lifetime.AddColorKey(0f, Color.White, 4f);
         lifetime.AddColorKey(1f, Color.White, 0.5f);
@@ -57,8 +57,8 @@ public sealed class ParticleHdrColorFormatTests
         Assert.Null(startKeys[1]!["intensity"]);
 
         ParticleEffectAsset loaded = Load(saved);
-        Assert.Equal(2f, loaded.Emitters[0].Initial.StartColor.ColorKeys[0].Intensity);
-        Assert.Equal(1f, loaded.Emitters[0].Initial.StartColor.ColorKeys[1].Intensity);
+        Assert.Equal(2f, loaded.Emitters[0].FindModule<ParticleModule>().StartColor.ColorKeys[0].Intensity);
+        Assert.Equal(1f, loaded.Emitters[0].FindModule<ParticleModule>().StartColor.ColorKeys[1].Intensity);
         Assert.Equal(0.5f, loaded.Emitters[0].GetOrAddModule<ColorOverLifeModule>().Gradient.ColorKeys[1].Intensity);
         JObject again = Save(loaded);
         Assert.True(JToken.DeepEquals(saved, again), saved + "\n----\n" + again);
@@ -68,7 +68,7 @@ public sealed class ParticleHdrColorFormatTests
     public void AGradientWithoutIntensity_IsWrittenAsBefore()
     {
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition();
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() } };
         emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Fire();
         asset.Emitters.Add(emitter);
         JObject saved = Save(asset);

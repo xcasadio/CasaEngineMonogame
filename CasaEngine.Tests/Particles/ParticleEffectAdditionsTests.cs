@@ -54,7 +54,7 @@ public class ParticleEffectAdditionsTests
     {
         ParticleEffectAsset withFlipModule = CreateAsset(flipX: 0.0f);
         ParticleEffectAsset withoutFlipModule = CreateAsset(flipX: 0.0f);
-        withoutFlipModule.Emitters[0].Flip = new ParticleFlipModule();
+        withoutFlipModule.Emitters[0].Modules.RemoveAll(static module => module is FlipModule);
         var first = new ParticleRuntimeInstance(withFlipModule, 3u);
         var second = new ParticleRuntimeInstance(withoutFlipModule, 3u);
 
@@ -76,7 +76,7 @@ public class ParticleEffectAdditionsTests
     public void Flip_ProbabilityOne_AlwaysFlips()
     {
         ParticleEffectAsset asset = CreateAsset(flipX: 1.0f);
-        asset.Emitters[0].Flip.YProbability = 1.0f;
+        asset.Emitters[0].GetOrAddModule<FlipModule>().YProbability = 1.0f;
         var instance = new ParticleRuntimeInstance(asset, 9u);
 
         instance.Emit(50);
@@ -238,7 +238,7 @@ public class ParticleEffectAdditionsTests
     {
         ParticleSystemComponent component = CreateAttachedComponent();
         ParticleEffectAsset asset = CreateAsset(flipX: 0.0f);
-        asset.Emitters[0].Emission.RateOverTime = 15.0f;
+        asset.Emitters[0].GetOrAddModule<RateModule>().Rate = 15.0f;
         asset.Emitters[0].Duration = 10.0f;
         component.SetParticleEffectAsset(asset);
         component.OwnerDriven = true;
@@ -261,7 +261,7 @@ public class ParticleEffectAdditionsTests
     {
         ParticleSystemComponent component = CreateAttachedComponent();
         ParticleEffectAsset asset = CreateAsset(flipX: 0.0f);
-        asset.Emitters[0].Emission.RateOverTime = 1.0f;
+        asset.Emitters[0].GetOrAddModule<RateModule>().Rate = 1.0f;
         asset.Emitters[0].Duration = 10.0f;
         component.SetParticleEffectAsset(asset);
 
@@ -289,7 +289,7 @@ public class ParticleEffectAdditionsTests
     {
         ParticleEffectAsset asset = CreateAsset(flipX: 0.25f);
         asset.Seed = 123456u;
-        asset.Emitters[0].Flip.YProbability = 0.75f;
+        asset.Emitters[0].GetOrAddModule<FlipModule>().YProbability = 0.75f;
         asset.Emitters[0].Renderer.CameraOffset = 0.125f;
         var node = new JObject();
         ParticleEffectAssetJsonWriter.Save(asset, node);
@@ -298,8 +298,8 @@ public class ParticleEffectAdditionsTests
         loaded.Load(node);
 
         Assert.Equal(123456u, loaded.Seed);
-        Assert.Equal(0.25f, loaded.Emitters[0].Flip.XProbability);
-        Assert.Equal(0.75f, loaded.Emitters[0].Flip.YProbability);
+        Assert.Equal(0.25f, loaded.Emitters[0].GetOrAddModule<FlipModule>().XProbability);
+        Assert.Equal(0.75f, loaded.Emitters[0].GetOrAddModule<FlipModule>().YProbability);
         Assert.Equal(0.125f, loaded.Emitters[0].Renderer.CameraOffset);
         var again = new JObject();
         ParticleEffectAssetJsonWriter.Save(loaded, again);
@@ -416,11 +416,11 @@ public class ParticleEffectAdditionsTests
         asset.Load(original);
 
         ParticleEmitterDefinition emitter = asset.Emitters[0];
-        Assert.Equal(140.0f, emitter.Shape.ArcDegrees);
-        Assert.Equal(new Vector3(90.0f, 0.0f, 0.0f), emitter.Shape.RotationDegrees);
-        Assert.True(emitter.Shape.DirectionFromAngle);
-        Assert.Equal(new Vector3Range(new Vector3(0.0f, 0.5f, 0.0f), new Vector3(0.0f, 1.5f, 0.0f)), emitter.Initial.VelocityAdd);
-        Assert.True(emitter.Initial.UniformSize);
+        Assert.Equal(140.0f, emitter.GetOrAddModule<ShapeModule>().ArcDegrees);
+        Assert.Equal(new Vector3(90.0f, 0.0f, 0.0f), emitter.GetOrAddModule<ShapeModule>().RotationDegrees);
+        Assert.True(emitter.GetOrAddModule<ShapeModule>().DirectionFromAngle);
+        Assert.Equal(new Vector3Range(new Vector3(0.0f, 0.5f, 0.0f), new Vector3(0.0f, 1.5f, 0.0f)), emitter.GetOrAddModule<AddVelocityModule>().Velocity);
+        Assert.True(emitter.FindModule<ParticleModule>().UniformSize);
         Assert.Equal(new Vector3(2.5f, 0.0f, 2.5f), emitter.GetOrAddModule<DampingModule>().Damping);
         Assert.Empty(asset.Validate());
 
@@ -445,19 +445,19 @@ public class ParticleEffectAdditionsTests
     [Fact]
     public void Step_UsingTheShapeAndVelocityAdditions_AllocatesNothing()
     {
-        var definition = new ParticleEmitterDefinition { Looping = true, Duration = 2.0f, MaxParticles = 128 };
-        definition.Emission.RateOverTime = 30.0f;
-        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.2f, CountMin = 1, CountMax = 3 });
-        definition.Shape.ShapeType = ParticleShapeType.Circle;
-        definition.Shape.Radius = 0.0f;
-        definition.Shape.ArcDegrees = 140.0f;
-        definition.Shape.RotationDegrees = new Vector3(90.0f, 20.0f, 0.0f);
-        definition.Shape.DirectionFromAngle = true;
-        definition.Initial.Lifetime = new FloatRange(0.3f, 0.5f);
-        definition.Initial.Speed = new FloatRange(0.5f, 1.0f);
-        definition.Initial.Size = new Vector2Range(new Vector2(0.2f, 0.2f), new Vector2(0.6f, 0.6f));
-        definition.Initial.UniformSize = true;
-        definition.Initial.VelocityAdd = new Vector3Range(new Vector3(0.0f, 0.5f, 0.0f), new Vector3(0.0f, 1.5f, 0.0f));
+        var definition = new ParticleEmitterDefinition { Modules = { new RateModule() }, Looping = true, Duration = 2.0f, MaxParticles = 128 };
+        definition.GetOrAddModule<RateModule>().Rate = 30.0f;
+        definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.2f, CountMin = 1, CountMax = 3 });
+        definition.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Circle;
+        definition.GetOrAddModule<ShapeModule>().Radius = 0.0f;
+        definition.GetOrAddModule<ShapeModule>().ArcDegrees = 140.0f;
+        definition.GetOrAddModule<ShapeModule>().RotationDegrees = new Vector3(90.0f, 20.0f, 0.0f);
+        definition.GetOrAddModule<ShapeModule>().DirectionFromAngle = true;
+        definition.FindModule<ParticleModule>().Lifetime = new FloatRange(0.3f, 0.5f);
+        definition.FindModule<ParticleModule>().Speed = new FloatRange(0.5f, 1.0f);
+        definition.FindModule<ParticleModule>().Size = new Vector2Range(new Vector2(0.2f, 0.2f), new Vector2(0.6f, 0.6f));
+        definition.FindModule<ParticleModule>().UniformSize = true;
+        definition.GetOrAddModule<AddVelocityModule>().Velocity = new Vector3Range(new Vector3(0.0f, 0.5f, 0.0f), new Vector3(0.0f, 1.5f, 0.0f));
         definition.SimulationSpace = ParticleSimulationSpace.World;
         definition.GetOrAddModule<DampingModule>().Damping = new Vector3(2.5f, 0.0f, 2.5f);
         var asset = new ParticleEffectAsset();
@@ -534,8 +534,8 @@ public class ParticleEffectAdditionsTests
         ParticleEffectAsset asset = CreateAsset(flipX: 0.0f);
         Assert.Empty(asset.Validate());
 
-        asset.Emitters[0].Flip.XProbability = 1.5f;
-        asset.Emitters[0].Flip.YProbability = float.NaN;
+        asset.Emitters[0].GetOrAddModule<FlipModule>().XProbability = 1.5f;
+        asset.Emitters[0].GetOrAddModule<FlipModule>().YProbability = float.NaN;
         asset.Emitters[0].Renderer.CameraOffset = float.PositiveInfinity;
 
         IReadOnlyList<string> errors = asset.Validate();
@@ -581,18 +581,19 @@ public class ParticleEffectAdditionsTests
         var asset = new ParticleEffectAsset();
         var emitter = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Duration = 10.0f,
             MaxParticles = 256,
         };
 
-        emitter.Emission.RateOverTime = 0.0f;
-        emitter.Shape.ShapeType = ParticleShapeType.Sphere;
-        emitter.Shape.Radius = 1.0f;
-        emitter.Initial.Lifetime = new FloatRange(5.0f, 10.0f);
-        emitter.Initial.Speed = FloatRange.Constant(0.0f);
-        emitter.Initial.Size = Vector2Range.Constant(Vector2.One);
-        emitter.Initial.StartColor = ColorGradient.Constant(Color.White);
-        emitter.Flip.XProbability = flipX;
+        emitter.GetOrAddModule<RateModule>().Rate = 0.0f;
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+        emitter.GetOrAddModule<ShapeModule>().Radius = 1.0f;
+        emitter.FindModule<ParticleModule>().Lifetime = new FloatRange(5.0f, 10.0f);
+        emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(0.0f);
+        emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(Vector2.One);
+        emitter.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(Color.White);
+        emitter.GetOrAddModule<FlipModule>().XProbability = flipX;
         asset.Emitters.Add(emitter);
         return asset;
     }

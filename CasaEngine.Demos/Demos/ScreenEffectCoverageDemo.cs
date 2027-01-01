@@ -598,21 +598,22 @@ public sealed class ScreenEffectCoverageDemo : Demo
         var asset = new ParticleEffectAsset { Name = "CoverageParticle" };
         var emitter = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Name = "Coverage particle",
             Duration = 100000f,
             Looping = false,
             MaxParticles = 1,
         };
-        emitter.Emission.RateOverTime = 0f;
-        emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 1, CountMax = 1 });
-        emitter.Shape.ShapeType = ParticleShapeType.Point;
-        emitter.Shape.Radius = 0f;
-        emitter.Initial.Lifetime = FloatRange.Constant(100000f);
-        emitter.Initial.Speed = FloatRange.Constant(0f);
-        emitter.Initial.Rotation = FloatRange.Constant(0f);
-        emitter.Initial.AngularVelocity = FloatRange.Constant(0f);
-        emitter.Initial.Size = Vector2Range.Constant(new Vector2(size, size));
-        emitter.Initial.StartColor = ColorGradient.Constant(ParticleColor);
+        emitter.GetOrAddModule<RateModule>().Rate = 0f;
+        emitter.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 1, CountMax = 1 });
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Point;
+        emitter.GetOrAddModule<ShapeModule>().Radius = 0f;
+        emitter.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(100000f);
+        emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(0f);
+        emitter.FindModule<ParticleModule>().Rotation = FloatRange.Constant(0f);
+        emitter.FindModule<ParticleModule>().AngularVelocity = FloatRange.Constant(0f);
+        emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(size, size));
+        emitter.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(ParticleColor);
         emitter.SimulationSpace = ParticleSimulationSpace.World;
         emitter.Renderer.BlendMode = ParticleBlendMode.Alpha;
         asset.Emitters.Add(emitter);

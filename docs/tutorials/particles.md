@@ -120,8 +120,10 @@ var emitter = new ParticleEmitterDefinition
     MaxParticles = 96,
 };
 
-emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 28, CountMax = 40 });
-emitter.Shape.ShapeType = ParticleShapeType.Cone;
+// The demo keeps a rate of 10 per second beside the burst; without this module the emitter only bursts.
+emitter.Modules.Add(new RateModule());
+emitter.Modules.Add(new BurstsModule { Bursts = { new ParticleBurst { Time = 0.0f, CountMin = 28, CountMax = 40 } } });
+emitter.Modules.Add(new ShapeModule { ShapeType = ParticleShapeType.Cone });
 emitter.SimulationSpace = ParticleSimulationSpace.World;
 emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
 ```

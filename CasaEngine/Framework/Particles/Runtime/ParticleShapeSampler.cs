@@ -9,7 +9,7 @@ public static class ParticleShapeSampler
     private const float TwoPi = MathF.PI * 2.0f;
     private const float Epsilon = 0.000001f;
 
-    public static void Sample(ParticleShapeModule shape, ref ParticleRandom random, out Vector3 position, out Vector3 direction)
+    public static void Sample(ShapeModule shape, ref ParticleRandom random, out Vector3 position, out Vector3 direction)
     {
         ArgumentNullException.ThrowIfNull(shape);
 
@@ -50,7 +50,7 @@ public static class ParticleShapeSampler
         }
     }
 
-    private static void SampleCircle(ParticleShapeModule shape, ref ParticleRandom random, out Vector3 position, out Vector3 direction)
+    private static void SampleCircle(ShapeModule shape, ref ParticleRandom random, out Vector3 position, out Vector3 direction)
     {
         float arcDegrees = shape.ArcDegrees;
         float angleRange = arcDegrees > 0.0f && arcDegrees < 360.0f ? TwoPi * (arcDegrees / 360.0f) : TwoPi;
@@ -63,7 +63,7 @@ public static class ParticleShapeSampler
             : NormalizeOrFallback(position, Vector3.UnitY);
     }
 
-    private static void SampleBox(ParticleShapeModule shape, ref ParticleRandom random, out Vector3 position, out Vector3 direction)
+    private static void SampleBox(ShapeModule shape, ref ParticleRandom random, out Vector3 position, out Vector3 direction)
     {
         Vector3 halfSize = new(MathF.Max(0.0f, shape.Size.X) * 0.5f, MathF.Max(0.0f, shape.Size.Y) * 0.5f, MathF.Max(0.0f, shape.Size.Z) * 0.5f);
         position = new Vector3(
@@ -107,7 +107,7 @@ public static class ParticleShapeSampler
         }
     }
 
-    private static void SampleSphere(ParticleShapeModule shape, ref ParticleRandom random, out Vector3 position, out Vector3 direction)
+    private static void SampleSphere(ShapeModule shape, ref ParticleRandom random, out Vector3 position, out Vector3 direction)
     {
         direction = SampleUnitSphereDirection(ref random);
         float radius = MathF.Max(0.0f, shape.Radius);
@@ -115,7 +115,7 @@ public static class ParticleShapeSampler
         position = direction * distance;
     }
 
-    private static void SampleCone(ParticleShapeModule shape, ref ParticleRandom random, out Vector3 position, out Vector3 direction)
+    private static void SampleCone(ShapeModule shape, ref ParticleRandom random, out Vector3 position, out Vector3 direction)
     {
         position = Vector3.Zero;
         float maxAngleRadians = MathHelper.ToRadians(MathHelper.Clamp(shape.AngleDegrees, 0.0f, 180.0f));

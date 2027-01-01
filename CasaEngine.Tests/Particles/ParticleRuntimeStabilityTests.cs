@@ -105,8 +105,8 @@ public class ParticleRuntimeStabilityTests
         ParticleEmitterDefinition emitter = asset.Emitters[0];
         emitter.Duration = 0.35f;
         emitter.Looping = false;
-        emitter.Emission.RateOverTime = 0.0f;
-        emitter.Emission.Bursts.Add(new ParticleBurst
+        emitter.GetOrAddModule<RateModule>().Rate = 0.0f;
+        emitter.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst
         {
             Time = 0.0f,
             CountMin = burstCount,
@@ -121,7 +121,7 @@ public class ParticleRuntimeStabilityTests
         ParticleEmitterDefinition emitter = asset.Emitters[0];
         emitter.Duration = 1.0f;
         emitter.Looping = true;
-        emitter.Emission.RateOverTime = rateOverTime;
+        emitter.GetOrAddModule<RateModule>().Rate = rateOverTime;
         return asset;
     }
 
@@ -130,16 +130,17 @@ public class ParticleRuntimeStabilityTests
         var asset = new ParticleEffectAsset();
         var emitter = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Duration = 1.0f,
             Looping = false,
             MaxParticles = maxParticles,
         };
 
-        emitter.Shape.ShapeType = ParticleShapeType.Point;
-        emitter.Initial.Lifetime = FloatRange.Constant(lifetime);
-        emitter.Initial.Speed = FloatRange.Constant(0.1f);
-        emitter.Initial.Size = Vector2Range.Constant(Vector2.One * 0.1f);
-        emitter.Initial.StartColor = ColorGradient.White;
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Point;
+        emitter.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(lifetime);
+        emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(0.1f);
+        emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(Vector2.One * 0.1f);
+        emitter.FindModule<ParticleModule>().StartColor = ColorGradient.White;
         emitter.SimulationSpace = ParticleSimulationSpace.World;
         emitter.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
         emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.FadeOut();

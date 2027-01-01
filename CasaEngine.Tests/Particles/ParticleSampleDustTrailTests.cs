@@ -21,11 +21,11 @@ public class ParticleSampleDustTrailTests
 
         Assert.Empty(asset.Validate());
         ParticleEmitterDefinition emitter = Assert.Single(asset.Emitters);
-        Assert.Equal(140.0f, emitter.Shape.ArcDegrees);
-        Assert.Equal(new Vector3(90.0f, 180.0f, -70.0f), emitter.Shape.RotationDegrees);
-        Assert.True(emitter.Shape.DirectionFromAngle);
-        Assert.True(emitter.Initial.UniformSize);
-        Assert.False(emitter.Initial.VelocityAdd.IsZero);
+        Assert.Equal(140.0f, emitter.GetOrAddModule<ShapeModule>().ArcDegrees);
+        Assert.Equal(new Vector3(90.0f, 180.0f, -70.0f), emitter.GetOrAddModule<ShapeModule>().RotationDegrees);
+        Assert.True(emitter.GetOrAddModule<ShapeModule>().DirectionFromAngle);
+        Assert.True(emitter.FindModule<ParticleModule>().UniformSize);
+        Assert.False(emitter.GetOrAddModule<AddVelocityModule>().Velocity.IsZero);
         Assert.Equal(new Vector3(3.0f, 0.0f, 3.0f), emitter.GetOrAddModule<DampingModule>().Damping);
     }
 
@@ -42,8 +42,8 @@ public class ParticleSampleDustTrailTests
         ParticleEffectAssetJsonWriter.Save(reloaded, again);
 
         Assert.True(JToken.DeepEquals(rewritten, again));
-        Assert.Equal(asset.Emitters[0].Shape.ArcDegrees, reloaded.Emitters[0].Shape.ArcDegrees);
-        Assert.Equal(asset.Emitters[0].Initial.VelocityAdd.Max, reloaded.Emitters[0].Initial.VelocityAdd.Max);
+        Assert.Equal(asset.Emitters[0].GetOrAddModule<ShapeModule>().ArcDegrees, reloaded.Emitters[0].GetOrAddModule<ShapeModule>().ArcDegrees);
+        Assert.Equal(asset.Emitters[0].GetOrAddModule<AddVelocityModule>().Velocity.Max, reloaded.Emitters[0].GetOrAddModule<AddVelocityModule>().Velocity.Max);
         Assert.Equal(asset.Emitters[0].GetOrAddModule<DampingModule>().Damping, reloaded.Emitters[0].GetOrAddModule<DampingModule>().Damping);
     }
 

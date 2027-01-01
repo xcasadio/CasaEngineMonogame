@@ -41,6 +41,11 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
     /// <summary>What a new emitter and a new burst hold: the value a row goes back to when it is reset.</summary>
     private static readonly ParticleEmitterDefinition Defaults = new();
+    private static readonly RateModule RateDefaults = new();
+    private static readonly ShapeModule ShapeDefaults = new();
+    private static readonly ParticleModule ParticleDefaults = new();
+    private static readonly AddVelocityModule AddedVelocityDefaults = new();
+    private static readonly FlipModule FlipDefaults = new();
     private static readonly ParticleBurst DefaultBurst = new();
     private static readonly ForceModule DefaultForce = new AttractionModule();
 
@@ -411,11 +416,11 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         for (int emitterIndex = 0; emitterIndex < _particleAsset.Emitters.Count; emitterIndex++)
         {
             var emitter = _particleAsset.Emitters[emitterIndex];
+            var settings = new ParticleEmitterSettings(emitter);
             result.Add(string.Create(CultureInfo.InvariantCulture,
-                    $"Emitter[{emitterIndex}]: {emitter.Name}, enabled={emitter.Enabled}, duration={emitter.Duration:0.###}, looping={emitter.Looping}, max={emitter.MaxParticles}, rate={emitter.Emission.RateOverTime:0.###}, shape={emitter.Shape.ShapeType}, blend={emitter.Renderer.BlendMode}, flipbook={emitter.Renderer.Flipbook.Columns}x{emitter.Renderer.Flipbook.Rows}/{emitter.Renderer.Flipbook.FrameCount} fps={emitter.Renderer.Flipbook.FramesPerSecond:0.###}"));
-            var settings = new ParticleUpdateSettings(emitter);
+                    $"Emitter[{emitterIndex}]: {emitter.Name}, enabled={emitter.Enabled}, duration={emitter.Duration:0.###}, looping={emitter.Looping}, max={emitter.MaxParticles}, rate={settings.RateOverTime:0.###}, shape={settings.Shape.ShapeType}, blend={emitter.Renderer.BlendMode}, flipbook={emitter.Renderer.Flipbook.Columns}x{emitter.Renderer.Flipbook.Rows}/{emitter.Renderer.Flipbook.FrameCount} fps={emitter.Renderer.Flipbook.FramesPerSecond:0.###}"));
             result.Add($"Emitter[{emitterIndex}] Curves: size={DescribeCurve(settings.SizeOverLifetime)}, alpha={DescribeCurve(settings.AlphaOverLifetime)}, velocity={DescribeCurve(settings.VelocityOverLifetime)}");
-            result.Add($"Emitter[{emitterIndex}] Gradients: start={DescribeGradient(emitter.Initial.StartColor)}, color={DescribeGradient(settings.ColorOverLifetime)}");
+            result.Add($"Emitter[{emitterIndex}] Gradients: start={DescribeGradient(settings.Particle.StartColor)}, color={DescribeGradient(settings.ColorOverLifetime)}");
         }
 
         var previewStates = _particlePreview?.GetAutomationStateSnapshot() ?? Array.Empty<string>();
@@ -656,8 +661,8 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                 Selection.Add(path + "/" + id);
             }
 
-            AddKeyPaths(path + BurstPath, "burst", emitter.Emission.Bursts.Count);
-            var settings = new ParticleUpdateSettings(emitter);
+            var settings = new ParticleEmitterSettings(emitter);
+            AddKeyPaths(path + BurstPath, "burst", settings.Bursts.Count);
             IReadOnlyList<ForceModule> forces = settings.Forces;
             for (int force = 0; force < forces.Count; force++)
             {
@@ -682,7 +687,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                 AddKeyPaths(curvesPath + "/" + MeshAngularVelocityCurveId, "key", settings.MeshAngularVelocityOverLifetime?.Keys.Count ?? 0);
             }
 
-            AddGradientPaths(curvesPath + "/startgradient", emitter.Initial.StartColor);
+            AddGradientPaths(curvesPath + "/startgradient", settings.Particle.StartColor);
             AddGradientPaths(curvesPath + "/colorlifetime", settings.ColorOverLifetime);
         }
 
@@ -710,6 +715,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     {
         string path = EmitterPrefix + emitterIndex;
         var group = emitters.Group($"emitter{emitterIndex}", EmitterTitle(emitter, emitterIndex));
+        var settings = new ParticleEmitterSettings(emitter);
         group.CustomRow("remove", CreateButton("Remove", () => RemoveEmitter(emitterIndex)), "Emitter", spansRow: false);
         var move = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 4 };
         move.TryAddChild(CreateCompactButton("Move up", () => MoveEmitter(emitterIndex, -1)));
@@ -725,54 +731,53 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             "Start Delay", "Seconds before this emitter starts emitting.");
         emission.Property("looping", CreateProperty("Looping", () => emitter.Looping, value => emitter.Looping = value, Defaults.Looping), "Looping");
         emission.Property("maxparticles", CreateInt("Max Particles", () => emitter.MaxParticles, 1, 100000, value => emitter.MaxParticles = value, Defaults.MaxParticles), "Max Particles");
-        emission.Property("rate", CreateFloat("Rate", () => emitter.Emission.RateOverTime, 0f, 100000f, 1f, value => emitter.Emission.RateOverTime = value, Defaults.Emission.RateOverTime), "Rate");
+        emission.Property("rate", CreateFloat("Rate", () => settings.RateOverTime, 0f, 100000f, 1f, value => settings.RateOverTime = value, RateDefaults.Rate), "Rate");
         BuildBurstGroup(emission, emitter, emitterIndex);
 
         var shape = group.Group(ShapeGroup.Id, ShapeGroup.Label);
-        shape.Property("shape", CreateProperty("Shape", () => emitter.Shape.ShapeType, value => emitter.Shape.ShapeType = value, Defaults.Shape.ShapeType), "Shape");
-        shape.Property("shapearc", CreateFloat("Shape Arc", () => emitter.Shape.ArcDegrees, 0.01f, 360f, 1f, value => emitter.Shape.ArcDegrees = value, Defaults.Shape.ArcDegrees), "Shape Arc");
-        shape.Property("shaperotation", CreateVector3("Shape Rotation", () => emitter.Shape.RotationDegrees, value => emitter.Shape.RotationDegrees = value, Defaults.Shape.RotationDegrees, -3600f, 3600f, 1d), "Shape Rotation");
-        shape.Property("directionfromangle", CreateProperty("Direction From Angle", () => emitter.Shape.DirectionFromAngle, value => emitter.Shape.DirectionFromAngle = value, Defaults.Shape.DirectionFromAngle), "Direction From Angle");
+        shape.Property("shape", CreateProperty("Shape", () => settings.Shape.ShapeType, value => settings.Shape.ShapeType = value, ShapeDefaults.ShapeType), "Shape");
+        shape.Property("shapearc", CreateFloat("Shape Arc", () => settings.Shape.ArcDegrees, 0.01f, 360f, 1f, value => settings.Shape.ArcDegrees = value, ShapeDefaults.ArcDegrees), "Shape Arc");
+        shape.Property("shaperotation", CreateVector3("Shape Rotation", () => settings.Shape.RotationDegrees, value => settings.Shape.RotationDegrees = value, ShapeDefaults.RotationDegrees, -3600f, 3600f, 1d), "Shape Rotation");
+        shape.Property("directionfromangle", CreateProperty("Direction From Angle", () => settings.Shape.DirectionFromAngle, value => settings.Shape.DirectionFromAngle = value, ShapeDefaults.DirectionFromAngle), "Direction From Angle");
 
         var initialization = group.Group(InitializationGroup.Id, InitializationGroup.Label);
-        initialization.Property("lifetimemin", CreateFloat("Lifetime Min", () => emitter.Initial.Lifetime.Min, 0.001f, 3600f, 0.1f, value => emitter.Initial.Lifetime = new FloatRange(value, emitter.Initial.Lifetime.Max), Defaults.Initial.Lifetime.Min), "Lifetime Min");
-        initialization.Property("lifetimemax", CreateFloat("Lifetime Max", () => emitter.Initial.Lifetime.Max, 0.001f, 3600f, 0.1f, value => emitter.Initial.Lifetime = new FloatRange(emitter.Initial.Lifetime.Min, value), Defaults.Initial.Lifetime.Max), "Lifetime Max");
-        initialization.Property("speedmin", CreateFloat("Speed Min", () => emitter.Initial.Speed.Min, 0f, 100000f, 0.1f, value => emitter.Initial.Speed = new FloatRange(value, emitter.Initial.Speed.Max), Defaults.Initial.Speed.Min), "Speed Min");
-        initialization.Property("speedmax", CreateFloat("Speed Max", () => emitter.Initial.Speed.Max, 0f, 100000f, 0.1f, value => emitter.Initial.Speed = new FloatRange(emitter.Initial.Speed.Min, value), Defaults.Initial.Speed.Max), "Speed Max");
-        initialization.Property("velocityaddmin", CreateVector3("Velocity Add Min", () => emitter.Initial.VelocityAdd.Min, value => emitter.Initial.VelocityAdd = new Vector3Range(value, emitter.Initial.VelocityAdd.Max), Defaults.Initial.VelocityAdd.Min, -100000f, 100000f, 0.1d), "Velocity Add Min");
-        initialization.Property("velocityaddmax", CreateVector3("Velocity Add Max", () => emitter.Initial.VelocityAdd.Max, value => emitter.Initial.VelocityAdd = new Vector3Range(emitter.Initial.VelocityAdd.Min, value), Defaults.Initial.VelocityAdd.Max, -100000f, 100000f, 0.1d), "Velocity Add Max");
+        initialization.Property("lifetimemin", CreateFloat("Lifetime Min", () => settings.Particle.Lifetime.Min, 0.001f, 3600f, 0.1f, value => settings.Particle.Lifetime = new FloatRange(value, settings.Particle.Lifetime.Max), ParticleDefaults.Lifetime.Min), "Lifetime Min");
+        initialization.Property("lifetimemax", CreateFloat("Lifetime Max", () => settings.Particle.Lifetime.Max, 0.001f, 3600f, 0.1f, value => settings.Particle.Lifetime = new FloatRange(settings.Particle.Lifetime.Min, value), ParticleDefaults.Lifetime.Max), "Lifetime Max");
+        initialization.Property("speedmin", CreateFloat("Speed Min", () => settings.Particle.Speed.Min, 0f, 100000f, 0.1f, value => settings.Particle.Speed = new FloatRange(value, settings.Particle.Speed.Max), ParticleDefaults.Speed.Min), "Speed Min");
+        initialization.Property("speedmax", CreateFloat("Speed Max", () => settings.Particle.Speed.Max, 0f, 100000f, 0.1f, value => settings.Particle.Speed = new FloatRange(settings.Particle.Speed.Min, value), ParticleDefaults.Speed.Max), "Speed Max");
+        initialization.Property("velocityaddmin", CreateVector3("Velocity Add Min", () => settings.AddedVelocity.Velocity.Min, value => settings.AddedVelocity.Velocity = new Vector3Range(value, settings.AddedVelocity.Velocity.Max), AddedVelocityDefaults.Velocity.Min, -100000f, 100000f, 0.1d), "Velocity Add Min");
+        initialization.Property("velocityaddmax", CreateVector3("Velocity Add Max", () => settings.AddedVelocity.Velocity.Max, value => settings.AddedVelocity.Velocity = new Vector3Range(settings.AddedVelocity.Velocity.Min, value), AddedVelocityDefaults.Velocity.Max, -100000f, 100000f, 0.1d), "Velocity Add Max");
         BuildGrid(initialization, "meshyaw", "Mesh Yaw (degrees)", "Off: no additional yaw about simulation Y.",
-            () => emitter.Initial.MeshYawDegrees, value => emitter.Initial.MeshYawDegrees = value);
+            () => settings.MeshRotation.YawDegrees, value => settings.MeshRotation.YawDegrees = value);
         bool isMesh = emitter.Renderer.RenderMode == ParticleRenderMode.Mesh;
         if (isMesh)
         {
             AddVector3RangeRows(initialization, "meshrotation", "Mesh Rotation", "degrees", 3600f, 1d,
                 "The X, Y and Z angles each particle draws at birth, on top of its yaw.",
-                () => emitter.Initial.MeshRotationDegrees, value => emitter.Initial.MeshRotationDegrees = value);
+                () => settings.MeshRotation.RotationDegrees, value => settings.MeshRotation.RotationDegrees = value);
             AddVector3RangeRows(initialization, "meshangularvelocity", "Mesh Angular Velocity", "degrees/s", 100000f, 5d,
                 "The direction of the drawn vector is the axis the model turns around, its length the speed.",
-                () => emitter.Initial.MeshAngularVelocity, value => emitter.Initial.MeshAngularVelocity = value);
+                () => settings.MeshRotation.AngularVelocity, value => settings.MeshRotation.AngularVelocity = value);
         }
 
         BuildGrid(initialization, "velocityxgrid", "Velocity X Grid (m/s)", "Off: use the continuous X range above.",
-            () => emitter.Initial.VelocityAddXGrid, value => emitter.Initial.VelocityAddXGrid = value);
+            () => settings.AddedVelocity.XGrid, value => settings.AddedVelocity.XGrid = value);
         BuildGrid(initialization, "velocityygrid", "Velocity Y Grid (m/s)", "Off: use the continuous Y range above.",
-            () => emitter.Initial.VelocityAddYGrid, value => emitter.Initial.VelocityAddYGrid = value);
+            () => settings.AddedVelocity.YGrid, value => settings.AddedVelocity.YGrid = value);
         BuildGrid(initialization, "velocityzgrid", "Velocity Z Grid (m/s)", "Off: use the continuous Z range above.",
-            () => emitter.Initial.VelocityAddZGrid, value => emitter.Initial.VelocityAddZGrid = value);
-        initialization.Property("sizemin", CreateVector2("Size Min", () => emitter.Initial.Size.Min, value => emitter.Initial.Size = new Vector2Range(value, emitter.Initial.Size.Max), Defaults.Initial.Size.Min), "Size Min");
-        initialization.Property("sizemax", CreateVector2("Size Max", () => emitter.Initial.Size.Max, value => emitter.Initial.Size = new Vector2Range(emitter.Initial.Size.Min, value), Defaults.Initial.Size.Max), "Size Max");
-        initialization.Property("uniformsize", CreateProperty("Uniform Size", () => emitter.Initial.UniformSize, value => emitter.Initial.UniformSize = value, Defaults.Initial.UniformSize), "Uniform Size");
+            () => settings.AddedVelocity.ZGrid, value => settings.AddedVelocity.ZGrid = value);
+        initialization.Property("sizemin", CreateVector2("Size Min", () => settings.Particle.Size.Min, value => settings.Particle.Size = new Vector2Range(value, settings.Particle.Size.Max), ParticleDefaults.Size.Min), "Size Min");
+        initialization.Property("sizemax", CreateVector2("Size Max", () => settings.Particle.Size.Max, value => settings.Particle.Size = new Vector2Range(settings.Particle.Size.Min, value), ParticleDefaults.Size.Max), "Size Max");
+        initialization.Property("uniformsize", CreateProperty("Uniform Size", () => settings.Particle.UniformSize, value => settings.Particle.UniformSize = value, ParticleDefaults.UniformSize), "Uniform Size");
         string curvesPath = path + "/" + CurvesId;
         initialization.Property(
             "color",
-            CreateProperty("Color", () => GetGradientPreviewColor(emitter.Initial.StartColor), value =>
+            CreateProperty("Color", () => GetGradientPreviewColor(settings.Particle.StartColor), value =>
             {
-                _keyEditors.ForgetGradientKeys(curvesPath + "/startgradient", emitter.Initial.StartColor);
-                emitter.Initial.StartColor = ColorGradient.Constant(value);
-            }, GetGradientPreviewColor(Defaults.Initial.StartColor), refreshInspector: true),
+                _keyEditors.ForgetGradientKeys(curvesPath + "/startgradient", settings.Particle.StartColor);
+                settings.Particle.StartColor = ColorGradient.Constant(value);
+            }, GetGradientPreviewColor(ParticleDefaults.StartColor), refreshInspector: true),
             "Color");
-        var settings = new ParticleUpdateSettings(emitter);
         var simulation = group.Group(SimulationGroup.Id, SimulationGroup.Label);
         simulation.Property("damping", CreateVector3("Damping", () => settings.Damping, value => settings.Damping = value, Vector3.Zero, 0f, 100000f, 0.1d), "Damping");
         simulation.Property("gravity", CreateVector3("Gravity", () => settings.Gravity, value => settings.Gravity = value,
@@ -846,8 +851,8 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         rendering.Property("flipbookframes", CreateInt("Flipbook Frames", () => emitter.Renderer.Flipbook.FrameCount, 1, 4096, value => emitter.Renderer.Flipbook.FrameCount = value, Defaults.Renderer.Flipbook.FrameCount), "Flipbook Frames");
         rendering.Property("randomframe", CreateProperty("Random Frame", () => emitter.Renderer.Flipbook.RandomStartFrame, value => emitter.Renderer.Flipbook.RandomStartFrame = value, Defaults.Renderer.Flipbook.RandomStartFrame), "Random Frame");
         BuildFlipbookRowRows(rendering, emitter);
-        rendering.Property("flipxprobability", CreateFloat("Flip X Probability", () => emitter.Flip.XProbability, 0f, 1f, 0.05f, value => emitter.Flip.XProbability = value, Defaults.Flip.XProbability), "Flip X Probability");
-        rendering.Property("flipyprobability", CreateFloat("Flip Y Probability", () => emitter.Flip.YProbability, 0f, 1f, 0.05f, value => emitter.Flip.YProbability = value, Defaults.Flip.YProbability), "Flip Y Probability");
+        rendering.Property("flipxprobability", CreateFloat("Flip X Probability", () => settings.Flip.XProbability, 0f, 1f, 0.05f, value => settings.Flip.XProbability = value, FlipDefaults.XProbability), "Flip X Probability");
+        rendering.Property("flipyprobability", CreateFloat("Flip Y Probability", () => settings.Flip.YProbability, 0f, 1f, 0.05f, value => settings.Flip.YProbability = value, FlipDefaults.YProbability), "Flip Y Probability");
         rendering.Property("cameraoffset", CreateFloat("Camera Offset", () => emitter.Renderer.CameraOffset, -1000f, 1000f, 0.05f, value => emitter.Renderer.CameraOffset = value, Defaults.Renderer.CameraOffset), "Camera Offset");
         string pivotError = null;
         rendering.Property("billboardpivot", new InspectorProperty<Vector2>(() => emitter.Renderer.BillboardPivot, value =>
@@ -874,7 +879,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
         var curves = group.Group(CurvesGroup.Id, CurvesGroup.Label);
         AddCurveRow(curves, curvesPath, "flipbookcurve", "Flipbook Curve", emitter.Renderer.Flipbook.FrameOverLifetime, value => emitter.Renderer.Flipbook.FrameOverLifetime = value);
-        AddGradientRow(curves, curvesPath, "startgradient", "Start Gradient", emitter.Initial.StartColor, value => emitter.Initial.StartColor = value, atBirth: true);
+        AddGradientRow(curves, curvesPath, "startgradient", "Start Gradient", settings.Particle.StartColor, value => settings.Particle.StartColor = value, atBirth: true);
         AddCurveRow(curves, curvesPath, "sizecurve", "Size Curve", settings.SizeOverLifetime, value => settings.SizeOverLifetime = value);
         AddCurveRow(curves, curvesPath, "alphacurve", "Alpha Curve", settings.AlphaOverLifetime, value => settings.AlphaOverLifetime = value);
         AddCurveRow(curves, curvesPath, "velocitycurve", "Velocity Curve", settings.VelocityOverLifetime, value => settings.VelocityOverLifetime = value);
@@ -995,7 +1000,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     /// <summary>The forces of an emitter (ADR-0439), in the order the simulation applies them.</summary>
     private void BuildForces(InspectorNodeBuilder group, ParticleEmitterDefinition emitter, int emitterIndex)
     {
-        var settings = new ParticleUpdateSettings(emitter);
+        var settings = new ParticleEmitterSettings(emitter);
         IReadOnlyList<ForceModule> forces = settings.Forces;
         group.CustomRow("add", CreateButton("Add Force", () => ApplyChange(() => settings.AddForce(new AttractionModule()), "Add Force", refreshInspector: true)), spansRow: true);
         for (int index = 0; index < forces.Count; index++)
@@ -1094,7 +1099,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
     internal void MoveForce(int emitterIndex, int forceIndex, int delta)
     {
-        var settings = new ParticleUpdateSettings(_particleAsset.Emitters[emitterIndex]);
+        var settings = new ParticleEmitterSettings(_particleAsset.Emitters[emitterIndex]);
         IReadOnlyList<ForceModule> forces = settings.Forces;
         int nextIndex = forceIndex + delta;
         if (nextIndex < 0 || nextIndex >= forces.Count)
@@ -1345,12 +1350,13 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     /// <summary>The bursts of an emitter: Add Burst, then one group per burst (time, counts, Remove).</summary>
     private void BuildBurstGroup(InspectorNodeBuilder emitterGroup, ParticleEmitterDefinition emitter, int emitterIndex)
     {
-        var bursts = emitterGroup.Group("bursts", $"Bursts ({emitter.Emission.Bursts.Count})");
+        List<ParticleBurst> emitted = new ParticleEmitterSettings(emitter).Bursts;
+        var bursts = emitterGroup.Group("bursts", $"Bursts ({emitted.Count})");
         bursts.CustomRow("add", CreateButton("Add Burst", () => AddBurst(emitterIndex)), spansRow: true);
-        for (int burstIndex = 0; burstIndex < emitter.Emission.Bursts.Count; burstIndex++)
+        for (int burstIndex = 0; burstIndex < emitted.Count; burstIndex++)
         {
             int capturedBurstIndex = burstIndex;
-            ParticleBurst burst = emitter.Emission.Bursts[burstIndex];
+            ParticleBurst burst = emitted[burstIndex];
             string label = $"Burst {burstIndex + 1}";
             var group = bursts.Group($"burst{burstIndex}", label);
             // The time stays inside the duration the emitter has now, which a row above may have changed since the tree was built.
@@ -1469,7 +1475,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
         int nextIndex = _particleAsset.Emitters.Count + 1;
         ApplyChange(
-            () => _particleAsset.Emitters.Add(new ParticleEmitterDefinition { Name = $"Emitter {nextIndex}" }),
+            () => _particleAsset.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = $"Emitter {nextIndex}" }),
             "Add Emitter",
             refreshInspector: true);
     }
@@ -1518,7 +1524,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                     return;
                 }
 
-                _particleAsset.Emitters[emitterIndex].Emission.Bursts.Add(new ParticleBurst());
+                new ParticleEmitterSettings(_particleAsset.Emitters[emitterIndex]).Bursts.Add(new ParticleBurst());
             },
             "Add Burst",
             refreshInspector: true);
@@ -1535,7 +1541,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             return "A burst must be inside its emitter cycle, including either edge.";
         }
 
-        var bursts = emitter.Emission.Bursts;
+        var bursts = new ParticleEmitterSettings(emitter).Bursts;
         if (burstIndex is int index)
         {
             ApplyChange(() => bursts[index].Time = time, "Move Burst", refreshInspector: true);
@@ -1557,7 +1563,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             return "Cycle duration must be from 0.01 to 3600 seconds.";
         }
 
-        if (emitter.Emission.Bursts.Exists(burst => burst.Time > duration))
+        if (new ParticleEmitterSettings(emitter).Bursts.Exists(burst => burst.Time > duration))
         {
             return "Move or remove the bursts beyond the requested cycle end first.";
         }
@@ -1576,7 +1582,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                     return;
                 }
 
-                var bursts = _particleAsset.Emitters[emitterIndex].Emission.Bursts;
+                var bursts = new ParticleEmitterSettings(_particleAsset.Emitters[emitterIndex]).Bursts;
                 if (burstIndex < 0 || burstIndex >= bursts.Count)
                 {
                     return;
@@ -1860,7 +1866,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
         var emitter = _particleAsset.Emitters[emitterIndex];
         string path = $"{EmitterPrefix}{emitterIndex}/{CurvesId}";
-        var settings = new ParticleUpdateSettings(emitter);
+        var settings = new ParticleEmitterSettings(emitter);
         switch (normalizedProperty)
         {
             case "name":
@@ -1876,28 +1882,28 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                 return TryApplyInt(rawValue, 1, value => emitter.MaxParticles = value, "Max Particles", out statusMessage);
             case "rate":
             case "rateovertime":
-                return TryApplyFloat(rawValue, 0.0f, value => emitter.Emission.RateOverTime = value, "Rate", out statusMessage);
+                return TryApplyFloat(rawValue, 0.0f, value => settings.RateOverTime = value, "Rate", out statusMessage);
             case "simulationspace":
                 // The rows shown depend on the space.
                 return TryApplyEnum<ParticleSimulationSpace>(rawValue, value => emitter.SimulationSpace = value, "Simulation Space", out statusMessage, refreshInspector: true);
             case "shape":
-                return TryApplyEnum<ParticleShapeType>(rawValue, value => emitter.Shape.ShapeType = value, "Shape", out statusMessage);
+                return TryApplyEnum<ParticleShapeType>(rawValue, value => settings.Shape.ShapeType = value, "Shape", out statusMessage);
             case "lifetimemin":
-                return TryApplyFloat(rawValue, 0.001f, value => emitter.Initial.Lifetime = new FloatRange(value, emitter.Initial.Lifetime.Max), "Lifetime Min", out statusMessage);
+                return TryApplyFloat(rawValue, 0.001f, value => settings.Particle.Lifetime = new FloatRange(value, settings.Particle.Lifetime.Max), "Lifetime Min", out statusMessage);
             case "lifetimemax":
-                return TryApplyFloat(rawValue, 0.001f, value => emitter.Initial.Lifetime = new FloatRange(emitter.Initial.Lifetime.Min, value), "Lifetime Max", out statusMessage);
+                return TryApplyFloat(rawValue, 0.001f, value => settings.Particle.Lifetime = new FloatRange(settings.Particle.Lifetime.Min, value), "Lifetime Max", out statusMessage);
             case "speedmin":
-                return TryApplyFloat(rawValue, 0.0f, value => emitter.Initial.Speed = new FloatRange(value, emitter.Initial.Speed.Max), "Speed Min", out statusMessage);
+                return TryApplyFloat(rawValue, 0.0f, value => settings.Particle.Speed = new FloatRange(value, settings.Particle.Speed.Max), "Speed Min", out statusMessage);
             case "speedmax":
-                return TryApplyFloat(rawValue, 0.0f, value => emitter.Initial.Speed = new FloatRange(emitter.Initial.Speed.Min, value), "Speed Max", out statusMessage);
+                return TryApplyFloat(rawValue, 0.0f, value => settings.Particle.Speed = new FloatRange(settings.Particle.Speed.Min, value), "Speed Max", out statusMessage);
             case "sizeminx":
-                return TryApplyFloat(rawValue, 0.0f, value => emitter.Initial.Size = new Vector2Range(new Vector2(value, emitter.Initial.Size.Min.Y), emitter.Initial.Size.Max), "Size Min X", out statusMessage);
+                return TryApplyFloat(rawValue, 0.0f, value => settings.Particle.Size = new Vector2Range(new Vector2(value, settings.Particle.Size.Min.Y), settings.Particle.Size.Max), "Size Min X", out statusMessage);
             case "sizeminy":
-                return TryApplyFloat(rawValue, 0.0f, value => emitter.Initial.Size = new Vector2Range(new Vector2(emitter.Initial.Size.Min.X, value), emitter.Initial.Size.Max), "Size Min Y", out statusMessage);
+                return TryApplyFloat(rawValue, 0.0f, value => settings.Particle.Size = new Vector2Range(new Vector2(settings.Particle.Size.Min.X, value), settings.Particle.Size.Max), "Size Min Y", out statusMessage);
             case "sizemaxx":
-                return TryApplyFloat(rawValue, 0.0f, value => emitter.Initial.Size = new Vector2Range(emitter.Initial.Size.Min, new Vector2(value, emitter.Initial.Size.Max.Y)), "Size Max X", out statusMessage);
+                return TryApplyFloat(rawValue, 0.0f, value => settings.Particle.Size = new Vector2Range(settings.Particle.Size.Min, new Vector2(value, settings.Particle.Size.Max.Y)), "Size Max X", out statusMessage);
             case "sizemaxy":
-                return TryApplyFloat(rawValue, 0.0f, value => emitter.Initial.Size = new Vector2Range(emitter.Initial.Size.Min, new Vector2(emitter.Initial.Size.Max.X, value)), "Size Max Y", out statusMessage);
+                return TryApplyFloat(rawValue, 0.0f, value => settings.Particle.Size = new Vector2Range(settings.Particle.Size.Min, new Vector2(settings.Particle.Size.Max.X, value)), "Size Max Y", out statusMessage);
             case "blend":
                 return TryApplyEnum<ParticleBlendMode>(rawValue, value => emitter.Renderer.BlendMode = value, "Blend", out statusMessage);
             case "texture":
@@ -1928,8 +1934,8 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             case "startcolor":
                 return TryApplyColor(rawValue, value =>
                 {
-                    _keyEditors.ForgetGradientKeys(path + "/startgradient", emitter.Initial.StartColor);
-                    emitter.Initial.StartColor = ColorGradient.Constant(value);
+                    _keyEditors.ForgetGradientKeys(path + "/startgradient", settings.Particle.StartColor);
+                    settings.Particle.StartColor = ColorGradient.Constant(value);
                 }, "Color", out statusMessage);
             case "startgradient":
             case "startcolorgradient":
@@ -1940,8 +1946,8 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                     return false;
                 }
 
-                return TryApplyGradientPreset(rawValue, path + "/startgradient", emitter.Initial.StartColor,
-                    value => emitter.Initial.StartColor = value, "Start Gradient", out statusMessage);
+                return TryApplyGradientPreset(rawValue, path + "/startgradient", settings.Particle.StartColor,
+                    value => settings.Particle.StartColor = value, "Start Gradient", out statusMessage);
             case "sizecurve":
             case "sizeoverlifetime":
             case "sizecurvepreset":

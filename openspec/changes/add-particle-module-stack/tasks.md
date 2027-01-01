@@ -35,11 +35,16 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
   - Jusqu'au format N : `GravityModule` garde en interne le couple gravité et facteur ; `ParticleUpdateSettings` (`EditorServices`) présente la pile à l'Inspector comme avant ; l'écriture refuse un module coupé ou répété hors forces.
   - La présence des modules est lue à la construction : un réglage changé pendant le jeu n'est suivi que si son module est déjà là.
   - Mesure en Release contre 1.2, trois alternances, médiane en µs par pas, 0 octet alloué : simple 20,18 → 18,14 ; courbes 48,82 → 50,57 (+3,6 %) ; quatre forces 69,46 → 66,98 ; sol 28,41 → 25,95 ; rubans 44,84 → 43,55 ; 10 000 particules 237,64 → 213,91. Une première version par particule coûtait +23 % sur les courbes : les passes bouclent maintenant sur les modules autour des particules.
-- [ ] ⏳ 1.4 Même travail pour l'émission et la naissance : retirer `Emission`, `Shape`, `Initial` et `Flip`.
+- [x] ✅ 1.4 Même travail pour l'émission et la naissance : retirer `Emission`, `Shape`, `Initial` et `Flip`.
   - Dépend de : 1.3.
   - Fichiers : les mêmes, `ParticleShapeSampler.cs`, `ParticleMeshMotion.cs`.
   - Validation : références et octets identiques ; déplacer un module ne change aucun tirage.
   - Commit : `feat(particles): hold the emission and birth settings in the module stack`
+  - Résultat (2027-01-02) : `RateModule`, `BurstsModule`, `ParticleModule`, `ShapeModule`, `AddVelocityModule`, `FlipModule`, et les réglages de maillage de la naissance dans `MeshRotationModule`. Références de jeu et octets écrits identiques ; 2925 tests ciblés et 1 ignoré, puis 12 tests de pile et 228 des autres classes touchées. Deux solutions sans erreur. Éditeur non lancé.
+  - La conversion n'ajoute un module que pour une valeur différente de ce que l'écriture met en son absence.
+  - Conséquence de D5 en C# : un émetteur neuf n'émet plus 10 particules par seconde. Les démos, le bouton « Add Emitter » et les tests qui comptaient dessus portent maintenant un module `rate`. Les préréglages Smoke Puff et Spark Burst gardent leurs 10 par seconde à côté de leur rafale, comme avant.
+  - `ParticleUpdateSettings` devient `ParticleEmitterSettings`.
+  - Mesure en Release contre 1.2, trois alternances, médiane en µs par pas, 0 octet alloué : simple 20,32 → 18,35 ; courbes 49,32 → 51,05 (+3,5 %) ; quatre forces 69,03 → 72,20 (+4,6 %, minimum −1,8 %) ; sol 27,92 → 28,01 ; rubans 44,27 → 44,05 ; 10 000 particules 238,13 → 218,42.
 - [ ] ⏳ 1.5 Même travail pour le dessin : retirer `Renderer` et `Trail`.
   - Dépend de : 1.4.
   - Fichiers : les mêmes, `Rendering/`, `ParticleSystemComponent.cs`, `VisualEffectRuntime.cs`.

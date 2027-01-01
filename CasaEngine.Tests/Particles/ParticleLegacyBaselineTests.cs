@@ -115,13 +115,13 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
     [InlineData(60, 14, 29, 8)]
     public void SeededBurstAtTheEndOfTwoCyclesKeepsItsPlaybackTrace(int cadence, int firstBurst, int secondBurst, int lifeSteps)
     {
-        var emitter = new ParticleEmitterDefinition { Duration = 0.25f, MaxParticles = 8 };
-        emitter.Emission.RateOverTime = 0;
-        emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0.24f, CountMin = 1, CountMax = 3 });
-        emitter.Shape.ShapeType = ParticleShapeType.Sphere;
-        emitter.Shape.Radius = 0.5f;
-        emitter.Initial.Lifetime = FloatRange.Constant(0.125f);
-        emitter.Initial.Speed = new FloatRange(0.5f, 1.5f);
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, Duration = 0.25f, MaxParticles = 8 };
+        emitter.GetOrAddModule<RateModule>().Rate = 0;
+        emitter.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.24f, CountMin = 1, CountMax = 3 });
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+        emitter.GetOrAddModule<ShapeModule>().Radius = 0.5f;
+        emitter.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(0.125f);
+        emitter.FindModule<ParticleModule>().Speed = new FloatRange(0.5f, 1.5f);
         emitter.Renderer.Flipbook.Columns = 4;
         emitter.Renderer.Flipbook.FrameCount = 4;
         emitter.Renderer.Flipbook.RandomStartFrame = true;
@@ -427,14 +427,14 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
         var source = new ParticleEmitterDefinition
         {
             EmitterId = Guid.NewGuid(), MaxParticles = capacity, Duration = 1,
-            Modules = { new GroundModule { Restitution = 0.65f, ContactLimit = 2 } },
+            Modules = { new RateModule(), new GroundModule { Restitution = 0.65f, ContactLimit = 2 } },
         };
-        source.Emission.RateOverTime = 6000;
-        source.Shape.ShapeType = ParticleShapeType.Sphere;
-        source.Shape.Radius = 0.12f;
-        source.Initial.Lifetime = FloatRange.Constant(1);
-        source.Initial.Speed = new FloatRange(0.1f, 0.3f);
-        source.Initial.Size = Vector2Range.Constant(new Vector2(0.04f));
+        source.GetOrAddModule<RateModule>().Rate = 6000;
+        source.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+        source.GetOrAddModule<ShapeModule>().Radius = 0.12f;
+        source.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(1);
+        source.FindModule<ParticleModule>().Speed = new FloatRange(0.1f, 0.3f);
+        source.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(0.04f));
         source.SimulationSpace = ParticleSimulationSpace.World;
         source.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0, -9.8f, 0) * 1;
         source.Renderer.RenderMode = ParticleRenderMode.Mesh;
@@ -442,13 +442,13 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
         source.Renderer.SortMode = ParticleSortMode.Distance;
         source.SubEmitters.Add(new ParticleSubEmitterRule(ParticleEventKind.Birth, target, 8));
         source.SubEmitters.Add(new ParticleSubEmitterRule(ParticleEventKind.Contact, target, 8));
-        var children = new ParticleEmitterDefinition { EmitterId = target, MaxParticles = capacity, Duration = 1 };
+        var children = new ParticleEmitterDefinition { Modules = { new RateModule() }, EmitterId = target, MaxParticles = capacity, Duration = 1 };
         children.SimulationSpace = ParticleSimulationSpace.World;
         children.Renderer.BlendMode = ParticleBlendMode.Additive;
         children.Renderer.SortMode = ParticleSortMode.Distance;
         children.Renderer.Layer = 1;
-        children.Initial.Size = Vector2Range.Constant(new Vector2(0.03f));
-        children.Initial.Lifetime = FloatRange.Constant(0.12f);
+        children.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(0.03f));
+        children.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(0.12f);
         var asset = new ParticleEffectAsset { Seed = Seed, Emitters = { source, children } };
         var runtime = new ParticleRuntimeInstance(asset) { WorldMatrix = Matrix.CreateTranslation(0, 0.35f, 0) };
         runtime.Play();
@@ -459,13 +459,13 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
     {
         ParticleEmitterDefinition emitter = Assert.Single(asset.Emitters);
         Assert.Equal(8, emitter.MaxParticles);
-        ParticleBurst burst = Assert.Single(emitter.Emission.Bursts);
+        ParticleBurst burst = Assert.Single(emitter.GetOrAddModule<BurstsModule>().Bursts);
         Assert.Equal(0.24f, burst.Time);
         Assert.Equal(1, burst.CountMin);
         Assert.Equal(3, burst.CountMax);
         Assert.Equal(ParticleSimulationSpace.World, emitter.SimulationSpace);
-        Assert.Equal(new Vector3(0, -4, 0), new ParticleUpdateSettings(emitter).Gravity);
-        Assert.Equal(0.5f, new ParticleUpdateSettings(emitter).GravityScale);
+        Assert.Equal(new Vector3(0, -4, 0), new ParticleEmitterSettings(emitter).Gravity);
+        Assert.Equal(0.5f, new ParticleEmitterSettings(emitter).GravityScale);
         Assert.Equal(ParticleRenderMode.Sprite, emitter.Renderer.RenderMode);
         Assert.Equal(ParticleBlendMode.Additive, emitter.Renderer.BlendMode);
         Assert.Equal(4, emitter.Renderer.Flipbook.FrameCount);
@@ -494,14 +494,14 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
         var asset = new ParticleEffectAsset { Seed = Seed };
         for (int index = 0; index < 2; index++)
         {
-            var emitter = new ParticleEmitterDefinition { MaxParticles = perEmitter, Duration = 1 };
-            emitter.Emission.RateOverTime = 0;
-            emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0, CountMin = perEmitter, CountMax = perEmitter });
-            emitter.Shape.ShapeType = ParticleShapeType.Sphere;
-            emitter.Shape.Radius = 0.5f;
-            emitter.Initial.Lifetime = FloatRange.Constant(1);
-            emitter.Initial.Speed = new FloatRange(0.1f, 0.2f);
-            emitter.Initial.Size = new Vector2Range(new Vector2(0.03f), new Vector2(0.06f));
+            var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, MaxParticles = perEmitter, Duration = 1 };
+            emitter.GetOrAddModule<RateModule>().Rate = 0;
+            emitter.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0, CountMin = perEmitter, CountMax = perEmitter });
+            emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+            emitter.GetOrAddModule<ShapeModule>().Radius = 0.5f;
+            emitter.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(1);
+            emitter.FindModule<ParticleModule>().Speed = new FloatRange(0.1f, 0.2f);
+            emitter.FindModule<ParticleModule>().Size = new Vector2Range(new Vector2(0.03f), new Vector2(0.06f));
             emitter.SimulationSpace = index == 0 ? ParticleSimulationSpace.Local : ParticleSimulationSpace.World;
             emitter.Renderer.RenderMode = index == 0 ? ParticleRenderMode.Billboard : ParticleRenderMode.Sprite;
             emitter.Renderer.BlendMode = index == 0 ? ParticleBlendMode.Alpha : ParticleBlendMode.Additive;

@@ -529,20 +529,20 @@ public sealed class ParticleRenderClockBaselineTests(ITestOutputHelper output)
         {
             var asset = new ParticleEffectAsset();
             var source = Emitter(ParticleSimulationSpace.World);
-            source.Emission.RateOverTime = 30f;
-            source.Initial.Lifetime = new FloatRange(0.2f, 0.35f);
-            source.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1f, -4f, 0f));
+            source.GetOrAddModule<RateModule>().Rate = 30f;
+            source.FindModule<ParticleModule>().Lifetime = new FloatRange(0.2f, 0.35f);
+            source.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(1f, -4f, 0f));
             source.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0f, -2f, 0f);
             source.Modules.Add(new GroundModule { Restitution = 0.5f, ContactLimit = 2, GroundHeight = 1.5f });
             var children = Emitter(ParticleSimulationSpace.World);
-            children.Emission.RateOverTime = 0f;
-            children.Initial.Lifetime = FloatRange.Constant(0.2f);
+            children.GetOrAddModule<RateModule>().Rate = 0f;
+            children.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(0.2f);
             source.SubEmitters.Add(new(ParticleEventKind.Contact, children.EmitterId, 1));
             source.SubEmitters.Add(new(ParticleEventKind.Death, children.EmitterId, 2));
             var local = Emitter(ParticleSimulationSpace.Local);
-            local.Emission.RateOverTime = 15f;
-            local.Initial.Lifetime = FloatRange.Constant(0.4f);
-            local.Initial.Speed = new FloatRange(0.5f, 1f);
+            local.GetOrAddModule<RateModule>().Rate = 15f;
+            local.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(0.4f);
+            local.FindModule<ParticleModule>().Speed = new FloatRange(0.5f, 1f);
             asset.Emitters.Add(source);
             asset.Emitters.Add(children);
             asset.Emitters.Add(local);
@@ -590,12 +590,12 @@ public sealed class ParticleRenderClockBaselineTests(ITestOutputHelper output)
 
         private static ParticleEmitterDefinition Emitter(ParticleSimulationSpace space)
         {
-            var emitter = new ParticleEmitterDefinition { EmitterId = Guid.NewGuid(), Duration = 10f, MaxParticles = 48 };
-            emitter.Shape.ShapeType = ParticleShapeType.Sphere;
-            emitter.Shape.Radius = 0.25f;
-            emitter.Initial.Speed = FloatRange.Constant(0f);
-            emitter.Initial.Size = Vector2Range.Constant(Vector2.One);
-            emitter.Initial.StartColor = ColorGradient.Constant(Color.White);
+            var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, EmitterId = Guid.NewGuid(), Duration = 10f, MaxParticles = 48 };
+            emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+            emitter.GetOrAddModule<ShapeModule>().Radius = 0.25f;
+            emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(0f);
+            emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(Vector2.One);
+            emitter.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(Color.White);
             emitter.SimulationSpace = space;
             return emitter;
         }

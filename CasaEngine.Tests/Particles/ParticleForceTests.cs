@@ -16,10 +16,10 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
     /// <summary>One particle that lives <paramref name="lifetime"/> seconds, born still at <paramref name="position"/>, without gravity.</summary>
     private static ParticleEmitterDefinition Definition(params ForceModule[] forces)
     {
-        var definition = new ParticleEmitterDefinition { Duration = 100f, MaxParticles = 4 };
-        definition.Emission.RateOverTime = 0f;
-        definition.Initial.Lifetime = FloatRange.Constant(100f);
-        definition.Initial.Speed = FloatRange.Constant(0f);
+        var definition = new ParticleEmitterDefinition { Modules = { new RateModule() }, Duration = 100f, MaxParticles = 4 };
+        definition.GetOrAddModule<RateModule>().Rate = 0f;
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(100f);
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(0f);
         definition.Modules.AddRange(forces);
         return definition;
     }
@@ -129,7 +129,7 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
         ForceModule orbit = Force(ParticleForceType.Orbit, 100f);
         orbit.OverLifetime = FloatCurve.FadeIn();
         ParticleEmitterDefinition definition = Definition(orbit);
-        definition.Initial.Lifetime = FloatRange.Constant(2f);
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(2f);
         ParticleEmitterRuntime runtime = Born(definition, new Vector3(1, 0, 0));
         // Three quarters of the life: 100 * 2 s * 0.75² / 2.
         Play(runtime, cadence * 3 / 2, cadence, stepped);
@@ -142,7 +142,7 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
     public void Orbit_OfALifeOutOfTheStepGrid_KeepsItsSpeed()
     {
         ParticleEmitterDefinition definition = Definition(Force(ParticleForceType.Orbit, 90f));
-        definition.Initial.Lifetime = FloatRange.Constant(0.3f);
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(0.3f);
         ParticleEmitterRuntime runtime = Born(definition, new Vector3(1, 0, 0));
         for (int step = 1; step <= 3; step++)
         {
@@ -169,9 +169,9 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
     {
         ParticleEmitterDefinition definition = Definition(Force(ParticleForceType.Radial, -2f));
         definition.MaxParticles = 64;
-        definition.Shape.ShapeType = ParticleShapeType.Sphere;
-        definition.Shape.Radius = 3f;
-        definition.Shape.EmitFromShell = true;
+        definition.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+        definition.GetOrAddModule<ShapeModule>().Radius = 3f;
+        definition.GetOrAddModule<ShapeModule>().EmitFromShell = true;
         var runtime = new ParticleEmitterRuntime(definition, 5u);
         Assert.Equal(64, runtime.Emit(64));
         Play(runtime, cadence, cadence, stepped);
@@ -190,7 +190,7 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
         radial.OverLifetime.AddKey(0f, 1f);
         radial.OverLifetime.AddKey(1f, -1f);
         ParticleEmitterDefinition definition = Definition(Force(ParticleForceType.Orbit, 120f), radial);
-        definition.Initial.Lifetime = FloatRange.Constant(2f);
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(2f);
         ParticleEmitterRuntime runtime = Born(definition, new Vector3(1, 0, 0), new Vector3(0, 3, 0));
 
         foreach (int part in new[] { 1, 2, 3 })
@@ -209,13 +209,13 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
     {
         ParticleEmitterDefinition plain = Definition();
         plain.MaxParticles = 32;
-        plain.Initial.Speed = new FloatRange(1f, 3f);
+        plain.FindModule<ParticleModule>().Speed = new FloatRange(1f, 3f);
         plain.Renderer.Flipbook.Columns = plain.Renderer.Flipbook.Rows = plain.Renderer.Flipbook.FrameCount = 2;
         plain.Renderer.Flipbook.Animation = ParticleFlipbookAnimation.SingleRow;
         plain.Renderer.Flipbook.RowMode = ParticleFlipbookRowMode.Random;
         ParticleEmitterDefinition constant = Definition(Force(ParticleForceType.Orbit, 90f));
         constant.MaxParticles = 32;
-        constant.Initial.Speed = plain.Initial.Speed;
+        constant.FindModule<ParticleModule>().Speed = plain.FindModule<ParticleModule>().Speed;
         constant.Renderer = plain.Renderer;
         var first = new ParticleEmitterRuntime(plain, 3u);
         var second = new ParticleEmitterRuntime(constant, 3u);
@@ -318,8 +318,8 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
     {
         ParticleEmitterDefinition definition = Definition(Force(ParticleForceType.Vortex, 3f), Force(ParticleForceType.Orbit, 90f));
         definition.MaxParticles = 64;
-        definition.Emission.RateOverTime = 20f;
-        definition.Shape.ShapeType = ParticleShapeType.Sphere;
+        definition.GetOrAddModule<RateModule>().Rate = 20f;
+        definition.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
         definition.Modules.OfType<ForceModule>().ElementAt(1).Strength = new FloatRange(-90f, 90f);
         var runtime = new ParticleEmitterRuntime(definition, 9u);
         runtime.Play();
@@ -352,7 +352,7 @@ public sealed class ParticleForceTests(ITestOutputHelper output)
             }
             definition.MaxParticles = 1000;
             definition.SimulationSpace = ParticleSimulationSpace.World;
-            definition.Shape.ShapeType = ParticleShapeType.Sphere;
+            definition.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
             var runtime = new ParticleEmitterRuntime(definition);
             runtime.Emit(1000);
             Play(runtime, 60, 60, stepped: true);

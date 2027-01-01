@@ -70,7 +70,7 @@ public class ParticleFlipbookRowTests
         const int stepsPerSecond = 16;
         ParticleEmitterRuntime emitter = Emitter(ParticleFlipbookAnimation.SingleRow, ParticleFlipbookRowMode.Fixed, 2, seed: 1u);
         emitter.Definition.Renderer.Flipbook.FramesPerSecond = 6.0f;
-        emitter.Definition.Initial.Lifetime = FloatRange.Constant(10.0f);
+        emitter.Definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(10.0f);
         emitter.Emit(1);
         int start = emitter.GetParticle(0).FlipbookStartFrame;
         Assert.Equal(2 * Columns + start, emitter.GetParticle(0).FlipbookFrame);
@@ -165,7 +165,7 @@ public class ParticleFlipbookRowTests
     {
         ParticleEmitterRuntime emitter = Emitter(ParticleFlipbookAnimation.SingleRow, ParticleFlipbookRowMode.Random, 0, seed: 9u, capacity: 64);
         emitter.Definition.Renderer.Flipbook.FramesPerSecond = 6.0f;
-        emitter.Definition.Emission.RateOverTime = 30.0f;
+        emitter.Definition.GetOrAddModule<RateModule>().Rate = 30.0f;
         for (int step = 0; step < 20; step++)
         {
             emitter.Step(15);
@@ -229,20 +229,21 @@ public class ParticleFlipbookRowTests
     {
         var definition = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Duration = 100.0f,
             Looping = true,
             MaxParticles = capacity,
         };
 
-        definition.Emission.RateOverTime = 0.0f;
-        definition.Initial.Lifetime = FloatRange.Constant(1.0f);
-        definition.Initial.Speed = new FloatRange(0.5f, 2.0f);
-        definition.Initial.Rotation = new FloatRange(0.0f, 90.0f);
-        definition.Initial.AngularVelocity = FloatRange.Constant(0.0f);
-        definition.Initial.Size = Vector2Range.Constant(Vector2.One);
-        definition.Initial.StartColor = ColorGradient.Constant(Color.White);
-        definition.Initial.MeshYawDegrees = new DiscreteFloatRange(0.0f, 45.0f, 8);
-        definition.Flip = new ParticleFlipModule { XProbability = 0.5f, YProbability = 0.5f };
+        definition.GetOrAddModule<RateModule>().Rate = 0.0f;
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(1.0f);
+        definition.FindModule<ParticleModule>().Speed = new FloatRange(0.5f, 2.0f);
+        definition.FindModule<ParticleModule>().Rotation = new FloatRange(0.0f, 90.0f);
+        definition.FindModule<ParticleModule>().AngularVelocity = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().Size = Vector2Range.Constant(Vector2.One);
+        definition.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(Color.White);
+        definition.GetOrAddModule<MeshRotationModule>().YawDegrees = new DiscreteFloatRange(0.0f, 45.0f, 8);
+        definition.Modules.Add(new FlipModule { XProbability = 0.5f, YProbability = 0.5f });
         definition.Renderer.Flipbook = new ParticleFlipbookModule
         {
             Columns = Columns,

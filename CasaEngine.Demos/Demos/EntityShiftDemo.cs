@@ -610,24 +610,25 @@ public sealed class EntityShiftDemo : Demo
         var asset = new ParticleEffectAsset { Name = "EntityShiftFire" };
         var emitter = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Name = "Fire",
             Duration = 1.0f,
             Looping = true,
             MaxParticles = 160,
         };
 
-        emitter.Emission.RateOverTime = 40.0f;
-        emitter.Shape.ShapeType = ParticleShapeType.Point;
-        emitter.Shape.Radius = 0.3f;
-        emitter.Shape.AngleDegrees = 12.0f;
-        emitter.Initial.Lifetime = new FloatRange(1.4f, 2.0f);
-        emitter.Initial.Speed = new FloatRange(1.5f, 2.5f);
-        emitter.Initial.Size = new Vector2Range(new Vector2(0.5f, 0.5f), new Vector2(0.9f, 0.9f));
+        emitter.GetOrAddModule<RateModule>().Rate = 40.0f;
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Point;
+        emitter.GetOrAddModule<ShapeModule>().Radius = 0.3f;
+        emitter.GetOrAddModule<ShapeModule>().AngleDegrees = 12.0f;
+        emitter.FindModule<ParticleModule>().Lifetime = new FloatRange(1.4f, 2.0f);
+        emitter.FindModule<ParticleModule>().Speed = new FloatRange(1.5f, 2.5f);
+        emitter.FindModule<ParticleModule>().Size = new Vector2Range(new Vector2(0.5f, 0.5f), new Vector2(0.9f, 0.9f));
         var startColor = new ColorGradient();
         startColor.AddColorKey(0.0f, new Color(255, 190, 60));
         startColor.AddAlphaKey(0.0f, 0.9f);
         startColor.AddAlphaKey(1.0f, 0.0f);
-        emitter.Initial.StartColor = startColor;
+        emitter.FindModule<ParticleModule>().StartColor = startColor;
 
         // World space: a particle keeps its absolute position once it is born, so it does not follow the entity. A shift of the
         // entity has to move the live particles by hand, which is what the shift does.

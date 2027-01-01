@@ -712,8 +712,9 @@ public class ParticleSystemComponent : SceneComponent
         for (int emitterIndex = 0; emitterIndex < particleEffectAsset.Emitters.Count; emitterIndex++)
         {
             ParticleEmitterDefinition emitter = particleEffectAsset.Emitters[emitterIndex];
-            float shapeRadius = CalculateShapeRadius(emitter.Shape);
-            float particleRadius = MathF.Max(emitter.Initial.Size.Max.X, emitter.Initial.Size.Max.Y) * 0.5f;
+            ParticleModule born = emitter.FindModule<ParticleModule>();
+            float shapeRadius = emitter.FindEnabled<ShapeModule>() is { } shape ? CalculateShapeRadius(shape) : 0.0f;
+            float particleRadius = MathF.Max(born.Size.Max.X, born.Size.Max.Y) * 0.5f;
             float radius = MathF.Max(0.5f, shapeRadius + particleRadius);
             bounds.ExpandBy(new Vector3(-radius, -radius, -radius));
             bounds.ExpandBy(new Vector3(radius, radius, radius));
@@ -722,7 +723,7 @@ public class ParticleSystemComponent : SceneComponent
         return bounds;
     }
 
-    private static float CalculateShapeRadius(ParticleShapeModule shape)
+    private static float CalculateShapeRadius(ShapeModule shape)
     {
         return shape.ShapeType switch
         {

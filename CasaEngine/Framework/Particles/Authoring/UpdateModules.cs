@@ -174,6 +174,21 @@ public sealed class MeshRotationModule : EmitterModule
 {
     public override EmitterModuleType Type => EmitterModuleType.MeshRotation;
 
+    /// <summary>Optional local mesh yaw in degrees, sampled at birth independently of billboard rotation.</summary>
+    public DiscreteFloatRange YawDegrees { get; set; }
+
+    /// <summary>
+    /// The start rotation of a mesh particle, in degrees drawn per axis (ADR-0408), added after <see cref="YawDegrees"/> in the
+    /// axes of <see cref="ParticleRendererModule.MeshAlignment"/>: Z, then X, then Y, as the rotation of a mesh effect element.
+    /// </summary>
+    public Vector3Range RotationDegrees { get; set; }
+
+    /// <summary>
+    /// The angular velocity of a mesh particle, in degrees per second drawn per axis (ADR-0408): one vector in the axes of
+    /// <see cref="ParticleRendererModule.MeshAlignment"/>, whose direction is the axis of the turn and whose length is its rate.
+    /// </summary>
+    public Vector3Range AngularVelocity { get; set; }
+
     /// <summary>An exponential damping of the angular velocity, in 1/s: <c>exp(-k * dt)</c> after each turn.</summary>
     public float AngularDamping { get; set; }
 

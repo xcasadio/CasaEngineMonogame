@@ -13,10 +13,10 @@ public sealed class ParticleForceGroundTests
 
     private static ParticleEmitterDefinition Definition(float? restSpeed, params ForceModule[] forces)
     {
-        var definition = new ParticleEmitterDefinition { Duration = 100f, MaxParticles = 64 };
-        definition.Emission.RateOverTime = 0f;
-        definition.Initial.Lifetime = FloatRange.Constant(100f);
-        definition.Initial.Speed = FloatRange.Constant(0f);
+        var definition = new ParticleEmitterDefinition { Modules = { new RateModule() }, Duration = 100f, MaxParticles = 64 };
+        definition.GetOrAddModule<RateModule>().Rate = 0f;
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(100f);
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(0f);
         definition.SimulationSpace = ParticleSimulationSpace.World;
         definition.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0, -10, 0);
         definition.Modules.AddRange(forces);
@@ -64,8 +64,8 @@ public sealed class ParticleForceGroundTests
     public void WithoutAForce_TheBouncesUnderAVerticalGravity_KeepEveryBit(int cadence, float? restSpeed, ulong expected)
     {
         ParticleEmitterDefinition definition = Definition(restSpeed);
-        definition.Initial.Speed = new FloatRange(0f, 3f);
-        definition.Shape.ShapeType = ParticleShapeType.Sphere;
+        definition.FindModule<ParticleModule>().Speed = new FloatRange(0f, 3f);
+        definition.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
         definition.FindModule<GroundModule>().TangentialRetention = 0.8f;
         definition.GetOrAddModule<DragModule>().Drag = 0.1f;
         var runtime = new ParticleEmitterRuntime(definition, 11u) { WorldMatrix = Matrix.CreateTranslation(0, 3, 0) };
@@ -117,9 +117,9 @@ public sealed class ParticleForceGroundTests
                 definition.Modules.Add(TestForces.Of((ParticleForceType)random.NextInt(0, 3), force => { force.Center = new Vector3(random.NextFloat(-2f, 2f), random.NextFloat(-4f, 2f), random.NextFloat(-2f, 2f)); force.Axis = new Vector3(random.NextFloat(-1f, 1f), random.NextFloat(0.1f, 1f), random.NextFloat(-1f, 1f)); force.Strength = new FloatRange(-30f, 30f); force.OverLifetime = FloatCurve.Pulse(); }));
             }
             definition.FindModule<GroundModule>().Restitution = random.NextFloat01();
-            definition.Initial.Lifetime = FloatRange.Constant(4f);
-            definition.Initial.Speed = new FloatRange(0f, 4f);
-            definition.Shape.ShapeType = ParticleShapeType.Sphere;
+            definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(4f);
+            definition.FindModule<ParticleModule>().Speed = new FloatRange(0f, 4f);
+            definition.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
             var runtime = new ParticleEmitterRuntime(definition, (uint)draw + 1u) { WorldMatrix = Matrix.CreateTranslation(0, 2.5f, 0) };
             runtime.Emit(64);
             for (int step = 0; step < cadence * 3; step++)

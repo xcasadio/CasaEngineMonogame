@@ -108,11 +108,11 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
         switch (kind)
         {
             case Drawer.System:
-                var emitter = new ParticleEmitterDefinition { Name = "Puff", Duration = 100f, MaxParticles = 1 };
-                emitter.Emission.RateOverTime = 0f;
-                emitter.Initial.Lifetime = FloatRange.Constant(50f);
-                emitter.Initial.Speed = FloatRange.Constant(0f);
-                emitter.Initial.Size = Vector2Range.Constant(new Vector2(6f));
+                var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Puff", Duration = 100f, MaxParticles = 1 };
+                emitter.GetOrAddModule<RateModule>().Rate = 0f;
+                emitter.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(50f);
+                emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(0f);
+                emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(6f));
                 var asset = new ParticleEffectAsset();
                 asset.Emitters.Add(emitter);
                 var system = new ParticleSystemComponent { OwnerDriven = true, DrawOrder = drawOrder, LocalPosition = new Vector3(0f, 0f, z) };

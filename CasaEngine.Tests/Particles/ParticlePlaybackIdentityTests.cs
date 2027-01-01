@@ -125,17 +125,18 @@ public class ParticlePlaybackIdentityTests
     {
         var definition = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Looping = true,
             Duration = 2.0f,
             MaxParticles = 200,
         };
-        definition.Emission.RateOverTime = 20.0f;
-        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 3, CountMax = 6 });
-        definition.Shape.ShapeType = ParticleShapeType.Circle;
-        definition.Shape.Radius = radius;
-        definition.Initial.Lifetime = new FloatRange(0.5f, 1.5f);
-        definition.Initial.Speed = new FloatRange(0.5f, 2.0f);
-        definition.Initial.Size = new Vector2Range(new Vector2(0.1f, 0.2f), new Vector2(0.3f, 0.5f));
+        definition.GetOrAddModule<RateModule>().Rate = 20.0f;
+        definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 3, CountMax = 6 });
+        definition.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Circle;
+        definition.GetOrAddModule<ShapeModule>().Radius = radius;
+        definition.FindModule<ParticleModule>().Lifetime = new FloatRange(0.5f, 1.5f);
+        definition.FindModule<ParticleModule>().Speed = new FloatRange(0.5f, 2.0f);
+        definition.FindModule<ParticleModule>().Size = new Vector2Range(new Vector2(0.1f, 0.2f), new Vector2(0.3f, 0.5f));
         definition.SimulationSpace = space;
         definition.GetOrAddModule<DragModule>().Drag = 0.5f;
         return definition;

@@ -217,7 +217,7 @@ public sealed class EditorParticleWireOverlayRenderer : IDisposable
                 continue;
             }
 
-            AddEmitterShape(emitter.Shape, particle.WorldMatrix, ShapeColor);
+            AddEmitterShape(emitter.FindModule<ShapeModule>() is { Enabled: true } shape ? shape : PointShape, particle.WorldMatrix, ShapeColor);
         }
 
         if (particle.HasBounds)
@@ -226,7 +226,10 @@ public sealed class EditorParticleWireOverlayRenderer : IDisposable
         }
     }
 
-    private void AddEmitterShape(ParticleShapeModule shape, Matrix worldMatrix, Color color)
+    // What an emitter without a shape module is drawn as. Never changed.
+    private static readonly ShapeModule PointShape = new();
+
+    private void AddEmitterShape(ShapeModule shape, Matrix worldMatrix, Color color)
     {
         switch (shape.ShapeType)
         {
@@ -267,7 +270,7 @@ public sealed class EditorParticleWireOverlayRenderer : IDisposable
         AddCircle(worldMatrix, Vector3.Zero, Vector3.Up, Vector3.Forward, radius, color);
     }
 
-    private void AddCone(Matrix worldMatrix, ParticleShapeModule shape, Color color)
+    private void AddCone(Matrix worldMatrix, ShapeModule shape, Color color)
     {
         float length = MathF.Max(ConeLength, shape.Radius);
         float angleRadians = MathHelper.ToRadians(MathHelper.Clamp(shape.AngleDegrees, 0.0f, 80.0f));

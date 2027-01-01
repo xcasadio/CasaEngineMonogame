@@ -42,12 +42,12 @@ public sealed class ParticleMeshTests
         loaded.Load(source);
         Assert.Equal(ModelId, loaded.Emitters[0].Renderer.ModelAssetId);
         Assert.Equal(ParticleRenderMode.Mesh, loaded.Emitters[0].Renderer.RenderMode);
-        Assert.Null(loaded.Emitters[0].Initial.MeshYawDegrees);
+        Assert.Null(loaded.Emitters[0].GetOrAddModule<MeshRotationModule>().YawDegrees);
 
         source["version"] = 2;
         Assert.Contains("emitters[0].renderer", Assert.Throws<JsonSerializationException>(() => loaded.Load(source)).Message);
         loaded.Emitters.Clear();
-        loaded.Emitters.Add(new ParticleEmitterDefinition());
+        loaded.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() } });
         var legacy = new JObject();
         ParticleEffectAssetJsonWriter.Save(loaded, legacy);
         Assert.Equal(2, (int)legacy["version"]!);
@@ -69,7 +69,7 @@ public sealed class ParticleMeshTests
         switch (option)
         {
             case "flipbook": emitter.Renderer.Flipbook.Columns = 2; break;
-            case "mirroring": emitter.Flip.XProbability = 0.5f; break;
+            case "mirroring": emitter.GetOrAddModule<FlipModule>().XProbability = 0.5f; break;
             case "multiply": emitter.Renderer.BlendMode = ParticleBlendMode.Multiply; break;
             case "depth write": emitter.Renderer.DepthWrite = true; break;
             case "quad texture": emitter.Renderer.TextureAssetId = ModelId; break;
@@ -99,7 +99,7 @@ public sealed class ParticleMeshTests
             var loader = new ModelLoader(model);
             ConfigureCatalog(harness.Manager, loader);
             var particles = CreateParticleAsset();
-            particles.Emitters[0].Initial.MeshYawDegrees = new DiscreteFloatRange(-90f, 30f, 7);
+            particles.Emitters[0].GetOrAddModule<MeshRotationModule>().YawDegrees = new DiscreteFloatRange(-90f, 30f, 7);
             particles.Emitters[0].Renderer.BlendMode = ParticleBlendMode.Additive;
             Guid particleId = Guid.NewGuid();
             using var particleHandle = harness.Manager.Register(particleId, particles);
@@ -177,7 +177,7 @@ public sealed class ParticleMeshTests
             var asset = CreateParticleAsset();
             var definition = asset.Emitters[0];
             definition.SimulationSpace = ParticleSimulationSpace.Local;
-            definition.Initial.Size = Vector2Range.Constant(new Vector2(2f, 10f));
+            definition.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(2f, 10f));
             var runtime = new ParticleRuntimeInstance(asset);
             using var resources = new ParticleMeshResources(definition, assets);
             runtime.Emitters[0].MeshResources = resources;
@@ -224,8 +224,8 @@ public sealed class ParticleMeshTests
             var asset = CreateParticleAsset();
             var definition = asset.Emitters[0];
             definition.SimulationSpace = space;
-            definition.Initial.Size = Vector2Range.Constant(new Vector2(4f));
-            definition.Initial.MeshAngularVelocity = Vector3Range.Constant(new Vector3(0f, 0f, 90f));
+            definition.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(4f));
+            definition.GetOrAddModule<MeshRotationModule>().AngularVelocity = Vector3Range.Constant(new Vector3(0f, 0f, 90f));
             var runtime = new ParticleRuntimeInstance(asset) { WorldMatrix = Matrix.CreateTranslation(3f, 2f, 1f) };
             using var resources = new ParticleMeshResources(definition, assets);
             runtime.Emitters[0].MeshResources = resources;
@@ -264,7 +264,7 @@ public sealed class ParticleMeshTests
             ConfigureCatalog(assets, new ModelLoader(model));
             var asset = CreateParticleAsset();
             var definition = asset.Emitters[0];
-            definition.Initial.Size = Vector2Range.Constant(new Vector2(4f));
+            definition.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(4f));
             definition.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Constant(0.5f);
             var runtime = new ParticleRuntimeInstance(asset);
             using var resources = new ParticleMeshResources(definition, assets);
@@ -613,14 +613,14 @@ public sealed class ParticleMeshTests
     private static ParticleEffectAsset CreateParticleAsset()
     {
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition { Name = "Trail Strip", MaxParticles = 1, Looping = false };
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Trail Strip", MaxParticles = 1, Looping = false };
         emitter.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Initial.Lifetime = FloatRange.Constant(2f);
-        emitter.Initial.Speed = FloatRange.Constant(0f);
-        emitter.Initial.Rotation = FloatRange.Constant(0f);
-        emitter.Initial.AngularVelocity = FloatRange.Constant(0f);
-        emitter.Emission.RateOverTime = 0f;
-        emitter.Emission.Bursts.Add(new ParticleBurst { CountMin = 1, CountMax = 1 });
+        emitter.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(2f);
+        emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(0f);
+        emitter.FindModule<ParticleModule>().Rotation = FloatRange.Constant(0f);
+        emitter.FindModule<ParticleModule>().AngularVelocity = FloatRange.Constant(0f);
+        emitter.GetOrAddModule<RateModule>().Rate = 0f;
+        emitter.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { CountMin = 1, CountMax = 1 });
         emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
         emitter.Renderer.ModelAssetId = ModelId;
         asset.Emitters.Add(emitter);

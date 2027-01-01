@@ -16,9 +16,9 @@ public class ParticleStartVelocityTests
     public void DiscreteVelocityReplacesOnlyTheSelectedAxesAndTurnsWithoutScaleInWorldSpace()
     {
         ParticleEmitterDefinition definition = CreateDefinition(ParticleSimulationSpace.World, capacity: 1);
-        definition.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(20f, 2f, 30f));
-        definition.Initial.VelocityAddXGrid = new DiscreteFloatRange(-0.5f, 0.25f, 1);
-        definition.Initial.VelocityAddZGrid = new DiscreteFloatRange(0.75f, 0.25f, 1);
+        definition.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(20f, 2f, 30f));
+        definition.GetOrAddModule<AddVelocityModule>().XGrid = new DiscreteFloatRange(-0.5f, 0.25f, 1);
+        definition.GetOrAddModule<AddVelocityModule>().ZGrid = new DiscreteFloatRange(0.75f, 0.25f, 1);
         Matrix rotation = Matrix.CreateRotationY(0.5f);
         var emitter = new ParticleEmitterRuntime(definition)
         {
@@ -35,12 +35,12 @@ public class ParticleStartVelocityTests
     public void ASeparateVelocityFrameKeepsShapePointsMeshOrientationAndTheSeededSequence()
     {
         var definition = CreateDefinition(ParticleSimulationSpace.World, capacity: 4);
-        definition.Shape.ShapeType = ParticleShapeType.Sphere;
-        definition.Shape.Radius = 2f;
-        definition.Initial.Speed = new FloatRange(1f, 4f);
-        definition.Initial.VelocityAdd = new Vector3Range(new Vector3(1, 2, 3), new Vector3(2, 4, 5));
-        definition.Initial.VelocityAddZGrid = new DiscreteFloatRange(0.75f, 0.25f, 3);
-        definition.Initial.MeshYawDegrees = new DiscreteFloatRange(-45f, 45f, 3);
+        definition.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+        definition.GetOrAddModule<ShapeModule>().Radius = 2f;
+        definition.FindModule<ParticleModule>().Speed = new FloatRange(1f, 4f);
+        definition.GetOrAddModule<AddVelocityModule>().Velocity = new Vector3Range(new Vector3(1, 2, 3), new Vector3(2, 4, 5));
+        definition.GetOrAddModule<AddVelocityModule>().ZGrid = new DiscreteFloatRange(0.75f, 0.25f, 3);
+        definition.GetOrAddModule<MeshRotationModule>().YawDegrees = new DiscreteFloatRange(-45f, 45f, 3);
         definition.Renderer.RenderMode = ParticleRenderMode.Mesh;
         var position = new Vector3(7, 9, 11);
         var anchorRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.5f);
@@ -80,8 +80,8 @@ public class ParticleStartVelocityTests
         const uint seed = 4071982377u;
         var xGrid = new DiscreteFloatRange(-0.75f, 0.25f, 7);
         ParticleEmitterDefinition definition = CreateDefinition(ParticleSimulationSpace.Local, capacity: 4);
-        definition.Initial.VelocityAdd = new Vector3Range(new Vector3(0f, 2f, 0f), new Vector3(0f, 5f, 0f));
-        definition.Initial.VelocityAddXGrid = xGrid;
+        definition.GetOrAddModule<AddVelocityModule>().Velocity = new Vector3Range(new Vector3(0f, 2f, 0f), new Vector3(0f, 5f, 0f));
+        definition.GetOrAddModule<AddVelocityModule>().XGrid = xGrid;
         var emitter = new ParticleEmitterRuntime(definition, seed);
         var replay = new ParticleRandom(seed);
 
@@ -100,9 +100,9 @@ public class ParticleStartVelocityTests
     public void MeshYawIsSeededWithoutReplacingBillboardRotationAndResetsWhenTheSlotIsReused()
     {
         ParticleEmitterDefinition definition = CreateDefinition(ParticleSimulationSpace.Local, capacity: 2);
-        definition.Initial.Rotation = FloatRange.Constant(30f);
-        definition.Initial.MeshYawDegrees = new DiscreteFloatRange(-45f, 45f, 3);
-        definition.Initial.VelocityAddYGrid = new DiscreteFloatRange(0.25f, 0.25f, 3);
+        definition.FindModule<ParticleModule>().Rotation = FloatRange.Constant(30f);
+        definition.GetOrAddModule<MeshRotationModule>().YawDegrees = new DiscreteFloatRange(-45f, 45f, 3);
+        definition.GetOrAddModule<AddVelocityModule>().YGrid = new DiscreteFloatRange(0.25f, 0.25f, 3);
         var playback = new ParticleEmitterRuntime(definition, 4071982377u);
         var replay = new ParticleEmitterRuntime(definition, 4071982377u);
 
@@ -118,8 +118,8 @@ public class ParticleStartVelocityTests
             Assert.Equal(MathHelper.ToRadians(30f), particle.Rotation);
         }
 
-        definition.Initial.MeshYawDegrees = null;
-        definition.Initial.VelocityAddYGrid = null;
+        definition.GetOrAddModule<MeshRotationModule>().YawDegrees = null;
+        definition.GetOrAddModule<AddVelocityModule>().YGrid = null;
         playback.Clear();
         Assert.Equal(2, playback.Emit(2));
         Assert.All(playback.Particles, particle =>
@@ -133,10 +133,10 @@ public class ParticleStartVelocityTests
     public void SteppingAndRecyclingParticlesWithDiscreteOverridesAllocatesNothing()
     {
         ParticleEmitterDefinition definition = CreateDefinition(ParticleSimulationSpace.Local, capacity: 2);
-        definition.Initial.Lifetime = FloatRange.Constant(1f / 60f);
-        definition.Initial.MeshYawDegrees = new DiscreteFloatRange(-45f, 15f, 7);
-        definition.Initial.VelocityAddYGrid = new DiscreteFloatRange(0.25f, 0.25f, 3);
-        definition.Emission.RateOverTime = 60f;
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(1f / 60f);
+        definition.GetOrAddModule<MeshRotationModule>().YawDegrees = new DiscreteFloatRange(-45f, 15f, 7);
+        definition.GetOrAddModule<AddVelocityModule>().YGrid = new DiscreteFloatRange(0.25f, 0.25f, 3);
+        definition.GetOrAddModule<RateModule>().Rate = 60f;
         var emitter = new ParticleEmitterRuntime(definition);
         emitter.Play();
         for (int step = 0; step < 60; step++)
@@ -160,7 +160,7 @@ public class ParticleStartVelocityTests
     public void VelocityAdd_StaysInsideTheBoundsOfEachAxis()
     {
         ParticleEmitterDefinition definition = CreateDefinition(ParticleSimulationSpace.Local, capacity: 10000);
-        definition.Initial.VelocityAdd = new Vector3Range(new Vector3(-1.0f, 2.0f, 0.5f), new Vector3(1.0f, 5.0f, 0.5f));
+        definition.GetOrAddModule<AddVelocityModule>().Velocity = new Vector3Range(new Vector3(-1.0f, 2.0f, 0.5f), new Vector3(1.0f, 5.0f, 0.5f));
         var emitter = new ParticleEmitterRuntime(definition, 5u);
 
         Assert.Equal(10000, emitter.Emit(10000));
@@ -190,8 +190,8 @@ public class ParticleStartVelocityTests
     public void VelocityAdd_IsAddedToTheDirectionTimesTheSpeed()
     {
         ParticleEmitterDefinition definition = CreateDefinition(ParticleSimulationSpace.Local, capacity: 4);
-        definition.Initial.Speed = FloatRange.Constant(3.0f);
-        definition.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1.0f, -0.5f, 2.0f));
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(3.0f);
+        definition.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(1.0f, -0.5f, 2.0f));
         var emitter = new ParticleEmitterRuntime(definition);
 
         emitter.Emit(1);
@@ -204,10 +204,10 @@ public class ParticleStartVelocityTests
     public void VelocityAdd_ZeroRange_DrawsNoRandomNumber()
     {
         ParticleEmitterDefinition definition = CreateDefinition(ParticleSimulationSpace.World, capacity: 100);
-        definition.Initial.Lifetime = new FloatRange(1.0f, 2.0f);
-        definition.Initial.Speed = new FloatRange(1.0f, 3.0f);
-        definition.Initial.Rotation = new FloatRange(0.0f, 360.0f);
-        definition.Initial.AngularVelocity = new FloatRange(-90.0f, 90.0f);
+        definition.FindModule<ParticleModule>().Lifetime = new FloatRange(1.0f, 2.0f);
+        definition.FindModule<ParticleModule>().Speed = new FloatRange(1.0f, 3.0f);
+        definition.FindModule<ParticleModule>().Rotation = new FloatRange(0.0f, 360.0f);
+        definition.FindModule<ParticleModule>().AngularVelocity = new FloatRange(-90.0f, 90.0f);
         var emitter = new ParticleEmitterRuntime(definition, 77u)
         {
             WorldMatrix = Matrix.CreateScale(2.5f) * Matrix.CreateRotationY(0.5f),
@@ -232,12 +232,12 @@ public class ParticleStartVelocityTests
         ParticleEmitterDefinition with = CreateDefinition(ParticleSimulationSpace.Local, capacity: 50);
         foreach (ParticleEmitterDefinition definition in new[] { without, with })
         {
-            definition.Initial.Lifetime = new FloatRange(1.0f, 2.0f);
-            definition.Initial.Speed = new FloatRange(1.0f, 3.0f);
-            definition.Initial.Rotation = new FloatRange(0.0f, 360.0f);
+            definition.FindModule<ParticleModule>().Lifetime = new FloatRange(1.0f, 2.0f);
+            definition.FindModule<ParticleModule>().Speed = new FloatRange(1.0f, 3.0f);
+            definition.FindModule<ParticleModule>().Rotation = new FloatRange(0.0f, 360.0f);
         }
 
-        with.Initial.VelocityAdd = new Vector3Range(new Vector3(-1.0f, 0.0f, -1.0f), new Vector3(1.0f, 2.0f, 1.0f));
+        with.GetOrAddModule<AddVelocityModule>().Velocity = new Vector3Range(new Vector3(-1.0f, 0.0f, -1.0f), new Vector3(1.0f, 2.0f, 1.0f));
         var a = new ParticleEmitterRuntime(without, 9u);
         var b = new ParticleEmitterRuntime(with, 9u);
         a.Emit(50);
@@ -278,21 +278,21 @@ public class ParticleStartVelocityTests
     public void VelocityAdd_Serialization_IsWrittenOnlyWhenNotZero_AndRoundTrips()
     {
         var plain = new ParticleEffectAsset();
-        plain.Emitters.Add(new ParticleEmitterDefinition());
+        plain.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() } });
         var plainNode = new JObject();
         ParticleEffectAssetJsonWriter.Save(plain, plainNode);
         Assert.Null(plainNode["emitters"]![0]!["initial"]!["velocity_add"]);
 
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition();
-        emitter.Initial.VelocityAdd = new Vector3Range(new Vector3(-1.0f, 0.5f, 0.0f), new Vector3(1.0f, 2.5f, 0.25f));
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() } };
+        emitter.GetOrAddModule<AddVelocityModule>().Velocity = new Vector3Range(new Vector3(-1.0f, 0.5f, 0.0f), new Vector3(1.0f, 2.5f, 0.25f));
         asset.Emitters.Add(emitter);
         var node = new JObject();
         ParticleEffectAssetJsonWriter.Save(asset, node);
 
         var loaded = new ParticleEffectAsset();
         loaded.Load(node);
-        Assert.Equal(emitter.Initial.VelocityAdd, loaded.Emitters[0].Initial.VelocityAdd);
+        Assert.Equal(emitter.GetOrAddModule<AddVelocityModule>().Velocity, loaded.Emitters[0].GetOrAddModule<AddVelocityModule>().Velocity);
         var again = new JObject();
         ParticleEffectAssetJsonWriter.Save(loaded, again);
         Assert.True(JToken.DeepEquals(node, again));
@@ -314,11 +314,11 @@ public class ParticleStartVelocityTests
     public void UniformSize_SquareRange_GivesExactSquares_ProportionalRangeKeepsItsProportion()
     {
         ParticleEmitterDefinition square = CreateDefinition(ParticleSimulationSpace.Local, capacity: 10000);
-        square.Initial.UniformSize = true;
-        square.Initial.Size = new Vector2Range(new Vector2(0.2f, 0.2f), new Vector2(0.9f, 0.9f));
+        square.FindModule<ParticleModule>().UniformSize = true;
+        square.FindModule<ParticleModule>().Size = new Vector2Range(new Vector2(0.2f, 0.2f), new Vector2(0.9f, 0.9f));
         ParticleEmitterDefinition proportional = CreateDefinition(ParticleSimulationSpace.Local, capacity: 10000);
-        proportional.Initial.UniformSize = true;
-        proportional.Initial.Size = new Vector2Range(new Vector2(0.2f, 0.1f), new Vector2(1.0f, 0.5f));
+        proportional.FindModule<ParticleModule>().UniformSize = true;
+        proportional.FindModule<ParticleModule>().Size = new Vector2Range(new Vector2(0.2f, 0.1f), new Vector2(1.0f, 0.5f));
         var squareEmitter = new ParticleEmitterRuntime(square, 3u);
         var proportionalEmitter = new ParticleEmitterRuntime(proportional, 3u);
         squareEmitter.Emit(10000);
@@ -347,10 +347,10 @@ public class ParticleStartVelocityTests
     public void UniformSize_DrawsOneNumberPerParticle_AndFalseKeepsTheRandomSequence()
     {
         ParticleEmitterDefinition uniform = CreateDefinition(ParticleSimulationSpace.Local, capacity: 20);
-        uniform.Initial.Size = new Vector2Range(new Vector2(0.2f, 0.1f), new Vector2(1.0f, 0.5f));
-        uniform.Initial.UniformSize = true;
+        uniform.FindModule<ParticleModule>().Size = new Vector2Range(new Vector2(0.2f, 0.1f), new Vector2(1.0f, 0.5f));
+        uniform.FindModule<ParticleModule>().UniformSize = true;
         ParticleEmitterDefinition separate = CreateDefinition(ParticleSimulationSpace.Local, capacity: 20);
-        separate.Initial.Size = uniform.Initial.Size;
+        separate.FindModule<ParticleModule>().Size = uniform.FindModule<ParticleModule>().Size;
         var a = new ParticleEmitterRuntime(uniform, 8u);
         var b = new ParticleEmitterRuntime(separate, 8u);
         a.Emit(20);
@@ -375,21 +375,21 @@ public class ParticleStartVelocityTests
     public void UniformSize_Serialization_IsWrittenOnlyWhenTrue_AndRoundTrips()
     {
         var plain = new ParticleEffectAsset();
-        plain.Emitters.Add(new ParticleEmitterDefinition());
+        plain.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() } });
         var plainNode = new JObject();
         ParticleEffectAssetJsonWriter.Save(plain, plainNode);
         Assert.Null(plainNode["emitters"]![0]!["initial"]!["uniform_size"]);
 
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition();
-        emitter.Initial.UniformSize = true;
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() } };
+        emitter.FindModule<ParticleModule>().UniformSize = true;
         asset.Emitters.Add(emitter);
         var node = new JObject();
         ParticleEffectAssetJsonWriter.Save(asset, node);
 
         var loaded = new ParticleEffectAsset();
         loaded.Load(node);
-        Assert.True(loaded.Emitters[0].Initial.UniformSize);
+        Assert.True(loaded.Emitters[0].FindModule<ParticleModule>().UniformSize);
         var again = new JObject();
         ParticleEffectAssetJsonWriter.Save(loaded, again);
         Assert.True(JToken.DeepEquals(node, again));
@@ -398,7 +398,7 @@ public class ParticleStartVelocityTests
     private static Vector3 InitialVelocity(Matrix entity, Vector3 added, ParticleSimulationSpace space)
     {
         ParticleEmitterDefinition definition = CreateDefinition(space, capacity: 2);
-        definition.Initial.VelocityAdd = Vector3Range.Constant(added);
+        definition.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(added);
         var emitter = new ParticleEmitterRuntime(definition) { WorldMatrix = entity };
         emitter.Emit(1);
         return emitter.Particles[0].InitialVelocity;
@@ -408,14 +408,15 @@ public class ParticleStartVelocityTests
     {
         var definition = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             MaxParticles = capacity,
             Looping = false,
         };
-        definition.Initial.Lifetime = FloatRange.Constant(1.0f);
-        definition.Initial.Speed = FloatRange.Constant(0.0f);
-        definition.Initial.Rotation = FloatRange.Constant(0.0f);
-        definition.Initial.AngularVelocity = FloatRange.Constant(0.0f);
-        definition.Initial.Size = Vector2Range.Constant(Vector2.One);
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(1.0f);
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().Rotation = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().AngularVelocity = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().Size = Vector2Range.Constant(Vector2.One);
         definition.SimulationSpace = space;
         return definition;
     }

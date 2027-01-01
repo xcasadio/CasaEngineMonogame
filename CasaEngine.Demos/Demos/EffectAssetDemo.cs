@@ -929,21 +929,22 @@ public sealed partial class EffectAssetDemo : Demo
         float life = 10f / StepsPerSecond;
         var emitter = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Name = "Ring",
             Duration = life,
             Looping = false,
             MaxParticles = 4,
         };
 
-        emitter.Emission.RateOverTime = 0f;
-        emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 1, CountMax = 1 });
-        emitter.Shape.ShapeType = ParticleShapeType.Point;
-        emitter.Initial.Lifetime = new FloatRange(life, life);
-        emitter.Initial.Speed = new FloatRange(0f, 0f);
-        emitter.Initial.Rotation = new FloatRange(0f, 0f);
-        emitter.Initial.AngularVelocity = new FloatRange(0f, 0f);
-        emitter.Initial.Size = Vector2Range.Constant(new Vector2(2.4f, 2.4f));
-        emitter.Initial.StartColor = ColorGradient.White;
+        emitter.GetOrAddModule<RateModule>().Rate = 0f;
+        emitter.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 1, CountMax = 1 });
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Point;
+        emitter.FindModule<ParticleModule>().Lifetime = new FloatRange(life, life);
+        emitter.FindModule<ParticleModule>().Speed = new FloatRange(0f, 0f);
+        emitter.FindModule<ParticleModule>().Rotation = new FloatRange(0f, 0f);
+        emitter.FindModule<ParticleModule>().AngularVelocity = new FloatRange(0f, 0f);
+        emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(2.4f, 2.4f));
+        emitter.FindModule<ParticleModule>().StartColor = ColorGradient.White;
         emitter.SimulationSpace = ParticleSimulationSpace.World;
         emitter.Renderer.TextureAssetId = ImpactTextureId;
         emitter.Renderer.Flipbook.Columns = 5;
@@ -963,23 +964,24 @@ public sealed partial class EffectAssetDemo : Demo
         float life = 8f / StepsPerSecond;
         var emitter = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Name = "Sparks",
             Duration = 14f / StepsPerSecond,
             Looping = false,
             MaxParticles = 64,
         };
 
-        emitter.Emission.RateOverTime = StepsPerSecond;
-        emitter.Shape.ShapeType = ParticleShapeType.Sphere;
-        emitter.Shape.Radius = 0.05f;
-        emitter.Initial.Lifetime = new FloatRange(life, life);
-        emitter.Initial.Speed = new FloatRange(2.2f, 4.2f);
-        emitter.Initial.Rotation = new FloatRange(0f, 0f);
-        emitter.Initial.AngularVelocity = new FloatRange(0f, 0f);
-        emitter.Initial.Size = new Vector2Range(new Vector2(0.45f), new Vector2(0.7f));
-        emitter.Initial.StartColor = ColorGradient.Constant(new Color(255, 225, 140));
-        emitter.Flip.XProbability = 0.5f;
-        emitter.Flip.YProbability = 0.5f;
+        emitter.GetOrAddModule<RateModule>().Rate = StepsPerSecond;
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+        emitter.GetOrAddModule<ShapeModule>().Radius = 0.05f;
+        emitter.FindModule<ParticleModule>().Lifetime = new FloatRange(life, life);
+        emitter.FindModule<ParticleModule>().Speed = new FloatRange(2.2f, 4.2f);
+        emitter.FindModule<ParticleModule>().Rotation = new FloatRange(0f, 0f);
+        emitter.FindModule<ParticleModule>().AngularVelocity = new FloatRange(0f, 0f);
+        emitter.FindModule<ParticleModule>().Size = new Vector2Range(new Vector2(0.45f), new Vector2(0.7f));
+        emitter.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(new Color(255, 225, 140));
+        emitter.GetOrAddModule<FlipModule>().XProbability = 0.5f;
+        emitter.GetOrAddModule<FlipModule>().YProbability = 0.5f;
         emitter.SimulationSpace = ParticleSimulationSpace.World;
         emitter.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0f, -9.8f, 0f) * 0.3f;
         emitter.GetOrAddModule<DragModule>().Drag = 0.1f;
