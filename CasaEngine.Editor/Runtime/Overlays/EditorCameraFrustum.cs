@@ -113,6 +113,49 @@ public static class EditorCameraFrustum
         return EditorCameraFrustumShape.OpenEnded;
     }
 
+    /// <summary>
+    /// Fills the first four <paramref name="corners"/> with the bounds of the picture the camera follows in
+    /// (<see cref="PictureFollowCameraComponent.BoundsMin"/> and <see cref="PictureFollowCameraComponent.BoundsMax"/>, ADR-0609 D8),
+    /// at the depth of the followed point, where they can be compared with the scenery. Without a target in front of the camera they
+    /// are on the far plane, or <see cref="OpenEdgeLength"/> units away when it is not finite. False without bounds.
+    /// </summary>
+    public static bool TryComputePictureBounds(PerspectiveCameraComponent camera, Vector3[] corners)
+    {
+        ArgumentNullException.ThrowIfNull(camera);
+        ArgumentNullException.ThrowIfNull(corners);
+        if (corners.Length < 4)
+        {
+            throw new ArgumentException("The corners array needs 4 entries.", nameof(corners));
+        }
+
+        if (camera.Owner?.GetComponent<PictureFollowCameraComponent>() is not { HasBounds: true } follow
+            || !ReferenceEquals(camera.Owner.GetComponent<PerspectiveCameraComponent>(), camera)
+            || !float.IsFinite(camera.FieldOfView))
+        {
+            return false;
+        }
+
+        Matrix view = camera.ViewMatrix;
+        float depth = follow.Target?.RootComponent is { } target
+            ? -Vector3.Transform(target.Position + follow.TargetOffset, view).Z
+            : 0.0f;
+        if (!(depth > 1e-6f) || !float.IsFinite(depth))
+        {
+            depth = float.IsFinite(camera.FarPlane) ? camera.FarPlane : OpenEdgeLength;
+        }
+
+        // The bounds are in heights of the picture from the axis of the camera, y down.
+        float height = 2.0f * depth * MathF.Tan(camera.FieldOfView * 0.5f);
+        Vector2 min = follow.BoundsMin * height;
+        Vector2 max = follow.BoundsMax * height;
+        Matrix world = Matrix.Invert(view);
+        corners[0] = Vector3.Transform(new Vector3(min.X, -min.Y, -depth), world);
+        corners[1] = Vector3.Transform(new Vector3(max.X, -min.Y, -depth), world);
+        corners[2] = Vector3.Transform(new Vector3(max.X, -max.Y, -depth), world);
+        corners[3] = Vector3.Transform(new Vector3(min.X, -max.Y, -depth), world);
+        return true;
+    }
+
     // Same construction as PerspectiveCameraComponent.ComputeProjectionMatrix, with an explicit aspect ratio and a far
     // plane twice the near one.
     // The picture offset and the picture scale apply as there.

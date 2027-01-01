@@ -11,7 +11,8 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 2. Éditeur
 
-- [ ] ⏳ 2.1 Montrer le suivi dans l'aperçu et dessiner les bords (design, décision 8). Validation : ajout du composant, inspecteur, annulation, enregistrement sans valeur calculée, aperçu, vue pilotée, coins du rectangle ; monde ouvert sans jouer, cible listée après la caméra, puis renommée, puis nom retapé. Build éditeur, tests ciblés ; 🧪 jusqu'à la recette de l'auteur. Commit : `feat(editor): show the picture follow and its bounds`
+- [ ] 🧪 2.1 Montrer le suivi dans l'aperçu et dessiner les bords (design, décision 8). Validation : ajout du composant, inspecteur, annulation, enregistrement sans valeur calculée, aperçu, vue pilotée, coins du rectangle ; monde ouvert sans jouer, cible listée après la caméra, puis renommée, puis nom retapé. Build éditeur, tests ciblés ; 🧪 jusqu'à la recette de l'auteur. Commit : `feat(editor): show the picture follow and its bounds`
+  - Note (2027-01-01) : vérifié dans l'éditeur par son contrôle à distance, sur une copie : ajout et retrait du composant, annulation, cible renommée puis nom retapé, décalage, bords, aperçu, enregistrement sans valeur calculée. Sélectionner le composant de suivi montre le cadre, les bords et l'aperçu de sa caméra. La vue pilotée n'a pas été lancée : elle demande un clic ; elle dessine avec la même caméra (lu dans le code). Reste la recette de l'auteur.
 
 ## 3. Démo et documentation
 
