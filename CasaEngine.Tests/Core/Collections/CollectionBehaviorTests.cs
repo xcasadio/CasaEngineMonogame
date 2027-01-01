@@ -55,42 +55,6 @@ public sealed class CollectionBehaviorTests
     }
 
     [Fact]
-    public void UniquePriorityQueue_Enqueue_SkipsMessagesEqualWithinComparerPrecision()
-    {
-        object extraInfo = new();
-        Guid senderId = Guid.NewGuid();
-        Guid receiverId = Guid.NewGuid();
-#pragma warning disable CS0618
-        var queue = new UniquePriorityQueue<Message>(new MessageComparer(1000.0));
-#pragma warning restore CS0618
-
-        int firstIndex = queue.Enqueue(new Message(senderId, receiverId, 7, 10000.0, extraInfo));
-        int repeatedIndex = queue.Enqueue(new Message(senderId, receiverId, 7, 10500.0, extraInfo));
-
-        Assert.NotEqual(-1, firstIndex);
-        Assert.Equal(-1, repeatedIndex);
-        Assert.Single(queue);
-    }
-
-    [Fact]
-    public void UniquePriorityQueue_Dequeue_ReturnsMessagesByDispatchTime()
-    {
-        Guid senderId = Guid.NewGuid();
-        Guid receiverId = Guid.NewGuid();
-#pragma warning disable CS0618
-        var queue = new UniquePriorityQueue<Message>(new MessageComparer(0.0));
-#pragma warning restore CS0618
-        Message lateMessage = new(senderId, receiverId, 1, 20000.0, new object());
-        Message earlyMessage = new(senderId, receiverId, 1, 10000.0, new object());
-
-        queue.Enqueue(lateMessage);
-        queue.Enqueue(earlyMessage);
-
-        Assert.Same(earlyMessage, queue.Dequeue());
-        Assert.Same(lateMessage, queue.Dequeue());
-    }
-
-    [Fact]
     public void ScheduledMessageQueue_Enqueue_SkipsMessagesEqualWithinComparerPrecision()
     {
         object extraInfo = new();
