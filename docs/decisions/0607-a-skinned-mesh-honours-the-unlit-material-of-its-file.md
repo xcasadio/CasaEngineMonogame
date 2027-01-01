@@ -15,9 +15,10 @@ How modern engines do it (official pages read on 2027-01-01): unlit is a propert
 ## Decision
 
 - **The flag of the file decides, per material.** The reader accepts the extension, optional or required, and keeps it as `RiggedModelMaterial.Unlit`. No component setting, no new engine format.
-- **Two techniques, one per skinning mode**, with their own shader ids as the PBR ones have (ADR-0111). They run the steps of the lit pixel shader in the same order, without lights, ambient, reflections or received shadows. The lit techniques are not touched.
+- **Two techniques, one per skinning mode**, with their own shader ids as the PBR ones have (ADR-0111). They run the steps of the lit pixel shader in the same order, without lights, ambient, reflections or received shadows. The colour is `texel * lerp(factor * vertex colour, base tint, amount)`, the rule of the PBR technique (ADR-0296). The lit techniques are not touched.
 - **The base colour factor is applied**, encoded to a display colour, for unlit materials only.
 - **An unlit mesh casts shadows** as `cast_shadows` says, and receives none.
+- **The import of a static model warns**, for each marked material in use, that the model stays lit. A file that requires the extension is imported with that warning instead of being refused.
 - **A material set on the component wins** over the flag, as it wins over the rest of the imported material.
 
 Rejected:
@@ -29,6 +30,7 @@ Rejected:
 ## Consequences
 
 - A skinned `.glb` that carries the flag changes its look: it is no longer lit. A model without the flag is drawn bit for bit as before.
-- The editor preview follows, since it draws what the runtime loads (ADR-0290).
+- The editor preview follows, since it draws what the runtime loads (ADR-0290). It shows a marked file unlit even when the file is then imported as a static model, which is lit.
+- Full screen passes still apply: with SSAO in `LinearHdr`, an unlit mesh can be darkened, as an unlit static mesh already is.
 - An unlit draw costs less than a lit one; the gain is to be measured by the chantier.
-- Static models still lose the flag at import. Their `unlit-texture` material needs vertex colours first; this is left to a separate change.
+- Imported static models are still drawn lit. Their `unlit-texture` material needs vertex colours first; this is left to a separate change.

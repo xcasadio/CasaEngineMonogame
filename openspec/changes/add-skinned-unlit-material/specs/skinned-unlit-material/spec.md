@@ -16,9 +16,20 @@ Source : ADR-0607
 - **WHEN** un modèle a deux matériaux dont un seul porte la marque
 - **THEN** seul ce matériau est marqué non éclairé
 
+### Requirement: Import statique averti
+
+L'import d'un modèle statique SHALL écrire un avertissement pour chaque matériau marqué non éclairé et utilisé, qui nomme le fichier et le matériau. Il MUST NOT refuser un fichier parce qu'il exige `KHR_materials_unlit`.
+
+Source : ADR-0607
+
+#### Scenario: Fichier marqué importé en statique
+
+- **WHEN** un fichier au matériau marqué est importé comme modèle statique
+- **THEN** le modèle est importé, et un avertissement dit que ce matériau restera éclairé
+
 ### Requirement: Dessin sans éclairage
 
-Le moteur SHALL dessiner une partie de modèle à squelette au matériau marqué avec la couleur texture × couleur de sommet × `baseColorFactor`. Les lumières, l'ambiant, les reflets, l'émission et les ombres reçues MUST NOT changer cette couleur. La règle SHALL valoir pour les deux modes de skinning et les deux pipelines de couleur.
+Le moteur SHALL dessiner une partie de modèle à squelette au matériau marqué avec la couleur texture × couleur de sommet × `baseColorFactor`. Les lumières, l'ambiant, les reflets, l'émission et les ombres reçues MUST NOT changer cette couleur au dessin du modèle. La règle SHALL valoir pour les deux modes de skinning et les deux pipelines de couleur.
 
 Source : ADR-0607
 
@@ -37,11 +48,27 @@ Source : ADR-0607
 - **WHEN** un objet projette son ombre sur la partie non éclairée
 - **THEN** sa couleur ne change pas
 
+### Requirement: Passes plein écran
+
+Les passes plein écran, dont l'occlusion ambiante d'écran, le bloom, l'exposition et le tone mapping, SHALL s'appliquer à une partie non éclairée comme au reste de la scène.
+
+Source : ADR-0607
+
+#### Scenario: Occlusion ambiante d'écran
+
+- **WHEN** une vue `LinearHdr` active l'occlusion ambiante d'écran et que la partie non éclairée touche un mur
+- **THEN** la partie est assombrie près du mur, comme un `unlit-texture` statique au même endroit
+
 ### Requirement: Fonctions conservées
 
 Les teintes du composant, la dissolution, le flipbook, le brouillard, la découpe, le mélange, la double face et le tramage de caméra occultée SHALL agir sur une partie non éclairée, dans le même ordre que sur une partie éclairée. Une partie non éclairée et non mélangée SHALL projeter son ombre selon `cast_shadows`.
 
 Source : ADR-0607
+
+#### Scenario: Teinte de base et facteur de couleur
+
+- **WHEN** le matériau a un `baseColorFactor` bleu et que la teinte de base du composant est rouge à la quantité 1
+- **THEN** la partie a la couleur texture × rouge, sans trace de bleu
 
 #### Scenario: Teinte finale
 

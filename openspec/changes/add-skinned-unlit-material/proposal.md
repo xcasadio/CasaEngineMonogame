@@ -23,10 +23,11 @@ Unity, Unreal et Godot ont tous un matériau non éclairé, utilisable sur un mo
 
 | Sujet | Aujourd'hui | Avec un matériau non éclairé |
 |---|---|---|
-| Modèle statique | le matériau `unlit-texture` existe, sans couleurs de sommet ; l'import glTF ne le produit jamais, la marque y est perdue aussi (`EditorAssetImportService`, `RiggedModelToStaticModelConverter`) | hors périmètre, voir O1 |
-| Aperçu glTF de l'éditeur | dessine le modèle que charge le jeu (ADR-0290), sous les lumières de l'aperçu | suit le jeu sans code propre |
+| Modèle statique | le matériau `unlit-texture` existe, sans couleurs de sommet ; l'import glTF ne le produit jamais, la marque y est perdue aussi (`EditorAssetImportService`, `RiggedModelToStaticModelConverter`). L'import passe par **le même lecteur** : il donne donc le même avertissement et le même refus | toujours éclairé, mais l'import avertit en nommant le matériau ; le reste est hors périmètre, voir O1 |
+| Aperçu glTF de l'éditeur | dessine tout `.glb` par le chemin à squelette du jeu (ADR-0290), sous les lumières de l'aperçu | suit le jeu sans code propre ; un fichier marqué y est non éclairé, puis éclairé une fois importé en modèle statique : l'avertissement le dit |
 | Ombres | la passe d'ombre a ses propres techniques, sans lien avec l'éclairage | le modèle projette toujours, n'en reçoit plus |
 | Teintes (ADR-0295, ADR-0296), dissolution (ADR-0386), brouillard (ADR-0321) | dans le pixel shader éclairé, après l'éclairage, sauf la teinte de base, appliquée avant | conservés, même ordre |
+| Passes plein écran (SSAO, bloom, exposition, tone mapping) | appliquées à toute la scène en `LinearHdr`, `unlit-texture` statique compris (`docs/engine/color-pipeline.md`) | s'appliquent aussi : le SSAO peut assombrir la partie |
 | Mélange (ADR-0292), découpe, double face | décidés par la couverture, hors éclairage | inchangés |
 | Vues de débogage (ADR-0509) | une vue `Unlit` existe ; elle ignore teintes et brouillard et ne peut pas servir de rendu de jeu | inchangées |
 
@@ -38,11 +39,12 @@ Unity, Unreal et Godot ont tous un matériau non éclairé, utilisable sur un mo
 - Une partie de modèle dont le matériau est marqué est dessinée sans lumière, sans ambiant, sans reflet et sans ombre reçue : couleur = texture × couleur de sommet × `baseColorFactor`. Le choix se fait par matériau : un même modèle peut avoir des parties éclairées et d'autres non.
 - Deux techniques s'ajoutent à `skinEffect.fx`, une par mode de skinning.
 - Un matériau posé sur le composant (`Material`, `PbrMaterial`) reste prioritaire, comme aujourd'hui.
+- L'import d'un modèle **statique** écrit un avertissement par matériau marqué : la marque n'y est pas appliquée. Un fichier qui exige l'extension, refusé aujourd'hui, est importé avec cet avertissement.
 - **Changement d'image voulu** : un `.glb` à squelette déjà marqué cesse d'être éclairé. Un modèle sans la marque est identique au bit près.
 
 ### Hors périmètre
 
-- Les modèles statiques : import de la marque et couleurs de sommet de `unlit-texture` (O1).
+- Le dessin non éclairé des modèles statiques importés, et les couleurs de sommet de `unlit-texture` (O1).
 - La couleur de `baseColorFactor` sur un modèle éclairé : aujourd'hui ignorée, elle le reste.
 - Un réglage « non éclairé » sur le composant (O2).
 - Choisir quelles lumières éclairent quel modèle : changement `add-lighting-layers`.
@@ -60,14 +62,14 @@ Aucune.
 ## Impact
 
 - **Runtime** : `GltfRiggedMaterialReader.cs`, `RiggedModelMaterial.cs`, `SkinnedMeshRendererComponent.cs`, `SkinningModeShaderResolver.cs`, `ShaderVariantLibrary.cs`, `EffectiveShaderResolver.cs`, `DebugViewDraw.cs`, `RiggedModel.cs` (dessin direct), `Content/Shaders/skinEffect.fx`.
-- **Éditeur** : aucun fichier. L'aperçu suit le jeu.
+- **Éditeur** : `RiggedModelToStaticModelConverter.cs` (avertissement). L'aperçu suit le jeu.
 - **Format** : aucun format du moteur ne change. L'extension est un standard Khronos, qui vit dans le `.glb`.
 - **API publique** : une propriété en lecture, `RiggedModelMaterial.Unlit`.
 - **Fichiers existants** : aucun des 17 `.glb` et `.gltf` suivis par le dépôt n'a la marque.
 
 ## Documentation Impact
 
-- **Engine** : `docs/engine/skinned-mesh-animation.md` (la phrase « There is no unlit mode »), `docs/engine/models.md` (extensions glTF lues), `docs/engine/pbr-rendering.md`, `docs/engine/effect-file-inventory.md` (techniques de `skinEffect.fx`).
+- **Engine** : `docs/engine/skinned-mesh-animation.md` (la phrase « There is no unlit mode »), `docs/engine/models.md` (extensions glTF lues, avertissement de l'import statique), `docs/engine/pbr-rendering.md`, `docs/engine/effect-file-inventory.md` (techniques de `skinEffect.fx`).
 - **Editor** : aucun changement.
 - **Architecture** : `docs/architecture/materials-and-shaders.md` (identifiants de shader des modèles à squelette).
 - **Tutorials** : aucun changement.

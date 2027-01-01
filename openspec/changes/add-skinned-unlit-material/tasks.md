@@ -8,9 +8,9 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 1. Runtime
 
-- [ ] ⏳ 1.1 (petite) Accepter `KHR_materials_unlit` dans `GltfRiggedMaterialReader` et garder `RiggedModelMaterial.Unlit`. Aucune image ne change. Validation : tests du lecteur (marque absente, optionnelle, obligatoire, modèle à deux matériaux), tests d'import existants verts.
-- [ ] ⏳ 1.2 (moyenne) Ajouter les deux techniques non éclairées à `skinEffect.fx`, leurs identifiants et leurs alias, et les choisir par partie dans `DrawRiggedMesh` et dans le dessin direct de `RiggedModel`. Validation : tests de pixels de `design.md`, écrits d'abord et rouges ; modèle sans marque identique au bit près ; les deux builds.
-- [ ] ⏳ 1.3 (petite) Couvrir les voisins : teintes, dissolution, brouillard, flipbook, mélanges, découpe, tramage, `NearestLayer`, ombre projetée, priorité du matériau de composant, vues de débogage, aperçu glTF. Mesurer le temps de dessin éclairé et non éclairé sur la même scène. Validation : ces tests, groupes `Rendering` et `Animation`, mesure notée ici, aucune allocation par image.
+- [ ] ⏳ 1.1 (petite) Accepter `KHR_materials_unlit` dans `GltfRiggedMaterialReader`, garder `RiggedModelMaterial.Unlit`, et avertir à l'import statique pour chaque matériau marqué. Aucune image ne change. Validation : tests du lecteur (marque absente, optionnelle, obligatoire, modèle à deux matériaux) et de l'avertissement statique, écrits d'abord ; tests d'import existants verts.
+- [ ] ⏳ 1.2 (moyenne) Ajouter les deux techniques non éclairées à `skinEffect.fx`, leurs identifiants et leurs alias, et les choisir par partie dans `DrawRiggedMesh` et dans le dessin direct de `RiggedModel`. Validation : tests de pixels de `design.md`, écrits d'abord et rouges, teintes (facteur non blanc), dissolution et brouillard compris ; modèle sans marque identique au bit près, par empreinte entre le commit de départ et le nouveau ; les deux builds.
+- [ ] ⏳ 1.3 (petite) Ajouter les garde-fous des voisins, verts dès l'écriture : flipbook, mélanges, découpe, tramage, `NearestLayer`, ombre projetée, priorité du matériau de composant, vues de débogage, aperçu glTF. Mesurer le temps de dessin éclairé et non éclairé sur la même scène. Validation : ces tests, groupes `Rendering` et `Animation`, mesure notée ici, aucune allocation par image.
 
 ## 2. Démo
 
@@ -26,4 +26,4 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## Points ouverts
 
-- **O1** et **O2** de `design.md` attendent la réponse de l'auteur. La recommandation est appliquée dans ce plan : modèles statiques et réglage d'éditeur hors périmètre.
+- **O1** et **O2** de `design.md` attendent la réponse de l'auteur. La recommandation est appliquée dans ce plan : dessin des modèles statiques et réglage d'éditeur hors périmètre, avertissement à l'import statique compris.
