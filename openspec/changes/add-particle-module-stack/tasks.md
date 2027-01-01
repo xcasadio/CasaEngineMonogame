@@ -23,12 +23,13 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
   - Commit : `refactor(particles): run an emitter as compiled passes`
   - Résultat (2027-01-01) : `ParticleEmitterProgram`. Références identiques ; 2352 tests `Particles` et `Effects`. Les passes de taille, couleur, opacité et flipbook dorment tant que leur réglage n'a rien changé, puis restent éveillées : un réglage modifié pendant le jeu est suivi (test `ParticleLiveDefinitionTests`, rouge puis vert). Les passes de forces, de mouvement, d'orientation et de maillage sont décidées à la construction, comme avant. Coût du correctif : à 2,5 % près des chiffres ci-dessous.
   - Mesure en Release contre 1.1, trois alternances avant/après, sans compilation étagée (`DOTNET_TieredCompilation=0` : avec elle la première mesure est bimodale), médiane en µs par pas, 0 octet alloué : simple 48,23 → 19,46 ; courbes 59,39 → 47,82 ; quatre forces 104,53 → 67,48 ; sol 56,26 → 27,55 ; rubans 57,48 → 43,71 ; 10 000 particules 529,46 → 231,55. Aucun seuil franchi.
-- [ ] ⚠️ 1.3 Créer la liste `Modules` et la description des types ; y passer les modules de mise à jour ; retirer `Simulation` et `Collision`, avec leurs appels (moteur, éditeur, démos, tests). L'écriture garde le format actuel.
+- [ ] ⏳ 1.3 Créer la liste `Modules` et la description des types ; y passer les modules de mise à jour ; retirer `Simulation` et `Collision`, avec leurs appels (moteur, éditeur, démos, tests). L'écriture garde le format actuel.
   - Dépend de : 1.2.
   - Fichiers : `Authoring/`, `Serialization/`, `Runtime/`, `ParticleEffectAssetJsonWriter.cs`, appelants.
   - Validation : références et octets identiques ; tests de l'ordre par groupe, des doubles et des modules coupés.
   - Commit : `feat(particles): hold the update settings in a module stack`
-  - Bloquée (2027-01-01) avant tout code : voir Q6.
+  - Q6 tranché (option A) : les forces sont tirées dans l'ordre de la pile, tous types mêlés ; la conversion et l'écriture gardent leur ordre relatif d'un groupe à l'autre (l'éditeur aussi, en 2.1). Un rang par tirage et non par type : `flipbook` et `mesh_rotation` tirent à deux rangs (D2).
+  - Seuil de 5 % : pour 1.3 et les suivantes, la base est la mesure de 1.2 ci-dessus.
 - [ ] ⏳ 1.4 Même travail pour l'émission et la naissance : retirer `Emission`, `Shape`, `Initial` et `Flip`.
   - Dépend de : 1.3.
   - Fichiers : les mêmes, `ParticleShapeSampler.cs`, `ParticleMeshMotion.cs`.
@@ -82,9 +83,7 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 - **Q3. Modules de plugin ?** Conseil : pas maintenant (D7).
 - **Q4. Ajouter tout de suite des modules nouveaux, comme la turbulence ou la vitesse limite ?** Conseil : juste après, un commit par module. La pile se vérifie mieux sans eux.
 - **Q5. Seuil de 5 % pour arrêter.** Conseil : le garder.
-- **Q6 (bloque 1.3). Ordre des tirages des forces.** Aujourd'hui les intensités tirées au sort le sont dans l'ordre de la liste `simulation.forces`, tous types mêlés (`ParticleForceField.Draw` ; `ParticleEmitterProgram.DrawParallelState`). D2 et la spec (« Ordre garanti ») demandent un ordre fixé par le type. Les deux ne tiennent pas ensemble : un fichier `[orbit, attraction]` à intensités variables changerait d'image si l'attraction tirait d'abord, alors que « Fichiers existants identiques » l'interdit.
-  - **A (conseil).** Les cinq types de force forment une seule famille de tirage, à un rang fixe, tirée dans l'ordre de la pile. Les fichiers restent identiques sans rien ajouter au format. Conséquence : déplacer une force par rapport à une autre redistribue leurs intensités variables, comme aujourd'hui dans l'éditeur. D2 et la spec sont amendés pour cette famille.
-  - **B.** Garder l'ordre par type et écrire dans chaque module de force un numéro de tirage (version N), repris de la liste à la conversion. Déplacer ne redistribue jamais, mais le format gagne un champ que l'auteur ne règle pas, avec ses règles pour un module ajouté, dupliqué ou retiré.
+- **Q6. Ordre des tirages des forces.** Tranché par l'auteur le 2027-01-01 : option A, les cinq types de force forment une seule famille de tirage, dans l'ordre de la pile (D2).
 
 ## Workflow follow-up
 

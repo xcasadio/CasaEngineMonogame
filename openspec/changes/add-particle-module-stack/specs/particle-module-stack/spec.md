@@ -27,7 +27,7 @@ Un émetteur SHALL avoir une pile de modules répartis en quatre sections : Émi
 
 ### Requirement: Ordre garanti
 
-Les groupes SHALL s'exécuter dans l'ordre : forces, déplacement, après le déplacement, aspect. Dans un groupe, les modules SHALL s'exécuter dans l'ordre de la pile. L'ordre des tirages au sort MUST dépendre du type du module, pas de sa place parmi les autres types.
+Les groupes SHALL s'exécuter dans l'ordre : forces, déplacement, après le déplacement, aspect. Dans un groupe, les modules SHALL s'exécuter dans l'ordre de la pile. L'ordre des tirages au sort MUST suivre un rang fixe par tirage, indépendant de la place du module. Les cinq types de force (`attraction`, `vortex`, `directional`, `orbit`, `radial`) MUST former une seule famille de tirage, tirée dans l'ordre de la pile, tous types mêlés ; la conversion, l'écriture et l'éditeur MUST garder l'ordre relatif des modules de force d'un groupe à l'autre.
 
 #### Scenario: Orbite puis radiale
 
@@ -38,6 +38,16 @@ Les groupes SHALL s'exécuter dans l'ordre : forces, déplacement, après le dé
 
 - **WHEN** on déplace un module `flip` au-dessus d'un module `add_velocity`
 - **THEN** chaque particule garde les mêmes valeurs tirées, au bit près
+
+#### Scenario: Ancien fichier aux forces mêlées
+
+- **WHEN** un fichier d'ancienne version liste une force `orbit` puis une force `attraction`, toutes deux à intensité variable, et qu'il est converti, enregistré puis relu
+- **THEN** les deux modules gardent cet ordre et chaque particule garde les mêmes intensités, au bit près
+
+#### Scenario: Déplacer une force
+
+- **WHEN** on change l'ordre relatif de deux modules de force à intensité variable
+- **THEN** leurs intensités sont redistribuées entre les particules, comme en réordonnant la liste des forces d'aujourd'hui
 
 ### Requirement: Fichiers existants identiques
 

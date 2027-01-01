@@ -12,7 +12,7 @@ A particle emitter has fixed settings, computed in a fixed order by one class (`
 
 - The fixed setting groups of an emitter are replaced by one ordered list of modules in four sections: emission, birth, update, drawing. `particle`, `move` and `draw` are always there.
 - The groups run in a fixed order: forces, move, after the move, look. A module is moved within its group only.
-- The order of the random draws depends on the type of a module, not on its place.
+- Each random draw has a fixed rank, whatever the place of its module; a module type may draw at two ranks. The five force types are one draw family, drawn in stack order whatever their type, as the force list is today. Conversion, writing and the editor keep the relative order of forces across groups.
 - The stack is compiled into passes over the living particles: one virtual call per module and step, none per particle. One loop alone ages, moves, collides and kills, as today.
 - `.particle` gets a new version with a `modules` list. Older versions are converted when they load and play the same bits. Saving always writes the new version. The fixed properties of the C# API are removed.
 - The list of module types is closed. Plugins cannot add one yet.
@@ -21,6 +21,8 @@ A particle emitter has fixed settings, computed in a fixed order by one class (`
 
 - One model, one computation and one writer. Code that builds emitters in C# must change.
 - Files nobody saves do not change; a saved file is refused by an older engine.
-- With the modules of today, the order is visible for orbits and radial forces only.
+- With the modules of today, the order changes the motion for orbits and radial forces only.
+- Changing the relative order of two forces of variable strength redistributes their strengths, even across groups. A future random force joins the family or takes a rank after every other draw.
+- Rejected: one rank per force type with a draw number written in each force module. Moving a force would never redistribute, at the price of a format field the author does not set.
 - A module outside the move loop cannot kill a particle nor draw a random number.
 - It is not a node graph: a module has values, no wires.

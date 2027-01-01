@@ -44,7 +44,15 @@ Un module fixe ne se retire pas, ne se coupe pas et ne se déplace pas. Un modul
 
 Les sections et les groupes s'exécutent toujours dans l'ordre de la table ; dans un groupe, c'est l'ordre de la pile. On déplace donc un module dans son groupe seulement. Le sol a besoin de la somme des forces et du frein avant le déplacement : un ordre libre entre groupes casserait les rebonds.
 
-L'ordre des **tirages au sort** ne dépend pas de la pile : chaque type a un rang fixe, celui d'aujourd'hui, et deux modules du même type suivent la pile. Déplacer un module ne redistribue pas les particules. En ajouter, retirer ou couper un qui tire au sort les redistribue.
+L'ordre des **tirages au sort** suit des rangs fixes, un par **tirage** et non par type, ceux d'aujourd'hui (`ParticleEmitterProgram.Initialize`, puis `DrawParallelState`) :
+
+1. `shape` ; 2. `particle` (durée, vitesse, taille, rotation, vitesse de rotation) ; 3. `flipbook`, image de départ ; 4. `flip` ; 5. `add_velocity` ; 6. `mesh_rotation`, lacet ; 7. `flipbook`, ligne ; 8. la famille des forces ; 9. `mesh_rotation`, rotation et vitesse de rotation.
+
+`flipbook` et `mesh_rotation` tirent donc chacun à deux rangs. Deux modules d'un même rang suivent la pile.
+
+**Les cinq types de force forment une seule famille de tirage** (`attraction`, `vortex`, `directional`, `orbit`, `radial`), tirée dans l'ordre de la pile, tous types mêlés, comme la liste `simulation.forces` d'aujourd'hui (Q6, option A). La conversion, l'écriture et l'éditeur gardent donc l'ordre relatif des forces **d'un groupe à l'autre** : la liste `modules` n'est jamais triée par groupe.
+
+Déplacer un module ne redistribue pas les particules, sauf une force à intensité variable déplacée par rapport à une autre force à intensité variable, même d'un autre groupe : monter `radial` au-dessus d'`orbit` peut aussi redistribuer les intensités d'une `attraction` placée entre les deux. Ajouter, retirer ou couper un module qui tire au sort redistribue les particules. Un futur module de force qui tire au sort rejoint la famille, ou prend un rang après tous les autres.
 
 Conséquence à dire à l'auteur : avec les modules actuels, l'ordre ne change visiblement l'image que pour les orbites et les radiales. Il comptera davantage avec des modules qui limitent ou remplacent une valeur.
 
