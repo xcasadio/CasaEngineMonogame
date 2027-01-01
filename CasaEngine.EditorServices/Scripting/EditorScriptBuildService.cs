@@ -20,6 +20,7 @@ public static class EditorScriptBuildService
     internal const string RunningMarkerName = ".casaeditor-building";
 
     private const int ReportedOutputLines = 10;
+    private const int LastOutputTimeoutMilliseconds = 5000;
 
     private static readonly Regex PercentEncodedCharacter = new("%[0-9A-Fa-f]{2}", RegexOptions.Compiled);
 
@@ -150,8 +151,19 @@ public static class EditorScriptBuildService
 
         var output = new StringBuilder();
         using var process = new Process { StartInfo = startInfo };
-        process.OutputDataReceived += (_, e) => { if (e.Data != null) { output.AppendLine(e.Data); } };
-        process.ErrorDataReceived += (_, e) => { if (e.Data != null) { output.AppendLine(e.Data); } };
+        void Receive(object sender, DataReceivedEventArgs line)
+        {
+            if (line.Data != null)
+            {
+                lock (output)
+                {
+                    output.AppendLine(line.Data);
+                }
+            }
+        }
+
+        process.OutputDataReceived += Receive;
+        process.ErrorDataReceived += Receive;
 
         try
         {
@@ -192,16 +204,20 @@ public static class EditorScriptBuildService
             return new ScriptBuildResult { Success = false, BuildDirectory = buildDirectory, Errors = new[] { error } };
         }
 
-        // Flush the async readers.
-        process.WaitForExit();
+        ReadLastOutput(process);
+        string received;
+        lock (output)
+        {
+            received = output.ToString();
+        }
 
-        var errors = ExtractErrors(output.ToString());
+        var errors = ExtractErrors(received);
 
         if (process.ExitCode != 0 || errors.Count > 0)
         {
             if (errors.Count == 0)
             {
-                errors.Add(DescribeExit(process.ExitCode, output.ToString()));
+                errors.Add(DescribeExit(process.ExitCode, received));
             }
 
             foreach (var error in errors)
@@ -230,6 +246,23 @@ public static class EditorScriptBuildService
             BuildDirectory = buildDirectory,
             OutputAssemblyPath = assemblyPath,
         };
+    }
+
+    // A process the build started, as a build server, may keep the output open long after the compiler ended.
+    private static void ReadLastOutput(Process process)
+    {
+        using var timeout = new CancellationTokenSource(LastOutputTimeoutMilliseconds);
+        try
+        {
+            // Unlike WaitForExit(int), this also waits for the end of both outputs.
+            process.WaitForExitAsync(timeout.Token).GetAwaiter().GetResult();
+        }
+        catch (OperationCanceledException)
+        {
+            process.CancelOutputRead();
+            process.CancelErrorRead();
+            Logs.WriteWarning($"The build ended but its output was still open after {LastOutputTimeoutMilliseconds / 1000}s: what was received is used.");
+        }
     }
 
     // A failure without error line, as when no installed SDK fits, is only explained by what dotnet wrote.

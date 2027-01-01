@@ -1,4 +1,4 @@
-Branche `feat/build-scripts-in-background`, depuis `main`, worktree séparé. **Plan non approuvé : aucun code avant l'accord de l'auteur, sauf 1.1, faisable seule.**
+Branche `feat/build-scripts-in-background`, depuis `fix/publishing-and-textbox-leftovers`, worktree séparé. **Plan approuvé par l'auteur le 2027-01-01** (réponses dans « Décisions de l'auteur »).
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
 
@@ -6,7 +6,7 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.Editor.MonoGame.sln` compi
 
 ## 1. Services
 
-- [ ] ⏳ 1.1 Borner l'attente des derniers messages (D6).
+- [x] ✅ 1.1 Borner l'attente des derniers messages (D6).
   Dépend de : rien ; ne change aucun choix de l'auteur.
   Fichiers : `EditorScriptBuildService.cs`, `EditorScriptBuildServiceTests.cs`, `docs/architecture/scripting-and-coroutines.md`.
   Validation : un faux compilateur sort en laissant un enfant qui garde la sortie ; les erreurs d'un build normal restent complètes ; tests `EditorServices.Publishing.` verts.
@@ -38,8 +38,13 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.Editor.MonoGame.sln` compi
   Validation : éditeur lancé avec `--remote` sur une copie d'un projet neuf : script modifié, Play, entité déplacée pendant la compilation ; captures pendant et après ; plus longue image notée avant et après ; erreur de code ; relecture indépendante ; `openspec validate --all` ; `check_docs.py --strict`. L'auteur reçoit les captures et décide.
   Commit : `docs(openspec): record the validation of the background script builds`
 
+## Décisions de l'auteur (2027-01-01)
+
+- Play démarre seul à la fin de la compilation ; un second clic retire la demande.
+- Le monde peut être modifié pendant la compilation ; Play le prend tel qu'il est à la fin.
+- La première compilation d'un nouveau projet n'est pas traitée ici.
+- D4 est gardé : une compilation abandonnée par une fermeture ou un changement de projet finit seule, son résultat n'est jamais chargé et elle ne gêne ni une compilation voisine ni la suivante. Tant que l'éditeur vit, la limite de 180 s reste. Limite connue : éditeur fermé, une compilation bloquée n'est plus surveillée.
+
 ## Points ouverts
 
-- **Q1.** Play démarre-t-il seul après la compilation ? Conseil : oui, comme aujourd'hui, et un second clic retire la demande.
-- **Q2.** Peut-on modifier le monde pendant la compilation ? Conseil : oui, Play prend le monde tel qu'il est à la fin.
-- **Q3.** La première compilation d'un nouveau projet fige aussi la fenêtre de création. L'ajouter ici ? Conseil : non, elle n'arrive qu'une fois par projet ; à faire plus tard si elle gêne.
+Aucun.
