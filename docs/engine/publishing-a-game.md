@@ -27,6 +27,12 @@ Give a game to someone as one folder ([ADR-0602](../decisions/0602-a-published-g
 
 The .NET SDK and the sources of the engine on the machine that publishes. The player needs neither.
 
+## Licences
+
+`Licences/` of the publication holds the licence of the engine, of MGUI, of the JetBrains Mono font, and one text per package and .NET runtime pack the launcher ships, from `Licences/ThirdParty/` of the engine. A dependency without its text stops the publication and is named; add the text taken from the package or from the official repository of the library.
+
+The publication also carries the Arial and Tahoma fonts of the engine content, and the icon sheet of MGUI: no licence text for them is in the engine. Check that you may distribute them before you give your game to someone.
+
 ## Configuration
 
 An optional `publish.json` beside the project file. Every key is optional; an unknown key or an absent icon stops the publication.

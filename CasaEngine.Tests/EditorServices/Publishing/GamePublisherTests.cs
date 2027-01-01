@@ -271,6 +271,8 @@ public sealed partial class GamePublisherTests : IDisposable
         File.WriteAllText(Path.Combine(launcher.OutputFolder, "library.pdb"), "symbols");
         // Any assembly stands for the engine: the check reads the names of its types.
         File.Copy(typeof(GamePublisherTests).Assembly.Location, Path.Combine(launcher.OutputFolder, "CasaEngine.dll"));
+        File.WriteAllText(
+            Path.Combine(launcher.OutputFolder, launcher.GameName + ".deps.json"), """{ "targets": {}, "libraries": {} }""");
         afterLauncher?.Invoke(launcher.OutputFolder);
     };
 }

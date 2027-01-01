@@ -37,7 +37,7 @@ Publication is tooling: the runtime reads the published folder as it reads any p
 
 ## Lifecycles
 
-`GamePublisher.Publish`: plan; check the output; snapshot of the project; publish the launcher; check the debug tools; write `Game`; check files and screens; build scripts; copy licences; start the game; compare the snapshot; move the folder to its name. The work folder holds `.casaengine-publication-work`, without which it is never removed.
+`GamePublisher.Publish`: plan; check the output; snapshot of the project; publish the launcher; check the debug tools; write `Game`; check files and screens; build scripts; copy licences (`PublishLicences`: every package and runtime pack of the published `.deps.json` needs `Licences/ThirdParty/<id>.txt`, and a test restores the launcher to check it); start the game; compare the snapshot; move the folder to its name. The work folder holds `.casaengine-publication-work`, without which it is never removed.
 
 ## Update and render order
 

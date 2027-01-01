@@ -15,6 +15,15 @@ La publication SHALL produire un dossier qui contient l'exécutable au nom du je
 - **WHEN** le dossier publié est copié ailleurs et que son exécutable est ouvert sans argument
 - **THEN** le jeu démarre
 
+### Requirement: Licences
+
+Le dossier publié SHALL contenir le texte de licence du moteur et de chaque dépendance redistribuée. La publication MUST s'arrêter en la nommant si le texte d'une dépendance livrée manque.
+
+#### Scenario: Dépendance sans texte
+
+- **WHEN** le launcher livre un paquet dont le moteur n'a pas la licence
+- **THEN** la publication échoue et nomme le fichier attendu
+
 ### Requirement: Contenu du projet publié
 
 `Game/` SHALL contenir le fichier de projet sous le nom `project.json`, le catalogue, les assets du catalogue, les fichiers d'un type que le moteur lit et les fichiers que `publish.json` nomme, sauf ceux que les règles d'exclusion écartent. Tout autre fichier SHALL être écarté et signalé. Un fichier qui contient d'habitude une clé ou un mot de passe MUST ne jamais être publié, même catalogué ou nommé, et SHALL être signalé dans la commande et dans l'éditeur. L'outil SHALL lister les fichiers publiés qui ne sont pas au catalogue.

@@ -11,7 +11,7 @@ Mon Jeu/
   Mon Jeu.exe          exécutable, au nom et à l'icône du jeu
   *.dll, *.json        .NET, moteur, MonoGame
   Content/             contenu du moteur : effets intégrés, polices et leurs licences
-  Licences/            licences du moteur et de ses bibliothèques
+  Licences/            licences du moteur, des polices et de chaque dépendance livrée (`Licences/ThirdParty/<id>.txt`)
   Game/
     project.json       fichier de projet nettoyé
     AssetInfos.json    catalogue de la copie

@@ -103,7 +103,7 @@ public sealed class GamePublisher
                 .. PublishScripts.Build(plan, gameFolder, new PublishScriptsOptions(Path.Combine(work, "scripts"), game, engine)),
             ];
 
-            CopyLicences(engine, Path.Combine(game, "Licences"));
+            PublishLicences.Copy(engine, game);
             foreach (var symbols in Directory.GetFiles(game, "*.pdb", SearchOption.AllDirectories))
             {
                 File.Delete(symbols);
@@ -198,32 +198,6 @@ public sealed class GamePublisher
         File.WriteAllText(Path.Combine(work, WorkMarkerFileName), string.Empty);
     }
 
-    private static void CopyLicences(string engine, string target)
-    {
-        Directory.CreateDirectory(target);
-        var licence = Path.Combine(engine, "LICENSE");
-        if (File.Exists(licence))
-        {
-            File.Copy(licence, Path.Combine(target, "LICENSE"), overwrite: true);
-        }
-
-        var folder = Path.Combine(engine, "Licences");
-        foreach (var file in Directory.Exists(folder) ? Directory.GetFiles(folder) : [])
-        {
-            File.Copy(file, Path.Combine(target, Path.GetFileName(file)), overwrite: true);
-        }
-
-        foreach (var library in new[] { "MGUI", "NvgSharp" })
-        {
-            var file = Path.Combine(engine, library, "LICENSE.txt");
-            if (File.Exists(file))
-            {
-                File.Copy(file, Path.Combine(target, library + ".txt"), overwrite: true);
-            }
-        }
-    }
-
-    // The previous publication steps aside, outside the work folder: nothing deletes it before the new one is in place.
     /// <returns>A warning when something of the previous publication could not be removed.</returns>
     private string? Replace(string publication, string output, IReadOnlySet<string> previousEntries)
     {
