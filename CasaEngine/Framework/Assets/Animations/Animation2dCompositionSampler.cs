@@ -7,10 +7,14 @@ public sealed class Animation2dCompositionSampler
     // The playback is at its start and its events at 0 s are still to dispatch: the next update does it.
     private bool _startEventsPending;
 
+    // Elapsed time inside the period of a PingPong, in [0, 2 x duration]: the second half plays backward.
+    private float _pingPongTime;
+
     public Animation2dCompositionRuntimeState RuntimeState { get; } = new();
 
     public event Action<AnimationEventAsset> AnimationEventTriggered;
 
+    /// <summary>Time of the clip now shown, in [0, <see cref="DurationSeconds"/>]: it goes back down on the way back of a PingPong.</summary>
     public float CurrentTime { get; private set; }
 
     public bool IsFinished { get; private set; }
@@ -21,8 +25,8 @@ public sealed class Animation2dCompositionSampler
     public AnimationType AnimationType => _composition.AnimationType;
 
     /// <summary>
-    /// Number of loop turns completed by the last <see cref="Update"/> (0 for a Once animation). Read by the
-    /// owner right after the update to raise one event per turn.
+    /// Number of loop turns completed by the last <see cref="Update"/> (0 for a Once animation). A turn of a PingPong is a
+    /// whole period, forward and back. Read by the owner right after the update to raise one event per turn.
     /// </summary>
     public int LastUpdateLoopTurns { get; private set; }
 
@@ -44,6 +48,7 @@ public sealed class Animation2dCompositionSampler
     public void Reset()
     {
         CurrentTime = 0f;
+        _pingPongTime = 0f;
         IsFinished = false;
         _startEventsPending = true;
         RuntimeState.Reset(_composition);
@@ -55,8 +60,17 @@ public sealed class Animation2dCompositionSampler
     {
         _startEventsPending = false;
         float actualTimeSeconds = MathF.Max(0f, timeSeconds);
-        CurrentTime = NormalizeTime(actualTimeSeconds);
-        IsFinished = _composition.AnimationType != AnimationType.Loop
+        if (_composition.AnimationType == AnimationType.PingPong)
+        {
+            _pingPongTime = WrapLoopTime(actualTimeSeconds, 2f * MathF.Max(0f, _composition.DurationSeconds));
+            CurrentTime = PingPongClipTime(_pingPongTime);
+        }
+        else
+        {
+            CurrentTime = NormalizeTime(actualTimeSeconds);
+        }
+
+        IsFinished = _composition.AnimationType == AnimationType.Once
             && _composition.DurationSeconds > 0f
             && actualTimeSeconds >= _composition.DurationSeconds;
         ApplyTracks(CurrentTime);
@@ -65,6 +79,7 @@ public sealed class Animation2dCompositionSampler
     /// <summary>
     /// Advances the time and dispatches the events it crosses, those at its new time included. The events at 0 s are dispatched
     /// by the first update after <see cref="Reset"/>, whatever its elapsed time, and each time a loop returns to its start.
+    /// A PingPong dispatches its events on the way forth and on the way back, once at each of its two turn points.
     /// </summary>
     public bool Update(float elapsedTime)
     {
@@ -75,6 +90,12 @@ public sealed class Animation2dCompositionSampler
         if (_composition.AnimationType == AnimationType.Loop)
         {
             UpdateLooping(MathF.Max(0f, elapsedTime), startEventsPending);
+            return false;
+        }
+
+        if (_composition.AnimationType == AnimationType.PingPong)
+        {
+            UpdatePingPong(MathF.Max(0f, elapsedTime), startEventsPending);
             return false;
         }
 
@@ -161,6 +182,89 @@ public sealed class Animation2dCompositionSampler
         CurrentTime = previousTime;
         IsFinished = false;
         ApplyTracks(CurrentTime);
+    }
+
+    private void UpdatePingPong(float elapsedTime, bool startEventsPending)
+    {
+        var handler = AnimationEventTriggered;
+        if (startEventsPending)
+        {
+            DispatchStartEvents(handler);
+        }
+
+        var duration = _composition.DurationSeconds;
+        var period = 2f * duration;
+        var time = duration > 0f ? _pingPongTime : 0f;
+        var remainingTime = duration > 0f ? elapsedTime : 0f;
+
+        // One pass per half period: the way forth excludes the time it leaves and includes the one it reaches, the way
+        // back does the same downward, so each turn point is dispatched once.
+        while (remainingTime > 0f)
+        {
+            if (time < duration)
+            {
+                var end = time + remainingTime;
+                if (end < duration)
+                {
+                    DispatchEventRange(handler, time, end);
+                    time = end;
+                    break;
+                }
+
+                DispatchEventRange(handler, time, duration);
+                remainingTime -= duration - time;
+                time = duration;
+            }
+            else
+            {
+                var end = time + remainingTime;
+                if (end < period)
+                {
+                    DispatchEventRangeBackward(handler, period - time, period - end);
+                    time = end;
+                    break;
+                }
+
+                DispatchEventRangeBackward(handler, period - time, 0f);
+                remainingTime -= MathF.Max(0f, period - time);
+                time = 0f;
+                LastUpdateLoopTurns++;
+            }
+        }
+
+        _pingPongTime = time;
+        CurrentTime = PingPongClipTime(time);
+        IsFinished = false;
+        ApplyTracks(CurrentTime);
+    }
+
+    private float PingPongClipTime(float timeInPeriod)
+    {
+        var duration = _composition.DurationSeconds;
+        if (duration <= 0f)
+        {
+            return 0f;
+        }
+
+        return timeInPeriod <= duration ? timeInPeriod : 2f * duration - timeInPeriod;
+    }
+
+    private void DispatchEventRangeBackward(Action<AnimationEventAsset>? handler, float startExclusive, float endInclusive)
+    {
+        if (handler == null)
+        {
+            return;
+        }
+
+        var events = _composition.Events;
+        for (var index = events.Count - 1; index >= 0; index--)
+        {
+            var animationEvent = events[index];
+            if (animationEvent.TimeSeconds < startExclusive && animationEvent.TimeSeconds >= endInclusive)
+            {
+                handler(animationEvent);
+            }
+        }
     }
 
     private void DispatchStartEvents(Action<AnimationEventAsset>? handler)

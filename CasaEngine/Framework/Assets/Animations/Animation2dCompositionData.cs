@@ -6,7 +6,8 @@ public sealed class Animation2dCompositionData
 
     public AnimationType AnimationType { get; }
 
-    public bool IsLooping => AnimationType == AnimationType.Loop;
+    /// <summary>True when the playback never ends: Loop and PingPong.</summary>
+    public bool IsLooping => AnimationType != AnimationType.Once;
 
     public IReadOnlyList<Animation2dPartData> Parts { get; }
 

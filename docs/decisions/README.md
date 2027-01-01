@@ -546,6 +546,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0574](0574-the-world-sorts-its-entities-in-a-flat-array-tested-with-simd.md) | The world sorts its entities in a flat array tested with SIMD | Accepted | 2026-12-31 |
 | [ADR-0575](0575-a-root-entity-is-drawn-when-the-bounds-of-its-child-entities-are-in-view.md) | A root entity is drawn when the bounds of its child entities are in view | Accepted | 2026-12-31 |
 | [ADR-0579](0579-root-motion-of-a-looping-clip-and-events-of-the-layers.md) | Root motion goes on across the loop, and a layer raises the events of its clip | Accepted | 2026-12-31 |
+| [ADR-0580](0580-a-pingpong-2d-animation-goes-forth-and-back.md) | A PingPong 2D animation goes forth and back, without end | Accepted | 2027-01-01 |
 | [ADR-0581](0581-the-backdrop-layers-and-effect-quads-are-submitted-at-draw.md) | The backdrop layers and the effect quads are submitted once per drawn frame | Accepted | 2026-12-31 |
 | [ADR-0576](0576-the-open-documents-survive-the-layout.md) | The open documents survive the layout | Accepted | 2026-12-31 |
 | [ADR-0577](0577-a-copied-asset-gets-its-own-id.md) | A copied asset gets its own id | Accepted | 2026-12-31 |

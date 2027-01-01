@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `bbb01da66`; the choice of an animation by itself against `91dfda85c` + this change (code, tests); the unknown collision profile against `7eaf7931f` with the change that adds the fallback; the report of a missing part sprite against `3103c90a1` with the change that limits it; the sort of the track keyframes at load against `d91ee5848` with the change that adds it; the end of a `Once` clip on its exact duration against `89e086104` with the change that fixes it; the saved component settings against `221e27347` + this change; the lane of a track in the asset save against `7f6b0ec3e` + this change (tests)
 > **Verification:** code, manual check missing
-> **Summary:** How to play composed 2D animations in a game: the `.anim2d` asset (parts, tracks, events, collision keyframes), the `AnimatedSpriteComponent` that plays it, `Once` and `Loop` playback, the events and notifications it raises, the collision volumes driven by the animation, the free-quad corner track and the logical clock of animation ends. The file format keys are in the linked format reference.
+> **Summary:** How to play composed 2D animations in a game: the `.anim2d` asset (parts, tracks, events, collision keyframes), the `AnimatedSpriteComponent` that plays it, `Once`, `Loop` and `PingPong` playback, the events and notifications it raises, the collision volumes driven by the animation, the free-quad corner track and the logical clock of animation ends. The file format keys are in the linked format reference.
 > **Code:** `CasaEngine/Framework/Assets/Animations/Animation2d*.cs`, `AnimationType.cs`, `AnimationClipAsset.cs` (`AnimationEventAsset`), `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Configuration/Constants.cs` (`Animation2d`)
 
 ## Objective
@@ -30,9 +30,11 @@ The requirements of the behaviour are in the [animation2d spec](../../openspec/s
 
 Each sample starts from the default values of every part, then applies every track whose target part exists (a track that targets an unknown part is skipped without a message). Parts are drawn by `DrawOrder` ascending; equal draw orders keep the order of the parts in the file.
 
-### Playback: `Once` and `Loop`
+### Playback: `Once`, `Loop` and `PingPong`
 
-`Once` is the default. A `Once` clip stops at its duration and is declared finished on the update that reaches it; a clip of duration 0 or less is finished at once. A `Loop` clip wraps its time modulo the duration and is never finished. `AnimationType` also declares `PingPong`, which the runtime plays like `Once` (see [Limitations](#limitations)).
+`Once` is the default. A `Once` clip stops at its duration and is declared finished on the update that reaches it; a clip of duration 0 or less is finished at once. A `Loop` clip wraps its time modulo the duration and is never finished.
+
+A `PingPong` clip plays forward to its duration then backward to 0, without end: one period is twice the duration, and `CurrentAnimationTimeSeconds` is the time of the clip, which goes back down on the way back. An event is raised on the way forth and on the way back, and once only at each of the two turn points (0 s and the duration); the way back raises the events of a step in the reverse order of the list. `AnimationLooped` is raised once at the end of each period. `Seek` takes an elapsed time: past the duration it lands on the way back ([ADR-0580](../decisions/0580-a-pingpong-2d-animation-goes-forth-and-back.md)).
 
 An old file without `animation_type` that holds an event named `restart` loads as `Loop`, and the event is dropped (details in the format reference).
 
@@ -42,7 +44,7 @@ An old file without `animation_type` that holds an event named `restart` loads a
 
 - `AnimationEventTriggered` (`EventHandler<AnimationEventAsset>`): an authored event crossed by a normal update. An event fires when `previous time < event time <= new time`. An event at 0 s fires once at the first update after the animation is started or restarted, and once each time a loop returns to its start. A `Seek` fires none, and neither does a start moved later than 0 by `SeekCurrentAnimation` ([ADR-0617](../decisions/0617-an-event-at-time-zero-fires.md)).
 - `AnimationFinished` (`EventHandler<Animation2d>`): a `Once` animation reached its end.
-- `AnimationLooped` (`EventHandler<Animation2d>`): one raise per turn of a `Loop` animation.
+- `AnimationLooped` (`EventHandler<Animation2d>`): one raise per turn of a `Loop` animation, and one per period of a `PingPong`.
 
 The three are raised only when the world execution policy allows gameplay notifications (`GameplayExecutionPolicy.RaiseGameplayNotifications`). The update itself is skipped when the policy sets `UpdateAnimatedSprites` to false.
 
@@ -65,7 +67,7 @@ A part whose `Corners` track is active is drawn as a free quad, not as a rectang
 By default the end of an animation is raised by the real-time update. A game that simulates on a fixed integer tick can turn on a second clock: `SetLogicalTickRate(ticksPerSecond)` (0 turns it off, the default) and then `AdvanceLogicalTicks(ticks)` from its own tick. While the clock is on, only `AdvanceLogicalTicks` raises `AnimationFinished` and `AnimationLooped`, at the exact tick. Images, bounds, collision keyframes and authored events stay on real time, so the two clocks can differ by about one tick.
 
 - The duration in ticks is 0 when the clip duration is 0 or less, else `max(1, duration * rate)` rounded half away from zero.
-- A `Once` finishes on the `D`-th advance after a reset; a `Loop` turns on every `D`-th advance.
+- A `Once` finishes on the `D`-th advance after a reset; a `Loop` turns on every `D`-th advance. For a `PingPong`, `D` (`LogicalDurationTicks`) is twice the ticks of the duration, and a turn is a whole period.
 - The clock resets on `SetCurrentAnimation` when it resets the sampler, on `InitializeWithWorld` and on a change of rate. `SeekCurrentAnimation` re-aligns the tick and raises nothing.
 - `AdvanceLogicalTicks` returns the ticks applied, fewer than asked when a handler changed the animation. It throws `InvalidOperationException` when the rate is 0 and `ArgumentOutOfRangeException` for a negative count.
 - `IsPlaybackPaused` and the execution policy do not stop the logical advance.
@@ -166,7 +168,6 @@ The defects below come from the [review](../audits/retrodoc-review-animation2d.m
 - **D7.** An animation asset id that cannot be acquired makes `InitializeWithWorld` throw, whereas a missing sprite is logged and skipped.
 - **D8.** `Update` reads `World.ExecutionPolicy` without a null check, which other members of the component have.
 - **D9.** `SetCurrentAnimation(Animation2d, bool)` does not check its argument: a null one raises a `NullReferenceException` when an animation is current.
-- **D10.** `AnimationType.PingPong` is accepted and saved, but played as `Once`.
 - **D11.** `AnimatedSpriteComponent.Load` throws a `NullReferenceException` when `animations` or `color` is missing, and a second `Load` appends the ids again.
 - **D12.** Fixed: `lane_id` is written when it differs from the part of its track ([ADR-0529](../decisions/0529-old-keys-of-the-project-files.md)).
 - **D13.** A numeric value for `property` or `interpolation` loads, then throws at the registration of the animation, not at the load of the asset.
@@ -195,7 +196,6 @@ The defects below come from the [review](../audits/retrodoc-review-animation2d.m
 - `AdvanceLogicalTicks` before `SetLogicalTickRate`: `InvalidOperationException`.
 - A negative tick count or tick rate: `ArgumentOutOfRangeException`.
 - An asset file that cannot be parsed: `AssetLoader<T>` logs `Can't load asset <file>` and returns null, and `AssetContentManager` then throws `InvalidOperationException` (`IAssetLoader can't load <file>`), which comes out of `InitializeWithWorld` (D7).
-- `PingPong` expecting a back-and-forth: it plays as `Once` (D10).
 
 ## Links
 

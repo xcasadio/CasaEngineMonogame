@@ -159,7 +159,7 @@ The extension `.anim2d` is `Constants.FileNameExtensions.Animation2d`. Assets re
 
 - A new track property: add a value to `Animation2dTrackProperty`, a keyframe list and `Load*` in `Animation2dTrackData`, a `TryEvaluate*` and a `switch` case in `Animation2dCompositionSampler.ApplyTrack`, a field in `Animation2dPartRuntimeState`, the adapter's `CloneTrack`, the duration in `Animation2dData`, the sprite collector if it names sprites, the draw, and both editor serializers. The review counts six copies of the same evaluation (X5).
 - A new interpolation: `Animation2dInterpolationMode` has one value and `ApplyTrack` throws for any other; the six `TryEvaluate*` would change.
-- A new playback mode: `AnimationType` has `PingPong` declared with no behaviour (D10); the sampler tests only `Loop`.
+- A new playback mode: the sampler branches on `AnimationType` in `Update` and `Seek`; the component's logical clock (`ResetLogicalClock`) and the editor preview transport (`Animation2dPreviewTransport`) need the same branch.
 - No registry or interface exists for these: the sites above are the real ones.
 
 ## Performance constraints

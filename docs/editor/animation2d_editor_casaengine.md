@@ -104,7 +104,7 @@ Every row is one entry of the editor history; the history label is the text that
 | | Type | Update event type | text (the event name) |
 | | Sprite (only for `changeSprite` and `attachment`) | Update timeline item sprite | sprite asset selector |
 
-The **Type** list shows every value of `AnimationType`, in declaration order (`InspectorEnumEditor`, which lists the declared values). `PingPong` is offered but plays as `Once`; see "Limitations" (D10). The part category starts with a dimmed line holding the part id, and ends with a dimmed line `index=<n>`. The unit of **Rotation** and the other fields of a part are those of the format ([composed format](../engine/animation2d-composed-format-v1.md)).
+The **Type** list shows every value of `AnimationType`, in declaration order (`InspectorEnumEditor`, which lists the declared values). The preview plays a `PingPong` forward then backward, as the game does; without **Loop** it does one of each and stops at 0. The part category starts with a dimmed line holding the part id, and ends with a dimmed line `index=<n>`. The unit of **Rotation** and the other fields of a part are those of the format ([composed format](../engine/animation2d-composed-format-v1.md)).
 
 A new animation entry takes these values: a keyframe, the value that the part has at its time; a track, the name `Track <n>`; an event, the name `NewEvent`.
 
@@ -164,7 +164,6 @@ History uses the native asset serializer so that non-editable data such as `coll
 
 - **The `Corners` track and the collision keyframes are not editable and not shown.** The `Corners` track is kept by the snapshot and the save; it exists only through an import ([ADR-0069](../decisions/0069-anim2d-corner-track-draws-a-part-as-a-free-psx-quad.md)).
 - **The status line is not shown.** The panel builds a text for its messages (`SetStatus`: "Saved <path>", "Unsaved changes kept for <path>", "An identical event already exists at this time.", "Select a track lane to choose the target part for the new keyframe.", the count of unresolved sprites) but never puts it in a panel; no message of this kind appears on screen (D23). See [the review](../audits/retrodoc-review-animation2d.md).
-- **`PingPong` is offered and plays as `Once` (D10).** See [the review](../audits/retrodoc-review-animation2d.md).
 - **A `Once` clip is stopped by the preview when its time reaches the duration (D2, X1).** The runtime sampler declares it finished only at a later update; the preview is not the runtime in this. See [the review](../audits/retrodoc-review-animation2d.md).
 - **At the end of a `Loop` clip the playhead shows the last keyframes (D15).** A click in the ruler at the duration seeks the sampler, which keeps the end state until the next update. See [the review](../audits/retrodoc-review-animation2d.md).
 - **An event at 0 s fires in the game, not in the preview.** The timeline lets you insert one at 0: the game raises it at the first update of the animation and at each turn of a loop. The preview moves the time with `Seek`, which raises no event.

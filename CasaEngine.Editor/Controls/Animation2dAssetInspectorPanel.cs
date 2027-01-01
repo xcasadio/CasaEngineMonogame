@@ -1195,7 +1195,8 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         if (_previewWorldDriver == null)
         {
-            _transport.SetAnimation(true, 0f, _animationData.AnimationType == AnimationType.Loop);
+            _transport.SetAnimation(true, 0f, _animationData.AnimationType != AnimationType.Once);
+            _transport.SetPingPong(_animationData.AnimationType == AnimationType.PingPong);
             RefreshTimelineText();
             RefreshTimelineData();
             return;
@@ -1203,6 +1204,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         var composition = Animation2dCompositionAdapter.Create(_animationData);
         _transport.SetAnimation(true, composition.DurationSeconds, composition.IsLooping);
+        _transport.SetPingPong(composition.AnimationType == AnimationType.PingPong);
 
         var unresolvedSpriteCount = 0;
         Animation2dSpriteReferenceCollector.Collect(_animationData, _spriteIdsToResolve);
