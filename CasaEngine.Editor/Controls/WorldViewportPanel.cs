@@ -3354,7 +3354,7 @@ public class WorldViewportPanel : IDisposable
 
         // Guard: treat detached (background-tab) viewport as if it has no bounds,
         // so clicks in the document area correctly release input / clear keyboard focus.
-        if (GetViewportScreenBounds().Contains(screenPosition))
+        if (IsOnView(_viewportHost, GetViewportScreenBounds(), screenPosition))
         {
             return;
         }
@@ -3362,6 +3362,12 @@ public class WorldViewportPanel : IDisposable
         _editorRuntime.GameManager.ViewManager.ReleaseInput();
         _editorRuntime.InputComponent.InputRouter?.ClearKeyboardFocus(_renderView.Id);
     }
+
+    /// <summary>True when <paramref name="screenPosition"/> is on the visible surface of a view: inside
+    /// <paramref name="screenBounds"/> (empty for a hidden tab) and not under a window drawn over it, such as a floating
+    /// panel.</summary>
+    internal static bool IsOnView(MGElement viewportHost, Rectangle screenBounds, Point screenPosition)
+        => screenBounds.Contains(screenPosition) && ((IMouseViewport)viewportHost).IsInside(screenPosition.ToVector2());
 
     private World GetRenderWorld()
     {

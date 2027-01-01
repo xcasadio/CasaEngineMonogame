@@ -3430,6 +3430,11 @@ public partial class GameEditor : Game, IObservableUpdate
                 materialViewportPanel.ReleaseInputIfOutside(e.Position);
             }
 
+            foreach (var entityAssetEditorPanel in _entityAssetEditorPanels.Values)
+            {
+                entityAssetEditorPanel.ReleaseInputIfOutside(e.Position);
+            }
+
             foreach (var assetPreviewPanel in _assetPreviewPanels.Values)
             {
                 assetPreviewPanel.ReleaseInputIfOutside(e.Position);
