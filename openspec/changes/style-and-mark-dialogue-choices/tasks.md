@@ -2,7 +2,7 @@
 
 Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked. Branche de code à créer depuis `main`. Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`.
 
-**Aucune tâche ne commence avant l'accord de l'auteur et ses réponses aux questions 1 à 4 de `design.md`.**
+**Accord de l'auteur le 2027-01-01**, avec les quatre recommandations de `design.md`. Branche de code : `feat/dialogue-choices`, depuis `d3107dd65`.
 
 ## 1. Marque
 

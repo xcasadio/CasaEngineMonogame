@@ -48,6 +48,11 @@ Un modèle MUST NOT empêcher le joueur de répondre. Si une réponse construite
 - **WHEN** le modèle a `IsEnabled="False"`, et que la boîte montre deux réponses
 - **THEN** un avertissement le dit, la réponse de départ est marquée, et une pression la valide
 
+#### Scenario: Bon modèle, première ouverture
+
+- **WHEN** le modèle est utilisable et que la boîte montre ses premières réponses
+- **THEN** les réponses ont l'aspect du modèle, sans avertissement
+
 #### Scenario: Modèle caché
 
 - **WHEN** le modèle a `Visibility="Collapsed"`, par un attribut ou par un style

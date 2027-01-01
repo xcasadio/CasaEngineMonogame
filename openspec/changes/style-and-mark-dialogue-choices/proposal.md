@@ -60,4 +60,4 @@ Aucune : `openspec/specs/` ne contient encore aucune capacité de dialogue.
 - **Examples** : `PlacedDialogueDemo`, avec sa description.
 - **Documentation validation** : `python -I Tools/check_docs.py --strict` et la ligne S23 de `docs/documentation-coverage.md`.
 
-Statut : **proposé le 2027-01-01**, corrigé le même jour après une relecture indépendante. Aucun code avant l'accord de l'auteur et ses réponses aux questions de `design.md`.
+Statut : **proposé le 2027-01-01**, corrigé le même jour après une relecture indépendante. Accepté par l'auteur le 2027-01-01, avec les quatre recommandations de `design.md`.

@@ -58,9 +58,10 @@ Pages lues le 2027-01-01. Pour Unreal, ce sont celles de l'API Python, version 5
 
 Une boîte qui montre des réponses bloque le joueur et attend une validation. Si aucune réponse ne prend le focus, la question reste sans issue. Une copie prend aussi `IsEnabled="False"` ou `Visibility="Collapsed"`, que l'auteur d'un écran peut écrire pour cacher son exemple.
 
-- Une fois les réponses construites, la boîte vérifie que **chacune** est activée, visible, atteinte par la souris et capable de prendre le focus. Le contrôle lit le bouton construit : un attribut, un style et une liaison sont donc tous couverts.
+- Une fois les réponses construites, la boîte vérifie que **chacune** est activée, visible, atteinte par la souris et capable de prendre le focus. Le contrôle lit le bouton construit : un attribut et un style sont donc couverts.
+- **Le contrôle lit l'état propre du bouton**, pas celui qui dépend de ses parents : `pnlChoices` est encore replié quand la boîte construit les réponses, et MGUI refuse le focus à un bouton pas encore mis à jour. Un bon modèle ne donne donc aucun avertissement à la première ouverture.
 - Si une seule ne l'est pas, **toute la liste** est refaite avec l'aspect d'aujourd'hui, avec l'avertissement. Une liste ne mélange jamais deux aspects.
-- Une liaison ou une ressource du modèle sur `IsEnabled`, `Visibility` ou `IsHitTestVisible` le rend inutilisable : elle pourrait cacher une réponse après le contrôle. Une réponse désactivée n'existe pas dans le moteur ; c'est une autre feature.
+- Une liaison ou une ressource du modèle sur `IsEnabled`, `Visibility` ou `IsHitTestVisible` le rend inutilisable : elle pourrait cacher une réponse après le contrôle. Ce sont les seules propriétés en cause : aucun attribut du balisage ne règle la capacité à prendre le focus. Une réponse désactivée n'existe pas dans le moteur ; c'est une autre feature.
 - Limite qui existe déjà et ne change pas : un écran de remplacement qui désactive `pnlChoices`, ou un élément qui le contient, bloque aussi les réponses créées par code.
 
 Écarté :
@@ -71,7 +72,7 @@ Une boîte qui montre des réponses bloque le joueur et attend une validation. S
 
 ### D2. Retirer un élément nommé d'un balisage lu, dans MGUI
 
-La recherche dans les éléments lus n'est pas publique aujourd'hui (`Element.GetChildren` est `protected internal`). MGUI gagne une méthode publique qui retire un descendant par son nom et le rend. Les styles sont résolus à la lecture, donc avant : l'élément retiré garde ceux du balisage. Le chargeur du moteur garde son mode strict et ses messages d'erreur.
+La recherche dans les éléments lus n'est pas publique aujourd'hui (`Element.GetChildren` est `protected internal`). MGUI gagne une méthode publique qui retire un descendant par son nom et le rend, avec son parent. Deux lectures publiques l'accompagnent, dont le contrôle du modèle a besoin : les descendants d'un élément lu, et si une liaison ou une ressource règle une de ses propriétés. Les styles sont résolus à la lecture, donc avant : l'élément retiré garde ceux du balisage. Le chargeur du moteur garde son mode strict et ses messages d'erreur.
 
 ### D3. La réponse marquée au départ vient avec la liste
 
@@ -104,9 +105,9 @@ La recherche dans les éléments lus n'est pas publique aujourd'hui (`Element.Ge
 
 Rien à migrer : tout est additif.
 
-## Open Questions
+## Questions posées à l'auteur
 
-Pour l'auteur :
+**Réponses du 2027-01-01 : les quatre recommandations sont acceptées.**
 
 1. **Où donner l'aspect des réponses ?** (a) Un bouton modèle dans l'écran de la boîte, visible dans l'éditeur. (b) Des couleurs et des marges données par le code du jeu. **Je recommande (a)** : tout se règle au même endroit, et on voit le résultat.
 2. **Un seul aspect pour tout le jeu, ou un par boîte ?** Aujourd'hui, un projet a un seul écran de boîte de dialogue. **Je recommande un seul** pour l'instant. Un écran par boîte pourra s'ajouter plus tard sans rien casser.
