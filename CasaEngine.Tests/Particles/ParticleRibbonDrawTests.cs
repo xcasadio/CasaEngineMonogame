@@ -463,13 +463,15 @@ public sealed class ParticleRibbonDrawTests
         emitter.Trail.LifetimeSeconds = 2f;
         emitter.Trail.Jitter = 2f;
 
-        // The straight form is flat up to the point dated when the particle slowed down: its ribbon shows from there.
+        // The straight form is flat up to the point dated when the particle slowed down, which the jitter moves.
         Drawn straight = Draw(Played(asset, 30));
-        Vector3 shownFrom = (straight.Corners[1].Position + straight.Corners[2].Position) * 0.5f;
         emitter.Trail.Smoothing = new RibbonSmoothing { MaxSegmentLength = 100f };
         Drawn smoothed = Draw(Played(asset, 30));
 
-        Assert.True(Vector3.Distance(straight.HeadPosition, shownFrom) > 0.01f);
-        Near(shownFrom, smoothed.HeadPosition, 1e-3f);
+        Vector3 older = (straight.Corners[1].Position + straight.Corners[2].Position) * 0.5f;
+        Assert.True(Vector3.Distance(straight.HeadPosition, older) > 0.01f);
+        // The head is on the particle (ADR-0409), and the stretch behind it is no longer than the way made since.
+        Near(straight.HeadPosition, smoothed.HeadPosition);
+        Near(smoothed.HeadPosition, (smoothed.Corners[1].Position + smoothed.Corners[2].Position) * 0.5f, 1e-3f);
     }
 }

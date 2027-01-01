@@ -228,11 +228,7 @@ internal sealed partial class EffectTrailComponent
         {
             if (_trail.Jitter > 0f)
             {
-                points = RibbonGeometry.OrientJittered(points, in view, widthAxis, _trail.Jitter);
-                if (points.Length < 2)
-                {
-                    return 0;
-                }
+                RibbonGeometry.OrientJittered(points, in view, widthAxis, _trail.Jitter);
             }
 
             count = RibbonGeometry.Smooth(points, smoothing, _curve);

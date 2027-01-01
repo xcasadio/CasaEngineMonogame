@@ -102,17 +102,27 @@ internal static class RibbonGeometry
 
     /// <summary>
     /// <see cref="Orient"/> for the samples of a ribbon that is both jittered and smoothed (ADR-0418), before its curve is made,
-    /// which goes through the samples where the jitter puts them. A curve over a stretch that only the jitter made would show a
-    /// piece of ribbon of full width, however short the way, which the straight form shows flat. So samples of one place (what is
-    /// followed rested there) stay together, where the jitter puts the oldest of them; and a head closer to the second sample than
-    /// <paramref name="jitter"/> follows the move of that sample, the more the closer it is. A head on it is left out.
+    /// which goes through the samples where the jitter puts them. The head is not moved: it stays on what is followed
+    /// (ADR-0409). A curve over a stretch that only the jitter made would show a piece of ribbon of full width, however short
+    /// the way, which the straight form shows flat. So a sample closer than <paramref name="jitter"/> to the head, measured
+    /// along the ribbon, moves in proportion less; and samples of one place (what is followed rested there) stay together,
+    /// where the jitter puts the oldest of them.
     /// </summary>
-    /// <param name="samples">Two at least, the head first, which has no offset of its own.</param>
-    /// <returns>The samples the curve goes through.</returns>
-    public static Span<RibbonPoint> OrientJittered(Span<RibbonPoint> samples, in ParticleView view, Vector3? widthAxis, float jitter)
+    /// <param name="samples">The head first, which has no offset of its own.</param>
+    public static void OrientJittered(Span<RibbonPoint> samples, in ParticleView view, Vector3? widthAxis, float jitter)
     {
-        Vector3 second = samples[1].Position;
-        float distance = Vector3.Distance(samples[0].Position, second);
+        float along = 0f;
+        for (int index = 1; index < samples.Length; index++)
+        {
+            along += Vector3.Distance(samples[index - 1].Position, samples[index].Position);
+            if (along >= jitter)
+            {
+                break;
+            }
+
+            samples[index].Offset *= along / jitter;
+        }
+
         Orient(samples, in view, widthAxis);
 
         // From the tail, each sample that was where the older one was goes where that one went.
@@ -127,19 +137,6 @@ internal static class RibbonGeometry
 
             olderPlace = place;
         }
-
-        if (distance < 1e-6f)
-        {
-            samples = samples[1..];
-            // The curve starts here, already moved: it must not be moved again.
-            samples[0].Offset = 0f;
-        }
-        else if (distance < jitter)
-        {
-            samples[0].Position += (samples[1].Position - second) * (1f - distance / jitter);
-        }
-
-        return samples;
     }
 
     /// <summary>
