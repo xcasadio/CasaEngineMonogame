@@ -155,6 +155,57 @@ public sealed class ParticleModuleStackTests
         Assert.Throws<InvalidOperationException>(() => ParticleEffectAssetJsonWriter.Save(asset, new JObject()));
     }
 
+    [Fact]
+    public void ASwitchedOffFlipbookOrRibbon_PlaysAsIfItWereAbsent()
+    {
+        var flipbook = new FlipbookModule { Columns = 2, Rows = 2, FrameCount = 4, RandomStartFrame = true, Enabled = false };
+        var ribbon = new RibbonModule { Enabled = false };
+        ParticleEmitterDefinition with = Definition(flipbook, ribbon);
+        var emitter = new ParticleEmitterRuntime(with, 7u);
+
+        Assert.Null(emitter.Trails);
+        Assert.Equal(Play(Definition()), Play(with));
+    }
+
+    [Fact]
+    public void AnEmitterWithoutItsDrawModule_IsRefused()
+    {
+        var definition = new ParticleEmitterDefinition();
+        definition.Modules.RemoveAll(static module => module is DrawModule);
+
+        Assert.Throws<ArgumentException>(() => new ParticleEmitterRuntime(definition));
+        var asset = new ParticleEffectAsset();
+        asset.Emitters.Add(definition);
+        Assert.Contains(asset.Validate(), error => error.Contains("draw module", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AFlipbookThatDiffersFromTheOneWrittenWithoutModule_KeepsItsModuleAndItsBytes()
+    {
+        var asset = new ParticleEffectAsset();
+        asset.Emitters.Add(Definition());
+        var without = new JObject();
+        ParticleEffectAssetJsonWriter.Save(asset, without);
+
+        var loaded = new ParticleEffectAsset();
+        loaded.Load(without);
+        Assert.Null(loaded.Emitters[0].FindModule<FlipbookModule>());
+
+        // Two keys at 0 play as the single one, but are written otherwise.
+        var curve = FloatCurve.Constant(0f);
+        curve.AddKey(1f, 0f);
+        asset.Emitters[0].Modules.Add(new FlipbookModule { FrameOverLifetime = curve });
+        var with = new JObject();
+        ParticleEffectAssetJsonWriter.Save(asset, with);
+        var reloaded = new ParticleEffectAsset();
+        reloaded.Load(with);
+        var again = new JObject();
+        ParticleEffectAssetJsonWriter.Save(reloaded, again);
+
+        Assert.NotNull(reloaded.Emitters[0].FindModule<FlipbookModule>());
+        Assert.Equal(with.ToString(), again.ToString());
+    }
+
     private static ParticleEmitterDefinition Births()
     {
         var definition = new ParticleEmitterDefinition { MaxParticles = 16, SimulationSpace = ParticleSimulationSpace.World };

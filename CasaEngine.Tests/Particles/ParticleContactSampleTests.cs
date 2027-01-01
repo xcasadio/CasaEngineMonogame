@@ -45,7 +45,7 @@ public sealed class ParticleContactSampleTests(ITestOutputHelper output)
                 Assert.Equal(new Vector3(x, -0.45f, 1.1f), quad.Position);
                 Assert.Equal(quad.Position, marker.Position);
                 Assert.Equal(0, instance.Emitters[0].AliveCount);
-                return (step, quads.Definition.Renderer.BillboardPivot);
+                return (step, quads.Definition.FindModule<DrawModule>().BillboardPivot);
             }
             throw new InvalidOperationException($"No contact in the first second of {asset}.");
         }
@@ -155,7 +155,7 @@ public sealed class ParticleContactSampleTests(ITestOutputHelper output)
             WorldMatrix = Matrix.CreateTranslation(spawnPoint),
         };
         var first = Play();
-        fixture.Emitters[1].Renderer.BillboardPivot = new Vector2(0.25f, -0.5f);
+        fixture.Emitters[1].FindModule<DrawModule>().BillboardPivot = new Vector2(0.25f, -0.5f);
         var second = Play();
         Assert.Equal(first, second);
 

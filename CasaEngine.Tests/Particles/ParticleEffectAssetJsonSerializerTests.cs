@@ -56,16 +56,16 @@ public class ParticleEffectAssetJsonSerializerTests
         Assert.Equal(ParticleSimulationSpace.World, emitter.SimulationSpace);
         Assert.Equal(0.5f, emitter.GetOrAddModule<DragModule>().Drag);
         Assert.Equal(0.25f, emitter.GetOrAddModule<AlphaOverLifeModule>().Curve.Evaluate(0.75f));
-        Assert.Equal(textureAssetId, emitter.Renderer.TextureAssetId);
-        Assert.Equal(4, emitter.Renderer.Flipbook.Columns);
-        Assert.Equal(2, emitter.Renderer.Flipbook.Rows);
-        Assert.Equal(7, emitter.Renderer.Flipbook.FrameCount);
-        Assert.True(emitter.Renderer.Flipbook.RandomStartFrame);
-        Assert.Equal(12.0f, emitter.Renderer.Flipbook.FramesPerSecond);
-        Assert.Equal(0.5f, emitter.Renderer.Flipbook.FrameOverLifetime.Evaluate(0.5f));
-        Assert.Equal(ParticleBlendMode.Additive, emitter.Renderer.BlendMode);
-        Assert.Equal(ParticleSortMode.Distance, emitter.Renderer.SortMode);
-        Assert.True(emitter.Renderer.AlwaysVisible);
+        Assert.Equal(textureAssetId, emitter.FindModule<DrawModule>().TextureAssetId);
+        Assert.Equal(4, emitter.GetOrAddModule<FlipbookModule>().Columns);
+        Assert.Equal(2, emitter.GetOrAddModule<FlipbookModule>().Rows);
+        Assert.Equal(7, emitter.GetOrAddModule<FlipbookModule>().FrameCount);
+        Assert.True(emitter.GetOrAddModule<FlipbookModule>().RandomStartFrame);
+        Assert.Equal(12.0f, emitter.GetOrAddModule<FlipbookModule>().FramesPerSecond);
+        Assert.Equal(0.5f, emitter.GetOrAddModule<FlipbookModule>().FrameOverLifetime.Evaluate(0.5f));
+        Assert.Equal(ParticleBlendMode.Additive, emitter.FindModule<DrawModule>().BlendMode);
+        Assert.Equal(ParticleSortMode.Distance, emitter.FindModule<DrawModule>().SortMode);
+        Assert.True(emitter.FindModule<DrawModule>().AlwaysVisible);
     }
 
     [Fact]
@@ -175,17 +175,17 @@ public class ParticleEffectAssetJsonSerializerTests
         asset.Emitters.Add(emitter);
         emitter.SimulationSpace = ParticleSimulationSpace.World;
         emitter.Modules.Add(new GroundModule { RestSpeed = 0f });
-        emitter.Renderer.BillboardPivot = new Vector2(0.25f, -0.5f);
+        emitter.FindModule<DrawModule>().BillboardPivot = new Vector2(0.25f, -0.5f);
 
         JObject document = Save(asset);
         Assert.Equal(5, (int)document["version"]!);
         Assert.Equal(5, (int)document["schema_version"]!);
         var loaded = new ParticleEffectAsset();
         loaded.Load(document);
-        Assert.Equal(emitter.Renderer.BillboardPivot, loaded.Emitters[0].Renderer.BillboardPivot);
+        Assert.Equal(emitter.FindModule<DrawModule>().BillboardPivot, loaded.Emitters[0].FindModule<DrawModule>().BillboardPivot);
         Assert.Equal(0f, loaded.Emitters[0].FindModule<GroundModule>().RestSpeed);
 
-        loaded.Emitters[0].Renderer.BillboardPivot = new Vector2(BitConverter.Int32BitsToSingle(int.MinValue), 0f);
+        loaded.Emitters[0].FindModule<DrawModule>().BillboardPivot = new Vector2(BitConverter.Int32BitsToSingle(int.MinValue), 0f);
         JObject cleared = Save(loaded);
         Assert.Equal(4, (int)cleared["version"]!);
         Assert.Null(cleared["emitters"]![0]!["renderer"]!["billboard_pivot"]);
@@ -251,12 +251,12 @@ public class ParticleEffectAssetJsonSerializerTests
         var asset = new ParticleEffectAsset();
         var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() } };
         asset.Emitters.Add(emitter);
-        emitter.Renderer.BillboardPivot = new Vector2(float.NaN, 0f);
+        emitter.FindModule<DrawModule>().BillboardPivot = new Vector2(float.NaN, 0f);
         Assert.Contains(asset.Validate(), error => error.Contains("billboard_pivot") && error.Contains("finite"));
 
-        emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
-        emitter.Renderer.ModelAssetId = Guid.NewGuid();
-        emitter.Renderer.BillboardPivot = new Vector2(0.25f, 0f);
+        emitter.FindModule<DrawModule>().RenderMode = ParticleRenderMode.Mesh;
+        emitter.FindModule<DrawModule>().ModelAssetId = Guid.NewGuid();
+        emitter.FindModule<DrawModule>().BillboardPivot = new Vector2(0.25f, 0f);
         Assert.Contains(asset.Validate(), error => error.Contains("Mesh") && error.Contains("billboard_pivot"));
         Assert.Contains("billboard_pivot", Assert.Throws<JsonSerializationException>(
             () => new ParticleEffectAsset().Load(Save(asset))).Message);
@@ -422,16 +422,16 @@ public class ParticleEffectAssetJsonSerializerTests
         emitter.SimulationSpace = ParticleSimulationSpace.World;
         emitter.GetOrAddModule<DragModule>().Drag = 0.5f;
         emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.FadeOut();
-        emitter.Renderer.TextureAssetId = textureAssetId;
-        emitter.Renderer.Flipbook.Columns = 4;
-        emitter.Renderer.Flipbook.Rows = 2;
-        emitter.Renderer.Flipbook.FrameCount = 7;
-        emitter.Renderer.Flipbook.RandomStartFrame = true;
-        emitter.Renderer.Flipbook.FramesPerSecond = 12.0f;
-        emitter.Renderer.Flipbook.FrameOverLifetime = FloatCurve.FadeIn();
-        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
-        emitter.Renderer.SortMode = ParticleSortMode.Distance;
-        emitter.Renderer.AlwaysVisible = true;
+        emitter.FindModule<DrawModule>().TextureAssetId = textureAssetId;
+        emitter.GetOrAddModule<FlipbookModule>().Columns = 4;
+        emitter.GetOrAddModule<FlipbookModule>().Rows = 2;
+        emitter.GetOrAddModule<FlipbookModule>().FrameCount = 7;
+        emitter.GetOrAddModule<FlipbookModule>().RandomStartFrame = true;
+        emitter.GetOrAddModule<FlipbookModule>().FramesPerSecond = 12.0f;
+        emitter.GetOrAddModule<FlipbookModule>().FrameOverLifetime = FloatCurve.FadeIn();
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Additive;
+        emitter.FindModule<DrawModule>().SortMode = ParticleSortMode.Distance;
+        emitter.FindModule<DrawModule>().AlwaysVisible = true;
 
         asset.Emitters.Add(emitter);
         return asset;

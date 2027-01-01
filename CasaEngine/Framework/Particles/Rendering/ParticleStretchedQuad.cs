@@ -13,7 +13,7 @@ internal static class ParticleStretchedQuad
     private const float MinimumSine = 1e-4f;
 
     /// <summary>The length of the quad: the size Y of the particle in <c>length_scale</c>, plus <c>speed_scale</c> seconds of its motion.</summary>
-    public static float GetLength(ParticleRendererModule renderer, float sizeY, float speed)
+    public static float GetLength(DrawModule renderer, float sizeY, float speed)
         => sizeY * renderer.LengthScale + speed * renderer.SpeedScale;
 
     /// <summary>
@@ -21,7 +21,7 @@ internal static class ParticleStretchedQuad
     /// and it turns around that axis to face the eye. A particle seen end on is drawn as a plain billboard. The flipbook, the
     /// mirroring and the pivot of the packet are those of a billboard; its rotation is not read.
     /// </summary>
-    public static void Write(in ParticleRenderPacket packet, ParticleRendererModule renderer, Vector3 direction, float speed,
+    public static void Write(in ParticleRenderPacket packet, DrawModule renderer, Vector3 direction, float speed,
         in ParticleView view, Span<VertexPositionColorTexture> vertices)
     {
         float length = GetLength(renderer, packet.Size.Y, speed);

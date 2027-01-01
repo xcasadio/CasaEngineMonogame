@@ -159,7 +159,7 @@ public class ParticleSystemComponent : SceneComponent
 
             for (int emitterIndex = 0; emitterIndex < _particleEffectAsset.Emitters.Count; emitterIndex++)
             {
-                if (_particleEffectAsset.Emitters[emitterIndex].Renderer.AlwaysVisible)
+                if (_particleEffectAsset.Emitters[emitterIndex].Draw.AlwaysVisible)
                 {
                     return true;
                 }
@@ -600,14 +600,14 @@ public class ParticleSystemComponent : SceneComponent
             {
                 var emitter = instance.Emitters[i];
                 packets = checked(packets + emitter.Capacity);
-                if (emitter.Definition.Renderer.RenderMode == ParticleRenderMode.Mesh)
+                if (emitter.Draw.RenderMode == ParticleRenderMode.Mesh)
                 {
                     emitter.MeshResources ??= new ParticleMeshResources(emitter.Definition, assets);
                 }
                 else
                 {
                     quads = checked(quads + emitter.Capacity);
-                    if (emitter.Definition.Renderer.RenderMode == ParticleRenderMode.StretchedBillboard)
+                    if (emitter.Draw.RenderMode == ParticleRenderMode.StretchedBillboard)
                     {
                         explicitQuads = checked(explicitQuads + emitter.Capacity);
                     }
@@ -653,7 +653,7 @@ public class ParticleSystemComponent : SceneComponent
 
         foreach (var emitter in instance.Emitters)
         {
-            if (emitter.MeshResources != null && modelAssetIds.Contains(emitter.Definition.Renderer.ModelAssetId))
+            if (emitter.MeshResources != null && modelAssetIds.Contains(emitter.Draw.ModelAssetId))
             {
                 swaps.Add(new ParticleMeshSwap(emitter, new ParticleMeshResources(emitter.Definition, assets)));
             }

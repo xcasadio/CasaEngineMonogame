@@ -638,9 +638,9 @@ public sealed class EntityShiftDemo : Demo
         emitter.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.FadeOut();
         emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.FadeOut();
         emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(0.8f);
-        emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
-        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
-        emitter.Renderer.SortMode = ParticleSortMode.Distance;
+        emitter.FindModule<DrawModule>().TextureAssetId = SoftParticleTextureAssetId;
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Additive;
+        emitter.FindModule<DrawModule>().SortMode = ParticleSortMode.Distance;
         asset.Emitters.Add(emitter);
 
         var entity = new Entity { Name = name };

@@ -692,7 +692,7 @@ public sealed class VisualEffectPreviewPlaybackTests
         var assets = fixture.World.Game.AssetContentManager;
         var textureId = Guid.NewGuid();
         var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Spark" };
-        emitter.Renderer.TextureAssetId = textureId;
+        emitter.FindModule<DrawModule>().TextureAssetId = textureId;
         var particles = new ParticleEffectAsset();
         particles.Emitters.Add(emitter);
         var particleId = Guid.NewGuid();

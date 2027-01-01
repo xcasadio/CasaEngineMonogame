@@ -18,7 +18,7 @@ public sealed class ParticleLiveDefinitionTests
         definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(10f);
         definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(2f);
         definition.FindModule<ParticleModule>().Size = Vector2Range.Constant(Vector2.One);
-        definition.Renderer.Flipbook.Columns = 4;
+        definition.GetOrAddModule<FlipbookModule>().Columns = 4;
         // The stack is read when the runtime is built: the modules are there, with neutral values.
         definition.GetOrAddModule<SizeOverLifeModule>();
         definition.GetOrAddModule<AlphaOverLifeModule>();
@@ -32,8 +32,8 @@ public sealed class ParticleLiveDefinitionTests
         definition.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(0.5f);
         definition.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Constant(Color.Red);
         definition.GetOrAddModule<DampingModule>().Damping = new Vector3(1f);
-        definition.Renderer.Flipbook.FrameCount = 4;
-        definition.Renderer.Flipbook.FramesPerSecond = 4f;
+        definition.GetOrAddModule<FlipbookModule>().FrameCount = 4;
+        definition.GetOrAddModule<FlipbookModule>().FramesPerSecond = 4f;
         if (stepped)
         {
             emitter.Step(2);

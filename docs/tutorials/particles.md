@@ -125,7 +125,7 @@ emitter.Modules.Add(new RateModule());
 emitter.Modules.Add(new BurstsModule { Bursts = { new ParticleBurst { Time = 0.0f, CountMin = 28, CountMax = 40 } } });
 emitter.Modules.Add(new ShapeModule { ShapeType = ParticleShapeType.Cone });
 emitter.SimulationSpace = ParticleSimulationSpace.World;
-emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
+emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Additive;
 ```
 
 The `SimulationSpace` line makes the sparks stay where they are born; without it the emitter is `Local` and its particles follow the entity.

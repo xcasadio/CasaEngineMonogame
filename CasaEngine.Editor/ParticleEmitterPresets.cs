@@ -68,12 +68,6 @@ internal static class ParticleEmitterPresets
             Looping = true,
             SimulationSpace = ParticleSimulationSpace.World,
             MaxParticles = 128,
-            Renderer = new ParticleRendererModule
-            {
-                BlendMode = ParticleBlendMode.Additive,
-                SortMode = ParticleSortMode.Distance,
-                RenderQueue = 3050,
-            },
             Modules =
             {
                 new RateModule { Rate = 24.0f },
@@ -92,6 +86,10 @@ internal static class ParticleEmitterPresets
         particle.AngularVelocity = new FloatRange(-1.2f, 1.2f);
         particle.Size = new Vector2Range(new Vector2(0.14f, 0.2f), new Vector2(0.28f, 0.42f));
         particle.StartColor = ColorGradient.White;
+        DrawModule draw = emitter.FindModule<DrawModule>();
+        draw.BlendMode = ParticleBlendMode.Additive;
+        draw.SortMode = ParticleSortMode.Distance;
+        draw.RenderQueue = 3050;
         var settings = new ParticleEmitterSettings(emitter);
         settings.Gravity = new Vector3(0.0f, 1.6f, 0.0f);
         settings.GravityScale = 0.45f;
@@ -111,12 +109,6 @@ internal static class ParticleEmitterPresets
             Looping = false,
             SimulationSpace = ParticleSimulationSpace.World,
             MaxParticles = 64,
-            Renderer = new ParticleRendererModule
-            {
-                BlendMode = ParticleBlendMode.Alpha,
-                SortMode = ParticleSortMode.Distance,
-                RenderQueue = 3000,
-            },
             Modules =
             {
                 new RateModule(),
@@ -136,6 +128,10 @@ internal static class ParticleEmitterPresets
         particle.AngularVelocity = new FloatRange(-0.4f, 0.4f);
         particle.Size = new Vector2Range(new Vector2(0.15f, 0.15f), new Vector2(0.35f, 0.35f));
         particle.StartColor = ColorGradient.White;
+        DrawModule draw = emitter.FindModule<DrawModule>();
+        draw.BlendMode = ParticleBlendMode.Alpha;
+        draw.SortMode = ParticleSortMode.Distance;
+        draw.RenderQueue = 3000;
         var settings = new ParticleEmitterSettings(emitter);
         settings.Gravity = new Vector3(0.0f, -0.15f, 0.0f);
         settings.GravityScale = 0.2f;
@@ -155,13 +151,6 @@ internal static class ParticleEmitterPresets
             Looping = false,
             SimulationSpace = ParticleSimulationSpace.World,
             MaxParticles = 96,
-            Renderer = new ParticleRendererModule
-            {
-                BlendMode = ParticleBlendMode.Additive,
-                SortMode = ParticleSortMode.Distance,
-                RenderQueue = 3100,
-                Layer = 1,
-            },
             Modules =
             {
                 new RateModule(),
@@ -182,6 +171,11 @@ internal static class ParticleEmitterPresets
         particle.AngularVelocity = new FloatRange(-2.0f, 2.0f);
         particle.Size = new Vector2Range(new Vector2(0.035f, 0.035f), new Vector2(0.08f, 0.08f));
         particle.StartColor = ColorGradient.Spark();
+        DrawModule draw = emitter.FindModule<DrawModule>();
+        draw.BlendMode = ParticleBlendMode.Additive;
+        draw.SortMode = ParticleSortMode.Distance;
+        draw.RenderQueue = 3100;
+        draw.Layer = 1;
         var settings = new ParticleEmitterSettings(emitter);
         settings.Gravity = new Vector3(0.0f, -9.8f, 0.0f);
         settings.GravityScale = 0.18f;

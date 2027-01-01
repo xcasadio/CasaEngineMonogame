@@ -81,11 +81,17 @@ public sealed class EmitterModuleType
 
     public static EmitterModuleType MeshRotation { get; } = new("mesh_rotation", "Mesh Rotation", EmitterModuleGroup.Birth, false, false, static () => new MeshRotationModule());
 
+    public static EmitterModuleType Draw { get; } = new("draw", "Draw", EmitterModuleGroup.Drawing, false, true, static () => new DrawModule());
+
+    public static EmitterModuleType Flipbook { get; } = new("flipbook", "Flipbook", EmitterModuleGroup.Drawing, false, false, static () => new FlipbookModule());
+
+    public static EmitterModuleType Ribbon { get; } = new("ribbon", "Ribbon", EmitterModuleGroup.Drawing, false, false, static () => new RibbonModule());
+
     /// <summary>Every type, in the order of the groups. The list is closed: a plugin cannot add one.</summary>
     public static IReadOnlyList<EmitterModuleType> All { get; } =
     [
         Rate, Bursts, Particle, Shape, AddVelocity, Flip, MeshRotation, Gravity, Attraction, Vortex, Directional, Drag, Move, SpeedOverLife, Ground, Orbit, Radial, Damping,
-        SizeOverLife, AlphaOverLife, ColorOverLife,
+        SizeOverLife, AlphaOverLife, ColorOverLife, Draw, Flipbook, Ribbon,
     ];
 }
 

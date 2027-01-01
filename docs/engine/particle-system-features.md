@@ -37,15 +37,13 @@ The asset never holds live particles: several components can share one asset (he
 | `StartDelay` | 0 | finite, not negative |
 | `MaxParticles` | 1000 | greater than 0 |
 | `SimulationSpace` | `Local` | |
-| `Modules` (list of `EmitterModule`) | a `ParticleModule` and a `MoveModule`: no emission | see [The module stack](#the-module-stack) |
-| `Renderer` (`ParticleRendererModule`) | | module present |
-| `Trail` (`ParticleTrailModule`) | null: no ribbon | see [Ribbons](#ribbons) |
+| `Modules` (list of `EmitterModule`) | a `ParticleModule`, a `MoveModule` and a `DrawModule`: no emission | see [The module stack](#the-module-stack) |
 
 A disabled emitter (`Enabled` false) keeps its place in the effect but gives birth to no particle, even when a sub-emission rule calls it ([ADR-0584](../decisions/0584-the-effect-decides-its-loop-and-emitter-flags-take-effect.md)).
 
 ### Modules
 
-The emission and birth modules are entries of [the stack](#the-module-stack).
+These modules are entries of [the stack](#the-module-stack), as are those of the update.
 
 | Module | Members (default) |
 |---|---|
@@ -54,9 +52,9 @@ The emission and birth modules are entries of [the stack](#the-module-stack).
 | `ShapeModule` | `ShapeType` `Point`; `Size` (`Vector3.One`, finite, not negative); `Radius` 1; `AngleDegrees` 25 (0 to 180); `EmitFromShell` false; `ArcDegrees` 360 (in ]0, 360], the part of a `Circle` that is used: the angle is drawn in `[0, ArcDegrees[` from the circle's own start); `RotationDegrees` `(0, 0, 0)` (finite; X pitch, Y yaw, Z roll in degrees, turns the sampled position and direction of any shape); `DirectionFromAngle` false (a `Circle` direction follows the angle instead of the position, so a radius of 0 still has a direction) |
 | `ParticleModule` | `Lifetime` 1 to 2 s; `Speed` 1 to 3; `Rotation` 0 to 360 degrees; `AngularVelocity` -90 to 90 degrees/s; `Size` (`Vector2Range`) constant `(1, 1)`; `StartColor` (`ColorGradient`) white; `UniformSize` false (one number drawn for both axes of `Size`) |
 | `AddVelocityModule` | `Velocity` (`Vector3Range`) zero, a velocity added to the one from `Speed` and the shape direction (in world space when the simulation space is `World`, rotated by the emitter matrix without scale, so a rise stays vertical); `XGrid`, `YGrid`, `ZGrid` (`DiscreteFloatRange`, none), which replace the range on their axis |
-| `ParticleRendererModule` | `RenderMode` `Billboard`; `ModelAssetId` (`Guid.Empty`, required for `Mesh`); `TextureAssetId` (`Guid.Empty`); `Flipbook`; `BlendMode` `Alpha`; `SortMode` `None`; `DepthTest` true; `DepthWrite` false; `RenderQueue` 3000 (not negative); `Layer` 0; `AlwaysVisible` false; `CameraOffset` 0 (finite, in world units: the particle is drawn that far closer to the eye along the line from the eye to the particle; a negative value moves it away; the sort by distance is unchanged); `MeshAlignment` `Emitter` (`Mesh` only); `LengthScale` 1, `SpeedScale` 0, `StretchFrontColor` and `StretchBackColor` white (`StretchedBillboard` only, see [Stretched billboards](#stretched-billboards)) |
+| `DrawModule` | `RenderMode` `Billboard`; `ModelAssetId` (`Guid.Empty`, required for `Mesh`); `TextureAssetId` (`Guid.Empty`); `BlendMode` `Alpha`; `SortMode` `None`; `DepthTest` true; `DepthWrite` false; `RenderQueue` 3000 (not negative); `Layer` 0; `AlwaysVisible` false; `CameraOffset` 0 (finite, in world units: the particle is drawn that far closer to the eye along the line from the eye to the particle; a negative value moves it away; the sort by distance is unchanged); `MeshAlignment` `Emitter` (`Mesh` only); `LengthScale` 1, `SpeedScale` 0, `StretchFrontColor` and `StretchBackColor` white (`StretchedBillboard` only, see [Stretched billboards](#stretched-billboards)) |
 | `FlipModule` | `XProbability` 0, `YProbability` 0: the chance, between 0 and 1, that a particle is mirrored along X or Y; drawn once, at its birth (`Particle.FlipX`, `FlipY`, carried by the packet, which inverts the texture coordinates when drawing). A probability of 0 draws no random number, so an emitter without this module keeps its sequence |
-| `ParticleFlipbookModule` | `Columns` 1, `Rows` 1, `FrameCount` 1 (between 1 and columns times rows), `RandomStartFrame` false, `FramesPerSecond` 0 (finite, not negative), `FrameOverLifetime` (`FloatCurve`, constant 0), `Animation` `WholeSheet` (or `SingleRow`), `RowMode` `Fixed` (or `Random`), `Row` 0 (ADR-0384); `EffectiveFrameCount` clamps `FrameCount` to the atlas capacity, or to `Columns` in `SingleRow` |
+| `FlipbookModule` | `Columns` 1, `Rows` 1, `FrameCount` 1 (between 1 and columns times rows), `RandomStartFrame` false, `FramesPerSecond` 0 (finite, not negative), `FrameOverLifetime` (`FloatCurve`, constant 0), `Animation` `WholeSheet` (or `SingleRow`), `RowMode` `Fixed` (or `Random`), `Row` 0 (ADR-0384); `EffectiveFrameCount` clamps `FrameCount` to the atlas capacity, or to `Columns` in `SingleRow` |
 
 Enums (`ParticleEnums.cs`): `ParticleBlendMode` (`Alpha`, `Additive`, `Multiply`, `Subtractive`), `ParticleSortMode` (`None`, `Distance`, `Layer`), `ParticleShapeType` (`Point`, `Circle`, `Box`, `Sphere`, `Cone`), `ParticleSimulationSpace` (`Local`, `World`), `ParticleRenderMode` (`Billboard`, `Sprite`, `Mesh`, `StretchedBillboard`), `ParticleMeshAlignment` (`Emitter`, `Velocity`, `CameraPlane`), `RibbonTextureMode` (`Stretch`, `RepeatPerSegment`), `RibbonAlignment` (`Camera`, `Axis`), `ParticlePlaybackState` (`Stopped`, `Playing`, `Paused`).
 
@@ -117,7 +115,7 @@ For each living particle: `Age += dt`; at `Age >= Lifetime` it is killed. Otherw
 
 ### The module stack
 
-`ParticleEmitterDefinition.Modules` ([ADR-0656](../decisions/0656-a-particle-emitter-is-a-stack-of-modules.md)) holds the settings of the emission, of the birth of the particles and of their update. The groups run in a fixed order (emission, birth, forces, move, after the move, look), and a group in the order of the list. Moving a module to another group's place changes nothing. A module with `Enabled` false behaves as if it were absent. Which modules are there is read when the runtime is built; their values are read at each step, except those of a force. `FindModule<T>()` and `GetOrAddModule<T>()` reach a module.
+`ParticleEmitterDefinition.Modules` ([ADR-0656](../decisions/0656-a-particle-emitter-is-a-stack-of-modules.md)) holds the settings of the emission, of the birth of the particles, of their update and of their drawing. The groups run in a fixed order (emission, birth, forces, move, after the move, look, drawing), and a group in the order of the list. Moving a module to another group's place changes nothing. A module with `Enabled` false behaves as if it were absent. Which modules are there is read when the runtime is built; their values are read at each step, except those of a force. `FindModule<T>()` and `GetOrAddModule<T>()` reach a module.
 
 | Module | Members (default) | Per emitter |
 |---|---|---|
@@ -136,6 +134,9 @@ For each living particle: `Age += dt`; at `Age >= Lifetime` it is killed. Otherw
 | `DampingModule` | `Damping` `(0, 0, 0)` (per axis, in 1/s, finite and not negative: after the move the velocity is multiplied by `exp(-Damping * dt)` on each axis) | one |
 | `SizeOverLifeModule`, `AlphaOverLifeModule` | `Curve` (constant 1) | any, multiplied |
 | `ColorOverLifeModule` | `Gradient` (white) | any, multiplied |
+| `DrawModule` | see [Modules](#modules); always there | one |
+| `FlipbookModule` | see [Modules](#modules); without one, the whole texture is drawn | one |
+| `RibbonModule` | see [Ribbons](#ribbons); without one, no ribbon | one |
 | `MeshRotationModule` | `YawDegrees` (`DiscreteFloatRange`, none), `RotationDegrees` and `AngularVelocity` (`Vector3Range`) zero, `AngularDamping` 0, `AngularVelocityOverLife` (constant 1), for `Mesh` only (see [Mesh rotation](#mesh-rotation)) | one |
 
 Limit: the particle format and the editor still hold one value of each setting and no switched-off module. Saving a stack with two rates, two gravities, two curves of one type or a disabled module is refused with an error.
@@ -195,7 +196,7 @@ Limits:
 
 In `Mesh` render mode ([ADR-0408](../decisions/0408-mesh-particles-rotate-on-three-axes.md)) the orientation of a particle is its own rotation, then its base orientation:
 
-- **Base orientation** (`Renderer.MeshAlignment`): `Emitter` keeps the axes of the emitter, as without these settings. `Velocity` points the front of the model (`Vector3.Forward`, -Z) along the motion of the particle, orbits and radial forces included, from its birth on; a particle that stops keeps its last direction, and one that never moved has its launch direction. `CameraPlane` gives the model the orientation of the camera of each view: every model is parallel to the screen, its +Z side towards the viewer.
+- **Base orientation** (`DrawModule.MeshAlignment`): `Emitter` keeps the axes of the emitter, as without these settings. `Velocity` points the front of the model (`Vector3.Forward`, -Z) along the motion of the particle, orbits and radial forces included, from its birth on; a particle that stops keeps its last direction, and one that never moved has its launch direction. `CameraPlane` gives the model the orientation of the camera of each view: every model is parallel to the screen, its +Z side towards the viewer.
 - **Own rotation**, in the axes of the base: `MeshRotationModule.RotationDegrees` is drawn per axis at birth, on top of the yaw, with the convention of a `mesh` element of a visual effect (Z, then X, then Y). `MeshRotationModule.AngularVelocity` is one vector drawn per axis, in degrees per second: its direction is the axis of the turn, its length the speed. A dart can thus spin around its own length and a halo turn while it faces the camera.
 
 Each step turns the particle by its angular velocity times the exact mean of `MeshRotationModule.AngularVelocityOverLife` over the step, then `MeshRotationModule.AngularDamping` slows it by `exp(-damping * dt)`. Without damping or contact, the orientation does not depend on the step rate. `GroundModule.AngularRetention` (0 to 1, 1 by default) multiplies the angular velocity at each contact, and a particle at rest stops turning. The turn of the step of a contact uses the angular velocity before it.
@@ -271,7 +272,7 @@ Counters on the component (reset each `Update`): `FrameFlushedParticleCount`, `F
 
 ### Ribbons
 
-`Trail` ([ADR-0409](../decisions/0409-particle-ribbons-and-stretched-billboards.md)) gives each particle of the emitter a ribbon that follows the path it took: a comet, a spark, a line in orbit.
+`RibbonModule` ([ADR-0409](../decisions/0409-particle-ribbons-and-stretched-billboards.md)) gives each particle of the emitter a ribbon that follows the path it took: a comet, a spark, a line in orbit.
 
 | Member | Default | Meaning |
 |---|---|---|

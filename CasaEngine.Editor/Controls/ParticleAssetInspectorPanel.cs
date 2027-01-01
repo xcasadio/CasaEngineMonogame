@@ -46,6 +46,8 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     private static readonly ParticleModule ParticleDefaults = new();
     private static readonly AddVelocityModule AddedVelocityDefaults = new();
     private static readonly FlipModule FlipDefaults = new();
+    private static readonly DrawModule DrawDefaults = new();
+    private static readonly FlipbookModule FlipbookDefaults = new();
     private static readonly ParticleBurst DefaultBurst = new();
     private static readonly ForceModule DefaultForce = new AttractionModule();
 
@@ -417,8 +419,9 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         {
             var emitter = _particleAsset.Emitters[emitterIndex];
             var settings = new ParticleEmitterSettings(emitter);
+            FlipbookModule flipbook = emitter.FindModule<FlipbookModule>() ?? FlipbookDefaults;
             result.Add(string.Create(CultureInfo.InvariantCulture,
-                    $"Emitter[{emitterIndex}]: {emitter.Name}, enabled={emitter.Enabled}, duration={emitter.Duration:0.###}, looping={emitter.Looping}, max={emitter.MaxParticles}, rate={settings.RateOverTime:0.###}, shape={settings.Shape.ShapeType}, blend={emitter.Renderer.BlendMode}, flipbook={emitter.Renderer.Flipbook.Columns}x{emitter.Renderer.Flipbook.Rows}/{emitter.Renderer.Flipbook.FrameCount} fps={emitter.Renderer.Flipbook.FramesPerSecond:0.###}"));
+                    $"Emitter[{emitterIndex}]: {emitter.Name}, enabled={emitter.Enabled}, duration={emitter.Duration:0.###}, looping={emitter.Looping}, max={emitter.MaxParticles}, rate={settings.RateOverTime:0.###}, shape={settings.Shape.ShapeType}, blend={settings.Draw.BlendMode}, flipbook={flipbook.Columns}x{flipbook.Rows}/{flipbook.FrameCount} fps={flipbook.FramesPerSecond:0.###}"));
             result.Add($"Emitter[{emitterIndex}] Curves: size={DescribeCurve(settings.SizeOverLifetime)}, alpha={DescribeCurve(settings.AlphaOverLifetime)}, velocity={DescribeCurve(settings.VelocityOverLifetime)}");
             result.Add($"Emitter[{emitterIndex}] Gradients: start={DescribeGradient(settings.Particle.StartColor)}, color={DescribeGradient(settings.ColorOverLifetime)}");
         }
@@ -671,18 +674,18 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                 AddKeyPaths(forcePath + "/" + ForceCurveId, "key", forces[force].OverLifetime?.Keys.Count ?? 0);
             }
 
-            if (emitter.Trail is { } trail)
+            if (settings.Ribbon is { } trail)
             {
                 AddKeyPaths(path + "/" + TrailGroup.Id + "/" + TrailWidthCurveId, "key", trail.WidthOverTrail?.Keys.Count ?? 0);
                 AddGradientPaths(path + "/" + TrailGroup.Id + "/" + TrailGradientId, trail.ColorOverTrail);
             }
 
             string curvesPath = path + "/" + CurvesId;
-            AddKeyPaths(curvesPath + "/flipbookcurve", "key", emitter.Renderer.Flipbook.FrameOverLifetime?.Keys.Count ?? 0);
+            AddKeyPaths(curvesPath + "/flipbookcurve", "key", emitter.FindModule<FlipbookModule>()?.FrameOverLifetime?.Keys.Count ?? 0);
             AddKeyPaths(curvesPath + "/sizecurve", "key", settings.SizeOverLifetime?.Keys.Count ?? 0);
             AddKeyPaths(curvesPath + "/alphacurve", "key", settings.AlphaOverLifetime?.Keys.Count ?? 0);
             AddKeyPaths(curvesPath + "/velocitycurve", "key", settings.VelocityOverLifetime?.Keys.Count ?? 0);
-            if (emitter.Renderer.RenderMode == ParticleRenderMode.Mesh)
+            if (settings.Draw.RenderMode == ParticleRenderMode.Mesh)
             {
                 AddKeyPaths(curvesPath + "/" + MeshAngularVelocityCurveId, "key", settings.MeshAngularVelocityOverLifetime?.Keys.Count ?? 0);
             }
@@ -749,7 +752,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         initialization.Property("velocityaddmax", CreateVector3("Velocity Add Max", () => settings.AddedVelocity.Velocity.Max, value => settings.AddedVelocity.Velocity = new Vector3Range(settings.AddedVelocity.Velocity.Min, value), AddedVelocityDefaults.Velocity.Max, -100000f, 100000f, 0.1d), "Velocity Add Max");
         BuildGrid(initialization, "meshyaw", "Mesh Yaw (degrees)", "Off: no additional yaw about simulation Y.",
             () => settings.MeshRotation.YawDegrees, value => settings.MeshRotation.YawDegrees = value);
-        bool isMesh = emitter.Renderer.RenderMode == ParticleRenderMode.Mesh;
+        bool isMesh = settings.Draw.RenderMode == ParticleRenderMode.Mesh;
         if (isMesh)
         {
             AddVector3RangeRows(initialization, "meshrotation", "Mesh Rotation", "degrees", 3600f, 1d,
@@ -798,64 +801,64 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         BuildSubEmitters(group.Group(SubEmittersGroup.Id, SubEmittersGroup.Label), emitter);
 
         var rendering = group.Group(RenderingGroup.Id, RenderingGroup.Label);
-        rendering.Property("mode", CreateProperty("Render Mode", () => emitter.Renderer.RenderMode, value =>
+        rendering.Property("mode", CreateProperty("Render Mode", () => settings.Draw.RenderMode, value =>
         {
-            emitter.Renderer.RenderMode = value;
+            settings.Draw.RenderMode = value;
             if (value != ParticleRenderMode.Mesh)
             {
-                emitter.Renderer.ModelAssetId = Guid.Empty;
+                settings.Draw.ModelAssetId = Guid.Empty;
                 emitter.ClearMeshRotation();
             }
             else
             {
-                emitter.Renderer.BillboardPivot = Vector2.Zero;
+                settings.Draw.BillboardPivot = Vector2.Zero;
             }
 
             if (value != ParticleRenderMode.StretchedBillboard)
             {
-                emitter.Renderer.ClearStretch();
+                settings.Draw.ClearStretch();
             }
-        }, Defaults.Renderer.RenderMode, refreshInspector: true), "Render Mode",
+        }, DrawDefaults.RenderMode, refreshInspector: true), "Render Mode",
             "Mesh needs a static model and read-only depth with Alpha, Additive or Subtractive blending. Quad textures, flipbook and mirroring must be off. "
             + "StretchedBillboard draws each quad along the motion of its particle.");
-        rendering.Property("model", CreateProperty("Static Model", () => emitter.Renderer.ModelAssetId,
-            value => emitter.Renderer.ModelAssetId = value, Guid.Empty).WithEditorKey(ModelEditorKey)
-            .WithIsEnabled(() => emitter.Renderer.RenderMode == ParticleRenderMode.Mesh), "Static Model",
+        rendering.Property("model", CreateProperty("Static Model", () => settings.Draw.ModelAssetId,
+            value => settings.Draw.ModelAssetId = value, Guid.Empty).WithEditorKey(ModelEditorKey)
+            .WithIsEnabled(() => settings.Draw.RenderMode == ParticleRenderMode.Mesh), "Static Model",
             "Mesh mode only. Textures come from the catalogued model.");
         if (isMesh)
         {
-            rendering.Property("meshalignment", CreateProperty("Mesh Alignment", () => emitter.Renderer.MeshAlignment,
-                value => emitter.Renderer.MeshAlignment = value, ParticleMeshAlignment.Emitter), "Mesh Alignment",
+            rendering.Property("meshalignment", CreateProperty("Mesh Alignment", () => settings.Draw.MeshAlignment,
+                value => settings.Draw.MeshAlignment = value, ParticleMeshAlignment.Emitter), "Mesh Alignment",
                 "Emitter keeps the axes of the emitter. Velocity points the front of the model (-Z) along its motion. CameraPlane turns the model with each view.");
         }
-        if (emitter.Renderer.RenderMode == ParticleRenderMode.StretchedBillboard)
+        if (settings.Draw.RenderMode == ParticleRenderMode.StretchedBillboard)
         {
-            rendering.Property("lengthscale", CreateFloat("Length Scale", () => emitter.Renderer.LengthScale, 0f, 100000f, 0.1f,
-                value => emitter.Renderer.LengthScale = value, Defaults.Renderer.LengthScale), "Length Scale", "The length of the quad, in multiples of the size Y of the particle.");
-            rendering.Property("speedscale", CreateFloat("Speed Scale", () => emitter.Renderer.SpeedScale, 0f, 100000f, 0.01f,
-                value => emitter.Renderer.SpeedScale = value, Defaults.Renderer.SpeedScale), "Speed Scale (s)", "Seconds of motion added to the length: 0.05 adds 0.5 m at 10 m/s.");
-            rendering.Property("stretchfrontcolor", CreateProperty("Stretch Front Color", () => emitter.Renderer.StretchFrontColor,
-                value => emitter.Renderer.StretchFrontColor = value, Defaults.Renderer.StretchFrontColor), "Front Color", "Multiplies the color of the particle at the front of the quad.");
-            rendering.Property("stretchbackcolor", CreateProperty("Stretch Back Color", () => emitter.Renderer.StretchBackColor,
-                value => emitter.Renderer.StretchBackColor = value, Defaults.Renderer.StretchBackColor), "Back Color", "Multiplies the color of the particle at the back of the quad.");
+            rendering.Property("lengthscale", CreateFloat("Length Scale", () => settings.Draw.LengthScale, 0f, 100000f, 0.1f,
+                value => settings.Draw.LengthScale = value, DrawDefaults.LengthScale), "Length Scale", "The length of the quad, in multiples of the size Y of the particle.");
+            rendering.Property("speedscale", CreateFloat("Speed Scale", () => settings.Draw.SpeedScale, 0f, 100000f, 0.01f,
+                value => settings.Draw.SpeedScale = value, DrawDefaults.SpeedScale), "Speed Scale (s)", "Seconds of motion added to the length: 0.05 adds 0.5 m at 10 m/s.");
+            rendering.Property("stretchfrontcolor", CreateProperty("Stretch Front Color", () => settings.Draw.StretchFrontColor,
+                value => settings.Draw.StretchFrontColor = value, DrawDefaults.StretchFrontColor), "Front Color", "Multiplies the color of the particle at the front of the quad.");
+            rendering.Property("stretchbackcolor", CreateProperty("Stretch Back Color", () => settings.Draw.StretchBackColor,
+                value => settings.Draw.StretchBackColor = value, DrawDefaults.StretchBackColor), "Back Color", "Multiplies the color of the particle at the back of the quad.");
         }
 
         rendering.Property(
             "texture",
-            CreateProperty("Texture", () => emitter.Renderer.TextureAssetId, value => emitter.Renderer.TextureAssetId = value, Guid.Empty)
+            CreateProperty("Texture", () => settings.Draw.TextureAssetId, value => settings.Draw.TextureAssetId = value, Guid.Empty)
                 .WithEditorKey(TextureEditorKey),
             "Texture");
-        rendering.Property("blend", CreateProperty("Blend", () => emitter.Renderer.BlendMode, value => emitter.Renderer.BlendMode = value, Defaults.Renderer.BlendMode), "Blend");
-        rendering.Property("flipbookcolumns", CreateInt("Flipbook Columns", () => emitter.Renderer.Flipbook.Columns, 1, 64, value => emitter.Renderer.Flipbook.Columns = value, Defaults.Renderer.Flipbook.Columns), "Flipbook Columns");
-        rendering.Property("flipbookrows", CreateInt("Flipbook Rows", () => emitter.Renderer.Flipbook.Rows, 1, 64, value => emitter.Renderer.Flipbook.Rows = value, Defaults.Renderer.Flipbook.Rows), "Flipbook Rows");
-        rendering.Property("flipbookframes", CreateInt("Flipbook Frames", () => emitter.Renderer.Flipbook.FrameCount, 1, 4096, value => emitter.Renderer.Flipbook.FrameCount = value, Defaults.Renderer.Flipbook.FrameCount), "Flipbook Frames");
-        rendering.Property("randomframe", CreateProperty("Random Frame", () => emitter.Renderer.Flipbook.RandomStartFrame, value => emitter.Renderer.Flipbook.RandomStartFrame = value, Defaults.Renderer.Flipbook.RandomStartFrame), "Random Frame");
+        rendering.Property("blend", CreateProperty("Blend", () => settings.Draw.BlendMode, value => settings.Draw.BlendMode = value, DrawDefaults.BlendMode), "Blend");
+        rendering.Property("flipbookcolumns", CreateInt("Flipbook Columns", () => settings.Flipbook.Columns, 1, 64, value => settings.Flipbook.Columns = value, FlipbookDefaults.Columns), "Flipbook Columns");
+        rendering.Property("flipbookrows", CreateInt("Flipbook Rows", () => settings.Flipbook.Rows, 1, 64, value => settings.Flipbook.Rows = value, FlipbookDefaults.Rows), "Flipbook Rows");
+        rendering.Property("flipbookframes", CreateInt("Flipbook Frames", () => settings.Flipbook.FrameCount, 1, 4096, value => settings.Flipbook.FrameCount = value, FlipbookDefaults.FrameCount), "Flipbook Frames");
+        rendering.Property("randomframe", CreateProperty("Random Frame", () => settings.Flipbook.RandomStartFrame, value => settings.Flipbook.RandomStartFrame = value, FlipbookDefaults.RandomStartFrame), "Random Frame");
         BuildFlipbookRowRows(rendering, emitter);
         rendering.Property("flipxprobability", CreateFloat("Flip X Probability", () => settings.Flip.XProbability, 0f, 1f, 0.05f, value => settings.Flip.XProbability = value, FlipDefaults.XProbability), "Flip X Probability");
         rendering.Property("flipyprobability", CreateFloat("Flip Y Probability", () => settings.Flip.YProbability, 0f, 1f, 0.05f, value => settings.Flip.YProbability = value, FlipDefaults.YProbability), "Flip Y Probability");
-        rendering.Property("cameraoffset", CreateFloat("Camera Offset", () => emitter.Renderer.CameraOffset, -1000f, 1000f, 0.05f, value => emitter.Renderer.CameraOffset = value, Defaults.Renderer.CameraOffset), "Camera Offset");
+        rendering.Property("cameraoffset", CreateFloat("Camera Offset", () => settings.Draw.CameraOffset, -1000f, 1000f, 0.05f, value => settings.Draw.CameraOffset = value, DrawDefaults.CameraOffset), "Camera Offset");
         string pivotError = null;
-        rendering.Property("billboardpivot", new InspectorProperty<Vector2>(() => emitter.Renderer.BillboardPivot, value =>
+        rendering.Property("billboardpivot", new InspectorProperty<Vector2>(() => settings.Draw.BillboardPivot, value =>
             {
                 if (!float.IsFinite(value.X) || !float.IsFinite(value.Y))
                 {
@@ -865,20 +868,20 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                 }
 
                 pivotError = null;
-                ApplyChange(() => emitter.Renderer.BillboardPivot = value, "Billboard Pivot");
+                ApplyChange(() => settings.Draw.BillboardPivot = value, "Billboard Pivot");
                 return true;
             })
             .WithDefaultValue(Vector2.Zero)
             .WithMetadata(new InspectorPropertyMetadata { Step = 0.05d })
-            .WithIsEnabled(() => emitter.Renderer.RenderMode != ParticleRenderMode.Mesh)
+            .WithIsEnabled(() => settings.Draw.RenderMode != ParticleRenderMode.Mesh)
             .WithErrorMessage(() => pivotError),
             "Billboard Pivot (size fractions)", "Anchored point from the center: +X right, +Y up; (0, -0.5) anchors the bottom edge. Follows the flipped image.");
-        rendering.Property("flipbookfps", CreateFloat("Flipbook FPS", () => emitter.Renderer.Flipbook.FramesPerSecond, 0f, 240f, 1f, value => emitter.Renderer.Flipbook.FramesPerSecond = value, Defaults.Renderer.Flipbook.FramesPerSecond), "Flipbook FPS");
+        rendering.Property("flipbookfps", CreateFloat("Flipbook FPS", () => settings.Flipbook.FramesPerSecond, 0f, 240f, 1f, value => settings.Flipbook.FramesPerSecond = value, FlipbookDefaults.FramesPerSecond), "Flipbook FPS");
 
         BuildTrail(group.Group(TrailGroup.Id, TrailGroup.Label), emitter, path + "/" + TrailGroup.Id);
 
         var curves = group.Group(CurvesGroup.Id, CurvesGroup.Label);
-        AddCurveRow(curves, curvesPath, "flipbookcurve", "Flipbook Curve", emitter.Renderer.Flipbook.FrameOverLifetime, value => emitter.Renderer.Flipbook.FrameOverLifetime = value);
+        AddCurveRow(curves, curvesPath, "flipbookcurve", "Flipbook Curve", settings.Flipbook.FrameOverLifetime, value => settings.Flipbook.FrameOverLifetime = value);
         AddGradientRow(curves, curvesPath, "startgradient", "Start Gradient", settings.Particle.StartColor, value => settings.Particle.StartColor = value, atBirth: true);
         AddCurveRow(curves, curvesPath, "sizecurve", "Size Curve", settings.SizeOverLifetime, value => settings.SizeOverLifetime = value);
         AddCurveRow(curves, curvesPath, "alphacurve", "Alpha Curve", settings.AlphaOverLifetime, value => settings.AlphaOverLifetime = value);
@@ -896,14 +899,15 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     // refuses outside it; a single row longer than the columns is refused with its reason.
     private void BuildFlipbookRowRows(InspectorNodeBuilder rendering, ParticleEmitterDefinition emitter)
     {
+        var settings = new ParticleEmitterSettings(emitter);
         string animationError = null;
         rendering.Property(
             "flipbookanimation",
             new InspectorProperty<ParticleFlipbookAnimation>(
-                    () => emitter.Renderer.Flipbook.Animation,
+                    () => settings.Flipbook.Animation,
                     value =>
                     {
-                        ParticleFlipbookModule flipbook = emitter.Renderer.Flipbook;
+                        FlipbookModule flipbook = settings.Flipbook;
                         if (value == ParticleFlipbookAnimation.SingleRow && flipbook.FrameCount > Math.Max(1, flipbook.Columns))
                         {
                             animationError = $"Single Row plays the cells of one row: Flipbook Frames ({flipbook.FrameCount}) must not exceed the columns ({flipbook.Columns}).";
@@ -923,28 +927,28 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                         }, "Flipbook Animation", refreshInspector: true);
                         return true;
                     })
-                .WithDefaultValue(Defaults.Renderer.Flipbook.Animation)
+                .WithDefaultValue(FlipbookDefaults.Animation)
                 .WithErrorMessage(() => animationError),
             "Flipbook Animation",
             "Whole Sheet: the cells of the sheet one after the other. Single Row: the cells of one row; Flipbook Frames counts the cells of a row.");
         rendering.Property(
             "flipbookrowmode",
-            CreateProperty("Flipbook Row Mode", () => emitter.Renderer.Flipbook.RowMode, value =>
+            CreateProperty("Flipbook Row Mode", () => settings.Flipbook.RowMode, value =>
                 {
-                    emitter.Renderer.Flipbook.RowMode = value;
+                    settings.Flipbook.RowMode = value;
                     if (value == ParticleFlipbookRowMode.Random)
                     {
-                        emitter.Renderer.Flipbook.Row = 0;
+                        settings.Flipbook.Row = 0;
                     }
-                }, Defaults.Renderer.Flipbook.RowMode, refreshInspector: true)
-                .WithIsEnabled(() => emitter.Renderer.Flipbook.Animation == ParticleFlipbookAnimation.SingleRow),
+                }, FlipbookDefaults.RowMode, refreshInspector: true)
+                .WithIsEnabled(() => settings.Flipbook.Animation == ParticleFlipbookAnimation.SingleRow),
             "Flipbook Row Mode",
             "Single Row only. Fixed: every particle plays Flipbook Row. Random: each particle draws its row at birth.");
         rendering.Property(
             "flipbookrow",
-            CreateInt("Flipbook Row", () => emitter.Renderer.Flipbook.Row, 0, 63,
-                    value => emitter.Renderer.Flipbook.Row = Math.Min(value, Math.Max(1, emitter.Renderer.Flipbook.Rows) - 1), Defaults.Renderer.Flipbook.Row)
-                .WithIsEnabled(() => emitter.Renderer.Flipbook is { Animation: ParticleFlipbookAnimation.SingleRow, RowMode: ParticleFlipbookRowMode.Fixed }),
+            CreateInt("Flipbook Row", () => settings.Flipbook.Row, 0, 63,
+                    value => settings.Flipbook.Row = Math.Min(value, Math.Max(1, settings.Flipbook.Rows) - 1), FlipbookDefaults.Row)
+                .WithIsEnabled(() => settings.Flipbook is { Animation: ParticleFlipbookAnimation.SingleRow, RowMode: ParticleFlipbookRowMode.Fixed }),
             "Flipbook Row",
             "Single Row with a fixed row only. From 0, the top row, to the rows minus one.");
     }
@@ -1117,9 +1121,10 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     /// <summary>The ribbon behind each particle (ADR-0409).</summary>
     private void BuildTrail(InspectorNodeBuilder group, ParticleEmitterDefinition emitter, string path)
     {
-        group.Property("enabled", CreateProperty("Trail", () => emitter.Trail != null, value => emitter.Trail = value ? emitter.Trail ?? CreateTrail(emitter) : null, false, refreshInspector: true),
+        var settings = new ParticleEmitterSettings(emitter);
+        group.Property("enabled", CreateProperty("Trail", () => settings.Ribbon != null, value => settings.Ribbon = value ? settings.Ribbon ?? CreateTrail(emitter) : null, false, refreshInspector: true),
             "Enabled", "Draws a ribbon behind each particle, with the blending, the layer, the queue and the sorting of the emitter.");
-        if (emitter.Trail is not { } trail)
+        if (settings.Ribbon is not { } trail)
         {
             return;
         }
@@ -1128,11 +1133,11 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             value => trail.LifetimeSeconds = value, DefaultTrail.LifetimeSeconds), "Lifetime (s)", "How long the ribbon stays where its particle passed.");
         group.Property("vertexdistance", CreateFloat("Trail Min Vertex Distance", () => trail.MinVertexDistance, 0f, 100000f, 0.01f,
             value => trail.MinVertexDistance = value, DefaultTrail.MinVertexDistance), "Min Vertex Distance (m)", "How far the particle goes before the next point. Smaller follows a tight turn better and uses more points.");
-        group.Property("maxpoints", CreateInt("Trail Max Points", () => trail.MaxPoints, ParticleTrailModule.MinPoints, ParticleTrailModule.MaxPointsLimit,
+        group.Property("maxpoints", CreateInt("Trail Max Points", () => trail.MaxPoints, RibbonModule.MinPoints, RibbonModule.MaxPointsLimit,
             value => trail.MaxPoints = value, DefaultTrail.MaxPoints), "Max Points", "At this number of points, a ribbon loses its oldest one and gets shorter: the preview says when it happens.");
         group.Property("totalpoints", new InspectorProperty<int>(GetTotalPoints)
-                .WithErrorMessage(() => GetTotalPoints() > ParticleTrailModule.PointBudget ? TrailBudgetError : null),
-            "Total Points", $"Ribbons times Max Points, and times Max Subdivisions with smoothing, {ParticleTrailModule.PointBudget} at most. An emitter has one ribbon per possible particle, two when a ribbon outlives its particle.");
+                .WithErrorMessage(() => GetTotalPoints() > RibbonModule.PointBudget ? TrailBudgetError : null),
+            "Total Points", $"Ribbons times Max Points, and times Max Subdivisions with smoothing, {RibbonModule.PointBudget} at most. An emitter has one ribbon per possible particle, two when a ribbon outlives its particle.");
         group.Property("width", CreateFloat("Trail Width", () => trail.Width, 0.001f, 100000f, 0.05f, value => trail.Width = value, DefaultTrail.Width), "Width (m)");
         AddCurveRow(group, path, TrailWidthCurveId, "Width Over Trail", trail.WidthOverTrail, value => trail.WidthOverTrail = value);
         AddGradientRow(group, path, TrailGradientId, "Color Over Trail", trail.ColorOverTrail, value => trail.ColorOverTrail = value);
@@ -1172,20 +1177,21 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         int GetTotalPoints() => (int)Math.Min(int.MaxValue, trail.GetPointCount(emitter.MaxParticles));
     }
 
-    private static readonly ParticleTrailModule DefaultTrail = new();
+    private static readonly RibbonModule DefaultTrail = new();
     private static readonly RibbonSmoothing DefaultSmoothing = new();
-    private static readonly string TrailBudgetError = $"Above the limit of {ParticleTrailModule.PointBudget}: lower Max Points, Max Subdivisions or Max Particles.";
+    private static readonly string TrailBudgetError = $"Above the limit of {RibbonModule.PointBudget}: lower Max Points, Max Subdivisions or Max Particles.";
 
     /// <summary>A new smoothing, with fewer pieces than the default when the ribbons have too many points for them.</summary>
-    private static RibbonSmoothing CreateSmoothing(ParticleEmitterDefinition emitter, ParticleTrailModule trail)
-        => new() { MaxSubdivisions = (int)Math.Clamp(ParticleTrailModule.PointBudget / Math.Max(1L, trail.GetPointCount(emitter.MaxParticles)), RibbonSmoothing.MinSubdivisions, DefaultSmoothing.MaxSubdivisions) };
+    private static RibbonSmoothing CreateSmoothing(ParticleEmitterDefinition emitter, RibbonModule trail)
+        => new() { MaxSubdivisions = (int)Math.Clamp(RibbonModule.PointBudget / Math.Max(1L, trail.GetPointCount(emitter.MaxParticles)), RibbonSmoothing.MinSubdivisions, DefaultSmoothing.MaxSubdivisions) };
 
     /// <summary>A new module, with fewer points than the default when the emitter has too many particles for them.</summary>
-    private static ParticleTrailModule CreateTrail(ParticleEmitterDefinition emitter)
-        => new() { MaxPoints = Math.Clamp(ParticleTrailModule.PointBudget / Math.Max(1, emitter.MaxParticles), ParticleTrailModule.MinPoints, DefaultTrail.MaxPoints) };
+    private static RibbonModule CreateTrail(ParticleEmitterDefinition emitter)
+        => new() { MaxPoints = Math.Clamp(RibbonModule.PointBudget / Math.Max(1, emitter.MaxParticles), RibbonModule.MinPoints, DefaultTrail.MaxPoints) };
 
     private void BuildCollision(InspectorNodeBuilder group, ParticleEmitterDefinition emitter)
     {
+        var settings = new ParticleEmitterSettings(emitter);
         group.Property("enabled", CreateProperty("Ground Collision", () => emitter.FindModule<GroundModule>() != null,
             value =>
             {
@@ -1210,7 +1216,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             value => collision.Restitution = value, 0f), "Restitution", "Unitless. Zero absorbs the normal velocity.");
         group.Property("retention", CreateFloat("Tangential Retention", () => collision.TangentialRetention, 0f, 1f, 0.05f,
             value => collision.TangentialRetention = value, 1f), "Tangential Retention", "Unitless. One preserves tangential speed.");
-        if (emitter.Renderer.RenderMode == ParticleRenderMode.Mesh)
+        if (settings.Draw.RenderMode == ParticleRenderMode.Mesh)
         {
             group.Property("angularretention", CreateFloat("Angular Retention", () => collision.AngularRetention, 0f, 1f, 0.05f,
                 value => collision.AngularRetention = value, 1f), "Angular Retention", "Unitless. The share of its angular velocity a mesh keeps at each contact.");
@@ -1905,31 +1911,31 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             case "sizemaxy":
                 return TryApplyFloat(rawValue, 0.0f, value => settings.Particle.Size = new Vector2Range(settings.Particle.Size.Min, new Vector2(settings.Particle.Size.Max.X, value)), "Size Max Y", out statusMessage);
             case "blend":
-                return TryApplyEnum<ParticleBlendMode>(rawValue, value => emitter.Renderer.BlendMode = value, "Blend", out statusMessage);
+                return TryApplyEnum<ParticleBlendMode>(rawValue, value => settings.Draw.BlendMode = value, "Blend", out statusMessage);
             case "texture":
-                return TryApplyGuid(rawValue, value => emitter.Renderer.TextureAssetId = value, "Texture", out statusMessage);
+                return TryApplyGuid(rawValue, value => settings.Draw.TextureAssetId = value, "Texture", out statusMessage);
             case "flipbookcolumns":
             case "atlascolumns":
-                return TryApplyInt(rawValue, 1, value => emitter.Renderer.Flipbook.Columns = value, "Flipbook Columns", out statusMessage);
+                return TryApplyInt(rawValue, 1, value => settings.Flipbook.Columns = value, "Flipbook Columns", out statusMessage);
             case "flipbookrows":
             case "atlasrows":
-                return TryApplyInt(rawValue, 1, value => emitter.Renderer.Flipbook.Rows = value, "Flipbook Rows", out statusMessage);
+                return TryApplyInt(rawValue, 1, value => settings.Flipbook.Rows = value, "Flipbook Rows", out statusMessage);
             case "flipbookframes":
             case "flipbookframecount":
             case "framecount":
-                return TryApplyInt(rawValue, 1, value => emitter.Renderer.Flipbook.FrameCount = value, "Flipbook Frames", out statusMessage);
+                return TryApplyInt(rawValue, 1, value => settings.Flipbook.FrameCount = value, "Flipbook Frames", out statusMessage);
             case "randomframe":
             case "randomstartframe":
             case "flipbookrandomstart":
-                return TryApplyBoolean(rawValue, value => emitter.Renderer.Flipbook.RandomStartFrame = value, "Random Frame", out statusMessage);
+                return TryApplyBoolean(rawValue, value => settings.Flipbook.RandomStartFrame = value, "Random Frame", out statusMessage);
             case "flipbookfps":
             case "framespersecond":
-                return TryApplyFloat(rawValue, 0.0f, value => emitter.Renderer.Flipbook.FramesPerSecond = value, "Flipbook FPS", out statusMessage);
+                return TryApplyFloat(rawValue, 0.0f, value => settings.Flipbook.FramesPerSecond = value, "Flipbook FPS", out statusMessage);
             case "flipbookcurve":
             case "frameoverlifetime":
             case "flipbookcurvepreset":
-                return TryApplyFloatCurvePreset(rawValue, path + "/flipbookcurve", emitter.Renderer.Flipbook.FrameOverLifetime,
-                    value => emitter.Renderer.Flipbook.FrameOverLifetime = value, "Flipbook Curve", out statusMessage);
+                return TryApplyFloatCurvePreset(rawValue, path + "/flipbookcurve", settings.Flipbook.FrameOverLifetime,
+                    value => settings.Flipbook.FrameOverLifetime = value, "Flipbook Curve", out statusMessage);
             case "color":
             case "startcolor":
                 return TryApplyColor(rawValue, value =>

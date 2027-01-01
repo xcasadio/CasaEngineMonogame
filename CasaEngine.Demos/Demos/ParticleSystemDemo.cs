@@ -196,11 +196,11 @@ public sealed class ParticleSystemDemo : Demo
         // Additive blending adds the colour to what is behind it, which suits light. Sorting by distance orders the quads
         // of this effect from far to near. RenderQueue orders the emitters of one effect only: two effects are drawn from the
         // farthest to the nearest, each as one object, and ParticleSystemComponent.DrawOrder comes before that distance (ADR-0590).
-        emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
-        emitter.Renderer.Flipbook.FrameOverLifetime = CreateFireLoopFrameOverLifetime();
-        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
-        emitter.Renderer.SortMode = ParticleSortMode.Distance;
-        emitter.Renderer.RenderQueue = 3050;
+        emitter.FindModule<DrawModule>().TextureAssetId = SoftParticleTextureAssetId;
+        emitter.GetOrAddModule<FlipbookModule>().FrameOverLifetime = CreateFireLoopFrameOverLifetime();
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Additive;
+        emitter.FindModule<DrawModule>().SortMode = ParticleSortMode.Distance;
+        emitter.FindModule<DrawModule>().RenderQueue = 3050;
         asset.Emitters.Add(emitter);
         return asset;
     }
@@ -294,11 +294,11 @@ public sealed class ParticleSystemDemo : Demo
         emitter.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.FadeOut();
         emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Fire();
         emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(0.7f);
-        emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
-        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
-        emitter.Renderer.SortMode = ParticleSortMode.Distance;
-        emitter.Renderer.RenderQueue = 3100;
-        emitter.Renderer.Layer = 1;
+        emitter.FindModule<DrawModule>().TextureAssetId = SoftParticleTextureAssetId;
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Additive;
+        emitter.FindModule<DrawModule>().SortMode = ParticleSortMode.Distance;
+        emitter.FindModule<DrawModule>().RenderQueue = 3100;
+        emitter.FindModule<DrawModule>().Layer = 1;
         asset.Emitters.Add(emitter);
         return asset;
     }
@@ -341,10 +341,10 @@ public sealed class ParticleSystemDemo : Demo
         size.AddKey(1.0f, 1.4f);
         emitter.GetOrAddModule<SizeOverLifeModule>().Curve = size;
         emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.FadeOut();
-        emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
-        emitter.Renderer.BlendMode = ParticleBlendMode.Alpha;
-        emitter.Renderer.SortMode = ParticleSortMode.Distance;
-        emitter.Renderer.RenderQueue = 3000;
+        emitter.FindModule<DrawModule>().TextureAssetId = SoftParticleTextureAssetId;
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Alpha;
+        emitter.FindModule<DrawModule>().SortMode = ParticleSortMode.Distance;
+        emitter.FindModule<DrawModule>().RenderQueue = 3000;
         asset.Emitters.Add(emitter);
         return asset;
     }
@@ -378,10 +378,10 @@ public sealed class ParticleSystemDemo : Demo
         emitter.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Pulse();
         emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Smoke();
         emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(0.45f);
-        emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
-        emitter.Renderer.BlendMode = ParticleBlendMode.Alpha;
-        emitter.Renderer.SortMode = ParticleSortMode.Distance;
-        emitter.Renderer.RenderQueue = 3000;
+        emitter.FindModule<DrawModule>().TextureAssetId = SoftParticleTextureAssetId;
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Alpha;
+        emitter.FindModule<DrawModule>().SortMode = ParticleSortMode.Distance;
+        emitter.FindModule<DrawModule>().RenderQueue = 3000;
         asset.Emitters.Add(emitter);
         return asset;
     }

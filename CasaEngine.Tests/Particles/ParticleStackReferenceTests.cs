@@ -180,7 +180,7 @@ public sealed class ParticleStackReferenceTests
                     {
                         foreach (ParticleEmitterRuntime emitter in instance.Emitters)
                         {
-                            if (emitter.Definition.Renderer.RenderMode == ParticleRenderMode.Mesh)
+                            if (emitter.Definition.FindModule<DrawModule>().RenderMode == ParticleRenderMode.Mesh)
                             {
                                 var resources = new ParticleMeshResources(emitter.Definition, assets);
                                 owned.Add(resources);

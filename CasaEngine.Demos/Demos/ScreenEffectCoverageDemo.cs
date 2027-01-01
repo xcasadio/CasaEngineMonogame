@@ -615,7 +615,7 @@ public sealed class ScreenEffectCoverageDemo : Demo
         emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(size, size));
         emitter.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(ParticleColor);
         emitter.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Renderer.BlendMode = ParticleBlendMode.Alpha;
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Alpha;
         asset.Emitters.Add(emitter);
 
         var entity = new Entity { Name = "Coverage particle" };

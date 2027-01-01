@@ -138,9 +138,9 @@ internal static class EditorRemoteParticleCommands
                         max_particles = emitter.MaxParticles,
                         rate = emitter.FindModule<RateModule>()?.Rate ?? 0.0f,
                         shape = (emitter.FindModule<ShapeModule>()?.ShapeType ?? ParticleShapeType.Point).ToString(),
-                        blend = emitter.Renderer.BlendMode.ToString(),
+                        blend = emitter.FindModule<DrawModule>().BlendMode.ToString(),
                         simulation_space = emitter.SimulationSpace.ToString(),
-                        texture = emitter.Renderer.TextureAssetId,
+                        texture = emitter.FindModule<DrawModule>().TextureAssetId,
                     }).ToList(),
                     keys = Keys.Keys.OrderBy(key => key, StringComparer.Ordinal).ToList(),
                 });

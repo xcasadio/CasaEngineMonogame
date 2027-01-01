@@ -161,7 +161,7 @@ internal sealed class ParticleStackReference
     {
         foreach (ParticleEmitterRuntime emitter in instance.Emitters)
         {
-            if (emitter.Definition.Renderer.RenderMode == ParticleRenderMode.Mesh && emitter.MeshResources == null)
+            if (emitter.Definition.FindModule<DrawModule>().RenderMode == ParticleRenderMode.Mesh && emitter.MeshResources == null)
             {
                 return;
             }

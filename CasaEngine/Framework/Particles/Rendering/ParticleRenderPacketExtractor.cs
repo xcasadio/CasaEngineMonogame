@@ -37,7 +37,7 @@ public static class ParticleRenderPacketExtractor
             ParticleEmitterRuntime emitter = runtimeInstance.Emitters[emitterIndex];
             if (emitter.Trails is { } trails)
             {
-                ParticleRibbonExtractor.Extract(emitter, emitterIndex, trails.GetRibbons(emitter.AliveParticleIndices), worldMatrix, in view, colorTint, colorScale, runtimeInstance.CameraOffsetOverride ?? emitter.Definition.Renderer.CameraOffset, destination, quads);
+                ParticleRibbonExtractor.Extract(emitter, emitterIndex, trails.GetRibbons(emitter.AliveParticleIndices), worldMatrix, in view, colorTint, colorScale, runtimeInstance.CameraOffsetOverride ?? emitter.Draw.CameraOffset, destination, quads);
             }
             ExtractEmitter(emitter, emitterIndex, emitter.AliveParticleIndices, emitter.Particles, emitter.MeshStates, emitter.Headings, worldMatrix, in view, colorTint, colorScale, runtimeInstance.CameraOffsetOverride, destination, quads);
         }
@@ -62,7 +62,7 @@ public static class ParticleRenderPacketExtractor
             ParticleEmitterRuntime emitter = runtimeInstance.Emitters[emitterIndex];
             if (emitter.Trails != null)
             {
-                ParticleRibbonExtractor.Extract(emitter, emitterIndex, snapshot.Ribbons(emitterIndex), worldMatrix, in view, colorTint, colorScale, runtimeInstance.CameraOffsetOverride ?? emitter.Definition.Renderer.CameraOffset, destination, quads);
+                ParticleRibbonExtractor.Extract(emitter, emitterIndex, snapshot.Ribbons(emitterIndex), worldMatrix, in view, colorTint, colorScale, runtimeInstance.CameraOffsetOverride ?? emitter.Draw.CameraOffset, destination, quads);
             }
             ExtractEmitter(emitter, emitterIndex, snapshot.AliveParticleIndices(emitterIndex), snapshot.Particles(emitterIndex), snapshot.MeshStates(emitterIndex), snapshot.Headings(emitterIndex), worldMatrix, in view, colorTint, colorScale, runtimeInstance.CameraOffsetOverride, destination, quads);
         }
@@ -72,13 +72,13 @@ public static class ParticleRenderPacketExtractor
 
     private static void ExtractEmitter(ParticleEmitterRuntime emitter, int emitterIndex, ReadOnlySpan<int> aliveParticleIndices, Particle[] particles, ParticleMeshState[] meshStates, ParticleHeading[] headings, Matrix worldMatrix, in ParticleView view, Color colorTint, Vector3 colorScale, float? cameraOffsetOverride, List<ParticleRenderPacket> destination, ParticleExplicitQuadBuffer quads)
     {
-        if (emitter.Definition.Trail is { DrawParticle: false })
+        if (emitter.Ribbon is { DrawParticle: false })
         {
             return;
         }
 
         bool localSpace = emitter.Definition.SimulationSpace == ParticleSimulationSpace.Local;
-        ParticleRendererModule renderer = emitter.Definition.Renderer;
+        DrawModule renderer = emitter.Draw;
         bool mesh = renderer.RenderMode == ParticleRenderMode.Mesh;
         if (mesh && aliveParticleIndices.Length != 0 && emitter.MeshResources == null)
         {
@@ -104,7 +104,7 @@ public static class ParticleRenderPacketExtractor
             Vector3 position = localSpace ? Vector3.Transform(particle.Position, worldMatrix) : particle.Position;
             Vector3 cameraDelta = position - view.CameraPosition;
             float cameraOffset = cameraOffsetOverride ?? renderer.CameraOffset;
-            var flipbook = renderer.Flipbook;
+            FlipbookModule flipbook = emitter.Flipbook;
             var packet = new ParticleRenderPacket
             {
                 MeshResources = emitter.MeshResources,
@@ -120,19 +120,19 @@ public static class ParticleRenderPacketExtractor
                 Color = ApplyTint(particle.Color, particle.Alpha, colorTint),
                 Alpha = particle.Alpha * (colorTint.A / 255.0f),
                 ColorScale = particle.ColorIntensity * colorScale,
-                TextureAssetId = emitter.Definition.Renderer.TextureAssetId,
+                TextureAssetId = emitter.Draw.TextureAssetId,
                 FlipbookColumns = flipbook?.Columns ?? 1,
                 FlipbookRows = flipbook?.Rows ?? 1,
                 FlipbookFrameIndex = particle.FlipbookFrame,
                 FlipX = particle.FlipX,
                 FlipY = particle.FlipY,
-                BlendMode = emitter.Definition.Renderer.BlendMode,
-                SortMode = emitter.Definition.Renderer.SortMode,
-                RenderMode = emitter.Definition.Renderer.RenderMode,
-                DepthTest = emitter.Definition.Renderer.DepthTest,
-                DepthWrite = emitter.Definition.Renderer.DepthWrite,
-                RenderQueue = emitter.Definition.Renderer.RenderQueue,
-                Layer = emitter.Definition.Renderer.Layer,
+                BlendMode = emitter.Draw.BlendMode,
+                SortMode = emitter.Draw.SortMode,
+                RenderMode = emitter.Draw.RenderMode,
+                DepthTest = emitter.Draw.DepthTest,
+                DepthWrite = emitter.Draw.DepthWrite,
+                RenderQueue = emitter.Draw.RenderQueue,
+                Layer = emitter.Draw.Layer,
                 EmitterIndex = emitterIndex,
                 ParticleIndex = particleIndex,
                 DistanceToCameraSquared = cameraDelta.LengthSquared(),

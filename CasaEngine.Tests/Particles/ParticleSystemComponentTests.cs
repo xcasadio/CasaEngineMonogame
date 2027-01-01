@@ -154,7 +154,7 @@ public class ParticleSystemComponentTests
     {
         ParticleSystemComponent component = CreateAttachedComponent(out _);
         ParticleEffectAsset asset = CreateRuntimeAsset(rateOverTime: 0.0f);
-        asset.Emitters[0].Renderer.AlwaysVisible = true;
+        asset.Emitters[0].FindModule<DrawModule>().AlwaysVisible = true;
 
         component.SetParticleEffectAsset(asset);
 

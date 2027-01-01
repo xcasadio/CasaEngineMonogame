@@ -108,7 +108,14 @@ public sealed class ParticleEmitterRuntime
 
     public bool IsAlive => HasContent || (!IsEventTarget && PlaybackState != ParticlePlaybackState.Stopped);
 
-    public bool AlwaysVisible => Definition.Renderer.AlwaysVisible;
+    public bool AlwaysVisible => Draw.AlwaysVisible;
+
+    // The drawing modules of the stack, read once, when the runtime is built.
+    internal DrawModule Draw { get; }
+
+    internal FlipbookModule Flipbook { get; }
+
+    internal RibbonModule Ribbon { get; }
 
     public Matrix WorldMatrix { get; set; } = Matrix.Identity;
 
@@ -153,23 +160,26 @@ public sealed class ParticleEmitterRuntime
             throw new ArgumentException($"Emitter '{definition.Name}' {forceError}", nameof(definition));
         }
 
-        if ((definition.GetMeshRotationConfigurationError() ?? definition.Renderer.GetStretchConfigurationError()) is { } renderError)
+        if ((definition.GetMeshRotationConfigurationError() ?? definition.Draw.GetStretchConfigurationError()) is { } renderError)
         {
             throw new ArgumentException($"Emitter '{definition.Name}': {renderError}", nameof(definition));
         }
 
-        if (definition.Trail?.GetConfigurationError(definition.MaxParticles) is { } trailError)
+        if (definition.FindEnabled<RibbonModule>()?.GetConfigurationError(definition.MaxParticles) is { } trailError)
         {
             throw new ArgumentException($"Emitter '{definition.Name}' trail.{trailError}", nameof(definition));
         }
 
         Definition = definition;
+        Draw = definition.Draw;
+        Flipbook = definition.FindEnabled<FlipbookModule>();
+        Ribbon = definition.FindEnabled<RibbonModule>();
         _rates = definition.GetEnabled<RateModule>();
         _bursts = definition.GetEnabled<BurstsModule>();
         _program = new ParticleEmitterProgram(definition);
         _randomSeed = randomSeed == 0u ? 1u : randomSeed;
         _random = new ParticleRandom(_randomSeed);
-        Trails = definition.Trail is { } trail ? new ParticleTrails(trail, definition.MaxParticles, _randomSeed) : null;
+        Trails = Ribbon is { } trail ? new ParticleTrails(trail, definition.MaxParticles, _randomSeed) : null;
         Looping = definition.Looping;
         Particles = new Particle[definition.MaxParticles];
         _aliveParticleIndices = new int[definition.MaxParticles];
@@ -502,7 +512,7 @@ public sealed class ParticleEmitterRuntime
         float extent = Trails.GetExtent();
         BoundingBox localBounds = Inflate(line, extent);
         BoundingBox worldLine = Definition.SimulationSpace == ParticleSimulationSpace.Local ? line.Transform(worldMatrix) : line;
-        BoundingBox worldBounds = Inflate(worldLine, extent + MathF.Abs(cameraOffsetOverride ?? Definition.Renderer.CameraOffset));
+        BoundingBox worldBounds = Inflate(worldLine, extent + MathF.Abs(cameraOffsetOverride ?? Draw.CameraOffset));
         local = hasBounds ? BoundingBox.CreateMerged(local, localBounds) : localBounds;
         world = hasBounds ? BoundingBox.CreateMerged(world, worldBounds) : worldBounds;
         return true;
@@ -522,7 +532,7 @@ public sealed class ParticleEmitterRuntime
         }
 
         BoundingBox bounds = BoundingBoxHelper.Create();
-        if (Definition.Renderer.RenderMode == ParticleRenderMode.Mesh)
+        if (Draw.RenderMode == ParticleRenderMode.Mesh)
         {
             if (MeshResources == null)
             {
@@ -560,7 +570,7 @@ public sealed class ParticleEmitterRuntime
             {
                 return false;
             }
-            var cameraExtent = new Vector3(MathF.Abs(cameraOffsetOverride ?? Definition.Renderer.CameraOffset));
+            var cameraExtent = new Vector3(MathF.Abs(cameraOffsetOverride ?? Draw.CameraOffset));
             bounds.Min -= cameraExtent;
             bounds.Max += cameraExtent;
             measuredWorld = bounds;
@@ -568,12 +578,12 @@ public sealed class ParticleEmitterRuntime
             return true;
         }
 
-        Vector2 pivot = Definition.Renderer.BillboardPivot;
-        ParticleRendererModule renderer = Definition.Renderer;
+        Vector2 pivot = Draw.BillboardPivot;
+        DrawModule renderer = Draw;
         bool stretched = renderer.RenderMode == ParticleRenderMode.StretchedBillboard;
         bool hasOwnWorldBounds = pivot != Vector2.Zero || stretched;
         bool localSimulation = Definition.SimulationSpace == ParticleSimulationSpace.Local;
-        float cameraBias = hasOwnWorldBounds ? MathF.Abs(cameraOffsetOverride ?? Definition.Renderer.CameraOffset) : 0f;
+        float cameraBias = hasOwnWorldBounds ? MathF.Abs(cameraOffsetOverride ?? Draw.CameraOffset) : 0f;
         BoundingBox billboardWorldBounds = BoundingBoxHelper.Create();
         for (int aliveIndex = 0; aliveIndex < aliveIndices.Length; aliveIndex++)
         {
@@ -1009,10 +1019,10 @@ public sealed class ParticleEmitterRuntime
     /// The cell of the sheet a particle shows at <paramref name="ageSeconds"/>: the frame of the sequence, after
     /// <paramref name="row"/> whole rows in a single row animation (ADR-0384).
     /// </summary>
-    internal static int ResolveFlipbookFrame(ParticleFlipbookModule flipbook, int startFrame, float ageSeconds, float normalizedLifetime, int row = 0)
+    internal static int ResolveFlipbookFrame(FlipbookModule flipbook, int startFrame, float ageSeconds, float normalizedLifetime, int row = 0)
         => RowCell(flipbook, row, ResolveSequenceFrame(flipbook, startFrame, ageSeconds, normalizedLifetime));
 
-    private static int ResolveSequenceFrame(ParticleFlipbookModule flipbook, int startFrame, float ageSeconds, float normalizedLifetime)
+    private static int ResolveSequenceFrame(FlipbookModule flipbook, int startFrame, float ageSeconds, float normalizedLifetime)
     {
         if (flipbook == null)
         {
@@ -1044,10 +1054,10 @@ public sealed class ParticleEmitterRuntime
     /// first (to 1e-9), otherwise the frame curve at the normalized lifetime; after <paramref name="row"/> whole rows in a single
     /// row animation (ADR-0384).
     /// </summary>
-    internal static int ResolveFlipbookFrameStep(ParticleFlipbookModule flipbook, int startFrame, int ageSteps, int stepsPerSecond, float normalizedLifetime, int row = 0)
+    internal static int ResolveFlipbookFrameStep(FlipbookModule flipbook, int startFrame, int ageSteps, int stepsPerSecond, float normalizedLifetime, int row = 0)
         => RowCell(flipbook, row, ResolveSequenceFrameStep(flipbook, startFrame, ageSteps, stepsPerSecond, normalizedLifetime));
 
-    private static int ResolveSequenceFrameStep(ParticleFlipbookModule flipbook, int startFrame, int ageSteps, int stepsPerSecond, float normalizedLifetime)
+    private static int ResolveSequenceFrameStep(FlipbookModule flipbook, int startFrame, int ageSteps, int stepsPerSecond, float normalizedLifetime)
     {
         if (flipbook == null)
         {
@@ -1071,12 +1081,12 @@ public sealed class ParticleEmitterRuntime
     }
 
     // A single row plays the frames of one row: the cell is row × columns + frame. The whole sheet ignores the row.
-    private static int RowCell(ParticleFlipbookModule flipbook, int row, int frame)
+    private static int RowCell(FlipbookModule flipbook, int row, int frame)
         => flipbook?.Animation == ParticleFlipbookAnimation.SingleRow
             ? Math.Clamp(row, 0, Math.Max(1, flipbook.Rows) - 1) * Math.Max(1, flipbook.Columns) + frame
             : frame;
 
-    private static int ResolveFlipbookFrameFromCurve(ParticleFlipbookModule flipbook, int frameCount, int startFrameOffset, float normalizedLifetime)
+    private static int ResolveFlipbookFrameFromCurve(FlipbookModule flipbook, int frameCount, int startFrameOffset, float normalizedLifetime)
     {
         float curveValue = flipbook.FrameOverLifetime?.Evaluate(normalizedLifetime) ?? 0.0f;
         if (float.IsNaN(curveValue) || float.IsInfinity(curveValue))

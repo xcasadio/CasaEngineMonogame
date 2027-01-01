@@ -96,7 +96,7 @@ public sealed class ParticleAlwaysVisibleTests : IDisposable
         _world.Update(Step);
         Draw();
         Assert.Equal(0, root.DrawCount);
-        ParticleRendererModule renderer = effect.RuntimeInstance.Emitters[0].Definition.Renderer;
+        DrawModule renderer = effect.RuntimeInstance.Emitters[0].Definition.FindModule<DrawModule>();
 
         renderer.AlwaysVisible = true;
         _world.Update(Step);
@@ -180,7 +180,7 @@ public sealed class ParticleAlwaysVisibleTests : IDisposable
         root.AddChildComponent(effect);
         var asset = new ParticleEffectAsset();
         var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, MaxParticles = 4 };
-        emitter.Renderer.AlwaysVisible = alwaysVisible;
+        emitter.FindModule<DrawModule>().AlwaysVisible = alwaysVisible;
         asset.Emitters.Add(emitter);
         effect.SetParticleEffectAsset(asset);
         return (new Entity { Name = "effect-" + Guid.NewGuid(), RootComponent = root }, root, effect);

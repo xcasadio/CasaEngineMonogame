@@ -41,6 +41,25 @@ public sealed class ParticleEmitterSettings(ParticleEmitterDefinition emitter)
 
     public FlipModule Flip => emitter.GetOrAddModule<FlipModule>();
 
+    /// <summary>How the particles are drawn: a module every emitter has.</summary>
+    public DrawModule Draw => emitter.FindModule<DrawModule>();
+
+    public FlipbookModule Flipbook => emitter.GetOrAddModule<FlipbookModule>();
+
+    /// <summary>The ribbon of each particle, or null for none.</summary>
+    public RibbonModule Ribbon
+    {
+        get => emitter.FindModule<RibbonModule>();
+        set
+        {
+            emitter.Modules.RemoveAll(static module => module is RibbonModule);
+            if (value != null)
+            {
+                emitter.Modules.Add(value);
+            }
+        }
+    }
+
     public Vector3 Gravity
     {
         get => emitter.FindModule<GravityModule>()?.Vector ?? DefaultGravity;

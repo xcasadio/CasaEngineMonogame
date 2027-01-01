@@ -38,7 +38,7 @@ public class ParticleRuntimeBoundsTests
     public void BillboardPivotBoundsIncludeTheDrawnQuadWithoutScalingItWithTheEmitter()
     {
         var definition = CreateDefinition(ParticleSimulationSpace.Local, new Vector2(4f, 2f));
-        definition.Renderer.BillboardPivot = new Vector2(0.25f, -0.5f);
+        definition.FindModule<DrawModule>().BillboardPivot = new Vector2(0.25f, -0.5f);
         var asset = new ParticleEffectAsset();
         asset.Emitters.Add(definition);
         var instance = new ParticleRuntimeInstance(asset)
@@ -94,7 +94,7 @@ public class ParticleRuntimeBoundsTests
         component.SetParticleEffectAsset(asset);
         BoundingBox legacy = component.GetBoundingBox();
 
-        definition.Renderer.BillboardPivot = new Vector2(2f, -1f);
+        definition.FindModule<DrawModule>().BillboardPivot = new Vector2(2f, -1f);
         Assert.Equal(legacy, component.GetBoundingBox());
     }
 
@@ -157,10 +157,13 @@ public class ParticleRuntimeBoundsTests
             definition.GetOrAddModule<ShapeModule>().Radius = 3f;
             definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(50f);
             definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(6f);
-            definition.Renderer.CameraOffset = 0.25f;
-            definition.Renderer.BillboardPivot = look == "pivot" ? new Vector2(0.25f, -0.5f) : Vector2.Zero;
-            definition.Renderer.RenderMode = look == "stretched" ? ParticleRenderMode.StretchedBillboard : ParticleRenderMode.Billboard;
-            definition.Trail = look == "ribbon" ? new ParticleTrailModule { LifetimeSeconds = 0.5f, MaxPoints = 32, Width = 0.4f } : null;
+            definition.FindModule<DrawModule>().CameraOffset = 0.25f;
+            definition.FindModule<DrawModule>().BillboardPivot = look == "pivot" ? new Vector2(0.25f, -0.5f) : Vector2.Zero;
+            definition.FindModule<DrawModule>().RenderMode = look == "stretched" ? ParticleRenderMode.StretchedBillboard : ParticleRenderMode.Billboard;
+            if (look == "ribbon")
+        {
+            definition.Modules.Add(new RibbonModule { LifetimeSeconds = 0.5f, MaxPoints = 32, Width = 0.4f });
+        }
             asset.Emitters.Add(definition);
         }
 
@@ -274,7 +277,7 @@ public class ParticleRuntimeBoundsTests
     public void AlwaysVisible_ReflectsRendererModuleFlag()
     {
         ParticleEmitterDefinition definition = CreateDefinition(ParticleSimulationSpace.Local, Vector2.One);
-        definition.Renderer.AlwaysVisible = true;
+        definition.FindModule<DrawModule>().AlwaysVisible = true;
 
         var runtime = new ParticleEmitterRuntime(definition);
 

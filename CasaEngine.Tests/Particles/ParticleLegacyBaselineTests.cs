@@ -122,9 +122,9 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
         emitter.GetOrAddModule<ShapeModule>().Radius = 0.5f;
         emitter.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(0.125f);
         emitter.FindModule<ParticleModule>().Speed = new FloatRange(0.5f, 1.5f);
-        emitter.Renderer.Flipbook.Columns = 4;
-        emitter.Renderer.Flipbook.FrameCount = 4;
-        emitter.Renderer.Flipbook.RandomStartFrame = true;
+        emitter.GetOrAddModule<FlipbookModule>().Columns = 4;
+        emitter.GetOrAddModule<FlipbookModule>().FrameCount = 4;
+        emitter.GetOrAddModule<FlipbookModule>().RandomStartFrame = true;
         var runtime = new ParticleEmitterRuntime(emitter, Seed);
         runtime.Play();
 
@@ -437,16 +437,16 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
         source.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(0.04f));
         source.SimulationSpace = ParticleSimulationSpace.World;
         source.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0, -9.8f, 0) * 1;
-        source.Renderer.RenderMode = ParticleRenderMode.Mesh;
-        source.Renderer.ModelAssetId = modelId;
-        source.Renderer.SortMode = ParticleSortMode.Distance;
+        source.FindModule<DrawModule>().RenderMode = ParticleRenderMode.Mesh;
+        source.FindModule<DrawModule>().ModelAssetId = modelId;
+        source.FindModule<DrawModule>().SortMode = ParticleSortMode.Distance;
         source.SubEmitters.Add(new ParticleSubEmitterRule(ParticleEventKind.Birth, target, 8));
         source.SubEmitters.Add(new ParticleSubEmitterRule(ParticleEventKind.Contact, target, 8));
         var children = new ParticleEmitterDefinition { Modules = { new RateModule() }, EmitterId = target, MaxParticles = capacity, Duration = 1 };
         children.SimulationSpace = ParticleSimulationSpace.World;
-        children.Renderer.BlendMode = ParticleBlendMode.Additive;
-        children.Renderer.SortMode = ParticleSortMode.Distance;
-        children.Renderer.Layer = 1;
+        children.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Additive;
+        children.FindModule<DrawModule>().SortMode = ParticleSortMode.Distance;
+        children.FindModule<DrawModule>().Layer = 1;
         children.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(0.03f));
         children.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(0.12f);
         var asset = new ParticleEffectAsset { Seed = Seed, Emitters = { source, children } };
@@ -466,9 +466,9 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
         Assert.Equal(ParticleSimulationSpace.World, emitter.SimulationSpace);
         Assert.Equal(new Vector3(0, -4, 0), new ParticleEmitterSettings(emitter).Gravity);
         Assert.Equal(0.5f, new ParticleEmitterSettings(emitter).GravityScale);
-        Assert.Equal(ParticleRenderMode.Sprite, emitter.Renderer.RenderMode);
-        Assert.Equal(ParticleBlendMode.Additive, emitter.Renderer.BlendMode);
-        Assert.Equal(4, emitter.Renderer.Flipbook.FrameCount);
+        Assert.Equal(ParticleRenderMode.Sprite, emitter.FindModule<DrawModule>().RenderMode);
+        Assert.Equal(ParticleBlendMode.Additive, emitter.FindModule<DrawModule>().BlendMode);
+        Assert.Equal(4, emitter.GetOrAddModule<FlipbookModule>().FrameCount);
     }
 
     private static void AssertPacket(ParticleRenderPacket packet, int emitter, Vector3 position, float distance,
@@ -503,16 +503,16 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
             emitter.FindModule<ParticleModule>().Speed = new FloatRange(0.1f, 0.2f);
             emitter.FindModule<ParticleModule>().Size = new Vector2Range(new Vector2(0.03f), new Vector2(0.06f));
             emitter.SimulationSpace = index == 0 ? ParticleSimulationSpace.Local : ParticleSimulationSpace.World;
-            emitter.Renderer.RenderMode = index == 0 ? ParticleRenderMode.Billboard : ParticleRenderMode.Sprite;
-            emitter.Renderer.BlendMode = index == 0 ? ParticleBlendMode.Alpha : ParticleBlendMode.Additive;
-            emitter.Renderer.SortMode = ParticleSortMode.Distance;
-            emitter.Renderer.Layer = index;
+            emitter.FindModule<DrawModule>().RenderMode = index == 0 ? ParticleRenderMode.Billboard : ParticleRenderMode.Sprite;
+            emitter.FindModule<DrawModule>().BlendMode = index == 0 ? ParticleBlendMode.Alpha : ParticleBlendMode.Additive;
+            emitter.FindModule<DrawModule>().SortMode = ParticleSortMode.Distance;
+            emitter.FindModule<DrawModule>().Layer = index;
             if (index == 1)
             {
-                emitter.Renderer.Flipbook.Columns = 4;
-                emitter.Renderer.Flipbook.FrameCount = 4;
-                emitter.Renderer.Flipbook.FramesPerSecond = 8;
-                emitter.Renderer.Flipbook.RandomStartFrame = true;
+                emitter.GetOrAddModule<FlipbookModule>().Columns = 4;
+                emitter.GetOrAddModule<FlipbookModule>().FrameCount = 4;
+                emitter.GetOrAddModule<FlipbookModule>().FramesPerSecond = 8;
+                emitter.GetOrAddModule<FlipbookModule>().RandomStartFrame = true;
             }
 
             asset.Emitters.Add(emitter);

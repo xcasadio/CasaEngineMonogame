@@ -30,7 +30,7 @@ public sealed class ParticleRibbonDrawTests
         emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(4f);
         emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(0.1f));
         emitter.SimulationSpace = space;
-        emitter.Trail = new ParticleTrailModule { LifetimeSeconds = 0.5f, MaxPoints = 32, Width = 0.4f };
+        emitter.Modules.Add(new RibbonModule { LifetimeSeconds = 0.5f, MaxPoints = 32, Width = 0.4f });
         var asset = new ParticleEffectAsset();
         asset.Emitters.Add(emitter);
         return asset;
@@ -103,7 +103,7 @@ public sealed class ParticleRibbonDrawTests
     public void ATaperedRibbon_FacesTheCamera_AndItsSegmentsShareTheirCorners()
     {
         ParticleEffectAsset asset = Asset();
-        asset.Emitters[0].Trail.WidthOverTrail = ToZero();
+        asset.Emitters[0].FindModule<RibbonModule>().WidthOverTrail = ToZero();
         ParticleRuntimeInstance instance = Played(asset);
 
         Drawn drawn = Draw(instance);
@@ -139,8 +139,8 @@ public sealed class ParticleRibbonDrawTests
         emitter.GetOrAddModule<ShapeModule>().Radius = 2f;
         emitter.GetOrAddModule<ShapeModule>().EmitFromShell = true;
         emitter.Modules.Add(new OrbitModule { Axis = Vector3.UnitZ, Strength = FloatRange.Constant(180f) });
-        emitter.Trail.Alignment = RibbonAlignment.Axis;
-        emitter.Trail.WidthAxis = new Vector3(0f, 0f, 3f);
+        emitter.FindModule<RibbonModule>().Alignment = RibbonAlignment.Axis;
+        emitter.FindModule<RibbonModule>().WidthAxis = new Vector3(0f, 0f, 3f);
         // The circle of the shape turns around Z; the emitter lays it on the ground, three times as large.
         Matrix world = Matrix.CreateScale(3f) * Matrix.CreateRotationX(-MathHelper.PiOver2);
         ParticleRuntimeInstance instance = Played(asset, world: world);
@@ -164,11 +164,11 @@ public sealed class ParticleRibbonDrawTests
         emitter.FindModule<ParticleModule>().StartColor = new ColorGradient();
         emitter.FindModule<ParticleModule>().StartColor.AddColorKey(0f, new Color(255, 51, 255), 2f);
         emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(0.4f);
-        emitter.Trail.ColorOverTrail = new ColorGradient();
-        emitter.Trail.ColorOverTrail.AddColorKey(0f, new Color(255, 255, 102), 4f);
-        emitter.Trail.ColorOverTrail.AddColorKey(1f, new Color(255, 255, 102), 1f);
-        emitter.Trail.ColorOverTrail.AddAlphaKey(0f, 1f);
-        emitter.Trail.ColorOverTrail.AddAlphaKey(1f, 0f);
+        emitter.FindModule<RibbonModule>().ColorOverTrail = new ColorGradient();
+        emitter.FindModule<RibbonModule>().ColorOverTrail.AddColorKey(0f, new Color(255, 255, 102), 4f);
+        emitter.FindModule<RibbonModule>().ColorOverTrail.AddColorKey(1f, new Color(255, 255, 102), 1f);
+        emitter.FindModule<RibbonModule>().ColorOverTrail.AddAlphaKey(0f, 1f);
+        emitter.FindModule<RibbonModule>().ColorOverTrail.AddAlphaKey(1f, 0f);
 
         Drawn drawn = Draw(Played(asset), tint: new Color(255, 255, 255, 128), scale: new Vector3(1f, 0.5f, 1f));
 
@@ -177,7 +177,7 @@ public sealed class ParticleRibbonDrawTests
         Assert.Equal(new Color(255, 51, 102, 51), drawn.Head.Color);
         AssertNear(new Color(64, 13, 26, 0), drawn.Tail.Color);
 
-        emitter.Trail.InheritParticleColor = false;
+        emitter.FindModule<RibbonModule>().InheritParticleColor = false;
         drawn = Draw(Played(asset));
         Assert.Equal(new Vector3(4f), drawn.Packet.ColorScale);
         Assert.Equal(new Color(255, 255, 102, 255), drawn.Head.Color);
@@ -191,14 +191,14 @@ public sealed class ParticleRibbonDrawTests
     public void TheTexture_RunsOnceOverTheRibbon_OrOncePerSegment_AndTheCutTailKeepsItsPart()
     {
         ParticleEffectAsset asset = Asset();
-        asset.Emitters[0].Trail.MinVertexDistance = 0.3f;
+        asset.Emitters[0].FindModule<RibbonModule>().MinVertexDistance = 0.3f;
         ParticleRuntimeInstance instance = Played(asset, 62);
         Drawn stretched = Draw(instance);
         Assert.Equal(new Vector2(0f, 0f), stretched.Head.TextureCoordinate);
         Assert.Equal(new Vector2(0f, 1f), stretched.Corners[3].TextureCoordinate);
         Assert.Equal(new Vector2(1f, 0f), stretched.Tail.TextureCoordinate);
 
-        asset.Emitters[0].Trail.TextureMode = RibbonTextureMode.RepeatPerSegment;
+        asset.Emitters[0].FindModule<RibbonModule>().TextureMode = RibbonTextureMode.RepeatPerSegment;
         Drawn repeated = Draw(instance);
         for (int quad = 0; quad < repeated.Quads - 1; quad++)
         {
@@ -218,12 +218,12 @@ public sealed class ParticleRibbonDrawTests
     {
         ParticleEffectAsset asset = Asset(capacity: 3);
         ParticleEmitterDefinition emitter = asset.Emitters[0];
-        emitter.Renderer.BlendMode = ParticleBlendMode.Subtractive;
-        emitter.Renderer.SortMode = ParticleSortMode.None;
-        emitter.Renderer.DepthTest = false;
-        emitter.Renderer.RenderQueue = 7;
-        emitter.Renderer.Layer = 3;
-        emitter.Trail.TextureAssetId = RibbonTexture;
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Subtractive;
+        emitter.FindModule<DrawModule>().SortMode = ParticleSortMode.None;
+        emitter.FindModule<DrawModule>().DepthTest = false;
+        emitter.FindModule<DrawModule>().RenderQueue = 7;
+        emitter.FindModule<DrawModule>().Layer = 3;
+        emitter.FindModule<RibbonModule>().TextureAssetId = RibbonTexture;
         ParticleRuntimeInstance instance = Played(asset);
 
         List<ParticleRenderPacket> packets = Extract(instance, new ParticleExplicitQuadBuffer());
@@ -239,7 +239,7 @@ public sealed class ParticleRibbonDrawTests
         Assert.All(packets, packet => Assert.Equal((ParticleBlendMode.Subtractive, ParticleSortMode.None, false, false, 7, 3),
             (packet.BlendMode, packet.SortMode, packet.DepthTest, packet.DepthWrite, packet.RenderQueue, packet.Layer)));
 
-        emitter.Trail.DrawParticle = false;
+        emitter.FindModule<RibbonModule>().DrawParticle = false;
         Assert.Equal(3, Extract(instance, new ParticleExplicitQuadBuffer()).Count);
     }
 
@@ -278,10 +278,10 @@ public sealed class ParticleRibbonDrawTests
         foreach (ParticleSimulationSpace space in new[] { ParticleSimulationSpace.Local, ParticleSimulationSpace.World })
         {
             ParticleEffectAsset asset = Asset(space);
-            asset.Emitters[0].Trail.MaxPoints = 6;
-            asset.Emitters[0].Trail.Smoothing = smoothed ? new RibbonSmoothing { MaxSegmentLength = 0.02f } : null;
-            asset.Emitters[0].Trail.Jitter = 0.1f;
-            asset.Emitters[0].Trail.JitterIntervalSeconds = 1f / 60f;
+            asset.Emitters[0].FindModule<RibbonModule>().MaxPoints = 6;
+            asset.Emitters[0].FindModule<RibbonModule>().Smoothing = smoothed ? new RibbonSmoothing { MaxSegmentLength = 0.02f } : null;
+            asset.Emitters[0].FindModule<RibbonModule>().Jitter = 0.1f;
+            asset.Emitters[0].FindModule<RibbonModule>().JitterIntervalSeconds = 1f / 60f;
             ParticleRuntimeInstance instance = Played(asset);
             var snapshot = new ParticleRenderSnapshot(instance);
             Vector3 root = space == ParticleSimulationSpace.Local ? new Vector3(0f, 0f, 3f) : Vector3.Zero;
@@ -314,10 +314,10 @@ public sealed class ParticleRibbonDrawTests
     {
         ParticleEffectAsset asset = Asset(space);
         ParticleEmitterDefinition emitter = asset.Emitters[0];
-        emitter.Trail.Smoothing = smoothed ? new RibbonSmoothing() : null;
-        emitter.Renderer.CameraOffset = 0.75f;
-        emitter.Trail.Jitter = 0.5f;
-        emitter.Trail.WidthOverTrail = FloatCurve.Constant(2f);
+        emitter.FindModule<RibbonModule>().Smoothing = smoothed ? new RibbonSmoothing() : null;
+        emitter.FindModule<DrawModule>().CameraOffset = 0.75f;
+        emitter.FindModule<RibbonModule>().Jitter = 0.5f;
+        emitter.FindModule<RibbonModule>().WidthOverTrail = FloatCurve.Constant(2f);
         var center = new Vector3(5f, 6f, 7f);
         ParticleRuntimeInstance instance = Played(asset, world: Matrix.CreateScale(2f) * Matrix.CreateRotationY(1f) * Matrix.CreateTranslation(center));
         instance.UpdateBounds();
@@ -360,8 +360,8 @@ public sealed class ParticleRibbonDrawTests
             emitter.GetOrAddModule<ShapeModule>().Radius = 2f;
             emitter.GetOrAddModule<ShapeModule>().EmitFromShell = true;
             emitter.Modules.Add(new OrbitModule { Axis = Vector3.UnitZ, Strength = FloatRange.Constant(180f) });
-            emitter.Trail.MinVertexDistance = 0.5f;
-            emitter.Trail.Smoothing = smoothing;
+            emitter.FindModule<RibbonModule>().MinVertexDistance = 0.5f;
+            emitter.FindModule<RibbonModule>().Smoothing = smoothing;
             return Draw(Played(asset));
         }
 
@@ -391,8 +391,8 @@ public sealed class ParticleRibbonDrawTests
         fixture.World.SetCurrentRenderFrame(new RenderFrame(Matrix.Identity, Matrix.Identity, Eye, new Rectangle(0, 0, 64, 64)));
         ParticleEffectAsset asset = Asset(capacity: 100);
         asset.Emitters[0].GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
-        asset.Emitters[0].Trail.DieWithParticle = false;
-        asset.Emitters[0].Trail.Smoothing = smoothed ? new RibbonSmoothing { MaxSegmentLength = 0.02f, MaxSubdivisions = 4 } : null;
+        asset.Emitters[0].FindModule<RibbonModule>().DieWithParticle = false;
+        asset.Emitters[0].FindModule<RibbonModule>().Smoothing = smoothed ? new RibbonSmoothing { MaxSegmentLength = 0.02f, MaxSubdivisions = 4 } : null;
         var component = new ParticleSystemComponent { PlayOnStart = true, OwnerDriven = true };
         var entity = new Entity { Name = "Comets", RootComponent = component };
         component.SetParticleEffectAsset(asset);
@@ -460,12 +460,12 @@ public sealed class ParticleRibbonDrawTests
         velocity.AddKey(0.0051f, speedLeft);
         velocity.AddKey(1f, speedLeft);
         emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = velocity;
-        emitter.Trail.LifetimeSeconds = 2f;
-        emitter.Trail.Jitter = 2f;
+        emitter.FindModule<RibbonModule>().LifetimeSeconds = 2f;
+        emitter.FindModule<RibbonModule>().Jitter = 2f;
 
         // The straight form is flat up to the point dated when the particle slowed down, which the jitter moves.
         Drawn straight = Draw(Played(asset, 30));
-        emitter.Trail.Smoothing = new RibbonSmoothing { MaxSegmentLength = 100f };
+        emitter.FindModule<RibbonModule>().Smoothing = new RibbonSmoothing { MaxSegmentLength = 100f };
         Drawn smoothed = Draw(Played(asset, 30));
 
         Vector3 older = (straight.Corners[1].Position + straight.Corners[2].Position) * 0.5f;

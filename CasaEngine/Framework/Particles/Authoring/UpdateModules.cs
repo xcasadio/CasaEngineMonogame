@@ -179,13 +179,13 @@ public sealed class MeshRotationModule : EmitterModule
 
     /// <summary>
     /// The start rotation of a mesh particle, in degrees drawn per axis (ADR-0408), added after <see cref="YawDegrees"/> in the
-    /// axes of <see cref="ParticleRendererModule.MeshAlignment"/>: Z, then X, then Y, as the rotation of a mesh effect element.
+    /// axes of <see cref="DrawModule.MeshAlignment"/>: Z, then X, then Y, as the rotation of a mesh effect element.
     /// </summary>
     public Vector3Range RotationDegrees { get; set; }
 
     /// <summary>
     /// The angular velocity of a mesh particle, in degrees per second drawn per axis (ADR-0408): one vector in the axes of
-    /// <see cref="ParticleRendererModule.MeshAlignment"/>, whose direction is the axis of the turn and whose length is its rate.
+    /// <see cref="DrawModule.MeshAlignment"/>, whose direction is the axis of the turn and whose length is its rate.
     /// </summary>
     public Vector3Range AngularVelocity { get; set; }
 

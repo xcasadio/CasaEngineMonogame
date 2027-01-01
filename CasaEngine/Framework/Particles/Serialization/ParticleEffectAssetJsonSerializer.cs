@@ -100,20 +100,23 @@ public static class ParticleEffectAssetJsonSerializer
             Looping = node["looping"]?.GetBoolean() ?? true,
             StartDelay = node["start_delay"]?.GetSingle() ?? 0.0f,
             MaxParticles = node["max_particles"]?.GetInt32() ?? 1000,
-            Renderer = LoadRenderer(node["renderer"] as JObject, version, emitterIndex),
-            Trail = node["trail"] is { } trail ? LoadTrail(trail, version, $"emitters[{emitterIndex}].trail") : null,
         };
         LoadEmission(emitter, node["emission"] as JObject);
         LoadShape(emitter, node["shape"] as JObject);
         LoadInitial(emitter, node["initial"] as JObject, version, emitterIndex);
         LoadFlip(emitter, node["flip"] as JObject);
+        LoadRenderer(emitter, node["renderer"] as JObject, version, emitterIndex);
+        if (node["trail"] is { } trail)
+        {
+            emitter.Modules.Add(LoadTrail(trail, version, $"emitters[{emitterIndex}].trail"));
+        }
         LoadSimulation(emitter, node["simulation"] as JObject, version, emitterIndex);
         if (node["collision"] is { } collision)
         {
             emitter.Modules.Add(LoadCollision(collision, version, emitterIndex));
         }
-        if (version < MeshRenderingVersion && (emitter.Renderer.RenderMode == ParticleRenderMode.Mesh
-            || emitter.Renderer.ModelAssetId != Guid.Empty))
+        if (version < MeshRenderingVersion && (emitter.Draw.RenderMode == ParticleRenderMode.Mesh
+            || emitter.Draw.ModelAssetId != Guid.Empty))
         {
             throw new JsonSerializationException($"emitters[{emitterIndex}].renderer: Mesh rendering requires particle version {MeshRenderingVersion}.");
         }
@@ -129,7 +132,7 @@ public static class ParticleEffectAssetJsonSerializer
         {
             throw new JsonSerializationException($"emitters[{emitterIndex}].simulation.{forceError}");
         }
-        if (!allowIncompleteConfiguration && emitter.Trail?.GetConfigurationError(emitter.MaxParticles) is { } trailError)
+        if (!allowIncompleteConfiguration && emitter.FindEnabled<RibbonModule>()?.GetConfigurationError(emitter.MaxParticles) is { } trailError)
         {
             throw new JsonSerializationException($"emitters[{emitterIndex}].trail.{trailError}");
         }
@@ -641,6 +644,12 @@ public static class ParticleEffectAssetJsonSerializer
     private static bool HasBits(Vector3 value, float x, float y, float z)
         => HasBits(value.X, x) && HasBits(value.Y, y) && HasBits(value.Z, z);
 
+    // The writer writes the flipbook of a new module for an emitter without one: any other value keeps its module.
+    private static bool IsDefaultFlipbook(FlipbookModule flipbook)
+        => flipbook.Columns == 1 && flipbook.Rows == 1 && flipbook.FrameCount == 1 && !flipbook.RandomStartFrame
+            && HasBits(flipbook.FramesPerSecond, 0f) && !flipbook.UsesRowKeys
+            && flipbook.FrameOverLifetime.Keys.SequenceEqual(FloatCurve.Constant(0f).Keys);
+
     private static bool IsDefaultCurve(FloatCurve curve)
         => curve.Keys.SequenceEqual(FloatCurve.Constant(1f).Keys);
 
@@ -707,13 +716,14 @@ public static class ParticleEffectAssetJsonSerializer
         return collision;
     }
 
-    private static ParticleRendererModule LoadRenderer(JObject node, int version, int emitterIndex)
+    private static void LoadRenderer(ParticleEmitterDefinition emitter, JObject node, int version, int emitterIndex)
     {
-        var renderer = new ParticleRendererModule();
         if (node == null)
         {
-            return renderer;
+            return;
         }
+
+        DrawModule renderer = emitter.Draw;
 
         renderer.RenderMode = node["render_mode"] is { } renderModeToken ? renderModeToken.GetEnum<ParticleRenderMode>() : renderer.RenderMode;
         if (renderer.RenderMode == ParticleRenderMode.StretchedBillboard)
@@ -722,7 +732,11 @@ public static class ParticleEffectAssetJsonSerializer
         }
         renderer.TextureAssetId = node["texture_asset_id"]?.GetGuid() ?? renderer.TextureAssetId;
         renderer.ModelAssetId = node["model_asset_id"]?.GetGuid() ?? renderer.ModelAssetId;
-        renderer.Flipbook = LoadFlipbook(node["flipbook"] as JObject, renderer.Flipbook, version, $"emitters[{emitterIndex}].renderer.flipbook");
+        FlipbookModule flipbook = LoadFlipbook(node["flipbook"] as JObject, new FlipbookModule(), version, $"emitters[{emitterIndex}].renderer.flipbook");
+        if (!IsDefaultFlipbook(flipbook))
+        {
+            emitter.Modules.Add(flipbook);
+        }
         renderer.BlendMode = node["blend_mode"] is { } blendModeToken ? blendModeToken.GetEnum<ParticleBlendMode>() : renderer.BlendMode;
         if (renderer.BlendMode == ParticleBlendMode.Subtractive)
         {
@@ -772,7 +786,7 @@ public static class ParticleEffectAssetJsonSerializer
             }
             renderer.BillboardPivot = new Vector2(x, y);
         }
-        return renderer;
+        return;
 
         JToken ReadStretchKey(string key, out string path)
         {
@@ -797,7 +811,7 @@ public static class ParticleEffectAssetJsonSerializer
         ("camera", RibbonAlignment.Camera), ("axis", RibbonAlignment.Axis),
     };
 
-    private static ParticleTrailModule LoadTrail(JToken token, int version, string path)
+    private static RibbonModule LoadTrail(JToken token, int version, string path)
     {
         RequireMotionModules(version, path);
         if (token is not JObject node)
@@ -805,7 +819,7 @@ public static class ParticleEffectAssetJsonSerializer
             throw new JsonSerializationException($"{path}: expected an object.");
         }
 
-        var trail = new ParticleTrailModule
+        var trail = new RibbonModule
         {
             LifetimeSeconds = ReadFiniteFloat(node["lifetime_seconds"], $"{path}.lifetime_seconds"),
             Width = ReadFiniteFloat(node["width"], $"{path}.width"),
@@ -910,14 +924,14 @@ public static class ParticleEffectAssetJsonSerializer
             _ => throw new ArgumentOutOfRangeException(nameof(rowMode), rowMode, "Unknown flipbook row mode."),
         };
 
-    private static ParticleFlipbookModule LoadFlipbook(JObject node, ParticleFlipbookModule fallback, int version, string path)
+    private static FlipbookModule LoadFlipbook(JObject node, FlipbookModule fallback, int version, string path)
     {
         if (node == null)
         {
             return fallback;
         }
 
-        var flipbook = new ParticleFlipbookModule
+        var flipbook = new FlipbookModule
         {
             Columns = node["columns"]?.GetInt32() ?? fallback.Columns,
             Rows = node["rows"]?.GetInt32() ?? fallback.Rows,

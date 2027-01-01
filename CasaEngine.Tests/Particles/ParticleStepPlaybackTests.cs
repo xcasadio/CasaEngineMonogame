@@ -60,10 +60,10 @@ public class ParticleStepPlaybackTests
     {
         ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 5.0f, lifetime: 9.0f / 15.0f);
         definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
-        definition.Renderer.Flipbook.Columns = 5;
-        definition.Renderer.Flipbook.Rows = 1;
-        definition.Renderer.Flipbook.FrameCount = 5;
-        definition.Renderer.Flipbook.FramesPerSecond = 7.5f;
+        definition.GetOrAddModule<FlipbookModule>().Columns = 5;
+        definition.GetOrAddModule<FlipbookModule>().Rows = 1;
+        definition.GetOrAddModule<FlipbookModule>().FrameCount = 5;
+        definition.GetOrAddModule<FlipbookModule>().FramesPerSecond = 7.5f;
         var emitter = new ParticleEmitterRuntime(definition);
         emitter.Play();
         int[] expected = { 0, 0, 1, 1, 2, 2, 3, 3, 4 };
@@ -341,10 +341,10 @@ public class ParticleStepPlaybackTests
     {
         ParticleEmitterDefinition definition = CreateDefinition(rate: 30.0f, duration: 5.0f, lifetime: 0.4f);
         definition.Looping = true;
-        definition.Renderer.Flipbook.Columns = 4;
-        definition.Renderer.Flipbook.Rows = 1;
-        definition.Renderer.Flipbook.FrameCount = 4;
-        definition.Renderer.Flipbook.FramesPerSecond = 7.5f;
+        definition.GetOrAddModule<FlipbookModule>().Columns = 4;
+        definition.GetOrAddModule<FlipbookModule>().Rows = 1;
+        definition.GetOrAddModule<FlipbookModule>().FrameCount = 4;
+        definition.GetOrAddModule<FlipbookModule>().FramesPerSecond = 7.5f;
         definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.2f, CountMin = 1, CountMax = 3 });
         var asset = new ParticleEffectAsset();
         asset.Emitters.Add(definition);

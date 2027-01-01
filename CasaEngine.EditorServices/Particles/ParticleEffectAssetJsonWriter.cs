@@ -34,11 +34,11 @@ public static class ParticleEffectAssetJsonWriter
         {
             version = ParticleEffectAsset.HdrColorVersion;
         }
-        else if (asset.Emitters.Exists(static emitter => emitter.Renderer.Flipbook is { UsesRowKeys: true }))
+        else if (asset.Emitters.Exists(static emitter => emitter.FindModule<FlipbookModule>() is { UsesRowKeys: true }))
         {
             version = ParticleEffectAssetJsonSerializer.FlipbookRowVersion;
         }
-        else if (asset.Emitters.Exists(static emitter => emitter.Renderer.BillboardPivot != Vector2.Zero))
+        else if (asset.Emitters.Exists(static emitter => emitter.FindModule<DrawModule>()?.BillboardPivot != Vector2.Zero))
         {
             version = ParticleEffectAssetJsonSerializer.BillboardPivotVersion;
         }
@@ -47,8 +47,8 @@ public static class ParticleEffectAssetJsonWriter
             version = ParticleEffectAssetJsonSerializer.RestSpeedVersion;
         }
         else if (subEmitterTargets != null || preserveEditorIds || asset.Emitters.Exists(static emitter => emitter.FindModule<MeshRotationModule>()?.YawDegrees != null
-            || emitter.FindModule<AddVelocityModule>()?.HasGrid == true || emitter.Renderer.RenderMode == ParticleRenderMode.Mesh
-            || emitter.Renderer.ModelAssetId != Guid.Empty || emitter.FindModule<GroundModule>() != null))
+            || emitter.FindModule<AddVelocityModule>()?.HasGrid == true || emitter.FindModule<DrawModule>()?.RenderMode == ParticleRenderMode.Mesh
+            || emitter.FindModule<DrawModule>()?.ModelAssetId != Guid.Empty || emitter.FindModule<GroundModule>() != null))
         {
             version = ParticleEffectAssetJsonSerializer.ExtendedModulesVersion;
         }
@@ -79,10 +79,10 @@ public static class ParticleEffectAssetJsonWriter
 
     /// <summary>True when the emitter uses a value that only version 8 reads.</summary>
     private static bool UsesMotionModules(ParticleEmitterDefinition emitter)
-        => emitter.Renderer.BlendMode == ParticleBlendMode.Subtractive || emitter.Modules.OfType<ForceModule>().Any()
+        => emitter.FindModule<DrawModule>()?.BlendMode == ParticleBlendMode.Subtractive || emitter.Modules.OfType<ForceModule>().Any()
             || emitter.FirstMeshRotationKey != null
-            || emitter.Renderer.RenderMode == ParticleRenderMode.StretchedBillboard || emitter.Renderer.FirstStretchKey != null
-            || emitter.Trail != null;
+            || emitter.FindModule<DrawModule>()?.RenderMode == ParticleRenderMode.StretchedBillboard || emitter.FindModule<DrawModule>()?.FirstStretchKey != null
+            || emitter.FindModule<RibbonModule>() != null;
 
     private static void SaveEmitter(ParticleEmitterDefinition emitter, JObject node)
     {
@@ -111,8 +111,8 @@ public static class ParticleEffectAssetJsonWriter
         {
             node["collision"] = SaveCollision(collision);
         }
-        node["renderer"] = SaveRenderer(emitter.Renderer);
-        if (emitter.Trail is { } trail)
+        node["renderer"] = SaveRenderer(emitter.FindModule<DrawModule>(), emitter.FindModule<FlipbookModule>() ?? new FlipbookModule());
+        if (emitter.FindModule<RibbonModule>() is { } trail)
         {
             node["trail"] = SaveTrail(trail);
         }
@@ -294,6 +294,11 @@ public static class ParticleEffectAssetJsonWriter
             }
         }
 
+        if (emitter.FindModule<DrawModule>() == null)
+        {
+            throw new InvalidOperationException($"Emitter '{emitter.Name}': the draw module is missing.");
+        }
+
         if (emitter.FindModule<ParticleModule>() == null)
         {
             throw new InvalidOperationException($"Emitter '{emitter.Name}': the particle module is missing.");
@@ -418,13 +423,13 @@ public static class ParticleEffectAssetJsonWriter
         return node;
     }
 
-    private static JObject SaveRenderer(ParticleRendererModule renderer)
+    private static JObject SaveRenderer(DrawModule renderer, FlipbookModule flipbook)
     {
         var node = new JObject
         {
             ["render_mode"] = renderer.RenderMode.ToString(),
             ["texture_asset_id"] = renderer.TextureAssetId.ToString(),
-            ["flipbook"] = SaveFlipbook(renderer.Flipbook ?? new ParticleFlipbookModule()),
+            ["flipbook"] = SaveFlipbook(flipbook),
             ["blend_mode"] = renderer.BlendMode.ToString(),
             ["sort_mode"] = renderer.SortMode.ToString(),
             ["depth_test"] = renderer.DepthTest,
@@ -471,9 +476,9 @@ public static class ParticleEffectAssetJsonWriter
     }
 
     /// <summary>Writes the lifetime and the width, which have no default in a file, then what differs from its default.</summary>
-    private static JObject SaveTrail(ParticleTrailModule trail)
+    private static JObject SaveTrail(RibbonModule trail)
     {
-        var defaults = new ParticleTrailModule();
+        var defaults = new RibbonModule();
         var node = new JObject { ["lifetime_seconds"] = trail.LifetimeSeconds };
         WriteUnless(trail.MinVertexDistance == defaults.MinVertexDistance, "min_vertex_distance", trail.MinVertexDistance);
         WriteUnless(trail.MaxPoints == defaults.MaxPoints, "max_points", trail.MaxPoints);
@@ -513,7 +518,7 @@ public static class ParticleEffectAssetJsonWriter
         }
     }
 
-    private static JObject SaveFlipbook(ParticleFlipbookModule flipbook)
+    private static JObject SaveFlipbook(FlipbookModule flipbook)
     {
         var node = new JObject
         {

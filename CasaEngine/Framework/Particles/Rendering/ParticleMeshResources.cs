@@ -25,7 +25,7 @@ internal sealed class ParticleMeshResources : IDisposable
 
     public ParticleMeshResources(ParticleEmitterDefinition emitter, AssetContentManager assets)
     {
-        Guid id = emitter.Renderer.ModelAssetId;
+        Guid id = emitter.Draw.ModelAssetId;
         if (emitter.GetMeshConfigurationError() is { } configurationError)
         {
             throw new InvalidOperationException($"Emitter '{emitter.Name}': {configurationError}");
@@ -40,7 +40,7 @@ internal sealed class ParticleMeshResources : IDisposable
             BoundingBox bounds = BoundingBoxHelper.Create();
             EffectDraw = new StaticModelEffectDraw
             {
-                BlendMode = emitter.Renderer.BlendMode switch
+                BlendMode = emitter.Draw.BlendMode switch
                 {
                     ParticleBlendMode.Additive => RiggedMaterialBlendMode.Additive,
                     ParticleBlendMode.Subtractive => RiggedMaterialBlendMode.Subtractive,

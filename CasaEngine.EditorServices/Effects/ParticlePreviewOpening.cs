@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Particles;
 using Microsoft.Xna.Framework;
@@ -43,7 +44,7 @@ public static class ParticlePreviewOpening
                 return IsUsable(bounds);
             }
 
-            if (emitter.Definition.Trail is { DrawParticle: false })
+            if (emitter.Definition.FindModule<RibbonModule>() is { Enabled: true, DrawParticle: false })
             {
                 continue;
             }

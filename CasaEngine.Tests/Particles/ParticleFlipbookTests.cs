@@ -12,7 +12,7 @@ public class ParticleFlipbookTests
     [Fact]
     public void ResolveFlipbookFrame_UsesLifetimeCurveWhenFpsIsZero()
     {
-        var flipbook = new ParticleFlipbookModule
+        var flipbook = new FlipbookModule
         {
             Columns = 4,
             Rows = 2,
@@ -28,7 +28,7 @@ public class ParticleFlipbookTests
     [Fact]
     public void ResolveFlipbookFrame_UsesFpsAndWrapsFromRandomStartFrame()
     {
-        var flipbook = new ParticleFlipbookModule
+        var flipbook = new FlipbookModule
         {
             Columns = 2,
             Rows = 2,
@@ -45,10 +45,10 @@ public class ParticleFlipbookTests
     public void Update_AdvancesParticleFlipbookFrame()
     {
         ParticleEmitterDefinition definition = CreateDefinition();
-        definition.Renderer.Flipbook.Columns = 4;
-        definition.Renderer.Flipbook.Rows = 1;
-        definition.Renderer.Flipbook.FrameCount = 4;
-        definition.Renderer.Flipbook.FramesPerSecond = 4.0f;
+        definition.GetOrAddModule<FlipbookModule>().Columns = 4;
+        definition.GetOrAddModule<FlipbookModule>().Rows = 1;
+        definition.GetOrAddModule<FlipbookModule>().FrameCount = 4;
+        definition.GetOrAddModule<FlipbookModule>().FramesPerSecond = 4.0f;
         var runtime = new ParticleEmitterRuntime(definition);
         runtime.Emit(1);
 
@@ -62,9 +62,9 @@ public class ParticleFlipbookTests
     {
         var asset = new ParticleEffectAsset();
         ParticleEmitterDefinition definition = CreateDefinition();
-        definition.Renderer.Flipbook.Columns = 3;
-        definition.Renderer.Flipbook.Rows = 2;
-        definition.Renderer.Flipbook.FrameCount = 6;
+        definition.GetOrAddModule<FlipbookModule>().Columns = 3;
+        definition.GetOrAddModule<FlipbookModule>().Rows = 2;
+        definition.GetOrAddModule<FlipbookModule>().FrameCount = 6;
         asset.Emitters.Add(definition);
         var runtime = new ParticleRuntimeInstance(asset);
         runtime.Emit(1);

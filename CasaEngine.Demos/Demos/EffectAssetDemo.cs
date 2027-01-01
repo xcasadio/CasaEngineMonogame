@@ -946,13 +946,13 @@ public sealed partial class EffectAssetDemo : Demo
         emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(2.4f, 2.4f));
         emitter.FindModule<ParticleModule>().StartColor = ColorGradient.White;
         emitter.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Renderer.TextureAssetId = ImpactTextureId;
-        emitter.Renderer.Flipbook.Columns = 5;
-        emitter.Renderer.Flipbook.Rows = 1;
-        emitter.Renderer.Flipbook.FrameCount = 5;
-        emitter.Renderer.Flipbook.FramesPerSecond = StepsPerSecond / 2f;
-        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
-        emitter.Renderer.RenderQueue = 3100;
+        emitter.FindModule<DrawModule>().TextureAssetId = ImpactTextureId;
+        emitter.GetOrAddModule<FlipbookModule>().Columns = 5;
+        emitter.GetOrAddModule<FlipbookModule>().Rows = 1;
+        emitter.GetOrAddModule<FlipbookModule>().FrameCount = 5;
+        emitter.GetOrAddModule<FlipbookModule>().FramesPerSecond = StepsPerSecond / 2f;
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Additive;
+        emitter.FindModule<DrawModule>().RenderQueue = 3100;
         asset.Emitters.Add(emitter);
         return asset;
     }
@@ -986,9 +986,9 @@ public sealed partial class EffectAssetDemo : Demo
         emitter.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0f, -9.8f, 0f) * 0.3f;
         emitter.GetOrAddModule<DragModule>().Drag = 0.1f;
         emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.FadeOut();
-        emitter.Renderer.TextureAssetId = SparkTextureId;
-        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
-        emitter.Renderer.RenderQueue = 3200;
+        emitter.FindModule<DrawModule>().TextureAssetId = SparkTextureId;
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Additive;
+        emitter.FindModule<DrawModule>().RenderQueue = 3200;
         asset.Emitters.Add(emitter);
         return asset;
     }

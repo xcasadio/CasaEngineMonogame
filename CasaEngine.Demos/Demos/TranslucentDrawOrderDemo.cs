@@ -203,9 +203,9 @@ public sealed class TranslucentDrawOrderDemo : Demo
         // In the space of the entity: the whole smoke goes back and forth with it.
         emitter.SimulationSpace = ParticleSimulationSpace.Local;
         emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Smoke();
-        emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
-        emitter.Renderer.BlendMode = ParticleBlendMode.Alpha;
-        emitter.Renderer.SortMode = ParticleSortMode.Distance;
+        emitter.FindModule<DrawModule>().TextureAssetId = SoftParticleTextureAssetId;
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Alpha;
+        emitter.FindModule<DrawModule>().SortMode = ParticleSortMode.Distance;
         asset.Emitters.Add(emitter);
 
         var smoke = new ParticleSystemComponent { PlayOnStart = true, LoopingOverride = true, OwnerDriven = true };

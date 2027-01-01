@@ -45,6 +45,8 @@ internal sealed class ParticleEmitterProgram
     private readonly AddVelocityModule[] _velocityAdds;
     private readonly FlipModule _flip;
     private readonly MeshRotationModule _meshRotation;
+    private readonly DrawModule _draw;
+    private readonly FlipbookModule _flipbook;
     private readonly GravityModule[] _gravities;
     private readonly DragModule _drag;
     private readonly SpeedOverLifeModule[] _speeds;
@@ -82,6 +84,8 @@ internal sealed class ParticleEmitterProgram
         _velocityAdds = definition.GetEnabled<AddVelocityModule>();
         _flip = definition.FindEnabled<FlipModule>();
         _meshRotation = definition.FindEnabled<MeshRotationModule>();
+        _draw = definition.Draw;
+        _flipbook = definition.FindEnabled<FlipbookModule>();
         _gravities = definition.GetEnabled<GravityModule>();
         _drag = definition.FindEnabled<DragModule>();
         _speeds = definition.GetEnabled<SpeedOverLifeModule>();
@@ -96,7 +100,7 @@ internal sealed class ParticleEmitterProgram
             _forces = new ParticleForceField(forces, definition.MaxParticles);
         }
         MeshMotion = ParticleMeshMotion.Create(definition);
-        if (definition.Renderer is { RenderMode: ParticleRenderMode.Mesh, MeshAlignment: ParticleMeshAlignment.Velocity }
+        if (_draw is { RenderMode: ParticleRenderMode.Mesh, MeshAlignment: ParticleMeshAlignment.Velocity }
             or { RenderMode: ParticleRenderMode.StretchedBillboard })
         {
             Headings = new ParticleHeading[definition.MaxParticles];
@@ -171,7 +175,10 @@ internal sealed class ParticleEmitterProgram
             passes.Add(new AlphaPass());
         }
 
-        passes.Add(new FlipbookPass());
+        if (_flipbook != null)
+        {
+            passes.Add(new FlipbookPass());
+        }
 
         return passes.ToArray();
     }
@@ -272,7 +279,7 @@ internal sealed class ParticleEmitterProgram
         particle.StartColor = startColor;
         ApplyLifetimeCurves(ref particle, 0.0f);
 
-        ParticleFlipbookModule flipbook = _definition.Renderer.Flipbook;
+        FlipbookModule flipbook = _flipbook;
         particle.FlipbookStartFrame = flipbook != null && flipbook.RandomStartFrame
             ? random.NextInt(0, flipbook.EffectiveFrameCount - 1)
             : 0;
@@ -313,7 +320,7 @@ internal sealed class ParticleEmitterProgram
         }
 
         particle.MeshYawDegrees = _meshRotation?.YawDegrees?.Sample(ref random) ?? 0.0f;
-        if (_definition.Renderer.RenderMode == ParticleRenderMode.Mesh
+        if (_draw.RenderMode == ParticleRenderMode.Mesh
             && _definition.SimulationSpace == ParticleSimulationSpace.World)
         {
             Quaternion emitterOrientation = worldEmissionRotation ?? ParticleMeshResources.EmitterOrientation(worldMatrix);
@@ -700,11 +707,11 @@ internal sealed class ParticleEmitterProgram
     private sealed class FlipbookPass : LifetimePass
     {
         protected override bool ChangesNothing(ParticleEmitterProgram program)
-            => program._definition.Renderer.Flipbook is not { EffectiveFrameCount: > 1 };
+            => program._flipbook is not { EffectiveFrameCount: > 1 };
 
         protected override void Apply(ParticleEmitterProgram program, in ParticlePassContext context)
         {
-            ParticleFlipbookModule flipbook = program._definition.Renderer.Flipbook;
+            FlipbookModule flipbook = program._flipbook;
             foreach (int particleIndex in context.Indices)
             {
                 ref Particle particle = ref context.Particles[particleIndex];

@@ -56,7 +56,7 @@ internal sealed class ParticleTrails
     // A step leaves two points at most in a ring (a birth and a move, or a start and a move), and a ribbon reads MaxPoints - 1 of them.
     private const int SparePoints = 2;
 
-    private readonly ParticleTrailModule _module;
+    private readonly RibbonModule _module;
     private readonly int _maxPoints;
     private readonly int _ringLength;
     private readonly uint _randomSeed;
@@ -71,7 +71,7 @@ internal sealed class ParticleTrails
     private int _firstFading;
     private uint _born;
 
-    public ParticleTrails(ParticleTrailModule module, int maxParticles, uint randomSeed)
+    public ParticleTrails(RibbonModule module, int maxParticles, uint randomSeed)
     {
         _module = module;
         _randomSeed = randomSeed;

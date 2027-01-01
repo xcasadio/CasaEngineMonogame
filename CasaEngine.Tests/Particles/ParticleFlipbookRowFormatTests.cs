@@ -10,12 +10,12 @@ namespace CasaEngine.Tests.Particles;
 /// <summary>The row animation of a particle flipbook: version 6 format, defaults and validation (ADR-0384).</summary>
 public sealed class ParticleFlipbookRowFormatTests
 {
-    private static ParticleEffectAsset AssetWithFlipbook(Action<ParticleFlipbookModule> configure)
+    private static ParticleEffectAsset AssetWithFlipbook(Action<FlipbookModule> configure)
     {
         var asset = new ParticleEffectAsset();
         var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() } };
-        emitter.Renderer.Flipbook = new ParticleFlipbookModule { Columns = 8, Rows = 2, FrameCount = 8, FramesPerSecond = 15f };
-        configure(emitter.Renderer.Flipbook);
+        emitter.Modules.Add(new FlipbookModule { Columns = 8, Rows = 2, FrameCount = 8, FramesPerSecond = 15f });
+        configure(emitter.GetOrAddModule<FlipbookModule>());
         asset.Emitters.Add(emitter);
         return asset;
     }
@@ -50,7 +50,7 @@ public sealed class ParticleFlipbookRowFormatTests
 
         var loaded = new ParticleEffectAsset();
         loaded.Load(saved);
-        ParticleFlipbookModule flipbook = loaded.Emitters[0].Renderer.Flipbook;
+        FlipbookModule flipbook = loaded.Emitters[0].GetOrAddModule<FlipbookModule>();
         Assert.Equal(ParticleFlipbookAnimation.SingleRow, flipbook.Animation);
         Assert.Equal(ParticleFlipbookRowMode.Random, flipbook.RowMode);
         Assert.Equal(0, flipbook.Row);
@@ -74,7 +74,7 @@ public sealed class ParticleFlipbookRowFormatTests
 
         var loaded = new ParticleEffectAsset();
         loaded.Load(saved);
-        Assert.Equal(1, loaded.Emitters[0].Renderer.Flipbook.Row);
+        Assert.Equal(1, loaded.Emitters[0].GetOrAddModule<FlipbookModule>().Row);
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public sealed class ParticleFlipbookRowFormatTests
     [Fact]
     public void SingleRow_CountsTheCellsOfARow()
     {
-        var flipbook = new ParticleFlipbookModule { Columns = 4, Rows = 3, FrameCount = 12 };
+        var flipbook = new FlipbookModule { Columns = 4, Rows = 3, FrameCount = 12 };
         Assert.Equal(12, flipbook.EffectiveFrameCount);
         flipbook.Animation = ParticleFlipbookAnimation.SingleRow;
         Assert.Equal(4, flipbook.EffectiveFrameCount);

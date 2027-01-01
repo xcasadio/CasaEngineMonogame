@@ -41,7 +41,7 @@ public class ParticleStartVelocityTests
         definition.GetOrAddModule<AddVelocityModule>().Velocity = new Vector3Range(new Vector3(1, 2, 3), new Vector3(2, 4, 5));
         definition.GetOrAddModule<AddVelocityModule>().ZGrid = new DiscreteFloatRange(0.75f, 0.25f, 3);
         definition.GetOrAddModule<MeshRotationModule>().YawDegrees = new DiscreteFloatRange(-45f, 45f, 3);
-        definition.Renderer.RenderMode = ParticleRenderMode.Mesh;
+        definition.FindModule<DrawModule>().RenderMode = ParticleRenderMode.Mesh;
         var position = new Vector3(7, 9, 11);
         var anchorRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.5f);
         var aimRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver2);

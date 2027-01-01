@@ -858,7 +858,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Set("rendering/model", Guid.NewGuid());
         AssertVersion(3);
         Set("rendering/mode", ParticleRenderMode.Billboard);
-        Assert.Equal(Guid.Empty, rig.Emitter(0).Renderer.ModelAssetId);
+        Assert.Equal(Guid.Empty, rig.Emitter(0).FindModule<DrawModule>().ModelAssetId);
         AssertVersion(2);
 
         void Set<T>(string row, T value) => Assert.True(Prop<T>(rig, prefix + row).TrySetValue(value));
@@ -925,17 +925,17 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.False(Prop<Vector2>(rig, prefix + "billboardpivot").TrySetValue(new Vector2(float.NaN, 0f)));
         Assert.True(Prop<Vector2>(rig, prefix + "billboardpivot").TrySetValue(pivot));
         Stack().Undo();
-        Assert.Equal(Vector2.Zero, rig.Emitter(0).Renderer.BillboardPivot);
+        Assert.Equal(Vector2.Zero, rig.Emitter(0).FindModule<DrawModule>().BillboardPivot);
         Stack().Redo();
-        Assert.Equal(pivot, rig.Emitter(0).Renderer.BillboardPivot);
+        Assert.Equal(pivot, rig.Emitter(0).FindModule<DrawModule>().BillboardPivot);
         AssertSaved(5);
         Assert.True(panel.ReloadFromDisk());
         Assert.Equal(pivot, Prop<Vector2>(rig, prefix + "billboardpivot").GetValue());
 
         Assert.True(Prop<ParticleRenderMode>(rig, prefix + "mode").TrySetValue(ParticleRenderMode.Mesh));
-        Assert.Equal(Vector2.Zero, rig.Emitter(0).Renderer.BillboardPivot);
+        Assert.Equal(Vector2.Zero, rig.Emitter(0).FindModule<DrawModule>().BillboardPivot);
         Stack().Undo();
-        Assert.Equal(pivot, rig.Emitter(0).Renderer.BillboardPivot);
+        Assert.Equal(pivot, rig.Emitter(0).FindModule<DrawModule>().BillboardPivot);
         Assert.True(Prop<Vector2>(rig, prefix + "billboardpivot").TrySetValue(Vector2.Zero));
         AssertSaved(2);
         Assert.True(panel.ReloadFromDisk());
@@ -990,7 +990,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         AssertMeshRows(false);
         Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
         Stack().Undo();
-        Assert.Equal(ParticleRenderMode.Mesh, Emitter().Renderer.RenderMode);
+        Assert.Equal(ParticleRenderMode.Mesh, Emitter().FindModule<DrawModule>().RenderMode);
         AssertSettings(true);
         AssertMeshRows(true);
         AssertSaved(8);
@@ -1007,7 +1007,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
             Assert.Equal(set ? 0.5f : 0f, emitter.GetOrAddModule<MeshRotationModule>().AngularDamping);
             Assert.Equal(set ? 0f : 1f, emitter.GetOrAddModule<MeshRotationModule>().AngularVelocityOverLife.Evaluate(1f));
             Assert.Equal(set ? 0.6f : 1f, emitter.FindModule<GroundModule>().AngularRetention);
-            Assert.Equal(set ? ParticleMeshAlignment.Velocity : ParticleMeshAlignment.Emitter, emitter.Renderer.MeshAlignment);
+            Assert.Equal(set ? ParticleMeshAlignment.Velocity : ParticleMeshAlignment.Emitter, emitter.FindModule<DrawModule>().MeshAlignment);
         }
 
         void AssertMeshRows(bool shown)
@@ -1046,7 +1046,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Edit("stretchbackcolor", new Color(0, 0, 255, 0));
         Edit("billboardpivot", new Vector2(0f, 0.5f));
         Assert.True(Prop<float>(rig, prefix + "speedscale").TrySetValue(-1f));
-        Assert.Equal(0f, rig.Emitter(0).Renderer.SpeedScale);
+        Assert.Equal(0f, rig.Emitter(0).FindModule<DrawModule>().SpeedScale);
         Stack().Undo();
         AssertSettings(true);
         AssertSaved(8);
@@ -1064,7 +1064,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
 
         void AssertSettings(bool set)
         {
-            ParticleRendererModule renderer = rig.Emitter(0).Renderer;
+            DrawModule renderer = rig.Emitter(0).FindModule<DrawModule>();
             Assert.Equal(set ? ParticleRenderMode.StretchedBillboard : ParticleRenderMode.Billboard, renderer.RenderMode);
             Assert.Equal(set ? (5f, 0.05f) : (1f, 0f), (renderer.LengthScale, renderer.SpeedScale));
             Assert.Equal(set ? new Color(255, 240, 200, 128) : Color.White, renderer.StretchFrontColor);
@@ -1121,12 +1121,12 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         var rig = Open();
         using var panel = rig.Panel;
         Assert.True(Prop<ParticleBlendMode>(rig, "emitters/emitter0/rendering/blend").TrySetValue(ParticleBlendMode.Subtractive));
-        Assert.Equal(ParticleBlendMode.Subtractive, rig.Emitter(0).Renderer.BlendMode);
+        Assert.Equal(ParticleBlendMode.Subtractive, rig.Emitter(0).FindModule<DrawModule>().BlendMode);
         Assert.True(EditorHistoryService.Current.TryGet(Context, out var history));
         history.Undo();
-        Assert.Equal(ParticleBlendMode.Alpha, rig.Emitter(0).Renderer.BlendMode);
+        Assert.Equal(ParticleBlendMode.Alpha, rig.Emitter(0).FindModule<DrawModule>().BlendMode);
         history.Redo();
-        Assert.Equal(ParticleBlendMode.Subtractive, rig.Emitter(0).Renderer.BlendMode);
+        Assert.Equal(ParticleBlendMode.Subtractive, rig.Emitter(0).FindModule<DrawModule>().BlendMode);
     }
 
     [Fact]
@@ -1168,7 +1168,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         var asset = new ParticleEffectAsset();
         asset.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() } });
         asset.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() }, Enabled = enabled });
-        asset.Emitters[1].Renderer.BlendMode = blend;
+        asset.Emitters[1].FindModule<DrawModule>().BlendMode = blend;
         Assert.Equal(expected, ParticleSceneThumbnailRenderer.NeedsLightBackground(asset));
     }
 
@@ -1257,11 +1257,11 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.True(panel.ReloadFromDisk());
         AssertSettings();
 
-        ParticleTrailModule Trail() => rig.Emitter(0).Trail;
+        RibbonModule Trail() => rig.Emitter(0).FindModule<RibbonModule>();
 
         void AssertSettings()
         {
-            ParticleTrailModule trail = Trail();
+            RibbonModule trail = Trail();
             Assert.Equal((0.25f, 0.2f, 8, 0.4f), (trail.LifetimeSeconds, trail.MinVertexDistance, trail.MaxPoints, trail.Width));
             Assert.Equal((RibbonTextureMode.RepeatPerSegment, RibbonAlignment.Axis, Vector3.UnitX), (trail.TextureMode, trail.Alignment, trail.WidthAxis));
             Assert.Equal((0.1f, 0.05f, false, true, false), (trail.Jitter, trail.JitterIntervalSeconds, trail.InheritParticleColor, trail.DieWithParticle, trail.DrawParticle));
@@ -1608,15 +1608,15 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Equal(ParticleShapeType.Sphere, rig.Emitter(0).GetOrAddModule<ShapeModule>().ShapeType);
         Assert.Equal(0.4f, rig.Emitter(0).FindModule<ParticleModule>().Lifetime.Min);
         Assert.Equal(new Vector2(3f, 5f), rig.Emitter(0).FindModule<ParticleModule>().Size.Max);
-        Assert.Equal(texture, rig.Emitter(0).Renderer.TextureAssetId);
-        Assert.Equal(4, rig.Emitter(0).Renderer.Flipbook.Columns);
+        Assert.Equal(texture, rig.Emitter(0).FindModule<DrawModule>().TextureAssetId);
+        Assert.Equal(4, rig.Emitter(0).GetOrAddModule<FlipbookModule>().Columns);
         Assert.Equal(0.25f, rig.Emitter(0).GetOrAddModule<BurstsModule>().Bursts[0].Time);
         Assert.Equal("Torch", rig.Panel.LoadedAsset!.Name);
 
         Assert.Equal(12, UndoAll());
         Assert.Equal("Fire", rig.Asset.Name);
         Assert.Equal("Flame0", rig.Emitter(0).Name);
-        Assert.Equal(Guid.Empty, rig.Emitter(0).Renderer.TextureAssetId);
+        Assert.Equal(Guid.Empty, rig.Emitter(0).FindModule<DrawModule>().TextureAssetId);
         Assert.Equal(0.5f, rig.Emitter(0).GetOrAddModule<BurstsModule>().Bursts[0].Time);
         Assert.False(rig.Panel.IsDirty);
     }
@@ -1783,27 +1783,27 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
 
         // Eight frames do not fit in a row of four: single row is refused and the emitter is unchanged.
         Assert.False(Prop<ParticleFlipbookAnimation>(rig, rendering + "flipbookanimation").TrySetValue(ParticleFlipbookAnimation.SingleRow));
-        Assert.Equal(ParticleFlipbookAnimation.WholeSheet, rig.Emitter(0).Renderer.Flipbook.Animation);
+        Assert.Equal(ParticleFlipbookAnimation.WholeSheet, rig.Emitter(0).GetOrAddModule<FlipbookModule>().Animation);
 
         Assert.True(Prop<int>(rig, rendering + "flipbookframes").TrySetValue(4));
         Assert.True(Prop<ParticleFlipbookAnimation>(rig, rendering + "flipbookanimation").TrySetValue(ParticleFlipbookAnimation.SingleRow));
         Assert.True(Prop<int>(rig, rendering + "flipbookrow").TrySetValue(7));
-        Assert.Equal(2, rig.Emitter(0).Renderer.Flipbook.Row);
+        Assert.Equal(2, rig.Emitter(0).GetOrAddModule<FlipbookModule>().Row);
         Assert.True(Prop<ParticleFlipbookRowMode>(rig, rendering + "flipbookrowmode").TrySetValue(ParticleFlipbookRowMode.Random));
-        Assert.Equal((ParticleFlipbookRowMode.Random, 0), (rig.Emitter(0).Renderer.Flipbook.RowMode, rig.Emitter(0).Renderer.Flipbook.Row));
+        Assert.Equal((ParticleFlipbookRowMode.Random, 0), (rig.Emitter(0).GetOrAddModule<FlipbookModule>().RowMode, rig.Emitter(0).GetOrAddModule<FlipbookModule>().Row));
         Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
 
         // Leaving single row clears the row keys, which the format refuses outside it.
         Assert.True(Prop<ParticleFlipbookAnimation>(rig, rendering + "flipbookanimation").TrySetValue(ParticleFlipbookAnimation.WholeSheet));
-        ParticleFlipbookModule flipbook = rig.Emitter(0).Renderer.Flipbook;
+        FlipbookModule flipbook = rig.Emitter(0).GetOrAddModule<FlipbookModule>();
         Assert.Equal((ParticleFlipbookAnimation.WholeSheet, ParticleFlipbookRowMode.Fixed, 0), (flipbook.Animation, flipbook.RowMode, flipbook.Row));
 
         Stack().Undo();
-        flipbook = rig.Emitter(0).Renderer.Flipbook;
+        flipbook = rig.Emitter(0).GetOrAddModule<FlipbookModule>();
         Assert.Equal((ParticleFlipbookAnimation.SingleRow, ParticleFlipbookRowMode.Random), (flipbook.Animation, flipbook.RowMode));
         Assert.Equal(7, UndoAll());
-        Assert.Equal(ParticleFlipbookAnimation.WholeSheet, rig.Emitter(0).Renderer.Flipbook.Animation);
-        Assert.Equal(1, rig.Emitter(0).Renderer.Flipbook.Columns);
+        Assert.Equal(ParticleFlipbookAnimation.WholeSheet, rig.Emitter(0).GetOrAddModule<FlipbookModule>().Animation);
+        Assert.Equal(1, rig.Emitter(0).GetOrAddModule<FlipbookModule>().Columns);
     }
 
     // ---- HDR colour keys (ADR-0397) ------------------------------------------------------------------------------

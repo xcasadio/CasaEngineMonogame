@@ -172,7 +172,7 @@ public sealed class ParticleBirthCurvesTests
     {
         ParticleEmitterDefinition definition = Emitter("all", ParticleSimulationSpace.Local);
         definition.GetOrAddModule<RateModule>().Rate = 12f;
-        definition.Trail = new ParticleTrailModule { LifetimeSeconds = 0.5f, MaxPoints = 8, Width = 0.1f };
+        definition.Modules.Add(new RibbonModule { LifetimeSeconds = 0.5f, MaxPoints = 8, Width = 0.1f });
         var instance = new ParticleRuntimeInstance(Asset(definition), 7u);
         instance.Play();
         for (int step = 0; step < 64; step++)
@@ -224,7 +224,7 @@ public sealed class ParticleBirthCurvesTests
     {
         ParticleEmitterDefinition definition = Emitter("all", ParticleSimulationSpace.Local);
         definition.GetOrAddModule<RateModule>().Rate = 4f;
-        definition.Trail = new ParticleTrailModule { LifetimeSeconds = 1f, MaxPoints = 8, Width = 0.1f };
+        definition.Modules.Add(new RibbonModule { LifetimeSeconds = 1f, MaxPoints = 8, Width = 0.1f });
         var instance = new ParticleRuntimeInstance(Asset(definition), 7u);
         instance.Play();
         for (int step = 0; step < 4; step++)
@@ -254,10 +254,10 @@ public sealed class ParticleBirthCurvesTests
         definition.FindModule<ParticleModule>().AngularVelocity = FloatRange.Constant(90f);
         definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(2f);
         definition.GetOrAddModule<SpeedOverLifeModule>().Curve = Curve((0f, 0.5f), (1f, 0f));
-        definition.Renderer.RenderMode = ParticleRenderMode.StretchedBillboard;
-        definition.Renderer.Flipbook.Columns = 4;
-        definition.Renderer.Flipbook.FrameCount = 4;
-        definition.Renderer.Flipbook.FrameOverLifetime = Curve((0f, 0.5f), (1f, 1f));
+        definition.FindModule<DrawModule>().RenderMode = ParticleRenderMode.StretchedBillboard;
+        definition.GetOrAddModule<FlipbookModule>().Columns = 4;
+        definition.GetOrAddModule<FlipbookModule>().FrameCount = 4;
+        definition.GetOrAddModule<FlipbookModule>().FrameOverLifetime = Curve((0f, 0.5f), (1f, 1f));
         var emitter = new ParticleEmitterRuntime(definition, 7u);
         emitter.Emit(1);
         int index = emitter.AliveParticleIndices[0];

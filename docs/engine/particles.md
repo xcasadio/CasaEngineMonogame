@@ -17,14 +17,14 @@ This guide is for people who make a game. The internals (runtime pools, packet e
 ## Concepts
 
 - **Effect asset** (`ParticleEffectAsset`, `CasaEngine/Framework/Particles/Authoring/ParticleEffectAsset.cs`): a named list of emitters. It holds no live particle.
-- **Emitter** (`ParticleEmitterDefinition`): one source of particles with a duration, a looping flag, a start delay, a pool size (`MaxParticles`), a simulation space, a renderer module and a stack of modules.
+- **Emitter** (`ParticleEmitterDefinition`): one source of particles with a duration, a looping flag, a start delay, a pool size (`MaxParticles`), a simulation space and a stack of modules.
 - **Modules**:
   - The module stack (`Modules`, [features](particle-system-features.md#the-module-stack)):
     - `RateModule` and `BurstsModule`: when particles are emitted. An emitter without a rate emits only its bursts.
     - `ShapeModule`: where particles are born and in which direction (`Point`, `Circle`, `Box`, `Sphere`, `Cone`).
     - `ParticleModule`: starting lifetime, speed, rotation, angular velocity, size (each a min/max range) and start colour.
     - Added velocity, mirroring, mesh rotation, gravity, drag, forces, ground collision, damping and the curves and gradient over life.
-  - `ParticleRendererModule`: texture, blend mode, sort mode, depth state, render queue, layer, and the `ParticleFlipbookModule` for sprite sheets.
+    - `DrawModule`: texture, blend mode, sort mode, depth state, render queue and layer. `FlipbookModule`: sprite sheets. `RibbonModule`: a ribbon behind each particle.
 - **Curve** (`FloatCurve`) and **gradient** (`ColorGradient`): values over a particle's normalized life (0 at birth, 1 at death), applied from the birth on ([ADR-0460](../decisions/0460-a-particle-is-born-with-its-curves.md)). Linear between keys; the first and last key are held outside them. A curve with no key evaluates to 0.
 - **Simulation space** (`ParticleSimulationSpace`): `Local` or `World`. See [Simulation space](#simulation-space).
 - **Burst** (`ParticleBurst`): a one-shot emission of `CountMin` to `CountMax` particles at a given time of the emitter cycle.
@@ -68,9 +68,9 @@ Defaults and validation of every module are listed in [particle-system-features.
 | `BurstsModule.Bursts` | `Time` (seconds in the cycle), `CountMin`, `CountMax` | none |
 | `ShapeModule.ShapeType` | `Point`, `Circle`, `Box`, `Sphere`, `Cone`; without the module, a point | `Point` |
 | `SimulationSpace` | `Local` or `World` | `Local` |
-| `Renderer.BlendMode` | `Alpha`, `Additive`, `Multiply`, `Subtractive` (takes its colour away from what is behind) | `Alpha` |
-| `Renderer.SortMode` | `None` or `Distance` (far to near) | `None` |
-| `Renderer.RenderQueue` | Orders the emitters of one effect against each other (lower first); no effect on the order of two effects | 3000 |
+| `DrawModule.BlendMode` | `Alpha`, `Additive`, `Multiply`, `Subtractive` (takes its colour away from what is behind) | `Alpha` |
+| `DrawModule.SortMode` | `None` or `Distance` (far to near) | `None` |
+| `DrawModule.RenderQueue` | Orders the emitters of one effect against each other (lower first); no effect on the order of two effects | 3000 |
 
 ### Simulation space
 
@@ -158,8 +158,9 @@ emitter.FindModule<ParticleModule>().Lifetime = new FloatRange(0.25f, 0.65f);
 emitter.FindModule<ParticleModule>().Speed = new FloatRange(2.0f, 4.5f);
 emitter.SimulationSpace = ParticleSimulationSpace.World;
 emitter.Modules.Add(new SizeOverLifeModule { Curve = FloatCurve.FadeOut() });
-emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
-emitter.Renderer.SortMode = ParticleSortMode.Distance;
+DrawModule draw = emitter.FindModule<DrawModule>();
+draw.BlendMode = ParticleBlendMode.Additive;
+draw.SortMode = ParticleSortMode.Distance;
 asset.Emitters.Add(emitter);
 ```
 
@@ -195,7 +196,7 @@ Each emitter loops as its effect says. `ParticleSystemComponent.LoopingOverride`
 
 ## Constraints
 
-- `Renderer.RenderMode`: `Billboard` and `Sprite` draw camera-facing quads; `Mesh` draws a static model per particle (see [particle-system-features.md](particle-system-features.md#drawing)).
+- `DrawModule.RenderMode`: `Billboard` and `Sprite` draw camera-facing quads; `Mesh` draws a static model per particle (see [particle-system-features.md](particle-system-features.md#drawing)).
 - The pool of an emitter has a fixed size (`MaxParticles`, greater than zero); when it is full, new particles are dropped without a message.
 - Curve and gradient times are normalized to 0..1.
 - Bursts and rates scale with `EmissionScale`; the whole simulation scales with `SimulationSpeed` (0 freezes it).
@@ -229,7 +230,7 @@ Limits:
 - **A texture that fails to load is not retried (D3).** `ParticleRendererComponent` logs one warning with the texture id and the cause, draws the magenta and white fallback and remembers the failure for the life of the component.
 - **Version 1 files are read silently (D12).** See [Versions](#versions).
 - A disabled emitter (`ParticleEmitterDefinition.Enabled` false) keeps its place in the effect, so sub-emitter references do not move, but gives birth to no particle, even when another emitter calls it (ADR-0584). Particles already alive when it is disabled live on.
-- An emitter with `Renderer.AlwaysVisible` makes every view draw the entity of its effect, even out of the view; the entity stays found by `World.QueryEntities` (ADR-0584).
+- An emitter with `DrawModule.AlwaysVisible` makes every view draw the entity of its effect, even out of the view; the entity stays found by `World.QueryEntities` (ADR-0584).
 - Stored but without effect at runtime: `ParticleSortMode.Layer` (no behaviour of its own: queue and layer always apply) (D8).
 - The `StartColor` gradient is read at time 0 only: keys after 0 change nothing (D13, an open question of the review).
 - **The Fire, Smoke and Magic gradients make a particle transparent when used as `StartColor`.** `ColorGradient.Fire`, `Smoke` and `MagicBlue` start with an alpha key of 0 at time 0; with D13 the particle is born with alpha 0 and keeps it: the curves multiply that 0. (In `ColorOverLifetime` the same gradients only make it transparent at its birth, and it appears as it ages.) With `Additive` blending nothing visible is drawn (an older Fire Loop preset); with `Alpha` blending the particle is drawn but occults nothing behind it (an older Smoke Puff preset). The demo and the editor presets put these gradients in `ColorOverLifetime` with a white `StartColor`, and no `AlphaOverLifetime` fade on top. A `.particle` made from an older preset is not repaired: set `StartColor` to white, move the gradient to `ColorOverLifetime` and reset `AlphaOverLifetime` to a constant 1. See [the review](../audits/retrodoc-review-particles.md) and the [editor guide](../editor/particles-editor.md).

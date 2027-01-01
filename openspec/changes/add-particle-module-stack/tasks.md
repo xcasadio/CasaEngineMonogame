@@ -45,11 +45,14 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
   - Conséquence de D5 en C# : un émetteur neuf n'émet plus 10 particules par seconde. Les démos, le bouton « Add Emitter » et les tests qui comptaient dessus portent maintenant un module `rate`. Les préréglages Smoke Puff et Spark Burst gardent leurs 10 par seconde à côté de leur rafale, comme avant.
   - `ParticleUpdateSettings` devient `ParticleEmitterSettings`.
   - Mesure en Release contre 1.2, trois alternances, médiane en µs par pas, 0 octet alloué : simple 20,32 → 18,35 ; courbes 49,32 → 51,05 (+3,5 %) ; quatre forces 69,03 → 72,20 (+4,6 %, minimum −1,8 %) ; sol 27,92 → 28,01 ; rubans 44,27 → 44,05 ; 10 000 particules 238,13 → 218,42.
-- [ ] ⏳ 1.5 Même travail pour le dessin : retirer `Renderer` et `Trail`.
+- [x] ✅ 1.5 Même travail pour le dessin : retirer `Renderer` et `Trail`.
   - Dépend de : 1.4.
   - Fichiers : les mêmes, `Rendering/`, `ParticleSystemComponent.cs`, `VisualEffectRuntime.cs`.
   - Validation : références, paquets et octets identiques ; tests graphiques de particules, en série.
   - Commit : `feat(particles): hold the drawing settings in the module stack`
+  - Résultat (2027-01-02) : `DrawModule` (fixe), `FlipbookModule`, `RibbonModule` (ancien `ParticleTrailModule`). Références de jeu, paquets et octets écrits identiques ; 3136 tests ciblés (graphiques compris) et 1 ignoré, puis 15 tests de pile. Deux solutions sans erreur. Éditeur non lancé.
+  - La conversion ajoute un module `flipbook` dès que le réglage lu diffère de celui qu'un émetteur sans module écrit, courbe comprise.
+  - Mesure en Release contre 1.2, trois alternances, médiane en µs par pas, 0 octet alloué : simple 20,16 → 18,09 ; courbes 49,08 → 50,86 (+3,6 %) ; quatre forces 68,99 → 67,67 ; sol 28,03 → 26,58 ; rubans 44,25 → 43,71 ; 10 000 particules 238,20 → 215,88.
 - [ ] ⏳ 1.6 Écrire et lire la version N (D4), supprimer l'ancienne écriture, convertir les anciens fichiers au chargement. Mettre à jour les scripts de `Tools/` et les tests d'octets concernés.
   - Dépend de : 1.5.
   - Fichiers : `ParticleEffectAssetJsonSerializer.cs`, `ParticleEffectAssetJsonWriter.cs`, `ParticleEffectAsset.cs`.

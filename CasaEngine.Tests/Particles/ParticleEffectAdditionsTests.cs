@@ -147,7 +147,7 @@ public class ParticleEffectAdditionsTests
     public void CameraOffset_MovesTheDrawnPositionTowardTheEye_OnTheSameLine()
     {
         ParticleEffectAsset asset = CreateAsset(flipX: 0.0f);
-        asset.Emitters[0].Renderer.CameraOffset = 0.5f;
+        asset.Emitters[0].FindModule<DrawModule>().CameraOffset = 0.5f;
         var instance = new ParticleRuntimeInstance(asset);
         instance.Emit(1);
         PlaceFirstParticle(instance, new Vector3(0.0f, 0.0f, 10.0f));
@@ -176,7 +176,7 @@ public class ParticleEffectAdditionsTests
         ParticleRenderPacketExtractor.Extract(instance, Vector3.Zero, Color.White, packets);
         Assert.Equal(new Vector3(0.0f, 0.0f, 10.0f), packets[0].Position);
 
-        asset.Emitters[0].Renderer.CameraOffset = -2.0f;
+        asset.Emitters[0].FindModule<DrawModule>().CameraOffset = -2.0f;
         ParticleRenderPacketExtractor.Extract(instance, Vector3.Zero, Color.White, packets);
         Assert.Equal(new Vector3(0.0f, 0.0f, 12.0f), packets[0].Position);
     }
@@ -186,7 +186,7 @@ public class ParticleEffectAdditionsTests
     {
         ParticleEffectAsset asset = CreateAsset(flipX: 0.0f);
         asset.Emitters[0].SimulationSpace = ParticleSimulationSpace.Local;
-        asset.Emitters[0].Renderer.CameraOffset = 1.0f;
+        asset.Emitters[0].FindModule<DrawModule>().CameraOffset = 1.0f;
         var instance = new ParticleRuntimeInstance(asset) { WorldMatrix = Matrix.CreateTranslation(0.0f, 0.0f, 20.0f) };
         instance.Emit(1);
         PlaceFirstParticle(instance, new Vector3(0.0f, 0.0f, 5.0f));
@@ -219,7 +219,7 @@ public class ParticleEffectAdditionsTests
     public void CameraOffsetOverride_ReplacesTheOffsetOfTheAsset()
     {
         ParticleEffectAsset asset = CreateAsset(flipX: 0.0f);
-        asset.Emitters[0].Renderer.CameraOffset = 0.5f;
+        asset.Emitters[0].FindModule<DrawModule>().CameraOffset = 0.5f;
         var instance = new ParticleRuntimeInstance(asset) { CameraOffsetOverride = 2.0f };
         instance.Emit(1);
         PlaceFirstParticle(instance, new Vector3(0.0f, 0.0f, 10.0f));
@@ -290,7 +290,7 @@ public class ParticleEffectAdditionsTests
         ParticleEffectAsset asset = CreateAsset(flipX: 0.25f);
         asset.Seed = 123456u;
         asset.Emitters[0].GetOrAddModule<FlipModule>().YProbability = 0.75f;
-        asset.Emitters[0].Renderer.CameraOffset = 0.125f;
+        asset.Emitters[0].FindModule<DrawModule>().CameraOffset = 0.125f;
         var node = new JObject();
         ParticleEffectAssetJsonWriter.Save(asset, node);
 
@@ -300,7 +300,7 @@ public class ParticleEffectAdditionsTests
         Assert.Equal(123456u, loaded.Seed);
         Assert.Equal(0.25f, loaded.Emitters[0].GetOrAddModule<FlipModule>().XProbability);
         Assert.Equal(0.75f, loaded.Emitters[0].GetOrAddModule<FlipModule>().YProbability);
-        Assert.Equal(0.125f, loaded.Emitters[0].Renderer.CameraOffset);
+        Assert.Equal(0.125f, loaded.Emitters[0].FindModule<DrawModule>().CameraOffset);
         var again = new JObject();
         ParticleEffectAssetJsonWriter.Save(loaded, again);
         Assert.True(JToken.DeepEquals(node, again));
@@ -536,7 +536,7 @@ public class ParticleEffectAdditionsTests
 
         asset.Emitters[0].GetOrAddModule<FlipModule>().XProbability = 1.5f;
         asset.Emitters[0].GetOrAddModule<FlipModule>().YProbability = float.NaN;
-        asset.Emitters[0].Renderer.CameraOffset = float.PositiveInfinity;
+        asset.Emitters[0].FindModule<DrawModule>().CameraOffset = float.PositiveInfinity;
 
         IReadOnlyList<string> errors = asset.Validate();
 

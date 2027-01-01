@@ -17,7 +17,7 @@ namespace CasaEngine.Demos.Demos;
 /// take light away from a light background, with a colour that differs per channel. States 2 and 3 are the forces
 /// (<see cref="ForceModule"/>, ADR-0439): the ones that accelerate, then the ones that move. State 4 is the rotation of mesh
 /// particles (ADR-0408): a tumble that the ground slows down, a model along its velocity, a model facing the camera. State 5 is
-/// the stretched billboard and state 6 the ribbon behind each particle (<see cref="ParticleTrailModule"/>, ADR-0409). State 7 is
+/// the stretched billboard and state 6 the ribbon behind each particle (<see cref="RibbonModule"/>, ADR-0409). State 7 is
 /// the directional force (ADR-0548) in two emitters that turn: in their axes, then in those of the world.
 /// </summary>
 /// <remarks>
@@ -194,13 +194,13 @@ public sealed class ParticleModulesDemo : Demo
     {
         // The colour is the light taken away: this one takes more red than blue, so the smoke turns bluish.
         ParticleEmitterDefinition smoke = CreateDarkSmoke("Dark smoke quads");
-        smoke.Renderer.TextureAssetId = SoftParticle;
+        smoke.FindModule<DrawModule>().TextureAssetId = SoftParticle;
         Play(new Vector3(-1.4f, 0.1f, 0f), smoke);
 
         ParticleEmitterDefinition boxes = CreateDarkSmoke("Dark boxes");
         boxes.FindModule<ParticleModule>().Size = new Vector2Range(new Vector2(0.25f), new Vector2(0.5f));
-        boxes.Renderer.RenderMode = ParticleRenderMode.Mesh;
-        boxes.Renderer.ModelAssetId = Box;
+        boxes.FindModule<DrawModule>().RenderMode = ParticleRenderMode.Mesh;
+        boxes.FindModule<DrawModule>().ModelAssetId = Box;
         Play(new Vector3(1.4f, 0.1f, 0f), boxes);
     }
 
@@ -216,8 +216,8 @@ public sealed class ParticleModulesDemo : Demo
         emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(size));
         emitter.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(color);
         emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Pulse();
-        emitter.Renderer.TextureAssetId = SoftParticle;
-        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
+        emitter.FindModule<DrawModule>().TextureAssetId = SoftParticle;
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Additive;
         return emitter;
     }
 
@@ -318,8 +318,8 @@ public sealed class ParticleModulesDemo : Demo
         emitter.SimulationSpace = ParticleSimulationSpace.World;
         emitter.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0f, -9.81f, 0f);
         emitter.Modules.Add(new GroundModule { GroundHeight = 0f, Restitution = 0.45f, TangentialRetention = 0.7f, AngularRetention = 0.5f });
-        emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
-        emitter.Renderer.ModelAssetId = Debris;
+        emitter.FindModule<DrawModule>().RenderMode = ParticleRenderMode.Mesh;
+        emitter.FindModule<DrawModule>().ModelAssetId = Debris;
         return emitter;
     }
 
@@ -335,9 +335,9 @@ public sealed class ParticleModulesDemo : Demo
         emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(0.5f));
         emitter.GetOrAddModule<MeshRotationModule>().AngularVelocity = Vector3Range.Constant(new Vector3(0f, 0f, 360f));
         emitter.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0f, -9.81f, 0f);
-        emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
-        emitter.Renderer.ModelAssetId = Dart;
-        emitter.Renderer.MeshAlignment = ParticleMeshAlignment.Velocity;
+        emitter.FindModule<DrawModule>().RenderMode = ParticleRenderMode.Mesh;
+        emitter.FindModule<DrawModule>().ModelAssetId = Dart;
+        emitter.FindModule<DrawModule>().MeshAlignment = ParticleMeshAlignment.Velocity;
         return emitter;
     }
 
@@ -355,10 +355,10 @@ public sealed class ParticleModulesDemo : Demo
         emitter.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.FadeIn();
         emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.FadeOut();
         emitter.GetOrAddModule<MeshRotationModule>().AngularVelocityOverLife = FloatCurve.FadeOut();
-        emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
-        emitter.Renderer.ModelAssetId = Halo;
-        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
-        emitter.Renderer.MeshAlignment = ParticleMeshAlignment.CameraPlane;
+        emitter.FindModule<DrawModule>().RenderMode = ParticleRenderMode.Mesh;
+        emitter.FindModule<DrawModule>().ModelAssetId = Halo;
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Additive;
+        emitter.FindModule<DrawModule>().MeshAlignment = ParticleMeshAlignment.CameraPlane;
         return emitter;
     }
 
@@ -375,9 +375,9 @@ public sealed class ParticleModulesDemo : Demo
         emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(0.03f, 0.05f));
         emitter.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(new Color(170, 200, 235));
         emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(0.8f);
-        emitter.Renderer.RenderMode = ParticleRenderMode.StretchedBillboard;
-        emitter.Renderer.TextureAssetId = SoftParticle;
-        emitter.Renderer.SpeedScale = 0.05f;
+        emitter.FindModule<DrawModule>().RenderMode = ParticleRenderMode.StretchedBillboard;
+        emitter.FindModule<DrawModule>().TextureAssetId = SoftParticle;
+        emitter.FindModule<DrawModule>().SpeedScale = 0.05f;
         return emitter;
     }
 
@@ -388,9 +388,9 @@ public sealed class ParticleModulesDemo : Demo
         emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
         emitter.GetOrAddModule<ShapeModule>().Radius = 1.3f;
         emitter.Modules.Add(new RadialModule { Strength = new FloatRange(-2.6f, -2.2f) });
-        emitter.Renderer.RenderMode = ParticleRenderMode.StretchedBillboard;
-        emitter.Renderer.SpeedScale = 0.2f;
-        emitter.Renderer.StretchBackColor = new Color(40, 80, 255, 0);
+        emitter.FindModule<DrawModule>().RenderMode = ParticleRenderMode.StretchedBillboard;
+        emitter.FindModule<DrawModule>().SpeedScale = 0.2f;
+        emitter.FindModule<DrawModule>().StretchBackColor = new Color(40, 80, 255, 0);
         return emitter;
     }
 
@@ -411,7 +411,7 @@ public sealed class ParticleModulesDemo : Demo
         color.AddColorKey(1f, new Color(255, 60, 20));
         color.AddAlphaKey(0f, 1f);
         color.AddAlphaKey(1f, 0f);
-        emitter.Trail = new ParticleTrailModule
+        emitter.Modules.Add(new RibbonModule
         {
             LifetimeSeconds = 0.5f,
             MaxPoints = 40,
@@ -420,7 +420,7 @@ public sealed class ParticleModulesDemo : Demo
             ColorOverTrail = color,
             InheritParticleColor = false,
             DieWithParticle = false,
-        };
+        });
         return emitter;
     }
 
@@ -436,7 +436,7 @@ public sealed class ParticleModulesDemo : Demo
         emitter.GetOrAddModule<ShapeModule>().RotationDegrees = new Vector3(90f, 0f, 0f);
         emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(1f);
         emitter.Modules.Add(new OrbitModule { Strength = FloatRange.Constant(260f) });
-        emitter.Trail = new ParticleTrailModule
+        emitter.Modules.Add(new RibbonModule
         {
             LifetimeSeconds = 1f,
             MaxPoints = 64,
@@ -445,7 +445,7 @@ public sealed class ParticleModulesDemo : Demo
             Alignment = RibbonAlignment.Axis,
             DieWithParticle = false,
             DrawParticle = false,
-        };
+        });
         return emitter;
     }
 
@@ -493,14 +493,14 @@ public sealed class ParticleModulesDemo : Demo
         emitter.GetOrAddModule<ShapeModule>().Radius = 1f;
         emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(1f);
         emitter.Modules.Add(new OrbitModule { Axis = Vector3.UnitZ, Strength = FloatRange.Constant(600f) });
-        emitter.Trail = new ParticleTrailModule
+        emitter.Modules.Add(new RibbonModule
         {
             LifetimeSeconds = 0.5f,
             MinVertexDistance = 0.95f,
             Width = 0.2f,
             WidthOverTrail = FloatCurve.FadeOut(),
             Smoothing = smoothing,
-        };
+        });
         return emitter;
     }
 
@@ -516,7 +516,7 @@ public sealed class ParticleModulesDemo : Demo
         emitter.FindModule<ParticleModule>().Size = new Vector2Range(new Vector2(0.6f), new Vector2(1f));
         emitter.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(new Color(70, 56, 38, 255));
         emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.FadeOut();
-        emitter.Renderer.BlendMode = ParticleBlendMode.Subtractive;
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Subtractive;
         return emitter;
     }
 }

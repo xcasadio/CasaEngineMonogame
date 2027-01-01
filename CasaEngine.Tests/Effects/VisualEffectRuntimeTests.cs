@@ -1790,12 +1790,12 @@ public sealed partial class VisualEffectRuntimeTests
         ParticleEmitterDefinition emitter = Emitter(rate: 0f);
         emitter.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 1, CountMax = 1 });
         emitter.FindModule<ParticleModule>().Lifetime = new FloatRange(2f, 2f);
-        emitter.Renderer.Flipbook.Columns = 5;
-        emitter.Renderer.Flipbook.Rows = 1;
-        emitter.Renderer.Flipbook.FrameCount = 5;
+        emitter.GetOrAddModule<FlipbookModule>().Columns = 5;
+        emitter.GetOrAddModule<FlipbookModule>().Rows = 1;
+        emitter.GetOrAddModule<FlipbookModule>().FrameCount = 5;
 
         // Two frames per second on a clock of four steps per second: a frame lasts two steps.
-        emitter.Renderer.Flipbook.FramesPerSecond = 2f;
+        emitter.GetOrAddModule<FlipbookModule>().FramesPerSecond = 2f;
         VisualEffectParticlesElement particles = fixture.Particles(emitter);
         CutsceneDirector director = fixture.Director();
         director.PlayEffect(Effect(3.0, particles));

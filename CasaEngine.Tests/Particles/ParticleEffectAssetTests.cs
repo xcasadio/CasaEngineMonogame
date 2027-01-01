@@ -51,11 +51,8 @@ public class ParticleEffectAssetTests
                 },
                 new DragModule { Drag = -0.5f },
             },
-            Renderer = new ParticleRendererModule
-            {
-                RenderQueue = -1,
-            },
         });
+        asset.Emitters[0].FindModule<DrawModule>().RenderQueue = -1;
 
         var errors = asset.Validate();
 

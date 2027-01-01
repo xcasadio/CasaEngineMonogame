@@ -37,7 +37,7 @@ internal sealed class ParticleMeshMotion
     }
 
     public static ParticleMeshMotion Create(ParticleEmitterDefinition definition)
-        => definition.Renderer.RenderMode == ParticleRenderMode.Mesh && definition.FirstMeshRotationKey != null
+        => definition.Draw.RenderMode == ParticleRenderMode.Mesh && definition.FirstMeshRotationKey != null
             ? new ParticleMeshMotion(definition)
             : null;
 

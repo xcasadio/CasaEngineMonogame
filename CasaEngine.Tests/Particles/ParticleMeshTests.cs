@@ -40,8 +40,8 @@ public sealed class ParticleMeshTests
         Assert.Equal(3, (int)source["schema_version"]!);
         var loaded = new ParticleEffectAsset();
         loaded.Load(source);
-        Assert.Equal(ModelId, loaded.Emitters[0].Renderer.ModelAssetId);
-        Assert.Equal(ParticleRenderMode.Mesh, loaded.Emitters[0].Renderer.RenderMode);
+        Assert.Equal(ModelId, loaded.Emitters[0].FindModule<DrawModule>().ModelAssetId);
+        Assert.Equal(ParticleRenderMode.Mesh, loaded.Emitters[0].FindModule<DrawModule>().RenderMode);
         Assert.Null(loaded.Emitters[0].GetOrAddModule<MeshRotationModule>().YawDegrees);
 
         source["version"] = 2;
@@ -68,12 +68,12 @@ public sealed class ParticleMeshTests
         ParticleEmitterDefinition emitter = asset.Emitters[0];
         switch (option)
         {
-            case "flipbook": emitter.Renderer.Flipbook.Columns = 2; break;
+            case "flipbook": emitter.GetOrAddModule<FlipbookModule>().Columns = 2; break;
             case "mirroring": emitter.GetOrAddModule<FlipModule>().XProbability = 0.5f; break;
-            case "multiply": emitter.Renderer.BlendMode = ParticleBlendMode.Multiply; break;
-            case "depth write": emitter.Renderer.DepthWrite = true; break;
-            case "quad texture": emitter.Renderer.TextureAssetId = ModelId; break;
-            case "model_asset_id": emitter.Renderer.ModelAssetId = Guid.Empty; break;
+            case "multiply": emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Multiply; break;
+            case "depth write": emitter.FindModule<DrawModule>().DepthWrite = true; break;
+            case "quad texture": emitter.FindModule<DrawModule>().TextureAssetId = ModelId; break;
+            case "model_asset_id": emitter.FindModule<DrawModule>().ModelAssetId = Guid.Empty; break;
         }
         Assert.Contains(option switch
         {
@@ -100,7 +100,7 @@ public sealed class ParticleMeshTests
             ConfigureCatalog(harness.Manager, loader);
             var particles = CreateParticleAsset();
             particles.Emitters[0].GetOrAddModule<MeshRotationModule>().YawDegrees = new DiscreteFloatRange(-90f, 30f, 7);
-            particles.Emitters[0].Renderer.BlendMode = ParticleBlendMode.Additive;
+            particles.Emitters[0].FindModule<DrawModule>().BlendMode = ParticleBlendMode.Additive;
             Guid particleId = Guid.NewGuid();
             using var particleHandle = harness.Manager.Register(particleId, particles);
             var effect = new VisualEffectAsset { DurationSeconds = 3, Seed = 12345 };
@@ -199,10 +199,10 @@ public sealed class ParticleMeshTests
             AssertVector(new Vector3(2f, 4f, 4f), runtime.Bounds.Max - runtime.Bounds.Min);
             AssertKeptBoundsAreTheLivingOnes(runtime);
 
-            definition.Renderer.ModelAssetId = Guid.NewGuid();
+            definition.FindModule<DrawModule>().ModelAssetId = Guid.NewGuid();
             var error = Assert.Single(ParticlePreviewResources.Check(asset, assets));
             Assert.Contains(definition.Name, error);
-            Assert.Contains(definition.Renderer.ModelAssetId.ToString(), error);
+            Assert.Contains(definition.FindModule<DrawModule>().ModelAssetId.ToString(), error);
             runtime.Emitters[0].MeshResources = null;
             Assert.Contains(definition.Name,
                 Assert.Throws<InvalidOperationException>(() => ParticleRenderPacketExtractor.Extract(runtime, Vector3.Up, Color.White, packets)).Message);
@@ -621,8 +621,8 @@ public sealed class ParticleMeshTests
         emitter.FindModule<ParticleModule>().AngularVelocity = FloatRange.Constant(0f);
         emitter.GetOrAddModule<RateModule>().Rate = 0f;
         emitter.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { CountMin = 1, CountMax = 1 });
-        emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
-        emitter.Renderer.ModelAssetId = ModelId;
+        emitter.FindModule<DrawModule>().RenderMode = ParticleRenderMode.Mesh;
+        emitter.FindModule<DrawModule>().ModelAssetId = ModelId;
         asset.Emitters.Add(emitter);
         return asset;
     }

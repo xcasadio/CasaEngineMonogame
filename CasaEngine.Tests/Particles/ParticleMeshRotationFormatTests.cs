@@ -22,7 +22,7 @@ public sealed class ParticleMeshRotationFormatTests
         ("simulation.mesh_angular_damping", emitter => emitter.GetOrAddModule<MeshRotationModule>().AngularDamping = 0.5f),
         ("simulation.mesh_angular_velocity_over_lifetime", emitter => emitter.GetOrAddModule<MeshRotationModule>().AngularVelocityOverLife = FloatCurve.FadeOut()),
         ("collision.angular_retention", emitter => emitter.FindModule<GroundModule>().AngularRetention = 0.25f),
-        ("renderer.mesh_alignment", emitter => emitter.Renderer.MeshAlignment = ParticleMeshAlignment.CameraPlane),
+        ("renderer.mesh_alignment", emitter => emitter.FindModule<DrawModule>().MeshAlignment = ParticleMeshAlignment.CameraPlane),
     };
 
     public static TheoryData<int> SettingIndices => new(Enumerable.Range(0, Settings.Length));
@@ -32,8 +32,8 @@ public sealed class ParticleMeshRotationFormatTests
         var asset = new ParticleEffectAsset();
         var emitter = new ParticleEmitterDefinition { Name = "Debris", Modules = { new RateModule(), new GroundModule() } };
         emitter.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
-        emitter.Renderer.ModelAssetId = new Guid("9362ae40-4662-4088-b112-b986ad9fa1d0");
+        emitter.FindModule<DrawModule>().RenderMode = ParticleRenderMode.Mesh;
+        emitter.FindModule<DrawModule>().ModelAssetId = new Guid("9362ae40-4662-4088-b112-b986ad9fa1d0");
         asset.Emitters.Add(emitter);
         return asset;
     }
@@ -82,8 +82,8 @@ public sealed class ParticleMeshRotationFormatTests
         ParticleEffectAsset asset = Asset();
         ParticleEmitterDefinition emitter = asset.Emitters[0];
         Settings[index].Set(emitter);
-        emitter.Renderer.RenderMode = ParticleRenderMode.Billboard;
-        emitter.Renderer.ModelAssetId = Guid.Empty;
+        emitter.FindModule<DrawModule>().RenderMode = ParticleRenderMode.Billboard;
+        emitter.FindModule<DrawModule>().ModelAssetId = Guid.Empty;
         string key = Settings[index].Path.Split('.')[1];
 
         Assert.Equal($"Emitter 'Debris': {key} requires Mesh render mode.", Assert.Single(asset.Validate()));

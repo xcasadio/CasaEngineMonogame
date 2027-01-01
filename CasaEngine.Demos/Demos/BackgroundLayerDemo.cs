@@ -133,12 +133,12 @@ public sealed class BackgroundLayerDemo : Demo
         emitter.FindModule<ParticleModule>().Rotation = new FloatRange(0f, 0f);
         emitter.FindModule<ParticleModule>().AngularVelocity = new FloatRange(0f, 0f);
         emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(0.12f));
-        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
-        emitter.Renderer.DepthTest = true;
-        emitter.Renderer.Flipbook.Columns = 2;
-        emitter.Renderer.Flipbook.Rows = 2;
-        emitter.Renderer.Flipbook.FrameCount = 4;
-        emitter.Renderer.Flipbook.FrameOverLifetime = FloatCurve.Constant(0.3f);
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Additive;
+        emitter.FindModule<DrawModule>().DepthTest = true;
+        emitter.GetOrAddModule<FlipbookModule>().Columns = 2;
+        emitter.GetOrAddModule<FlipbookModule>().Rows = 2;
+        emitter.GetOrAddModule<FlipbookModule>().FrameCount = 4;
+        emitter.GetOrAddModule<FlipbookModule>().FrameOverLifetime = FloatCurve.Constant(0.3f);
         asset.Emitters.Add(emitter);
         var component = new ParticleSystemComponent { PlayOnStart = true, LocalPosition = new Vector3(0f, 0.75f, 0.5f) };
         component.SetParticleEffectAsset(asset);

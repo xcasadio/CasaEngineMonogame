@@ -117,20 +117,20 @@ public sealed class ParticleEffectWriterReferenceTests
             JitterZ = new DiscreteFloatRange(3f, 1f, 2),
         });
 
-        var renderer = emitter.Renderer;
+        var renderer = emitter.FindModule<DrawModule>();
         renderer.RenderMode = ParticleRenderMode.Mesh;
         renderer.ModelAssetId = new Guid("33333333-3333-3333-3333-333333333333");
         renderer.MeshAlignment = ParticleMeshAlignment.CameraPlane;
         renderer.TextureAssetId = new Guid("44444444-4444-4444-4444-444444444444");
-        renderer.Flipbook.Columns = 4;
-        renderer.Flipbook.Rows = 2;
-        renderer.Flipbook.FrameCount = 8;
-        renderer.Flipbook.RandomStartFrame = true;
-        renderer.Flipbook.FramesPerSecond = 12f;
-        renderer.Flipbook.FrameOverLifetime = FloatCurve.FadeIn();
-        renderer.Flipbook.Animation = ParticleFlipbookAnimation.SingleRow;
-        renderer.Flipbook.RowMode = ParticleFlipbookRowMode.Random;
-        renderer.Flipbook.Row = 1;
+        emitter.GetOrAddModule<FlipbookModule>().Columns = 4;
+        emitter.GetOrAddModule<FlipbookModule>().Rows = 2;
+        emitter.GetOrAddModule<FlipbookModule>().FrameCount = 8;
+        emitter.GetOrAddModule<FlipbookModule>().RandomStartFrame = true;
+        emitter.GetOrAddModule<FlipbookModule>().FramesPerSecond = 12f;
+        emitter.GetOrAddModule<FlipbookModule>().FrameOverLifetime = FloatCurve.FadeIn();
+        emitter.GetOrAddModule<FlipbookModule>().Animation = ParticleFlipbookAnimation.SingleRow;
+        emitter.GetOrAddModule<FlipbookModule>().RowMode = ParticleFlipbookRowMode.Random;
+        emitter.GetOrAddModule<FlipbookModule>().Row = 1;
         renderer.BlendMode = ParticleBlendMode.Subtractive;
         renderer.SortMode = (ParticleSortMode)1;
         renderer.DepthTest = false;
@@ -145,7 +145,7 @@ public sealed class ParticleEffectWriterReferenceTests
         renderer.StretchFrontColor = new Color(13, 14, 15, 16);
         renderer.StretchBackColor = new Color(17, 18, 19, 20);
 
-        emitter.Trail = new ParticleTrailModule
+        emitter.Modules.Add(new RibbonModule
         {
             LifetimeSeconds = 1.5f,
             MinVertexDistance = 0.25f,
@@ -162,7 +162,7 @@ public sealed class ParticleEffectWriterReferenceTests
             InheritParticleColor = false,
             DieWithParticle = false,
             DrawParticle = false,
-        };
+        });
         return emitter;
     }
 

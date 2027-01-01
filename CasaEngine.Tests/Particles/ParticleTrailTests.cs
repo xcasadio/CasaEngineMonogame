@@ -11,9 +11,14 @@ namespace CasaEngine.Tests.Particles;
 public sealed class ParticleTrailTests
 {
     /// <summary>One particle that leaves the origin along +Y at the first step.</summary>
-    private static ParticleEmitterDefinition Emitter(ParticleTrailModule trail, float speed = 4f, float life = 10f, int particles = 1)
+    private static ParticleEmitterDefinition Emitter(RibbonModule trail, float speed = 4f, float life = 10f, int particles = 1)
     {
-        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Comet", Duration = 0.01f, Looping = false, MaxParticles = particles, Trail = trail };
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Comet", Duration = 0.01f, Looping = false, MaxParticles = particles };
+        if (trail != null)
+        {
+            emitter.Modules.Add(trail);
+        }
+
         emitter.GetOrAddModule<RateModule>().Rate = 0f;
         emitter.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { CountMin = particles, CountMax = particles });
         emitter.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(life);
@@ -23,7 +28,7 @@ public sealed class ParticleTrailTests
         return emitter;
     }
 
-    private static ParticleTrailModule Trail(float lifetime = 0.5f, int points = 64)
+    private static RibbonModule Trail(float lifetime = 0.5f, int points = 64)
         => new() { LifetimeSeconds = lifetime, MaxPoints = points, Width = 0.4f };
 
     private static ParticleEmitterRuntime Play(ParticleEmitterDefinition definition, uint seed = 7u)
@@ -110,7 +115,7 @@ public sealed class ParticleTrailTests
     [Fact]
     public void APoint_IsLeftOnlyAfterTheMinimumDistance()
     {
-        ParticleTrailModule trail = Trail();
+        RibbonModule trail = Trail();
         trail.MinVertexDistance = 0.3f;
         ParticleEmitterRuntime runtime = Play(Emitter(trail));
         Advance(runtime, 60, 120, true);
@@ -128,7 +133,7 @@ public sealed class ParticleTrailTests
     [Fact]
     public void AtItsNumberOfPoints_TheRibbonLosesItsOldestOne_AndAllocatesNothing()
     {
-        ParticleTrailModule trail = Trail(points: 5);
+        RibbonModule trail = Trail(points: 5);
         trail.Jitter = 0.1f;
         ParticleEmitterRuntime runtime = Play(Emitter(trail));
         Advance(runtime, 60, 30, true);
@@ -163,7 +168,7 @@ public sealed class ParticleTrailTests
     [InlineData(false)]
     public void ARibbonThatOutlivesItsParticle_ShortensThenDisappears_AndKeepsTheEmitterAlive(bool stepped)
     {
-        ParticleTrailModule trail = Trail();
+        RibbonModule trail = Trail();
         trail.DieWithParticle = false;
         ParticleEmitterRuntime runtime = Play(Emitter(trail, life: 1f));
         int steps = 0;
@@ -221,7 +226,7 @@ public sealed class ParticleTrailTests
     [Fact]
     public void WhenAllRibbonsAreTaken_TheOldestFadingOneGivesItsPlace()
     {
-        ParticleTrailModule trail = Trail(lifetime: 5f);
+        RibbonModule trail = Trail(lifetime: 5f);
         trail.DieWithParticle = false;
         ParticleEmitterDefinition definition = Emitter(trail, life: 0.1f);
         definition.GetOrAddModule<BurstsModule>().Bursts.Clear();
@@ -244,7 +249,7 @@ public sealed class ParticleTrailTests
     [Fact]
     public void ACopyOfARibbon_StaysReadableAfterTheNextStep_EvenWhenItsPlaceIsReused()
     {
-        ParticleTrailModule trail = Trail(points: 4);
+        RibbonModule trail = Trail(points: 4);
         ParticleEmitterDefinition definition = Emitter(trail, life: 0.25f);
         definition.Looping = true;
         definition.Duration = 0.25f;
@@ -306,7 +311,7 @@ public sealed class ParticleTrailTests
     [Fact]
     public void TheModule_ChangesNothingOfTheParticles()
     {
-        ParticleTrailModule trail = Trail();
+        RibbonModule trail = Trail();
         trail.Jitter = 0.2f;
         ParticleEmitterDefinition with = Emitter(trail, life: 0.4f, particles: 8);
         ParticleEmitterDefinition without = Emitter(null, life: 0.4f, particles: 8);
@@ -331,7 +336,7 @@ public sealed class ParticleTrailTests
     [Fact]
     public void AReplay_GivesTheSameJitteredRibbon_AndANewPointDoesNotMoveTheOthers()
     {
-        ParticleTrailModule trail = Trail();
+        RibbonModule trail = Trail();
         trail.Jitter = 0.2f;
         ParticleEmitterRuntime runtime = Play(Emitter(trail));
         Advance(runtime, 60, 40, true);
@@ -353,7 +358,7 @@ public sealed class ParticleTrailTests
     [Fact]
     public void TheJitter_IsDrawnAgainAtItsInterval()
     {
-        ParticleTrailModule trail = Trail(lifetime: 5f);
+        RibbonModule trail = Trail(lifetime: 5f);
         trail.Jitter = 0.2f;
         trail.JitterIntervalSeconds = 0.1f;
         ParticleEmitterRuntime runtime = Play(Emitter(trail));
@@ -397,7 +402,7 @@ public sealed class ParticleTrailTests
     [Fact]
     public void TheBounds_HoldTheWidthTheJitterAndTheEmitterOfALocalRibbon()
     {
-        ParticleTrailModule trail = Trail();
+        RibbonModule trail = Trail();
         trail.Jitter = 0.3f;
         ParticleEmitterDefinition definition = Emitter(trail);
         definition.SimulationSpace = ParticleSimulationSpace.Local;
