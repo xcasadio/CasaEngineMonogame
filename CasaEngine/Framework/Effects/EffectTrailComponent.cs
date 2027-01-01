@@ -90,6 +90,14 @@ internal sealed class EffectTrailComponent : SceneComponent
         base.Detach();
     }
 
+    /// <summary>The samples of the ribbon are world coordinates: an origin shift moves them with its group (ADR-0323).</summary>
+    internal override void OnEntityShifted(Vector3 offset)
+    {
+        base.OnEntityShifted(offset);
+        Samples.Translate(offset);
+        IsBoundingBoxDirty = true;
+    }
+
     public override BoundingBox GetBoundingBox() => TryGetLivingBounds(out BoundingBox bounds) ? bounds : base.GetBoundingBox();
 
     /// <summary>The box of the living segments at the last update of the logic, in world coordinates; false without a segment.</summary>
