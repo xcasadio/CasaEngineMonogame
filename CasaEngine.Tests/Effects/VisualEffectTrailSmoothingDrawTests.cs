@@ -205,6 +205,62 @@ public sealed partial class VisualEffectRuntimeTests
         Assert.True(bounds.Max.Z >= 0.05f + 2f * 0.2f + Radius * MathF.Sin(ArcStep * 0.5f) - 1e-4f, $"{bounds.Max.Z}");
     }
 
+    // Integration: the cut of a smoothed line in an effect takes points off the tail without moving the rest of the curve.
+    [Fact]
+    public void TheCurveOfASmoothedLine_DoesNotMoveWhenItsTailIsCut()
+    {
+        var smoothing = new RibbonSmoothing { MaxSegmentLength = 0.01f, MaxSubdivisions = 8 };
+        (EffectTrailComponent whole, ParticleRendererComponent wholeRenderer, _) = DrawnArc(VisualEffectTrailMode.Line, smoothing);
+        List<Vector3> full = DrawnPath(wholeRenderer, whole.LastSubmittedSegmentCount);
+
+        (EffectTrailComponent cut, ParticleRendererComponent cutRenderer, _) =
+            DrawnArc(VisualEffectTrailMode.Line, smoothing, lifetime: 2.5 / Rate);
+        List<Vector3> path = DrawnPath(cutRenderer, cut.LastSubmittedSegmentCount);
+
+        Assert.True(path.Count < full.Count);
+        for (int index = 0; index < path.Count; index++)
+        {
+            AssertNear(full[index], path[index]);
+        }
+    }
+
+    // Integration: a pause draws the same curve; a head that moves at every step allocates nothing.
+    [Theory]
+    [InlineData(VisualEffectTrailMode.Band)]
+    [InlineData(VisualEffectTrailMode.Line)]
+    public void ASmoothedTrailInAnEffect_IsTheSameWhilePaused_AndStepsAndDrawsAMovingHeadWithoutAllocating(VisualEffectTrailMode mode)
+    {
+        (EffectTrailComponent component, ParticleRendererComponent renderer, Fixture fixture) =
+            DrawnArc(mode, new RibbonSmoothing());
+        var before = new List<Vector3>(DrawnPath(renderer, component.LastSubmittedSegmentCount));
+        for (int frame = 0; frame < 5; frame++)
+        {
+            renderer.ClearSubmissions();
+            component.Draw(0f);
+        }
+
+        Assert.Equal(before, DrawnPath(renderer, component.LastSubmittedSegmentCount));
+
+        SkinnedMeshComponent actor = fixture.World.Entities.Select(entity => entity.RootComponent).OfType<SkinnedMeshComponent>().Single();
+        Vector3 head = actor.LocalPosition;
+        long allocated = 0;
+        for (int step = 0; step < 100; step++)
+        {
+            float angle = ArcStep * (6 + step);
+            actor.LocalPosition = OnArc(angle);
+            long start = AllocationWindow.Start();
+            component.Follow(actor.LocalPosition, Vector3.Zero, component.Head.Time + 1.0 / Rate);
+            component.LogicTime = component.Head.Time;
+            renderer.ClearSubmissions();
+            component.Draw(0f);
+            // The first steps warm the code up.
+            allocated += step < 4 ? 0 : GC.GetAllocatedBytesForCurrentThread() - start;
+        }
+
+        Assert.NotEqual(head, actor.LocalPosition);
+        Assert.Equal(0, allocated);
+    }
+
     [Theory]
     [InlineData(VisualEffectTrailMode.Band)]
     [InlineData(VisualEffectTrailMode.Line)]
