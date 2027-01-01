@@ -16,11 +16,15 @@ Le moteur SHALL libérer les surfaces de rendu des anciennes tailles pendant la 
 - **THEN** cette surface est réutilisée, sans nouvelle création
 
 ### Requirement: Un ciel qui change garde une mémoire bornée
-Le nombre de ciels générés en mémoire SHALL avoir une limite, et un ciel affiché MUST NOT être libéré (source : `GeneratedAssetHandleCache`).
+Le nombre de ciels créés à partir de réglages (ciel procédural, atmosphère) SHALL avoir une limite, et un ciel affiché MUST NOT être libéré (source : `GeneratedAssetHandleCache`). Les cubes des panoramas du projet, sondes de réflexion comprises, ne comptent pas dans la limite.
 
 #### Scenario: Cycle jour et nuit
 - **WHEN** le ciel prend deux cents réglages différents
 - **THEN** le nombre de ciels en mémoire ne dépasse pas la limite
+
+#### Scenario: Retour sur une sonde de réflexion
+- **WHEN** la caméra passe par un ciel et cinq sondes à panorama puis revient sur une sonde
+- **THEN** la sonde rend le même cube, sans relire son fichier
 
 ### Requirement: Une erreur audio rend sa place
 Une lecture qui échoue MUST rendre sa place, quelle que soit l'erreur (source : `MonoGameAudioBackend.cs`).

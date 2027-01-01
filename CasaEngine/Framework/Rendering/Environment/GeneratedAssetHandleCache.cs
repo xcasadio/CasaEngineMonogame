@@ -28,6 +28,7 @@ internal static class GeneratedAssetHandleCache<T> where T : class
     {
         public AssetHandle<T> Handle;
         public long LastUsed;
+        public bool Kept;
     }
 
     private sealed class Holds
@@ -35,6 +36,7 @@ internal static class GeneratedAssetHandleCache<T> where T : class
         public readonly Dictionary<Guid, Held> ById = new();
         public long Uses;
         public long UsesAtLastTrim;
+        public int KeptCount;
 
         public void Use(Held held) => held.LastUsed = ++Uses;
     }
@@ -63,8 +65,9 @@ internal static class GeneratedAssetHandleCache<T> where T : class
 
     /// <summary>Returns the cached instance for <paramref name="id"/>, or builds one with
     /// <paramref name="create"/> and registers or replaces it, keeping one hold on <paramref name="id"/>
-    /// until <see cref="Trim"/> frees it or the manager goes.</summary>
-    public static T Acquire(AssetContentManager assetContentManager, Guid id, Func<T> create, Func<T, bool> isStale)
+    /// until <see cref="Trim"/> frees it or the manager goes. A <paramref name="kept"/> asset is never trimmed and does not count
+    /// in the limit.</summary>
+    public static T Acquire(AssetContentManager assetContentManager, Guid id, Func<T> create, Func<T, bool> isStale, bool kept = false)
     {
         var holds = HandlesByManager.GetOrCreateValue(assetContentManager);
 
@@ -88,9 +91,13 @@ internal static class GeneratedAssetHandleCache<T> where T : class
         }
 
         var asset = create();
-        var added = new Held { Handle = assetContentManager.Register(id, asset) };
+        var added = new Held { Handle = assetContentManager.Register(id, asset), Kept = kept };
         holds.Use(added);
         holds.ById.Add(id, added);
+        if (kept)
+        {
+            holds.KeptCount++;
+        }
         return asset;
     }
 
@@ -113,7 +120,7 @@ internal static class GeneratedAssetHandleCache<T> where T : class
     }
 
     /// <summary>
-    /// While more than <paramref name="keep"/> assets are held, frees the least recently used one among those not used
+    /// While more than <paramref name="keep"/> trimmable assets are held, frees the least recently used one among those not used
     /// since the previous trim. Allocates nothing while there is nothing to free.
     /// </summary>
     public static int Trim(AssetContentManager assetContentManager, int keep)
@@ -124,13 +131,13 @@ internal static class GeneratedAssetHandleCache<T> where T : class
         }
 
         var freed = 0;
-        while (holds.ById.Count > keep)
+        while (holds.ById.Count - holds.KeptCount > keep)
         {
             var oldestId = Guid.Empty;
             Held oldest = null;
             foreach (var pair in holds.ById)
             {
-                if (pair.Value.LastUsed <= holds.UsesAtLastTrim && (oldest is null || pair.Value.LastUsed < oldest.LastUsed))
+                if (!pair.Value.Kept && pair.Value.LastUsed <= holds.UsesAtLastTrim && (oldest is null || pair.Value.LastUsed < oldest.LastUsed))
                 {
                     oldestId = pair.Key;
                     oldest = pair.Value;

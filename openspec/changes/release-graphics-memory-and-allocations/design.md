@@ -12,7 +12,7 @@ Voir `proposal.md`. `RenderTargetPool.TrimFree` existe déjà mais n'est pas uti
 
 - **D1. Mesure d'abord.** La tâche 1.1 compte les surfaces et les ciels vivants, et leur taille calculée, avant et après chaque correction. Les limites de D2 et D3 viennent de cette mesure.
 - **D2. Surfaces (ADR, numéro à attribuer).** Une surface libre qui n'a pas servi depuis un court délai est libérée, en temps écoulé et non en nombre d'images. Une surface demandée à chaque image n'est jamais libérée. Écarté : libérer aussitôt, ce qui recréerait les surfaces temporaires à chaque image.
-- **D3. Ciels (même ADR).** Seuls les derniers ciels créés sont gardés, avec une petite limite fixe. Un ciel encore affiché n'est jamais libéré, même au-delà de la limite. Dépend de Q1.
+- **D3. Ciels (même ADR).** Seuls les derniers ciels créés sont gardés, avec une petite limite fixe. Un ciel encore affiché n'est jamais libéré, même au-delà de la limite. Les cubes des panoramas du projet ne comptent pas (auteur, après relecture, 2027-01-01). Dépend de Q1.
 - **D4. Audio.** La place est rendue quelle que soit l'erreur ; l'erreur garde son chemin actuel.
 - **D5. Allocations.** Le texte est calculé quand le matériau change. Les gardes d'état deviennent des valeurs sans allocation, et l'état est toujours restauré, même après une erreur.
 - **D6. Modèles.** Si la mesure montre que la mémoire redescend seule en moins d'une minute, le point est retiré. Sinon, la tâche passe en ⚠️ avec la mesure : libérer un tampon partagé demande de savoir qui s'en sert.
