@@ -30,8 +30,9 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 - [x] ✅ 1.8 Indice de joueur hors plage (reste de S02-D5, noté au lot F).
   Fichiers : `PlayerStartComponent.cs`. Commit : `fix(world): keep the first player for an unknown player index`.
   Fait : un indice hors de `PlayerIndex` ou illisible garde le premier joueur, avec un avertissement.
-- [ ] ⏳ 1.9 Valeur de projet mal typée : nommer la clé (reste du lot F).
+- [x] ✅ 1.9 Valeur de projet mal typée : nommer la clé (reste du lot F).
   Fichiers : `ProjectSettingsHelper.cs`. Commit : `fix(project): name the setting that has a wrong value`.
+  Fait : une valeur mal typée est refusée en nommant le fichier, la clé et la valeur ; un réglage facultatif à `null` prend son défaut.
 
 ## 2. Éditeur, outils et démos
 
