@@ -162,6 +162,30 @@ public sealed class LightingLayersSettingTests : IDisposable
     public void The_Button_Says_Which_Layers_Are_Set(LightingLayers layers, string text) =>
         Assert.Equal(text, LightingLayersValueEditor.Summarize(layers));
 
+    /// <summary>The value column is about 107 pixels wide in the default layout of the editor.</summary>
+    [Theory]
+    [InlineData(107, 2)]
+    [InlineData(260, 5)]
+    public void Every_Box_Is_Inside_The_Value_Column(int width, int columns)
+    {
+        var (desktop, runtime) = HeadlessUiTestHarness.NewDesktop();
+        var window = new MGWindow(desktop, 0, 0, 480, 640);
+        desktop.Windows.Add(window);
+        var editor = new LightingLayersValueEditor(window) { IsOpen = true };
+        editor.Element.PreferredWidth = width;
+        editor.Element.HorizontalAlignment = HorizontalAlignment.Left;
+        window.SetContent(editor.Element);
+        HeadlessUiTestHarness.AdvanceFrame(runtime, desktop, 16);
+
+        Assert.Equal(width, editor.Element.LayoutBounds.Width);
+        Assert.All(editor.Boxes, box =>
+        {
+            Assert.True(box.LayoutBounds.Width > 40, box.LayoutBounds.ToString());
+            Assert.True(editor.Element.LayoutBounds.Contains(box.LayoutBounds), $"{box.LayoutBounds} in {editor.Element.LayoutBounds}");
+        });
+        Assert.Equal(columns, editor.Boxes.Select(box => box.LayoutBounds.Left).Distinct().Count());
+    }
+
     [Fact]
     public void The_Button_Opens_And_Closes_The_Sixteen_Boxes()
     {
