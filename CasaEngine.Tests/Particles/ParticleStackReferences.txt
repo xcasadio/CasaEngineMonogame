@@ -1,6 +1,7 @@
 # Captured by ParticleStackReferenceTests; x64 and .NET 9.
 drawn:mesh@10: E54F1370061BC7FD
 drawn:mesh@3: 758A1EEB1CCEEEB5
+drawn:mesh_forces@10: 36F1578164B6AE47
 project:SampleProject/Particles/Comets_Trail.particle D2AD9A6FB76698C1
 project:SampleProject/Particles/Converge_Radial.particle F3368C99A4D55ECD
 project:SampleProject/Particles/DarkSmoke_Subtractive.particle 29C74B6BD4403F31
@@ -82,6 +83,9 @@ written:mesh@6:205 E5892FC0D61491BF
 written:mesh@7:207 CFE9FE189866255E
 written:mesh@8:239 DC06DADFF0A2ACC7
 written:mesh@9:239 DC06DADFF0A2ACC7
+written:mesh_forces@10:370 C0668C56AD630D02
+written:mesh_forces@8:346 49EABB3FD6110EDE
+written:mesh_forces@9:346 49EABB3FD6110EDE
 written:stretched@10:348 DD55B0A6EA869D20
 written:stretched@8:324 BBBA4B812FFE45F5
 written:stretched@9:324 BBBA4B812FFE45F5

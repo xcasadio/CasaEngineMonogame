@@ -86,9 +86,10 @@ public sealed class ParticleStackReferenceTests
     }
 
     [GpuTheory]
-    [InlineData(3)]
-    [InlineData(10)]
-    public void WrittenMeshDocuments_DrawAsTheCapturedReference(int version)
+    [InlineData("mesh", 3)]
+    [InlineData("mesh", 10)]
+    [InlineData("mesh_forces", 10)]
+    public void WrittenMeshDocuments_DrawAsTheCapturedReference(string name, int version)
     {
         GpuDeviceHost.Instance.Invoke(() =>
         {
@@ -116,17 +117,17 @@ public sealed class ParticleStackReferenceTests
                         }
                     },
                 };
-                ParticleStackReferenceDocuments.Profile mesh = ParticleStackReferenceDocuments.Profiles.Single(p => p.Name == "mesh");
+                ParticleStackReferenceDocuments.Profile mesh = ParticleStackReferenceDocuments.Profiles.Single(p => p.Name == name);
                 ulong combined = 14695981039346656037UL;
                 var details = new StringBuilder();
                 foreach (ParticleStackReferenceDocuments.Document document in ParticleStackReferenceDocuments.Create(mesh, version))
                 {
                     ulong hash = reference.Play(document.Json);
                     combined = (combined ^ hash) * 1099511628211UL;
-                    details.AppendLine($"mesh-drawn@{version} {hash:X16} {document.Variant}");
+                    details.AppendLine($"{name}-drawn@{version} {hash:X16} {document.Variant}");
                 }
 
-                Check($"drawn:mesh@{version}:", [($"drawn:mesh@{version}:", combined)], details);
+                Check($"drawn:{name}@{version}:", [($"drawn:{name}@{version}:", combined)], details);
             }
             finally
             {

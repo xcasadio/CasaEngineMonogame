@@ -117,6 +117,10 @@ internal static class ParticleStackReferenceDocuments
         mesh["collision"] = Parse(Ground);
         mesh["collision"]["angular_retention"] = 0.5;
 
+        // The yaw of a mesh is drawn before the strengths of the forces, its rotation after them.
+        JObject meshForces = (JObject)mesh.DeepClone();
+        meshForces["simulation"]["forces"] = Forces_();
+
         JObject ground = Parse(Base);
         ground["collision"] = Parse(Ground);
         ground["emission"]["rate_over_time"] = 60;
@@ -160,6 +164,7 @@ internal static class ParticleStackReferenceDocuments
             new Profile("flipbook_fixed_row_local", 6, [fixedRow]),
             new Profile("stretched", 8, [stretched]),
             new Profile("mesh", 3, [mesh]),
+            new Profile("mesh_forces", 8, [meshForces]),
             new Profile("ground", 3, [ground]),
             new Profile("forces", 8, [forces]),
             new Profile("forces_local", 8, [localForces]),
