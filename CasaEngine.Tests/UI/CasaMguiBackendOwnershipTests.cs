@@ -86,7 +86,6 @@ public class CasaMguiBackendOwnershipTests
         string[] sourceRoots =
         {
             Path.Combine(RepoRoot, "CasaEngine"),
-            Path.Combine(RepoRoot, "CasaEngine.AposShapes"),
             Path.Combine(RepoRoot, "CasaEngine.Editor"),
         };
 
@@ -191,14 +190,12 @@ public class CasaMguiBackendOwnershipTests
     }
 
     [Fact]
-    public void PackageIsolation_UsesAposInOptionalBackend_AndNvgInEditorOnly()
+    public void PackageIsolation_KeepsAposOutOfTheEngine_AndNvgInEditorOnly()
     {
         string engineProject = File.ReadAllText(Path.Combine(RepoRoot, "CasaEngine", "CasaEngine.csproj"));
-        string aposBackendProject = File.ReadAllText(Path.Combine(RepoRoot, "CasaEngine.AposShapes", "CasaEngine.AposShapes.csproj"));
         string editorProject = File.ReadAllText(Path.Combine(RepoRoot, "CasaEngine.Editor", "CasaEngine.Editor.csproj"));
 
         Assert.DoesNotContain("Apos.Shapes", engineProject, StringComparison.Ordinal);
-        Assert.Contains("Apos.Shapes", aposBackendProject, StringComparison.Ordinal);
         Assert.DoesNotContain("NvgSharp", engineProject, StringComparison.Ordinal);
         Assert.Contains("NvgSharp", editorProject, StringComparison.Ordinal);
     }

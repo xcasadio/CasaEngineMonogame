@@ -10,7 +10,7 @@ This page tells a contributor or an AI agent where things are and which architec
 
 ## Solutions and projects
 
-Two solutions hold the code, both at the repository root. `CasaEngine.Tests` and `CasaEngine.AposShapes` are in neither. The projects of this repository take their target from `Directory.Build.props`: `DotNetVersion` is 9.0, so a project is `net9.0` (`BaseTargetFramework`) or `net9.0-windows` (`WindowsTargetFramework`). `Directory.Packages.props` turns on central package versions (`ManagePackageVersionsCentrally`).
+Two solutions hold the code, both at the repository root. `CasaEngine.Tests` is in neither. The projects of this repository take their target from `Directory.Build.props`: `DotNetVersion` is 9.0, so a project is `net9.0` (`BaseTargetFramework`) or `net9.0-windows` (`WindowsTargetFramework`). `Directory.Packages.props` turns on central package versions (`ManagePackageVersionsCentrally`).
 
 - `CasaEngine.MonoGame.sln` (14 projects): the runtime, the demos, the launcher, the sample games, the game module of a sample plugin and the MGUI projects the runtime needs.
 - `CasaEngine.Editor.MonoGame.sln` (20 projects): the runtime again, the editor, its services, the process starter of the tools, its plugin contract, the two modules of a sample plugin, the dialogue compiler, the shader tool, the gizmo, the remote-control tools, the MGUI projects and two NvgSharp projects.
@@ -42,13 +42,11 @@ The build and test commands are in [AGENTS.md](../../AGENTS.md) section 6.
 | `Projects/PluginSample/Plugins/Spinner/Source/Spinner.Runtime/Spinner.Runtime.csproj` | not declared | `net9.0-windows` | Game module of the sample plugin `Spinner` (`SpinnerComponent`, `SpinnerPlugin`). | both |
 | `Projects/PluginSample/Plugins/Spinner/Source/Spinner.Editor/Spinner.Editor.csproj` | not declared | `net9.0-windows` | Editor module of the same plugin (component editor, panel, menu command). | editor |
 | `CasaEngine.Tests/CasaEngine.Tests.csproj` | not declared | `net9.0-windows` | The xunit test project. | none |
-| `CasaEngine.AposShapes/CasaEngine.AposShapes.csproj` | not declared | `net9.0-windows` | One source file, `CasaAposShapeRenderer2D`, on the `Apos.Shapes` package. | none |
 
 "Not declared" means the `.csproj` has no `OutputType` element. `Projects/` holds 27 folders; only six contain a `.csproj`: the five sample games and gameplay libraries above, and `PluginSample` for its plugin. The others are game projects made of data. The demos and samples are the subject of system S33.
 
 Three facts about unused or unreachable projects, seen in the project files:
 
-- `CasaEngine.AposShapes` is in no solution and no project references it. `CasaEngine` allows it to see its internals (`InternalsVisibleTo.AposShapes.cs`).
 - In this repository, `CasaEngine.Compiler` is referenced only by `CasaEngine.Tests`. It is kept for the game converters outside the repository that compile Yarn ([ADR-0520](../decisions/0520-the-unused-dynamic-script-compiler-is-removed.md)).
 - `CasaEngine.Tests` is built by `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`, not through a solution.
 
@@ -75,7 +73,7 @@ What the project files and the sources show:
 
 | Assembly | Lets see its internals | File |
 |---|---|---|
-| `CasaEngine` | `CasaEngine.EditorServices`, `CasaEngine.Remote`, `CasaEngine.Tests`, `CasaEngine.AposShapes` | `CasaEngine/InternalsVisibleTo.EditorServices.cs`, `InternalsVisibleTo.Remote.cs`, `InternalsVisibleTo.Tests.cs`, `InternalsVisibleTo.AposShapes.cs` |
+| `CasaEngine` | `CasaEngine.EditorServices`, `CasaEngine.Remote`, `CasaEngine.Tests` | `CasaEngine/InternalsVisibleTo.EditorServices.cs`, `InternalsVisibleTo.Remote.cs`, `InternalsVisibleTo.Tests.cs` |
 | `CasaEngine.Remote` | `CasaEngine.Editor`, `CasaEngine.Tests` | `CasaEngine.Remote/InternalsVisibleTo.cs` |
 | `CasaEngine.EditorServices` | `CasaEngine.Editor`, `CasaEngine.Tests` | `CasaEngine.EditorServices/InternalsVisibleTo.Editor.cs`, `InternalsVisibleTo.Tests.cs` |
 | `CasaEngine.Editor` | `CasaEngine.Tests`, `CasaEngine.SimpleEditor` | `CasaEngine.Editor/InternalsVisibleTo.Tests.cs`, `InternalsVisibleTo.SimpleEditor.cs` |
@@ -125,7 +123,6 @@ flowchart LR
     Ext[CasaEngine.Editor.Extensibility]
     SpinE[Spinner.Editor]
   end
-  Apos[CasaEngine.AposShapes]
   Engine[CasaEngine]
   subgraph MGUI["MGUI submodule"]
     MCore[MGUI.Core]
@@ -175,7 +172,6 @@ flowchart LR
   SpinE --> Ext
   SpinE --> MCore
   SpinE --> MShared
-  Apos --> Engine
   Cli --> Proto
   Mcp --> Proto
   Engine --> MFont
@@ -205,7 +201,7 @@ flowchart LR
 | `CasaEngine.Editor` | `CasaEngine`, `CasaEngine.EditorServices`, `CasaEngine.Editor.Extensibility`, `CasaEngine.Shaders`, `MGUI.Core`, `MGUI.FontStashSharp`, `MGUI.Shared`, `NvgSharp.MonoGame`, `NvgSharp.Text.MonoGame`, `CasaEngine.Editor.Remote.Protocol`, `CasaEngine.Remote` |
 | `CasaEngine.Remote` | `CasaEngine`, `CasaEngine.Editor.Remote.Protocol` |
 | `CasaEngine.Launcher` | `CasaEngine`; `CasaEngine.Remote` when `CasaEngineDebugTools` is `true` |
-| `CasaEngine.Demos`, `SandBoxGame`, `CasaEngine.RPGDemo`, `CasaEngine.PerspectiveCameraSample`, `CasaEngine.WalkMeshSample`, `CasaEngine.GameInstanceSample`, `CasaEngine.AposShapes` | `CasaEngine` |
+| `CasaEngine.Demos`, `SandBoxGame`, `CasaEngine.RPGDemo`, `CasaEngine.PerspectiveCameraSample`, `CasaEngine.WalkMeshSample`, `CasaEngine.GameInstanceSample` | `CasaEngine` |
 | `Spinner.Runtime` | `CasaEngine` |
 | `Spinner.Editor` | `Spinner.Runtime`, `CasaEngine`, `CasaEngine.EditorServices`, `CasaEngine.Editor.Extensibility`, `MGUI.Core`, `MGUI.Shared` |
 | `CasaEngine.Editor.Cli`, `CasaEngine.Editor.Mcp` | `CasaEngine.Editor.Remote.Protocol` |
@@ -223,7 +219,7 @@ flowchart LR
 
 ### What no project references
 
-`CasaEngine.Launcher`, `CasaEngine.Demos`, `SandBoxGame`, `CasaEngine.PerspectiveCameraSample`, `CasaEngine.WalkMeshSample`, `CasaEngine.AposShapes` and `CasaEngine.Tests` are referenced by no project. `CasaEngine.Demos` is still tied to `CasaEngine.Tests` by linked sources, not by a `ProjectReference`: the test project compiles ten of its `.cs` files (the main menu screen, the demo help overlay and text helpers such as `DemoControl`, `DemoCameraFraming`, `DemoSheetText`, `DemoBindingText`, `AnimationHudText`, `AudioHudText`) and links two XAML files of `CasaEngine.Demos/Content/Screens/` (`main-menu.xaml`, `demo-help.xaml`) into its output. `CasaEngine.Editor`, `CasaEngine.Editor.Cli`, `CasaEngine.Editor.Mcp`, `CasaEngine.RPGDemo`, `CasaEngine.GameInstanceSample` and `Spinner.Editor` are referenced by `CasaEngine.Tests` only. No project reference joins the editor to the gameplay libraries of `Projects/`: each gameplay library holds a `Plugin : IPlugin` (`Spinner.Runtime` a `SpinnerPlugin : IPluginWithContext`), and `IPlugin`, `AssemblyManager` and `ScriptAssemblyHost` are in `CasaEngine/Engine/Plugins/`. How a gameplay DLL is loaded is in [the application architecture](application-and-game-loop.md).
+`CasaEngine.Launcher`, `CasaEngine.Demos`, `SandBoxGame`, `CasaEngine.PerspectiveCameraSample`, `CasaEngine.WalkMeshSample` and `CasaEngine.Tests` are referenced by no project. `CasaEngine.Demos` is still tied to `CasaEngine.Tests` by linked sources, not by a `ProjectReference`: the test project compiles ten of its `.cs` files (the main menu screen, the demo help overlay and text helpers such as `DemoControl`, `DemoCameraFraming`, `DemoSheetText`, `DemoBindingText`, `AnimationHudText`, `AudioHudText`) and links two XAML files of `CasaEngine.Demos/Content/Screens/` (`main-menu.xaml`, `demo-help.xaml`) into its output. `CasaEngine.Editor`, `CasaEngine.Editor.Cli`, `CasaEngine.Editor.Mcp`, `CasaEngine.RPGDemo`, `CasaEngine.GameInstanceSample` and `Spinner.Editor` are referenced by `CasaEngine.Tests` only. No project reference joins the editor to the gameplay libraries of `Projects/`: each gameplay library holds a `Plugin : IPlugin` (`Spinner.Runtime` a `SpinnerPlugin : IPluginWithContext`), and `IPlugin`, `AssemblyManager` and `ScriptAssemblyHost` are in `CasaEngine/Engine/Plugins/`. How a gameplay DLL is loaded is in [the application architecture](application-and-game-loop.md).
 
 ## Responsibilities
 
@@ -256,7 +252,7 @@ The code column gives the main folders. A path that starts with a project name (
 | S21 | MDEC video | `Framework/Video/` | [video-guide](video-guide.md) | [video-guide](../engine/video-guide.md) | n/a | [review](../audits/retrodoc-review-video-guide.md) |
 | S22 | Cutscenes | `Framework/Cutscenes/` | [cutscenes](cutscenes.md) | [cutscenes](../engine/cutscenes.md) | [cutscene-editor](../editor/cutscene-editor.md) | [review](../audits/retrodoc-review-cutscenes.md) |
 | S23 | Dialogue and bitmap fonts | `Framework/Dialogue/`, `Framework/Assets/Fonts/`, `CasaEngine.Compiler/Dialogue/` | [dialogue-and-fonts](dialogue-and-fonts.md) | [dialogue-and-fonts](../engine/dialogue-and-fonts.md) | n/a | [review](../audits/retrodoc-review-dialogue-and-fonts.md) |
-| S24 | UI screens | `Framework/UI/`, `CasaEngine.AposShapes/` | [ui-screens](ui-screens.md) | [ui-screens](../engine/ui-screens.md) | [ui-screens-editor](../editor/ui-screens-editor.md) | [review](../audits/retrodoc-review-ui-screens.md) |
+| S24 | UI screens | `Framework/UI/` | [ui-screens](ui-screens.md) | [ui-screens](../engine/ui-screens.md) | [ui-screens-editor](../editor/ui-screens-editor.md) | [review](../audits/retrodoc-review-ui-screens.md) |
 | S25 | AI: navigation and steering | `Framework/AI/Navigation/` | [ai-navigation](ai-navigation.md) | [ai-navigation](../engine/ai-navigation.md) | n/a | [review](../audits/retrodoc-review-ai-navigation.md) |
 | S26 | AI: decision and learning | `Framework/AI/Messaging/`, `Framework/AI/StateMachines/` | n/a | [ai-decision](../engine/ai-decision.md) | n/a | [review](../audits/retrodoc-review-ai-decision.md) |
 | S27 | Core utilities | `Core/Collections/`, `Core/Packing/`, `Core/Math/`, `Core/Design/`, `Core/Inspection/`, `Core/Randomization/`, `Core/Text/`, `Core/Time/`, `Engine/Geometry/`, `Engine/Primitives/`, `Framework/Common/`, `Framework/Debug/` | n/a | n/a | n/a | [review](../audits/retrodoc-review-core-utilities.md) |

@@ -34,7 +34,7 @@ The runtime loads, enters, updates, draws and releases entities. It never writes
 
 Crossings of the line, as the code has them:
 
-- `CasaEngine` exposes its internals to `CasaEngine.EditorServices`, `CasaEngine.Tests` and `CasaEngine.AposShapes` (`InternalsVisibleTo.*.cs`). `World.AddEntityReferenceImmediate` and `World.RemoveEntityImmediate` are `internal` and are called by `EditorWorldEditingService`.
+- `CasaEngine` exposes its internals to `CasaEngine.EditorServices`, `CasaEngine.Remote` and `CasaEngine.Tests` (`InternalsVisibleTo.*.cs`). `World.AddEntityReferenceImmediate` and `World.RemoveEntityImmediate` are `internal` and are called by `EditorWorldEditingService`.
 - `EditorEntityJsonSerializer` reads the entity list through the `internal` property `World.EntityReferences`.
 - `SceneComponent` implements `ITransformableObject`, an interface the runtime owns so that the editor gizmo can adapt it without referring to the gizmo project.
 - Runtime code does not refer to editor types.

@@ -80,8 +80,9 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
 - [x] ✅ 4.4 Moteur : `CasaDesktopRuntime` dessine avec MGUI ; retrait de la transaction, des tables d'états, de la réserve, du découpage, du cache de textures et du registre copiés.
   Les tests de propriété du dessin et les deux documents du moteur suivent. Validation : pixels de 4.1 identiques, aucune allocation, éditeur et démo d'interface lancés. Commit : `refactor(ui)!: draw with the transaction of MGUI`.
   Fait : le moteur dessine avec le `MainRenderer` de MGUI (`CasaMonoGameImageResource` dérive de `MonoGameImageResource`, le moteur de texte est celui du renderer). Trois différences portées d'abord dans MGUI, chacune avec son test rouge avant : `62dae779` (`Order`), `215725ba` (`PreviousSettings`), `a0f24a9f` (aucune allocation) ; puis `InternalsVisibleTo` pour les tests du moteur. Empreinte de 4.1 inchangée, tests d'allocation verts, 2157 tests ciblés du moteur et 2601 de MGUI verts. Démos `UIOverlayDemo` (seul le chronomètre diffère) et `WorldSpaceUIDemo` (identique) comparées à l'état d'avant ; éditeur lancé sur une copie de `PixelUiSample`. `IShapeRenderer2D` et ses options sont retirés ; le projet `CasaEngine.AposShapes` suit dans un commit séparé (Q2).
-- [ ] ⏳ 4.5 Retrait d'`IShapeRenderer2D`, de ses options et de `CasaEngine.AposShapes`, après une recherche dans les projets qui utilisent le moteur.
+- [x] ✅ 4.5 Retrait d'`IShapeRenderer2D`, de ses options et de `CasaEngine.AposShapes`, après une recherche dans les projets qui utilisent le moteur.
   Validation : les deux solutions, `check_docs.py --strict`. Commit : `refactor(ui)!: remove the unused shape renderer contract`.
+  Fait (ordre changé, Q2) : le contrat, `CreateShapeRenderer` et ses options sont partis avec 4.4 ; ce commit retire `CasaEngine.AposShapes`, son `InternalsVisibleTo` et la version du paquet `Apos.Shapes`. Aucune solution ne le citait et aucune licence du dépôt ne le nomme. Recherche textuelle dans `D:/development/repo` : seule la copie du moteur `CasaEngineMotion` nomme les types retirés. Les deux solutions compilent, `check_docs.py --strict` sans violation.
 
 ## 5. Tests
 

@@ -4,7 +4,7 @@
 > **Verified against:** `087ffa215` + this change
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** The layering of the CasaEngine-owned MonoGame UI backend: runtime, the draw transaction of MGUI, explicit surface targets, asset adapters and the editor vector overlay stage.
-> **Code:** `CasaEngine/Framework/UI/Backend/MonoGame/`, `CasaEngine.AposShapes/`, `CasaEngine.Editor/Runtime/Rendering/OverlayViewPipeline.cs`
+> **Code:** `CasaEngine/Framework/UI/Backend/MonoGame/`, `CasaEngine.Editor/Runtime/Rendering/OverlayViewPipeline.cs`
 
 Not built: [casaengine-mgui-backend-extensibility-design-notes.md](casaengine-mgui-backend-extensibility-design-notes.md).
 
@@ -36,7 +36,7 @@ The extensible UI backend keeps a single concrete MonoGame backend owned by Casa
 ## Boundary rules
 
 - `MGUI.Shared` and `MGUI.Core` remain free of `Apos.Shapes` and `NvgSharp` references.
-- `Apos.Shapes` is only allowed in the optional `CasaEngine.AposShapes` backend implementation code.
+- No project of this repository references `Apos.Shapes` (ADR-0639).
 - `NvgSharp` is only allowed in editor-facing implementation code.
 - MGUI contracts remain widget/layout/input oriented and do not become a general vector API.
 
@@ -45,7 +45,6 @@ The extensible UI backend keeps a single concrete MonoGame backend owned by Casa
 - The legacy upstream `MainRenderer` implementation lives in the dedicated `MGUI/MGUI.MonoGame.LegacyRenderer` project.
 - `MGUI.MonoGame.Integration` keeps only the MonoGame contracts and shared text/image infrastructure needed by `MGUI.Core`, `MGUI.FontStashSharp`, and CasaEngine.
 - `CasaEngine` references `MGUI.MonoGame.LegacyRenderer` to draw with that code ([ADR-0639](../decisions/0639-the-engine-draws-its-ui-with-the-drawing-code-of-mgui.md)); no MGUI project references the engine.
-- This keeps the main CasaEngine runtime free of a direct `Apos.Shapes` dependency, so the editor path does not inherit the `MonoGame.Extended` version required by the optional Apos backend.
 
 ## Surface target model
 
