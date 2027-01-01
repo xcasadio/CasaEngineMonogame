@@ -21,7 +21,8 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 4. Fin
 
-- [ ] ⏳ 4.1 Les deux builds complets ; la suite entière par `Tools/test-resources/run-test-groups.sh`, sans autre `testhost` sur la machine ; `openspec validate add-picture-follow-camera --strict` ; relecture indépendante. Validation : sorties et verdict notés ici. Commit : `docs(openspec): record the final checks of the picture follow`
+- [ ] 🧪 4.1 Les deux builds complets ; la suite entière par `Tools/test-resources/run-test-groups.sh`, sans autre `testhost` sur la machine ; `openspec validate add-picture-follow-camera --strict` ; relecture indépendante. Validation : sorties et verdict notés ici. Commit : `docs(openspec): record the final checks of the picture follow`
+  - Note (2027-01-01) : sur `fbb3eac77`, les deux solutions compilent (0 erreur), 3583 tests ciblés passent (caméras, cutscenes, rendu interpolé, éditeur, architecture), le change est valide. Restent la suite entière, lancée à part, et la relecture indépendante.
 
 ## Workflow follow-up
 
