@@ -38,6 +38,11 @@ public class OverlayViewPipeline : IViewRenderPipeline
     internal Action<GraphicsDevice, RenderView, RenderFrame> RenderGroundGridAction { get; set; }
 
     /// <summary>
+    /// Called to render the icons that stand for entities (lights, cameras), before the gizmo so that it stays in front.
+    /// </summary>
+    public Action<GraphicsDevice, RenderView, RenderFrame> RenderIconsAction { get; set; }
+
+    /// <summary>
     /// Called to render gizmos (translation/rotation/scale handles).
     /// </summary>
     public Action<GraphicsDevice, RenderView, RenderFrame> RenderGizmosAction { get; set; }
@@ -77,6 +82,9 @@ public class OverlayViewPipeline : IViewRenderPipeline
 
         // --- Pass 3: 2D grid overlay ---
         RenderGrid(graphicsDevice, view, in frame);
+
+        // --- Pass 3 bis: entity icons, under the gizmo ---
+        RenderIcons(graphicsDevice, view, in frame);
 
         // --- Pass 4: Gizmos ---
         RenderGizmos(graphicsDevice, view, in frame);
@@ -145,6 +153,10 @@ public class OverlayViewPipeline : IViewRenderPipeline
     /// <summary>Renders the post-world grid overlay. Calls <see cref="RenderGridAction"/> if set.</summary>
     protected virtual void RenderGrid(GraphicsDevice gd, RenderView view, in RenderFrame frame)
         => RenderGridAction?.Invoke(gd, view, frame);
+
+    /// <summary>Renders the entity icons. Calls <see cref="RenderIconsAction"/> if set.</summary>
+    protected virtual void RenderIcons(GraphicsDevice gd, RenderView view, in RenderFrame frame)
+        => RenderIconsAction?.Invoke(gd, view, frame);
 
     /// <summary>Renders transform gizmos. Calls <see cref="RenderGizmosAction"/> if set.</summary>
     protected virtual void RenderGizmos(GraphicsDevice gd, RenderView view, in RenderFrame frame)

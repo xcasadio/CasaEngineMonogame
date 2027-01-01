@@ -3748,6 +3748,7 @@ public class WorldViewportPanel : IDisposable
         overlayPipeline.RenderGridAction = RenderEditorGrid2d;
         overlayPipeline.RenderGroundGridAction = RenderEditorGroundGrid;
         overlayPipeline.RenderAxisAction = RenderEditorAxis;
+        overlayPipeline.RenderIconsAction = RenderEditorIcons;
         if (overlayPipeline.RenderVectorOverlayAction != RenderEditorVectorOverlay)
         {
             _externalVectorOverlayAction = overlayPipeline.RenderVectorOverlayAction;
@@ -3885,7 +3886,11 @@ public class WorldViewportPanel : IDisposable
     {
         _externalUiOverlayAction?.Invoke(graphicsDevice, view, frame);
         CaptureLightingDiagnostics(in frame);
+    }
 
+    // Before the gizmo: the icon of a light or of a camera must not hide a handle.
+    private void RenderEditorIcons(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
+    {
         var lightItems = CollectLightItems(view.World);
         _lightBillboardOverlayRenderer?.Draw(graphicsDevice, in frame, lightItems);
 
