@@ -110,7 +110,7 @@ Capture with `CASAENGINE_START_DEMO="Static shadow validation demo"` and `CASAEN
 
 ## Limits
 
-- One shadow-casting directional light and one shadow map per view; point and spot lights do not cast shadows: their `CastShadows` flag is stored and has no effect (see [the review](../audits/retrodoc-review-render-pipeline.md), D9).
+- One shadow-casting directional light and one shadow map per view, received by the models that share a [lighting layer](light-component.md#lighting-layers) with that light and cast by all of them; point and spot lights do not cast shadows: their `CastShadows` flag is stored and has no effect (see [the review](../audits/retrodoc-review-render-pipeline.md), D9).
 - By default the map is orthographic and centred on the camera, not on the shadow caster or the player; `FocusPosition` aims it at another point, and `Projection = Perspective` replaces it by a map seen from a virtual light (see above).
 - Casters in a transparent render queue are skipped by the shadow pass. The shadow pass reads the queue of the material, while the colour passes read the queue of the compiled material when there is one; the two can differ (D13).
 - A mesh outside the camera frustum casts its shadow when it is in the volume of the shadow map: `World.Draw` queries the index a second time with that volume and draws it into the map only, never into the colour passes (ADR-0429). An entity is found by the box the index stores for its root entity, which covers its child entities ([ADR-0575](../decisions/0575-a-root-entity-is-drawn-when-the-bounds-of-its-child-entities-are-in-view.md)).

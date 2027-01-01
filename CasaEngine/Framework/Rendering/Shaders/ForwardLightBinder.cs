@@ -241,10 +241,12 @@ public sealed class ForwardLightBinder
             && shadows.VisibleLightCount > 0)
         {
             ShadowLight shadowLight = shadows.VisibleLights[0];
-            if (shadowLight.Type == ShadowLightType.Directional)
+            // The light may reach the models of other layers only (ADR-0608): these ones then receive no shadow.
+            int lightIndex = lighting?.FindDirectionalLight(shadowLight.LightIndex) ?? shadowLight.LightIndex;
+            if (shadowLight.Type == ShadowLightType.Directional && lightIndex >= 0)
             {
                 activeShadowLightCount = 1;
-                shadowedDirectionalLightIndex = shadowLight.LightIndex;
+                shadowedDirectionalLightIndex = lightIndex;
                 shadowLightViewProjection = shadowLight.LightViewProjection;
                 shadowDepthBias = shadowLight.DepthBias;
                 shadowNormalBias = shadowLight.NormalBias;

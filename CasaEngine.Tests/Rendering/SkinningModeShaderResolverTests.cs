@@ -41,6 +41,22 @@ public class SkinningModeShaderResolverTests
         Assert.True(dualQuaternion.IsBuiltIn);
     }
 
+    [Theory]
+    [InlineData(SkinningMode.LinearBlend)]
+    [InlineData(SkinningMode.DualQuaternion)]
+    public void ResolveUnlit_ReturnsTheSkinningEffectUnderItsUnlitId(SkinningMode skinningMode)
+    {
+        var resolved = SkinningModeShaderResolver.ResolveUnlit(skinningMode);
+
+        Assert.Equal(
+            skinningMode == SkinningMode.LinearBlend
+                ? EffectiveShaderResolver.LinearBlendSkinnedUnlitEffectShaderId
+                : EffectiveShaderResolver.DualQuaternionSkinnedUnlitEffectShaderId,
+            resolved.ShaderId);
+        Assert.Equal(EffectiveShaderResolver.SkinnedEffectContentName, resolved.ContentName);
+        Assert.True(resolved.IsBuiltIn);
+    }
+
     [Fact]
     public void ResolveVertexDeclaration_ReturnsLinearBlendVertexContract()
     {

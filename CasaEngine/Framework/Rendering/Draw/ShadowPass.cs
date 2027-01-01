@@ -237,7 +237,8 @@ public sealed class ShadowPass : RenderPass
     }
 
     /// <summary>
-    /// The light of the shadow map of a view: false when its shadows are off or no directional light casts one. The pass
+    /// The light of the shadow map of a view: false when its shadows are off or no directional light casts one. It is the first light
+    /// that casts, whatever its lighting layers: the layers do not change which models cast a shadow (ADR-0608). The pass
     /// and the search for off-screen casters (<see cref="Scene.World.World.Draw(in RenderFrame)"/>) both ask here, so they
     /// cannot disagree on the volume.
     /// </summary>
@@ -253,8 +254,7 @@ public sealed class ShadowPass : RenderPass
             return false;
         }
 
-        int lightIndex = FindShadowCastingDirectionalLightIndex(lighting);
-        if (lightIndex < 0)
+        if (!lighting.TryFindShadowCaster(out DirectionalLight light, out int lightIndex))
         {
             return false;
         }
@@ -263,22 +263,9 @@ public sealed class ShadowPass : RenderPass
             settings,
             lightIndex,
             cameraPosition,
-            lighting.DirectionalLights[lightIndex].Direction,
+            light.Direction,
             Math.Max(1, settings.Resolution));
         return true;
-    }
-
-    private static int FindShadowCastingDirectionalLightIndex(LightingContext lighting)
-    {
-        for (int i = 0; i < lighting.ActiveDirectionalLightCount; i++)
-        {
-            if (lighting.DirectionalLights[i].CastShadows)
-            {
-                return i;
-            }
-        }
-
-        return -1;
     }
 
     /// <summary>

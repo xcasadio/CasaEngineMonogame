@@ -132,6 +132,14 @@ public sealed class ShaderVariantLibrary
     public static Dictionary<string, string> BuildDualQuaternionSkinnedPbrEffectAliases()
         => BuildCanonicalAliasMap(_ => "RiggedModelDrawPbrDualQuaternion");
 
+    /// <summary>Returns alias map sending every canonical technique name to the unlit linear blend skinning technique of skinEffect.fx.</summary>
+    public static Dictionary<string, string> BuildSkinnedUnlitEffectAliases()
+        => BuildCanonicalAliasMap(_ => "RiggedModelDrawUnlit");
+
+    /// <summary>Returns alias map sending every canonical technique name to the unlit dual quaternion skinning technique of skinEffect.fx.</summary>
+    public static Dictionary<string, string> BuildDualQuaternionSkinnedUnlitEffectAliases()
+        => BuildCanonicalAliasMap(_ => "RiggedModelDrawUnlitDualQuaternion");
+
     // Lookup -------------------------------------------------------------
 
     /// <summary>

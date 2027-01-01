@@ -248,7 +248,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         SkinnedDissolve dissolve,
         float cameraOcclusion = 0f,
         CasaEngine.Framework.Scene.Entities.Components.CameraOccluderComponent cameraOccluder = null,
-        ISkinnedMeshTextureRegionSource textureRegions = null)
+        ISkinnedMeshTextureRegionSource textureRegions = null,
+        ModelLighting lighting = default)
     {
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentNullException.ThrowIfNull(poseProvider);
@@ -280,6 +281,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         info.BackgroundPriority = backgroundPriority;
         info.CameraOcclusion = cameraOcclusion;
         info.CameraOccluder = cameraOccluder;
+        info.Lighting = lighting;
         info.SubmissionOrder = _submissionOrder.Next();
         var submissions = renderLayer == MeshRenderLayer.Background ? _backgroundMeshes : _meshInfos;
         submissions.Add(info);
@@ -371,7 +373,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
     }
 
     /// <summary>
-    /// Registers the skinning effect under the four skinning shader ids and builds the shader selector. The shader manager and the
+    /// Registers the skinning effect under the six skinning shader ids and builds the shader selector. The shader manager and the
     /// variant library exist only when <paramref name="assetContentManager"/> is given. <see cref="_shader"/> must be loaded.
     /// </summary>
     internal void MountShaders(AssetContentManager assetContentManager)
@@ -380,6 +382,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         var dualQuaternionShader = SkinningModeShaderResolver.Resolve(SkinningMode.DualQuaternion);
         var linearBlendPbrShader = SkinningModeShaderResolver.ResolvePbr(SkinningMode.LinearBlend);
         var dualQuaternionPbrShader = SkinningModeShaderResolver.ResolvePbr(SkinningMode.DualQuaternion);
+        var linearBlendUnlitShader = SkinningModeShaderResolver.ResolveUnlit(SkinningMode.LinearBlend);
+        var dualQuaternionUnlitShader = SkinningModeShaderResolver.ResolveUnlit(SkinningMode.DualQuaternion);
 
         if (assetContentManager is not null)
         {
@@ -393,6 +397,10 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             _variantLibrary.RegisterTechniqueAliases(linearBlendPbrShader.ShaderId, ShaderVariantLibrary.BuildSkinnedPbrEffectAliases());
             _shaderManager.RegisterShader(dualQuaternionPbrShader.ShaderId, _shader);
             _variantLibrary.RegisterTechniqueAliases(dualQuaternionPbrShader.ShaderId, ShaderVariantLibrary.BuildDualQuaternionSkinnedPbrEffectAliases());
+            _shaderManager.RegisterShader(linearBlendUnlitShader.ShaderId, _shader);
+            _variantLibrary.RegisterTechniqueAliases(linearBlendUnlitShader.ShaderId, ShaderVariantLibrary.BuildSkinnedUnlitEffectAliases());
+            _shaderManager.RegisterShader(dualQuaternionUnlitShader.ShaderId, _shader);
+            _variantLibrary.RegisterTechniqueAliases(dualQuaternionUnlitShader.ShaderId, ShaderVariantLibrary.BuildDualQuaternionSkinnedUnlitEffectAliases());
         }
 
         _shaderSelector = new RenderShaderSelector(_shader, _shaderManager, _variantLibrary);
@@ -400,6 +408,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         _shaderSelector.RegisterShader(dualQuaternionShader.ShaderId, _shader);
         _shaderSelector.RegisterShader(linearBlendPbrShader.ShaderId, _shader);
         _shaderSelector.RegisterShader(dualQuaternionPbrShader.ShaderId, _shader);
+        _shaderSelector.RegisterShader(linearBlendUnlitShader.ShaderId, _shader);
+        _shaderSelector.RegisterShader(dualQuaternionUnlitShader.ShaderId, _shader);
     }
 
     public bool TryReloadBuiltInShader(string contentName, Effect effect)
@@ -433,6 +443,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
 
     private void Flush(in RenderFrame frame, RenderStats stats, ViewTransparentQueue transparentQueue)
     {
+        (frame.Lighting ?? DefaultLighting).BeginDraws();
         try
         {
             if (HasBackgroundMeshes)
@@ -556,7 +567,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         {
             Device = GraphicsDevice,
             Frame = frame,
-            Lighting = frame.Lighting ?? DefaultLighting,
+            Lighting = ResolveLights(in frame, item.Info),
+            AmbientOverride = item.Info.Lighting.AmbientOverride,
             Environment = frame.Environment,
             Ibl = frame.Ibl,
             Stats = stats,
@@ -630,7 +642,17 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                     meshInfo.SkinnedMesh.SkinningMode,
                     meshInfo.PoseProvider.CanUseDualQuaternionSkinning);
 
-                DrawRiggedModel(meshInfo, effectiveSkinningMode, in context);
+                if (meshInfo.Lighting.IsDefault)
+                {
+                    DrawRiggedModel(meshInfo, effectiveSkinningMode, in context);
+                }
+                else
+                {
+                    RenderContext own = context;
+                    own.Lighting = ResolveLights(in frame, meshInfo);
+                    own.AmbientOverride = meshInfo.Lighting.AmbientOverride;
+                    DrawRiggedModel(meshInfo, effectiveSkinningMode, in own);
+                }
             }
 
             if (transparentQueue is null && context.Frame.DebugState is not { HideTransparent: true })
@@ -638,13 +660,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                 _transparentMeshes.Sort(TransparentOrder);
                 foreach (var item in _transparentMeshes)
                 {
-                    DrawNearestLayerDepth(in item, in context);
-                    DrawRiggedMesh(
-                        item.Info.SkinnedMesh, item.Mesh, item.Texture, item.Info.World, item.Info.PoseProvider,
-                        item.SkinningMode, item.Info.ReceiveShadows, item.Info.Material, item.Info.PbrMaterial,
-                        item.Info.TintColor, item.Info.TintAmount, item.Info.BlendModeOverride, item.Info.Opacity,
-                        item.Info.BaseTintColor, item.Info.BaseTintAmount, item.Info.TextureRegions, item.Info.Dissolve, in context,
-                        cameraOcclusion: item.Info.CameraOcclusion, cameraOccluder: item.Info.CameraOccluder);
+                    DrawTransparent(in item, in frame, stats);
                 }
             }
             else if (transparentQueue is not null && (_transparentMeshes.Count > 0 || transparentQueue.RetainSkinnedShadowCasters))
@@ -707,13 +723,18 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         _shaderCache.ResetFrame();
     }
 
+    // The lights that reach a submitted model: those of the view, chosen for its lighting layers (ADR-0608).
+    private LightingContext ResolveLights(in RenderFrame frame, SkinnedMeshInfo info)
+        => (frame.Lighting ?? DefaultLighting).ForLayers(info.Lighting.Layers);
+
     internal void DrawTransparent(in TransparentMesh item, in RenderFrame frame, RenderStats stats)
     {
         var context = new RenderContext
         {
             Device = GraphicsDevice,
             Frame = frame,
-            Lighting = frame.Lighting ?? DefaultLighting,
+            Lighting = ResolveLights(in frame, item.Info),
+            AmbientOverride = item.Info.Lighting.AmbientOverride,
             Environment = frame.Environment,
             Shadows = _staticMeshRendererComponent?.ShadowResources,
             Ibl = frame.Ibl,
@@ -894,7 +915,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                     {
                         LitDiffuseMaterial diffuseMaterial = meshInfo.PbrMaterial is null ? meshInfo.Material ?? _defaultMaterial : null;
                         ShaderFeature colourFeatures = ResolveColourFeatures(material, diffuseMaterial, mesh);
-                        var colourShader = EffectiveShaderResolver.Resolve(material, colourFeatures, effectiveSkinningMode);
+                        var colourShader = ResolveColourShader(material, colourFeatures, effectiveSkinningMode,
+                            IsDrawnUnlit(mesh, meshInfo.Material, meshInfo.PbrMaterial));
                         if (!CameraOcclusionShaderBinder.CanDraw(_shaderSelector!.Resolve(colourShader.ShaderId, colourFeatures).Shader, meshInfo.CameraOcclusion))
                         {
                             continue;
@@ -943,6 +965,15 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
 
         return features;
     }
+
+    // True when the mark of the imported material decides the draw: a material given by the component wins over it (ADR-0607).
+    private static bool IsDrawnUnlit(RiggedModel.RiggedModelMesh mesh, LitDiffuseMaterial materialOverride, LitPbrMaterial pbrMaterial)
+        => materialOverride is null && pbrMaterial is null && mesh.ImportedMaterial is { Unlit: true };
+
+    private static EffectiveShaderReference ResolveColourShader(MaterialBase material, ShaderFeature features, SkinningMode skinningMode, bool unlit)
+        => unlit
+            ? SkinningModeShaderResolver.ResolveUnlit(skinningMode)
+            : EffectiveShaderResolver.Resolve(material, features, skinningMode);
 
     /// <summary>
     /// Draws one skinned mesh into the scene depth pre-pass target with the <c>RiggedModelSceneDepth</c> technique of
@@ -1225,7 +1256,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         SamplerState samplerOverride = mesh.UseNearestFiltering ? SamplerState.PointClamp : null;
 
         var features = ResolveColourFeatures(material, diffuseMaterial, mesh);
-        var effectiveShader = EffectiveShaderResolver.Resolve(material, features, skinningMode);
+        bool unlit = IsDrawnUnlit(mesh, materialOverride, pbrMaterial);
+        var effectiveShader = ResolveColourShader(material, features, skinningMode, unlit);
         var resolvedShader = _shaderSelector!.Resolve(effectiveShader.ShaderId, features);
         if (!CameraOcclusionShaderBinder.CanDraw(resolvedShader.Shader, cameraOcclusion))
         {
@@ -1311,6 +1343,12 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                     ? "RiggedModelDrawPbrDualQuaternion"
                     : "RiggedModelDrawPbr");
             }
+            else if (unlit)
+            {
+                resolvedShader.Shader.SelectTechnique(skinningMode == SkinningMode.DualQuaternion
+                    ? "RiggedModelDrawUnlitDualQuaternion"
+                    : "RiggedModelDrawUnlit");
+            }
             else if (ReferenceEquals(resolvedShader.Shader, _shader)
                 && effectiveShader.ShaderId == SkinningModeShaderResolver.Resolve(skinningMode).ShaderId)
             {
@@ -1347,6 +1385,11 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                     resolvedShader.Shader.SetTextureParameter(ShaderParameterNames.DetailTexture, diffuseMaterial.DetailTexture, context.Stats);
                 }
             }
+        }
+
+        if (unlit)
+        {
+            resolvedShader.Shader.SetParameter(ShaderParameterNames.BaseColor, mesh.ImportedMaterial.UnlitBaseColor);
         }
 
         // Per-mesh alpha cutoff wins over whatever the material bound above (0 = disabled).
@@ -1406,7 +1449,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             bool needsAlpha = coverage.IsBlend || mesh.AlphaCutoff > 0f
                 || DebugViewDraw.NeedsTextureAlpha(material, material.BlendState);
             if (!ReferenceEquals(resolvedShader.Shader, _shader) || material.ShaderAssetId != Guid.Empty
-                || !DebugViewDraw.WhitenSkinned(_shader, white, material, sampled, needsAlpha, in context))
+                || !DebugViewDraw.WhitenSkinned(_shader, white, material, unlit, sampled, needsAlpha, in context))
             {
                 white.SkippedItems++;
             }
@@ -1615,6 +1658,9 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         public SkinnedDissolve Dissolve { get; set; }
 
         public bool UseNearestFadedSurface { get; set; }
+
+        /// <summary>The light the submitting component receives (ADR-0608).</summary>
+        public ModelLighting Lighting { get; set; }
 
         /// <summary>The camera occlusion of the submitting entity in the view (ADR-0394); 0 draws the mesh.</summary>
         public float CameraOcclusion { get; set; }

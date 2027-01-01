@@ -30,10 +30,10 @@ internal sealed class GltfPreviewRuntimeScope : IDisposable
     private readonly string _folder;
     private readonly Dictionary<Guid, AssetInfo> _infos;
 
-    public GltfPreviewRuntimeScope(GraphicsDevice device)
+    public GltfPreviewRuntimeScope(GraphicsDevice device, bool unlit = false)
     {
         _folder = GltfPreviewFixture.NewFolder();
-        GltfPreviewFixture.WriteGlb(GlbFullPath);
+        GltfPreviewFixture.WriteGlb(GlbFullPath, unlit);
         File.WriteAllText(Path.Combine(_folder, ModelFile), $$"""
             {
               "id": "{{ModelId}}",

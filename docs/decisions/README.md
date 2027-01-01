@@ -574,6 +574,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0604](0604-the-remote-control-replays-input-inside-the-editor-window.md) | The remote control replays mouse and keyboard input inside the editor window | Accepted | 2027-01-01 |
 | [ADR-0605](0605-undoing-a-deletion-gives-the-entity-its-place-back.md) | Undoing a deletion gives the entity its place back | Accepted | 2027-01-01 |
 | [ADR-0606](0606-an-asset-dropped-in-the-view-goes-under-the-pointer.md) | An asset dropped in the view goes under the pointer | Accepted, amended by ADR-0614 | 2027-01-01 |
+| [ADR-0607](0607-a-skinned-mesh-honours-the-unlit-material-of-its-file.md) | A skinned mesh honours the unlit material of its file | Proposed | 2027-01-01 |
+| [ADR-0608](0608-lighting-layers-choose-the-lights-of-a-model-and-a-model-can-replace-the-ambient.md) | Lighting layers choose the lights of a model, and a model can replace the ambient | Proposed | 2027-01-01 |
 | [ADR-0610](0610-the-obsolete-members-are-removed.md) | The obsolete members are removed, not kept behind [Obsolete] | Accepted | 2027-01-01 |
 | [ADR-0613](0613-dialogue-answers-take-their-look-from-the-box-markup-and-tell-when-the-mark-moves.md) | Dialogue answers take their look from the box markup, and the box tells when the mark moves | Proposed | 2027-01-01 |
 | [ADR-0614](0614-what-is-dropped-in-the-view-stands-on-the-surface.md) | What is dropped in the view stands on the surface, by its bounds | Accepted | 2027-01-01 |

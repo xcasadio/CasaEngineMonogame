@@ -118,6 +118,9 @@ public struct RenderItem
     /// </summary>
     internal RenderGroupTint GroupTint;
 
+    /// <summary>The light the submitting component receives (ADR-0608). The default value is the one of a component that sets nothing.</summary>
+    internal ModelLighting Lighting;
+
     /// <summary>
     /// How much the camera occluder of the submitting entity takes this draw away in the current view (ADR-0394): 0, the default,
     /// draws it; 1 leaves the colour and depth passes, while the shadow pass keeps it.

@@ -208,6 +208,12 @@
 #begin SkinnedMesh/flipbook_character.model
 /copy:SkinnedMesh/flipbook_character.model
 
+#begin SkinnedMesh/flipbook_character_unlit.gltf
+/copy:SkinnedMesh/flipbook_character_unlit.gltf
+
+#begin SkinnedMesh/flipbook_character_unlit.model
+/copy:SkinnedMesh/flipbook_character_unlit.model
+
 #begin StaticModels/painted_tiles.gltf
 /copy:StaticModels/painted_tiles.gltf
 

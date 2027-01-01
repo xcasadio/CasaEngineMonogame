@@ -255,6 +255,19 @@ public sealed class RiggedModelMaterial
     public RiggedMaterialBlendMode BlendMode { get; internal set; }
     public bool DoubleSided { get; internal set; }
 
+    /// <summary>
+    /// True when the source material has the glTF extension <c>KHR_materials_unlit</c>: the submesh is drawn with its base colour
+    /// (factor, texture and vertex colour) and no lighting, and the other channels are kept but not read (ADR-0607). A material
+    /// given by the component wins over it.
+    /// </summary>
+    public bool Unlit { get; internal set; }
+
+    /// <summary>
+    /// The <c>BaseColor</c> constant of the unlit techniques: <see cref="BaseColorFactor"/> as a display colour, which is what the
+    /// skinning effect multiplies. Its alpha is not read there: it goes through <see cref="SkinnedMaterialCoverage"/>.
+    /// </summary>
+    internal Vector4 UnlitBaseColor => ColorSpace.Encode(BaseColorFactor);
+
     public RiggedMaterialTexture BaseColorTexture { get; internal set; }
     public RiggedMaterialTexture MetallicRoughnessTexture { get; internal set; }
     public RiggedMaterialTexture NormalTexture { get; internal set; }

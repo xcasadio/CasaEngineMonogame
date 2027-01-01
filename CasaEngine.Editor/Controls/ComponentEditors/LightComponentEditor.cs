@@ -15,6 +15,7 @@ public sealed class LightComponentEditor : TransformComponentEditor
         nameof(LightComponent.SpecularColor),
         nameof(LightComponent.Intensity),
         nameof(LightComponent.CastShadows),
+        nameof(LightComponent.LightingLayers),
     };
 
     private LightComponent LightComponent => (LightComponent)Component;

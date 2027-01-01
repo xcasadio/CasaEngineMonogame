@@ -495,6 +495,12 @@ public class RiggedModel : IAssetable
             }
         }
 
+        // A mesh whose imported material is marked unlit takes its own technique (ADR-0607); an effect without it draws every mesh alike.
+        EffectTechnique litTechnique = Effect.CurrentTechnique;
+        EffectTechnique unlitTechnique = Effect.Techniques[effectiveSkinningMode == SkinningMode.DualQuaternion
+            ? "RiggedModelDrawUnlitDualQuaternion"
+            : "RiggedModelDrawUnlit"];
+
         // The immediate draw has no component, so no tint and no dissolve (ADR-0295, ADR-0296, ADR-0386).
         Effect.Parameters[ShaderParameterNames.SkinnedTintAmount]?.SetValue(0.0f);
         Effect.Parameters[ShaderParameterNames.SkinnedBaseTintAmount]?.SetValue(0.0f);
@@ -515,7 +521,7 @@ public class RiggedModel : IAssetable
                 var texture = ResolveMeshTexture(mesh, DefaultTexture, gd);
                 if (texture is not null && mesh.VertexBuffer is not null && mesh.IndexBuffer is not null)
                 {
-                    DrawImmediateMesh(gd, mesh, texture, world, viewProjection, false, default);
+                    DrawImmediateMesh(gd, mesh, texture, world, viewProjection, false, default, litTechnique, null);
                 }
             }
 
@@ -566,7 +572,7 @@ public class RiggedModel : IAssetable
                     gd.RasterizerState = mesh.IsDoubleSided ? RasterizerState.CullNone : savedRasterizer;
                     gd.SamplerStates[0] = mesh.UseNearestFiltering ? SamplerState.PointClamp : savedSampler0;
                     gd.SamplerStates[1] = gd.SamplerStates[0];
-                    DrawImmediateMesh(gd, mesh, texture, world, viewProjection, true, coverage);
+                    DrawImmediateMesh(gd, mesh, texture, world, viewProjection, true, coverage, litTechnique, unlitTechnique);
                 }
             }
 
@@ -577,7 +583,7 @@ public class RiggedModel : IAssetable
                 gd.SamplerStates[0] = item.Mesh.UseNearestFiltering ? SamplerState.PointClamp : savedSampler0;
                 gd.SamplerStates[1] = gd.SamplerStates[0];
                 DrawImmediateMesh(gd, item.Mesh, item.Texture, world, viewProjection, true,
-                    SkinnedMaterialCoverage.Resolve(item.Mesh, null, null));
+                    SkinnedMaterialCoverage.Resolve(item.Mesh, null, null), litTechnique, unlitTechnique);
             }
         }
         finally
@@ -591,6 +597,7 @@ public class RiggedModel : IAssetable
             overrideParameter.SetValue(savedOverride);
             doubleSidedParameter.SetValue(savedDoubleSided);
             premultiplyParameter?.SetValue(savedPremultiply);
+            Effect.CurrentTechnique = litTechnique;
             _immediateTransparentMeshes.Clear();
         }
     }
@@ -602,8 +609,17 @@ public class RiggedModel : IAssetable
         Matrix world,
         Matrix viewProjection,
         bool supportsCoverage,
-        SkinnedMaterialCoverage coverage)
+        SkinnedMaterialCoverage coverage,
+        EffectTechnique litTechnique,
+        EffectTechnique unlitTechnique)
     {
+        bool unlit = unlitTechnique is not null && mesh.ImportedMaterial is { Unlit: true };
+        Effect.CurrentTechnique = unlit ? unlitTechnique : litTechnique;
+        if (unlit)
+        {
+            Effect.Parameters[ShaderParameterNames.BaseColor]?.SetValue(mesh.ImportedMaterial.UnlitBaseColor);
+        }
+
         if (supportsCoverage)
         {
             if (!coverage.IsLegacy)

@@ -567,6 +567,47 @@ public sealed class SceneCapturePassGpuTests
         });
     }
 
+    /// <summary>ADR-0608, from the components of a world to the pixels: a part added by hand, and one that follows its model.</summary>
+    [GpuFact]
+    public void AnImageLightsEachModel_WithTheLightsOfItsLayers()
+    {
+        Run(rig =>
+        {
+            Entity left = rig.Add("Left", rig.Lit(Color.White), new Vector3(-6f, 0f, 0f));
+            Entity right = rig.Create("Right", rig.Lit(Color.White), new Vector3(6f, 0f, 0f));
+            var part = (StaticModelSubMeshComponent)right.RootComponent;
+            var model = new StaticModelComponent { LightingLayers = LightingLayers.Layer2 };
+            right.RootComponent = model;
+            model.AddChildComponent(part);
+            rig.Scene.Harness.AddToWorld(right);
+            part.IsGeneratedFromModel = true;
+            AddSun(Color.Red, LightingLayers.Default);
+            AddSun(Color.Lime, LightingLayers.Layer2);
+
+            Color[] pixels = rig.CaptureColor(rig.TopDown(left, right));
+            AssertIs(Color.Red, At(pixels, -6f, 0f));
+            AssertIs(Color.Lime, At(pixels, 6f, 0f));
+
+            ((PrimitiveComponent)left.RootComponent).LightingLayers = LightingLayers.Layer2;
+            model.LightingLayers = LightingLayers.Default;
+            part.LightingLayers = LightingLayers.None;
+            pixels = rig.CaptureColor(rig.TopDown(left, right));
+            AssertIs(Color.Lime, At(pixels, -6f, 0f));
+            AssertIs(Color.Red, At(pixels, 6f, 0f));
+
+            void AddSun(Color color, LightingLayers layers)
+            {
+                var light = new LightComponent { Color = color, LocalOrientation = LookDown, LightingLayers = layers };
+                var entity = new Entity { Name = "Sun", RootComponent = light };
+                rig.World.AddEntityReferenceImmediate(new EntityReference { Entity = entity }, entity);
+            }
+
+            // The ambient of the world is low and grey.
+            static void AssertIs(Color expected, Color actual)
+                => Assert.True(expected == Color.Red ? actual.R > actual.G + 100 : actual.G > actual.R + 100, $"{actual}, expected {expected}");
+        });
+    }
+
     [GpuFact]
     public void ACaptureThatThrows_GivesTheTintsBack()
     {
