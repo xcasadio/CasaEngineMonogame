@@ -21,7 +21,7 @@ namespace CasaEngine.Tests.UI.Backend;
 /// <summary>
 /// The pixels of a representative desktop, drawn in a view that does not start at the corner of its target: text, rounded borders, a scroll viewer
 /// (rectangle clip), nested rectangle and stencil clips, textured triangles, an image, translucency, a transform, ellipses, rotated and flipped
-/// textures, the blend modes, linear sampling, shadowed text, an effect and a temporary render target. It holds the picture still while the drawing
+/// textures, the blend modes (subtractive included), linear sampling, shadowed text, an effect and a temporary render target. It holds the picture still while the drawing
 /// code of the engine changes. The mask clip is not drawn: the clip resolver only picks it when the device reports no stencil, which it never does.
 /// See <see cref="ReferenceDesktopFramePixels"/> for the expected hashes.
 /// </summary>
@@ -238,7 +238,7 @@ public class UiRepresentativeDesktopPixelsGpuTests
         dt.DrawTextureTo(image, new Rectangle(0, 0, 3, 2), new Rectangle(535, 65, 30, 20), Color.White, Vector2.Zero, 0f, 0f, UIDrawFlip.Horizontal);
         dt.DrawTextureAt(image, new Rectangle(0, 0, 3, 2), new Vector2(600, 90), Color.White, new Vector2(1, 1), -0.4f, 9, 11, 0f, UIDrawFlip.Vertical);
 
-        BlendType[] blends = { BlendType.Additive, BlendType.NonPremultiplied, BlendType.Opaque };
+        BlendType[] blends = { BlendType.Additive, BlendType.NonPremultiplied, BlendType.Opaque, BlendType.Subtractive };
         for (int i = 0; i < blends.Length; i++)
         {
             using (dt.SetDrawSettingsTemporary(dt.CurrentSettings with { BlendType = blends[i] }))

@@ -68,6 +68,7 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
   Complété après relecture : ellipses, textures tournées et retournées, modes de mélange additif, non prémultiplié et opaque, échantillonnage linéaire borné et répété, texte ombré, effet, cible temporaire, enregistrés sur l'ancien dessin (`CasaDrawTransaction`), verts deux fois.
   Défaut 2 de la relecture : MGUI garde les réglages d'un dégradé (`DerivedDrawSettingsCache.WithSampler`) ; test rouge avant (60 000 o pour 500 dégradés), vert après.
   Défaut 3 de la relecture : MGUI rend les échantillonneurs 0 à 2 ; test rouge avant, vert après ; ADR 0069 de MGUI à jour. La ligne « État de la carte » de D3 est donc dépassée : MGUI rend l'état comme le moteur.
+  Mélange soustractif ajouté à la référence (défaut 5 de la relecture de 4.3), enregistré sur l'ancien dessin, vert deux fois.
 - [x] ✅ 4.2 MGUI : découpage dans le repère de la vue ; ADR 0071 de MGUI.
   Validation : test d'une vue décalée, rouge avant ; pixels identiques pour une vue en 0, 0. Commit MGUI : `fix(rendering): clip in the space of the view`.
   Fait : MGUI `04be13f5` et ADR MGUI 0071 ; test d'une vue décalée rouge avant (2 échecs sur 3, la vue en 0, 0 passait), vert après ; tests Integration, Architecture et Rendering de MGUI verts (2594).
