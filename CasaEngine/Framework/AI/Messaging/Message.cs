@@ -103,7 +103,7 @@ public class Message
     {
         if (id == Guid.Empty)
         {
-            message = "ID must  be greater or equal than -1";
+            message = "The id must not be empty.";
             return false;
         }
 

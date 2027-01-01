@@ -53,7 +53,7 @@ public sealed class GridPathfinder2D
         costs[startIndex] = 0f;
 
         var open = new PriorityQueue<int, float>();
-        open.Enqueue(startIndex, EstimateCost(start, goal, query.AllowDiagonalMovement));
+        open.Enqueue(startIndex, EstimateCost(start, goal, query.AllowDiagonalMovement) * grid.MinimumCost);
 
         while (open.Count > 0)
         {
@@ -115,7 +115,7 @@ public sealed class GridPathfinder2D
             cameFrom[neighborIndex] = currentIndex;
             costs[neighborIndex] = newCost;
             var neighbor = new Point(neighborX, neighborY);
-            float priority = newCost + EstimateCost(neighbor, goal, query.AllowDiagonalMovement);
+            float priority = newCost + EstimateCost(neighbor, goal, query.AllowDiagonalMovement) * grid.MinimumCost;
             open.Enqueue(neighborIndex, priority);
         }
     }

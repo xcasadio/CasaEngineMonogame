@@ -118,7 +118,7 @@ Not applicable: no editor panel, inspector or asset type exposes the bus or the 
 
 ## Limitations
 
-- A message to a receiver with no endpoint is dropped without a log. An immediate send returns `false`; a queued message would be removed from the queue and lost (D4).
+- A message to a receiver with no endpoint is not delivered. An immediate send returns `false`; a delayed one is dropped at its time, with a warning that names its type and its receiver.
 - Endpoints are resolved only when an entity enters the world (D5).
 - `SendMessage` allocates a `Message` each call, and a queued one a second object; removing the head of the queue is O(n) (D6).
 - `FiniteStateMachine<T>`: the three-argument constructor and the `CurrentState` and `GlobalState` setters change state without calling `Exit` or `Enter`, so a global state set that way never gets `Enter`. `Transition` builds a log string on each call, and `Transition(null)` throws `NullReferenceException` (D8).

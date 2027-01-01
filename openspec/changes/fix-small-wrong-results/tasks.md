@@ -12,8 +12,9 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 - [x] ✅ 1.2 Caméra de départ (S03-D17, D3).
   Fichiers : `DefaultRuntimeViewBootstrapper.cs`. Docs : `cameras-and-views.md`. Commit : `fix(cameras): start with an active camera, children included`.
   Fait : une caméra active seulement, racines d'abord puis enfants (`ActiveCameraSearch`). Sans caméra active, une caméra par défaut est créée, avec l'avertissement existant « No camera found », que les démos cherchent.
-- [ ] ⏳ 1.3 Messages et chemins (S26-D4, S26-D7, S22-D6, S25-D21, D5).
+- [x] ✅ 1.3 Messages et chemins (S26-D4, S26-D7, S22-D6, S25-D21, D5).
   Fichiers : `WorldMessageBus.cs`, `Message.cs`, `CutsceneActionCoroutineFactory.cs`, `GridPathfinder2D.cs`. Docs : `ai-navigation.md`. Commit : `fix(ai): log lost messages and return the cheapest path`.
+  Fait : message différé perdu écrit au journal avec son type et son destinataire ; erreur d'identifiant vide en mots ; estimation multipliée par le plus petit coût de la grille (au plus 1) ; tout échec de `NavigateTo` écrit au journal.
 - [ ] ⏳ 1.4 ▶ Événement d'animation coupé avec les notifications (S14-D25).
   Fichiers : `SkinnedMeshComponent.cs`. Docs : `skeletal-animation.md`. Commit : `fix(animation): hold the event when gameplay notifications are off`.
 - [ ] ⏳ 1.5 Pose en pause, axe Z et boîte d'un modèle animé (S14-D12, S14-D13, S13-D8, D4).
@@ -22,6 +23,10 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
   Fichiers : `DialogueScreen.cs`. Commit : `fix(dialogue): show the speaker name as written`.
 - [ ] ⏳ 1.7 Sprite coupé et texture de remplacement (S16-D22, S01-D12).
   Fichiers : `AnimatedSpriteComponent.cs`, `CasaEngineGame.cs`. Commit : `fix(sprites): update the children of a stopped animated sprite`.
+- [ ] ⏳ 1.8 Indice de joueur hors plage (reste de S02-D5, noté au lot F).
+  Fichiers : `PlayerStartComponent.cs`. Commit : `fix(world): keep the first player for an unknown player index`.
+- [ ] ⏳ 1.9 Valeur de projet mal typée : nommer la clé (reste du lot F).
+  Fichiers : `ProjectSettingsHelper.cs`. Commit : `fix(project): name the setting that has a wrong value`.
 
 ## 2. Éditeur, outils et démos
 
