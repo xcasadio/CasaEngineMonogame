@@ -19,8 +19,9 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
 - [ ] 🧪 1.5 Propriété à choix, hôtes de vues d'inspecteur, boutons et textes d'état des panneaux ; chaque bouton garde sa largeur.
   Validation : tests `Editor.Inspector`, captures des panneaux avant et après. Commit : `refactor(editor): share the small controls of the asset panels`.
   Note : boutons (16 panneaux), textes d'état et hôtes de vues réunis ; la propriété à choix et les boutons de VisualEffectAssetInspectorPanel/ParticleAssetInspectorPanel ne sont pas touchés (fichiers de feat/finish-trails) ; captures avant/après non prises, mêmes valeurs de propriétés qu'avant.
-- [ ] ⏳ 1.6 File d'attente et cycle de rendu communs aux miniatures de particules et de sprites.
+- [ ] 🧪 1.6 File d'attente et cycle de rendu communs aux miniatures de particules et de sprites.
   Validation : tests des miniatures, images identiques. Commit : `refactor(editor): share the queue of the scene thumbnails`.
+  Note : file et cycle réunis dans SceneThumbnailQueue ; préparation de scène, vue et encodage inchangés ; images non comparées dans l'éditeur.
 
 ## 2. Moteur et services d'édition
 

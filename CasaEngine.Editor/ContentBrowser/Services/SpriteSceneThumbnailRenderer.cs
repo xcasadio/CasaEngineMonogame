@@ -22,25 +22,11 @@ namespace CasaEngine.Editor.ContentBrowser.Services;
 
 internal sealed class SpriteSceneThumbnailRenderer : IAssetThumbnailRenderer
 {
-    private sealed class PendingThumbnailRequest
-    {
-        public PendingThumbnailRequest(long requestId, string path)
-        {
-            RequestId = requestId;
-            Path = path;
-        }
-
-        public long RequestId { get; }
-
-        public string Path { get; }
-    }
-
     private readonly HostedEditorGameAdapter _editorRuntime;
     private readonly GraphicsDevice _graphicsDevice;
     private readonly int _thumbnailSize;
     private readonly PreviewWorldDriver _previewWorldDriver;
-    private readonly Queue<PendingThumbnailRequest> _pendingRequests = new();
-    private readonly Queue<AssetThumbnailRenderResult> _completedResults = new();
+    private readonly SceneThumbnailQueue _queue;
 
     private RenderTargetSurface _surface;
     private RenderView _renderView;
@@ -48,7 +34,6 @@ internal sealed class SpriteSceneThumbnailRenderer : IAssetThumbnailRenderer
     private EditorSpritePreviewComponent _previewSpriteComponent;
     private Entity _cameraEntity;
     private PerspectiveCameraComponent _camera;
-    private PendingThumbnailRequest _activeRequest;
     private bool _disposed;
 
     public SpriteSceneThumbnailRenderer(GraphicsDevice graphicsDevice, int thumbnailSize, HostedEditorGameAdapter editorRuntime)
@@ -59,6 +44,7 @@ internal sealed class SpriteSceneThumbnailRenderer : IAssetThumbnailRenderer
         _graphicsDevice = graphicsDevice;
         _thumbnailSize = Math.Max(32, thumbnailSize);
         _editorRuntime = editorRuntime;
+        _queue = new SceneThumbnailQueue(SetUpScene, EncodeCroppedPng);
         _previewWorldDriver = new PreviewWorldDriver(editorRuntime, new PreviewWorldDriverOptions
         {
             WorldName = "SpriteThumbnailPreviewWorld",
@@ -69,50 +55,11 @@ internal sealed class SpriteSceneThumbnailRenderer : IAssetThumbnailRenderer
     public bool CanRender(string path)
         => string.Equals(Path.GetExtension(path), Constants.FileNameExtensions.Sprite, StringComparison.OrdinalIgnoreCase);
 
-    public void Enqueue(string path, long requestId)
-    {
-        if (_disposed || string.IsNullOrWhiteSpace(path))
-        {
-            return;
-        }
+    public void Enqueue(string path, long requestId) => _queue.Enqueue(path, requestId);
 
-        _pendingRequests.Enqueue(new PendingThumbnailRequest(requestId, path));
-    }
+    public void Update() => _queue.Update();
 
-    public void Update()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        if (_activeRequest != null)
-        {
-            if (!TryCompleteActiveRequest())
-            {
-                return;
-            }
-
-            _activeRequest = null;
-        }
-
-        if (_pendingRequests.Count > 0)
-        {
-            StartNextRequest(_pendingRequests.Dequeue());
-        }
-    }
-
-    public bool TryDequeueCompleted(out AssetThumbnailRenderResult result)
-    {
-        if (_completedResults.Count > 0)
-        {
-            result = _completedResults.Dequeue();
-            return true;
-        }
-
-        result = default;
-        return false;
-    }
+    public bool TryDequeueCompleted(out AssetThumbnailRenderResult result) => _queue.TryDequeueCompleted(out result);
 
     public void Dispose()
     {
@@ -122,9 +69,7 @@ internal sealed class SpriteSceneThumbnailRenderer : IAssetThumbnailRenderer
         }
 
         _disposed = true;
-        _pendingRequests.Clear();
-        _completedResults.Clear();
-        _activeRequest = null;
+        _queue.Close();
 
         if (_renderView != null)
         {
@@ -141,16 +86,15 @@ internal sealed class SpriteSceneThumbnailRenderer : IAssetThumbnailRenderer
         _cameraEntity = null;
     }
 
-    private void StartNextRequest(PendingThumbnailRequest request)
+    private SceneThumbnailView? SetUpScene(string path)
     {
         EnsureRenderViewCreated();
 
-        if (!SpriteAssetInspectorPanel.TryLoadAsset(request.Path, out var spriteAsset)
+        if (!SpriteAssetInspectorPanel.TryLoadAsset(path, out var spriteAsset)
             || _previewSpriteComponent == null
             || _previewWorldDriver.World == null)
         {
-            _completedResults.Enqueue(new AssetThumbnailRenderResult(request.RequestId, request.Path, null, null, false));
-            return;
+            return null;
         }
 
         // The loaded instance stays private: the one in the content manager belongs to the world and the editor tools.
@@ -158,59 +102,13 @@ internal sealed class SpriteSceneThumbnailRenderer : IAssetThumbnailRenderer
         _previewWorldDriver.RefreshNow();
         ConfigureCamera(spriteAsset);
 
-        if (_renderView == null || _surface?.RenderTarget == null)
-        {
-            _completedResults.Enqueue(new AssetThumbnailRenderResult(request.RequestId, request.Path, null, null, false));
-            return;
-        }
-
-        _renderView.RenderStats.RenderedThisFrame = false;
-        _renderView.Invalidate();
-        _activeRequest = request;
+        return _renderView == null || _surface == null ? null : new SceneThumbnailView(_renderView, _surface);
     }
 
-    private bool TryCompleteActiveRequest()
+    private static (byte[] ImageBytes, XnaPoint SourceSize) EncodeCroppedPng(RenderTarget2D renderTarget)
     {
-        if (_activeRequest == null)
-        {
-            return true;
-        }
-
-        if (_renderView == null || _surface?.RenderTarget == null)
-        {
-            _completedResults.Enqueue(new AssetThumbnailRenderResult(_activeRequest.RequestId, _activeRequest.Path, null, null, false));
-            return true;
-        }
-
-        if (!_renderView.RenderStats.RenderedThisFrame)
-        {
-            return false;
-        }
-
-        try
-        {
-            using var output = new MemoryStream();
-            RenderTarget2D renderTarget = _surface.RenderTarget;
-            renderTarget.SaveAsPng(output, renderTarget.Width, renderTarget.Height);
-            byte[] croppedBytes = CropTransparentPadding(output.ToArray(), out XnaPoint sourceSize);
-            _completedResults.Enqueue(new AssetThumbnailRenderResult(
-                _activeRequest.RequestId,
-                _activeRequest.Path,
-                croppedBytes,
-                sourceSize,
-                true));
-        }
-        catch (Exception exception)
-        {
-            ContentBrowserWarnings.WarnOnce(_activeRequest.Path, "Cannot render the thumbnail of", exception);
-            _completedResults.Enqueue(new AssetThumbnailRenderResult(_activeRequest.RequestId, _activeRequest.Path, null, null, false));
-        }
-        finally
-        {
-            _renderView.RenderStats.RenderedThisFrame = false;
-        }
-
-        return true;
+        byte[] croppedBytes = CropTransparentPadding(SceneThumbnailQueue.SavePng(renderTarget), out XnaPoint sourceSize);
+        return (croppedBytes, sourceSize);
     }
 
     private void EnsurePreviewSceneCreated()

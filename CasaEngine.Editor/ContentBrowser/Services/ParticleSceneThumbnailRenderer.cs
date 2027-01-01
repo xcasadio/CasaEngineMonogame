@@ -40,19 +40,6 @@ internal interface IAssetThumbnailRenderer : IDisposable
 
 internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
 {
-    private sealed class PendingThumbnailRequest
-    {
-        public PendingThumbnailRequest(long requestId, string path)
-        {
-            RequestId = requestId;
-            Path = path;
-        }
-
-        public long RequestId { get; }
-
-        public string Path { get; }
-    }
-
     private const float WarmupSeconds = 0.45f;
     private const int WarmupStepCount = 15;
 
@@ -62,8 +49,7 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
     private readonly WorldEnvironmentSettings _darkEnvironment = PreviewEnvironmentFactory.CreateNeutralPreview(EditorThemePalette.PreviewClearColor);
     private readonly WorldEnvironmentSettings _lightEnvironment = PreviewEnvironmentFactory.CreateNeutralPreview(EditorThemePalette.PreviewLightBackground);
     private readonly PreviewWorldDriver _previewWorldDriver;
-    private readonly Queue<PendingThumbnailRequest> _pendingRequests = new();
-    private readonly Queue<AssetThumbnailRenderResult> _completedResults = new();
+    private readonly SceneThumbnailQueue _queue;
 
     private RenderTargetSurface _surface;
     private RenderView _renderView;
@@ -71,7 +57,6 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
     private ParticleSystemComponent _particleComponent;
     private Entity _cameraEntity;
     private PerspectiveCameraComponent _camera;
-    private PendingThumbnailRequest _activeRequest;
     private bool _disposed;
 
     public ParticleSceneThumbnailRenderer(GraphicsDevice graphicsDevice, int thumbnailSize, HostedEditorGameAdapter editorRuntime)
@@ -82,6 +67,7 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
         _graphicsDevice = graphicsDevice;
         _thumbnailSize = Math.Max(32, thumbnailSize);
         _editorRuntime = editorRuntime;
+        _queue = new SceneThumbnailQueue(SetUpScene, static renderTarget => (SceneThumbnailQueue.SavePng(renderTarget), new Point(renderTarget.Width, renderTarget.Height)));
         _previewWorldDriver = new PreviewWorldDriver(editorRuntime, new PreviewWorldDriverOptions
         {
             WorldName = "ParticleThumbnailPreviewWorld",
@@ -92,50 +78,11 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
     public bool CanRender(string path)
         => string.Equals(Path.GetExtension(path), Constants.FileNameExtensions.Particle, StringComparison.OrdinalIgnoreCase);
 
-    public void Enqueue(string path, long requestId)
-    {
-        if (_disposed || string.IsNullOrWhiteSpace(path))
-        {
-            return;
-        }
+    public void Enqueue(string path, long requestId) => _queue.Enqueue(path, requestId);
 
-        _pendingRequests.Enqueue(new PendingThumbnailRequest(requestId, path));
-    }
+    public void Update() => _queue.Update();
 
-    public void Update()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        if (_activeRequest != null)
-        {
-            if (!TryCompleteActiveRequest())
-            {
-                return;
-            }
-
-            _activeRequest = null;
-        }
-
-        if (_pendingRequests.Count > 0)
-        {
-            StartNextRequest(_pendingRequests.Dequeue());
-        }
-    }
-
-    public bool TryDequeueCompleted(out AssetThumbnailRenderResult result)
-    {
-        if (_completedResults.Count > 0)
-        {
-            result = _completedResults.Dequeue();
-            return true;
-        }
-
-        result = default;
-        return false;
-    }
+    public bool TryDequeueCompleted(out AssetThumbnailRenderResult result) => _queue.TryDequeueCompleted(out result);
 
     public void Dispose()
     {
@@ -145,9 +92,7 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
         }
 
         _disposed = true;
-        _pendingRequests.Clear();
-        _completedResults.Clear();
-        _activeRequest = null;
+        _queue.Close();
 
         if (_renderView != null)
         {
@@ -164,16 +109,15 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
         _cameraEntity = null;
     }
 
-    private void StartNextRequest(PendingThumbnailRequest request)
+    private SceneThumbnailView? SetUpScene(string path)
     {
         EnsurePreviewSceneCreated();
         EnsureRenderViewCreated();
 
-        ParticleEffectAsset particleAsset = TryLoadParticleAsset(request.Path);
+        ParticleEffectAsset particleAsset = TryLoadParticleAsset(path);
         if (particleAsset == null || _particleComponent == null || _previewWorldDriver.World == null)
         {
-            _completedResults.Enqueue(new AssetThumbnailRenderResult(request.RequestId, request.Path, null, null, false));
-            return;
+            return null;
         }
 
         _particleComponent.SimulationSpeed = 1.0f;
@@ -183,59 +127,13 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
         ResetPreviewTransform(particleAsset);
         WarmUpSimulation(_previewWorldDriver.World);
 
-        if (_renderView == null || _surface?.RenderTarget == null)
+        if (_renderView == null || _surface == null)
         {
-            _completedResults.Enqueue(new AssetThumbnailRenderResult(request.RequestId, request.Path, null, null, false));
-            return;
+            return null;
         }
 
         _renderView.EnvironmentOverride = NeedsLightBackground(particleAsset) ? _lightEnvironment : _darkEnvironment;
-        _renderView.RenderStats.RenderedThisFrame = false;
-        _renderView.Invalidate();
-        _activeRequest = request;
-    }
-
-    private bool TryCompleteActiveRequest()
-    {
-        if (_activeRequest == null)
-        {
-            return true;
-        }
-
-        if (_renderView == null || _surface?.RenderTarget == null)
-        {
-            _completedResults.Enqueue(new AssetThumbnailRenderResult(_activeRequest.RequestId, _activeRequest.Path, null, null, false));
-            return true;
-        }
-
-        if (!_renderView.RenderStats.RenderedThisFrame)
-        {
-            return false;
-        }
-
-        try
-        {
-            using var output = new MemoryStream();
-            RenderTarget2D renderTarget = _surface.RenderTarget;
-            renderTarget.SaveAsPng(output, renderTarget.Width, renderTarget.Height);
-            _completedResults.Enqueue(new AssetThumbnailRenderResult(
-                _activeRequest.RequestId,
-                _activeRequest.Path,
-                output.ToArray(),
-                new Point(renderTarget.Width, renderTarget.Height),
-                true));
-        }
-        catch (Exception exception)
-        {
-            ContentBrowserWarnings.WarnOnce(_activeRequest.Path, "Cannot render the thumbnail of", exception);
-            _completedResults.Enqueue(new AssetThumbnailRenderResult(_activeRequest.RequestId, _activeRequest.Path, null, null, false));
-        }
-        finally
-        {
-            _renderView.RenderStats.RenderedThisFrame = false;
-        }
-
-        return true;
+        return new SceneThumbnailView(_renderView, _surface);
     }
 
     private void EnsurePreviewSceneCreated()
