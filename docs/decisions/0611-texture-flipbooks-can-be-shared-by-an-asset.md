@@ -13,11 +13,12 @@
 ## Decision
 
 - **Asset.** A `.textureFlipbooks` asset holds the key `texture_flipbooks`, in the format of ADR-0425 completed by [ADR-0610](0610-a-texture-flipbook-can-hold-a-named-image.md). A component cites it with `texture_flipbooks_asset_id`.
-- **One source.** A component has a reference or its own list; both together are refused when it is loaded. Lists already written in worlds stay valid and are never converted unasked.
+- **One source.** A component has a reference or its own list; both together are refused when it is loaded, and never saved. Choosing an asset in the inspector removes the list in the same history entry. Lists already written in worlds stay valid and are never converted unasked.
 - **The seed stays on the component**: it belongs to one character, not to a face.
-- **A texture the model lacks** shows nothing on that model and logs a warning, where a list of the component stays an error. Adding a mouth to a shared asset must not stop the worlds whose model has none from opening.
+- **A texture the model lacks** shows nothing on that model, without a message, where a list of the component stays an error: a face without a mouth is a normal case, and adding a mouth to a shared asset must not stop its world from opening. A warning is logged only when the model has none of the textures of the asset.
+- **An image asked for on such a texture** succeeds and shows nothing, from code and from a cutscene. A texture or an image the list does not declare stays an error.
 - **Editor.** The asset has its own document: every field, one history entry per change, a thumbnail per image cut from the texture of a preview model. That model is a state of the tab and is not saved, as the stand-in of a `.vfx` ([ADR-0377](0377-visual-effect-preview-drives-a-stand-in-clip.md)). The inspector of the mesh shows the reference and the seed, opens the document, and can turn a list of the world into an asset.
-- **After a save**, the meshes of the open worlds that cite the asset take the new list at once, outside Play.
+- **After a save**, the instance kept by the asset manager is replaced first, by a copy the document no longer edits, so what is loaded next gets the new list; then the meshes of the open worlds that cite the asset take it at once, outside Play.
 
 Rejected:
 
@@ -31,4 +32,6 @@ Rejected:
 - Existing files load, play and save unchanged. An older engine ignores the reference: the flipbooks do not play.
 - One more asset type: a loader, a writer and a document.
 - An asset changes every model that cites it. A face of its own needs its own asset.
+- The asset is loaded when the component enters a world: before that, its list of flipbooks is empty.
+- Renaming an image, or a material of the model, breaks what cites the name, as for clips and bones.
 - A list kept in a world is read and saved, but its fields are not edited there.

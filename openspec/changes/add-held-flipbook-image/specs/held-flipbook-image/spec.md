@@ -149,10 +149,15 @@ Source : ADR-0610
 - **WHEN** l'action n'a ni `image` ni `play`
 - **THEN** la validation produit une erreur
 
-#### Scenario: Flipbook ou image absents du modèle
+#### Scenario: Flipbook ou image non déclarés
 
-- **WHEN** le modèle n'a pas de flipbook pour `texture`, ou pas d'image de ce nom
+- **WHEN** le composant ne déclare pas de flipbook pour `texture`, ou pas d'image de ce nom
 - **THEN** la pièce échoue et la cause nomme l'entité, la texture et l'image
+
+#### Scenario: Modèle sans la texture visée
+
+- **WHEN** l'asset cité déclare `Mouth` et l'image `open`, que le modèle n'a pas de matériau `Mouth`, et que l'action demande `open`
+- **THEN** l'action réussit, rien ne change à l'écran et la pièce continue
 
 ### Requirement: Image après la cutscene
 
@@ -214,14 +219,19 @@ Source : ADR-0611
 
 ### Requirement: Texture absente d'un modèle qui cite un asset
 
-Un flipbook d'asset dont le modèle n'a pas la texture SHALL ne rien montrer sur ce modèle, avec un avertissement qui nomme l'asset, l'entité et la texture. Les autres flipbooks SHALL agir normalement.
+Un flipbook d'asset dont le modèle n'a pas la texture SHALL ne rien montrer sur ce modèle, sans avertissement, et les autres flipbooks SHALL agir normalement. Quand le modèle n'a aucune des textures de l'asset, le moteur SHALL écrire un avertissement qui nomme l'asset et l'entité.
 
 Source : ADR-0611
 
 #### Scenario: Modèle sans bouche
 
 - **WHEN** l'asset a un flipbook pour `Eyes` et un pour `Mouth`, et que le modèle n'a pas de matériau `Mouth`
-- **THEN** le monde s'ouvre, les yeux clignent et un avertissement nomme `Mouth`
+- **THEN** le monde s'ouvre, les yeux clignent et aucun avertissement n'est écrit
+
+#### Scenario: Aucune texture commune
+
+- **WHEN** le modèle n'a ni matériau `Eyes`, ni matériau `Mouth`
+- **THEN** le monde s'ouvre et un avertissement nomme l'asset et l'entité
 
 ### Requirement: Édition d'un asset de flipbooks
 
@@ -262,7 +272,28 @@ Source : ADR-0611
 
 ### Requirement: Flipbooks dans l'inspecteur du modèle
 
-L'inspecteur d'un modèle à squelette SHALL montrer et enregistrer l'asset cité et la graine, et SHALL pouvoir changer en asset une liste écrite dans le monde, en une entrée d'historique. Après l'enregistrement de l'asset, les modèles des mondes ouverts qui le citent SHALL montrer la nouvelle liste, hors Play.
+L'inspecteur d'un modèle à squelette SHALL montrer et enregistrer l'asset cité et la graine, et SHALL pouvoir changer en asset une liste écrite dans le monde. Choisir un asset SHALL retirer la liste du composant dans la même entrée d'historique. Le monde enregistré SHALL ne jamais porter la référence et la liste ensemble.
+
+Source : ADR-0611
+
+#### Scenario: Asset choisi à la place d'une liste
+
+- **WHEN** l'auteur choisit un asset sur un modèle qui a sa liste, enregistre et rouvre le monde
+- **THEN** le monde s'ouvre et le modèle joue les flipbooks de l'asset
+
+#### Scenario: Choix annulé
+
+- **WHEN** l'auteur annule ce choix
+- **THEN** la référence est retirée et la liste du composant est de retour
+
+#### Scenario: Image absente dans une cutscene
+
+- **WHEN** une action cite une image que le modèle de l'aperçu n'a pas
+- **THEN** la valeur est gardée et marquée `(missing)`
+
+### Requirement: Asset enregistré pris en compte partout
+
+Quand l'auteur enregistre un asset de flipbooks, l'éditeur SHALL remplacer l'instance que garde le gestionnaire d'assets, puis mettre à jour les modèles des mondes ouverts qui le citent, hors Play. Tout chargement suivant SHALL recevoir la nouvelle liste. Une modification non enregistrée SHALL n'atteindre aucun monde.
 
 Source : ADR-0611
 
@@ -271,7 +302,7 @@ Source : ADR-0611
 - **WHEN** l'auteur enregistre un asset cité par un modèle du monde ouvert
 - **THEN** le modèle montre la nouvelle liste sans recharger le monde
 
-#### Scenario: Image absente dans une cutscene
+#### Scenario: Monde ouvert ensuite
 
-- **WHEN** une action cite une image que le modèle de l'aperçu n'a pas
-- **THEN** la valeur est gardée et marquée `(missing)`
+- **WHEN** un premier monde tient encore l'asset, que l'auteur l'enregistre, puis ouvre un second monde qui le cite
+- **THEN** le second monde montre la nouvelle liste

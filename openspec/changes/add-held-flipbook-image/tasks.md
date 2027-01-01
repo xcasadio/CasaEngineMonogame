@@ -13,15 +13,15 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 2. Cutscene
 
-- [ ] ⏳ 2.1 (moyenne) Ajouter l'action `SetTextureFlipbook` : type, lecture, écriture, validation, exécution, rôle, et sa présence dans l'éditeur de cutscene (catalogue, résumé, timeline, listes de textures et d'images tirées du monde d'aperçu). Validation : tests « Action », retour en arrière de l'aperçu compris ; tests existants du catalogue et des propriétés ; les deux builds.
+- [ ] ⏳ 2.1 (moyenne) Ajouter l'action `SetTextureFlipbook` : type, lecture, écriture, validation, exécution, rôle, échec réservé aux noms que la liste ne déclare pas (décision 4 ; le modèle sans la texture est testé en 3.1), et sa présence dans l'éditeur de cutscene (catalogue, résumé, timeline, listes de textures et d'images tirées du monde d'aperçu). Validation : tests « Action », retour en arrière de l'aperçu compris ; tests existants du catalogue et des propriétés ; les deux builds.
 - [ ] ⏳ 2.2 (moyenne) Dessiner l'image tenue au pas de l'horloge de rendu (O4) : tableaux de `SkinnedMeshRenderPose`, état attaché à part de celui du fondu, reprise par un geste. Validation : tests « Pas de rendu », écrits d'abord ; la suite garde sa cadence ; tests existants des horloges de rendu verts.
 
 ## 3. Définition partagée et édition
 
-- [ ] ⏳ 3.1 (moyenne) Ajouter l'asset `.textureFlipbooks` et la référence du composant : type, chargeur, écriture, tenue, copie, et une texture absente du modèle qui avertit sans bloquer. Validation : tests « Asset » de `design.md`, écrits d'abord ; un monde existant enregistré à l'octet près ; les deux builds.
+- [ ] ⏳ 3.1 (moyenne) Ajouter l'asset `.textureFlipbooks` et la référence du composant : type, chargeur, écriture, tenue, copie, et les règles d'une texture absente du modèle (décision 4). L'écriture ne produit jamais la référence et la liste ensemble. Validation : tests « Asset » de `design.md`, écrits d'abord ; un monde existant enregistré à l'octet près ; les deux builds.
 - [ ] ⏳ 3.2 (moyenne) Ajouter le document de l'asset : champs, listes, flipbook neuf, refus avec leur cause, historique, création depuis le navigateur de contenu. Validation : tests « Éditeur » de ces points ; asset enregistré, rouvert et identique. Reste 🧪 jusqu'à la recette de l'auteur.
 - [ ] ⏳ 3.3 (petite) Ajouter au document le modèle d'aperçu, les vignettes et le signalement d'un rectangle hors de la texture. Validation : tests de ces points, avec et sans modèle ; capture. Reste 🧪 jusqu'à la recette de l'auteur.
-- [ ] ⏳ 3.4 (moyenne) Ajouter `SkinnedMeshComponentEditor` : asset cité, ouverture, graine, liste d'un monde changée en asset ; mettre à jour les mondes ouverts après l'enregistrement de l'asset. Validation : tests de ces points, sans `Update` ; les champs actuels du modèle restent visibles. Reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] ⏳ 3.4 (moyenne) Ajouter `SkinnedMeshComponentEditor` : asset cité, ouverture, graine, asset choisi à la place d'une liste, liste d'un monde changée en asset ; après l'enregistrement de l'asset, remplacer l'instance du cache, puis mettre à jour les mondes ouverts. Validation : tests de ces points, sans `Update`, second monde ouvert après l'enregistrement compris ; les champs actuels du modèle restent visibles. Reste 🧪 jusqu'à la recette de l'auteur.
 
 ## 4. Démo
 

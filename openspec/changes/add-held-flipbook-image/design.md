@@ -112,7 +112,11 @@ Un flipbook vise un nom de texture, donc un matériau. Les yeux et la bouche ont
 | Où vit la liste | Ce qui se passe |
 |---|---|
 | Dans le monde | erreur, comme aujourd'hui. Par code, `SetTextureFlipbooks` compare les noms au modèle **avant** de changer quoi que ce soit, et garde l'ancienne liste s'il refuse |
-| Dans un asset partagé | ce flipbook ne montre rien sur ce modèle, avec un avertissement qui nomme l'asset, l'entité et la texture. Ajouter une bouche à l'asset ne doit pas empêcher d'ouvrir les mondes dont le modèle n'en a pas |
+| Dans un asset partagé | ce flipbook ne montre rien sur ce modèle, sans message : un visage sans bouche est un cas normal, et un avertissement par modèle cacherait les vraies erreurs. Si le modèle n'a **aucune** des textures de l'asset, un avertissement nomme l'asset et l'entité |
+
+Ajouter une bouche à l'asset n'empêche donc pas d'ouvrir les mondes dont le modèle n'en a pas.
+
+**Une image demandée sur une texture que le modèle n'a pas** : si l'asset déclare le flipbook et l'image, l'appel et l'action réussissent sans rien montrer. Une même cutscene peut ainsi servir à un visage sans bouche. Une texture ou une image que la liste ne déclare pas reste une erreur.
 
 Dans l'éditeur, le nom absent du modèle d'aperçu est gardé, marqué `(missing)`, et les autres champs restent modifiables.
 
@@ -148,6 +152,8 @@ Un asset `.textureFlipbooks` contient la clé `texture_flipbooks`, au même form
 - **L'un ou l'autre** : une référence et une liste ensemble sont refusées au chargement. Une liste écrite dans un monde reste valable, et n'est jamais convertie d'office. Une liste remplacée par code sur un composant qui cite un asset vaut pour cette partie : seule la référence est enregistrée.
 - **La graine reste au composant** : elle est propre à un personnage, pas à un visage. Sans graine, chacun cligne à son rythme.
 - L'asset est tenu et rendu comme les autres (ADR-0037). Un asset introuvable donne une erreur qui nomme l'entité et l'identifiant.
+- Il est chargé quand le composant entre dans le monde. Avant, `TextureFlipbooks` est vide : un script qui cherche son flipbook plus tôt ne le trouve pas.
+- Une copie du composant reprend la référence, et non une seconde liste.
 - C'est la forme d'Unity (`Sprite Library Asset`, cité par un composant) et de Godot (`SpriteFrames`, une ressource).
 
 Pourquoi pas ailleurs :
@@ -170,9 +176,18 @@ Pourquoi pas ailleurs :
 - **Dernière image** : retirer la dernière image d'un flipbook, suite et images nommées comprises, est refusé avec sa cause.
 - Une valeur que le moteur refuse n'est pas appliquée, et sa cause est affichée. Chaque changement est une entrée d'historique, qui remet la liste précédente.
 
-**L'inspecteur du modèle** (`SkinnedMeshComponentEditor`, dérivé de `TransformComponentEditor`) garde ses sections et montre l'asset cité, un bouton pour l'ouvrir et la graine. Une liste écrite dans le monde y est résumée, avec un bouton qui en fait un asset : une seule entrée d'historique pour la référence et la liste retirée ; l'annuler laisse le fichier de l'asset. Si le modèle a été réimporté entre-temps sans une texture de la liste, l'annulation est refusée avec sa cause.
+**L'inspecteur du modèle** (`SkinnedMeshComponentEditor`, dérivé de `TransformComponentEditor`) garde ses sections et montre l'asset cité, un bouton pour l'ouvrir et la graine. Une liste écrite dans le monde y est résumée, avec un bouton qui en fait un asset.
 
-**Après l'enregistrement de l'asset**, les modèles des mondes ouverts qui le citent prennent la nouvelle liste par le même remplacement que `SetTextureFlipbooks`, qui **refait le lien aussitôt**, sans attendre `Update`. Un nom absent du modèle y avertit au lieu d'être refusé (décision 4). Pendant Play, ils la prennent au prochain chargement, comme un modèle réimporté (ADR-0515).
+- **Choisir un asset sur un modèle qui a sa liste** retire cette liste dans la même entrée d'historique, et l'annuler la remet. L'inspecteur le dit à côté du choix. En faire un asset suit la même règle ; l'annuler laisse le fichier créé.
+- L'écriture ne produit jamais la référence et la liste ensemble : un monde enregistré se rouvre toujours.
+- Si le modèle a été réimporté entre-temps sans une texture de la liste, l'annulation est refusée avec sa cause.
+
+**Après l'enregistrement de l'asset**, deux mises à jour, dans cet ordre :
+
+1. **Le cache.** Le gestionnaire d'assets garde une instance par identifiant, et enregistrer le fichier ne la change pas. Elle est remplacée par `AssetContentManager.Replace`, prévu pour cela, avec une copie que le document ne modifie plus. Un monde ouvert ensuite, l'aperçu d'une cutscene et Play reçoivent donc la nouvelle liste.
+2. **Les modèles.** Ceux des mondes ouverts reprennent l'asset et rendent l'ancienne instance.
+
+Ces modèles prennent la nouvelle liste par le même remplacement que `SetTextureFlipbooks`, qui **refait le lien aussitôt**, sans attendre `Update`. Un nom absent du modèle n'y est pas refusé (décision 4). Pendant Play, ils la prennent au prochain chargement, comme un modèle réimporté (ADR-0515).
 
 **Un réglage n'apparaît qu'avec son enregistrement** : la lecture, la copie et l'écriture d'`images` (1.1) et de la référence (3.1) sont livrées avant les champs qui les montrent. L'image tenue est un état : ni champ, ni donnée.
 
@@ -225,8 +240,8 @@ Rien de cela n'est mesuré ; la tâche 1.2 vérifie l'absence d'allocation.
 - **Pixels**, sur un vrai périphérique : l'image tenue dans la couleur, l'ombre et la profondeur ; image vide en `OPAQUE`, `MASK` et `BLEND`.
 - **Action** : lecture, écriture, validation, rôle, échec, `Repeat` sans fin, horloge pilotée par le jeu, arrêt, `ExitOnInput`, deux cutscenes sur le même flipbook ; retour en arrière de l'aperçu.
 - **Pas de rendu** : l'image change avec la pose du même pas, avec et sans horloge sur l'entité ; fondu et image au même pas ; geste qui attache l'entité ensuite ; placement coupé ; dernier pas sans suivant ; image tenue puis reprise ; ombre du même pas.
-- **Asset** : référence lue, copiée, écrite ; référence et liste ensemble refusées ; asset introuvable ; texture absente du modèle : avertissement et monde ouvert ; deux mondes qui citent le même asset.
-- **Éditeur** : chaque champ modifié, enregistré, relu, annulé et rétabli ; valeur refusée ; attente saisie dans les deux ordres ; flipbook neuf, et aucun nom libre ; dernière image ; sans modèle d'aperçu ; vignettes ; monde ouvert à jour après l'enregistrement ; liste d'un monde changée en asset.
+- **Asset** : référence lue, copiée, écrite ; référence et liste ensemble refusées ; asset introuvable ; une texture absente du modèle : monde ouvert, aucun avertissement ; aucune texture commune : un avertissement ; image demandée sur une texture absente du modèle, puis sur une texture et une image non déclarées ; deux mondes qui citent le même asset.
+- **Éditeur** : chaque champ modifié, enregistré, relu, annulé et rétabli ; valeur refusée ; attente saisie dans les deux ordres ; flipbook neuf, et aucun nom libre ; dernière image ; sans modèle d'aperçu ; vignettes ; monde ouvert à jour après l'enregistrement ; **second monde ouvert après l'enregistrement**, qui montre la nouvelle liste ; modification non enregistrée, qui n'atteint aucun monde ; asset choisi sur un modèle qui a sa liste : enregistré, rechargé, annulé ; liste d'un monde changée en asset.
 
 **Garde-fous, verts avec ou sans le code :**
 
@@ -242,6 +257,7 @@ Rien de cela n'est mesuré ; la tâche 1.2 vérifie l'absence d'allocation.
 - Un jeu qui saute une cutscene doit retirer lui-même l'image tenue (O2).
 - Un visage dont les yeux et la bouche partagent un matériau demande de séparer ce matériau dans le modèle.
 - Un asset partagé change tous les modèles qui le citent : c'est le but. Un visage à part demande son propre asset.
+- Renommer une image, ou un matériau dans le modèle, casse les cutscenes et les flipbooks qui citent ce nom : rien ne les suit. C'est déjà vrai des clips et des os.
 - Un type d'asset de plus : chargeur, écriture, document. C'est le prix de la correction en un seul endroit.
 
 ## Open Questions
