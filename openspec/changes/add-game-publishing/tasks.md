@@ -41,7 +41,7 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
   - Fichiers : `CasaEngine.EditorServices/Publishing/`, `Tools/publish-launcher.sh`, `Tools/debug-tool-types.txt`.
   - Validation : tests ciblés ; `Tools/publish-launcher.sh` réussit ; une erreur de script volontaire fait échouer l'essai final.
   - Commit : `feat(publishing): check and start the published game`
-- [ ] ⏳ 2.3 Publier deux fois chaque projet de `Projects/` qui a un premier monde, comparer les octets, et écrire le tableau des résultats dans le guide. SampleProject doit échouer, avec les 14 fichiers absents de son catalogue nommés : ne pas les masquer.
+- [x] ✅ 2.3 Publier deux fois chaque projet de `Projects/` qui a un premier monde, comparer les octets, et écrire le tableau des résultats dans le guide. SampleProject doit échouer, avec les 14 fichiers absents de son catalogue nommés : ne pas les masquer.
   - Dépend de : 2.2.
   - Fichiers : `publishing-a-game.md` dans `docs/engine/`, `game-publishing.md` dans `docs/architecture/`, leurs index, `docs/documentation-coverage.md`, corrections directement liées.
   - Validation : tableau rempli ; un jeu publié essayé avec la variable `DOTNET_ROOT` vide et `dotnet` absent du `PATH` ; `python -I Tools/check_docs.py --strict`.

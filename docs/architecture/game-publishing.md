@@ -1,0 +1,89 @@
+# Game publishing architecture
+
+> **Status:** Implemented
+> **Verified against:** `f3b21c024`
+> **Verification:** code, build, tests, demo, manual check missing
+> **Summary:** How a project becomes a folder that runs on its own: the plan, the `Game` folder, the builds, the checks and the replacement of the output.
+> **Code:** `CasaEngine.EditorServices/Publishing/`, `Tools/CasaEngine.Publish/`
+
+## Solutions and projects
+
+`CasaEngine.EditorServices` holds the logic; `Tools/CasaEngine.Publish` (`casa-publish`) is in `CasaEngine.Editor.MonoGame.sln` and gives it the effect compiler of `CasaEngine.Shaders`.
+
+## Runtime and editor boundary
+
+Publication is tooling: the runtime reads the published folder as it reads any project and knows nothing of `publish.json`.
+
+## Dependencies
+
+`CasaEngine.EditorServices` does not reference `CasaEngine.Shaders`: the compiler comes as a delegate. The launcher and the scripts are built by `dotnet`.
+
+## Responsibilities
+
+| Type | Duty |
+|---|---|
+| `PublishSettings` | reads `publish.json` |
+| `PublishExclusions` | the one list of what is never published |
+| `PublishPlan` | what to publish, decided without writing |
+| `PublishGameFolder` | copies, compiles effects, writes `project.json` and the catalogue |
+| `LauncherPublisher` | `dotnet publish` of the launcher with the name and icon |
+| `PublishScripts` | builds the gameplay and plugin runtime modules |
+| `PublishChecks` | debug tools, missing files, absolute screen paths, unchanged project, start of the game |
+| `GamePublisher` | the order of the steps and the replacement of the output |
+
+## Entry points
+
+`GamePublisher.Publish`, called by `Tools/CasaEngine.Publish/Program.cs`.
+
+## Lifecycles
+
+`GamePublisher.Publish`: plan; check the output; snapshot of the project; publish the launcher; check the debug tools; write `Game`; check files and screens; build scripts; copy licences; start the game; compare the snapshot; move the folder to its name. The work folder holds `.casaengine-publication-work`, without which it is never removed.
+
+## Update and render order
+
+Not applicable: nothing runs per frame.
+
+## Data flows
+
+The project is read only. `PublishPlan` lists files; `PublishGameFolder` writes them to `<output>.work/publication/Game`; the modules built by `PublishScripts` replace the copies. Builds write under `<output>.work` (`--artifacts-path`), with `PathMap` replacing the machine paths by `/_/game`, `/_/engine` and `/_/work`.
+
+## Memory and ownership
+
+Not applicable: a tool that runs once.
+
+## Threading
+
+Each `dotnet` process is read asynchronously. The caller chooses the thread of `Publish`.
+
+## Events
+
+No events: progress is a callback of `Publish`.
+
+## Serialization
+
+`project.json` keeps the JSON of the author without `GameplayCsprojName`, `ExternalToolsDirectory` and `ProjectFileOpened`; `GameplayDllName` becomes a file name. The catalogue keeps ids and names, sorted by id; a compiled effect changes `file_name` only. `publication.json` is `{ "Name", "FormatVersion": 1 }`.
+
+## Asset pipeline
+
+Catalogued assets are published whether or not something cites them. Effects are the only assets converted.
+
+## Errors
+
+Every refusal is a `PublishException` with a message for the author of the game. The output is moved into place only after every check.
+
+## Extension points
+
+A new exclusion goes in `PublishExclusions`, with its test; a new check in `PublishChecks`. A new debug tool type goes in `Tools/debug-tool-types.txt`, which `Tools/publish-launcher.sh` reads too.
+
+## Performance constraints
+
+Not applicable: no frame path.
+
+## Patterns in use
+
+Delegates as the boundaries the tests replace: effect compiler, launcher publication, start of the game, module build.
+
+## Related ADRs
+
+- [ADR-0602](../decisions/0602-a-published-game-is-a-folder-assembled-from-its-project.md)
+- [ADR-0485](../decisions/0485-debug-tool-registry-per-game.md): a published game has no debug tools.
