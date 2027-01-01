@@ -3,6 +3,7 @@ using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.UI;
@@ -86,6 +87,63 @@ public sealed class AmbientOverrideSettingTests : IDisposable
         Assert.Null(model.AmbientOverride);
         Stack.Redo();
         Assert.Equal(Color.Black, model.AmbientOverride);
+    }
+
+    /// <summary>The inspector reuses its editors from one object to the next.</summary>
+    [Fact]
+    public void An_Editor_Given_To_Another_Model_Forgets_The_Colour_Of_The_First()
+    {
+        var red = new StaticModelComponent { AmbientOverride = Color.Red };
+        var plain = new StaticModelComponent();
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+        var window = new MGWindow(desktop, 0, 0, 480, 640);
+        desktop.Windows.Add(window);
+        var editor = new EditorOptionalColorValueEditor(window);
+        foreach (var model in new[] { red, plain })
+        {
+            editor.Unbind();
+            Assert.True(ComponentEditorRegistry.Create(window, model, historyContext: Context).BuildTree()
+                .TryFind("Properties/Rendering/AmbientOverride", out InspectorNode node));
+            editor.Bind(node.Property);
+            editor.Refresh(force: true);
+            Assert.Equal(model == red, editor.CheckBox.IsChecked);
+        }
+
+        editor.CheckBox.IsChecked = true;
+        Assert.Equal(Color.Black, plain.AmbientOverride);
+        Assert.Equal(Color.Red, red.AmbientOverride);
+
+        editor.SetReadOnly(true);
+        Assert.True(editor.CheckBox.IsReadonly);
+        Assert.True(editor.Field.IsReadOnly);
+    }
+
+    /// <summary>The component of a game shows both rows too, so both are written.</summary>
+    [Fact]
+    public void A_Component_Of_A_Game_Writes_Its_Layers_And_Its_Ambient()
+    {
+        Assert.DoesNotContain(Key, Save(new GameComponent()).ToString());
+
+        var node = Save(new GameComponent { LightingLayers = LightingLayers.Layer3, AmbientOverride = Color.Blue })["root_component"]!;
+        var loaded = new GameComponent();
+        loaded.Load((JObject)node);
+
+        Assert.Equal(LightingLayers.Layer3, loaded.LightingLayers);
+        Assert.Equal(Color.Blue, loaded.AmbientOverride);
+    }
+
+    private sealed class GameComponent : PrimitiveComponent
+    {
+        public GameComponent()
+        {
+        }
+
+        private GameComponent(GameComponent other)
+            : base(other)
+        {
+        }
+
+        public override EntityComponent Clone() => new GameComponent(this);
     }
 
     [Theory]

@@ -62,6 +62,9 @@ internal sealed class EditorOptionalColorValueEditor : InspectorValueEditor<Colo
 
     public override bool IsEditing => _field.Popup.IsOpen;
 
+    // The inspector gives the same editor to another object: the colour of the first one is not its business.
+    protected override void OnUnbinding() => _lastColor = Color.Black;
+
     protected override void Show(Color? value)
     {
         _lastColor = value ?? _lastColor;

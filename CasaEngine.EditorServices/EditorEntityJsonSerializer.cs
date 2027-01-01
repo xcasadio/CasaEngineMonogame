@@ -606,9 +606,10 @@ internal static class EditorEntityJsonSerializer
                 SaveCutsceneBindingComponent(cutsceneBindingComponent, node);
                 return;
 
-            case StaticModelSubMeshComponent subMeshComponent:
-                SaveSceneComponent(subMeshComponent, node);
-                SavePrimitiveComponentLighting(subMeshComponent, node);
+            // A sub-mesh added by hand, and the component of a game or of a plugin that derives from it directly.
+            case PrimitiveComponent primitiveComponent:
+                SaveSceneComponent(primitiveComponent, node);
+                SavePrimitiveComponentLighting(primitiveComponent, node);
                 return;
 
             case SceneComponent sceneComponent:
@@ -1056,7 +1057,7 @@ internal static class EditorEntityJsonSerializer
     }
 
     /// <summary>
-    /// <see cref="StaticModelSubMeshComponent"/> is the one <see cref="PrimitiveComponent"/> subclass
+    /// <see cref="StaticModelSubMeshComponent"/> is the one <see cref="PrimitiveComponent"/> subclass of the engine
     /// whose case in <see cref="SaveComponent"/> does not call this, so its own <c>cast_shadows</c> and
     /// <c>receive_shadows</c> are never written even though <see cref="PrimitiveComponent.Load"/>
     /// reads both (defaulting to true). That gap is unreachable today, so it is recorded here rather
@@ -1073,7 +1074,7 @@ internal static class EditorEntityJsonSerializer
         SavePrimitiveComponentLighting(component, node);
     }
 
-    // Also called for a sub-mesh added by hand, which reaches no other method of this file that writes these settings.
+    // Also called for the components without a case of their own, which reach no other method of this file that writes these settings.
     private static void SavePrimitiveComponentLighting(PrimitiveComponent component, JObject node)
     {
         SaveLightingLayers(component.LightingLayers, node);
