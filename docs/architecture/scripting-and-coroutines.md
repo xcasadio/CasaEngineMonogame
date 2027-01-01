@@ -196,7 +196,7 @@ Nothing draws or flushes outside this order for this system.
 
 ## Threading
 
-Coroutines, proxies, the editor reload and the build call all run on the thread of the frame: no thread, task or lock is used in `CoroutineManager`, `GameplayProxy`, `EditorScriptReloadCoordinator` or `EditorScriptAssemblyService`. `CoroutineManager` takes its id with `Interlocked.Increment`, because the counter is static. `EditorScriptBuildService.Build` starts a process and receives its output on the process's own callbacks (the two `DataReceived` handlers append to one `StringBuilder` under a lock), then the caller waits for the exit and, for at most 5 s more, for the readers to finish; the build is therefore synchronous for the caller (D2, with the unverified question of the MGUI callback thread). `ElementFactory` copies its cache fields to locals because the `AssemblyLoad` event handler may invalidate them while another thread resolves a type.
+Coroutines, proxies and the editor reload run on the thread of the frame: no thread, task or lock is used in `CoroutineManager`, `GameplayProxy` or `EditorScriptAssemblyService`. The compile step of a rebuild runs on a pool thread (`BackgroundScriptBuild`); `ScriptBuildSession`, polled by `GameEditor.Update`, loads its result on the thread of the frame, and holds the Play that waits for it (ADR-0620). The synchronous paths that remain are the creation of a project and a project with plugins. `CoroutineManager` takes its id with `Interlocked.Increment`, because the counter is static. `EditorScriptBuildService.Build` starts a process and receives its output on the process's own callbacks (the two `DataReceived` handlers append to one `StringBuilder` under a lock), then the caller waits for the exit and, for at most 5 s more, for the readers to finish; the build is therefore synchronous for the caller (D2, with the unverified question of the MGUI callback thread). `ElementFactory` copies its cache fields to locals because the `AssemblyLoad` event handler may invalidate them while another thread resolves a type.
 
 ## Events
 
@@ -247,7 +247,7 @@ The gameplay assembly is not catalogued: it is named by project settings, not by
 - A proxy's `Update` and `Draw` run inside `Entity.Update` and `Entity.Draw`; a proxy that allocates costs every frame, and nothing in the engine prevents it.
 - `ElementFactory` builds its script index lazily and again after each registration change; building uses reflection over `GetTypes()`. This happens at load and reload, not per frame. `CreateScriptObject` uses `Activator.CreateInstance`.
 - The out-of-date test enumerates every `*.cs` of the project tree each time Play starts; it is cheap for small projects and linear in the file count.
-- The build blocks the frame for its whole duration (D2).
+- The first build of a new project, and the builds of a project with plugins, block the frame for their whole duration (D2).
 
 ## Patterns in use
 

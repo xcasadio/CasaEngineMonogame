@@ -333,6 +333,10 @@ public static class EditorScriptReloadCoordinator
         }
     }
 
+    /// <summary>True when a source was changed, added, renamed or removed since the successful build of <paramref name="result"/> started.</summary>
+    public static bool HaveSourcesChanged(ScriptBuildRequest request, ScriptBuildResult result)
+        => HaveSourcesChanged(request.CsprojPath, request.Sources, File.GetLastWriteTimeUtc(result.OutputAssemblyPath!));
+
     private static void Record(ScriptBuildRequest request, ScriptBuildResult result)
     {
         WriteSourceList(request.ProjectPath, result.OutputAssemblyPath!, File.GetLastWriteTimeUtc(result.OutputAssemblyPath!), request.Sources);

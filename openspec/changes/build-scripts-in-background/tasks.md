@@ -19,7 +19,7 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.Editor.MonoGame.sln` compi
 
 ## 2. Éditeur
 
-- [ ] ⏳ 2.1 Build Scripts et Play en arrière-plan, sans plugin (D2, D3, D5).
+- [x] ✅ 2.1 Build Scripts et Play en arrière-plan, sans plugin (D2, D3, D5).
   Dépend de : 1.2.
   Fichiers : `GameEditor.cs`, barre de la vue du monde, `EditorRemoteViewCommands.cs`, tests de l'éditeur et de la commande distante, guides, ADR et son index.
   Validation : scénarios de la spec avec un faux compilateur lent ; `--play-smoke` réussi sur une copie de projet ; `play.start` répond une fois Play démarré.

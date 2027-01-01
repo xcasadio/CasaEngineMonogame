@@ -461,13 +461,15 @@ public partial class GameEditor
     private void RefreshPluginInspector()
         => _pluginInspectorView?.SetContent(_activePluginDocument?.GetInspectorContent(_mainWindow) ?? new MGSpacer(_mainWindow, 0, 0));
 
+    private static bool HasEnabledPlugin => PluginManager.HasEnabledPlugin(GameSettings.ProjectSettings);
+
     /// <summary>False when the project has no plugin: its gameplay assembly is then rebuilt alone.</summary>
     /// <param name="ready">True when the plugins are the ones of the current sources.</param>
     private bool TryRebuildPlugins(bool onlyWhenOutOfDate, out bool ready)
     {
         ready = false;
         var settings = GameSettings.ProjectSettings;
-        if (!PluginManager.HasEnabledPlugin(settings))
+        if (!HasEnabledPlugin)
         {
             return false;
         }

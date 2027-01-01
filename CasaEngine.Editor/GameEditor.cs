@@ -566,6 +566,7 @@ public partial class GameEditor : Game, IObservableUpdate
         EditorProjectAuthoringService.ProjectClosed += OnProjectClosedDetachAudioMixers;
         EditorProjectAuthoringService.ProjectClosed += OnProjectClosedShutdownProjectEffects;
         EditorProjectAuthoringService.ProjectClosed += OnProjectClosedStopPlugins;
+        EditorProjectAuthoringService.ProjectClosed += OnProjectClosedAbandonScriptBuild;
         EditorAssetWriterService.AssetSaved += OnEditorAssetSaved;
 
         if (_automationOptions.HasProjectPath)
@@ -593,6 +594,7 @@ public partial class GameEditor : Game, IObservableUpdate
             EditorProjectAuthoringService.ProjectClosed -= OnProjectClosedDetachAudioMixers;
             EditorProjectAuthoringService.ProjectClosed -= OnProjectClosedShutdownProjectEffects;
             EditorProjectAuthoringService.ProjectClosed -= OnProjectClosedStopPlugins;
+            EditorProjectAuthoringService.ProjectClosed -= OnProjectClosedAbandonScriptBuild;
             CloseEditorWorlds();
             StopPluginsForExit();
             _shaderSourceHotReloadService?.Dispose();
@@ -1498,24 +1500,14 @@ public partial class GameEditor : Game, IObservableUpdate
     }
 
     private bool EnsureScriptsUpToDateForPlay()
-    {
-        if (TryRebuildPlugins(onlyWhenOutOfDate: true, out bool ready))
-        {
-            return ready;
-        }
+        => TryRebuildPlugins(onlyWhenOutOfDate: true, out bool ready) ? ready : CanPlayWorld();
 
-        if (!EditorScriptReloadCoordinator.IsRebuildConfigured
-            || !EditorScriptReloadCoordinator.AreScriptsOutOfDate())
-        {
-            return CanPlayWorld();
-        }
+    private bool CanPlayWorld() => CanPlay(IsWorldWaiting ? [WorldWaitingProblem] : []);
 
-        Logs.WriteInfo("Gameplay scripts changed: rebuilding before play...");
-        return RebuildScriptsNow() && CanPlayWorld();
-
-        bool CanPlayWorld() => CanPlay(IsWorldWaiting ? [WorldWaitingProblem] : []);
-    }
-
+    /// <summary>
+    /// Build Scripts. The scripts are compiled in the background and loaded when done; a project with plugins, and a world to
+    /// open again without anything to build, are still treated before this returns.
+    /// </summary>
     private bool RebuildScriptsNow()
     {
         if (_playModeService?.IsPlaySessionActive == true)
@@ -1548,9 +1540,20 @@ public partial class GameEditor : Game, IObservableUpdate
             return retryError == null;
         }
 
-        bool reloaded = TryPersistWorld(
-            () => EditorScriptReloadCoordinator.TryRebuildAndReload(PrepareWorldsForScriptReload),
-            error => ShowWorldPersistenceError("Reload Scripts", error));
+        if (EditorScriptReloadCoordinator.IsRebuildConfigured)
+        {
+            RequestScriptBuild();
+            return true;
+        }
+
+        // Warns that the project has nothing to build.
+        return LoadRebuiltScripts(() => EditorScriptReloadCoordinator.TryRebuildAndReload(PrepareWorldsForScriptReload));
+    }
+
+    /// <summary>Replaces the scripts with what <paramref name="reload"/> loads, and shows the world again with them.</summary>
+    private bool LoadRebuiltScripts(Func<bool> reload)
+    {
+        bool reloaded = TryPersistWorld(reload, error => ShowWorldPersistenceError("Reload Scripts", error));
         if (reloaded)
         {
             // Materialize the reloaded edit world right away so a play session that
@@ -1651,6 +1654,24 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        // Play asked again while it waits for the compiler: the request is taken back.
+        if (ScriptBuilds.IsPlayPending)
+        {
+            WithdrawPendingPlay();
+            return;
+        }
+
+        if (MustBuildScriptsBeforePlay())
+        {
+            RequestScriptBuild(options);
+            return;
+        }
+
+        StartPlaySession(options, EnsureScriptsUpToDateForPlay);
+    }
+
+    private void StartPlaySession(EditorPlayOptions options, Func<bool> updateScripts)
+    {
         try
         {
             if (_firstWorldToOpen != null && _editorRuntime != null)
@@ -1661,7 +1682,7 @@ public partial class GameEditor : Game, IObservableUpdate
             }
 
             if (!_handleEditing.TryStartPlay(
-                    EnsureScriptsUpToDateForPlay,
+                    updateScripts,
                     () => TryPersistWorld(() => PlayModeService.TryStartPlay(options), error => ShowWorldPersistenceError("Play Mode", error))))
             {
                 Logs.WriteError("Play mode canceled: the gameplay code or the world is not ready.");
@@ -1679,6 +1700,11 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void StopPlayMode()
     {
+        if (ScriptBuilds.IsPlayPending)
+        {
+            WithdrawPendingPlay();
+        }
+
         try
         {
             PlayModeService.TryStopPlay();
@@ -1729,7 +1755,8 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         _worldViewportPanel?.SynchronizePlayToolbarState(
             _playModeService?.IsPlaySessionActive == true,
-            _playModeService?.State == EditorPlayModeState.Paused);
+            _playModeService?.State == EditorPlayModeState.Paused,
+            IsPlayPending);
     }
 
     private void ApplyAutomationProjectDirectory()
@@ -9339,6 +9366,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _pluginReload?.UpdateReleaseCheck();
         _loggerEditor?.AppendPending();
         UpdatePublication();
+        UpdateScriptBuild();
 
         using (EditorPerformanceProbe.BeginPhase("Input.CaptureAndPreview"))
         {
@@ -9997,7 +10025,7 @@ public partial class GameEditor : Game, IObservableUpdate
                     _pendingPlaySmokeAction = TogglePlayModePause;
                     AdvancePlaySmokePhase(2, totalGameTime);
                 }
-                else if (phaseElapsed > TimeSpan.FromSeconds(15))
+                else if (phaseElapsed > TimeSpan.FromSeconds(15) && !ScriptBuilds.IsPlayPending)
                 {
                     RecordPlaySmoke($"FAIL - play never reached running state (state={_playModeService?.State} swapped={worldSwapped} entities={currentWorld?.Entities.Count ?? -1})");
                     StopPlayMode();
