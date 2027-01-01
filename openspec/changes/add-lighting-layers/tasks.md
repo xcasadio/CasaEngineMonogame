@@ -28,7 +28,8 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 3. Démo
 
-- [ ] ⏳ 3.1 (petite) Ajouter une démo : trois modèles identiques côte à côte, chacun sur sa couche avec ses lumières et son ambiant, un sol commun et un soleil à ombre. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] 🧪 3.1 (petite) Ajouter une démo : trois modèles identiques côte à côte, chacun sur sa couche avec ses lumières et son ambiant, un sol commun et un soleil à ombre. Validation : démo lancée et capturée. Reste 🧪 jusqu'à la recette de l'auteur.
+  Résultat : démo `Lighting layers` lancée et capturée par le moteur : un personnage chaud, un éclairé par une lampe verte sans ambiant, un bleu ; le sol ne reçoit que le soleil et porte leurs trois ombres. Attend la recette de l'auteur.
 
 ## 4. Documentation
 
