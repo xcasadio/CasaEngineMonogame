@@ -22,6 +22,8 @@ public sealed class GameplayModeAsset : ObjectBase
     {
         base.Load(element);
 
-        ModeClassName = element["mode_class_name"].GetString();
+        ModeClassName = element["mode_class_name"] is { } token
+            ? token.GetString()
+            : throw new InvalidDataException($"The gameplay mode '{Name}' has no 'mode_class_name'.");
     }
 }

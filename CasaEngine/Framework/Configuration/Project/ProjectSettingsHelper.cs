@@ -19,7 +19,9 @@ public static class ProjectSettingsHelper
 
         var context = runtimeContext ?? GameSettings.CreateRuntimeContext();
         var projectSettings = context.ProjectSettings;
-        context.ProjectPath = Path.GetDirectoryName(fileName) ?? EngineEnvironment.ResolveProjectPath(null);
+        // A file named without a folder is in the current one: .NET gives an empty text, not null, for its directory.
+        var folder = Path.GetDirectoryName(fileName);
+        context.ProjectPath = string.IsNullOrEmpty(folder) ? Path.GetDirectoryName(Path.GetFullPath(fileName)) : folder;
         EngineEnvironment.ProjectPath = context.ProjectPath;
 
         var rootElement = JsonHelper.ParseObject(File.ReadAllText(fileName));
@@ -27,9 +29,9 @@ public static class ProjectSettingsHelper
         // An absent optional setting takes its default, never the value the previous project left.
         var defaults = new ProjectSettings();
 
-        projectSettings.WindowTitle = rootElement["WindowTitle"].GetString();
-        projectSettings.ProjectName = rootElement["ProjectName"].GetString();
-        projectSettings.FirstScreenName = rootElement["FirstScreenName"].GetString();
+        projectSettings.WindowTitle = ReadRequiredText(rootElement, "WindowTitle", fileName);
+        projectSettings.ProjectName = ReadRequiredText(rootElement, "ProjectName", fileName);
+        projectSettings.FirstScreenName = ReadRequiredText(rootElement, "FirstScreenName", fileName);
         projectSettings.AllowUserResizing = rootElement["AllowUserResizing"]?.GetBoolean() ?? defaults.AllowUserResizing;
         projectSettings.IsFixedTimeStep = rootElement["IsFixedTimeStep"]?.GetBoolean() ?? defaults.IsFixedTimeStep;
         projectSettings.IsMouseVisible = rootElement["IsMouseVisible"]?.GetBoolean() ?? defaults.IsMouseVisible;
@@ -38,8 +40,8 @@ public static class ProjectSettingsHelper
         projectSettings.FixedStepsPerSecond = rootElement["FixedStepsPerSecond"]?.Value<double>() ?? DisplayRateSettings.DefaultFixedStepsPerSecond;
         projectSettings.MaxFramesPerSecond = rootElement["MaxFramesPerSecond"]?.Value<double>() ?? 0d;
 
-        projectSettings.FirstWorldLoaded = rootElement["FirstWorldLoaded"].GetString();
-        projectSettings.GameplayDllName = rootElement["GameplayDllName"].GetString();
+        projectSettings.FirstWorldLoaded = ReadRequiredText(rootElement, "FirstWorldLoaded", fileName);
+        projectSettings.GameplayDllName = ReadRequiredText(rootElement, "GameplayDllName", fileName);
         projectSettings.GameplayCsprojName = rootElement["GameplayCsprojName"]?.GetString() ?? string.Empty;
 
         // Absent means no game instance, never the previous project's.
@@ -87,7 +89,7 @@ public static class ProjectSettingsHelper
                 new PluginContext(context.LaunchArguments, context.ProjectPath));
         }
 
-        var assetInfoFileName = Path.Combine(Path.GetDirectoryName(fileName), "AssetInfos.json");
+        var assetInfoFileName = Path.Combine(context.ProjectPath, "AssetInfos.json");
         if (!File.Exists(assetInfoFileName))
         {
             return;
@@ -95,6 +97,12 @@ public static class ProjectSettingsHelper
 
         AssetCatalog.Load(assetInfoFileName);
     }
+
+    // The key has to be there; a null is a value, as before.
+    private static string ReadRequiredText(JObject root, string key, string fileName)
+        => root[key] is { } token
+            ? token.GetString()
+            : throw new InvalidDataException($"The project file '{fileName}' has no '{key}'.");
 
     /// <summary>
     /// The <c>ProjectName</c> of a project file and nothing else: no setting changes and no project code is loaded. Null
