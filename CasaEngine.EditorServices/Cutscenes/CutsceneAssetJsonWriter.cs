@@ -332,6 +332,20 @@ public static class CutsceneAssetJsonWriter
 
                 break;
 
+            case ScrollLayerCutsceneActionData scrollLayerAction:
+                if (scrollLayerAction.EntityName != null)
+                {
+                    node["entity"] = scrollLayerAction.EntityName;
+                }
+
+                if (scrollLayerAction.Speed is { } scrollSpeed)
+                {
+                    node["speed"] = new JObject { ["x"] = scrollSpeed.X, ["y"] = scrollSpeed.Y };
+                }
+
+                node["duration"] = scrollLayerAction.Duration;
+                break;
+
             case TintSpriteCutsceneActionData tintSpriteAction:
                 if (tintSpriteAction.EntityName != null)
                 {

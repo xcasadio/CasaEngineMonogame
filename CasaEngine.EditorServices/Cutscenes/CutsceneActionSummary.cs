@@ -46,6 +46,7 @@ public static class CutsceneActionSummary
             PlayCameraTrackCutsceneActionData playCameraTrack => $"{action.Type}  {Text(playCameraTrack.EntityName)}{CameraTrackSuffix(playCameraTrack.TrackName)}{CameraFollowSuffix(playCameraTrack)}",
             StartCameraTrackCutsceneActionData startCameraTrack => $"{action.Type}  {Text(startCameraTrack.EntityName)}{CameraTrackSuffix(startCameraTrack.TrackName)}",
             MoveSpriteCutsceneActionData moveSprite => $"{action.Type}  {Text(moveSprite.EntityName)} → ({Number(moveSprite.X)}, {Number(moveSprite.Y)}) @ {Number(moveSprite.Speed)}",
+            ScrollLayerCutsceneActionData scrollLayer => $"{action.Type}  {Text(scrollLayer.EntityName)} → ({Number(scrollLayer.Speed?.X)}, {Number(scrollLayer.Speed?.Y)}) over {Number(scrollLayer.Duration)} s",
             TintSpriteCutsceneActionData tintSprite => $"{action.Type}  {Text(tintSprite.EntityName)} → {Hex(tintSprite.Color)} over {Number(tintSprite.Duration)} s",
             ExitOnInputCutsceneActionData exitOnInput => $"{action.Type}  {Text(exitOnInput.Mapping)}: {(exitOnInput.Inputs.Count == 0 ? None : string.Join(", ", exitOnInput.Inputs))} → {Text(exitOnInput.NextCutscene)}",
             EventCutsceneActionData eventAction => $"{action.Type}  {Text(eventAction.Name)}",

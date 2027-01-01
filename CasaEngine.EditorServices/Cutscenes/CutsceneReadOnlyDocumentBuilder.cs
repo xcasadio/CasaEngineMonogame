@@ -245,6 +245,14 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("duration", tintSpriteAction.Duration?.ToString("0.###", CultureInfo.InvariantCulture) ?? string.Empty);
                 break;
 
+            case ScrollLayerCutsceneActionData scrollLayerAction:
+                node.AddProperty("entity", scrollLayerAction.EntityName ?? string.Empty);
+                node.AddProperty("speed", scrollLayerAction.Speed is { } scrollSpeed
+                    ? string.Create(CultureInfo.InvariantCulture, $"{scrollSpeed.X:0.###}, {scrollSpeed.Y:0.###}")
+                    : string.Empty);
+                node.AddProperty("duration", scrollLayerAction.Duration.ToString("0.###", CultureInfo.InvariantCulture));
+                break;
+
             case ExitOnInputCutsceneActionData exitOnInputAction:
                 node.AddProperty("mapping", exitOnInputAction.Mapping ?? string.Empty);
                 node.AddProperty("inputs", string.Join(", ", exitOnInputAction.Inputs));

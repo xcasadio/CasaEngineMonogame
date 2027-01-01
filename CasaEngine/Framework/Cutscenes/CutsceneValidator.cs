@@ -354,6 +354,21 @@ public static class CutsceneValidator
 
                 break;
 
+            case ScrollLayerCutsceneActionData scrollLayerAction:
+                ValidateRequiredString(scrollLayerAction.EntityName, "entity", scrollLayerAction.FormatErrors, path, "ScrollLayer", result);
+                if (scrollLayerAction.Speed == null)
+                {
+                    ReportMissing("speed", scrollLayerAction.FormatErrors, path, "ScrollLayer", result);
+                }
+
+                ReportFormatError("duration", scrollLayerAction.FormatErrors, path, "ScrollLayer", result);
+                if (scrollLayerAction.Duration < 0f)
+                {
+                    result.AddError(path, "ScrollLayer.duration must be greater than or equal to zero.");
+                }
+
+                break;
+
             case SequenceCutsceneActionData sequenceAction:
                 ValidateActionList(sequenceAction.Actions, path, "Sequence", roles, result);
                 break;
@@ -1471,6 +1486,7 @@ public static class CutsceneValidator
             case HideSpriteCutsceneActionData:
             case MoveSpriteCutsceneActionData:
             case TintSpriteCutsceneActionData:
+            case ScrollLayerCutsceneActionData:
             case PlaySoundCutsceneActionData:
             case StopSoundCutsceneActionData:
             case PlayMusicCutsceneActionData:

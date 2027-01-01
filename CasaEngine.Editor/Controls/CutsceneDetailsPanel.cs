@@ -676,6 +676,8 @@ internal sealed class CutsceneDetailsPanel
                 return (IInspectorProperty)CreateEnumPropertyMethod.MakeGenericMethod(property.ValueType).Invoke(this, new object[] { action, property })!;
             case CutsceneActionPropertyKind.Color:
                 return CreateValueProperty<Color>(action, property, Color.White);
+            case CutsceneActionPropertyKind.Vector2:
+                return CreateValueProperty<Vector2>(action, property, Vector2.Zero);
             case CutsceneActionPropertyKind.Vector3:
                 return CreateValueProperty<Vector3>(action, property, Vector3.Zero);
             default:

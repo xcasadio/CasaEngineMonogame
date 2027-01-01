@@ -25,6 +25,7 @@ public static class CutsceneActionTypes
     public const string StartCameraTrack = "StartCameraTrack";
     public const string MoveSprite = "MoveSprite";
     public const string TintSprite = "TintSprite";
+    public const string ScrollLayer = "ScrollLayer";
     public const string Repeat = "Repeat";
     public const string At = "At";
     public const string RandomChoice = "RandomChoice";

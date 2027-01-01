@@ -143,6 +143,7 @@ public sealed class CutsceneActionCatalogTests
             ["HideSprite"] = "HideSprite  (none)",
             ["MoveSprite"] = "MoveSprite  (none) → (?, ?) @ ?",
             ["TintSprite"] = "TintSprite  (none) → ? over ? s",
+            ["ScrollLayer"] = "ScrollLayer  (none) → (?, ?) over 0 s",
             ["PlayVideoSprite"] = "PlayVideoSprite  (none)",
             ["StartVideoSprite"] = "StartVideoSprite  (none)",
             ["PlayCameraTrack"] = "PlayCameraTrack  (none)",

@@ -26,6 +26,7 @@ public sealed class CutsceneActionDurationTests
         { CutsceneActionTypes.FadeScreen, "duration_seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.FadeMusic, "duration_seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.TintSprite, "duration", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.ScrollLayer, "duration", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.PlayMusic, "fade_in_seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.StopMusic, "fade_out_seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.StopSound, "fade_out_seconds", CutsceneDurationUnit.Seconds },
