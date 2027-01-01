@@ -36,8 +36,9 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 
 ## 2. Éditeur, outils et démos
 
-- [ ] ⏳ 2.1 ▶ Garder l'erreur d'origine d'un plantage (S28-D16, D7).
+- [x] ✅ 2.1 ▶ Garder l'erreur d'origine d'un plantage (S28-D16, D7).
   Fichiers : `CasaEngine.Editor/Program.cs`. Docs : `docs/editor/editor-shell.md`. Commit : `fix(editor): keep the original error of a crash`.
+  Fait : `EditorCrashReport` écrit le rapport, dans `%APPDATA%/CasaEngine` si le premier chemin refuse ; l'erreur d'origine est toujours relancée.
 - [ ] ⏳ 2.2 Accents du compilateur de shaders et clavier hors focus (S12-D11, S28-D14, D6).
   Fichiers : `ProcessLauncher.cs`, et `GameEditor.cs` seulement si l'essai montre un effet. Commit : `fix(shaders): read the compiler output with its accents`.
 - [ ] ⏳ 2.3 Démos (S01-D25, S08-D4, S33-D2, S33-D5).
