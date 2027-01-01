@@ -350,7 +350,7 @@ public sealed class CutsceneViewportHandlesTests : IDisposable
         int collections = _handles.CollectionCount;
         _handles.Refresh(true);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int index = 0; index < 1000; index++)
         {
             _handles.Refresh(true);
