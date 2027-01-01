@@ -1,7 +1,7 @@
 # Publishing a game
 
 > **Status:** Implemented
-> **Verified against:** `f3b21c024`; the Licences section against `ad1d252a6` + this change (code, tests, a publication of RPGDemo)
+> **Verified against:** `f3b21c024`; the Licences section against `ad1d252a6` + this change (code, tests, a publication of RPGDemo); SampleProject in the examples table against `d7474c7ac` + this change (two publications)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** `casa-publish` turns a project into a folder that runs on another 64-bit Windows PC with nothing to install: the executable under the name of the game, .NET, the engine, the project without its sources and editing files, and the licences.
 > **Code:** `Tools/CasaEngine.Publish/Program.cs`, `CasaEngine.EditorServices/Publishing/`
@@ -95,7 +95,7 @@ Every project of `Projects/` with a first world, each on a copy, published twice
 | PixelUiSample | published, starts | 226 MB | 233 KB | identical |
 | PluginSample | published, starts | 225 MB | 41 KB | identical |
 | RPGDemo | published, starts | 228 MB | 2.3 MB | identical |
-| SampleProject | refused: its catalogue names 14 files that do not exist | — | — | — |
+| SampleProject | published, starts | 233 MB | 6.5 MB | identical |
 | SkinnedAnimationSample | published, starts | 229 MB | 3.9 MB | identical |
 | SourceEffectSample | published, starts | 225 MB | 10 KB | identical |
 | SplineEditingSample | published, starts | 225 MB | 14 KB | identical |

@@ -13,6 +13,30 @@
       "asset_type": "uiscreen"
     },
     {
+      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "name": "SampleMainMenu",
+      "file_name": "Screens\\sample-main-menu.uiscreen",
+      "asset_type": "uiscreen"
+    },
+    {
+      "id": "d4e5f6a7-b8c9-0123-def0-456789012345",
+      "name": "SampleOptions",
+      "file_name": "Screens\\sample-options.uiscreen",
+      "asset_type": "uiscreen"
+    },
+    {
+      "id": "c3d4e5f6-a7b8-9012-cdef-345678901234",
+      "name": "SampleInventory",
+      "file_name": "Screens\\sample-inventory.uiscreen",
+      "asset_type": "uiscreen"
+    },
+    {
+      "id": "b2c3d4e5-f6a7-8901-bcde-f23456789012",
+      "name": "SamplePopup",
+      "file_name": "Screens\\sample-popup.uiscreen",
+      "asset_type": "uiscreen"
+    },
+    {
       "id": "a3f1c2d4-6b7e-4e19-8c55-0d2e7f9b1a36",
       "name": "NextWorld",
       "file_name": "NextWorld.world",
@@ -5641,66 +5665,6 @@
       "asset_type": "material"
     },
     {
-      "id": "cb78e988-6cfa-4420-9764-2fb2069db522",
-      "name": "map_389.tmj",
-      "file_name": "map_389.tmj",
-      "asset_type": "tmj"
-    },
-    {
-      "id": "4f7c85ad-69c6-4691-98bc-496bea3a9dfd",
-      "name": "map_389_map_389_tileset.png",
-      "file_name": "map_389_Imported\\Textures\\map_389_tileset.png",
-      "asset_type": "png"
-    },
-    {
-      "id": "da884c0e-6be9-4d38-a9b9-2d7a1f957fdc",
-      "name": "map_389_map_389_tileset",
-      "file_name": "map_389_Imported\\Textures\\map_389_tileset.texture",
-      "asset_type": "texture"
-    },
-    {
-      "id": "ae08972a-fa2f-48a2-95f9-af6ae2284937",
-      "name": "map_389_TileSet",
-      "file_name": "map_389_Imported\\map_389.tileset",
-      "asset_type": "tileset"
-    },
-    {
-      "id": "0c94e045-2cab-48ef-b665-f69eb3d8ac3a",
-      "name": "map_389",
-      "file_name": "map_389.tileMap",
-      "asset_type": "tilemap"
-    },
-    {
-      "id": "b926a0a1-a08e-4470-9cc6-8a1c1eb0a00a",
-      "name": "map_386.tmj",
-      "file_name": "map_386.tmj",
-      "asset_type": "tmj"
-    },
-    {
-      "id": "3927521d-3093-42e7-9010-a085662b1f1b",
-      "name": "map_386_map_386_tileset.png",
-      "file_name": "map_386_tileset.png",
-      "asset_type": "png"
-    },
-    {
-      "id": "849c153a-7c4b-4842-a855-440609269d1d",
-      "name": "map_386_map_386_tileset",
-      "file_name": "map_386_tileset.texture",
-      "asset_type": "texture"
-    },
-    {
-      "id": "c79dd5db-3c13-43e4-9297-2c6c7b0e91d0",
-      "name": "map_386_TileSet",
-      "file_name": "map_386.tileset",
-      "asset_type": "tileset"
-    },
-    {
-      "id": "5587f7ab-089c-4b03-a3d6-1018b937d82f",
-      "name": "map_386",
-      "file_name": "map_386.tileMap",
-      "asset_type": "tilemap"
-    },
-    {
       "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7b01",
       "name": "Debris",
       "file_name": "Models\\Debris.staticModel",
@@ -5723,30 +5687,6 @@
       "name": "ground_ground1",
       "file_name": "Models\\ground_ground1.staticModel",
       "asset_type": "staticmodel"
-    },
-    {
-      "id": "f12ad8a9-e489-441e-9812-786f747c63ba",
-      "name": "map_389_map_389_tileset",
-      "file_name": "map_389_tileset.texture",
-      "asset_type": "texture"
-    },
-    {
-      "id": "fc832d69-d190-45f2-8a53-7624063cc7fa",
-      "name": "map_389_TileSet",
-      "file_name": "map_389.tileset",
-      "asset_type": "tileset"
-    },
-    {
-      "id": "6cb1efa3-be43-4cb6-a2fa-53b598e847ce",
-      "name": "kid_idle.FBX",
-      "file_name": "kid_idle.FBX",
-      "asset_type": "fbx"
-    },
-    {
-      "id": "9cce92ef-0ce1-4d72-a701-1e781334a73d",
-      "name": "kid_idle",
-      "file_name": "kid_idle.model",
-      "asset_type": "model"
     }
   ]
 }
