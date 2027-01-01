@@ -23,8 +23,9 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 - [x] ✅ 2.2 Garder un son dont un réglage est invalide, et ne plus relire un son illisible (S20-D2, S20-D4, D5).
   Fichiers : `SoundAsset.cs`, `AssetContentManagerAudioClipProvider.cs`. Docs : `audio.md`. Commit : `fix(audio): keep a sound that has one invalid setting`.
   Fait le 2027-01-01 : un son illisible est relu quand la date de son fichier change.
-- [ ] ⏳ 2.3 Écrire une erreur de shader une seule fois (S12-D2, D5).
+- [x] ✅ 2.3 Écrire une erreur de shader une seule fois (S12-D2, D5).
   Fichiers : `ShaderVariantLibrary.cs`. Commit : `fix(shaders): log a failed variant once`.
+  Fait le 2027-01-01 : test graphique `ShaderVariantLibraryFailureLogGpuTests`.
 
 ## 3. Messages
 

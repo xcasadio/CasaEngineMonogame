@@ -58,8 +58,9 @@ public sealed class ShaderVariantLibrary
     // Per-shader alias maps: shaderBaseId -> (canonicalName -> actualTechniqueName)
     private readonly Dictionary<Guid, Dictionary<string, string>> _aliasMap = new();
 
-    // The technique selected for each key and the effect it was selected on, so a later draw builds no name.
-    private readonly Dictionary<ShaderVariantKey, (Effect Effect, string Name)> _techniqueNames = new();
+    // The technique selected for each key and the effect it was selected on, so a later draw builds no name. A null name:
+    // that effect has no technique for the key, already reported.
+    private readonly Dictionary<ShaderVariantKey, (Effect Effect, string? Name)> _techniqueNames = new();
 
     // Keys without any shader, warned once.
     private readonly HashSet<ShaderVariantKey> _missingShaders = new();
@@ -268,7 +269,11 @@ public sealed class ShaderVariantLibrary
         // A reload replaces the effect of the wrapper, and may add the technique a fallback stood in for: choose again then.
         if (_techniqueNames.TryGetValue(key, out var remembered) && ReferenceEquals(remembered.Effect, shader.Effect))
         {
-            shader.SelectTechnique(remembered.Name);
+            if (remembered.Name != null)
+            {
+                shader.SelectTechnique(remembered.Name);
+            }
+
             return;
         }
 
@@ -300,6 +305,7 @@ public sealed class ShaderVariantLibrary
             }
         }
 
+        _techniqueNames[key] = (shader.Effect, null);
         var requestedTechnique = BuildTechniqueName(features) ?? "<none>";
         Logs.WriteWarning(
             $"ShaderVariantLibrary: no compatible technique found for shader '{shaderBaseId}' and canonical technique '{requestedTechnique}'.");
