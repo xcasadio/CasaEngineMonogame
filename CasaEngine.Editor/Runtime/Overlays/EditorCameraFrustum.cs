@@ -45,7 +45,7 @@ public static class EditorCameraFrustum
     /// edges for <see cref="EditorCameraFrustumShape.OpenEnded"/>.
     /// <para/>
     /// A full frustum comes from the inverse of the view times the projection of the camera itself, applied to the
-    /// corners of the NDC cube, so it carries the aspect ratio, the depth range and the picture offset of the camera.
+    /// corners of the NDC cube, so it carries the aspect ratio, the depth range and the picture offset the camera is drawn with.
     /// A camera whose far plane is not finite, or whose viewport has no width or no height (its aspect ratio is not
     /// defined: one is taken), gives an open-ended frustum: the near plane and four edges of
     /// <see cref="OpenEdgeLength"/> units along the rays through its corners.
@@ -119,7 +119,7 @@ public static class EditorCameraFrustum
     private static Matrix CreateNearProjection(PerspectiveCameraComponent camera, float aspect, float near)
     {
         float far = near * 2.0f;
-        Vector2 offset = camera.PictureOffset;
+        Vector2 offset = camera.ShownPictureOffset;
         Vector2 scale = camera.PictureScale;
         if (offset == Vector2.Zero && scale == Vector2.One)
         {

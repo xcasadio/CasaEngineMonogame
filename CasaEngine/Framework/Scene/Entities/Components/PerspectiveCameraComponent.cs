@@ -25,6 +25,9 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
     //  The world matrix the view was last computed from.
     private Matrix _viewWorldMatrix;
     private Vector2 _pictureOffset;
+
+    //  The whole offset the projection was last computed with.
+    private Vector2 _projectionPictureOffset;
     private Vector2 _pictureScale = Vector2.One;
     private float _fieldOfView = DefaultFieldOfView;
 
@@ -109,6 +112,44 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
     }
 
     /// <summary>
+    /// The offset the picture is drawn with: <see cref="PictureOffset"/>, moved by the component of the entity that shifts the
+    /// picture, if it has one (ADR-0609). Inside a render scope, the offset to draw.
+    /// Derived at each read, never saved; <see cref="PictureOffset"/> keeps the value of its author.
+    /// </summary>
+    public Vector2 ShownPictureOffset
+    {
+        get
+        {
+            //  A pose presented at the time of the picture is the one of a cutscene or of a track, which frames the picture alone.
+            if (TryGetPresentedTrackPose(out _) || FindPictureShift() is not { } shift)
+            {
+                return _pictureOffset;
+            }
+
+            return shift.ShiftPicture(this, _pictureOffset);
+        }
+    }
+
+    private IPictureShift FindPictureShift()
+    {
+        if (Owner is not { } owner)
+        {
+            return null;
+        }
+
+        var components = owner.ComponentList;
+        for (int index = 0; index < components.Count; index++)
+        {
+            if (components[index] is IPictureShift shift)
+            {
+                return shift;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Scale of the picture about the point where the camera axis is drawn, before <see cref="PictureOffset"/> (ADR-0169):
     /// a point drawn n pixels right of and m pixels below that point is drawn n * X pixels right of and m * Y pixels below
     /// it. (1, 1), the default, gives square pixels; a Y below 1 makes the vertical focal length that fraction of the
@@ -171,15 +212,21 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
         _viewMatrix = Matrix.Invert(_viewWorldMatrix);
     }
 
+    protected override bool IsProjectionOutOfDate()
+    {
+        return ShownPictureOffset != _projectionPictureOffset;
+    }
+
     protected override void ComputeProjectionMatrix()
     {
-        _projectionMatrix = CreateProjection(_fieldOfView, _viewport.MinDepth, _viewport.MaxDepth);
+        _projectionPictureOffset = ShownPictureOffset;
+        _projectionMatrix = CreateProjection(_fieldOfView, _viewport.MinDepth, _viewport.MaxDepth, _projectionPictureOffset);
         _needToComputeProjectionMatrix = false;
     }
 
-    private Matrix CreateProjection(float fieldOfView, float near, float far)
+    private Matrix CreateProjection(float fieldOfView, float near, float far, Vector2 pictureOffset)
     {
-        if (_pictureOffset == Vector2.Zero && _pictureScale == Vector2.One)
+        if (pictureOffset == Vector2.Zero && _pictureScale == Vector2.One)
         {
             return Matrix.CreatePerspectiveFieldOfView(fieldOfView, _viewport.AspectRatio, near, far);
         }
@@ -190,8 +237,8 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
         float tangent = MathF.Tan(fieldOfView * 0.5f);
         float halfHeight = near * tangent / _pictureScale.Y;
         float halfWidth = near * tangent * _viewport.AspectRatio / _pictureScale.X;
-        float centreX = -_pictureOffset.X * 2f * halfWidth;
-        float centreY = _pictureOffset.Y * 2f * halfHeight;
+        float centreX = -pictureOffset.X * 2f * halfWidth;
+        float centreY = pictureOffset.Y * 2f * halfHeight;
 
         return Matrix.CreatePerspectiveOffCenter(
             centreX - halfWidth,
@@ -208,7 +255,8 @@ public class PerspectiveCameraComponent : CameraComponent, IRenderInterpolated
         {
             projection = CreateProjection(pose.FieldOfView,
                 pose.HasDepthRange ? pose.NearPlane : _viewport.MinDepth,
-                pose.HasDepthRange ? pose.FarPlane : _viewport.MaxDepth);
+                pose.HasDepthRange ? pose.FarPlane : _viewport.MaxDepth,
+                _pictureOffset);
             return true;
         }
 

@@ -1,4 +1,5 @@
 using CasaEngine.Editor.Runtime.Overlays;
+using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -136,6 +137,36 @@ public class EditorCameraFrustumTests
             AssertNear(finiteCorners[index].Y, infiniteCorners[index].Y);
             AssertNear(finiteCorners[index].Z, infiniteCorners[index].Z);
         }
+    }
+
+    [Fact]
+    public void Frustum_WithAnInfiniteFarPlaneAndAComponentThatShiftsThePicture_ReadsTheShownOffset()
+    {
+        PerspectiveCameraComponent authored = CreateCamera(MathHelper.PiOver2, 160, 90, 2.0f, float.PositiveInfinity);
+        authored.PictureOffset = new Vector2(0.35f, -0.1f);
+        PerspectiveCameraComponent shifted = CreateCamera(MathHelper.PiOver2, 160, 90, 2.0f, float.PositiveInfinity);
+        shifted.PictureOffset = new Vector2(0.1f, 0.0f);
+        var entity = new Entity { RootComponent = shifted };
+        entity.AddComponent(new PictureShift(new Vector2(0.25f, -0.1f)));
+        var expected = new Vector3[EditorCameraFrustum.CornerCount];
+        var corners = new Vector3[EditorCameraFrustum.CornerCount];
+
+        Assert.Equal(EditorCameraFrustumShape.OpenEnded, EditorCameraFrustum.Compute(authored, expected));
+        Assert.Equal(EditorCameraFrustumShape.OpenEnded, EditorCameraFrustum.Compute(shifted, corners));
+
+        for (int index = 0; index < EditorCameraFrustum.CornerCount; index++)
+        {
+            AssertNear(expected[index].X, corners[index].X);
+            AssertNear(expected[index].Y, corners[index].Y);
+            AssertNear(expected[index].Z, corners[index].Z);
+        }
+    }
+
+    private sealed class PictureShift(Vector2 shift) : EntityComponent, IPictureShift
+    {
+        public override EntityComponent Clone() => new PictureShift(shift);
+
+        Vector2 IPictureShift.ShiftPicture(PerspectiveCameraComponent camera, Vector2 pictureOffset) => pictureOffset + shift;
     }
 
     [Theory]

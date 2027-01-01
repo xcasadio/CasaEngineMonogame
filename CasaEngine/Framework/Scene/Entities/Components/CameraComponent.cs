@@ -117,7 +117,7 @@ public abstract class CameraComponent : SceneComponent
                 return projection;
             }
 
-            if (_needToComputeProjectionMatrix)
+            if (_needToComputeProjectionMatrix || IsProjectionOutOfDate())
             {
                 ComputeProjectionMatrix();
                 _needToComputeProjectionMatrix = false;
@@ -226,6 +226,15 @@ public abstract class CameraComponent : SceneComponent
     /// not told about, such as the world transform of its component. Consulted at each read of <see cref="ViewMatrix"/>.
     /// </summary>
     protected virtual bool IsViewOutOfDate()
+    {
+        return false;
+    }
+
+    /// <summary>
+    /// True when the projection must be recomputed although nothing set the flag: for a camera whose projection follows a state
+    /// it is not told about. Consulted at each read of <see cref="ProjectionMatrix"/>.
+    /// </summary>
+    protected virtual bool IsProjectionOutOfDate()
     {
         return false;
     }
