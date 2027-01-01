@@ -27,12 +27,16 @@ Un émetteur SHALL avoir une pile de modules répartis en quatre sections : Émi
 
 ### Requirement: Ordre garanti
 
-Les groupes SHALL s'exécuter dans l'ordre : forces, déplacement, après le déplacement, aspect. Dans un groupe, les modules SHALL s'exécuter dans l'ordre de la pile. L'ordre des tirages au sort MUST suivre un rang fixe par tirage, indépendant de la place du module. Les cinq types de force (`attraction`, `vortex`, `directional`, `orbit`, `radial`) MUST former une seule famille de tirage, tirée dans l'ordre de la pile, tous types mêlés ; la conversion, l'écriture et l'éditeur MUST garder l'ordre relatif des modules de force d'un groupe à l'autre.
+Les groupes SHALL s'exécuter dans l'ordre : forces, déplacement, après le déplacement, aspect. Dans un groupe, les modules SHALL s'exécuter dans l'ordre de la pile.
 
 #### Scenario: Orbite puis radiale
 
 - **WHEN** on échange un module `orbit` et un module `radial` d'axes ou de centres différents
 - **THEN** le second part de la position laissée par le premier, dans le nouvel ordre
+
+### Requirement: Ordre des tirages
+
+Les tirages au sort MUST suivre un rang fixe par tirage, indépendant de la place du module. Les cinq types de force (`attraction`, `vortex`, `directional`, `orbit`, `radial`) MUST former une seule famille de tirage, tirée dans l'ordre de la pile. La conversion, l'écriture et l'éditeur MUST garder l'ordre relatif des forces d'un groupe à l'autre.
 
 #### Scenario: Déplacer sans redistribuer
 
