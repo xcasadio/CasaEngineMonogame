@@ -26,7 +26,8 @@ Pour chaque tâche : relire le point sur le `main` du jour ; test rouge d'abord 
 
 - [x] ✅ 3.1 Essai joué par l'agent, sur une copie de `Projects/SampleProject` dans `E:/temp-ai` : deux éditeurs ouverts, `entity.create` avec `parent`, sauvegarde d'un son dont le fichier est verrouillé, commande plus longue que `--timeout`. Journal des réponses et captures gardés pour l'auteur.
   Joué le 2027-01-01 sur deux copies de `SampleProject` : `entity.create` avec `parent` refusé ; `project.save` en échec avec le fichier du son en lecture seule ; `--timeout 2` sur un `input.replay` de 600 images : sortie 4, « had started and may still complete » ; le serveur MCP garde le premier éditeur, puis dit qu'il s'est fermé. Non joué : une commande jetée avant d'avoir commencé (couverte par les tests) et le reflet en cube (pas de `.dds` dans ce projet).
-- [ ] ⏳ 3.2 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the remote answers`.
+- [x] ✅ 3.2 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the remote answers`.
+  Fait le 2027-01-01. Relecture indépendante (agent en lecture seule) : six défauts, dont le serveur MCP qui annonçait un éditeur absent alors qu'il était occupé et un fichier non créable rendu en erreur interne ; corrigés, tests rouges avant pour le MCP, le code de sortie 1 de la limite de l'éditeur, la création de fichier et le message de fermeture ; 784 tests de la télécommande verts. `openspec validate --all` et `check_docs.py --strict` sans violation. Pas de suite complète, sur consigne du coordinateur.
 
 ## Points ouverts
 
