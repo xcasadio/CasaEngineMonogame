@@ -88,4 +88,5 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
 
 ## Points ouverts
 
+- Constat Depth24 (relecture du 2027-01-01, non corrigé). Sur une cible sans pochoir (`Depth24` ou `None`), un découpage arrondi choisit quand même la stratégie pochoir et ne découpe rien, ni le coin arrondi ni même le rectangle englobant : essai jetable avec la transaction du moteur, sur une AMD Radeon RX 9060 XT (en `Depth24Stencil8`, il découpe). Cause : les capacités du résolveur sont des constantes (`CasaClipManager`, `ClipManager` de MGUI), le tampon réel n'est jamais regardé. MGUI n'a pas été essayé. Les cibles de l'interface dans le monde (`WorldUIComponent`, `RenderTargetSurface`) sont demandées en `Depth24`.
 - Q1. Le moteur dessine-t-il son interface avec la transaction de MGUI, en retirant `CasaDrawTransaction`, le contrat de formes et le projet Apos.Shapes inutilisé ? Conseil : oui, en dernier et par étapes. Sans cet accord, le groupe 4 se limite à la tâche 4.2, les autres groupes ne changent pas.
