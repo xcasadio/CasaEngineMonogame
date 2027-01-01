@@ -40,9 +40,10 @@ Rejected:
 - A `translucent` sprite with a sort key above the default one, which a default `DepthSortable2DComponent` is, covers every effect, even a nearer one: the key comes before `draw_order` and an effect has the default key. Letting an effect read the sort key of its entity is left for later.
 - With a video and a translucent object nearer than the effect, the effect is drawn before the video, which covers it, as a translucent mesh already is. A video that tests and writes depth would lift this.
 
-## Not built at acceptance
+## Realisation
 
-The author accepted this decision on 2027-01-01. The acceptance covers the decision, not its realisation. Checked on the code of `d7474c7ac`:
+The author accepted this decision on 2027-01-01. It is built and in `origin/main` (merge `3fea81a5f`). Checked on the code of `d3107dd65`:
 
-- Nothing of it is built: particles, trails and beams are still drawn after the translucent sprites and meshes, and no `draw_order` exists on a particle system or a visual effect.
-- Carried by the OpenSpec change [`sort-particle-effects-with-translucent-objects`](../../openspec/changes/sort-particle-effects-with-translucent-objects/tasks.md). Its `design.md` still lists questions P1 to P3 as open; the decision above states the recommended answer to each, and this record accepts it as written.
+- `ParticleRendererComponent` keeps the packets of each system, trail or beam as one group (`OpenGroup`), and the groups join the translucent order of the view (`PrepareGroups`, `DrawGroups`).
+- `ParticleSystemComponent.DrawOrder` is read from `draw_order`; a visual effect has `draw_order` from version 16, edited in its inspector, and gives it to its particles, trails and beams.
+- The work is tracked by the OpenSpec change [`sort-particle-effects-with-translucent-objects`](../../openspec/changes/sort-particle-effects-with-translucent-objects/tasks.md). Its task 2.1, the smoke of `TranslucentDrawOrderDemo`, still waits for the trial of the author.
