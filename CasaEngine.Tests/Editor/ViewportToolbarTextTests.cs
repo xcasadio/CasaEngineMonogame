@@ -45,6 +45,25 @@ public sealed class ViewportToolbarTextTests
     }
 
     [Fact]
+    public void TheArgumentsBox_KeepsItsWidthAndHeight_WithALongText()
+    {
+        var (desktop, runtime, panel, window) = NewPanel(915);
+        var toolbar = (MGElement)Call(panel, "BuildGizmoToolbar")!;
+        window.SetContent(toolbar);
+        desktop.Windows.Add(window);
+        HeadlessUiTestHarness.AdvanceFrame(runtime, desktop, 16);
+        var box = (MGTextBox)panel.PlayArgumentsBox;
+        int emptyHeight = box.LayoutBounds.Height;
+
+        box.Text = "--level village --difficulty hard --seed 1234";
+        HeadlessUiTestHarness.AdvanceFrame(runtime, desktop, 32);
+        HeadlessUiTestHarness.AdvanceFrame(runtime, desktop, 48);
+
+        Assert.Equal(emptyHeight, box.LayoutBounds.Height);
+        Assert.InRange(box.LayoutBounds.Width, 110, 160);
+    }
+
+    [Fact]
     public void TheArgumentsToolTip_IsAsWideAsItsText()
     {
         var (_, _, panel, window) = NewPanel(915);

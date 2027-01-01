@@ -27,7 +27,7 @@ Play is on the toolbar of the **World Viewport** panel, in the row that also hol
 
 - **Play toggle.** Unchecked while editing. Checked while a session runs, including while it is paused.
 - **Mode list** (`Open world`, `Full game`). What Play starts. Greyed out during a session.
-- **Arguments box** (second row of the toolbar). The launch arguments the game receives, as after the project file on the command line of the launcher ([launch-arguments.md](../engine/launch-arguments.md)). Quotes keep spaces together. Greyed out during a session.
+- **Arguments box** (second row of the toolbar). The launch arguments the game receives, as after the project file on the command line of the launcher ([launch-arguments.md](../engine/launch-arguments.md)). Quotes keep spaces together. The box stays on one line and scrolls to the caret. Greyed out during a session.
 - **Pause toggle.** Checked only while the session is paused. Pressing it with no session does nothing: the toolbar is synchronised back to the editor state after every action.
 - **Step button.** Enabled during a session only. It pauses the session, if it runs, and runs one frame.
 - **Orange border.** An orange frame (colour 230, 140, 0) surrounds the viewport during the session.

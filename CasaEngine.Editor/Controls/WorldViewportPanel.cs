@@ -2862,6 +2862,10 @@ public class WorldViewportPanel : IDisposable
             MinWidth = 110,
             MaxWidth = 160,
             VerticalAlignment = VerticalAlignment.Center,
+            // One line, scrolled to the caret: a long text must not make the toolbar taller.
+            AcceptsReturn = false,
+            WrapText = false,
+            EnableScrolling = true,
         };
         _playArgumentsBox.TextChanged += OnPlayOptionsEdited;
         AttachToolbarToolTip(_playArgumentsBox, "The launch arguments the game receives; quotes keep spaces");
