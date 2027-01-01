@@ -87,6 +87,12 @@ public enum CutsceneActionPropertySemantic
 
     /// <summary>The id of a line of the dialogue asset that the <c>dialogue</c> property of the same action names (ADR-0569).</summary>
     DialogueLine,
+
+    /// <summary>The texture name of a texture flipbook of the entity that the <c>entity</c> property names (ADR-0648).</summary>
+    TextureFlipbook,
+
+    /// <summary>The name of an image of the flipbook that the <c>texture</c> property of the same action names (ADR-0648).</summary>
+    TextureFlipbookImage,
 }
 
 /// <summary>

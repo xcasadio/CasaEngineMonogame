@@ -77,6 +77,7 @@ public static class CutsceneRoles
             RestoreTransformCutsceneActionData restoreTransform => restoreTransform.EntityName,
             SetVisibleCutsceneActionData setVisible => setVisible.EntityName,
             FadeEntityCutsceneActionData fadeEntity => fadeEntity.EntityName,
+            SetTextureFlipbookCutsceneActionData setTextureFlipbook => setTextureFlipbook.EntityName,
             AnimateTransformCutsceneActionData animateTransform => animateTransform.EntityName,
             CameraShakeCutsceneActionData cameraShake => cameraShake.EntityName,
             CameraShotCutsceneActionData cameraShot => cameraShot.EntityName,

@@ -578,6 +578,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0613](0613-dialogue-answers-take-their-look-from-the-box-markup-and-tell-when-the-mark-moves.md) | Dialogue answers take their look from the box markup, and the box tells when the mark moves | Proposed | 2027-01-01 |
 | [ADR-0614](0614-what-is-dropped-in-the-view-stands-on-the-surface.md) | What is dropped in the view stands on the surface, by its bounds | Accepted | 2027-01-01 |
 | [ADR-0615](0615-the-engine-has-its-own-icon.md) | The engine has its own icon, built from one SVG | Accepted | 2027-01-01 |
+| [ADR-0648](0648-a-texture-flipbook-can-hold-a-named-image.md) | A texture flipbook can hold a named image | Proposed | 2027-01-01 |
+| [ADR-0649](0649-texture-flipbooks-can-be-shared-by-an-asset.md) | Texture flipbooks can be shared by an asset | Proposed | 2027-01-01 |
 
 Renumbering of 2026-12-31: the hierarchy rows record was numbered ADR-0590 until origin/main, which had published the particle effect decision under that number, was merged. It is now ADR-0595.
 

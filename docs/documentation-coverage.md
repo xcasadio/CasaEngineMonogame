@@ -210,6 +210,7 @@ The documents of each system, with their `Status` header: the 114 documents that
 - [engine/animation-ik-demo.md](engine/animation-ik-demo.md) — Implemented, linked page (to confirm); attachment to this system to confirm.
 - [engine/animation-motion-matching.md](engine/animation-motion-matching.md) — Design only, design notes.
 - [engine/skinned-mesh-animation.md](engine/skinned-mesh-animation.md) — Implemented, linked page (to confirm).
+- [editor/texture-flipbooks-editor.md](editor/texture-flipbooks-editor.md) — Implemented, guide.
 - [engine/skeletal-animation.md](engine/skeletal-animation.md) — Implemented, guide (written by the retrodocumentation).
 - [editor/skeletal-animation-editor.md](editor/skeletal-animation-editor.md) — Implemented, guide (written by the retrodocumentation).
 - [architecture/skeletal-animation.md](architecture/skeletal-animation.md) — Implemented, architecture (written by the retrodocumentation).

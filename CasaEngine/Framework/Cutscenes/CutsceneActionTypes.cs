@@ -46,4 +46,5 @@ public static class CutsceneActionTypes
     public const string CameraShake = "CameraShake";
     public const string ShowDialogue = "ShowDialogue";
     public const string CloseDialogue = "CloseDialogue";
+    public const string SetTextureFlipbook = "SetTextureFlipbook";
 }

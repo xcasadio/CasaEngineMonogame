@@ -103,6 +103,7 @@ public static class CutsceneActionPropertyEditor
             RestoreTransformCutsceneActionData restoreTransform => restoreTransform.FormatErrors,
             SetVisibleCutsceneActionData setVisible => setVisible.FormatErrors,
             FadeEntityCutsceneActionData fadeEntity => fadeEntity.FormatErrors,
+            SetTextureFlipbookCutsceneActionData setTextureFlipbook => setTextureFlipbook.FormatErrors,
             CameraShotCutsceneActionData cameraShot => cameraShot.FormatErrors,
             PlayEffectCutsceneActionData playEffect => playEffect.FormatErrors,
             TintGroupCutsceneActionData tintGroup => tintGroup.FormatErrors,
@@ -373,6 +374,13 @@ public static class CutsceneActionPropertyEditor
                 Number<FadeEntityCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
                 NullableChoice<FadeEntityCutsceneActionData, RiggedMaterialBlendMode>("blend", a => a.Blend, (a, v) => a.Blend = v),
                 NullableChoice<FadeEntityCutsceneActionData, SkinnedBlendLayering>("layering", a => a.Layering, (a, v) => a.Layering = v),
+            ],
+            [CutsceneActionTypes.SetTextureFlipbook] =
+            [
+                Text<SetTextureFlipbookCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Text<SetTextureFlipbookCutsceneActionData>("texture", a => a.Texture, (a, v) => a.Texture = v).Means(CutsceneActionPropertySemantic.TextureFlipbook),
+                Text<SetTextureFlipbookCutsceneActionData>("image", a => a.Image, (a, v) => a.Image = v).Means(CutsceneActionPropertySemantic.TextureFlipbookImage),
+                Flag<SetTextureFlipbookCutsceneActionData>("play", a => a.Play, (a, v) => a.Play = v).OmittedAtDefault(),
             ],
             [CutsceneActionTypes.TintGroup] =
             [

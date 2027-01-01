@@ -34,7 +34,7 @@ public class SkinnedMeshFlipbookMaskGpuTests
 
     private static readonly SkinningModeSelection[] Modes = { SkinningModeSelection.LinearBlend, SkinningModeSelection.DualQuaternion };
     private static readonly bool[] Booleans = { false, true };
-    private static readonly Kind[] Kinds = Enum.GetValues<Kind>();
+    private static readonly Kind[] Kinds = Enum.GetValues<Kind>().Where(kind => kind != Kind.Opaque).ToArray();
 
     // The opaque texel shows the transparent frame, and the transparent texel shows the opaque frame.
     private static readonly Region ToTransparent = new(0, 2);
@@ -56,6 +56,9 @@ public class SkinnedMeshFlipbookMaskGpuTests
 
         /// <summary>A <c>MASK</c> material faded by the component, its nearest layer only.</summary>
         FadedMaskNearestLayer,
+
+        /// <summary>An imported <c>OPAQUE</c> material: only the test of held images draws it.</summary>
+        Opaque,
     }
 
     private enum Source
@@ -241,6 +244,43 @@ public class SkinnedMeshFlipbookMaskGpuTests
     }
 
     [GpuFact]
+    public void AHeldImage_IsDrawnInTheColourTheSceneDepthAndTheShadow_AndAnEmptyOneAsItsAlphaModeSays()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var rig = new Rig();
+            foreach (var mode in Modes)
+            foreach (var kind in new[] { Kind.Mask, Kind.Blend, Kind.Opaque })
+            {
+                // The region is the opaque red texel; "empty" is a transparent green texel, "green" an opaque green one.
+                SkinnedMeshComponent component = rig.CreateImageComponent(kind, mode, 0, ("empty", 2), ("green", 3));
+                Color[] plain = rig.DrawComponent(component);
+
+                component.ShowTextureFlipbookImage(0, "green");
+                Color[] green = rig.DrawComponent(component);
+                Assert.True(Near(TexelOf(plain, 3), TexelOf(green, 0)), $"{kind}, {mode}: {TexelOf(green, 0)} is not the held image");
+                AssertSameOutside(plain, green, 0, $"{kind}, {mode}");
+
+                component.ShowTextureFlipbookImage(0, "empty");
+                Color[] empty = rig.DrawComponent(component);
+                bool[] shadow = Array.ConvertAll(rig.DrawComponentShadow(component, inView: true), value => value < 0.999f);
+                bool[] depth = Array.ConvertAll(rig.DrawComponentSceneDepth(component), value => value != SceneDepthPrepass.BackgroundDepth);
+                bool drawn = TexelOf(empty, 0) != SkinnedGpuScene.BackgroundBytes;
+                Assert.True(drawn == (kind == Kind.Opaque), $"{kind}, {mode}: colour of the empty image {TexelOf(empty, 0)}");
+                if (kind != Kind.Blend)
+                {
+                    Assert.True(TexelOf(shadow, 0) == drawn, $"{kind}, {mode}: shadow of the empty image");
+                    Assert.True(TexelOf(depth, 0) == drawn, $"{kind}, {mode}: scene depth of the empty image");
+                }
+
+                AssertSameOutside(plain, empty, 0, $"{kind}, {mode}");
+                component.PlayTextureFlipbook(0);
+                Assert.True(plain.AsSpan().SequenceEqual(rig.DrawComponent(component)), $"{kind}, {mode}: the model is not back");
+            }
+        });
+    }
+
+    [GpuFact]
     public void AFilteredMask_NeverReadsTheTexelsAroundTheFrame()
     {
         GpuDeviceHost.Instance.Invoke(() =>
@@ -407,6 +447,44 @@ public class SkinnedMeshFlipbookMaskGpuTests
             return component;
         }
 
+        /// <summary>A component that shows the mesh, with a flipbook of images of one texel and no frame.</summary>
+        public SkinnedMeshComponent CreateImageComponent(Kind kind, SkinningModeSelection mode, int texel, params (string Name, int Texel)[] images)
+        {
+            SetMaterial(kind);
+            var asset = new SkinnedMesh();
+            asset.SetRiggedModel(_model);
+            var component = new SkinnedMeshComponent
+            {
+                SkinnedMesh = asset, SkinningModeSelection = mode, LocalPosition = new Vector3(0.0f, 0.0f, -SkinnedGpuScene.Distance),
+                Material = new LitDiffuseMaterial { AmbientColor = Vector3.One, DiffuseColor = Color.White, SamplerState = SamplerState.PointClamp },
+            };
+            component.AddTextureFlipbook(new SkinnedMeshTextureFlipbook("Face", new Rectangle(texel, 0, 1, 1),
+                Array.Empty<TextureFlipbookFrame>(),
+                images: Array.ConvertAll(images, image => new TextureFlipbookImage(image.Name, new Point(image.Texel, 0)))));
+            RenderInterpolationDrawPathTests.SetSubmissionRenderer(component, _renderer);
+            component.Update(0.0f);
+            return component;
+        }
+
+        public Color[] DrawComponent(SkinnedMeshComponent component)
+        {
+            SkinnedGpuScene.Begin(_device, _target);
+            component.Draw(0.0f);
+            _renderer.Flush(_frame, new RenderStats());
+            return Read<Color>(_target);
+        }
+
+        public float[] DrawComponentSceneDepth(SkinnedMeshComponent component)
+        {
+            var prepass = new SceneDepthPrepass();
+            SkinnedGpuScene.Begin(_device, _target);
+            Assert.True(prepass.Activate(_device, _depth));
+            component.Draw(0.0f);
+            _renderer.Flush(_frame with { SceneDepth = prepass }, new RenderStats());
+            prepass.Deactivate();
+            return Read<float>(_depth);
+        }
+
         /// <summary>The shadow map with what the component submits when the camera sees it, or when only the light does.</summary>
         public float[] DrawComponentShadow(SkinnedMeshComponent component, bool inView)
         {
@@ -476,9 +554,19 @@ public class SkinnedMeshFlipbookMaskGpuTests
         private void SetMaterial(Kind kind)
         {
             _mesh.AlphaCutoff = kind == Kind.Blend ? -1.0f : 0.5f;
+            if (kind == Kind.Opaque)
+            {
+                _mesh.AlphaCutoff = -1.0f;
+            }
+
             _mesh.ImportedMaterial = kind == Kind.MeshCutoff ? null : new RiggedModelMaterial
             {
-                AlphaMode = kind == Kind.Blend ? RiggedMaterialAlphaMode.Blend : RiggedMaterialAlphaMode.Mask,
+                AlphaMode = kind switch
+                {
+                    Kind.Blend => RiggedMaterialAlphaMode.Blend,
+                    Kind.Opaque => RiggedMaterialAlphaMode.Opaque,
+                    _ => RiggedMaterialAlphaMode.Mask,
+                },
                 AlphaCutoff = 0.5f,
                 BaseColorTexture = new RiggedMaterialTexture { Image = _image },
             };

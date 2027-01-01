@@ -20,4 +20,5 @@ public enum EditorHistoryContextKind
     Sound,
     VisualEffect,
     PluginAsset,
+    TextureFlipbooks,
 }

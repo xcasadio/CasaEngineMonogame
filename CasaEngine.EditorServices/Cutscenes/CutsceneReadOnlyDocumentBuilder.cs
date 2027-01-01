@@ -166,6 +166,13 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("box", closeDialogueAction.Box ?? string.Empty);
                 break;
 
+            case SetTextureFlipbookCutsceneActionData setTextureFlipbookAction:
+                node.AddProperty("entity", setTextureFlipbookAction.EntityName ?? string.Empty);
+                node.AddProperty("texture", setTextureFlipbookAction.Texture ?? string.Empty);
+                node.AddProperty("image", setTextureFlipbookAction.Image ?? string.Empty);
+                node.AddProperty("play", FormatBool(setTextureFlipbookAction.Play));
+                break;
+
             case OpenScreenCutsceneActionData openScreenAction:
                 node.AddProperty("target", openScreenAction.Target ?? string.Empty);
                 break;

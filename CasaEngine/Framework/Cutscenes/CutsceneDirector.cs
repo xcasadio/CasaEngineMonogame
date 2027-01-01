@@ -131,6 +131,7 @@ public sealed class CutsceneDirector
     private readonly List<SceneComponent> _renderAttachedRoots = [];
     private readonly List<SceneComponent> _visibilityAttachedRoots = [];
     private readonly List<SkinnedMeshComponent> _fadeAttachedMeshes = [];
+    private readonly List<SkinnedMeshComponent> _flipbookAttachedMeshes = [];
     private readonly HashSet<SceneComponent> _renderRefusedRoots = [];
     private bool _renderDetachPending;
 
@@ -193,8 +194,14 @@ public sealed class CutsceneDirector
             _fadeAttachedMeshes[index].DetachFadeRendering();
         }
 
+        for (int index = 0; index < _flipbookAttachedMeshes.Count; index++)
+        {
+            _flipbookAttachedMeshes[index].DetachFlipbookRendering();
+        }
+
         _renderAttachedRoots.Clear();
         _visibilityAttachedRoots.Clear();
+        _flipbookAttachedMeshes.Clear();
         _fadeAttachedMeshes.Clear();
         _renderRefusedRoots.Clear();
         _renderDetachPending = false;
@@ -244,6 +251,22 @@ public sealed class CutsceneDirector
         else if (_renderInterpolationClock != null && mesh.TryAttachFadeRendering(_renderInterpolationClock))
         {
             _fadeAttachedMeshes.Add(mesh);
+        }
+    }
+
+    /// <summary>
+    /// Draws the flipbook image a mesh is about to hold or release with the steps of this director's render interpolation
+    /// clock, if any (ADR-0648). An entity already on a clock draws it with its render pose.
+    /// </summary>
+    internal void AttachFlipbookForRendering(SkinnedMeshComponent mesh)
+    {
+        if (mesh.Owner?.RootComponent?.RenderInterpolationClock != null)
+        {
+            mesh.StartRenderPose();
+        }
+        else if (_renderInterpolationClock != null && mesh.TryAttachFlipbookRendering(_renderInterpolationClock))
+        {
+            _flipbookAttachedMeshes.Add(mesh);
         }
     }
 

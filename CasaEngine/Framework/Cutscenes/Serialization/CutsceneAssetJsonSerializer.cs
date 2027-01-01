@@ -123,6 +123,7 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.RestoreTransform => LoadRestoreTransform(node),
             CutsceneActionTypes.SetVisible => LoadSetVisible(node),
             CutsceneActionTypes.FadeEntity => LoadFadeEntity(node),
+            CutsceneActionTypes.SetTextureFlipbook => LoadSetTextureFlipbook(node),
             CutsceneActionTypes.CameraShot => LoadCameraShot(node),
             CutsceneActionTypes.TintGroup => LoadTintGroup(node),
             CutsceneActionTypes.CameraShake => LoadCameraShake(node),
@@ -616,6 +617,16 @@ public static class CutsceneAssetJsonSerializer
         action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
         action.Blend = ReadEnum<RiggedMaterialBlendMode>(node, "blend", action.FormatErrors);
         action.Layering = ReadEnum<SkinnedBlendLayering>(node, "layering", action.FormatErrors);
+        return action;
+    }
+
+    private static SetTextureFlipbookCutsceneActionData LoadSetTextureFlipbook(JObject node)
+    {
+        var action = new SetTextureFlipbookCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Texture = ReadString(node, "texture", action.FormatErrors);
+        action.Image = ReadString(node, "image", action.FormatErrors);
+        action.Play = ReadBoolean(node, "play", action.FormatErrors) ?? false;
         return action;
     }
 

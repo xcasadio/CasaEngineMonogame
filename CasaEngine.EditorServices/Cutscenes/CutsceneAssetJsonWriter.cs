@@ -391,6 +391,22 @@ public static class CutsceneAssetJsonWriter
                 SaveText("box", closeDialogueAction.Box, node);
                 break;
 
+            case SetTextureFlipbookCutsceneActionData setTextureFlipbookAction:
+                SaveText("entity", setTextureFlipbookAction.EntityName, node);
+                SaveText("texture", setTextureFlipbookAction.Texture, node);
+                // A cleared field leaves an empty text: an absent image.
+                if (!string.IsNullOrEmpty(setTextureFlipbookAction.Image))
+                {
+                    node["image"] = setTextureFlipbookAction.Image;
+                }
+
+                if (setTextureFlipbookAction.Play)
+                {
+                    node["play"] = true;
+                }
+
+                break;
+
             case EventCutsceneActionData eventAction:
                 if (eventAction.Name != null)
                 {

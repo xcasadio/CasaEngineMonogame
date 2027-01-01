@@ -1106,6 +1106,17 @@ internal static class CutsceneActionCoroutineFactory
                     break;
                 }
 
+            case SetTextureFlipbookCutsceneActionData setTextureFlipbookAction:
+                {
+                    if (!TrySetTextureFlipbook(setTextureFlipbookAction, world, owner, out string flipbookFailure))
+                    {
+                        FailPlay(owner, flipbookFailure, playToken);
+                        yield break;
+                    }
+
+                    break;
+                }
+
             case TintGroupCutsceneActionData tintGroupAction:
                 {
                     if (!owner.TryGetGroupTint(tintGroupAction.Group, tintGroupAction.Color, playToken, out CutsceneGroupTint groupTint))
@@ -3129,6 +3140,55 @@ internal static class CutsceneActionCoroutineFactory
         mesh.BlendLayering = action.Layering ?? SkinnedBlendLayering.NearestLayer;
         from = mesh.Opacity;
         to = Math.Clamp(opacity, 0f, 1f);
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// A SetTextureFlipbook action (ADR-0648): the mesh is the one PlayClip would use. Everything is checked before anything
+    /// changes.
+    /// </summary>
+    private static bool TrySetTextureFlipbook(SetTextureFlipbookCutsceneActionData action, World world, CutsceneDirector owner, out string failure)
+    {
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"SetTextureFlipbook: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        SkinnedMeshComponent mesh = entity.RootComponent as SkinnedMeshComponent ?? entity.GetComponent<SkinnedMeshComponent>();
+        if (mesh == null)
+        {
+            failure = $"SetTextureFlipbook: entity '{action.EntityName}' has no SkinnedMeshComponent.";
+            return false;
+        }
+
+        int flipbook = mesh.FindTextureFlipbook(action.Texture);
+        if (flipbook < 0)
+        {
+            string what = action.Play ? "to play" : $"to show the image '{action.Image}'";
+            failure = $"SetTextureFlipbook: entity '{action.EntityName}' has no texture flipbook of texture '{action.Texture}' {what}.";
+            return false;
+        }
+
+        if (!action.Play && mesh.TextureFlipbooks[flipbook].FindImage(action.Image) < 0)
+        {
+            failure = $"SetTextureFlipbook: the texture flipbook of texture '{action.Texture}' of entity '{action.EntityName}' has no image '{action.Image}'.";
+            return false;
+        }
+
+        // Attached before the change, with the image of now, so that it is drawn with its step (ADR-0648).
+        owner.AttachFlipbookForRendering(mesh);
+        if (action.Play)
+        {
+            mesh.PlayTextureFlipbook(flipbook);
+        }
+        else
+        {
+            mesh.ShowTextureFlipbookImage(flipbook, action.Image);
+        }
+
         failure = null;
         return true;
     }

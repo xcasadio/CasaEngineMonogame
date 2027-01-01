@@ -43,6 +43,7 @@ public static class AssetPreviewClassifier
         Constants.FileNameExtensions.Sound,
         Constants.FileNameExtensions.AudioMixer,
         Constants.FileNameExtensions.Spline,
+        Constants.FileNameExtensions.TextureFlipbooks,
     };
 
     /// <summary>True when <paramref name="extension"/> (with its dot) is an engine asset format.</summary>

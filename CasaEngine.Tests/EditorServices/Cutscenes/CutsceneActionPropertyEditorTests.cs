@@ -407,6 +407,7 @@ public sealed class CutsceneActionPropertyEditorTests
             CutsceneActionTypes.MoveBy, CutsceneActionTypes.RestoreTransform, CutsceneActionTypes.SetVisible, CutsceneActionTypes.FadeEntity, CutsceneActionTypes.CameraShot,
             CutsceneActionTypes.PlayEffect, CutsceneActionTypes.WaitSignal, CutsceneActionTypes.FollowPath, CutsceneActionTypes.StopSound, CutsceneActionTypes.TintGroup,
             CutsceneActionTypes.AnimateTransform, CutsceneActionTypes.CameraShake, CutsceneActionTypes.ShowDialogue, CutsceneActionTypes.CloseDialogue,
+            CutsceneActionTypes.SetTextureFlipbook,
         ];
 
         foreach (string type in ActionTypes)

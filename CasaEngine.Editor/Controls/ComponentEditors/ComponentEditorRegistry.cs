@@ -14,6 +14,7 @@ public static class ComponentEditorRegistry
     [
         (typeof(StaticModelComponent), (window, component, refreshRequested) => new StaticModelComponentEditor(window, (StaticModelComponent)component, refreshRequested)),
         (typeof(StaticModelSubMeshComponent), (window, component, refreshRequested) => new StaticModelSubMeshComponentEditor(window, (StaticModelSubMeshComponent)component, refreshRequested)),
+        (typeof(SkinnedMeshComponent), (window, component, refreshRequested) => new SkinnedMeshComponentEditor(window, (SkinnedMeshComponent)component, refreshRequested)),
         (typeof(LightComponent), (window, component, refreshRequested) => new LightComponentEditor(window, (LightComponent)component, refreshRequested)),
         (typeof(CutsceneBindingComponent), (window, component, refreshRequested) => new CutsceneBindingComponentEditor(window, (CutsceneBindingComponent)component, refreshRequested)),
         (typeof(CameraComponent), (window, component, _) => new CameraComponentEditor(window, (CameraComponent)component)),

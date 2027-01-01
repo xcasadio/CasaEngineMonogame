@@ -1,7 +1,7 @@
 # Skinned mesh: vertex colours, meshes without texture, declared attach points, step animation, playback control, texture flipbooks and bone attachments
 
 > **Status:** Implemented
-> **Verified against:** `097131b4e`; texture flipbooks and bone attachments against `c1facfcb9`; world-space rotation and scale of bone attachments against `9b0266fb2`; the per-model skeleton and clips against `f66aefe72` with the change that adds them; the lighting of double-sided meshes against `67727dfe6` with the change of ADR-0518; drawn bone with render interpolation against `10e1c82d7`; sounds per surface against `05448a848`; position and scale under a bone attachment against `551a0447a` with the change of ADR-0547 (tests); the events of layer clips against `91dfda85c` with the change of ADR-0579
+> **Verified against:** `097131b4e`; texture flipbooks and bone attachments against `c1facfcb9`; world-space rotation and scale of bone attachments against `9b0266fb2`; the per-model skeleton and clips against `f66aefe72` with the change that adds them; the lighting of double-sided meshes against `67727dfe6` with the change of ADR-0518; drawn bone with render interpolation against `10e1c82d7`; sounds per surface against `05448a848`; position and scale under a bone attachment against `551a0447a` with the change of ADR-0547 (tests); the events of layer clips against `91dfda85c` with the change of ADR-0579; named and held images and the shared asset against `d3107dd65 with the change add-held-flipbook-image`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), which joints are declared attach points, how its animation is played (step interpolation, playback control and the sounds of its events), how a texture region plays a flipbook, how a component or an entity follows a bone, and how its bounds follow the pose.
 > **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`, `SkeletonJointDefinition`, `AnimationEventSound`, `AnimationEventSoundPlayer`, `EntityGroundSurface`, `SkinnedMeshTextureFlipbook`, `SkinnedMeshTextureFlipbookJsonSerializer`, `SkinnedTextureFlipbookShaderBinder`, `BoneAttachmentComponent`, `Entity.ParentAttachmentName`
@@ -162,7 +162,8 @@ A region of the texture of a mesh can show, in turn, images stored elsewhere in 
 - `Loop` (default): after the duration of the last frame, the last frame stays for a hold drawn uniformly between `hold_min_seconds` and `hold_max_seconds` (0 and 0 by default), then the first frame comes back. `Once`: the last frame stays and the flipbook stops.
 - Time: the elapsed seconds given to `SkinnedMeshComponent.Update`, time scale included, after the animation. The frame at a given time does not depend on the update rate; a paused world stops the flipbooks.
 - The holds come from one `System.Random` per component, seeded by `texture_flipbook_seed` (or `TextureFlipbookSeed` in code), otherwise by a seed drawn at the creation of the component. The same seed gives the same holds.
-- The editor writes the two keys only when they are set; the Inspector does not show them.
+- A flipbook may have named images (below); `frames` may then be absent: it has no sequence and shows the region of its texture until an image is held.
+- The editor writes the keys only when they are set. The Inspector of a Skinned Mesh shows the asset it cites and the seed (below); a list written in the world is not edited there.
 
 ```csharp
 int blink = mesh.FindTextureFlipbook("Face");     // -1 when none
@@ -177,6 +178,38 @@ mesh.AddTextureFlipbook(new SkinnedMeshTextureFlipbook("Face", new Rectangle(64,
 
 - Draw: `SkinnedMeshRendererComponent` writes `SkinnedFlipbookSource` and `SkinnedFlipbookFrame` for every mesh it draws (colour, `NearestLayer` depth, scene depth pre-pass, shadow, that of a mesh out of view included), converted to texture coordinates with the size of `RiggedModelMesh.Texture`, and turns them off at the end of its flush. In `skinEffect.fx`, `ApplySkinnedFlipbook` moves a coordinate inside the source rectangle (minimum included, maximum excluded) to the frame rectangle, clamped half a texel inside it, in the six pixel shaders that sample `Texture`; the alpha cut of the depth and shadow passes therefore follows the frame. The mask of a `MASK` or `BLEND` material (`OpacityTexture`) follows the frame too when it is read from the texture of the colour, which is the case unless a material override binds another colour texture; a mask from another texture keeps the original coordinates ([ADR-0462](../decisions/0462-the-mask-of-a-flipbook-region-follows-the-frame-when-it-is-in-the-same-texture.md)).
 - Limits: one rectangular region per mesh; frames in the same texture as the region; the test is on the raw coordinates (a mesh that wraps outside [0, 1] must place the region in the coordinates it uses); a frame outside the texture is not detected (the clamp keeps the sample inside the frame rectangle, the sampler clamps or wraps outside the texture); a mesh without a texture, or the immediate `RiggedModel.Draw`, draws the region off; static models use the material UV transform instead ([material-uv-transform.md](material-uv-transform.md)); the conversion uses the size of `RiggedModelMesh.Texture`, so a material override that binds a texture of another size moves the region; with a mipmapped texture and a mip filter, a thin seam may appear along the border of the region and smaller levels mix the texels around the frame (ADR-0450, not measured). Cost: two constants per mesh draw and one test per pixel.
+
+### Named and held images
+
+A flipbook names the images a game shows on purpose ([ADR-0648](../decisions/0648-a-texture-flipbook-can-hold-a-named-image.md)): an expression, a screen.
+
+```json
+{ "texture": "Face", "source": [64, 32, 16, 8], "images": [ { "name": "closed", "rect": [96, 32] } ] }
+```
+
+```csharp
+mesh.ShowTextureFlipbookImage(face, "closed");    // held over the sequence, which neither advances nor draws a hold
+string held = mesh.GetTextureFlipbookImage(face);  // null when none
+mesh.PlayTextureFlipbook(face);                   // removes the image, resumes the sequence from its frame
+mesh.RestartTextureFlipbook(face);                // removes the image, first frame, new hold
+mesh.SetTextureFlipbooks(list);                   // replaces the whole list and binds it at once
+```
+
+- `ShowTextureFlipbookImage` throws `ArgumentException` for an unknown name, and the shown image does not change. Names are unique in a flipbook and compared ordinally.
+![The flipbook demo: the left character holds the image "closed" while the right one keeps blinking](../images/engine/texture-flipbooks-held-image.png)
+
+- The image is a state of the component: two characters sharing a model hold different images. It is not saved, and a reload of the model keeps the list.
+- The image changes even when the component is not updated (a paused world). With a render clock it is drawn with its step, see [render-interpolation.md](render-interpolation.md).
+- A cutscene holds or releases an image with [`SetTextureFlipbook`](cutscene_commandes_sequentielles_async_coroutine.md#settextureflipbook-adr-0648).
+
+### Shared flipbooks: the `.textureFlipbooks` asset
+
+A face is set once and cited by every world ([ADR-0649](../decisions/0649-texture-flipbooks-can-be-shared-by-an-asset.md)). The file has `id`, `name`, `type` and `texture_flipbooks`, the same list as a component. A component cites it with `texture_flipbooks_asset_id`, or `TextureFlipbooksAssetId` in code, in place of its own list: a file with both is refused.
+
+- The asset is loaded when the component enters a world, and the list is shared between the components that cite it; their playing states stay their own. An asset that cannot be loaded throws `InvalidOperationException` naming the component, the entity and the id.
+- A texture of the asset that the model lacks shows nothing on it. A model with none of its textures opens with one warning.
+- A list set by code on a component that cites an asset lasts for the session: only the reference is saved.
+- Its document is described in [../editor/texture-flipbooks-editor.md](../editor/texture-flipbooks-editor.md).
 
 ## Bone attachments
 
