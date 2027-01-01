@@ -1,0 +1,40 @@
+Branche `fix/small-wrong-results`, depuis `main` après la fusion de `report-invalid-files`, worktree séparé. **Plan à approuver par l'auteur avant tout code.** ▶ : faisable tout de suite, seule, sans décision.
+
+Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
+
+Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par point ; les deux solutions compilent ; tests du système verts ; documents cités, ligne de couverture et ce fichier dans le commit.
+
+## 1. Moteur
+
+- [ ] ⏳ 1.1 Monde et composants (S02-D14, S02-D11, S01-D17, D1, D2).
+  Fichiers : `World.cs`, `Entity.cs`, `GameManager.cs`. Docs : `world-and-entities.md`. Commit : `fix(world): clear every entity and find the listed components`.
+- [ ] ⏳ 1.2 Caméra de départ (S03-D17, D3).
+  Fichiers : `DefaultRuntimeViewBootstrapper.cs`. Docs : `cameras-and-views.md`. Commit : `fix(cameras): start with an active camera, children included`.
+- [ ] ⏳ 1.3 Messages et chemins (S26-D4, S26-D7, S22-D6, S25-D21, D5).
+  Fichiers : `WorldMessageBus.cs`, `Message.cs`, `CutsceneActionCoroutineFactory.cs`, `GridPathfinder2D.cs`. Docs : `ai-navigation.md`. Commit : `fix(ai): log lost messages and return the cheapest path`.
+- [ ] ⏳ 1.4 ▶ Événement d'animation coupé avec les notifications (S14-D25).
+  Fichiers : `SkinnedMeshComponent.cs`. Docs : `skeletal-animation.md`. Commit : `fix(animation): hold the event when gameplay notifications are off`.
+- [ ] ⏳ 1.5 Pose en pause, axe Z et boîte d'un modèle animé (S14-D12, S14-D13, S13-D8, D4).
+  Fichiers : `SkinnedMeshAnimationRuntime.cs`, `GltfRiggedModelReader.cs`, dessin des axes. Commit : `fix(animation): keep the paused pose and the model bounds exact`.
+- [ ] ⏳ 1.6 ▶ Nom de personnage affiché tel quel (S23-D13).
+  Fichiers : `DialogueScreen.cs`. Commit : `fix(dialogue): show the speaker name as written`.
+- [ ] ⏳ 1.7 Sprite coupé et texture de remplacement (S16-D22, S01-D12).
+  Fichiers : `AnimatedSpriteComponent.cs`, `CasaEngineGame.cs`. Commit : `fix(sprites): update the children of a stopped animated sprite`.
+
+## 2. Éditeur, outils et démos
+
+- [ ] ⏳ 2.1 ▶ Garder l'erreur d'origine d'un plantage (S28-D16, D7).
+  Fichiers : `CasaEngine.Editor/Program.cs`. Docs : `docs/editor/editor-shell.md`. Commit : `fix(editor): keep the original error of a crash`.
+- [ ] ⏳ 2.2 Accents du compilateur de shaders et clavier hors focus (S12-D11, S28-D14, D6).
+  Fichiers : `ProcessLauncher.cs`, et `GameEditor.cs` seulement si l'essai montre un effet. Commit : `fix(shaders): read the compiler output with its accents`.
+- [ ] ⏳ 2.3 Démos (S01-D25, S08-D4, S33-D2, S33-D5).
+  Fichiers : `SandBoxGame.cs`, `SaveGameDemo.cs`, `DemosGame.cs`, `PlayerComponent.cs`. Chaque démo est lancée une fois. Commit : `fix(demos): correct four small demo mistakes`.
+
+## 3. Fin
+
+- [ ] ⏳ 3.1 Essai joué par l'agent : les quatre démos, un modèle décalé en bord d'écran, dix pauses d'un personnage contraint, un nom avec crochets. Captures avant et après.
+- [ ] ⏳ 3.2 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the small fixes`.
+
+## Points ouverts
+
+- Q1. Accord sur la liste des points abandonnés dans `proposal.md` ? Conseil : oui ; chacun peut revenir si un cas réel apparaît.

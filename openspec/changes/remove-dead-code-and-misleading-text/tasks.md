@@ -1,0 +1,28 @@
+Branche `refactor/remove-dead-code`, depuis `main` après la fusion des autres changements issus du bilan, worktree séparé. **Plan à approuver par l'auteur avant tout code.** ▶ : faisable tout de suite, seule, sans décision.
+
+Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
+
+Pour chaque tâche : relire les points sur le `main` du jour ; les deux solutions compilent ; tests des systèmes touchés verts ; ce fichier dans le commit.
+
+## 1. Textes
+
+- [ ] ⏳ 1.1 ▶ Corriger les documents faux et `AGENTS.md`.
+  Fichiers : les quatre documents de `proposal.md`. Contrôle : `check_docs.py --strict`. Commit : `docs: correct four statements the code no longer matches`.
+- [ ] ⏳ 1.2 ▶ Corriger les commentaires et les textes des démos.
+  Fichiers : ceux des points cités, aucune ligne de code. Commit : `docs(code): correct misleading comments and demo texts`.
+
+## 2. Code
+
+- [ ] ⏳ 2.1 ▶ Retirer les méthodes privées sans appelant et les directives `#if !FINAL` (D1, D3).
+  Fichiers : les deux panneaux d'assets et les neuf blocs. Commit : `refactor: remove unused private methods and dead directives`.
+- [ ] ⏳ 2.2 Retirer les types et membres sans usage (D1, D2, Q1).
+  Fichiers : ceux de `proposal.md`, et les pages qui les citent. Commit : `refactor!: remove unused public types`.
+
+## 3. Fin
+
+- [ ] ⏳ 3.1 Essai joué par l'agent : l'éditeur sur une copie de `Projects/SampleProject` et le menu des démos s'ouvrent, journal sans erreur, captures.
+- [ ] ⏳ 3.2 Relecture indépendante, suite complète par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`. Commit : `docs(openspec): record the validation of the dead code removal`.
+
+## Points ouverts
+
+- Q1. Supprimer les types et membres publics sans usage dans ce dépôt, sans période de transition ? Conseil : oui, après une recherche de leur nom dans les jeux de l'auteur, par lui ou par leur coordinateur.
