@@ -112,6 +112,13 @@ internal sealed class CutsceneTimelineItemRenderer : ITimelineItemRenderer
         RectangleF bounds,
         TimelineItemVisualState state)
     {
+        if (item.Source is CutsceneTimelineKeyInfo key)
+        {
+            DrawKey(drawArgs, drawArgs.Offset.ToVector2(), bounds, key.Key.IsPicked ? drawArgs.Opacity : drawArgs.Opacity * NotPickedOpacity,
+                (state & TimelineItemVisualState.Selected) != 0, (state & TimelineItemVisualState.Hovered) != 0);
+            return;
+        }
+
         if (item.Source is not CutsceneTimelineItemInfo info)
         {
             return;
@@ -279,6 +286,29 @@ internal sealed class CutsceneTimelineItemRenderer : ITimelineItemRenderer
         }
 
         DrawLabelInside(drawArgs, context, origin, info, item, left + LabelPadding, right - LabelPadding, top, bottom - top, opacity);
+    }
+
+    // A point or a key of a movement action (ADR-0638): a diamond without a label, the row names its kind.
+    private static void DrawKey(ElementDrawArgs drawArgs, Vector2 origin, RectangleF bounds, float opacity, bool selected, bool hovered)
+    {
+        float x = bounds.Left;
+        float centerY = bounds.Center.Y;
+        float half = selected || hovered ? MarkerHalfSize : MarkerHalfSize - 1f;
+        Vector2 top = new(x, centerY - half);
+        Vector2 right = new(x + half, centerY);
+        Vector2 bottom = new(x, centerY + half);
+        Vector2 left = new(x - half, centerY);
+        Color baseColor = GetBaseColor(CutsceneTimelineRowKind.Entity);
+
+        Color fill = (selected ? Color.White : baseColor) * opacity;
+        drawArgs.Context.FillTriangle(origin, top, fill, right, fill, bottom, fill);
+        drawArgs.Context.FillTriangle(origin, top, fill, bottom, fill, left, fill);
+
+        Color border = Color.Lerp(baseColor, Color.Black, 0.45f) * opacity;
+        drawArgs.Context.StrokeLineSegment(origin, top, right, border, 1f);
+        drawArgs.Context.StrokeLineSegment(origin, right, bottom, border, 1f);
+        drawArgs.Context.StrokeLineSegment(origin, bottom, left, border, 1f);
+        drawArgs.Context.StrokeLineSegment(origin, left, top, border, 1f);
     }
 
     private static void DrawMarker(

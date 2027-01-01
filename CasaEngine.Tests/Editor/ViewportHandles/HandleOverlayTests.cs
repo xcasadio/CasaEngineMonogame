@@ -71,7 +71,7 @@ public sealed class HandleOverlayTests
 
         _collector.Update(_entity, _child, _selection);
         Assert.Equal(2, _collector.Items.Count);
-        Assert.All(_collector.Items, item => Assert.Same(_child, item.Target.Component));
+        Assert.All(_collector.Items, item => Assert.Same(_child, Assert.IsAssignableFrom<IViewportHandleTarget>(item.Target).Component));
         // The target of the component is kept, the two others are released.
         Assert.Equal(3, _provider.Targets.Count);
         Assert.Equal(2, _provider.Targets.Count(target => target.IsDisposed));

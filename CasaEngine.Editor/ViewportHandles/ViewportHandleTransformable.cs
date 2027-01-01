@@ -37,13 +37,13 @@ internal sealed class ViewportHandleTransformable : ITransformableObject
     public BoundingBox BoundingBox => new(Position, Position);
 
     /// <summary>Follows a handle, outside a gesture of the mouse.</summary>
-    public void Follow(IViewportHandleTarget target, in ViewportHandle handle)
+    public void Follow(IViewportHandleContent target, in ViewportHandle handle)
     {
         Position = handle.WorldPosition;
         Forward = Vector3.Forward;
         Up = Vector3.Up;
         _orientation = Quaternion.Identity;
-        if (target.Component is SceneComponent component)
+        if (target is IViewportHandleTarget { Component: SceneComponent component })
         {
             Forward = component.Forward;
             Up = component.Up;

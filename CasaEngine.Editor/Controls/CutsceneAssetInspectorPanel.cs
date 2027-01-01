@@ -11,8 +11,10 @@ using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Runtime.Overlays;
 using CasaEngine.Editor.Styling;
+using CasaEngine.Editor.ViewportHandles.Cutscenes;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.Cutscenes;
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
@@ -61,6 +63,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private CasaEngine.Framework.Scene.World.World? _previewWorldForTests;
     private CutscenePreviewBinding _previewBindingForTests = CutscenePreviewBinding.None;
     private WorldViewportPanel? _previewViewport;
+    private CutsceneViewportHandles? _previewHandles;
+    private double? _previewSecondsForTests;
     private CutsceneScreenFadeOverlay? _screenFadeOverlay;
     private MGComboBox<string>? _worldCombo;
     private MGTextBlock? _previewStatusText;
@@ -86,6 +90,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private CutsceneEditSession? _session;
     private CutsceneReadOnlyDocument? _document;
     private CutsceneActionData? _selectedAction;
+    private CutsceneMovementKey? _selectedKey;
     private CutsceneDebugSnapshot? _runtimeSnapshot;
     private string? _loadedRelativePath;
     private Guid _loadedCatalogId;
@@ -273,8 +278,150 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         _selectedAction = action;
+        if (_selectedKey is { } key && !ReferenceEquals(key.Action, action))
+        {
+            SetSelectedKey(null);
+        }
+
         RefreshHighlightedJoints();
         SelectionChanged?.Invoke(this);
+    }
+
+    /// <summary>
+    /// The chosen key of a movement action (ADR-0638), a state of the document read by the Inspector, the timeline and the
+    /// preview; null for none. It is always a key of <see cref="SelectedAction"/>.
+    /// </summary>
+    public CutsceneMovementKey? SelectedKey => _selectedKey;
+
+    /// <summary>Raised when <see cref="SelectedKey"/> changes, including when a change of the document empties it.</summary>
+    public event Action<CutsceneAssetInspectorPanel>? SelectedKeyChanged;
+
+    /// <summary>
+    /// Chooses a key and its action, or no key with null. False, and no change, when the action is not in the cutscene or has no
+    /// such key.
+    /// </summary>
+    public bool SelectKey(CutsceneMovementKey? key)
+    {
+        if (key is { } chosen && (!chosen.Exists || !SelectAction(chosen.Action)))
+        {
+            return false;
+        }
+
+        SetSelectedKey(key);
+        return true;
+    }
+
+    private void SetSelectedKey(CutsceneMovementKey? key)
+    {
+        if (_selectedKey == key)
+        {
+            return;
+        }
+
+        _selectedKey = key;
+        SelectedKeyChanged?.Invoke(this);
+    }
+
+    /// <summary>
+    /// Moves a key to <paramref name="seconds"/> after the start of its action, as one entry of the history (ADR-0638). A point is
+    /// held between its neighbours. Returns a message when the change is refused, and null when it is done or changes nothing.
+    /// </summary>
+    public string? MoveKey(CutsceneMovementKey key, double seconds)
+    {
+        if (!key.Exists)
+        {
+            return "The key is no longer in the cutscene.";
+        }
+
+        if (key.Action is FollowPathCutsceneActionData path)
+        {
+            float time = FollowPathEditing.ClampTime(path.Points, key.Index, (float)Math.Round(seconds, 6));
+            if (path.Points[key.Index].Time == time)
+            {
+                return null;
+            }
+
+            var points = FollowPathEditing.TrySetTime(path.Points, key.Index, time, out string error);
+            return points == null ? error : SetFollowPathPoints(path, points, "Move a point of FollowPath");
+        }
+
+        var animate = (AnimateTransformCutsceneActionData)key.Action;
+        var property = GetTrackProperty(key.Kind);
+        double target = Math.Max(0d, Math.Round(seconds, 6));
+        if (animate.FindTrack(property)!.Keys[key.Index].Time == target)
+        {
+            return null;
+        }
+
+        return EditTracks(animate, $"Move a key of AnimateTransform.{VisualEffectProperties.GetName(property)}",
+            tracks => EffectTrackEditing.TrySetKeyTime(tracks, property, key.Index, target, out _, out string error) ? null : error);
+    }
+
+    /// <summary>
+    /// Removes a point or a key as one entry of the history (ADR-0638). The key that takes its place, or the one before it at the
+    /// end, is chosen afterwards: the next delete removes another key, never the action.
+    /// </summary>
+    public string? RemoveKey(CutsceneMovementKey key)
+    {
+        if (!key.Exists)
+        {
+            return "The key is no longer in the cutscene.";
+        }
+
+        // No longer chosen before the edit: its index names another key afterwards.
+        var chosen = _selectedKey;
+        SetSelectedKey(null);
+
+        string? refusal;
+        if (key.Action is FollowPathCutsceneActionData path)
+        {
+            var points = FollowPathEditing.TryRemove(path.Points, key.Index, out string error);
+            refusal = points == null ? error : SetFollowPathPoints(path, points, "Remove a point of FollowPath");
+        }
+        else
+        {
+            var property = GetTrackProperty(key.Kind);
+            refusal = EditTracks((AnimateTransformCutsceneActionData)key.Action, $"Remove a key of AnimateTransform.{VisualEffectProperties.GetName(property)}",
+                tracks => EffectTrackEditing.TryRemoveKey(tracks, property, key.Index, out string error) ? null : error);
+        }
+
+        if (refusal != null)
+        {
+            SetSelectedKey(chosen);
+        }
+        else
+        {
+            SelectKey(key.Exists ? key : key with { Index = key.Index - 1 });
+        }
+
+        return refusal;
+    }
+
+    /// <summary>The track a key of an <c>AnimateTransform</c> belongs to.</summary>
+    internal static VisualEffectProperty GetTrackProperty(CutsceneMovementKeyKind kind) => kind switch
+    {
+        CutsceneMovementKeyKind.Position => VisualEffectProperty.Position,
+        CutsceneMovementKeyKind.Rotation => VisualEffectProperty.Rotation,
+        _ => VisualEffectProperty.Scale,
+    };
+
+    /// <summary>
+    /// Replaces the points of a <c>FollowPath</c> as one entry of the history of the document (ADR-0638). The list comes from
+    /// <see cref="FollowPathEditing"/>. Returns a message when the change is refused, and null when it is done.
+    /// </summary>
+    public string? SetFollowPathPoints(FollowPathCutsceneActionData action, IReadOnlyList<FollowPathPoint> points, string description)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        ArgumentNullException.ThrowIfNull(points);
+
+        string? refusal = GetEditRefusal(action, out var historyContext) ?? FollowPathEditing.GetEditRefusal(action);
+        if (refusal != null)
+        {
+            return refusal;
+        }
+
+        ExecuteCommand(historyContext, new SetFollowPathPointsCommand(_session!, action, points, description));
+        return null;
     }
 
     /// <summary>
@@ -1230,6 +1377,11 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             }
         }
 
+        if (_selectedKey is { Exists: false })
+        {
+            SetSelectedKey(null);
+        }
+
         _preview?.ClearTimings();
         RestartPreviewAfterChange();
         RefreshHighlightedJoints();
@@ -1451,6 +1603,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         _disposed = true;
         EditorHistoryService.Current.HistoryChanged -= OnHistoryChanged;
         _previewViewport?.Dispose();
+        _previewHandles?.Dispose();
         _screenFadeOverlay?.Dispose();
         _screenFadeOverlay = null;
         _preview?.Dispose();
@@ -1501,6 +1654,18 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         return status is CutscenePreviewStatus.Playing or CutscenePreviewStatus.Seeking ? "Pause" : "Play";
     }
 
+    /// <summary>Routes the input of the frame to the preview: its camera, and the handles of the chosen path (ADR-0638).</summary>
+    public void UpdateInput(GameTime gameTime, bool editorShellCapturesKeyboard, bool editorShellBlocksPointer)
+    {
+        _previewViewport?.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksPointer);
+    }
+
+    /// <summary>The preview gives the keyboard and the pointer back when a click lands outside it.</summary>
+    public void ReleaseInputIfOutside(Point position)
+    {
+        _previewViewport?.ReleaseInputIfOutside(position);
+    }
+
     public void DrawViewport(GameTime gameTime)
     {
         _previewViewport?.DrawViewport(gameTime);
@@ -1517,6 +1682,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             UseFront2dCamera = true,
             PlayPauseKey = () => TogglePreviewPlayback(),
         };
+        _previewHandles = new CutsceneViewportHandles(this, EditorHistoryService.Current) { PickGround = TryPickPreviewGround, PickEntity = PickPreviewEntity };
+        _previewViewport.PreviewHandles = _previewHandles;
 
         if (_preview != null)
         {
@@ -1550,6 +1717,17 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         var worldCameraButton = CreateViewButton(WorldCameraOffLabel, TogglePreviewWorldCamera);
         _worldCameraText = worldCameraButton.Content as MGTextBlock;
         viewRow.TryAddChild(worldCameraButton);
+        var addPointsButton = CreateViewButton(AddPointsOffLabel, () => _previewHandles.SetAdding(!_previewHandles.IsAdding));
+        var addPointsText = addPointsButton.Content as MGTextBlock;
+        _previewHandles.AddingChanged += () =>
+        {
+            if (addPointsText != null)
+            {
+                addPointsText.Text = _previewHandles.IsAdding ? AddPointsOnLabel : AddPointsOffLabel;
+            }
+        };
+        viewRow.TryAddChild(addPointsButton);
+        viewRow.TryAddChild(CreateViewButton("Add key at playhead", () => _previewHandles.AddKeyAtPlayhead()));
         documentRoot.TryAddChild(viewRow, Dock.Top);
         documentRoot.TryAddChild(_statusText!, Dock.Top);
 
@@ -2228,6 +2406,156 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     }
 
     private const string WorldCameraOffLabel = "World camera: off";
+    private const string AddPointsOffLabel = "Add points: off";
+    private const string AddPointsOnLabel = "Add points: on";
+
+    /// <summary>The time of the playhead of the preview, 0 without a preview.</summary>
+    internal double PreviewSeconds => _previewSecondsForTests ?? _preview?.ElapsedSeconds ?? 0d;
+
+    /// <summary>Tests: the time of <see cref="PreviewSeconds"/>, without a preview session.</summary>
+    internal void SetPreviewSecondsForTests(double seconds) => _previewSecondsForTests = seconds;
+
+    private readonly CutsceneStartPoses _startPosesWithoutPreview = new();
+
+    /// <summary>The start poses of the movement actions, which the preview measures (ADR-0638).</summary>
+    internal CutsceneStartPoses StartPoses => _preview?.StartPoses ?? _startPosesWithoutPreview;
+
+    internal bool IsPreviewSeeking => _preview?.TransportMode == CutscenePreviewTransportMode.Seeking;
+
+    /// <summary>The frame of the position offsets of an action at the displayed time; null while its start pose is unknown.</summary>
+    internal AnimateTransformFrame? GetAnimateFrame(AnimateTransformCutsceneActionData action)
+    {
+        if (!StartPoses.TryGet(action, out CutsceneStartPose pose))
+        {
+            return null;
+        }
+
+        Matrix parent = PreviewWorld is { } world ? CutsceneStartPoses.GetParentWorld(world, pose.EntityName) : Matrix.Identity;
+        return new AnimateTransformFrame(parent, pose, action.Axes);
+    }
+
+    /// <summary>Brings the preview just after the start of an action, so that its pose is measured. Returns why it cannot.</summary>
+    internal string? GoToActionStart(CutsceneActionData action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        // One step further: the action starts in the step that reaches its time.
+        return SeekPreview(GetActionStartSeconds(action) + CutscenePreviewTransport.StepSeconds)
+            ? null
+            : "The preview cannot go there: choose a preview world.";
+    }
+
+    /// <summary>
+    /// Moves a whole path so that it starts where the entity is when the action starts, as one entry of the history. Returns
+    /// why it is refused, or null.
+    /// </summary>
+    internal string? StartAtEntity(FollowPathCutsceneActionData action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        if (!StartPoses.TryGet(action, out CutsceneStartPose pose))
+        {
+            return "The preview has not played the start of this action: use Go to action start first.";
+        }
+
+        var points = FollowPathEditing.TryStartAt(action.Points, pose.WorldPosition, out string error);
+        return points == null ? error : SetFollowPathPoints(action, points, "Start FollowPath at the entity");
+    }
+
+    /// <summary>The time of the timeline at which an action first starts, 0 when it has no bar.</summary>
+    internal double GetActionStartSeconds(CutsceneActionData action)
+        => FindPrimaryItem(BuildTimelineLayout(_session?.Asset.RootAction), action)?.StartSeconds ?? 0d;
+
+    internal bool IsPreviewPlaying => _preview?.Status == CutscenePreviewStatus.Playing;
+
+    /// <summary>
+    /// Chooses the action that moves the entity clicked in the preview, at the time of the playhead (ADR-0638).
+    /// <paramref name="entityNames"/> are those of the entity and of its parents, from the entity up. Nothing while it plays.
+    /// </summary>
+    internal void ChooseMovementOf(IReadOnlyList<string> entityNames)
+    {
+        ArgumentNullException.ThrowIfNull(entityNames);
+
+        if (IsPreviewPlaying || _session?.Asset.RootAction is not { } root || entityNames.Count == 0)
+        {
+            return;
+        }
+
+        CutsceneTimelineLayout layout = BuildTimelineLayout(root);
+        for (int index = 0; index < entityNames.Count; index++)
+        {
+            string name = entityNames[index];
+            var action = CutsceneMovementSearch.Find(layout, PreviewSeconds,
+                reference => string.Equals(_preview?.Binding.ResolveEntityName(reference) ?? reference, name, StringComparison.Ordinal));
+            if (action != null)
+            {
+                // The reason why the chosen action draws nothing stays when it is chosen again.
+                if (!ReferenceEquals(action, SelectedAction) || _message.StartsWith(NoMovementMessage, StringComparison.Ordinal))
+                {
+                    ShowMessage(string.Empty);
+                }
+
+                SelectAction(action);
+                return;
+            }
+        }
+
+        ShowMessage($"{NoMovementMessage}'{entityNames[0]}'.");
+    }
+
+    private const string NoMovementMessage = "No action moves ";
+
+    /// <summary>The last message shown on the status line.</summary>
+    internal string Message => _message;
+
+    /// <summary>Shows a message of the preview on the status line.</summary>
+    internal void ShowMessage(string message)
+    {
+        _message = message;
+        RefreshHeader();
+    }
+
+    private IReadOnlyList<string> PickPreviewEntity(in Ray ray)
+    {
+        var names = new List<string>();
+        if (PreviewWorld is not { } world)
+        {
+            return names;
+        }
+
+        var entities = new List<Entity>();
+        ViewportEntityPicker.Pick(world, in ray, false, entities);
+        for (Entity? entity = entities.Count > 0 ? entities[0] : null; entity != null; entity = entity.Parent)
+        {
+            if (!string.IsNullOrEmpty(entity.Name))
+            {
+                names.Add(entity.Name);
+            }
+        }
+
+        return names;
+    }
+
+    private bool TryPickPreviewGround(in Ray ray, float depth, string entityName, out Vector3 point)
+    {
+        point = default;
+        if (_previewViewport == null || PreviewWorld is not { } world)
+        {
+            return false;
+        }
+
+        string name = PreviewBinding.ResolveEntityName(entityName);
+        Entity? standing = null;
+        for (int index = 0; index < world.Entities.Count && standing == null; index++)
+        {
+            if (string.Equals(world.Entities[index].Name, name, StringComparison.Ordinal))
+            {
+                standing = world.Entities[index];
+            }
+        }
+
+        return _previewViewport.TryPickGround(in ray, depth, standing, out point);
+    }
 
     /// <summary>Switches the preview between the editor camera and the camera of its world (ADR-0313 D1).</summary>
     private void TogglePreviewWorldCamera()
@@ -2581,7 +2909,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
     }
 
-    private bool TryGetHistoryContext(out EditorHistoryContext historyContext)
+    internal bool TryGetHistoryContext(out EditorHistoryContext historyContext)
     {
         if (string.IsNullOrWhiteSpace(_historyContextId))
         {
@@ -2662,6 +2990,9 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         UpdateStatusText();
     }
 
+    /// <summary>The validation messages and the load losses that the status line counts.</summary>
+    internal int IssueCount => (_document?.ValidationMessages.Count ?? 0) + (_session?.LoadLosses.Count(loss => loss.IsInForce) ?? 0);
+
     private void UpdateStatusText()
     {
         if (_statusText == null || _document == null)
@@ -2669,7 +3000,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             return;
         }
 
-        int issueCount = _document.ValidationMessages.Count + (_session?.LoadLosses.Count ?? 0);
+        int issueCount = IssueCount;
         string validity = issueCount == 0
             ? "Validation OK."
             : $"{issueCount.ToString(CultureInfo.InvariantCulture)} validation issue(s).";
@@ -2709,7 +3040,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         {
             for (int index = 0; index < losses.Count; index++)
             {
-                if (ReferenceEquals(losses[index].Action, action) && string.Equals(losses[index].Key, key, StringComparison.Ordinal))
+                if (losses[index].IsInForce && ReferenceEquals(losses[index].Action, action) && string.Equals(losses[index].Key, key, StringComparison.Ordinal))
                 {
                     return true;
                 }

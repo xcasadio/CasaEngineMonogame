@@ -7,8 +7,9 @@ using CasaEngine.Framework.Scene.Entities.Components;
 namespace CasaEngine.Editor.ViewportHandles;
 
 /// <summary>
-/// The handle selected in the world viewport, a state beside <see cref="EditorSelection"/> (ADR-0398): its entity stays
-/// selected and its component is the selected component. A refresh of the same selection keeps it.
+/// The selected handle of a view. In the world viewport it is a state beside <see cref="EditorSelection"/> (ADR-0398): its entity
+/// stays selected and its component is the selected component. A refresh of the same selection keeps it. A handle of a content
+/// that no component owns is kept by the reference of that content (ADR-0638).
 /// </summary>
 public sealed class ViewportHandleSelection
 {
@@ -28,15 +29,24 @@ public sealed class ViewportHandleSelection
 
     public event Action? Changed;
 
+    /// <summary>The component of the selected handle, or the content itself when no component owns it; null without a handle.</summary>
+    public object? Owner { get; private set; }
+
     /// <summary>The component of the selected handle, or null.</summary>
-    public EntityComponent? Component { get; private set; }
+    public EntityComponent? Component => Owner as EntityComponent;
 
     public ViewportHandleId? Handle { get; private set; }
 
     public bool HasHandle => Handle.HasValue;
 
     /// <summary>The selected handle when it belongs to <paramref name="component"/>, else null.</summary>
-    public ViewportHandleId? GetHandle(EntityComponent component) => ReferenceEquals(Component, component) ? Handle : null;
+    public ViewportHandleId? GetHandle(EntityComponent component) => ReferenceEquals(Owner, component) ? Handle : null;
+
+    /// <summary>The selected handle when it belongs to <paramref name="content"/>, else null.</summary>
+    public ViewportHandleId? GetHandle(IViewportHandleContent content) => ReferenceEquals(Owner, KeyOf(content)) ? Handle : null;
+
+    /// <summary>What a handle of <paramref name="content"/> is remembered by: its component, which outlives it, or itself.</summary>
+    internal static object KeyOf(IViewportHandleContent content) => content is IViewportHandleTarget target ? target.Component : content;
 
     /// <summary>Selects a handle and its component; the entity of the component is then the selected one.</summary>
     public void Select(EntityComponent component, ViewportHandleId handle)
@@ -44,11 +54,24 @@ public sealed class ViewportHandleSelection
         ArgumentNullException.ThrowIfNull(component);
 
         // The handle first: the change of component makes the views refresh, and they must already see it.
-        bool changed = !ReferenceEquals(Component, component) || Handle != handle;
-        Component = component;
-        Handle = handle;
+        bool changed = Set(component, handle);
         _selectComponent(component);
         if (changed)
+        {
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>Selects a handle of <paramref name="content"/>, and its component when it has one.</summary>
+    public void Select(IViewportHandleContent content, ViewportHandleId handle)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+
+        if (content is IViewportHandleTarget target)
+        {
+            Select(target.Component, handle);
+        }
+        else if (Set(content, handle))
         {
             Changed?.Invoke();
         }
@@ -68,7 +91,7 @@ public sealed class ViewportHandleSelection
             return;
         }
 
-        Component = null;
+        Owner = null;
         Handle = null;
         Changed?.Invoke();
     }
@@ -92,18 +115,35 @@ public sealed class ViewportHandleSelection
         }
     }
 
+    /// <summary>Selects the handle an action asks for; a null one drops the handle of that content.</summary>
+    internal void SelectResult(IViewportHandleContent content, ViewportHandleId? handle)
+    {
+        if (content is IViewportHandleTarget target)
+        {
+            RestoreFromHistory(target.Component, handle);
+        }
+        else if (handle.HasValue)
+        {
+            Select(content, handle.Value);
+        }
+        else if (ReferenceEquals(Owner, content))
+        {
+            Clear();
+        }
+    }
+
     /// <summary>
     /// Drops the handle when its component left the world or when <paramref name="target"/>, the target of its component, is null
     /// or has no such handle any more. Allocates nothing.
     /// </summary>
-    public void Validate(IViewportHandleTarget? target)
+    public void Validate(IViewportHandleContent? target)
     {
-        if (Component == null || !Handle.HasValue)
+        if (Owner == null || !Handle.HasValue)
         {
             return;
         }
 
-        if (!IsInWorld(Component) || target == null || !target.TryGetHandle(Handle.Value, out _))
+        if ((Component is { } component && !IsInWorld(component)) || target == null || !target.TryGetHandle(Handle.Value, out _))
         {
             Clear();
         }
@@ -127,6 +167,14 @@ public sealed class ViewportHandleSelection
         {
             Clear();
         }
+    }
+
+    private bool Set(object owner, ViewportHandleId handle)
+    {
+        bool changed = !ReferenceEquals(Owner, owner) || Handle != handle;
+        Owner = owner;
+        Handle = handle;
+        return changed;
     }
 
     /// <summary>True when the component belongs to an entity that is in a world and is not being removed.</summary>

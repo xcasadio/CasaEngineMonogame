@@ -159,7 +159,7 @@ public static class CutsceneActionDuration
             && followPath.Points[followPath.Points.Count - 1]?.Time is { } lastTime
             && (float)AlignSeconds(seconds) < lastTime)
         {
-            return $"A FollowPath lasts at least the time of its last point ({lastTime.ToString("0.###", CultureInfo.InvariantCulture)} s): move the points in the file to shorten the path.";
+            return $"A FollowPath lasts at least the time of its last point ({lastTime.ToString("0.###", CultureInfo.InvariantCulture)} s): move its last point to shorten the path.";
         }
 
         return AlignedValue(action, seconds).Equals(property.GetValue(action)) ? "The action already has this duration." : null;

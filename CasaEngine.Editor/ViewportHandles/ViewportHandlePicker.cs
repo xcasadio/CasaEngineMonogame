@@ -6,8 +6,8 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Editor.ViewportHandles;
 
-/// <summary>A handle shown by the view, with the target it belongs to.</summary>
-internal readonly record struct ViewportHandleItem(IViewportHandleTarget Target, ViewportHandle Handle);
+/// <summary>A handle shown by the view, with the content it belongs to.</summary>
+internal readonly record struct ViewportHandleItem(IViewportHandleContent Target, ViewportHandle Handle);
 
 /// <summary>
 /// Tells which handle the pointer touches (ADR-0398), in screen space, under the visibility rules of

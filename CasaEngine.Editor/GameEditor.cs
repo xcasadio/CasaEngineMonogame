@@ -3464,6 +3464,11 @@ public partial class GameEditor : Game, IObservableUpdate
             {
                 particleInspectorPanel.ReleaseInputIfOutside(e.Position);
             }
+
+            foreach (var cutsceneInspectorPanel in _cutsceneInspectorPanels.Values)
+            {
+                cutsceneInspectorPanel.ReleaseInputIfOutside(e.Position);
+            }
         };
     }
 
@@ -9757,6 +9762,14 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var particleInspectorPanel in _particleInspectorPanels.Values)
             {
                 particleInspectorPanel.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksViewportPointer);
+            }
+        }
+
+        using (EditorPerformanceProbe.BeginPhase("CutscenePanels.UpdateInput"))
+        {
+            foreach (var cutsceneInspectorPanel in _cutsceneInspectorPanels.Values)
+            {
+                cutsceneInspectorPanel.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksViewportPointer);
             }
         }
 

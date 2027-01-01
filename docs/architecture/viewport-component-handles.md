@@ -1,7 +1,7 @@
 # Component handles architecture
 
 > **Status:** Implemented
-> **Verified against:** `b7a0111cb`; the case of an asset removed from the project against `79c51372d` + this change
+> **Verified against:** `b7a0111cb`; the case of an asset removed from the project against `79c51372d` + the change that added it; the content without a component against `76de34cf1` + this change
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** How the World Viewport shows and edits positions that live inside a component: the provider contract of the editor services, the selected handle, the single edit session shared by the mouse, the Inspector and the remote commands, the drawing and picking, the shared assets written with the project, and how to write a provider.
 > **Code:** `CasaEngine.EditorServices/ViewportHandles/`, `CasaEngine.Editor/ViewportHandles/`, `CasaEngine.Editor/Runtime/Overlays/EditorHandleOverlayCollector.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorHandleOverlayRenderer.cs`, `CasaEngine.Editor/Runtime/EditorViewportGizmoController.cs`, `CasaEngine.Editor/Remote/EditorRemoteHandleCommands.cs`, `CasaEngine.Editor.Extensibility/IViewportHandleProviderRegistry.cs`
@@ -12,7 +12,7 @@ The use of the handles is in [the editor guide](../editor/viewport-component-han
 
 | Piece | Project | Duty |
 |---|---|---|
-| `IViewportHandleProvider`, `IViewportHandleTarget`, `IViewportHandleState` | `CasaEngine.EditorServices` | The contract a component type implements. It names no type of the view, the gizmo or the history. |
+| `IViewportHandleProvider`, `IViewportHandleContent`, `IViewportHandleTarget`, `IViewportHandleState` | `CasaEngine.EditorServices` | The contract a component type implements. It names no type of the view, the gizmo or the history. |
 | `ViewportHandleProviderRegistry` | `CasaEngine.EditorServices` | The provider of a component type: the exact type, else the nearest base type. One provider per type. |
 | `ViewportHandleController` | `CasaEngine.Editor` | What one view shows for its selection. Owned by the main `WorldViewportPanel` only (`ShowsComponentHandles`). |
 | `ViewportHandleSelection` | `CasaEngine.Editor` | The selected handle, beside `EditorSelection`. |
@@ -21,6 +21,14 @@ The use of the handles is in [the editor guide](../editor/viewport-component-han
 | `EditorHandleOverlayCollector`, `EditorHandleOverlayRenderer`, `ViewportHandlePicker` | `CasaEngine.Editor` | Lists, drawing and picking. |
 | `PendingSharedAssetEdits`, `HandleEditingLifecycle` | `CasaEngine.Editor` | What happens to the shared assets on save, Play and change of world. |
 | `SplineHandleProvider` | `CasaEngine.Editor` | The provider of `SplineComponent`, registered by `BuiltInViewportHandleProviders`. |
+
+## Content without a component
+
+`IViewportHandleContent` holds everything a set of handles does: version, handles, lines, edit, actions, shared asset. `IViewportHandleTarget`, what a provider returns, derives from it and adds the `Component` ([ADR-0638](../decisions/0638-cutscene-paths-are-edited-in-the-preview-and-can-be-smooth.md)). The edit session, the selection, the picking and the drawing take the base interface:
+
+- the selection remembers a handle by its component when it has one, because the target is created again at each rebuild; else by the reference of the content;
+- the history entry of a content without component keeps no reference to it, and does not put a selected handle back: the owner of the content keeps its own chosen key;
+- the collector, the providers and the remote commands only deal with components.
 
 ## An edit
 

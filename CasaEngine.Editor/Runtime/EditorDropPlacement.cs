@@ -75,6 +75,32 @@ internal static class EditorDropPlacement
         return position;
     }
 
+    /// <summary>
+    /// Where a point of a path goes, clicked in a preview (ADR-0638). With <paramref name="inPlane"/>, a front 2D view, the plane
+    /// of <paramref name="depth"/>. Else the surface or the grid of <see cref="InSpace"/>, the entity whose origin is
+    /// <paramref name="origin"/> and box <paramref name="bounds"/> standing on it; false when neither is in reach.
+    /// </summary>
+    public static bool OnGround(
+        in Ray ray, bool inPlane, float depth, float? surfaceDistance, Vector3 up, float referenceDistance,
+        Vector3 origin, BoundingBox? bounds, out Vector3 point)
+    {
+        if (inPlane)
+        {
+            point = InPlane(in ray, depth);
+            return true;
+        }
+
+        point = InSpace(in ray, surfaceDistance, up, referenceDistance, out bool rests);
+        if (rests && bounds is { } box)
+        {
+            Vector3 shift = point - origin;
+            var moved = new BoundingBox(box.Min + shift, box.Max + shift);
+            point = Standing(point, in moved, up);
+        }
+
+        return rests;
+    }
+
     /// <summary>In a 2D view: the point under the pointer in the plane of <paramref name="depth"/>.</summary>
     public static Vector3 InPlane(in Ray ray, float depth)
     {

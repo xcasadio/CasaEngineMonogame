@@ -290,10 +290,14 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     /// </summary>
     public CutsceneSpritePositionLookup SpritePositions => _spritePositions;
 
-    /// <summary>Forgets the measured durations: the edited cutscene no longer is the one that was played.</summary>
+    /// <summary>Where the entities of the movement actions were when these started (ADR-0638).</summary>
+    public CutsceneStartPoses StartPoses { get; } = new();
+
+    /// <summary>Forgets the measured durations and poses: the edited cutscene no longer is the one that was played.</summary>
     public void ClearTimings()
     {
         _timings.Clear();
+        StartPoses.Clear();
         _moveTracks.Clear();
         _documentChanged = true;
     }
@@ -342,6 +346,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         DetachDirector();
         _selectedWorldId = worldSelection;
         _worldChanges++;
+        StartPoses.Clear();
         Error = string.Empty;
         State = CutsceneRuntimeState.Idle;
         FailureReason = string.Empty;
@@ -643,6 +648,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         else
         {
             _timings.Begin(_copyToOriginal);
+            StartPoses.Clear();
         }
 
         _timingsValid = true;
@@ -891,6 +897,12 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     private void OnActionStarted(in CutsceneActionNotification notification)
     {
         _timings.OnStarted(in notification);
+
+        // Raised before the action runs: the pose read here is the one it starts from.
+        if (_driver.World != null && _director != null && _copyToOriginal.TryGetValue(notification.Action, out var started))
+        {
+            StartPoses.Record(started, notification.Action, _driver.World, _director);
+        }
 
         string? spriteName = notification.Action switch
         {

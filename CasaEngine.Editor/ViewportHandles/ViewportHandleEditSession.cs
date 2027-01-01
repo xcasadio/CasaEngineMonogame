@@ -3,7 +3,6 @@ using System;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.History;
 using CasaEngine.EditorServices.ViewportHandles;
-using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Editor.ViewportHandles;
@@ -20,7 +19,7 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
     private readonly PendingSharedAssetEdits _pendingAssets;
     private readonly ViewportHandleSelection _selection;
 
-    private IViewportHandleTarget? _target;
+    private IViewportHandleContent? _target;
     private IViewportHandleState? _startState;
     private ViewportSharedAsset? _sharedAsset;
     private ViewportHandleId? _handle;
@@ -39,21 +38,21 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
     }
 
     /// <summary>Raised with the target whose provider threw, after the edit was cancelled.</summary>
-    public event Action<IViewportHandleTarget>? ProviderFailed;
+    public event Action<IViewportHandleContent>? ProviderFailed;
 
     public EditorHistoryContext Context { get; set; }
 
     public string Description { get; private set; } = string.Empty;
 
     /// <summary>The target of the gesture, armed or open; null without a gesture.</summary>
-    public IViewportHandleTarget? Target => _target;
+    public IViewportHandleContent? Target => _target;
 
     public ViewportHandleId? Handle => _handle;
 
     /// <summary>A gesture was armed and is not finished; it may not have moved yet.</summary>
     public bool IsActive => _target != null;
 
-    /// <summary>The target is being edited: <see cref="IViewportHandleTarget.BeginEdit"/> was called.</summary>
+    /// <summary>The target is being edited: <see cref="IViewportHandleContent.BeginEdit"/> was called.</summary>
     public bool IsEditing { get; private set; }
 
     /// <summary>The position of the handle when the gesture was armed.</summary>
@@ -64,7 +63,7 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
     /// but the history knows the gesture: an undo before that move ends it, and does not change the content under it.
     /// Cancels a gesture still open, of any session. Returns false when the handle cannot move or when the history refuses edits.
     /// </summary>
-    public bool Arm(IViewportHandleTarget target, ViewportHandleId handle)
+    public bool Arm(IViewportHandleContent target, ViewportHandleId handle)
     {
         ArgumentNullException.ThrowIfNull(target);
 
@@ -164,7 +163,7 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
     /// Runs an action of the target as one complete edit and selects the handle it asks for. Returns false when it changed
     /// nothing; <paramref name="reason"/> then tells why, or is empty when the content is simply the same.
     /// </summary>
-    public bool ExecuteAction(IViewportHandleTarget target, string actionId, ViewportHandleId? selected, out string reason)
+    public bool ExecuteAction(IViewportHandleContent target, string actionId, ViewportHandleId? selected, out string reason)
     {
         ArgumentNullException.ThrowIfNull(target);
 
@@ -182,7 +181,7 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
                 return false;
             }
 
-            _selection.RestoreFromHistory(target.Component, newSelection);
+            _selection.SelectResult(target, newSelection);
             return true;
         }
         catch (Exception exception)
@@ -198,7 +197,7 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
     /// <see cref="ArgumentException"/> of <paramref name="change"/> is a refused value: the content is put back and
     /// <paramref name="error"/> tells why. Returns true when the content changed.
     /// </summary>
-    public bool ApplyChange(IViewportHandleTarget target, string description, Action change, out string error)
+    public bool ApplyChange(IViewportHandleContent target, string description, Action change, out string error)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(change);
@@ -206,7 +205,7 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
         CancelOpenEdit();
         try
         {
-            ViewportHandleId? handle = _selection.GetHandle(target.Component);
+            ViewportHandleId? handle = _selection.GetHandle(target);
             string refusal = string.Empty;
             bool changed = RunOnce(
                 target,
@@ -243,7 +242,7 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
     }
 
     private bool RunOnce(
-        IViewportHandleTarget target,
+        IViewportHandleContent target,
         string description,
         ViewportHandleId? handle,
         Func<bool> change,
@@ -276,7 +275,7 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
         _history.CancelInteractiveEdit();
     }
 
-    private void Prepare(IViewportHandleTarget target, string description, ViewportHandleId? handle)
+    private void Prepare(IViewportHandleContent target, string description, ViewportHandleId? handle)
     {
         _startState = target.CaptureState();
         _sharedAsset = target.SharedAsset;
@@ -338,7 +337,7 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
         _history.Execute(
             Context,
             new ViewportHandleEditCommand(
-                Description, target.Component, sharedAsset, startState, endState, handleBefore, handleAfter, _pendingAssets, _selection));
+                Description, (target as IViewportHandleTarget)?.Component, sharedAsset, startState, endState, handleBefore, handleAfter, _pendingAssets, _selection));
         return true;
     }
 
@@ -369,7 +368,7 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
         IsEditing = false;
     }
 
-    private void Fail(IViewportHandleTarget target, Exception exception)
+    private void Fail(IViewportHandleContent target, Exception exception)
     {
         LogFailure(target, exception);
         if (IsEditing)
@@ -388,7 +387,7 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
         ProviderFailed?.Invoke(target);
     }
 
-    private static void TryRestore(IViewportHandleState state, IViewportHandleTarget target)
+    private static void TryRestore(IViewportHandleState state, IViewportHandleContent target)
     {
         try
         {
@@ -400,12 +399,14 @@ internal sealed class ViewportHandleEditSession : IEditorInteractiveEdit
         }
     }
 
-    private static void LogFailure(IViewportHandleTarget target, Exception exception) => LogFailure(target.Component, exception);
+    private static void LogFailure(IViewportHandleContent target, Exception exception)
+        => LogFailure(ViewportHandleSelection.KeyOf(target), exception);
 
-    internal static void LogFailure(EntityComponent component, Exception exception)
-        => Logs.WriteError($"The viewport handles of '{component.GetType().Name}' failed and are removed until the selection changes: {exception.Message}");
+    /// <param name="owner">The component of the handles, or the content itself when no component owns it.</param>
+    internal static void LogFailure(object owner, Exception exception)
+        => Logs.WriteError($"The viewport handles of '{owner.GetType().Name}' failed and are removed until the selection changes: {exception.Message}");
 
-    private static string GetActionLabel(IViewportHandleTarget target, string actionId)
+    private static string GetActionLabel(IViewportHandleContent target, string actionId)
     {
         var actions = target.Actions;
         for (int index = 0; index < actions.Count; index++)
