@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Framework.Rendering;
@@ -13,12 +14,16 @@ namespace CasaEngine.Framework.Rendering;
 /// RenderTargetPool.Shared.Release(rt);
 /// </code>
 ///
-/// Lifetime: call <see cref="DisposeAll"/> when the game exits or the device is reset.
+/// Lifetime: call <see cref="DisposeAll"/> when the game exits or the device is reset. While the game runs,
+/// the engine frees the targets nobody took for a while (ADR-0630).
 /// </summary>
 public sealed class RenderTargetPool : IDisposable
 {
     // Key = (width, height, surfaceFormat, depthFormat, mipMap)
-    private readonly Dictionary<(int, int, SurfaceFormat, DepthFormat, bool), Queue<RenderTarget2D>> _pool = new();
+    private readonly Dictionary<(int, int, SurfaceFormat, DepthFormat, bool), Queue<(RenderTarget2D Target, long ReleasedAt)>> _pool = new();
+
+    // A free target unused for this long is freed (ADR-0630). Elapsed time, not frames: the frame rate does not change it.
+    private static readonly long IdleDelay = 5 * Stopwatch.Frequency;
     private readonly GraphicsDevice _graphicsDevice;
     private bool _disposed;
 
@@ -70,7 +75,7 @@ public sealed class RenderTargetPool : IDisposable
 
         if (_pool.TryGetValue(key, out var queue) && queue.Count > 0)
         {
-            return queue.Dequeue();
+            return queue.Dequeue().Target;
         }
 
         // Create a brand-new RT. The count grows once the target exists: a format the device refuses throws from the
@@ -103,11 +108,40 @@ public sealed class RenderTargetPool : IDisposable
 
         if (!_pool.TryGetValue(key, out var queue))
         {
-            queue = new Queue<RenderTarget2D>();
+            queue = new Queue<(RenderTarget2D Target, long ReleasedAt)>();
             _pool[key] = queue;
         }
 
-        queue.Enqueue(rt);
+        queue.Enqueue((rt, Stopwatch.GetTimestamp()));
+    }
+
+    /// <summary>
+    /// Disposes the free targets released more than five seconds before <paramref name="now"/> (a
+    /// <see cref="Stopwatch.GetTimestamp"/> value) and returns how many. The engine calls it between two frames, so a
+    /// target is never disposed while a draw still uses it. A target taken again every frame is never that old.
+    /// </summary>
+    internal int ReleaseIdle(long now)
+    {
+        var disposed = 0;
+        foreach (var pair in _pool)
+        {
+            // Released in order, so the oldest is at the front.
+            var queue = pair.Value;
+            while (queue.TryPeek(out var free) && now - free.ReleasedAt > IdleDelay)
+            {
+                queue.Dequeue();
+                free.Target.Dispose();
+                TotalCount--;
+                disposed++;
+            }
+
+            if (queue.Count == 0)
+            {
+                _pool.Remove(pair.Key);
+            }
+        }
+
+        return disposed;
     }
 
     /// <summary>
@@ -118,10 +152,10 @@ public sealed class RenderTargetPool : IDisposable
     {
         foreach (var queue in _pool.Values)
         {
-            while (queue.TryDequeue(out var rt))
+            while (queue.TryDequeue(out var free))
             {
                 TotalCount--;
-                rt.Dispose();
+                free.Target.Dispose();
             }
         }
         _pool.Clear();
@@ -140,11 +174,11 @@ public sealed class RenderTargetPool : IDisposable
         }
 
         int disposed = 0;
-        while (queue.TryDequeue(out var rt))
+        while (queue.TryDequeue(out var free))
         {
             TotalCount--;
             disposed++;
-            rt.Dispose();
+            free.Target.Dispose();
         }
 
         _pool.Remove(key);

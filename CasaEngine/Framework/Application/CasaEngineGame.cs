@@ -991,6 +991,9 @@ public partial class CasaEngineGame : Game, IObservableUpdate
         RunRemoteCommands();
         BeginRecordedUpdate();
 
+        // Between two frames: nothing draws with a free target now (ADR-0630).
+        RenderTargetPool?.ReleaseIdle(updateStartTimestamp);
+
         try
         {
             FrameProfiler.Begin("update");
