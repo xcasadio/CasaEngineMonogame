@@ -39,7 +39,13 @@ public class PlayerStartComponent : SceneComponent
 
         if (element.ContainsKey("player_index"))
         {
-            PlayerIndex = (PlayerIndex)element["player_index"].GetInt32();
+            PlayerIndex = element.ReadOptional("player_index", $"player start component '{Name}'", ReadPlayerIndex, PlayerIndex.One);
         }
+    }
+
+    private static PlayerIndex ReadPlayerIndex(JToken token)
+    {
+        var index = (PlayerIndex)token.GetInt32();
+        return Enum.IsDefined(index) ? index : throw new ArgumentOutOfRangeException(nameof(token));
     }
 }

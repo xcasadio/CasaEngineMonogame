@@ -73,7 +73,7 @@ The runtime reads `.anim2d` (`Animation2dData.Load`) and has no save method for 
 
 Update, in `AnimatedSpriteComponent.Update`:
 
-1. Return if the execution policy sets `UpdateAnimatedSprites` to false (D8: the policy is dereferenced without a null check). The return is before `base.Update`: the children are not updated and the world matrix cache of the component is not refreshed (D22, see [the review](../audits/retrodoc-review-animation2d.md)).
+1. When the execution policy sets `UpdateAnimatedSprites` to false, skip step 2: the sprite does not animate (D8: the policy is dereferenced without a null check).
 2. If there is a current animation and playback is not paused: `Animation2dCompositionSampler.Update(elapsedTime)` (time, event dispatch, `ApplyTracks`), then the dirty flag of the bounds, `UpdateCurrentSprite`, `UpdateCollisionTimeline`, then, with the logical clock off, `AnimationFinished` and `AnimationLooped`.
 3. `base.Update`, which updates the children.
 

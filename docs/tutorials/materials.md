@@ -23,7 +23,7 @@ Beginner, about 10 minutes.
 
 ## Starting project or scene
 
-No project: the demo builds its world and its materials in code, and loads no `.material` file (`MaterialDemo.Initialize`). It runs on the editor project of the demos, `CasaEngine.Demos/Content/DemosGame.json`, which `DemosGame` reads from the current directory (`Path.Combine(Environment.CurrentDirectory, "Content", "DemosGame.json")`). So the executable must be started from its own folder.
+No project: the demo builds its world and its materials in code, and loads no `.material` file (`MaterialDemo.Initialize`). It runs on the editor project of the demos, `CasaEngine.Demos/Content/DemosGame.json`, which `DemosGame` reads from the folder of the executable.
 
 Work on a copy of the output folder, outside the repository, so that the build output stays as it is. In a POSIX shell, from the repository root (`<copy>` is the folder that receives the copy):
 

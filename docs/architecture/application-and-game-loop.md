@@ -150,7 +150,7 @@ State of `GameManager`: `_currentWorld`, `_worldToLoad` (a file name), `_isNewWo
 
 `SetCurrentWorld` swaps the `CameraDeactivated` subscription and empties the list of views to rebind. The cameras rule is [ADR-0260](../decisions/0260-a-view-keeps-an-active-camera.md); the sleep and resume rules are [ADR-0293](../decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md) and are explained in [entity-component-lifecycle.md](../engine/entity-component-lifecycle.md).
 
-`SetWorldToLoad(World)` calls `SetCurrentWorld` during the call, so `CurrentWorld` already returns the new world, which has not received `LoadContent` ([D2](../audits/retrodoc-review-application-and-game-loop.md)); the next `CasaEngineGame.Update` calls `UpdateWorldUI` on it before `UpdateWorld` loads it. It accepts null ([D17](../audits/retrodoc-review-application-and-game-loop.md)).
+`SetWorldToLoad(World)` calls `SetCurrentWorld` during the call, so `CurrentWorld` already returns the new world, which has not received `LoadContent` ([D2](../audits/retrodoc-review-application-and-game-loop.md)); the next `CasaEngineGame.Update` calls `UpdateWorldUI` on it before `UpdateWorld` loads it. It refuses null (`ArgumentNullException`).
 
 ### Load time
 
@@ -289,7 +289,6 @@ The catalog (`AssetInfos.json`) is loaded by `ProjectSettingsHelper.Load`. World
 - `HandleUnhandledExceptions` casts `ExceptionObject as Exception` and logs it; a non-`Exception` object raises a `NullReferenceException` inside the handler ([D13](../audits/retrodoc-review-application-and-game-loop.md)).
 - `AssemblyManager.Load` does not catch `GetTypes()`, `Activator.CreateInstance` or `Initialize()`; their exceptions reach the caller (`ProjectSettingsHelper.Load`, hence `Initialize`).
 - `PhysicsDebugDrawComponent.Draw3dText` and `ReportErrorWarning` throw `NotImplementedException` ([D16](../audits/retrodoc-review-application-and-game-loop.md)).
-- `CreateDefaultTexture` creates mipmaps and fills level 0 only ([D12](../audits/retrodoc-review-application-and-game-loop.md)).
 
 ## Extension points
 

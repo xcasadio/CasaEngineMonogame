@@ -146,7 +146,7 @@ Drawing: `SkinnedMeshComponent.Draw` calls `SkinnedMeshRendererComponent.AddMesh
 
 What fixes this order: the call sequence in the three methods above. The order of the entity components inside a world update, and the position of the root motion bridge relative to the mesh component in that order, were not read here and are not stated.
 
-Other paths that move the pose outside `Update`: `Play`, `CrossFade`, `PlayGraph`, `Stop`, `Seek`, `Pause`, `Resume` and `AdvanceAnimation` each call `RefreshEvaluatedPose`, so the model pose, constraints and palettes follow at once. `DriveAnimation` (cutscenes) plays the current state to a time chosen by the caller: it samples, applies layers, dispatches the events crossed, collects and raises the signals, and does nothing in graph mode or during a transition.
+Other paths that move the pose outside `Update`: `Play`, `CrossFade`, `PlayGraph`, `Stop`, `Seek` and `AdvanceAnimation` each call `RefreshEvaluatedPose`, so the model pose, constraints and palettes follow at once. `Pause` and `Resume` keep the shown pose. `DriveAnimation` (cutscenes) plays the current state to a time chosen by the caller: it samples, applies layers, dispatches the events crossed, collects and raises the signals, and does nothing in graph mode or during a transition.
 
 ## Data flows
 
@@ -206,7 +206,6 @@ No threading found: `rg` finds no `Task`, `Thread`, `lock`, `Interlocked` or `Pa
 
 - The component subscribes to the runtime in `EnsureAnimationRuntime` and unsubscribes in `ReleaseAnimationRuntime`. The runtime subscribes to the controller in its constructor and unsubscribes in `Dispose`.
 - A handler may stop or replace the state: the controller re-reads `_currentState` after dispatching events and skips the signals and the promotion for a replaced state.
-- The component relays `AnimationEventTriggered` without testing the execution policy, while it filters the two signals (D25 of [the review](../audits/retrodoc-review-skeletal-animation.md)).
 - The crossing test is `start < time <= end`, so the events at time 0 are dispatched apart: at the first advance of a state (`AnimationState.StartEventsPending`, cleared by an advance or a `Seek`) and at each turn ([ADR-0617](../decisions/0617-an-event-at-time-zero-fires.md)).
 
 ## Serialization

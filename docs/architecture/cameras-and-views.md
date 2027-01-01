@@ -83,7 +83,7 @@ flowchart LR
 
 ## Entry points
 
-- Runtime default: `GameManager.UpdateWorld` (when a new world is installed; `_isNewWorld`) calls `ViewManager.Clear()` then `IRuntimeViewBootstrapper.BootstrapViews`, unless `UseExternalViewManagement`. `DefaultRuntimeViewBootstrapper.BootstrapViews` does nothing when the manager already has a view; otherwise it takes the first camera found with `GetComponent<CameraComponent>()` on the entities of `world.Entities` (root entities: child entities are not searched, and the camera need not be active; D17 of [the review](../audits/retrodoc-review-cameras-and-views.md)), or `World.CreateDefaultCamera()`, and calls `CreateDefaultView`, which goes through `ViewManager.CreateView`.
+- Runtime default: `GameManager.UpdateWorld` (when a new world is installed; `_isNewWorld`) calls `ViewManager.Clear()` then `IRuntimeViewBootstrapper.BootstrapViews`, unless `UseExternalViewManagement`. `DefaultRuntimeViewBootstrapper.BootstrapViews` does nothing when the manager already has a view; otherwise it takes `FindStartCamera(world)` (the active camera of the first root entity whose camera is active, else the first active camera of the hierarchy), or `World.CreateDefaultCamera()`, and calls `CreateDefaultView`, which goes through `ViewManager.CreateView`.
 - World resume: `GameManager.ResumeWorld` reaches the same bootstrapper (`BootstrapViewsOfTheGame`, ADR-0293). `WorldResumeDemo` checks it.
 - By code: `ViewManager.Add(view)` or `CreateView(definition)`; the demos of `CasaEngine.Demos` do it after `viewManager.Clear()`.
 - Editor: the panel builds a `RenderView` with its host and calls `ViewManager.Add`, then `HookViewHost` when the host is set later.

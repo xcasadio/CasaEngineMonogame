@@ -1,6 +1,6 @@
 ﻿using System;
 using System.IO;
-using System.Text;
+using CasaEngine.Editor.Runtime;
 
 public class Program
 {
@@ -15,22 +15,11 @@ public class Program
         }
         catch (Exception ex)
         {
-            string outputPath = !string.IsNullOrWhiteSpace(automationOptions.DiagnosticsOutputPath)
-                ? Path.GetFullPath(automationOptions.DiagnosticsOutputPath)
-                : Path.Combine(Environment.CurrentDirectory, "editor-automation-error.txt");
+            string preferredPath = !string.IsNullOrWhiteSpace(automationOptions.DiagnosticsOutputPath)
+                ? automationOptions.DiagnosticsOutputPath
+                : Path.Combine(Environment.CurrentDirectory, EditorCrashReport.FileName);
 
-            string outputDirectory = Path.GetDirectoryName(outputPath);
-            if (!string.IsNullOrWhiteSpace(outputDirectory))
-            {
-                Directory.CreateDirectory(outputDirectory);
-            }
-
-            var builder = new StringBuilder();
-            builder.AppendLine("CasaEngine Editor automation failure");
-            builder.AppendLine($"Captured at: {DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}");
-            builder.AppendLine();
-            builder.AppendLine(ex.ToString());
-            File.WriteAllText(outputPath, builder.ToString());
+            EditorCrashReport.Write(ex, preferredPath, Path.GetDirectoryName(EditorPreferencesStore.DefaultFilePath));
             throw;
         }
     }

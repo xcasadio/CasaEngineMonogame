@@ -263,7 +263,7 @@ Defects of [the review](../audits/retrodoc-review-editor-shell.md) that touch th
 
 Other limits:
 
-- A crash writes `editor-automation-error.txt` in the working folder, or in the folder of `--diagnostics-out`, even outside an automated run (D16).
+- A crash writes `editor-automation-error.txt` in the working folder, or the file given by `--diagnostics-out`, even outside an automated run. When that place refuses the write, the report goes to `%APPDATA%/CasaEngine`; the original error is rethrown in every case.
 - The shell has no status bar.
 - Not seen in the editor: the menus, the launcher, the message boxes, the Editor Preferences panel, Save Layout, Load Layout and Reset Layout, and the keyboard shortcuts (the automation cannot click or press keys). They are described from the code. The unit tests cover the logic of the preferences, the questions and the history, not the clicks.
 
