@@ -412,6 +412,7 @@ public sealed partial class VisualEffectRuntime
             }
         }
 
+        BindLineSources();
         RequestCaptures();
         failure = null;
         return true;
@@ -718,28 +719,30 @@ public sealed partial class VisualEffectRuntime
     // ADR-0380: a trail reads its own anchor (never the one of the action), and its ring of samples is allocated here, once.
     private bool BuildTrail(ElementState state, VisualEffectTrailElement trail, Vector3 up, string path, out string failure)
     {
-        if (trail.Mode == VisualEffectTrailMode.Line)
+        bool followsElement = trail.Mode == VisualEffectTrailMode.Line && trail.SourceElement != null;
+        if (!followsElement)
         {
-            failure = "a trail element in mode line is not drawn yet.";
-            return false;
-        }
+            if (trail.Anchor == null)
+            {
+                failure = "a trail element needs an anchor with a target.";
+                return false;
+            }
 
-        if (trail.Anchor == null)
-        {
-            failure = "a trail element needs an anchor with a target.";
-            return false;
-        }
-
-        if (!BuildAnchor(state, trail.Anchor, up, out failure))
-        {
-            return false;
+            if (!BuildAnchor(state, trail.Anchor, up, out failure))
+            {
+                return false;
+            }
         }
 
         state.Trail = trail;
         state.TrailSamples = new EffectTrailSamples(trail.MaxSamples, trail.SegmentLifetimeSeconds);
 
         // The entity of the element stays at the identity: the corners of the ribbon are in world coordinates (C2).
-        var component = new EffectTrailComponent(trail, state.TrailSamples) { DrawOrder = _asset.DrawOrder };
+        var component = new EffectTrailComponent(trail, state.TrailSamples)
+        {
+            DrawOrder = _asset.DrawOrder,
+            JitterSeed = unchecked((uint)_seed + (uint)state.Index * 0x9E3779B9u),
+        };
         state.TrailComponent = component;
         state.Root = component;
         if (!CreateEntity(state, component, path, out failure))
@@ -747,8 +750,17 @@ public sealed partial class VisualEffectRuntime
             return false;
         }
 
-        // The root follows the clock as for the other elements, but the ribbon does not read it (C2).
-        DrawOnRenderClock(state);
+        // The root follows the clock as for the other elements, but the ribbon does not read it (C2). A line that follows an
+        // element takes the clock of that element, once every element is built.
+        if (!followsElement)
+        {
+            if (trail.Mode == VisualEffectTrailMode.Line)
+            {
+                component.LineSource = new LineSource(this, state);
+            }
+
+            DrawOnRenderClock(state);
+        }
         return true;
     }
 
@@ -824,9 +836,10 @@ public sealed partial class VisualEffectRuntime
     }
 
     // ADR-0378: a mesh, particles, trail or beam element whose anchor resolves a render clock is drawn at the render time of that clock.
-    private void DrawOnRenderClock(ElementState state)
+    private void DrawOnRenderClock(ElementState state) => DrawOnRenderClock(state, ResolveRenderClock(state));
+
+    private void DrawOnRenderClock(ElementState state, RenderInterpolationClock clock)
     {
-        RenderInterpolationClock clock = ResolveRenderClock(state);
         if (clock == null)
         {
             return;
@@ -1435,9 +1448,15 @@ public sealed partial class VisualEffectRuntime
             return;
         }
 
-        for (int index = 0; index < _elements.Count; index++)
+        // The lines that follow an element come after the others: they read where it is at this step (ADR-0409).
+        for (int order = 0; order < _elements.Count * 2; order++)
         {
-            ElementState state = _elements[index];
+            ElementState state = _elements[order % _elements.Count];
+            if ((state.Source != null) != (order >= _elements.Count))
+            {
+                continue;
+            }
+
             UpdateElement(state, time);
 
             // The effects advance after the entity loop of the world, which is when it moves its entities in the spatial index. An element
@@ -1507,7 +1526,15 @@ public sealed partial class VisualEffectRuntime
                 state.Entity.IsEnabled = true;
             }
 
-            UpdateTrail(state, time);
+            if (state.Trail.Mode == VisualEffectTrailMode.Line)
+            {
+                UpdateLine(state, time);
+            }
+            else
+            {
+                UpdateTrail(state, time);
+            }
+
             ApplyTrail(state, time);
             return;
         }
@@ -2318,6 +2345,8 @@ public sealed partial class VisualEffectRuntime
             return;
         }
 
+        state.EndStep = _step;
+
         if (state.Element.Type == VisualEffectElementType.BoundMeshes)
         {
             if (phase == ElementPhase.Active && restore && !state.TargetLost && IsTargetInWorld(state))
@@ -2827,6 +2856,12 @@ public sealed partial class VisualEffectRuntime
         public VisualEffectTrailElement Trail;
         public EffectTrailSamples TrailSamples;
         public EffectTrailComponent TrailComponent;
+
+        /// <summary>The element a line follows (ADR-0409); null for a line that follows its anchor, and for the other elements.</summary>
+        public ElementState Source;
+
+        /// <summary>The step the logic of the element ended at.</summary>
+        public int EndStep = -1;
 
         // The tint of a render group (ADR-0436).
         public RenderGroupTintHandle GroupTint;

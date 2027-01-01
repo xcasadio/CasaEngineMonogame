@@ -14,7 +14,7 @@ namespace CasaEngine.Framework.Effects;
 /// renderer, sorted together as one object (ADR-0590). The corners are in world coordinates: the transform of this component is not applied.
 /// A runtime component, built by the visual effect runtime: it is neither saved nor copied.
 /// </summary>
-internal sealed class EffectTrailComponent : SceneComponent
+internal sealed partial class EffectTrailComponent : SceneComponent
 {
     /// <summary>The fixed render queue of a trail: the default of a particle renderer.</summary>
     internal const int TrailRenderQueue = 3000;
@@ -61,6 +61,7 @@ internal sealed class EffectTrailComponent : SceneComponent
         ColorMultiplier = other.ColorMultiplier;
         Opacity = other.Opacity;
         DrawOrder = other.DrawOrder;
+        JitterSeed = other.JitterSeed;
     }
 
     /// <summary>A copy without samples: only the runtime of the effect feeds a trail, so a copy draws nothing.</summary>
@@ -72,8 +73,8 @@ internal sealed class EffectTrailComponent : SceneComponent
         if (_reservedRenderer == null && world.Game?.GetGameComponent<ParticleRendererComponent>() is { } renderer)
         {
             // One packet and one quad per segment, the state before the last commit included: drawing allocates nothing.
-            renderer.ReserveCapacity(_trail.MaxSamples, _trail.MaxSamples);
-            renderer.ReserveExplicitQuads(_trail.MaxSamples);
+            renderer.ReserveCapacity(PacketCapacity, QuadCapacity);
+            renderer.ReserveExplicitQuads(QuadCapacity);
             _reservedRenderer = renderer;
         }
     }
@@ -82,8 +83,8 @@ internal sealed class EffectTrailComponent : SceneComponent
     {
         if (_reservedRenderer != null)
         {
-            _reservedRenderer.ReleaseCapacity(_trail.MaxSamples, _trail.MaxSamples);
-            _reservedRenderer.ReleaseExplicitQuads(_trail.MaxSamples);
+            _reservedRenderer.ReleaseCapacity(PacketCapacity, QuadCapacity);
+            _reservedRenderer.ReleaseExplicitQuads(QuadCapacity);
             _reservedRenderer = null;
         }
 
@@ -95,6 +96,7 @@ internal sealed class EffectTrailComponent : SceneComponent
     {
         base.OnEntityShifted(offset);
         Samples.Translate(offset);
+        TranslateLine(offset);
         IsBoundingBoxDirty = true;
     }
 
@@ -103,6 +105,11 @@ internal sealed class EffectTrailComponent : SceneComponent
     /// <summary>The box of the living segments at the last update of the logic, in world coordinates; false without a segment.</summary>
     internal bool TryGetLivingBounds(out BoundingBox bounds)
     {
+        if (IsLine)
+        {
+            return TryGetLineBounds(out bounds);
+        }
+
         EffectTrailView view = Samples.Logic;
         int segments = Samples.CountLivingSegments(view, LogicTime);
         if (segments == 0)
@@ -149,44 +156,67 @@ internal sealed class EffectTrailComponent : SceneComponent
 
         using (renderer.OpenGroup(DrawOrder))
         {
-            LastSubmittedSegmentCount = Submit(renderer, Samples.Readable(drawn.View), drawn.Time, drawn.ColorMultiplier, drawn.Opacity,
-                drawn.Blend, frame.CameraPosition);
+            LastSubmittedSegmentCount = IsLine
+                ? SubmitLine(renderer, in drawn, new ParticleView(in frame))
+                : Submit(renderer, Samples.Readable(drawn.View), drawn.Time, drawn.ColorMultiplier, drawn.Opacity, drawn.Blend,
+                    frame.CameraPosition);
         }
     }
 
     /// <summary>The state the logic gives the trail at its last update: the samples it keeps, its time and the values of its tracks.</summary>
-    internal EffectTrailDrawnState ReadLogic() => new(Samples.Logic, LogicTime, ColorMultiplier, Opacity, Blend);
+    internal EffectTrailDrawnState ReadLogic() => new(Samples.Logic, LogicTime, ColorMultiplier, Opacity, Blend, Head);
 
     private int Submit(ParticleRendererComponent renderer, EffectTrailView view, double time, Vector3 color, float opacity,
         RiggedMaterialBlendMode blend, Vector3 cameraPosition)
     {
         int segments = Samples.CountLivingSegments(view, time);
         var corners = new ParticleExplicitQuad();
+        float factor = GetColorFactor(color);
+        color /= factor;
         for (int segment = 0; segment < segments; segment++)
         {
             BuildQuad(_trail, Samples, view, segment, time, color, opacity, ref corners);
             Vector3 center = (corners.Position0 + corners.Position1 + corners.Position2 + corners.Position3) * 0.25f;
-            var packet = new ParticleRenderPacket
-            {
-                Position = center,
-                Color = Color.White,
-                Alpha = 1f,
-                TextureAssetId = _trail.TextureAssetId ?? Guid.Empty,
-                BlendMode = blend == RiggedMaterialBlendMode.Additive ? ParticleBlendMode.Additive : ParticleBlendMode.Alpha,
-                SortMode = ParticleSortMode.Distance,
-                RenderMode = ParticleRenderMode.Billboard,
-                DepthTest = true,
-                DepthWrite = false,
-                RenderQueue = TrailRenderQueue,
-                Layer = 0,
-                ParticleIndex = segment,
-                // R1: a trail packet does not go through the extractor, the only one that computes the distance.
-                DistanceToCameraSquared = Vector3.DistanceSquared(center, cameraPosition),
-            };
+            ParticleRenderPacket packet = CreatePacket(center, blend, factor, Vector3.DistanceSquared(center, cameraPosition), segment);
             renderer.SubmitExplicitQuad(in packet, in corners);
         }
 
         return segments;
+    }
+
+    // ADR-0397: the light of a colour above 1 goes to the HDR factor of the packet, the 8-bit corners keep its part.
+    private static float GetColorFactor(Vector3 color) => MathF.Max(1f, MathF.Max(color.X, MathF.Max(color.Y, color.Z)));
+
+    private ParticleRenderPacket CreatePacket(Vector3 position, RiggedMaterialBlendMode blend, float colorFactor, float distanceSquared, int index)
+    {
+        var packet = new ParticleRenderPacket
+        {
+            Position = position,
+            Color = Color.White,
+            Alpha = 1f,
+            TextureAssetId = _trail.TextureAssetId ?? Guid.Empty,
+            BlendMode = blend switch
+            {
+                RiggedMaterialBlendMode.Additive => ParticleBlendMode.Additive,
+                RiggedMaterialBlendMode.Subtractive => ParticleBlendMode.Subtractive,
+                _ => ParticleBlendMode.Alpha,
+            },
+            SortMode = ParticleSortMode.Distance,
+            RenderMode = ParticleRenderMode.Billboard,
+            DepthTest = true,
+            DepthWrite = false,
+            RenderQueue = TrailRenderQueue,
+            Layer = 0,
+            ParticleIndex = index,
+            // R1: a trail packet does not go through the extractor, the only one that computes the distance.
+            DistanceToCameraSquared = distanceSquared,
+        };
+        if (colorFactor > 1f)
+        {
+            packet.ColorScale = new Vector3(colorFactor);
+        }
+
+        return packet;
     }
 
     /// <summary>
@@ -248,4 +278,4 @@ internal sealed class EffectTrailComponent : SceneComponent
 
 /// <summary>What a trail draws at one step: the view of its samples, the time of its effect and the values of its tracks.</summary>
 internal readonly record struct EffectTrailDrawnState(EffectTrailView View, double Time, Vector3 ColorMultiplier, float Opacity,
-    RiggedMaterialBlendMode Blend);
+    RiggedMaterialBlendMode Blend, EffectTrailHead Head = default);
