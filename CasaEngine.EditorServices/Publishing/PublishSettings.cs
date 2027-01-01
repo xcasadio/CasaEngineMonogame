@@ -5,12 +5,15 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.EditorServices.Publishing;
 
 /// <summary>
-/// The optional <c>publish.json</c> beside a project file (ADR-0602): <c>Name</c>, <c>Icon</c>, <c>Include</c>
-/// and <c>Exclude</c>.
+/// The optional <c>publish.json</c> beside a project file (ADR-0602): <c>Name</c>, <c>Icon</c>, <c>Include</c>,
+/// <c>Exclude</c> and <c>AlwaysInclude</c> (ADR-0603).
 /// </summary>
 public sealed record PublishSettings(string Name, string? IconPath, IReadOnlyList<string> Include, IReadOnlyList<string> Exclude)
 {
     public const string FileName = "publish.json";
+
+    /// <summary>Patterns on the name or the path of assets that code finds by a name it builds.</summary>
+    public IReadOnlyList<string> AlwaysInclude { get; init; } = [];
 
     private static readonly string[] ReservedNames =
     [
@@ -28,6 +31,7 @@ public sealed record PublishSettings(string Name, string? IconPath, IReadOnlyLis
         string? icon = null;
         var include = new List<string>();
         var exclude = new List<string>();
+        var alwaysInclude = new List<string>();
 
         if (File.Exists(path))
         {
@@ -57,14 +61,17 @@ public sealed record PublishSettings(string Name, string? IconPath, IReadOnlyLis
                     case "Exclude":
                         exclude.AddRange(ReadPatterns(property));
                         break;
+                    case "AlwaysInclude":
+                        alwaysInclude.AddRange(ReadPatterns(property));
+                        break;
                     default:
-                        throw new PublishException($"{FileName}: unknown key '{property.Name}' (known: Name, Icon, Include, Exclude).");
+                        throw new PublishException($"{FileName}: unknown key '{property.Name}' (known: Name, Icon, Include, Exclude, AlwaysInclude).");
                 }
             }
         }
 
         ThrowIfNotAFileName(name);
-        return new PublishSettings(name, icon, include, exclude);
+        return new PublishSettings(name, icon, include, exclude) { AlwaysInclude = alwaysInclude };
     }
 
     private static IEnumerable<string> ReadPatterns(JProperty property)

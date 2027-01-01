@@ -1,3 +1,4 @@
 {
-  "Name": "RPG Demo"
+  "Name": "RPG Demo",
+  "AlwaysInclude": [ "TileSets/player_100.sprite" ]
 }

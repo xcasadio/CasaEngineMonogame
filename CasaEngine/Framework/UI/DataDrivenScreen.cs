@@ -126,7 +126,13 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// <summary>Builds the screen from a catalogued asset, held for the screen's lifetime.</summary>
     /// <exception cref="InvalidOperationException">No screen asset of that id or name can be resolved.</exception>
     public DataDrivenScreen(AssetContentManager assetContentManager, string assetIdOrName, UIScreenActionContext context)
-        : base(assetContentManager, assetIdOrName)
+        : this(assetContentManager, assetIdOrName, context, readFromProjectFile: false)
+    {
+    }
+
+    internal DataDrivenScreen(
+        AssetContentManager assetContentManager, string assetIdOrName, UIScreenActionContext context, bool readFromProjectFile)
+        : base(assetContentManager, assetIdOrName, readFromProjectFile)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
     }

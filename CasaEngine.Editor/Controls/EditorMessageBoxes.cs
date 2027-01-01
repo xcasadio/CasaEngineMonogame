@@ -14,6 +14,30 @@ internal enum EditorSaveAnswer
     Cancel,
 }
 
+/// <summary>A message that may still change while its question is open: what is being searched, then what was found.</summary>
+internal sealed class EditorLiveMessage
+{
+    private string _text;
+
+    public EditorLiveMessage(string text) => _text = text;
+
+    /// <summary>Set by the box that shows the message.</summary>
+    public Action<string> Changed { get; set; }
+
+    public string Text
+    {
+        get => _text;
+        set
+        {
+            if (_text != value)
+            {
+                _text = value;
+                Changed?.Invoke(value);
+            }
+        }
+    }
+}
+
 /// <summary>
 /// The editor's questions and messages, shown as MGUI message boxes over the whole editor desktop (ADR-0041,
 /// <see cref="MGMessageBox"/>): one at a time, in the order they were asked. An answer arrives in a callback, never on
@@ -34,24 +58,33 @@ internal sealed class EditorMessageBoxes
     public EditorMessageBoxes(MGDesktop desktop)
     {
         ArgumentNullException.ThrowIfNull(desktop);
-        _queue = new EditorMessageBoxQueue((request, answered) => LetMessageScroll(MGMessageBox.Show(
-            desktop,
-            request.Title,
-            request.Message,
-            request.ButtonLabels,
-            request.DefaultButtonIndex,
-            request.CancelButtonIndex,
-            answered)));
+        _queue = new EditorMessageBoxQueue((request, answered) =>
+        {
+            var box = MGMessageBox.Show(
+                desktop,
+                request.Title,
+                // It may have changed while the question waited for its turn.
+                request.Live?.Text ?? request.Message,
+                request.ButtonLabels,
+                request.DefaultButtonIndex,
+                request.CancelButtonIndex,
+                answered);
+            var message = LetMessageScroll(box);
+            if (request.Live != null && message != null)
+            {
+                request.Live.Changed = text => message.Text = text;
+            }
+        });
     }
 
     // MGMessageBox shows its message at its full height, which pushes the buttons off the screen: the text block, under the
     // title in the panel that also holds the button row, is moved into a scroll viewer no taller than the screen allows.
-    private static void LetMessageScroll(MGMessageBox box)
+    private static MGTextBlock LetMessageScroll(MGMessageBox box)
     {
         if (box.Buttons[0].Parent?.Parent is not MGStackPanel content
             || content.GetChildren().OfType<MGTextBlock>().LastOrDefault() is not { } message)
         {
-            return;
+            return null;
         }
 
         var scroll = new MGScrollViewer(content.SelfOrParentWindow)
@@ -62,6 +95,8 @@ internal sealed class EditorMessageBoxes
         {
             scroll.SetContent(message);
         }
+
+        return message;
     }
 
     /// <summary>True while a question is shown or waiting to be shown.</summary>
@@ -81,6 +116,15 @@ internal sealed class EditorMessageBoxes
     {
         ArgumentNullException.ThrowIfNull(answered);
         Show(title, message, YesNoLabels, 0, 1, index => answered(index == 0));
+    }
+
+    /// <summary>A "Yes" / "No" question whose message may change while it is open.</summary>
+    public void AskYesNo(string title, EditorLiveMessage message, Action<bool> answered)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        ArgumentNullException.ThrowIfNull(answered);
+        _queue.Enqueue(new EditorMessageBoxQueue.Request(
+            title, message.Text, YesNoLabels, 0, 1, index => answered(index == 0), message));
     }
 
     /// <summary>Queues a "Save" / "Don't Save" / "Cancel" question (D6); Enter answers Save, Escape answers Cancel.</summary>

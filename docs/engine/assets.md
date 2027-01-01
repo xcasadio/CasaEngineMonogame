@@ -1,7 +1,7 @@
 # Assets: catalog, loading and serialization
 
 > **Status:** Implemented
-> **Verified against:** `14837dac0`; the name index after a removal or a rename against `e0d34a935` + this change; named reads against `1b2584c88` + this change; the writing of a gameplay mode against `55aa51769` + this change (tests); the removal of the obsolete sound loader against `d7474c7ac` + this change
+> **Verified against:** `14837dac0`; the name index after a removal or a rename against `e0d34a935` + this change; named reads against `1b2584c88` + this change; the writing of a gameplay mode against `55aa51769` + this change (tests); the removal of the obsolete sound loader against `d7474c7ac` + this change; the warning on name lookups against the change that adds it (tests, demo)
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** Entry point of the asset system: the catalog file `AssetInfos.json` and the `AssetCatalog` that reads it, the id and the name of an asset, loading by type through counted handles, the asset types and their file extensions, the JSON conventions and readers of the asset files, the `.texture` asset, and the errors a game meets when an asset does not load.
 > **Code:** `CasaEngine/Framework/Assets/` (`AssetCatalog`, `AssetInfo`, `AssetContentManager`, `AssetHandle<T>`, `AssetLoaderRegistry`, `AssetLoader<T>`, `IAssetLoader`, `IAssetable`, `ElementFactory`, `Loaders/`, `Textures/Texture.cs`), `CasaEngine/Core/Serialization/` (`JsonHelper`, `SerializedProperties`, `SerializedPropertyAttribute`, `ISerializable`), `CasaEngine/Framework/Configuration/Constants.cs`, `CasaEngine/Framework/Configuration/Project/ProjectSettingsHelper.cs`
@@ -26,6 +26,7 @@ A project is a folder of asset files plus one catalog file. The catalog gives ev
 ## Features
 
 - Reads the catalog of a project (`AssetCatalog.Load`) and answers `Get(Guid)`, `Get(string name)` and `GetByFileName(string)`.
+- Warns about lookups by name in game code: when `AssetCatalog.ReportNameLookups` is true, `Get(string)` and `GetByFileName` write one warning per name, and so do `SetWorldToLoad(string)`, `StaticSpriteComponent.TryLoadSpriteData`, `ProjectAudioMixer.TryResolveAssetId`, `World.SpawnEntity<T>(name)` and the screen constructors that take a name. The result does not change. Names that the engine reads in the files of a project are not reported. It is off by default; the launcher turns it on in a build that has the debug tools (ADR-0603), so a published game reports nothing.
 - Loads an asset by id and type, once, and shares it (`Acquire<T>`).
 - Reads a fresh private copy for templates (`LoadCopy<T>`), which is how entities, worlds, cutscenes and authoring materials are read.
 - Stores an object made at run time under an id (`Register<T>`) and swaps a shared instance (`Replace<T>`).

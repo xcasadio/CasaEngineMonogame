@@ -13,6 +13,7 @@ using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.Cutscenes;
+using CasaEngine.EditorServices.Dependencies;
 using CasaEngine.EditorServices.AssetPreview;
 using CasaEngine.EditorServices.History;
 using CasaEngine.EditorServices.ScreenEditor.Preview;
@@ -1817,6 +1818,8 @@ public partial class GameEditor : Game, IObservableUpdate
             _contentBrowserPanel = new ContentBrowserPanel(_mainWindow, _editorRuntime, _messageBoxes);
             _contentBrowserPanel.FileOpened += OnContentBrowserFileOpened;
             _contentBrowserPanel.ReimportHost = CreateModelReimportHost();
+            _contentBrowserPanel.AssetSearch = new AssetDependencySearch(() => EditorProjectSession.CurrentProjectFilePath);
+            _contentBrowserPanel.UnsavedDocuments = GetModifiedDocumentTitles;
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Particle Effect", CreateParticleAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Sound", CreateSoundAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Audio Mixer", CreateAudioMixerAssetInFolder);

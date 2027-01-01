@@ -166,7 +166,7 @@ public sealed class CasaUIAssetProvider : IUIAssetProvider, IUIVideoCreationScop
             return false;
         }
 
-        var assetInfo = Guid.TryParse(name, out var assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Get(name);
+        var assetInfo = Guid.TryParse(name, out var assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Find(name);
         if (assetInfo == null)
         {
             WarnOnce(name, "no catalogued asset matches this name or id");
@@ -273,7 +273,7 @@ public sealed class CasaUIAssetProvider : IUIAssetProvider, IUIVideoCreationScop
 
         if (!_videoAssetsByName.TryGetValue(name, out var handle))
         {
-            var assetInfo = Guid.TryParse(name, out var assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Get(name);
+            var assetInfo = Guid.TryParse(name, out var assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Find(name);
             if (assetInfo == null)
             {
                 WarnOnce(name, "no catalogued asset matches this name or id");
@@ -352,7 +352,7 @@ public sealed class CasaUIAssetProvider : IUIAssetProvider, IUIVideoCreationScop
 
     private AnimationCacheEntry TryCreateAnimationCacheEntry(string name)
     {
-        var assetInfo = Guid.TryParse(name, out var assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Get(name);
+        var assetInfo = Guid.TryParse(name, out var assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Find(name);
         if (assetInfo == null)
         {
             WarnOnce(name, "no catalogued asset matches this name or id");
