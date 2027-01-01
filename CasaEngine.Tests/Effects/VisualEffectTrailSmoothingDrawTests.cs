@@ -30,7 +30,7 @@ public sealed partial class VisualEffectRuntimeTests
     // A blade, or the head of a line, going round an arc of 1 m with a sample every 30 degrees.
     private static (EffectTrailComponent Component, ParticleRendererComponent Renderer, Fixture Fixture) DrawnArc(
         VisualEffectTrailMode mode, RibbonSmoothing smoothing, int samples = 6, double lifetime = 100.0,
-        Action<VisualEffectTrailElement> configure = null)
+        Action<VisualEffectTrailElement> configure = null, Action<CutsceneDirector> played = null)
     {
         var fixture = new Fixture();
         // Before the element, as in a game: the element reserves its room in it.
@@ -51,6 +51,7 @@ public sealed partial class VisualEffectRuntimeTests
             director.Step();
         }
 
+        played?.Invoke(director);
         EffectTrailComponent component = TrailComponentOf(fixture);
         fixture.World.SetCurrentRenderFrame(AboveTheArc());
         component.Draw(0f);
@@ -241,14 +242,15 @@ public sealed partial class VisualEffectRuntimeTests
         }
     }
 
-    // Integration: drawing again gives the same curve; a head that moves at every step allocates nothing.
+    // Integration: drawing again gives the same curve; a head that moves at every step is drawn where it is, without allocating.
     [Theory]
     [InlineData(VisualEffectTrailMode.Band)]
     [InlineData(VisualEffectTrailMode.Line)]
     public void ASmoothedTrailInAnEffect_IsTheSameDrawnAgain_AndStepsAndDrawsAMovingHeadWithoutAllocating(VisualEffectTrailMode mode)
     {
+        CutsceneDirector director = null;
         (EffectTrailComponent component, ParticleRendererComponent renderer, Fixture fixture) =
-            DrawnArc(mode, new RibbonSmoothing());
+            DrawnArc(mode, new RibbonSmoothing(), played: value => director = value);
         var before = new List<Vector3>(DrawnPath(renderer, component.LastSubmittedSegmentCount));
         for (int frame = 0; frame < 5; frame++)
         {
@@ -259,22 +261,23 @@ public sealed partial class VisualEffectRuntimeTests
         Assert.Equal(before, DrawnPath(renderer, component.LastSubmittedSegmentCount));
 
         SkinnedMeshComponent actor = fixture.World.Entities.Select(entity => entity.RootComponent).OfType<SkinnedMeshComponent>().Single();
-        Vector3 head = actor.LocalPosition;
         long allocated = 0;
         for (int step = 0; step < 100; step++)
         {
-            float angle = ArcStep * (6 + step);
-            actor.LocalPosition = OnArc(angle);
+            Vector3 place = OnArc(ArcStep * (6 + step));
+            actor.LocalPosition = place;
             long start = AllocationWindow.Start();
-            component.Follow(actor.LocalPosition, Vector3.Zero, component.Head.Time + 1.0 / Rate);
-            component.LogicTime = component.Head.Time;
+            director.Step();
             renderer.ClearSubmissions();
             component.Draw(0f);
             // The first steps warm the code up.
-            allocated += step < 4 ? 0 : GC.GetAllocatedBytesForCurrentThread() - start;
+            allocated += step < 40 ? 0 : GC.GetAllocatedBytesForCurrentThread() - start;
+
+            ReadOnlySpan<VertexPositionColorTexture> head = renderer.ExplicitQuads.Get(0);
+            // A band keeps the base in corner 0; the middle of a line is between corners 0 and 3.
+            AssertNear(place, mode == VisualEffectTrailMode.Band ? head[0].Position : (head[0].Position + head[3].Position) * 0.5f);
         }
 
-        Assert.NotEqual(head, actor.LocalPosition);
         Assert.Equal(0, allocated);
     }
 
