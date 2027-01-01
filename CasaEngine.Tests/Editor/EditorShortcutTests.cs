@@ -2,6 +2,7 @@
 
 using CasaEngine.Editor;
 using CasaEngine.Editor.Controls;
+using CasaEngine.Editor.Controls.Cutscenes;
 using CasaEngine.Tests.ContentBrowser;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
@@ -47,6 +48,67 @@ public sealed class EditorShortcutTests
         Frames(2);
 
         Assert.Equal(expected, Read(pressed));
+    }
+
+    [Fact]
+    public void ControlS_Saves_WhileATextBoxHasTheFocus()
+    {
+        FocusAField();
+
+        Assert.Equal(EditorShortcut.Save, Read(new KeyboardState(Keys.LeftControl, Keys.S)));
+    }
+
+    [Theory]
+    [InlineData(Keys.C)]
+    [InlineData(Keys.V)]
+    [InlineData(Keys.X)]
+    [InlineData(Keys.D)]
+    [InlineData(Keys.Z)]
+    [InlineData(Keys.Y)]
+    public void ATextBox_KeepsTheOtherChords(Keys key)
+    {
+        FocusAField();
+
+        Assert.Equal(EditorShortcut.None, Read(new KeyboardState(Keys.LeftControl, key)));
+    }
+
+    [Theory]
+    [InlineData(Keys.LeftAlt)]
+    [InlineData(Keys.RightAlt)]
+    public void AltGrS_InATextBox_DoesNotSave(Keys alt)
+    {
+        FocusAField();
+
+        Assert.Equal(EditorShortcut.None, Read(new KeyboardState(Keys.LeftControl, alt, Keys.S)));
+    }
+
+    [Fact]
+    public void CommittingTheFocusedTextBox_AppliesWhatIsTyped_BeforeItReturns()
+    {
+        var (window, field) = FocusAField();
+        string? applied = null;
+        var binding = new CutsceneTextCommitBinding(window, field, _ => applied = field.Text);
+        field.SetText("typed");
+
+        Assert.True(GameEditor.CommitFocusedTextBox(_harness.Desktop));
+
+        Assert.Equal("typed", applied);
+        Assert.Null(_harness.Desktop.FocusedKeyboardHandler);
+        Assert.False(GameEditor.CommitFocusedTextBox(_harness.Desktop));
+        binding.Detach();
+    }
+
+    private (MGWindow Window, MGTextBox Field) FocusAField()
+    {
+        var window = new MGWindow(_harness.Desktop, 0, 0, 300, 200);
+        var field = new MGTextBox(window);
+        window.SetContent(field);
+        _harness.Desktop.Windows.Add(window);
+        Frames(2);
+        field.Focus();
+        Frames(2);
+        Assert.Same(field, _harness.Desktop.FocusedKeyboardHandler);
+        return (window, field);
     }
 
     private EditorShortcut Read(KeyboardState pressed)
