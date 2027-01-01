@@ -50,6 +50,6 @@ the frame a delta is given in and how to apply it, is unchanged.
   kept: the heading stayed up to 3.5 degrees off and the facing did not change.
 - A clip node that leaves a playing graph keeps its held facing: if it comes back, it takes the old value, and the values stay
   until the next `PlayGraph`, `Play` or `Stop`.
-- Events are not made for backward playback (negative speed): they fire only on the updates that wrap the loop and can fire
-  twice. The current state had this defect already; the layers have it too, with their sounds. Not corrected here.
+- Events are made for backward playback too (added 2027-01-01): when the time goes back, the current state and the layers
+  raise the events it crosses, in the reverse order, once per turn, on the interval closed at the new time and open at the old one.
 - `PreserveRootTranslationVelocity` acts on the pose only: the move is the mix of the moves of both states.

@@ -163,19 +163,78 @@ public class AnimationRootMotionChangeTests
         Assert.Equal(6f, total, 3);
     }
 
-    [Fact(Skip = "Known limit (ADR-0579): events are not made for backward playback, of the current state as of a layer.")]
+    [Fact]
     public void ALayerPlayingBackward_RaisesEachEventOncePerTurn()
     {
         var skeleton = CreateSkeleton();
         var controller = new AnimationController(skeleton);
         controller.Play(CreateClip(skeleton, "Walk", 0f, Vector3.Zero, Vector3.Zero));
-        controller.SetLayerAnimation(0, CreateWalkWithEvent(skeleton), speed: -1f);
+        var step = new AnimationEventTrack(new[] { new AnimationEventKeyframe(0.5f, "Step") });
+        controller.SetLayerAnimation(0, CreateClip(skeleton, "Wave", 0f, Vector3.Zero, Vector3.Zero, step), speed: -1f);
         var raised = 0;
         controller.AnimationEventTriggered += _ => raised++;
 
         Advance(controller, 180);
 
         Assert.Equal(3, raised);
+    }
+
+    [Fact]
+    public void AClipPlayingBackward_RaisesEachEventWhenItIsCrossed_InReverseOrder()
+    {
+        var (controller, raised) = PlayBackward(loop: true);
+
+        controller.Update(0.5f);
+        Assert.Equal(new[] { "B" }, raised);
+        controller.Update(0.5f);
+
+        Assert.Equal(new[] { "B", "A" }, raised);
+    }
+
+    [Fact]
+    public void AStepOfSeveralTurnsBackward_RaisesEveryTurn()
+    {
+        var (controller, raised) = PlayBackward(loop: true);
+
+        controller.Update(3f);
+
+        Assert.Equal(new[] { "B", "A", "B", "A", "B", "A" }, raised);
+    }
+
+    [Fact]
+    public void AClipWithoutLoop_PlayedBackwardFromItsEnd_RaisesTheCrossedEventsInReverseOrder()
+    {
+        var (controller, raised) = PlayBackward(loop: false);
+        controller.Seek(1f);
+
+        controller.Update(0.6f);
+        controller.Update(2f);
+
+        Assert.Equal(new[] { "B", "A" }, raised);
+    }
+
+    [Fact]
+    public void TurningBackOnAnEvent_DoesNotRaiseItASecondTime()
+    {
+        var (controller, raised) = PlayBackward(loop: true);
+        controller.PlaybackSpeed = 1f;
+        controller.Update(0.25f);
+
+        controller.PlaybackSpeed = -1f;
+        controller.Update(0.1f);
+
+        Assert.Equal(new[] { "A" }, raised);
+    }
+
+    private static (AnimationController Controller, List<string> Raised) PlayBackward(bool loop)
+    {
+        var skeleton = CreateSkeleton();
+        var events = new AnimationEventTrack(new[] { new AnimationEventKeyframe(0.25f, "A"), new AnimationEventKeyframe(0.75f, "B") });
+        var controller = new AnimationController(skeleton);
+        controller.Play(CreateClip(skeleton, "Walk", 0f, Vector3.Zero, Vector3.Zero, events), loop, speed: -1f);
+        var raised = new List<string>();
+        controller.AnimationEventTriggered += keyframe => raised.Add(keyframe.EventName);
+        return (controller, raised);
     }
 
     private static void Change(AnimationController controller, string change, AnimationClip clip)

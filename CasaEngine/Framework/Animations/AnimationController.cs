@@ -1262,6 +1262,12 @@ public sealed class AnimationController
         }
 
         var durationSeconds = state.Clip.LoopPeriodSeconds; // one cycle of a looping state
+        if (currentTimeSeconds < previousTimeSeconds)
+        {
+            DispatchAnimationEventsBackward(eventTrack, previousTimeSeconds, currentTimeSeconds, state.Loop ? durationSeconds : 0f);
+            return;
+        }
+
         if (!state.Loop || durationSeconds <= 0f)
         {
             DispatchAnimationEventsInRange(eventTrack, previousTimeSeconds, currentTimeSeconds);
@@ -1299,6 +1305,50 @@ public sealed class AnimationController
                 AnimationEventTriggered?.Invoke(keyframe);
             }
         }
+    }
+
+    // The forward rule mirrored (ADR-0579): the same events, in the reverse order, on [current, previous). A duration of 0 is a
+    // clip that does not loop.
+    private void DispatchAnimationEventsBackward(AnimationEventTrack eventTrack, float previousTimeSeconds, float currentTimeSeconds, float loopDurationSeconds)
+    {
+        if (loopDurationSeconds <= 0f)
+        {
+            DispatchAnimationEventsInBackwardRange(eventTrack, currentTimeSeconds, previousTimeSeconds);
+            return;
+        }
+
+        var (previousTurn, previousTurnTime) = SplitTurn(previousTimeSeconds, loopDurationSeconds);
+        var (currentTurn, currentTurnTime) = SplitTurn(currentTimeSeconds, loopDurationSeconds);
+        for (var turn = previousTurn; turn >= currentTurn; turn--)
+        {
+            DispatchAnimationEventsInBackwardRange(
+                eventTrack,
+                turn == currentTurn ? currentTurnTime : 0f,
+                turn == previousTurn ? previousTurnTime : float.PositiveInfinity,
+                loopDurationSeconds);
+        }
+    }
+
+    private void DispatchAnimationEventsInBackwardRange(
+        AnimationEventTrack eventTrack, float startTimeSeconds, float endTimeSeconds, float maximumTimeSeconds = float.PositiveInfinity)
+    {
+        for (var eventIndex = eventTrack.Count - 1; eventIndex >= 0; eventIndex--)
+        {
+            var keyframe = eventTrack.GetKeyframe(eventIndex);
+            var timeSeconds = keyframe.TimeSeconds;
+            if (timeSeconds > 0f && timeSeconds >= startTimeSeconds && timeSeconds < endTimeSeconds && timeSeconds <= maximumTimeSeconds)
+            {
+                AnimationEventTriggered?.Invoke(keyframe);
+            }
+        }
+    }
+
+    /// <summary>The turn a looping time is in and its time within it, in (0, duration]: the end of a turn belongs to that turn.</summary>
+    private static (int Turn, float TimeSeconds) SplitTurn(float timeSeconds, float durationSeconds)
+    {
+        var turnTimeSeconds = WrapTime(timeSeconds, durationSeconds);
+        var turn = (int)MathF.Round((timeSeconds - turnTimeSeconds) / durationSeconds);
+        return turnTimeSeconds > 0f ? (turn, turnTimeSeconds) : (turn - 1, durationSeconds);
     }
 
     private static float WrapTime(float timeSeconds, float durationSeconds)
