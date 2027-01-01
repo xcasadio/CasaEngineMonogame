@@ -2160,6 +2160,7 @@ public class WorldViewportPanel : IDisposable
         // Their size is known once they are in the world; redo finds them where the first entry left them.
         bool stands = _dropRests;
         Vector3 up = _dropUp;
+        bool spreads = _is2dViewMode;
 
         ExecuteWorldCommand(
             description,
@@ -2175,6 +2176,12 @@ public class WorldViewportPanel : IDisposable
                 }
 
                 stands = false;
+                if (spreads)
+                {
+                    PlaceInRow(createdEntities);
+                    spreads = false;
+                }
+
                 ApplySelection(lastCreatedEntity);
             },
             () =>
@@ -2480,6 +2487,20 @@ public class WorldViewportPanel : IDisposable
         }
     }
 
+    private static void PlaceInRow(List<Entity> entities)
+    {
+        float? right = null;
+        for (int index = 0; index < entities.Count; index++)
+        {
+            var entity = entities[index];
+            if (entity.RootComponent is { } root)
+            {
+                BoundingBox? drawn = EditorDrawnBounds.TryGetSolidBounds(entity, out BoundingBox bounds) ? bounds : null;
+                root.Position = EditorDropPlacement.InRow(root.Position, drawn, ref right);
+            }
+        }
+    }
+
     // Under the pointer (ADR-0606); the target of the view when the view gives no ray.
     private Vector3 GetDropPoint(World world, Point screenPosition)
     {
@@ -2507,6 +2528,12 @@ public class WorldViewportPanel : IDisposable
     private Vector3 GetDropSpawnPosition(int dropIndex)
     {
         Vector3 basePosition = _dropPoint;
+        if (_is2dViewMode)
+        {
+            // The row of a 2D view is made once the sizes are known.
+            return basePosition;
+        }
+
         Vector3 right = _cameraOrbit?.Right ?? Vector3.Right;
 
         if (right.LengthSquared() <= 0.0001f)

@@ -44,7 +44,7 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 - [x] ✅ 4.4 Déplacer et recadrer la vue d'une texture (S09-D17).
   Fichiers : panneau de texture et vue partagée. À faire après la fusion de `fix/drop-on-surface-and-sample`, qui modifie `WorldViewportPanel.cs`. Docs : `asset-documents.md`. Commit : `feat(editor): pan and frame the texture view`.
 
-- [ ] ⏳ 4.5 En vue 2D, poser côte à côte les assets déposés ensemble (S29-D25 ; toujours vrai après la pose sur la surface).
+- [x] ✅ 4.5 En vue 2D, poser côte à côte les assets déposés ensemble (S29-D25 ; toujours vrai après la pose sur la surface).
   Fichiers : `EditorDropPlacement.cs`, `WorldViewportPanel.cs`. Test rouge : `EditorDropPlacementTests`. Docs : `world-editing.md`. Commit : `fix(editor): space the assets dropped together in the 2D view by their size`.
 
 - [x] ✅ 4.6 Ctrl+Z du Content Browser dès l'ouverture : l'historique suit le panneau où l'auteur appuie (ajout approuvé par l'auteur, 2027-01-01).
