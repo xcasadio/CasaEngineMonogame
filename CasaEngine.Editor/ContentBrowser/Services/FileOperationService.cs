@@ -717,7 +717,7 @@ public sealed class FileOperationService : IDisposable
 
             if (assetCatalogChanged)
             {
-                EditorAssetCatalogService.Save();
+                SaveCatalog();
             }
 
             // Last, once the import is kept: a failed one leaves no record.
@@ -1022,10 +1022,33 @@ public sealed class FileOperationService : IDisposable
         _rootItem.RefreshFileSystemMetadata();
     }
 
+    // The watcher is stopped, not only ignored: it raises its events later, on another thread, and those of a write made
+    // here must not arrive after the suspension and ask for a rescan.
     private IDisposable SuspendWatcherNotifications()
     {
-        Interlocked.Increment(ref _suspendWatcherNotifications);
+        if (Interlocked.Increment(ref _suspendWatcherNotifications) == 1 && _watcher != null)
+        {
+            _watcher.EnableRaisingEvents = false;
+        }
+
         return new WatcherNotificationScope(this);
+    }
+
+    private void ResumeWatcherNotifications()
+    {
+        // The root may be gone when the operation removed or renamed it.
+        if (Interlocked.Decrement(ref _suspendWatcherNotifications) == 0 && _watcher != null && Directory.Exists(_watcher.Path))
+        {
+            _watcher.EnableRaisingEvents = true;
+        }
+    }
+
+    private void SaveCatalog()
+    {
+        using (SuspendWatcherNotifications())
+        {
+            EditorAssetCatalogService.Save();
+        }
     }
 
     private void ResetWatcher(string rootPath)
@@ -1070,6 +1093,12 @@ public sealed class FileOperationService : IDisposable
     private void OnWatcherChanged(object sender, FileSystemEventArgs e)
     {
         if (Volatile.Read(ref _suspendWatcherNotifications) > 0)
+        {
+            return;
+        }
+
+        // A folder "changed" when Windows writes its date, often late; what happened inside it has its own event.
+        if (e.ChangeType == WatcherChangeTypes.Changed && Directory.Exists(e.FullPath))
         {
             return;
         }
@@ -1241,7 +1270,7 @@ public sealed class FileOperationService : IDisposable
 
             if (removed.Count > 0)
             {
-                EditorAssetCatalogService.Save();
+                SaveCatalog();
             }
 
             return true;
@@ -1276,7 +1305,7 @@ public sealed class FileOperationService : IDisposable
 
             if (added.Count > 0)
             {
-                EditorAssetCatalogService.Save();
+                SaveCatalog();
             }
 
             return true;
@@ -1309,7 +1338,7 @@ public sealed class FileOperationService : IDisposable
 
             if (previousAssetEntries.Count > 0 || nextAssetEntries.Count > 0)
             {
-                EditorAssetCatalogService.Save();
+                SaveCatalog();
             }
 
             return true;
@@ -1837,7 +1866,7 @@ public sealed class FileOperationService : IDisposable
             // A step of the import may have saved the catalog before another one failed.
             try
             {
-                EditorAssetCatalogService.Save();
+                SaveCatalog();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -1999,7 +2028,7 @@ public sealed class FileOperationService : IDisposable
 
         if (changed)
         {
-            EditorAssetCatalogService.Save();
+            SaveCatalog();
         }
     }
 
@@ -2192,7 +2221,7 @@ public sealed class FileOperationService : IDisposable
 
         public void Dispose()
         {
-            Interlocked.Decrement(ref _owner._suspendWatcherNotifications);
+            _owner.ResumeWatcherNotifications();
         }
     }
 

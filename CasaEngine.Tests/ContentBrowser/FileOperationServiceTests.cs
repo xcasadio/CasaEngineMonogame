@@ -31,6 +31,28 @@ public sealed class FileOperationServiceTests : IDisposable
         Directory.CreateDirectory(_rootPath);
     }
 
+    [Theory]
+    [InlineData("a.txt")]
+    [InlineData("sub/a.txt")]
+    public void Delete_OfACataloguedFile_AsksForNoRescan(string name)
+    {
+        WithProject(() =>
+        {
+            Directory.CreateDirectory(Path.Combine(_rootPath, "sub"));
+            string path = CreateItem(name.Replace(Convert.ToChar(47), Path.DirectorySeparatorChar), false, "A");
+            Register(path);
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+            System.Threading.Thread.Sleep(300);
+            _service.ConsumePendingExternalChanges();
+
+            Assert.True(_service.TryDeleteOperation([path], out _));
+
+            // The watcher raises its events on another thread: they are given the time to arrive.
+            System.Threading.Thread.Sleep(500);
+            Assert.False(_service.HasPendingExternalChanges);
+        });
+    }
+
     [Fact]
     public void CreateDirectory_Rename_Move_And_Delete_UpdateDiskAndModel()
     {

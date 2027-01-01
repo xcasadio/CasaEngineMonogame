@@ -17,7 +17,7 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 
 ## 2. Lenteurs
 
-- [ ] ⏳ 2.1 ▶ Ne plus relire tout le projet après une suppression (S31-D6, D5).
+- [x] ✅ 2.1 ▶ Ne plus relire tout le projet après une suppression (S31-D6, D5).
   Fichiers : `FileOperationService.cs`. Test rouge : nombre de relectures après une suppression. Commit : `fix(content-browser): delete a file without rescanning the project`.
 - [ ] ⏳ 2.2 ▶ Activer l'onglet d'une carte déjà ouverte (S17-D23, D6).
   Fichiers : `GameEditor.cs`. Commit : `fix(tilemap): activate the open tile map instead of reloading it`.
