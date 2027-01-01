@@ -12,7 +12,7 @@ internal sealed class EditorSpriteOverlayRenderer : IDisposable
 {
     private const int CircleSegments = 48;
 
-    private static readonly Color HotspotColor = new(255, 205, 64, 240);
+    private static readonly Color HotspotColor = Color.FromNonPremultiplied(255, 205, 64, 240);
 
     private readonly Vector2[] _circlePoints = new Vector2[CircleSegments];
 

@@ -83,6 +83,28 @@ public sealed class ContentBrowserToolTipPreviewTests : IDisposable
         Assert.Equal(textOnly, toolTip.WindowHeight);
     }
 
+    // The date of the last line does not wrap: a font wider than the usual width of the tooltip widens it.
+    [Fact]
+    public void TheToolTip_IsAsWideAsTheModifiedLine()
+    {
+        MGToolTip toolTip = Hover(AddItem("sound.wav"));
+        var modified = (MGTextBlock)Panel(toolTip).Children[6];
+        modified.FontSize = 24;
+        // A file of the test has no date: the line as a real file gives it.
+        modified.Text = "Modified: 2027-01-01 05:22";
+
+        var binding = Field("_itemToolTipBindings").GetValue(_panel)!;
+        var host = (MGElement)toolTip.Host;
+        var arguments = new object?[] { host, null };
+        binding.GetType().GetMethod("TryGetValue")!.Invoke(binding, arguments);
+        Invoke("FitToolTipHeight", arguments[1]!);
+
+        // The harness font advances half its size for each character, and the panel has 10 pixels of padding on each side.
+        int line = modified.Text.Length * 12 + 20;
+        Assert.StartsWith("Modified: ", modified.Text);
+        Assert.InRange(toolTip.WindowWidth, line, 480);
+    }
+
     [Fact]
     public void AFolder_ShowsNoImage()
     {
@@ -235,6 +257,6 @@ public sealed class ContentBrowserToolTipPreviewTests : IDisposable
     private void SetField(string name, object value) => Field(name).SetValue(_panel, value);
 
     private void Invoke(string name, params object[] arguments)
-        => typeof(ContentBrowserPanel).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!
+        => typeof(ContentBrowserPanel).GetMethod(name, BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic)!
             .Invoke(_panel, arguments);
 }

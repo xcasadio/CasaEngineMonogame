@@ -17,7 +17,7 @@ public sealed class EditorHiddenEntityWireOverlayRenderer : IDisposable
     private const int MaxBoxes = 512;
 
     /// <summary>The color of the wire box of a hidden entity.</summary>
-    public static readonly Color MarkColor = new(255, 140, 40, 230);
+    public static readonly Color MarkColor = Color.FromNonPremultiplied(255, 140, 40, 230);
 
     private readonly VertexPositionColor[] _vertices = new VertexPositionColor[MaxBoxes * VerticesPerBox];
     private readonly Effect _effect;

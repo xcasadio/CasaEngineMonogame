@@ -1903,7 +1903,7 @@ public sealed class UIScreenPreviewPanel
         const int gridStep = 32;
         float step = gridStep * _layout.DrawScale;
         if (step < 2f) return;
-        var gridColor = new Color(255, 255, 255, 30);
+        var gridColor = Color.FromNonPremultiplied(255, 255, 255, 30);
         var pivot = ScreenPivot;
 
         float firstX = pivot.X + MathF.Ceiling((r.Left - pivot.X) / step) * step;
@@ -1942,7 +1942,7 @@ public sealed class UIScreenPreviewPanel
             var bounds = GetElementBounds(selId);
             if (!bounds.HasValue) continue;
             bool isPrimary = selId == primaryId;
-            var color = isPrimary ? new Color(0, 120, 215, 200) : new Color(0, 180, 100, 160);
+            var color = isPrimary ? Color.FromNonPremultiplied(0, 120, 215, 200) : Color.FromNonPremultiplied(0, 180, 100, 160);
             DrawBorder(bounds.Value, color, isPrimary);
         }
 
@@ -1951,7 +1951,7 @@ public sealed class UIScreenPreviewPanel
         {
             var bounds = GetElementBounds(primaryId.Value);
             if (bounds.HasValue)
-                DrawBorder(bounds.Value, new Color(0, 120, 215, 200), true);
+                DrawBorder(bounds.Value, Color.FromNonPremultiplied(0, 120, 215, 200), true);
         }
     }
 }

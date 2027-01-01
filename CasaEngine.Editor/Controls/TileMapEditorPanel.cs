@@ -692,8 +692,8 @@ internal sealed class TileMapEditorPanel : IDisposable
                     }
 
                     var color = tileData.CollisionType == TileCollisionType.NoContactResponse
-                        ? new Color(255, 210, 86, 210)
-                        : new Color(255, 72, 72, 220);
+                        ? Color.FromNonPremultiplied(255, 210, 86, 210)
+                        : Color.FromNonPremultiplied(255, 72, 72, 220);
                     if (TryGetTurnedCollisionCorners(tileData, layer.GetTileFlags(tileIndex), x, y, tileWidth, tileHeight, corners))
                     {
                         DrawTurnedRectangle(spriteBatch, corners, color);

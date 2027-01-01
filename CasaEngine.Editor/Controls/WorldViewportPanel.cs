@@ -816,7 +816,7 @@ public class WorldViewportPanel : IDisposable
             _gizmoReadoutBox = new MGBorder(
                 _window,
                 new Thickness(1),
-                new MGUniformBorderBrush(new MGSolidFillBrush(new Color(255, 255, 255, 110))))
+                new MGUniformBorderBrush(new MGSolidFillBrush(Color.FromNonPremultiplied(255, 255, 255, 110))))
             {
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top,
@@ -1876,7 +1876,8 @@ public class WorldViewportPanel : IDisposable
         }
     }
 
-    private Action CaptureSelection()
+    // What is selected now, as an action that selects it again.
+    internal Action CaptureSelection()
         => ViewportSelectionSnapshot.Capture(_selectedEntity, _selectedComponent, _gizmoController.Selection,
             ApplySelection, RestoreSelectedComponent, RestoreGizmoSelection);
 
@@ -2377,13 +2378,15 @@ public class WorldViewportPanel : IDisposable
         }
 
         var context = new EditorHistoryContext(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport);
-        if (!DeleteEntities(context, world, entities, ApplySelection))
+        if (!DeleteEntities(context, world, entities, ApplySelection, CaptureSelection()))
         {
             new EditorMessageBoxes(_window.Desktop).ShowMessage("Entity hierarchy", "Cannot change a referenced hierarchy. Edit the source entity asset instead.");
         }
     }
 
-    internal static bool DeleteEntities(EditorHistoryContext context, World world, IReadOnlyList<Entity> entities, Action<Entity> select = null)
+    /// <param name="restoreSelection">Selects again what was selected before, for the undo of a deletion of several entities.</param>
+    internal static bool DeleteEntities(EditorHistoryContext context, World world, IReadOnlyList<Entity> entities, Action<Entity> select = null,
+        Action restoreSelection = null)
     {
         var deletions = new List<EntityWorldPlacement>(entities.Count);
         for (int index = 0; index < entities.Count; index++)
@@ -2421,7 +2424,14 @@ public class WorldViewportPanel : IDisposable
                     deletions[index].Enter(world);
                 }
 
-                select?.Invoke(deletions.Count == 1 ? deletions[0].Entity : null);
+                if (deletions.Count > 1 && restoreSelection != null)
+                {
+                    restoreSelection();
+                }
+                else
+                {
+                    select?.Invoke(deletions.Count == 1 ? deletions[0].Entity : null);
+                }
             }));
         return true;
     }
@@ -3761,6 +3771,8 @@ public class WorldViewportPanel : IDisposable
         overlayPipeline.RenderGridAction = RenderEditorGrid2d;
         overlayPipeline.RenderGroundGridAction = RenderEditorGroundGrid;
         overlayPipeline.RenderAxisAction = RenderEditorAxis;
+        overlayPipeline.RenderIconsAction = RenderEditorIcons;
+        overlayPipeline.RenderHandlesAction = RenderEditorHandles;
         if (overlayPipeline.RenderVectorOverlayAction != RenderEditorVectorOverlay)
         {
             _externalVectorOverlayAction = overlayPipeline.RenderVectorOverlayAction;
@@ -3862,8 +3874,11 @@ public class WorldViewportPanel : IDisposable
         }
 
         DrawJointOverlay(graphicsDevice, view, in frame);
+    }
 
-        // Last, so that no other helper hides a handle.
+    // After the gizmo and the other helpers, so that nothing hides a handle.
+    private void RenderEditorHandles(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
+    {
         if (_handles != null)
         {
             _handleOverlayRenderer?.Draw(
@@ -3898,7 +3913,11 @@ public class WorldViewportPanel : IDisposable
     {
         _externalUiOverlayAction?.Invoke(graphicsDevice, view, frame);
         CaptureLightingDiagnostics(in frame);
+    }
 
+    // Before the gizmo: the icon of a light or of a camera must not hide a handle.
+    private void RenderEditorIcons(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
+    {
         var lightItems = CollectLightItems(view.World);
         _lightBillboardOverlayRenderer?.Draw(graphicsDevice, in frame, lightItems);
 
