@@ -35,7 +35,7 @@ public sealed class PluginReloadWork : ScriptBuildWork
         _reportRefusal = reportRefusal;
     }
 
-    public override void Compile() => _build = _coordinator.Compile(_modules, _projectPath);
+    public override void Compile(CancellationToken cancellation) => _build = _coordinator.Compile(_modules, _projectPath, cancellation);
 
     public override bool HasSourcesChanged()
         => _build is { Success: true }

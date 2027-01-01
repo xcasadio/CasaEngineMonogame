@@ -19,7 +19,7 @@ public sealed class EditorPluginBuildService
 
     private static readonly Lazy<HashSet<string>> EngineAssemblyNames = new(ReadEngineAssemblyNames);
 
-    private readonly PluginModuleBuilder _build;
+    private readonly PluginModuleBuilder? _build;
 
     // The last installed build: a module that could not be replaced is loaded from it. Kept until the next one is installed.
     private EditorScratchFolder? _installedBuild;
@@ -27,7 +27,7 @@ public sealed class EditorPluginBuildService
     /// <param name="build">Replaces the call to <c>dotnet build</c> in the tests.</param>
     public EditorPluginBuildService(PluginModuleBuilder? build = null)
     {
-        _build = build ?? ((csprojPath, outputFolder, assemblyFileName) => EditorScriptBuildService.Build(csprojPath, outputFolder, assemblyFileName));
+        _build = build;
     }
 
     /// <summary>Lists the modules to build, in build order. A plugin that cannot be loaded is left out, with a warning.</summary>
@@ -128,7 +128,8 @@ public sealed class EditorPluginBuildService
     }
 
     /// <summary>Builds the modules, each in its own folder, and stops at the first failure. Installs nothing.</summary>
-    public PluginBuildResult Build(IReadOnlyList<PluginBuildModule> modules, string projectPath)
+    /// <param name="cancellation">Stops the compiler that runs; the build then throws <see cref="OperationCanceledException"/>.</param>
+    public PluginBuildResult Build(IReadOnlyList<PluginBuildModule> modules, string projectPath, CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(modules);
         ArgumentNullException.ThrowIfNull(projectPath);
@@ -155,7 +156,11 @@ public sealed class EditorPluginBuildService
         {
             var folder = Path.Combine(root, module.OwnerId, module.Kind.ToString());
             sourceLists[module] = EditorScriptReloadCoordinator.ListSources(module.CsprojPath);
-            var result = _build(module.CsprojPath, folder, Path.GetFileName(module.AssemblyPath));
+            cancellation.ThrowIfCancellationRequested();
+            var assemblyFileName = Path.GetFileName(module.AssemblyPath);
+            var result = _build != null
+                ? _build(module.CsprojPath, folder, assemblyFileName)
+                : EditorScriptBuildService.Build(module.CsprojPath, folder, assemblyFileName, cancellation: cancellation);
             if (!result.Success)
             {
                 Logs.WriteError($"The {module.Kind} module of '{module.OwnerId}' does not build: nothing was replaced.");

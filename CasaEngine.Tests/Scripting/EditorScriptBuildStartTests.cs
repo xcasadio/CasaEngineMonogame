@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CasaEngine.EditorServices.Scripting;
 using CasaEngine.Processes;
 using Xunit;
@@ -45,6 +46,26 @@ public sealed class EditorScriptBuildStartTests : IDisposable
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
 
         Assert.ThrowsAny<OperationCanceledException>(() => Build(StuckStarter(TimeSpan.FromSeconds(30)), cancellation.Token));
+    }
+
+    // Closing the editor cancels: the compiler it started is stopped.
+    [Fact]
+    public async Task ACancelledBuild_StopsTheCompilerItStarted()
+    {
+        string compiler = Path.Combine(_directory, "slow.cmd");
+        File.WriteAllText(compiler, "@echo off\r\nping -n 15 127.0.0.1 >nul\r\n");
+        using var cancellation = new CancellationTokenSource();
+        var started = new TaskCompletionSource<int>();
+
+        var build = Task.Run(() => EditorScriptBuildService.BuildWithCompiler(
+            compiler, Csproj, Path.Combine(_directory, "build-output"), cancellation: cancellation.Token,
+            started: process => started.SetResult(process.Id)));
+        int id = await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        using var process = Process.GetProcessById(id);
+        cancellation.Cancel();
+
+        Assert.True(process.WaitForExit(5000), "The compiler still runs.");
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => build.WaitAsync(TimeSpan.FromSeconds(5)));
     }
 
     private ProcessStarter StuckStarter(TimeSpan timeout)

@@ -45,6 +45,7 @@ Pour chaque tâche : test rouge d'abord ; `CasaEngine.Editor.MonoGame.sln` compi
 - Le monde peut être modifié pendant la compilation ; Play le prend tel qu'il est à la fin.
 - La première compilation d'un nouveau projet n'est pas traitée ici.
 - D4 est gardé : une compilation abandonnée par une fermeture ou un changement de projet finit seule, son résultat n'est jamais chargé et elle ne gêne ni une compilation voisine ni la suivante. Tant que l'éditeur vit, la limite de 180 s reste. Limite connue : éditeur fermé, une compilation bloquée n'est plus surveillée.
+- Suite du 2027-01-01 (demande du coordinateur) : la fermeture de l'éditeur arrête désormais le `dotnet` qu'il a lancé ; le changement de projet reste comme ci-dessus.
 
 ## Points ouverts
 

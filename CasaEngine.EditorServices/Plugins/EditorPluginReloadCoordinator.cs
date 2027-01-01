@@ -93,11 +93,11 @@ public sealed class EditorPluginReloadCoordinator
     }
 
     /// <summary>The second step, for any thread: it builds and installs nothing.</summary>
-    public PluginBuildResult Compile(IReadOnlyList<PluginBuildModule> modules, string projectPath)
+    public PluginBuildResult Compile(IReadOnlyList<PluginBuildModule> modules, string projectPath, CancellationToken cancellation = default)
     {
         try
         {
-            return _buildService.Build(modules, projectPath);
+            return _buildService.Build(modules, projectPath, cancellation);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
         {

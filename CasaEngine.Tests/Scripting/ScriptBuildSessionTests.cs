@@ -17,6 +17,7 @@ public sealed class ScriptBuildSessionTests : IDisposable
     private int _sourceChanges;
     private string? _throwsFrom;
     private int _builds;
+    private readonly System.Collections.Concurrent.BlockingCollection<CancellationToken> _compiling = [];
     private EditorPlayOptions? _started;
 
     public ScriptBuildSessionTests()
@@ -140,6 +141,30 @@ public sealed class ScriptBuildSessionTests : IDisposable
         Assert.Equal(new[] { "prepare", "discard" }, _events);
     }
 
+    // The editor is closed: nothing would watch a compiler left running, of this project or of one left before (D4).
+    [Fact]
+    public void Close_CancelsEveryBuildStillRunning()
+    {
+        _session.Request(Prepare);
+        var abandoned = TakeCompiling();
+        _session.Abandon();
+        Assert.False(abandoned.IsCancellationRequested);
+        _session.Request(Prepare);
+        var current = TakeCompiling();
+
+        _session.Close();
+
+        Assert.True(abandoned.IsCancellationRequested);
+        Assert.True(current.IsCancellationRequested);
+        Assert.False(_session.IsBuilding);
+    }
+
+    private CancellationToken TakeCompiling()
+    {
+        Assert.True(_compiling.TryTake(out var token, TimeSpan.FromSeconds(30)));
+        return token;
+    }
+
     [Fact]
     public void NothingToBuild_DoesNotStartPlay()
     {
@@ -214,8 +239,9 @@ public sealed class ScriptBuildSessionTests : IDisposable
     {
         private bool _compiled;
 
-        public override void Compile()
+        public override void Compile(CancellationToken cancellation)
         {
+            test._compiling.Add(cancellation);
             Assert.NotEqual(test._editorThread, Environment.CurrentManagedThreadId);
             test._compilerMayEnd.Wait(TimeSpan.FromSeconds(30));
             _compiled = true;

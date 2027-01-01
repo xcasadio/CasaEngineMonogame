@@ -30,8 +30,9 @@ public static class EditorScriptBuildService
         string csprojPath,
         string outputRootDirectory,
         string? expectedAssemblyFileName = null,
-        int timeoutMilliseconds = BuildTimeoutMilliseconds)
-        => BuildWithCompiler("dotnet", csprojPath, outputRootDirectory, expectedAssemblyFileName, timeoutMilliseconds);
+        int timeoutMilliseconds = BuildTimeoutMilliseconds,
+        CancellationToken cancellation = default)
+        => BuildWithCompiler("dotnet", csprojPath, outputRootDirectory, expectedAssemblyFileName, timeoutMilliseconds, cancellation: cancellation);
 
     /// <summary>
     /// Builds a module for a published game (ADR-0602): Release, no debug tools, no symbols, every intermediate file under
@@ -201,11 +202,16 @@ public static class EditorScriptBuildService
             ChildProcess.Adopt(process);
         }
 
+        // The editor closes: nothing would watch the compiler. That process alone is stopped, never its tree, which may hold a
+        // build server that the builds of others use. A publication stops its own, which starts none.
+        using var stop = ownedByPublication ? default : cancellation.Register(() => StopCompiler(process));
         started?.Invoke(process);
 
-        if (!(ownedByPublication
-                ? ChildProcess.WaitForExit(process, timeoutMilliseconds, cancellation)
-                : process.WaitForExit(timeoutMilliseconds)))
+        var ended = ownedByPublication
+            ? ChildProcess.WaitForExit(process, timeoutMilliseconds, cancellation)
+            : process.WaitForExit(timeoutMilliseconds);
+        cancellation.ThrowIfCancellationRequested();
+        if (!ended)
         {
             try
             {
@@ -268,6 +274,18 @@ public static class EditorScriptBuildService
             BuildDirectory = buildDirectory,
             OutputAssemblyPath = assemblyPath,
         };
+    }
+
+    private static void StopCompiler(Process process)
+    {
+        try
+        {
+            process.Kill();
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
+        {
+            // It has ended by itself.
+        }
     }
 
     private static string NewBuildDirectory(string outputRootDirectory)

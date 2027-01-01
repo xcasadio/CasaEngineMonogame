@@ -4,7 +4,8 @@ namespace CasaEngine.EditorServices.Scripting;
 public abstract class ScriptBuildWork
 {
     /// <summary>For any thread: reads only what the work was made with.</summary>
-    public abstract void Compile();
+    /// <param name="cancellation">Cancelled when the editor closes: the compiler is then stopped.</param>
+    public abstract void Compile(CancellationToken cancellation);
 
     /// <summary>True when the build succeeded and a source changed since it started: what it built is already old.</summary>
     public abstract bool HasSourcesChanged();

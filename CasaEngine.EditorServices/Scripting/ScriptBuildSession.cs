@@ -10,6 +10,9 @@ namespace CasaEngine.EditorServices.Scripting;
 public sealed class ScriptBuildSession
 {
     private readonly BackgroundScriptBuild<ScriptBuildWork> _build = new();
+    // One for every build of the session: an abandoned one is still stopped when the editor closes. Not disposed: the
+    // thread of such a build may still register on it.
+    private readonly CancellationTokenSource _closing = new();
     private readonly Func<bool> _mayLoad;
     private readonly Action<EditorPlayOptions> _startPlay;
 
@@ -64,6 +67,13 @@ public sealed class ScriptBuildSession
         _built?.Discard();
         _built = null;
         _build.Abandon(work => work.Discard());
+    }
+
+    /// <summary>The editor closes: every compiler it still waits for is stopped, abandoned builds included.</summary>
+    public void Close()
+    {
+        _closing.Cancel();
+        Abandon();
     }
 
     public void Update()
@@ -153,9 +163,10 @@ public sealed class ScriptBuildSession
             return;
         }
 
+        var closing = _closing.Token;
         _build.Start(() =>
         {
-            work.Compile();
+            work.Compile(closing);
             return work;
         });
     }

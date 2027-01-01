@@ -14,7 +14,7 @@ public sealed partial class EditorPluginReloadCoordinatorTests
         _project.Events.Clear();
         var work = PrepareWork(out _);
 
-        await Task.Run(work.Compile);
+        await Task.Run(() => work.Compile(CancellationToken.None));
         Assert.Equal(new[] { "build" }, _project.Events);
         Assert.False(work.HasSourcesChanged());
         File.WriteAllText(Path.Combine(_project.Path, "Plugins", "Reloaded", "Source", "Added.cs"), "class Added { }");
@@ -32,7 +32,7 @@ public sealed partial class EditorPluginReloadCoordinatorTests
         _buildFails = true;
         var work = PrepareWork(out _);
 
-        await Task.Run(work.Compile);
+        await Task.Run(() => work.Compile(CancellationToken.None));
 
         Assert.False(work.HasSourcesChanged());
         Assert.False(work.Load());
@@ -47,7 +47,7 @@ public sealed partial class EditorPluginReloadCoordinatorTests
         _buildError = new IOException("the disk is full");
         var work = PrepareWork(out var refusals);
 
-        await Task.Run(work.Compile);
+        await Task.Run(() => work.Compile(CancellationToken.None));
 
         Assert.False(work.Load());
         Assert.Contains("the disk is full", Assert.Single(refusals));

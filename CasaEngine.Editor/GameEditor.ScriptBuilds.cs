@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.EditorServices.Plugins;
@@ -16,9 +17,14 @@ public partial class GameEditor
 {
     private ScriptBuildSession _scriptBuilds;
 
-    private ScriptBuildSession ScriptBuilds => _scriptBuilds ??= new ScriptBuildSession(
-        MayLoadScripts,
-        options => StartPlaySession(options, IsReadyToPlay));
+    private ScriptBuildSession ScriptBuilds => _scriptBuilds ??= NewScriptBuilds();
+
+    private ScriptBuildSession NewScriptBuilds()
+    {
+        var session = new ScriptBuildSession(MayLoadScripts, options => StartPlaySession(options, IsReadyToPlay));
+        Exiting += (_, _) => session.Close();
+        return session;
+    }
 
     private bool IsPlayPending => _scriptBuilds?.IsPlayPending == true;
 
@@ -134,7 +140,7 @@ public partial class GameEditor
     {
         private ScriptBuildResult _result;
 
-        public override void Compile() => _result = EditorScriptReloadCoordinator.Compile(request);
+        public override void Compile(CancellationToken cancellation) => _result = EditorScriptReloadCoordinator.Compile(request, cancellation);
 
         public override bool HasSourcesChanged() => _result.Success && EditorScriptReloadCoordinator.HaveSourcesChanged(request, _result);
 

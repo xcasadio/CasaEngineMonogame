@@ -207,13 +207,14 @@ public static class EditorScriptReloadCoordinator
     }
 
     /// <summary>The second step, for any thread: it reads only the request, and writes only its own build folder.</summary>
-    public static ScriptBuildResult Compile(ScriptBuildRequest request)
+    public static ScriptBuildResult Compile(ScriptBuildRequest request, CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         return EditorScriptBuildService.Build(
             request.CsprojPath,
             request.OutputRoot,
-            request.GameplayDllName == null ? null : Path.GetFileName(request.GameplayDllName));
+            request.GameplayDllName == null ? null : Path.GetFileName(request.GameplayDllName),
+            cancellation: cancellation);
     }
 
     /// <summary>The last step, on the thread of the editor, for a successful build: installs it and loads it.</summary>
