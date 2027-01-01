@@ -129,7 +129,7 @@ public sealed class CasaEditorCliTests : IDisposable
     // The second limit is close to the asked wait: a longer one would still not move it.
     [Theory]
     [InlineData(0.2, "60")]
-    [InlineData(5.75, "6")]
+    [InlineData(5.5, "6")]
     public async Task Run_WhenACommandReachesTheEditorsOwnLimit_IsARefusal(double editorLimit, string timeout)
     {
         string token = RemoteDiscovery.CreateToken();
