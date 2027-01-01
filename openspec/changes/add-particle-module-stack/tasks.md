@@ -2,17 +2,20 @@
 
 Branche : `feat/particle-module-stack`, depuis `32b6742fe`. Avant la tâche 1.1, la mettre à jour avec `main` une fois `add-particle-ribbons-and-stretch` et `add-smoothed-trails` livrés.
 
-**Plan non approuvé : aucun code avant l'accord de l'auteur.**
+Plan approuvé par l'auteur (2027-01-01). Branche mise à jour avec `feat/finish-trails` (`de77732c8`, qui contient `main`) avant la tâche 1.1.
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked. Une tâche, un commit, qui contient la mise à jour de ce fichier. Après chaque tâche de code : builds des deux solutions et tests ciblés `CasaEngine.Tests.Particles.` et `CasaEngine.Tests.Effects.`.
 
 ## 1. Runtime et format
 
-- [ ] ⏳ 1.1 Capturer les références avant tout changement : empreintes de chaque `.particle` de `Projects/` et de cas couvrant chaque réglage (morts mêlées, rubans qui survivent, sous-émetteurs, sol, forces, maillages), en `Update` et en `Step`, particules, ordre, hasard, limites et paquets. Ajouter un jeu de fichiers écrits pour le test : pour chaque version lue, de 1 à la dernière, chaque champ absent puis différent de son défaut. Une liste des clés du lecteur fait échouer le test si un champ n'est pas couvert. Mesure en Release de six effets (simple, courbes, quatre forces, sol, rubans, 10 000 particules), médiane de plusieurs séries, moins d'une minute.
+- [x] ✅ 1.1 Capturer les références avant tout changement : empreintes de chaque `.particle` de `Projects/` et de cas couvrant chaque réglage (morts mêlées, rubans qui survivent, sous-émetteurs, sol, forces, maillages), en `Update` et en `Step`, particules, ordre, hasard, limites et paquets. Ajouter un jeu de fichiers écrits pour le test : pour chaque version lue, de 1 à la dernière, chaque champ absent puis différent de son défaut. Une liste des clés du lecteur fait échouer le test si un champ n'est pas couvert. Mesure en Release de six effets (simple, courbes, quatre forces, sol, rubans, 10 000 particules), médiane de plusieurs séries, moins d'une minute.
   - Dépend de : accord de l'auteur, rubans et lissage livrés.
   - Fichiers : `CasaEngine.Tests/Particles/`.
   - Validation : deux captures de suite identiques ; chiffres notés ici.
   - Commit : `test(particles): capture the playback before the module stack`
+  - Références : `ParticleStackReferences.txt` (35 fichiers de `Projects/`, 11 profils à toutes les versions, dessin des maillages en 3 et 10). Deux captures de suite identiques. Les documents sont du JSON seul : ils ne changent pas avec le modèle C#. Nouvelle capture : `CASA_PARTICLE_CAPTURE=<dossier>` (le test échoue exprès).
+  - Sept champs n'ont aucun effet sur les empreintes quand on les retire : leur valeur égale le défaut (`enabled`, `looping`, `trail.draw_particle`, couverts par leur valeur inverse) ou le calcul ne les lit pas (`name`, clés d'alpha et temps des clés de `initial.start_color`).
+  - Mesure en Release avant changement (2027-01-01, machine sans autre `testhost`), médiane de 15 séries, µs par pas, 0 octet alloué sur 300 pas : simple 39,28 ; courbes 49,08 ; quatre forces 97,32 ; sol 63,47 (bimodal, minimum 44,86) ; rubans 43,37 ; 10 000 particules 416,91. Lancer : `CASA_PARTICLE_MEASURE=<fichier>`, filtre `ParticleStackPerformanceTests`, `-c Release`.
 - [ ] ⏳ 1.2 Remplacer `FixedParticleEmitterRuntimeModules` par les passes compilées (D3), encore construites depuis les propriétés fixes.
   - Dépend de : 1.1.
   - Fichiers : `CasaEngine/Framework/Particles/Runtime/`.
