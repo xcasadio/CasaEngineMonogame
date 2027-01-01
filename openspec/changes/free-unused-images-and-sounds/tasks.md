@@ -1,6 +1,6 @@
 # Tasks
 
-Écrit le 2027-01-01 sur `d7474c7ac`. **En attente de l'accord de l'auteur.** Lire d'abord [design.md](design.md).
+Écrit le 2027-01-01 sur `d7474c7ac`. **Tâches 1.1 et 1.2 demandées ; tâche 1.3 non retenue** (réponses de l'auteur du 2027-01-01, « Points ouverts »). Lire d'abord [design.md](design.md).
 
 Une tâche = un commit atomique et buildable, avec ses tests, ses documents et le statut ici. Icônes : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked. Chaque tâche compile les deux solutions. Un test se voit d'abord rouge, puis vert. Tests ciblés seulement, selon `AGENTS.md` §6.
 
@@ -16,7 +16,7 @@ Une tâche = un commit atomique et buildable, avec ses tests, ses documents et l
   - Essai de l'agent : `AudioDemo`, puis RPGDemo sur une copie avec trois changements de monde ; journal et nombre de sons gardés relevés à chaque changement, captures des écrans.
   - Docs : `audio-system.md`, `docs/architecture/audio.md`, commentaire périmé du fournisseur.
   - Commit : `perf(audio): free the sounds a whole world did not use`
-- [ ] ⏳ 1.3 **Facultatif (Q1).** Garder le JSON des entités (S). D3, ADR (numéro à attribuer).
+- [ ] ⏳ 1.3 **Non retenue (réponse de l'auteur, 2027-01-01) : ne pas faire.** Garder le JSON des entités (S). D3, ADR (numéro à attribuer).
   - Tests : deux apparitions, une lecture ; fichier modifié relu ; JSON inchangé après `Load` pour chaque composant du moteur ; état d'un script non partagé.
   - Validation : mesure avant et après, par un programme jetable sous `E:\temp-ai`, chiffres dans ce fichier.
   - Docs : `docs/engine/assets.md`, `docs/architecture/assets.md`.
@@ -24,4 +24,7 @@ Une tâche = un commit atomique et buildable, avec ses tests, ses documents et l
 
 ## Points ouverts
 
-- Q1, dans [design.md](design.md).
+Aucun point ouvert. Réponses de l'auteur, 2027-01-01 :
+
+- Libérer les sons qu'un monde entier n'a pas utilisés : **oui** (D2, tâche 1.2).
+- Garder en mémoire le fichier des entités (Q1) : **non** (tâche 1.3 écartée ; une apparition ne coûte que 0,15 à 0,23 ms).

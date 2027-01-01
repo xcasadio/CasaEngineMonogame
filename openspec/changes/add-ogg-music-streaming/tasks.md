@@ -1,6 +1,6 @@
 # Tasks
 
-Écrit le 2026-12-26 sur `4c8815398`. **Approuvé par l'auteur le 2026-12-26 (« oui partout »), pour l'essentiel : groupes 1 et 3, 6 tâches.** Le groupe 2 est reporté : ne pas le commencer sans son accord. Lire d'abord [design.md](design.md).
+Écrit le 2026-12-26 sur `4c8815398`. **Approuvé par l'auteur le 2026-12-26 (« oui partout »), pour l'essentiel : groupes 1 et 3, 6 tâches.** Le 2027-01-01, l'auteur a demandé la tâche 2.3 ; 2.1 et 2.2 restent reportées : ne pas les commencer sans son accord. Lire d'abord [design.md](design.md).
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked
 
@@ -28,7 +28,9 @@ Règles communes :
 - [x] ✅ 1.4 Signaler une musique qui manque de données (S, après 1.3). D4 : un avertissement par musique, un compteur dans le panneau Audio. Validation : lecteur ralenti exprès, silence, reprise à la bonne trame, un seul message. Docs : `audio-profiler-panel.md` et sa capture. Commit : `feat(audio): report music that runs out of data`
   Fait : `MusicPlayer.UnderrunCount`, affiché sur la ligne des voix du panneau Audio ; un avertissement par piste. Testé avec un flux bloqué exprès.
 
-## 2. Boucle et éditeur (reporté)
+## 2. Boucle et éditeur (2.3 demandée, 2.1 et 2.2 reportées)
+
+Réponse de l'auteur, 2027-01-01 : **la forme d'onde (2.3) maintenant, la fin de boucle (2.1 et 2.2) plus tard**. Relance de 2.1 et 2.2 : un jeu demande une fin de boucle.
 
 Reporté par l'auteur le 2026-12-26. Rien dans les groupes 1 et 3 n'en dépend. **Repris et vérifié le 2027-01-01 sur `d7474c7ac` : rien n'est fait, l'accord de l'auteur est attendu.** Encoder les musiques reste le travail des convertisseurs des jeux.
 

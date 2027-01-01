@@ -1,6 +1,6 @@
 # Tasks
 
-Écrit le 2027-01-01 sur `d7474c7ac`. **En attente de l'accord de l'auteur.** Lire d'abord [design.md](design.md).
+Écrit le 2027-01-01 sur `d7474c7ac`. **Reporté par l'auteur le 2027-01-01 : ne rien commencer.** Relance : un jeu a de grandes textures 3D hors des `.glb` (« Points ouverts »). Lire d'abord [design.md](design.md).
 
 Une tâche = un commit atomique et buildable, avec ses tests, ses documents et le statut ici. Icônes : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked. Chaque tâche compile les deux solutions. Un test se voit d'abord rouge, puis vert. Tests ciblés seulement ; tests graphiques en série.
 
@@ -38,4 +38,6 @@ Une tâche = un commit atomique et buildable, avec ses tests, ses documents et l
 
 ## Points ouverts
 
-- Q1 à Q3, dans [design.md](design.md).
+Réponses de l'auteur, 2027-01-01, aux questions Q1 à Q3 de [design.md](design.md) : **pas maintenant**. Aucun jeu n'a de grandes textures 3D hors des `.glb` : l'étape 7 attend.
+
+**Condition de relance** : un jeu a de grandes textures 3D hors des `.glb`. Q1 (BCnEncoder.Net) et Q3 (clé `compression`) sont alors à reposer : elles n'ont pas de réponse.

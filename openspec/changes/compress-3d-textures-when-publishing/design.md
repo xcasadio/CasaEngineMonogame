@@ -49,6 +49,8 @@ L'Inspector affiche, à la demande, l'image compressée puis relue, avec la tail
 
 ## Open Questions
 
+Le changement est **reporté** (auteur, 2027-01-01). Q2 : non, aucun jeu aujourd'hui. Q1 et Q3 : sans réponse, à reposer à la relance.
+
 - Q1. Accepter BCnEncoder.Net dans les outils ? Conseil : oui.
 - Q2. Un de vos jeux a-t-il de grandes textures 3D hors des `.glb` ? Conseil : ne commencer que si oui.
 - Q3. Une clé `compression` plutôt qu'un champ « usage », sans numéro de version ? Conseil : oui.

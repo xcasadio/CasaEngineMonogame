@@ -34,4 +34,4 @@ Exemple : un son du monde A est gardé pendant A puis B. S'il n'a pas servi dans
 
 ## Open Questions
 
-- Q1. Faire aussi la tâche 1.3, malgré son petit gain ? Conseil : non, attendre un jeu qui fait apparaître des dizaines d'entités à la fois.
+- Aucune. Q1 (faire la tâche 1.3 malgré son petit gain) : **non**, réponse de l'auteur du 2027-01-01. À revoir si un jeu fait apparaître des dizaines d'entités à la fois.

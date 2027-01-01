@@ -29,4 +29,4 @@ La tâche 1.1 mesure sur un jeu publié, machine calme, avec une première lectu
 
 ## Open Questions
 
-- Q1. Faire ce changement maintenant ? Conseil : attendre la première vraie publication d'un gros jeu, puis décider sur son nombre de fichiers.
+- Aucune. Q1 (faire ce changement maintenant) : **non**, réponse de l'auteur du 2027-01-01. Reporté à la première publication d'un gros jeu, puis décider sur son nombre de fichiers.

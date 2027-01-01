@@ -1,6 +1,6 @@
 # Tasks
 
-Écrit le 2027-01-01 sur `d7474c7ac`. **En attente de l'accord de l'auteur ; conseil : ne pas commencer maintenant (Q1).** Lire d'abord [design.md](design.md).
+Écrit le 2027-01-01 sur `d7474c7ac`. **Reporté par l'auteur le 2027-01-01 : ne rien commencer.** Relance : la première publication d'un gros jeu (« Points ouverts »). Lire d'abord [design.md](design.md).
 
 Une tâche = un commit atomique et buildable, avec ses tests, ses documents et le statut ici. Icônes : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked. Chaque tâche de code compile les deux solutions. Un test se voit d'abord rouge, puis vert. Tests ciblés seulement.
 
@@ -26,4 +26,8 @@ Une tâche = un commit atomique et buildable, avec ses tests, ses documents et l
 
 ## Points ouverts
 
-- Q1, dans [design.md](design.md).
+Réponse de l'auteur, 2027-01-01, à Q1 de [design.md](design.md) : **d'accord pour attendre la première publication d'un gros jeu, mais c'est à noter**.
+
+**Condition de relance** : la première publication d'un gros jeu. La tâche 1.1 mesure alors, et D4 décide sur le nombre de fichiers.
+
+Noté ici, hors de ce changement : à la même date, l'auteur a dit **oui au tri du catalogue dans l'éditeur** (défaut P13 de l'audit), fait à part.
