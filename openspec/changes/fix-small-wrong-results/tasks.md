@@ -24,8 +24,9 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 - [x] ✅ 1.6 ▶ Nom de personnage affiché tel quel (S23-D13).
   Fichiers : `DialogueScreen.cs`. Commit : `fix(dialogue): show the speaker name as written`.
   Fait : le nom de l'orateur est échappé ; le texte de la réplique reste lu comme du balisage (noté dans le guide).
-- [ ] ⏳ 1.7 Sprite coupé et texture de remplacement (S16-D22, S01-D12).
+- [x] ✅ 1.7 Sprite coupé et texture de remplacement (S16-D22, S01-D12).
   Fichiers : `AnimatedSpriteComponent.cs`, `CasaEngineGame.cs`. Commit : `fix(sprites): update the children of a stopped animated sprite`.
+  Fait : les enfants d'un sprite coupé sont mis à jour ; la texture de remplacement n'a plus qu'un niveau.
 - [ ] ⏳ 1.8 Indice de joueur hors plage (reste de S02-D5, noté au lot F).
   Fichiers : `PlayerStartComponent.cs`. Commit : `fix(world): keep the first player for an unknown player index`.
 - [ ] ⏳ 1.9 Valeur de projet mal typée : nommer la clé (reste du lot F).

@@ -289,7 +289,6 @@ The catalog (`AssetInfos.json`) is loaded by `ProjectSettingsHelper.Load`. World
 - `HandleUnhandledExceptions` casts `ExceptionObject as Exception` and logs it; a non-`Exception` object raises a `NullReferenceException` inside the handler ([D13](../audits/retrodoc-review-application-and-game-loop.md)).
 - `AssemblyManager.Load` does not catch `GetTypes()`, `Activator.CreateInstance` or `Initialize()`; their exceptions reach the caller (`ProjectSettingsHelper.Load`, hence `Initialize`).
 - `PhysicsDebugDrawComponent.Draw3dText` and `ReportErrorWarning` throw `NotImplementedException` ([D16](../audits/retrodoc-review-application-and-game-loop.md)).
-- `CreateDefaultTexture` creates mipmaps and fills level 0 only ([D12](../audits/retrodoc-review-application-and-game-loop.md)).
 
 ## Extension points
 
