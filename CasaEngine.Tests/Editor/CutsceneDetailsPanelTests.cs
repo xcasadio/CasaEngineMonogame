@@ -362,6 +362,55 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
     }
 
     [Fact]
+    public void ChoosingAPointOfALongPath_UnfoldsItAndScrollsToIt_AndLeavesTheGroupsOfTheUser()
+    {
+        var rig = Open();
+        var path = rig.Add<FollowPathCutsceneActionData>(CutsceneActionTypes.FollowPath);
+        var points = FollowPathEditing.Copy(path.Points);
+        while (points.Count < 60)
+        {
+            points = FollowPathEditing.Append(points);
+        }
+
+        Assert.Null(rig.Document.SetFollowPathPoints(path, points, "Set"));
+        rig.Harness.AdvanceFrame(16);
+
+        bool IsOpen(int index)
+        {
+            Assert.True(rig.Inspector.Tree.TryFind("points/point" + index, out InspectorNode node));
+            return rig.Inspector.IsExpanded(node);
+        }
+
+        void Choose(int index)
+        {
+            Assert.True(rig.Document.SelectKey(new CutsceneMovementKey(path, CutsceneMovementKeyKind.Point, index)));
+            for (int frame = 0; frame < 4; frame++)
+            {
+                rig.Harness.AdvanceFrame(32 + (16 * frame));
+            }
+        }
+
+        Assert.DoesNotContain(Enumerable.Range(0, 60), IsOpen);
+        Assert.True(rig.Inspector.Tree.TryFind("points/point2", out InspectorNode openedByTheUser));
+        rig.Inspector.SetExpanded(openedByTheUser, true);
+
+        Choose(50);
+        Assert.True(IsOpen(50));
+        float offset = rig.Inspector.ScrollViewer.VerticalOffset;
+        Assert.True(offset > 0f);
+
+        Choose(48);
+        Assert.True(IsOpen(48));
+        Assert.False(IsOpen(50));
+        Assert.True(IsOpen(2));
+
+        // Nothing is chosen anew: the view stays where the user puts it.
+        rig.Inspector.ScrollViewer.ScrollToTop();
+        rig.Harness.AdvanceFrame(200);
+        Assert.Equal(0f, rig.Inspector.ScrollViewer.VerticalOffset);
+    }
+
+    [Fact]
     public void AChosenPoint_IsUnfolded_AndMalformedPointsHaveNoRow()
     {
         var rig = Open();

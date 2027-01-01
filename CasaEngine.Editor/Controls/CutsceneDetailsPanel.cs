@@ -14,6 +14,7 @@ using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Dialogue.Assets;
 using CasaEngine.Framework.Effects;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
@@ -64,6 +65,9 @@ internal sealed class CutsceneDetailsPanel
     private string _builtRolesKey = string.Empty;
     private string _builtTracksKey = string.Empty;
     private string _builtPointsKey = string.Empty;
+    private string? _revealId;
+    private int _revealDelayFrames;
+    private string? _unfoldedForChoice;
     private string _builtJointsKey = string.Empty;
     private string _builtDialogueKey = string.Empty;
     private bool _builtWaitDelays;
@@ -130,6 +134,7 @@ internal sealed class CutsceneDetailsPanel
         };
         _root.TryAddChild(_header, Dock.Top);
         _root.TryAddChild(_inspector, Dock.Top);
+        _inspector.OnEndUpdate += (_, _) => RevealChosenKey();
 
         Rebuild();
         return _root;
@@ -212,14 +217,40 @@ internal sealed class CutsceneDetailsPanel
         CommitPendingText();
     }
 
-    private void OnSelectedKeyChanged(CutsceneAssetInspectorPanel document) => ExpandSelectedKey();
+    private void OnSelectedKeyChanged(CutsceneAssetInspectorPanel document)
+    {
+        string? unfoldedBefore = _unfoldedForChoice;
+        string? id = ExpandSelectedKey();
+        if (id == null)
+        {
+            return;
+        }
 
-    // The group of the chosen key is unfolded (ADR-0638), even when the user had folded it.
-    private void ExpandSelectedKey()
+        // A group that choosing opened, and that starts folded, folds again when another key is chosen. Those of the user stay.
+        if (unfoldedBefore != null && unfoldedBefore != id)
+        {
+            if (_inspector!.Tree.TryFind(unfoldedBefore, out InspectorNode previous))
+            {
+                _inspector.SetExpanded(previous, false);
+            }
+
+            if (_unfoldedForChoice == unfoldedBefore)
+            {
+                _unfoldedForChoice = null;
+            }
+        }
+
+        // The rows are laid out by the next frame: the scroll waits for it.
+        _revealId = id;
+        _revealDelayFrames = 1;
+    }
+
+    // The group of the chosen key is unfolded (ADR-0638), even when the user had folded it. Returns its id, or null without one.
+    private string? ExpandSelectedKey()
     {
         if (_inspector == null || _document?.SelectedKey is not { } key || !ReferenceEquals(key.Action, _builtFor))
         {
-            return;
+            return null;
         }
 
         string id = key.Kind == CutsceneMovementKeyKind.Point
@@ -227,12 +258,55 @@ internal sealed class CutsceneDetailsPanel
             : string.Create(CultureInfo.InvariantCulture, $"tracks/track_{VisualEffectProperties.GetName(CutsceneAssetInspectorPanel.GetTrackProperty(key.Kind))}/key{key.Index}");
         if (!_inspector.Tree.TryFind(id, out InspectorNode node))
         {
-            return;
+            return null;
+        }
+
+        if (!node.IsExpandedByDefault && !_inspector.IsExpanded(node))
+        {
+            _unfoldedForChoice = id;
         }
 
         for (InspectorNode? current = node; current != null; current = current.Parent)
         {
             _inspector.SetExpanded(current, true);
+        }
+
+        return id;
+    }
+
+    // Called on each frame of the Inspector; does nothing until a choice asks for it, and waits for the end of a drag.
+    private void RevealChosenKey()
+    {
+        if (_revealId == null || _window.GetDesktop().InputTracker.Mouse.CurrentState.LeftButton == ButtonState.Pressed)
+        {
+            return;
+        }
+
+        if (_revealDelayFrames-- > 0)
+        {
+            return;
+        }
+
+        string id = _revealId;
+        _revealId = null;
+        if (_inspector == null || !_inspector.Tree.TryFind(id, out InspectorNode node))
+        {
+            return;
+        }
+
+        // The button at the end of the group, or of its track, is the only element of the group the tree hands out. Coming down to it
+        // from the top leaves the whole group above it in view.
+        for (InspectorNode? current = node; current != null; current = current.Parent)
+        {
+            for (int index = current.Children.Count - 1; index >= 0; index--)
+            {
+                if (current.Children[index].CustomElement is { } element)
+                {
+                    _inspector.ScrollViewer.ScrollToTop();
+                    _inspector.ScrollViewer.EnsureElementVisible(element);
+                    return;
+                }
+            }
         }
     }
 

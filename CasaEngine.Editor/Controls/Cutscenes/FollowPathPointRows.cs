@@ -32,6 +32,9 @@ internal sealed class FollowPathPointRows(
     /// <summary>The id of the group of a point in the tree.</summary>
     public static string GroupId(int index) => "points/point" + index.ToString(CultureInfo.InvariantCulture);
 
+    /// <summary>A path with more points than this starts with its groups folded.</summary>
+    public const int MaximumPointsStartingUnfolded = 4;
+
     public void Build(InspectorNodeBuilder category)
     {
         // Malformed points are not shown as rows: an edit would drop what the file holds.
@@ -54,7 +57,8 @@ internal sealed class FollowPathPointRows(
         FollowPathPoint point = action.Points[index];
         var group = category.Group(
             "point" + index.ToString(CultureInfo.InvariantCulture),
-            string.Create(CultureInfo.InvariantCulture, $"Point {index + 1}  at {point.Time.GetValueOrDefault():0.####} s"));
+            string.Create(CultureInfo.InvariantCulture, $"Point {index + 1}  at {point.Time.GetValueOrDefault():0.####} s"),
+            isExpandedByDefault: action.Points.Count <= MaximumPointsStartingUnfolded);
 
         group.Property("time", Row(index, "time", p => p.Time.GetValueOrDefault(), 0f, SetTime)
             .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Step = 0.05 }), "Time (s)");

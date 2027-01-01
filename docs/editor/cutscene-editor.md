@@ -373,7 +373,7 @@ Free placement is carried by one action of the format, **`At`**, and by nothing 
 
 Under the row of an entity, the timeline has one row of diamonds per kind of movement key that its actions hold: **points** (the points of a `FollowPath`), **position**, **rotation** and **scale** (the keys of the tracks of an `AnimateTransform`). A key is drawn at its time in the cutscene; inside a `Repeat`, that of the first lap. The button **Keys: on / off** of the playback bar shows or hides these rows; they are shown when the editor starts.
 
-- **Choosing.** A click on a diamond selects its action and its point or key, whose group is open in the Inspector.
+- **Choosing.** A click on a diamond selects its action and its point or key. The Inspector opens its group and scrolls to it, once the mouse button is released. A path of more than 4 points starts with its groups folded; a group opened by a choice folds again when another one is chosen, and the groups you opened stay open.
 - **Dragging** changes the time of that point or key only: on frames of 1/60 s counted from the start of its action, not before that start, and at least 1/60 s from the keys around it. One gesture is one history entry (`Move a point of FollowPath`, `Move a key of AnimateTransform.position`). Moving the last key changes the length of the action, so what follows moves; a `seconds` shorter than the new time of the last point is raised to it.
 - **Deleting.** Delete or Backspace with the key selected, or `Delete key` of its context menu. The key that takes its place (the one before it at the end) is then chosen, so that the next press deletes another key, not the action.
 
@@ -819,7 +819,7 @@ The key presses themselves were not tried on a real keyboard; the global shortcu
 - The categories of the add list are a prefix, not a menu: the drop-down list cannot group.
 - Long summaries in the Hierarchy panel are cut at the right edge; a horizontal scroll bar reads them.
 - An action of an unknown type cannot be edited, and blocks the save.
-- In a narrow Inspector the fields of a vector show only the start of a long value (`-6` for `-6.5`). All point groups are open, and the Inspector does not scroll to the group of the point chosen in the timeline.
+- In a narrow Inspector the fields of a vector show only the start of a long value (`-6` for `-6.5`).
 
 ## Screenshots
 
