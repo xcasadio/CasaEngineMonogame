@@ -190,8 +190,9 @@ or until the application explicitly uses `Replace` for later acquisitions.
   instance: it leaves the cache, so `CollectUnreferenced` never frees it nor the holds it has on its
   dependencies (D14, open question). `Acquire<T>` on an id cached as another type throws an
   `InvalidCastException` without context (D13). See [the review](../audits/retrodoc-review-assets.md).
-- **Game-lifetime holders.** Environment assets (held by the
-  environment lookup and the cubemap generators) are held for the whole game. They are not freed per map (see the design notes).
+- **Game-lifetime holders.** Environment assets (held by the environment lookup) and the cubes built from
+  panorama files are held for the whole game. They are not freed per map (see the design notes). The cubes built
+  from sky settings are not among them: at most four are kept ([ADR-0630](../decisions/0630-idle-render-targets-and-old-generated-skies-are-freed.md)).
   Sounds are not among them: a sound a whole world did not use is freed at a world change (ADR-0634,
   [audio system](audio-system.md)).
 - **Resolved fonts.** Removing a font from a text engine only changes later resolutions. A text element
