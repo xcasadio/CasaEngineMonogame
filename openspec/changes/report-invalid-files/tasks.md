@@ -35,8 +35,9 @@ Pour chaque tâche : relire les points sur le `main` du jour ; un test rouge par
 - [x] ✅ 3.2 Assets (S09-D11, S09-D13, S17-D7, S17-D12, S23-D10, S24-D22, D6) ; la texture en cube refusée est libérée.
   Fichiers : `TextureCubeLoader.cs`, `AssetContentManager.cs`, `TileMapComponent.cs`, `TileSetData.cs`, `BitmapFontLoader.cs`, `UIScreenLoader.cs`. Docs : `assets.md`. Commit : `fix(assets): name the file and the field in the loading errors`.
   Fait : cube map, conversion de type, numéro de tuile en double, forme de collision non rectangulaire (une fois par tuile), police abîmée et `source_xaml_file`. La libération de la texture en cube refusée n'a pas de test : rien ne permet de l'observer.
-- [ ] ⏳ 3.3 Dialogue et cinématique (S23-D6, S23-D7, S22-D9, D7).
+- [x] ✅ 3.3 Dialogue et cinématique (S23-D6, S23-D7, S22-D9, D7).
   Fichiers : `YarnDialogueRunner.cs`, `CutsceneActionCoroutineFactory.cs`. Commit : `fix(dialogue): log an unknown node and a missing text`.
+  Fait : un nœud inconnu et une ligne sans texte sont écrits une fois au journal avec le nom du dialogue. `ExitOnInput` rattrape toute exception (sauf mémoire épuisée) : pas de test, l'action demande un jeu en marche.
 
 ## 4. Fin
 

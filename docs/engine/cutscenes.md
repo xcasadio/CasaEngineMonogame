@@ -1,7 +1,7 @@
 # Cutscenes
 
 > **Status:** Implemented
-> **Verified against:** `0d8e0c04b`; durations in seconds, the version 2 format and the upgrade of version 1 files (ADR-0392) against `5a4351c74`; the format errors of a malformed value against `e249e3dc2 + this change`; the random branches and delays (ADR-0544) against `a533e0905`
+> **Verified against:** `0d8e0c04b`; durations in seconds, the version 2 format and the upgrade of version 1 files (ADR-0392) against `5a4351c74`; the format errors of a malformed value against `e249e3dc2 + this change`; the random branches and delays (ADR-0544) against `a533e0905`; the exceptions of `ExitOnInput` against `e10b685a6` + this change
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How to make a game play a cutscene: the `.cutscene` asset, the 43 actions, roles and play parameters, starting, stopping and ending a play, how time is counted, what is checked at load and at play, and what the code does not do.
 > **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneActionTypes`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `ICutsceneEffectHost`, `CutsceneRuntimeState`, `CutsceneDebugSnapshot`, `Serialization/CutsceneAssetJsonSerializer`), `CasaEngine/Framework/Assets/Loaders/CutsceneAssetLoader.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`
@@ -236,7 +236,6 @@ Defects found by [the review of the cutscenes system](../audits/retrodoc-review-
 - **Durations round per action.** On a game-driven director each duration is rounded up to a whole step, and on the world's director each `Wait` ends on a whole update: a long chain of waits drifts. Place the actions of a long sequence with `At` in a `Parallel`, and see the migration list of version 1 files, in [cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md#game-driven-clock-adr-0304-adr-0306).
 - **Non-object elements are dropped without a message (D4).** An element of `actions` that is not an object disappears at load; a `root_action` that is not an object reads as absent, and the validator reports `RootAction is required.`
 - **Sound errors do not fail the play (D8).** A sound asset that cannot be loaded is logged and the play goes on; without a game or an audio service, `PlaySound` and `PlayMusic` log nothing.
-- **Exceptions in `ExitOnInput` (D9).** It converts only `InvalidOperationException` when it reads its mapping and its next cutscene.
 - **Allocations (D5).** A `Repeat` allocates for each child of each lap, a `Parallel` for each branch each time it starts.
 
 Other limits:

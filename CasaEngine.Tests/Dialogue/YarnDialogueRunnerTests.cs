@@ -637,6 +637,62 @@ public sealed class YarnDialogueRunnerTests
         Assert.Throws<ArgumentException>(() => runner.AddCommandHandler("greet", _ => { }));
     }
 
+    private sealed class WarningLogger : ILogger
+    {
+        public List<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Warnings.Add(msg);
+        public void WriteError(string msg) { }
+    }
+
+    [Fact]
+    public void AnUnknownNode_IsLoggedOnce_WithTheDialogue()
+    {
+        DialogueAsset asset = CreateGreetingAsset();
+        var runner = new YarnDialogueRunner(new FakeDialoguePresenter());
+        var logger = new WarningLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            Assert.False(runner.Start(asset, "Missign"));
+            Assert.False(runner.Start(asset, "Missign"));
+
+            string warning = Assert.Single(logger.Warnings);
+            Assert.Contains("Greeting", warning);
+            Assert.Contains("Missign", warning);
+        }
+        finally
+        {
+            Logs.Close();
+        }
+    }
+
+    [Fact]
+    public void ALineWithoutText_IsLoggedOnce_WithTheDialogue()
+    {
+        DialogueAsset asset = CreateGreetingAsset();
+        asset.LineTexts.Clear();
+        var runner = new YarnDialogueRunner(new FakeDialoguePresenter());
+        var logger = new WarningLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            runner.Start(asset);
+            runner.Stop();
+            runner.Start(asset);
+
+            Assert.Contains("Greeting", Assert.Single(logger.Warnings));
+        }
+        finally
+        {
+            Logs.Close();
+        }
+    }
+
     private static DialogueAsset CreateGreetingAsset()
     {
         string sourceFileName = Path.Combine(FindRepositoryRoot(), "CasaEngine.Tests", "Dialogue", "Fixtures", "greeting.yarn");
