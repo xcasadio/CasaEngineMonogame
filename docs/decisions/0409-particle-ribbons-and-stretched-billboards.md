@@ -1,6 +1,6 @@
 # ADR-0409: Particle ribbons and stretched billboards
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
 - **Source**: this chantier: [OpenSpec change `add-particle-ribbons-and-stretch`](../../openspec/changes/add-particle-ribbons-and-stretch/design.md)
 
@@ -26,3 +26,11 @@ Unity has `Stretched Billboard` with `Speed Scale` and `Length Scale` ([Renderer
 - Deliberate difference from Unity: the width follows the age of the points, not the length of the ribbon. Both are the same at a constant speed.
 - A wide ribbon folds in a tight turn. Smoothing is [ADR-0418](0418-smoothed-trails.md). No tube, and no ribbon that links particles to each other.
 - Two crossing ribbons are sorted as wholes, which shows with `alpha`.
+
+## Not built at acceptance
+
+The author accepted this decision on 2027-01-01. The acceptance covers the decision, not its realisation. Checked on the code of `d7474c7ac`:
+
+- The whole **`trail` element** part: no `line` mode, no width, no `source_element`, no `subtractive` (the validator refuses it), colours are still clamped to 1, and moving the points with an origin shift is not done.
+- The stretched billboard and the ribbon of a particle are built.
+- The rest is carried by section 3 of the OpenSpec change [`add-particle-ribbons-and-stretch`](../../openspec/changes/add-particle-ribbons-and-stretch/tasks.md).

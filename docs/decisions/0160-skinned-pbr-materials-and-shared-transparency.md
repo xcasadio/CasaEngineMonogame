@@ -1,6 +1,6 @@
 # ADR-0160: Skinned PBR materials and shared transparency
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-11-25
 - **Source**: this chantier: `docs/tasks/skinned-pbr-transparency-tasks.md` on the preserved `feature/skinned-pbr` branch, decisions D1–D6 and approved proposals P1–P5. The correction-only delivery is tracked by [the integration plan](../tasks/archive/iris-fix-integration-tasks.md).
 
@@ -31,3 +31,11 @@ This decision extends the capabilities and limits recorded by [ADR-0111](0111-a-
 - Per-channel UVs and samplers, tangent handedness, both skinning modes, and resource ownership need validation on the actual graphics backends. Other glTF extensions, including transmission and refraction, are outside this decision; clear-coat textures remain outside the existing static support.
 - Transparent blending, shadow and depth behaviour, shared ordering, resource state and warmed-up allocations require focused CPU and GPU tests. The immediate draw path has only local ordering and custom effects retain their existing contract.
 - The FBX-to-PBR roughness conversion used by the diagnosed assets is empirical, not a physically exact conversion. Invalid results are bounded according to the referenced conversion and reported with context.
+
+## Not built at acceptance
+
+The author accepted this decision on 2027-01-01. The acceptance covers the decision, not its realisation. Checked on the code of `d7474c7ac`:
+
+- **Opt-in imported PBR**: no component option exists; `SkinnedMeshComponent` only takes `Material` and `PbrMaterial`.
+- **PBR capabilities**: the skinned PBR shader (`skinEffect.fx`) has a flat ambient. It has no image-based lighting, reflection probes, clear coat, nor metallic-roughness, normal, occlusion, emissive or specular textures; the second UV set is not covered.
+- No OpenSpec change carries this rest. The suspended work is on the local branch `feature/skinned-pbr` (see the [integration plan](../tasks/archive/iris-fix-integration-tasks.md)); the transparency and coverage corrections are in the engine.

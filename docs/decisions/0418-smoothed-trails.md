@@ -1,6 +1,6 @@
 # ADR-0418: Smoothed trails
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
 - **Source**: this chantier: [OpenSpec change `add-smoothed-trails`](../../openspec/changes/add-smoothed-trails/design.md)
 
@@ -21,3 +21,10 @@ A `trail` takes one sample per logic step and links the samples with straight se
 - The curve approximates the gesture; the pose of the animation is not read between two steps.
 - The newest segment changes a little when the next sample arrives, since its curve depends on it.
 - Capacity is reserved for the largest number of pieces; the point budget of an emitter counts them.
+
+## Not built at acceptance
+
+The author accepted this decision on 2027-01-01. The acceptance covers the decision, not its realisation. Checked on the code of `d7474c7ac`:
+
+- Nothing of it: no `smoothing`, `max_segment_length` nor `max_subdivisions` key and no curve exist. A trail and a ribbon draw straight segments.
+- Carried by the OpenSpec change [`add-smoothed-trails`](../../openspec/changes/add-smoothed-trails/tasks.md). The smoothing of the `line` mode also waits for that mode ([ADR-0409](0409-particle-ribbons-and-stretched-billboards.md)).

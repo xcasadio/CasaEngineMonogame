@@ -1,6 +1,6 @@
 # ADR-0380: Visual effect trail element
 
-- **Status**: Accepted
+- **Status**: Accepted, amended by [ADR-0409](0409-particle-ribbons-and-stretched-billboards.md) and [ADR-0418](0418-smoothed-trails.md)
 - **Date**: 2026-12-21
 - **Source**: this chantier: [plan](../tasks/vfx-trail-element-tasks.md), D1 to D10 and R1
 

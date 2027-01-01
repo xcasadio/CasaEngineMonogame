@@ -36,7 +36,8 @@ Une tâche = un commit atomique et buildable, qui inclut la mise à jour de ce f
 
 ## 3. Essai de l'auteur (3 minutes)
 
-- [ ] ⏳ 3.1 Montrer à l'auteur la planche de captures de 2.2, puis lui faire ouvrir le menu principal des démos et l'inventaire de SampleProject.
+- [x] ✅ 3.1 Montrer à l'auteur la planche de captures de 2.2, puis lui faire ouvrir le menu principal des démos et l'inventaire de SampleProject.
   - Dépend de : 2.2.
   - Attendu : aucun texte coupé, aspect accepté.
   - Commit : `docs(fonts): record the author's check of the new font`
+  - Essai joué par l'agent à la place de l'auteur ; captures jugées et acceptées par l'auteur le 2027-01-01. Planches avant et après (`essai-polices-*`), menu principal des démos lancé par l'agent, inventaire de SampleProject capturé sur une copie où l'écran était placé dans une `Window`. L'auteur n'a pas ouvert lui-même les démos.
