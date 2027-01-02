@@ -1,10 +1,10 @@
 # Architecture recommendation for node graphs in CasaEngine
 
 > **Status:** Partial
-> **Verified against:** `5cabd000f`
+> **Verified against:** `08b5b7041` + this change
 > **Verification:** code
-> **Summary:** The generic node-graph control and document model exist in MGUI; CasaEngine has no graph editor, graph asset or graph compiler yet. This document states the existing MGUI contract and the layering rules; the plan is in the design notes.
-> **Code:** `MGUI/MGUI.Core/UI/MGGraphControls.cs`, `MGUI/MGUI.Core/UI/Graph/`, `CasaEngine/Framework/Animations/IAnimationGraphNode.cs`
+> **Summary:** The generic node-graph control and document model exist in MGUI; CasaEngine has one domain graph, the material graph, and no generic graph layer. This document states the existing MGUI contract and the layering rules; the plan is in the design notes.
+> **Code:** `MGUI/MGUI.Core/UI/MGGraphControls.cs`, `MGUI/MGUI.Core/UI/Graph/`, `CasaEngine.EditorServices/MaterialGraphs/`, `CasaEngine/Framework/Animations/IAnimationGraphNode.cs`
 
 The follow-up recommendation (editor integration, dialogue domain, versions) is in [graph_node_architecture_recommendation-design-notes.md](graph_node_architecture_recommendation-design-notes.md).
 
@@ -21,14 +21,7 @@ Verified elements:
 - a `GraphViewDialogue` sample in `MGUI/MGUI.Samples/Features/GraphViewDialogue.xaml` and `GraphViewDialogue.xaml.cs`;
 - dedicated tests in `MGUI/MGUI.Tests/Graph/`.
 
-On the CasaEngine side, the repository has no equivalent layer for:
-
-- business graph editors;
-- business graph assets;
-- generic graph compilers;
-- a generic runtime graph pipeline for dialogue, material, shader or visual scripting.
-
-No type of `CasaEngine`, `CasaEngine.Editor`, `CasaEngine.EditorServices` or the demos references `MGGraphView`, `GraphDocument` or `GraphSerializer` (checked by text search).
+On the CasaEngine side, the material graph is the only domain graph: its asset and compiler are in `CasaEngine.EditorServices/MaterialGraphs/` ([material-graphs.md](../engine/material-graphs.md)), its editor in `CasaEngine.Editor` ([material-graph-editor.md](material-graph-editor.md)). The repository has no generic graph compiler, no generic runtime graph pipeline, and no graph for dialogue or visual scripting.
 
 One other graph type exists and is not a node-graph document: a private `Graph` class inside `AudioMixerAssetValidator`.
 

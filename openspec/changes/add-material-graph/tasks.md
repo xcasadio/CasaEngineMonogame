@@ -164,7 +164,7 @@ Tailles : S petite, M moyenne, L grande.
   - Commit : `feat(graph): let a host supply type rules and history` (MGUI), `chore(mgui): update the graph control` (ici)
   - Fait le 2027-01-02 : MGUI `72e31f06` (branche `feat/graph-host-hooks`, sur celle de 3.0), ADR MGUI 0077. Les quatre ajouts de D11, plus un cinquième nécessaire à 3.2 : un nœud marqué permanent (le nœud `surface`) ne se supprime ni ne se copie. L'annulation d'un débranchement ne revalide plus le fil. Les couleurs de grille et de fil vues en 0.3 se règlent dans l'éditeur (3.2), pas dans MGUI.
   - Tests : MGUI `Graph` 131 réussis, `Architecture` 2446 réussis ; les deux solutions construites.
-- [ ] ⏳ 3.2 (L) Ouvrir, créer et enregistrer un graphe comme document : palette des 20 nœuds, commentaires, copier-coller, historique de l'éditeur, question à la fermeture, lecture seule (D11).
+- [x] ✅ 3.2 (L) Ouvrir, créer et enregistrer un graphe comme document : palette des 20 nœuds, commentaires, copier-coller, historique de l'éditeur, question à la fermeture, lecture seule (D11).
   - Dépend de : 3.1.
   - Fichiers : `CasaEngine.Editor/Controls/MaterialGraphPanel.cs` et `GameEditor.MaterialGraph.cs`, nouveaux ; menu du Content Browser.
   - Ctrl+Z, voir O1 : le graphe ne doit annuler que dans son document ; test rouge d'abord, vert après.
@@ -172,6 +172,8 @@ Tailles : S petite, M moyenne, L grande.
   - Tests : scénario « Annulation du graphe » pour chaque geste ; raccourcis de l'éditeur non pris ; deux graphes ouverts ; ouvrir sans modifier n'écrit rien.
   - Documentation : nouveau guide `material-graph-editor.md` dans `docs/editor/`, index ; `docs/editor/graph_node_architecture_recommendation.md` et ses notes.
   - Commit : `feat(editor): edit material graphs`
+  - Fait le 2027-01-02. Ctrl+Z : test rouge (« Expected 2, Actual 1 »), puis vert ; vu dans l'éditeur, une frappe n'annule que le graphe, le renommage d'entité fait avant reste. La grille et les fils sont atténués. Un graphe renommé, déplacé ou supprimé pendant qu'il est ouvert n'est pas suivi : son enregistrement est refusé. La valeur par défaut d'une entrée non branchée ne s'affiche pas avant 3.3.
+  - Non essayé dans l'éditeur : création par le menu du dossier, coller, commentaires, questions après enregistrement et à la fermeture.
 - [ ] ⏳ 3.3 (M) Inspector du nœud choisi et de la surface : valeurs, nom, bornes et défaut d'un réglage, filtrage d'une texture, mode de surface.
   - Dépend de : 3.2.
   - Tests : une entrée par modification ; texte en cours validé avant d'enregistrer ; renommer garde les valeurs des matériaux.

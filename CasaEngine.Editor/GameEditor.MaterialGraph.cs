@@ -1,0 +1,257 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using CasaEngine.Core.Logging;
+using CasaEngine.Editor.ContentBrowser.Models;
+using CasaEngine.Editor.Controls;
+using CasaEngine.Editor.Docking;
+using CasaEngine.Editor.History;
+using CasaEngine.Editor.Workspaces;
+using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.MaterialGraphs;
+using CasaEngine.Framework.Configuration;
+using MGUI.Core.UI.Docking.Controls;
+using MGUI.Core.UI.Docking.DockLayout;
+
+namespace CasaEngine.Editor;
+
+// The document of a .materialgraph file (ADR-0659), keyed by its path as a visual effect is.
+public partial class GameEditor
+{
+    private readonly Dictionary<string, MaterialGraphPanel> _materialGraphPanels = new(StringComparer.Ordinal);
+
+    private bool TryGetMaterialGraphPanel(string panelId, out MaterialGraphPanel panel)
+    {
+        panel = null;
+        return panelId != null
+            && panelId.StartsWith(EditorPanelIds.MaterialGraphDocumentPrefix, StringComparison.Ordinal)
+            && _materialGraphPanels.TryGetValue(panelId, out panel);
+    }
+
+    private static EditorHistoryContext MaterialGraphContext(string panelId) => new(EditorHistoryContextKind.MaterialGraph, panelId);
+
+    private bool TryOpenMaterialGraphAsset(string fullPath)
+    {
+        EnsureDockHostInitialized();
+
+        var panelId = EditorPanelIds.MaterialGraphDocumentPrefix + CreateAssetPreviewDocumentKey(fullPath);
+        bool created = false;
+        if (!_materialGraphPanels.TryGetValue(panelId, out var panel))
+        {
+            panel = new MaterialGraphPanel(_mainWindow, _editorHistory, MaterialGraphContext(panelId));
+            if (!panel.TryLoad(fullPath, out string loadError))
+            {
+                panel.Dispose();
+                Logs.WriteWarning(loadError);
+                return false;
+            }
+
+            panel.Generated += OnMaterialGraphGenerated;
+            _materialGraphPanels.Add(panelId, panel);
+            created = true;
+        }
+
+        var existingPanel = FindDocumentPanelNode(panelId);
+        if (existingPanel == null)
+        {
+            var targetGroup = GetDocumentDockGroup();
+            if (targetGroup == null)
+            {
+                if (created)
+                {
+                    CloseMaterialGraphDocument(panelId);
+                }
+
+                return false;
+            }
+
+            DockOperation.DockAsTab(_dockHost!.LayoutModel, new DockPanelNode(panelId)
+            {
+                Title = GetMaterialGraphDocumentTitle(panelId),
+                DockableType = DockableType.Document,
+                CanClose = true,
+                CanFloat = true,
+                CanAutoHide = false,
+                ContentFactory = panel.CreateContent,
+            }, targetGroup);
+        }
+
+        ActivateDockPanel(panelId);
+        return true;
+    }
+
+    private void ActivateMaterialGraphDocument(string panelId, MaterialGraphPanel panel)
+    {
+        _editorContext.SetActiveDocument(new EditorDocumentContext(
+            EditorDocumentKind.MaterialGraph, panelId, Path.GetFileNameWithoutExtension(panel.FullPath), panel));
+        SyncGlobalSelectionFromActiveDocument();
+        RefreshActiveHistoryContext();
+    }
+
+    private void CloseMaterialGraphDocument(string panelId)
+    {
+        if (!_materialGraphPanels.Remove(panelId, out var panel))
+        {
+            return;
+        }
+
+        panel.Dispose();
+        _editorHistory.Remove(MaterialGraphContext(panelId));
+        _editorDirtyState.Remove(MaterialGraphContext(panelId));
+    }
+
+    private string GetMaterialGraphDocumentTitle(string panelId)
+    {
+        if (!_materialGraphPanels.TryGetValue(panelId, out var panel))
+        {
+            return "Material Graph";
+        }
+
+        string title = Path.GetFileNameWithoutExtension(panel.FullPath);
+        return _editorDirtyState.IsDirty(MaterialGraphContext(panelId)) ? $"{title} *" : title;
+    }
+
+    private bool TrySaveMaterialGraphDocument(string panelId, MaterialGraphPanel panel)
+    {
+        if (!_editorDirtyState.IsDirty(MaterialGraphContext(panelId)))
+        {
+            return true;
+        }
+
+        if (!panel.TrySave(out string errorMessage))
+        {
+            WarnSaveFailed(errorMessage);
+            return false;
+        }
+
+        _editorDirtyState.MarkSaved(MaterialGraphContext(panelId));
+        UpdateDockPanelTitle(panelId, GetMaterialGraphDocumentTitle(panelId));
+        Logs.WriteInfo($"Material graph saved: {panel.RelativePath}");
+        return true;
+    }
+
+    private void SaveDirtyMaterialGraphDocuments()
+    {
+        foreach (var pair in _materialGraphPanels)
+        {
+            TrySaveMaterialGraphDocument(pair.Key, pair.Value);
+        }
+    }
+
+    private EditorSavableDocument CreateMaterialGraphSavableDocument(string panelId, MaterialGraphPanel panel)
+        => new(panelId, "Material Graph", Path.GetFileNameWithoutExtension(panel.FullPath),
+            () => _editorDirtyState.IsDirty(MaterialGraphContext(panelId)),
+            () => TrySaveMaterialGraphDocument(panelId, panel));
+
+    private void UpdateMaterialGraphs()
+    {
+        foreach (var panel in _materialGraphPanels.Values)
+        {
+            panel.Update();
+        }
+    }
+
+    private void CompleteMaterialGraphGenerations()
+    {
+        // Null on the editor the tests build without running its initializers.
+        foreach (var panel in _materialGraphPanels?.Values ?? Enumerable.Empty<MaterialGraphPanel>())
+        {
+            panel.CompleteGeneration();
+        }
+    }
+
+    private void OnMaterialGraphGenerated(MaterialGraphPanel panel, MaterialGraphGeneration generation)
+    {
+        var (build, result) = generation;
+        foreach (string warning in build.Warnings)
+        {
+            Logs.WriteWarning($"Material graph '{panel.RelativePath}': {warning}");
+        }
+
+        if (result.Written.Count > 0)
+        {
+            _contentBrowserPanel?.Refresh();
+        }
+
+        if (!build.Succeeded)
+        {
+            string errors = string.Join("\n", build.Errors.Select(error => error.Message));
+            Logs.WriteWarning($"Material graph '{panel.RelativePath}' was saved, but its effect was not generated:\n{errors}");
+            _messageBoxes.ShowMessage("Material Graph", $"The graph was saved, but its effect was not generated:\n\n{errors}");
+        }
+        else if (result.EditedByHand.Count > 0)
+        {
+            _messageBoxes.AskYesNo("Material Graph",
+                $"These files were changed outside the graph:\n\n{string.Join("\n", result.EditedByHand)}\n\nReplace them?",
+                replace =>
+                {
+                    if (replace && _materialGraphPanels.ContainsValue(panel))
+                    {
+                        panel.ReplaceEditedFiles();
+                    }
+                });
+        }
+        else if (result.Refusal != null)
+        {
+            Logs.WriteWarning(result.Refusal);
+            if (!panel.NamesGeneratedFiles)
+            {
+                _messageBoxes.ShowMessage("Material Graph", result.Refusal);
+                return;
+            }
+
+            _messageBoxes.Show("Material Graph", result.Refusal, ["Generate its own files", "Close"], 1, 1, index =>
+            {
+                if (index == 0 && _materialGraphPanels.ContainsValue(panel) && !panel.TrySaveWithOwnFiles(out string error))
+                {
+                    WarnSaveFailed(error);
+                }
+            });
+        }
+    }
+
+    private void CreateMaterialGraphInFolder(ContentItem folderItem)
+    {
+        if (folderItem == null || !folderItem.IsDirectory || string.IsNullOrWhiteSpace(EngineEnvironment.ProjectPath))
+        {
+            return;
+        }
+
+        if (TryCreateMaterialGraphInFolder(folderItem.FullPath, out string fullPath, out string errorMessage))
+        {
+            _contentBrowserPanel?.Refresh();
+            TryOpenEditorAsset(fullPath);
+            return;
+        }
+
+        _contentBrowserPanel?.Refresh();
+        Logs.WriteWarning(errorMessage);
+    }
+
+    internal static bool TryCreateMaterialGraphInFolder(string folderPath, out string fullPath, out string errorMessage)
+    {
+        fullPath = string.Empty;
+        errorMessage = null;
+        if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
+        {
+            errorMessage = $"Cannot create a material graph because folder '{folderPath}' does not exist.";
+            return false;
+        }
+
+        var graph = new MaterialGraph();
+        graph.Nodes.Add(new MaterialGraphNode(MaterialGraphNodeTypes.Surface, MaterialGraphNodeTypes.Surface));
+        try
+        {
+            fullPath = CreateUniqueAssetPath(folderPath, "NewMaterialGraph", Constants.FileNameExtensions.MaterialGraph);
+            SafeFileWrite.Write(fullPath, Encoding.UTF8.GetBytes(MaterialGraphJsonSerializer.Save(graph)));
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            errorMessage = exception.Message;
+            return false;
+        }
+    }
+}

@@ -1907,6 +1907,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Sound", CreateSoundAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Texture Flipbooks", CreateTextureFlipbooksAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Audio Mixer", CreateAudioMixerAssetInFolder);
+            _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Material Graph", CreateMaterialGraphInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Gameplay Mode", CreateGameplayModeAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Particle Preset - Fire Loop", item => CreateParticleAssetInFolder(item, ParticleEffectPresetKind.FireLoop));
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Particle Preset - Smoke Puff", item => CreateParticleAssetInFolder(item, ParticleEffectPresetKind.SmokePuff));
@@ -3383,6 +3384,10 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             ActivateSoundDocument(panel.Id, soundDocumentPanel);
         }
+        else if (TryGetMaterialGraphPanel(panel.Id, out var materialGraphPanel))
+        {
+            ActivateMaterialGraphDocument(panel.Id, materialGraphPanel);
+        }
         else if (TryGetTextureFlipbooksPanel(panel.Id, out var textureFlipbooksPanel))
         {
             ActivateTextureFlipbooksDocument(panel.Id, textureFlipbooksPanel);
@@ -3759,6 +3764,7 @@ public partial class GameEditor : Game, IObservableUpdate
         SaveDirtySpriteInspectors();
         SaveDirtySoundInspectors();
         SaveDirtyTextureFlipbooksDocuments();
+        SaveDirtyMaterialGraphDocuments();
         SaveDirtyAnimationClips();
         SaveDirtyParticleInspectors();
         SaveDirtyAudioMixers();
@@ -3927,6 +3933,11 @@ public partial class GameEditor : Game, IObservableUpdate
         if (TryGetSoundAssetInspectorPanel(panelId, out var soundInspectorPanel))
         {
             return soundInspectorPanel.CreateContent;
+        }
+
+        if (TryGetMaterialGraphPanel(panelId, out var materialGraphPanel))
+        {
+            return materialGraphPanel.CreateContent;
         }
 
         if (TryGetTextureFlipbooksPanel(panelId, out var textureFlipbooksPanel))
@@ -4313,6 +4324,7 @@ public partial class GameEditor : Game, IObservableUpdate
         EditorPanelIds.StaticModelAssetDocumentPrefix,
         EditorPanelIds.VisualEffectAssetDocumentPrefix,
         EditorPanelIds.AssetPreviewDocumentPrefix,
+        EditorPanelIds.MaterialGraphDocumentPrefix,
     ];
 
     private static bool IsAssetDocumentPanelId(string panelId)
@@ -4506,6 +4518,7 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        CompleteMaterialGraphGenerations();
         _editorRuntime?.Preferences?.Flush();
         EntityDetailsPanel.SaveSharedInspectorSettings();
         _remoteControl?.Stop();
@@ -4605,6 +4618,7 @@ public partial class GameEditor : Game, IObservableUpdate
         panelIds.AddRange(_particleInspectorPanels.Keys);
         panelIds.AddRange(_soundInspectorPanels.Keys);
         panelIds.AddRange(_textureFlipbooksPanels.Keys);
+        panelIds.AddRange(_materialGraphPanels.Keys);
         panelIds.AddRange(_audioMixerPanels.Keys);
         panelIds.AddRange(_cutsceneInspectorPanels.Keys);
         panelIds.AddRange(_animation2dInspectorPanels.Keys);
@@ -4772,6 +4786,7 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         CloseTextureFlipbooksDocument(panelId);
+        CloseMaterialGraphDocument(panelId);
 
         if (_soundInspectorPanels.TryGetValue(panelId, out var soundInspectorPanel))
         {
@@ -6172,6 +6187,12 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        if (TryGetMaterialGraphPanel(activeDocumentPanelId, out var materialGraphDocumentPanel))
+        {
+            ActivateMaterialGraphDocument(activeDocumentPanelId, materialGraphDocumentPanel);
+            return;
+        }
+
         if (!string.IsNullOrWhiteSpace(activeDocumentPanelId)
             && TryGetTextureFlipbooksPanel(activeDocumentPanelId, out var textureFlipbooksDocumentPanel))
         {
@@ -6701,6 +6722,7 @@ public partial class GameEditor : Game, IObservableUpdate
             new AssetDocumentRoute(Constants.FileNameExtensions.Texture, TryOpenTextureAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.StaticModel, TryOpenStaticModelAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.VisualEffect, TryOpenVisualEffectAsset),
+            new AssetDocumentRoute(Constants.FileNameExtensions.MaterialGraph, TryOpenMaterialGraphAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.World, TryOpenWorldAsset),
         ];
 
@@ -8563,6 +8585,10 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             document = CreateSoundSavableDocument(panelId, soundInspectorPanel);
         }
+        else if (TryGetMaterialGraphPanel(panelId, out var materialGraphPanel))
+        {
+            document = CreateMaterialGraphSavableDocument(panelId, materialGraphPanel);
+        }
         else if (TryGetTextureFlipbooksPanel(panelId, out var textureFlipbooksPanel))
         {
             document = CreateTextureFlipbooksSavableDocument(panelId, textureFlipbooksPanel);
@@ -8641,6 +8667,11 @@ public partial class GameEditor : Game, IObservableUpdate
         foreach (var pair in _soundInspectorPanels)
         {
             documents.Add(CreateSoundSavableDocument(pair.Key, pair.Value));
+        }
+
+        foreach (var pair in _materialGraphPanels)
+        {
+            documents.Add(CreateMaterialGraphSavableDocument(pair.Key, pair.Value));
         }
 
         foreach (var pair in _textureFlipbooksPanels)
@@ -8953,6 +8984,14 @@ public partial class GameEditor : Game, IObservableUpdate
                 if (_audioMixerPanelTitles.ContainsKey(context.Id))
                 {
                     UpdateDockPanelTitle(context.Id, GetAudioMixerDocumentTitle(context.Id));
+                }
+
+                break;
+
+            case EditorHistoryContextKind.MaterialGraph:
+                if (_materialGraphPanels.ContainsKey(context.Id))
+                {
+                    UpdateDockPanelTitle(context.Id, GetMaterialGraphDocumentTitle(context.Id));
                 }
 
                 break;
@@ -9582,6 +9621,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _loggerEditor?.AppendPending();
         UpdatePublication();
         UpdateScriptBuild();
+        UpdateMaterialGraphs();
 
         using (EditorPerformanceProbe.BeginPhase("Input.CaptureAndPreview"))
         {
