@@ -43,18 +43,18 @@ public sealed class ViewportDropUndoSelectionGpuTests
 
         var game = Uninitialized<CasaEngineGame>();
         game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
-        SetField(typeof(CasaEngineGame), game, "_screenSizeWidth", 800);
-        SetField(typeof(CasaEngineGame), game, "_screenSizeHeight", 600);
-        SetField(typeof(World), world, "<Game>k__BackingField", game);
+        TestReflection.SetField(typeof(CasaEngineGame), game, "_screenSizeWidth", 800);
+        TestReflection.SetField(typeof(CasaEngineGame), game, "_screenSizeHeight", 600);
+        TestReflection.SetField(typeof(World), world, "<Game>k__BackingField", game);
         var navigation = new EditorViewportCameraController();
         navigation.CreateCameraEntity("EditorViewportCamera", world, out var camera, out _);
         camera.OnScreenResized(800, 600);
 
         var runtime = Uninitialized<HostedEditorGameAdapter>();
-        SetField(typeof(Game), runtime, "_components", new GameComponentCollection());
-        SetField(typeof(Game), runtime, "_services", host.Game.Services);
-        SetField(typeof(Game), runtime, "_content", host.Game.Content);
-        SetField(typeof(CasaEngineGame), runtime, "<FontSystem>k__BackingField", new FontSystem());
+        TestReflection.SetField(typeof(Game), runtime, "_components", new GameComponentCollection());
+        TestReflection.SetField(typeof(Game), runtime, "_services", host.Game.Services);
+        TestReflection.SetField(typeof(Game), runtime, "_content", host.Game.Content);
+        TestReflection.SetField(typeof(CasaEngineGame), runtime, "<FontSystem>k__BackingField", new FontSystem());
 
         var context = new EditorHistoryContext(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport);
         var controller = new EditorViewportGizmoController(runtime) { HistoryContext = context };
@@ -63,10 +63,10 @@ public sealed class ViewportDropUndoSelectionGpuTests
 
         var drop = new ViewportMaterialDrop();
         var panel = Uninitialized<WorldViewportPanel>();
-        SetField(typeof(WorldViewportPanel), panel, "_gizmoController", controller);
-        SetField(typeof(WorldViewportPanel), panel, "_renderView", view);
-        SetField(typeof(WorldViewportPanel), panel, "_materialDrop", drop);
-        SetField(typeof(WorldViewportPanel), panel, "_dragMaterialId", Guid.NewGuid());
+        TestReflection.SetField(typeof(WorldViewportPanel), panel, "_gizmoController", controller);
+        TestReflection.SetField(typeof(WorldViewportPanel), panel, "_renderView", view);
+        TestReflection.SetField(typeof(WorldViewportPanel), panel, "_materialDrop", drop);
+        TestReflection.SetField(typeof(WorldViewportPanel), panel, "_dragMaterialId", Guid.NewGuid());
 
         using var editor = new UninitializedGameEditor();
         var selection = new EditorSelection();
@@ -123,9 +123,6 @@ public sealed class ViewportDropUndoSelectionGpuTests
 
     private static Action<T> Handler<T>(UninitializedGameEditor editor, string method)
         => typeof(GameEditor).GetMethod(method, Members)!.CreateDelegate<Action<T>>(editor.Instance);
-
-    private static void SetField(Type type, object target, string field, object value)
-        => type.GetField(field, Members)!.SetValue(target, value);
 
     private static T Uninitialized<T>() where T : class
     {

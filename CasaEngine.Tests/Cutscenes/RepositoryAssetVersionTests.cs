@@ -28,7 +28,7 @@ public sealed class RepositoryAssetVersionTests
     [MemberData(nameof(Cutscenes))]
     public void EveryCutscene_IsAtTheCurrentVersion_AndReadWithoutAnUpgrade(string relative)
     {
-        var node = JObject.Parse(File.ReadAllText(Path.Combine(RepositoryRoot(), relative)));
+        var node = JObject.Parse(File.ReadAllText(Path.Combine(TestRepository.FindRoot(), relative)));
         var asset = new CutsceneAsset();
 
         CutsceneAssetJsonSerializer.Load(asset, node);
@@ -42,7 +42,7 @@ public sealed class RepositoryAssetVersionTests
     [MemberData(nameof(CameraTracks))]
     public void EveryCameraTrack_IsAtTheCurrentVersion_AndReadWithoutAnUpgrade(string relative)
     {
-        var path = Path.Combine(RepositoryRoot(), relative);
+        var path = Path.Combine(TestRepository.FindRoot(), relative);
         var node = JObject.Parse(File.ReadAllText(path));
 
         var track = CameraTrackAsset.Load(path);
@@ -53,7 +53,7 @@ public sealed class RepositoryAssetVersionTests
 
     private static TheoryData<string> Files(string pattern)
     {
-        string root = RepositoryRoot();
+        string root = TestRepository.FindRoot();
         var data = new TheoryData<string>();
         foreach (var path in Directory.EnumerateFiles(root, pattern, SearchOption.AllDirectories).OrderBy(path => path, StringComparer.Ordinal))
         {
@@ -67,21 +67,5 @@ public sealed class RepositoryAssetVersionTests
         }
 
         return data;
-    }
-
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
     }
 }

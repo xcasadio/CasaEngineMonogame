@@ -261,9 +261,9 @@ public sealed class GizmoParentChildGpuTests
 
             var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
             game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
-            SetField(typeof(CasaEngineGame), game, "_screenSizeWidth", Width);
-            SetField(typeof(CasaEngineGame), game, "_screenSizeHeight", Height);
-            SetField(typeof(World), _world, "<Game>k__BackingField", game);
+            TestReflection.SetField(typeof(CasaEngineGame), game, "_screenSizeWidth", Width);
+            TestReflection.SetField(typeof(CasaEngineGame), game, "_screenSizeHeight", Height);
+            TestReflection.SetField(typeof(World), _world, "<Game>k__BackingField", game);
             _navigation.SetState(0.4f, -0.5f, 20f, _roots[0].Position);
             _navigation.CreateCameraEntity("EditorViewportCamera", _world, out _camera, out _orbit);
             _camera.OnScreenResized(Width, Height);
@@ -295,10 +295,10 @@ public sealed class GizmoParentChildGpuTests
         public static HostedEditorGameAdapter CreateRuntime(GpuDeviceHost host)
         {
             var runtime = (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter));
-            SetField(typeof(Game), runtime, "_components", new GameComponentCollection());
-            SetField(typeof(Game), runtime, "_services", host.Game.Services);
-            SetField(typeof(Game), runtime, "_content", host.Game.Content);
-            SetField(typeof(CasaEngineGame), runtime, "<FontSystem>k__BackingField", new FontSystem());
+            TestReflection.SetField(typeof(Game), runtime, "_components", new GameComponentCollection());
+            TestReflection.SetField(typeof(Game), runtime, "_services", host.Game.Services);
+            TestReflection.SetField(typeof(Game), runtime, "_content", host.Game.Content);
+            TestReflection.SetField(typeof(CasaEngineGame), runtime, "<FontSystem>k__BackingField", new FontSystem());
             return runtime;
         }
 
@@ -434,8 +434,5 @@ public sealed class GizmoParentChildGpuTests
 
         private static TransformComponent Root(Vector3 position, Quaternion orientation, Vector3 scale)
             => new() { LocalPosition = position, LocalOrientation = orientation, LocalScale = scale };
-
-        private static void SetField(Type type, object target, string name, object value)
-            => type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(target, value);
     }
 }

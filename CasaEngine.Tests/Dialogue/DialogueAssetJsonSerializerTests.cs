@@ -124,7 +124,7 @@ public sealed class DialogueAssetJsonSerializerTests
     [Fact]
     public void CompiledYarnAsset_LoadsThroughDialogueLoader()
     {
-        string sourceFileName = Path.Combine(FindRepositoryRoot(), "CasaEngine.Tests", "Dialogue", "Fixtures", "greeting.yarn");
+        string sourceFileName = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Tests", "Dialogue", "Fixtures", "greeting.yarn");
         string assetFileName = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + Constants.FileNameExtensions.Dialogue);
 
         try
@@ -186,22 +186,5 @@ public sealed class DialogueAssetJsonSerializerTests
         };
         asset.LineTexts["line:greeting"] = "Bonjour depuis CasaEngine.";
         return asset;
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        string directory = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(directory, "CasaEngine.MonoGame.sln")))
-        {
-            DirectoryInfo parent = Directory.GetParent(directory);
-            if (parent == null)
-            {
-                throw new InvalidOperationException("Cannot find repository root.");
-            }
-
-            directory = parent.FullName;
-        }
-
-        return directory;
     }
 }

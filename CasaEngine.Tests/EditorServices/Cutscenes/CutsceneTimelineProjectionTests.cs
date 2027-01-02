@@ -12,15 +12,9 @@ public sealed class CutsceneTimelineProjectionTests
 
     private static CutsceneAsset LoadSample(string file)
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
+        string directory = TestRepository.FindRoot();
         var asset = new CutsceneAsset();
-        asset.Load(JObject.Parse(File.ReadAllText(Path.Combine(directory.FullName, "Projects", "SpriteCutsceneSample", "Cutscenes", file))));
+        asset.Load(JObject.Parse(File.ReadAllText(Path.Combine(directory, "Projects", "SpriteCutsceneSample", "Cutscenes", file))));
         return asset;
     }
 

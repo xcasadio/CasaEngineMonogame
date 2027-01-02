@@ -55,17 +55,10 @@ public sealed class SplineComponentTests : IDisposable
     private static World CreateWorld(AssetContentManager assetContentManager)
     {
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-        SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), assetContentManager);
+        TestReflection.SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), assetContentManager);
         var world = new World();
-        SetBackingField(world, nameof(World.Game), game);
+        TestReflection.SetBackingField(world, nameof(World.Game), game);
         return world;
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field.SetValue(instance, value);
     }
 
     private SplineComponent Enter(SplineComponent component)

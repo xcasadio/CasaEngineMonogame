@@ -64,13 +64,9 @@ public class RigImportNeighbourTests
 
     private static string SoldierGlb()
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-        {
-            directory = directory.Parent;
-        }
+        string directory = TestRepository.FindRoot();
 
-        return Path.Combine(directory!.FullName, "CasaEngine.Demos", "Content", "SkinnedMesh", "Soldier.glb");
+        return Path.Combine(directory, "CasaEngine.Demos", "Content", "SkinnedMesh", "Soldier.glb");
     }
 
     private static void WithProject(Action<string> test)

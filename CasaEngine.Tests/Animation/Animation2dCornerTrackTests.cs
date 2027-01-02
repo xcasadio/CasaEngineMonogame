@@ -203,20 +203,20 @@ public class Animation2dCornerTrackTests
         fixture.Sampler.Seek(0.2f);
         fixture.Component.Draw(0f);
 
-        var entries = GetSpriteDatas(fixture.Renderer);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), fixture.Renderer, "_spriteDatas");
         Assert.Equal(2, entries.Count);
         // Part order: DrawOrder 0 first (the quad part), then DrawOrder 1 (the rectangle part).
         var quad = entries[0]!;
         var rect = entries[1]!;
-        Assert.True((bool)GetField(quad, "PsxQuad"));
-        Assert.True((bool)GetField(quad, "NoCull"));
-        Assert.False((bool)GetField(rect, "PsxQuad"));
-        Assert.True((bool)GetField(quad, "HasSortKey"));
+        Assert.True((bool)TestReflection.GetField(quad, "PsxQuad"));
+        Assert.True((bool)TestReflection.GetField(quad, "NoCull"));
+        Assert.False((bool)TestReflection.GetField(rect, "PsxQuad"));
+        Assert.True((bool)TestReflection.GetField(quad, "HasSortKey"));
         var runtime = fixture.Sampler.RuntimeState;
         var expectedKey = AnimatedSpriteComponent.BuildPartSortKey(fixture.Component.BuildComposedAnimationBaseSortKey(), runtime.GetPart(0));
-        Assert.Equal(expectedKey, (RenderSortKey2D)GetField(quad, "SortKey"));
-        Assert.Equal(Color.Orange, (Color)GetField(quad, "Color"));
-        Assert.Equal(3f, ((Matrix)GetField(quad, "WorldMatrix")).Translation.Z);
+        Assert.Equal(expectedKey, (RenderSortKey2D)TestReflection.GetField(quad, "SortKey"));
+        Assert.Equal(Color.Orange, (Color)TestReflection.GetField(quad, "Color"));
+        Assert.Equal(3f, ((Matrix)TestReflection.GetField(quad, "WorldMatrix")).Translation.Z);
     }
 
     [Fact]
@@ -227,11 +227,11 @@ public class Animation2dCornerTrackTests
         fixture.Sampler.Seek(0.2f);
         fixture.Component.Draw(0f);
 
-        var entries = GetSpriteDatas(fixture.Renderer);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), fixture.Renderer, "_spriteDatas");
         var quad = entries[0]!;
-        Assert.True((bool)GetField(quad, "PsxQuad"));
-        Assert.False((bool)GetField(quad, "HasSortKey"));
-        Assert.Equal(3f - 0 * 0.0001f - 0 * 0.000001f, ((Matrix)GetField(quad, "WorldMatrix")).Translation.Z);
+        Assert.True((bool)TestReflection.GetField(quad, "PsxQuad"));
+        Assert.False((bool)TestReflection.GetField(quad, "HasSortKey"));
+        Assert.Equal(3f - 0 * 0.0001f - 0 * 0.000001f, ((Matrix)TestReflection.GetField(quad, "WorldMatrix")).Translation.Z);
     }
 
     [Fact]
@@ -287,7 +287,7 @@ public class Animation2dCornerTrackTests
     [Fact]
     public void RealFileOfToday_IsRewrittenByteForByte()
     {
-        var fixturePath = Path.Combine(GetRepositoryRoot(), "CasaEngine.Tests", "Animation", "Fixtures", "bankalundra_0_anim1_down.anim2d");
+        var fixturePath = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Tests", "Animation", "Fixtures", "bankalundra_0_anim1_down.anim2d");
         Assert.True(File.Exists(fixturePath), $"Fixture not found: {fixturePath}");
         var original = File.ReadAllBytes(fixturePath);
 
@@ -364,7 +364,7 @@ public class Animation2dCornerTrackTests
         var world = new CasaEngine.Framework.Scene.World.World();
         var entityRoot = new TestSceneComponent();
         var entity = new Entity { RootComponent = entityRoot };
-        SetProperty(entity, nameof(Entity.World), world);
+        TestReflection.SetProperty(entity, nameof(Entity.World), world);
 
         var component = new AnimatedSpriteComponent();
         component.LocalPosition = new Vector3(10f, 20f, 3f);
@@ -373,7 +373,7 @@ public class Animation2dCornerTrackTests
         entityRoot.AddChildComponent(component);
         if (withSortKey)
         {
-            SetPrivateField(component, "_depthSortable2DComponent", new DepthSortable2DComponent
+            TestReflection.SetField(component, "_depthSortable2DComponent", new DepthSortable2DComponent
             {
                 SortMode = DepthSortMode2D.TopDownYUp,
                 LocalSortOffset = 0,
@@ -384,7 +384,7 @@ public class Animation2dCornerTrackTests
         component.SetCurrentAnimation(0, true);
 
         var renderer = CreateRenderer();
-        SetPrivateField(component, "_spriteRenderer", renderer);
+        TestReflection.SetField(component, "_spriteRenderer", renderer);
 
         var spriteById = (Dictionary<Guid, Sprite>)typeof(AnimatedSpriteComponent)
             .GetField("_spriteById", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(component)!;
@@ -429,21 +429,21 @@ public class Animation2dCornerTrackTests
     private static Sprite CreateSprite(Rectangle window, Point origin)
     {
         var texture = (Texture2D)RuntimeHelpers.GetUninitializedObject(typeof(Texture2D));
-        SetNonPublicField(texture, typeof(Texture2D), "width", 64);
-        SetNonPublicField(texture, typeof(Texture2D), "height", 64);
+        TestReflection.SetField(typeof(Texture2D), texture, "width", 64);
+        TestReflection.SetField(typeof(Texture2D), texture, "height", 64);
         var sheet = new CasaEngine.Framework.Assets.Textures.Texture { Resource = texture };
         var spriteData = new SpriteData { PositionInTexture = window, Origin = origin };
 
         var sprite = (Sprite)RuntimeHelpers.GetUninitializedObject(typeof(Sprite));
-        SetBackingField(sprite, nameof(Sprite.Texture), sheet);
-        SetBackingField(sprite, nameof(Sprite.SpriteData), spriteData);
+        TestReflection.SetBackingField(sprite, nameof(Sprite.Texture), sheet);
+        TestReflection.SetBackingField(sprite, nameof(Sprite.SpriteData), spriteData);
         return sprite;
     }
 
     private static SpriteRendererComponent CreateRenderer()
     {
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-        SetNonPublicField(game, typeof(Game), "_components", new GameComponentCollection());
+        TestReflection.SetField(typeof(Game), game, "_components", new GameComponentCollection());
         var component = new SpriteRendererComponent(game);
 
         var service = new FakeGraphicsDeviceService((GraphicsDevice)RuntimeHelpers.GetUninitializedObject(typeof(GraphicsDevice)));
@@ -474,64 +474,6 @@ public class Animation2dCornerTrackTests
         var field = typeof(SpriteRendererComponent).GetField("_vertices", BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.NotNull(field);
         return (VertexPositionTexture[])field!.GetValue(renderer)!;
-    }
-
-    private static System.Collections.IList GetSpriteDatas(SpriteRendererComponent renderer)
-    {
-        var field = typeof(SpriteRendererComponent).GetField("_spriteDatas", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (System.Collections.IList)field!.GetValue(renderer)!;
-    }
-
-    private static object GetField(object instance, string fieldName)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return field!.GetValue(instance)!;
-    }
-
-    private static void SetNonPublicField(object instance, Type declaringType, string fieldName, object value)
-    {
-        var field = declaringType.GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
-    }
-
-    private static void SetPrivateField(object target, string fieldName, object value)
-    {
-        var field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(target, value);
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
-    }
-
-    private static string GetRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new InvalidOperationException("Repository root (CasaEngine.MonoGame.sln) not found from " + AppContext.BaseDirectory);
     }
 
     private sealed class TestSceneComponent : SceneComponent

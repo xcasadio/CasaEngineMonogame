@@ -16,7 +16,7 @@ public sealed class RepositoryCutsceneWaitTests
     {
         get
         {
-            var root = RepositoryRoot();
+            var root = TestRepository.FindRoot();
             var data = new TheoryData<string>();
             foreach (var path in Directory.EnumerateFiles(root, "*.cutscene", SearchOption.AllDirectories).OrderBy(path => path, StringComparer.Ordinal))
             {
@@ -43,24 +43,8 @@ public sealed class RepositoryCutsceneWaitTests
     public void EveryCutscene_HasNoWaitBeforeAnAction(string relative)
     {
         var asset = new CutsceneAsset();
-        CutsceneAssetJsonSerializer.Load(asset, JObject.Parse(File.ReadAllText(Path.Combine(RepositoryRoot(), relative))));
+        CutsceneAssetJsonSerializer.Load(asset, JObject.Parse(File.ReadAllText(Path.Combine(TestRepository.FindRoot(), relative))));
 
         Assert.Equal(0, CutsceneWaitPlacement.CountBeforeAction(asset.RootAction!));
-    }
-
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
     }
 }

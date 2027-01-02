@@ -26,9 +26,6 @@ public sealed class EntityDetailsTitleRenameTests : IDisposable
         EditorHistoryService.Current.Deactivate();
     }
 
-    private static T Field<T>(EntityDetailsPanel panel, string name)
-        => (T)typeof(EntityDetailsPanel).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(panel)!;
-
     private static (EntityDetailsPanel Panel, Entity Entity) ShowEntity()
     {
         var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
@@ -42,7 +39,7 @@ public sealed class EntityDetailsTitleRenameTests : IDisposable
         return (panel, entity);
     }
 
-    private static string Title(EntityDetailsPanel panel) => Field<MGTextBlock>(panel, "_componentHeaderText").Text;
+    private static string Title(EntityDetailsPanel panel) => TestReflection.GetField<MGTextBlock>(typeof(EntityDetailsPanel), panel, "_componentHeaderText").Text;
 
     [Fact]
     public void ANameTypedInTheField_IsTheTitle_AndSoAfterUndoAndRedo()
@@ -50,7 +47,7 @@ public sealed class EntityDetailsTitleRenameTests : IDisposable
         var (panel, _) = ShowEntity();
         var tree = panel.ComponentInspector.Tree;
 
-        Field<MGTextBox>(panel, "_entityNameTextBox").SetText("cameraz");
+        TestReflection.GetField<MGTextBox>(typeof(EntityDetailsPanel), panel, "_entityNameTextBox").SetText("cameraz");
         panel.CommitPendingName();
         Assert.Contains("cameraz", Title(panel));
 

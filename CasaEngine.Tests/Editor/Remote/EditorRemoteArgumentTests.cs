@@ -47,7 +47,7 @@ public sealed class EditorRemoteArgumentTests : IDisposable
     [Fact]
     public void EveryArgumentACommandReads_IsInItsSchema()
     {
-        string root = RepositoryRoot();
+        string root = TestRepository.FindRoot();
         var sources = new[] { Path.Combine(root, "CasaEngine.Editor", "Remote"), Path.Combine(root, "CasaEngine.Remote") }
             .SelectMany(folder => Directory.GetFiles(folder, "*.cs"))
             .ToDictionary(file => file, File.ReadAllText);
@@ -129,18 +129,6 @@ public sealed class EditorRemoteArgumentTests : IDisposable
     {
         Match end = new Regex(pattern).Match(source, start);
         return end.Success ? source[start..end.Index] : source[start..];
-    }
-
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
-        return directory!.FullName;
     }
 
     public void Dispose()

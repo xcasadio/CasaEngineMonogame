@@ -5,7 +5,7 @@ namespace CasaEngine.Tests.UI;
 
 public class CasaMguiBackendOwnershipTests
 {
-    private static readonly string RepoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
+    private static readonly string RepoRoot = TestRepository.FindRoot();
 
     [Fact]
     public void CasaEngineProject_ReferencesTheDrawingCodeOfMgui_NotItsContractsProject()

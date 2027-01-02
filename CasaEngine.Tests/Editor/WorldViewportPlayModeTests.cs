@@ -31,12 +31,12 @@ public sealed class WorldViewportPlayModeTests
     public WorldViewportPlayModeTests()
     {
         var runtime = Uninitialized<HostedEditorGameAdapter>();
-        SetField(typeof(CasaEngineGame), runtime, "<GameManager>k__BackingField", _rig.Manager);
-        SetField(typeof(CasaEngineGame), runtime, "<InputComponent>k__BackingField", Uninitialized<InputComponent>());
+        TestReflection.SetField(typeof(CasaEngineGame), runtime, "<GameManager>k__BackingField", _rig.Manager);
+        TestReflection.SetField(typeof(CasaEngineGame), runtime, "<InputComponent>k__BackingField", Uninitialized<InputComponent>());
         Set("_editorRuntime", runtime);
         Set("_renderView", _view);
         var gizmoController = Uninitialized<EditorViewportGizmoController>();
-        SetField(typeof(EditorViewportGizmoController), gizmoController, "_gizmo", new CasaEngine.Editor.Runtime.TransformGizmos.TransformGizmo());
+        TestReflection.SetField(typeof(EditorViewportGizmoController), gizmoController, "_gizmo", new CasaEngine.Editor.Runtime.TransformGizmos.TransformGizmo());
         Set("_gizmoController", gizmoController);
         Set("_cameraController", new EditorViewportCameraController());
     }
@@ -102,16 +102,9 @@ public sealed class WorldViewportPlayModeTests
         return world;
     }
 
-    private void Set(string field, object value) => SetField(typeof(WorldViewportPanel), _panel, field, value);
+    private void Set(string field, object value) => TestReflection.SetField(typeof(WorldViewportPanel), _panel, field, value);
 
     private void Call(string method) => typeof(WorldViewportPanel).GetMethod(method, Members)!.Invoke(_panel, null);
-
-    private static void SetField(Type type, object target, string field, object value)
-    {
-        var info = type.GetField(field, Members);
-        Assert.NotNull(info);
-        info.SetValue(target, value);
-    }
 
     private static T Uninitialized<T>() where T : class
     {

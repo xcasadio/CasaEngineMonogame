@@ -24,7 +24,7 @@ public class SkinnedMeshComponentDetachTests
     public void Detach_ReleasesTheAnimationRuntimeAndItsSubscriptions()
     {
         var component = CreateEnteredComponent(out _, out _);
-        var runtime = GetRuntime(component);
+        var runtime = TestReflection.GetField<SkinnedMeshAnimationRuntime>(typeof(SkinnedMeshComponent), component, "_animationRuntime");
 
         Assert.NotNull(runtime);
         Assert.NotNull(component.CurrentModelPose);
@@ -33,7 +33,7 @@ public class SkinnedMeshComponentDetachTests
 
         component.Detach();
 
-        Assert.Null(GetRuntime(component));
+        Assert.Null(TestReflection.GetField<SkinnedMeshAnimationRuntime>(typeof(SkinnedMeshComponent), component, "_animationRuntime"));
         Assert.Null(component.CurrentModelPose);
         Assert.Equal(0, CountSubscribers(runtime, nameof(SkinnedMeshAnimationRuntime.PosePostProcessing)));
         Assert.Equal(0, CountSubscribers(runtime, nameof(SkinnedMeshAnimationRuntime.AnimationEventTriggered)));
@@ -44,13 +44,13 @@ public class SkinnedMeshComponentDetachTests
     public void ReEntryAfterDetach_BuildsANewRuntime_SubscribedOnce()
     {
         var component = CreateEnteredComponent(out var entity, out var world);
-        var firstRuntime = GetRuntime(component);
+        var firstRuntime = TestReflection.GetField<SkinnedMeshAnimationRuntime>(typeof(SkinnedMeshComponent), component, "_animationRuntime");
 
         component.Detach();
         entity.AttachDetachedComponents();
         entity.InitializeWithWorld(world);
 
-        var secondRuntime = GetRuntime(component);
+        var secondRuntime = TestReflection.GetField<SkinnedMeshAnimationRuntime>(typeof(SkinnedMeshComponent), component, "_animationRuntime");
         Assert.NotNull(secondRuntime);
         Assert.NotSame(firstRuntime, secondRuntime);
         Assert.NotNull(component.CurrentModelPose);
@@ -66,7 +66,7 @@ public class SkinnedMeshComponentDetachTests
 
         component.InitializeWithWorld(world);
 
-        var runtime = GetRuntime(component);
+        var runtime = TestReflection.GetField<SkinnedMeshAnimationRuntime>(typeof(SkinnedMeshComponent), component, "_animationRuntime");
         Assert.NotNull(runtime);
         Assert.Equal(1, CountSubscribers(runtime, nameof(SkinnedMeshAnimationRuntime.PosePostProcessing)));
         Assert.Equal(1, CountSubscribers(runtime, nameof(SkinnedMeshAnimationRuntime.AnimationEventTriggered)));
@@ -81,7 +81,7 @@ public class SkinnedMeshComponentDetachTests
 
         var exception = Record.Exception(component.Detach);
         Assert.Null(exception);
-        Assert.Null(GetRuntime(component));
+        Assert.Null(TestReflection.GetField<SkinnedMeshAnimationRuntime>(typeof(SkinnedMeshComponent), component, "_animationRuntime"));
     }
 
     private static SkinnedMeshComponent CreateEnteredComponent(out Entity entity, out World world)
@@ -105,13 +105,6 @@ public class SkinnedMeshComponentDetachTests
         entity.RootComponent = component;
         entity.InitializeWithWorld(world);
         return component;
-    }
-
-    private static SkinnedMeshAnimationRuntime GetRuntime(SkinnedMeshComponent component)
-    {
-        var field = typeof(SkinnedMeshComponent).GetField("_animationRuntime", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (SkinnedMeshAnimationRuntime)field.GetValue(component);
     }
 
     private static int CountSubscribers(SkinnedMeshAnimationRuntime runtime, string eventName)

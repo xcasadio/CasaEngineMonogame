@@ -274,11 +274,7 @@ public sealed class StaticModelPartPickerTests
     [InlineData("Projects/SkinnedAnimationSample/Models/EffectElements/waving-grid.staticModel")]
     public void TheBiggestModels_ArePickedWithinTheBudget(string relativePath)
     {
-        string root = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(root, "CasaEngine.Editor.MonoGame.sln")))
-        {
-            root = Path.GetDirectoryName(root)!;
-        }
+        string root = TestRepository.FindRoot();
 
         var staticModel = new StaticModel();
         staticModel.Load(JObject.Parse(File.ReadAllText(Path.Combine(root, relativePath))));

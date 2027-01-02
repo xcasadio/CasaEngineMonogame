@@ -60,7 +60,7 @@ public class CellularLayerCellOrderTests
         component.Submit(renderer, component.Service.CameraTarget, new Rectangle(0, 0, 320, 240));
 
         var entries = new List<object>();
-        foreach (var entry in GetSpriteDatas(renderer))
+        foreach (var entry in TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"))
         {
             entries.Add(entry!);
         }
@@ -73,7 +73,7 @@ public class CellularLayerCellOrderTests
 
     private static RenderSortKey2D KeyOf(object entry)
     {
-        return (RenderSortKey2D)GetField(entry, "SortKey");
+        return (RenderSortKey2D)TestReflection.GetField(entry, "SortKey");
     }
 
     [Fact]
@@ -145,11 +145,11 @@ public class CellularLayerCellOrderTests
         _lastRenderer.FillVertices(Matrix.Identity);
 
         // Cells sit at x 100, 110, 120 of the 320 wide screen and are 16 wide: world centre x = x - 160 + 8. The queue is drawn in list order, later on top.
-        var sorted = GetSpriteDatas(_lastRenderer);
+        var sorted = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), _lastRenderer, "_spriteDatas");
         var xs = new float[3];
         for (var i = 0; i < 3; i++)
         {
-            xs[i] = ((Matrix)GetField(sorted[i]!, "WorldMatrix")).Translation.X;
+            xs[i] = ((Matrix)TestReflection.GetField(sorted[i]!, "WorldMatrix")).Translation.X;
         }
 
         Assert.Equal(new[] { -32f, -42f, -52f }, xs);
@@ -177,19 +177,5 @@ public class CellularLayerCellOrderTests
     private static Texture2D CreateTexture()
     {
         return (Texture2D)RuntimeHelpers.GetUninitializedObject(typeof(Texture2D));
-    }
-
-    private static System.Collections.IList GetSpriteDatas(SpriteRendererComponent component)
-    {
-        var field = typeof(SpriteRendererComponent).GetField("_spriteDatas", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (System.Collections.IList)field!.GetValue(component)!;
-    }
-
-    private static object GetField(object instance, string fieldName)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return field!.GetValue(instance)!;
     }
 }

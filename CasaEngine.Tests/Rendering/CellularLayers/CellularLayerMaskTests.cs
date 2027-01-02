@@ -179,17 +179,17 @@ public class CellularLayerMaskTests
         component.Service.Advance(() => 0u);
 
         component.Submit(renderer, component.Service.CameraTarget, new Rectangle(0, 0, 320, 240));
-        var drawn = GetSpriteDatas(renderer).Count;
+        var drawn = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas").Count;
         Assert.True(drawn > 0);
 
         component.Service.SetLayerActive(0, false);
-        GetSpriteDatas(renderer).Clear();
+        TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas").Clear();
         component.Submit(renderer, component.Service.CameraTarget, new Rectangle(0, 0, 320, 240));
-        Assert.Empty(GetSpriteDatas(renderer));
+        Assert.Empty(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
 
         component.Service.SetLayerActive(0, true);
         component.Submit(renderer, component.Service.CameraTarget, new Rectangle(0, 0, 320, 240));
-        Assert.Equal(drawn, GetSpriteDatas(renderer).Count);
+        Assert.Equal(drawn, TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas").Count);
     }
 
     // ---- Helpers ------------------------------------------------------------------------------------
@@ -214,12 +214,5 @@ public class CellularLayerMaskTests
     private static Texture2D CreateTexture()
     {
         return (Texture2D)RuntimeHelpers.GetUninitializedObject(typeof(Texture2D));
-    }
-
-    private static System.Collections.IList GetSpriteDatas(SpriteRendererComponent component)
-    {
-        var field = typeof(SpriteRendererComponent).GetField("_spriteDatas", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (System.Collections.IList)field!.GetValue(component)!;
     }
 }

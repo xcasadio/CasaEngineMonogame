@@ -58,12 +58,9 @@ public sealed class EntityAssetHierarchyRowTests
     {
         var adapter = (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter));
         var document = new EntityAssetEditorPanel(null!, null!, adapter, null!);
-        Load(document, entity);
+        TestReflection.SetField(typeof(EntityAssetEditorPanel), document, "_entity", entity);
         return document;
     }
-
-    private static void Load(EntityAssetEditorPanel document, Entity entity)
-        => typeof(EntityAssetEditorPanel).GetField("_entity", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(document, entity);
 
     private void Frame()
     {
@@ -138,7 +135,7 @@ public sealed class EntityAssetHierarchyRowTests
         Assert.Same(item, ItemOf(root));
 
         var reloaded = Asset(1);
-        Load(document, reloaded);
+        TestReflection.SetField(typeof(EntityAssetEditorPanel), document, "_entity", reloaded);
         Assert.Equal(2, RowsBuiltBy(() => _panel.SetEditorPanel(document)));
         Assert.Equal(0, RowsBuiltBy(() => root.AddChild(new Entity { Name = "heard by no one" })));
     }

@@ -56,15 +56,9 @@ public sealed class TimelineGrabOffsetTests
         return rig;
     }
 
-    private static MGElement ViewportOf(TimelineControl timeline)
-    {
-        var field = typeof(TimelineControl).GetField("_viewport", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        return (MGElement)field!.GetValue(timeline)!;
-    }
-
     private static Point ScreenPoint(Rig rig, float timeSeconds)
     {
-        var viewport = ViewportOf(rig.Timeline);
+        var viewport = TestReflection.GetField<MGElement>(typeof(TimelineControl), rig.Timeline, "_viewport");
         // The control without a vertical scroll reads its input bounds from the actual layout bounds, which the marker's hit radius makes visible.
         Rectangle layoutBounds = !viewport.ActualLayoutBounds.IsEmpty ? viewport.ActualLayoutBounds : viewport.LayoutBounds;
         Rectangle row = rig.Timeline.GetTrackBounds(layoutBounds, rig.Timeline.GetTrackIndex(rig.Track.Id));

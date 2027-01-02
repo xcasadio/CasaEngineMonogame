@@ -162,5 +162,5 @@ public sealed class AttachPointSampleDataTests
 
     private static float Vector3Distance(Microsoft.Xna.Framework.Vector3 a, Microsoft.Xna.Framework.Vector3 b) => Microsoft.Xna.Framework.Vector3.Distance(a, b);
 
-    private static string ProjectPath() => Path.Combine(LegacyCameraEntityDataTests.FindRepositoryRoot(), "Projects", "SkinnedAnimationSample");
+    private static string ProjectPath() => Path.Combine(TestRepository.FindRoot(), "Projects", "SkinnedAnimationSample");
 }

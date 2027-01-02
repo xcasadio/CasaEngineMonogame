@@ -87,10 +87,10 @@ public class TileMapComponentDrawCountersTests
     {
         world = new World();
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-        SetProperty(world, nameof(World.Game), game);
+        TestReflection.SetProperty(world, nameof(World.Game), game);
 
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.World), world);
+        TestReflection.SetProperty(entity, nameof(Entity.World), world);
 
         var component = new TileMapComponent { ChunkTileSize = ChunkSize };
         entity.RootComponent = component;
@@ -125,7 +125,7 @@ public class TileMapComponentDrawCountersTests
         var projection = Matrix.CreateOrthographic(width, height, 0.1f, 100f);
         var frame = new RenderFrame(view, projection, center + Vector3.Backward * 10f, new Rectangle(0, 0, (int)width, (int)height));
 
-        SetProperty(world, nameof(World.CurrentRenderFrame), (RenderFrame?)frame);
+        TestReflection.SetProperty(world, nameof(World.CurrentRenderFrame), (RenderFrame?)frame);
     }
 
     private static List<TileMapLayer> GetLayers(TileMapComponent component)
@@ -140,13 +140,6 @@ public class TileMapComponentDrawCountersTests
         var method = typeof(TileMapComponent).GetMethod("BuildChunks", BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.NotNull(method);
         method!.Invoke(component, new object[] { layer, 0 });
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
     }
 
     private sealed class CountingTile : Tile

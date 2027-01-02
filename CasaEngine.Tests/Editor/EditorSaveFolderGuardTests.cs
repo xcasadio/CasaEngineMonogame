@@ -13,14 +13,8 @@ public class EditorSaveFolderGuardTests
     [Fact]
     public void TheEditor_SeparatesTheSaveGamesWhenItStarts()
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
-        string[] lines = File.ReadAllLines(Path.Combine(directory.FullName, "CasaEngine.Editor", "GameEditor.cs"));
+        string directory = TestRepository.FindRoot();
+        string[] lines = File.ReadAllLines(Path.Combine(directory, "CasaEngine.Editor", "GameEditor.cs"));
 
         int constructor = Array.FindIndex(lines, line => line.Contains("public GameEditor("));
         Assert.True(constructor >= 0, "The constructor of GameEditor was not found.");

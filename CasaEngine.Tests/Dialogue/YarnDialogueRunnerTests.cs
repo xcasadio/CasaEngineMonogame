@@ -697,7 +697,7 @@ public sealed class YarnDialogueRunnerTests
 
     private static DialogueAsset CreateGreetingAsset()
     {
-        string sourceFileName = Path.Combine(FindRepositoryRoot(), "CasaEngine.Tests", "Dialogue", "Fixtures", "greeting.yarn");
+        string sourceFileName = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Tests", "Dialogue", "Fixtures", "greeting.yarn");
         var compiler = new YarnDialogueCompiler();
         YarnDialogueCompilationResult result = compiler.CompileFile(sourceFileName);
         if (!result.Success)
@@ -718,23 +718,6 @@ public sealed class YarnDialogueRunnerTests
         }
 
         return DialogueAsset.FromCompiledProgram(name, "Start", result.ProgramBytes, result.LineTexts);
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        string directory = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(directory, "CasaEngine.MonoGame.sln")))
-        {
-            DirectoryInfo parent = Directory.GetParent(directory);
-            if (parent == null)
-            {
-                throw new InvalidOperationException("Cannot find repository root.");
-            }
-
-            directory = parent.FullName;
-        }
-
-        return directory;
     }
 
     private sealed class FakeDialoguePresenter : IDialoguePresenter

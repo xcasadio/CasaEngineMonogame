@@ -55,8 +55,8 @@ public class PhysicsComponentReentryTests
             World = new World();
             Game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
             Game.ExecutionPolicy = policy;
-            SetProperty(World, nameof(World.Game), Game);
-            SetProperty(World, nameof(World.PhysicsWorld), Counting);
+            TestReflection.SetProperty(World, nameof(World.Game), Game);
+            TestReflection.SetProperty(World, nameof(World.PhysicsWorld), Counting);
         }
 
         public PhysicsWorld Physics { get; }
@@ -128,13 +128,6 @@ public class PhysicsComponentReentryTests
 
     /// <summary>The entry of the engine (ADR-0255), so that the bodies of an enabled entity are built by <c>OnEnable</c> (ADR-0257).</summary>
     private static void Enter(Rig rig, Entity entity) => ManualEntityEntry.Enter(entity, rig.World);
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
-    }
 
     [Fact]
     public void EnteringTwiceUnderTheRuntimePolicy_KeepsOneSetOfBodies()

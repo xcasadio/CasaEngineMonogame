@@ -942,7 +942,7 @@ public class GltfRiggedModelReaderTests
     public void ShippedAnimatedModels_RetainSourceOpacityAndValidRoughness(string fileName)
     {
         string path = Path.Combine(
-            CasaEngine.Tests.UI.DemoScreenXamlTests.RepositoryRoot(),
+            TestRepository.FindRoot(),
             "CasaEngine.Demos", "Content", "SkinnedMesh", fileName);
         // The shipped models have unrelated pre-existing strict-validation errors.
         var root = SharpGLTF.Schema2.ModelRoot.Load(path, new SharpGLTF.Schema2.ReadSettings
@@ -963,7 +963,7 @@ public class GltfRiggedModelReaderTests
     public void LoadAsset_LoadsTheShippedAnimatedModelsAndTheirTextures()
     {
         string directory = Path.Combine(
-            CasaEngine.Tests.UI.DemoScreenXamlTests.RepositoryRoot(),
+            TestRepository.FindRoot(),
             "CasaEngine.Demos", "Content", "SkinnedMesh");
 
         GpuDeviceHost.Instance.Invoke(() =>

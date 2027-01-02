@@ -219,10 +219,10 @@ public class TileMapLayerDepthOffsetTests
     {
         var world = new World();
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-        SetProperty(world, nameof(World.Game), game);
+        TestReflection.SetProperty(world, nameof(World.Game), game);
 
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.World), world);
+        TestReflection.SetProperty(entity, nameof(Entity.World), world);
 
         var component = new TileMapComponent { ChunkTileSize = MapSize };
         entity.RootComponent = component;
@@ -279,13 +279,6 @@ public class TileMapLayerDepthOffsetTests
         var method = typeof(TileMapComponent).GetMethod("BuildChunks", BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.NotNull(method);
         method!.Invoke(component, new object[] { layer, 0 });
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
     }
 
     private sealed class RecordingTile : Tile

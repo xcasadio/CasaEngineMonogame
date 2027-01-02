@@ -26,7 +26,7 @@ public class MigratedCollisionAssetTests
     [MemberData(nameof(MigratedAssets))]
     public void MigratedAsset_LoadsItsCollisionComponents(string relativePath)
     {
-        var path = Path.Combine(GetRepositoryRoot(), relativePath);
+        var path = Path.Combine(TestRepository.FindRoot(), relativePath);
         Assert.True(File.Exists(path), path);
 
         var root = JToken.Parse(File.ReadAllText(path));
@@ -53,7 +53,7 @@ public class MigratedCollisionAssetTests
     [Fact]
     public void MigratedAssets_KeepNoTypedCollisionComponent()
     {
-        string root = GetRepositoryRoot();
+        string root = TestRepository.FindRoot();
         //The typed collision components this phase deleted, by the shape they used to carry.
         string[] legacyShapeNames = ["Box", "Box2d", "Capsule", "Circle", "Cylinder", "Sphere"];
 
@@ -99,21 +99,5 @@ public class MigratedCollisionAssetTests
         {
             CollectCollisionComponentNodes(property.Value, output);
         }
-    }
-
-    private static string GetRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new InvalidOperationException("Repository root not found from " + AppContext.BaseDirectory);
     }
 }

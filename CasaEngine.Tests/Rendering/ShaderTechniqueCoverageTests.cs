@@ -233,7 +233,7 @@ public class ShaderTechniqueCoverageTests
     {
         // ADR-0111: the skinned PBR techniques have no IBL, so the effect must never declare HasIbl (which is what makes
         // EnvironmentShaderBinder generate the IBL textures for a shader).
-        string shaderPath = Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Shaders", "skinEffect.fx");
+        string shaderPath = Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Content", "Shaders", "skinEffect.fx");
         string source = File.ReadAllText(shaderPath);
 
         Assert.DoesNotContain("HasIbl", source);
@@ -276,7 +276,7 @@ public class ShaderTechniqueCoverageTests
 
     private static IReadOnlySet<string> LoadTechniqueNames(string shaderFileName)
     {
-        string shaderPath = Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Shaders", shaderFileName);
+        string shaderPath = Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Content", "Shaders", shaderFileName);
         string source = File.ReadAllText(shaderPath);
         var techniques = new HashSet<string>(StringComparer.Ordinal);
 
@@ -286,21 +286,5 @@ public class ShaderTechniqueCoverageTests
         }
 
         return techniques;
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
     }
 }

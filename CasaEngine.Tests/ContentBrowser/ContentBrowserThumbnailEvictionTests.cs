@@ -19,8 +19,8 @@ public sealed class ContentBrowserThumbnailEvictionTests
         var item = new ContentItem(@"D:\Project\hero.png", false) { Thumbnail = texture };
         root.Children.Add(item);
         var panel = (ContentBrowserPanel)RuntimeHelpers.GetUninitializedObject(typeof(ContentBrowserPanel));
-        SetField(panel, "_rootItem", root);
-        SetField(panel, "_tooltipPreviewBindings", Activator.CreateInstance(typeof(ContentBrowserPanel)
+        TestReflection.SetField(typeof(ContentBrowserPanel), panel, "_rootItem", root);
+        TestReflection.SetField(typeof(ContentBrowserPanel), panel, "_tooltipPreviewBindings", Activator.CreateInstance(typeof(ContentBrowserPanel)
             .GetField("_tooltipPreviewBindings", BindingFlags.Instance | BindingFlags.NonPublic)!.FieldType)!);
 
         typeof(ContentBrowserPanel).GetMethod("OnThumbnailEvicted", BindingFlags.Instance | BindingFlags.NonPublic)!
@@ -28,7 +28,4 @@ public sealed class ContentBrowserThumbnailEvictionTests
 
         Assert.Null(item.Thumbnail);
     }
-
-    private static void SetField(ContentBrowserPanel panel, string name, object value)
-        => typeof(ContentBrowserPanel).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(panel, value);
 }

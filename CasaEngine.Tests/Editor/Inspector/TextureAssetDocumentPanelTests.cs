@@ -127,11 +127,6 @@ public sealed class TextureAssetDocumentPanelTests : IDisposable
         Assert.True(panel.IsModified);
     }
 
-    private static string Status(TextureAssetDocumentPanel panel)
-        => (string)typeof(TextureAssetDocumentPanel)
-            .GetField("_statusMessage", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(panel)!;
-
     [Fact]
     public void The_Status_Line_Follows_An_Undo_And_A_Redo()
     {
@@ -140,10 +135,10 @@ public sealed class TextureAssetDocumentPanelTests : IDisposable
         EditorHistoryService.Current.SetActiveContext(Context);
 
         Assert.True(EditorHistoryService.Current.Undo());
-        Assert.Equal("Sampler is as saved", Status(panel));
+        Assert.Equal("Sampler is as saved", TestReflection.GetField<string>(typeof(TextureAssetDocumentPanel), panel, "_statusMessage"));
 
         Assert.True(EditorHistoryService.Current.Redo());
-        Assert.Equal("Sampler changed (not saved)", Status(panel));
+        Assert.Equal("Sampler changed (not saved)", TestReflection.GetField<string>(typeof(TextureAssetDocumentPanel), panel, "_statusMessage"));
     }
 
     [Fact]

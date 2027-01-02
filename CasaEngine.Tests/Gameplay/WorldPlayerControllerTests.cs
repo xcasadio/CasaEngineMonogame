@@ -36,7 +36,7 @@ public class WorldPlayerControllerTests
     {
         var (current, _, router) = NewCurrentWorld();
         var other = new World();
-        SetProperty(other, nameof(World.Game), current.Game);
+        TestReflection.SetBackingField(other, nameof(World.Game), current.Game);
         var controller = NewController(PlayerIndex.One);
 
         other.AddPlayerController(controller);
@@ -55,7 +55,7 @@ public class WorldPlayerControllerTests
         Assert.Null(controller.Input);
 
         // What World.LoadContent does once the world has its game.
-        SetProperty(world, nameof(World.Game), NewCurrentWorld().World.Game);
+        TestReflection.SetBackingField(world, nameof(World.Game), NewCurrentWorld().World.Game);
         world.ConnectPlayerControllerInputs();
         var input = controller.Input;
         Assert.NotNull(input);
@@ -177,16 +177,13 @@ public class WorldPlayerControllerTests
         var router = new InputRouter(manager.ViewManager);
         input.InputRouter = router;
         game.ExecutionPolicy = GameplayExecutionPolicies.Runtime;
-        SetProperty(game, nameof(CasaEngineGame.InputComponent), input);
-        SetProperty(game, nameof(CasaEngineGame.GameManager), manager);
+        TestReflection.SetBackingField(game, nameof(CasaEngineGame.InputComponent), input);
+        TestReflection.SetBackingField(game, nameof(CasaEngineGame.GameManager), manager);
 
         var world = new World();
-        SetProperty(world, nameof(World.Game), game);
+        TestReflection.SetBackingField(world, nameof(World.Game), game);
         manager.ViewManager.Add(new RenderView(world, new PerspectiveCameraComponent(), new BackBufferSurface(new Rectangle(0, 0, 320, 200))));
         manager.RestoreWorld(world);
         return (world, manager, router);
     }
-
-    private static void SetProperty(object target, string name, object value)
-        => target.GetType().GetField($"<{name}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(target, value);
 }

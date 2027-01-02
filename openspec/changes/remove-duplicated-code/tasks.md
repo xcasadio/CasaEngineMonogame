@@ -86,19 +86,26 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
 
 ## 5. Tests
 
-- [ ] ⏳ 5.1 Une aide pour la racine du dépôt, avec les deux messages et repères actuels réunis.
+- [x] ✅ 5.1 Une aide pour la racine du dépôt, avec les deux messages et repères actuels réunis.
   Validation : tests touchés, même nombre de tests découverts. Commit : `test: find the repository root in one place`.
-- [ ] ⏳ 5.2 Une aide pour les champs et propriétés lus par réflexion, une pour le texte des shaders.
+  Fait : `TestRepository.FindRoot()` (dossier contenant l'un des deux `.sln`) remplace les parcours de dossiers ; même nombre de tests découverts avant et après (25441), 1790 tests des classes touchées verts. Les fichiers de particules et d'effets visuels qui ont leur propre copie ne sont pas touchés (feat/particle-module-stack) ; `LegacyCameraEntityDataTests.FindRepositoryRoot` reste pour eux, en une ligne : à retirer avec ces copies.
+- [x] ✅ 5.2 Une aide pour les champs et propriétés lus par réflexion, une pour le texte des shaders.
   Validation : idem. Commit : `test: share the reflection and shader text helpers`.
+  Fait : `TestReflection` remplace les méthodes privées génériques de lecture et d'écriture de champs et de propriétés, `TestShaderText` les lecteurs de sources des shaders (texte rendu avec des fins de ligne `\n`). Restent : les aides `internal` partagées entre fichiers, celles qui remontent les classes de base ou rendent un `FieldInfo`, les lectures écrites dans un test, et les fichiers de particules et d'effets visuels. Même nombre de tests découverts (25441), 2081 tests des classes touchées verts.
 
 ## 6. Après l'édition des déplacements de cutscene
 
-- [ ] ⏳ 6.1 Dépôt d'une particule, suppression d'entités et chemins (`WorldViewportPanel.cs:2278,2284,2368,2432`, `EntitiesPanel.cs:946,1036`, `EditorWorldOperations.cs:131,328`), police des règles de la timeline.
+- [x] ✅ 6.1 Dépôt d'une particule, suppression d'entités et chemins (`WorldViewportPanel.cs:2278,2284,2368,2432`, `EntitiesPanel.cs:946,1036`, `EditorWorldOperations.cs:131,328`), police des règles de la timeline.
   Validation : tests de la vue, des entités, du pilotage à distance et de la timeline ; une seule entrée d'annulation par geste. Commit : `refactor(editor): share the drop and delete operations of the world`.
+  Fait : le dépôt d'une particule passe par `EditorWorldOperations.DropParticleAsset`, la suppression par `EditorWorldOperations.DeleteEntities` (déplacée depuis la vue ; `DeleteEntity` l'appelle), la recherche d'un asset par `EditorAssetLookup` et la police par `TimelineLabelFont`. Tests de l'éditeur et des timelines : 4533 verts. La troisième copie de la recherche d'asset, dans `GameEditor` (automatisation, messages d'erreur propres), n'était pas citée et reste.
 
 ## 7. Fin
 
-- [ ] ⏳ 7.1 Essai joué par l'agent, avec captures : éditeur sur une copie du projet d'exemple, menu des démos, exemples MGUI ; journaux sans erreur.
+- [x] ✅ 7.1 Essai joué par l'agent, avec captures : éditeur sur une copie du projet d'exemple, menu des démos, exemples MGUI ; journaux sans erreur.
+  Fait (2027-01-02), sur `refactor/remove-duplicated-code-end` : éditeur sur une copie de `SampleProject` piloté par `input.replay` : particule déposée sur la hiérarchie et sur la vue (ajout puis remplacement), modèle déposé, suppression depuis la hiérarchie et suppression de deux entités depuis la vue, chaque geste annulé en une entrée ; timeline de particules (règle et noms de pistes dessinés) ; journal de l'éditeur sans erreur ni exception, préférences de l'auteur non modifiées. Menu des démos, `UIOverlayDemo`, `WorldSpaceUIDemo` (panneau blanc, identique avant le chantier) et exemples MGUI : ouverts et dessinés, journaux sans erreur.
+  Observé, non lié au chantier : quand l'éditeur est lancé avec une option d'automatisation, la sélection de la hiérarchie n'atteint pas la vue et inversement (`OnViewportSelectedEntityChanged` sort tôt, et `RefreshWorldSelectionViews` n'appelle pas `ShowSelection`). L'essai ne prouve donc pas la synchronisation de la sélection entre les deux panneaux.
+
+**Lignes retirées par tout le chantier** (lignes de code nettes des commits du chantier, documents et artefacts OpenSpec exclus) : **6172**. Code produit du moteur et de l'éditeur : 4485 (+1361, -5846). Tests du moteur : 1841 (+2190, -4031). Code de MGUI : 364 (+528, -892). Tests de MGUI : 518 ajoutées (+548, -30).
 - [ ] ⏳ 7.2 Relecture indépendante, suites complètes par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`, lignes réellement gagnées notées ici.
   Commit : `docs(openspec): record the validation of the duplicate removal`.
   **Tâches 1.1 à 4.2, lot jour 5 :** Suite complète du lot jour 5 (`integration/day-lot-5`, `c5f60d1e6`, MGUI `04be13f5`) le 2027-01-01, par groupes sous le chien de garde : MGUI 5973 tests réussis (24 groupes), moteur 25447 (43 groupes), aucun échec ni test ignoré ; les deux solutions 0 erreur, `openspec validate --all` 126/126, `check_docs.py --strict` 0. La tâche reste ouverte : les groupes 4 (fin), 5 et 6 restent à faire.

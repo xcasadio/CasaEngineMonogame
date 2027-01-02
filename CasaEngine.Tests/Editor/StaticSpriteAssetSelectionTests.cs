@@ -224,10 +224,7 @@ public sealed class StaticSpriteAssetSelectionTests : IDisposable
         return (StaticSpriteComponent)entity.RootComponent!;
     }
 
-    private static object? Shown(StaticSpriteComponent sprite) => Field(sprite, "_spriteData");
+    private static object? Shown(StaticSpriteComponent sprite) => TestReflection.GetField(typeof(StaticSpriteComponent), sprite, "_spriteData");
 
-    private static int Bodies(StaticSpriteComponent sprite) => ((System.Collections.ICollection)Field(sprite, "_collisionObjects")!).Count;
-
-    private static object? Field(StaticSpriteComponent sprite, string name)
-        => typeof(StaticSpriteComponent).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(sprite);
+    private static int Bodies(StaticSpriteComponent sprite) => ((System.Collections.ICollection)TestReflection.GetField(typeof(StaticSpriteComponent), sprite, "_collisionObjects")!).Count;
 }

@@ -35,7 +35,7 @@ public class ScreenEffectComponentSubmissionTests
 
         component.SubmitOverlay(renderer, cameraPosition, viewportWidth: 320, viewportHeight: 240, overlayTexture: texture);
 
-        var spriteDatas = GetSpriteDatas(renderer);
+        var spriteDatas = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas");
         Assert.Single(spriteDatas);
 
         var entry = spriteDatas[0]!;
@@ -48,7 +48,7 @@ public class ScreenEffectComponentSubmissionTests
         // that forgot the camera-cancel term entirely (used raw `position` with no
         // `- cameraPosition`) would NOT reduce to cameraPosition here, so this pins the mandatory
         // mutation (b) from the plan.
-        var worldMatrix = (Matrix)GetField(entry, "WorldMatrix");
+        var worldMatrix = (Matrix)TestReflection.GetField(entry, "WorldMatrix");
         Assert.Equal(cameraPosition.X, worldMatrix.Translation.X, 3);
         Assert.Equal(cameraPosition.Y, worldMatrix.Translation.Y, 3);
 
@@ -58,18 +58,18 @@ public class ScreenEffectComponentSubmissionTests
         Assert.Equal(320f, worldMatrix.M11, 2);
         Assert.Equal(240f, worldMatrix.M22, 2);
 
-        var sortKey = (RenderSortKey2D)GetField(entry, "SortKey");
+        var sortKey = (RenderSortKey2D)TestReflection.GetField(entry, "SortKey");
         Assert.Equal((int)RenderPass2D.ScreenEffects, sortKey.RenderPass);
 
-        var blendMode = (SpriteBlendMode)GetField(entry, "BlendMode");
+        var blendMode = (SpriteBlendMode)TestReflection.GetField(entry, "BlendMode");
         Assert.Equal(SpriteBlendMode.Additive, blendMode);
 
-        var color = (Color)GetField(entry, "Color");
+        var color = (Color)TestReflection.GetField(entry, "Color");
         Assert.Equal(new Color(10, 20, 30), color);
 
         // ADR-0034: the full-screen veil must cover every pixel regardless of what a world
         // sprite already wrote to the depth buffer there, so the submission must carry IgnoresDepth.
-        var ignoresDepth = (bool)GetField(entry, "IgnoresDepth");
+        var ignoresDepth = (bool)TestReflection.GetField(entry, "IgnoresDepth");
         Assert.True(ignoresDepth);
     }
 
@@ -88,8 +88,8 @@ public class ScreenEffectComponentSubmissionTests
         var cameraPosition = new Vector3(100f, 50f, 42f);
         component.SubmitOverlay(renderer, cameraPosition, viewportWidth: 320, viewportHeight: 240, overlayTexture: CreateTexture());
 
-        var entry = GetSpriteDatas(renderer)[0]!;
-        var worldMatrix = (Matrix)GetField(entry, "WorldMatrix");
+        var entry = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas")[0]!;
+        var worldMatrix = (Matrix)TestReflection.GetField(entry, "WorldMatrix");
         Assert.Equal(cameraPosition.Z, worldMatrix.Translation.Z, 3);
     }
 
@@ -102,7 +102,7 @@ public class ScreenEffectComponentSubmissionTests
 
         component.SubmitOverlay(renderer, Vector3.Zero, 320, 240, CreateTexture());
 
-        Assert.Empty(GetSpriteDatas(renderer));
+        Assert.Empty(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public class ScreenEffectComponentSubmissionTests
         var exception = Record.Exception(() => component.SubmitOverlay(renderer, Vector3.Zero, 320, 240));
 
         Assert.Null(exception);
-        Assert.Empty(GetSpriteDatas(renderer));
+        Assert.Empty(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public class ScreenEffectComponentSubmissionTests
 
         component.SubmitOverlay(renderer, Vector3.Zero, 0, 240, CreateTexture());
 
-        Assert.Empty(GetSpriteDatas(renderer));
+        Assert.Empty(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
     }
 
     [Theory]
@@ -145,8 +145,8 @@ public class ScreenEffectComponentSubmissionTests
 
         component.SubmitOverlay(renderer, new Vector3(100f, 50f, 0f), 320, 240, CreateTexture());
 
-        var entry = Assert.Single(GetSpriteDatas(renderer).Cast<object>());
-        var worldMatrix = (Matrix)GetField(entry, "WorldMatrix");
+        var entry = Assert.Single(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas").Cast<object>());
+        var worldMatrix = (Matrix)TestReflection.GetField(entry, "WorldMatrix");
         Assert.Equal(centreX, worldMatrix.Translation.X, 3);
         Assert.Equal(centreY, worldMatrix.Translation.Y, 3);
         Assert.Equal(width, worldMatrix.M11, 2);
@@ -162,7 +162,7 @@ public class ScreenEffectComponentSubmissionTests
 
         component.SubmitOverlay(renderer, Vector3.Zero, 320, 240, CreateTexture());
 
-        Assert.Empty(GetSpriteDatas(renderer));
+        Assert.Empty(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
     }
 
     [Fact]
@@ -176,15 +176,15 @@ public class ScreenEffectComponentSubmissionTests
 
         component.SubmitOverlay(renderer, new Vector3(100f, 50f, 0f), 320, 240, CreateTexture());
 
-        var entry = Assert.Single(GetSpriteDatas(renderer).Cast<object>());
-        Assert.Same(picture, GetField(entry, "Texture"));
-        var worldMatrix = (Matrix)GetField(entry, "WorldMatrix");
+        var entry = Assert.Single(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas").Cast<object>());
+        Assert.Same(picture, TestReflection.GetField(entry, "Texture"));
+        var worldMatrix = (Matrix)TestReflection.GetField(entry, "WorldMatrix");
         Assert.Equal(100f, worldMatrix.Translation.X, 3);
         Assert.Equal(110f, worldMatrix.Translation.Y, 3);
         Assert.Equal(320f, worldMatrix.M11, 2);
         Assert.Equal(120f, worldMatrix.M22, 2);
-        Assert.Equal(new Color(255, 255, 255, 255), (Color)GetField(entry, "Color"));
-        Assert.Equal(SpriteBlendMode.Subtractive, (SpriteBlendMode)GetField(entry, "BlendMode"));
+        Assert.Equal(new Color(255, 255, 255, 255), (Color)TestReflection.GetField(entry, "Color"));
+        Assert.Equal(SpriteBlendMode.Subtractive, (SpriteBlendMode)TestReflection.GetField(entry, "BlendMode"));
     }
 
     [Fact]
@@ -204,9 +204,9 @@ public class ScreenEffectComponentSubmissionTests
         component.SubmitOverlay(renderer, Vector3.Zero, 320, 240, pixel);
 
         Assert.Null(component.OverlayPicture);
-        var entry = Assert.Single(GetSpriteDatas(renderer).Cast<object>());
-        Assert.Same(pixel, GetField(entry, "Texture"));
-        Assert.Equal(320f, ((Matrix)GetField(entry, "WorldMatrix")).M11, 2);
+        var entry = Assert.Single(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas").Cast<object>());
+        Assert.Same(pixel, TestReflection.GetField(entry, "Texture"));
+        Assert.Equal(320f, ((Matrix)TestReflection.GetField(entry, "WorldMatrix")).M11, 2);
     }
 
     [Fact]
@@ -244,19 +244,5 @@ public class ScreenEffectComponentSubmissionTests
     private static Texture2D CreateTexture()
     {
         return (Texture2D)RuntimeHelpers.GetUninitializedObject(typeof(Texture2D));
-    }
-
-    private static System.Collections.IList GetSpriteDatas(SpriteRendererComponent component)
-    {
-        var field = typeof(SpriteRendererComponent).GetField("_spriteDatas", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (System.Collections.IList)field!.GetValue(component)!;
-    }
-
-    private static object GetField(object instance, string fieldName)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return field!.GetValue(instance)!;
     }
 }

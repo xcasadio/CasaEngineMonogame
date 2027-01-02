@@ -542,19 +542,8 @@ public class UIScreenXamlLosslessRoundTripTests
 
     private static string FindRepoFile(params string[] relativeSegments)
     {
-        var current = new DirectoryInfo(AppContext.BaseDirectory);
-        while (current != null)
-        {
-            var candidate = Path.Combine(current.FullName, Path.Combine(relativeSegments));
-            if (File.Exists(candidate))
-            {
-                return candidate;
-            }
-
-            current = current.Parent;
-        }
-
-        throw new FileNotFoundException("Could not locate " + Path.Combine(relativeSegments) + " above " + AppContext.BaseDirectory);
+        string path = Path.Combine([TestRepository.FindRoot(), .. relativeSegments]);
+        return File.Exists(path) ? path : throw new FileNotFoundException("Could not find " + path + ".");
     }
 
     /// <summary>A temp directory holding one <c>.uiscreen</c> asset and its source XAML file, wired together

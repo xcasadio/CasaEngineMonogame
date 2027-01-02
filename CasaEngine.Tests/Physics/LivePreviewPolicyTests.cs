@@ -39,9 +39,9 @@ public class LivePreviewPolicyTests
     private static PhysicsSystemComponent CreatePhysicsSystem(CasaEngineGame game)
     {
         var component = (PhysicsSystemComponent)RuntimeHelpers.GetUninitializedObject(typeof(PhysicsSystemComponent));
-        SetField(component, "_casaEngineGame", game);
-        SetField(component, "_physicsWorldContexts", new Dictionary<World, PhysicsWorld>());
-        SetField(component, "_worldsToUpdate", new List<World>());
+        TestReflection.SetField(component, "_casaEngineGame", game);
+        TestReflection.SetField(component, "_physicsWorldContexts", new Dictionary<World, PhysicsWorld>());
+        TestReflection.SetField(component, "_worldsToUpdate", new List<World>());
         return component;
     }
 
@@ -53,20 +53,6 @@ public class LivePreviewPolicyTests
         return contexts.Count;
     }
 
-    private static void SetField(object target, string name, object value)
-    {
-        var field = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(target, value);
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
-    }
-
     /// <summary>A world with its own policy (set before its game, as before <c>LoadContent</c>) and a game.</summary>
     private static World CreateWorld(GameplayExecutionPolicy gamePolicy, GameplayExecutionPolicy? ownPolicy, IPhysicsWorld physicsWorld)
     {
@@ -76,8 +62,8 @@ public class LivePreviewPolicyTests
             world.ExecutionPolicyOverride = ownPolicy;
         }
 
-        SetProperty(world, nameof(World.Game), CreateGame(gamePolicy));
-        SetProperty(world, nameof(World.PhysicsWorld), physicsWorld);
+        TestReflection.SetProperty(world, nameof(World.Game), CreateGame(gamePolicy));
+        TestReflection.SetProperty(world, nameof(World.PhysicsWorld), physicsWorld);
         return world;
     }
 
@@ -96,7 +82,7 @@ public class LivePreviewPolicyTests
     private static SceneComponent AttachToNewEntity(World world, CollisionComponent collision, Vector3 position = default)
     {
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.World), world);
+        TestReflection.SetProperty(entity, nameof(Entity.World), world);
         var root = new TestSceneComponent();
         entity.RootComponent = root;
         root.LocalTransform.Position = position;
@@ -147,7 +133,7 @@ public class LivePreviewPolicyTests
         using var livePhysics = new PhysicsWorld(useExternalViewManagement: true);
         var ordinaryWorld = CreateWorld(GameplayExecutionPolicies.EditorSimulation, ownPolicy: null, physicsWorld: null!);
         // The context the game component will step is the one the world builds its bodies in.
-        SetProperty(ordinaryWorld, nameof(World.PhysicsWorld), system.GetOrCreateContext(ordinaryWorld));
+        TestReflection.SetProperty(ordinaryWorld, nameof(World.PhysicsWorld), system.GetOrCreateContext(ordinaryWorld));
         var liveWorld = CreateWorld(GameplayExecutionPolicies.EditorSimulation, GameplayExecutionPolicies.EditorLivePreview, livePhysics);
         var (_, ordinaryBox) = AddDynamicBox(ordinaryWorld);
         var (_, liveBox) = AddDynamicBox(liveWorld);
@@ -202,7 +188,7 @@ public class LivePreviewPolicyTests
         componentA.Fixtures.Add(new ColliderFixture(new Box()));
         var rootA = AttachToNewEntity(world, componentA);
         var recorder = new HitRecorder();
-        SetProperty(rootA.Owner, nameof(Entity.GameplayProxy), recorder);
+        TestReflection.SetProperty(rootA.Owner, nameof(Entity.GameplayProxy), recorder);
 
         var componentB = new CollisionComponent();
         componentB.PhysicsDefinition.PhysicsType = PhysicsType.Kinetic;

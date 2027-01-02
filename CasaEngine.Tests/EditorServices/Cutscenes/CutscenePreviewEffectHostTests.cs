@@ -34,7 +34,7 @@ public sealed class CutscenePreviewEffectHostTests
     {
         (World world, CutscenePreviewEffectHost host) = NewWorldWithHost();
         CutsceneAsset asset = CutsceneEditSession.Load(JObject.Parse(File.ReadAllText(
-            Path.Combine(FindRepositoryRoot(), "Projects", "SpriteCutsceneSample", "Cutscenes", "exit.cutscene")))).Asset;
+            Path.Combine(TestRepository.FindRoot(), "Projects", "SpriteCutsceneSample", "Cutscenes", "exit.cutscene")))).Asset;
 
         PlayToTheEnd(world, asset, out _);
 
@@ -635,9 +635,9 @@ public sealed class CutscenePreviewEffectHostTests
             }));
 
             var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-            SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), assets);
+            TestReflection.SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), assets);
             World = new World();
-            SetBackingField(World, nameof(World.Game), game);
+            TestReflection.SetBackingField(World, nameof(World.Game), game);
             World.CutsceneDirector.EffectHost = Host;
         }
 
@@ -697,13 +697,6 @@ public sealed class CutscenePreviewEffectHostTests
         }
     }
 
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        FieldInfo field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
-    }
-
     private static (World World, CutscenePreviewEffectHost Host) NewWorldWithHost()
     {
         var world = new World();
@@ -726,21 +719,5 @@ public sealed class CutscenePreviewEffectHostTests
         }
 
         Assert.False(world.CutsceneDirector.IsPlaying);
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new InvalidOperationException("CasaEngine.MonoGame.sln was not found above the test binaries.");
     }
 }

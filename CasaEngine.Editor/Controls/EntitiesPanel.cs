@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.ContentBrowser.Models;
@@ -9,7 +8,6 @@ using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
-using CasaEngine.EditorServices.Particles;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -950,41 +948,13 @@ public sealed class EntitiesPanel
             return;
         }
 
-        var existingComponent = entity.GetComponent<ParticleSystemComponent>();
         var previousSelection = _selectedEntity;
-
-        if (existingComponent != null)
-        {
-            Guid previousAssetId = existingComponent.ParticleEffectAssetId;
-            ExecuteWorldCommand(
-                "Update Particle System Component",
-                () =>
-                {
-                    EditorParticleSystemComponentService.ApplyParticleAsset(entity, existingComponent, assetInfo.Id);
-                    ApplySelectionAfterMutation(entity);
-                },
-                () =>
-                {
-                    EditorParticleSystemComponentService.ApplyParticleAsset(entity, existingComponent, previousAssetId);
-                    ApplySelectionAfterMutation(previousSelection);
-                });
-            return;
-        }
-
-        var component = EditorParticleSystemComponentService.CreateParticleComponent(assetInfo.Id, Microsoft.Xna.Framework.Vector3.Zero);
-        var attachment = EditorParticleSystemComponentService.CreateAttachment(entity);
-        ExecuteWorldCommand(
-            "Add Particle System Component",
-            () =>
-            {
-                EditorParticleSystemComponentService.AttachComponent(entity, component, attachment);
-                ApplySelectionAfterMutation(entity);
-            },
-            () =>
-            {
-                EditorParticleSystemComponentService.DetachComponent(entity, component, attachment);
-                ApplySelectionAfterMutation(previousSelection);
-            });
+        EditorWorldOperations.DropParticleAsset(
+            WorldHistoryContext,
+            entity,
+            assetInfo.Id,
+            _ => ApplySelectionAfterMutation(entity),
+            () => ApplySelectionAfterMutation(previousSelection));
     }
 
     private bool TryResolveFirstParticleAsset(IReadOnlyList<ContentItem> draggedItems, out AssetInfo assetInfo)
@@ -1003,26 +973,12 @@ public sealed class EntitiesPanel
                 continue;
             }
 
-            if (!TryGetProjectRelativePath(item.FullPath, out var relativePath))
+            if (!EditorAssetLookup.TryGetProjectRelativePath(item.FullPath, out var relativePath))
             {
                 continue;
             }
 
-            assetInfo = AssetCatalog.GetByFileName(relativePath)
-                ?? AssetCatalog.GetByFileName(relativePath.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-
-            if (assetInfo == null)
-            {
-                string normalizedRelativePath = NormalizeAssetPath(relativePath);
-                foreach (var candidate in AssetCatalog.AssetInfos)
-                {
-                    if (string.Equals(NormalizeAssetPath(candidate.FileName), normalizedRelativePath, StringComparison.OrdinalIgnoreCase))
-                    {
-                        assetInfo = candidate;
-                        break;
-                    }
-                }
-            }
+            assetInfo = EditorAssetLookup.FindByRelativePath(relativePath);
 
             if (assetInfo != null)
             {
@@ -1031,37 +987,6 @@ public sealed class EntitiesPanel
         }
 
         return false;
-    }
-
-    private static bool TryGetProjectRelativePath(string fullPath, out string relativePath)
-    {
-        relativePath = string.Empty;
-
-        string projectPath = EngineEnvironment.ResolveProjectPath(EngineEnvironment.ProjectPath);
-        if (string.IsNullOrWhiteSpace(projectPath))
-        {
-            return false;
-        }
-
-        string normalizedProjectPath = Path.GetFullPath(projectPath);
-        string normalizedFullPath = Path.GetFullPath(fullPath);
-        string projectRootWithSeparator = normalizedProjectPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-            + Path.DirectorySeparatorChar;
-
-        if (!normalizedFullPath.StartsWith(projectRootWithSeparator, StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(normalizedFullPath, normalizedProjectPath, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        relativePath = Path.GetRelativePath(normalizedProjectPath, normalizedFullPath);
-        return !string.IsNullOrWhiteSpace(relativePath);
-    }
-
-    private static string NormalizeAssetPath(string path)
-    {
-        return path.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar)
-            .TrimStart(Path.DirectorySeparatorChar);
     }
 
     private bool ShouldIncludeEntity(Entity entity)
@@ -1235,7 +1160,7 @@ public sealed class EntitiesPanel
     {
         var entities = GetEntitiesToActOn();
         if (entities.Count > 0
-            && !WorldViewportPanel.DeleteEntities(WorldHistoryContext, _currentWorld, entities, ApplySelectionAfterMutation,
+            && !EditorWorldOperations.DeleteEntities(WorldHistoryContext, _currentWorld, entities, ApplySelectionAfterMutation,
                 _captureViewSelection?.Invoke()))
         {
             ShowHierarchyRefusal();

@@ -38,7 +38,7 @@ public class AnimatedSpriteWorldInitializationTests
 
         // Without a composition sampler nothing advances and nothing draws, so a non-null
         // CurrentAnimation on its own would not prove the animation is usable.
-        Assert.NotNull(GetCurrentSampler(component));
+        Assert.NotNull(TestReflection.GetField<Animation2dCompositionSampler?>(typeof(AnimatedSpriteComponent), component, "_currentCompositionSampler"));
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public class AnimatedSpriteWorldInitializationTests
         component.AddAnimation(new Animation2d(CreateAnimationData("swordman_stand_right")));
 
         component.InitializeWithWorld(world);
-        var firstSampler = GetCurrentSampler(component);
+        var firstSampler = TestReflection.GetField<Animation2dCompositionSampler?>(typeof(AnimatedSpriteComponent), component, "_currentCompositionSampler");
         Assert.NotNull(firstSampler);
 
         component.InitializeWithWorld(world);
@@ -60,7 +60,7 @@ public class AnimatedSpriteWorldInitializationTests
         // The samplers of the world just left are dropped, so the rebuilt animation gets a fresh one:
         // keeping CurrentAnimation across the rebuild would send SetCurrentAnimation down its
         // same-name shortcut and leave the component with no sampler at all.
-        var secondSampler = GetCurrentSampler(component);
+        var secondSampler = TestReflection.GetField<Animation2dCompositionSampler?>(typeof(AnimatedSpriteComponent), component, "_currentCompositionSampler");
         Assert.NotNull(secondSampler);
         Assert.NotSame(firstSampler, secondSampler);
     }
@@ -302,15 +302,8 @@ public class AnimatedSpriteWorldInitializationTests
     private static AnimatedSpriteComponent CreateComponentInWorld(AssetContentManager assetContentManager, out CasaEngine.Framework.Scene.World.World world)
     {
         var component = CreateComponentInWorld(out world);
-        SetBackingField(world.Game, nameof(CasaEngineGame.AssetContentManager), assetContentManager);
+        TestReflection.SetBackingField(world.Game, nameof(CasaEngineGame.AssetContentManager), assetContentManager);
         return component;
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
     }
 
     private static Animation2dData CreateAnimationData(string name)
@@ -331,29 +324,15 @@ public class AnimatedSpriteWorldInitializationTests
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
         var componentsField = typeof(Microsoft.Xna.Framework.Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!;
         componentsField.SetValue(game, new Microsoft.Xna.Framework.GameComponentCollection());
-        SetProperty(world, nameof(CasaEngine.Framework.Scene.World.World.Game), game);
+        TestReflection.SetProperty(world, nameof(CasaEngine.Framework.Scene.World.World.Game), game);
 
         var entityRoot = new TestSceneComponent();
         var entity = new Entity { RootComponent = entityRoot };
-        SetProperty(entity, nameof(Entity.World), world);
+        TestReflection.SetProperty(entity, nameof(Entity.World), world);
 
         var component = new AnimatedSpriteComponent();
         entityRoot.AddChildComponent(component);
         return component;
-    }
-
-    private static Animation2dCompositionSampler? GetCurrentSampler(AnimatedSpriteComponent component)
-    {
-        var field = typeof(AnimatedSpriteComponent).GetField("_currentCompositionSampler", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (Animation2dCompositionSampler?)field!.GetValue(component);
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
     }
 
     private sealed class TestSceneComponent : SceneComponent

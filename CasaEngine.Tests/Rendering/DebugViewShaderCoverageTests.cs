@@ -17,7 +17,7 @@ public class DebugViewShaderCoverageTests
     [Fact]
     public void DebugViewShader_HasOneTechniquePerView_ForStaticVertices()
     {
-        string source = ReadSource("Content", "Shaders", "DebugView.fx");
+        string source = TestShaderText.ReadEngineFile("Content", "Shaders", "DebugView.fx");
 
         foreach (string view in Views)
         {
@@ -28,7 +28,7 @@ public class DebugViewShaderCoverageTests
     [Fact]
     public void DebugViewShader_KeepsTheHolesAndTheDepthWarpOfTheOrdinaryShaders()
     {
-        string source = ReadSource("Content", "Shaders", "DebugView.fx");
+        string source = TestShaderText.ReadEngineFile("Content", "Shaders", "DebugView.fx");
 
         Assert.Contains("#include \"DepthWarp.fxh\"", source, StringComparison.Ordinal);
         Assert.Contains("ApplyDepthWarpToClip(", source, StringComparison.Ordinal);
@@ -44,7 +44,7 @@ public class DebugViewShaderCoverageTests
     [Fact]
     public void SkinEffect_HasTheDebugViews_InBothSkinningModes()
     {
-        string source = ReadSource("Content", "Shaders", "skinEffect.fx");
+        string source = TestShaderText.ReadEngineFile("Content", "Shaders", "skinEffect.fx");
 
         foreach (string view in Views)
         {
@@ -56,7 +56,7 @@ public class DebugViewShaderCoverageTests
     [Fact]
     public void SkinEffect_NoLongerHasTheTechniquesNobodyCalled()
     {
-        string source = ReadSource("Content", "Shaders", "skinEffect.fx");
+        string source = TestShaderText.ReadEngineFile("Content", "Shaders", "skinEffect.fx");
 
         Assert.DoesNotContain("RiggedModelNormalDraw", source, StringComparison.Ordinal);
         Assert.DoesNotContain("SkinedDebugModelDraw", source, StringComparison.Ordinal);
@@ -66,22 +66,10 @@ public class DebugViewShaderCoverageTests
     [Fact]
     public void ContentPipelineAndCatalog_KnowTheDebugViewShader()
     {
-        string mgcb = ReadSource("Content", "Content.mgcb");
+        string mgcb = TestShaderText.ReadEngineFile("Content", "Content.mgcb");
 
         Assert.Contains("#begin Shaders/DebugView.fx", mgcb, StringComparison.Ordinal);
         Assert.Contains("/build:Shaders/DebugView.fx", mgcb, StringComparison.Ordinal);
         Assert.Equal("Shaders\\DebugView", BuiltInShaderCatalog.DebugViewContentName);
-    }
-
-    private static string ReadSource(params string[] relative)
-    {
-        DirectoryInfo directory = new(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
-        return File.ReadAllText(Path.Combine(new[] { directory.FullName, "CasaEngine" }.Concat(relative).ToArray()));
     }
 }

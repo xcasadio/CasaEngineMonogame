@@ -180,18 +180,18 @@ public class SpriteRendererComponentDrawOrderTests
         component.DrawSprite(sprite, Vector2.Zero, 0f, Vector2.One, Color.White, 5f, SpriteBlendMode.AlphaBlend);
         component.DrawSprite(CreateTexture(), Window, Point.Zero, Vector2.Zero, 0f, Vector2.One, Color.White, 5f, SpriteEffects.None, true, 14);
 
-        var entries = GetSpriteDatas(component);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas");
         Assert.Equal(6, entries.Count);
-        Assert.Equal(11, (int)GetField(entries[0]!, "DrawOrder"));
-        Assert.Equal(12, (int)GetField(entries[1]!, "DrawOrder"));
-        Assert.Equal(13, (int)GetField(entries[2]!, "DrawOrder"));
-        Assert.Equal(0, (int)GetField(entries[3]!, "DrawOrder"));
-        Assert.Equal(0, (int)GetField(entries[4]!, "DrawOrder"));
-        Assert.Equal(14, (int)GetField(entries[5]!, "DrawOrder"));
-        Assert.True((bool)GetField(entries[5]!, "IgnoresDepth"));
+        Assert.Equal(11, (int)TestReflection.GetField(entries[0]!, "DrawOrder"));
+        Assert.Equal(12, (int)TestReflection.GetField(entries[1]!, "DrawOrder"));
+        Assert.Equal(13, (int)TestReflection.GetField(entries[2]!, "DrawOrder"));
+        Assert.Equal(0, (int)TestReflection.GetField(entries[3]!, "DrawOrder"));
+        Assert.Equal(0, (int)TestReflection.GetField(entries[4]!, "DrawOrder"));
+        Assert.Equal(14, (int)TestReflection.GetField(entries[5]!, "DrawOrder"));
+        Assert.True((bool)TestReflection.GetField(entries[5]!, "IgnoresDepth"));
         for (var i = 0; i < 6; i++)
         {
-            Assert.False((bool)GetField(entries[i]!, "HasSortKey"));
+            Assert.False((bool)TestReflection.GetField(entries[i]!, "HasSortKey"));
         }
     }
 
@@ -208,7 +208,7 @@ public class SpriteRendererComponentDrawOrderTests
         DrawTexture(component, texture, 2, 5f, drawOrder: 9);
         component.FillVertices(Matrix.Identity);
         InvokePrivate(component, "Clear");
-        Assert.Empty(GetSpriteDatas(component));
+        Assert.Empty(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas"));
 
         // The entries the core queued carry its own assignment, so a missing assignment there would leave nothing stale to
         // see. Poison the pool itself: every pooled entry now holds a draw order and a rank no call would write.
@@ -218,12 +218,12 @@ public class SpriteRendererComponentDrawOrderTests
         DrawQuad(component, texture, 3, 5f);
         component.DrawSprite(texture, Window, Point.Zero, Vector2.Zero, 0f, Vector2.One, new Color(4, 0, 0, 255), 5f, SpriteEffects.None, false);
 
-        var entries = GetSpriteDatas(component);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas");
         Assert.Equal(2, entries.Count);
-        Assert.Equal(0, (int)GetField(entries[0]!, "DrawOrder"));
-        Assert.Equal(0, (int)GetField(entries[1]!, "DrawOrder"));
-        Assert.Equal(0, (int)GetField(entries[0]!, "Submission"));
-        Assert.Equal(1, (int)GetField(entries[1]!, "Submission"));
+        Assert.Equal(0, (int)TestReflection.GetField(entries[0]!, "DrawOrder"));
+        Assert.Equal(0, (int)TestReflection.GetField(entries[1]!, "DrawOrder"));
+        Assert.Equal(0, (int)TestReflection.GetField(entries[0]!, "Submission"));
+        Assert.Equal(1, (int)TestReflection.GetField(entries[1]!, "Submission"));
     }
 
     // ---- Translucent entries (ADR-0170) ----
@@ -400,9 +400,9 @@ public class SpriteRendererComponentDrawOrderTests
 
         DrawPlaced(component, sprite, 1, 5f, drawOrder: 0, translucent: true);
         component.DrawSprite(sprite, Matrix.Identity, Color.White, SpriteBlendMode.Subtractive, 0, Rectangle.Empty, drawDebug: false);
-        var entries = GetSpriteDatas(component);
-        Assert.True((bool)GetField(entries[0]!, "Translucent"));
-        Assert.False((bool)GetField(entries[1]!, "Translucent"));
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas");
+        Assert.True((bool)TestReflection.GetField(entries[0]!, "Translucent"));
+        Assert.False((bool)TestReflection.GetField(entries[1]!, "Translucent"));
 
         component.FillVertices(Matrix.Identity);
         InvokePrivate(component, "Clear");
@@ -410,9 +410,9 @@ public class SpriteRendererComponentDrawOrderTests
         // Both enqueue paths reuse the stale translucent entry and must reset it.
         DrawQuad(component, CreateTexture(), 2, 5f);
         DrawTexture(component, CreateTexture(), 3, 5f, drawOrder: 0);
-        entries = GetSpriteDatas(component);
-        Assert.False((bool)GetField(entries[0]!, "Translucent"));
-        Assert.False((bool)GetField(entries[1]!, "Translucent"));
+        entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas");
+        Assert.False((bool)TestReflection.GetField(entries[0]!, "Translucent"));
+        Assert.False((bool)TestReflection.GetField(entries[1]!, "Translucent"));
     }
 
     // ---- Colour scale (ADR-0171) ----
@@ -448,9 +448,9 @@ public class SpriteRendererComponentDrawOrderTests
 
         component.DrawSprite(sprite, Matrix.Identity, Color.White, 2f, SpriteBlendMode.Opaque, 0, false, Rectangle.Empty, drawDebug: false);
         component.DrawSprite(sprite, Matrix.Identity, Color.White, 0.5f, Key(1), SpriteBlendMode.Opaque, Rectangle.Empty, drawDebug: false);
-        var entries = GetSpriteDatas(component);
-        Assert.Equal(2f, (float)GetField(entries[0]!, "ColorScale"));
-        Assert.Equal(0.5f, (float)GetField(entries[1]!, "ColorScale"));
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas");
+        Assert.Equal(2f, (float)TestReflection.GetField(entries[0]!, "ColorScale"));
+        Assert.Equal(0.5f, (float)TestReflection.GetField(entries[1]!, "ColorScale"));
 
         component.FillVertices(Matrix.Identity);
         InvokePrivate(component, "Clear");
@@ -458,9 +458,9 @@ public class SpriteRendererComponentDrawOrderTests
         // Both enqueue paths reuse the stale scaled entries and must reset them.
         DrawQuad(component, CreateTexture(), 2, 5f);
         DrawTexture(component, CreateTexture(), 3, 5f, drawOrder: 0);
-        entries = GetSpriteDatas(component);
-        Assert.Equal(1f, (float)GetField(entries[0]!, "ColorScale"));
-        Assert.Equal(1f, (float)GetField(entries[1]!, "ColorScale"));
+        entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas");
+        Assert.Equal(1f, (float)TestReflection.GetField(entries[0]!, "ColorScale"));
+        Assert.Equal(1f, (float)TestReflection.GetField(entries[1]!, "ColorScale"));
     }
 
     // ---- Keyed entries ----
@@ -723,7 +723,7 @@ public class SpriteRendererComponentDrawOrderTests
         }
     }
 
-    private static int CutOf(SpriteRendererComponent component) => (int)GetField(component, "_opaqueEntryEnd");
+    private static int CutOf(SpriteRendererComponent component) => (int)TestReflection.GetField(component, "_opaqueEntryEnd");
 
     private static int[] Sequence(int count)
     {
@@ -738,11 +738,11 @@ public class SpriteRendererComponentDrawOrderTests
 
     private static void AssertIds(SpriteRendererComponent component, int[] expected)
     {
-        var entries = GetSpriteDatas(component);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas");
         var actual = new int[entries.Count];
         for (var i = 0; i < entries.Count; i++)
         {
-            actual[i] = ((Color)GetField(entries[i]!, "Color")).R;
+            actual[i] = ((Color)TestReflection.GetField(entries[i]!, "Color")).R;
         }
 
         Assert.Equal(expected, actual);
@@ -750,11 +750,11 @@ public class SpriteRendererComponentDrawOrderTests
 
     private static void AssertSubmissions(SpriteRendererComponent component, params int[] expected)
     {
-        var entries = GetSpriteDatas(component);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas");
         var actual = new int[entries.Count];
         for (var i = 0; i < entries.Count; i++)
         {
-            actual[i] = (int)GetField(entries[i]!, "Submission");
+            actual[i] = (int)TestReflection.GetField(entries[i]!, "Submission");
         }
 
         Assert.Equal(expected, actual);
@@ -768,8 +768,8 @@ public class SpriteRendererComponentDrawOrderTests
     private static Texture2D CreateTexture()
     {
         var texture = (Texture2D)RuntimeHelpers.GetUninitializedObject(typeof(Texture2D));
-        SetNonPublicField(texture, typeof(Texture2D), "width", TextureSize);
-        SetNonPublicField(texture, typeof(Texture2D), "height", TextureSize);
+        TestReflection.SetField(typeof(Texture2D), texture, "width", TextureSize);
+        TestReflection.SetField(typeof(Texture2D), texture, "height", TextureSize);
         return texture;
     }
 
@@ -779,15 +779,15 @@ public class SpriteRendererComponentDrawOrderTests
         var spriteData = new SpriteData { PositionInTexture = Window, Origin = Point.Zero };
 
         var sprite = (Sprite)RuntimeHelpers.GetUninitializedObject(typeof(Sprite));
-        SetBackingField(sprite, nameof(Sprite.Texture), sheet);
-        SetBackingField(sprite, nameof(Sprite.SpriteData), spriteData);
+        TestReflection.SetBackingField(sprite, nameof(Sprite.Texture), sheet);
+        TestReflection.SetBackingField(sprite, nameof(Sprite.SpriteData), spriteData);
         return sprite;
     }
 
     private static SpriteRendererComponent CreateComponent()
     {
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-        SetNonPublicField(game, typeof(Game), "_components", new GameComponentCollection());
+        TestReflection.SetField(typeof(Game), game, "_components", new GameComponentCollection());
         var component = new SpriteRendererComponent(game);
 
         // DrawSprite overloads that read the device scissor go through GraphicsDevice: a service whose device is an
@@ -811,34 +811,6 @@ public class SpriteRendererComponentDrawOrderTests
 
         Assert.True(found);
         return component;
-    }
-
-    private static System.Collections.IList GetSpriteDatas(SpriteRendererComponent component)
-    {
-        var field = typeof(SpriteRendererComponent).GetField("_spriteDatas", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (System.Collections.IList)field!.GetValue(component)!;
-    }
-
-    private static object GetField(object instance, string fieldName)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return field!.GetValue(instance)!;
-    }
-
-    private static void SetNonPublicField(object instance, Type declaringType, string fieldName, object value)
-    {
-        var field = declaringType.GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
     }
 
     private static void PoisonPool(SpriteRendererComponent component)

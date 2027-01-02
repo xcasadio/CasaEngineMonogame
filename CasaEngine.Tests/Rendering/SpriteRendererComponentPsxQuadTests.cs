@@ -142,8 +142,8 @@ public class SpriteRendererComponentPsxQuadTests
         component.DrawPsxQuad(CreateTexture(), Window, Tl, Tr, Bl, Br, QuadColor, 5f, Key(3),
             SpritePsxSemiTransparency.None, Rectangle.Empty);
 
-        var entry = GetSpriteDatas(component)[0]!;
-        Assert.Equal(Matrix.CreateTranslation(Center.X, Center.Y, 5f), (Matrix)GetField(entry, "WorldMatrix"));
+        var entry = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas")[0]!;
+        Assert.Equal(Matrix.CreateTranslation(Center.X, Center.Y, 5f), (Matrix)TestReflection.GetField(entry, "WorldMatrix"));
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public class SpriteRendererComponentPsxQuadTests
 
         component.DrawPsxQuad(texture, Window, Tl, Tr, Bl, Br, QuadColor, 5f, in key, SpritePsxSemiTransparency.None, scissor);
 
-        var entries = GetSpriteDatas(component);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas");
         Assert.Equal(1, entries.Count);
         AssertQuadEntry(entries[0]!, SpriteBlendMode.Opaque, -1f, 2f, QuadColor, texture, scissor, true, key);
     }
@@ -175,15 +175,15 @@ public class SpriteRendererComponentPsxQuadTests
 
         component.DrawPsxQuad(texture, Window, Tl, Tr, Bl, Br, QuadColor, 5f, in key, mode, scissor);
 
-        var entries = GetSpriteDatas(component);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas");
         Assert.Equal(2, entries.Count);
         AssertQuadEntry(entries[0]!, SpriteBlendMode.Opaque, 0.75f, 1f, QuadColor, texture, scissor, true, key);
         AssertQuadEntry(entries[1]!, expectedStpBlend, 0.25f, 0.75f, QuadColor, texture, scissor, true, key);
-        Assert.Equal(GetField(entries[0]!, "TopLeft"), GetField(entries[1]!, "TopLeft"));
-        Assert.Equal(GetField(entries[0]!, "TopRight"), GetField(entries[1]!, "TopRight"));
-        Assert.Equal(GetField(entries[0]!, "BottomLeft"), GetField(entries[1]!, "BottomLeft"));
-        Assert.Equal(GetField(entries[0]!, "BottomRight"), GetField(entries[1]!, "BottomRight"));
-        Assert.Equal(GetField(entries[0]!, "WorldMatrix"), GetField(entries[1]!, "WorldMatrix"));
+        Assert.Equal(TestReflection.GetField(entries[0]!, "TopLeft"), TestReflection.GetField(entries[1]!, "TopLeft"));
+        Assert.Equal(TestReflection.GetField(entries[0]!, "TopRight"), TestReflection.GetField(entries[1]!, "TopRight"));
+        Assert.Equal(TestReflection.GetField(entries[0]!, "BottomLeft"), TestReflection.GetField(entries[1]!, "BottomLeft"));
+        Assert.Equal(TestReflection.GetField(entries[0]!, "BottomRight"), TestReflection.GetField(entries[1]!, "BottomRight"));
+        Assert.Equal(TestReflection.GetField(entries[0]!, "WorldMatrix"), TestReflection.GetField(entries[1]!, "WorldMatrix"));
     }
 
     [Fact]
@@ -195,11 +195,11 @@ public class SpriteRendererComponentPsxQuadTests
         component.DrawPsxQuad(CreateTexture(), Window, Tl, Tr, Bl, Br, QuadColor, 5f, in key,
             SpritePsxSemiTransparency.Mode3, Rectangle.Empty);
 
-        var entries = GetSpriteDatas(component);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas");
         Assert.Equal(2, entries.Count);
-        Assert.Equal(QuadColor, (Color)GetField(entries[0]!, "Color"));
-        Assert.Equal(new Color(64, 64, 64, 255), (Color)GetField(entries[1]!, "Color"));
-        Assert.Equal(SpriteBlendMode.Additive, (SpriteBlendMode)GetField(entries[1]!, "BlendMode"));
+        Assert.Equal(QuadColor, (Color)TestReflection.GetField(entries[0]!, "Color"));
+        Assert.Equal(new Color(64, 64, 64, 255), (Color)TestReflection.GetField(entries[1]!, "Color"));
+        Assert.Equal(SpriteBlendMode.Additive, (SpriteBlendMode)TestReflection.GetField(entries[1]!, "BlendMode"));
     }
 
     [Fact]
@@ -210,13 +210,13 @@ public class SpriteRendererComponentPsxQuadTests
 
         component.DrawPsxQuad(CreateTexture(), Window, Tl, Tr, Bl, Br, QuadColor, 7f, SpritePsxSemiTransparency.None, scissor);
 
-        var entries = GetSpriteDatas(component);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas");
         Assert.Equal(1, entries.Count);
-        Assert.False((bool)GetField(entries[0]!, "HasSortKey"));
-        Assert.True((bool)GetField(entries[0]!, "NoCull"));
-        Assert.True((bool)GetField(entries[0]!, "PsxQuad"));
-        Assert.Equal(scissor, (Rectangle)GetField(entries[0]!, "ScissorRectangle"));
-        Assert.Equal(7f, ((Matrix)GetField(entries[0]!, "WorldMatrix")).Translation.Z);
+        Assert.False((bool)TestReflection.GetField(entries[0]!, "HasSortKey"));
+        Assert.True((bool)TestReflection.GetField(entries[0]!, "NoCull"));
+        Assert.True((bool)TestReflection.GetField(entries[0]!, "PsxQuad"));
+        Assert.Equal(scissor, (Rectangle)TestReflection.GetField(entries[0]!, "ScissorRectangle"));
+        Assert.Equal(7f, ((Matrix)TestReflection.GetField(entries[0]!, "WorldMatrix")).Translation.Z);
     }
 
     [Fact]
@@ -232,14 +232,14 @@ public class SpriteRendererComponentPsxQuadTests
         component.DrawSprite(texture, new Rectangle(0, 0, 4, 4), Point.Zero, new Vector2(100f, 100f), 0.3f, new Vector2(3f, 3f),
             Color.Red, 9f, in primeKey, SpriteEffects.None, new Rectangle(5, 6, 7, 8), SpritePsxSemiTransparency.Mode1);
         InvokePrivate(component, "Clear");
-        Assert.Empty(GetSpriteDatas(component));
+        Assert.Empty(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas"));
 
         var scissor = new Rectangle(1, 2, 300, 200);
         var key = Key(9);
         component.DrawPsxQuad(texture, Window, Tl, Tr, Bl, Br, QuadColor, 5f, in key, SpritePsxSemiTransparency.None, scissor);
         component.DrawPsxQuad(texture, Window, Tl, Tr, Bl, Br, QuadColor, 5f, in key, SpritePsxSemiTransparency.Mode0, scissor);
 
-        var entries = GetSpriteDatas(component);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas");
         Assert.Equal(3, entries.Count);
         AssertQuadEntry(entries[0]!, SpriteBlendMode.Opaque, -1f, 2f, QuadColor, texture, scissor, true, key);
         AssertQuadEntry(entries[1]!, SpriteBlendMode.Opaque, 0.75f, 1f, QuadColor, texture, scissor, true, key);
@@ -260,12 +260,12 @@ public class SpriteRendererComponentPsxQuadTests
         component.DrawSprite(texture, new Rectangle(0, 0, 4, 4), Point.Zero, Vector2.Zero, 0f, Vector2.One, Color.White, 0f,
             in key, SpriteEffects.None, Rectangle.Empty, SpritePsxSemiTransparency.Mode2);
 
-        var entries = GetSpriteDatas(component);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas");
         Assert.Equal(3, entries.Count);
         foreach (var entry in entries)
         {
-            Assert.False((bool)GetField(entry!, "NoCull"));
-            Assert.False((bool)GetField(entry!, "PsxQuad"));
+            Assert.False((bool)TestReflection.GetField(entry!, "NoCull"));
+            Assert.False((bool)TestReflection.GetField(entry!, "PsxQuad"));
         }
     }
 
@@ -274,17 +274,17 @@ public class SpriteRendererComponentPsxQuadTests
     private static void AssertQuadEntry(object entry, SpriteBlendMode blend, float alphaMin, float alphaMax, Color color,
         Texture2D texture, Rectangle scissor, bool hasSortKey, RenderSortKey2D key)
     {
-        Assert.Equal(blend, (SpriteBlendMode)GetField(entry, "BlendMode"));
-        Assert.Equal(alphaMin, (float)GetField(entry, "AlphaMin"));
-        Assert.Equal(alphaMax, (float)GetField(entry, "AlphaMax"));
-        Assert.Equal(color, (Color)GetField(entry, "Color"));
-        Assert.Same(texture, GetField(entry, "Texture"));
-        Assert.Equal(scissor, (Rectangle)GetField(entry, "ScissorRectangle"));
-        Assert.Equal(hasSortKey, (bool)GetField(entry, "HasSortKey"));
-        Assert.Equal(key, (RenderSortKey2D)GetField(entry, "SortKey"));
-        Assert.False((bool)GetField(entry, "IgnoresDepth"));
-        Assert.True((bool)GetField(entry, "NoCull"));
-        Assert.True((bool)GetField(entry, "PsxQuad"));
+        Assert.Equal(blend, (SpriteBlendMode)TestReflection.GetField(entry, "BlendMode"));
+        Assert.Equal(alphaMin, (float)TestReflection.GetField(entry, "AlphaMin"));
+        Assert.Equal(alphaMax, (float)TestReflection.GetField(entry, "AlphaMax"));
+        Assert.Equal(color, (Color)TestReflection.GetField(entry, "Color"));
+        Assert.Same(texture, TestReflection.GetField(entry, "Texture"));
+        Assert.Equal(scissor, (Rectangle)TestReflection.GetField(entry, "ScissorRectangle"));
+        Assert.Equal(hasSortKey, (bool)TestReflection.GetField(entry, "HasSortKey"));
+        Assert.Equal(key, (RenderSortKey2D)TestReflection.GetField(entry, "SortKey"));
+        Assert.False((bool)TestReflection.GetField(entry, "IgnoresDepth"));
+        Assert.True((bool)TestReflection.GetField(entry, "NoCull"));
+        Assert.True((bool)TestReflection.GetField(entry, "PsxQuad"));
     }
 
     private static void AssertVertex(VertexPositionTexture vertex, Vector2 expectedPosition)
@@ -309,15 +309,15 @@ public class SpriteRendererComponentPsxQuadTests
     private static Texture2D CreateTexture()
     {
         var texture = (Texture2D)RuntimeHelpers.GetUninitializedObject(typeof(Texture2D));
-        SetNonPublicField(texture, typeof(Texture2D), "width", TextureSize);
-        SetNonPublicField(texture, typeof(Texture2D), "height", TextureSize);
+        TestReflection.SetField(typeof(Texture2D), texture, "width", TextureSize);
+        TestReflection.SetField(typeof(Texture2D), texture, "height", TextureSize);
         return texture;
     }
 
     private static SpriteRendererComponent CreateComponent()
     {
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-        SetNonPublicField(game, typeof(Game), "_components", new GameComponentCollection());
+        TestReflection.SetField(typeof(Game), game, "_components", new GameComponentCollection());
         var component = new SpriteRendererComponent(game);
 
         // DrawSprite(...) overloads that read the device scissor go through GraphicsDevice: a service whose device is an
@@ -341,27 +341,6 @@ public class SpriteRendererComponentPsxQuadTests
 
         Assert.True(found);
         return component;
-    }
-
-    private static System.Collections.IList GetSpriteDatas(SpriteRendererComponent component)
-    {
-        var field = typeof(SpriteRendererComponent).GetField("_spriteDatas", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (System.Collections.IList)field!.GetValue(component)!;
-    }
-
-    private static object GetField(object instance, string fieldName)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return field!.GetValue(instance)!;
-    }
-
-    private static void SetNonPublicField(object instance, Type declaringType, string fieldName, object value)
-    {
-        var field = declaringType.GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
     }
 
     private static void InvokePrivate(object instance, string methodName, params object[] arguments)

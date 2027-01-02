@@ -67,20 +67,7 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
     }
 
     private static string FindSampleCutscene()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return Path.Combine(directory.FullName, "Projects", "SpriteCutsceneSample", "Cutscenes", "loop.cutscene");
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
-    }
+        => Path.Combine(TestRepository.FindRoot(), "Projects", "SpriteCutsceneSample", "Cutscenes", "loop.cutscene");
 
     private (ContentBrowserViewTestHarness Harness, CutsceneTimelinePanel Panel, CutsceneAssetInspectorPanel Document, CutsceneEditSession Session) OpenSample()
         => Open(FindSampleCutscene());
@@ -1167,16 +1154,10 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         Assert.Equal(3f - FollowPathEditing.MinimumGapSeconds, last, 4);
     }
 
-    private static MGElement ViewportOf(TimelineControl timeline)
-    {
-        var field = typeof(TimelineControl).GetField("_viewport", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        return (MGElement)field!.GetValue(timeline)!;
-    }
-
     /// <summary>The screen position of a time on the row of an item, the way the track area reads it.</summary>
     private static Point ScreenPoint(DragRig rig, TimelineItem item, float timeSeconds)
     {
-        var viewport = ViewportOf(rig.Timeline);
+        var viewport = TestReflection.GetField<MGElement>(typeof(TimelineControl), rig.Timeline, "_viewport");
         Rectangle layoutBounds = viewport.LayoutBounds;
         Rectangle row = rig.Timeline.GetTrackBounds(layoutBounds, rig.Timeline.GetTrackIndex(item.TrackId));
         int x = layoutBounds.Left + TimelineControlMetrics.TimeAreaPaddingLeft + (int)MathF.Round(rig.Timeline.ViewTransform.TimeToViewportX(timeSeconds));
@@ -1207,7 +1188,7 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
     /// 40 pixels to the right) in steps and releases there.</summary>
     private static void DragToRow(DragRig rig, TimelineItem item, float grabSeconds, TimelineTrack target)
     {
-        var viewport = ViewportOf(rig.Timeline);
+        var viewport = TestReflection.GetField<MGElement>(typeof(TimelineControl), rig.Timeline, "_viewport");
         Point from = ScreenPoint(rig, item, grabSeconds);
         Rectangle row = rig.Timeline.GetTrackBounds(viewport.LayoutBounds, rig.Timeline.GetTrackIndex(target.Id));
         Point rowCenter = viewport.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.Screen, new Point(0, row.Center.Y));
@@ -2299,8 +2280,8 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
 
     private static float RenderedTimeOf(DragRig rig, TimelineItem item)
     {
-        var method = ViewportOf(rig.Timeline).GetType().GetMethod("GetRenderedItemTime", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        return (float)method!.Invoke(ViewportOf(rig.Timeline), [item])!;
+        var method = TestReflection.GetField<MGElement>(typeof(TimelineControl), rig.Timeline, "_viewport").GetType().GetMethod("GetRenderedItemTime", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        return (float)method!.Invoke(TestReflection.GetField<MGElement>(typeof(TimelineControl), rig.Timeline, "_viewport"), [item])!;
     }
 
     [Fact]

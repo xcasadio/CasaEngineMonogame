@@ -141,8 +141,8 @@ public class ScreenEffectComponentViewSizeTests
         var scissor = new Rectangle(5, 6, 320, 236);
         component.SubmitOverlay(renderer, Vector3.Zero, 320, 236, CreateTexture(), scissor);
 
-        var entry = GetSpriteDatas(renderer)[0]!;
-        Assert.Equal(scissor, (Rectangle)GetField(entry, "ScissorRectangle"));
+        var entry = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas")[0]!;
+        Assert.Equal(scissor, (Rectangle)TestReflection.GetField(entry, "ScissorRectangle"));
     }
 
     [Fact]
@@ -154,8 +154,8 @@ public class ScreenEffectComponentViewSizeTests
 
         component.SubmitOverlay(renderer, Vector3.Zero, 320, 236, CreateTexture());
 
-        var entry = GetSpriteDatas(renderer)[0]!;
-        Assert.Equal(new Rectangle(0, 0, 320, 236), (Rectangle)GetField(entry, "ScissorRectangle"));
+        var entry = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas")[0]!;
+        Assert.Equal(new Rectangle(0, 0, 320, 236), (Rectangle)TestReflection.GetField(entry, "ScissorRectangle"));
     }
 
     private static SpriteRendererComponent CreateSpriteRenderer()
@@ -182,19 +182,5 @@ public class ScreenEffectComponentViewSizeTests
     private static Texture2D CreateTexture()
     {
         return (Texture2D)RuntimeHelpers.GetUninitializedObject(typeof(Texture2D));
-    }
-
-    private static System.Collections.IList GetSpriteDatas(SpriteRendererComponent component)
-    {
-        var field = typeof(SpriteRendererComponent).GetField("_spriteDatas", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (System.Collections.IList)field!.GetValue(component)!;
-    }
-
-    private static object GetField(object instance, string fieldName)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return field!.GetValue(instance)!;
     }
 }

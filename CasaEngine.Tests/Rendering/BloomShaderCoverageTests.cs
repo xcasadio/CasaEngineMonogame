@@ -24,7 +24,7 @@ public class BloomShaderCoverageTests
     public void BloomShader_DeclaresTheFiveTechniques()
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (Match match in TechniqueRegex.Matches(ReadShader()))
+        foreach (Match match in TechniqueRegex.Matches(TestShaderText.Read("Bloom.fx")))
         {
             names.Add(match.Groups["name"].Value);
         }
@@ -40,7 +40,7 @@ public class BloomShaderCoverageTests
     [Fact]
     public void BloomShader_DeclaresItsParametersAndTheSourceTexture()
     {
-        string source = ReadShader();
+        string source = TestShaderText.Read("Bloom.fx");
 
         Assert.Contains($"float {ShaderParameterNames.BloomThreshold}", source, StringComparison.Ordinal);
         Assert.Contains($"float {ShaderParameterNames.BloomIntensity}", source, StringComparison.Ordinal);
@@ -53,7 +53,7 @@ public class BloomShaderCoverageTests
     public void BloomShader_BlurWeightsAreNormalizedAndSumToOne()
     {
         var weights = new SortedDictionary<int, double>();
-        foreach (Match match in BlurWeightRegex.Matches(ReadShader()))
+        foreach (Match match in BlurWeightRegex.Matches(TestShaderText.Read("Bloom.fx")))
         {
             weights[int.Parse(match.Groups["index"].Value, CultureInfo.InvariantCulture)] =
                 double.Parse(match.Groups["value"].Value, CultureInfo.InvariantCulture);
@@ -81,7 +81,7 @@ public class BloomShaderCoverageTests
     [Fact]
     public void BloomShader_IsPixelOnlySoSpriteBatchKeepsItsVertexShader()
     {
-        string source = ReadShader();
+        string source = TestShaderText.Read("Bloom.fx");
 
         Assert.DoesNotContain("VertexShader", source, StringComparison.Ordinal);
         Assert.Equal(5, Regex.Matches(source, @"PixelShader\s*=\s*compile").Count);
@@ -91,13 +91,13 @@ public class BloomShaderCoverageTests
     public void BloomShader_DoesNotEncodeItsOutput()
     {
         // Bloom reads and writes linear light; the encoding for display belongs to the tonemapping (Tonemap.fx).
-        Assert.DoesNotContain("pow(", ReadShader(), StringComparison.Ordinal);
+        Assert.DoesNotContain("pow(", TestShaderText.Read("Bloom.fx"), StringComparison.Ordinal);
     }
 
     [Fact]
     public void ContentPipeline_IncludesBloomShader()
     {
-        string mgcb = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Content.mgcb"));
+        string mgcb = File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Content", "Content.mgcb"));
 
         Assert.Contains("#begin Shaders/Bloom.fx", mgcb, StringComparison.Ordinal);
         Assert.Contains("/build:Shaders/Bloom.fx", mgcb, StringComparison.Ordinal);
@@ -117,9 +117,9 @@ public class BloomShaderCoverageTests
     public void RenderPipeline_HoldsAndReloadsTheBloomShader()
     {
         string source = File.ReadAllText(Path.Combine(
-            FindRepositoryRoot(), "CasaEngine", "Framework", "Rendering", "RenderPipeline.cs"));
+            TestRepository.FindRoot(), "CasaEngine", "Framework", "Rendering", "RenderPipeline.cs"));
         string game = File.ReadAllText(Path.Combine(
-            FindRepositoryRoot(), "CasaEngine", "Framework", "Application", "CasaEngineGame.cs"));
+            TestRepository.FindRoot(), "CasaEngine", "Framework", "Application", "CasaEngineGame.cs"));
 
         Assert.Contains("ShaderWrapper _bloomShader", source, StringComparison.Ordinal);
         Assert.Contains("case BuiltInShaderCatalog.BloomContentName:", game, StringComparison.Ordinal);
@@ -130,7 +130,7 @@ public class BloomShaderCoverageTests
     public void BloomRenderer_UsesTheFormatOfTheSceneTargetAndNoDepth_AndSkipsAColorTarget()
     {
         string renderer = File.ReadAllText(Path.Combine(
-            FindRepositoryRoot(), "CasaEngine", "Framework", "Rendering", "PostProcess", "BloomRenderer.cs"));
+            TestRepository.FindRoot(), "CasaEngine", "Framework", "Rendering", "PostProcess", "BloomRenderer.cs"));
 
         Assert.Contains("var format = hdrTarget.Format;", renderer, StringComparison.Ordinal);
         Assert.Contains("pool.Acquire(width, height, format, DepthFormat.None)", renderer, StringComparison.Ordinal);
@@ -144,7 +144,7 @@ public class BloomShaderCoverageTests
     public void RenderHdrView_AppliesTheBloomBetweenTheSceneAndTheTonemapping()
     {
         string source = File.ReadAllText(Path.Combine(
-            FindRepositoryRoot(), "CasaEngine", "Framework", "Rendering", "RenderPipeline.cs"));
+            TestRepository.FindRoot(), "CasaEngine", "Framework", "Rendering", "RenderPipeline.cs"));
         int start = source.IndexOf("private void RenderHdrView(", StringComparison.Ordinal);
         Assert.True(start >= 0);
         string body = source[start..];
@@ -158,26 +158,5 @@ public class BloomShaderCoverageTests
         Assert.True(bloom < tonemap);
         Assert.True(tonemap < interfaceCompose);
         Assert.Contains("if (frame.Environment.BloomEnabled)", body, StringComparison.Ordinal);
-    }
-
-    private static string ReadShader()
-    {
-        return File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Shaders", "Bloom.fx"));
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
     }
 }

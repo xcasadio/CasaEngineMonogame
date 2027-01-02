@@ -278,7 +278,7 @@ public class SimulationSpacePolicyTests
         // ADR-0432: the parent frame is read through the parent space of the entity, the bone attachment it names.
         using var physicsWorldContext = new PhysicsWorld(true, new TopDownElevationSimulationSpacePolicy());
         var world = CasaEngine.Tests.Application.EntityLeavesWorldDetachTests.CreateWorld();
-        SetProperty(world, nameof(World.PhysicsWorld), (IPhysicsWorld)physicsWorldContext);
+        TestReflection.SetProperty(world, nameof(World.PhysicsWorld), (IPhysicsWorld)physicsWorldContext);
         var mesh = new SkinnedMeshComponent
         {
             SkinnedMesh = CasaEngine.Tests.Animation.BoneAttachmentTestRig.CreateSkinnedMesh(),
@@ -426,7 +426,7 @@ public class SimulationSpacePolicyTests
 
         var world = CreateWorld(physicsWorldContext);
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.World), world);
+        TestReflection.SetProperty(entity, nameof(Entity.World), world);
 
         //The collision component is the root of the entity: its pose is the logical pose.
         entity.RootComponent = component;
@@ -440,7 +440,7 @@ public class SimulationSpacePolicyTests
     {
         var world = CreateWorld(physicsWorldContext);
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.World), world);
+        TestReflection.SetProperty(entity, nameof(Entity.World), world);
 
         var root = new TestSceneComponent();
         entity.RootComponent = root;
@@ -476,7 +476,7 @@ public class SimulationSpacePolicyTests
     {
         var world = CreateWorld(physicsWorldContext);
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.World), world);
+        TestReflection.SetProperty(entity, nameof(Entity.World), world);
 
         var root = new TestSceneComponent();
         entity.RootComponent = root;
@@ -496,8 +496,8 @@ public class SimulationSpacePolicyTests
         var world = new World();
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
         game.ExecutionPolicy = GameplayExecutionPolicies.Runtime;
-        SetProperty(world, nameof(World.Game), game);
-        SetProperty(world, nameof(World.PhysicsWorld), physicsWorldContext);
+        TestReflection.SetProperty(world, nameof(World.Game), game);
+        TestReflection.SetProperty(world, nameof(World.PhysicsWorld), physicsWorldContext);
         return world;
     }
 
@@ -511,13 +511,6 @@ public class SimulationSpacePolicyTests
         Assert.NotNull(contextsField);
         contextsField!.SetValue(component, new Dictionary<World, PhysicsWorld>());
         return component;
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
     }
 
     private sealed class TestSceneComponent : SceneComponent

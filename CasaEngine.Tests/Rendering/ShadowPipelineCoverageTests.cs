@@ -28,7 +28,7 @@ public class ShadowPipelineCoverageTests
     [Fact]
     public void ContentPipeline_IncludesShadowDepthShader()
     {
-        string mgcb = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Content.mgcb"));
+        string mgcb = File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Content", "Content.mgcb"));
 
         Assert.Contains("#begin Shaders/ShadowDepth.fx", mgcb, StringComparison.Ordinal);
         Assert.Contains("/build:Shaders/ShadowDepth.fx", mgcb, StringComparison.Ordinal);
@@ -37,7 +37,7 @@ public class ShadowPipelineCoverageTests
     [Fact]
     public void ShadowPass_SourceFiltersDirectionalShadowCasters()
     {
-        string source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Framework", "Rendering", "Draw", "ShadowPass.cs"));
+        string source = File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Framework", "Rendering", "Draw", "ShadowPass.cs"));
 
         Assert.Contains("RenderPassType.ShadowPass", source, StringComparison.Ordinal);
         Assert.Contains("EffectiveCastShadows", source, StringComparison.Ordinal);
@@ -60,28 +60,12 @@ public class ShadowPipelineCoverageTests
         return -1;
     }
 
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
-    }
-
     [Theory]
     [InlineData("ShadowDepth.fx")]
     [InlineData("skinEffect.fx")]
     public void CasterShaders_WriteTheLinearDepthUnclampedAtTheHeadOfEncodeShadowDepth(string shaderFileName)
     {
-        string source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Shaders", shaderFileName));
+        string source = File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Content", "Shaders", shaderFileName));
         int start = source.IndexOf("float EncodeShadowDepth(float4 clipPosition)", StringComparison.Ordinal);
         Assert.True(start >= 0, $"{shaderFileName} has no EncodeShadowDepth.");
         string body = source[start..source.IndexOf("\n}", start, StringComparison.Ordinal)];
@@ -101,7 +85,7 @@ public class ShadowPipelineCoverageTests
     [Fact]
     public void ShadowDepthShader_DeclaresTheTwoLinearDepthUniformsWithAZeroDefault()
     {
-        string source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Shaders", "ShadowDepth.fx"));
+        string source = File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Content", "Shaders", "ShadowDepth.fx"));
 
         Assert.Contains("float ShadowLinearDepthNear = 0.0f;", source, StringComparison.Ordinal);
         Assert.Contains("float ShadowLinearDepthScale = 0.0f;", source, StringComparison.Ordinal);
@@ -110,7 +94,7 @@ public class ShadowPipelineCoverageTests
     [Fact]
     public void ShadowPass_SetsTheLinearDepthUniformsOfTheCastersFromTheShadowLight()
     {
-        string source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Framework", "Rendering", "Draw", "ShadowPass.cs"));
+        string source = File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Framework", "Rendering", "Draw", "ShadowPass.cs"));
 
         Assert.Contains("ShadowShader.SetParameter(ShaderParameterNames.ShadowLinearDepthNear, shadowLight.LinearDepthNear);", source, StringComparison.Ordinal);
         Assert.Contains("ShadowShader.SetParameter(ShaderParameterNames.ShadowLinearDepthScale, shadowLight.LinearDepthScale);", source, StringComparison.Ordinal);
@@ -119,7 +103,7 @@ public class ShadowPipelineCoverageTests
     [Fact]
     public void SkinnedMeshRenderer_SetsTheLinearDepthUniformsOfTheCastersFromTheShadowLight()
     {
-        string source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Framework", "Application", "Components", "SkinnedMeshRendererComponent.cs"));
+        string source = File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Framework", "Application", "Components", "SkinnedMeshRendererComponent.cs"));
 
         Assert.Contains("_shader.SetParameter(ShaderParameterNames.ShadowLinearDepthNear, shadowLight.LinearDepthNear);", source, StringComparison.Ordinal);
         Assert.Contains("_shader.SetParameter(ShaderParameterNames.ShadowLinearDepthScale, shadowLight.LinearDepthScale);", source, StringComparison.Ordinal);

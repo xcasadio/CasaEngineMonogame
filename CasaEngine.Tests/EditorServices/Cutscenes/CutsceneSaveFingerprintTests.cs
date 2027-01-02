@@ -43,7 +43,7 @@ public sealed class CutsceneSaveFingerprintTests
     [MemberData(nameof(Fingerprints))]
     public void TheSavedTextOfAFile_HasTheFingerprintTakenBeforeTheAtAction(string relativePath, string expectedSha256)
     {
-        string path = Path.Combine(FindRepositoryRoot(), relativePath);
+        string path = Path.Combine(TestRepository.FindRoot(), relativePath);
         Assert.True(File.Exists(path), path);
 
         var session = CutsceneEditSession.Load(JObject.Parse(File.ReadAllText(path)));
@@ -52,21 +52,5 @@ public sealed class CutsceneSaveFingerprintTests
 
         string actual = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
         Assert.Equal(expectedSha256, actual);
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine.MonoGame.sln was not found above the test assembly.");
     }
 }

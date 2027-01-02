@@ -132,7 +132,7 @@ public class PerspectiveCameraSampleDataTests
         var catalog = Catalog();
         var scriptName = (string)Entities()["camera"]["script_class_name"]!;
         var dllName = (string)project["GameplayDllName"]!;
-        var source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "Projects", "CasaEngine.PerspectiveCameraSample", "PictureOffsetKeys.cs"));
+        var source = File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "Projects", "CasaEngine.PerspectiveCameraSample", "PictureOffsetKeys.cs"));
 
         Assert.Equal("CasaEngine.PerspectiveCameraSample.dll", dllName);
         Assert.Equal(string.Empty, (string?)project["FirstScreenName"]);
@@ -159,7 +159,7 @@ public class PerspectiveCameraSampleDataTests
         Assert.Contains(follow.TargetEntityName, entities.Keys);
         Assert.Contains("friend", entities.Keys);
         Assert.Equal("CasaEngine.PerspectiveCameraSample.PictureFollowTour", (string?)entities["camera"]["script_class_name"]);
-        Assert.True(File.Exists(Path.Combine(FindRepositoryRoot(), "Projects", "CasaEngine.PerspectiveCameraSample", "PictureFollowTour.cs")));
+        Assert.True(File.Exists(Path.Combine(TestRepository.FindRoot(), "Projects", "CasaEngine.PerspectiveCameraSample", "PictureFollowTour.cs")));
 
         var project = JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "PictureFollowSample.json")));
         Assert.Contains(Catalog(), info => (string?)info["file_name"] == (string?)project["FirstWorldLoaded"] && (string?)info["asset_type"] == "world");
@@ -210,22 +210,5 @@ public class PerspectiveCameraSampleDataTests
     private static JToken Catalog()
         => JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "AssetInfos.json")))["asset_infos"]!;
 
-    private static string ProjectPath() => Path.Combine(FindRepositoryRoot(), "Projects", "PerspectiveCameraSample");
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
-    }
+    private static string ProjectPath() => Path.Combine(TestRepository.FindRoot(), "Projects", "PerspectiveCameraSample");
 }

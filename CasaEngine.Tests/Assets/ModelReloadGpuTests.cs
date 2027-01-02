@@ -456,7 +456,7 @@ public sealed class ModelReloadGpuTests
 
         public ModelProject()
         {
-            string repository = LegacyCameraEntityDataTests.FindRepositoryRoot();
+            string repository = TestRepository.FindRoot();
             Add(Path.Combine(repository, "Projects", "BufferedResolutionSample"), "box-", "Models", "Images");
             Add(Path.Combine(repository, "Projects", "SkinnedAnimationSample"), "Soldier", "Models");
             // The box of the sample has no material: give it the textured one that sits next to it.
@@ -491,11 +491,11 @@ public sealed class ModelReloadGpuTests
         {
             CasaEngineGame game = world.Game;
             var manager = (GameManager)RuntimeHelpers.GetUninitializedObject(typeof(GameManager));
-            SetBackingField(manager, nameof(GameManager.ViewManager), new ViewManager());
+            TestReflection.SetBackingField(manager, nameof(GameManager.ViewManager), new ViewManager());
             typeof(GameManager).GetField("_currentWorld", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(manager, world);
-            SetBackingField(game, nameof(CasaEngineGame.GameManager), manager);
-            SetBackingField(game, nameof(CasaEngineGame.RuntimeContext), game.AssetContentManager.RuntimeContext);
-            SetBackingField(game, nameof(CasaEngineGame.MaterialCache), game.AssetContentManager.RuntimeContext.MaterialCache);
+            TestReflection.SetBackingField(game, nameof(CasaEngineGame.GameManager), manager);
+            TestReflection.SetBackingField(game, nameof(CasaEngineGame.RuntimeContext), game.AssetContentManager.RuntimeContext);
+            TestReflection.SetBackingField(game, nameof(CasaEngineGame.MaterialCache), game.AssetContentManager.RuntimeContext.MaterialCache);
             typeof(CasaEngineGame).GetField("_materialDependencyIndex", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .SetValue(game, Activator.CreateInstance(typeof(CasaEngineGame).Assembly.GetType("CasaEngine.Framework.Materials.Authoring.MaterialDependencyIndex")!, true));
         }
@@ -543,9 +543,9 @@ public sealed class ModelReloadGpuTests
         {
             var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
             typeof(Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(game, new GameComponentCollection());
-            SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), assets);
+            TestReflection.SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), assets);
             var world = new World();
-            SetBackingField(world, nameof(World.Game), game);
+            TestReflection.SetBackingField(world, nameof(World.Game), game);
             return world;
         }
 
@@ -558,9 +558,6 @@ public sealed class ModelReloadGpuTests
                 world.Entities.Add(entity);
             }
         }
-
-        private static void SetBackingField(object instance, string propertyName, object value)
-            => instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(instance, value);
 
         public void Dispose() => Directory.Delete(Root, true);
     }

@@ -29,7 +29,7 @@ public class CameraOcclusionDitherShaderCoverageTests
     [InlineData("SceneDepth.fx")]
     public void EveryMeshShader_DeclaresTheConstantOnceBeforeIncludingTheDitherFile(string shaderFileName)
     {
-        string source = LoadShaderSource(shaderFileName);
+        string source = TestShaderText.Read(shaderFileName);
 
         var declarations = Regex.Matches(source, @"^\s*float4\s+CameraOcclusionDither;", RegexOptions.Multiline);
         Assert.Single(declarations);
@@ -42,7 +42,7 @@ public class CameraOcclusionDitherShaderCoverageTests
     [InlineData("LitPbr.fx", 6)]
     public void EveryLitPixelShader_ClipsFirst(string shaderFileName, int pixelShaderCount)
     {
-        string source = LoadShaderSource(shaderFileName);
+        string source = TestShaderText.Read(shaderFileName);
         var pixelShaders = Regex.Matches(source, @"^float4 (PS\w+)\((VSOutput\w*) pin\) : SV_Target0$", RegexOptions.Multiline);
 
         Assert.Equal(pixelShaderCount, pixelShaders.Count);
@@ -65,7 +65,7 @@ public class CameraOcclusionDitherShaderCoverageTests
     [InlineData("skinEffect.fx", "float4 PixelShaderRiggedModelSceneDepth(")]
     public void EveryOtherScenePixelShader_ClipsFirst(string shaderFileName, string signature)
     {
-        string body = ExtractFunctionBody(LoadShaderSource(shaderFileName), signature);
+        string body = ExtractFunctionBody(TestShaderText.Read(shaderFileName), signature);
 
         Assert.StartsWith(Clip + "input.OcclusionClip);", body.TrimStart());
     }
@@ -73,24 +73,24 @@ public class CameraOcclusionDitherShaderCoverageTests
     [Fact]
     public void TheCommonVertexOutputs_PassTheClipPosition()
     {
-        string structures = LoadShaderSource("Structures.fxh");
+        string structures = TestShaderText.Read("Structures.fxh");
         foreach (string structure in new[] { "VSOutput", "VSOutputTx", "VSOutputPixelLighting", "VSOutputPixelLightingTx", "VSOutputPixelLightingTxTan" })
         {
             Assert.Contains("float4 OcclusionClip : TEXCOORD", ExtractFunctionBody(structures, "struct " + structure + "\n"));
         }
 
-        string lighting = LoadShaderSource("Lighting.fxh");
+        string lighting = TestShaderText.Read("Lighting.fxh");
         Assert.Equal(2, CountOccurrences(lighting, "    vout.OcclusionClip = cout.Pos_ps; \\"));
 
         // The tangent vertex shaders do not use the macros: they set it themselves.
-        Assert.Equal(2, CountOccurrences(LoadShaderSource("LitForward.fx"), "    vout.OcclusionClip = cout.Pos_ps;"));
-        Assert.Equal(2, CountOccurrences(LoadShaderSource("LitPbr.fx"), "    vout.OcclusionClip = cout.Pos_ps;"));
+        Assert.Equal(2, CountOccurrences(TestShaderText.Read("LitForward.fx"), "    vout.OcclusionClip = cout.Pos_ps;"));
+        Assert.Equal(2, CountOccurrences(TestShaderText.Read("LitPbr.fx"), "    vout.OcclusionClip = cout.Pos_ps;"));
     }
 
     [Fact]
     public void TheSkinnedVertexShaders_PassTheWarpedClipPosition()
     {
-        string source = LoadShaderSource("skinEffect.fx");
+        string source = TestShaderText.Read("skinEffect.fx");
         foreach (string vertexShader in new[] { "VsOutputSkinnedQuad VertexShaderRiggedModelDraw(", "VsOutputSkinnedQuad VertexShaderRiggedModelDrawDualQuaternion(" })
         {
             string body = ExtractFunctionBody(source, vertexShader);
@@ -108,10 +108,10 @@ public class CameraOcclusionDitherShaderCoverageTests
     [InlineData("ShadowDepth.fx")]
     public void TheShadowShader_NeverReadsTheDither(string shaderFileName)
     {
-        string source = LoadShaderSource(shaderFileName);
+        string source = TestShaderText.Read(shaderFileName);
 
         Assert.DoesNotContain("CameraOcclusion", source);
-        Assert.DoesNotContain("CameraOcclusion", ExtractFunctionBody(LoadShaderSource("skinEffect.fx"), "float4 PixelShaderRiggedModelShadowDepth("));
+        Assert.DoesNotContain("CameraOcclusion", ExtractFunctionBody(TestShaderText.Read("skinEffect.fx"), "float4 PixelShaderRiggedModelShadowDepth("));
     }
 
     private static string ExtractFunctionBody(string source, string signaturePrefix)
@@ -151,27 +151,5 @@ public class CameraOcclusionDitherShaderCoverageTests
         }
 
         return count;
-    }
-
-    private static string LoadShaderSource(string shaderFileName)
-    {
-        string shaderPath = Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Shaders", shaderFileName);
-        return File.ReadAllText(shaderPath).Replace("\r\n", "\n");
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
     }
 }

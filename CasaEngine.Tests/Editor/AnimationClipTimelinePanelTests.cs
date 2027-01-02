@@ -242,7 +242,7 @@ public sealed class AnimationClipTimelinePanelTests
     {
         var (_, document) = Open();
         var partner = new AnimationClipNode(Clip("Idle", 4f));
-        Set(document, "_blendReferenceClipNode", partner);
+        TestReflection.SetField(typeof(AnimationClipPreviewPanel), document, "_blendReferenceClipNode", partner);
 
         ((ITimelineTransport)document).SeekTo(1.25);
 
@@ -275,9 +275,9 @@ public sealed class AnimationClipTimelinePanelTests
         if (withClip)
         {
             AnimationClip clip = Clip("Walk", 2f);
-            Set(document, "_selectedClip", clip);
-            Set(document, "_selectedClipNode", new AnimationClipNode(clip));
-            Set(document, "_skinnedMeshComponent", new SkinnedMeshComponent());
+            TestReflection.SetField(typeof(AnimationClipPreviewPanel), document, "_selectedClip", clip);
+            TestReflection.SetField(typeof(AnimationClipPreviewPanel), document, "_selectedClipNode", new AnimationClipNode(clip));
+            TestReflection.SetField(typeof(AnimationClipPreviewPanel), document, "_skinnedMeshComponent", new SkinnedMeshComponent());
             document.ShowClipEvents(new[] { new AnimationEventAsset(0.3f, "Step"), new AnimationEventAsset(1.2f, "Hit") });
         }
 
@@ -286,7 +286,4 @@ public sealed class AnimationClipTimelinePanelTests
         timeline.SetDocument(document);
         return (timeline, document);
     }
-
-    private static void Set(AnimationClipPreviewPanel document, string field, object value)
-        => typeof(AnimationClipPreviewPanel).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(document, value);
 }

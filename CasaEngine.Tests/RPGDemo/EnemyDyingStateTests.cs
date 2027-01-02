@@ -24,7 +24,7 @@ namespace CasaEngine.Tests.RPGDemo;
 public sealed class EnemyDyingStateTests : IDisposable
 {
     private const string EffectName = "smoke_ring_effect";
-    private static readonly string ProjectDirectory = Path.Combine(GetRepositoryRoot(), "Projects", "RPGDemo");
+    private static readonly string ProjectDirectory = Path.Combine(TestRepository.FindRoot(), "Projects", "RPGDemo");
 
     public EnemyDyingStateTests()
     {
@@ -162,21 +162,5 @@ public sealed class EnemyDyingStateTests : IDisposable
         var sprite = Assert.IsType<EntryCountingSprite>(Assert.Single(world.Entities, entity => entity.Name == EffectName).RootComponent);
         Assert.Equal(1, sprite.Entries);
         Assert.Same(sprite.Animations[0], sprite.CurrentAnimation);
-    }
-
-    private static string GetRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new InvalidOperationException("Repository root not found from " + AppContext.BaseDirectory);
     }
 }

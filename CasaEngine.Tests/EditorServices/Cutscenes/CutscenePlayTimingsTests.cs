@@ -9,15 +9,9 @@ public sealed class CutscenePlayTimingsTests
 {
     private static CutsceneActionData LoadLoop()
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
+        string directory = TestRepository.FindRoot();
         var asset = new CutsceneAsset();
-        asset.Load(JObject.Parse(File.ReadAllText(Path.Combine(directory.FullName, "Projects", "SpriteCutsceneSample", "Cutscenes", "loop.cutscene"))));
+        asset.Load(JObject.Parse(File.ReadAllText(Path.Combine(directory, "Projects", "SpriteCutsceneSample", "Cutscenes", "loop.cutscene"))));
         return asset.RootAction!;
     }
 

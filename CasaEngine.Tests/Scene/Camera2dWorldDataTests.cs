@@ -55,7 +55,7 @@ public sealed class Camera2dWorldDataTests
 
     internal static JObject FindCameraNode(string relativePath)
     {
-        JToken world = JToken.Parse(File.ReadAllText(Path.Combine(LegacyCameraEntityDataTests.FindRepositoryRoot(), relativePath)));
+        JToken world = JToken.Parse(File.ReadAllText(Path.Combine(TestRepository.FindRoot(), relativePath)));
         JObject[] cameras = world.SelectTokens("$..*")
             .OfType<JObject>()
             .Where(node => (string)node["type"] == nameof(Camera2dComponent))

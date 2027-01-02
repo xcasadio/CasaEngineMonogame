@@ -35,7 +35,7 @@ public class ScrollingLayerComponentSubmissionTests
 
         component.Submit(renderer, Vector3.Zero, Scissor);
 
-        Assert.Empty(GetSpriteDatas(renderer));
+        Assert.Empty(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public class ScrollingLayerComponentSubmissionTests
         component.Service.Advance();
         component.Submit(renderer, component.Service.CameraTarget, Scissor);
 
-        Assert.Empty(GetSpriteDatas(renderer));
+        Assert.Empty(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
     }
 
     [Fact]
@@ -66,10 +66,10 @@ public class ScrollingLayerComponentSubmissionTests
         component.Service.Advance();
         component.Submit(renderer, component.Service.CameraTarget, Scissor);
 
-        var spriteDatas = GetSpriteDatas(renderer);
+        var spriteDatas = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas");
         Assert.Single(spriteDatas);
 
-        var worldMatrix = (Matrix)GetField(spriteDatas[0], "WorldMatrix");
+        var worldMatrix = (Matrix)TestReflection.GetField(spriteDatas[0], "WorldMatrix");
         // Uninitialized Texture2D => zero-size source rectangle, so the DrawSprite placement formula
         // reduces to the raw quad corner with no half-texture-size term (see BackdropRenderer's own
         // Draw doc for the general formula with a real texture).
@@ -117,13 +117,13 @@ public class ScrollingLayerComponentSubmissionTests
         component.Service.SetFrame(0, ScrollY(cameraA.Y), 0, cameraA);
         component.Service.Advance();
         component.Submit(renderer, component.Service.CameraTarget, Scissor);
-        var quadA = (Matrix)GetField(GetSpriteDatas(renderer)[0], "WorldMatrix");
-        GetSpriteDatas(renderer).Clear();
+        var quadA = (Matrix)TestReflection.GetField(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas")[0], "WorldMatrix");
+        TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas").Clear();
 
         component.Service.SetFrame(0, ScrollY(cameraB.Y), 0, cameraB);
         component.Service.Advance();
         component.Submit(renderer, component.Service.CameraTarget, Scissor);
-        var quadB = (Matrix)GetField(GetSpriteDatas(renderer)[0], "WorldMatrix");
+        var quadB = (Matrix)TestReflection.GetField(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas")[0], "WorldMatrix");
 
         static float Mod(float v, float m) => ((v % m) + m) % m;
         Assert.Equal(Mod(quadA.Translation.Y, 480f), Mod(quadB.Translation.Y, 480f), 3);
@@ -146,10 +146,10 @@ public class ScrollingLayerComponentSubmissionTests
         component.Service.Advance();
         component.Submit(renderer, component.Service.CameraTarget, Scissor);
 
-        var spriteDatas = GetSpriteDatas(renderer);
+        var spriteDatas = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas");
         Assert.Equal(2, spriteDatas.Count);
-        var backgroundZ = (Matrix)GetField(spriteDatas[0], "WorldMatrix");
-        var effectsZ = (Matrix)GetField(spriteDatas[1], "WorldMatrix");
+        var backgroundZ = (Matrix)TestReflection.GetField(spriteDatas[0], "WorldMatrix");
+        var effectsZ = (Matrix)TestReflection.GetField(spriteDatas[1], "WorldMatrix");
         Assert.Equal(-Configuration.BackgroundDepth, backgroundZ.Translation.Z, 3);
         Assert.Equal(0f, effectsZ.Translation.Z, 3);
     }
@@ -169,7 +169,7 @@ public class ScrollingLayerComponentSubmissionTests
         component.Service.Advance();
         component.Submit(renderer, component.Service.CameraTarget, Scissor);
 
-        var worldMatrix = (Matrix)GetField(GetSpriteDatas(renderer)[0], "WorldMatrix");
+        var worldMatrix = (Matrix)TestReflection.GetField(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas")[0], "WorldMatrix");
         Assert.Equal(42f - Configuration.BackgroundDepth, worldMatrix.Translation.Z, 3);
     }
 
@@ -186,7 +186,7 @@ public class ScrollingLayerComponentSubmissionTests
         component.Service.Advance();
         component.Submit(renderer, component.Service.CameraTarget, Scissor);
 
-        var worldMatrix = (Matrix)GetField(GetSpriteDatas(renderer)[0], "WorldMatrix");
+        var worldMatrix = (Matrix)TestReflection.GetField(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas")[0], "WorldMatrix");
         Assert.Equal(42f, worldMatrix.Translation.Z, 3);
     }
 
@@ -207,11 +207,11 @@ public class ScrollingLayerComponentSubmissionTests
         component.Service.Advance();
         component.Submit(renderer, component.Service.CameraTarget, Scissor);
 
-        var spriteDatas = GetSpriteDatas(renderer);
+        var spriteDatas = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas");
         Assert.Equal(2, spriteDatas.Count);
         foreach (var entry in spriteDatas)
         {
-            var worldMatrix = (Matrix)GetField(entry, "WorldMatrix");
+            var worldMatrix = (Matrix)TestReflection.GetField(entry, "WorldMatrix");
             Assert.Equal(0f, worldMatrix.Translation.Z, 3);
         }
     }
@@ -232,7 +232,7 @@ public class ScrollingLayerComponentSubmissionTests
 
         Frame(component, updates: 2);
 
-        Assert.Single(GetSpriteDatas(renderer));
+        Assert.Single(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
     }
 
     [Fact]
@@ -247,8 +247,8 @@ public class ScrollingLayerComponentSubmissionTests
         component.Service.Advance();
         component.Submit(renderer, component.Service.CameraTarget, Scissor);
 
-        var entry = GetSpriteDatas(renderer)[0];
-        Assert.Equal(Scissor, (Rectangle)GetField(entry, "ScissorRectangle"));
+        var entry = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas")[0];
+        Assert.Equal(Scissor, (Rectangle)TestReflection.GetField(entry, "ScissorRectangle"));
     }
 
     [Fact]
@@ -264,12 +264,12 @@ public class ScrollingLayerComponentSubmissionTests
         component.Service.Advance();
         component.Submit(renderer, component.Service.CameraTarget, Scissor);
 
-        var spriteDatas = GetSpriteDatas(renderer);
+        var spriteDatas = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas");
         Assert.Single(spriteDatas);
         var entry = spriteDatas[0];
-        Assert.Equal(tint.Color, (Color)GetField(entry, "Color"));
-        Assert.Equal(tint.SortKey, (RenderSortKey2D)GetField(entry, "SortKey"));
-        Assert.Equal(SpriteBlendMode.AlphaBlend, (SpriteBlendMode)GetField(entry, "BlendMode"));
+        Assert.Equal(tint.Color, (Color)TestReflection.GetField(entry, "Color"));
+        Assert.Equal(tint.SortKey, (RenderSortKey2D)TestReflection.GetField(entry, "SortKey"));
+        Assert.Equal(SpriteBlendMode.AlphaBlend, (SpriteBlendMode)TestReflection.GetField(entry, "BlendMode"));
     }
 
     [Fact]
@@ -283,7 +283,7 @@ public class ScrollingLayerComponentSubmissionTests
         component.Service.Advance();
         component.Submit(renderer, component.Service.CameraTarget, Scissor);
 
-        Assert.Empty(GetSpriteDatas(renderer));
+        Assert.Empty(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
     }
 
     [Fact]
@@ -303,14 +303,14 @@ public class ScrollingLayerComponentSubmissionTests
         component.Service.SetFrame(0, 0, 7, Vector3.Zero);
         component.Service.Advance();
         component.Submit(renderer, component.Service.CameraTarget, Scissor);
-        var textureAtTick7 = (Texture2D)GetField(GetSpriteDatas(renderer)[0], "Texture");
+        var textureAtTick7 = (Texture2D)TestReflection.GetField(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas")[0], "Texture");
         Assert.Same(frames[1], textureAtTick7);
 
-        GetSpriteDatas(renderer).Clear();
+        TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas").Clear();
         component.Service.SetFrame(0, 0, 21, Vector3.Zero); // tick 7 + 21 = tick 28.
         component.Service.Advance();
         component.Submit(renderer, component.Service.CameraTarget, Scissor);
-        var textureAtTick28 = (Texture2D)GetField(GetSpriteDatas(renderer)[0], "Texture");
+        var textureAtTick28 = (Texture2D)TestReflection.GetField(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas")[0], "Texture");
         Assert.Same(frames[0], textureAtTick28);
     }
 
@@ -406,8 +406,8 @@ public class ScrollingLayerComponentSubmissionTests
         var exception = Record.Exception(() => component.Submit(renderer, component.Service.CameraTarget, Scissor));
 
         Assert.Null(exception);
-        var entry = Assert.Single(GetSpriteDatas(renderer));
-        Assert.Same(frame0, (Texture2D)GetField(entry, "Texture"));
+        var entry = Assert.Single(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
+        Assert.Same(frame0, (Texture2D)TestReflection.GetField(entry, "Texture"));
     }
 
     // ---- Explicit counter reset on re-resolve (D-E9b-7, S0 fix item 2) --------------------------------
@@ -535,19 +535,5 @@ public class ScrollingLayerComponentSubmissionTests
     private static Texture2D CreateTexture()
     {
         return (Texture2D)RuntimeHelpers.GetUninitializedObject(typeof(Texture2D));
-    }
-
-    private static System.Collections.IList GetSpriteDatas(SpriteRendererComponent component)
-    {
-        var field = typeof(SpriteRendererComponent).GetField("_spriteDatas", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (System.Collections.IList)field!.GetValue(component)!;
-    }
-
-    private static object GetField(object instance, string fieldName)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return field!.GetValue(instance)!;
     }
 }

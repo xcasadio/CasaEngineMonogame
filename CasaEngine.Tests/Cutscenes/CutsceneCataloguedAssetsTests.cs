@@ -205,12 +205,12 @@ public sealed class CutsceneCataloguedAssetsTests : IDisposable
             manager.RegisterAssetLoader(typeof(Texture), new SheetLoader());
             manager.RegisterAssetLoader(typeof(Texture2D), new ImageLoader());
             manager.RegisterAssetLoader(typeof(ButtonsMapping), new MappingLoader());
-            SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
-            SetBackingField(game, nameof(CasaEngineGame.InputComponent), RuntimeHelpers.GetUninitializedObject(typeof(InputComponent)));
+            TestReflection.SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
+            TestReflection.SetBackingField(game, nameof(CasaEngineGame.InputComponent), RuntimeHelpers.GetUninitializedObject(typeof(InputComponent)));
 
             _ = new SpriteRendererComponent(game);
             World = new World();
-            SetBackingField(World, nameof(World.Game), game);
+            TestReflection.SetBackingField(World, nameof(World.Game), game);
 
             var template = new Entity { Name = "Star", RootComponent = new StaticSpriteComponent() };
             var node = new JObject();
@@ -226,7 +226,7 @@ public sealed class CutsceneCataloguedAssetsTests : IDisposable
             Sprite = (StaticSpriteComponent)Entity.RootComponent!;
             InitialSprite = CurrentSprite;
             Assert.NotNull(InitialSprite);
-            _initialTextureHold = TextureHold(InitialSprite!)!;
+            _initialTextureHold = TestReflection.GetField(typeof(Sprite), InitialSprite!, "_textureHold")!;
             Assert.NotNull(_initialTextureHold);
             Entity.IsVisible = false;
         }
@@ -264,23 +264,13 @@ public sealed class CutsceneCataloguedAssetsTests : IDisposable
         {
             Assert.False(Entity.IsVisible);
             Assert.Same(InitialSprite, CurrentSprite);
-            Assert.Same(_initialTextureHold, TextureHold(CurrentSprite!));
+            Assert.Same(_initialTextureHold, TestReflection.GetField(typeof(Sprite), CurrentSprite!, "_textureHold"));
         }
 
         private void Play(CutsceneActionData root)
         {
             World.CutsceneDirector.Play(new CutsceneAsset { Name = "Catalogued", RootAction = root });
             World.CoroutineManager.Update(new CoroutineUpdateContext(0.1f, 0.1f, 1f, 1));
-        }
-
-        private static object? TextureHold(Sprite sprite)
-            => typeof(Sprite).GetField("_textureHold", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(sprite);
-
-        private static void SetBackingField(object instance, string propertyName, object value)
-        {
-            var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.NotNull(field);
-            field!.SetValue(instance, value);
         }
     }
 }

@@ -106,7 +106,7 @@ public class StaticModelTangentSerializationTests
     [Fact]
     public void ExistingAssetWithoutTangents_GainsNoTangents()
     {
-        string path = Path.Combine(FindRepositoryRoot(), "Projects", "SampleProject", "Entities", "Box.staticModel");
+        string path = Path.Combine(TestRepository.FindRoot(), "Projects", "SampleProject", "Entities", "Box.staticModel");
         JObject fileContent = JObject.Parse(File.ReadAllText(path));
         StaticModel model = Reload(fileContent);
 
@@ -171,22 +171,6 @@ public class StaticModelTangentSerializationTests
         }
 
         return logger.Errors;
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Repository root not found from " + AppContext.BaseDirectory);
     }
 
     private sealed class CapturingLogger : ILogger

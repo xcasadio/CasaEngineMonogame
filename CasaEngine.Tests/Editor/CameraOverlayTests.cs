@@ -10,7 +10,7 @@ namespace CasaEngine.Tests.Editor;
 /// <summary>The icon of the cameras of the world in the editor viewport (docs/tasks/editor-camera-gizmo-tasks.md, P1).</summary>
 public class CameraOverlayTests
 {
-    private static readonly string RepoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
+    private static readonly string RepoRoot = TestRepository.FindRoot();
 
     [Fact]
     public void CameraOverlayCollector_KeepsThePerspectiveAndThe2dCameras()

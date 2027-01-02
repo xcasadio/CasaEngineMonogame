@@ -134,7 +134,7 @@ public class SimulationSpaceLoweringTests
     public void MigratedSpriteAsset_LoadsItsCollisionProfile()
     {
         string path = Path.Combine(
-            FindRepositoryRoot(), "CasaEngine.Demos", "Content", "TileSets", "player_0.sprite");
+            TestRepository.FindRoot(), "CasaEngine.Demos", "Content", "TileSets", "player_0.sprite");
         Assert.True(File.Exists(path), $"missing {path}");
 
         var spriteData = new SpriteData();
@@ -368,21 +368,5 @@ public class SimulationSpaceLoweringTests
         public PhysicsType PhysicsType => PhysicsType.Kinetic;
 
         public HashSet<Collision> Collisions { get; } = [];
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("repo root not found");
     }
 }

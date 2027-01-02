@@ -43,8 +43,8 @@ public class ScrollingLayerPsxSemiTransparencyTests
         var entries = Submit(MakeLayer(mode, SpriteBlendMode.Opaque));
 
         Assert.Equal(2, entries.Count);
-        Assert.Equal(GetField(entries[0]!, "SortKey"), GetField(entries[1]!, "SortKey"));
-        Assert.Equal(GetField(entries[0]!, "WorldMatrix"), GetField(entries[1]!, "WorldMatrix"));
+        Assert.Equal(TestReflection.GetField(entries[0]!, "SortKey"), TestReflection.GetField(entries[1]!, "SortKey"));
+        Assert.Equal(TestReflection.GetField(entries[0]!, "WorldMatrix"), TestReflection.GetField(entries[1]!, "WorldMatrix"));
         AssertEntry(entries[0]!, SpriteBlendMode.Opaque, 0.75f, 1f, Color.White);
         AssertEntry(entries[1]!, expectedStpBlend, 0.25f, 0.75f,
             expectedQuarterColor ? new Color(64, 64, 64, 255) : Color.White);
@@ -112,7 +112,7 @@ public class ScrollingLayerPsxSemiTransparencyTests
     {
         var entries = SubmitTint(new ScrollingTintDefinition(new Color(50, 0, 0, 255), TintKey, SpritePsxSemiTransparency.Mode1));
 
-        var sortKey = (RenderSortKey2D)GetField(entries[0]!, "SortKey");
+        var sortKey = (RenderSortKey2D)TestReflection.GetField(entries[0]!, "SortKey");
         Assert.Equal(TintKey, sortKey);
     }
 
@@ -184,16 +184,9 @@ public class ScrollingLayerPsxSemiTransparencyTests
 
     private static void AssertEntry(object entry, SpriteBlendMode blend, float alphaMin, float alphaMax, Color color)
     {
-        Assert.Equal(blend, (SpriteBlendMode)GetField(entry, "BlendMode"));
-        Assert.Equal(alphaMin, (float)GetField(entry, "AlphaMin"));
-        Assert.Equal(alphaMax, (float)GetField(entry, "AlphaMax"));
-        Assert.Equal(color, (Color)GetField(entry, "Color"));
-    }
-
-    private static object GetField(object instance, string fieldName)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return field!.GetValue(instance)!;
+        Assert.Equal(blend, (SpriteBlendMode)TestReflection.GetField(entry, "BlendMode"));
+        Assert.Equal(alphaMin, (float)TestReflection.GetField(entry, "AlphaMin"));
+        Assert.Equal(alphaMax, (float)TestReflection.GetField(entry, "AlphaMax"));
+        Assert.Equal(color, (Color)TestReflection.GetField(entry, "Color"));
     }
 }

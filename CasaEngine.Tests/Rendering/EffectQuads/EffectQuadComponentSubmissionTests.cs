@@ -53,7 +53,7 @@ public class EffectQuadComponentSubmissionTests
 
         wired.Component.Submit(wired.Renderer, scissor);
 
-        var entry = Assert.Single(GetSpriteDatas(wired.Renderer))!;
+        var entry = Assert.Single(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), wired.Renderer, "_spriteDatas"))!;
         AssertEntry(entry, texture, scissor, key, SpriteBlendMode.Opaque);
     }
 
@@ -74,7 +74,7 @@ public class EffectQuadComponentSubmissionTests
 
         wired.Component.Submit(wired.Renderer, scissor);
 
-        var entries = GetSpriteDatas(wired.Renderer);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), wired.Renderer, "_spriteDatas");
         Assert.Equal(2, entries.Count);
         AssertEntry(entries[0]!, texture, scissor, key, SpriteBlendMode.Opaque);
         AssertEntry(entries[1]!, texture, scissor, key, expectedStpBlend);
@@ -99,11 +99,11 @@ public class EffectQuadComponentSubmissionTests
 
         wired.Component.Submit(wired.Renderer, Rectangle.Empty);
 
-        var entries = GetSpriteDatas(wired.Renderer);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), wired.Renderer, "_spriteDatas");
         Assert.Equal(4, entries.Count);
         for (var i = 0; i < 4; i++)
         {
-            Assert.Equal(keys[i], (RenderSortKey2D)GetField(entries[i]!, "SortKey"));
+            Assert.Equal(keys[i], (RenderSortKey2D)TestReflection.GetField(entries[i]!, "SortKey"));
         }
 
         // Sorted by the key, the image with the largest local offset is the last one drawn.
@@ -129,8 +129,8 @@ public class EffectQuadComponentSubmissionTests
 
         wired.Component.Submit(wired.Renderer, Rectangle.Empty);
 
-        var entry = Assert.Single(GetSpriteDatas(wired.Renderer))!;
-        Assert.Equal(good, (RenderSortKey2D)GetField(entry, "SortKey"));
+        var entry = Assert.Single(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), wired.Renderer, "_spriteDatas"))!;
+        Assert.Equal(good, (RenderSortKey2D)TestReflection.GetField(entry, "SortKey"));
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public class EffectQuadComponentSubmissionTests
 
         wired.Component.Submit(wired.Renderer, Rectangle.Empty);
 
-        Assert.Empty(GetSpriteDatas(wired.Renderer));
+        Assert.Empty(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), wired.Renderer, "_spriteDatas"));
     }
 
     // ---- the frame persists, the draw submits -------------------------------------------------------------------
@@ -156,10 +156,10 @@ public class EffectQuadComponentSubmissionTests
         wired.Component.Service.SetFrame(new[] { Quad(0, SpritePsxSemiTransparency.None, Key(1)) });
 
         Frame(wired.Component);
-        Assert.Single(GetSpriteDatas(wired.Renderer));
+        Assert.Single(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), wired.Renderer, "_spriteDatas"));
 
         Frame(wired.Component);
-        Assert.Equal(2, GetSpriteDatas(wired.Renderer).Count);
+        Assert.Equal(2, TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), wired.Renderer, "_spriteDatas").Count);
 
         wired.Component.Service.SetFrame(new[]
         {
@@ -167,11 +167,11 @@ public class EffectQuadComponentSubmissionTests
             Quad(0, SpritePsxSemiTransparency.None, Key(3)),
         });
         Frame(wired.Component);
-        Assert.Equal(4, GetSpriteDatas(wired.Renderer).Count);
+        Assert.Equal(4, TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), wired.Renderer, "_spriteDatas").Count);
 
         wired.Component.Service.Clear();
         Frame(wired.Component);
-        Assert.Equal(4, GetSpriteDatas(wired.Renderer).Count);
+        Assert.Equal(4, TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), wired.Renderer, "_spriteDatas").Count);
     }
 
     [Fact]
@@ -184,7 +184,7 @@ public class EffectQuadComponentSubmissionTests
 
         Frame(wired.Component, updates: 2);
 
-        Assert.Single(GetSpriteDatas(wired.Renderer));
+        Assert.Single(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), wired.Renderer, "_spriteDatas"));
     }
 
     [Fact]
@@ -198,8 +198,8 @@ public class EffectQuadComponentSubmissionTests
         Frame(wired.Component);
 
         // The device of the headless game is uninitialised: its scissor rectangle is empty (see CreateWired).
-        var entry = Assert.Single(GetSpriteDatas(wired.Renderer))!;
-        Assert.Equal(Rectangle.Empty, (Rectangle)GetField(entry, "ScissorRectangle"));
+        var entry = Assert.Single(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), wired.Renderer, "_spriteDatas"))!;
+        Assert.Equal(Rectangle.Empty, (Rectangle)TestReflection.GetField(entry, "ScissorRectangle"));
     }
 
     // ---- texture resolution ---------------------------------------------------------------------------------------
@@ -224,9 +224,9 @@ public class EffectQuadComponentSubmissionTests
         // Had the seam not recorded the version, the update would have resolved the sheet through the catalog, where it is absent
         // (a warning, the synthetic texture of the seam lost, no quad drawn).
         Assert.Equal(1, calls);
-        var entries = GetSpriteDatas(wired.Renderer);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), wired.Renderer, "_spriteDatas");
         Assert.Equal(2, entries.Count);
-        Assert.Same(texture, GetField(entries[0]!, "Texture"));
+        Assert.Same(texture, TestReflection.GetField(entries[0]!, "Texture"));
     }
 
     [Fact]
@@ -238,12 +238,12 @@ public class EffectQuadComponentSubmissionTests
         wired.Component.Service.SetFrame(new[] { Quad(0, SpritePsxSemiTransparency.None, Key(1)) });
 
         Frame(wired.Component);
-        Assert.Same(textureA[SheetA], GetField(GetSpriteDatas(wired.Renderer)[0]!, "Texture"));
+        Assert.Same(textureA[SheetA], TestReflection.GetField(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), wired.Renderer, "_spriteDatas")[0]!, "Texture"));
 
         wired.Component.Service.SetSheets(new[] { SheetB });
         Frame(wired.Component);
 
-        Assert.Same(textureA[SheetB], GetField(GetSpriteDatas(wired.Renderer)[1]!, "Texture"));
+        Assert.Same(textureA[SheetB], TestReflection.GetField(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), wired.Renderer, "_spriteDatas")[1]!, "Texture"));
     }
 
     [Fact]
@@ -298,11 +298,11 @@ public class EffectQuadComponentSubmissionTests
 
         var warning = Assert.Single(logger.Warnings);
         Assert.Contains(SheetNotInCatalog.ToString(), warning);
-        var entries = GetSpriteDatas(wired.Renderer);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), wired.Renderer, "_spriteDatas");
         Assert.Equal(3, entries.Count);
         foreach (var entry in entries)
         {
-            Assert.Equal(good, (RenderSortKey2D)GetField(entry!, "SortKey"));
+            Assert.Equal(good, (RenderSortKey2D)TestReflection.GetField(entry!, "SortKey"));
         }
     }
 
@@ -326,7 +326,7 @@ public class EffectQuadComponentSubmissionTests
         }
 
         Assert.Single(logger.Warnings);
-        Assert.Empty(GetSpriteDatas(wired.Renderer));
+        Assert.Empty(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), wired.Renderer, "_spriteDatas"));
     }
 
     [Fact]
@@ -375,21 +375,21 @@ public class EffectQuadComponentSubmissionTests
 
     private static void AssertEntry(object entry, Texture2D texture, Rectangle scissor, RenderSortKey2D key, SpriteBlendMode blend)
     {
-        Assert.Same(texture, GetField(entry, "Texture"));
-        Assert.Equal(scissor, (Rectangle)GetField(entry, "ScissorRectangle"));
-        Assert.Equal(key, (RenderSortKey2D)GetField(entry, "SortKey"));
-        Assert.True((bool)GetField(entry, "HasSortKey"));
-        Assert.Equal(blend, (SpriteBlendMode)GetField(entry, "BlendMode"));
-        Assert.Equal(Color.White, (Color)GetField(entry, "Color"));
-        Assert.True((bool)GetField(entry, "PsxQuad"));
+        Assert.Same(texture, TestReflection.GetField(entry, "Texture"));
+        Assert.Equal(scissor, (Rectangle)TestReflection.GetField(entry, "ScissorRectangle"));
+        Assert.Equal(key, (RenderSortKey2D)TestReflection.GetField(entry, "SortKey"));
+        Assert.True((bool)TestReflection.GetField(entry, "HasSortKey"));
+        Assert.Equal(blend, (SpriteBlendMode)TestReflection.GetField(entry, "BlendMode"));
+        Assert.Equal(Color.White, (Color)TestReflection.GetField(entry, "Color"));
+        Assert.True((bool)TestReflection.GetField(entry, "PsxQuad"));
 
         // z = 0, the centre of the four corners; the four vertices are the corners as offsets from it, in the slots TR, BR, BL, TL.
-        var world = (Matrix)GetField(entry, "WorldMatrix");
+        var world = (Matrix)TestReflection.GetField(entry, "WorldMatrix");
         Assert.Equal(Matrix.CreateTranslation(Center.X, Center.Y, 0f), world);
-        Assert.Equal(new Vector3(Tr - Center, 0f), ((VertexPositionTexture)GetField(entry, "TopLeft")).Position);
-        Assert.Equal(new Vector3(Br - Center, 0f), ((VertexPositionTexture)GetField(entry, "TopRight")).Position);
-        Assert.Equal(new Vector3(Bl - Center, 0f), ((VertexPositionTexture)GetField(entry, "BottomRight")).Position);
-        Assert.Equal(new Vector3(Tl - Center, 0f), ((VertexPositionTexture)GetField(entry, "BottomLeft")).Position);
+        Assert.Equal(new Vector3(Tr - Center, 0f), ((VertexPositionTexture)TestReflection.GetField(entry, "TopLeft")).Position);
+        Assert.Equal(new Vector3(Br - Center, 0f), ((VertexPositionTexture)TestReflection.GetField(entry, "TopRight")).Position);
+        Assert.Equal(new Vector3(Bl - Center, 0f), ((VertexPositionTexture)TestReflection.GetField(entry, "BottomRight")).Position);
+        Assert.Equal(new Vector3(Tl - Center, 0f), ((VertexPositionTexture)TestReflection.GetField(entry, "BottomLeft")).Position);
     }
 
     /// <summary>One game frame: the update, then the draw that submits.</summary>
@@ -408,7 +408,7 @@ public class EffectQuadComponentSubmissionTests
     private static Wired CreateWired()
     {
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-        SetNonPublicField(game, typeof(Game), "_components", new GameComponentCollection());
+        TestReflection.SetField(typeof(Game), game, "_components", new GameComponentCollection());
         var renderer = new SpriteRendererComponent(game);
 
         // The scissor of the device: a service whose device is an uninitialised object answers an empty rectangle.
@@ -428,8 +428,8 @@ public class EffectQuadComponentSubmissionTests
         }
 
         var catalog = new SheetCatalog();
-        SetAutoProperty(game, "SpriteRendererComponent", renderer);
-        SetAutoProperty(game, "AssetContentManager", catalog.Assets);
+        TestReflection.SetBackingField(game, "SpriteRendererComponent", renderer);
+        TestReflection.SetBackingField(game, "AssetContentManager", catalog.Assets);
 
         var component = new EffectQuadComponent(game);
         return new Wired(component, renderer, catalog);
@@ -510,37 +510,9 @@ public class EffectQuadComponentSubmissionTests
     private static Texture2D CreateTexture()
     {
         var texture = (Texture2D)RuntimeHelpers.GetUninitializedObject(typeof(Texture2D));
-        SetNonPublicField(texture, typeof(Texture2D), "width", TextureSize);
-        SetNonPublicField(texture, typeof(Texture2D), "height", TextureSize);
+        TestReflection.SetField(typeof(Texture2D), texture, "width", TextureSize);
+        TestReflection.SetField(typeof(Texture2D), texture, "height", TextureSize);
         return texture;
-    }
-
-    private static System.Collections.IList GetSpriteDatas(SpriteRendererComponent component)
-    {
-        var field = typeof(SpriteRendererComponent).GetField("_spriteDatas", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (System.Collections.IList)field!.GetValue(component)!;
-    }
-
-    private static object GetField(object instance, string fieldName)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return field!.GetValue(instance)!;
-    }
-
-    private static void SetNonPublicField(object instance, Type declaringType, string fieldName, object value)
-    {
-        var field = declaringType.GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
-    }
-
-    private static void SetAutoProperty(object instance, string propertyName, object value)
-    {
-        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
     }
 
     private sealed class FakeGraphicsDeviceService : IGraphicsDeviceService

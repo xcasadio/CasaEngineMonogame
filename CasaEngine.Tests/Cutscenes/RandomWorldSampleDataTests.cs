@@ -84,12 +84,8 @@ public sealed class RandomWorldSampleDataTests
 
     private static JObject ReadJson(string file)
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(directory!.FullName, "CasaEngine.MonoGame.sln")))
-        {
-            directory = directory.Parent;
-        }
+        string directory = TestRepository.FindRoot();
 
-        return JObject.Parse(File.ReadAllText(Path.Combine(directory.FullName, "Projects", "SpriteCutsceneSample", file)));
+        return JObject.Parse(File.ReadAllText(Path.Combine(directory, "Projects", "SpriteCutsceneSample", file)));
     }
 }

@@ -200,12 +200,9 @@ public sealed class SpatialRegistrationTests : IDisposable
         => typeof(World).GetMethod("RefreshQueuedSpatialBounds", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(world, null);
 
-    private static int QueuedCount(World world) => Queue(world).Count;
+    private static int QueuedCount(World world) => TestReflection.GetField<List<Entity>>(typeof(World), world, "_spatialRefreshQueue").Count;
 
-    private static bool IsQueued(World world, Entity entity) => Queue(world).Contains(entity);
-
-    private static List<Entity> Queue(World world)
-        => (List<Entity>)typeof(World).GetField("_spatialRefreshQueue", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(world)!;
+    private static bool IsQueued(World world, Entity entity) => TestReflection.GetField<List<Entity>>(typeof(World), world, "_spatialRefreshQueue").Contains(entity);
 
     private void Draw(Vector3 target)
     {

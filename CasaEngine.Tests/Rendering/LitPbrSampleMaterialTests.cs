@@ -16,7 +16,7 @@ public class LitPbrSampleMaterialTests
     [Fact]
     public void Sample_LoadsThroughTheSerializer_CompilesAndGivesALitPbrMaterial()
     {
-        var document = JObject.Parse(File.ReadAllText(Path.Combine(FindRepositoryRoot(), SamplePath)));
+        var document = JObject.Parse(File.ReadAllText(Path.Combine(TestRepository.FindRoot(), SamplePath)));
         var materialAsset = new MaterialAsset();
         MaterialAssetJsonSerializer.Load(materialAsset, document);
 
@@ -37,7 +37,7 @@ public class LitPbrSampleMaterialTests
     [Fact]
     public void Sample_IsCopiedToTheDemoOutputLikeItsSiblingContent()
     {
-        string root = FindRepositoryRoot();
+        string root = TestRepository.FindRoot();
         string contentBuild = File.ReadAllText(Path.Combine(root, "CasaEngine.Demos/Content/Content.mgcb"));
         string assetInfos = File.ReadAllText(Path.Combine(root, "CasaEngine.Demos/Content/AssetInfos.json"));
 
@@ -77,21 +77,5 @@ public class LitPbrSampleMaterialTests
         var descriptor = descriptors.Single(d => d.Key == key);
         Assert.Equal(category, descriptor.Category);
         Assert.Equal(hint, descriptor.EditorControlHint);
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
     }
 }

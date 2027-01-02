@@ -11,7 +11,7 @@ public class LightingShaderCoverageTests
     [InlineData("skinEffect.fx")]
     public void MaterialFacingLightingShaders_DeclareExpandedDirectionalLightSlots(string shaderFileName)
     {
-        string source = LoadShaderSource(shaderFileName);
+        string source = TestShaderText.Read(shaderFileName);
 
         Assert.Contains("ActiveDirectionalLightCount", source);
 
@@ -26,8 +26,8 @@ public class LightingShaderCoverageTests
     [Fact]
     public void MaterialFacingLightingShaders_UseDynamicActiveLightCountOutsideOneLightVariants()
     {
-        string litForwardSource = LoadShaderSource("LitForward.fx");
-        string skinnedSource = LoadShaderSource("skinEffect.fx");
+        string litForwardSource = TestShaderText.Read("LitForward.fx");
+        string skinnedSource = TestShaderText.Read("skinEffect.fx");
 
         // The second normal is the one the shadow lookup is offset along: the vertex normal N in the two normal-map techniques (the
         // normal map lights the pixel), the lighting normal itself everywhere else.
@@ -44,7 +44,7 @@ public class LightingShaderCoverageTests
     [Fact]
     public void LightingInclude_SupportsConfiguredDirectionalLightCap()
     {
-        string includeSource = LoadShaderSource("Lighting.fxh");
+        string includeSource = TestShaderText.Read("Lighting.fxh");
         int lastLightIndex = LightingContext.MaxDirectionalLights - 1;
 
         Assert.Contains($"static const int MaxDirectionalLights = {LightingContext.MaxDirectionalLights};", includeSource);
@@ -58,7 +58,7 @@ public class LightingShaderCoverageTests
     [InlineData("skinEffect.fx")]
     public void MaterialFacingLightingShaders_DeclareExpandedLocalLightSlots(string shaderFileName)
     {
-        string source = LoadShaderSource(shaderFileName);
+        string source = TestShaderText.Read(shaderFileName);
 
         for (int index = 0; index < LightingContext.MaxPointLights; index++)
         {
@@ -82,7 +82,7 @@ public class LightingShaderCoverageTests
     [Fact]
     public void LightingInclude_UsesExplicitLocalLightSlotAccumulation()
     {
-        string includeSource = LoadShaderSource("Lighting.fxh");
+        string includeSource = TestShaderText.Read("Lighting.fxh");
 
         Assert.Contains("AccumulatePointLightSlots", includeSource);
         Assert.Contains("AccumulateSpotLightSlots", includeSource);
@@ -97,7 +97,7 @@ public class LightingShaderCoverageTests
     [Fact]
     public void SkinnedLightingShader_ConsumesEnvironmentAmbientAndReflectionBindings()
     {
-        string skinnedSource = LoadShaderSource("skinEffect.fx");
+        string skinnedSource = TestShaderText.Read("skinEffect.fx");
 
         Assert.Contains("#define HAS_ENVIRONMENT_BINDINGS 1", skinnedSource);
         Assert.Contains("EnvironmentAmbientColor", skinnedSource);
@@ -112,8 +112,8 @@ public class LightingShaderCoverageTests
     [Fact]
     public void LitForwardShader_ConsumesDirectionalShadowBindingsWithoutShadowingAmbientOrEnvironmentInTheDefaultMode()
     {
-        string litForwardSource = LoadShaderSource("LitForward.fx");
-        string lightingIncludeSource = LoadShaderSource("Lighting.fxh");
+        string litForwardSource = TestShaderText.Read("LitForward.fx");
+        string lightingIncludeSource = TestShaderText.Read("Lighting.fxh");
 
         Assert.Contains("DECLARE_TEXTURE(ShadowMapTexture, 6)", litForwardSource);
         Assert.Contains("ActiveShadowLightCount", litForwardSource);
@@ -137,7 +137,7 @@ public class LightingShaderCoverageTests
     [Fact]
     public void SkinnedLightingShader_DeclaresShadowBindingsAndDepthTechniques()
     {
-        string skinnedSource = LoadShaderSource("skinEffect.fx");
+        string skinnedSource = TestShaderText.Read("skinEffect.fx");
 
         Assert.Contains("DECLARE_TEXTURE(ShadowMapTexture, 6)", skinnedSource);
         Assert.Contains("ActiveShadowLightCount", skinnedSource);
@@ -154,7 +154,7 @@ public class LightingShaderCoverageTests
     [Fact]
     public void SkinnedLightingShader_ConvergesAmbientAndAlphaTestWithLitForward()
     {
-        string skinnedSource = LoadShaderSource("skinEffect.fx");
+        string skinnedSource = TestShaderText.Read("skinEffect.fx");
 
         // Ambient term uses the same AmbientColor/MaterialAmbientColor/EnvironmentAmbientColor
         // formula as LitForward.fx's ComputeBaseAmbientTerm, instead of ignoring the
@@ -184,8 +184,8 @@ public class LightingShaderCoverageTests
         string definitionPrefix,
         string callPrefix)
     {
-        string source = LoadShaderSource(shaderFileName);
-        string lightingIncludeSource = LoadShaderSource("Lighting.fxh");
+        string source = TestShaderText.Read(shaderFileName);
+        string lightingIncludeSource = TestShaderText.Read("Lighting.fxh");
 
         int definitionStart = source.IndexOf(definitionPrefix, StringComparison.Ordinal);
         Assert.True(definitionStart >= 0, $"{definitionPrefix} is not defined in {shaderFileName}.");
@@ -212,8 +212,8 @@ public class LightingShaderCoverageTests
     [InlineData("skinEffect.fx", "float3 ComputeSkinnedAmbientContribution(")]
     public void AmbientSource_IsDeclaredInBothShadersAndSelectsTheFlatAmbientPath(string shaderFileName, string definitionPrefix)
     {
-        string source = LoadShaderSource(shaderFileName);
-        string lightingIncludeSource = LoadShaderSource("Lighting.fxh");
+        string source = TestShaderText.Read(shaderFileName);
+        string lightingIncludeSource = TestShaderText.Read("Lighting.fxh");
 
         // The flag has its own uniform, distinct from HasEnvironmentCubeTexture, bound by name from the engine.
         Assert.Contains($"float {ShaderParameterNames.UseFlatAmbientSource} _ps(c36) _cb(c32.z);", source);
@@ -239,7 +239,7 @@ public class LightingShaderCoverageTests
     [InlineData("skinEffect.fx")]
     public void ShadowStyleUniforms_AreDeclaredInBothShadersWithoutSharingASlot(string shaderFileName)
     {
-        string source = LoadShaderSource(shaderFileName);
+        string source = TestShaderText.Read(shaderFileName);
 
         Assert.Equal("ShadowApplyMode", ShaderParameterNames.ShadowApplyMode);
         Assert.Equal("ShadowTintColor", ShaderParameterNames.ShadowTintColor);
@@ -253,9 +253,9 @@ public class LightingShaderCoverageTests
     [Fact]
     public void ShadowTint_IsAppliedByEveryShadowReceivingPixelShaderAndNeverToTheEmissiveColour()
     {
-        string litForwardSource = LoadShaderSource("LitForward.fx");
-        string skinnedSource = LoadShaderSource("skinEffect.fx");
-        string lightingIncludeSource = LoadShaderSource("Lighting.fxh");
+        string litForwardSource = TestShaderText.Read("LitForward.fx");
+        string skinnedSource = TestShaderText.Read("skinEffect.fx");
+        string lightingIncludeSource = TestShaderText.Read("Lighting.fxh");
 
         // The tint takes the emissive colour so that it can leave it out; it is skipped entirely in the default mode.
         Assert.Contains("float3 ApplyShadowTint(float3 litColor, float3 emissiveColor, float shadowFactor)", lightingIncludeSource);
@@ -292,8 +292,8 @@ public class LightingShaderCoverageTests
     [InlineData("skinEffect.fx")]
     public void ShadowFilterRadius_IsDeclaredInBothShadersAndDrivesAFixedPoissonDisc(string shaderFileName)
     {
-        string source = LoadShaderSource(shaderFileName);
-        string lightingIncludeSource = LoadShaderSource("Lighting.fxh");
+        string source = TestShaderText.Read(shaderFileName);
+        string lightingIncludeSource = TestShaderText.Read("Lighting.fxh");
 
         Assert.Equal("ShadowFilterRadius", ShaderParameterNames.ShadowFilterRadius);
         Assert.Contains($"float {ShaderParameterNames.ShadowFilterRadius} _ps(c106) _cb(c96.w);", source);
@@ -323,8 +323,8 @@ public class LightingShaderCoverageTests
     [InlineData("skinEffect.fx")]
     public void ShadowFilterTaps_IsDeclaredInTheShadersAndSelectsAVogelDiscOf32Or64TapsOverThePoissonDisc(string shaderFileName)
     {
-        string source = LoadShaderSource(shaderFileName);
-        string lightingIncludeSource = LoadShaderSource("Lighting.fxh");
+        string source = TestShaderText.Read(shaderFileName);
+        string lightingIncludeSource = TestShaderText.Read("Lighting.fxh");
 
         Assert.Equal("ShadowFilterTaps", ShaderParameterNames.ShadowFilterTaps);
         Assert.Contains($"float {ShaderParameterNames.ShadowFilterTaps} _ps(c107) _cb(c97.y);", source);
@@ -355,8 +355,8 @@ public class LightingShaderCoverageTests
     [InlineData("skinEffect.fx")]
     public void ShadowFadeWidth_IsDeclaredInBothShadersAndFadesTheFactorToLitOnASquareBand(string shaderFileName)
     {
-        string source = LoadShaderSource(shaderFileName);
-        string lightingIncludeSource = LoadShaderSource("Lighting.fxh");
+        string source = TestShaderText.Read(shaderFileName);
+        string lightingIncludeSource = TestShaderText.Read("Lighting.fxh");
 
         Assert.Equal("ShadowFadeWidth", ShaderParameterNames.ShadowFadeWidth);
         Assert.Contains($"float {ShaderParameterNames.ShadowFadeWidth} _ps(c107) _cb(c97.x);", source);
@@ -382,7 +382,7 @@ public class LightingShaderCoverageTests
     [Fact]
     public void DetailTexture_IsDeclaredInLitForwardAndMultipliesTheBaseColourInsideSampleBaseTexture()
     {
-        string source = LoadShaderSource("LitForward.fx");
+        string source = TestShaderText.Read("LitForward.fx");
 
         // The sampler takes the next free texture slot (0 to 6 are taken) and the two uniforms are bound by name.
         Assert.Contains("DECLARE_TEXTURE(DetailTexture, 7);", source);
@@ -408,8 +408,8 @@ public class LightingShaderCoverageTests
     [Fact]
     public void DetailTexture_IsNotSupportedByTheSkinnedShaderNorTheShadowPass()
     {
-        string skinnedSource = LoadShaderSource("skinEffect.fx");
-        string lightingIncludeSource = LoadShaderSource("Lighting.fxh");
+        string skinnedSource = TestShaderText.Read("skinEffect.fx");
+        string lightingIncludeSource = TestShaderText.Read("Lighting.fxh");
 
         Assert.DoesNotContain("DetailTexture", skinnedSource);
         Assert.DoesNotContain("DetailTexture", lightingIncludeSource);
@@ -428,35 +428,13 @@ public class LightingShaderCoverageTests
         return count;
     }
 
-    private static string LoadShaderSource(string shaderFileName)
-    {
-        string shaderPath = Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Shaders", shaderFileName);
-        return File.ReadAllText(shaderPath);
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
-    }
-
     [Theory]
     [InlineData("LitForward.fx")]
     [InlineData("LitPbr.fx")]
     [InlineData("skinEffect.fx")]
     public void ShadowLinearDepth_IsDeclaredOnceInEachReceiverShaderAfterShadowFilterTaps(string shaderFileName)
     {
-        string source = LoadShaderSource(shaderFileName);
+        string source = TestShaderText.Read(shaderFileName);
 
         Assert.Equal("ShadowLinearDepthNear", ShaderParameterNames.ShadowLinearDepthNear);
         Assert.Equal("ShadowLinearDepthScale", ShaderParameterNames.ShadowLinearDepthScale);
@@ -476,7 +454,7 @@ public class LightingShaderCoverageTests
     [Fact]
     public void ShadowLinearDepth_ReplacesTheDepthOfTheReceiverBetweenTheOpenGlRemapAndTheBias()
     {
-        string lighting = LoadShaderSource("Lighting.fxh");
+        string lighting = TestShaderText.Read("Lighting.fxh");
         int definitionStart = lighting.IndexOf("float ComputeDirectionalShadowFactor(", StringComparison.Ordinal);
         string definition = lighting[definitionStart..lighting.IndexOf("\n}", definitionStart, StringComparison.Ordinal)];
 

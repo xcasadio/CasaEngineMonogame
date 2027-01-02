@@ -19,7 +19,7 @@ public class TonemapShaderCoverageTests
     public void TonemapShader_DeclaresBothOperatorTechniques()
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (Match match in TechniqueRegex.Matches(ReadShader()))
+        foreach (Match match in TechniqueRegex.Matches(TestShaderText.Read("Tonemap.fx")))
         {
             names.Add(match.Groups["name"].Value);
         }
@@ -31,7 +31,7 @@ public class TonemapShaderCoverageTests
     [Fact]
     public void TonemapShader_DeclaresExposureAndTheSourceTexture()
     {
-        string source = ReadShader();
+        string source = TestShaderText.Read("Tonemap.fx");
 
         Assert.Contains($"float {ShaderParameterNames.Exposure}", source, StringComparison.Ordinal);
         Assert.Contains($"Texture2D {ShaderParameterNames.SceneTexture};", source, StringComparison.Ordinal);
@@ -41,7 +41,7 @@ public class TonemapShaderCoverageTests
     [Fact]
     public void TonemapShader_AppliesExposureBeforeTheOperatorAndEncodesTheOutput()
     {
-        string source = ReadShader();
+        string source = TestShaderText.Read("Tonemap.fx");
 
         Assert.Equal(2, Regex.Matches(source, @"\*\s*Exposure").Count);
         Assert.Contains("c / (1.0f + c)", source, StringComparison.Ordinal);
@@ -53,7 +53,7 @@ public class TonemapShaderCoverageTests
     [Fact]
     public void TonemapShader_IsPixelOnlySoSpriteBatchKeepsItsVertexShader()
     {
-        string source = ReadShader();
+        string source = TestShaderText.Read("Tonemap.fx");
 
         Assert.DoesNotContain("VertexShader", source, StringComparison.Ordinal);
         Assert.Equal(2, Regex.Matches(source, @"PixelShader\s*=\s*compile").Count);
@@ -62,7 +62,7 @@ public class TonemapShaderCoverageTests
     [Fact]
     public void ContentPipeline_IncludesTonemapShader()
     {
-        string mgcb = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Content.mgcb"));
+        string mgcb = File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Content", "Content.mgcb"));
 
         Assert.Contains("#begin Shaders/Tonemap.fx", mgcb, StringComparison.Ordinal);
         Assert.Contains("/build:Shaders/Tonemap.fx", mgcb, StringComparison.Ordinal);
@@ -82,9 +82,9 @@ public class TonemapShaderCoverageTests
     public void RenderPipeline_HoldsAndReloadsTheTonemapShader()
     {
         string source = File.ReadAllText(Path.Combine(
-            FindRepositoryRoot(), "CasaEngine", "Framework", "Rendering", "RenderPipeline.cs"));
+            TestRepository.FindRoot(), "CasaEngine", "Framework", "Rendering", "RenderPipeline.cs"));
         string game = File.ReadAllText(Path.Combine(
-            FindRepositoryRoot(), "CasaEngine", "Framework", "Application", "CasaEngineGame.cs"));
+            TestRepository.FindRoot(), "CasaEngine", "Framework", "Application", "CasaEngineGame.cs"));
 
         Assert.Contains("ShaderWrapper _tonemapShader", source, StringComparison.Ordinal);
         Assert.Contains("case BuiltInShaderCatalog.TonemapContentName:", game, StringComparison.Ordinal);
@@ -94,7 +94,7 @@ public class TonemapShaderCoverageTests
     [Fact]
     public void TonemapShader_DeclaresTheColourAdjustmentUniformsWithNeutralDefaults()
     {
-        string source = ReadShader();
+        string source = TestShaderText.Read("Tonemap.fx");
 
         Assert.Contains($"float {ShaderParameterNames.ColorAdjustmentActive} = 0.0f;", source, StringComparison.Ordinal);
         Assert.Contains($"float3 {ShaderParameterNames.ColorOffset} = float3(0.0f, 0.0f, 0.0f);", source, StringComparison.Ordinal);
@@ -105,7 +105,7 @@ public class TonemapShaderCoverageTests
     [Fact]
     public void TonemapShader_AdjustDisplayColorAppliesOffsetThenBrightnessThenContrastThenSaturates()
     {
-        string source = ReadShader();
+        string source = TestShaderText.Read("Tonemap.fx");
         string body = ExtractFunctionBody(source, "float3 AdjustDisplayColor(float3 displayColor)");
 
         int offset = body.IndexOf("float3 c = displayColor + ColorOffset;", StringComparison.Ordinal);
@@ -124,7 +124,7 @@ public class TonemapShaderCoverageTests
     [InlineData("float4 PS_AcesApprox(PS_INPUT input) : COLOR0")]
     public void TonemapShader_EachPixelShaderGuardsTheAdjustmentJustBeforeItsUnchangedReturn(string signature)
     {
-        string body = ExtractFunctionBody(ReadShader(), signature);
+        string body = ExtractFunctionBody(TestShaderText.Read("Tonemap.fx"), signature);
 
         const string guard = "if (ColorAdjustmentActive > 0.5f) { return float4(AdjustDisplayColor(EncodeForDisplay(c)), 1.0f); }";
         const string existingReturn = "return float4(EncodeForDisplay(c), 1.0f);";
@@ -147,26 +147,5 @@ public class TonemapShaderCoverageTests
         int close = source.IndexOf("\n}", open, StringComparison.Ordinal);
         Assert.True(open >= 0 && close > open, $"the body of {signature} could not be read");
         return source.Substring(open, close - open);
-    }
-
-    private static string ReadShader()
-    {
-        return File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Shaders", "Tonemap.fx"));
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
     }
 }

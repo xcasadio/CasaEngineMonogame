@@ -92,23 +92,16 @@ public sealed class EntityDetailsGameModeRowsTests : IDisposable
         }));
 
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-        SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
+        TestReflection.SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
 
         var world = new World
         {
             PlayerStartupSettingsAssetId = ModeA,
             GameplayModeAssetId = GameplayA,
         };
-        SetBackingField(world, nameof(World.Game), game);
+        TestReflection.SetBackingField(world, nameof(World.Game), game);
         world.LoadPlayerStartupSettings();
         return world;
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
     }
 
     private static EntityDetailsPanel OpenPanel()

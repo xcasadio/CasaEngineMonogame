@@ -24,7 +24,7 @@ public class VideoSpriteSampleDataTests
     public void TheCommittedClip_IsByteForByteTheOutputOfTheTestEncoderAndTheCopyOfTheVideoSampleClip()
     {
         var committed = File.ReadAllBytes(Path.Combine(ProjectPath(), "Videos", "clip.mdecvideo"));
-        var videoSample = File.ReadAllBytes(Path.Combine(RepositoryRoot(), "Projects", "VideoSample", "Videos", "clip.mdecvideo"));
+        var videoSample = File.ReadAllBytes(Path.Combine(TestRepository.FindRoot(), "Projects", "VideoSample", "Videos", "clip.mdecvideo"));
 
         Assert.True(VideoSampleClip.Build().AsSpan().SequenceEqual(committed), "Videos/clip.mdecvideo differs from VideoSampleClip.Build().");
         Assert.True(videoSample.AsSpan().SequenceEqual(committed));
@@ -294,22 +294,5 @@ public class VideoSpriteSampleDataTests
     private static JToken Catalog()
         => JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "AssetInfos.json")))["asset_infos"]!;
 
-    private static string ProjectPath() => Path.Combine(RepositoryRoot(), "Projects", "VideoSpriteSample");
-
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
-    }
+    private static string ProjectPath() => Path.Combine(TestRepository.FindRoot(), "Projects", "VideoSpriteSample");
 }

@@ -10,7 +10,7 @@ namespace CasaEngine.Tests.Animation;
 public sealed class SkinnedAnimationSampleGroundTests
 {
     private static readonly string ProjectPath = Path.Combine(
-        AppContext.BaseDirectory, "..", "..", "..", "..", "Projects", "SkinnedAnimationSample");
+        TestRepository.FindRoot(), "Projects", "SkinnedAnimationSample");
 
     [Theory]
     // The extents of the triangles of DemoGround tagged wood, then grass.

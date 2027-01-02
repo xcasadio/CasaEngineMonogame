@@ -136,7 +136,7 @@ public sealed class EditorWorldOperationsTests : IDisposable
         AddEntity("d");
         string[] order = ["a", "b", "c", "d"];
 
-        Assert.True(WorldViewportPanel.DeleteEntities(Context, _world, [c, a]));
+        Assert.True(EditorWorldOperations.DeleteEntities(Context, _world, [c, a]));
         UndoRedo(() => Assert.Equal(["b", "d"], WorldNames()), () => Assert.Equal(order, WorldNames()));
         History.Undo();
 
@@ -238,7 +238,7 @@ public sealed class EditorWorldOperationsTests : IDisposable
                 Assert.True(EditorWorldOperations.TryReparentEntity(Context, _world, child, parent, out _));
                 break;
             case "viewport delete":
-                Assert.True(WorldViewportPanel.DeleteEntities(Context, _world, [child]));
+                Assert.True(EditorWorldOperations.DeleteEntities(Context, _world, [child]));
                 break;
         }
 
@@ -271,10 +271,10 @@ public sealed class EditorWorldOperationsTests : IDisposable
             var child = Assert.Single(root.Children);
             long revision = History.CurrentRevision;
 
-            Assert.False(WorldViewportPanel.DeleteEntities(Context, _world, [child]));
+            Assert.False(EditorWorldOperations.DeleteEntities(Context, _world, [child]));
             Assert.Equal(revision, History.CurrentRevision);
             Assert.Same(root, child.Parent);
-            Assert.True(WorldViewportPanel.DeleteEntities(Context, _world, [root]));
+            Assert.True(EditorWorldOperations.DeleteEntities(Context, _world, [root]));
             UndoRedo(
                 () => Assert.Empty(EditorEntityJsonSerializer.GetEntityReferences(_world)),
                 () => Assert.Equal(assetId, Assert.Single(EditorEntityJsonSerializer.GetEntityReferences(_world)).AssetId));

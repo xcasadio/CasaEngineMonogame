@@ -33,7 +33,7 @@ public class FogShaderCoverageTests
     [InlineData("skinEffect.fx")]
     public void EveryFogShader_DeclaresTheFogConstantsBeforeIncludingTheFogFile(string shaderFileName)
     {
-        string source = LoadShaderSource(shaderFileName);
+        string source = TestShaderText.Read(shaderFileName);
         string constants = ConstantsBlock(source);
 
         foreach (string declaration in new[]
@@ -59,7 +59,7 @@ public class FogShaderCoverageTests
     public void UnlitTexture_DeclaresTheFogConstantsBeforeIncludingTheFogFileAndFogsBothTechniques()
     {
         // UnlitTexture declares plain globals (no constant buffer macros): the constants and EyePosition come before the include.
-        string source = LoadShaderSource("UnlitTexture.fx");
+        string source = TestShaderText.Read("UnlitTexture.fx");
 
         foreach (string declaration in new[]
         {
@@ -99,7 +99,7 @@ public class FogShaderCoverageTests
     [Fact]
     public void FogInclude_IsAnEarlyReturnWhenOffAndReadsOnlyTheDeclaredConstants()
     {
-        string source = LoadShaderSource("Fog.fxh");
+        string source = TestShaderText.Read("Fog.fxh");
 
         Assert.Contains("float3 ApplyFog(float3 color, float3 positionWS, float fogColorScale)", source);
 
@@ -116,7 +116,7 @@ public class FogShaderCoverageTests
     [Fact]
     public void LitPbr_AppliesTheFogLastWithTheDiffuseOpacity()
     {
-        string source = LoadShaderSource("LitPbr.fx");
+        string source = TestShaderText.Read("LitPbr.fx");
         string shade = ExtractFunctionBody(source, "float4 ShadePbr(");
 
         Assert.Equal(1, CountOccurrences(source, "ApplyFog("));
@@ -140,7 +140,7 @@ public class FogShaderCoverageTests
     [InlineData("PSBasicPixelLightingTxNormReflection")]
     public void LitForward_EveryPixelLightingShaderEndsWithTheFog(string pixelShader)
     {
-        string body = ExtractFunctionBody(LoadShaderSource("LitForward.fx"), "float4 " + pixelShader + "(");
+        string body = ExtractFunctionBody(TestShaderText.Read("LitForward.fx"), "float4 " + pixelShader + "(");
 
         Assert.Equal(1, CountOccurrences(body, "ApplyFog("));
         Assert.Contains("color.rgb = ApplyFog(color.rgb, pin.PositionWS.xyz, 1.0f);", body);
@@ -151,7 +151,7 @@ public class FogShaderCoverageTests
     public void LitForward_VertexLitAndFlatPixelShadersAreLeftOutOfTheFog()
     {
         // D7: the vertex-lit techniques, which no code reaches, and the unlit flat colours do not receive the fog.
-        string source = LoadShaderSource("LitForward.fx");
+        string source = TestShaderText.Read("LitForward.fx");
 
         Assert.Equal(8, CountOccurrences(source, "ApplyFog("));
         foreach (string name in new[] { "PSBasic", "PSBasicTx", "PSBasicVertexLighting", "PSBasicVertexLightingTx" })
@@ -166,7 +166,7 @@ public class FogShaderCoverageTests
     [InlineData("PixelShaderRiggedModelDrawUnlit", "color = ApplyFog(color, input.Position3D, 1.0f);", "color *= coverage;")]
     public void SkinEffect_BlendsTheFogBeforeThePremultiplication(string pixelShader, string fogLine, string premultiplyLine)
     {
-        string body = ExtractFunctionBody(LoadShaderSource("skinEffect.fx"), "float4 " + pixelShader + "(");
+        string body = ExtractFunctionBody(TestShaderText.Read("skinEffect.fx"), "float4 " + pixelShader + "(");
 
         Assert.Equal(1, CountOccurrences(body, "ApplyFog("));
         int fog = body.IndexOf(fogLine, StringComparison.Ordinal);
@@ -219,28 +219,6 @@ public class FogShaderCoverageTests
         }
 
         return count;
-    }
-
-    private static string LoadShaderSource(string shaderFileName)
-    {
-        string shaderPath = Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Shaders", shaderFileName);
-        return File.ReadAllText(shaderPath).Replace("\r\n", "\n");
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
     }
 }
 

@@ -55,12 +55,12 @@ public class AnimatedSpriteComposedSortTests
         var world = new CasaEngine.Framework.Scene.World.World();
         var entityRoot = new TestSceneComponent();
         var entity = new Entity { RootComponent = entityRoot };
-        SetProperty(entity, nameof(Entity.World), world);
+        TestReflection.SetProperty(entity, nameof(Entity.World), world);
 
         var component = new AnimatedSpriteComponent();
         component.LocalPosition = new Vector3(0f, 0f, 0f);
         entityRoot.AddChildComponent(component);
-        SetPrivateField(component, "_depthSortable2DComponent", new DepthSortable2DComponent
+        TestReflection.SetField(component, "_depthSortable2DComponent", new DepthSortable2DComponent
         {
             SortMode = DepthSortMode2D.TopDownYUp,
             LocalSortOffset = 0,
@@ -69,7 +69,7 @@ public class AnimatedSpriteComposedSortTests
         component.AddAnimation(new CasaEngine.Framework.Assets.Animations.Animation2d(animationData));
         component.SetCurrentAnimation(0, true);
 
-        var runtimeState = GetSampler(component).RuntimeState;
+        var runtimeState = TestReflection.GetField<Animation2dCompositionSampler>(typeof(AnimatedSpriteComponent), component, "_currentCompositionSampler").RuntimeState;
         Assert.Equal(2, runtimeState.PartCount);
         var torsoPart = runtimeState.GetPart(0);
         var legsPart = runtimeState.GetPart(1);
@@ -108,11 +108,10 @@ public class AnimatedSpriteComposedSortTests
         var world = new CasaEngine.Framework.Scene.World.World();
         var entityRoot = new TestSceneComponent();
         var entity = new Entity { RootComponent = entityRoot };
-        SetProperty(entity, nameof(Entity.World), world);
+        TestReflection.SetProperty(entity, nameof(Entity.World), world);
         var component = new AnimatedSpriteComponent();
         entityRoot.AddChildComponent(component);
-        SetPrivateField(component, "_spriteRenderer",
-            (SpriteRendererComponent)RuntimeHelpers.GetUninitializedObject(typeof(SpriteRendererComponent)));
+        TestReflection.SetField(component, "_spriteRenderer", (SpriteRendererComponent)RuntimeHelpers.GetUninitializedObject(typeof(SpriteRendererComponent)));
         component.AddAnimation(new CasaEngine.Framework.Assets.Animations.Animation2d(animationData));
         component.SetCurrentAnimation(0, true);
         var draw = typeof(AnimatedSpriteComponent).GetMethod("DrawComposedAnimation", BindingFlags.Instance | BindingFlags.NonPublic)!;
@@ -144,27 +143,6 @@ public class AnimatedSpriteComposedSortTests
         public void WriteInfo(string msg) { }
         public void WriteWarning(string msg) { }
         public void WriteError(string msg) => Errors.Add(msg);
-    }
-
-    private static Animation2dCompositionSampler GetSampler(AnimatedSpriteComponent component)
-    {
-        var field = typeof(AnimatedSpriteComponent).GetField("_currentCompositionSampler", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (Animation2dCompositionSampler)field!.GetValue(component)!;
-    }
-
-    private static void SetPrivateField(object target, string fieldName, object value)
-    {
-        var field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(target, value);
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
     }
 
     private sealed class TestSceneComponent : SceneComponent

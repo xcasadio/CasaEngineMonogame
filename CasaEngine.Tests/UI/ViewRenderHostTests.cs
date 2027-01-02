@@ -192,12 +192,9 @@ public class ViewRenderHostTests
 
     private static void Raise(CasaEngineGame game)
     {
-        (EventField(game, "PreviewUpdate") as EventHandler<TimeSpan>)?.Invoke(game, TimeSpan.Zero);
-        (EventField(game, "EndUpdate") as EventHandler<EventArgs>)?.Invoke(game, EventArgs.Empty);
+        (TestReflection.GetField<Delegate?>(typeof(CasaEngineGame), game, "PreviewUpdate") as EventHandler<TimeSpan>)?.Invoke(game, TimeSpan.Zero);
+        (TestReflection.GetField<Delegate?>(typeof(CasaEngineGame), game, "EndUpdate") as EventHandler<EventArgs>)?.Invoke(game, EventArgs.Empty);
     }
 
-    private static int SubscriberCount(CasaEngineGame game, string name) => EventField(game, name)?.GetInvocationList().Length ?? 0;
-
-    private static Delegate? EventField(CasaEngineGame game, string name)
-        => (Delegate?)typeof(CasaEngineGame).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game);
+    private static int SubscriberCount(CasaEngineGame game, string name) => TestReflection.GetField<Delegate?>(typeof(CasaEngineGame), game, name)?.GetInvocationList().Length ?? 0;
 }

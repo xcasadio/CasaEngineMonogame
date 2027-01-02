@@ -31,7 +31,7 @@ public class ScreenEffectComponentAboveUIRegistrationTests
     {
         var game = CreateHeadlessGame();
         var renderer = new SpriteRendererComponent(game);
-        SetSpriteRendererComponent(game, renderer);
+        TestReflection.SetField(typeof(CasaEngineGame), game, "<SpriteRendererComponent>k__BackingField", renderer);
         var view = CreateView();
         SetGameManagerWithActiveView(game, view);
 
@@ -43,7 +43,7 @@ public class ScreenEffectComponentAboveUIRegistrationTests
         component.Update(new GameTime());
         component.Draw(new GameTime());
 
-        Assert.Single(GetSpriteDatas(renderer));
+        Assert.Single(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
         Assert.Empty(view.PostUIOverlays);
     }
 
@@ -52,7 +52,7 @@ public class ScreenEffectComponentAboveUIRegistrationTests
     {
         var game = CreateHeadlessGame();
         var renderer = new SpriteRendererComponent(game);
-        SetSpriteRendererComponent(game, renderer);
+        TestReflection.SetField(typeof(CasaEngineGame), game, "<SpriteRendererComponent>k__BackingField", renderer);
         var view = CreateView();
         SetGameManagerWithActiveView(game, view);
 
@@ -62,7 +62,7 @@ public class ScreenEffectComponentAboveUIRegistrationTests
 
         component.Update(new GameTime());
 
-        Assert.Empty(GetSpriteDatas(renderer));
+        Assert.Empty(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
         Assert.Single(view.PostUIOverlays);
         Assert.Same(component, view.PostUIOverlays[0]);
     }
@@ -72,7 +72,7 @@ public class ScreenEffectComponentAboveUIRegistrationTests
     {
         var game = CreateHeadlessGame();
         var renderer = new SpriteRendererComponent(game);
-        SetSpriteRendererComponent(game, renderer);
+        TestReflection.SetField(typeof(CasaEngineGame), game, "<SpriteRendererComponent>k__BackingField", renderer);
         var view = CreateView();
         SetGameManagerWithActiveView(game, view);
 
@@ -90,7 +90,7 @@ public class ScreenEffectComponentAboveUIRegistrationTests
 
         Assert.Empty(view.PostUIOverlays);
         // BelowUI resumes submitting again once the layer flips back.
-        Assert.Single(GetSpriteDatas(renderer));
+        Assert.Single(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public class ScreenEffectComponentAboveUIRegistrationTests
     {
         var game = CreateHeadlessGame();
         var renderer = new SpriteRendererComponent(game);
-        SetSpriteRendererComponent(game, renderer);
+        TestReflection.SetField(typeof(CasaEngineGame), game, "<SpriteRendererComponent>k__BackingField", renderer);
         var view = CreateView();
         SetGameManagerWithActiveView(game, view);
 
@@ -169,13 +169,6 @@ public class ScreenEffectComponentAboveUIRegistrationTests
         return game;
     }
 
-    private static void SetSpriteRendererComponent(CasaEngineGame game, SpriteRendererComponent renderer)
-    {
-        var field = typeof(CasaEngineGame).GetField("<SpriteRendererComponent>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(game, renderer);
-    }
-
     private static void SetGameManagerWithActiveView(CasaEngineGame game, RenderView view)
     {
         var gameManager = new GameManager(null);
@@ -199,12 +192,5 @@ public class ScreenEffectComponentAboveUIRegistrationTests
         var field = typeof(ScreenEffectComponent).GetField("_pixelTexture", BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.NotNull(field);
         field!.SetValue(component, texture);
-    }
-
-    private static System.Collections.IList GetSpriteDatas(SpriteRendererComponent component)
-    {
-        var field = typeof(SpriteRendererComponent).GetField("_spriteDatas", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (System.Collections.IList)field!.GetValue(component)!;
     }
 }

@@ -131,31 +131,78 @@ internal static class EditorWorldOperations
 
     public static bool DeleteEntity(EditorHistoryContext context, World world, Entity entity, Action<Entity> select = null)
     {
-        ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(entity);
+        return DeleteEntities(context, world, [entity], select);
+    }
 
-        if (!CanChangeHierarchy(world, entity.Parent))
+    /// <summary>
+    /// Deletes entities as one undoable entry; false, without an entry, when one of them is in a referenced hierarchy.
+    /// A single deletion selects the parent, and its undo the entity.
+    /// </summary>
+    /// <param name="restoreSelection">Selects again what was selected before, for the undo of a deletion of several entities.</param>
+    public static bool DeleteEntities(EditorHistoryContext context, World world, IReadOnlyList<Entity> entities, Action<Entity> select = null,
+        Action restoreSelection = null)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        var deletions = new List<EntityWorldPlacement>(entities.Count);
+        for (int index = 0; index < entities.Count; index++)
+        {
+            var entity = entities[index];
+            deletions.Add(new EntityWorldPlacement(entity, entity.Parent));
+        }
+
+        if (!CanDeleteEntities(world, deletions))
         {
             return false;
         }
 
-        Entity parent = entity.Parent;
-        var placement = new EntityWorldPlacement(entity, parent);
+        Entity nextSelection = deletions.Count == 1 ? deletions[0].Parent : null;
+        string description = deletions.Count == 1 ? "Delete Entity" : $"Delete {deletions.Count} Entities";
+
         Execute(
             context,
-            "Delete Entity",
+            description,
             () =>
             {
-                if (!CanChangeHierarchy(world, entity.Parent)) return;
-                placement.Leave(world);
-                select?.Invoke(parent);
+                if (!CanDeleteEntities(world, deletions)) return;
+                for (int index = 0; index < deletions.Count; index++)
+                {
+                    deletions[index].Leave(world);
+                }
+
+                select?.Invoke(nextSelection);
             },
             () =>
             {
-                if (!CanChangeHierarchy(world, parent)) return;
-                placement.Enter(world);
-                select?.Invoke(entity);
+                if (!CanDeleteEntities(world, deletions)) return;
+                // The reverse of the order they left, so that each one finds its place back.
+                for (int index = deletions.Count - 1; index >= 0; index--)
+                {
+                    deletions[index].Enter(world);
+                }
+
+                if (deletions.Count > 1 && restoreSelection != null)
+                {
+                    restoreSelection();
+                }
+                else
+                {
+                    select?.Invoke(deletions.Count == 1 ? deletions[0].Entity : null);
+                }
             });
+        return true;
+    }
+
+    private static bool CanDeleteEntities(World world, IReadOnlyList<EntityWorldPlacement> deletions)
+    {
+        foreach (var deletion in deletions)
+        {
+            if (!CanChangeHierarchy(world, deletion.Parent) || !CanChangeHierarchy(world, deletion.Entity.Parent))
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 

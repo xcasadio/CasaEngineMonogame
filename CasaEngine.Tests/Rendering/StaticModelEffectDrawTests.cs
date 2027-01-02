@@ -304,7 +304,7 @@ public sealed class StaticModelEffectDrawTests
 
     private static IReadOnlySet<string> LoadTechniqueNames(string shaderFileName)
     {
-        string source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Shaders", shaderFileName));
+        string source = File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Content", "Shaders", shaderFileName));
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (Match match in Regex.Matches(source, @"TECHNIQUE\s*\(\s*(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*,"))
         {
@@ -312,21 +312,5 @@ public sealed class StaticModelEffectDrawTests
         }
 
         return names;
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
     }
 }

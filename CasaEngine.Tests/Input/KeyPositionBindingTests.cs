@@ -142,13 +142,9 @@ public sealed class KeyPositionBindingTests : IDisposable
 
     private static readonly Lazy<JObject> DemosMapping = new(() =>
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-        {
-            directory = directory.Parent;
-        }
+        string directory = TestRepository.FindRoot();
 
-        string path = Path.Combine(directory!.FullName, "CasaEngine.Demos", "Content", "demos-input.buttonsMapping");
+        string path = Path.Combine(directory, "CasaEngine.Demos", "Content", "demos-input.buttonsMapping");
         return JObject.Parse(File.ReadAllText(path));
     });
 }

@@ -62,15 +62,8 @@ public class StaticSpriteComponentAssetHandleTests
     {
         var textureHandle = manager.Acquire<Texture>(TextureId);
         var sprite = (Sprite)RuntimeHelpers.GetUninitializedObject(typeof(Sprite));
-        SetField(sprite, "_textureHold", textureHandle);
+        TestReflection.SetField(sprite, "_textureHold", textureHandle);
         return sprite;
-    }
-
-    private static void SetField(object instance, string fieldName, object value)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
     }
 
     [Fact]
@@ -81,9 +74,9 @@ public class StaticSpriteComponentAssetHandleTests
         var sprite = CreateSpriteHoldingTexture(manager);
 
         var component = new StaticSpriteComponent();
-        SetField(component, "_spriteData", spriteDataHandle.Asset);
-        SetField(component, "_spriteDataHandle", spriteDataHandle);
-        SetField(component, "_sprite", sprite);
+        TestReflection.SetField(component, "_spriteData", spriteDataHandle.Asset);
+        TestReflection.SetField(component, "_spriteDataHandle", spriteDataHandle);
+        TestReflection.SetField(component, "_sprite", sprite);
 
         Assert.Equal(0, manager.CollectUnreferenced());
 

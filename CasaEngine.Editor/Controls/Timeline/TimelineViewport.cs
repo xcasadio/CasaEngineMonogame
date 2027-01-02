@@ -160,7 +160,7 @@ internal sealed class TimelineViewport : MGElement
     private void DrawDragLabel(ElementDrawArgs DA, Vector2 origin, Rectangle layoutBounds)
     {
         string? label = DragTimeLabelText;
-        if (label == null || !TryResolveFont(out ITextMeasurementEngine textEngine, out ResolvedFont font, out float scale))
+        if (label == null || !TimelineLabelFont.TryResolve(this, out ITextMeasurementEngine textEngine, out ResolvedFont font, out float scale))
         {
             return;
         }
@@ -257,7 +257,7 @@ internal sealed class TimelineViewport : MGElement
 
         ITimelineItemRenderer renderer = _owner.ItemRenderer;
         float itemHalfSize = Math.Min(TimelineControlMetrics.ItemHalfSize, Math.Max(3f, (timeAreaBounds.Height * 0.5f) - 1f));
-        TryResolveFont(out ITextMeasurementEngine textEngine, out ResolvedFont font, out float fontScale);
+        TimelineLabelFont.TryResolve(this, out ITextMeasurementEngine textEngine, out ResolvedFont font, out float fontScale);
         TimelineRenderContext context = _renderContext = TimelineRenderContext.Refresh(_renderContext, _owner.Model,
             _owner.ViewTransform, _owner.CurrentTimeSeconds, textEngine, font, fontScale);
 
@@ -321,14 +321,6 @@ internal sealed class TimelineViewport : MGElement
         }
 
         return state;
-    }
-
-    private bool TryResolveFont(out ITextMeasurementEngine textEngine, out ResolvedFont font, out float scale)
-    {
-        textEngine = GetTextEngine();
-        font = textEngine.ResolveFont(new FontSpec(ParentWindow.Desktop.DefaultFontFamily, TimelineControlMetrics.LabelFontSize, CustomFontStyles.Normal));
-        scale = font.ExactScale;
-        return font.IsAvailable;
     }
 
     private void OnLeftMouseReleasedInside(object? sender, BaseMouseReleasedEventArgs e)

@@ -564,8 +564,8 @@ public sealed class PerLayerResolutionGpuTests
             Origin = new Point(texture.Width / 2, texture.Height / 2),
         };
         var sprite = (Sprite)RuntimeHelpers.GetUninitializedObject(typeof(Sprite));
-        SetBackingField(sprite, nameof(Sprite.Texture), new CasaEngine.Framework.Assets.Textures.Texture { Resource = texture });
-        SetBackingField(sprite, nameof(Sprite.SpriteData), spriteData);
+        TestReflection.SetBackingField(sprite, nameof(Sprite.Texture), new CasaEngine.Framework.Assets.Textures.Texture { Resource = texture });
+        TestReflection.SetBackingField(sprite, nameof(Sprite.SpriteData), spriteData);
         return sprite;
     }
 
@@ -583,13 +583,6 @@ public sealed class PerLayerResolutionGpuTests
 
         texture.SetData(data);
         return texture;
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
     }
 
     /// <summary>

@@ -175,9 +175,9 @@ public sealed class StaticSpriteComponentColorBlendTests : IDisposable
         harness.Submit(entity);
 
         var entry = Assert.Single(harness.Queue);
-        Assert.Equal(new Color(1, 2, 3, 4), (Color)Field(entry, "Color"));
-        Assert.Equal(SpriteBlendMode.Additive, (SpriteBlendMode)Field(entry, "BlendMode"));
-        Assert.False((bool)Field(entry, "HasSortKey"));
+        Assert.Equal(new Color(1, 2, 3, 4), (Color)TestReflection.GetField(entry, "Color"));
+        Assert.Equal(SpriteBlendMode.Additive, (SpriteBlendMode)TestReflection.GetField(entry, "BlendMode"));
+        Assert.False((bool)TestReflection.GetField(entry, "HasSortKey"));
     }
 
     [Fact]
@@ -194,8 +194,8 @@ public sealed class StaticSpriteComponentColorBlendTests : IDisposable
         Assert.Equal(new Color(1, 2, 3, 4), clonedSprite.Color);
         Assert.Equal(SpriteBlendMode.Additive, clonedSprite.BlendMode);
         var entry = Assert.Single(harness.Queue);
-        Assert.Equal(new Color(1, 2, 3, 4), (Color)Field(entry, "Color"));
-        Assert.Equal(SpriteBlendMode.Additive, (SpriteBlendMode)Field(entry, "BlendMode"));
+        Assert.Equal(new Color(1, 2, 3, 4), (Color)TestReflection.GetField(entry, "Color"));
+        Assert.Equal(SpriteBlendMode.Additive, (SpriteBlendMode)TestReflection.GetField(entry, "BlendMode"));
     }
 
     [Fact]
@@ -224,8 +224,8 @@ public sealed class StaticSpriteComponentColorBlendTests : IDisposable
         harness.Submit(entity);
 
         var entry = Assert.Single(harness.Queue);
-        Assert.Equal(Color.White, (Color)Field(entry, "Color"));
-        Assert.Equal(SpriteBlendMode.Opaque, (SpriteBlendMode)Field(entry, "BlendMode"));
+        Assert.Equal(Color.White, (Color)TestReflection.GetField(entry, "Color"));
+        Assert.Equal(SpriteBlendMode.Opaque, (SpriteBlendMode)TestReflection.GetField(entry, "BlendMode"));
     }
 
     [Fact]
@@ -245,13 +245,13 @@ public sealed class StaticSpriteComponentColorBlendTests : IDisposable
         var modes = new List<SpriteBlendMode>();
         foreach (var entry in harness.Queue)
         {
-            modes.Add((SpriteBlendMode)Field(entry!, "BlendMode"));
+            modes.Add((SpriteBlendMode)TestReflection.GetField(entry!, "BlendMode"));
         }
 
         // ADR-0571: translucent without the flag, so after the opaque one, whatever their Z.
         Assert.Equal(new[] { SpriteBlendMode.Opaque, SpriteBlendMode.Subtractive, SpriteBlendMode.Additive }, modes);
-        Assert.False((bool)Field(harness.Queue[0]!, "HasSortKey"));
-        Assert.False((bool)Field(harness.Queue[2]!, "HasSortKey"));
+        Assert.False((bool)TestReflection.GetField(harness.Queue[0]!, "HasSortKey"));
+        Assert.False((bool)TestReflection.GetField(harness.Queue[2]!, "HasSortKey"));
     }
 
     [Fact]
@@ -263,9 +263,9 @@ public sealed class StaticSpriteComponentColorBlendTests : IDisposable
         harness.Submit(entity);
 
         var entry = Assert.Single(harness.Queue);
-        Assert.Equal(SpriteBlendMode.Additive, (SpriteBlendMode)Field(entry, "BlendMode"));
-        Assert.True((bool)Field(entry, "HasSortKey"));
-        var key = (RenderSortKey2D)Field(entry, "SortKey");
+        Assert.Equal(SpriteBlendMode.Additive, (SpriteBlendMode)TestReflection.GetField(entry, "BlendMode"));
+        Assert.True((bool)TestReflection.GetField(entry, "HasSortKey"));
+        var key = (RenderSortKey2D)TestReflection.GetField(entry, "SortKey");
         var expected = entity.GetComponent<DepthSortable2DComponent>()!.BuildSortKey(new Vector3(0f, 0f, 3f));
         Assert.Equal(expected, key);
     }
@@ -302,13 +302,6 @@ public sealed class StaticSpriteComponentColorBlendTests : IDisposable
         }
 
         return node;
-    }
-
-    private static object Field(object instance, string name)
-    {
-        var field = instance.GetType().GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return field!.GetValue(instance)!;
     }
 
     private sealed class SpriteDataLoader : IAssetLoader
@@ -350,11 +343,11 @@ public sealed class StaticSpriteComponentColorBlendTests : IDisposable
             manager.RegisterAssetLoader(typeof(SpriteData), new SpriteDataLoader());
             manager.RegisterAssetLoader(typeof(Texture), new SheetLoader());
             manager.RegisterAssetLoader(typeof(Texture2D), new ImageLoader());
-            SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
+            TestReflection.SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
 
             _renderer = new SpriteRendererComponent(game);
             _world = new World();
-            SetBackingField(_world, nameof(World.Game), game);
+            TestReflection.SetBackingField(_world, nameof(World.Game), game);
         }
 
         public System.Collections.IList Queue
@@ -398,13 +391,6 @@ public sealed class StaticSpriteComponentColorBlendTests : IDisposable
         public void Sort()
         {
             _renderer.FillVertices(Matrix.CreateLookAt(new Vector3(0f, 0f, 100f), Vector3.Zero, Vector3.Up));
-        }
-
-        private static void SetBackingField(object instance, string propertyName, object value)
-        {
-            var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.NotNull(field);
-            field!.SetValue(instance, value);
         }
     }
 }

@@ -185,7 +185,7 @@ public sealed class SpriteComponentDrawOrderTests : IDisposable
         harness.Submit(clone);
 
         Assert.Equal(6, Assert.IsType<StaticSpriteComponent>(clone.RootComponent).DrawOrder);
-        Assert.Equal(6, (int)Field(Assert.Single(harness.Queue), "DrawOrder"));
+        Assert.Equal(6, (int)TestReflection.GetField(Assert.Single(harness.Queue), "DrawOrder"));
     }
 
     // ---- Static sprite: what the renderer receives ----
@@ -203,11 +203,11 @@ public sealed class SpriteComponentDrawOrderTests : IDisposable
         Assert.Equal(2, harness.Queue.Count);
         foreach (var entry in harness.Queue)
         {
-            Assert.Equal(0, (int)Field(entry!, "DrawOrder"));
+            Assert.Equal(0, (int)TestReflection.GetField(entry!, "DrawOrder"));
         }
 
-        Assert.Equal(SpriteBlendMode.Opaque, (SpriteBlendMode)Field(harness.Queue[0]!, "BlendMode"));
-        Assert.Equal(SpriteBlendMode.Additive, (SpriteBlendMode)Field(harness.Queue[1]!, "BlendMode"));
+        Assert.Equal(SpriteBlendMode.Opaque, (SpriteBlendMode)TestReflection.GetField(harness.Queue[0]!, "BlendMode"));
+        Assert.Equal(SpriteBlendMode.Additive, (SpriteBlendMode)TestReflection.GetField(harness.Queue[1]!, "BlendMode"));
     }
 
     [Fact]
@@ -222,12 +222,12 @@ public sealed class SpriteComponentDrawOrderTests : IDisposable
 
         var first = harness.Queue[0]!;
         var second = harness.Queue[1]!;
-        Assert.Equal(5, (int)Field(first, "DrawOrder"));
-        Assert.Equal(SpriteBlendMode.Opaque, (SpriteBlendMode)Field(first, "BlendMode"));
-        Assert.False((bool)Field(first, "HasSortKey"));
-        Assert.Equal(-4, (int)Field(second, "DrawOrder"));
-        Assert.Equal(SpriteBlendMode.Subtractive, (SpriteBlendMode)Field(second, "BlendMode"));
-        Assert.False((bool)Field(second, "HasSortKey"));
+        Assert.Equal(5, (int)TestReflection.GetField(first, "DrawOrder"));
+        Assert.Equal(SpriteBlendMode.Opaque, (SpriteBlendMode)TestReflection.GetField(first, "BlendMode"));
+        Assert.False((bool)TestReflection.GetField(first, "HasSortKey"));
+        Assert.Equal(-4, (int)TestReflection.GetField(second, "DrawOrder"));
+        Assert.Equal(SpriteBlendMode.Subtractive, (SpriteBlendMode)TestReflection.GetField(second, "BlendMode"));
+        Assert.False((bool)TestReflection.GetField(second, "HasSortKey"));
     }
 
     [Fact]
@@ -244,7 +244,7 @@ public sealed class SpriteComponentDrawOrderTests : IDisposable
         var sorted = new List<int>();
         foreach (var entry in harness.Queue)
         {
-            sorted.Add((int)Field(entry!, "DrawOrder"));
+            sorted.Add((int)TestReflection.GetField(entry!, "DrawOrder"));
         }
 
         // The even ones are opaque, the odd ones blended: a blended sprite is translucent (ADR-0571).
@@ -260,8 +260,8 @@ public sealed class SpriteComponentDrawOrderTests : IDisposable
         harness.Submit(entity);
 
         var entry = Assert.Single(harness.Queue);
-        Assert.True((bool)Field(entry, "HasSortKey"));
-        Assert.Equal(0, (int)Field(entry, "DrawOrder"));
+        Assert.True((bool)TestReflection.GetField(entry, "HasSortKey"));
+        Assert.Equal(0, (int)TestReflection.GetField(entry, "DrawOrder"));
     }
 
     // ---- Translucent (ADR-0170) ----
@@ -313,7 +313,7 @@ public sealed class SpriteComponentDrawOrderTests : IDisposable
 
         harness.Submit(harness.NewSprite(node, z: 1f));
 
-        Assert.Equal(expected, (bool)Field(Assert.Single(harness.Queue)!, "Translucent"));
+        Assert.Equal(expected, (bool)TestReflection.GetField(Assert.Single(harness.Queue)!, "Translucent"));
     }
 
     [Theory]
@@ -328,8 +328,8 @@ public sealed class SpriteComponentDrawOrderTests : IDisposable
         harness.Submit(harness.NewSprite(node, z: 1f));
 
         var entry = Assert.Single(harness.Queue)!;
-        Assert.True((bool)Field(entry, "HasSortKey"));
-        Assert.Equal(translucent, (bool)Field(entry, "Translucent"));
+        Assert.True((bool)TestReflection.GetField(entry, "HasSortKey"));
+        Assert.Equal(translucent, (bool)TestReflection.GetField(entry, "Translucent"));
     }
 
     // ---- Colour scale (ADR-0171) ----
@@ -390,8 +390,8 @@ public sealed class SpriteComponentDrawOrderTests : IDisposable
         harness.Submit(scaled);
         harness.Submit(plain);
 
-        Assert.Equal(1.5f, (float)Field(harness.Queue[0]!, "ColorScale"));
-        Assert.Equal(1f, (float)Field(harness.Queue[1]!, "ColorScale"));
+        Assert.Equal(1.5f, (float)TestReflection.GetField(harness.Queue[0]!, "ColorScale"));
+        Assert.Equal(1f, (float)TestReflection.GetField(harness.Queue[1]!, "ColorScale"));
     }
 
     // ---- Screen texel snap (ADR-0301) ----
@@ -443,8 +443,8 @@ public sealed class SpriteComponentDrawOrderTests : IDisposable
         harness.Submit(snapped);
         harness.Submit(plain);
 
-        Assert.Same(snapped.RootComponent, Field(harness.Queue[0]!, "ScreenTexelOwner"));
-        Assert.Equal(new Rectangle(0, 0, 16, 16), (Rectangle)Field(harness.Queue[0]!, "SourceInTexture"));
+        Assert.Same(snapped.RootComponent, TestReflection.GetField(harness.Queue[0]!, "ScreenTexelOwner"));
+        Assert.Equal(new Rectangle(0, 0, 16, 16), (Rectangle)TestReflection.GetField(harness.Queue[0]!, "SourceInTexture"));
         Assert.Null(harness.Queue[1]!.GetType().GetField("ScreenTexelOwner")!.GetValue(harness.Queue[1]!));
     }
 
@@ -476,13 +476,6 @@ public sealed class SpriteComponentDrawOrderTests : IDisposable
         }
 
         return node;
-    }
-
-    private static object Field(object instance, string name)
-    {
-        var field = instance.GetType().GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return field!.GetValue(instance)!;
     }
 
     private sealed class SpriteDataLoader : IAssetLoader
@@ -524,11 +517,11 @@ public sealed class SpriteComponentDrawOrderTests : IDisposable
             manager.RegisterAssetLoader(typeof(SpriteData), new SpriteDataLoader());
             manager.RegisterAssetLoader(typeof(Texture), new SheetLoader());
             manager.RegisterAssetLoader(typeof(Texture2D), new ImageLoader());
-            SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
+            TestReflection.SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
 
             _renderer = new SpriteRendererComponent(game);
             _world = new World();
-            SetBackingField(_world, nameof(World.Game), game);
+            TestReflection.SetBackingField(_world, nameof(World.Game), game);
         }
 
         public System.Collections.IList Queue
@@ -575,13 +568,6 @@ public sealed class SpriteComponentDrawOrderTests : IDisposable
             var sortMethod = Queue.GetType().GetMethod("Sort", new[] { comparison.GetType() });
             Assert.NotNull(sortMethod);
             sortMethod!.Invoke(Queue, new[] { comparison });
-        }
-
-        private static void SetBackingField(object instance, string propertyName, object value)
-        {
-            var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.NotNull(field);
-            field!.SetValue(instance, value);
         }
     }
 }

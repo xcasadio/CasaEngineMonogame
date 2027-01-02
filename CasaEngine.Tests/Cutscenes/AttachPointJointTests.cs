@@ -368,7 +368,7 @@ public sealed class AttachPointJointTests
             {
                 RuntimeContext = new EngineRuntimeContext(null, Path.GetTempPath(), id => _infos.GetValueOrDefault(id)),
             };
-            SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), Manager);
+            TestReflection.SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), Manager);
 
             var provider = new FakeAudioClipProvider();
             Service = new AudioService(Backend) { ClipProvider = provider };
@@ -385,11 +385,11 @@ public sealed class AttachPointJointTests
             };
             Add(sound, "sound", SoundAssetId);
             var audioComponent = (AudioSystemComponent)RuntimeHelpers.GetUninitializedObject(typeof(AudioSystemComponent));
-            SetBackingField(audioComponent, nameof(AudioSystemComponent.Service), Service);
-            SetBackingField(game, nameof(CasaEngineGame.AudioSystemComponent), audioComponent);
+            TestReflection.SetBackingField(audioComponent, nameof(AudioSystemComponent.Service), Service);
+            TestReflection.SetBackingField(game, nameof(CasaEngineGame.AudioSystemComponent), audioComponent);
 
             World = new World();
-            SetBackingField(World, nameof(World.Game), game);
+            TestReflection.SetBackingField(World, nameof(World.Game), game);
             ModelId = Add(new StaticModel(), "model");
         }
 
@@ -445,12 +445,5 @@ public sealed class AttachPointJointTests
         public object LoadAsset(string fileName, AssetContentManager assetContentManager) => _map[Path.GetFileName(fileName)];
 
         public bool IsFileSupported(string fileName) => true;
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        FieldInfo? field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
     }
 }

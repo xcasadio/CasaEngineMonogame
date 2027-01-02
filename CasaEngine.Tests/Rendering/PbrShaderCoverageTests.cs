@@ -16,7 +16,7 @@ public class PbrShaderCoverageTests
     [Fact]
     public void PbrInclude_DeclaresTheGgxBrdfTerms()
     {
-        string source = LoadShaderSource("Pbr.fxh");
+        string source = TestShaderText.Read("Pbr.fxh");
 
         Assert.Contains("float PbrDistributionGgx(", source);
         Assert.Contains("float PbrVisibilitySmithGgxCorrelated(", source);
@@ -52,7 +52,7 @@ public class PbrShaderCoverageTests
     [Fact]
     public void PbrInclude_DoesNotRedeclareTheLightConstantsNorIncludeAnything()
     {
-        string source = LoadShaderSource("Pbr.fxh");
+        string source = TestShaderText.Read("Pbr.fxh");
 
         // The light constants are declared once, by the effect that includes both Lighting.fxh and Pbr.fxh.
         Assert.DoesNotMatch(new Regex(@"^\s*float[1-4]?\s+(DirLight|PointLight|SpotLight)\d", RegexOptions.Multiline), source);
@@ -67,7 +67,7 @@ public class PbrShaderCoverageTests
     [Fact]
     public void PbrInclude_UsesTheDiffuseColourOfTheLightsForBothLobesAndDecodesNothing()
     {
-        string source = LoadShaderSource("Pbr.fxh");
+        string source = TestShaderText.Read("Pbr.fxh");
 
         // The light's specular colour is ignored: no specular getter, no per-light specular constant, no material specular.
         Assert.DoesNotContain("GetDirectionalLightSpecularColor", source);
@@ -92,8 +92,8 @@ public class PbrShaderCoverageTests
     [Fact]
     public void PbrPointLightAttenuation_IsIdenticalToLightingFxh()
     {
-        string lighting = LoadShaderSource("Lighting.fxh");
-        string pbr = LoadShaderSource("Pbr.fxh");
+        string lighting = TestShaderText.Read("Lighting.fxh");
+        string pbr = TestShaderText.Read("Pbr.fxh");
 
         string original = BodyBeforeFinalCall(ExtractFunctionBody(lighting, "void AccumulatePointLightSlot("), "AccumulateLight(");
         string restated = BodyBeforeFinalCall(ExtractFunctionBody(pbr, "void AccumulatePbrPointLightSlot("), "AccumulatePbrLight(");
@@ -107,8 +107,8 @@ public class PbrShaderCoverageTests
     [Fact]
     public void PbrSpotLightAttenuation_IsIdenticalToLightingFxh()
     {
-        string lighting = LoadShaderSource("Lighting.fxh");
-        string pbr = LoadShaderSource("Pbr.fxh");
+        string lighting = TestShaderText.Read("Lighting.fxh");
+        string pbr = TestShaderText.Read("Pbr.fxh");
 
         string original = BodyBeforeFinalCall(ExtractFunctionBody(lighting, "void AccumulateSpotLightSlot("), "AccumulateLight(");
         string restated = BodyBeforeFinalCall(ExtractFunctionBody(pbr, "void AccumulatePbrSpotLightSlot("), "AccumulatePbrLight(");
@@ -124,8 +124,8 @@ public class PbrShaderCoverageTests
     [Fact]
     public void PbrLightSlotLists_AreIdenticalToLightingFxhOnTheSameConstants()
     {
-        string lighting = LoadShaderSource("Lighting.fxh");
-        string pbr = LoadShaderSource("Pbr.fxh");
+        string lighting = TestShaderText.Read("Lighting.fxh");
+        string pbr = TestShaderText.Read("Pbr.fxh");
 
         // The same ceilings: one slot per light, the same count constants, the same guards.
         string pointList = ExtractFunctionBody(pbr, "void AccumulatePbrPointLightSlots(");
@@ -162,8 +162,8 @@ public class PbrShaderCoverageTests
     [Fact]
     public void PbrDirectionalLoopAndShadowFactor_FollowComputeLights()
     {
-        string lighting = Normalize(ExtractFunctionBody(LoadShaderSource("Lighting.fxh"), "ColorPair ComputeLights("));
-        string pbr = Normalize(ExtractFunctionBody(LoadShaderSource("Pbr.fxh"), "ColorPair EvaluatePbrLights("));
+        string lighting = Normalize(ExtractFunctionBody(TestShaderText.Read("Lighting.fxh"), "ColorPair ComputeLights("));
+        string pbr = Normalize(ExtractFunctionBody(TestShaderText.Read("Pbr.fxh"), "ColorPair EvaluatePbrLights("));
 
         // The same loop over the directional lights, bounded by the same ceiling and the same count.
         const string loopHeader = "[unroll] for (int i = 0; i < MaxDirectionalLights; i++) { if (i >= numDirectionalLights) { break; }";
@@ -183,12 +183,12 @@ public class PbrShaderCoverageTests
         // The lookup is offset along the geometric (interpolated vertex) normal ShadePbr hands over, not along surface.Normal, which a
         // normal map perturbs.
         Assert.Contains("ComputeDirectionalShadowFactor(worldPosition, shadowNormal);", pbr);
-        Assert.Contains("ColorPair EvaluatePbrLights(in PbrSurface surface, float3 worldPosition, float3 shadowNormal, uniform int numDirectionalLights)", LoadShaderSource("Pbr.fxh"));
-        Assert.Contains("EvaluatePbrLights(surface, positionWS, geometricNormal, (int)ActiveDirectionalLightCount)", Normalize(ExtractFunctionBody(LoadShaderSource("LitPbr.fx"), "float4 ShadePbr(")));
+        Assert.Contains("ColorPair EvaluatePbrLights(in PbrSurface surface, float3 worldPosition, float3 shadowNormal, uniform int numDirectionalLights)", TestShaderText.Read("Pbr.fxh"));
+        Assert.Contains("EvaluatePbrLights(surface, positionWS, geometricNormal, (int)ActiveDirectionalLightCount)", Normalize(ExtractFunctionBody(TestShaderText.Read("LitPbr.fx"), "float4 ShadePbr(")));
 
         // The point and spot lights are never shadowed.
-        Assert.DoesNotContain("ShadowFactor", Normalize(ExtractFunctionBody(LoadShaderSource("Pbr.fxh"), "void AccumulatePbrPointLightSlot(")));
-        Assert.DoesNotContain("ShadowFactor", Normalize(ExtractFunctionBody(LoadShaderSource("Pbr.fxh"), "void AccumulatePbrSpotLightSlot(")));
+        Assert.DoesNotContain("ShadowFactor", Normalize(ExtractFunctionBody(TestShaderText.Read("Pbr.fxh"), "void AccumulatePbrPointLightSlot(")));
+        Assert.DoesNotContain("ShadowFactor", Normalize(ExtractFunctionBody(TestShaderText.Read("Pbr.fxh"), "void AccumulatePbrSpotLightSlot(")));
     }
 
     private static readonly Regex TechniqueRegex = new(
@@ -198,7 +198,7 @@ public class PbrShaderCoverageTests
     [Fact]
     public void LitPbrEffect_DeclaresTheSixTechniquesAndTheirVertexColourVariants()
     {
-        string source = LoadShaderSource("LitPbr.fx");
+        string source = TestShaderText.Read("LitPbr.fx");
 
         var techniques = new HashSet<string>(StringComparer.Ordinal);
         foreach (Match match in TechniqueRegex.Matches(source))
@@ -236,7 +236,7 @@ public class PbrShaderCoverageTests
     [Fact]
     public void LitPbrEffect_TransparentTechniquesAttenuateOnlyTheDiffuseParts_BeforeTheShadowTint()
     {
-        string source = LoadShaderSource("LitPbr.fx");
+        string source = TestShaderText.Read("LitPbr.fx");
 
         // Only the transparent pixel shaders pass the alpha of the base colour as the diffuse opacity.
         Assert.Contains("baseColor, 1.0f);", Normalize(ExtractFunctionBody(source, "float4 PSLitPbr(")));
@@ -260,7 +260,7 @@ public class PbrShaderCoverageTests
     [Fact]
     public void LitPbrEffect_DefinesTheBindingMacrosBeforeIncludingLighting()
     {
-        string source = LoadShaderSource("LitPbr.fx");
+        string source = TestShaderText.Read("LitPbr.fx");
 
         int environment = source.IndexOf("#define HAS_ENVIRONMENT_BINDINGS 1", StringComparison.Ordinal);
         int shadow = source.IndexOf("#define HAS_FORWARD_SHADOW_BINDINGS 1", StringComparison.Ordinal);
@@ -280,7 +280,7 @@ public class PbrShaderCoverageTests
     [Fact]
     public void LitPbrEffect_DeclaresEveryConstantAndTextureTheEngineBindsOrTheIncludesRead()
     {
-        string source = LoadShaderSource("LitPbr.fx");
+        string source = TestShaderText.Read("LitPbr.fx");
 
         var constantNames = new List<string>
         {
@@ -391,8 +391,8 @@ public class PbrShaderCoverageTests
     [Fact]
     public void LitPbrEffect_KeepsTheLightingSlotsOfLitForwardAndGivesTheMaterialConstantsOwnSlots()
     {
-        string pbr = LoadShaderSource("LitPbr.fx");
-        string litForward = LoadShaderSource("LitForward.fx");
+        string pbr = TestShaderText.Read("LitPbr.fx");
+        string litForward = TestShaderText.Read("LitForward.fx");
 
         // Every constant both shaders declare sits in the same slots, so the binders that fill the lighting, environment and
         // shadow constants address the two shaders alike.
@@ -449,7 +449,7 @@ public class PbrShaderCoverageTests
     [Fact]
     public void LitPbrEffect_DecodesTheMaterialColoursOnceInsideShadePbrNeverInTheLightSlots()
     {
-        string source = LoadShaderSource("LitPbr.fx");
+        string source = TestShaderText.Read("LitPbr.fx");
         string shade = ExtractFunctionBody(source, "float4 ShadePbr(");
 
         // The three decodings of ShadePbr (base colour, emissive, flat ambient of the material, ADR-0154) plus the two decodings of
@@ -460,7 +460,7 @@ public class PbrShaderCoverageTests
 
         // The material colours reach EvaluatePbrLights decoded, as the surface; the light slots decode nothing.
         Assert.Contains("ComputePbrSurface(linearBaseColor, saturate(metallic), saturate(roughness), worldNormal, eyeVector)", shade);
-        Assert.DoesNotContain("DecodeColor", LoadShaderSource("Pbr.fxh"));
+        Assert.DoesNotContain("DecodeColor", TestShaderText.Read("Pbr.fxh"));
 
         // The colours of Lighting.fxh's Blinn-Phong are never read.
         Assert.DoesNotContain("DiffuseColor", shade);
@@ -473,7 +473,7 @@ public class PbrShaderCoverageTests
     [Fact]
     public void LitPbrEffect_KeepsTheFlatAmbientOfPhase3AsTheFallbackWhileTheIblIsNotGenerated()
     {
-        string source = LoadShaderSource("LitPbr.fx");
+        string source = TestShaderText.Read("LitPbr.fx");
         string flat = Normalize(ExtractFunctionBody(source, "PbrAmbient ComputePbrFlatAmbient("));
         string ambient = Normalize(ExtractFunctionBody(source, "PbrAmbient ComputePbrAmbient("));
 
@@ -490,7 +490,7 @@ public class PbrShaderCoverageTests
     [Fact]
     public void LitPbrEffect_ModulatesTheBaseTextureByTwiceTheDetailBeforeTheDecoding()
     {
-        string source = LoadShaderSource("LitPbr.fx");
+        string source = TestShaderText.Read("LitPbr.fx");
         string baseColor = Normalize(ExtractFunctionBody(source, "float4 SamplePbrBaseColor("));
 
         // The formula of LitForward.fx (texture * 2 * detail(texCoord * DetailTiling)), applied to the texture sample only, under the
@@ -505,7 +505,7 @@ public class PbrShaderCoverageTests
     [Fact]
     public void LitPbrEffect_CombinesIrradianceAndPrefilteredRadianceWithTheSplitSumTerm()
     {
-        string source = LoadShaderSource("LitPbr.fx");
+        string source = TestShaderText.Read("LitPbr.fx");
         string ambient = Normalize(ExtractFunctionBody(source, "PbrAmbient ComputePbrAmbient("));
 
         // irradiance x diffuse albedo (the irradiance cube holds E / pi: no further division), modulated by EnvironmentAmbientColor;
@@ -530,7 +530,7 @@ public class PbrShaderCoverageTests
     [Fact]
     public void LitPbrEffect_ReadsThePrefilteredAtlasByRoughnessTimesFiveWithAManualInterpolationBetweenTwoBands()
     {
-        string source = LoadShaderSource("LitPbr.fx");
+        string source = TestShaderText.Read("LitPbr.fx");
         string prefiltered = Normalize(ExtractFunctionBody(source, "float3 SampleIblPrefiltered("));
         string band = Normalize(ExtractFunctionBody(source, "float3 SampleIblPrefilteredBand("));
 
@@ -560,7 +560,7 @@ public class PbrShaderCoverageTests
     [Fact]
     public void LitPbrEffect_ReadsThePrefilteredLocalProbesByTheSameFunctionAsTheGlobalAtlas()
     {
-        string source = LoadShaderSource("LitPbr.fx");
+        string source = TestShaderText.Read("LitPbr.fx");
         string constants = ConstantsBlock(source);
 
         // The probe atlases take t12 and t13 (the slot test above pins the DECLARE lines); their flags are plain constants.
@@ -592,17 +592,17 @@ public class PbrShaderCoverageTests
         Assert.Contains("if (IblForceBaseLevel > 0.5f) { b = 0.0f; }", Normalize(ExtractFunctionBody(source, "float3 SampleIblPrefiltered(")));
 
         // LitForward keeps the unprefiltered path: it declares none of the new names.
-        string forward = LoadShaderSource("LitForward.fx");
+        string forward = TestShaderText.Read("LitForward.fx");
         Assert.DoesNotContain("PrefilteredLocalReflectionProbe", forward);
         Assert.DoesNotContain("HasPrefiltered", forward);
-        Assert.DoesNotContain("HasPrefiltered", LoadShaderSource("Lighting.fxh"));
+        Assert.DoesNotContain("HasPrefiltered", TestShaderText.Read("Lighting.fxh"));
     }
 
     [Fact]
     public void LitPbrEffect_NeverReadsTheIblThroughACubeLevelNorDecodesAnIblSample()
     {
-        string source = LoadShaderSource("LitPbr.fx");
-        string pbr = LoadShaderSource("Pbr.fxh");
+        string source = TestShaderText.Read("LitPbr.fx");
+        string pbr = TestShaderText.Read("Pbr.fxh");
 
         // The OpenGL chain ignores the level of a cube sample (ADR-0110): the IBL never uses it.
         Assert.DoesNotContain("texCUBElod", source);
@@ -636,7 +636,7 @@ public class PbrShaderCoverageTests
     [Fact]
     public void LitPbrEffect_DeclaresTheIblConstantsAndKeepsLitForwardWithoutThem()
     {
-        string source = LoadShaderSource("LitPbr.fx");
+        string source = TestShaderText.Read("LitPbr.fx");
         string constants = ConstantsBlock(source);
 
         Assert.Matches(new Regex(@"^\s*float\s+HasIbl;", RegexOptions.Multiline), constants);
@@ -645,12 +645,12 @@ public class PbrShaderCoverageTests
         Assert.Equal("IblForceBaseLevel", ShaderParameterNames.IblForceBaseLevel);
 
         // The binder serves only shaders that declare HasIbl: LitForward (and Lighting.fxh) never do.
-        Assert.DoesNotContain("HasIbl", LoadShaderSource("LitForward.fx"));
-        Assert.DoesNotContain("HasIbl", LoadShaderSource("Lighting.fxh"));
-        Assert.DoesNotContain("IrradianceCubeTexture", LoadShaderSource("LitForward.fx"));
+        Assert.DoesNotContain("HasIbl", TestShaderText.Read("LitForward.fx"));
+        Assert.DoesNotContain("HasIbl", TestShaderText.Read("Lighting.fxh"));
+        Assert.DoesNotContain("IrradianceCubeTexture", TestShaderText.Read("LitForward.fx"));
 
         // PbrSurface carries the roughness the material gives (not the raised one), which the atlas and the table read.
-        string pbr = LoadShaderSource("Pbr.fxh");
+        string pbr = TestShaderText.Read("Pbr.fxh");
         Assert.Contains("surface.PerceptualRoughness = roughness;", pbr);
     }
 
@@ -663,7 +663,7 @@ public class PbrShaderCoverageTests
     [Fact]
     public void LitPbrEffect_ShadowsTheEmissiveByEmissiveShadowFactor_WithoutAReservedSlot()
     {
-        string source = LoadShaderSource("LitPbr.fx");
+        string source = TestShaderText.Read("LitPbr.fx");
         string shade = Normalize(ExtractFunctionBody(source, "float4 ShadePbr("));
 
         // ADR-0126: the emissive is scaled by lerp(1, s, EmissiveShadowFactor), s being the shadow factor the pixel receives in the
@@ -687,7 +687,7 @@ public class PbrShaderCoverageTests
     [Fact]
     public void LitPbrEffect_AddsTheFlatAmbientOfTheMaterialToTheBaseColour_WithoutOcclusionNorASlot_AndTheOtherEffectsDoNotRead()
     {
-        string source = LoadShaderSource("LitPbr.fx");
+        string source = TestShaderText.Read("LitPbr.fx");
         string shade = Normalize(ExtractFunctionBody(source, "float4 ShadePbr("));
 
         // ADR-0154: base colour (decoded, detail included) x decoded ambient colour x diffuseOpacity, behind a guard; no occlusion.
@@ -711,15 +711,15 @@ public class PbrShaderCoverageTests
         Assert.DoesNotContain("if (", shade.Substring(sum, tint - sum));
 
         // The skinned path and LitForward.fx do not read it (their MaterialAmbientColor is another uniform, with another meaning).
-        Assert.DoesNotContain("PbrMaterialAmbientColor", LoadShaderSource("skinEffect.fx"));
-        Assert.DoesNotContain("PbrMaterialAmbientColor", LoadShaderSource("LitForward.fx"));
+        Assert.DoesNotContain("PbrMaterialAmbientColor", TestShaderText.Read("skinEffect.fx"));
+        Assert.DoesNotContain("PbrMaterialAmbientColor", TestShaderText.Read("LitForward.fx"));
         Assert.Equal("PbrMaterialAmbientColor", ShaderParameterNames.PbrMaterialAmbientColor);
     }
 
     [Fact]
     public void LitPbrEffect_UsesTheLitForwardShadowFunctionsAndModesAndDoesNotClampItsOutput()
     {
-        string source = LoadShaderSource("LitPbr.fx");
+        string source = TestShaderText.Read("LitPbr.fx");
         string shade = ExtractFunctionBody(source, "float4 ShadePbr(");
 
         // The shadow functions are the ones of Lighting.fxh (shared with LitForward.fx), not redefined here.
@@ -741,7 +741,7 @@ public class PbrShaderCoverageTests
     [Fact]
     public void LitPbrEffect_AlphaTestsOnlyInTheAlphaTestPixelShaders()
     {
-        string source = LoadShaderSource("LitPbr.fx");
+        string source = TestShaderText.Read("LitPbr.fx");
 
         Assert.Equal(2, CountOccurrences(source, "ApplyAlphaTest(baseColor.a);"));
         Assert.DoesNotContain("ApplyAlphaTest", ExtractFunctionBody(source, "float4 PSLitPbr("));
@@ -831,27 +831,5 @@ public class PbrShaderCoverageTests
         }
 
         return count;
-    }
-
-    private static string LoadShaderSource(string shaderFileName)
-    {
-        string shaderPath = Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Shaders", shaderFileName);
-        return File.ReadAllText(shaderPath).Replace("\r\n", "\n");
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
     }
 }

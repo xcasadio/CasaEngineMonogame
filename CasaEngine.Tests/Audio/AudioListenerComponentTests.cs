@@ -607,29 +607,22 @@ public class AudioListenerComponentTests
     {
         var world = EntityLeavesWorldDetachTests.CreateWorld();
         var audioSystem = (AudioSystemComponent)RuntimeHelpers.GetUninitializedObject(typeof(AudioSystemComponent));
-        SetBackingField(audioSystem, nameof(AudioSystemComponent.Service), service);
-        SetBackingField(world.Game, nameof(CasaEngineGame.AudioSystemComponent), audioSystem);
+        TestReflection.SetBackingField(audioSystem, nameof(AudioSystemComponent.Service), service);
+        TestReflection.SetBackingField(world.Game, nameof(CasaEngineGame.AudioSystemComponent), audioSystem);
         return world;
     }
 
     private static World CreateWorldWithService(AudioService service)
     {
         var audioSystem = (AudioSystemComponent)RuntimeHelpers.GetUninitializedObject(typeof(AudioSystemComponent));
-        SetBackingField(audioSystem, nameof(AudioSystemComponent.Service), service);
+        TestReflection.SetBackingField(audioSystem, nameof(AudioSystemComponent.Service), service);
 
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-        SetBackingField(game, nameof(CasaEngineGame.AudioSystemComponent), audioSystem);
+        TestReflection.SetBackingField(game, nameof(CasaEngineGame.AudioSystemComponent), audioSystem);
 
         var world = new World();
-        SetBackingField(world, nameof(World.Game), game);
+        TestReflection.SetBackingField(world, nameof(World.Game), game);
         return world;
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field.SetValue(instance, value);
     }
 
     // ---- bounding box (g) -----------------------------------------------------

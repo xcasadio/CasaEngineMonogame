@@ -771,7 +771,7 @@ public sealed class StaticSpriteWorldTransformTests : IDisposable
             manager.RegisterAssetLoader(typeof(SpriteData), new SpriteDataLoader());
             manager.RegisterAssetLoader(typeof(Texture), new SheetLoader());
             manager.RegisterAssetLoader(typeof(Texture2D), new ImageLoader());
-            SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
+            TestReflection.SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
             //  An editor policy: the screen size then comes from two fields, so a camera can join the world with no device.
             game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
             typeof(CasaEngineGame).GetField("_screenSizeWidth", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(game, 1280);
@@ -779,7 +779,7 @@ public sealed class StaticSpriteWorldTransformTests : IDisposable
 
             _renderer = new SpriteRendererComponent(game);
             _world = new World();
-            SetBackingField(_world, nameof(World.Game), game);
+            TestReflection.SetBackingField(_world, nameof(World.Game), game);
         }
 
         public World World => _world;
@@ -882,13 +882,6 @@ public sealed class StaticSpriteWorldTransformTests : IDisposable
         {
             entity.Initialize();
             entity.InitializeWithWorld(_world);
-        }
-
-        private static void SetBackingField(object instance, string propertyName, object value)
-        {
-            var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.NotNull(field);
-            field!.SetValue(instance, value);
         }
     }
 }

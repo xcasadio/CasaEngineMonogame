@@ -115,14 +115,11 @@ public sealed class GameplayModeAuthoringTests : IDisposable
         manager.RegisterAssetLoader(typeof(GameplayModeAsset), new AssetLoader<GameplayModeAsset>());
 
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-        SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
+        TestReflection.SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
         var world = new World { GameplayModeAssetId = modeId };
-        SetBackingField(world, nameof(World.Game), game);
+        TestReflection.SetBackingField(world, nameof(World.Game), game);
         return world;
     }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-        => instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(instance, value);
 
     private static EntityDetailsPanel OpenPanel(World world, PendingGameModeEdits edits)
     {

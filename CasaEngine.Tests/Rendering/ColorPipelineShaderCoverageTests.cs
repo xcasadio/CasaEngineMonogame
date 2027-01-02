@@ -19,7 +19,7 @@ public class ColorPipelineShaderCoverageTests
     [Fact]
     public void DecodeColor_IsGuardedByTheConstantAndLeavesTheValueUntouchedAtZero()
     {
-        string source = LoadShaderSource("ColorPipeline.fxh");
+        string source = TestShaderText.Read("ColorPipeline.fxh");
 
         Assert.Contains("float3 DecodeColor(float3 c)", source);
         Assert.Contains("return ColorPipelineIsLinear > 0.5f ? pow(abs(c), 2.2f) : c;", source);
@@ -38,7 +38,7 @@ public class ColorPipelineShaderCoverageTests
     [InlineData("LegacySkyCube.fx")]
     public void EveryShaderThatReadsDisplayColours_DeclaresTheConstantBeforeIncludingTheDecoder(string shaderFileName)
     {
-        string source = LoadShaderSource(shaderFileName);
+        string source = TestShaderText.Read(shaderFileName);
 
         int declaration = IndexOfDeclaration(source, "ColorPipelineIsLinear");
         Assert.True(declaration >= 0, $"{shaderFileName} does not declare ColorPipelineIsLinear.");
@@ -53,7 +53,7 @@ public class ColorPipelineShaderCoverageTests
     [InlineData("skinEffect.fx")]
     public void LitShaders_PlaceTheConstantInAFreeSlotOfTheSharedLayout(string shaderFileName)
     {
-        string source = LoadShaderSource(shaderFileName);
+        string source = TestShaderText.Read(shaderFileName);
 
         Assert.Contains("float ColorPipelineIsLinear _vs(c29) _ps(c36) _cb(c32.w);", source);
 
@@ -67,8 +67,8 @@ public class ColorPipelineShaderCoverageTests
     [InlineData("skinEffect.fx", "float EnvironmentCubeIsLinear _ps(c36) _cb(c32.y);", "_cb(c32.y)")]
     public void LitShaders_DeclareWhetherTheEnvironmentCubeIsAlreadyLinear(string shaderFileName, string declaration, string slot)
     {
-        string source = LoadShaderSource(shaderFileName);
-        string lighting = LoadShaderSource("Lighting.fxh");
+        string source = TestShaderText.Read(shaderFileName);
+        string lighting = TestShaderText.Read("Lighting.fxh");
 
         Assert.Contains(declaration, source);
         Assert.Equal(1, CountOccurrences(source, slot));
@@ -84,7 +84,7 @@ public class ColorPipelineShaderCoverageTests
     [Fact]
     public void LitForward_DecodesTheBaseColourAfterItsModulationByTheDetailTexture()
     {
-        string source = LoadShaderSource("LitForward.fx");
+        string source = TestShaderText.Read("LitForward.fx");
 
         int definitionStart = source.IndexOf("float4 SampleBaseTexture(", StringComparison.Ordinal);
         Assert.True(definitionStart >= 0);
@@ -104,13 +104,13 @@ public class ColorPipelineShaderCoverageTests
         Assert.DoesNotContain("DecodeColor(2.0f * SAMPLE_TEXTURE(DetailTexture,", source);
         Assert.Equal(1, CountOccurrences(source, "SAMPLE_TEXTURE(DetailTexture,"));
         AssertNoDecodeOnTheLineOf(source, "SAMPLE_TEXTURE(NormalTexture,");
-        AssertNoDecodeOnTheLineOf(LoadShaderSource("Lighting.fxh"), "SAMPLE_TEXTURE_LEVEL(ShadowMapTexture,");
+        AssertNoDecodeOnTheLineOf(TestShaderText.Read("Lighting.fxh"), "SAMPLE_TEXTURE_LEVEL(ShadowMapTexture,");
     }
 
     [Fact]
     public void LitForward_DecodesVertexColoursInTheVertexShaders()
     {
-        string source = LoadShaderSource("LitForward.fx");
+        string source = TestShaderText.Read("LitForward.fx");
 
         Assert.DoesNotContain("vout.Diffuse *= vin.Color;", source);
         Assert.DoesNotContain("vout.Diffuse.rgb = vin.Color.rgb;", source);
@@ -124,7 +124,7 @@ public class ColorPipelineShaderCoverageTests
     [Fact]
     public void LitShaders_DecodeTheMaterialColoursWhereTheyAreUsed()
     {
-        string lighting = LoadShaderSource("Lighting.fxh");
+        string lighting = TestShaderText.Read("Lighting.fxh");
 
         Assert.Contains("return DecodeColor(DiffuseColor.rgb);", lighting);
         Assert.Contains("return DecodeColor(EmissiveColor);", lighting);
@@ -140,12 +140,12 @@ public class ColorPipelineShaderCoverageTests
         Assert.Equal(0, CountOccurrences(lighting, "* DiffuseColor.rgb"));
         Assert.Equal(0, CountOccurrences(lighting, "* SpecularColor;"));
 
-        string litForward = LoadShaderSource("LitForward.fx");
+        string litForward = TestShaderText.Read("LitForward.fx");
         Assert.Contains("DecodeColor(SAMPLE_CUBEMAP(ReflectionCubeTexture, reflectionVector).rgb)", litForward);
         Assert.Contains("saturate(MaterialSpecularColor())", litForward);
         Assert.Contains("return MaterialDiffuseColor() * ambientTerm;", litForward);
 
-        string skinned = LoadShaderSource("skinEffect.fx");
+        string skinned = TestShaderText.Read("skinEffect.fx");
         Assert.Contains("DecodeColor4(texel * input.Color)", skinned);
         Assert.Contains("saturate(MaterialSpecularColor())", skinned);
         Assert.Contains("return MaterialDiffuseColor() * ambientTerm;", skinned);
@@ -154,7 +154,7 @@ public class ColorPipelineShaderCoverageTests
     [Fact]
     public void SkinEffect_PassesTheVertexColourThrough_AndMultipliesItIntoThePbrBaseColorBeforeTheDecodeAndTheAlphaTest()
     {
-        string source = LoadShaderSource("skinEffect.fx");
+        string source = TestShaderText.Read("skinEffect.fx");
 
         int inputStruct = source.IndexOf("struct VsInputSkinnedQuad", StringComparison.Ordinal);
         int inputStructEnd = source.IndexOf("};", inputStruct, StringComparison.Ordinal);
@@ -180,7 +180,7 @@ public class ColorPipelineShaderCoverageTests
     [Fact]
     public void UnlitTexture_DecodesTheTextureTimesTheTintAndTheSolidTint()
     {
-        string source = LoadShaderSource("UnlitTexture.fx");
+        string source = TestShaderText.Read("UnlitTexture.fx");
 
         // The tint of the render group comes first, on the display colour (ADR-0436).
         Assert.Contains("DecodeColor4(SAMPLE_TEXTURE(Texture, input.TexCoord) * float4(ApplyGroupTint(TintColor.rgb), TintColor.a))", source);
@@ -196,7 +196,7 @@ public class ColorPipelineShaderCoverageTests
     [InlineData("DebugPrimitiveColor.fx", "return DecodeColor4(input.color);")]
     public void ParticleSpriteAndLineShaders_DeclareTheConstantAndDecodeTheSampledAndVertexColours(string shaderFileName, string decodedReturn)
     {
-        string source = LoadShaderSource(shaderFileName);
+        string source = TestShaderText.Read(shaderFileName);
 
         // The constant defaults to 0 (the UI backend, which shares TexturedPrimitive.fx, never binds it) and is declared
         // before the decoder is included.
@@ -216,18 +216,18 @@ public class ColorPipelineShaderCoverageTests
     {
         // DebugSolidColor.fx is a debug shader that no scene renderer uses:
         // it is not decoded, so it never takes the constant.
-        Assert.DoesNotContain("ColorPipelineIsLinear", LoadShaderSource("DebugSolidColor.fx"));
+        Assert.DoesNotContain("ColorPipelineIsLinear", TestShaderText.Read("DebugSolidColor.fx"));
     }
 
     [Fact]
     public void SkyShaders_DecodeTheSampledCubeAndTheTint()
     {
-        string sky = LoadShaderSource("SkyCubemap.fx");
+        string sky = TestShaderText.Read("SkyCubemap.fx");
         Assert.Contains("float EnvironmentCubeIsLinear", sky);
         Assert.Contains("if (EnvironmentCubeIsLinear < 0.5f)", sky);
         Assert.Contains("color = DecodeColor(color);", sky);
 
-        string legacy = LoadShaderSource("LegacySkyCube.fx");
+        string legacy = TestShaderText.Read("LegacySkyCube.fx");
         Assert.Contains("DecodeColor4(SkyTintColor * SAMPLE_CUBEMAP(SkyCube, input.CubeDirection))", legacy);
     }
 
@@ -270,27 +270,5 @@ public class ColorPipelineShaderCoverageTests
         }
 
         return count;
-    }
-
-    private static string LoadShaderSource(string shaderFileName)
-    {
-        string shaderPath = Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Shaders", shaderFileName);
-        return File.ReadAllText(shaderPath).Replace("\r\n", "\n");
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
     }
 }

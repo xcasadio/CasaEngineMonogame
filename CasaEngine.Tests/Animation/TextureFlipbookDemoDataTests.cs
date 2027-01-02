@@ -17,7 +17,7 @@ public class TextureFlipbookDemoDataTests
     [Fact]
     public void TheModelAssetAndItsGltfFile_AreCataloguedAndCopiedWithTheDemoContent()
     {
-        string content = Path.Combine(DemoScreenXamlTests.RepositoryRoot(), "CasaEngine.Demos", "Content");
+        string content = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Demos", "Content");
         var catalog = JObject.Parse(File.ReadAllText(Path.Combine(content, "AssetInfos.json")))["asset_infos"]!;
         var model = JObject.Parse(File.ReadAllText(Path.Combine(content, "SkinnedMesh", "flipbook_character.model")));
 
@@ -64,7 +64,7 @@ public class TextureFlipbookDemoDataTests
 
     private static RiggedModel Load()
     {
-        string path = Path.Combine(DemoScreenXamlTests.RepositoryRoot(), "CasaEngine.Demos", "Content", "SkinnedMesh", "flipbook_character.gltf");
+        string path = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Demos", "Content", "SkinnedMesh", "flipbook_character.gltf");
         RiggedModel model = new GltfRiggedModelReader().LoadAsset(path);
         Assert.NotNull(model);
         return model;

@@ -200,18 +200,5 @@ public class IblCubeGeneratorTests
     }
 
     private static string ReadRepositoryFile(params string[] segments)
-    {
-        DirectoryInfo directory = new(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return File.ReadAllText(Path.Combine([directory.FullName, .. segments]));
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
-    }
+        => File.ReadAllText(Path.Combine([TestRepository.FindRoot(), .. segments]));
 }

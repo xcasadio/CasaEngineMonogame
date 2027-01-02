@@ -300,22 +300,15 @@ public sealed class CutsceneSecondsEquivalenceTests
             componentsField!.SetValue(game, new GameComponentCollection());
 
             var component = new ScreenEffectComponent(game);
-            SetBackingField(game, nameof(CasaEngineGame.ScreenEffectComponent), component);
+            TestReflection.SetBackingField(game, nameof(CasaEngineGame.ScreenEffectComponent), component);
 
             World = new World();
-            SetBackingField(World, nameof(World.Game), game);
+            TestReflection.SetBackingField(World, nameof(World.Game), game);
             Service = component.Service;
         }
 
         public World World { get; }
 
         public ScreenEffectService Service { get; }
-
-        private static void SetBackingField(object instance, string propertyName, object value)
-        {
-            var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.NotNull(field);
-            field!.SetValue(instance, value);
-        }
     }
 }

@@ -420,14 +420,14 @@ public sealed class MaskFadeScreenCutsceneActionTests : IDisposable
             _manager = new AssetContentManager();
             _manager.RegisterAssetLoader(typeof(Texture), new TextureLoader());
             _manager.RegisterAssetLoader(typeof(Texture2D), new ImageLoader());
-            SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), _manager);
+            TestReflection.SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), _manager);
 
             var component = new ScreenEffectComponent(game);
-            SetBackingField(game, nameof(CasaEngineGame.ScreenEffectComponent), component);
+            TestReflection.SetBackingField(game, nameof(CasaEngineGame.ScreenEffectComponent), component);
             Service = component.Service;
 
             World = new World();
-            SetBackingField(World, nameof(World.Game), game);
+            TestReflection.SetBackingField(World, nameof(World.Game), game);
         }
 
         public World World { get; }
@@ -475,13 +475,6 @@ public sealed class MaskFadeScreenCutsceneActionTests : IDisposable
             var snapshot = World.CutsceneDirector.GetDebugSnapshot();
             Assert.Equal(CutsceneRuntimeState.Failed, snapshot.State);
             Assert.Equal(message, snapshot.ActiveActionStopReason);
-        }
-
-        private static void SetBackingField(object instance, string propertyName, object value)
-        {
-            var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.NotNull(field);
-            field!.SetValue(instance, value);
         }
     }
 }

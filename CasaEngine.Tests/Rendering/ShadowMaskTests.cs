@@ -13,7 +13,7 @@ public class ShadowMaskTests
     [Fact]
     public void ShadowPass_ReadsTheMaskFromTheMaterial_NotFromItsType()
     {
-        string source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Framework", "Rendering", "Draw", "ShadowPass.cs"));
+        string source = File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Framework", "Rendering", "Draw", "ShadowPass.cs"));
 
         Assert.Contains(".ShadowMaskTexture", source, StringComparison.Ordinal);
         Assert.DoesNotContain("LitDiffuseMaterial", source, StringComparison.Ordinal);
@@ -24,7 +24,7 @@ public class ShadowMaskTests
     [Fact]
     public void ShadowPass_ReadsTheMaskThroughTheMaterialSampler_LikeTheSceneDepthPass()
     {
-        string root = FindRepositoryRoot();
+        string root = TestRepository.FindRoot();
         string shadow = File.ReadAllText(Path.Combine(root, "CasaEngine", "Framework", "Rendering", "Draw", "ShadowPass.cs"));
         string sceneDepth = File.ReadAllText(Path.Combine(root, "CasaEngine", "Framework", "Rendering", "Draw", "SceneDepthPass.cs"));
         const string materialSampler = "device.SamplerStates[0] = item.CompiledMaterial?.SamplerState";
@@ -111,22 +111,6 @@ public class ShadowMaskTests
     public void BaseMaterial_ProvidesNoMask()
     {
         Assert.Null(new NoMaskMaterial { Queue = RenderQueue.AlphaTest }.ShadowMaskTexture);
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
     }
 
     private sealed class NoMaskMaterial : MaterialBase

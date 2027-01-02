@@ -84,7 +84,7 @@ public class ForwardLightBinderTests
     [Fact]
     public void Source_DeclaresForwardShadowBindings()
     {
-        string source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Framework", "Rendering", "Shaders", "ForwardLightBinder.cs"));
+        string source = File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Framework", "Rendering", "Shaders", "ForwardLightBinder.cs"));
 
         Assert.Contains("ShadowMapTexture", source, StringComparison.Ordinal);
         Assert.Contains("ActiveShadowLightCount", source, StringComparison.Ordinal);
@@ -98,21 +98,5 @@ public class ForwardLightBinderTests
         Assert.Contains("ShaderParameterNames.ShadowLinearDepthScale, shadowLinearDepthScale", source, StringComparison.Ordinal);
         Assert.Contains("shadowLight.LinearDepthNear", source, StringComparison.Ordinal);
         Assert.Contains("shadowLight.LinearDepthScale", source, StringComparison.Ordinal);
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
     }
 }

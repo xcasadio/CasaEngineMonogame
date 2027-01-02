@@ -176,13 +176,6 @@ public class AudioServiceVariationTests
         public bool IsFileSupported(string fileName) => true;
     }
 
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
-    }
-
     private static World CreateWorld(SoundAsset asset, AudioService service)
     {
         var infos = new Dictionary<Guid, AssetInfo>
@@ -197,14 +190,14 @@ public class AudioServiceVariationTests
         manager.RegisterAssetLoader(typeof(SoundAsset), new ConfiguredSoundAssetLoader(asset));
 
         var audioSystem = (AudioSystemComponent)RuntimeHelpers.GetUninitializedObject(typeof(AudioSystemComponent));
-        SetBackingField(audioSystem, nameof(AudioSystemComponent.Service), service);
+        TestReflection.SetBackingField(audioSystem, nameof(AudioSystemComponent.Service), service);
 
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-        SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
-        SetBackingField(game, nameof(CasaEngineGame.AudioSystemComponent), audioSystem);
+        TestReflection.SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
+        TestReflection.SetBackingField(game, nameof(CasaEngineGame.AudioSystemComponent), audioSystem);
 
         var world = new World();
-        SetBackingField(world, nameof(World.Game), game);
+        TestReflection.SetBackingField(world, nameof(World.Game), game);
         return world;
     }
 

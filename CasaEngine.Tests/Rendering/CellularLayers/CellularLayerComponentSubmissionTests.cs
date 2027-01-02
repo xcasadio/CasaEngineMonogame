@@ -29,7 +29,7 @@ public class CellularLayerComponentSubmissionTests
 
         component.Submit(renderer, Vector3.Zero, new Rectangle(0, 0, 320, 240));
 
-        Assert.Empty(GetSpriteDatas(renderer));
+        Assert.Empty(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
     }
 
     [Fact]
@@ -46,9 +46,9 @@ public class CellularLayerComponentSubmissionTests
         component.Service.Advance(() => 0u);
         component.Submit(renderer, component.Service.CameraTarget, new Rectangle(0, 0, 320, 240));
 
-        var entry = Assert.Single(GetSpriteDatas(renderer));
-        Assert.Equal((int)RenderPass2D.Effects, ((RenderSortKey2D)GetField(entry, "SortKey")).RenderPass);
-        var worldMatrix = (Matrix)GetField(entry, "WorldMatrix");
+        var entry = Assert.Single(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
+        Assert.Equal((int)RenderPass2D.Effects, ((RenderSortKey2D)TestReflection.GetField(entry, "SortKey")).RenderPass);
+        var worldMatrix = (Matrix)TestReflection.GetField(entry, "WorldMatrix");
         Assert.Equal(5f, worldMatrix.Translation.Z, 3);
     }
 
@@ -67,9 +67,9 @@ public class CellularLayerComponentSubmissionTests
         component.Service.Advance(() => 0u);
         component.Submit(renderer, component.Service.CameraTarget, new Rectangle(0, 0, 320, 240));
 
-        var entry = Assert.Single(GetSpriteDatas(renderer));
-        Assert.Equal((int)RenderPass2D.Background, ((RenderSortKey2D)GetField(entry, "SortKey")).RenderPass);
-        var worldMatrix = (Matrix)GetField(entry, "WorldMatrix");
+        var entry = Assert.Single(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
+        Assert.Equal((int)RenderPass2D.Background, ((RenderSortKey2D)TestReflection.GetField(entry, "SortKey")).RenderPass);
+        var worldMatrix = (Matrix)TestReflection.GetField(entry, "WorldMatrix");
         Assert.Equal(8f, worldMatrix.Translation.Z, 3); // 10 - 2.
     }
 
@@ -85,8 +85,8 @@ public class CellularLayerComponentSubmissionTests
         component.Service.Advance(() => 0u);
         component.Submit(renderer, component.Service.CameraTarget, scissor);
 
-        var entry = Assert.Single(GetSpriteDatas(renderer));
-        Assert.Equal(scissor, (Rectangle)GetField(entry, "ScissorRectangle"));
+        var entry = Assert.Single(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
+        Assert.Equal(scissor, (Rectangle)TestReflection.GetField(entry, "ScissorRectangle"));
     }
 
     [Fact]
@@ -107,8 +107,8 @@ public class CellularLayerComponentSubmissionTests
         component.Service.Advance(() => 0u);
         component.Submit(renderer, component.Service.CameraTarget, new Rectangle(0, 0, 320, 240));
 
-        var entry = Assert.Single(GetSpriteDatas(renderer));
-        var worldMatrix = (Matrix)GetField(entry, "WorldMatrix");
+        var entry = Assert.Single(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
+        var worldMatrix = (Matrix)TestReflection.GetField(entry, "WorldMatrix");
         Assert.Equal(16f, worldMatrix.M11, 3); // scale.X * sourceInTexture.Width, scale.X == 1.
         Assert.Equal(16f, worldMatrix.M22, 3); // scale.Y * sourceInTexture.Height, scale.Y == 1.
     }
@@ -124,7 +124,7 @@ public class CellularLayerComponentSubmissionTests
         component.Service.Advance(() => 0u);
         component.Submit(renderer, component.Service.CameraTarget, new Rectangle(0, 0, 320, 240));
 
-        Assert.Empty(GetSpriteDatas(renderer));
+        Assert.Empty(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public class CellularLayerComponentSubmissionTests
         component.Service.Advance(() => 0u);
         component.Submit(renderer, component.Service.CameraTarget, new Rectangle(0, 0, 320, 240));
 
-        Assert.Empty(GetSpriteDatas(renderer));
+        Assert.Empty(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
     }
 
     [Fact]
@@ -207,7 +207,7 @@ public class CellularLayerComponentSubmissionTests
 
         Frame(component, updates: 2);
 
-        Assert.Single(GetSpriteDatas(renderer));
+        Assert.Single(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
     }
 
     /// <summary>The update resolves through the catalog unless the version was already resolved: keeps the textures of the test.</summary>
@@ -279,19 +279,5 @@ public class CellularLayerComponentSubmissionTests
     private static Texture2D CreateTexture()
     {
         return (Texture2D)RuntimeHelpers.GetUninitializedObject(typeof(Texture2D));
-    }
-
-    private static System.Collections.IList GetSpriteDatas(SpriteRendererComponent component)
-    {
-        var field = typeof(SpriteRendererComponent).GetField("_spriteDatas", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (System.Collections.IList)field!.GetValue(component)!;
-    }
-
-    private static object GetField(object instance, string fieldName)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return field!.GetValue(instance)!;
     }
 }

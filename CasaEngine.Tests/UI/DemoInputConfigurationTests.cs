@@ -106,7 +106,7 @@ public class DemoInputConfigurationTests
     [Fact]
     public void EveryActionADemoNames_IsInTheConfiguration_AndEveryActionOfTheConfigurationIsUsed()
     {
-        string demosDirectory = Path.Combine(DemoScreenXamlTests.RepositoryRoot(), "CasaEngine.Demos");
+        string demosDirectory = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Demos");
         HashSet<string> declared = ReadDeclaredActions(Path.Combine(demosDirectory, "Content", "demos-input.buttonsMapping"));
 
         // An action name is a string literal "Group.Name". Two kinds of literal are checked: one written inside a call

@@ -74,8 +74,8 @@ public sealed class SpriteThumbnailIsolationTests : IDisposable
         var renderer = new SpriteSceneThumbnailRenderer(device, 64, runtime);
         var driver = typeof(SpriteSceneThumbnailRenderer).GetField("_previewWorldDriver", Members)!.GetValue(renderer)!;
         driver.GetType().GetField("<World>k__BackingField", Members)!.SetValue(driver, new World());
-        Set(renderer, "_previewSpriteComponent", new EditorSpritePreviewComponent());
-        Set(renderer, "_renderView", RuntimeHelpers.GetUninitializedObject(typeof(RenderView)));
+        TestReflection.SetField(renderer, "_previewSpriteComponent", new EditorSpritePreviewComponent());
+        TestReflection.SetField(renderer, "_renderView", RuntimeHelpers.GetUninitializedObject(typeof(RenderView)));
 
         renderer.Enqueue(Path.Combine(_directory, RelativeFile), 1);
         renderer.Update();
@@ -83,9 +83,6 @@ public sealed class SpriteThumbnailIsolationTests : IDisposable
         Assert.True(renderer.TryDequeueCompleted(out var result));
         Assert.False(result.Succeeded);
     }
-
-    private static void Set(object target, string field, object value)
-        => target.GetType().GetField(field, Members)!.SetValue(target, value);
 
     // An editor runtime without a device: the content manager and a current world that draws the shared sprite.
     private sealed class GameManagerHolder

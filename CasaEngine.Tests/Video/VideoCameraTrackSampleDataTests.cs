@@ -27,7 +27,7 @@ public class VideoCameraTrackSampleDataTests
     public void TheCommittedClip_IsByteForByteTheOutputOfTheTestEncoderAndTheCopyOfTheVideoSampleClip()
     {
         var committed = File.ReadAllBytes(Path.Combine(ProjectPath(), "Videos", "clip.mdecvideo"));
-        var videoSample = File.ReadAllBytes(Path.Combine(RepositoryRoot(), "Projects", "VideoSample", "Videos", "clip.mdecvideo"));
+        var videoSample = File.ReadAllBytes(Path.Combine(TestRepository.FindRoot(), "Projects", "VideoSample", "Videos", "clip.mdecvideo"));
 
         Assert.True(VideoSampleClip.Build().AsSpan().SequenceEqual(committed), "Videos/clip.mdecvideo differs from VideoSampleClip.Build().");
         Assert.True(videoSample.AsSpan().SequenceEqual(committed));
@@ -350,22 +350,5 @@ public class VideoCameraTrackSampleDataTests
         Assert.Equal(assetType, (string?)info["asset_type"]);
     }
 
-    private static string ProjectPath() => Path.Combine(RepositoryRoot(), "Projects", "VideoCameraTrackSample");
-
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
-    }
+    private static string ProjectPath() => Path.Combine(TestRepository.FindRoot(), "Projects", "VideoCameraTrackSample");
 }

@@ -180,16 +180,7 @@ public class StaticModelImportOutputTests
     }
 
     private static string FindReferenceDirectory()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "CasaEngine.Tests.csproj")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
-        return Path.Combine(directory!.FullName, "Graphics", "StaticModelImportReferences");
-    }
+        => Path.Combine(TestRepository.FindRoot(), "CasaEngine.Tests", "Graphics", "StaticModelImportReferences");
 
     // ------------------------------------------------------------------
     //  Sources

@@ -239,24 +239,6 @@ public class DemoScreenXamlTests
     internal static string ScreenPath(string fileName) => Path.Combine(ScreensDirectory(), fileName);
 
     private static string ScreensDirectory()
-        => Path.Combine(FindRepositoryRoot(), "CasaEngine.Demos", "Content", "Screens");
+        => Path.Combine(TestRepository.FindRoot(), "CasaEngine.Demos", "Content", "Screens");
 
-    internal static string RepositoryRoot() => FindRepositoryRoot();
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
-    }
 }

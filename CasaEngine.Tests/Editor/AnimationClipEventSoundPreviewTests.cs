@@ -173,7 +173,7 @@ public sealed class AnimationClipEventSoundPreviewTests : IDisposable
 
     private static void Cross(AnimationClipPreviewPanel document, float previousTime, float currentTime)
     {
-        var node = (AnimationClipNode)Get(document, "_selectedClipNode")!;
+        var node = (AnimationClipNode)TestReflection.GetField(typeof(AnimationClipPreviewPanel), document, "_selectedClipNode")!;
         node.TimeSeconds = currentTime;
         typeof(AnimationClipPreviewPanel).GetMethod("RecordCrossedEvent", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(document, new object[] { previousTime });
@@ -199,9 +199,9 @@ public sealed class AnimationClipEventSoundPreviewTests : IDisposable
 
         var skeleton = new SkeletonDefinition(new[] { new SkeletonJointDefinition("Root", -1, BoneTransform.Identity, Matrix.Identity, 0) });
         var clip = new AnimationClip("Walk", skeleton, Array.Empty<JointAnimationTrack>(), 2f);
-        Set(document, "_selectedClip", clip);
-        Set(document, "_selectedClipNode", new AnimationClipNode(clip));
-        Set(document, "_skinnedMeshComponent", new SkinnedMeshComponent());
+        TestReflection.SetField(typeof(AnimationClipPreviewPanel), document, "_selectedClip", clip);
+        TestReflection.SetField(typeof(AnimationClipPreviewPanel), document, "_selectedClipNode", new AnimationClipNode(clip));
+        TestReflection.SetField(typeof(AnimationClipPreviewPanel), document, "_skinnedMeshComponent", new SkinnedMeshComponent());
         document.ShowClipEvents(new[]
         {
             new AnimationEventAsset(0.3f, "Step") { Sound = new AnimationEventSoundAsset(_step, EventVolume) },
@@ -213,12 +213,6 @@ public sealed class AnimationClipEventSoundPreviewTests : IDisposable
         timeline.SetDocument(document);
         return (document, timeline);
     }
-
-    private static object? Get(AnimationClipPreviewPanel document, string field)
-        => typeof(AnimationClipPreviewPanel).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(document);
-
-    private static void Set(AnimationClipPreviewPanel document, string field, object value)
-        => typeof(AnimationClipPreviewPanel).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(document, value);
 
     private sealed class Hold : IDisposable
     {

@@ -57,7 +57,7 @@ public sealed class AnimationClipEventInspectorTests : IDisposable
     public void TheFileOfTheClipIsWrittenInFullOnALineOfTheWholeWidth()
     {
         var rig = Open();
-        Set(rig.Document, "_loadedRelativePath", @"Models\Soldier_Walk.skeletonAnim");
+        TestReflection.SetField(typeof(AnimationClipPreviewPanel), rig.Document, "_loadedRelativePath", @"Models\Soldier_Walk.skeletonAnim");
 
         rig.Document.SelectEvents(new[] { rig.Document.EditableEvents[0].Id });
         rig.Document.SelectEvents(Array.Empty<int>());
@@ -73,11 +73,11 @@ public sealed class AnimationClipEventInspectorTests : IDisposable
     public void TheStatusLineDoesNotRepeatTheBlendClipRow()
     {
         var rig = Open();
-        Set(rig.Document, "_blendReferenceClip", Get<AnimationClip>(rig.Document, "_selectedClip"));
+        TestReflection.SetField(typeof(AnimationClipPreviewPanel), rig.Document, "_blendReferenceClip", TestReflection.GetField<AnimationClip>(typeof(AnimationClipPreviewPanel), rig.Document, "_selectedClip"));
 
         rig.Document.ShowBlendStatus();
 
-        Assert.Equal(Visibility.Collapsed, Get<MGTextBlock>(rig.Document, "_statusText").Visibility);
+        Assert.Equal(Visibility.Collapsed, TestReflection.GetField<MGTextBlock>(typeof(AnimationClipPreviewPanel), rig.Document, "_statusText").Visibility);
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public sealed class AnimationClipEventInspectorTests : IDisposable
 
         rig.Document.ShowBlendStatus();
 
-        MGTextBlock status = Get<MGTextBlock>(rig.Document, "_statusText");
+        MGTextBlock status = TestReflection.GetField<MGTextBlock>(typeof(AnimationClipPreviewPanel), rig.Document, "_statusText");
         Assert.Equal(Visibility.Visible, status.Visibility);
         Assert.Contains("No secondary clip", status.Text);
     }
@@ -352,21 +352,15 @@ public sealed class AnimationClipEventInspectorTests : IDisposable
 
         var skeleton = new SkeletonDefinition(new[] { new SkeletonJointDefinition("Root", -1, BoneTransform.Identity, Matrix.Identity, 0) });
         var clip = new AnimationClip("Walk", skeleton, Array.Empty<JointAnimationTrack>(), 2f, loopPeriodSeconds: loopPeriod);
-        Set(document, "_selectedClip", clip);
-        Set(document, "_selectedClipNode", new AnimationClipNode(clip));
-        Set(document, "_skinnedMeshComponent", new SkinnedMeshComponent());
+        TestReflection.SetField(typeof(AnimationClipPreviewPanel), document, "_selectedClip", clip);
+        TestReflection.SetField(typeof(AnimationClipPreviewPanel), document, "_selectedClipNode", new AnimationClipNode(clip));
+        TestReflection.SetField(typeof(AnimationClipPreviewPanel), document, "_skinnedMeshComponent", new SkinnedMeshComponent());
         document.ShowClipEvents(new[] { new AnimationEventAsset(0.3f, "Step"), new AnimationEventAsset(1.2f, "Hit") });
 
         window.SetContent(document.CreateInspectorContent());
         EditorHistoryService.Current.SetActiveContext(Context);
         return new Rig(document, window, runtime);
     }
-
-    private static void Set(AnimationClipPreviewPanel document, string field, object value)
-        => typeof(AnimationClipPreviewPanel).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(document, value);
-
-    private static T Get<T>(AnimationClipPreviewPanel document, string field)
-        => (T)typeof(AnimationClipPreviewPanel).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(document)!;
 
     private static void Select(Rig rig, params int[] indexes)
         => rig.Document.SelectEvents(indexes.Select(index => rig.Document.EditableEvents[index].Id).ToArray());

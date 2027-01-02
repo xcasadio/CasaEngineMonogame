@@ -70,7 +70,7 @@ public class RenderPipelineViewOrderTests
     [Fact]
     public void Render_ChoosesItsViewsWithTheseMethods_AndNotWithLinq()
     {
-        string source = File.ReadAllText(Path.Combine(RepoRoot(), "CasaEngine", "Framework", "Rendering", "RenderPipeline.cs"));
+        string source = File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Framework", "Rendering", "RenderPipeline.cs"));
         int start = source.IndexOf("public void Render(IReadOnlyList<RenderView> views", StringComparison.Ordinal);
         int end = source.IndexOf("ShouldRenderThisFrame(view", start, StringComparison.Ordinal);
         string selection = source[start..end];
@@ -80,17 +80,6 @@ public class RenderPipelineViewOrderTests
         Assert.DoesNotContain(".Where(", selection, StringComparison.Ordinal);
         Assert.DoesNotContain(".OrderBy(", selection, StringComparison.Ordinal);
         Assert.DoesNotContain(".Distinct(", selection, StringComparison.Ordinal);
-    }
-
-    private static string RepoRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory!.FullName;
     }
 
     private static int Walk(List<RenderView> views)

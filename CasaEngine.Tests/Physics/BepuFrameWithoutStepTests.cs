@@ -245,7 +245,7 @@ public class BepuFrameWithoutStepTests
         // The player it flies into, kept out of the world's entity list: only the rock goes through the
         // world's removal.
         var player = new Entity { Name = "character_link", RootComponent = new TestSceneComponent() };
-        SetProperty(player, nameof(Entity.World), world);
+        TestReflection.SetProperty(player, nameof(Entity.World), world);
         player.RootComponent.LocalTransform.Position = new Vector3(0.5f, 0f, 0f);
         var playerCollision = CreateKineticBoxCollision();
         player.RootComponent.AddChildComponent(playerCollision);
@@ -307,8 +307,8 @@ public class BepuFrameWithoutStepTests
         var componentsField = typeof(Microsoft.Xna.Framework.Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!;
         componentsField.SetValue(game, new GameComponentCollection());
         game.ExecutionPolicy = GameplayExecutionPolicies.Runtime;
-        SetProperty(world, nameof(World.Game), game);
-        SetProperty(world, nameof(World.PhysicsWorld), physicsWorld);
+        TestReflection.SetProperty(world, nameof(World.Game), game);
+        TestReflection.SetProperty(world, nameof(World.PhysicsWorld), physicsWorld);
         return world;
     }
 
@@ -317,13 +317,6 @@ public class BepuFrameWithoutStepTests
         var property = typeof(Entity).GetProperty(nameof(Entity.GameplayProxy), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
         Assert.NotNull(property);
         property!.SetValue(entity, proxy);
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
     }
 
     private sealed class TestSceneComponent : SceneComponent

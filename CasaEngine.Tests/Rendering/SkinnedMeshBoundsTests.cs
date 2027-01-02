@@ -140,7 +140,7 @@ public class SkinnedMeshBoundsTests
     [Fact]
     public void TheSoldier_IsBoundedAtItsDrawnSize_InItsBindPoseAndWhileWalking()
     {
-        string path = Path.Combine(FindRepositoryRoot(), "CasaEngine.Demos", "Content", "SkinnedMesh", "Soldier.glb");
+        string path = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Demos", "Content", "SkinnedMesh", "Soldier.glb");
         RiggedModel model = new GltfRiggedModelReader().LoadAsset(path);
         Assert.NotNull(model);
         using var runtime = new SkinnedMeshAnimationRuntime(model);
@@ -222,21 +222,5 @@ public class SkinnedMeshBoundsTests
         Assert.Equal(expected.X, actual.X, 4);
         Assert.Equal(expected.Y, actual.Y, 4);
         Assert.Equal(expected.Z, actual.Z, 4);
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (Directory.Exists(Path.Combine(directory.FullName, "CasaEngine", "Framework")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new InvalidOperationException("repository root not found from " + AppContext.BaseDirectory);
     }
 }

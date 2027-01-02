@@ -62,18 +62,12 @@ public sealed class TimelineTrackChangeTests
         return rig;
     }
 
-    private static MGElement ViewportOf(TimelineControl timeline)
-    {
-        var field = typeof(TimelineControl).GetField("_viewport", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        return (MGElement)field!.GetValue(timeline)!;
-    }
-
     private static Rectangle LayoutBounds(MGElement viewport)
         => !viewport.ActualLayoutBounds.IsEmpty ? viewport.ActualLayoutBounds : viewport.LayoutBounds;
 
     private static Point ScreenPoint(Rig rig, float timeSeconds, TimelineTrack track)
     {
-        var viewport = ViewportOf(rig.Timeline);
+        var viewport = TestReflection.GetField<MGElement>(typeof(TimelineControl), rig.Timeline, "_viewport");
         Rectangle layoutBounds = LayoutBounds(viewport);
         Rectangle row = rig.Timeline.GetTrackBounds(layoutBounds, rig.Timeline.GetTrackIndex(track.Id));
         return viewport.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.Screen, new Point(TimeX(rig, layoutBounds, timeSeconds), row.Center.Y));
@@ -163,7 +157,7 @@ public sealed class TimelineTrackChangeTests
     public void WithTheOption_ADropAboveTheTracks_ChangesOnlyTheTime()
     {
         var rig = CreateRig(trackChange: true);
-        var viewport = ViewportOf(rig.Timeline);
+        var viewport = TestReflection.GetField<MGElement>(typeof(TimelineControl), rig.Timeline, "_viewport");
         Rectangle layoutBounds = LayoutBounds(viewport);
         Rectangle first = rig.Timeline.GetTrackBounds(layoutBounds, 0);
         Point above = viewport.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.Screen, new Point(TimeX(rig, layoutBounds, 3.0f), first.Top - 6));

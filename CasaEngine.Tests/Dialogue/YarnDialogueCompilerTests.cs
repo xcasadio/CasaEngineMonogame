@@ -52,7 +52,7 @@ public sealed class YarnDialogueCompilerTests
     [Fact]
     public void CompileFile_CompilesGreetingFixture()
     {
-        string fileName = Path.Combine(FindRepositoryRoot(), "CasaEngine.Tests", "Dialogue", "Fixtures", "greeting.yarn");
+        string fileName = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Tests", "Dialogue", "Fixtures", "greeting.yarn");
         var compiler = new YarnDialogueCompiler();
 
         YarnDialogueCompilationResult result = compiler.CompileFile(fileName);
@@ -71,22 +71,5 @@ public sealed class YarnDialogueCompilerTests
 
         Assert.False(result.Success);
         Assert.NotEmpty(result.Diagnostics);
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        string directory = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(directory, "CasaEngine.MonoGame.sln")))
-        {
-            DirectoryInfo parent = Directory.GetParent(directory);
-            if (parent == null)
-            {
-                throw new InvalidOperationException("Cannot find repository root.");
-            }
-
-            directory = parent.FullName;
-        }
-
-        return directory;
     }
 }

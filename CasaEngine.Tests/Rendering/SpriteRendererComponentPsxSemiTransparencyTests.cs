@@ -35,7 +35,7 @@ public class SpriteRendererComponentPsxSemiTransparencyTests
         component.DrawSprite(CreateSprite(), Vector2.Zero, 0f, Vector2.One, ComponentColor, 0f, in key,
             drawDebug: false, SpriteEffects.None, Rectangle.Empty, SpritePsxSemiTransparency.None);
 
-        var entries = GetSpriteDatas(component);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas");
         Assert.Equal(1, entries.Count);
         AssertEntry(entries[0]!, SpriteBlendMode.Opaque, -1f, 2f, ComponentColor);
     }
@@ -54,11 +54,11 @@ public class SpriteRendererComponentPsxSemiTransparencyTests
         component.DrawSprite(CreateSprite(), Vector2.Zero, 0f, Vector2.One, ComponentColor, 0f, in key,
             drawDebug: false, SpriteEffects.None, Rectangle.Empty, mode);
 
-        var entries = GetSpriteDatas(component);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas");
         Assert.Equal(2, entries.Count);
-        Assert.Equal(GetField(entries[0]!, "SortKey"), GetField(entries[1]!, "SortKey"));
-        Assert.True((bool)GetField(entries[0]!, "HasSortKey"));
-        Assert.True((bool)GetField(entries[1]!, "HasSortKey"));
+        Assert.Equal(TestReflection.GetField(entries[0]!, "SortKey"), TestReflection.GetField(entries[1]!, "SortKey"));
+        Assert.True((bool)TestReflection.GetField(entries[0]!, "HasSortKey"));
+        Assert.True((bool)TestReflection.GetField(entries[1]!, "HasSortKey"));
 
         // Before the sort the queue is in insertion order; after it nothing is claimed about the order of the two.
         AssertEntry(entries[0]!, SpriteBlendMode.Opaque, 0.75f, 1f, ComponentColor);
@@ -75,7 +75,7 @@ public class SpriteRendererComponentPsxSemiTransparencyTests
         component.DrawSprite(CreateTexture(), SourceRectangle, Point.Zero, Vector2.Zero, 0f,
             Vector2.One, Color.White, 0f, in key, SpriteEffects.None, Rectangle.Empty, SpriteBlendMode.Additive);
 
-        var entries = GetSpriteDatas(component);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas");
         Assert.Equal(1, entries.Count);
         AssertEntry(entries[0]!, SpriteBlendMode.Additive, -1f, 2f, Color.White);
     }
@@ -88,13 +88,13 @@ public class SpriteRendererComponentPsxSemiTransparencyTests
         component.DrawSprite(CreateSprite(), Vector2.Zero, 0f, Vector2.One, ComponentColor, 0f, in key,
             drawDebug: false, SpriteEffects.None, Rectangle.Empty, SpritePsxSemiTransparency.Mode1);
         InvokePrivate(component, "Clear");
-        Assert.Empty(GetSpriteDatas(component));
+        Assert.Empty(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas"));
 
         // Both queued entries came back to the pool with their STP window. A legacy submission pops one of them.
         component.DrawSprite(CreateTexture(), SourceRectangle, Point.Zero, Vector2.Zero, 0f,
             Vector2.One, Color.White, 0f, in key, SpriteEffects.None, Rectangle.Empty);
 
-        var entries = GetSpriteDatas(component);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas");
         Assert.Equal(1, entries.Count);
         AssertEntry(entries[0]!, SpriteBlendMode.Opaque, -1f, 2f, Color.White);
     }
@@ -104,7 +104,7 @@ public class SpriteRendererComponentPsxSemiTransparencyTests
     {
         var component = CreateComponent(out _);
         var poses = InstallRecorder(component);
-        SetField(component, "_effect", RuntimeHelpers.GetUninitializedObject(typeof(Effect)));
+        TestReflection.SetField(component, "_effect", RuntimeHelpers.GetUninitializedObject(typeof(Effect)));
         var vertexBuffer = (VertexBuffer)RuntimeHelpers.GetUninitializedObject(typeof(VertexBuffer));
         var indexBuffer = (IndexBuffer)RuntimeHelpers.GetUninitializedObject(typeof(IndexBuffer));
         var frame = default(RenderFrame);
@@ -119,7 +119,7 @@ public class SpriteRendererComponentPsxSemiTransparencyTests
     {
         var component = CreateComponent(out _);
         var poses = InstallRecorder(component);
-        SetField(component, "_effect", RuntimeHelpers.GetUninitializedObject(typeof(Effect)));
+        TestReflection.SetField(component, "_effect", RuntimeHelpers.GetUninitializedObject(typeof(Effect)));
 
         CallDeviceFacing(() => InvokePrivate(component, "Draw", Matrix.Identity, Matrix.Identity, null));
 
@@ -135,7 +135,7 @@ public class SpriteRendererComponentPsxSemiTransparencyTests
 
         component.Draw(0.016f);
 
-        var entries = GetSpriteDatas(renderer);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas");
         Assert.Equal(2, entries.Count);
         AssertEntry(entries[0]!, SpriteBlendMode.Opaque, 0.75f, 1f, Color.White);
         AssertEntry(entries[1]!, SpriteBlendMode.Subtractive, 0.25f, 0.75f, Color.White);
@@ -148,7 +148,7 @@ public class SpriteRendererComponentPsxSemiTransparencyTests
 
         component.Draw(0.016f);
 
-        var entries = GetSpriteDatas(renderer);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas");
         Assert.Equal(1, entries.Count);
         AssertEntry(entries[0]!, SpriteBlendMode.Opaque, -1f, 2f, Color.White);
     }
@@ -160,7 +160,7 @@ public class SpriteRendererComponentPsxSemiTransparencyTests
 
         component.Draw(0.016f);
 
-        var entries = GetSpriteDatas(renderer);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas");
         Assert.Equal(1, entries.Count);
         AssertEntry(entries[0]!, SpriteBlendMode.Opaque, -1f, 2f, Color.White);
     }
@@ -169,10 +169,10 @@ public class SpriteRendererComponentPsxSemiTransparencyTests
 
     private static void AssertEntry(object entry, SpriteBlendMode blend, float alphaMin, float alphaMax, Color color)
     {
-        Assert.Equal(blend, (SpriteBlendMode)GetField(entry, "BlendMode"));
-        Assert.Equal(alphaMin, (float)GetField(entry, "AlphaMin"));
-        Assert.Equal(alphaMax, (float)GetField(entry, "AlphaMax"));
-        Assert.Equal(color, (Color)GetField(entry, "Color"));
+        Assert.Equal(blend, (SpriteBlendMode)TestReflection.GetField(entry, "BlendMode"));
+        Assert.Equal(alphaMin, (float)TestReflection.GetField(entry, "AlphaMin"));
+        Assert.Equal(alphaMax, (float)TestReflection.GetField(entry, "AlphaMax"));
+        Assert.Equal(color, (Color)TestReflection.GetField(entry, "Color"));
     }
 
     private static RenderSortKey2D Key(int orderInLayer)
@@ -221,15 +221,15 @@ public class SpriteRendererComponentPsxSemiTransparencyTests
         };
 
         var sprite = (Sprite)RuntimeHelpers.GetUninitializedObject(typeof(Sprite));
-        SetBackingField(sprite, nameof(Sprite.Texture), texture);
-        SetBackingField(sprite, nameof(Sprite.SpriteData), spriteData);
+        TestReflection.SetBackingField(sprite, nameof(Sprite.Texture), texture);
+        TestReflection.SetBackingField(sprite, nameof(Sprite.SpriteData), spriteData);
         return sprite;
     }
 
     private static SpriteRendererComponent CreateComponent(out CasaEngineGame game)
     {
         game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-        SetBaseField<Game>(game, "_components", new GameComponentCollection());
+        TestReflection.SetField(typeof(Game), game, "_components", new GameComponentCollection());
         var component = new SpriteRendererComponent(game);
 
         // DrawSprite(...) overloads that read the device scissor go through GraphicsDevice: a service whose device is
@@ -280,14 +280,14 @@ public class SpriteRendererComponentPsxSemiTransparencyTests
         var world = new CasaEngine.Framework.Scene.World.World();
         var entityRoot = new TestSceneComponent();
         var entity = new Entity { RootComponent = entityRoot };
-        SetProperty(entity, nameof(Entity.World), world);
+        TestReflection.SetProperty(entity, nameof(Entity.World), world);
 
         var component = new AnimatedSpriteComponent();
         entityRoot.AddChildComponent(component);
-        SetField(component, "_spriteRenderer", renderer);
+        TestReflection.SetField(component, "_spriteRenderer", renderer);
         if (withDepthSortable)
         {
-            SetField(component, "_depthSortable2DComponent", new DepthSortable2DComponent
+            TestReflection.SetField(component, "_depthSortable2DComponent", new DepthSortable2DComponent
             {
                 SortMode = DepthSortMode2D.TopDownYUp,
                 LocalSortOffset = 0,
@@ -306,53 +306,11 @@ public class SpriteRendererComponentPsxSemiTransparencyTests
         return component;
     }
 
-    private static System.Collections.IList GetSpriteDatas(SpriteRendererComponent component)
-    {
-        var field = typeof(SpriteRendererComponent).GetField("_spriteDatas", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (System.Collections.IList)field!.GetValue(component)!;
-    }
-
-    private static object GetField(object instance, string fieldName)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return field!.GetValue(instance)!;
-    }
-
-    private static void SetField(object instance, string fieldName, object value)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
-    }
-
     private static void InvokePrivate(object instance, string methodName, params object[] arguments)
     {
         var method = instance.GetType().GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.NotNull(method);
         method!.Invoke(instance, arguments);
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
-    }
-
-    private static void SetBaseField<TBase>(object instance, string fieldName, object value)
-    {
-        var field = typeof(TBase).GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
     }
 
     private sealed class TestSceneComponent : SceneComponent

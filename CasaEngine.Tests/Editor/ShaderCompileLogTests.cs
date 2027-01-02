@@ -117,7 +117,7 @@ public sealed class ShaderCompileLogTests : IDisposable
 
             var runtime = (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter));
             using var service = new EditorShaderSourceHotReloadService(runtime);
-            Set(service, "_contentSourceRoot", root);
+            TestReflection.SetField(service, "_contentSourceRoot", root);
             MethodInfo reload = typeof(EditorShaderSourceHotReloadService)
                 .GetMethod("ReloadRootShader", BindingFlags.Instance | BindingFlags.NonPublic)!;
 
@@ -217,7 +217,7 @@ public sealed class ShaderCompileLogTests : IDisposable
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var runtime = (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter));
             using var service = new EditorShaderSourceHotReloadService(runtime);
-            Set(service, "_contentSourceRoot", root);
+            TestReflection.SetField(service, "_contentSourceRoot", root);
 
             Save(path, BrokenEffect, 1);
             Reload(service, relative);
@@ -244,8 +244,8 @@ public sealed class ShaderCompileLogTests : IDisposable
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             using var service = new EditorShaderSourceHotReloadService(
                 (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter)));
-            Set(service, "_contentSourceRoot", root);
-            Set(service, "_reloadBuiltInShader", (Func<string, byte[], ShaderHotReloadMetrics>)((_, _) => default));
+            TestReflection.SetField(service, "_contentSourceRoot", root);
+            TestReflection.SetField(service, "_reloadBuiltInShader", (Func<string, byte[], ShaderHotReloadMetrics>)((_, _) => default));
 
             Save(path, BrokenEffect, 1);
             Reload(service, relative);
@@ -281,7 +281,7 @@ public sealed class ShaderCompileLogTests : IDisposable
     {
         using var service = new EditorShaderSourceHotReloadService(
             (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter)));
-        Set(service, "_contentSourceRoot", Path.Combine(Path.GetTempPath(), "casa-gone-" + Guid.NewGuid().ToString("N")));
+        TestReflection.SetField(service, "_contentSourceRoot", Path.Combine(Path.GetTempPath(), "casa-gone-" + Guid.NewGuid().ToString("N")));
 
         Reload(service, CasaEngine.Framework.Rendering.Shaders.BuiltInShaderCatalog.RuntimeShaders[2].SourceRelativePath);
     }
@@ -330,7 +330,4 @@ public sealed class ShaderCompileLogTests : IDisposable
         File.WriteAllText(path, content);
         File.SetLastWriteTimeUtc(path, new DateTime(2026, 1, 1, 0, minute, 0, DateTimeKind.Utc));
     }
-
-    private static void Set(object target, string field, object value)
-        => target.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(target, value);
 }

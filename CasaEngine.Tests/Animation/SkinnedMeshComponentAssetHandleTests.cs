@@ -55,10 +55,10 @@ public class SkinnedMeshComponentAssetHandleTests
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
         var componentsField = typeof(Microsoft.Xna.Framework.Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!;
         componentsField.SetValue(game, new Microsoft.Xna.Framework.GameComponentCollection());
-        SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), assetContentManager);
+        TestReflection.SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), assetContentManager);
 
         var world = new World();
-        SetBackingField(world, nameof(World.Game), game);
+        TestReflection.SetBackingField(world, nameof(World.Game), game);
 
         entity = new Entity();
         var component = new Component { SkinnedMeshAssetId = skinnedMeshAssetId };
@@ -66,13 +66,6 @@ public class SkinnedMeshComponentAssetHandleTests
         entity.InitializeWithWorld(world);
 
         return component;
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
     }
 
     [Fact]

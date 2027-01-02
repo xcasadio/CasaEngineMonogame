@@ -273,8 +273,8 @@ public sealed class TileMapMirroredDrawGraphicsTests
         entity.RootComponent = map;
         map.TileMapData = data.CreateWorldWorkingCopy();
         map.TileSetData = tileSet;
-        Field<List<TileSetData>>(map, "_tileSets").Add(tileSet);
-        Field<List<Texture2D>>(map, "_tileSetTextures").Add(texture);
+        TestReflection.GetField<List<TileSetData>>(typeof(TileMapComponent), map, "_tileSets").Add(tileSet);
+        TestReflection.GetField<List<Texture2D>>(typeof(TileMapComponent), map, "_tileSetTextures").Add(texture);
         typeof(TileMapComponent).GetField("_spriteRendererComponent", BindingFlags.Instance | BindingFlags.NonPublic)!
             .SetValue(map, harness.Renderer);
 
@@ -295,7 +295,4 @@ public sealed class TileMapMirroredDrawGraphicsTests
 
         return (harness, map);
     }
-
-    private static T Field<T>(TileMapComponent map, string name)
-        => (T)typeof(TileMapComponent).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(map)!;
 }

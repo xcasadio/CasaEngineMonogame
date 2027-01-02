@@ -173,13 +173,9 @@ public sealed class ViewportMaterialDropPanelTests : IDisposable
     [InlineData("CasaEngine.Editor/Controls/EntityAssetEditorPanel.cs", "_viewportPanel.SelectedComponentRestored +=")]
     public void TheViewsThatAcceptADrop_AreWired(string source, string line)
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(root!.FullName, "CasaEngine.Editor.MonoGame.sln")))
-        {
-            root = root.Parent;
-        }
+        string root = TestRepository.FindRoot();
 
-        Assert.Contains(line, File.ReadAllText(Path.Combine(root.FullName, source)));
+        Assert.Contains(line, File.ReadAllText(Path.Combine(root, source)));
     }
 
     // The part under the pointer, without a camera: the hover of the panel needs one.

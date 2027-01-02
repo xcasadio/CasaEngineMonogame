@@ -130,26 +130,19 @@ public class ScriptCreationByFullNameTests
     internal static World NewWorld(GameplayExecutionPolicy policy, AssetContentManager assets, string fileName = "Worlds/level.world")
     {
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-        SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), assets);
+        TestReflection.SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), assets);
         game.ExecutionPolicy = policy;
 
         // The fields World.Update and the entity initialization reach for, as in TransformComponentTests.
         typeof(Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!
             .SetValue(game, new GameComponentCollection());
         var gameManager = (GameManager)RuntimeHelpers.GetUninitializedObject(typeof(GameManager));
-        SetBackingField(gameManager, nameof(GameManager.ViewManager), new CasaEngine.Framework.Rendering.ViewManager());
-        SetBackingField(game, nameof(CasaEngineGame.GameManager), gameManager);
+        TestReflection.SetBackingField(gameManager, nameof(GameManager.ViewManager), new CasaEngine.Framework.Rendering.ViewManager());
+        TestReflection.SetBackingField(game, nameof(CasaEngineGame.GameManager), gameManager);
 
         var world = new World { FileName = fileName };
-        SetBackingField(world, nameof(World.Game), game);
+        TestReflection.SetBackingField(world, nameof(World.Game), game);
         return world;
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
     }
 
     internal static JObject InlineReference(Entity entity)

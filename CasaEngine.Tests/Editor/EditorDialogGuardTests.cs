@@ -17,20 +17,14 @@ public sealed class EditorDialogGuardTests
     [Fact]
     public void NoFileOfTheEditor_MakesAWindowOfItsOwn()
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root != null && !File.Exists(Path.Combine(root.FullName, "CasaEngine.MonoGame.sln")))
-        {
-            root = root.Parent;
-        }
-
-        Assert.NotNull(root);
+        string root = TestRepository.FindRoot();
         var windowMade = new Regex(@"new MGWindow\(|\bMGWindow \w+ = new\(|AddNestedWindow\(|PushModalWindow\(|\bModalWindow = |\bWindows\.Add\(");
-        var found = Directory.EnumerateFiles(Path.Combine(root.FullName, "CasaEngine.Editor"), "*.cs", SearchOption.AllDirectories)
+        var found = Directory.EnumerateFiles(Path.Combine(root, "CasaEngine.Editor"), "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar)
                            && !path.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar))
             .Where(path => !Allowed.ContainsKey(Path.GetFileName(path)))
             .Where(path => File.ReadLines(path).Any(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal) && windowMade.IsMatch(line)))
-            .Select(path => Path.GetRelativePath(root.FullName, path))
+            .Select(path => Path.GetRelativePath(root, path))
             .ToList();
 
         Assert.True(found.Count == 0, "Open these windows with EditorDialog:\n" + string.Join("\n", found));

@@ -47,7 +47,7 @@ public class EngineOwnedScriptObjectsTests
     [Fact]
     public void RpgGameMode_UsesTheEngineControllerCreatedByCode()
     {
-        var document = JObject.Parse(File.ReadAllText(Path.Combine(RepoRoot(), "Projects", "RPGDemo", "RpgGameMode.gameMode")));
+        var document = JObject.Parse(File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "Projects", "RPGDemo", "RpgGameMode.gameMode")));
 
         var settings = new PlayerStartupSettings();
         settings.Load(document);
@@ -58,7 +58,7 @@ public class EngineOwnedScriptObjectsTests
     [Fact]
     public void RpgDemoData_NamesEveryScriptByTheFullNameOfAnExistingClass()
     {
-        var root = RepoRoot();
+        var root = TestRepository.FindRoot();
         var dataDirectory = Path.Combine(root, "Projects", "RPGDemo");
         var scriptsDirectory = Path.Combine(root, "Projects", "CasaEngine.RPGDemo", "Scripts");
         var checkedNames = 0;
@@ -91,16 +91,5 @@ public class EngineOwnedScriptObjectsTests
                 yield return (string)property!;
             }
         }
-    }
-
-    private static string RepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "Directory.Packages.props")))
-        {
-            dir = dir.Parent;
-        }
-
-        return dir!.FullName;
     }
 }

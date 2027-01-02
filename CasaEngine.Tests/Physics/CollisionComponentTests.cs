@@ -333,11 +333,11 @@ public class CollisionComponentTests
         var world = new CasaEngine.Framework.Scene.World.World();
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
         game.ExecutionPolicy = executionPolicy ?? GameplayExecutionPolicies.EditorPreview;
-        SetProperty(world, nameof(CasaEngine.Framework.Scene.World.World.Game), game);
-        SetProperty(world, nameof(CasaEngine.Framework.Scene.World.World.PhysicsWorld), physicsWorldContext);
+        TestReflection.SetProperty(world, nameof(CasaEngine.Framework.Scene.World.World.Game), game);
+        TestReflection.SetProperty(world, nameof(CasaEngine.Framework.Scene.World.World.PhysicsWorld), physicsWorldContext);
 
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.World), world);
+        TestReflection.SetProperty(entity, nameof(Entity.World), world);
 
         var root = new TestSceneComponent();
         entity.RootComponent = root;
@@ -346,13 +346,6 @@ public class CollisionComponentTests
 
         ManualEntityEntry.Enter(entity, world);
         return root;
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
     }
 
     private sealed class TestSceneComponent : SceneComponent

@@ -245,16 +245,9 @@ public sealed class EntityBoundsWithChildrenTests
         var gameManagerField = typeof(CasaEngineGame).GetField("<GameManager>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!;
         gameManagerField.SetValue(game, gameManager);
 
-        SetProperty(world, nameof(World.Game), game);
-        SetProperty(world, nameof(World.PhysicsWorld), physicsWorld);
+        TestReflection.SetProperty(world, nameof(World.Game), game);
+        TestReflection.SetProperty(world, nameof(World.PhysicsWorld), physicsWorld);
         return world;
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
     }
 
     //  A scene component with nothing of its own: like every scene component, it is an IComponentDrawable, with the

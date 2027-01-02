@@ -425,7 +425,7 @@ public sealed class SaveGameEnvelopeTests
     [Fact]
     public void SaveGameSources_UseNoTypeDrivenSerializerNorUnboundedReader()
     {
-        string folder = Path.Combine(FindRepositoryRoot(), "CasaEngine", "Framework", "SaveGames");
+        string folder = Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Framework", "SaveGames");
         string[] files = Directory.GetFiles(folder, "*.cs");
         string[] forbidden = { "TypeNameHandling", "JsonConvert.", "ToObject", "JsonSerializer", "BinaryFormatter", "ReadString(" };
 
@@ -445,21 +445,5 @@ public sealed class SaveGameEnvelopeTests
     private static SaveGameEnvelopeFormat FormatOf(bool binary)
     {
         return binary ? SaveGameEnvelopeFormat.Binary : SaveGameEnvelopeFormat.Json;
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
     }
 }

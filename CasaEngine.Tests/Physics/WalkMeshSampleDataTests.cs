@@ -46,7 +46,7 @@ public sealed class WalkMeshSampleDataTests
     public void TheBoxModel_IsTheCopyOfTheModelOfAnotherSample()
     {
         var committed = File.ReadAllBytes(Path.Combine(ProjectPath(), "Models", "box.staticModel")).Where(value => value != 13).ToArray();
-        var other = File.ReadAllBytes(Path.Combine(RepositoryRoot(), "Projects", "VideoCameraTrackSample", "Models", "box.staticModel")).Where(value => value != 13).ToArray();
+        var other = File.ReadAllBytes(Path.Combine(TestRepository.FindRoot(), "Projects", "VideoCameraTrackSample", "Models", "box.staticModel")).Where(value => value != 13).ToArray();
 
         Assert.True(other.AsSpan().SequenceEqual(committed));
         Assert.Equal(WalkMeshSampleData.BoxModelId.ToString(), (string?)JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "Models", "box.staticModel")))["id"]);
@@ -680,24 +680,7 @@ public sealed class WalkMeshSampleDataTests
         Assert.Equal(assetType, (string?)info["asset_type"]);
     }
 
-    private static string ProjectPath() => Path.Combine(RepositoryRoot(), "Projects", "WalkMeshSample");
-
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
-    }
+    private static string ProjectPath() => Path.Combine(TestRepository.FindRoot(), "Projects", "WalkMeshSample");
 
     private sealed class TestSceneComponent : SceneComponent
     {

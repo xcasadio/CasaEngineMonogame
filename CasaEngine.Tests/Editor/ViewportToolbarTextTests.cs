@@ -83,18 +83,15 @@ public sealed class ViewportToolbarTextTests
         var panel = Uninitialized<WorldViewportPanel>();
         panel.ShowGizmoToolbar = true;
         var controller = Uninitialized<EditorViewportGizmoController>();
-        Set(typeof(EditorViewportGizmoController), controller, "_gizmo", new CasaEngine.Editor.Runtime.TransformGizmos.TransformGizmo());
-        Set(typeof(WorldViewportPanel), panel, "_gizmoController", controller);
-        Set(typeof(WorldViewportPanel), panel, "_window", window);
-        Set(typeof(WorldViewportPanel), panel, "_playOptions", CasaEngine.EditorServices.PlayMode.EditorPlayOptions.Default);
+        TestReflection.SetField(typeof(EditorViewportGizmoController), controller, "_gizmo", new CasaEngine.Editor.Runtime.TransformGizmos.TransformGizmo());
+        TestReflection.SetField(typeof(WorldViewportPanel), panel, "_gizmoController", controller);
+        TestReflection.SetField(typeof(WorldViewportPanel), panel, "_window", window);
+        TestReflection.SetField(typeof(WorldViewportPanel), panel, "_playOptions", CasaEngine.EditorServices.PlayMode.EditorPlayOptions.Default);
         return (desktop, runtime, panel, window);
     }
 
     private static object? Call(object target, string method, params object?[] arguments)
         => typeof(WorldViewportPanel).GetMethod(method, Members)!.Invoke(target, arguments);
-
-    private static void Set(Type type, object target, string field, object value)
-        => type.GetField(field, Members)!.SetValue(target, value);
 
     private static T Uninitialized<T>() where T : class
     {

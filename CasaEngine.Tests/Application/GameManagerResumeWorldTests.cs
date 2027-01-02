@@ -172,9 +172,6 @@ public class GameManagerResumeWorldTests
             () => log.Add("sync"));
     }
 
-    private static bool IsNewWorldPending(GameManager manager)
-        => (bool)typeof(GameManager).GetField("_isNewWorld", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(manager)!;
-
     /// <summary>A world A that slept, and a world B that is the current world, with a view of its camera.</summary>
     private sealed class Scenario
     {
@@ -279,11 +276,11 @@ public class GameManagerResumeWorldTests
         var notLoaded = NewWorld("NotLoaded");
         var probe = AddProbe(notLoaded, log, "Held");
         scenario.Manager.SetWorldToLoad(notLoaded);
-        Assert.True(IsNewWorldPending(scenario.Manager));
+        Assert.True(TestReflection.GetField<bool>(typeof(GameManager), scenario.Manager, "_isNewWorld"));
 
         scenario.Manager.ResumeWorld(scenario.A);
 
-        Assert.False(IsNewWorldPending(scenario.Manager));
+        Assert.False(TestReflection.GetField<bool>(typeof(GameManager), scenario.Manager, "_isNewWorld"));
         Assert.Single(notLoaded.Entities);
         Assert.Equal(0, probe.Detached);
         Assert.True(probe.IsActiveInWorld);
@@ -312,7 +309,7 @@ public class GameManagerResumeWorldTests
 
         Assert.Null(scenario.Manager.PendingWorldToResume);
         Assert.Same(other, scenario.Manager.CurrentWorld);
-        Assert.True(IsNewWorldPending(scenario.Manager));
+        Assert.True(TestReflection.GetField<bool>(typeof(GameManager), scenario.Manager, "_isNewWorld"));
     }
 
     [Fact]
