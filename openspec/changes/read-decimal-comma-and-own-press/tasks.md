@@ -12,7 +12,7 @@ Périmètre approuvé par l'auteur le 2027-01-02. Branche créée depuis `main` 
 - [x] ✅ 8. `feat` : sélecteur de couleur (aperçu en direct, clic dehors qui garde, Échap qui remet, une seule entrée d'annulation, fenêtre entière). Validation : tests MGUI et moteur ; essai dans l'éditeur en tâche 11.
 - [x] ✅ 9. `fix(textbox)` MGUI : un texte identique retapé sur une sélection enlève la sélection. Validation : test rouge puis vert.
 - [x] ✅ 10. `fix(editor)` : Échap dans un champ entier en cours de saisie remet la valeur d'avant. Validation : test rouge puis vert.
-- [ ] ⏳ 11. Essai dans l'éditeur (`input.replay`, captures), bundle MGUI, arrêt pour relecture.
+- [x] ✅ 11. Essai dans l'éditeur (`input.replay`, captures `couleur-lot9-*.png`), bundle MGUI, arrêt pour relecture. Vu : matériau, clé de dégradé, clé de `.vfx`, teinte ambiante du monde ; pas d'écran de graphe avec champ de couleur sur cette branche, et aucun champ de couleur dans les préférences.
 
 ## Points ouverts
 
