@@ -7,6 +7,7 @@ using CasaEngine.EditorServices.History;
 using CasaEngine.EditorServices.Materials;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Materials.Definitions;
 using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
@@ -88,6 +89,30 @@ public sealed class ProjectMaterialInspectorTests : IDisposable
 
         Assert.False(material.HasLocalPropertyValue("normal_power"));
         Assert.False(panel.IsDirty);
+    }
+
+    [Fact]
+    public void BoundsNarrowedWhileTheMaterialIsModified_BringItsValueToTheBound()
+    {
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+        var window = new MGWindow(desktop, 0, 0, 480, 640);
+        desktop.Windows.Add(window);
+        using var panel = new MaterialAssetInspectorPanel(window);
+        panel.SetHistoryContextId(HistoryId);
+        panel.CreateContent();
+        var material = new MaterialAsset(_definitionId.ToString()) { Name = "Blue" };
+        material.SetPropertyValue("normal_power", MaterialValue.FromFloat(7f));
+        panel.LoadAsset(material, Path.Combine(_folder, "Blue.material"));
+        Assert.True(panel.TryApplyPropertyValue("uv_speed", "2", (_, _) => null, out var error), error);
+        string definitionPath = Path.Combine(_folder, "shield.matdef");
+        File.WriteAllText(definitionPath, File.ReadAllText(definitionPath).Replace("\"max\": 8", "\"max\": 5"));
+        Assert.True(MaterialDefinitionRegistry.ReloadProjectDefinition(_definitionId, out error), error);
+
+        Assert.True(panel.ApplyDefinitionChange());
+
+        Assert.True(material.HasLocalPropertyValue("normal_power"));
+        Assert.Equal(MaterialValue.FromFloat(5f), material.GetPropertyValueOrDefault("normal_power"));
+        Assert.Equal(MaterialValue.FromFloat(2f), material.GetPropertyValueOrDefault("uv_speed"));
     }
 
     [Fact]

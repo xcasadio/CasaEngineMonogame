@@ -208,9 +208,10 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
 
     /// <summary>
     /// The type of the loaded material was read again while the panel holds unsaved changes: the values the new type does not
-    /// take are dropped, and the rows are built again.
+    /// take are dropped, a number outside its new bounds is
+    /// brought to them, and the rows are built again.
     /// </summary>
-    /// <returns>True when a value was dropped.</returns>
+    /// <returns>True when a value was dropped or changed.</returns>
     internal bool ApplyDefinitionChange()
     {
         if (_materialAsset == null)
@@ -218,13 +219,14 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
             return false;
         }
 
-        // Setting the type again drops the values it does not take.
-        int valueCount = _materialAsset.PropertyValues.Count;
+        // Setting the type again drops the values it does not take and brings the others to its bounds.
+        var before = new Dictionary<string, MaterialValue>(_materialAsset.PropertyValues);
         _materialAsset.DefinitionId = _materialAsset.DefinitionId;
 
         RefreshInspector();
         _materialPreview?.RefreshMaterialAsset();
-        return _materialAsset.PropertyValues.Count != valueCount;
+        return _materialAsset.PropertyValues.Count != before.Count
+            || before.Any(pair => !_materialAsset.PropertyValues.TryGetValue(pair.Key, out var value) || !value.Equals(pair.Value));
     }
 
     public bool ReloadFromDisk()
