@@ -31,6 +31,15 @@ public sealed class AssetDeletionQuestionTests : IDisposable
     }
 
     [Fact]
+    public void AMaterialDefinitionThatAMaterialUses_IsAnnounced()
+    {
+        var definition = _project.Asset("Materials/shield.matdef", "{ \"version\": 1 }");
+        _project.Asset("Materials/blue.material", $"{{ \"definition_id\": \"{definition.Id}\" }}");
+
+        Assert.Contains("\n- Materials/blue.material", Ask("Materials/shield.matdef"));
+    }
+
+    [Fact]
     public void MoreThanTenUsers_AreCounted()
     {
         var hero = _project.Asset("Sprites/hero.sprite");

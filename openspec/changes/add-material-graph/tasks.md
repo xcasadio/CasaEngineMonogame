@@ -87,7 +87,7 @@ Tailles : S petite, M moyenne, L grande.
   - Commit : `feat(editor): create and edit materials of a project type`
   - Fait, tests verts. Les états fixés par le type sont écrits sous le nom de la définition (« Set by the type »), sans ligne modifiable.
   - 🧪 : essai dans l'éditeur (lignes, aperçu animé, menu « Create Material ») prévu avec l'exemple de 1.6.
-- [ ] ⏳ 1.5 (S) Publier et suivre les dépendances (D14). Les deux extensions sont déclarées dès maintenant.
+- [x] ✅ 1.5 (S) Publier et suivre les dépendances (D14). Les deux extensions sont déclarées dès maintenant.
   - Dépend de : 1.1.
   - Fichiers : `PublishExclusions.cs`, `AssetFileFormats.cs`.
   - Tests : contenu du dossier publié, catalogue sans graphe, avertissement à la suppression d'un `.matdef` utilisé.

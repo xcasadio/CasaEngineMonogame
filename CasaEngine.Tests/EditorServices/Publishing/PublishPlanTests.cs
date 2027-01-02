@@ -41,6 +41,23 @@ public sealed class PublishPlanTests
     }
 
     [Fact]
+    public void AMaterialDefinitionIsShipped_AndAMaterialGraphLeavesTheFolderAndTheCatalogue()
+    {
+        using var project = new PublishProject();
+        project.Asset("Materials/shield.matdef");
+        project.Asset("Materials/shield.materialgraph");
+        project.Write("Materials/loose.matdef");
+        project.Write("Materials/loose.materialgraph");
+
+        var plan = PublishPlan.Create(project.ProjectFile);
+
+        Assert.Equal(new[] { "Materials/loose.matdef", "Materials/shield.matdef" }, plan.Files);
+        Assert.Equal(new[] { "Materials/shield.materialgraph" }, plan.RemovedAssets);
+        Assert.Contains("Materials/loose.materialgraph", plan.Excluded);
+        Assert.Empty(plan.Unknown);
+    }
+
+    [Fact]
     public void TheAuthorsOwnTemporaryFileIsNotTakenForALeftover()
     {
         using var project = new PublishProject();

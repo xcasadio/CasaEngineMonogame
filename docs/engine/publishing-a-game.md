@@ -1,7 +1,7 @@
 # Publishing a game
 
 > **Status:** Implemented
-> **Verified against:** `f3b21c024`; the Licences section against `d7474c7ac` + this change (code, tests, a publication of RPGDemo); SampleProject in the examples table against `d7474c7ac` + this change (two publications)
+> **Verified against:** `f3b21c024`; the Licences section against `d7474c7ac` + this change (code, tests, a publication of RPGDemo); SampleProject in the examples table against `d7474c7ac` + this change (two publications); the `.matdef` and `.materialgraph` files against the change that adds them (tests)
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** `casa-publish` turns a project into a folder that runs on another 64-bit Windows PC with nothing to install: the executable under the name of the game, .NET, the engine, the project without its sources and editing files, and the licences.
 > **Code:** `Tools/CasaEngine.Publish/Program.cs`, `CasaEngine.EditorServices/Publishing/`
@@ -57,14 +57,14 @@ An optional `publish.json` beside the project file. Every key is optional; an un
 
 An `Include` that is not followed gets a warning: a pattern that publishes nothing, a file it names that is left out all the same, or a folder in which it matches files although nothing is taken from it (`node_modules`, a dot folder other than `.git`, `.vs` and `.casaeditor`, a `bin` or `obj` that is not beside a `.csproj`).
 
-A file is published when the catalogue names it, when `Include` names it, or when it has a type the engine reads: its own formats, `.casaplugin`, `.png` `.gif` `.jpg` `.jpeg` `.bmp` `.tga` `.dds` `.hdr`, `.wav` `.ogg`, `.cur`, `.gltf` `.glb` `.bin`, `.fnt` `.ttf` `.otf`, `.xaml`, `.mgfxc`. Any other file is left out and named in a warning, so a file a script reads by its path goes in `Include`.
+A file is published when the catalogue names it, when `Include` names it, or when it has a type the engine reads: its own formats (`.matdef` material types among them), `.casaplugin`, `.png` `.gif` `.jpg` `.jpeg` `.bmp` `.tga` `.dds` `.hdr`, `.wav` `.ogg`, `.cur`, `.gltf` `.glb` `.bin`, `.fnt` `.ttf` `.otf`, `.xaml`, `.mgfxc`. Any other file is left out and named in a warning, so a file a script reads by its path goes in `Include`.
 
 Never published, even when catalogued or included:
 
 - what usually holds a key, a password or the settings of a machine, each named in a warning: `.env` files, `.key`, `.pem`, `.pfx`, `.p12`, `.snk`, `.ppk`, `.keystore`, `.jks`, `.kdbx`, `.user`, `.publishsettings`, `.pubxml`, SSH keys, `.npmrc`, `.netrc`, `.pypirc`, `.git-credentials`, `NuGet.config`, `launchSettings.json`, `secrets.json`, `credentials.json`, `appsettings*.json`, `client_secret*.json`, `service-account*.json`. A list of names cannot find a secret written in another file, apart from the fields of the next line: look at what you publish;
 - `project.json` itself is published. A non-empty text field whose name ends with `password`, `passwords`, `passwd`, `passphrase`, `secret`, `secretKey`, `apiKey`, `apiKeys`, `privateKey`, `accessKey`, `accessToken`, `authToken` or `apiToken` (case, `_` and `-` aside) gets a warning with its path, never its value; the publication goes on;
 - folders whose name starts with a dot, `bin`, `obj`, `node_modules`, the sources and editor module of a plugin;
-- effect and script sources (`.fx`, `.fxh`, `.cs`, `.csproj`, `.props`, `.targets`, `.sln`), Tiled and Yarn sources (`.tmj`, `.tsx`, `.yarn`), `ImportSources.json`, `publish.json`, `*.editor.json`, `.pdb`, `.md`, `.ps1`, `.sh`, `.py` and the leftovers of an interrupted save.
+- effect, material graph and script sources (`.fx`, `.fxh`, `.materialgraph`, `.cs`, `.csproj`, `.props`, `.targets`, `.sln`), Tiled and Yarn sources (`.tmj`, `.tsx`, `.yarn`), `ImportSources.json`, `publish.json`, `*.editor.json`, `.pdb`, `.md`, `.ps1`, `.sh`, `.py` and the leftovers of an interrupted save.
 
 ## Required components
 
