@@ -48,6 +48,7 @@ public static partial class ParticleEffectAssetJsonSerializer
         asset.Version = ParticleEffectAsset.CurrentVersion;
         asset.Seed = node["seed"]?.GetUInt32() ?? ParticleEffectAsset.DefaultSeed;
         asset.Emitters.Clear();
+        LoadParameters(asset, node, version);
 
         if (node["emitters"] is not JArray emittersNode)
         {
@@ -63,6 +64,11 @@ public static partial class ParticleEffectAssetJsonSerializer
             }
 
             asset.Emitters.Add(LoadEmitter(emitterNode, version, emitterIndex, allowIncompleteConfiguration));
+        }
+
+        if (!allowIncompleteConfiguration && asset.GetParameterError() is { } parameterError)
+        {
+            throw new JsonSerializationException(parameterError);
         }
 
         if (!allowIncompleteConfiguration && asset.ResolveSubEmitters(out _, out _) is { } subEmitterError)
@@ -102,7 +108,7 @@ public static partial class ParticleEffectAssetJsonSerializer
         };
         if (version >= ParticleEffectAsset.ModuleStackVersion)
         {
-            LoadStack(emitter, node, emitterIndex);
+            LoadStack(emitter, node, version, emitterIndex);
             if (!allowIncompleteConfiguration)
             {
                 RefuseStackConfiguration(emitter, emitterIndex);

@@ -132,6 +132,24 @@ L'éditeur SHALL montrer la pile dans l'Inspector et dans System Overview. Ajout
 - **WHEN** un émetteur a déjà un module `ground`
 - **THEN** la liste d'ajout le montre indisponible, avec la raison
 
+### Requirement: Retrait d'un émetteur visé
+
+Retirer un émetteur SHALL retirer, dans la même entrée d'annulation, les règles de sous-émetteur des autres émetteurs qui le visent, et la ligne d'état SHALL dire combien de règles sont parties et de quels émetteurs.
+
+#### Scenario: Cible retirée puis annulation
+
+- **WHEN** l'auteur retire un émetteur visé par la règle d'un autre, puis annule
+- **THEN** l'effet s'enregistre après le retrait, et l'annulation remet l'émetteur et la règle
+
+### Requirement: Pas de modification pendant un Play
+
+Pendant une session de Play, où l'historique est suspendu, une modification de l'effet SHALL être refusée avec un message et SHALL laisser l'effet inchangé.
+
+#### Scenario: Réglage pendant un Play
+
+- **WHEN** une valeur est changée pendant un Play, dans l'Inspector ou par une commande à distance
+- **THEN** l'effet garde sa valeur, n'est pas marqué modifié et l'historique ne change pas
+
 ### Requirement: Commande à distance de la pile
 
 `particle.get` SHALL rendre les modules de chaque émetteur avec leurs clés. Une commande SHALL pouvoir ajouter, retirer, déplacer, couper et régler un module, avec les mêmes bornes et la même annulation que l'Inspector.

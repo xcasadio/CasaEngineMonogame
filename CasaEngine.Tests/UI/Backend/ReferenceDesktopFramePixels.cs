@@ -21,10 +21,10 @@ internal static class ReferenceDesktopFramePixels
         new("first development machine (adapter not recorded)",
             "921600:124E0E0FFD9AB38C0A9FE580081317A93241F77B68177662060220B0438C9F36",
             "921600:A627D0D33AC2F348C4248983F467DA0000D31EA9DA8EA74A0022D86194D7BFA9"),
-        //  Taken on 2027-01-01 with Liberation Sans (ADR-0600), after looking at the two frames.
+        //  Taken on 2027-01-02, after looking at the two frames: the slider value has its own room beside the track (MGUI ADR-0077).
         new("AMD Radeon RX 9060 XT",
-            "921600:691A9C63B6104D48BBA00EFB4D0A6E03740FBE9C504CB4FD2DE6D05693EF8A94",
-            "921600:46ACB12B4E3530A3BBB7ED874946DC95258981C86D6D37B3C30AEA88F7E74320"),
+            "921600:A5AEE367D8B54414A260B22BA90D83C811752FD7F92B4834127BADB18E684296",
+            "921600:E67DF3D32FD90B8057964ED3D6A28168202F7499AE810F5AD5EAFBB46DBD68E2"),
     };
 
     /// <summary>Whether the pixels are those of the frame at rest on one of the known machines.</summary>

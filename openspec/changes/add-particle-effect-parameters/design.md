@@ -27,14 +27,14 @@ Décision : [ADR-0657](../../../docs/decisions/0657-a-particle-effect-declares-t
 - `min` et `max` sont facultatifs, pour un `number` : toute valeur reçue y est ramenée.
 - `multiply` : la valeur du module, une plage ou une courbe est multipliée, donc le hasard et la forme restent. `replace` : un réglage simple du même type prend la valeur du paramètre ; refusé pour une plage, une courbe ou un dégradé.
 - Un réglage a au plus un lien. Plusieurs réglages peuvent lire le même paramètre.
-- Chaque type de module dit quels réglages acceptent un lien. En sont exclus ceux qui fixent la mémoire ou le dessin : nombre maximal de particules, textures, modèle, mélange, tri, forme choisie, nombre de points d'un ruban.
+- Chaque type de module dit quels réglages acceptent un lien. En sont exclus ceux qui fixent la mémoire ou le dessin : entiers, interrupteurs, listes de choix, textures, modèle, mélange, tri, salves, lissage de ruban, nombre maximal de particules, et les grilles (`x_grid`, `yaw_degrees`, `jitter_x`…), dont le changement allouerait.
 - Le décalage vers la caméra n'accepte pas de lien : `camera_offset_parameter` le règle déjà, et deux moyens se contrediraient.
 
 ### D2. Quand la valeur est lue
 
 Une fois au début de chaque pas, par émetteur, dans les valeurs compilées du module. La boucle par particule ne connaît pas les paramètres. Un réglage de naissance agit donc sur les particules qui naissent ensuite ; un réglage de mise à jour agit sur toutes, dès le pas suivant. Une particule déjà née ne change pas de taille de départ.
 
-Même graine, mêmes valeurs aux mêmes pas : mêmes particules. Changer une valeur ne tire rien au sort, mais changer une densité change le nombre de naissances, donc la suite des tirages.
+Même graine, mêmes valeurs aux mêmes pas : mêmes particules. Changer une valeur ne tire rien au sort, mais changer une densité change le nombre de naissances, donc la suite des tirages. De même, une plage dont une valeur rend les deux bornes égales ne tire plus : les tirages suivants de l'émetteur se décalent. Les particules restent reproductibles, sans être les mêmes tirage pour tirage.
 
 ### D3. D'où vient la valeur
 
@@ -65,14 +65,14 @@ Un nom vide laisse la composante à sa valeur par défaut. Un paramètre absent 
 
 ### D5. L'action de cutscene
 
-`SetParticleParameter` : `entity`, `parameter`, `value`, `duration` (secondes, 0 par défaut), `wait`. Elle va de la valeur présente à `value` selon le temps écoulé. Passer la cutscene donne `value` d'un coup. L'entité doit avoir un seul composant de particules ; sinon l'action échoue avec un message. La valeur reste après la cutscene, comme pour les autres actions qui règlent une entité.
+`SetParticleParameter` : `entity`, `parameter`, `value`, `duration` (secondes, 0 par défaut), `wait`. Elle règle un paramètre de type nombre, de la valeur présente à `value` selon le temps écoulé. Un jeu passe une cutscene en arrêtant sa lecture : toute fin de lecture (terminée, arrêtée, échouée, remplacée) donne aussitôt `value` à un changement commencé ; une action pas encore atteinte n'est pas appliquée. L'éditeur avertit, sans bloquer, d'une action non attendue dont la durée dépasse la fin de la séquence ; il se tait quand cette fin ne se connaît pas avant de jouer, ou quand une action suivante reprend le même paramètre de la même entité. L'entité doit avoir un seul composant de particules ; sinon l'action échoue avec un message. La valeur reste après la cutscene, comme pour les autres actions qui règlent une entité.
 
 ### D6. Ce qui change pour un convertisseur
 
 | Point | Changement |
 | --- | --- |
 | `.particle` | Version N + 1, `parameters` et `bindings` facultatifs. Écrite seulement si un paramètre existe ; sinon N. Aucune valeur par défaut ne change. |
-| `.vfx` | Version suivante (17 si aucune autre ne la prend), écrite seulement si un élément `particles` a `parameters`. Les fichiers actuels ne changent pas. |
+| `.vfx` | Version 18, écrite seulement si un élément `particles` a `parameters`. Les fichiers actuels ne changent pas. |
 | `camera_offset_parameter` | Inchangé. |
 | Composant d'entité | Clé `parameters` facultative, écrite seulement si elle a une valeur. |
 | Cutscene | Une action de plus ; les fichiers actuels ne changent pas. |

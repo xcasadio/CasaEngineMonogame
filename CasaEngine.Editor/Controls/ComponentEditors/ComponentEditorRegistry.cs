@@ -23,6 +23,7 @@ public static class ComponentEditorRegistry
         (typeof(SteeringAgentComponent), (window, component, _) => new SteeringAgentComponentEditor(window, (SteeringAgentComponent)component)),
         (typeof(NavigationAgentComponent), (window, component, _) => new NavigationAgentComponentEditor(window, (NavigationAgentComponent)component)),
         (typeof(ParallaxLayerComponent), (window, component, _) => new ParallaxLayerComponentEditor(window, (ParallaxLayerComponent)component)),
+        (typeof(ParticleSystemComponent), (window, component, _) => new ParticleSystemComponentEditor(window, (ParticleSystemComponent)component)),
         (typeof(SceneComponent), (window, component, _) => new TransformComponentEditor(window, (SceneComponent)component)),
         (typeof(EntityComponent), (window, component, _) => new GenericComponentEditor(window, component)),
     ];

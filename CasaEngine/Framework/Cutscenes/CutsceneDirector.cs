@@ -89,6 +89,7 @@ public sealed class CutsceneDirector
 
     // The camera shakes the play gives their time to (ADR-0417 D5); they end with it.
     private readonly List<PlayedCameraShake> _cameraShakes = new(4);
+    private readonly List<CutsceneParticleRamp> _particleRamps = new(4);
 
     // The named sounds of the play in progress, which end with it (ADR-0419).
     private readonly CutsceneHeldSounds _heldSounds;
@@ -1031,6 +1032,7 @@ public sealed class CutsceneDirector
     private void EndPlay(CutsceneRuntimeState state)
     {
         StopInputWatch();
+        FinishParticleRamps();
         if (IsReleased)
         {
             DetachRenderAttachedRoots();
@@ -1780,6 +1782,42 @@ public sealed class CutsceneDirector
         }
 
         _steppedScreenFades.Clear();
+    }
+
+    /// <summary>Takes a parameter from the change in progress on it, which writes nothing more.</summary>
+    internal void ReleaseParticleParameter(ParticleSystemComponent component, string parameter)
+    {
+        for (int index = _particleRamps.Count - 1; index >= 0; index--)
+        {
+            CutsceneParticleRamp ramp = _particleRamps[index];
+            if (ramp.IsDone)
+            {
+                _particleRamps.RemoveAt(index);
+            }
+            else if (ReferenceEquals(ramp.Component, component) && string.Equals(ramp.Parameter, parameter, StringComparison.Ordinal))
+            {
+                ramp.IsDone = true;
+                _particleRamps.RemoveAt(index);
+            }
+        }
+    }
+
+    internal CutsceneParticleRamp AddParticleRamp(ParticleSystemComponent component, string parameter, float to)
+    {
+        var ramp = new CutsceneParticleRamp(component, parameter, to);
+        _particleRamps.Add(ramp);
+        return ramp;
+    }
+
+    // A play that ends before a change is over, which is how a game skips a cutscene, gives the final value (ADR-0657).
+    private void FinishParticleRamps()
+    {
+        for (int index = 0; index < _particleRamps.Count; index++)
+        {
+            _particleRamps[index].Finish();
+        }
+
+        _particleRamps.Clear();
     }
 
     /// <summary>Remembers an AnimateTransform that gives its start pose back: the end of its play does it if the action did not.</summary>

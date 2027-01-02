@@ -1,7 +1,7 @@
 # Particles
 
 > **Status:** Partial
-> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`; the loading of an invalid effect against `76fc251fb` + this change; the warning of a missing particle texture against `59674e243` + this change; the loading of an unreadable effect against `2c0093922` + this change; the loop of a particle component against `3ecfed651` + this change (tests); the disabled emitter against `c2f9c54ca` + this change (tests); Always Visible against `31d5ba755` + this change (tests); the shared order of the particle effects (ADR-0590) against `7488816f8` + this change (tests); the module stack and the demo state 9 against `94a190943` + this change
+> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`; the loading of an invalid effect against `76fc251fb` + this change; the warning of a missing particle texture against `59674e243` + this change; the loading of an unreadable effect against `2c0093922` + this change; the loop of a particle component against `3ecfed651` + this change (tests); the disabled emitter against `c2f9c54ca` + this change (tests); Always Visible against `31d5ba755` + this change (tests); the shared order of the particle effects (ADR-0590) against `7488816f8` + this change (tests); the module stack and the demo state 9 against `94a190943` + this change; the effect parameters (ADR-0657) against `b261046c0` + this change (tests, demo, editor)
 > **Verification:** code, manual check missing
 > **Summary:** How to make a game play CPU billboard particle effects: the `.particle` asset (emitters, modules, curves, gradients, bursts, flipbook), the simulation space, `ParticleSystemComponent`, and the `.particle` file format with its versions. Several authored fields are stored but have no effect at runtime; they are listed under Limitations.
 > **Code:** `CasaEngine/Framework/Particles/` (`Authoring/`, `Runtime/`, `Rendering/`, `Serialization/`), `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs`, `CasaEngine/Framework/Application/Components/ParticleRendererComponent.cs`, `CasaEngine/Framework/Assets/Loaders/ParticleEffectAssetLoader.cs`
@@ -41,6 +41,7 @@ This guide is for people who make a game. The internals (runtime pools, packet e
 - Four blend modes (`Alpha`, `Additive`, `Multiply`, `Subtractive`), depth test and depth write per emitter, and ordering by render queue, layer and (optionally) distance to the camera.
 - Playback control (`Play`, `Pause`, `Stop`, `Restart`), manual `Emit(count)`, a simulation speed and an emission scale, and a colour tint on the component.
 - Shared assets: several components can use one asset; each builds its own runtime.
+- Parameters: an effect declares named numbers, vectors and colours that its modules read; an entity, the game, a visual effect or a cutscene gives them values without copying the file (see [Parameters](#parameters)).
 - Hot reload: saving a `.particle` asset in the editor rebuilds the runtime of every `ParticleSystemComponent` that uses it (`CasaEngineGame.ReloadParticleAsset`).
 
 All time values are in seconds of elapsed time, never in frames, except for the step playback below.
@@ -98,8 +99,33 @@ The editor presets and the demo use `World`.
 | `EmissionScale` | `emission_scale` | 1 (finite, not negative) |
 | `ColorTint` | `color_tint` | white |
 | `DrawOrder` | `draw_order` | 0 (an integer; written only when it is not 0) |
+| `ParameterOverrides` | `parameters` | empty; written only when it holds a value (see [Parameters](#parameters)) |
 
 `LoopingOverride` of the component, when set, replaces `Looping` of every emitter when the runtime is built (ADR-0584). The asset also has a `Seed` (default 1), used to build the runtime.
+
+## Parameters
+
+An effect declares named parameters, and a setting of a module reads one of them ([ADR-0657](../decisions/0657-a-particle-effect-declares-typed-parameters.md)). Two entities can then play the same file with different values.
+
+- A parameter has a name (ASCII letters, digits, `-` and `_`), a type (`number`, `vector` or `color`) and a default. A number may have a `min` and a `max`; every value it receives is brought back between them.
+- A link either **multiplies** the setting (a range, a curve or a gradient included) or, for a plain setting of the same type, **replaces** it. Which settings can be linked is listed in [particle-system-features.md](particle-system-features.md#parameters).
+- The values live in the component, never in the asset. The last write wins, among: the default of the effect, the value of the entity (`ParameterOverrides`, saved with the entity), the game code, the `particles` element of a [visual effect](visual-effects.md#particle-parameters) and the cutscene action [`SetParticleParameter`](cutscene_commandes_sequentielles_async_coroutine.md#setparticleparameter-adr-0657).
+- A value is read once per emitter at the start of each step. A setting of the birth changes the particles born afterwards; a setting of the update changes all the living ones.
+
+From C#, on a `ParticleSystemComponent` whose effect is loaded:
+
+```csharp
+bool known = component.SetParameter("density", 2f);          // float, Vector3 or Color
+component.SetParameter("tint", new Color(90, 170, 255));
+component.ResetParameter("density");                          // back to the entity value, or the default
+component.TryGetParameter("density", out float density);
+```
+
+`SetParameter` returns false, without a log, when no effect is loaded or it has no parameter of that name and type. It allocates nothing; a value that is not finite throws. The value survives `Restart`, and a reload of the same asset as long as the name and type still exist. `ParameterOverrides` is what the entity keeps: a value given there before the effect is loaded applies when it loads, and one that does not fit the effect is kept, not used, and warned about.
+
+A parameter is found by its name: renaming one in the effect does not follow into entities, visual effects, cutscenes or code. An entity and a visual effect report it when they load or start; **a cutscene reports it only when the action is played**.
+
+`ParticleModulesDemo`, state 10, plays one file on two entities: one keeps its own density and tint, and the game changes the density of the other.
 
 ### The `.particle` file
 
@@ -109,16 +135,16 @@ Every missing key falls back to the default of the matching property, silently.
 
 #### Versions
 
-`ParticleEffectAsset.CurrentVersion` is 11 (the module stack). Saving always writes it. Only `version` is read; `schema_version` is written with the same value and never read. Loading:
+`ParticleEffectAsset.CurrentVersion` is 12. Saving writes 12 for an effect that declares a parameter or a link, and 11 (the module stack) for any other, so that an effect without parameters is written as before. Only `version` is read; `schema_version` is written with the same value and never read. Loading:
 
-- a file with `version` from 1 to 11 loads. A version up to 10 is converted into a stack, in memory. A version 1 file is read as 2, and gets no flipbook, which is the same as one cell. A key that needs a higher version than the file declares is refused;
+- a file with `version` from 1 to 12 loads. The `parameters` array and the `bindings` of a module need version 12. A version up to 10 is converted into a stack, in memory. A version 1 file is read as 2, and gets no flipbook, which is the same as one cell. A key that needs a higher version than the file declares is refused;
 - an entry of `emitters` that is not an object is refused with its rank (`emitters[1]: expected an object.`), so that saving cannot remove it;
 - in a version up to 10, an entry of `bursts` or of a curve or gradient key list that is not an object is ignored with a warning that names it, and the next save drops it; version 11 [refuses](particle-system-features.md#serialization) what it would drop;
 - a file with no `version` key is read as version 2 (`ParticleEffectAsset.LegacyWriteVersion`);
-- a file with a `version` above 11 is refused with `InvalidOperationException` "Particle effect asset version N is newer than supported version 11.", and a version of 0 or below with "Particle effect asset version N is not valid: versions start at 1.". That message only reaches the log, wrapped with the file name by the loader; the entity then fails to enter the world with a different exception (D15, see [Limitations](#limitations));
+- a file with a `version` above 12 is refused with `InvalidOperationException` "Particle effect asset version N is newer than supported version 12.", and a version of 0 or below with "Particle effect asset version N is not valid: versions start at 1.". That message only reaches the log, wrapped with the file name by the loader; the entity then fails to enter the world with a different exception (D15, see [Limitations](#limitations));
 - nothing is logged when a version 1 file is read. `Projects/SampleProject/Particles/SmokePuff_Minimal.particle` and `SparkBurst_Additive.particle` are version 1 files that load this way.
 
-In memory every loaded asset reports version 11. See D12 in [the review](../audits/retrodoc-review-particles.md) (written before the version-less case changed).
+In memory every loaded asset reports version 12, whatever a save then writes. See D12 in [the review](../audits/retrodoc-review-particles.md) (written before the version-less case changed).
 
 ## Required components
 
@@ -237,7 +263,7 @@ Limits:
 - The `StartColor` gradient is read at time 0 only: keys after 0 change nothing (D13, an open question of the review).
 - **The Fire, Smoke and Magic gradients make a particle transparent when used as `StartColor`.** `ColorGradient.Fire`, `Smoke` and `MagicBlue` start with an alpha key of 0 at time 0; with D13 the particle is born with alpha 0 and keeps it: the curves multiply that 0. (In `ColorOverLifetime` the same gradients only make it transparent at its birth, and it appears as it ages.) With `Additive` blending nothing visible is drawn (an older Fire Loop preset); with `Alpha` blending the particle is drawn but occults nothing behind it (an older Smoke Puff preset). The demo and the editor presets put these gradients in `ColorOverLifetime` with a white `StartColor`, and no `AlphaOverLifetime` fade on top. A `.particle` made from an older preset is not repaired: set `StartColor` to white, move the gradient to `ColorOverLifetime` and reset `AlphaOverLifetime` to a constant 1. See [the review](../audits/retrodoc-review-particles.md) and the [editor guide](../editor/particles-editor.md).
 - When emitters with `SortMode.Distance` and `None` share a queue and a layer, the order depends on arrival order (D10).
-- Collision is against a horizontal ground plane only and sub-emission is one level. No public event callbacks, lighting, soft particles, GPU simulation, prewarm, stop action or effect parameters. The unbuilt specification is in [particle-system-features-design-notes.md](particle-system-features-design-notes.md).
+- Collision is against a horizontal ground plane only and sub-emission is one level. No public event callbacks, lighting, soft particles, GPU simulation, prewarm or stop action. The unbuilt specification is in [particle-system-features-design-notes.md](particle-system-features-design-notes.md).
 - **A `.particle` that cannot be read, or an id missing from the catalog, makes the entity fail to enter the world (D15).** The loader logs the real cause with the file name and returns `null`; `AssetContentManager` then throws `InvalidOperationException` "IAssetLoader can't load <path>" (or "Asset not found with id" for an unknown id), and `ParticleSystemComponent.InitializeWithWorld` does not catch it. This covers a malformed JSON, a refused version, an unknown enum name and a non-finite number. `SetParticleEffectAsset` is not affected. See [the review](../audits/retrodoc-review-particles.md).
 - Not verified: apart from the particle demo above, nothing in this document was built, tested or run again after the merge of `main`; it was checked by reading the code.
 
@@ -251,7 +277,7 @@ Limits:
 
 - Nothing is drawn: no emitter in the file, `PlayOnStart` false and no `Play` call, or the entity is disabled.
 - A `max_particles` of 0 or less in a `.particle` gives no effect and one error in the log. An effect given by code with `SetParticleEffectAsset` still throws `ArgumentOutOfRangeException` "Emitter max particles must be greater than zero.".
-- `InvalidOperationException` "IAssetLoader can't load <path>" when the entity enters the world: the loader returned `null` for the `.particle` file. The cause (malformed JSON, a version above 11 such as "Particle effect asset version N is newer than supported version 11.", an unknown enum name) is only in the log, with the file name. An unknown asset id gives "Asset not found with id" instead (D15).
+- `InvalidOperationException` "IAssetLoader can't load <path>" when the entity enters the world: the loader returned `null` for the `.particle` file. The cause (malformed JSON, a version above 12 such as "Particle effect asset version N is newer than supported version 12.", an unknown enum name) is only in the log, with the file name. An unknown asset id gives "Asset not found with id" instead (D15).
 - Magenta and white quads: the texture id is empty or the texture failed to load (D3).
 - A non-looping burst emitter keeps looping: the component has `LoopingOverride` set to `true` ("Loop" in the inspector).
 - `ArgumentOutOfRangeException` from `SimulationSpeed` or `EmissionScale`: the value is not finite or is negative.

@@ -128,6 +128,7 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.CameraShot => LoadCameraShot(node),
             CutsceneActionTypes.TintGroup => LoadTintGroup(node),
             CutsceneActionTypes.CameraShake => LoadCameraShake(node),
+            CutsceneActionTypes.SetParticleParameter => LoadSetParticleParameter(node),
             CutsceneActionTypes.AnimateTransform => LoadAnimateTransform(node),
             CutsceneActionTypes.ShowDialogue => LoadShowDialogue(node),
             CutsceneActionTypes.CloseDialogue => LoadCloseDialogue(node),
@@ -651,6 +652,17 @@ public static class CutsceneAssetJsonSerializer
         action.Amount = ReadNumber(node, "amount", action.FormatErrors);
         action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
         action.Interpolation = ReadRampInterpolation(node, action.FormatErrors);
+        return action;
+    }
+
+    private static SetParticleParameterCutsceneActionData LoadSetParticleParameter(JObject node)
+    {
+        var action = new SetParticleParameterCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Parameter = ReadString(node, "parameter", action.FormatErrors);
+        action.Value = ReadNumber(node, "value", action.FormatErrors);
+        action.Duration = ReadNumber(node, "duration", action.FormatErrors) ?? 0f;
+        action.Wait = ReadBoolean(node, "wait", action.FormatErrors) ?? true;
         return action;
     }
 

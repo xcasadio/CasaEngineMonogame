@@ -2021,6 +2021,7 @@ internal sealed partial class VisualEffectAssetInspectorPanel : ITimelineTranspo
                 string.Empty),
             "Camera offset parameter",
             "The play parameter that replaces the camera offset of the particles. Empty: the offset of the particle effect.");
+        BuildParticleParameterRows(group, index);
     }
 
     private void BuildVelocityFrameRows(InspectorNodeBuilder group, int index)

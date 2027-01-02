@@ -276,7 +276,7 @@ public sealed class ProjectMaterialDefinitionTests : IDisposable
 
     private static long AllocatedByApplying(MaterialPropertyBlock block, MaterialAsset material, MaterialInstanceData instance)
     {
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int i = 0; i < 100; i++)
         {
             MaterialInstancePropertyBlockMapper.Apply(block, material, instance);

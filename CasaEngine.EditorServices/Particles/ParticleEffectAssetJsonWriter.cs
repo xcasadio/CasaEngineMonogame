@@ -21,13 +21,28 @@ public static class ParticleEffectAssetJsonWriter
         node["name"] = asset.Name;
         node["type"] = nameof(ParticleEffectAsset);
         var subEmitterTargets = GetSubEmitterTargets(asset);
-        ParticleEffectAssetJsonSerializer.WriteVersion(node, ParticleEffectAsset.CurrentVersion);
+        // An effect without a parameter is written in the version it was before parameters existed (ADR-0657).
+        ParticleEffectAssetJsonSerializer.WriteVersion(node, GetWrittenVersion(asset));
 
         // Additive keys (ADR-0351): written only when they differ from their default, so an effect that does not use them
         // is written exactly as before.
         if (asset.Seed != ParticleEffectAsset.DefaultSeed)
         {
             node["seed"] = asset.Seed;
+        }
+
+        if (asset.Parameters.Count > 0)
+        {
+            var parameters = new JArray();
+            foreach (ParticleParameter parameter in asset.Parameters)
+            {
+                parameters.Add(SaveParameter(parameter));
+            }
+            node["parameters"] = parameters;
+        }
+        else
+        {
+            node.Remove("parameters");
         }
 
         var emittersNode = new JArray();
@@ -44,6 +59,39 @@ public static class ParticleEffectAssetJsonWriter
         }
 
         node["emitters"] = emittersNode;
+    }
+
+    // A binding without a parameter is a draft of the editor: it is kept in version 12 too.
+    /// <summary>The version a save of this effect writes: an effect without a parameter keeps the one without them.</summary>
+    public static int GetWrittenVersion(ParticleEffectAsset asset)
+        => asset.Parameters.Count > 0
+            || asset.Emitters.Exists(static emitter => emitter.Modules.Exists(static module => module.Bindings.Count > 0))
+                ? ParticleEffectAsset.ParameterVersion
+                : ParticleEffectAsset.ModuleStackVersion;
+
+    private static JObject SaveParameter(ParticleParameter parameter)
+    {
+        var node = new JObject
+        {
+            ["name"] = parameter.Name,
+            ["type"] = parameter.Type.ToString().ToLowerInvariant(),
+            ["default"] = parameter.Type switch
+            {
+                ParticleParameterType.Number => parameter.DefaultNumber,
+                ParticleParameterType.Vector => SaveVector3(parameter.DefaultVector),
+                _ => SaveColor(parameter.DefaultColor),
+            },
+        };
+        if (parameter.Minimum is { } minimum)
+        {
+            node["min"] = minimum;
+        }
+        if (parameter.Maximum is { } maximum)
+        {
+            node["max"] = maximum;
+        }
+
+        return node;
     }
 
     private static void SaveEmitter(ParticleEmitterDefinition emitter, JObject node)
@@ -89,6 +137,20 @@ public static class ParticleEffectAssetJsonWriter
             {
                 throw new InvalidOperationException($"The {setting.Key} setting of a {module.Type.Key} module is missing.");
             }
+        }
+
+        if (module.Bindings.Count > 0)
+        {
+            var bindings = new JObject();
+            // In the order of the settings, so that two saves of the same effect give the same bytes.
+            foreach (EmitterModuleSetting setting in module.Type.Settings)
+            {
+                if (module.Bindings.TryGetValue(setting.Key, out ParticleParameterBinding binding))
+                {
+                    bindings[setting.Key] = new JObject { ["parameter"] = binding.Parameter, ["mode"] = binding.Mode.ToString().ToLowerInvariant() };
+                }
+            }
+            node["bindings"] = bindings;
         }
 
         return node;

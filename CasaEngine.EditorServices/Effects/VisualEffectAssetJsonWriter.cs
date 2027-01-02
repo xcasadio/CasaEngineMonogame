@@ -112,6 +112,11 @@ public static partial class VisualEffectAssetJsonWriter
             version = VisualEffectAsset.LineTrailVersion;
         }
 
+        if (asset.Elements.Exists(static element => element is VisualEffectParticlesElement { Parameters.Count: > 0 }))
+        {
+            version = VisualEffectAsset.ParticleParameterVersion;
+        }
+
         node["version"] = version;
         node["schema_version"] = version;
         node["duration_seconds"] = asset.DurationSeconds;
@@ -290,6 +295,11 @@ public static partial class VisualEffectAssetJsonWriter
                 if (particles.CameraOffsetParameter != null)
                 {
                     node["camera_offset_parameter"] = particles.CameraOffsetParameter;
+                }
+
+                if (particles.Parameters.Count > 0)
+                {
+                    node["parameters"] = SaveParticleParameters(particles);
                 }
 
                 if (particles.Anchor != null)
@@ -996,5 +1006,42 @@ public static partial class VisualEffectAssetJsonWriter
             ["y"] = value.Y,
             ["z"] = value.Z,
         };
+    }
+
+    // In the order of the names, so that two saves of the same effect give the same bytes.
+    private static JObject SaveParticleParameters(VisualEffectParticlesElement particles)
+    {
+        var node = new JObject();
+        foreach ((string name, VisualEffectParticleParameter parameter) in particles.Parameters.OrderBy(static entry => entry.Key, StringComparer.Ordinal))
+        {
+            var entry = new JObject();
+            if (parameter.Value is { Length: 1 } number)
+            {
+                entry["value"] = number[0];
+            }
+            else if (parameter.Value is { } value)
+            {
+                var constant = new JObject();
+                string keys = value.Length == 3 ? "xyz" : "rgba";
+                for (int index = 0; index < value.Length; index++)
+                {
+                    constant[keys[index].ToString()] = value[index];
+                }
+
+                entry["value"] = constant;
+            }
+            else if (parameter.Parameter != null)
+            {
+                entry["parameter"] = parameter.Parameter;
+            }
+            else if (parameter.Parameters != null)
+            {
+                entry["parameters"] = new JArray(parameter.Parameters);
+            }
+
+            node[name] = entry;
+        }
+
+        return node;
     }
 }

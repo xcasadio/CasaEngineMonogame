@@ -54,7 +54,7 @@ internal sealed class CurveAndGradientEditors(MGWindow window, EffectDocumentSel
             Spacing = 4,
         };
 
-        var toolbar = new MGStackPanel(window, Orientation.Horizontal)
+        var toolbar = new MGWrapPanel(window)
         {
             Spacing = 4,
         };
@@ -77,7 +77,7 @@ internal sealed class CurveAndGradientEditors(MGWindow window, EffectDocumentSel
         {
             int capturedIndex = keyIndex;
             FloatCurveKey key = curve.Keys[keyIndex];
-            var row = new MGStackPanel(window, Orientation.Horizontal)
+            var row = new MGWrapPanel(window)
             {
                 Spacing = 4,
             };
@@ -141,7 +141,7 @@ internal sealed class CurveAndGradientEditors(MGWindow window, EffectDocumentSel
             Spacing = 4,
         };
 
-        var presetRow = new MGStackPanel(window, Orientation.Horizontal)
+        var presetRow = new MGWrapPanel(window)
         {
             Spacing = 4,
         };
@@ -159,7 +159,7 @@ internal sealed class CurveAndGradientEditors(MGWindow window, EffectDocumentSel
         presetRow.TryAddChild(CreateCompactButton("Reset", () => Preset(ColorGradient.White)));
         stack.TryAddChild(presetRow);
 
-        var colorToolbar = new MGStackPanel(window, Orientation.Horizontal)
+        var colorToolbar = new MGWrapPanel(window)
         {
             Spacing = 4,
         };
@@ -179,7 +179,7 @@ internal sealed class CurveAndGradientEditors(MGWindow window, EffectDocumentSel
         {
             int capturedIndex = keyIndex;
             ColorGradientKey key = gradient.ColorKeys[keyIndex];
-            var row = new MGStackPanel(window, Orientation.Horizontal)
+            var row = new MGWrapPanel(window)
             {
                 Spacing = 4,
             };
@@ -214,7 +214,7 @@ internal sealed class CurveAndGradientEditors(MGWindow window, EffectDocumentSel
             stack.TryAddChild(row);
         }
 
-        var alphaToolbar = new MGStackPanel(window, Orientation.Horizontal)
+        var alphaToolbar = new MGWrapPanel(window)
         {
             Spacing = 4,
         };
@@ -234,7 +234,7 @@ internal sealed class CurveAndGradientEditors(MGWindow window, EffectDocumentSel
         {
             int capturedIndex = keyIndex;
             AlphaGradientKey key = gradient.AlphaKeys[keyIndex];
-            var row = new MGStackPanel(window, Orientation.Horizontal)
+            var row = new MGWrapPanel(window)
             {
                 Spacing = 4,
             };

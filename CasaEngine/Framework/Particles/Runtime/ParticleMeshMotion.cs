@@ -36,9 +36,13 @@ internal sealed class ParticleMeshMotion
         States = new ParticleMeshState[definition.MaxParticles];
     }
 
-    public static ParticleMeshMotion Create(ParticleEmitterDefinition definition)
-        => definition.Draw.RenderMode == ParticleRenderMode.Mesh && definition.FirstMeshRotationKey != null
-            ? new ParticleMeshMotion(definition)
+    /// <param name="definition">The emitter as the asset says it.</param>
+    /// <param name="stack">The emitter whose modules are played: <paramref name="definition"/>, or the one of the instance when
+    /// parameters are bound (ADR-0657).</param>
+    public static ParticleMeshMotion Create(ParticleEmitterDefinition definition, ParticleEmitterDefinition stack)
+        => stack.Draw.RenderMode == ParticleRenderMode.Mesh
+            && (stack.FirstMeshRotationKey != null || definition.FindEnabled<MeshRotationModule>() is { Bindings.Count: > 0 })
+            ? new ParticleMeshMotion(stack)
             : null;
 
     /// <summary>Draws the rotation of a particle that is born: the start angles X, Y, Z, then the angular velocity X, Y, Z.</summary>

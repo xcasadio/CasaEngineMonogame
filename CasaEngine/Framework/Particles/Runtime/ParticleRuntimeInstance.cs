@@ -15,6 +15,9 @@ public sealed class ParticleRuntimeInstance
 
     public ParticleEffectAsset Asset { get; }
 
+    /// <summary>The values of the parameters of this instance (ADR-0657).</summary>
+    internal ParticleParameterSet Parameters { get; }
+
     public ParticleEmitterRuntime[] Emitters { get; }
 
     public Matrix WorldMatrix { get; set; } = Matrix.Identity;
@@ -144,12 +147,18 @@ public sealed class ParticleRuntimeInstance
             _subEmitterEvents = new ParticleEventBuffer[asset.Emitters.Count];
         }
 
+        if (asset.GetParameterError() is { } parameterError)
+        {
+            throw new ArgumentException(parameterError, nameof(asset));
+        }
+
         Asset = asset;
+        Parameters = new ParticleParameterSet(asset);
         Emitters = new ParticleEmitterRuntime[asset.Emitters.Count];
         for (int emitterIndex = 0; emitterIndex < asset.Emitters.Count; emitterIndex++)
         {
             uint emitterSeed = randomSeed + (uint)emitterIndex * 747796405u;
-            var emitter = new ParticleEmitterRuntime(asset.Emitters[emitterIndex], emitterSeed);
+            var emitter = new ParticleEmitterRuntime(asset.Emitters[emitterIndex], emitterSeed, Parameters);
             if (_subEmitterRoutes != null)
             {
                 emitter.IsEventTarget = targets[emitterIndex];

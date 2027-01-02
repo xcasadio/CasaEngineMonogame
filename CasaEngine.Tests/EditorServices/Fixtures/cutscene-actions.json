@@ -179,6 +179,14 @@
         "layering": "NearestLayer"
       },
       {
+        "type": "SetParticleParameter",
+        "entity": "Actor",
+        "parameter": "density",
+        "value": 2.5,
+        "duration": 1.5,
+        "wait": false
+      },
+      {
         "type": "PlayEffect",
         "effect": "9362ae40-4662-4088-b112-b986ad9fa1c9",
         "entity": "Actor",

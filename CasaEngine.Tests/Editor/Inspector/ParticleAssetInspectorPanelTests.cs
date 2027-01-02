@@ -5,6 +5,7 @@ using CasaEngine.Editor.ContentBrowser.Services;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Controls.Timeline;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Remote;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Styling;
@@ -107,9 +108,9 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         public ParticleEmitterDefinition Emitter(int index) => Asset.Emitters[index];
     }
 
-    private Rig Open(int emitterCount = 2, bool duplicateNames = false, string historyId = HistoryId, EmitterModuleType[]? modules = null)
+    private Rig Open(int emitterCount = 2, bool duplicateNames = false, string historyId = HistoryId, EmitterModuleType[]? modules = null, int width = 900)
     {
-        var harness = ContentBrowserViewTestHarness.Create(900, 3000, surfaceHeight: 3000);
+        var harness = ContentBrowserViewTestHarness.Create(width, 3000, surfaceHeight: 3000, surfaceWidth: Math.Max(640, width));
         var asset = new ParticleEffectAsset { Name = "Fire" };
         for (int index = 0; index < emitterCount; index++)
         {
@@ -421,7 +422,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.True(inspector.IsSearchBoxVisible);
 
         // Nothing selected: the effect, its seed and its problems.
-        Assert.Equal(new[] { "asset", "emitters", "problems" }, InspectorAdoptionAssert.CategoryIds(inspector));
+        Assert.Equal(new[] { "asset", "parameters", "emitters", "problems" }, InspectorAdoptionAssert.CategoryIds(inspector));
         Assert.Equal("Fire", Prop<string>(rig, "asset/name").GetValue());
         Assert.IsType<MGButton>(CustomRow(rig, "emitters/add"));
         Assert.False(inspector.Tree.TryFind("emitters/emitter0", out _));
@@ -836,7 +837,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         harness.AdvanceFrame(32, Point.Zero);
 
         var curveEditor = CustomRow(rig, "emitters/emitter0/size_over_life/curve/editor");
-        var valueField = curveEditor.GetVisualTreeChildren(true, true).OfType<MGStackPanel>()
+        var valueField = curveEditor.GetVisualTreeChildren(true, true).OfType<MGWrapPanel>()
             .SelectMany(row => row.GetVisualTreeChildren(true, true).OfType<NumericField>())
             .First(field => field.Label == "V");
         var textBox = Assert.Single(valueField.GetVisualTreeChildren(true, true).OfType<MGTextBox>());
@@ -984,8 +985,8 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
             var json = JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle")));
-            Assert.Equal(ParticleEffectAsset.CurrentVersion, json.Value<int>("version"));
-            Assert.Equal(ParticleEffectAsset.CurrentVersion, json.Value<int>("schema_version"));
+            Assert.Equal(ParticleEffectAsset.ModuleStackVersion, json.Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.ModuleStackVersion, json.Value<int>("schema_version"));
         }
     }
 
@@ -1026,7 +1027,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
             var json = JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle")));
-            Assert.Equal(ParticleEffectAsset.CurrentVersion, json.Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.ModuleStackVersion, json.Value<int>("version"));
             Assert.Equal(speed, (float?)json.SelectToken("emitters[0].modules[?(@.type == 'ground')].rest_speed"));
         }
     }
@@ -1130,7 +1131,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         void AssertSaved()
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
-            Assert.Equal(ParticleEffectAsset.CurrentVersion, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.ModuleStackVersion, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
         }
 
         void Edit<T>(string row, T value)
@@ -1193,7 +1194,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         void AssertSaved()
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
-            Assert.Equal(ParticleEffectAsset.CurrentVersion, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.ModuleStackVersion, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
         }
 
         void Edit<T>(string row, T value)
@@ -1408,7 +1409,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         void AssertVersion()
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
-            Assert.Equal(ParticleEffectAsset.CurrentVersion, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.ModuleStackVersion, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
         }
     }
 
@@ -1511,7 +1512,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         void AssertVersion()
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
-            Assert.Equal(ParticleEffectAsset.CurrentVersion, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.ModuleStackVersion, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
         }
     }
 
@@ -1564,7 +1565,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error, force: true), error);
             JObject file = JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle")));
-            Assert.Equal(ParticleEffectAsset.CurrentVersion, file.Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.ModuleStackVersion, file.Value<int>("version"));
             return file.SelectToken("emitters[0].modules[?(@.type == 'directional')]")!;
         }
     }
@@ -1599,7 +1600,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
             var json = JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle")));
-            Assert.Equal(ParticleEffectAsset.CurrentVersion, json.Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.ModuleStackVersion, json.Value<int>("version"));
             foreach (var emitter in Assert.IsType<JArray>(json["emitters"]))
             {
                 Assert.Equal(written, emitter["emitter_id"] != null);
@@ -1608,7 +1609,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
-    public void SubEmitter_Target_Tracks_Identity_And_An_Invalid_Removal_Is_Undoable()
+    public void SubEmitter_Target_Tracks_Identity_And_Removing_The_Target_Is_Undoable()
     {
         var rig = Open(emitterCount: 4);
         using var panel = rig.Panel;
@@ -1666,14 +1667,309 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Equal(new ParticleSubEmitterRule(ParticleEventKind.Contact, target, 3), Assert.Single(rig.Emitter(0).SubEmitters));
 
         panel.RemoveEmitter(1);
-        Assert.Contains("unknown emitter identifier", Assert.IsType<MGTextBlock>(CustomRow(rig, "problems/state")).Text);
-        Assert.False(panel.TrySaveLoadedAsset(out error));
-        Assert.Contains(target.ToString(), error);
+        Assert.Empty(rig.Emitter(0).SubEmitters);
+        Assert.Empty(rig.Asset.Validate());
+        Assert.True(panel.TrySaveLoadedAsset(out error), error);
         Stack().Undo();
         Assert.Equal(target, rig.Emitter(1).EmitterId);
+        Assert.Equal(new ParticleSubEmitterRule(ParticleEventKind.Contact, target, 3), Assert.Single(rig.Emitter(0).SubEmitters));
         Assert.Empty(rig.Asset.Validate());
         Stack().Redo();
-        Assert.Contains("unknown emitter identifier", Assert.IsType<MGTextBlock>(CustomRow(rig, "problems/state")).Text);
+        Assert.Single(rig.Asset.Emitters, emitter => emitter.EmitterId == rig.Emitter(0).EmitterId);
+        Assert.Empty(rig.Emitter(0).SubEmitters);
+    }
+
+    [Fact]
+    public void Removing_An_Emitter_Removes_The_Sub_Emitter_Rules_That_Target_It()
+    {
+        var rig = Open(emitterCount: 2);
+        ParticleEmitterDefinition target = rig.Emitter(1);
+        target.SimulationSpace = ParticleSimulationSpace.World;
+        target.EmitterId = Guid.NewGuid();
+        rig.Emitter(0).EmitterId = Guid.NewGuid();
+        rig.Emitter(0).SubEmitters.Add(new ParticleSubEmitterRule(ParticleEventKind.Birth, target.EmitterId, 1));
+
+        rig.Panel.RemoveEmitter(1);
+
+        Assert.Empty(rig.Emitter(0).SubEmitters);
+        Assert.Contains("1 sub-emitter rule(s)", rig.Panel.StatusMessage);
+        AssertEditsAndSaves(rig);
+        UndoAll();
+        Assert.Equal(2, rig.Asset.Emitters.Count);
+        Assert.Single(rig.Emitter(0).SubEmitters);
+    }
+
+    [Fact]
+    public void A_Change_The_Suspended_History_Refuses_Is_Not_Applied()
+    {
+        var rig = Open();
+        int before = rig.Emitter(0).MaxParticles;
+        EditorHistoryService.Current.IsSuspended = true;
+        try
+        {
+            rig.Panel.TryApplyPropertyValue("emitter0.max_particles", (before + 7).ToString(), out _);
+            rig.Panel.RemoveEmitter(1);
+        }
+        finally
+        {
+            EditorHistoryService.Current.IsSuspended = false;
+        }
+
+        Assert.Equal(before, rig.Emitter(0).MaxParticles);
+        Assert.Equal(2, rig.Asset.Emitters.Count);
+        Assert.False(rig.Panel.IsDirty);
+        Assert.False(EditorHistoryService.Current.TryGet(Context, out var stack) && stack.CanUndo);
+    }
+
+    private static int ModuleIndex(Rig rig, EmitterModuleType type) => rig.Emitter(0).Modules.FindIndex(module => module.Type == type);
+
+    private static ParticleParameterBinding Binding(Rig rig, EmitterModuleType type, string key)
+        => rig.Emitter(0).Modules[ModuleIndex(rig, type)].Bindings[key];
+
+    private static void Bind(Rig rig, EmitterModuleType type, string key, string parameter, ParticleBindingMode mode = ParticleBindingMode.Multiply)
+        => Assert.Null(rig.Panel.SetBinding(0, ModuleIndex(rig, type), key, parameter, mode));
+
+    [Fact]
+    public void A_Parameter_Is_Added_Bound_Renamed_And_Removed_Each_As_One_History_Entry()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+
+        Assert.Null(panel.AddParameter(out string name));
+        Assert.Equal("param1", name);
+        Bind(rig, EmitterModuleType.Rate, "rate", "param1");
+        Bind(rig, EmitterModuleType.Particle, "size", "param1");
+        Assert.Null(panel.RenameParameter("param1", "density"));
+
+        Assert.Equal("density", Assert.Single(rig.Asset.Parameters).Name);
+        Assert.Equal("density", Binding(rig, EmitterModuleType.Rate, "rate").Parameter);
+        Assert.Equal("density", Binding(rig, EmitterModuleType.Particle, "size").Parameter);
+        Stack().Undo();
+        Assert.Equal("param1", Assert.Single(rig.Asset.Parameters).Name);
+        Assert.Equal("param1", Binding(rig, EmitterModuleType.Rate, "rate").Parameter);
+        Assert.Equal("param1", Binding(rig, EmitterModuleType.Particle, "size").Parameter);
+        Stack().Redo();
+
+        Assert.Contains("Rate / Rate", panel.RemoveParameter("density"));
+        Assert.Contains("Particle / Size", panel.StatusMessage);
+        Assert.Single(rig.Asset.Parameters);
+
+        Assert.Null(panel.SetBinding(0, ModuleIndex(rig, EmitterModuleType.Rate), "rate", null, ParticleBindingMode.Multiply));
+        Assert.Null(panel.SetBinding(0, ModuleIndex(rig, EmitterModuleType.Particle), "size", null, ParticleBindingMode.Multiply));
+        Assert.Null(panel.RemoveParameter("density"));
+        Assert.Empty(rig.Asset.Parameters);
+        AssertEditsAndSaves(rig);
+        UndoAll();
+        Assert.Empty(rig.Asset.Parameters);
+        Assert.Empty(rig.Emitter(0).Modules[ModuleIndex(rig, EmitterModuleType.Rate)].Bindings);
+    }
+
+    [Fact]
+    public void A_Change_The_Effect_Could_Not_Hold_Is_Refused_And_Leaves_It_Alone()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        Assert.Null(panel.AddParameter(out _, requested: "power"));
+        Assert.Null(panel.AddParameter(out _, requested: "other"));
+        Bind(rig, EmitterModuleType.Rate, "rate", "power", ParticleBindingMode.Replace);
+        int entries = UndoCount();
+
+        Assert.NotNull(panel.RenameParameter("power", "two words"));
+        Assert.NotNull(panel.RenameParameter("power", "other"));
+        Assert.Contains("already has", panel.StatusMessage);
+        Assert.Contains("Rate / Rate", panel.SetParameterType("power", ParticleParameterType.Color));
+        Assert.NotNull(panel.SetBinding(0, ModuleIndex(rig, EmitterModuleType.Particle), "size", "power", ParticleBindingMode.Replace));
+        Assert.NotNull(panel.SetBinding(0, ModuleIndex(rig, EmitterModuleType.Particle), "size", "nobody", ParticleBindingMode.Multiply));
+
+        Assert.Equal("power", rig.Asset.Parameters[0].Name);
+        Assert.Equal(ParticleParameterType.Number, rig.Asset.Parameters[0].Type);
+        Assert.Equal(entries, UndoCount());
+    }
+
+    [Fact]
+    public void Removing_A_Bound_Module_Warns_Of_The_Link_That_Goes()
+    {
+        var rig = Open(modules: [EmitterModuleType.Gravity]);
+        using var panel = rig.Panel;
+        Assert.Null(panel.AddParameter(out _, requested: "weight"));
+        Bind(rig, EmitterModuleType.Gravity, "acceleration", "weight");
+
+        Assert.True(panel.TryRemoveModuleAt(0, ModuleIndex(rig, EmitterModuleType.Gravity), out string warning, out string error), error);
+
+        Assert.Contains("'weight'", warning);
+        Assert.Contains("read by no setting", warning);
+        Assert.Contains("'weight'", panel.StatusMessage);
+        Assert.Empty(rig.Emitter(0).Modules.Where(module => module.Type == EmitterModuleType.Gravity));
+        Stack().Undo();
+        Assert.Equal("weight", Binding(rig, EmitterModuleType.Gravity, "acceleration").Parameter);
+    }
+
+    [Fact]
+    public void A_Preview_Value_Is_Neither_Saved_Nor_Undone()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        Assert.Null(panel.AddParameter(out _, requested: "density"));
+        AssertEditsAndSaves(rig);
+        int entries = UndoCount();
+        Assert.True(panel.Selection.Select(panel.Selection.GetId("asset")));
+
+        Assert.True(Prop<float>(rig, "parameters/parameter0/trial").TrySetValue(3f));
+
+        Assert.Equal(ParticleParameterValue.From(3f), panel.TrialValues["density"]);
+        Assert.False(panel.IsDirty);
+        Assert.Equal(entries, UndoCount());
+        Assert.Equal(1f, rig.Asset.Parameters[0].DefaultNumber);
+        Assert.True(Prop<float>(rig, "parameters/parameter0/trial").TrySetValue(1f));
+        Assert.Empty(panel.TrialValues);
+    }
+
+    [Fact]
+    public void The_Version_Shown_Is_The_One_A_Save_Writes()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        Assert.EndsWith("Version: 11", panel.SourceText);
+        Assert.Null(panel.AddParameter(out _, requested: "density"));
+        Assert.EndsWith("Version: 12", panel.SourceText);
+        Stack().Undo();
+        Assert.EndsWith("Version: 11", panel.SourceText);
+    }
+
+    [Fact]
+    public void A_Preview_Value_Follows_Undo_Of_A_Rename_Or_Of_A_Type_Change()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        Assert.Null(panel.AddParameter(out _, requested: "density"));
+        Assert.True(panel.Selection.Select(panel.Selection.GetId("asset")));
+        Assert.True(Prop<float>(rig, "parameters/parameter0/trial").TrySetValue(3f));
+
+        Assert.Null(panel.RenameParameter("density", "flow"));
+        Assert.Equal(3f, Prop<float>(rig, "parameters/parameter0/trial").GetValue());
+        Stack().Undo();
+        Assert.Equal(3f, Prop<float>(rig, "parameters/parameter0/trial").GetValue());
+
+        Assert.Null(panel.SetParameterType("density", ParticleParameterType.Vector));
+        Assert.Equal(Vector3.One * 0f, Prop<Vector3>(rig, "parameters/parameter0/trial").GetValue() - rig.Asset.Parameters[0].DefaultVector);
+        Stack().Undo();
+        Assert.Equal(3f, Prop<float>(rig, "parameters/parameter0/trial").GetValue());
+
+        Bind(rig, EmitterModuleType.Rate, "rate", "density");
+        Assert.NotNull(panel.SetParameterType("density", ParticleParameterType.Color));
+        Assert.Equal(3f, Prop<float>(rig, "parameters/parameter0/trial").GetValue());
+
+        // A new parameter that takes a name left behind starts without a trial value.
+        Assert.Null(panel.AddParameter(out _, requested: "flow"));
+        Assert.Equal(rig.Asset.Parameters[1].DefaultNumber, Prop<float>(rig, "parameters/parameter1/trial").GetValue());
+    }
+
+    [Fact]
+    public void A_Refused_Choice_Of_Parameter_Leaves_The_List_On_The_Real_Link()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        Assert.Null(panel.AddParameter(out _, requested: "a"));
+        Assert.Null(panel.AddParameter(out _, requested: "b"));
+        Bind(rig, EmitterModuleType.Rate, "rate", "a");
+        var combo = Assert.IsType<MGComboBox<string>>(CustomRow(rig, "emitters/emitter0/rate/rate_parameter"));
+
+        EditorHistoryService.Current.IsSuspended = true;
+        try
+        {
+            combo.SelectedItem = "b";
+        }
+        finally
+        {
+            EditorHistoryService.Current.IsSuspended = false;
+        }
+
+        Assert.Equal("a", Binding(rig, EmitterModuleType.Rate, "rate").Parameter);
+        Assert.Equal("a", combo.SelectedItem);
+    }
+
+    [Fact]
+    public void The_Rows_Of_A_Parameter_And_Of_A_Bound_Setting_Are_Shown()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        Assert.False(Has(rig, "emitters/emitter0/rate/rate_parameter"));
+        Assert.Null(panel.AddParameter(out _, requested: "density"));
+
+        Assert.True(Has(rig, "parameters/add"));
+        Assert.True(Prop<string>(rig, "parameters/parameter0/name").TrySetValue("amount"));
+        Assert.Equal("amount", rig.Asset.Parameters[0].Name);
+        Assert.True(Prop<bool>(rig, "parameters/parameter0/has_max").TrySetValue(true));
+        Assert.True(Prop<float>(rig, "parameters/parameter0/max").TrySetValue(4f));
+        Assert.Equal(4f, rig.Asset.Parameters[0].Maximum);
+        Assert.False(Prop<string>(rig, "parameters/parameter0/name").TrySetValue("two words"));
+
+        Assert.True(Has(rig, "emitters/emitter0/rate/rate_parameter"));
+        Assert.False(Has(rig, "emitters/emitter0/rate/rate_mode"));
+        Bind(rig, EmitterModuleType.Rate, "rate", "amount");
+        Assert.True(Prop<ParticleBindingMode>(rig, "emitters/emitter0/rate/rate_mode").TrySetValue(ParticleBindingMode.Replace));
+        Assert.Equal(ParticleBindingMode.Replace, Binding(rig, EmitterModuleType.Rate, "rate").Mode);
+    }
+
+    [Fact]
+    public void The_Addresses_Of_Parameters_And_Bindings_Are_Set_And_Survive_A_Save()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        Assert.True(panel.TryAddParameterByName("push", "vector", out string error), error);
+        Assert.True(panel.TryAddParameterByName("density", "number", out error), error);
+        string rate = ModuleAddress(rig, EmitterModuleType.Rate, "bindings.rate");
+
+        foreach ((string address, string value) in new[]
+        {
+            ("parameters[0].default", """{"x":1,"y":2,"z":3}"""), ("parameters[1].default", "2"), ("parameters[1].min", "0"),
+            ("parameters[1].max", "4"), ("parameters[1].name", "flow"), (rate, """{"parameter":"flow","mode":"replace"}"""),
+        })
+        {
+            Assert.True(panel.TryApplyPropertyValue(address, value, out error), $"{address}: {error}");
+        }
+
+        foreach ((string address, string value) in new[]
+        {
+            ("parameters[1].min", "9"), ("parameters[0].min", "1"), ("parameters[1].default", "\"much\""), ("parameters[2].name", "x"),
+            ("parameters[1].type", "2"), (rate, """{"mode":"multiply"}"""), (rate, """{"parameter":"flow","mode":"add"}"""),
+        })
+        {
+            Assert.False(panel.TryApplyPropertyValue(address, value, out _), address);
+        }
+
+        Assert.False(panel.TryAddParameterByName("flow", "number", out _));
+        Assert.False(panel.TryAddParameterByName("y", "texture", out _));
+        Assert.False(panel.TryRemoveParameterByName("flow", out error));
+        AssertEditsAndSaves(rig);
+        Assert.True(panel.ReloadFromDisk());
+        Assert.Equal(new Vector3(1f, 2f, 3f), rig.Asset.Parameters[0].DefaultVector);
+        Assert.Equal((2f, 0f, 4f), (rig.Asset.Parameters[1].DefaultNumber, rig.Asset.Parameters[1].Minimum, rig.Asset.Parameters[1].Maximum));
+        Assert.Equal(new ParticleParameterBinding("flow", ParticleBindingMode.Replace), Binding(rig, EmitterModuleType.Rate, "rate"));
+        Assert.True(panel.TryApplyPropertyValue(ModuleAddress(rig, EmitterModuleType.Rate, "bindings.rate"), "null", out error), error);
+        Assert.True(panel.TryRemoveParameterByName("flow", out error), error);
+    }
+
+    private static int UndoCount()
+    {
+        if (!EditorHistoryService.Current.TryGet(Context, out var stack))
+        {
+            return 0;
+        }
+
+        int count = 0;
+        while (stack.CanUndo)
+        {
+            stack.Undo();
+            count++;
+        }
+
+        for (int index = 0; index < count; index++)
+        {
+            stack.Redo();
+        }
+
+        return count;
     }
 
     [Fact]
@@ -1795,6 +2091,27 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Equal(Vector3.Zero, restored.GetOrAddModule<DampingModule>().Damping);
         Assert.False(restored.FindModule<ParticleModule>().UniformSize);
         Assert.False(rig.Panel.IsDirty);
+    }
+
+    [Theory]
+    [InlineData(320)]
+    [InlineData(250)]
+    public void Curve_And_Gradient_Editors_Wrap_So_That_Nothing_Is_Cut(int width)
+    {
+        var rig = Open(emitterCount: 1, modules: [EmitterModuleType.SizeOverLife, EmitterModuleType.ColorOverLife], width: width);
+        foreach (string setting in new[] { "size_over_life/curve", "color_over_life/gradient" })
+        {
+            Assert.True(rig.Panel.Selection.Select(IdOf(rig, $"emitters/emitter0/{setting}")));
+            Layout(rig);
+            MGElement editor = CustomRow(rig, $"emitters/emitter0/{setting}/editor");
+
+            MGElement[] controls = editor.TraverseVisualTree<MGElement>().Where(element => element is MGButton or NumericField).ToArray();
+
+            Assert.NotEmpty(controls);
+            Assert.All(controls, control => Assert.True(
+                control.LayoutBounds.Width > 0 && control.ActualLayoutBounds.Width == control.LayoutBounds.Width && control.LayoutBounds.Right <= width,
+                $"{setting}: {(control is MGButton { Content: MGTextBlock text } ? text.Text : control.GetType().Name)} is cut: {control.LayoutBounds}, shown {control.ActualLayoutBounds}"));
+        }
     }
 
     [Fact]

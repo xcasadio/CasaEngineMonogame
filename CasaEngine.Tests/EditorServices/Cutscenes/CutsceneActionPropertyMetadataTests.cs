@@ -109,6 +109,8 @@ public sealed class CutsceneActionPropertyMetadataTests
         ["SetTextureFlipbook.image"] = new(CutsceneActionPropertySemantic.TextureFlipbookImage),
         ["FadeEntity.opacity"] = new(Minimum: 0, Maximum: 1),
         ["FadeEntity.seconds"] = new(Minimum: 0),
+        ["SetParticleParameter.entity"] = new(CutsceneActionPropertySemantic.Entity),
+        ["SetParticleParameter.duration"] = new(Minimum: 0),
         ["TintGroup.amount"] = new(Minimum: 0, Maximum: 1),
         ["TintGroup.seconds"] = new(Minimum: 0),
         ["AnimateTransform.entity"] = new(CutsceneActionPropertySemantic.Entity),

@@ -364,8 +364,8 @@ public class ParticleSubEmitterTests
         source.Name = "Renamed";
         asset.Emitters.Reverse();
         JObject document = Save(asset);
-        Assert.Equal(ParticleEffectAsset.CurrentVersion, (int)document["version"]!);
-        Assert.Equal(ParticleEffectAsset.CurrentVersion, (int)document["schema_version"]!);
+        Assert.Equal(ParticleEffectAsset.ModuleStackVersion, (int)document["version"]!);
+        Assert.Equal(ParticleEffectAsset.ModuleStackVersion, (int)document["schema_version"]!);
         Assert.Null(document["emitters"]![0]!["emitter_id"]);
         Assert.Equal(target.EmitterId.ToString(), (string)document["emitters"]![1]!["emitter_id"]);
         Assert.Equal(source.EmitterId.ToString(), (string)document["emitters"]![2]!["emitter_id"]);

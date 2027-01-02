@@ -27,6 +27,11 @@ public static class CutsceneReadOnlyDocumentBuilder
             CheckDialogueLines(asset.RootAction, "root_action", findDialogue, validationResult);
         }
 
+        if (asset.RootAction != null && validationResult.IsValid)
+        {
+            CutsceneParticleOverrunCheck.Check(asset.RootAction, validationResult);
+        }
+
         return new CutsceneReadOnlyDocument(
             string.IsNullOrWhiteSpace(asset.Name) ? "<unnamed cutscene>" : asset.Name,
             asset.FileName ?? string.Empty,
@@ -342,6 +347,14 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("seconds", FormatNumber(fadeEntityAction.Seconds));
                 node.AddProperty("blend", fadeEntityAction.Blend?.ToString() ?? string.Empty);
                 node.AddProperty("layering", fadeEntityAction.Layering?.ToString() ?? string.Empty);
+                break;
+
+            case SetParticleParameterCutsceneActionData particleAction:
+                node.AddProperty("entity", particleAction.EntityName ?? string.Empty);
+                node.AddProperty("parameter", particleAction.Parameter ?? string.Empty);
+                node.AddProperty("value", particleAction.Value is { } particleValue ? FormatNumber(particleValue) : string.Empty);
+                node.AddProperty("duration", FormatNumber(particleAction.Duration));
+                node.AddProperty("wait", FormatBool(particleAction.Wait));
                 break;
 
             case TintGroupCutsceneActionData tintGroupAction:

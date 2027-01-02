@@ -340,6 +340,12 @@ public static class CutsceneTimelineProjection
                 case FadeEntityCutsceneActionData fadeEntity:
                     return PlaceDeclared(action, fadeEntity.EntityName, start, fadeEntity.Seconds);
 
+                case SetParticleParameterCutsceneActionData particleParameter:
+                    {
+                        double seconds = PlaceDeclared(action, particleParameter.EntityName, start, particleParameter.Duration);
+                        return particleParameter.Wait ? seconds : 0;
+                    }
+
                 case TintGroupCutsceneActionData tintGroup:
                     {
                         double seconds = Clamp(tintGroup.Seconds);
@@ -401,7 +407,7 @@ public static class CutsceneTimelineProjection
             AddShapes(ordered, CutsceneTimelineItemShape.Bar, CutsceneTimelineItemShape.OpenBar);
             AddShapes(ordered, CutsceneTimelineItemShape.Marker);
 
-            return new CutsceneTimelineLayout(rows, ordered, total, _loopStart, _loopEnd, _containerStarts, _loopVaries, BuildKeys());
+            return new CutsceneTimelineLayout(rows, ordered, total, _loopStart, _loopEnd, _containerStarts, _loopVaries, BuildKeys(), advance);
         }
 
         // ADR-0638: the points and keys of the movement actions, from their bars, so a Repeat gives those of its drawn lap only.

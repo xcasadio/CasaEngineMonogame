@@ -1,0 +1,187 @@
+{
+  "id": "7b1f4c9e-2d63-4a58-9c0e-6a1d3f5b8e24",
+  "name": "parameter_fountain",
+  "type": "ParticleEffectAsset",
+  "version": 12,
+  "schema_version": 12,
+  "seed": 7,
+  "parameters": [
+    {
+      "name": "density",
+      "type": "number",
+      "default": 1.0,
+      "min": 0.0,
+      "max": 4.0
+    },
+    {
+      "name": "tint",
+      "type": "color",
+      "default": {
+        "r": 255,
+        "g": 180,
+        "b": 80,
+        "a": 255
+      }
+    }
+  ],
+  "emitters": [
+    {
+      "name": "Fountain",
+      "enabled": true,
+      "duration": 2.0,
+      "looping": true,
+      "start_delay": 0.0,
+      "max_particles": 512,
+      "simulation_space": "Local",
+      "modules": [
+        {
+          "type": "particle",
+          "lifetime": {
+            "min": 1.4,
+            "max": 1.8
+          },
+          "speed": {
+            "min": 3.0,
+            "max": 3.6
+          },
+          "rotation": {
+            "min": 0.0,
+            "max": 360.0
+          },
+          "angular_velocity": {
+            "min": -90.0,
+            "max": 90.0
+          },
+          "size": {
+            "min": {
+              "x": 0.14,
+              "y": 0.14
+            },
+            "max": {
+              "x": 0.14,
+              "y": 0.14
+            }
+          },
+          "uniform_size": true,
+          "start_color": {
+            "color_keys": [
+              {
+                "time": 0.0,
+                "color": {
+                  "r": 255,
+                  "g": 255,
+                  "b": 255,
+                  "a": 255
+                }
+              },
+              {
+                "time": 1.0,
+                "color": {
+                  "r": 255,
+                  "g": 255,
+                  "b": 255,
+                  "a": 255
+                }
+              }
+            ],
+            "alpha_keys": []
+          },
+          "bindings": {
+            "start_color": {
+              "parameter": "tint",
+              "mode": "multiply"
+            }
+          }
+        },
+        {
+          "type": "move"
+        },
+        {
+          "type": "draw",
+          "render_mode": "Billboard",
+          "texture_asset_id": "2af8c1e7-8d4e-4a87-b146-8b84d888fff2",
+          "model_asset_id": "00000000-0000-0000-0000-000000000000",
+          "mesh_alignment": "emitter",
+          "blend_mode": "Additive",
+          "sort_mode": "None",
+          "depth_test": true,
+          "depth_write": false,
+          "render_queue": 3000,
+          "layer": 0,
+          "always_visible": false,
+          "camera_offset": 0.0,
+          "billboard_pivot": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "length_scale": 1.0,
+          "speed_scale": 0.0,
+          "stretch_front_color": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 255
+          },
+          "stretch_back_color": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 255
+          }
+        },
+        {
+          "type": "rate",
+          "rate": 45.0,
+          "bindings": {
+            "rate": {
+              "parameter": "density",
+              "mode": "multiply"
+            }
+          }
+        },
+        {
+          "type": "shape",
+          "shape_type": "Cone",
+          "size": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0
+          },
+          "radius": 1.0,
+          "angle_degrees": 14.0,
+          "emit_from_shell": false,
+          "arc_degrees": 360.0,
+          "rotation_degrees": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "direction_from_angle": false
+        },
+        {
+          "type": "gravity",
+          "acceleration": {
+            "x": 0.0,
+            "y": -4.0,
+            "z": 0.0
+          }
+        },
+        {
+          "type": "alpha_over_life",
+          "curve": {
+            "keys": [
+              {
+                "time": 0.0,
+                "value": 1.0
+              },
+              {
+                "time": 1.0,
+                "value": 0.0
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

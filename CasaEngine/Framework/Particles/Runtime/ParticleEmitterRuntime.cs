@@ -24,6 +24,7 @@ public sealed class ParticleEmitterRuntime
     private int _stepIndex = -1;
     private ParticleRandom _random;
     private readonly ParticleEmitterProgram _program;
+    private readonly ParticleModuleBinder _binder;
 
     /// <summary>The ribbons of the particles (ADR-0409), or null for an emitter without them.</summary>
     internal ParticleTrails Trails { get; }
@@ -138,6 +139,11 @@ public sealed class ParticleEmitterRuntime
     private readonly BurstsModule[] _bursts;
 
     public ParticleEmitterRuntime(ParticleEmitterDefinition definition, uint randomSeed = 1u)
+        : this(definition, randomSeed, null)
+    {
+    }
+
+    internal ParticleEmitterRuntime(ParticleEmitterDefinition definition, uint randomSeed, ParticleParameterSet parameters)
     {
         ArgumentNullException.ThrowIfNull(definition);
         if (definition.MaxParticles <= 0)
@@ -171,12 +177,14 @@ public sealed class ParticleEmitterRuntime
         }
 
         Definition = definition;
-        Draw = definition.Draw;
-        Flipbook = definition.FindEnabled<FlipbookModule>();
-        Ribbon = definition.FindEnabled<RibbonModule>();
-        _rates = definition.GetEnabled<RateModule>();
-        _bursts = definition.GetEnabled<BurstsModule>();
-        _program = new ParticleEmitterProgram(definition);
+        _binder = ParticleModuleBinder.Create(definition, parameters);
+        ParticleEmitterDefinition stack = _binder?.Stack ?? definition;
+        Draw = stack.Draw;
+        Flipbook = stack.FindEnabled<FlipbookModule>();
+        Ribbon = stack.FindEnabled<RibbonModule>();
+        _rates = stack.GetEnabled<RateModule>();
+        _bursts = stack.GetEnabled<BurstsModule>();
+        _program = new ParticleEmitterProgram(definition, stack);
         _randomSeed = randomSeed == 0u ? 1u : randomSeed;
         _random = new ParticleRandom(_randomSeed);
         Trails = Ribbon is { } trail ? new ParticleTrails(trail, definition.MaxParticles, _randomSeed) : null;
@@ -188,6 +196,15 @@ public sealed class ParticleEmitterRuntime
 
         ResetFreeList();
         ResetBounds();
+    }
+
+    // The values of the parameters are read once, at the start of a step or of an emission (ADR-0657).
+    private void ReadParameters()
+    {
+        if (_binder != null)
+        {
+            _program.ApplyParameters(_binder);
+        }
     }
 
     public ref Particle GetParticle(int index)
@@ -230,6 +247,7 @@ public sealed class ParticleEmitterRuntime
 
     public int UpdateEmission(float elapsedSeconds)
     {
+        ReadParameters();
         LastEmittedCount = 0;
         if (IsEventTarget || PlaybackState != ParticlePlaybackState.Playing || elapsedSeconds <= 0.0f || _simulationSpeed <= 0.0f)
         {
@@ -249,6 +267,7 @@ public sealed class ParticleEmitterRuntime
 
     public int Emit(int particleCount)
     {
+        ReadParameters();
         LastEmittedCount = IsEventTarget ? 0 : EmitParticles(particleCount);
         return LastEmittedCount;
     }
@@ -295,6 +314,7 @@ public sealed class ParticleEmitterRuntime
 
     public int Update(float elapsedSeconds)
     {
+        ReadParameters();
         LastKilledCount = 0;
         if (elapsedSeconds <= 0.0f || _simulationSpeed <= 0.0f)
         {
@@ -324,6 +344,7 @@ public sealed class ParticleEmitterRuntime
     /// </summary>
     public int Step(int stepsPerSecond)
     {
+        ReadParameters();
         if (stepsPerSecond <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(stepsPerSecond), stepsPerSecond, "A stepped playback needs a positive number of steps per second.");

@@ -110,6 +110,9 @@ public abstract class EmitterModule
     /// <summary>A disabled module keeps its settings and behaves as if it were not in the stack.</summary>
     public bool Enabled { get; set; } = true;
 
+    /// <summary>The settings bound to a parameter of the effect, by the key of the setting (ADR-0657).</summary>
+    public Dictionary<string, ParticleParameterBinding> Bindings { get; } = new(StringComparer.Ordinal);
+
     internal virtual void Validate(List<string> errors, string label)
     {
     }

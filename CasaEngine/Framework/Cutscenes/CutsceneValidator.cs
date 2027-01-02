@@ -576,6 +576,24 @@ public static class CutsceneValidator
 
                 break;
 
+            case SetParticleParameterCutsceneActionData particleAction:
+                ValidateRequiredString(particleAction.EntityName, "entity", particleAction.FormatErrors, path, "SetParticleParameter", result);
+                ValidateRequiredString(particleAction.Parameter, "parameter", particleAction.FormatErrors, path, "SetParticleParameter", result);
+                ValidateRequiredNumber(particleAction.Value, "value", particleAction.FormatErrors, path, "SetParticleParameter", result);
+                ReportFormatError("duration", particleAction.FormatErrors, path, "SetParticleParameter", result);
+                ReportFormatError("wait", particleAction.FormatErrors, path, "SetParticleParameter", result);
+                if (particleAction.Parameter != null && !CutscenePlayParameters.IsValidName(particleAction.Parameter))
+                {
+                    result.AddError(path, $"SetParticleParameter.parameter '{particleAction.Parameter}' is not a parameter name: use ASCII letters, digits, '-' and '_'.");
+                }
+
+                if (!particleAction.FormatErrors.ContainsKey("duration") && particleAction.Duration < 0f)
+                {
+                    result.AddError(path, "SetParticleParameter.duration must be greater than or equal to zero.");
+                }
+
+                break;
+
             case CameraShakeCutsceneActionData cameraShakeAction:
                 ValidateCameraShake(cameraShakeAction, path, result);
                 break;

@@ -68,12 +68,28 @@ Un élément `particles` d'un `.vfx` SHALL pouvoir donner à chaque paramètre d
 
 ### Requirement: Valeur donnée par une cutscene
 
-L'action `SetParticleParameter` SHALL mener un paramètre du composant de particules d'une entité de sa valeur présente à une valeur donnée, selon le temps écoulé. Passer la cutscene MUST donner la valeur finale.
+L'action `SetParticleParameter` SHALL mener un paramètre de type nombre du composant de particules d'une entité de sa valeur présente à une valeur donnée, selon le temps écoulé. La fin d'une lecture, quelle qu'en soit la cause, MUST donner aussitôt sa valeur finale à un changement commencé. Une action pas encore atteinte n'est pas appliquée. L'éditeur SHALL avertir, sans bloquer, d'une action non attendue dont la durée dépasse la fin de la séquence.
 
 #### Scenario: Montée en deux secondes
 
 - **WHEN** l'action mène `density` de 1 à 3 en 2 s
 - **THEN** la valeur est 2 après 1 s, quelle que soit la cadence
+
+#### Scenario: Cutscene passée
+
+- **WHEN** le jeu arrête la lecture pendant cette montée
+- **THEN** la valeur est 3 aussitôt
+
+#### Scenario: Changement non attendu trop long
+
+- **WHEN** une action non attendue dure plus que ce qui reste de la séquence
+- **THEN** la validation de la cutscene donne un avertissement qui la nomme
+
+#### Scenario: pas d'avertissement à tort
+
+- **GIVEN** un changement non attendu plus long que la suite de la séquence
+- **WHEN** la fin ne se connaît pas avant de jouer, ou une action suivante reprend le même paramètre de la même entité
+- **THEN** la validation ne donne pas cet avertissement
 
 ### Requirement: Édition des paramètres
 

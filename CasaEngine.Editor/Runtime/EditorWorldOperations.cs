@@ -13,6 +13,8 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 
+using CasaEngine.Framework.Particles.Authoring;
+
 namespace CasaEngine.Editor.Runtime;
 
 /// <summary>Where a component sits in its entity.</summary>
@@ -366,6 +368,56 @@ internal static class EditorWorldOperations
                 restore();
                 reverted?.Invoke();
             });
+        return true;
+    }
+
+    /// <summary>
+    /// Gives a particle component its value of a parameter, as one history entry; the default of the effect removes the value
+    /// of the entity. Returns false when the history refuses changes.
+    /// </summary>
+    public static bool SetParticleParameter(
+        EditorHistoryContext context,
+        ParticleSystemComponent component,
+        ParticleParameter parameter,
+        ParticleParameterValue value,
+        string description)
+    {
+        if (EditorHistoryService.Current.RefuseWhileSuspended(description))
+        {
+            return false;
+        }
+
+        string name = parameter.Name;
+        ParticleParameterValue? previous = EditorParticleParameterOverrides.Stored(component, name);
+        ParticleParameterValue? next = EditorParticleParameterOverrides.ToStored(parameter, value);
+        if (previous == next)
+        {
+            return true;
+        }
+
+        EditorHistoryService.Current.Execute(context, new EditorDelegateCommand(
+            description,
+            () => EditorParticleParameterOverrides.Apply(component, name, next),
+            () => EditorParticleParameterOverrides.Apply(component, name, previous)));
+        return true;
+    }
+
+    /// <summary>
+    /// Removes a value a particle component keeps for a parameter, whatever the effect declares, as one history entry.
+    /// Returns false when the component keeps none or the history refuses changes.
+    /// </summary>
+    public static bool RemoveParticleParameter(EditorHistoryContext context, ParticleSystemComponent component, string name, string description)
+    {
+        ParticleParameterValue? previous = EditorParticleParameterOverrides.Stored(component, name);
+        if (previous == null || EditorHistoryService.Current.RefuseWhileSuspended(description))
+        {
+            return false;
+        }
+
+        EditorHistoryService.Current.Execute(context, new EditorDelegateCommand(
+            description,
+            () => EditorParticleParameterOverrides.Apply(component, name, null),
+            () => EditorParticleParameterOverrides.Apply(component, name, previous)));
         return true;
     }
 

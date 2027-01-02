@@ -230,6 +230,8 @@ Réponses du 2027-01-02, après les étapes 1 et 2 (captures acceptées) :
 - O1 : une petite tâche MGUI (3.0) avant l'écran des nœuds, qui garde dans l'élément la forme intérieure et la découpe arrondie et borne le cache global. Seuil de temps relevé à 4 ms pour 60 nœuds (2 ms pour 30), 0 octet par image au repos.
 - O2 : une valeur hors des bornes est ramenée à la borne la plus proche, avec un avertissement qui nomme le fichier, le réglage, la valeur lue et la valeur retenue, pour le matériau comme pour les valeurs par objet.
 
+  **Suite complète.** Lot jour 8 (`integration/day-lot-8`, `714da9676`, MGUI `140f9ae5`), 2027-01-02 : suite complète par groupes sous le chien de garde, MGUI 6089 tests réussis (24 groupes), moteur 26065 réussis et 1 mesure non lancée (43 groupes), aucun échec. Les tâches encore ouvertes le restent.
+
 ## Points ouverts
 
 - O1 (0.3, D12) : réglé, voir « Réponses de l'auteur ». Analyse : relecture `E:/temp-ai/CasaEngineMonogame/revue-material-graph-etape0-2027-01-02.md`.
