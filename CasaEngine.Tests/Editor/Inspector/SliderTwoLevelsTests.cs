@@ -73,6 +73,24 @@ public sealed class SliderTwoLevelsTests
     private static int Track(MGSlider slider) => slider.LayoutBounds.Width - slider.ActualThumbWidth
         - slider.ValueLabelComponent.Element.LayoutBounds.Width;
 
+    // The number fields are written with a point whatever the culture of the PC is: the value beside the slider is too.
+    [Fact]
+    public void TheValueBesideTheSlider_IsWrittenWithAPoint()
+    {
+        var previous = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+        try
+        {
+            var rig = Create(Wide);
+
+            Assert.Equal("6.00", rig.Slider.ValueLabelComponent.Element.Text);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = previous;
+        }
+    }
+
     [Fact]
     public void AWideInspector_KeepsTheNameBesideTheSlider()
     {

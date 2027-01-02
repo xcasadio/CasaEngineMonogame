@@ -1,3 +1,4 @@
+using System.Globalization;
 using System;
 using System.Numerics;
 using CasaEngine.Editor.History;
@@ -36,6 +37,8 @@ internal sealed class EditorSliderValueEditor<T> : InspectorValueEditor<T>, IIns
             VerticalAlignment = VerticalAlignment.Center,
             ShowValueLabel = true,
             ValueLabelFormat = typeof(T) == typeof(int) ? "F0" : "F2",
+            // Written with a point, as the number fields are; the sliders of the screens of a game keep the culture of the PC.
+            ValueLabelProvider = CultureInfo.InvariantCulture,
         };
         _slider.ValueChangedNonAlloc += (_, change) =>
         {
