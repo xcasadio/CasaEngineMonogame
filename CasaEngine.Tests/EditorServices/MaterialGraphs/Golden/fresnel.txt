@@ -1,0 +1,17 @@
+    // [n0] Fresnel
+    float n0 = pow(max(1.0f - saturate(dot(input.NormalWS, input.ViewDirectionWS)), 0.0001f), 1.0f);
+    // [n1] Invert
+    float n1 = 1.0f - n0;
+    // [n2] Add
+    float n2 = n1 + 0.0f;
+    // [n3] Surface
+    output.Color = (((float4)n2)).rgb;
+---
+{
+  "version": 1,
+  "name": "fresnel",
+  "shader_asset_id": "5d0c1b2a-9f4e-4f3a-8b7c-6d5e4f3a2b10",
+  "surface": "Opaque",
+  "two_sided": false,
+  "parameters": []
+}

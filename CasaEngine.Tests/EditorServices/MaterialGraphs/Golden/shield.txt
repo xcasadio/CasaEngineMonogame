@@ -1,0 +1,82 @@
+// [n0] Color: Shield color
+float4 P_color;
+// [n1] Number: Edge width
+float P_power;
+// [n4] Number: Flow speed
+float P_speed;
+    // [n0] Color: Shield color
+    float4 n0 = P_color;
+    // [n1] Number: Edge width
+    float n1 = P_power;
+    // [n2] Fresnel
+    float n2 = pow(max(1.0f - saturate(dot(input.NormalWS, input.ViewDirectionWS)), 0.0001f), n1);
+    // [n3] Multiply
+    float4 n3 = ((float4)n2) * n0;
+    // [n4] Number: Flow speed
+    float n4 = P_speed;
+    // [n5] Panner
+    float2 n5 = input.Uv + ((float2)n4) * input.Time;
+    // [n6] Noise
+    float n6 = SurfaceNoise(n5 * 6.0f);
+    // [n7] Multiply
+    float n7 = n4 * (-1.7f);
+    // [n8] Panner
+    float2 n8 = input.Uv + ((float2)n7) * input.Time;
+    // [n9] Noise
+    float n9 = SurfaceNoise(n8 * 11.0f);
+    // [n10] Lerp
+    float n10 = lerp(n6, n9, 0.5f);
+    // [n11] Smoothstep
+    float n11 = smoothstep(0.45f, 0.7f, n10);
+    // [n12] Add
+    float n12 = n11 + n2;
+    // [n13] Saturate
+    float n13 = saturate(n12);
+    // [n14] Lerp
+    float n14 = lerp(0.25f, 1.0f, n13);
+    // [n15] Multiply
+    float4 n15 = ((float4)n14) * n0;
+    // [n16] Surface
+    output.Color = (n15).rgb;
+    output.Emissive = (n3).rgb;
+    output.Opacity = n13;
+---
+{
+  "version": 1,
+  "name": "shield",
+  "shader_asset_id": "5d0c1b2a-9f4e-4f3a-8b7c-6d5e4f3a2b10",
+  "surface": "Transparent",
+  "two_sided": false,
+  "parameters": [
+    {
+      "key": "color",
+      "name": "Shield color",
+      "type": "Color",
+      "shader_parameter": "P_color",
+      "default": {
+        "r": 64,
+        "g": 160,
+        "b": 255,
+        "a": 255
+      }
+    },
+    {
+      "key": "power",
+      "name": "Edge width",
+      "type": "Float",
+      "shader_parameter": "P_power",
+      "default": 3.0,
+      "min": 0.5,
+      "max": 8.0
+    },
+    {
+      "key": "speed",
+      "name": "Flow speed",
+      "type": "Float",
+      "shader_parameter": "P_speed",
+      "default": 0.15,
+      "min": 0.0,
+      "max": 2.0
+    }
+  ]
+}

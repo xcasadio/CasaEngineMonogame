@@ -1,0 +1,19 @@
+    // [n0] World Position
+    float3 n0 = input.PositionWS;
+    // [n1] Split
+    float4 n1 = float4(n0, 0.0f);
+    // [n2] Multiply
+    float n2 = n1.z * (-0.1f);
+    // [n3] Add
+    float n3 = n2 + 0.0f;
+    // [n4] Surface
+    output.Color = (((float4)n3)).rgb;
+---
+{
+  "version": 1,
+  "name": "world_position",
+  "shader_asset_id": "5d0c1b2a-9f4e-4f3a-8b7c-6d5e4f3a2b10",
+  "surface": "Opaque",
+  "two_sided": false,
+  "parameters": []
+}

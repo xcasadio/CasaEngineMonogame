@@ -1,0 +1,13 @@
+    // [n0] Multiply
+    float4 n0 = float4(0.78431374f, 0.39215687f, 0.19607843f, 1.0f) * ((float4)0.5f);
+    // [n1] Surface
+    output.Color = (n0).rgb;
+---
+{
+  "version": 1,
+  "name": "multiply",
+  "shader_asset_id": "5d0c1b2a-9f4e-4f3a-8b7c-6d5e4f3a2b10",
+  "surface": "Opaque",
+  "two_sided": false,
+  "parameters": []
+}

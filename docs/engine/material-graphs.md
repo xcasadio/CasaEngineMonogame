@@ -1,9 +1,9 @@
 # Material graphs (`.materialgraph`)
 
 > **Status:** Partial
-> **Verified against:** `18d4bb5b3` with the changes that add the file reader, writer and validation
+> **Verified against:** `18d4bb5b3` with the changes that add the file reader, writer, validation and the translation
 > **Verification:** code, build, tests, manual check missing
-> **Summary:** A material graph is a JSON file of boxes and wires that will produce the effect and the `.matdef` file of a material type. This page covers the file. Nothing generates the effect yet, and the editor has no screen for graphs.
+> **Summary:** A material graph is a JSON file of boxes and wires that produces the effect and the `.matdef` file of a material type. This page covers the file and what is generated from it. Nothing writes the generated files to a project yet, and the editor has no screen for graphs.
 > **Code:** `CasaEngine.EditorServices/MaterialGraphs/`
 
 ## Objective
@@ -67,9 +67,22 @@ A wire joins equal types. A number is also copied over a vector or a colour. Eve
 
 A file with a newer version or an unknown node type is read with a `ReadOnlyReason`, and writing it is refused: nothing is lost. A file with any other mistake is refused with a message that names the file and the field.
 
+## What a graph generates
+
+`MaterialGraphTranslator.Translate` turns a valid graph into the text of a complete `.fx` file and into the `.matdef` type that goes with it:
+
+- The effect is the engine template (`UnlitStaticMesh.fxtemplate`) with the code of the graph in it. It includes no file of the engine.
+- Each setting is a parameter of the type: `key`, `name`, `default` and bounds come from the node, and the effect declares it as `P_<key>` (with a sampler `S_<key>` for a texture).
+- Only the nodes that reach `surface` are written, one variable each, under a comment with the title of the node. `NodeAtLine` gives the node of a line of the effect, for compiler errors.
+- The order of the file and the places of the boxes change nothing: the same graph gives the same bytes in any culture.
+- `surface` and `two_sided` are written in the type.
+
+What each node computes is what its name says; `fresnel` is `(1 - dot(normal, view)) ^ power`, `panner` adds `speed * time` to `uv`, `noise` is a value noise between 0 and 1, and `split` gives 0 for a channel its input does not have.
+
 ## Limits
 
-- No effect is generated yet.
+- Nothing saves the generated files yet.
+- The shadow of a masked or transparent material stays solid.
 
 ## Links
 

@@ -1,0 +1,13 @@
+    // [n0] Vertex Color
+    float4 n0 = input.VertexColor;
+    // [n1] Surface
+    output.Color = (n0).rgb;
+---
+{
+  "version": 1,
+  "name": "vertex_color",
+  "shader_asset_id": "5d0c1b2a-9f4e-4f3a-8b7c-6d5e4f3a2b10",
+  "surface": "Opaque",
+  "two_sided": false,
+  "parameters": []
+}

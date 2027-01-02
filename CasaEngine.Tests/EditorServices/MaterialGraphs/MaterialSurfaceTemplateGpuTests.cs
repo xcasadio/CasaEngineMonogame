@@ -47,12 +47,14 @@ public sealed class MaterialSurfaceTemplateGpuTests
     {
         Case drawn = CaseNamed(name);
         byte[] surface = CompileSurface(MaterialSurfaceSamples.Unlit(drawn.Mode));
+        byte[] graph = CompileEffect(MaterialGraphTranslator.Translate(MaterialGraphSamples.Unlit(drawn.Mode), "unlit", Guid.NewGuid()).Effect);
 
         GpuDeviceHost.Instance.Invoke(() =>
         {
             GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
             using var scene = new Scene(device);
             using var effect = new Effect(device, surface);
+            using var graphEffect = new Effect(device, graph);
 
             Color[] expected = scene.Draw(UnlitTextureShader(), new UnlitTextureMaterial(), drawn);
             Color[] actual = scene.Draw(new ShaderWrapper(effect), new SurfaceMaterial(scene.White, drawn.Mode), drawn);
@@ -69,6 +71,11 @@ public sealed class MaterialSurfaceTemplateGpuTests
             Assert.True(expected.Distinct().Count() > 2, $"{name} draws a flat picture: {string.Join(" ", expected.Distinct())}");
             int different = expected.Zip(actual).Count(pair => pair.First != pair.Second);
             Assert.True(different == 0, $"{name}: {different} pixels differ from UnlitTexture.");
+
+            // The same surface drawn as a graph writes it (its settings are named as the ones of the hand-filled surface).
+            Color[] generated = scene.Draw(new ShaderWrapper(graphEffect), new SurfaceMaterial(scene.White, drawn.Mode), drawn);
+            int generatedDifferent = expected.Zip(generated).Count(pair => pair.First != pair.Second);
+            Assert.True(generatedDifferent == 0, $"{name}: {generatedDifferent} pixels of the graph differ from UnlitTexture.");
         });
     }
 
@@ -149,13 +156,15 @@ public sealed class MaterialSurfaceTemplateGpuTests
     private static ShaderWrapper UnlitTextureShader()
         => new(GpuDeviceHost.Instance.Game.Content.Load<Effect>(BuiltInShaderCatalog.UnlitTextureContentName));
 
-    private static byte[] CompileSurface(MaterialSurfaceCode surface)
+    private static byte[] CompileSurface(MaterialSurfaceCode surface) => CompileEffect(MaterialSurfaceTemplate.Build(surface));
+
+    private static byte[] CompileEffect(string source)
     {
         string root = Directory.CreateTempSubdirectory("casaengine-surface-").FullName;
         try
         {
             string file = Path.Combine(root, "Surface.fx");
-            File.WriteAllText(file, MaterialSurfaceTemplate.Build(surface));
+            File.WriteAllText(file, source);
             return ShaderCompiler.Compile(file, string.Empty, TargetPlatform.DesktopGL).ByteCode!;
         }
         finally

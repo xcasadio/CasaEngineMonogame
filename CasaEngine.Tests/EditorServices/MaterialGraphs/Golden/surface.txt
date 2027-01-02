@@ -1,0 +1,11 @@
+    // [n0] Surface
+    output.Color = (float4(0.2f, 0.4f, 0.6f, 1.0f)).rgb;
+---
+{
+  "version": 1,
+  "name": "surface",
+  "shader_asset_id": "5d0c1b2a-9f4e-4f3a-8b7c-6d5e4f3a2b10",
+  "surface": "Opaque",
+  "two_sided": false,
+  "parameters": []
+}
