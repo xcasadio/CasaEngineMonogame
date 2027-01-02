@@ -6,12 +6,12 @@ namespace CasaEngine.Framework.Particles.Authoring;
 /// One setting of a module type, described once (ADR-0656): its key in a file, its name in an editor, the type of its value and
 /// the bounds an editor offers. Its default is the value a new module of the type holds.
 /// </summary>
-public sealed class EmitterModuleSetting
+public class EmitterModuleSetting
 {
     private readonly Func<EmitterModule, object> _get;
     private readonly Action<EmitterModule, object> _set;
 
-    private EmitterModuleSetting(string key, string label, Type valueType, Func<EmitterModule, object> get, Action<EmitterModule, object> set)
+    private protected EmitterModuleSetting(string key, string label, Type valueType, Func<EmitterModule, object> get, Action<EmitterModule, object> set)
     {
         Key = key;
         Label = label;
@@ -41,7 +41,7 @@ public sealed class EmitterModuleSetting
 
     /// <summary>
     /// True for a setting that may be bound to a parameter. Whole numbers, switches, choices and assets size memory or choose the
-    /// drawing and are not; the camera offset is not, <c>camera_offset_parameter</c> of a visual effect setting it already.
+    /// drawing and are not; a grid of values is not, changing it while playing would allocate; the camera offset is not, <c>camera_offset_parameter</c> of a visual effect setting it already.
     /// </summary>
     public bool IsBindable => Choices == null && Key != "camera_offset"
         && (Accepts(ParticleParameterType.Number, ParticleBindingMode.Multiply) || Accepts(ParticleParameterType.Color, ParticleBindingMode.Multiply));
@@ -71,12 +71,15 @@ public sealed class EmitterModuleSetting
         {
             ParticleParameterType.Number => value == typeof(float) || value == typeof(FloatRange) || value == typeof(Vector2)
                 || value == typeof(Vector2Range) || value == typeof(Vector3) || value == typeof(Vector3Range)
-                || value == typeof(DiscreteFloatRange) || value == typeof(FloatCurve),
+                || value == typeof(FloatCurve),
             ParticleParameterType.Vector => value == typeof(Vector3) || value == typeof(Vector3Range),
             ParticleParameterType.Color => value == typeof(Color) || value == typeof(ColorGradient),
             _ => false,
         };
     }
+
+    // Gives one module the value another holds, without boxing it.
+    internal virtual void Copy(EmitterModule source, EmitterModule target) => _set(target, _get(source));
 
     public object GetValue(EmitterModule module) => _get(module);
 
@@ -85,7 +88,7 @@ public sealed class EmitterModuleSetting
     internal static EmitterModuleSetting Of<TModule, TValue>(
         string key, string label, Func<TModule, TValue> get, Action<TModule, TValue> set, double? minimum = null, double? maximum = null)
         where TModule : EmitterModule
-        => new(key, label, typeof(TValue), module => get((TModule)module), (module, value) => set((TModule)module, (TValue)value))
+        => new EmitterModuleSetting<TValue>(key, label, module => get((TModule)module), (module, value) => set((TModule)module, value))
         {
             Minimum = minimum,
             Maximum = maximum,
@@ -94,8 +97,25 @@ public sealed class EmitterModuleSetting
     internal static EmitterModuleSetting Of<TModule, TValue>(
         string key, string label, Func<TModule, TValue> get, Action<TModule, TValue> set, (string Name, TValue Value)[] choices)
         where TModule : EmitterModule
-        => new(key, label, typeof(TValue), module => get((TModule)module), (module, value) => set((TModule)module, (TValue)value))
+        => new EmitterModuleSetting<TValue>(key, label, module => get((TModule)module), (module, value) => set((TModule)module, value))
         {
             Choices = Array.ConvertAll(choices, static choice => (choice.Name, (object)choice.Value)),
         };
+}
+
+// A setting that is read and written with its own type, so that the runtime can give it a value without allocating.
+internal sealed class EmitterModuleSetting<TValue> : EmitterModuleSetting
+{
+    public EmitterModuleSetting(string key, string label, Func<EmitterModule, TValue> read, Action<EmitterModule, TValue> write)
+        : base(key, label, typeof(TValue), module => read(module), (module, value) => write(module, (TValue)value))
+    {
+        Read = read;
+        Write = write;
+    }
+
+    public Func<EmitterModule, TValue> Read { get; }
+
+    public Action<EmitterModule, TValue> Write { get; }
+
+    internal override void Copy(EmitterModule source, EmitterModule target) => Write(target, Read(source));
 }

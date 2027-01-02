@@ -85,6 +85,15 @@ public class ParticleSystemComponent : SceneComponent
 
     public Color ColorTint { get; set; } = Color.White;
 
+    // Which parameters the game has set, by their place in the runtime: they win over the values of the entity.
+    private bool[] _setByGame = [];
+
+    /// <summary>
+    /// The values this entity gives to the parameters of its effect, by name (ADR-0657); they replace the defaults when the
+    /// effect is loaded, and are saved with the entity. A name the effect does not declare is kept, and reported.
+    /// </summary>
+    public Dictionary<string, ParticleParameterValue> ParameterOverrides { get; } = new(StringComparer.Ordinal);
+
     /// <summary>
     /// The order of the whole effect among the translucent objects of the view (ADR-0590), compared before the distance: the
     /// smaller value is drawn first. 0 by default, as a mesh; an aura of 1 always stays over the translucent model it surrounds.
@@ -201,6 +210,106 @@ public class ParticleSystemComponent : SceneComponent
         ColorScale = other.ColorScale;
         EmissionScale = other.EmissionScale;
         DrawOrder = other.DrawOrder;
+        foreach ((string name, ParticleParameterValue value) in other.ParameterOverrides)
+        {
+            ParameterOverrides.Add(name, value);
+        }
+    }
+
+    /// <summary>
+    /// Gives a parameter of the effect a value for this entity, read at the next step. False, without a log, when no effect is
+    /// loaded or it declares no number of that name. A value that is not finite throws.
+    /// </summary>
+    public bool SetParameter(string name, float value) => SetParameter(name, ParticleParameterValue.From(value));
+
+    /// <inheritdoc cref="SetParameter(string, float)"/>
+    public bool SetParameter(string name, Vector3 value) => SetParameter(name, ParticleParameterValue.From(value));
+
+    /// <inheritdoc cref="SetParameter(string, float)"/>
+    public bool SetParameter(string name, Color value) => SetParameter(name, ParticleParameterValue.From(value));
+
+    private bool SetParameter(string name, in ParticleParameterValue value)
+    {
+        if (_runtimeInstance is not { } instance || !instance.Parameters.TrySet(name, value))
+        {
+            return false;
+        }
+
+        _setByGame[instance.Parameters.IndexOf(name)] = true;
+        return true;
+    }
+
+    /// <summary>Gives a parameter back the value of the entity, or the default of the effect. False for an unknown name.</summary>
+    public bool ResetParameter(string name)
+    {
+        if (_runtimeInstance is not { } instance || instance.Parameters.IndexOf(name) is not (var index and >= 0))
+        {
+            return false;
+        }
+
+        _setByGame[index] = false;
+        instance.Parameters.SetDefault(index);
+        if (ParameterOverrides.TryGetValue(name, out ParticleParameterValue value))
+        {
+            instance.Parameters.TrySet(name, value);
+        }
+
+        return true;
+    }
+
+    public bool TryGetParameter(string name, out float value)
+    {
+        bool found = TryGetParameter(name, ParticleParameterType.Number, out ParticleParameterValue read);
+        value = read.Number;
+        return found;
+    }
+
+    public bool TryGetParameter(string name, out Vector3 value)
+    {
+        bool found = TryGetParameter(name, ParticleParameterType.Vector, out ParticleParameterValue read);
+        value = read.Vector;
+        return found;
+    }
+
+    public bool TryGetParameter(string name, out Color value)
+    {
+        bool found = TryGetParameter(name, ParticleParameterType.Color, out ParticleParameterValue read);
+        value = read.Color;
+        return found;
+    }
+
+    private bool TryGetParameter(string name, ParticleParameterType type, out ParticleParameterValue value)
+    {
+        value = default;
+        return _runtimeInstance != null && _runtimeInstance.Parameters.TryGet(name, type, out value);
+    }
+
+    // The values of a new runtime: those of the entity, then those the game had set on the one it replaces.
+    private void CarryParameters(ParticleRuntimeInstance next)
+    {
+        var setByGame = new bool[next.Parameters.Count];
+        foreach ((string name, ParticleParameterValue value) in ParameterOverrides)
+        {
+            if (!next.Parameters.TrySet(name, value))
+            {
+                Logs.WriteWarning($"The particle parameter '{name}' of entity '{Owner?.Name}' is not a {value.Type.ToString().ToLowerInvariant()} parameter of the effect: its value is kept and not used.");
+            }
+        }
+
+        // Only for the same effect read again: another effect that happens to use a name does not take the value.
+        if (_runtimeInstance is { } previous && previous.Asset.Id == next.Asset.Id)
+        {
+            for (int index = 0; index < _setByGame.Length; index++)
+            {
+                string name = previous.Parameters.NameAt(index);
+                if (_setByGame[index] && next.Parameters.TrySet(name, previous.Parameters[index]))
+                {
+                    setByGame[next.Parameters.IndexOf(name)] = true;
+                }
+            }
+        }
+
+        _setByGame = setByGame;
     }
 
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
@@ -418,9 +527,34 @@ public class ParticleSystemComponent : SceneComponent
         SimulationSpeed = element["simulation_speed"]?.GetSingle() ?? SimulationSpeed;
         EmissionScale = element["emission_scale"]?.GetSingle() ?? EmissionScale;
         ColorTint = element["color_tint"] is { } colorTintNode ? colorTintNode.GetColor() : ColorTint;
+        if (element["parameters"] is { } parametersNode)
+        {
+            LoadParameterOverrides(parametersNode);
+        }
+
         DrawOrder = element.ContainsKey("draw_order")
             ? StaticSpriteComponent.ReadDrawOrder(element["draw_order"], nameof(ParticleSystemComponent))
             : DrawOrder;
+    }
+
+    private void LoadParameterOverrides(JToken token)
+    {
+        ParameterOverrides.Clear();
+        if (token is not JObject node)
+        {
+            throw new InvalidOperationException($"{nameof(ParticleSystemComponent)}.parameters: expected an object.");
+        }
+
+        foreach (JProperty property in node.Properties())
+        {
+            ParameterOverrides[property.Name] = property.Value switch
+            {
+                JValue { Type: JTokenType.Integer or JTokenType.Float } number => ParticleParameterValue.From(number.GetSingle()),
+                JObject vector when vector.ContainsKey("x") => ParticleParameterValue.From(vector.GetVector3()),
+                JObject color when color.ContainsKey("r") => ParticleParameterValue.From(color.GetColor()),
+                _ => throw new InvalidOperationException($"{nameof(ParticleSystemComponent)}.parameters.{property.Name}: expected a number, a vector or a color."),
+            };
+        }
     }
 
     protected void RebuildRuntime(ParticleEffectAsset particleEffectAsset)
@@ -434,6 +568,7 @@ public class ParticleSystemComponent : SceneComponent
             EmissionScale = EmissionScale,
             WorldMatrix = WorldMatrixWithScale,
         };
+        CarryParameters(next);
         ReleaseRendering(_runtimeInstance);
         _runtimeInstance = null;
         _particleEffectAsset = null;
