@@ -359,7 +359,7 @@ internal sealed class TimelineTrackHeaderPanel : MGStackPanel
 
     private float MeasureLabelWidth(string text)
     {
-        if (!TryResolveFont(out ITextMeasurementEngine textEngine, out ResolvedFont font, out float scale) || !font.IsAvailable)
+        if (!TimelineLabelFont.TryResolve(this, out ITextMeasurementEngine textEngine, out ResolvedFont font, out float scale) || !font.IsAvailable)
         {
             return TimelineControlMetrics.TrackColumnWidth;
         }
@@ -369,14 +369,6 @@ internal sealed class TimelineTrackHeaderPanel : MGStackPanel
         return MathF.Max(
             TimelineControlMetrics.TrackColumnWidth,
             textSize.X + (TimelineControlMetrics.HeaderPadding * 2f) + 24f);
-    }
-
-    private bool TryResolveFont(out ITextMeasurementEngine textEngine, out ResolvedFont font, out float scale)
-    {
-        textEngine = GetTextEngine();
-        font = textEngine.ResolveFont(new FontSpec(ParentWindow.Desktop.DefaultFontFamily, TimelineControlMetrics.LabelFontSize, CustomFontStyles.Normal));
-        scale = font.ExactScale;
-        return font.IsAvailable;
     }
 
     private MGBorder CreateSpacer(int height)

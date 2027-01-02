@@ -95,8 +95,9 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
 
 ## 6. Après l'édition des déplacements de cutscene
 
-- [ ] ⏳ 6.1 Dépôt d'une particule, suppression d'entités et chemins (`WorldViewportPanel.cs:2278,2284,2368,2432`, `EntitiesPanel.cs:946,1036`, `EditorWorldOperations.cs:131,328`), police des règles de la timeline.
+- [x] ✅ 6.1 Dépôt d'une particule, suppression d'entités et chemins (`WorldViewportPanel.cs:2278,2284,2368,2432`, `EntitiesPanel.cs:946,1036`, `EditorWorldOperations.cs:131,328`), police des règles de la timeline.
   Validation : tests de la vue, des entités, du pilotage à distance et de la timeline ; une seule entrée d'annulation par geste. Commit : `refactor(editor): share the drop and delete operations of the world`.
+  Fait : le dépôt d'une particule passe par `EditorWorldOperations.DropParticleAsset`, la suppression par `EditorWorldOperations.DeleteEntities` (déplacée depuis la vue ; `DeleteEntity` l'appelle), la recherche d'un asset par `EditorAssetLookup` et la police par `TimelineLabelFont`. Tests de l'éditeur et des timelines : 4533 verts. La troisième copie de la recherche d'asset, dans `GameEditor` (automatisation, messages d'erreur propres), n'était pas citée et reste.
 
 ## 7. Fin
 

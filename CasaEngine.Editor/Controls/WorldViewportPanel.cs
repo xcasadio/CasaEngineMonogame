@@ -2319,34 +2319,12 @@ public class WorldViewportPanel : IDisposable
     {
         assetInfo = null!;
 
-        if (!TryGetProjectRelativePath(item.FullPath, out var relativePath))
+        if (!EditorAssetLookup.TryGetProjectRelativePath(item.FullPath, out var relativePath))
         {
             return false;
         }
 
-        assetInfo = AssetCatalog.GetByFileName(relativePath)
-            ?? AssetCatalog.GetByFileName(relativePath.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-
-        if (assetInfo == null && relativePath.StartsWith("Content\\", StringComparison.OrdinalIgnoreCase))
-        {
-            string trimmedRelativePath = relativePath.Substring("Content\\".Length);
-            assetInfo = AssetCatalog.GetByFileName(trimmedRelativePath)
-                ?? AssetCatalog.GetByFileName(trimmedRelativePath.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-        }
-
-        if (assetInfo == null)
-        {
-            string normalizedRelativePath = NormalizeAssetPath(relativePath);
-            foreach (var candidate in AssetCatalog.AssetInfos)
-            {
-                if (string.Equals(NormalizeAssetPath(candidate.FileName), normalizedRelativePath, StringComparison.OrdinalIgnoreCase))
-                {
-                    assetInfo = candidate;
-                    break;
-                }
-            }
-        }
-
+        assetInfo = EditorAssetLookup.FindByRelativePath(relativePath, alsoWithoutContentFolder: true);
         return assetInfo != null;
     }
 
@@ -2355,37 +2333,6 @@ public class WorldViewportPanel : IDisposable
         return string.Equals(extension, Constants.FileNameExtensions.StaticModel, StringComparison.OrdinalIgnoreCase)
             || string.Equals(extension, Constants.FileNameExtensions.Entity, StringComparison.OrdinalIgnoreCase)
             || string.Equals(extension, Constants.FileNameExtensions.Particle, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static string NormalizeAssetPath(string path)
-    {
-        return path.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar)
-            .TrimStart(Path.DirectorySeparatorChar);
-    }
-
-    private bool TryGetProjectRelativePath(string fullPath, out string relativePath)
-    {
-        relativePath = string.Empty;
-
-        string projectPath = EngineEnvironment.ResolveProjectPath(EngineEnvironment.ProjectPath);
-        if (string.IsNullOrWhiteSpace(projectPath))
-        {
-            return false;
-        }
-
-        string normalizedProjectPath = Path.GetFullPath(projectPath);
-        string normalizedFullPath = Path.GetFullPath(fullPath);
-        string projectRootWithSeparator = normalizedProjectPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-            + Path.DirectorySeparatorChar;
-
-        if (!normalizedFullPath.StartsWith(projectRootWithSeparator, StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(normalizedFullPath, normalizedProjectPath, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        relativePath = Path.GetRelativePath(normalizedProjectPath, normalizedFullPath);
-        return !string.IsNullOrWhiteSpace(relativePath);
     }
 
     private Entity CreateStaticModelEntity(AssetInfo assetInfo, int dropIndex)
@@ -2449,41 +2396,13 @@ public class WorldViewportPanel : IDisposable
 
     private void DropParticleAssetOnEntity(Entity entity, AssetInfo assetInfo)
     {
-        var existingComponent = entity.GetComponent<ParticleSystemComponent>();
         var previousSelection = _selectedEntity;
-
-        if (existingComponent != null)
-        {
-            Guid previousAssetId = existingComponent.ParticleEffectAssetId;
-            ExecuteWorldCommand(
-                "Update Particle System Component",
-                () =>
-                {
-                    EditorParticleSystemComponentService.ApplyParticleAsset(entity, existingComponent, assetInfo.Id);
-                    ApplySelection(entity);
-                },
-                () =>
-                {
-                    EditorParticleSystemComponentService.ApplyParticleAsset(entity, existingComponent, previousAssetId);
-                    ApplySelection(previousSelection);
-                });
-            return;
-        }
-
-        var component = EditorParticleSystemComponentService.CreateParticleComponent(assetInfo.Id, Vector3.Zero);
-        var attachment = EditorParticleSystemComponentService.CreateAttachment(entity);
-        ExecuteWorldCommand(
-            "Add Particle System Component",
-            () =>
-            {
-                EditorParticleSystemComponentService.AttachComponent(entity, component, attachment);
-                ApplySelection(entity);
-            },
-            () =>
-            {
-                EditorParticleSystemComponentService.DetachComponent(entity, component, attachment);
-                ApplySelection(previousSelection);
-            });
+        EditorWorldOperations.DropParticleAsset(
+            new EditorHistoryContext(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport),
+            entity,
+            assetInfo.Id,
+            _ => ApplySelection(entity),
+            () => ApplySelection(previousSelection));
     }
 
     private Entity CreateEntityAssetEntity(AssetInfo assetInfo, int dropIndex)
@@ -2520,77 +2439,10 @@ public class WorldViewportPanel : IDisposable
         }
 
         var context = new EditorHistoryContext(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport);
-        if (!DeleteEntities(context, world, entities, ApplySelection, CaptureSelection()))
+        if (!EditorWorldOperations.DeleteEntities(context, world, entities, ApplySelection, CaptureSelection()))
         {
             new EditorMessageBoxes(_window.Desktop).ShowMessage("Entity hierarchy", "Cannot change a referenced hierarchy. Edit the source entity asset instead.");
         }
-    }
-
-    /// <param name="restoreSelection">Selects again what was selected before, for the undo of a deletion of several entities.</param>
-    internal static bool DeleteEntities(EditorHistoryContext context, World world, IReadOnlyList<Entity> entities, Action<Entity> select = null,
-        Action restoreSelection = null)
-    {
-        var deletions = new List<EntityWorldPlacement>(entities.Count);
-        for (int index = 0; index < entities.Count; index++)
-        {
-            var entity = entities[index];
-            deletions.Add(new EntityWorldPlacement(entity, entity.Parent));
-        }
-
-        if (!CanDeleteEntities(world, deletions))
-        {
-            return false;
-        }
-
-        Entity nextSelection = deletions.Count == 1 ? deletions[0].Parent : null;
-        string description = deletions.Count == 1 ? "Delete Entity" : $"Delete {deletions.Count} Entities";
-
-        EditorHistoryService.Current.Execute(context, new EditorDelegateCommand(
-            description,
-            () =>
-            {
-                if (!CanDeleteEntities(world, deletions)) return;
-                for (int index = 0; index < deletions.Count; index++)
-                {
-                    deletions[index].Leave(world);
-                }
-
-                select?.Invoke(nextSelection);
-            },
-            () =>
-            {
-                if (!CanDeleteEntities(world, deletions)) return;
-                // The reverse of the order they left, so that each one finds its place back.
-                for (int index = deletions.Count - 1; index >= 0; index--)
-                {
-                    deletions[index].Enter(world);
-                }
-
-                if (deletions.Count > 1 && restoreSelection != null)
-                {
-                    restoreSelection();
-                }
-                else
-                {
-                    select?.Invoke(deletions.Count == 1 ? deletions[0].Entity : null);
-                }
-            }));
-        return true;
-    }
-
-    private static bool CanDeleteEntities(World world, IReadOnlyList<EntityWorldPlacement> deletions)
-    {
-        foreach (var deletion in deletions)
-        {
-            if (EditorWorldEditingService.GetReferencedBranchAssetId(world, deletion.Parent) != null ||
-                EditorWorldEditingService.GetReferencedBranchAssetId(world, deletion.Entity.Parent) != null)
-            {
-                Logs.WriteWarning("[Editor] Cannot change a referenced hierarchy. Edit the source entity asset instead.");
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private void ApplySelection(Entity entity)

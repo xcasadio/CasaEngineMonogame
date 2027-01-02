@@ -44,7 +44,7 @@ internal sealed class TimelineRuler : MGElement
         sharedSize = new Thickness(0);
 
         float textHeight = TimelineControlMetrics.LabelFontSize;
-        if (TryResolveFont(out ITextMeasurementEngine textEngine, out ResolvedFont font, out _) && font.IsAvailable)
+        if (TimelineLabelFont.TryResolve(this, out ITextMeasurementEngine textEngine, out ResolvedFont font, out _) && font.IsAvailable)
         {
             textHeight = Math.Max(textEngine.MeasureText(font, "0.5").Y, font.LineHeight);
         }
@@ -88,7 +88,7 @@ internal sealed class TimelineRuler : MGElement
         int startIndex = (int)MathF.Floor(Math.Max(0f, _owner.ViewTransform.ViewportXToTime(-TimelineControlMetrics.TimeAreaPaddingLeft)) / minorTickStep);
         int endIndex = (int)MathF.Ceiling(Math.Max(0f, _owner.ViewTransform.ViewportXToTime(contentRight - contentLeft + TimelineControlMetrics.TimeAreaPaddingRight)) / minorTickStep) + 1;
 
-        TryResolveFont(out ITextMeasurementEngine textEngine, out ResolvedFont font, out float scale);
+        TimelineLabelFont.TryResolve(this, out ITextMeasurementEngine textEngine, out ResolvedFont font, out float scale);
 
         for (var index = startIndex; index <= endIndex; index++)
         {
@@ -145,14 +145,6 @@ internal sealed class TimelineRuler : MGElement
 
         float ratio = timeSeconds / majorTickStep;
         return Math.Abs(ratio - MathF.Round(ratio)) < 0.01f;
-    }
-
-    private bool TryResolveFont(out ITextMeasurementEngine textEngine, out ResolvedFont font, out float scale)
-    {
-        textEngine = GetTextEngine();
-        font = textEngine.ResolveFont(new FontSpec(ParentWindow.Desktop.DefaultFontFamily, TimelineControlMetrics.LabelFontSize, CustomFontStyles.Normal));
-        scale = font.ExactScale;
-        return font.IsAvailable;
     }
 
     private void OnScrolled(object? sender, MGUI.Shared.Input.Mouse.BaseMouseScrolledEventArgs e)
