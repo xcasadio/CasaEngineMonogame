@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using CasaEngine.Core.Logging;
+using CasaEngine.EditorServices.Plugins;
 using CasaEngine.Processes;
 
 namespace CasaEngine.EditorServices.Scripting;
@@ -15,7 +16,7 @@ namespace CasaEngine.EditorServices.Scripting;
 /// </summary>
 public static class EditorScriptBuildService
 {
-    /// <summary>The start of the name of the folder of one build: the date it started. An identifier follows it.</summary>
+    /// <summary>The start of the name of the folder of one build: the date it started. A short identifier follows it.</summary>
     internal const string BuildDirectoryNameFormat = "yyyyMMdd-HHmmss-fff";
 
     /// <summary>A file of a build folder that exists while its build runs: such a folder is not to be removed.</summary>
@@ -278,9 +279,8 @@ public static class EditorScriptBuildService
     }
 
     private static string NewBuildDirectory(string outputRootDirectory)
-        => Path.Combine(
-            Path.GetFullPath(outputRootDirectory),
-            $"{DateTime.UtcNow.ToString(BuildDirectoryNameFormat, CultureInfo.InvariantCulture)}-{Guid.NewGuid():N}");
+        => EditorScratchFolder.NewFolderPath(
+            Path.GetFullPath(outputRootDirectory), DateTime.UtcNow.ToString(BuildDirectoryNameFormat, CultureInfo.InvariantCulture) + "-");
 
     /// <summary>The date at the start of the name of a build folder; false for a folder that was not named here.</summary>
     internal static bool TryReadBuildDate(string folderName, out string date)
@@ -288,7 +288,8 @@ public static class EditorScriptBuildService
         var length = BuildDirectoryNameFormat.Length;
         date = folderName.Length > length ? folderName[..length] : folderName;
         var isNamedHere = folderName.Length == date.Length
-            || (folderName[length] == '-' && Guid.TryParseExact(folderName[(length + 1)..], "N", out _));
+            || (folderName.Length == length + 1 + EditorScratchFolder.BuildIdLength && folderName[length] == '-'
+                && folderName.AsSpan(length + 1).IndexOfAnyExcept("0123456789abcdef") < 0);
         return isNamedHere && DateTime.TryParseExact(date, BuildDirectoryNameFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
     }
 

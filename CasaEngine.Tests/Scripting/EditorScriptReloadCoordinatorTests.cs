@@ -110,10 +110,11 @@ public class EditorScriptReloadCoordinatorTests
         var root = Directory.CreateTempSubdirectory("casa-build-names-");
         try
         {
-            string older = CreateBuild(root.FullName, "20261201-120000-000-ffffffffffffffffffffffffffffffff");
-            string sameTime = CreateBuild(root.FullName, "20261201-120001-000-00000000000000000000000000000000");
-            string last = CreateBuild(root.FullName, "20261201-120001-000-ffffffffffffffffffffffffffffffff");
+            string older = CreateBuild(root.FullName, "20261201-120000-000-ffffffff");
+            string sameTime = CreateBuild(root.FullName, "20261201-120001-000-00000000");
+            string last = CreateBuild(root.FullName, "20261201-120001-000-ffffffff");
             string foreign = CreateBuild(root.FullName, "20261201-120000-000-kept");
+            string notHexadecimal = CreateBuild(root.FullName, "20261201-120000-000-original");
 
             EditorScriptReloadCoordinator.DeleteOldBuilds(root.FullName, last, loadedAssemblyPath: null);
 
@@ -121,6 +122,7 @@ public class EditorScriptReloadCoordinatorTests
             Assert.True(Directory.Exists(sameTime));
             Assert.True(Directory.Exists(last));
             Assert.True(Directory.Exists(foreign));
+            Assert.True(Directory.Exists(notHexadecimal));
         }
         finally
         {

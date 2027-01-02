@@ -145,7 +145,7 @@ public sealed class ProcessStarterTests : IDisposable
         Assert.Contains("Restart the PC", refusal.Message);
     }
 
-    // Cancelled once the start is under way and before it is waited for. A timer would run late on a busy machine, after the
+    // Cancelled once the start is asked, before its thread runs and before it is waited for. A timer would run late on a busy machine, after the
     // time limit, or early, before the start is asked.
     private static void CancelAStart(ProcessStarter starter)
     {

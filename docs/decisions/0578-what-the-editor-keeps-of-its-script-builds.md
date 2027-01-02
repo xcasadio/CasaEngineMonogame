@@ -30,6 +30,7 @@ Play decided whether to build by comparing the dates of the sources that exist w
 
 ## Amendment (2027-01-02)
 
-- The name of a build folder is the date of its start followed by a GUID: a date alone is shared by two builds of the same millisecond. The date still says which build is older; folders named by the date alone are cleaned as before. Two builds of the same date are both kept.
+- The name of a build folder is the date of its start followed by eight hexadecimal characters, drawn again when a folder already has them (short, because build paths are already long): a date alone is shared by two builds of the same millisecond. The date still says which build is older; folders named by the date alone are cleaned as before. Two builds of the same date are both kept.
+- A folder of a plugin build is named by the eight characters alone: its cleaning reads the marker, not the name.
 - A build that ends without its assembly (failed, cancelled, interrupted by an exception) deletes its own folder at once. A file in use stays, for the cleaning of a later successful build.
 - Source: the author agreed to cover the compilation of the game code; the coordinator asked for this change.

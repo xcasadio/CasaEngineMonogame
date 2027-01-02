@@ -338,7 +338,7 @@ public class EditorScriptBuildServiceTests
         {
             var result = BuildWithAFailingCompiler(directory, CancellationToken.None, started: null);
 
-            Assert.Matches("^[0-9]{8}-[0-9]{6}-[0-9]{3}-[0-9a-f]{32}$", Path.GetFileName(result.BuildDirectory));
+            Assert.Matches("^[0-9]{8}-[0-9]{6}-[0-9]{3}-[0-9a-f]{8}$", Path.GetFileName(result.BuildDirectory));
         }
         finally
         {

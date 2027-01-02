@@ -18,7 +18,7 @@ Phase 1 (the csproj references the DLLs of the editor installation) is implement
 | `EditorGameplayProjectScaffolder.Scaffold` | generates `Gameplay/`, the `.sln` and the starter sources |
 | `EditorGameplayProjectScaffolder.EnsureEnginePathProps` | writes or regenerates `CasaEngine.EnginePath.props` |
 | `ProjectSettings.GameplayCsprojName` / `GameplayDllName` | set by `CreateProject` from the result of the scaffolder |
-| `EditorScriptBuildService` | out-of-process `dotnet build` into `.casaeditor/script-build/<timestamp>/` |
+| `EditorScriptBuildService` | out-of-process `dotnet build` into `.casaeditor/script-build/<date-time>-<id>/` |
 | `EditorScriptReloadCoordinator` | rebuild + reload on Play (`TryRebuildAndReload`); `TryBuildCanonicalDll` (build + refresh of the canonical DLL without loading); `RefreshCanonicalGameplayDll` copies `dll` + `pdb` to `GameplayDllName` |
 | `AssemblyManager.Load` | loads the canonical DLL and creates the `IPlugin`; calls `Initialize(PluginContext)` if it implements `IPluginWithContext` ([launch-arguments.md](../engine/launch-arguments.md)) |
 
@@ -121,7 +121,7 @@ At the end of `CreateProject`, after the scaffolding:
 
 A project that has a gameplay csproj and was never built here (no `.casaeditor/script-build` and no `.casaeditor/plugin-build` folder) opens without error: the Logs panel says `Gameplay scripts not built yet, Play builds them`. Once a build has run, a failed one included, a missing DLL is logged as the error `Gameplay assembly not found`. The same holds with enabled plugins ([editor-plugins.md](editor-plugins.md)).
 
-`RefreshCanonicalGameplayDll` copies only `dll` + `pdb`; the NuGet dependencies of the gameplay stay in `.casaeditor/script-build/<timestamp>/`.
+`RefreshCanonicalGameplayDll` copies only `dll` + `pdb`; the NuGet dependencies of the gameplay stay in `.casaeditor/script-build/<date-time>-<id>/`.
 
 ## Impact on the existing code
 

@@ -147,7 +147,8 @@ public sealed class EditorPluginBuildService
         }
 
         // Carried by the result: an abandoned build may still run when the next one starts.
-        var folderOfBuild = new EditorScratchFolder(Path.Combine(projectPath, ".casaeditor", "plugin-build"), Guid.NewGuid().ToString("N"));
+        var builds = Path.Combine(projectPath, ".casaeditor", "plugin-build");
+        var folderOfBuild = new EditorScratchFolder(builds, Path.GetFileName(EditorScratchFolder.NewFolderPath(builds, string.Empty)));
         var handedOver = false;
         try
         {

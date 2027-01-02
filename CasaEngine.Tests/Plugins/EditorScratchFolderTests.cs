@@ -138,6 +138,18 @@ public sealed class EditorScratchFolderTests : IDisposable
     }
 
     [Fact]
+    public void AnIdentifierAlreadyTaken_IsDrawnAgain()
+    {
+        string parent = Path.Combine(_project.Path, "Builds");
+        Directory.CreateDirectory(Path.Combine(parent, "date-11111111"));
+        var ids = new Queue<string>(new[] { "11111111", "22222222" });
+
+        string path = EditorScratchFolder.NewFolderPath(parent, "date-", ids.Dequeue);
+
+        Assert.Equal(Path.Combine(parent, "date-22222222"), path);
+    }
+
+    [Fact]
     public void ABuildThatThrows_LeavesNoFolder()
     {
         var service = new EditorPluginBuildService((_, folder, _) => throw new IOException($"Cannot build in {folder}."));
@@ -173,7 +185,7 @@ public sealed class EditorScratchFolderTests : IDisposable
         var build = service.Build(OneModule(), _project.Path);
 
         string name = Path.GetFileName(Assert.Single(Directory.GetDirectories(Path.Combine(_project.Path, ".casaeditor", "plugin-build"))));
-        Assert.True(Guid.TryParseExact(name, "N", out _), name);
+        Assert.Matches("^[0-9a-f]{8}$", name);
         build.Discard();
     }
 
