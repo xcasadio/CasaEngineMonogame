@@ -229,15 +229,9 @@ public sealed class TimelineEndGrabTests
         return rig;
     }
 
-    private static MGElement ViewportOf(TimelineControl timeline)
-    {
-        var field = typeof(TimelineControl).GetField("_viewport", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        return (MGElement)field!.GetValue(timeline)!;
-    }
-
     private static Point ScreenPoint(Rig rig, float timeSeconds)
     {
-        var viewport = ViewportOf(rig.Timeline);
+        var viewport = TestReflection.GetField<MGElement>(typeof(TimelineControl), rig.Timeline, "_viewport");
         Rectangle layoutBounds = !viewport.ActualLayoutBounds.IsEmpty ? viewport.ActualLayoutBounds : viewport.LayoutBounds;
         Rectangle row = rig.Timeline.GetTrackBounds(layoutBounds, rig.Timeline.GetTrackIndex(rig.Track.Id));
         int x = layoutBounds.Left + TimelineControlMetrics.TimeAreaPaddingLeft + (int)MathF.Round(rig.Timeline.ViewTransform.TimeToViewportX(timeSeconds));

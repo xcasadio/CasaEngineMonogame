@@ -15,7 +15,7 @@ public class ClearCoatShaderCoverageTests
     [Fact]
     public void PbrInclude_CompilesTheClearCoatOnlyUnderTheDefineAndLitPbrDefinesItBeforeTheInclude()
     {
-        string pbr = LoadShaderSource("Pbr.fxh");
+        string pbr = TestShaderText.Read("Pbr.fxh");
 
         // Without the define the text of Pbr.fxh, comments aside, is the one it had before the clear coat: no "Coat" is left once
         // the guarded blocks are removed. The guarded blocks do not nest.
@@ -28,7 +28,7 @@ public class ClearCoatShaderCoverageTests
             CountOccurrences(withoutComments, "#ifdef PBR_CLEAR_COAT") + CountOccurrences(withoutComments, "#ifdef HAS_FORWARD_SHADOW_BINDINGS"),
             CountOccurrences(withoutComments, "#ifdef"));
 
-        string litPbr = LoadShaderSource("LitPbr.fx");
+        string litPbr = TestShaderText.Read("LitPbr.fx");
         int define = litPbr.IndexOf("#define PBR_CLEAR_COAT 1", StringComparison.Ordinal);
         int include = litPbr.IndexOf("#include \"Pbr.fxh\"", StringComparison.Ordinal);
         Assert.True(define >= 0 && include > define, "LitPbr.fx must define PBR_CLEAR_COAT before including Pbr.fxh.");
@@ -37,7 +37,7 @@ public class ClearCoatShaderCoverageTests
     [Fact]
     public void SkinEffect_HasNoClearCoatAndDoesNotDefineTheSwitch()
     {
-        string skin = LoadShaderSource("skinEffect.fx");
+        string skin = TestShaderText.Read("skinEffect.fx");
 
         Assert.Contains("#include \"Pbr.fxh\"", skin);
         Assert.DoesNotContain("Coat", skin);
@@ -47,7 +47,7 @@ public class ClearCoatShaderCoverageTests
     [Fact]
     public void DirectLobe_IsTheClosedFormOfTheHeader()
     {
-        string pbr = LoadShaderSource("Pbr.fxh");
+        string pbr = TestShaderText.Read("Pbr.fxh");
         string coat = Normalize(ExtractFunctionBody(pbr, "void AccumulatePbrClearCoatLight("));
 
         // The geometric normal only: NoH_c from the coat normal, never from the normal of the surface.
@@ -82,13 +82,13 @@ public class ClearCoatShaderCoverageTests
     [Fact]
     public void BaseWalk_IsNotTouchedByTheClearCoat_AndTheCoatWalkRunsOnlyWhenTheCoatIsOn()
     {
-        string pbr = LoadShaderSource("Pbr.fxh");
+        string pbr = TestShaderText.Read("Pbr.fxh");
         string accumulate = Normalize(ExtractFunctionBody(pbr, "void AccumulatePbrLight("));
 
         Assert.DoesNotContain("Coat", accumulate);
         Assert.DoesNotContain("Coat", ExtractFunctionBody(pbr, "ColorPair EvaluatePbrLights("));
 
-        string shade = Normalize(ExtractFunctionBody(LoadShaderSource("LitPbr.fx"), "float4 ShadePbr("));
+        string shade = Normalize(ExtractFunctionBody(TestShaderText.Read("LitPbr.fx"), "float4 ShadePbr("));
         Assert.Contains("ApplyPbrClearCoat(surface, saturate(ClearCoat), saturate(ClearCoatRoughness), geometricNormal);", shade);
         Assert.Contains(
             "if (surface.ClearCoat > 0.0f) { float directionalOcclusion = ShadowApplyMode > 0.5f ? 1.0f : lightResult.ShadowFactor; "
@@ -104,7 +104,7 @@ public class ClearCoatShaderCoverageTests
     [Fact]
     public void PointAndSpotCoatSlots_RestateTheAttenuationOfTheBaseSlotsAndCoverEverySlot()
     {
-        string pbr = LoadShaderSource("Pbr.fxh");
+        string pbr = TestShaderText.Read("Pbr.fxh");
 
         Assert.Equal(
             BodyBeforeFinalCall(ExtractFunctionBody(pbr, "void AccumulatePbrPointLightSlot("), "AccumulatePbrLight("),
@@ -137,7 +137,7 @@ public class ClearCoatShaderCoverageTests
     [Fact]
     public void AmbientCoat_ReadsTheGlobalAtlasAndTheBrdfTableWithTheCoatRoughness()
     {
-        string source = LoadShaderSource("LitPbr.fx");
+        string source = TestShaderText.Read("LitPbr.fx");
         string body = Normalize(ExtractFunctionBody(source, "void ApplyPbrClearCoatAmbient("));
 
         // (f) The reflection of the coat and its energy use the roughness of the coat, never the one of the base.
@@ -166,7 +166,7 @@ public class ClearCoatShaderCoverageTests
     [Fact]
     public void EveryTechnique_PassesTheGeometricNormalToShadePbr()
     {
-        string source = LoadShaderSource("LitPbr.fx");
+        string source = TestShaderText.Read("LitPbr.fx");
 
         Assert.Equal(6, CountOccurrences(source, "return ShadePbr("));
         Assert.Equal(
@@ -221,11 +221,5 @@ public class ClearCoatShaderCoverageTests
         }
 
         return count;
-    }
-
-    private static string LoadShaderSource(string shaderFileName)
-    {
-        string shaderPath = Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Content", "Shaders", shaderFileName);
-        return File.ReadAllText(shaderPath).Replace("\r\n", "\n");
     }
 }

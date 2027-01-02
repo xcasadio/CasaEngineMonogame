@@ -161,28 +161,14 @@ public sealed class OrientedSpriteGpuTests
             Origin = new Point(size / 2, size / 2),
         };
         var sprite = (Sprite)RuntimeHelpers.GetUninitializedObject(typeof(Sprite));
-        SetBackingField(sprite, nameof(Sprite.Texture), new CasaEngine.Framework.Assets.Textures.Texture { Resource = texture });
-        SetBackingField(sprite, nameof(Sprite.SpriteData), spriteData);
+        TestReflection.SetBackingField(sprite, nameof(Sprite.Texture), new CasaEngine.Framework.Assets.Textures.Texture { Resource = texture });
+        TestReflection.SetBackingField(sprite, nameof(Sprite.SpriteData), spriteData);
 
         var component = new StaticSpriteComponent();
-        SetField(component, "_spriteData", spriteData);
-        SetField(component, "_sprite", sprite);
-        SetField(component, "_spriteRendererComponent", renderer);
+        TestReflection.SetField(component, "_spriteData", spriteData);
+        TestReflection.SetField(component, "_sprite", sprite);
+        TestReflection.SetField(component, "_spriteRendererComponent", renderer);
         return component;
-    }
-
-    private static void SetField(object instance, string name, object value)
-    {
-        var field = instance.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
     }
 
     private static Color PixelAt(byte[] pixels, int x, int y)

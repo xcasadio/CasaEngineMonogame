@@ -20,7 +20,7 @@ public class FxaaShaderCoverageTests
     public void FxaaShader_DeclaresOneTechnique()
     {
         var names = new List<string>();
-        foreach (Match match in TechniqueRegex.Matches(ReadShader()))
+        foreach (Match match in TechniqueRegex.Matches(TestShaderText.Read("Fxaa.fx")))
         {
             names.Add(match.Groups["name"].Value);
         }
@@ -31,7 +31,7 @@ public class FxaaShaderCoverageTests
     [Fact]
     public void FxaaShader_DeclaresItsTexelSizeAndTheSourceTexture()
     {
-        string source = ReadShader();
+        string source = TestShaderText.Read("Fxaa.fx");
 
         Assert.Contains($"float2 {ShaderParameterNames.FxaaTexelSize}", source, StringComparison.Ordinal);
         Assert.Contains($"Texture2D {ShaderParameterNames.FxaaSourceTexture};", source, StringComparison.Ordinal);
@@ -41,7 +41,7 @@ public class FxaaShaderCoverageTests
     [Fact]
     public void FxaaShader_IsPixelOnlySoSpriteBatchKeepsItsVertexShader()
     {
-        string source = ReadShader();
+        string source = TestShaderText.Read("Fxaa.fx");
 
         Assert.DoesNotContain("VertexShader", source, StringComparison.Ordinal);
         Assert.Equal(1, Regex.Matches(source, @"PixelShader\s*=\s*compile").Count);
@@ -50,7 +50,7 @@ public class FxaaShaderCoverageTests
     [Fact]
     public void FxaaShader_ReadsWithTex2DOnly_FiltersLinearlyAndDoesNotEncode()
     {
-        string source = ReadShader();
+        string source = TestShaderText.Read("Fxaa.fx");
 
         // The OpenGL chain ignores the requested level (ADR-0110): no tex2Dlod, and the pass reads the display colours as they are.
         Assert.DoesNotContain("tex2Dlod", source, StringComparison.Ordinal);
@@ -66,7 +66,7 @@ public class FxaaShaderCoverageTests
     [Fact]
     public void FxaaShader_HasNoEarlyReturnSoEveryReadStaysInUniformFlowControl()
     {
-        string source = ReadShader();
+        string source = TestShaderText.Read("Fxaa.fx");
         int body = source.IndexOf("float4 PS_Fxaa(", StringComparison.Ordinal);
         Assert.True(body >= 0);
 
@@ -95,8 +95,8 @@ public class FxaaShaderCoverageTests
     [Fact]
     public void RenderPipeline_HoldsAndReloadsTheFxaaShader()
     {
-        string pipeline = ReadSource("Framework", "Rendering", "RenderPipeline.cs");
-        string game = ReadSource("Framework", "Application", "CasaEngineGame.cs");
+        string pipeline = TestShaderText.ReadEngineFile("Framework", "Rendering", "RenderPipeline.cs");
+        string game = TestShaderText.ReadEngineFile("Framework", "Application", "CasaEngineGame.cs");
 
         Assert.Contains("ShaderWrapper _fxaaShader", pipeline, StringComparison.Ordinal);
         Assert.Contains("BuiltInShaderCatalog.FxaaContentName", pipeline, StringComparison.Ordinal);
@@ -107,7 +107,7 @@ public class FxaaShaderCoverageTests
     [Fact]
     public void FxaaRenderer_DrawsOneSpriteBatchQuadAndPutsTheStatesBack()
     {
-        string renderer = ReadSource("Framework", "Rendering", "PostProcess", "FxaaRenderer.cs");
+        string renderer = TestShaderText.ReadEngineFile("Framework", "Rendering", "PostProcess", "FxaaRenderer.cs");
 
         Assert.Contains("SamplerState.LinearClamp", renderer, StringComparison.Ordinal);
         Assert.Contains("BlendState.Opaque", renderer, StringComparison.Ordinal);
@@ -157,7 +157,7 @@ public class FxaaShaderCoverageTests
     [Fact]
     public void TheFxaaTarget_IsStampedForEvictionAndCountedApart_FromTheBloom()
     {
-        string source = ReadSource("Framework", "Rendering", "RenderPipeline.cs");
+        string source = TestShaderText.ReadEngineFile("Framework", "Rendering", "RenderPipeline.cs");
 
         Assert.Contains("_hdrLastUsedRender[(width, height, SurfaceFormat.Color, DepthFormat.None)] = _renderIndex;", source, StringComparison.Ordinal);
         Assert.Contains("FxaaTargetCreationCount++;", source, StringComparison.Ordinal);
@@ -167,21 +167,11 @@ public class FxaaShaderCoverageTests
 
     private static string ReadRenderHdrView()
     {
-        string source = ReadSource("Framework", "Rendering", "RenderPipeline.cs");
+        string source = TestShaderText.ReadEngineFile("Framework", "Rendering", "RenderPipeline.cs");
         int start = source.IndexOf("private void RenderHdrView(", StringComparison.Ordinal);
         Assert.True(start >= 0);
         int end = source.IndexOf("private void ApplyBloom(", start, StringComparison.Ordinal);
         Assert.True(end > start);
         return source[start..end];
-    }
-
-    private static string ReadSource(params string[] relative)
-    {
-        return File.ReadAllText(Path.Combine(new[] { TestRepository.FindRoot(), "CasaEngine" }.Concat(relative).ToArray()));
-    }
-
-    private static string ReadShader()
-    {
-        return File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Content", "Shaders", "Fxaa.fx"));
     }
 }

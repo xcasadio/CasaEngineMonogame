@@ -19,10 +19,10 @@ public class PhysicsComponentBoundingBoxUpdateTests
         var world = new World();
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
         game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
-        SetProperty(world, nameof(World.Game), game);
+        TestReflection.SetProperty(world, nameof(World.Game), game);
 
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.World), world);
+        TestReflection.SetProperty(entity, nameof(Entity.World), world);
 
         var root = new StaticModelComponent();
         entity.RootComponent = root;
@@ -42,13 +42,6 @@ public class PhysicsComponentBoundingBoxUpdateTests
         var movedBounds = root.BoundingBox;
         Assert.InRange(movedBounds.Min.X, 9.4f, 9.6f);
         Assert.InRange(movedBounds.Max.X, 10.4f, 10.6f);
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
     }
 
     private sealed class TestSceneComponent : SceneComponent

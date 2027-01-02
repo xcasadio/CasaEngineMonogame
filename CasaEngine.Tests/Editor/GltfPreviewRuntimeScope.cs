@@ -62,10 +62,10 @@ internal sealed class GltfPreviewRuntimeScope : IDisposable
         Game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
         var componentsField = typeof(Microsoft.Xna.Framework.Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!;
         componentsField.SetValue(Game, new Microsoft.Xna.Framework.GameComponentCollection());
-        SetBackingField(Game, nameof(CasaEngineGame.AssetContentManager), Content);
+        TestReflection.SetBackingField(Game, nameof(CasaEngineGame.AssetContentManager), Content);
 
         World = new World();
-        SetBackingField(World, nameof(World.Game), Game);
+        TestReflection.SetBackingField(World, nameof(World.Game), Game);
     }
 
     public string GlbFullPath => Path.Combine(_folder, GlbFile);
@@ -108,12 +108,5 @@ internal sealed class GltfPreviewRuntimeScope : IDisposable
         catch (UnauthorizedAccessException)
         {
         }
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
     }
 }

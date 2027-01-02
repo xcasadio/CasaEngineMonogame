@@ -442,10 +442,10 @@ public sealed class SecondsFadeCutsceneActionTests
             componentsField!.SetValue(game, new GameComponentCollection());
 
             var component = new ScreenEffectComponent(game);
-            SetBackingField(game, nameof(CasaEngineGame.ScreenEffectComponent), component);
+            TestReflection.SetBackingField(game, nameof(CasaEngineGame.ScreenEffectComponent), component);
 
             World = new World();
-            SetBackingField(World, nameof(World.Game), game);
+            TestReflection.SetBackingField(World, nameof(World.Game), game);
             Service = component.Service;
         }
 
@@ -462,12 +462,5 @@ public sealed class SecondsFadeCutsceneActionTests
         /// <summary>The world's coroutine update of one game update. The caller steps the service itself.</summary>
         public void CoroutineStep(long update)
             => World.CoroutineManager.Update(new CoroutineUpdateContext(0.1f, 0.1f, 1f, update));
-
-        private static void SetBackingField(object instance, string propertyName, object value)
-        {
-            var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.NotNull(field);
-            field!.SetValue(instance, value);
-        }
     }
 }

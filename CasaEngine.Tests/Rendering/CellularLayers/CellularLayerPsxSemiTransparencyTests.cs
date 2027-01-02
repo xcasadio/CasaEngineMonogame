@@ -48,9 +48,9 @@ public class CellularLayerPsxSemiTransparencyTests
         {
             var opaque = entries[2 * c];
             var stp = entries[2 * c + 1];
-            Assert.Equal(-c, ((RenderSortKey2D)GetField(opaque, "SortKey")).LocalSortOffset);
-            Assert.Equal(GetField(opaque, "SortKey"), GetField(stp, "SortKey"));
-            Assert.Equal(GetField(opaque, "WorldMatrix"), GetField(stp, "WorldMatrix"));
+            Assert.Equal(-c, ((RenderSortKey2D)TestReflection.GetField(opaque, "SortKey")).LocalSortOffset);
+            Assert.Equal(TestReflection.GetField(opaque, "SortKey"), TestReflection.GetField(stp, "SortKey"));
+            Assert.Equal(TestReflection.GetField(opaque, "WorldMatrix"), TestReflection.GetField(stp, "WorldMatrix"));
             AssertEntry(opaque, SpriteBlendMode.Opaque, 0.75f, 1f, Color.White);
             AssertEntry(stp, expectedStpBlend, 0.25f, 0.75f, expectedQuarterColor ? new Color(64, 64, 64, 255) : Color.White);
         }
@@ -118,16 +118,9 @@ public class CellularLayerPsxSemiTransparencyTests
 
     private static void AssertEntry(object entry, SpriteBlendMode blend, float alphaMin, float alphaMax, Color color)
     {
-        Assert.Equal(blend, (SpriteBlendMode)GetField(entry, "BlendMode"));
-        Assert.Equal(alphaMin, (float)GetField(entry, "AlphaMin"));
-        Assert.Equal(alphaMax, (float)GetField(entry, "AlphaMax"));
-        Assert.Equal(color, (Color)GetField(entry, "Color"));
-    }
-
-    private static object GetField(object instance, string fieldName)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return field!.GetValue(instance)!;
+        Assert.Equal(blend, (SpriteBlendMode)TestReflection.GetField(entry, "BlendMode"));
+        Assert.Equal(alphaMin, (float)TestReflection.GetField(entry, "AlphaMin"));
+        Assert.Equal(alphaMax, (float)TestReflection.GetField(entry, "AlphaMax"));
+        Assert.Equal(color, (Color)TestReflection.GetField(entry, "Color"));
     }
 }

@@ -83,16 +83,13 @@ public sealed class AnimationClipEventRoundTripTests : IDisposable
         var skeleton = new SkeletonDefinition(new[] { new SkeletonJointDefinition("Root", -1, BoneTransform.Identity, Matrix.Identity, 0) });
         var asset = new AnimationClipAsset();
         asset.Load(JsonHelper.ParseObject(File.ReadAllText(FileOf(clip))));
-        Set(document, "_animationClipAsset", asset);
-        Set(document, "_loadedRelativePath", clip + ".skeletonAnim");
-        Set(document, "_selectedClip", new AnimationClip(clip, skeleton, Array.Empty<JointAnimationTrack>(), Duration));
+        TestReflection.SetField(typeof(AnimationClipPreviewPanel), document, "_animationClipAsset", asset);
+        TestReflection.SetField(typeof(AnimationClipPreviewPanel), document, "_loadedRelativePath", clip + ".skeletonAnim");
+        TestReflection.SetField(typeof(AnimationClipPreviewPanel), document, "_selectedClip", new AnimationClip(clip, skeleton, Array.Empty<JointAnimationTrack>(), Duration));
         document.ShowClipEvents(asset.Events);
         EditorHistoryService.Current.SetActiveContext(context);
         return document;
     }
-
-    private static void Set(AnimationClipPreviewPanel document, string field, object value)
-        => typeof(AnimationClipPreviewPanel).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(document, value);
 
     private static void Add(AnimationClipPreviewPanel document, AnimationEventAsset value)
         => document.ApplyEventEdit("Add event",

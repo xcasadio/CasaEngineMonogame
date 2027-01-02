@@ -41,12 +41,12 @@ public class TileMapComponentSortedOverlayTests
         component.AddSortedOverlayTile(new TileMapTileReference(0, TileId), 2, 3, in key);
         component.Draw(0f);
 
-        var spriteDatas = GetSpriteDatas(spriteRendererComponent);
+        var spriteDatas = TestReflection.GetField<IList>(typeof(SpriteRendererComponent), spriteRendererComponent, "_spriteDatas");
         Assert.Single(spriteDatas);
 
         var entry = spriteDatas[0]!;
-        Assert.True((bool)GetField(entry, "HasSortKey"));
-        Assert.Equal(key, (RenderSortKey2D)GetField(entry, "SortKey"));
+        Assert.True((bool)TestReflection.GetField(entry, "HasSortKey"));
+        Assert.Equal(key, (RenderSortKey2D)TestReflection.GetField(entry, "SortKey"));
     }
 
     [Theory]
@@ -63,8 +63,8 @@ public class TileMapComponentSortedOverlayTests
         component.AddSortedOverlayTile(new TileMapTileReference(0, TileId), 2, 3, in key);
         component.Draw(0f);
 
-        var entry = Assert.Single(GetSpriteDatas(spriteRendererComponent))!;
-        Assert.Equal(key, (RenderSortKey2D)GetField(entry, "SortKey"));
+        var entry = Assert.Single(TestReflection.GetField<IList>(typeof(SpriteRendererComponent), spriteRendererComponent, "_spriteDatas"))!;
+        Assert.Equal(key, (RenderSortKey2D)TestReflection.GetField(entry, "SortKey"));
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public class TileMapComponentSortedOverlayTests
         component.AddSortedOverlayTile(new TileMapTileReference(0, TileId), 1, 0, in highElevation);
         component.Draw(0f);
 
-        var spriteDatas = GetSpriteDatas(spriteRendererComponent);
+        var spriteDatas = TestReflection.GetField<IList>(typeof(SpriteRendererComponent), spriteRendererComponent, "_spriteDatas");
         Assert.Equal(2, spriteDatas.Count);
 
         var compare = GetCompareSpriteDisplayData();
@@ -102,7 +102,7 @@ public class TileMapComponentSortedOverlayTests
             GetTexture(component), new Rectangle(0, 0, TilePixelSize, TilePixelSize), Point.Zero,
             new Vector2(500f, -500f), 0f, Vector2.One, Color.White, 0f, in entityKey, SpriteEffects.None, Rectangle.Empty);
 
-        var spriteDatas = GetSpriteDatas(spriteRendererComponent);
+        var spriteDatas = TestReflection.GetField<IList>(typeof(SpriteRendererComponent), spriteRendererComponent, "_spriteDatas");
         Assert.Equal(2, spriteDatas.Count);
 
         var compare = GetCompareSpriteDisplayData();
@@ -126,11 +126,11 @@ public class TileMapComponentSortedOverlayTests
         component.AddSortedOverlayTile(new TileMapTileReference(0, TileId), 1, 0, in secondKey);
         component.Draw(0f);
 
-        var spriteDatas = GetSpriteDatas(spriteRendererComponent);
+        var spriteDatas = TestReflection.GetField<IList>(typeof(SpriteRendererComponent), spriteRendererComponent, "_spriteDatas");
         Assert.Equal(2, spriteDatas.Count);
 
-        var firstZ = GetField(spriteDatas[0]!, "WorldMatrix") is Matrix firstMatrix ? firstMatrix.Translation.Z : 0f;
-        var secondZ = GetField(spriteDatas[1]!, "WorldMatrix") is Matrix secondMatrix ? secondMatrix.Translation.Z : 0f;
+        var firstZ = TestReflection.GetField(spriteDatas[0]!, "WorldMatrix") is Matrix firstMatrix ? firstMatrix.Translation.Z : 0f;
+        var secondZ = TestReflection.GetField(spriteDatas[1]!, "WorldMatrix") is Matrix secondMatrix ? secondMatrix.Translation.Z : 0f;
         Assert.Equal(firstZ, secondZ);
 
         var compare = GetCompareSpriteDisplayData();
@@ -205,7 +205,7 @@ public class TileMapComponentSortedOverlayTests
         component.ClearSortedOverlayTiles();
 
         Assert.False(component.HasAnimatedTiles);
-        Assert.Empty(GetPrivateField<IList>(component, "_animatedTiles"));
+        Assert.Empty(TestReflection.GetField<IList>(component, "_animatedTiles"));
     }
 
     [Fact]
@@ -257,7 +257,7 @@ public class TileMapComponentSortedOverlayTests
         component.AddSortedOverlayTile(reference, 1, 0, in RenderSortKey2D.Default);
         component.AddSortedOverlayTile(reference, 2, 0, in RenderSortKey2D.Default);
 
-        var animatedTiles = GetPrivateField<IList>(component, "_animatedTiles");
+        var animatedTiles = TestReflection.GetField<IList>(component, "_animatedTiles");
         var sharedInstance = GetOverlayTile(component, 0);
         Assert.Same(sharedInstance, GetOverlayTile(component, 1));
         Assert.Same(sharedInstance, GetOverlayTile(component, 2));
@@ -279,7 +279,7 @@ public class TileMapComponentSortedOverlayTests
         component.TileMapDataAssetId = Guid.Empty;
         component.TileMapData = null;
         component.InitializeWithWorld(component.Owner.World);
-        Assert.Empty(GetPrivateField<IDictionary>(component, "_overlayTileCache"));
+        Assert.Empty(TestReflection.GetField<IDictionary>(component, "_overlayTileCache"));
     }
 
     [Fact]
@@ -328,7 +328,7 @@ public class TileMapComponentSortedOverlayTests
     {
         var component = CreateComponentWithOverlaySupport(out _);
         var reference = new TileMapTileReference(0, AnimatedTileId);
-        var animatedTiles = GetPrivateField<IList>(component, "_animatedTiles");
+        var animatedTiles = TestReflection.GetField<IList>(component, "_animatedTiles");
 
         component.AddSortedOverlayTile(reference, 0, 0, in RenderSortKey2D.Default);
         component.AddSortedOverlayTile(reference, 1, 0, in RenderSortKey2D.Default);
@@ -409,11 +409,11 @@ public class TileMapComponentSortedOverlayTests
     {
         var world = new World();
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-        SetBaseField<Game>(game, "_components", new GameComponentCollection());
-        SetProperty(world, nameof(World.Game), game);
+        TestReflection.SetField(typeof(Game), game, "_components", new GameComponentCollection());
+        TestReflection.SetProperty(world, nameof(World.Game), game);
 
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.World), world);
+        TestReflection.SetProperty(entity, nameof(Entity.World), world);
 
         var component = new TileMapComponent();
         entity.RootComponent = component;
@@ -433,27 +433,27 @@ public class TileMapComponentSortedOverlayTests
         component.TileMapData = new TileMapData { MapSize = new Size(MapSize, MapSize) };
         component.TileSetData = tileSetData;
 
-        GetPrivateField<IList>(component, "_tileSets").Add(tileSetData);
-        GetPrivateField<IList>(component, "_tileSetTextures").Add(RuntimeHelpers.GetUninitializedObject(typeof(Texture2D)));
+        TestReflection.GetField<IList>(component, "_tileSets").Add(tileSetData);
+        TestReflection.GetField<IList>(component, "_tileSetTextures").Add(RuntimeHelpers.GetUninitializedObject(typeof(Texture2D)));
 
         // A real SpriteRendererComponent: its constructor only needs game.Components (queuing sprites
         // in DrawSprite never touches the GraphicsDevice, only Flush()/Draw() does).
         spriteRendererComponent = new SpriteRendererComponent(game);
-        SetPrivateField(component, "_spriteRendererComponent", spriteRendererComponent);
+        TestReflection.SetField(component, "_spriteRendererComponent", spriteRendererComponent);
 
         return component;
     }
 
     private static Texture2D GetTexture(TileMapComponent component)
     {
-        var textures = GetPrivateField<IList>(component, "_tileSetTextures");
+        var textures = TestReflection.GetField<IList>(component, "_tileSetTextures");
         return (Texture2D)textures[0]!;
     }
 
     /// <summary>Reads back the <c>Tile</c> field of one queued <c>SortedOverlayTile</c> entry.</summary>
     private static Tile GetOverlayTile(TileMapComponent component, int index)
     {
-        var overlayTiles = GetPrivateField<IList>(component, "_sortedOverlayTiles");
+        var overlayTiles = TestReflection.GetField<IList>(component, "_sortedOverlayTiles");
         var entry = overlayTiles[index]!;
         var tileField = entry.GetType().GetField("Tile", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
         Assert.NotNull(tileField);
@@ -468,7 +468,7 @@ public class TileMapComponentSortedOverlayTests
     /// </summary>
     private static AnimatedTile AddFlatAnimatedTileLayer(TileMapComponent component)
     {
-        var tileSetData = (TileSetData)GetPrivateField<IList>(component, "_tileSets")[0]!;
+        var tileSetData = (TileSetData)TestReflection.GetField<IList>(component, "_tileSets")[0]!;
         var texture = GetTexture(component);
         var animatedTileData = (AnimatedTileData)tileSetData.GetTileData(AnimatedTileId);
         var flatAnimatedTile = new AnimatedTile(texture, tileSetData, animatedTileData);
@@ -490,8 +490,8 @@ public class TileMapComponentSortedOverlayTests
         GetLayers(component).Add(layer);
         InvokeBuildChunks(component, layer);
 
-        GetPrivateField<IList>(component, "_animatedTiles").Add(flatAnimatedTile);
-        SetPrivateField(component, "_hasAnimatedTiles", true);
+        TestReflection.GetField<IList>(component, "_animatedTiles").Add(flatAnimatedTile);
+        TestReflection.SetField(component, "_hasAnimatedTiles", true);
 
         return flatAnimatedTile;
     }
@@ -510,53 +510,10 @@ public class TileMapComponentSortedOverlayTests
         method!.Invoke(component, new object[] { layer, 0 });
     }
 
-    private static IList GetSpriteDatas(SpriteRendererComponent spriteRendererComponent)
-    {
-        var field = typeof(SpriteRendererComponent).GetField("_spriteDatas", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (IList)field!.GetValue(spriteRendererComponent)!;
-    }
-
     private static MethodInfo GetCompareSpriteDisplayData()
     {
         var method = typeof(SpriteRendererComponent).GetMethod("CompareSpriteDisplayData", BindingFlags.Static | BindingFlags.NonPublic);
         Assert.NotNull(method);
         return method!;
-    }
-
-    private static object GetField(object instance, string fieldName)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return field!.GetValue(instance)!;
-    }
-
-    private static TField GetPrivateField<TField>(object instance, string fieldName)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (TField)field!.GetValue(instance)!;
-    }
-
-    private static void SetPrivateField(object instance, string fieldName, object value)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
-    }
-
-    /// <summary>Sets a private field declared on <typeparamref name="TBase"/> rather than on the instance's runtime type.</summary>
-    private static void SetBaseField<TBase>(object instance, string fieldName, object value)
-    {
-        var field = typeof(TBase).GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
     }
 }

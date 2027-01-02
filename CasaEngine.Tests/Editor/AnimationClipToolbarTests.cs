@@ -48,19 +48,13 @@ public sealed class AnimationClipToolbarTests : IDisposable
         var document = new AnimationClipPreviewPanel(window, null, runtime);
         document.SetHistoryContextId(Context.Id);
         AnimationClip clip = Clip("Walk");
-        Set(document, "_selectedClip", clip);
-        Set(document, "_selectedClipNode", new AnimationClipNode(clip));
-        Set(document, "_blendReferenceClip", Clip("Run"));
-        Set(document, "_skinnedMeshComponent", new SkinnedMeshComponent());
+        TestReflection.SetField(typeof(AnimationClipPreviewPanel), document, "_selectedClip", clip);
+        TestReflection.SetField(typeof(AnimationClipPreviewPanel), document, "_selectedClipNode", new AnimationClipNode(clip));
+        TestReflection.SetField(typeof(AnimationClipPreviewPanel), document, "_blendReferenceClip", Clip("Run"));
+        TestReflection.SetField(typeof(AnimationClipPreviewPanel), document, "_skinnedMeshComponent", new SkinnedMeshComponent());
         window.SetContent(document.CreateContent());
         return document;
     }
-
-    private static void Set(AnimationClipPreviewPanel document, string field, object value)
-        => typeof(AnimationClipPreviewPanel).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(document, value);
-
-    private static T Get<T>(AnimationClipPreviewPanel document, string field)
-        => (T)typeof(AnimationClipPreviewPanel).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(document)!;
 
     [Fact]
     public void BlendWeightIsShownInTheBlendModeOnly()
@@ -81,13 +75,13 @@ public sealed class AnimationClipToolbarTests : IDisposable
     {
         var document = Open();
         var blendNode = new LinearBlendAnimationNode(new AnimationClipNode(Clip("Run")), new AnimationClipNode(Clip("Walk")), 0.5f);
-        Set(document, "_linearBlendNode", blendNode);
+        TestReflection.SetField(typeof(AnimationClipPreviewPanel), document, "_linearBlendNode", blendNode);
 
         document.BlendWeightSlider.Value = 0.25f;
         document.RootMotionCheckBox.IsChecked = true;
 
         Assert.Equal(0.25f, blendNode.Weight);
-        Assert.True(Get<bool>(document, "_applyRootMotion"));
+        Assert.True(TestReflection.GetField<bool>(typeof(AnimationClipPreviewPanel), document, "_applyRootMotion"));
     }
 
     [Fact]

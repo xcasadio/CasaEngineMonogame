@@ -24,7 +24,7 @@ public class BloomShaderCoverageTests
     public void BloomShader_DeclaresTheFiveTechniques()
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (Match match in TechniqueRegex.Matches(ReadShader()))
+        foreach (Match match in TechniqueRegex.Matches(TestShaderText.Read("Bloom.fx")))
         {
             names.Add(match.Groups["name"].Value);
         }
@@ -40,7 +40,7 @@ public class BloomShaderCoverageTests
     [Fact]
     public void BloomShader_DeclaresItsParametersAndTheSourceTexture()
     {
-        string source = ReadShader();
+        string source = TestShaderText.Read("Bloom.fx");
 
         Assert.Contains($"float {ShaderParameterNames.BloomThreshold}", source, StringComparison.Ordinal);
         Assert.Contains($"float {ShaderParameterNames.BloomIntensity}", source, StringComparison.Ordinal);
@@ -53,7 +53,7 @@ public class BloomShaderCoverageTests
     public void BloomShader_BlurWeightsAreNormalizedAndSumToOne()
     {
         var weights = new SortedDictionary<int, double>();
-        foreach (Match match in BlurWeightRegex.Matches(ReadShader()))
+        foreach (Match match in BlurWeightRegex.Matches(TestShaderText.Read("Bloom.fx")))
         {
             weights[int.Parse(match.Groups["index"].Value, CultureInfo.InvariantCulture)] =
                 double.Parse(match.Groups["value"].Value, CultureInfo.InvariantCulture);
@@ -81,7 +81,7 @@ public class BloomShaderCoverageTests
     [Fact]
     public void BloomShader_IsPixelOnlySoSpriteBatchKeepsItsVertexShader()
     {
-        string source = ReadShader();
+        string source = TestShaderText.Read("Bloom.fx");
 
         Assert.DoesNotContain("VertexShader", source, StringComparison.Ordinal);
         Assert.Equal(5, Regex.Matches(source, @"PixelShader\s*=\s*compile").Count);
@@ -91,7 +91,7 @@ public class BloomShaderCoverageTests
     public void BloomShader_DoesNotEncodeItsOutput()
     {
         // Bloom reads and writes linear light; the encoding for display belongs to the tonemapping (Tonemap.fx).
-        Assert.DoesNotContain("pow(", ReadShader(), StringComparison.Ordinal);
+        Assert.DoesNotContain("pow(", TestShaderText.Read("Bloom.fx"), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -158,10 +158,5 @@ public class BloomShaderCoverageTests
         Assert.True(bloom < tonemap);
         Assert.True(tonemap < interfaceCompose);
         Assert.Contains("if (frame.Environment.BloomEnabled)", body, StringComparison.Ordinal);
-    }
-
-    private static string ReadShader()
-    {
-        return File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Content", "Shaders", "Bloom.fx"));
     }
 }

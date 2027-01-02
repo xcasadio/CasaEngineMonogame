@@ -440,19 +440,13 @@ public sealed class VideoSpriteComponentGpuTests : IDisposable
     private static Sprite CreateSprite(Texture2D texture, int size)
     {
         var sprite = (Sprite)RuntimeHelpers.GetUninitializedObject(typeof(Sprite));
-        SetBackingField(sprite, nameof(Sprite.Texture), new CasaEngine.Framework.Assets.Textures.Texture { Resource = texture });
-        SetBackingField(sprite, nameof(Sprite.SpriteData), new SpriteData
+        TestReflection.SetBackingField(sprite, nameof(Sprite.Texture), new CasaEngine.Framework.Assets.Textures.Texture { Resource = texture });
+        TestReflection.SetBackingField(sprite, nameof(Sprite.SpriteData), new SpriteData
         {
             PositionInTexture = new Rectangle(0, 0, size, size),
             Origin = new Point(size / 2, size / 2),
         });
         return sprite;
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        field!.SetValue(instance, value);
     }
 
     private static Color PixelAt(byte[] pixels, int x, int y)

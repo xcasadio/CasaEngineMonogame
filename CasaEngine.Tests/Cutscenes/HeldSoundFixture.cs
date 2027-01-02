@@ -53,19 +53,19 @@ internal sealed class HeldSoundFixture
         manager.RegisterAssetLoader(typeof(SoundAsset), new FixedAssetLoader(asset));
 
         _audioComponent = (AudioSystemComponent)RuntimeHelpers.GetUninitializedObject(typeof(AudioSystemComponent));
-        SetBackingField(_audioComponent, nameof(AudioSystemComponent.Service), Service);
+        TestReflection.SetBackingField(_audioComponent, nameof(AudioSystemComponent.Service), Service);
 
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-        SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
-        SetBackingField(game, nameof(CasaEngineGame.AudioSystemComponent), _audioComponent);
+        TestReflection.SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
+        TestReflection.SetBackingField(game, nameof(CasaEngineGame.AudioSystemComponent), _audioComponent);
 
         // World.Clear releases the physics context of the world through the game.
         var physicsComponent = (PhysicsSystemComponent)RuntimeHelpers.GetUninitializedObject(typeof(PhysicsSystemComponent));
         typeof(PhysicsSystemComponent)
             .GetField("_physicsWorldContexts", BindingFlags.Instance | BindingFlags.NonPublic)!
             .SetValue(physicsComponent, new Dictionary<World, PhysicsWorld>());
-        SetBackingField(game, nameof(CasaEngineGame.PhysicsSystemComponent), physicsComponent);
-        SetBackingField(World, nameof(World.Game), game);
+        TestReflection.SetBackingField(game, nameof(CasaEngineGame.PhysicsSystemComponent), physicsComponent);
+        TestReflection.SetBackingField(World, nameof(World.Game), game);
     }
 
     public FakeAudioBackend Backend { get; } = new();
@@ -120,7 +120,7 @@ internal sealed class HeldSoundFixture
     public AudioService ReplaceService()
     {
         var service = new AudioService(new FakeAudioBackend()) { ClipProvider = _provider };
-        SetBackingField(_audioComponent, nameof(AudioSystemComponent.Service), service);
+        TestReflection.SetBackingField(_audioComponent, nameof(AudioSystemComponent.Service), service);
         return service;
     }
 
@@ -133,13 +133,6 @@ internal sealed class HeldSoundFixture
         Assert.True(Service.IsAlive(voice), "the voice was cut before the end of its fade");
         Service.Update(0.006f);
         Assert.False(Service.IsAlive(voice), "the fade is longer than ten milliseconds");
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        FieldInfo field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
     }
 
     private sealed class TestSceneComponent : SceneComponent

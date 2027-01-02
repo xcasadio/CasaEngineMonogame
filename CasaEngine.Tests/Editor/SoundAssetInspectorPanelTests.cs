@@ -1634,21 +1634,14 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
 
     // ───────────────────────── the preview ─────────────────────────
 
-    private static void SetBackingField(object instance, Type declaringType, string propertyName, object value)
-    {
-        var field = declaringType.GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
-    }
-
     /// <summary>An editor runtime that only carries the audio service, the way <c>AudioServiceVariationTests</c> builds a game.</summary>
     private static HostedEditorGameAdapter CreateEditorRuntime(AudioService service)
     {
         var audioSystem = (AudioSystemComponent)RuntimeHelpers.GetUninitializedObject(typeof(AudioSystemComponent));
-        SetBackingField(audioSystem, typeof(AudioSystemComponent), nameof(AudioSystemComponent.Service), service);
+        TestReflection.SetBackingField(typeof(AudioSystemComponent), audioSystem, nameof(AudioSystemComponent.Service), service);
 
         var runtime = (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter));
-        SetBackingField(runtime, typeof(CasaEngineGame), nameof(CasaEngineGame.AudioSystemComponent), audioSystem);
+        TestReflection.SetBackingField(typeof(CasaEngineGame), runtime, nameof(CasaEngineGame.AudioSystemComponent), audioSystem);
         return runtime;
     }
 

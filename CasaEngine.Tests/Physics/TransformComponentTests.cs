@@ -182,8 +182,8 @@ public class TransformComponentTests
         var gameManagerField = typeof(CasaEngineGame).GetField("<GameManager>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!;
         gameManagerField.SetValue(game, gameManager);
 
-        SetProperty(world, nameof(World.Game), game);
-        SetProperty(world, nameof(World.PhysicsWorld), physicsWorldContext);
+        TestReflection.SetProperty(world, nameof(World.Game), game);
+        TestReflection.SetProperty(world, nameof(World.PhysicsWorld), physicsWorldContext);
 
         var entity = new Entity();
         var root = new TransformComponent();
@@ -205,13 +205,6 @@ public class TransformComponentTests
         var view = Matrix.CreateLookAt(eye, point, Vector3.Up);
         var projection = Matrix.CreateOrthographic(halfExtent * 2f, halfExtent * 2f, 0.1f, halfExtent * 8f);
         return new BoundingFrustum(view * projection);
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
     }
 
     private sealed class ProbeComponent : SceneComponent

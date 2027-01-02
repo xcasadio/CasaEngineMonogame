@@ -242,9 +242,9 @@ public class TileMapBreakableTileTests
         arrange?.Invoke(tileMapData, tileSet);
         component.TileMapData = tileMapData;
         component.TileSetData = tileSet;
-        GetField<List<TileSetData>>(component, "_tileSets").Add(tileSet);
-        GetField<List<Texture2D>>(component, "_tileSetTextures").Add(null);
-        SetField(component, "_physicsWorldContext", physicsWorld);
+        TestReflection.GetField<List<TileSetData>>(component, "_tileSets").Add(tileSet);
+        TestReflection.GetField<List<Texture2D>>(component, "_tileSetTextures").Add(null);
+        TestReflection.SetField(component, "_physicsWorldContext", physicsWorld);
 
         // The map is active in its world: its collision objects exist only then (ADR-0257).
         tileMapEntity.IsEnabled = enabled;
@@ -297,12 +297,6 @@ public class TileMapBreakableTileTests
     }
 
     internal static int FirstGrassTileIndex(TileMapFixture fixture) => fixture.GrassLayerData.tiles.IndexOf(GrassTileId);
-
-    private static T GetField<T>(object target, string name)
-        => (T)target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(target)!;
-
-    private static void SetField(object target, string name, object value)
-        => target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(target, value);
 
     private static T GetProperty<T>(object target, string name)
         => (T)target.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(target)!;
@@ -472,7 +466,7 @@ public class TileMapBreakableTileTests
             File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "Projects/RPGDemo/Maps/tile1.tileset"))));
         fixture.TileSet.GetTileData(GrassTileId).IsBreakable = false;
         second.GetTileData(GrassTileId).IsBreakable = true;
-        GetField<List<TileSetData>>(fixture.Component, "_tileSets").Add(second);
+        TestReflection.GetField<List<TileSetData>>(fixture.Component, "_tileSets").Add(second);
         fixture.GrassLayerData.SetTileSourceIndex(cell, 1);
 
         var manager = new TileCollisionManager(fixture.Component, GrassLayerIndex, cell % fixture.Width, cell / fixture.Width);

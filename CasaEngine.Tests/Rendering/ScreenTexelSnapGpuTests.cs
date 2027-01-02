@@ -74,8 +74,7 @@ public sealed class ScreenTexelSnapGpuTests
         GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
         var harness = new WorldVideoHarness(null, device);
         harness.PrepareRendering(GpuDeviceHost.Instance.Game);
-        SetField(harness.Renderer, "_screenTexelEffect",
-            GpuDeviceHost.Instance.Game.Content.Load<Effect>(SpriteRendererComponent.ScreenTexelSpriteContentName));
+        TestReflection.SetField(harness.Renderer, "_screenTexelEffect", GpuDeviceHost.Instance.Game.Content.Load<Effect>(SpriteRendererComponent.ScreenTexelSpriteContentName));
 
         // A camera far from the origin of the world, turned: the layers, its children, carry the single-precision rounding of
         // its pose, as a backdrop posed like the camera does. With a camera at the origin both layers round alike and the
@@ -148,13 +147,13 @@ public sealed class ScreenTexelSnapGpuTests
             Origin = new Point(TextureSize / 2, TextureSize / 2),
         };
         var sprite = (Sprite)RuntimeHelpers.GetUninitializedObject(typeof(Sprite));
-        SetBackingField(sprite, nameof(Sprite.Texture), new CasaEngine.Framework.Assets.Textures.Texture { Resource = texture });
-        SetBackingField(sprite, nameof(Sprite.SpriteData), spriteData);
+        TestReflection.SetBackingField(sprite, nameof(Sprite.Texture), new CasaEngine.Framework.Assets.Textures.Texture { Resource = texture });
+        TestReflection.SetBackingField(sprite, nameof(Sprite.SpriteData), spriteData);
 
         var component = new StaticSpriteComponent { ScreenTexelSnap = snap };
-        SetField(component, "_spriteData", spriteData);
-        SetField(component, "_sprite", sprite);
-        SetField(component, "_spriteRendererComponent", renderer);
+        TestReflection.SetField(component, "_spriteData", spriteData);
+        TestReflection.SetField(component, "_sprite", sprite);
+        TestReflection.SetField(component, "_spriteRendererComponent", renderer);
 
         float scale = depth / ProjectionDistance;
         component.LocalPosition = new Vector3(0f, 0f, -depth);
@@ -176,19 +175,5 @@ public sealed class ScreenTexelSnapGpuTests
 
         texture.SetData(data);
         return texture;
-    }
-
-    private static void SetField(object instance, string name, object value)
-    {
-        var field = instance.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
     }
 }

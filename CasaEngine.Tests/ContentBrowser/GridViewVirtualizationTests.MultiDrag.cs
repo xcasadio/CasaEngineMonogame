@@ -87,10 +87,10 @@ public partial class GridViewVirtualizationTests
             var grid = _harness.GridView;
             grid.SetItems(_harness.Items);
             var panel = (ContentBrowserPanel)RuntimeHelpers.GetUninitializedObject(typeof(ContentBrowserPanel));
-            Set(panel, "_window", _harness.Window);
-            Set(panel, "_gridView", grid);
-            Set(panel, "_activeContentView", grid);
-            Set(panel, "_contentViewHost", new MGContentPresenter(_harness.Window));
+            TestReflection.SetField(typeof(ContentBrowserPanel), panel, "_window", _harness.Window);
+            TestReflection.SetField(typeof(ContentBrowserPanel), panel, "_gridView", grid);
+            TestReflection.SetField(typeof(ContentBrowserPanel), panel, "_activeContentView", grid);
+            TestReflection.SetField(typeof(ContentBrowserPanel), panel, "_contentViewHost", new MGContentPresenter(_harness.Window));
             typeof(ContentBrowserPanel).GetMethod("ConfigureContentViewInteractions", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .Invoke(panel, new object[] { grid.RootElement });
             Frame();
@@ -161,8 +161,5 @@ public partial class GridViewVirtualizationTests
             _time += 16;
             AdvanceFrame(_harness.Runtime, _harness.Desktop, _time, _pointer, _held ? MouseButton.Left : null, keys);
         }
-
-        private static void Set(object target, string field, object value)
-            => typeof(ContentBrowserPanel).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(target, value);
     }
 }

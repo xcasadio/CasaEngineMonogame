@@ -92,13 +92,9 @@ public class AssetChosenInWorldTests
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
         var componentsField = typeof(Microsoft.Xna.Framework.Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!;
         componentsField.SetValue(game, new Microsoft.Xna.Framework.GameComponentCollection());
-        SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), assets);
-        SetBackingField(world, nameof(World.Game), game);
+        TestReflection.SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), assets);
+        TestReflection.SetBackingField(world, nameof(World.Game), game);
     }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-        => instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(instance, value);
 
     [Fact]
     public void SkinnedMesh_ChosenInAWorld_IsLoadedChangedClearedAndPutBack()

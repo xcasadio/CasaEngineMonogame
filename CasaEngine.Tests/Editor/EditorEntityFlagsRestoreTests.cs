@@ -716,30 +716,16 @@ public sealed class EditorEntityFlagsRestoreTests : IDisposable
             World = world;
             if (assets != null)
             {
-                SetField(world.Game, "<AssetContentManager>k__BackingField", assets);
+                TestReflection.SetField(world.Game, "<AssetContentManager>k__BackingField", assets);
             }
 
-            SetProperty(world, nameof(World.PhysicsWorld), Physics);
+            TestReflection.SetProperty(world, nameof(World.PhysicsWorld), Physics);
         }
 
         public PhysicsWorld Physics { get; }
         public World World { get; }
 
         public void Dispose() => Physics.Dispose();
-    }
-
-    private static void SetField(object target, string name, object value)
-    {
-        var field = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-        Assert.NotNull(field);
-        field!.SetValue(target, value);
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
     }
 
     private static Entity CreateCollisionEntity(bool enabled)

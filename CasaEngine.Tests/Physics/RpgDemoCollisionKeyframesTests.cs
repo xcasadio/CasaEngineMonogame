@@ -173,11 +173,11 @@ public class RpgDemoCollisionKeyframesTests
         var world = new CasaEngine.Framework.Scene.World.World();
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
         game.ExecutionPolicy = GameplayExecutionPolicies.Runtime;
-        SetProperty(world, nameof(CasaEngine.Framework.Scene.World.World.Game), game);
-        SetProperty(world, nameof(CasaEngine.Framework.Scene.World.World.PhysicsWorld), physicsWorldContext);
+        TestReflection.SetProperty(world, nameof(CasaEngine.Framework.Scene.World.World.Game), game);
+        TestReflection.SetProperty(world, nameof(CasaEngine.Framework.Scene.World.World.PhysicsWorld), physicsWorldContext);
 
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.World), world);
+        TestReflection.SetProperty(entity, nameof(Entity.World), world);
 
         var entityRoot = new TestSceneComponent();
         entity.RootComponent = entityRoot;
@@ -185,7 +185,7 @@ public class RpgDemoCollisionKeyframesTests
         var component = new AnimatedSpriteComponent { CreatePhysicsForEachFrame = true };
         entityRoot.AddChildComponent(component);
 
-        SetPrivateField(component, "_physicsWorldContext", physicsWorldContext);
+        TestReflection.SetField(component, "_physicsWorldContext", physicsWorldContext);
         // The component is active in its world: the timeline bodies exist only then (ADR-0257).
         entity.CompleteEntry();
         component.AddAnimation(new Animation2d(animation));
@@ -193,7 +193,7 @@ public class RpgDemoCollisionKeyframesTests
 
         component.Update(1f / 60f);
 
-        var activeBodies = GetPrivateField<List<PhysicsBody>>(component, "_activeCollisionBodies");
+        var activeBodies = TestReflection.GetField<List<PhysicsBody>>(component, "_activeCollisionBodies");
         Assert.NotNull(activeBodies);
         Assert.NotEmpty(activeBodies);
 
@@ -295,27 +295,6 @@ public class RpgDemoCollisionKeyframesTests
         }
 
         return times.Count;
-    }
-
-    private static void SetPrivateField(object target, string fieldName, object value)
-    {
-        var field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(target, value);
-    }
-
-    private static T GetPrivateField<T>(object target, string fieldName)
-    {
-        var field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (T)field!.GetValue(target);
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
     }
 
     private sealed class TestSceneComponent : SceneComponent

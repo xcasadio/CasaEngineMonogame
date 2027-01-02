@@ -34,13 +34,10 @@ public sealed class CutscenePreviewRandomSeedTests
         var runtime = (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter));
         typeof(Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!
             .SetValue(runtime, new GameComponentCollection());
-        SetProperty(runtime, nameof(CasaEngineGame.PhysicsSystemComponent), new PhysicsSystemComponent(runtime));
-        SetProperty(runtime, nameof(CasaEngineGame.AssetContentManager), new AssetContentManager { RuntimeContext = new EngineRuntimeContext(null, Path.GetTempPath(), _ => null) });
+        TestReflection.SetBackingField(typeof(CasaEngineGame), runtime, nameof(CasaEngineGame.PhysicsSystemComponent), new PhysicsSystemComponent(runtime));
+        TestReflection.SetBackingField(typeof(CasaEngineGame), runtime, nameof(CasaEngineGame.AssetContentManager), new AssetContentManager { RuntimeContext = new EngineRuntimeContext(null, Path.GetTempPath(), _ => null) });
         return runtime;
     }
-
-    private static void SetProperty(HostedEditorGameAdapter runtime, string name, object value)
-        => typeof(CasaEngineGame).GetField($"<{name}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(runtime, value);
 
     // One branch of three, then three delays between 0.1 and 0.6 s.
     private static CutsceneAsset RandomCutscene()
@@ -109,7 +106,7 @@ public sealed class CutscenePreviewRandomSeedTests
         var assets = new AssetContentManager { RuntimeContext = new EngineRuntimeContext(null, Path.GetTempPath(), id => new AssetInfo(id) { Name = "bolt", FileName = "bolt.asset" }) };
         assets.RegisterAssetLoader(typeof(VisualEffectAsset), new BoltLoader(bolt));
         var runtime = CreateRuntime();
-        SetProperty(runtime, nameof(CasaEngineGame.AssetContentManager), assets);
+        TestReflection.SetBackingField(typeof(CasaEngineGame), runtime, nameof(CasaEngineGame.AssetContentManager), assets);
         using var session = new CutscenePreviewSession(runtime);
         Assert.True(session.SetNeutralWorld(), session.Error);
         var asset = new CutsceneAsset

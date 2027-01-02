@@ -108,17 +108,10 @@ public class BoneAttachmentWorldEntryTests
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
         var componentsField = typeof(Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!;
         componentsField.SetValue(game, new GameComponentCollection());
-        SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
+        TestReflection.SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
 
         var world = new World();
-        SetBackingField(world, nameof(World.Game), game);
+        TestReflection.SetBackingField(world, nameof(World.Game), game);
         return world;
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
     }
 }

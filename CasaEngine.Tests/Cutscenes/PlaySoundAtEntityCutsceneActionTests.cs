@@ -643,26 +643,19 @@ public sealed class PlaySoundAtEntityCutsceneActionTests
             manager.RegisterAssetLoader(typeof(SoundAsset), new FixedAssetLoader(asset));
 
             var audioComponent = (AudioSystemComponent)RuntimeHelpers.GetUninitializedObject(typeof(AudioSystemComponent));
-            SetBackingField(audioComponent, nameof(AudioSystemComponent.Service), Service);
+            TestReflection.SetBackingField(audioComponent, nameof(AudioSystemComponent.Service), Service);
 
             var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-            SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
-            SetBackingField(game, nameof(CasaEngineGame.AudioSystemComponent), audioComponent);
+            TestReflection.SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
+            TestReflection.SetBackingField(game, nameof(CasaEngineGame.AudioSystemComponent), audioComponent);
 
             // World.Clear releases the physics context of the world through the game.
             var physicsComponent = (PhysicsSystemComponent)RuntimeHelpers.GetUninitializedObject(typeof(PhysicsSystemComponent));
             typeof(PhysicsSystemComponent)
                 .GetField("_physicsWorldContexts", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .SetValue(physicsComponent, new Dictionary<World, PhysicsWorld>());
-            SetBackingField(game, nameof(CasaEngineGame.PhysicsSystemComponent), physicsComponent);
-            SetBackingField(World, nameof(World.Game), game);
+            TestReflection.SetBackingField(game, nameof(CasaEngineGame.PhysicsSystemComponent), physicsComponent);
+            TestReflection.SetBackingField(World, nameof(World.Game), game);
         }
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        FieldInfo? field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
     }
 }

@@ -35,8 +35,8 @@ public class SpriteRendererComponentBlendModeTests
         component.DrawSprite(CreateTexture(), SourceRectangle, Point.Zero, Vector2.Zero, 0f,
             Vector2.One, Color.White, 0f, in key, SpriteEffects.None, Rectangle.Empty);
 
-        var entry = GetSpriteDatas(component)[0]!;
-        Assert.Equal(SpriteBlendMode.Opaque, (SpriteBlendMode)GetField(entry, "BlendMode"));
+        var entry = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas")[0]!;
+        Assert.Equal(SpriteBlendMode.Opaque, (SpriteBlendMode)TestReflection.GetField(entry, "BlendMode"));
     }
 
     [Fact]
@@ -48,8 +48,8 @@ public class SpriteRendererComponentBlendModeTests
         component.DrawSprite(CreateTexture(), SourceRectangle, Point.Zero, Vector2.Zero, 0f,
             Vector2.One, Color.White, 0f, in key, SpriteEffects.None, Rectangle.Empty, SpriteBlendMode.AlphaBlend);
 
-        var entry = GetSpriteDatas(component)[0]!;
-        Assert.Equal(SpriteBlendMode.AlphaBlend, (SpriteBlendMode)GetField(entry, "BlendMode"));
+        var entry = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas")[0]!;
+        Assert.Equal(SpriteBlendMode.AlphaBlend, (SpriteBlendMode)TestReflection.GetField(entry, "BlendMode"));
     }
 
     [Fact]
@@ -62,8 +62,8 @@ public class SpriteRendererComponentBlendModeTests
         component.DrawSprite(sprite, Vector2.Zero, 0f, Vector2.One, Color.White, 0f, in key,
             drawDebug: false, SpriteEffects.None, Rectangle.Empty, SpriteBlendMode.AlphaBlend);
 
-        var entry = GetSpriteDatas(component)[0]!;
-        Assert.Equal(SpriteBlendMode.AlphaBlend, (SpriteBlendMode)GetField(entry, "BlendMode"));
+        var entry = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas")[0]!;
+        Assert.Equal(SpriteBlendMode.AlphaBlend, (SpriteBlendMode)TestReflection.GetField(entry, "BlendMode"));
     }
 
     [Fact]
@@ -78,8 +78,8 @@ public class SpriteRendererComponentBlendModeTests
         component.DrawSprite(CreateTexture(), SourceRectangle, Point.Zero, Vector2.Zero, 0f,
             Vector2.One, Color.White, 0f, in key, SpriteEffects.None, Rectangle.Empty, SpriteBlendMode.AlphaBlend);
 
-        var entry = GetSpriteDatas(component)[0]!;
-        Assert.False((bool)GetField(entry, "IgnoresDepth"));
+        var entry = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas")[0]!;
+        Assert.False((bool)TestReflection.GetField(entry, "IgnoresDepth"));
     }
 
     [Fact]
@@ -91,8 +91,8 @@ public class SpriteRendererComponentBlendModeTests
         component.DrawSprite(CreateTexture(), SourceRectangle, Point.Zero, Vector2.Zero, 0f,
             Vector2.One, Color.White, 0f, in key, SpriteEffects.None, Rectangle.Empty, SpriteBlendMode.Additive, ignoresDepth: true);
 
-        var entry = GetSpriteDatas(component)[0]!;
-        Assert.True((bool)GetField(entry, "IgnoresDepth"));
+        var entry = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas")[0]!;
+        Assert.True((bool)TestReflection.GetField(entry, "IgnoresDepth"));
     }
 
     [Theory]
@@ -113,8 +113,8 @@ public class SpriteRendererComponentBlendModeTests
             component.DrawSprite(texture, Vector2.Zero, 0f, Vector2.One, Color.White, 0f, SpriteEffects.None, Rectangle.Empty);
         }
 
-        var entry = GetSpriteDatas(component)[0]!;
-        Assert.Equal(SpriteBlendMode.Opaque, (SpriteBlendMode)GetField(entry, "BlendMode"));
+        var entry = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas")[0]!;
+        Assert.Equal(SpriteBlendMode.Opaque, (SpriteBlendMode)TestReflection.GetField(entry, "BlendMode"));
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public class SpriteRendererComponentBlendModeTests
         // requiring a GraphicsDevice.
         InvokeUpdateBuffer(component);
 
-        var spriteDatas = GetSpriteDatas(component);
+        var spriteDatas = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas");
         Assert.Equal(5, spriteDatas.Count);
 
         // Expected order by OrderInLayer (0..4) and, from that, the expected blend mode sequence.
@@ -153,7 +153,7 @@ public class SpriteRendererComponentBlendModeTests
         var actualBlendModes = new SpriteBlendMode[spriteDatas.Count];
         for (var i = 0; i < spriteDatas.Count; i++)
         {
-            actualBlendModes[i] = (SpriteBlendMode)GetField(spriteDatas[i]!, "BlendMode");
+            actualBlendModes[i] = (SpriteBlendMode)TestReflection.GetField(spriteDatas[i]!, "BlendMode");
         }
 
         Assert.Equal(expectedBlendModes, actualBlendModes);
@@ -198,15 +198,15 @@ public class SpriteRendererComponentBlendModeTests
         };
 
         var sprite = (Sprite)RuntimeHelpers.GetUninitializedObject(typeof(Sprite));
-        SetBackingField(sprite, nameof(Sprite.Texture), texture);
-        SetBackingField(sprite, nameof(Sprite.SpriteData), spriteData);
+        TestReflection.SetBackingField(sprite, nameof(Sprite.Texture), texture);
+        TestReflection.SetBackingField(sprite, nameof(Sprite.SpriteData), spriteData);
         return sprite;
     }
 
     private static SpriteRendererComponent CreateComponent(out CasaEngineGame game)
     {
         game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-        SetBaseField<Game>(game, "_components", new GameComponentCollection());
+        TestReflection.SetField(typeof(Game), game, "_components", new GameComponentCollection());
 
         // A real SpriteRendererComponent: its constructor only needs game.Components (queuing sprites
         // in DrawSprite never touches the GraphicsDevice, only Flush()/Draw() does).
@@ -218,40 +218,12 @@ public class SpriteRendererComponentBlendModeTests
         // UpdateBuffer itself also calls _vertexBuffer.SetData, which needs LoadContent (and therefore
         // a GraphicsDevice) to have run. Sort the queue directly instead, using the exact same
         // comparator UpdateBuffer uses, without requiring a GraphicsDevice.
-        var spriteDatas = GetSpriteDatas(component);
+        var spriteDatas = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas");
         var comparisonField = typeof(SpriteRendererComponent).GetField("SpriteDisplayDataComparison", BindingFlags.Static | BindingFlags.NonPublic);
         Assert.NotNull(comparisonField);
         var comparison = comparisonField!.GetValue(null);
         var sortMethod = spriteDatas.GetType().GetMethod("Sort", new[] { comparison!.GetType() });
         Assert.NotNull(sortMethod);
         sortMethod!.Invoke(spriteDatas, new[] { comparison });
-    }
-
-    private static System.Collections.IList GetSpriteDatas(SpriteRendererComponent component)
-    {
-        var field = typeof(SpriteRendererComponent).GetField("_spriteDatas", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (System.Collections.IList)field!.GetValue(component)!;
-    }
-
-    private static object GetField(object instance, string fieldName)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return field!.GetValue(instance)!;
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
-    }
-
-    private static void SetBaseField<TBase>(object instance, string fieldName, object value)
-    {
-        var field = typeof(TBase).GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
     }
 }

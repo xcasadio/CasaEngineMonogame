@@ -21,7 +21,7 @@ public class SceneDepthShaderCoverageTests
     [Fact]
     public void SceneDepthShader_DeclaresTheSolidAndTheTexturedTechniques()
     {
-        string source = ReadSource("Content", "Shaders", "SceneDepth.fx");
+        string source = TestShaderText.ReadEngineFile("Content", "Shaders", "SceneDepth.fx");
         Assert.Contains("TECHNIQUE(SceneDepth_Solid, VS_Main, PS_Solid)", source, StringComparison.Ordinal);
         Assert.Contains("TECHNIQUE(SceneDepth_Textured, VS_Main, PS_Textured)", source, StringComparison.Ordinal);
         Assert.Equal(SceneDepthPrepass.SolidTechniqueName, "SceneDepth_Solid");
@@ -31,7 +31,7 @@ public class SceneDepthShaderCoverageTests
     [Fact]
     public void SceneDepthShader_WritesTheClipSpaceWInTheRedChannel_NotANormalisedDepth()
     {
-        string source = ReadSource("Content", "Shaders", "SceneDepth.fx");
+        string source = TestShaderText.ReadEngineFile("Content", "Shaders", "SceneDepth.fx");
 
         Assert.Contains("output.ViewDepth = clipPosition.w;", source, StringComparison.Ordinal);
         Assert.Contains("return float4(input.ViewDepth, 0.0f, 0.0f, 1.0f);", source, StringComparison.Ordinal);
@@ -45,7 +45,7 @@ public class SceneDepthShaderCoverageTests
     [Fact]
     public void SkinEffect_HasTheTwoSceneDepthTechniques_AndTheTexturedAlphaCut()
     {
-        string source = ReadSource("Content", "Shaders", "skinEffect.fx");
+        string source = TestShaderText.ReadEngineFile("Content", "Shaders", "skinEffect.fx");
 
         Assert.Contains($"TECHNIQUE({SceneDepthPrepass.SkinnedTechniqueName}, VertexShaderRiggedModelSceneDepth, PixelShaderRiggedModelSceneDepth)", source, StringComparison.Ordinal);
         Assert.Contains($"TECHNIQUE({SceneDepthPrepass.SkinnedDualQuaternionTechniqueName}, VertexShaderRiggedModelSceneDepthDualQuaternion, PixelShaderRiggedModelSceneDepth)", source, StringComparison.Ordinal);
@@ -66,7 +66,7 @@ public class SceneDepthShaderCoverageTests
     [Fact]
     public void ContentPipeline_IncludesSceneDepthShader()
     {
-        string mgcb = ReadSource("Content", "Content.mgcb");
+        string mgcb = TestShaderText.ReadEngineFile("Content", "Content.mgcb");
 
         Assert.Contains("#begin Shaders/SceneDepth.fx", mgcb, StringComparison.Ordinal);
         Assert.Contains("/build:Shaders/SceneDepth.fx", mgcb, StringComparison.Ordinal);
@@ -85,8 +85,8 @@ public class SceneDepthShaderCoverageTests
     [Fact]
     public void TheStaticRenderer_LoadsAndReloadsTheSceneDepthShader_AndTheGameRoutesItsHotReload()
     {
-        string renderer = ReadSource("Framework", "Application", "Components", "StaticMeshRendererComponent.cs");
-        string game = ReadSource("Framework", "Application", "CasaEngineGame.cs");
+        string renderer = TestShaderText.ReadEngineFile("Framework", "Application", "Components", "StaticMeshRendererComponent.cs");
+        string game = TestShaderText.ReadEngineFile("Framework", "Application", "CasaEngineGame.cs");
 
         Assert.Contains("Game.Content.Load<Effect>(BuiltInShaderCatalog.SceneDepthContentName)", renderer, StringComparison.Ordinal);
         Assert.Contains("_pipeline.SetSceneDepthShader(_sceneDepthShaderWrapper);", renderer, StringComparison.Ordinal);
@@ -98,7 +98,7 @@ public class SceneDepthShaderCoverageTests
     [Fact]
     public void ForwardRenderPipeline_RunsTheSceneDepthPassAfterTheShadowPassAndBeforeTheSky()
     {
-        string source = ReadSource("Framework", "Rendering", "ForwardRenderPipeline.cs");
+        string source = TestShaderText.ReadEngineFile("Framework", "Rendering", "ForwardRenderPipeline.cs");
 
         int shadow = source.IndexOf("_passes.Add(_shadowPass);", StringComparison.Ordinal);
         int sceneDepth = source.IndexOf("_passes.Add(_sceneDepthPass);", StringComparison.Ordinal);
@@ -186,7 +186,7 @@ public class SceneDepthShaderCoverageTests
     [Fact]
     public void ThePipeline_HandsTheHostToTheRenderers_ThroughTheFrame()
     {
-        string source = ReadSource("Framework", "Rendering", "RenderPipeline.cs");
+        string source = TestShaderText.ReadEngineFile("Framework", "Rendering", "RenderPipeline.cs");
 
         Assert.Matches(@"with\s*\{[^}]*\bSceneDepth = _sceneDepth\b", source);
     }
@@ -194,7 +194,7 @@ public class SceneDepthShaderCoverageTests
     [Fact]
     public void TheSceneDepthTarget_IsStampedForEvictionWithItsDepthFormat_AndCountedApartFromTheBloomAndFxaa()
     {
-        string source = ReadSource("Framework", "Rendering", "RenderPipeline.cs");
+        string source = TestShaderText.ReadEngineFile("Framework", "Rendering", "RenderPipeline.cs");
 
         Assert.Contains("_hdrLastUsedRender[(width, height, target.Format, DepthFormat.Depth24)] = _renderIndex;", source, StringComparison.Ordinal);
         Assert.Contains("pool.Acquire(width, height, _sceneDepthFormat, DepthFormat.Depth24)", source, StringComparison.Ordinal);
@@ -211,7 +211,7 @@ public class SceneDepthShaderCoverageTests
     [Fact]
     public void TheFormatChain_IsSingleThenHalfSingleThenHalfVector4_ThenTheFeatureSwitchesOff()
     {
-        string source = ReadSource("Framework", "Rendering", "RenderPipeline.cs");
+        string source = TestShaderText.ReadEngineFile("Framework", "Rendering", "RenderPipeline.cs");
 
         Assert.Contains("private SurfaceFormat _sceneDepthFormat = SurfaceFormat.Single;", source, StringComparison.Ordinal);
         Assert.Contains("var fallback = _sceneDepthFormat == SurfaceFormat.Single ? SurfaceFormat.HalfSingle : SurfaceFormat.HalfVector4;", source, StringComparison.Ordinal);
@@ -222,7 +222,7 @@ public class SceneDepthShaderCoverageTests
     [Fact]
     public void TheSkinnedRenderer_DrawsItsDepthAfterTheShadowCastersAndBeforeItsColourDraws()
     {
-        string source = ReadSource("Framework", "Application", "Components", "SkinnedMeshRendererComponent.cs");
+        string source = TestShaderText.ReadEngineFile("Framework", "Application", "Components", "SkinnedMeshRendererComponent.cs");
         int flush = source.IndexOf("public void Flush(in RenderFrame frame, RenderStats stats = null)", StringComparison.Ordinal);
         Assert.True(flush >= 0);
         string body = source[flush..source.IndexOf("internal void DrawShadowCasters(", flush, StringComparison.Ordinal)];
@@ -239,7 +239,7 @@ public class SceneDepthShaderCoverageTests
     [Fact]
     public void TheHost_RoundTripsTheTargetThroughAReusedBinding_NotThroughTheAllocatingGuard()
     {
-        string host = ReadSource("Framework", "Rendering", "PostProcess", "SceneDepthPrepass.cs");
+        string host = TestShaderText.ReadEngineFile("Framework", "Rendering", "PostProcess", "SceneDepthPrepass.cs");
 
         Assert.Contains("private readonly RenderTargetBinding[] _savedBinding = new RenderTargetBinding[1];", host, StringComparison.Ordinal);
         Assert.Contains("device.GetRenderTargets(_savedBinding);", host, StringComparison.Ordinal);
@@ -248,14 +248,14 @@ public class SceneDepthShaderCoverageTests
         Assert.DoesNotContain("GetRenderTargets()", host, StringComparison.Ordinal);
 
         // The pass of the static renderer and the skinned draw use the host, not their own guard.
-        string pass = ReadSource("Framework", "Rendering", "Draw", "SceneDepthPass.cs");
+        string pass = TestShaderText.ReadEngineFile("Framework", "Rendering", "Draw", "SceneDepthPass.cs");
         Assert.DoesNotContain("new GraphicsStateGuard(", pass, StringComparison.Ordinal);
     }
 
     [Fact]
     public void TheStaticPass_FiltersLikeTheOpaquePass_NotLikeTheShadowPass()
     {
-        string pass = ReadSource("Framework", "Rendering", "Draw", "SceneDepthPass.cs");
+        string pass = TestShaderText.ReadEngineFile("Framework", "Rendering", "Draw", "SceneDepthPass.cs");
 
         Assert.Contains("item.Queue >= RenderQueue.Transparent", pass, StringComparison.Ordinal);
         Assert.Contains("item.Mesh.VertexBuffer is null", pass, StringComparison.Ordinal);
@@ -265,16 +265,11 @@ public class SceneDepthShaderCoverageTests
 
     private static string ReadRenderHdrView()
     {
-        string source = ReadSource("Framework", "Rendering", "RenderPipeline.cs");
+        string source = TestShaderText.ReadEngineFile("Framework", "Rendering", "RenderPipeline.cs");
         int start = source.IndexOf("private void RenderHdrView(", StringComparison.Ordinal);
         Assert.True(start >= 0);
         int end = source.IndexOf("private void ApplyBloom(", start, StringComparison.Ordinal);
         Assert.True(end > start);
         return source[start..end];
-    }
-
-    private static string ReadSource(params string[] relative)
-    {
-        return File.ReadAllText(Path.Combine(new[] { TestRepository.FindRoot(), "CasaEngine" }.Concat(relative).ToArray()));
     }
 }

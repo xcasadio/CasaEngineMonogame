@@ -49,8 +49,8 @@ public sealed class GizmoCameraPositionTests
             world.Update(0f);
             var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
             game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
-            SetField(game, "_screenSizeWidth", Width);
-            SetField(game, "_screenSizeHeight", Height);
+            TestReflection.SetField(typeof(CasaEngineGame), game, "_screenSizeWidth", Width);
+            TestReflection.SetField(typeof(CasaEngineGame), game, "_screenSizeHeight", Height);
             typeof(World).GetField("<Game>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(world, game);
             camera.OnScreenResized(Width, Height);
             using var controller = new EditorViewportGizmoController(GizmoParentChildGpuTests.Scene.CreateRuntime(host));
@@ -85,7 +85,4 @@ public sealed class GizmoCameraPositionTests
             // Where the handle would reach with the eye taken from the place of the component, three times as far.
             Assert.False(IsHeldAt(Vector3.UnitX * layout.AxisLength * 2.1f));
         });
-
-    private static void SetField(CasaEngineGame game, string name, object value)
-        => typeof(CasaEngineGame).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(game, value);
 }

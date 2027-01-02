@@ -205,14 +205,7 @@ public class WorldChildEntityInWorldListTests
         gameManagerField.SetValue(game, gameManager);
 
         game.ExecutionPolicy = GameplayExecutionPolicies.Runtime;
-        SetProperty(world, nameof(World.Game), game);
+        TestReflection.SetProperty(world, nameof(World.Game), game);
         return world;
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
     }
 }

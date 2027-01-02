@@ -38,7 +38,7 @@ public class SpriteRendererComponentCapacityTests
         var written = component.FillVertices(Matrix.Identity);
 
         Assert.Equal(40004, written);
-        var vertices = GetVertices(component);
+        var vertices = TestReflection.GetField<VertexPositionTexture[]>(typeof(SpriteRendererComponent), component, "_vertices");
         Assert.True(vertices.Length >= 40004);
         Assert.Equal(new Vector2(1f / TextureSize, 0f), vertices[0].TextureCoordinate);
         Assert.Equal(new Vector2(5f / TextureSize, 0f), vertices[40000].TextureCoordinate);
@@ -52,7 +52,7 @@ public class SpriteRendererComponentCapacityTests
     {
         var component = CreateComponent();
         var texture = CreateTexture(TextureSize, TextureSize);
-        var before = GetVertices(component);
+        var before = TestReflection.GetField<VertexPositionTexture[]>(typeof(SpriteRendererComponent), component, "_vertices");
 
         for (var i = 0; i < 10; i++)
         {
@@ -62,7 +62,7 @@ public class SpriteRendererComponentCapacityTests
         }
 
         Assert.Equal(40, component.FillVertices(Matrix.Identity));
-        Assert.Same(before, GetVertices(component));
+        Assert.Same(before, TestReflection.GetField<VertexPositionTexture[]>(typeof(SpriteRendererComponent), component, "_vertices"));
     }
 
     private static SpriteRendererComponent CreateComponent()
@@ -98,12 +98,5 @@ public class SpriteRendererComponentCapacityTests
         }
 
         throw new InvalidOperationException($"No int field named like '{nameFragment}' on {type.Name}.");
-    }
-
-    private static VertexPositionTexture[] GetVertices(SpriteRendererComponent component)
-    {
-        var field = typeof(SpriteRendererComponent).GetField("_vertices", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (VertexPositionTexture[])field!.GetValue(component)!;
     }
 }

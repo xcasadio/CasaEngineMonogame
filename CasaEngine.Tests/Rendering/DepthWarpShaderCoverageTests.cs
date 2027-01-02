@@ -39,7 +39,7 @@ public class DepthWarpShaderCoverageTests
     [InlineData("skinEffect.fx")]
     public void EveryColourShader_DeclaresTheWarpConstantsBeforeIncludingTheWarpFile(string shaderFileName)
     {
-        string source = LoadShaderSource(shaderFileName);
+        string source = TestShaderText.Read(shaderFileName);
         string constants = ConstantsBlock(source);
 
         foreach (string declaration in WarpConstants)
@@ -58,7 +58,7 @@ public class DepthWarpShaderCoverageTests
     [Fact]
     public void UnlitTexture_DeclaresTheWarpConstantsAndWarpsBothTheClipAndTheWorldPosition()
     {
-        string source = LoadShaderSource("UnlitTexture.fx");
+        string source = TestShaderText.Read("UnlitTexture.fx");
 
         // UnlitTexture declares plain globals (no constant buffer macros): the constants come before the include.
         foreach (string name in new[] { "WarpEyeStrength", "WarpForwardPivot", "WarpViewProjRowY" })
@@ -82,7 +82,7 @@ public class DepthWarpShaderCoverageTests
     [InlineData("ComputeCommonVSOutputPixelLighting(")]
     public void LightingInclude_WarpsTheClipPositionOfEveryCommonVertexOutput(string function)
     {
-        string source = LoadShaderSource("Lighting.fxh");
+        string source = TestShaderText.Read("Lighting.fxh");
         int signature = source.IndexOf(function, StringComparison.Ordinal);
         string body = ExtractFunctionBody(source[signature..], function);
 
@@ -93,7 +93,7 @@ public class DepthWarpShaderCoverageTests
     [Fact]
     public void LightingInclude_ShadesTheWarpedWorldPosition()
     {
-        string source = LoadShaderSource("Lighting.fxh");
+        string source = TestShaderText.Read("Lighting.fxh");
 
         string pixelLighting = ExtractFunctionBody(source, "ComputeCommonVSOutputPixelLighting(");
         Assert.Contains("vout.Pos_ws = positionWS + float3(0.0f, warpDeltaY, 0.0f);", pixelLighting);
@@ -108,7 +108,7 @@ public class DepthWarpShaderCoverageTests
     [InlineData("VertexShaderRiggedModelDrawDualQuaternion(")]
     public void SkinEffect_WarpsTheClipAndTheWorldPositionOfTheColourVertexShaders(string vertexShader)
     {
-        string body = ExtractFunctionBody(LoadShaderSource("skinEffect.fx"), "VsOutputSkinnedQuad " + vertexShader);
+        string body = ExtractFunctionBody(TestShaderText.Read("skinEffect.fx"), "VsOutputSkinnedQuad " + vertexShader);
 
         Assert.Contains("float warpDeltaY = ComputeDepthWarpDeltaY(worldPos.xyz);", body);
         Assert.Contains("output.Position3D = worldPos.xyz + float3(0.0f, warpDeltaY, 0.0f);", body);
@@ -120,7 +120,7 @@ public class DepthWarpShaderCoverageTests
     [InlineData("ShadowDepth.fx")]
     public void DepthAndShadowShaders_DeclareTheWarpConstantsAndTheWorldMatrixBeforeIncludingTheWarpFile(string shaderFileName)
     {
-        string source = LoadShaderSource(shaderFileName);
+        string source = TestShaderText.Read(shaderFileName);
 
         foreach (string declaration in WarpConstants)
         {
@@ -148,7 +148,7 @@ public class DepthWarpShaderCoverageTests
     [InlineData("VertexShaderRiggedModelSceneDepthDualQuaternion(", "VsSceneDepthOutput ")]
     public void SkinEffect_WarpsTheClipPositionOfTheShadowAndSceneDepthVertexShaders(string vertexShader, string returnType)
     {
-        string body = ExtractFunctionBody(LoadShaderSource("skinEffect.fx"), returnType + vertexShader);
+        string body = ExtractFunctionBody(TestShaderText.Read("skinEffect.fx"), returnType + vertexShader);
 
         Assert.Contains("ApplyDepthWarpToClip(mul(pos, WorldViewProj), ComputeDepthWarpDeltaY(mul(pos, World).xyz))", body);
 
@@ -161,7 +161,7 @@ public class DepthWarpShaderCoverageTests
     [Fact]
     public void WarpInclude_ReadsOnlyTheDeclaredConstantsAndIsTheIdentityAtZeroStrength()
     {
-        string source = LoadShaderSource("DepthWarp.fxh");
+        string source = TestShaderText.Read("DepthWarp.fxh");
 
         Assert.DoesNotContain("BEGIN_CONSTANTS", source);
         Assert.False(Regex.IsMatch(source, @"^\s*float4\s+Warp\w+\s*;", RegexOptions.Multiline), "DepthWarp.fxh must not declare constants.");
@@ -262,12 +262,6 @@ public class DepthWarpShaderCoverageTests
         }
 
         return count;
-    }
-
-    private static string LoadShaderSource(string shaderFileName)
-    {
-        string shaderPath = Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Content", "Shaders", shaderFileName);
-        return File.ReadAllText(shaderPath).Replace("\r\n", "\n");
     }
 }
 

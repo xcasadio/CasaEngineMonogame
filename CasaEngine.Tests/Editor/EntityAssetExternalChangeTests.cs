@@ -37,9 +37,9 @@ public sealed class EntityAssetExternalChangeTests : IDisposable
         // The preview world of the panel loads in the adapter: it gets what a world load asks of its game.
         var rig = new HeadlessGameRig();
         adapter.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
-        Give(adapter, "RuntimeContext", rig.Context);
-        Give(adapter, "AssetContentManager", rig.Assets);
-        Give(adapter, "PhysicsSystemComponent", new PhysicsSystemComponent(rig.Game));
+        TestReflection.SetBackingField(typeof(CasaEngineGame), adapter, "RuntimeContext", rig.Context);
+        TestReflection.SetBackingField(typeof(CasaEngineGame), adapter, "AssetContentManager", rig.Assets);
+        TestReflection.SetBackingField(typeof(CasaEngineGame), adapter, "PhysicsSystemComponent", new PhysicsSystemComponent(rig.Game));
         _panel = new EntityAssetEditorPanel(null!, null!, adapter, null!);
         _panel.SetHistoryContextId(_context.Id);
         Assert.True(EntityAssetEditorPanel.TryLoadAsset(FullPath, out var entity, out string error), error);
@@ -55,10 +55,6 @@ public sealed class EntityAssetExternalChangeTests : IDisposable
         EngineEnvironment.ProjectPath = _previousProjectPath;
         Directory.Delete(_directory, recursive: true);
     }
-
-    private static void Give(HostedEditorGameAdapter adapter, string property, object value)
-        => typeof(CasaEngineGame).GetField($"<{property}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(adapter, value);
 
     private static void Write(string name)
         => EditorAssetWriterService.SaveAsset(FileName, new Entity { Name = name }, EditorAssetSaveSource.EntityAssetEditorPanel);

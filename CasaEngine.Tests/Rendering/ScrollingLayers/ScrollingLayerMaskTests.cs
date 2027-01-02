@@ -178,20 +178,20 @@ public class ScrollingLayerMaskTests
         component.Service.Advance();
         component.Service.SetLayerActive(1, false);
         component.Submit(renderer, component.Service.CameraTarget, Scissor);
-        var withLayerOneOff = GetSpriteDatas(renderer).Count;
+        var withLayerOneOff = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas").Count;
 
         Assert.True(withLayerOneOff > 0);
 
         component.Service.SetLayerActive(0, false);
         ClearSpriteDatas(renderer);
         component.Submit(renderer, component.Service.CameraTarget, Scissor);
-        Assert.Empty(GetSpriteDatas(renderer));
+        Assert.Empty(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
 
         component.Service.SetLayerActive(0, true);
         component.Service.SetLayerActive(1, true);
         ClearSpriteDatas(renderer);
         component.Submit(renderer, component.Service.CameraTarget, Scissor);
-        Assert.Equal(2 * withLayerOneOff, GetSpriteDatas(renderer).Count);
+        Assert.Equal(2 * withLayerOneOff, TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas").Count);
     }
 
     // ---- Helpers ------------------------------------------------------------------------------------
@@ -218,15 +218,8 @@ public class ScrollingLayerMaskTests
         return (Texture2D)RuntimeHelpers.GetUninitializedObject(typeof(Texture2D));
     }
 
-    private static System.Collections.IList GetSpriteDatas(SpriteRendererComponent component)
-    {
-        var field = typeof(SpriteRendererComponent).GetField("_spriteDatas", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (System.Collections.IList)field!.GetValue(component)!;
-    }
-
     private static void ClearSpriteDatas(SpriteRendererComponent component)
     {
-        GetSpriteDatas(component).Clear();
+        TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), component, "_spriteDatas").Clear();
     }
 }

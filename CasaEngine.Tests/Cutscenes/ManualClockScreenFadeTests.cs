@@ -617,10 +617,10 @@ public sealed class ManualClockScreenFadeTests
             componentsField!.SetValue(game, new GameComponentCollection());
 
             Component = new ScreenEffectComponent(game);
-            SetBackingField(game, nameof(CasaEngineGame.ScreenEffectComponent), Component);
+            TestReflection.SetBackingField(game, nameof(CasaEngineGame.ScreenEffectComponent), Component);
 
             World = new World();
-            SetBackingField(World, nameof(World.Game), game);
+            TestReflection.SetBackingField(World, nameof(World.Game), game);
         }
 
         public World World { get; }
@@ -696,13 +696,6 @@ public sealed class ManualClockScreenFadeTests
 
             director.EventRaised -= handler;
             return raised;
-        }
-
-        private static void SetBackingField(object instance, string propertyName, object value)
-        {
-            var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.NotNull(field);
-            field!.SetValue(instance, value);
         }
     }
 }

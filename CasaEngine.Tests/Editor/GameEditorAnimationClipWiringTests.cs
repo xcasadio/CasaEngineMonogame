@@ -80,10 +80,9 @@ public sealed class GameEditorAnimationClipWiringTests : IDisposable
         }
 
         _editor.Set("_editorDirtyState", EditorDirtyStateService.Current);
-        object runtime = Get(_editor.Instance, "_editorRuntime");
-        SetField(typeof(CasaEngineGame), runtime, "<AssetContentManager>k__BackingField", _assets);
-        SetField(typeof(CasaEngineGame), runtime, "_materialDependencyIndex",
-            Activator.CreateInstance(typeof(CasaEngineGame).GetField("_materialDependencyIndex", Members)!.FieldType, nonPublic: true)!);
+        object runtime = TestReflection.GetField(typeof(GameEditor), _editor.Instance, "_editorRuntime");
+        TestReflection.SetField(typeof(CasaEngineGame), runtime, "<AssetContentManager>k__BackingField", _assets);
+        TestReflection.SetField(typeof(CasaEngineGame), runtime, "_materialDependencyIndex", Activator.CreateInstance(typeof(CasaEngineGame).GetField("_materialDependencyIndex", Members)!.FieldType, nonPublic: true)!);
 
         var (desktop, uiRuntime) = HeadlessUiTestHarness.NewDesktop();
         var window = new MGWindow(desktop, 0, 0, 480, 640);
@@ -96,7 +95,7 @@ public sealed class GameEditorAnimationClipWiringTests : IDisposable
 
         // A preview world already there: building one needs a game with its physics, and the document only asks that it exists.
         object driver = typeof(AnimationClipPreviewPanel).GetField("_previewWorldDriver", Members)!.GetValue(_document)!;
-        SetField(driver.GetType(), driver, "<World>k__BackingField", new CasaEngine.Framework.Scene.World.World { Name = "Preview" });
+        TestReflection.SetField(driver.GetType(), driver, "<World>k__BackingField", new CasaEngine.Framework.Scene.World.World { Name = "Preview" });
         _document.LoadAsset(ReadAsset("Walk"), FileOf("Walk"));
         Table<AnimationClipPreviewPanel>("_animationClipPreviewPanels")[_panelId] = _document;
         Table<string>("_animationClipPreviewPanelTitles")[_panelId] = "Walk";
@@ -245,8 +244,7 @@ public sealed class GameEditorAnimationClipWiringTests : IDisposable
     public void ASaveDuringPlayReloadsTheClipWhenTheSessionEnds()
     {
         var controller = (EditorPlaySessionController)RuntimeHelpers.GetUninitializedObject(typeof(EditorPlaySessionController));
-        SetField(typeof(EditorPlaySessionController), controller, "_host",
-            RuntimeHelpers.GetUninitializedObject(typeof(EditorPlaySessionController).GetField("_host", Members)!.FieldType));
+        TestReflection.SetField(typeof(EditorPlaySessionController), controller, "_host", RuntimeHelpers.GetUninitializedObject(typeof(EditorPlaySessionController).GetField("_host", Members)!.FieldType));
         _editor.Set("_playSessionController", controller);
         using var before = _assets.Acquire<AnimationClip>(_clipId);
         Add("Step");
@@ -295,24 +293,19 @@ public sealed class GameEditorAnimationClipWiringTests : IDisposable
 
     // What a preview with a character holds, which the reload of a document asks for; there is no graphics device here.
     private void ShowPreviewModel()
-        => SetField(typeof(AnimationClipPreviewPanel), _document, "_resolvedPreviewMeshAssetInfo",
-            new AssetInfo(Guid.NewGuid()) { Name = "Model", FileName = "Hero.model" });
+        => TestReflection.SetField(typeof(AnimationClipPreviewPanel), _document, "_resolvedPreviewMeshAssetInfo", new AssetInfo(Guid.NewGuid()) { Name = "Model", FileName = "Hero.model" });
 
     private string Title() => (string)Call("GetAnimationClipDocumentTitle", _panelId)!;
 
     private (string Title, string FullPath)[] ReimportModifiedDocuments()
         => ((ModelReimportHost)Call("CreateModelReimportHost")!).ModifiedDocuments().ToArray();
 
-    private Dictionary<string, T> Table<T>(string field) => (Dictionary<string, T>)Get(_editor.Instance, field);
+    private Dictionary<string, T> Table<T>(string field) => (Dictionary<string, T>)TestReflection.GetField(typeof(GameEditor), _editor.Instance, field);
 
     private object? Call(string method, params object[] arguments)
         => typeof(GameEditor).GetMethods(Members)
             .Single(info => info.Name == method && info.GetParameters().Length == arguments.Length)
             .Invoke(_editor.Instance, arguments);
-
-    private static object Get(GameEditor editor, string field) => typeof(GameEditor).GetField(field, Members)!.GetValue(editor)!;
-
-    private static void SetField(Type type, object target, string field, object value) => type.GetField(field, Members)!.SetValue(target, value);
 
     private sealed class FixedLoader : IAssetLoader
     {

@@ -298,19 +298,12 @@ public sealed class ScreenAndWorldCutsceneActionsTests : IDisposable
     {
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
         var manager = new GameManager(null);
-        SetBackingField(game, nameof(CasaEngineGame.GameManager), manager);
+        TestReflection.SetBackingField(game, nameof(CasaEngineGame.GameManager), manager);
         game.ExecutionPolicy = GameplayExecutionPolicies.Runtime;
 
         var world = new World();
-        SetBackingField(world, nameof(World.Game), game);
+        TestReflection.SetBackingField(world, nameof(World.Game), game);
         return (world, manager);
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
     }
 
     private IUIScreen Create(string name, IUIViewRuntime view)

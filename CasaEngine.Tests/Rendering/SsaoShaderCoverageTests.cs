@@ -21,7 +21,7 @@ public class SsaoShaderCoverageTests
     public void SsaoShader_DeclaresTheFourTechniques()
     {
         var names = new List<string>();
-        foreach (Match match in TechniqueRegex.Matches(ReadShader()))
+        foreach (Match match in TechniqueRegex.Matches(TestShaderText.Read("Ssao.fx")))
         {
             names.Add(match.Groups["name"].Value);
         }
@@ -32,7 +32,7 @@ public class SsaoShaderCoverageTests
     [Fact]
     public void SsaoShader_DeclaresTheParametersTheRendererSets()
     {
-        string source = ReadShader();
+        string source = TestShaderText.Read("Ssao.fx");
 
         Assert.Contains($"float2 {ShaderParameterNames.SsaoTexelSize}", source, StringComparison.Ordinal);
         Assert.Contains($"float2 {ShaderParameterNames.SsaoProjectionScale}", source, StringComparison.Ordinal);
@@ -49,7 +49,7 @@ public class SsaoShaderCoverageTests
     [Fact]
     public void SsaoShader_IsPixelOnlySoSpriteBatchKeepsItsVertexShader()
     {
-        string source = ReadShader();
+        string source = TestShaderText.Read("Ssao.fx");
 
         Assert.DoesNotContain("VertexShader", source, StringComparison.Ordinal);
         Assert.Equal(4, Regex.Matches(source, @"PixelShader\s*=\s*compile").Count);
@@ -58,7 +58,7 @@ public class SsaoShaderCoverageTests
     [Fact]
     public void SsaoShader_ReadsWithTex2DOnly_AndFiltersWithPoint()
     {
-        string source = ReadShader();
+        string source = TestShaderText.Read("Ssao.fx");
 
         // The OpenGL chain ignores the requested level (ADR-0110): no tex2Dlod. The depth and the occlusion are read texel by texel.
         Assert.DoesNotContain("tex2Dlod", source, StringComparison.Ordinal);
@@ -75,7 +75,7 @@ public class SsaoShaderCoverageTests
     [Fact]
     public void SsaoShader_UsesAFixedKernelOfEightToSixteenSamples_AndNoTexture()
     {
-        string source = ReadShader();
+        string source = TestShaderText.Read("Ssao.fx");
 
         Match samples = Regex.Match(source, @"#define SSAO_SAMPLES (?<count>\d+)");
         Assert.True(samples.Success);
@@ -89,7 +89,7 @@ public class SsaoShaderCoverageTests
     [Fact]
     public void SsaoShader_HasNoEarlyReturnSoEveryReadStaysInUniformFlowControl()
     {
-        string source = ReadShader();
+        string source = TestShaderText.Read("Ssao.fx");
 
         foreach (string function in new[] { "float4 PS_Occlusion(", "float4 BlurAlong(", "float4 PS_Composite(" })
         {
@@ -123,8 +123,8 @@ public class SsaoShaderCoverageTests
     [Fact]
     public void RenderPipeline_HoldsAndReloadsTheSsaoShader()
     {
-        string pipeline = ReadSource("Framework", "Rendering", "RenderPipeline.cs");
-        string game = ReadSource("Framework", "Application", "CasaEngineGame.cs");
+        string pipeline = TestShaderText.ReadEngineFile("Framework", "Rendering", "RenderPipeline.cs");
+        string game = TestShaderText.ReadEngineFile("Framework", "Application", "CasaEngineGame.cs");
 
         Assert.Contains("ShaderWrapper _ssaoShader", pipeline, StringComparison.Ordinal);
         Assert.Contains("BuiltInShaderCatalog.SsaoContentName", pipeline, StringComparison.Ordinal);
@@ -135,7 +135,7 @@ public class SsaoShaderCoverageTests
     [Fact]
     public void SsaoRenderer_MultipliesTheSceneAndLeavesItsAlphaAndItsStatesAlone()
     {
-        string renderer = ReadSource("Framework", "Rendering", "PostProcess", "SsaoRenderer.cs");
+        string renderer = TestShaderText.ReadEngineFile("Framework", "Rendering", "PostProcess", "SsaoRenderer.cs");
 
         Assert.Contains("ColorSourceBlend = Blend.Zero", renderer, StringComparison.Ordinal);
         Assert.Contains("ColorDestinationBlend = Blend.SourceColor", renderer, StringComparison.Ordinal);
@@ -192,7 +192,7 @@ public class SsaoShaderCoverageTests
     [Fact]
     public void TheCompositionIsSkippedWithoutTheShaderOrWithoutIntensity_AndTheDepthIsTheOneOfThePrepass()
     {
-        string source = ReadSource("Framework", "Rendering", "RenderPipeline.cs");
+        string source = TestShaderText.ReadEngineFile("Framework", "Rendering", "RenderPipeline.cs");
         int start = source.IndexOf("private void ApplySsao(", StringComparison.Ordinal);
         Assert.True(start >= 0);
         string body = source[start..source.IndexOf("private bool BeginSceneDepth(", start, StringComparison.Ordinal)];
@@ -208,7 +208,7 @@ public class SsaoShaderCoverageTests
     [Fact]
     public void TheSsaoTargets_AreOneChannelWithoutDepth_NeverAHdrFormat_AndStampedForEviction()
     {
-        string source = ReadSource("Framework", "Rendering", "RenderPipeline.cs");
+        string source = TestShaderText.ReadEngineFile("Framework", "Rendering", "RenderPipeline.cs");
         int start = source.IndexOf("private RenderTarget2D AcquireSsaoTarget(", StringComparison.Ordinal);
         Assert.True(start >= 0);
         string body = source[start..source.IndexOf("private void ApplySsao(", start, StringComparison.Ordinal)];
@@ -226,7 +226,7 @@ public class SsaoShaderCoverageTests
     [Fact]
     public void TheReleaseLoop_CountsTheSsaoKeysApart_BeforeTheFxaaAndBloomBranches()
     {
-        string source = ReadSource("Framework", "Rendering", "RenderPipeline.cs");
+        string source = TestShaderText.ReadEngineFile("Framework", "Rendering", "RenderPipeline.cs");
         int depth = source.IndexOf("key.Item4 == DepthFormat.Depth24)", StringComparison.Ordinal);
         int ssao = source.IndexOf("key.Item4 == DepthFormat.None && (key.Item3 == SurfaceFormat.Single || key.Item3 == SurfaceFormat.HalfSingle)", StringComparison.Ordinal);
         int fxaa = source.IndexOf("key.Item4 == DepthFormat.None && key.Item3 == SurfaceFormat.Color", StringComparison.Ordinal);
@@ -250,21 +250,11 @@ public class SsaoShaderCoverageTests
 
     private static string ReadRenderHdrView()
     {
-        string source = ReadSource("Framework", "Rendering", "RenderPipeline.cs");
+        string source = TestShaderText.ReadEngineFile("Framework", "Rendering", "RenderPipeline.cs");
         int start = source.IndexOf("private void RenderHdrView(", StringComparison.Ordinal);
         Assert.True(start >= 0);
         int end = source.IndexOf("private void ApplyBloom(", start, StringComparison.Ordinal);
         Assert.True(end > start);
         return source[start..end];
-    }
-
-    private static string ReadSource(params string[] relative)
-    {
-        return File.ReadAllText(Path.Combine(new[] { TestRepository.FindRoot(), "CasaEngine" }.Concat(relative).ToArray()));
-    }
-
-    private static string ReadShader()
-    {
-        return File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Content", "Shaders", "Ssao.fx"));
     }
 }

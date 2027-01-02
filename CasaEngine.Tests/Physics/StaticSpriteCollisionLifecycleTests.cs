@@ -60,8 +60,8 @@ public class StaticSpriteCollisionLifecycleTests
             Physics = new PhysicsWorld(useExternalViewManagement: false);
             World = Application.EntityLeavesWorldDetachTests.CreateWorld();
             World.Game.ExecutionPolicy = policy ?? GameplayExecutionPolicies.Runtime;
-            SetField(World.Game, "<AssetContentManager>k__BackingField", assets.Manager);
-            SetProperty(World, nameof(World.PhysicsWorld), Physics);
+            TestReflection.SetField(World.Game, "<AssetContentManager>k__BackingField", assets.Manager);
+            TestReflection.SetProperty(World, nameof(World.PhysicsWorld), Physics);
         }
 
         public PhysicsWorld Physics { get; }
@@ -140,42 +140,21 @@ public class StaticSpriteCollisionLifecycleTests
 
     private static int HeldCollisions(StaticSpriteComponent sprite)
     {
-        return ((ICollection)GetField(sprite, "_collisionObjects")).Count;
+        return ((ICollection)TestReflection.GetField(sprite, "_collisionObjects")).Count;
     }
 
     /// <summary>Sum of the reference counts of the shapes the physics world's cache holds.</summary>
     private static int ShapeReferences(PhysicsWorld physics)
     {
-        var engine = GetField(physics, "_physicsEngine");
-        var cache = GetField(engine, "_shapeCache");
+        var engine = TestReflection.GetField(physics, "_physicsEngine");
+        var cache = TestReflection.GetField(engine, "_shapeCache");
         int total = 0;
-        foreach (int count in ((IDictionary)GetField(cache, "_refCounts")).Values)
+        foreach (int count in ((IDictionary)TestReflection.GetField(cache, "_refCounts")).Values)
         {
             total += count;
         }
 
         return total;
-    }
-
-    private static object GetField(object target, string name)
-    {
-        var field = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-        Assert.NotNull(field);
-        return field!.GetValue(target)!;
-    }
-
-    private static void SetField(object target, string name, object value)
-    {
-        var field = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-        Assert.NotNull(field);
-        field!.SetValue(target, value);
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
     }
 
     /// <summary>A kinetic body overlapping the sprite's volumes, on an entity of the rig's world.</summary>
@@ -357,7 +336,7 @@ public class StaticSpriteCollisionLifecycleTests
         using var rig = new Rig(assets);
         var sprite = EnterTurnedSprite(rig, assets, 0f, 2f, 1f);
         var proxy = new HitRecorder();
-        SetProperty(sprite.Owner, nameof(Entity.GameplayProxy), proxy);
+        TestReflection.SetProperty(sprite.Owner, nameof(Entity.GameplayProxy), proxy);
         // A box on the centre of the volume, which the turn does not move.
         AddOverlappingBody(rig, sprite.LocalPosition + new Microsoft.Xna.Framework.Vector3(14f, -5f, 0f));
         rig.Physics.Update(1f / 30f);
@@ -421,9 +400,9 @@ public class StaticSpriteCollisionLifecycleTests
 
     private static (PhysicsBody, BepuUtilities.BoundingBox) GetBody(Rig rig, StaticSpriteComponent sprite)
     {
-        var body = ((System.Collections.Generic.IEnumerable<(Collision2d, PhysicsBody)>)GetField(sprite, "_collisionObjects"))
+        var body = ((System.Collections.Generic.IEnumerable<(Collision2d, PhysicsBody)>)TestReflection.GetField(sprite, "_collisionObjects"))
             .Single().Item2;
-        var engine = (BepuPhysicsEngine)GetField(rig.Physics, "_physicsEngine");
+        var engine = (BepuPhysicsEngine)TestReflection.GetField(rig.Physics, "_physicsEngine");
         var backend = (BepuBodyBackend)body.Backend;
         var bounds = backend.StaticHandleOrNull is { } still
             ? engine.Simulation.Statics[still].BoundingBox
@@ -881,7 +860,7 @@ public class StaticSpriteCollisionLifecycleTests
     private static List<Microsoft.Xna.Framework.Matrix> BodyTransforms(StaticSpriteComponent sprite)
     {
         var transforms = new List<Microsoft.Xna.Framework.Matrix>();
-        foreach (var item in (IEnumerable)GetField(sprite, "_collisionObjects"))
+        foreach (var item in (IEnumerable)TestReflection.GetField(sprite, "_collisionObjects"))
         {
             var body = (CasaEngine.Engine.Physics.PhysicsBody)item.GetType().GetField("Item2")!.GetValue(item)!;
             transforms.Add(body.WorldTransform);
@@ -893,7 +872,7 @@ public class StaticSpriteCollisionLifecycleTests
     private static List<Microsoft.Xna.Framework.Vector3> BodyPlaces(StaticSpriteComponent sprite)
     {
         var places = new List<Microsoft.Xna.Framework.Vector3>();
-        foreach (var item in (IEnumerable)GetField(sprite, "_collisionObjects"))
+        foreach (var item in (IEnumerable)TestReflection.GetField(sprite, "_collisionObjects"))
         {
             var body = (CasaEngine.Engine.Physics.PhysicsBody)item.GetType().GetField("Item2")!.GetValue(item)!;
             places.Add(body.WorldTransform.Translation);
@@ -989,7 +968,7 @@ public class StaticSpriteCollisionLifecycleTests
         var (entity, sprite) = EnterSprite(first, assets);
         Assert.Equal(2, first.Physics.CollisionObjectCount);
 
-        SetProperty(entity, nameof(Entity.World), second.World);
+        TestReflection.SetProperty(entity, nameof(Entity.World), second.World);
         sprite.InitializeWithWorld(second.World);
 
         Assert.Equal(0, first.Physics.CollisionObjectCount);
@@ -1163,7 +1142,7 @@ public class StaticSpriteCollisionLifecycleTests
         private static HitRecorder Record(Entity entity)
         {
             var recorder = new HitRecorder();
-            SetProperty(entity, nameof(Entity.GameplayProxy), recorder);
+            TestReflection.SetProperty(entity, nameof(Entity.GameplayProxy), recorder);
             return recorder;
         }
     }
@@ -1214,7 +1193,7 @@ public class StaticSpriteCollisionLifecycleTests
         using var rig = new Rig(assets);
         var (entity, sprite) = EnterSprite(rig, assets);
         var proxy = new HitRecorder();
-        SetProperty(entity, nameof(Entity.GameplayProxy), proxy);
+        TestReflection.SetProperty(entity, nameof(Entity.GameplayProxy), proxy);
         var target = AddOverlappingBody(rig);
 
         rig.Physics.Update(1f / 30f);
@@ -1242,10 +1221,10 @@ public class StaticSpriteCollisionLifecycleTests
         using var rig = new Rig(assets);
         var (entity, sprite) = EnterSprite(rig, assets);
         var proxy = new HitRecorder();
-        SetProperty(entity, nameof(Entity.GameplayProxy), proxy);
+        TestReflection.SetProperty(entity, nameof(Entity.GameplayProxy), proxy);
         var target = AddOverlappingBody(rig);
         var targetProxy = new HitRecorder();
-        SetProperty(target.Owner!, nameof(Entity.GameplayProxy), targetProxy);
+        TestReflection.SetProperty(target.Owner!, nameof(Entity.GameplayProxy), targetProxy);
         rig.Physics.Update(1f / 30f);
         rig.Physics.Update(1f / 30f);
         Assert.NotEmpty(sprite.Collisions);

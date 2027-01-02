@@ -416,9 +416,6 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
 
     private static RenderSortKey2D Key(RenderPass2D pass) => new((int)pass, 0, 0, 0, 0, 0, 0);
 
-    private static void SetField(object instance, string name, object value)
-        => instance.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(instance, value);
-
     private static PerspectiveCameraComponent CreateCamera(float z = 10f)
     {
         var camera = new PerspectiveCameraComponent { NearPlane = 0.5f, FarPlane = 100f, FieldOfView = MathHelper.PiOver4 };

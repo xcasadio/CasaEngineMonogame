@@ -47,9 +47,9 @@ public sealed class EditorSpritePreviewComponentTests : IDisposable
         var manager = new AssetContentManager();
         manager.RegisterAssetLoader(typeof(Texture), new SheetLoader());
         manager.RegisterAssetLoader(typeof(Texture2D), new ImageLoader());
-        SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
+        TestReflection.SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), manager);
         var world = new World();
-        SetBackingField(world, nameof(World.Game), game);
+        TestReflection.SetBackingField(world, nameof(World.Game), game);
 
         var component = new EditorSpritePreviewComponent();
         var entity = new Entity { RootComponent = component };
@@ -74,12 +74,6 @@ public sealed class EditorSpritePreviewComponentTests : IDisposable
             .GetField("_leases", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(manager)!;
         var lease = leases[id]!;
         return (int)lease.GetType().GetField("HandleCount")!.GetValue(lease)!;
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(instance, value);
     }
 
     private sealed class SheetLoader : IAssetLoader

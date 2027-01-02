@@ -68,7 +68,7 @@ public class TileMapComponentDynamicSortedLayerTests
         // Drawn through the keyed sprite path instead: one submission per non-empty tile (all four here).
         var spriteDatas = GetSpriteDatas(spriteRendererComponent);
         Assert.Equal(MapSize * MapSize, spriteDatas.Count);
-        Assert.All(spriteDatas, entry => Assert.True((bool)GetField(entry, "HasSortKey")));
+        Assert.All(spriteDatas, entry => Assert.True((bool)TestReflection.GetField(entry, "HasSortKey")));
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public class TileMapComponentDynamicSortedLayerTests
 
         foreach (var entry in spriteDatas)
         {
-            var key = (RenderSortKey2D)GetField(entry, "SortKey");
+            var key = (RenderSortKey2D)TestReflection.GetField(entry, "SortKey");
             Assert.Equal((int)RenderPass2D.Foreground, key.RenderPass);
             Assert.Equal(7, key.SortingLayer);
             Assert.Equal(12, key.OrderInLayer);
@@ -103,15 +103,15 @@ public class TileMapComponentDynamicSortedLayerTests
 
         // StableId is the tile index (row-major, row 0 then row 1 for a 2x2 map): distinct per tile,
         // and every tile here shares the same reference so nothing else could produce the distinction.
-        var stableIds = spriteDatas.Select(entry => ((RenderSortKey2D)GetField(entry, "SortKey")).StableId).OrderBy(id => id).ToArray();
+        var stableIds = spriteDatas.Select(entry => ((RenderSortKey2D)TestReflection.GetField(entry, "SortKey")).StableId).OrderBy(id => id).ToArray();
         Assert.Equal(new[] { 0, 1, 2, 3 }, stableIds);
 
         // TopDownYUp: a tile on a lower grid row (larger gridY, smaller world Y) sorts after one on a
         // higher row - same ordering a Y-sorted entity sprite would get from DepthSortable2DComponent.
-        var topRowEntry = spriteDatas.Single(entry => ((RenderSortKey2D)GetField(entry, "SortKey")).StableId == 0);
-        var bottomRowEntry = spriteDatas.Single(entry => ((RenderSortKey2D)GetField(entry, "SortKey")).StableId == 2);
-        var topRowCoordinate = ((RenderSortKey2D)GetField(topRowEntry, "SortKey")).SortCoordinate;
-        var bottomRowCoordinate = ((RenderSortKey2D)GetField(bottomRowEntry, "SortKey")).SortCoordinate;
+        var topRowEntry = spriteDatas.Single(entry => ((RenderSortKey2D)TestReflection.GetField(entry, "SortKey")).StableId == 0);
+        var bottomRowEntry = spriteDatas.Single(entry => ((RenderSortKey2D)TestReflection.GetField(entry, "SortKey")).StableId == 2);
+        var topRowCoordinate = ((RenderSortKey2D)TestReflection.GetField(topRowEntry, "SortKey")).SortCoordinate;
+        var bottomRowCoordinate = ((RenderSortKey2D)TestReflection.GetField(bottomRowEntry, "SortKey")).SortCoordinate;
         Assert.True(bottomRowCoordinate > topRowCoordinate);
     }
 
@@ -134,7 +134,7 @@ public class TileMapComponentDynamicSortedLayerTests
         Assert.NotEmpty(spriteDatas);
         Assert.All(spriteDatas, entry =>
         {
-            var worldMatrix = (Matrix)GetField(entry, "WorldMatrix");
+            var worldMatrix = (Matrix)TestReflection.GetField(entry, "WorldMatrix");
             Assert.Equal(5f, worldMatrix.Translation.Z);
         });
     }
@@ -229,7 +229,7 @@ public class TileMapComponentDynamicSortedLayerTests
         Assert.True(float.IsNaN(tiles[0].LastZ));
         var spriteDatas = GetSpriteDatas(spriteRendererComponent);
         Assert.Equal(MapSize * MapSize, spriteDatas.Count);
-        Assert.All(spriteDatas, entry => Assert.True((bool)GetField(entry, "HasSortKey")));
+        Assert.All(spriteDatas, entry => Assert.True((bool)TestReflection.GetField(entry, "HasSortKey")));
     }
 
     [Fact]
@@ -246,7 +246,7 @@ public class TileMapComponentDynamicSortedLayerTests
         component.Draw(0f);
 
         var entry = Assert.Single(GetSpriteDatas(spriteRendererComponent));
-        Assert.Equal(0, ((RenderSortKey2D)GetField(entry, "SortKey")).StableId);
+        Assert.Equal(0, ((RenderSortKey2D)TestReflection.GetField(entry, "SortKey")).StableId);
     }
 
     [Fact]
@@ -265,10 +265,8 @@ public class TileMapComponentDynamicSortedLayerTests
         var tileSpriteDatas = GetSpriteDatas(spriteRendererComponent);
         Assert.Equal(MapSize * MapSize, tileSpriteDatas.Count);
 
-        var topRowKey = (RenderSortKey2D)GetField(
-            tileSpriteDatas.Single(entry => ((RenderSortKey2D)GetField(entry, "SortKey")).StableId == 0), "SortKey");
-        var bottomRowKey = (RenderSortKey2D)GetField(
-            tileSpriteDatas.Single(entry => ((RenderSortKey2D)GetField(entry, "SortKey")).StableId == 2), "SortKey");
+        var topRowKey = (RenderSortKey2D)TestReflection.GetField(tileSpriteDatas.Single(entry => ((RenderSortKey2D)TestReflection.GetField(entry, "SortKey")).StableId == 0), "SortKey");
+        var bottomRowKey = (RenderSortKey2D)TestReflection.GetField(tileSpriteDatas.Single(entry => ((RenderSortKey2D)TestReflection.GetField(entry, "SortKey")).StableId == 2), "SortKey");
 
         // A sprite key whose SortCoordinate sits strictly between the two tile rows' coordinates.
         var betweenCoordinate = (topRowKey.SortCoordinate + bottomRowKey.SortCoordinate) / 2;
@@ -276,7 +274,7 @@ public class TileMapComponentDynamicSortedLayerTests
             topRowKey.RenderPass, topRowKey.SortingLayer, topRowKey.OrderInLayer, topRowKey.Elevation,
             betweenCoordinate, topRowKey.LocalSortOffset, 999);
 
-        var textures = GetPrivateField<System.Collections.IList>(component, "_tileSetTextures");
+        var textures = TestReflection.GetField<System.Collections.IList>(component, "_tileSetTextures");
         var texture = (Texture2D)textures[0]!;
         spriteRendererComponent.DrawSprite(
             texture, new Rectangle(0, 0, TilePixelSize, TilePixelSize), Point.Zero,
@@ -284,9 +282,9 @@ public class TileMapComponentDynamicSortedLayerTests
 
         var compare = GetCompareSpriteDisplayData();
         var allSpriteDatas = GetSpriteDatas(spriteRendererComponent);
-        var topEntry = allSpriteDatas.Single(entry => ((RenderSortKey2D)GetField(entry, "SortKey")).StableId == 0);
-        var midEntry = allSpriteDatas.Single(entry => ((RenderSortKey2D)GetField(entry, "SortKey")).StableId == 999);
-        var bottomEntry = allSpriteDatas.Single(entry => ((RenderSortKey2D)GetField(entry, "SortKey")).StableId == 2);
+        var topEntry = allSpriteDatas.Single(entry => ((RenderSortKey2D)TestReflection.GetField(entry, "SortKey")).StableId == 0);
+        var midEntry = allSpriteDatas.Single(entry => ((RenderSortKey2D)TestReflection.GetField(entry, "SortKey")).StableId == 999);
+        var bottomEntry = allSpriteDatas.Single(entry => ((RenderSortKey2D)TestReflection.GetField(entry, "SortKey")).StableId == 2);
 
         Assert.True((int)compare.Invoke(null, new[] { topEntry, midEntry })! < 0);
         Assert.True((int)compare.Invoke(null, new[] { midEntry, bottomEntry })! < 0);
@@ -294,7 +292,7 @@ public class TileMapComponentDynamicSortedLayerTests
 
     private static float GetVertexTextureCoordinateX(object spriteDisplayData, string vertexFieldName)
     {
-        var vertex = GetField(spriteDisplayData, vertexFieldName);
+        var vertex = TestReflection.GetField(spriteDisplayData, vertexFieldName);
         var textureCoordinateField = vertex.GetType().GetField("TextureCoordinate", BindingFlags.Instance | BindingFlags.Public);
         Assert.NotNull(textureCoordinateField);
         var textureCoordinate = (Vector2)textureCoordinateField!.GetValue(vertex)!;
@@ -380,11 +378,11 @@ public class TileMapComponentDynamicSortedLayerTests
 
         var world = new World();
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-        SetBaseField<Game>(game, "_components", new GameComponentCollection());
-        SetProperty(world, nameof(World.Game), game);
+        TestReflection.SetField(typeof(Game), game, "_components", new GameComponentCollection());
+        TestReflection.SetProperty(world, nameof(World.Game), game);
 
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.World), world);
+        TestReflection.SetProperty(entity, nameof(Entity.World), world);
 
         var component = new TileMapComponent { ChunkTileSize = chunkTileSize };
         entity.RootComponent = component;
@@ -395,11 +393,11 @@ public class TileMapComponentDynamicSortedLayerTests
         component.TileMapData = tileMapData.CreateWorldWorkingCopy();
         component.TileSetData = new TileSetData { TileSize = new Size(TilePixelSize, TilePixelSize) };
 
-        GetPrivateField<System.Collections.IList>(component, "_tileSets").Add(component.TileSetData);
-        GetPrivateField<System.Collections.IList>(component, "_tileSetTextures").Add(RuntimeHelpers.GetUninitializedObject(typeof(Texture2D)));
+        TestReflection.GetField<System.Collections.IList>(component, "_tileSets").Add(component.TileSetData);
+        TestReflection.GetField<System.Collections.IList>(component, "_tileSetTextures").Add(RuntimeHelpers.GetUninitializedObject(typeof(Texture2D)));
 
         var spriteRendererComponent = new SpriteRendererComponent(game);
-        SetPrivateField(component, "_spriteRendererComponent", spriteRendererComponent);
+        TestReflection.SetField(component, "_spriteRendererComponent", spriteRendererComponent);
 
         var tiles = new List<RecordingTile>();
         var layers = GetLayers(component);
@@ -433,34 +431,6 @@ public class TileMapComponentDynamicSortedLayerTests
         method!.Invoke(component, new object[] { layer, 0 });
     }
 
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
-    }
-
-    private static void SetBaseField<TBase>(object instance, string fieldName, object value)
-    {
-        var field = typeof(TBase).GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
-    }
-
-    private static void SetPrivateField(object instance, string fieldName, object value)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
-    }
-
-    private static TField GetPrivateField<TField>(object instance, string fieldName)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (TField)field!.GetValue(instance)!;
-    }
-
     private static List<object> GetSpriteDatas(SpriteRendererComponent spriteRendererComponent)
     {
         var field = typeof(SpriteRendererComponent).GetField("_spriteDatas", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -480,13 +450,6 @@ public class TileMapComponentDynamicSortedLayerTests
         var method = typeof(SpriteRendererComponent).GetMethod("CompareSpriteDisplayData", BindingFlags.Static | BindingFlags.NonPublic);
         Assert.NotNull(method);
         return method!;
-    }
-
-    private static object GetField(object instance, string fieldName)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return field!.GetValue(instance)!;
     }
 
     private sealed class RecordingTile : Tile

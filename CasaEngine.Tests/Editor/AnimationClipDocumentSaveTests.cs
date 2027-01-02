@@ -73,16 +73,13 @@ public sealed class AnimationClipDocumentSaveTests : IDisposable
         var skeleton = new SkeletonDefinition(new[] { new SkeletonJointDefinition("Root", -1, BoneTransform.Identity, Matrix.Identity, 0) });
         var asset = new AnimationClipAsset();
         asset.Load(JsonHelper.ParseObject(File.ReadAllText(_file)));
-        Set(document, "_animationClipAsset", asset);
-        Set(document, "_loadedRelativePath", "Walk.skeletonAnim");
-        Set(document, "_selectedClip", new AnimationClip("Walk", skeleton, Array.Empty<JointAnimationTrack>(), 2f));
+        TestReflection.SetField(typeof(AnimationClipPreviewPanel), document, "_animationClipAsset", asset);
+        TestReflection.SetField(typeof(AnimationClipPreviewPanel), document, "_loadedRelativePath", "Walk.skeletonAnim");
+        TestReflection.SetField(typeof(AnimationClipPreviewPanel), document, "_selectedClip", new AnimationClip("Walk", skeleton, Array.Empty<JointAnimationTrack>(), 2f));
         document.ShowClipEvents(asset.Events);
         EditorHistoryService.Current.SetActiveContext(Context);
         return document;
     }
-
-    private static void Set(AnimationClipPreviewPanel document, string field, object value)
-        => typeof(AnimationClipPreviewPanel).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(document, value);
 
     private static void Add(AnimationClipPreviewPanel document, AnimationEventAsset value)
         => document.ApplyEventEdit("Add event", AnimationEventListEdits.Insert(document.EditableEvents, new[] { value }, value.TimeSeconds, 2f));

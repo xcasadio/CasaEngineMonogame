@@ -37,10 +37,10 @@ public sealed class ViewportInspectorPartTests : IDisposable
 
         var editor = (GameEditor)RuntimeHelpers.GetUninitializedObject(typeof(GameEditor));
         GC.SuppressFinalize(editor);
-        Set(editor, "_editorSelection", _selection);
-        Set(editor, "_editorContext", EditorContextService.Current);
-        Set(editor, "_worldViewportPanel", _rig.Panel);
-        Set(editor, "_automationOptions", EditorAutomationOptions.Parse([]));
+        TestReflection.SetField(typeof(GameEditor), editor, "_editorSelection", _selection);
+        TestReflection.SetField(typeof(GameEditor), editor, "_editorContext", EditorContextService.Current);
+        TestReflection.SetField(typeof(GameEditor), editor, "_worldViewportPanel", _rig.Panel);
+        TestReflection.SetField(typeof(GameEditor), editor, "_automationOptions", EditorAutomationOptions.Parse([]));
         _rig.Panel.SelectedEntityChanged += Handler<Entity>(editor, "OnViewportSelectedEntityChanged");
         _selection.SelectionChanged += Handler<Entity>(editor, "OnEditorSelectionChanged");
         _selection.ComponentSelectionChanged += Handler<EntityComponent>(editor, "OnEditorComponentSelectionChanged");
@@ -50,9 +50,6 @@ public sealed class ViewportInspectorPartTests : IDisposable
     private readonly Action<object?> _refresh;
 
     public void Dispose() => _rig.Dispose();
-
-    private static void Set(object target, string field, object value)
-        => typeof(GameEditor).GetField(field, All)!.SetValue(target, value);
 
     private static Action<T> Handler<T>(GameEditor editor, string name, bool noArgument = false)
     {

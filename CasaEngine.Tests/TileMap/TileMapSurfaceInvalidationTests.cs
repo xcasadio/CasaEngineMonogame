@@ -198,10 +198,10 @@ public class TileMapSurfaceInvalidationTests
         var componentsField = typeof(Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.NotNull(componentsField);
         componentsField!.SetValue(game, new GameComponentCollection());
-        SetProperty(world, nameof(World.Game), game);
+        TestReflection.SetProperty(world, nameof(World.Game), game);
 
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.World), world);
+        TestReflection.SetProperty(entity, nameof(Entity.World), world);
 
         var component = new TileMapComponent { ChunkTileSize = ChunkSize };
         entity.RootComponent = component;
@@ -217,8 +217,8 @@ public class TileMapSurfaceInvalidationTests
         component.TileMapData = tileMapData;
         component.TileSetData = new TileSetData { TileSize = new Size(TilePixelSize, TilePixelSize) };
 
-        GetPrivateList<TileSetData>(component, "_tileSets").Add(component.TileSetData);
-        GetPrivateList<Texture2D>(component, "_tileSetTextures").Add(null);
+        TestReflection.GetField<List<TileSetData>>(typeof(TileMapComponent), component, "_tileSets").Add(component.TileSetData);
+        TestReflection.GetField<List<Texture2D>>(typeof(TileMapComponent), component, "_tileSetTextures").Add(null);
 
         var layer = new TileMapLayer(layerData);
         for (var tileIndex = 0; tileIndex < MapSize * MapSize; tileIndex++)
@@ -240,25 +240,11 @@ public class TileMapSurfaceInvalidationTests
         return (List<TileMapLayer>)property!.GetValue(component)!;
     }
 
-    private static List<T> GetPrivateList<T>(TileMapComponent component, string fieldName)
-    {
-        var field = typeof(TileMapComponent).GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (List<T>)field!.GetValue(component)!;
-    }
-
     private static void InvokeBuildChunks(TileMapComponent component, TileMapLayer layer)
     {
         var method = typeof(TileMapComponent).GetMethod("BuildChunks", BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.NotNull(method);
         method!.Invoke(component, new object[] { layer, 0 });
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
     }
 
     private sealed class StubTile : Tile

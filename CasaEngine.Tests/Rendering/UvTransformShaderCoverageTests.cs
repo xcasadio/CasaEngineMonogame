@@ -19,7 +19,7 @@ public class UvTransformShaderCoverageTests
     public void EveryStaticMeshShader_TransformsEveryTextureCoordinateItOutputs_AndWrapsThemInEveryPixelShaderThatReadsThem(
         string shaderFileName, int expectedCalls, int expectedWrapCalls)
     {
-        string source = LoadShaderSource(shaderFileName);
+        string source = TestShaderText.Read(shaderFileName);
 
         var declarations = Regex.Matches(source, @"^\s*float4\s+UvTransform\b", RegexOptions.Multiline);
         Assert.Single(declarations);
@@ -46,17 +46,11 @@ public class UvTransformShaderCoverageTests
     [Fact]
     public void TheInclude_AppliesTheScaleThenTheOffset_ThenWrapsOnlyWhenTheRectangleIsActive()
     {
-        string source = LoadShaderSource("UvTransform.fxh");
+        string source = TestShaderText.Read("UvTransform.fxh");
 
         Assert.Contains("return texCoord * UvTransform.xy + UvTransform.zw;", source);
         Assert.Contains("float2 wrapped = UvWrapRect.xy + frac((texCoord - UvWrapRect.xy) / size) * size;", source);
         Assert.Contains("wrapped = clamp(wrapped, UvWrapClamp.xy, UvWrapClamp.zw);", source);
         Assert.Contains("return UvWrapRect.z > 0.0f ? wrapped : texCoord;", source);
-    }
-
-    private static string LoadShaderSource(string shaderFileName)
-    {
-        string directory = TestRepository.FindRoot();
-        return File.ReadAllText(Path.Combine(directory, "CasaEngine", "Content", "Shaders", shaderFileName)).Replace("\r\n", "\n");
     }
 }

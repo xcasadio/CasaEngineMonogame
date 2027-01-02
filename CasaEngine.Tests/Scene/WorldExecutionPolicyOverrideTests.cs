@@ -42,15 +42,8 @@ public class WorldExecutionPolicyOverrideTests
             world.ExecutionPolicyOverride = ownPolicy;
         }
 
-        SetProperty(world, nameof(World.Game), CreateGame(gamePolicy));
+        TestReflection.SetProperty(world, nameof(World.Game), CreateGame(gamePolicy));
         return world;
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
     }
 
     private static AnimatedSpriteComponent CreateAnimatedSprite(World world, AnimationType animationType = AnimationType.Loop)
@@ -67,7 +60,7 @@ public class WorldExecutionPolicyOverrideTests
         component.SetCurrentAnimation(0, true);
 
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.World), world);
+        TestReflection.SetProperty(entity, nameof(Entity.World), world);
         entity.RootComponent = component;
         return component;
     }
@@ -260,10 +253,10 @@ public class WorldExecutionPolicyOverrideTests
     {
         var world = CreateWorld(GameplayExecutionPolicies.Runtime, GameplayExecutionPolicies.EditorPreview);
         var worldProxy = new CountingProxy();
-        SetProperty(world, nameof(World.GameplayProxy), worldProxy);
+        TestReflection.SetProperty(world, nameof(World.GameplayProxy), worldProxy);
         var entityProxy = new CountingProxy();
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.GameplayProxy), entityProxy);
+        TestReflection.SetProperty(entity, nameof(Entity.GameplayProxy), entityProxy);
         EditorWorldEditingService.AddEntity(world, entity); // an entity that never entered a world is inactive and is not updated (ADR-0256)
 
         world.BeginPlay();
@@ -279,10 +272,10 @@ public class WorldExecutionPolicyOverrideTests
     {
         var world = CreateWorld(GameplayExecutionPolicies.Runtime, ownPolicy: null);
         var worldProxy = new CountingProxy();
-        SetProperty(world, nameof(World.GameplayProxy), worldProxy);
+        TestReflection.SetProperty(world, nameof(World.GameplayProxy), worldProxy);
         var entityProxy = new CountingProxy();
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.GameplayProxy), entityProxy);
+        TestReflection.SetProperty(entity, nameof(Entity.GameplayProxy), entityProxy);
         EditorWorldEditingService.AddEntity(world, entity); // an entity that never entered a world is inactive and is not updated (ADR-0256)
 
         world.BeginPlay();

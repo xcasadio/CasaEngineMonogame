@@ -29,16 +29,16 @@ public class ColorPipelineRendererTests
     [Fact]
     public void EachSceneRenderer_BindsTheConstantFromTheEnvironmentOfTheFrame()
     {
-        string particles = LoadSource("Framework", "Application", "Components", "ParticleRendererComponent.cs");
+        string particles = TestShaderText.ReadEngineFile("Framework", "Application", "Components", "ParticleRendererComponent.cs");
         Assert.Contains("ShaderParameterNames.ColorPipelineIsLinear]?.SetValue(frame.Environment.LinearColorActive ? 1.0f : 0.0f)", particles);
 
-        string lines = LoadSource("Framework", "Application", "Components", "Line3dRendererComponent.cs");
+        string lines = TestShaderText.ReadEngineFile("Framework", "Application", "Components", "Line3dRendererComponent.cs");
         Assert.Contains("lineCount, frame.Environment.LinearColorActive);", lines);
         Assert.Contains("ShaderParameterNames.ColorPipelineIsLinear]?.SetValue(linearColor ? 1.0f : 0.0f)", lines);
 
         // Sprites: the shared sprite effect and the PSX quad effect, on every flush and on the static batch (which has a
         // frame).
-        string sprites = LoadSource("Framework", "Application", "Components", "SpriteRendererComponent.cs");
+        string sprites = TestShaderText.ReadEngineFile("Framework", "Application", "Components", "SpriteRendererComponent.cs");
         Assert.Contains("_linearColor = frame.Environment.LinearColorActive;", sprites);
         Assert.Contains("PoseColorPipeline(_effect, _linearColor);", sprites);
         Assert.Contains("PoseColorPipeline(quadEffect, _linearColor);", sprites);
@@ -48,7 +48,7 @@ public class ColorPipelineRendererTests
     [Fact]
     public void TheDefaultPipeline_SkipsThePostTonemapRenderersOnlyInTheLinearScenePhase()
     {
-        string source = LoadSource("Framework", "Rendering", "DefaultViewPipeline.cs");
+        string source = TestShaderText.ReadEngineFile("Framework", "Rendering", "DefaultViewPipeline.cs");
 
         // RenderView (the whole view) always flushes everything; RenderScene skips them only when the view really draws
         // through the HDR target, so the legacy order and states are untouched.
@@ -60,7 +60,7 @@ public class ColorPipelineRendererTests
     [Fact]
     public void TheRenderPipeline_FlushesThePostTonemapRenderersBetweenTheTonemapAndTheInterface()
     {
-        string source = LoadSource("Framework", "Rendering", "RenderPipeline.cs");
+        string source = TestShaderText.ReadEngineFile("Framework", "Rendering", "RenderPipeline.cs");
 
         int tonemap = source.IndexOf("DrawTonemap(hdrTarget, viewRectangle.Width", StringComparison.Ordinal);
         int flush = source.IndexOf("FlushPostTonemapRenderers(view, in frame);", StringComparison.Ordinal);
@@ -76,7 +76,7 @@ public class ColorPipelineRendererTests
     [Fact]
     public void TheScreenRenderer_DrawsWithoutDepthTestAfterTheTonemappingAndAsBeforeOtherwise()
     {
-        string source = LoadSource("Framework", "Application", "Components", "Renderer2DComponent.cs");
+        string source = TestShaderText.ReadEngineFile("Framework", "Application", "Components", "Renderer2DComponent.cs");
 
         Assert.Contains("FlushQueues(depthTest: true);", source);
         Assert.Contains("FlushQueues(depthTest: !frame.ComposedAfterTonemap);", source);
@@ -85,14 +85,14 @@ public class ColorPipelineRendererTests
 
         // The composition after the tonemapping tells the layer that the depth of the scene is not bound; every view gets the
         // layer before it is drawn (ADR-0391).
-        Assert.Contains("frame with { ComposedAfterTonemap = true }", LoadSource("Framework", "Rendering", "RenderPipeline.cs"));
-        Assert.Contains("Renderer2DComponent.RegisterOn(view);", LoadSource("Framework", "Application", "CasaEngineGame.cs"));
+        Assert.Contains("frame with { ComposedAfterTonemap = true }", TestShaderText.ReadEngineFile("Framework", "Rendering", "RenderPipeline.cs"));
+        Assert.Contains("Renderer2DComponent.RegisterOn(view);", TestShaderText.ReadEngineFile("Framework", "Application", "CasaEngineGame.cs"));
     }
 
     [Fact]
     public void TheSkyBackground_DecodesItsGradientAndSunOnTheCpuInTheLinearPipeline()
     {
-        string source = LoadSource("Framework", "Rendering", "SkyBackgroundViewPipeline.cs");
+        string source = TestShaderText.ReadEngineFile("Framework", "Rendering", "SkyBackgroundViewPipeline.cs");
 
         // The gradient is drawn from a floating-point copy of its colours decoded to linear light (8 bits would crush the dark
         // end); the sun colour is decoded before its 0.65 factor; the legacy path draws the unchanged texture and colour.
@@ -102,11 +102,5 @@ public class ColorPipelineRendererTests
         Assert.Contains("linearColor ? EnsureLinearGradientTexture() : _gradientTexture", source);
         Assert.Contains("linearColor ? ColorSpace.Decode(Sky.SunColor.ToVector3()) : Sky.SunColor.ToVector3()", source);
         Assert.Contains("new Color(new Vector4(sunColor * 0.65f, 1.0f))", source);
-    }
-
-    private static string LoadSource(params string[] relativeSegments)
-    {
-        string path = Path.Combine(new[] { TestRepository.FindRoot(), "CasaEngine" }.Concat(relativeSegments).ToArray());
-        return File.ReadAllText(path).Replace("\r\n", "\n");
     }
 }

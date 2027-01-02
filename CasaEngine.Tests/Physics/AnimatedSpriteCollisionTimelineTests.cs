@@ -263,14 +263,14 @@ public class AnimatedSpriteCollisionTimelineTests
         component.AddAnimation(new Animation2d(animation));
         component.SetCurrentAnimation(0, true);
 
-        Assert.Equal(firstSpriteId, GetPrivateField<Guid>(component, "_currentSpriteId"));
+        Assert.Equal(firstSpriteId, TestReflection.GetField<Guid>(component, "_currentSpriteId"));
 
         GetSampler(component).Seek(0.5f);
         component.ClearBoundingBoxDirtyRecursive();
 
         InvokePrivate(component, "UpdateCurrentSprite");
 
-        Assert.Equal(secondSpriteId, GetPrivateField<Guid>(component, "_currentSpriteId"));
+        Assert.Equal(secondSpriteId, TestReflection.GetField<Guid>(component, "_currentSpriteId"));
         Assert.True(component.IsBoundingBoxDirty);
     }
 
@@ -285,8 +285,8 @@ public class AnimatedSpriteCollisionTimelineTests
         var assetContentManager = CreateAssetContentManagerWithOneTexture(out var spriteSheetAssetId);
 
         var component = new AnimatedSpriteComponent();
-        SetPrivateField(component, "_assetContentManager", assetContentManager);
-        GetPrivateField<Dictionary<Guid, SpriteData>>(component, "_spriteDataById")
+        TestReflection.SetField(component, "_assetContentManager", assetContentManager);
+        TestReflection.GetField<Dictionary<Guid, SpriteData>>(component, "_spriteDataById")
             .Add(spriteAssetId, new SpriteData { SpriteSheetAssetId = spriteSheetAssetId });
 
         var reloadedSpriteData = new SpriteData { Name = "reloaded", SpriteSheetAssetId = spriteSheetAssetId };
@@ -294,8 +294,8 @@ public class AnimatedSpriteCollisionTimelineTests
         Assert.False(component.ReloadSpriteAsset(Guid.NewGuid(), reloadedSpriteData));
         Assert.True(component.ReloadSpriteAsset(spriteAssetId, reloadedSpriteData));
 
-        Assert.Same(reloadedSpriteData, GetPrivateField<Dictionary<Guid, SpriteData>>(component, "_spriteDataById")[spriteAssetId]);
-        Assert.NotNull(GetPrivateField<Dictionary<Guid, Sprite>>(component, "_spriteById")[spriteAssetId]);
+        Assert.Same(reloadedSpriteData, TestReflection.GetField<Dictionary<Guid, SpriteData>>(component, "_spriteDataById")[spriteAssetId]);
+        Assert.NotNull(TestReflection.GetField<Dictionary<Guid, Sprite>>(component, "_spriteById")[spriteAssetId]);
     }
 
     // ---- ADR-0257: the timeline bodies exist while the component is active (task B5, G2) ----
@@ -310,7 +310,7 @@ public class AnimatedSpriteCollisionTimelineTests
         {
             Physics = new PhysicsWorld(useExternalViewManagement: false);
             World = Application.EntityLeavesWorldDetachTests.CreateWorld();
-            SetProperty(World, nameof(CasaEngine.Framework.Scene.World.World.PhysicsWorld), Physics);
+            TestReflection.SetProperty(World, nameof(CasaEngine.Framework.Scene.World.World.PhysicsWorld), Physics);
 
             var animation = new Animation2dData { AnimationType = AnimationType.Once };
             animation.CollisionKeyframes.Add(BuildKeyframe(0.2f, new ColliderFixture(new Box()) { Tag = "swing" }));
@@ -768,7 +768,7 @@ public class AnimatedSpriteCollisionTimelineTests
             (Texture2D)RuntimeHelpers.GetUninitializedObject(typeof(Texture2D)));
 
         var texture = new CasaEngine.Framework.Assets.Textures.Texture();
-        SetPrivateField(texture, "_texture2dAssetId", texture2dAssetId);
+        TestReflection.SetField(texture, "_texture2dAssetId", texture2dAssetId);
 
         spriteSheetAssetId = Guid.NewGuid();
         assetContentManager.Register(spriteSheetAssetId, texture);
@@ -795,11 +795,11 @@ public class AnimatedSpriteCollisionTimelineTests
         var world = new CasaEngine.Framework.Scene.World.World();
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
         game.ExecutionPolicy = GameplayExecutionPolicies.Runtime;
-        SetProperty(world, nameof(CasaEngine.Framework.Scene.World.World.Game), game);
-        SetProperty(world, nameof(CasaEngine.Framework.Scene.World.World.PhysicsWorld), physicsWorldContext);
+        TestReflection.SetProperty(world, nameof(CasaEngine.Framework.Scene.World.World.Game), game);
+        TestReflection.SetProperty(world, nameof(CasaEngine.Framework.Scene.World.World.PhysicsWorld), physicsWorldContext);
 
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.World), world);
+        TestReflection.SetProperty(entity, nameof(Entity.World), world);
 
         var entityRoot = new TestSceneComponent();
         entity.RootComponent = entityRoot;
@@ -820,7 +820,7 @@ public class AnimatedSpriteCollisionTimelineTests
         }
 
         configure?.Invoke(component);
-        SetPrivateField(component, "_physicsWorldContext", physicsWorldContext);
+        TestReflection.SetField(component, "_physicsWorldContext", physicsWorldContext);
         // The component is active in its world: the timeline bodies exist only then (ADR-0257).
         entity.CompleteEntry();
         component.AddAnimation(new Animation2d(animation));
@@ -835,11 +835,11 @@ public class AnimatedSpriteCollisionTimelineTests
         var world = new CasaEngine.Framework.Scene.World.World();
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
         game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
-        SetProperty(world, nameof(CasaEngine.Framework.Scene.World.World.Game), game);
-        SetProperty(world, nameof(CasaEngine.Framework.Scene.World.World.PhysicsWorld), physicsWorldContext);
+        TestReflection.SetProperty(world, nameof(CasaEngine.Framework.Scene.World.World.Game), game);
+        TestReflection.SetProperty(world, nameof(CasaEngine.Framework.Scene.World.World.PhysicsWorld), physicsWorldContext);
 
         var entity = new Entity();
-        SetProperty(entity, nameof(Entity.World), world);
+        TestReflection.SetProperty(entity, nameof(Entity.World), world);
 
         var root = new TestSceneComponent();
         entity.RootComponent = root;
@@ -858,12 +858,12 @@ public class AnimatedSpriteCollisionTimelineTests
 
     private static List<PhysicsBody> GetActiveCollisionBodiesOrNull(AnimatedSpriteComponent component)
     {
-        return GetPrivateField<List<PhysicsBody>>(component, "_activeCollisionBodies");
+        return TestReflection.GetField<List<PhysicsBody>>(component, "_activeCollisionBodies");
     }
 
     private static int CountCachedBodies(AnimatedSpriteComponent component)
     {
-        var cache = GetPrivateField<Dictionary<Animation2dCompositionSampler, List<PhysicsBody>[]>>(component, "_collisionBodiesBySampler");
+        var cache = TestReflection.GetField<Dictionary<Animation2dCompositionSampler, List<PhysicsBody>[]>>(component, "_collisionBodiesBySampler");
         int count = 0;
 
         foreach (var bodiesByKeyframe in cache.Values)
@@ -879,21 +879,7 @@ public class AnimatedSpriteCollisionTimelineTests
 
     private static Animation2dCompositionSampler GetSampler(AnimatedSpriteComponent component)
     {
-        return GetPrivateField<Animation2dCompositionSampler>(component, "_currentCompositionSampler");
-    }
-
-    private static T GetPrivateField<T>(object target, string fieldName)
-    {
-        var field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (T)field!.GetValue(target);
-    }
-
-    private static void SetPrivateField(object target, string fieldName, object value)
-    {
-        var field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(target, value);
+        return TestReflection.GetField<Animation2dCompositionSampler>(component, "_currentCompositionSampler");
     }
 
     private static void InvokePrivate(object target, string methodName)
@@ -901,13 +887,6 @@ public class AnimatedSpriteCollisionTimelineTests
         var method = target.GetType().GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.NotNull(method);
         method!.Invoke(target, null);
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
     }
 
     private sealed class TestSceneComponent : SceneComponent

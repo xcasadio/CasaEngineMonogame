@@ -93,8 +93,7 @@ public sealed class FaceCameraSpriteGpuTests
             GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
             var harness = new WorldVideoHarness(null, device);
             harness.PrepareRendering(GpuDeviceHost.Instance.Game);
-            SetField(harness.Renderer, "_screenTexelEffect",
-                GpuDeviceHost.Instance.Game.Content.Load<Effect>(SpriteRendererComponent.ScreenTexelSpriteContentName));
+            TestReflection.SetField(harness.Renderer, "_screenTexelEffect", GpuDeviceHost.Instance.Game.Content.Load<Effect>(SpriteRendererComponent.ScreenTexelSpriteContentName));
             var camera = new PerspectiveCameraComponent { LocalOrientation = Quaternion.CreateFromYawPitchRoll(0.5f, -0.4f, 0.3f) };
             camera.FarPlane = 1000f;
             camera.NearPlane = 1f;
@@ -146,8 +145,7 @@ public sealed class FaceCameraSpriteGpuTests
         GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
         var harness = new WorldVideoHarness(null, device);
         harness.PrepareRendering(GpuDeviceHost.Instance.Game);
-        SetField(harness.Renderer, "_screenTexelEffect",
-            GpuDeviceHost.Instance.Game.Content.Load<Effect>(SpriteRendererComponent.ScreenTexelSpriteContentName));
+        TestReflection.SetField(harness.Renderer, "_screenTexelEffect", GpuDeviceHost.Instance.Game.Content.Load<Effect>(SpriteRendererComponent.ScreenTexelSpriteContentName));
 
         //  A camera far from the origin of the world, with yaw, pitch and roll. It joins no world, so its viewport is set here.
         var camera = new PerspectiveCameraComponent
@@ -213,28 +211,14 @@ public sealed class FaceCameraSpriteGpuTests
             Origin = new Point(size / 2, size / 2),
         };
         var sprite = (Sprite)RuntimeHelpers.GetUninitializedObject(typeof(Sprite));
-        SetBackingField(sprite, nameof(Sprite.Texture), new CasaEngine.Framework.Assets.Textures.Texture { Resource = texture });
-        SetBackingField(sprite, nameof(Sprite.SpriteData), spriteData);
+        TestReflection.SetBackingField(sprite, nameof(Sprite.Texture), new CasaEngine.Framework.Assets.Textures.Texture { Resource = texture });
+        TestReflection.SetBackingField(sprite, nameof(Sprite.SpriteData), spriteData);
 
         var component = new StaticSpriteComponent();
-        SetField(component, "_spriteData", spriteData);
-        SetField(component, "_sprite", sprite);
-        SetField(component, "_spriteRendererComponent", renderer);
+        TestReflection.SetField(component, "_spriteData", spriteData);
+        TestReflection.SetField(component, "_sprite", sprite);
+        TestReflection.SetField(component, "_spriteRendererComponent", renderer);
         return component;
-    }
-
-    private static void SetField(object instance, string name, object value)
-    {
-        var field = instance.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        var field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
     }
 
     private static Color PixelAt(byte[] pixels, int x, int y)

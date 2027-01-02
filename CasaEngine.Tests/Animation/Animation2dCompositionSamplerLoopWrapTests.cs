@@ -224,7 +224,7 @@ internal static class AnimatedSpriteClockTestHost
         game.ExecutionPolicy = GameplayExecutionPolicies.Runtime;
         var componentsField = typeof(Microsoft.Xna.Framework.Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!;
         componentsField.SetValue(game, new Microsoft.Xna.Framework.GameComponentCollection());
-        SetProperty(world, nameof(CasaEngine.Framework.Scene.World.World.Game), game);
+        TestReflection.SetProperty(world, nameof(CasaEngine.Framework.Scene.World.World.Game), game);
 
         var component = new AnimatedSpriteComponent();
         PlaceInWorld(component, world);
@@ -236,15 +236,8 @@ internal static class AnimatedSpriteClockTestHost
     {
         var entityRoot = new HostSceneComponent();
         var entity = new Entity { RootComponent = entityRoot };
-        SetProperty(entity, nameof(Entity.World), world);
+        TestReflection.SetProperty(entity, nameof(Entity.World), world);
         entityRoot.AddChildComponent(component);
-    }
-
-    private static void SetProperty<TTarget, TValue>(TTarget target, string propertyName, TValue value)
-    {
-        var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(property);
-        property!.SetValue(target, value);
     }
 
     private sealed class HostSceneComponent : SceneComponent

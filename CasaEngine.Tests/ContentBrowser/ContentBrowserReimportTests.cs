@@ -108,12 +108,12 @@ public sealed class ContentBrowserReimportTests : IDisposable
         harness.AdvanceFrame(0);
         harness.AdvanceFrame(16);
         var panel = (ContentBrowserPanel)RuntimeHelpers.GetUninitializedObject(typeof(ContentBrowserPanel));
-        SetField(panel, "_detailView", detailView);
-        SetField(panel, "_activeContentView", detailView);
-        SetField(panel, "_contextMenu", new ContentContextMenu(harness.Window));
-        SetField(panel, "_contextMenuExtensions", NewValueOf("_contextMenuExtensions"));
-        SetField(panel, "_clipboardPaths", new List<string>());
-        SetField(panel, "_contentViewHost", new MGContentPresenter(harness.Window));
+        TestReflection.SetField(typeof(ContentBrowserPanel), panel, "_detailView", detailView);
+        TestReflection.SetField(typeof(ContentBrowserPanel), panel, "_activeContentView", detailView);
+        TestReflection.SetField(typeof(ContentBrowserPanel), panel, "_contextMenu", new ContentContextMenu(harness.Window));
+        TestReflection.SetField(typeof(ContentBrowserPanel), panel, "_contextMenuExtensions", NewValueOf("_contextMenuExtensions"));
+        TestReflection.SetField(typeof(ContentBrowserPanel), panel, "_clipboardPaths", new List<string>());
+        TestReflection.SetField(typeof(ContentBrowserPanel), panel, "_contentViewHost", new MGContentPresenter(harness.Window));
         panel.ReimportHost = Host();
         typeof(ContentBrowserPanel).GetMethod("ConfigureContentViewInteractions", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(panel, new object[] { detailView.RootElement });
@@ -350,9 +350,6 @@ public sealed class ContentBrowserReimportTests : IDisposable
         => File.WriteAllText(_original, $"v 0 0 0\nv 1 0 0\nv 0 {height.ToString(System.Globalization.CultureInfo.InvariantCulture)} 0\nf 1 2 3\n");
 
     private string Full(string relative) => Path.Combine(_project, relative);
-
-    private static void SetField(object target, string name, object value)
-        => typeof(ContentBrowserPanel).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(target, value);
 
     private static object NewValueOf(string name)
         => Activator.CreateInstance(typeof(ContentBrowserPanel).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.FieldType)!;

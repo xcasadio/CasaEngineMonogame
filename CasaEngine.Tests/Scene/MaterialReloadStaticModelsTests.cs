@@ -26,25 +26,22 @@ public class MaterialReloadStaticModelsTests
     public MaterialReloadStaticModelsTests()
     {
         _game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-        Set(typeof(Microsoft.Xna.Framework.Game), _game, "_components", new Microsoft.Xna.Framework.GameComponentCollection());
+        TestReflection.SetField(typeof(Microsoft.Xna.Framework.Game), _game, "_components", new Microsoft.Xna.Framework.GameComponentCollection());
         var context = new EngineRuntimeContext(null, Path.GetTempPath(), _ => null);
         var manager = new GameManager(null);
-        Set(typeof(GameManager), manager, "_currentWorld", _world);
+        TestReflection.SetField(typeof(GameManager), manager, "_currentWorld", _world);
         SetProperty(_game, nameof(CasaEngineGame.AssetContentManager), new AssetContentManager { RuntimeContext = context });
         SetProperty(_game, nameof(CasaEngineGame.GameManager), manager);
         SetProperty(_game, nameof(CasaEngineGame.RuntimeContext), context);
         SetProperty(_game, nameof(CasaEngineGame.MaterialCache), new MaterialCache());
-        Set(typeof(CasaEngineGame), _game, "_materialDependencyIndex", Activator.CreateInstance(
+        TestReflection.SetField(typeof(CasaEngineGame), _game, "_materialDependencyIndex", Activator.CreateInstance(
             typeof(CasaEngineGame).Assembly.GetType("CasaEngine.Framework.Materials.Authoring.MaterialDependencyIndex")!, true));
         SetProperty(_world, nameof(World.Game), _game);
-        Set(typeof(GameManager), manager, "_game", _game);
+        TestReflection.SetField(typeof(GameManager), manager, "_game", _game);
     }
 
-    private static void Set(Type type, object instance, string field, object value)
-        => type.GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(instance, value);
-
     private static void SetProperty(object instance, string property, object value)
-        => Set(instance.GetType(), instance, $"<{property}>k__BackingField", value);
+        => TestReflection.SetField(instance.GetType(), instance, $"<{property}>k__BackingField", value);
 
     private static Dictionary<int, MaterialBase> Mark(StaticModelComponent component)
         => (Dictionary<int, MaterialBase>)(Part(component).MaterialOverridesBySlotIndex = new Dictionary<int, MaterialBase>());
@@ -54,7 +51,7 @@ public class MaterialReloadStaticModelsTests
     {
         var component = NewModel(Edited);
         AddToWorld(component);
-        Set(typeof(GameManager), _game.GameManager, "_currentWorld", null);
+        TestReflection.SetField(typeof(GameManager), _game.GameManager, "_currentWorld", null);
         _game.GameManager.ViewManager.Add(new RenderView(_world, new PerspectiveCameraComponent(), new BackBufferSurface(new Rectangle(0, 0, 320, 200))));
         // Two views of one world: it is refreshed once.
         _game.GameManager.ViewManager.Add(new RenderView(_world, new PerspectiveCameraComponent(), new BackBufferSurface(new Rectangle(0, 0, 320, 200))));
@@ -91,7 +88,7 @@ public class MaterialReloadStaticModelsTests
         var drawn = Mark(component);
         var untouched = Mark(unused);
         _world.Sleep();
-        Set(typeof(GameManager), _game.GameManager, "_currentWorld", new World());
+        TestReflection.SetField(typeof(GameManager), _game.GameManager, "_currentWorld", new World());
 
         _game.ReloadMaterialAsset(Edited);
         Assert.Same(drawn, Part(component).MaterialOverridesBySlotIndex);
@@ -114,7 +111,7 @@ public class MaterialReloadStaticModelsTests
         var model = new StaticModel { RootNode = new StaticModelNode { Name = "root", MeshIndex = 0 } };
         model.Meshes.Add(new StaticModelMesh { Name = "Body", SlotName = "Body", MaterialSlotIndex = 0 });
         // Buffers need a GraphicsDevice, and the parts of this model draw nothing.
-        Set(typeof(StaticModel), model, "_isInitialized", true);
+        TestReflection.SetField(typeof(StaticModel), model, "_isInitialized", true);
         var component = new StaticModelComponent { StaticModel = model };
         component.MaterialOverrides.Add(new MaterialSlotOverride { SlotName = "Body", SlotIndex = 0, MaterialAssetId = chosen });
         return component;

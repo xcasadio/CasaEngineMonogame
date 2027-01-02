@@ -276,10 +276,10 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
             sprite.LocalPosition = new Vector3(0f, 0f, z);
             Scene.Harness.AddToWorld(entity);
             Sprite picture = CreateSprite(texture);
-            SetField(sprite, "_sprite", picture);
-            SetField(sprite, "_spriteData", picture.SpriteData);
-            SetField(sprite, "_spriteRendererComponent", Scene.Sprites);
-            SetField(sprite, "_depthSortable2DComponent", keyed ? new DepthSortable2DComponent() : null);
+            TestReflection.SetField(sprite, "_sprite", picture);
+            TestReflection.SetField(sprite, "_spriteData", picture.SpriteData);
+            TestReflection.SetField(sprite, "_spriteRendererComponent", Scene.Sprites);
+            TestReflection.SetField(sprite, "_depthSortable2DComponent", keyed ? new DepthSortable2DComponent() : null);
             sprite.Submit(WholeTarget);
         }
 
@@ -356,11 +356,8 @@ public sealed partial class TranslucentMeshSpriteOrderGpuTests
     {
         var data = new SpriteData { PositionInTexture = texture.Bounds, Origin = new Point(texture.Width / 2, texture.Height / 2) };
         var sprite = (Sprite)RuntimeHelpers.GetUninitializedObject(typeof(Sprite));
-        SetBackingField(sprite, nameof(Sprite.Texture), new CasaEngine.Framework.Assets.Textures.Texture { Resource = texture });
-        SetBackingField(sprite, nameof(Sprite.SpriteData), data);
+        TestReflection.SetBackingField(sprite, nameof(Sprite.Texture), new CasaEngine.Framework.Assets.Textures.Texture { Resource = texture });
+        TestReflection.SetBackingField(sprite, nameof(Sprite.SpriteData), data);
         return sprite;
     }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-        => instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(instance, value);
 }
