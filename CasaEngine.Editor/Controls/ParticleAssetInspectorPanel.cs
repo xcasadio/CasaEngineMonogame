@@ -959,6 +959,14 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
             return;
         }
 
+        // A play session suspends the history: a change it could not record must not reach the effect.
+        if (TryGetHistoryContext(out _) && EditorHistoryService.Current.RefuseWhileSuspended(BuildParticleCommandDescription(label)))
+        {
+            _lastChangeFailure = $"Failed to update {label}: the effect cannot be edited during a play session.";
+            SetStatus(_lastChangeFailure);
+            return;
+        }
+
         // Set until the change is known to be one the history can record.
         EffectEditSnapshot? unrecorded = null;
         try

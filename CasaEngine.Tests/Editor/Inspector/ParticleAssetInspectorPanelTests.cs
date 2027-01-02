@@ -1699,6 +1699,28 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void A_Change_The_Suspended_History_Refuses_Is_Not_Applied()
+    {
+        var rig = Open();
+        int before = rig.Emitter(0).MaxParticles;
+        EditorHistoryService.Current.IsSuspended = true;
+        try
+        {
+            rig.Panel.TryApplyPropertyValue("emitter0.max_particles", (before + 7).ToString(), out _);
+            rig.Panel.RemoveEmitter(1);
+        }
+        finally
+        {
+            EditorHistoryService.Current.IsSuspended = false;
+        }
+
+        Assert.Equal(before, rig.Emitter(0).MaxParticles);
+        Assert.Equal(2, rig.Asset.Emitters.Count);
+        Assert.False(rig.Panel.IsDirty);
+        Assert.False(EditorHistoryService.Current.TryGet(Context, out var stack) && stack.CanUndo);
+    }
+
+    [Fact]
     public void A_Value_Edit_Is_One_History_Entry_That_Undo_And_Redo_Put_Back()
     {
         var rig = Open();

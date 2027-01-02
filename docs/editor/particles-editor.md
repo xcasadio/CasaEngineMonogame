@@ -128,6 +128,8 @@ Its **Sub Emitters** group lists the event rules (see [particle-system-features.
 
 Removing or switching off a module that something else depends on is not blocked; the status line says what stops working. Today that is the **Ground Collision** of an emitter with a **Contact** sub-emitter rule.
 
+While a play session runs, the editor history is suspended: a change to the effect is refused, the status line says so, and the effect keeps its values.
+
 ### Forces
 
 Each [force](../engine/particle-system-features.md#forces) is a module of its own (Attraction, Vortex, Directional, Orbit, Radial, besides Gravity and Drag). While a force or one of its rows is selected, the preview draws its centre, its axis with an arrow at the tip and, for a vortex or an orbit, a circle with arrows in the direction of the turn. A [Directional](../engine/particle-system-features.md#directional-force) force has **Space** and **Direction** instead of a centre, and its mark is one arrow from the emitter, the way it pushes. The marks keep their size on the screen and never appear in a thumbnail.
