@@ -4506,6 +4506,8 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        // A number field read when it is left still holds the typed text: leave it before the preferences are written.
+        CommitFocusedTextBox(_desktop);
         _editorRuntime?.Preferences?.Flush();
         EntityDetailsPanel.SaveSharedInspectorSettings();
         _remoteControl?.Stop();

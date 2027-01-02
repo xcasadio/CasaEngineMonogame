@@ -4,6 +4,7 @@ using CasaEngine.Editor.Runtime;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Text;
+using MGUI.Shared.Helpers;
 using Thickness = MonoGame.Extended.Thickness;
 using HorizontalAlignment = MGUI.Core.UI.HorizontalAlignment;
 using VerticalAlignment = MGUI.Core.UI.VerticalAlignment;
@@ -105,7 +106,28 @@ internal sealed class EditorPreferencesPanel
         var scrollViewer = new MGScrollViewer(_window, ScrollBarVisibility.Auto, ScrollBarVisibility.Auto);
         scrollViewer.SetContent(stack);
         _rootContent = scrollViewer;
+        _rootContent.OnParentChanged += OnContentParentChanged;
         return _rootContent;
+    }
+
+    // The dock takes the content out of the tree when its tab is left or the panel is closed, and leaves the keyboard focus in it:
+    // a field read when it is left has to be left here.
+    private void OnContentParentChanged(object sender, EventArgs<MGElement> e)
+    {
+        if (e.NewValue != null)
+        {
+            return;
+        }
+
+        var desktop = _window.Desktop;
+        for (var element = desktop.FocusedKeyboardHandler as MGElement; element != null; element = element.Parent)
+        {
+            if (element == _rootContent)
+            {
+                GameEditor.CommitFocusedTextBox(desktop);
+                return;
+            }
+        }
     }
 
     private MGElement Header(string text)
