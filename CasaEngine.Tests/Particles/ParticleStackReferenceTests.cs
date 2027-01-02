@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using CasaEngine.EditorServices.Particles;
@@ -93,47 +93,59 @@ public sealed class ParticleStackReferenceTests
         Check($"written:{name}@", actual, details);
     }
 
-    /// <summary>What the writer makes of each document is the same text, byte for byte, as before the stack.</summary>
+    /// <summary>
+    /// A file of any earlier version, opened and saved, plays as before: the saved document is read again and compared with the
+    /// original, and saving it once more gives the same text.
+    /// </summary>
     [Fact]
-    public void Documents_AreWrittenAsTheCapturedReference()
+    public void ProjectFiles_SavedInTheStackFormat_PlayAsTheOriginal()
     {
-        var actual = new List<(string Key, ulong Hash)>();
-        var details = new StringBuilder();
-        foreach (string path in Directory.EnumerateFiles(Path.Combine(Root(), "Projects"), "*.particle", SearchOption.AllDirectories)
-                     .OrderBy(p => p.Replace('\\', '/'), StringComparer.Ordinal))
+        var reference = new ParticleStackReference();
+        foreach (string path in Directory.EnumerateFiles(Path.Combine(Root(), "Projects"), "*.particle", SearchOption.AllDirectories))
         {
-            string name = "bytes:project:" + Path.GetRelativePath(Path.Combine(Root(), "Projects"), path).Replace('\\', '/');
-            ulong hash = HashWritten(File.ReadAllText(path));
-            actual.Add((name, hash));
-            details.AppendLine($"{name} {Describe(hash)}");
-        }
+            string json = File.ReadAllText(path);
+            string saved = Save(json);
 
-        foreach (ParticleStackReferenceDocuments.Profile profile in ParticleStackReferenceDocuments.Profiles)
+            Assert.True(saved != null, path + " is not read.");
+            Assert.Equal(11, (int)JObject.Parse(saved)["version"]);
+            Assert.True(reference.Play(json) == reference.Play(saved), path + " plays differently once saved.");
+            Assert.Equal(saved, Save(saved));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(ProfileNames))]
+    public void WrittenDocuments_SavedInTheStackFormat_PlayAsTheOriginal(string name)
+    {
+        ParticleStackReferenceDocuments.Profile profile = ParticleStackReferenceDocuments.Profiles.Single(p => p.Name == name);
+        var reference = new ParticleStackReference();
+        var different = new List<string>();
+        int compared = 0;
+        foreach (int? version in Versions())
         {
-            foreach (int? version in Versions())
+            foreach (ParticleStackReferenceDocuments.Document document in ParticleStackReferenceDocuments.Create(profile, version))
             {
-                ulong combined = 14695981039346656037UL;
-                int count = 0;
-                foreach (ParticleStackReferenceDocuments.Document document in ParticleStackReferenceDocuments.Create(profile, version))
+                if (Save(document.Json) is not { } saved)
                 {
-                    ulong hash = HashWritten(document.Json);
-                    combined = (combined ^ hash) * 1099511628211UL;
-                    count++;
-                    details.AppendLine($"bytes:{profile.Name}@{version?.ToString() ?? "none"} {Describe(hash)} {document.Variant}");
+                    continue;
                 }
 
-                if (count > 0)
+                ulong original = reference.Play(document.Json);
+                ulong again = reference.Play(saved);
+                compared++;
+                if (original != again || saved != Save(saved))
                 {
-                    actual.Add(($"bytes:{profile.Name}@{version?.ToString() ?? "none"}:{count}", combined));
+                    different.Add($"{version?.ToString() ?? "none"} {document.Variant} {Describe(original)} {Describe(again)} {reference.LastError}");
                 }
             }
         }
 
-        Check("bytes:", actual, details);
+        Assert.True(compared > 0);
+        Assert.True(different.Count == 0, $"{different.Count} of {compared} documents differ once saved:\n" + string.Join('\n', different.Take(20)));
     }
 
-    // The hash of the text the writer makes of a document, or Refused when the reader does not accept it.
-    private static ulong HashWritten(string json)
+    // The text the editor saves for a document, or null when the reader does not accept it.
+    private static string Save(string json)
     {
         var asset = new ParticleEffectAsset();
         try
@@ -142,18 +154,12 @@ public sealed class ParticleStackReferenceTests
         }
         catch (Exception)
         {
-            return ParticleStackReference.Refused;
+            return null;
         }
 
         var node = new JObject();
         ParticleEffectAssetJsonWriter.Save(asset, node);
-        ulong hash = 14695981039346656037UL;
-        foreach (char character in node.ToString())
-        {
-            hash = (hash ^ character) * 1099511628211UL;
-        }
-
-        return hash;
+        return node.ToString();
     }
 
     [GpuTheory]
@@ -232,7 +238,8 @@ public sealed class ParticleStackReferenceTests
         }
 
         Assert.True(read.Count > 80, $"The keys of the reader are no longer found: {read.Count}.");
-        string[] missing = read.Except(written).Order(StringComparer.Ordinal).ToArray();
+        // "modules" is the key of version 11, which these documents do not reach.
+        string[] missing = read.Except(written).Except(["modules"]).Order(StringComparer.Ordinal).ToArray();
         Assert.True(missing.Length == 0, "Keys of the reader that no written document sets: " + string.Join(", ", missing));
     }
 

@@ -180,7 +180,7 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    public void HistoricalParticleVersionsReadAndSaveAsVersionTwo(int version)
+    public void HistoricalParticleVersionsReadAndSaveInTheStackFormat(int version)
     {
         var asset = new ParticleEffectAsset();
         asset.Load(JObject.Parse($$"""
@@ -199,8 +199,8 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
 
         var saved = new JObject();
         ParticleEffectAssetJsonWriter.Save(asset, saved);
-        Assert.Equal(2, (int)saved["version"]!);
-        Assert.Equal(2, (int)saved["schema_version"]!);
+        Assert.Equal(ParticleEffectAsset.CurrentVersion, (int)saved["version"]!);
+        Assert.Equal(ParticleEffectAsset.CurrentVersion, (int)saved["schema_version"]!);
         var reloaded = new ParticleEffectAsset();
         reloaded.Load(saved);
         AssertHistoricalEmitter(reloaded);
@@ -464,8 +464,7 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
         Assert.Equal(1, burst.CountMin);
         Assert.Equal(3, burst.CountMax);
         Assert.Equal(ParticleSimulationSpace.World, emitter.SimulationSpace);
-        Assert.Equal(new Vector3(0, -4, 0), new ParticleEmitterSettings(emitter).Gravity);
-        Assert.Equal(0.5f, new ParticleEmitterSettings(emitter).GravityScale);
+        Assert.Equal(new Vector3(0, -2, 0), new ParticleEmitterSettings(emitter).Gravity);
         Assert.Equal(ParticleRenderMode.Sprite, emitter.FindModule<DrawModule>().RenderMode);
         Assert.Equal(ParticleBlendMode.Additive, emitter.FindModule<DrawModule>().BlendMode);
         Assert.Equal(4, emitter.GetOrAddModule<FlipbookModule>().FrameCount);

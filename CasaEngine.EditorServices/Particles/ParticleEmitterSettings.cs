@@ -10,8 +10,6 @@ namespace CasaEngine.EditorServices.Particles;
 /// </summary>
 public sealed class ParticleEmitterSettings(ParticleEmitterDefinition emitter)
 {
-    private static readonly Vector3 DefaultGravity = new(0.0f, -9.81f, 0.0f);
-
     public float RateOverTime
     {
         get => emitter.FindModule<RateModule>()?.Rate ?? 0.0f;
@@ -28,23 +26,37 @@ public sealed class ParticleEmitterSettings(ParticleEmitterDefinition emitter)
         }
     }
 
-    public List<ParticleBurst> Bursts => emitter.GetOrAddModule<BurstsModule>().Bursts;
+    // Reading a setting never changes the stack: a module it does not have is read as a new one, which is not added. Writing
+    // goes through the Edit members, which add it.
+    public List<ParticleBurst> Bursts => emitter.FindModule<BurstsModule>()?.Bursts ?? new List<ParticleBurst>();
 
-    public ShapeModule Shape => emitter.GetOrAddModule<ShapeModule>();
+    public List<ParticleBurst> EditBursts => emitter.GetOrAddModule<BurstsModule>().Bursts;
+
+    public ShapeModule Shape => emitter.FindModule<ShapeModule>() ?? new ShapeModule();
+
+    public ShapeModule EditShape => emitter.GetOrAddModule<ShapeModule>();
 
     /// <summary>What every particle is born with: a module every emitter has.</summary>
     public ParticleModule Particle => emitter.FindModule<ParticleModule>();
 
-    public AddVelocityModule AddedVelocity => emitter.GetOrAddModule<AddVelocityModule>();
+    public AddVelocityModule AddedVelocity => emitter.FindModule<AddVelocityModule>() ?? new AddVelocityModule();
 
-    public MeshRotationModule MeshRotation => emitter.GetOrAddModule<MeshRotationModule>();
+    public AddVelocityModule EditAddedVelocity => emitter.GetOrAddModule<AddVelocityModule>();
 
-    public FlipModule Flip => emitter.GetOrAddModule<FlipModule>();
+    public MeshRotationModule MeshRotation => emitter.FindModule<MeshRotationModule>() ?? new MeshRotationModule();
+
+    public MeshRotationModule EditMeshRotation => emitter.GetOrAddModule<MeshRotationModule>();
+
+    public FlipModule Flip => emitter.FindModule<FlipModule>() ?? new FlipModule();
+
+    public FlipModule EditFlip => emitter.GetOrAddModule<FlipModule>();
 
     /// <summary>How the particles are drawn: a module every emitter has.</summary>
     public DrawModule Draw => emitter.FindModule<DrawModule>();
 
-    public FlipbookModule Flipbook => emitter.GetOrAddModule<FlipbookModule>();
+    public FlipbookModule Flipbook => emitter.FindModule<FlipbookModule>() ?? new FlipbookModule();
+
+    public FlipbookModule EditFlipbook => emitter.GetOrAddModule<FlipbookModule>();
 
     /// <summary>The ribbon of each particle, or null for none.</summary>
     public RibbonModule Ribbon
@@ -60,16 +72,11 @@ public sealed class ParticleEmitterSettings(ParticleEmitterDefinition emitter)
         }
     }
 
+    /// <summary>The acceleration of the gravity module, zero without one. Setting it adds the module.</summary>
     public Vector3 Gravity
     {
-        get => emitter.FindModule<GravityModule>()?.Vector ?? DefaultGravity;
-        set => GetOrAddGravity().Vector = value;
-    }
-
-    public float GravityScale
-    {
-        get => emitter.FindModule<GravityModule>()?.Factor ?? 0.0f;
-        set => GetOrAddGravity().Factor = value;
+        get => emitter.FindModule<GravityModule>()?.Acceleration ?? Vector3.Zero;
+        set => emitter.GetOrAddModule<GravityModule>().Acceleration = value;
     }
 
     public float Drag
@@ -86,25 +93,25 @@ public sealed class ParticleEmitterSettings(ParticleEmitterDefinition emitter)
 
     public FloatCurve SizeOverLifetime
     {
-        get => emitter.GetOrAddModule<SizeOverLifeModule>().Curve;
+        get => (emitter.FindModule<SizeOverLifeModule>() ?? new SizeOverLifeModule()).Curve;
         set => emitter.GetOrAddModule<SizeOverLifeModule>().Curve = value;
     }
 
     public FloatCurve AlphaOverLifetime
     {
-        get => emitter.GetOrAddModule<AlphaOverLifeModule>().Curve;
+        get => (emitter.FindModule<AlphaOverLifeModule>() ?? new AlphaOverLifeModule()).Curve;
         set => emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = value;
     }
 
     public FloatCurve VelocityOverLifetime
     {
-        get => emitter.GetOrAddModule<SpeedOverLifeModule>().Curve;
+        get => (emitter.FindModule<SpeedOverLifeModule>() ?? new SpeedOverLifeModule()).Curve;
         set => emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = value;
     }
 
     public ColorGradient ColorOverLifetime
     {
-        get => emitter.GetOrAddModule<ColorOverLifeModule>().Gradient;
+        get => (emitter.FindModule<ColorOverLifeModule>() ?? new ColorOverLifeModule()).Gradient;
         set => emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = value;
     }
 
@@ -116,7 +123,7 @@ public sealed class ParticleEmitterSettings(ParticleEmitterDefinition emitter)
 
     public FloatCurve MeshAngularVelocityOverLifetime
     {
-        get => emitter.GetOrAddModule<MeshRotationModule>().AngularVelocityOverLife;
+        get => MeshRotation.AngularVelocityOverLife;
         set => emitter.GetOrAddModule<MeshRotationModule>().AngularVelocityOverLife = value;
     }
 
@@ -149,18 +156,6 @@ public sealed class ParticleEmitterSettings(ParticleEmitterDefinition emitter)
         force.Strength = old.Strength;
         force.OverLifetime = old.OverLifetime;
         emitter.Modules[stackIndex] = force;
-    }
-
-    private GravityModule GetOrAddGravity()
-    {
-        if (emitter.FindModule<GravityModule>() is { } found)
-        {
-            return found;
-        }
-
-        var gravity = new GravityModule { Factor = 0.0f };
-        emitter.Modules.Add(gravity);
-        return gravity;
     }
 
     private int StackIndexOfForce(int forceIndex)

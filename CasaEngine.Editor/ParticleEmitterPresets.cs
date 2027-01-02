@@ -52,8 +52,7 @@ internal static class ParticleEmitterPresets
         particle.Size = new Vector2Range(new Vector2(0.12f, 0.12f), new Vector2(0.24f, 0.24f));
         particle.StartColor = ColorGradient.White;
         var settings = new ParticleEmitterSettings(emitter);
-        settings.Gravity = Vector3.Up;
-        settings.GravityScale = 0.15f;
+        settings.Gravity = Vector3.Up * 0.15f;
         settings.Drag = 0.1f;
         settings.ColorOverLifetime = ColorGradient.MagicBlue();
         return emitter;
@@ -91,8 +90,7 @@ internal static class ParticleEmitterPresets
         draw.SortMode = ParticleSortMode.Distance;
         draw.RenderQueue = 3050;
         var settings = new ParticleEmitterSettings(emitter);
-        settings.Gravity = new Vector3(0.0f, 1.6f, 0.0f);
-        settings.GravityScale = 0.45f;
+        settings.Gravity = new Vector3(0.0f, 1.6f, 0.0f) * 0.45f;
         settings.Drag = 0.2f;
         settings.SizeOverLifetime = FloatCurve.Pop();
         settings.ColorOverLifetime = ColorGradient.Fire();
@@ -133,8 +131,7 @@ internal static class ParticleEmitterPresets
         draw.SortMode = ParticleSortMode.Distance;
         draw.RenderQueue = 3000;
         var settings = new ParticleEmitterSettings(emitter);
-        settings.Gravity = new Vector3(0.0f, -0.15f, 0.0f);
-        settings.GravityScale = 0.2f;
+        settings.Gravity = new Vector3(0.0f, -0.15f, 0.0f) * 0.2f;
         settings.Drag = 0.15f;
         settings.SizeOverLifetime = FloatCurve.EaseOut();
         settings.ColorOverLifetime = ColorGradient.Smoke();
@@ -177,8 +174,7 @@ internal static class ParticleEmitterPresets
         draw.RenderQueue = 3100;
         draw.Layer = 1;
         var settings = new ParticleEmitterSettings(emitter);
-        settings.Gravity = new Vector3(0.0f, -9.8f, 0.0f);
-        settings.GravityScale = 0.18f;
+        settings.Gravity = new Vector3(0.0f, -9.8f, 0.0f) * 0.18f;
         settings.Drag = 0.08f;
         settings.SizeOverLifetime = FloatCurve.FadeOut();
         settings.AlphaOverLifetime = FloatCurve.FadeOut();

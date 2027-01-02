@@ -1,4 +1,4 @@
-using CasaEngine.Core.Logging;
+﻿using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices.Particles;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
@@ -163,8 +163,8 @@ public class ParticleEffectAssetJsonSerializerTests
         {
             Assert.True(ParticleEffectAssetJsonSerializer.CanMigrate(version));
         }
-        Assert.Contains("supported version 10", Assert.Throws<InvalidOperationException>(
-            () => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), new JObject { ["version"] = 11 })).Message);
+        Assert.Contains("supported version 11", Assert.Throws<InvalidOperationException>(
+            () => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), new JObject { ["version"] = 12 })).Message);
     }
 
     [Fact]
@@ -265,7 +265,7 @@ public class ParticleEffectAssetJsonSerializerTests
     private static JObject Save(ParticleEffectAsset asset)
     {
         var document = new JObject();
-        ParticleEffectAssetJsonWriter.Save(asset, document);
+        FixedGroupParticleDocument.Save(asset, document);
         return document;
     }
 
@@ -292,18 +292,12 @@ public class ParticleEffectAssetJsonSerializerTests
         Assert.Null(Save(loaded)["emitters"]![0]!["collision"]!["rest_speed"]);
         loaded.Emitters[0].Modules.RemoveAll(module => module is GroundModule);
         Assert.Equal(3, (int)Save(loaded, preserveEditorIds: true)["version"]!);
-        JObject legacy = Save(loaded);
-        Assert.Equal(2, (int)legacy["version"]!);
-        ParticleEffectAssetJsonSerializer.MigrateToCurrent(legacy);
-        Assert.Equal(ParticleEffectAsset.CurrentVersion, (int)legacy["version"]!);
-        Assert.Equal(ParticleEffectAsset.CurrentVersion, (int)legacy["schema_version"]!);
-        loaded.Load(legacy);
         Assert.Equal(2, (int)Save(loaded)["version"]!);
 
         static JObject Save(ParticleEffectAsset value, bool preserveEditorIds = false)
         {
             var node = new JObject();
-            ParticleEffectAssetJsonWriter.Save(value, node, preserveEditorIds);
+            FixedGroupParticleDocument.Save(value, node, preserveEditorIds);
             return node;
         }
     }
@@ -341,7 +335,7 @@ public class ParticleEffectAssetJsonSerializerTests
         SetGrid(emitter, grid);
 
         var node = new JObject();
-        ParticleEffectAssetJsonWriter.Save(asset, node);
+        FixedGroupParticleDocument.Save(asset, node);
         Assert.Equal(3, (int)node["version"]!);
         Assert.Equal(3, (int)node["schema_version"]!);
         JToken initial = node["emitters"]![1]!["initial"]!;
@@ -351,11 +345,11 @@ public class ParticleEffectAssetJsonSerializerTests
         var reloaded = new ParticleEffectAsset();
         reloaded.Load(node);
         var rewritten = new JObject();
-        ParticleEffectAssetJsonWriter.Save(reloaded, rewritten);
+        FixedGroupParticleDocument.Save(reloaded, rewritten);
         Assert.True(JToken.DeepEquals(node, rewritten));
 
         SetGrid(reloaded.Emitters[1], null);
-        ParticleEffectAssetJsonWriter.Save(reloaded, rewritten);
+        FixedGroupParticleDocument.Save(reloaded, rewritten);
         Assert.Equal(2, (int)rewritten["version"]!);
         Assert.Equal(2, (int)rewritten["schema_version"]!);
         JToken cleared = rewritten["emitters"]![1]!["initial"]!;

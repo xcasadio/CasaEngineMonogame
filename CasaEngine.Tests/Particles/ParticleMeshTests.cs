@@ -1,4 +1,4 @@
-using CasaEngine.EditorServices.Particles;
+﻿using CasaEngine.EditorServices.Particles;
 using System.Reflection;
 using CasaEngine.Core.Math.Geometry;
 using CasaEngine.EditorServices.Effects;
@@ -35,7 +35,7 @@ public sealed class ParticleMeshTests
     {
         var source = new JObject();
         ParticleEffectAsset asset = CreateParticleAsset();
-        ParticleEffectAssetJsonWriter.Save(asset, source);
+        FixedGroupParticleDocument.Save(asset, source);
         Assert.Equal(3, (int)source["version"]!);
         Assert.Equal(3, (int)source["schema_version"]!);
         var loaded = new ParticleEffectAsset();
@@ -49,7 +49,7 @@ public sealed class ParticleMeshTests
         loaded.Emitters.Clear();
         loaded.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() } });
         var legacy = new JObject();
-        ParticleEffectAssetJsonWriter.Save(loaded, legacy);
+        FixedGroupParticleDocument.Save(loaded, legacy);
         Assert.Equal(2, (int)legacy["version"]!);
         Assert.Equal(2, (int)legacy["schema_version"]!);
         Assert.Null(legacy["emitters"]![0]!["renderer"]!["model_asset_id"]);

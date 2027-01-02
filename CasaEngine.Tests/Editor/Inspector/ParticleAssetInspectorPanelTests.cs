@@ -1,4 +1,4 @@
-using CasaEngine.EditorServices.Particles;
+﻿using CasaEngine.EditorServices.Particles;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.ContentBrowser.Services;
@@ -793,7 +793,6 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
 
         Edit("simulation/space", ParticleSimulationSpace.World);
         Edit("simulation/gravity", new Vector3(1, -8, 2));
-        Edit("simulation/gravityscale", 0.75f);
         Edit("rendering/mode", ParticleRenderMode.Mesh);
         Assert.False(panel.TrySaveLoadedAsset(out string? error));
         Assert.Contains("requires a static model", error);
@@ -839,35 +838,35 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
-    public void Inspector_Disabling_The_Last_V3_Feature_Writes_V2()
+    public void Inspector_Switches_Each_Feature_On_And_Off_In_The_Stack_Format()
     {
         var rig = Open();
         using var panel = rig.Panel;
         const string prefix = "emitters/emitter0/";
         Set("simulation/space", ParticleSimulationSpace.World);
-        AssertVersion(2);
+        AssertVersion();
         foreach (string feature in new[] { "collision", "initialization/meshyaw", "initialization/velocityxgrid" })
         {
             Set(feature + "/enabled", true);
-            AssertVersion(3);
+            AssertVersion();
             Set(feature + "/enabled", false);
-            AssertVersion(2);
+            AssertVersion();
         }
 
         Set("rendering/mode", ParticleRenderMode.Mesh);
         Set("rendering/model", Guid.NewGuid());
-        AssertVersion(3);
+        AssertVersion();
         Set("rendering/mode", ParticleRenderMode.Billboard);
         Assert.Equal(Guid.Empty, rig.Emitter(0).FindModule<DrawModule>().ModelAssetId);
-        AssertVersion(2);
+        AssertVersion();
 
         void Set<T>(string row, T value) => Assert.True(Prop<T>(rig, prefix + row).TrySetValue(value));
-        void AssertVersion(int version)
+        void AssertVersion()
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
             var json = JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle")));
-            Assert.Equal(version, json.Value<int>("version"));
-            Assert.Equal(version, json.Value<int>("schema_version"));
+            Assert.Equal(ParticleEffectAsset.CurrentVersion, json.Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.CurrentVersion, json.Value<int>("schema_version"));
         }
     }
 
@@ -882,7 +881,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.False(Prop<bool>(rig, prefix + "overriderestspeed").GetValue());
         Assert.True(Prop<bool>(rig, prefix + "overriderestspeed").TrySetValue(true));
         Assert.Equal(0f, Prop<float>(rig, prefix + "restspeed").GetValue());
-        AssertSaved(4, 0f);
+        AssertSaved(0f);
 
         var restSpeed = Prop<float>(rig, prefix + "restspeed");
         Assert.False(restSpeed.TrySetValue(float.NaN));
@@ -893,7 +892,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Stack().Redo();
         Assert.Equal(0.05f, rig.Emitter(0).FindModule<GroundModule>().RestSpeed);
 
-        AssertSaved(4, 0.05f);
+        AssertSaved(0.05f);
         Assert.True(panel.ReloadFromDisk());
         Assert.Equal(0.05f, Prop<float>(rig, prefix + "restspeed").GetValue());
         Assert.True(Prop<bool>(rig, prefix + "overriderestspeed").TrySetValue(false));
@@ -901,17 +900,16 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Stack().Undo();
         Assert.Equal(0.05f, rig.Emitter(0).FindModule<GroundModule>().RestSpeed);
         Stack().Redo();
-        AssertSaved(3, null);
+        AssertSaved(null);
         Assert.True(panel.ReloadFromDisk());
         Assert.False(Prop<bool>(rig, prefix + "overriderestspeed").GetValue());
 
-        void AssertSaved(int version, float? speed)
+        void AssertSaved(float? speed)
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
             var json = JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle")));
-            Assert.Equal(version, json.Value<int>("version"));
-            Assert.Equal(version, json.Value<int>("schema_version"));
-            Assert.Equal(speed, (float?)json["emitters"]![0]!["collision"]!["rest_speed"]);
+            Assert.Equal(ParticleEffectAsset.CurrentVersion, json.Value<int>("version"));
+            Assert.Equal(speed, (float?)json.SelectToken("emitters[0].modules[?(@.type == 'ground')].rest_speed"));
         }
     }
 
@@ -928,7 +926,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Equal(Vector2.Zero, rig.Emitter(0).FindModule<DrawModule>().BillboardPivot);
         Stack().Redo();
         Assert.Equal(pivot, rig.Emitter(0).FindModule<DrawModule>().BillboardPivot);
-        AssertSaved(5);
+        AssertSaved(pivot);
         Assert.True(panel.ReloadFromDisk());
         Assert.Equal(pivot, Prop<Vector2>(rig, prefix + "billboardpivot").GetValue());
 
@@ -937,16 +935,16 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Stack().Undo();
         Assert.Equal(pivot, rig.Emitter(0).FindModule<DrawModule>().BillboardPivot);
         Assert.True(Prop<Vector2>(rig, prefix + "billboardpivot").TrySetValue(Vector2.Zero));
-        AssertSaved(2);
+        AssertSaved(Vector2.Zero);
         Assert.True(panel.ReloadFromDisk());
         Assert.Equal(Vector2.Zero, Prop<Vector2>(rig, prefix + "billboardpivot").GetValue());
 
-        void AssertSaved(int version)
+        void AssertSaved(Vector2 saved)
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
             var json = JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle")));
-            Assert.Equal(version, json.Value<int>("version"));
-            Assert.Equal(version == 5, json["emitters"]![0]!["renderer"]!["billboard_pivot"] != null);
+            JToken written = json.SelectToken("emitters[0].modules[?(@.type == 'draw')].billboard_pivot")!;
+            Assert.Equal(saved, new Vector2((float)written["x"]!, (float)written["y"]!));
         }
     }
 
@@ -968,7 +966,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Edit("rendering/mode", ParticleRenderMode.Mesh);
         AssertMeshRows(true);
         Edit("rendering/model", Guid.NewGuid());
-        AssertSaved(3);
+        AssertSaved();
         Edit("initialization/meshrotationmax", new Vector3(90, 0, 45));
         // A bound that crosses the other one brings it along, axis by axis.
         Edit("initialization/meshrotationmin", new Vector3(120, -30, 10));
@@ -983,7 +981,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Layout(rig);
         Click(rig, Buttons(CustomRow(rig, curve + "/editor")).Single(button => button.Content is MGTextBlock { Text: "Fade Out" }));
         AssertSettings(true);
-        AssertSaved(8);
+        AssertSaved();
 
         Assert.True(Prop<ParticleRenderMode>(rig, prefix + "rendering/mode").TrySetValue(ParticleRenderMode.Billboard));
         AssertSettings(false);
@@ -993,7 +991,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Equal(ParticleRenderMode.Mesh, Emitter().FindModule<DrawModule>().RenderMode);
         AssertSettings(true);
         AssertMeshRows(true);
-        AssertSaved(8);
+        AssertSaved();
         Assert.True(panel.ReloadFromDisk());
         AssertSettings(true);
 
@@ -1013,10 +1011,10 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         void AssertMeshRows(bool shown)
             => Assert.All(meshRows, row => Assert.Equal(shown, panel.Inspector!.Tree.TryFind(prefix + row, out _)));
 
-        void AssertSaved(int version)
+        void AssertSaved()
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
-            Assert.Equal(version, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.CurrentVersion, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
         }
 
         void Edit<T>(string row, T value)
@@ -1039,7 +1037,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         AssertRows(false);
         Edit("mode", ParticleRenderMode.StretchedBillboard);
         AssertRows(true);
-        AssertSaved(8);
+        AssertSaved();
         Edit("lengthscale", 5f);
         Edit("speedscale", 0.05f);
         Edit("stretchfrontcolor", new Color(255, 240, 200, 128));
@@ -1049,16 +1047,16 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Equal(0f, rig.Emitter(0).FindModule<DrawModule>().SpeedScale);
         Stack().Undo();
         AssertSettings(true);
-        AssertSaved(8);
+        AssertSaved();
 
         Assert.True(Prop<ParticleRenderMode>(rig, prefix + "mode").TrySetValue(ParticleRenderMode.Billboard));
         AssertSettings(false);
         AssertRows(false);
-        AssertSaved(5);
+        AssertSaved();
         Stack().Undo();
         AssertSettings(true);
         AssertRows(true);
-        AssertSaved(8);
+        AssertSaved();
         Assert.True(panel.ReloadFromDisk());
         AssertSettings(true);
 
@@ -1076,10 +1074,10 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         void AssertRows(bool shown)
             => Assert.All(new[] { "lengthscale", "speedscale", "stretchfrontcolor", "stretchbackcolor" }, row => Assert.Equal(shown, panel.Inspector!.Tree.TryFind(prefix + row, out _)));
 
-        void AssertSaved(int version)
+        void AssertSaved()
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
-            Assert.Equal(version, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.CurrentVersion, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
         }
 
         void Edit<T>(string row, T value)
@@ -1205,7 +1203,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Equal(13, Trail().MaxPoints);
         Assert.Equal(65000, Prop<int>(rig, group + "/totalpoints").GetValue());
         Assert.True(Prop<int>(rig, group + "/totalpoints").IsReadOnly);
-        AssertVersion(8);
+        AssertVersion();
         Edit("diewithparticle", false);
         Assert.Contains("65536", Prop<int>(rig, group + "/totalpoints").ErrorMessage);
         Assert.False(panel.TrySaveLoadedAsset(out _));
@@ -1245,15 +1243,15 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Stack().Undo();
         ClickCurve("Fade Out");
         AssertSettings();
-        AssertVersion(8);
+        AssertVersion();
 
         Edit("enabled", false);
         AssertRows(false);
-        AssertVersion(2);
+        AssertVersion();
         Stack().Undo();
         AssertRows(true);
         AssertSettings();
-        AssertVersion(8);
+        AssertVersion();
         Assert.True(panel.ReloadFromDisk());
         AssertSettings();
 
@@ -1290,10 +1288,10 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
             Assert.Equal(value, Prop<T>(rig, group + "/" + row).GetValue());
         }
 
-        void AssertVersion(int version)
+        void AssertVersion()
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
-            Assert.Equal(version, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.CurrentVersion, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
         }
     }
 
@@ -1306,10 +1304,10 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.True(panel.Selection.Select(panel.Selection.GetId(group)));
         Click(rig, CustomRow(rig, group + "/add"));
         Assert.Equal(ParticleForceType.Attraction, Assert.Single(Forces()).ForceType);
-        AssertVersion(8);
+        AssertVersion();
         Stack().Undo();
         Assert.Empty(Forces());
-        AssertVersion(2);
+        AssertVersion();
         Stack().Redo();
 
         // An attraction from a point has no axis to edit; a vortex has nothing but its axis.
@@ -1358,7 +1356,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Click(rig, CustomRow(rig, first + "/remove"));
         Assert.Equal(ParticleForceType.Orbit, Assert.Single(Forces()).ForceType);
         Assert.Equal(orbit, panel.Selection.GetId(first));
-        AssertVersion(8);
+        AssertVersion();
         Assert.True(panel.ReloadFromDisk());
         ForceModule saved = Assert.Single(Forces());
         Assert.Equal((ParticleForceType.Orbit, new Vector3(1, 2, 3), new Vector3(0, 0, -2)), (saved.ForceType, saved.Center, saved.Axis));
@@ -1383,10 +1381,10 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
             Click(rig, Buttons(CustomRow(rig, force + "/overlifetime/editor")).Single(button => button.Content is MGTextBlock { Text: var text } && text == preset));
         }
 
-        void AssertVersion(int version)
+        void AssertVersion()
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
-            Assert.Equal(version, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.CurrentVersion, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
         }
     }
 
@@ -1404,12 +1402,12 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Edit(first + "/type", ParticleForceType.Directional);
         Assert.False(panel.Inspector.Tree.TryFind(first + "/center", out _));
         Assert.False(panel.Inspector.Tree.TryFind(first + "/from", out _));
-        Assert.Null(SavedForce()["space"]);
+        Assert.Equal("local", (string?)SavedForce()["space"]);
         Assert.Null(SavedForce()["center"]);
         Edit(first + "/space", ParticleSimulationSpace.World);
         Assert.Equal("world", (string?)SavedForce()["space"]);
         Stack().Undo();
-        Assert.Null(SavedForce()["space"]);
+        Assert.Equal("local", (string?)SavedForce()["space"]);
         Stack().Redo();
         Edit(first + "/axis", new Vector3(0, 0, -2));
         Assert.False(Prop<Vector3>(rig, first + "/axis").TrySetValue(Vector3.Zero));
@@ -1445,13 +1443,13 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
             JObject file = JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle")));
-            Assert.Equal(10, file.Value<int>("version"));
-            return file.SelectToken("emitters[0].simulation.forces[0]")!;
+            Assert.Equal(ParticleEffectAsset.CurrentVersion, file.Value<int>("version"));
+            return file.SelectToken("emitters[0].modules[?(@.type == 'directional')]")!;
         }
     }
 
     [Fact]
-    public void Removed_Rule_Writes_V2_But_Its_Emitters_Keep_Their_Ids_Across_Undo()
+    public void Removed_Rule_Drops_The_Ids_From_The_File_But_Keeps_Them_Across_Undo()
     {
         var rig = Open();
         using var panel = rig.Panel;
@@ -1461,29 +1459,29 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Click(rig, CustomRow(rig, group + "/add"));
         Guid sourceId = rig.Emitter(0).EmitterId;
         Guid targetId = Assert.Single(rig.Emitter(0).SubEmitters).TargetEmitterId;
-        AssertVersion(3);
+        AssertIds(true);
 
         Click(rig, CustomRow(rig, group + "/rule0/remove"));
-        AssertVersion(2);
+        AssertIds(false);
         Assert.True(Prop<string>(rig, "emitters/emitter0/name").TrySetValue("Renamed"));
         Stack().Undo();
         Assert.Equal(sourceId, rig.Emitter(0).EmitterId);
         Assert.Equal(targetId, rig.Emitter(1).EmitterId);
         Stack().Undo();
         Assert.Equal(targetId, Assert.Single(rig.Emitter(0).SubEmitters).TargetEmitterId);
-        AssertVersion(3);
+        AssertIds(true);
         Stack().Undo();
         Assert.Empty(rig.Emitter(0).SubEmitters);
-        AssertVersion(2);
+        AssertIds(false);
 
-        void AssertVersion(int version)
+        void AssertIds(bool written)
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
             var json = JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle")));
-            Assert.Equal(version, json.Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.CurrentVersion, json.Value<int>("version"));
             foreach (var emitter in Assert.IsType<JArray>(json["emitters"]))
             {
-                Assert.Equal(version == 3, emitter["emitter_id"] != null);
+                Assert.Equal(written, emitter["emitter_id"] != null);
             }
         }
     }

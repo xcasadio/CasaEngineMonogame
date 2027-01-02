@@ -95,7 +95,9 @@ Une liste `modules` remplace les objets fixes. La section se déduit du `type`.
 
 - Le numéro est le premier libre au début du travail, noté **N** ici. Les lissages livrés avant prennent le leur.
 - Une seule lecture : un fichier plus ancien est converti en pile au chargement, puis tout est commun. Ce convertisseur reste tant que ces versions se lisent ; il n'y a pas de second modèle ni de second calcul.
-- `modules` dans une version plus ancienne, ou un objet fixe en version N, est refusé avec son chemin. Un `type` inconnu aussi.
+- `modules` dans une version plus ancienne, ou un objet fixe en version N, est refusé avec son chemin. Un `type` inconnu aussi, comme une clé qui n'est pas un réglage de son module : l'ignorer la ferait disparaître au prochain enregistrement.
+- N vaut 11. L'écriture donne tous les réglages d'un module, sauf un réglage facultatif sans valeur ; une clé absente prend la valeur d'un module neuf. `particle`, `move` et `draw` sont là même si le fichier ne les nomme pas.
+- La conversion range les modules par section, les forces restant ensemble dans leur ordre.
 - L'écriture produit toujours N. Un fichier que personne n'enregistre ne change pas.
 - Un module dont la valeur est neutre (courbe constante à 1, frein nul…) n'est pas créé par la conversion. Si un test montre un écart d'un seul bit, signe d'un zéro compris, il est gardé.
 

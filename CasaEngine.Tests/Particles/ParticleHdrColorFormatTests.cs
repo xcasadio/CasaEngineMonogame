@@ -1,5 +1,4 @@
-using CasaEngine.EditorServices.Particles;
-using CasaEngine.Framework.Particles.Authoring;
+﻿using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Serialization;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json;
@@ -14,7 +13,7 @@ public sealed class ParticleHdrColorFormatTests
     private static JObject Save(ParticleEffectAsset asset)
     {
         var node = new JObject();
-        ParticleEffectAssetJsonWriter.Save(asset, node);
+        FixedGroupParticleDocument.Save(asset, node);
         return node;
     }
 

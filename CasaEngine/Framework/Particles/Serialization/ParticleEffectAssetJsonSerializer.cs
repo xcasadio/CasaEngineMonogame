@@ -8,7 +8,7 @@ using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Particles.Serialization;
 
-public static class ParticleEffectAssetJsonSerializer
+public static partial class ParticleEffectAssetJsonSerializer
 {
     internal const int DiscreteSamplingVersion = 3;
     internal const int MeshRenderingVersion = 3;
@@ -69,12 +69,6 @@ public static class ParticleEffectAssetJsonSerializer
     public static bool CanMigrate(int version)
         => version > 0 && version <= ParticleEffectAsset.CurrentVersion;
 
-    public static void MigrateToCurrent(JObject node)
-    {
-        ArgumentNullException.ThrowIfNull(node);
-        WriteVersion(node, ParticleEffectAsset.CurrentVersion);
-    }
-
     /// <summary>Refuses a key of version 8 in an older file, with its path.</summary>
     private static void RequireMotionModules(int version, string path)
     {
@@ -101,6 +95,43 @@ public static class ParticleEffectAssetJsonSerializer
             StartDelay = node["start_delay"]?.GetSingle() ?? 0.0f,
             MaxParticles = node["max_particles"]?.GetInt32() ?? 1000,
         };
+        string forcesPath = "simulation.";
+        if (version >= ParticleEffectAsset.ModuleStackVersion)
+        {
+            LoadStack(emitter, node, emitterIndex);
+            forcesPath = "modules.";
+        }
+        else
+        {
+            LoadFixedGroups(emitter, node, version, emitterIndex);
+        }
+        if (!allowIncompleteConfiguration && emitter.GetRenderConfigurationError() is { } error)
+        {
+            throw new JsonSerializationException($"emitters[{emitterIndex}].renderer: {error}");
+        }
+        if (!allowIncompleteConfiguration && emitter.GetCollisionConfigurationError() is { } collisionError)
+        {
+            throw new JsonSerializationException($"emitters[{emitterIndex}].collision: {collisionError}");
+        }
+        if (!allowIncompleteConfiguration && ForceModule.GetConfigurationError(emitter.GetEnabled<ForceModule>()) is { } forceError)
+        {
+            throw new JsonSerializationException($"emitters[{emitterIndex}].{forcesPath}{forceError}");
+        }
+        if (!allowIncompleteConfiguration && emitter.FindEnabled<RibbonModule>()?.GetConfigurationError(emitter.MaxParticles) is { } trailError)
+        {
+            throw new JsonSerializationException($"emitters[{emitterIndex}].trail.{trailError}");
+        }
+        LoadSubEmitters(emitter, node, version, emitterIndex);
+        return emitter;
+    }
+
+    // The objects of the versions before the module stack, converted into modules.
+    private static void LoadFixedGroups(ParticleEmitterDefinition emitter, JObject node, int version, int emitterIndex)
+    {
+        if (node["modules"] != null)
+        {
+            throw new JsonSerializationException($"emitters[{emitterIndex}].modules: requires particle version {ParticleEffectAsset.ModuleStackVersion}.");
+        }
         LoadEmission(emitter, node["emission"] as JObject);
         LoadShape(emitter, node["shape"] as JObject);
         LoadInitial(emitter, node["initial"] as JObject, version, emitterIndex);
@@ -120,24 +151,7 @@ public static class ParticleEffectAssetJsonSerializer
         {
             throw new JsonSerializationException($"emitters[{emitterIndex}].renderer: Mesh rendering requires particle version {MeshRenderingVersion}.");
         }
-        if (!allowIncompleteConfiguration && emitter.GetRenderConfigurationError() is { } error)
-        {
-            throw new JsonSerializationException($"emitters[{emitterIndex}].renderer: {error}");
-        }
-        if (!allowIncompleteConfiguration && emitter.GetCollisionConfigurationError() is { } collisionError)
-        {
-            throw new JsonSerializationException($"emitters[{emitterIndex}].collision: {collisionError}");
-        }
-        if (!allowIncompleteConfiguration && ForceModule.GetConfigurationError(emitter.GetEnabled<ForceModule>()) is { } forceError)
-        {
-            throw new JsonSerializationException($"emitters[{emitterIndex}].simulation.{forceError}");
-        }
-        if (!allowIncompleteConfiguration && emitter.FindEnabled<RibbonModule>()?.GetConfigurationError(emitter.MaxParticles) is { } trailError)
-        {
-            throw new JsonSerializationException($"emitters[{emitterIndex}].trail.{trailError}");
-        }
-        LoadSubEmitters(emitter, node, version, emitterIndex);
-        return emitter;
+        OrderConvertedStack(emitter.Modules);
     }
 
     private static void LoadSubEmitters(ParticleEmitterDefinition emitter, JObject node, int version, int emitterIndex)
@@ -460,7 +474,7 @@ public static class ParticleEffectAssetJsonSerializer
         ("directional", ParticleForceType.Directional),
     };
 
-    private static readonly (string Name, ParticleSimulationSpace Value)[] ForceSpaceNames =
+    internal static readonly (string Name, ParticleSimulationSpace Value)[] ForceSpaceNames =
     {
         ("local", ParticleSimulationSpace.Local), ("world", ParticleSimulationSpace.World),
     };
@@ -567,12 +581,13 @@ public static class ParticleEffectAssetJsonSerializer
         }
 
         emitter.SimulationSpace = node["simulation_space"] is { } spaceToken ? spaceToken.GetEnum<ParticleSimulationSpace>() : emitter.SimulationSpace;
-        var gravity = new GravityModule { Factor = 0f };
-        gravity.Vector = node["gravity"] is { } gravityToken ? gravityToken.GetVector3() : gravity.Vector;
-        gravity.Factor = node["gravity_scale"]?.GetSingle() ?? gravity.Factor;
-        if (!HasBits(gravity.Vector, 0f, -9.81f, 0f) || !HasBits(gravity.Factor, 0f))
+        // A file holds a vector and a factor: the module holds their product. A product of zero is kept as a module too, since
+        // adding +0 to a velocity turns a -0 into +0.
+        Vector3 gravity = node["gravity"] is { } gravityToken ? gravityToken.GetVector3() : new Vector3(0f, -9.81f, 0f);
+        float factor = node["gravity_scale"]?.GetSingle() ?? 0f;
+        if (!HasBits(gravity, 0f, -9.81f, 0f) || !HasBits(factor, 0f))
         {
-            emitter.Modules.Add(gravity);
+            emitter.Modules.Add(new GravityModule { Acceleration = gravity * factor });
         }
 
         float drag = node["drag"]?.GetSingle() ?? 0f;

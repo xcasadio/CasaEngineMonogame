@@ -5,7 +5,8 @@ Writes a square card whose UV cover one cell, an atlas of 4 x 2 numbered cells, 
 the imported model, material and textures of the card, a particle effect that draws one row per particle, and the effect
 MeshMotion.vfx: the card turns on three axes with a rotation track and shows its cells with a flipbook of 2 pages of 4 cells.
 Every identifier is derived from the path of its file, so running the script again rewrites the same files and catalog
-entries. The documents are written in the layout of the engine serializer, so they are read and written back unchanged.
+entries. The documents are written in the layout of the engine serializer. The .vfx is read and written back unchanged;
+the .particle keeps its older version: it loads and plays as written, and an editor save would write version 11.
 """
 
 import argparse

@@ -137,9 +137,9 @@ No C# event declared in the system. Hot reload is a direct call: `CasaEngineGame
 
 Writer: `ParticleEffectAssetJsonWriter.Save`; reader: `ParticleEffectAssetJsonSerializer.Load`. The key tables are in [../engine/particle-system-features.md](../engine/particle-system-features.md#serialization) and [../engine/particles.md](../engine/particles.md#the-particle-file). Facts about versions:
 
-- `Save` writes `version` and `schema_version` with the lowest version that holds the content, from 2 to 8, whatever `asset.Version` is. `schema_version` is never read.
-- `Load` reads `version` (absent: `LegacyWriteVersion`, 2), asks `CanMigrate` (`0 < version <= CurrentVersion`, 8), throws `InvalidOperationException` naming the version, not the file, when it refuses, rewrites both headers of the `JObject` it is given to `max(version, 2)` (the caller's node is modified in place) and sets `asset.Version` to 8.
-- There is no transformation between versions. A key that needs a higher version than the file declares throws `JsonSerializationException` with its path. The public `MigrateToCurrent` rewrites the headers to 8 and is not called by `Load`.
+- `Save` writes `version` and `schema_version` 11, the module stack, whatever `asset.Version` is; it refuses a stack the reader would refuse. `schema_version` is never read.
+- `Load` reads `version` (absent: `LegacyWriteVersion`, 2), asks `CanMigrate` (`0 < version <= CurrentVersion`, 11), throws `InvalidOperationException` naming the version, not the file, when it refuses, rewrites both headers of the `JObject` it is given to `max(version, 2)` (the caller's node is modified in place) and sets `asset.Version` to 11.
+- Versions up to 10 have one fixed object per group of settings: `LoadFixedGroups` converts them into modules, adding a module only for a value that differs from what an absent one means, then lists the modules by section, the forces staying together in their order. Version 11 is read module by module from the settings each type describes (`EmitterModuleSettings`, [ADR-0656](../decisions/0656-a-particle-emitter-is-a-stack-of-modules.md)). A key that needs a higher version than the file declares throws `JsonSerializationException` with its path.
 - Effect on files (silent version 1, absent version read as 2, default flipbook, D12): [../engine/particles.md#versions](../engine/particles.md#versions). The serializer tests (`ParticleEffectAssetJsonSerializerTests`) have changed since the review and were not reread.
 - Most other keys fall back to their default without a message (the newer modules check theirs and throw with the path); an emitter that is not a JSON object is refused with its rank; a missing `emitters` array leaves the asset empty (D2).
 - `GetEnum` of `JsonHelper` throws on an unknown enum name without the key (the review records this under the assets system, D1 of its review).
@@ -189,4 +189,5 @@ Rules of `AGENTS.md` section 9.3, as the code stands:
 - [ADR-0257](../decisions/0257-components-register-in-onenable-and-ondisable.md): `OnEnable` and `OnDisable`.
 - [ADR-0438](../decisions/0438-particles-blend-subtractively.md) to [ADR-0409](../decisions/0409-particle-ribbons-and-stretched-billboards.md): version 8 of the format, the subtractive blend, the forces, the rotation of meshes, the ribbons and stretched billboards.
 - [ADR-0548](../decisions/0548-a-directional-force-pushes-particles-the-same-way-at-any-step-rate.md): version 10 of the format, the directional force.
+- [ADR-0656](../decisions/0656-a-particle-emitter-is-a-stack-of-modules.md): the module stack and version 11.
 - [ADR-0307](../decisions/0307-a-viewable-asset-opens-in-the-standard-viewport-with-its-details-in-the-inspector.md): the editor preview of a particle asset.

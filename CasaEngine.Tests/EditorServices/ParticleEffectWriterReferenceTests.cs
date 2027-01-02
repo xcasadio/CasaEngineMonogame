@@ -84,8 +84,7 @@ public sealed class ParticleEffectWriterReferenceTests
         emitter.GetOrAddModule<FlipModule>().YProbability = 0.75f;
 
         emitter.SimulationSpace = (ParticleSimulationSpace)1;
-        new ParticleEmitterSettings(emitter).Gravity = new Vector3(1f, -2f, 3f);
-        new ParticleEmitterSettings(emitter).GravityScale = 0.5f;
+        new ParticleEmitterSettings(emitter).Gravity = new Vector3(0.5f, -1f, 1.5f);
         emitter.GetOrAddModule<DragModule>().Drag = 0.125f;
         emitter.GetOrAddModule<DampingModule>().Damping = new Vector3(0.25f, 0.5f, 0.75f);
         emitter.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.FadeIn();

@@ -1,4 +1,4 @@
-using CasaEngine.EditorServices.Particles;
+﻿using CasaEngine.EditorServices.Particles;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
@@ -284,19 +284,80 @@ public sealed class ParticleModuleStackTests
     }
 
     [Fact]
-    public void AStackTheFormatCannotHold_IsNotWritten()
+    public void AStackTheReaderWouldRefuse_IsNotWritten()
     {
         foreach (ParticleEmitterDefinition definition in new[]
         {
-            Definition(new GravityModule(), new GravityModule()),
-            Definition(new SizeOverLifeModule(), new SizeOverLifeModule()),
-            Definition(new DragModule { Enabled = false }),
+            Definition(new DragModule(), new DragModule()),
+            Definition(new ShapeModule(), new ShapeModule()),
         })
         {
             var asset = new ParticleEffectAsset();
             asset.Emitters.Add(definition);
             Assert.Throws<InvalidOperationException>(() => ParticleEffectAssetJsonWriter.Save(asset, new JObject()));
         }
+    }
+
+    [Fact]
+    public void RepeatedAndSwitchedOffModules_AreSavedAndReadBack()
+    {
+        var asset = new ParticleEffectAsset();
+        asset.Emitters.Add(Definition(
+            new SizeOverLifeModule { Curve = FloatCurve.FadeOut() },
+            new SizeOverLifeModule { Curve = FloatCurve.EaseOut() },
+            new OrbitModule { Enabled = false, Strength = FloatRange.Constant(90f) },
+            new DragModule { Enabled = false, Drag = 0.5f }));
+        var document = new JObject();
+        ParticleEffectAssetJsonWriter.Save(asset, document);
+
+        var loaded = new ParticleEffectAsset();
+        loaded.Load(document);
+        var again = new JObject();
+        ParticleEffectAssetJsonWriter.Save(loaded, again);
+
+        Assert.Equal(document.ToString(), again.ToString());
+        Assert.Equal(asset.Emitters[0].Modules.Select(module => (module.Type.Key, module.Enabled)),
+            loaded.Emitters[0].Modules.Select(module => (module.Type.Key, module.Enabled)));
+        Assert.Equal(0.5f, loaded.Emitters[0].FindModule<DragModule>().Drag);
+    }
+
+    [Theory]
+    [InlineData("simulation", "{}", "emitters[0].simulation: is not read by particle version 11, which holds it in modules.")]
+    [InlineData("renderer", "{}", "emitters[0].renderer: is not read by particle version 11, which holds it in modules.")]
+    [InlineData("modules", "3", "emitters[0].modules: expected an array of modules.")]
+    [InlineData("modules", "[3]", "emitters[0].modules[0]: expected an object.")]
+    [InlineData("modules", "[{\"type\":\"turbulence\"}]", "emitters[0].modules[0].type: \"turbulence\" is not a module type.")]
+    [InlineData("modules", "[{}]", "emitters[0].modules[0].type: missing is not a module type.")]
+    [InlineData("modules", "[{\"type\":\"rate\",\"speed\":1}]", "emitters[0].modules[0].speed: is not a setting of a rate module.")]
+    [InlineData("modules", "[{\"type\":\"rate\",\"rate\":\"fast\"}]", "emitters[0].modules[0].rate: expected a finite single-precision number.")]
+    [InlineData("modules", "[{\"type\":\"draw\",\"blend_mode\":\"Screen\"}]", "emitters[0].modules[0].blend_mode: must be Alpha, Additive, Multiply, Subtractive, but is \"Screen\".")]
+    [InlineData("modules", "[{\"type\":\"drag\"},{\"type\":\"drag\"}]", "emitters[0].modules[1]: an emitter takes one drag module.")]
+    [InlineData("modules", "[{\"type\":\"move\",\"enabled\":false}]", "emitters[0].modules[0]: the move module cannot be switched off.")]
+    public void ABadStackDocument_IsRefusedWithItsPath(string key, string value, string message)
+    {
+        var emitter = new JObject { ["name"] = "Bad", ["modules"] = new JArray() };
+        emitter[key] = JToken.Parse(value);
+        var document = new JObject { ["id"] = Guid.NewGuid().ToString(), ["name"] = "Document", ["version"] = 11, ["emitters"] = new JArray(emitter) };
+
+        var error = Assert.Throws<Newtonsoft.Json.JsonSerializationException>(() => new ParticleEffectAsset().Load(document));
+
+        Assert.Equal(message, error.Message);
+    }
+
+    [Fact]
+    public void AStackDocument_AlwaysHasItsThreeFixedModules_AndModulesIsRefusedInAnOlderFile()
+    {
+        var emitter = new JObject { ["modules"] = new JArray(new JObject { ["type"] = "gravity" }) };
+        var document = new JObject { ["id"] = Guid.NewGuid().ToString(), ["name"] = "Document", ["version"] = 11, ["emitters"] = new JArray(emitter) };
+        var asset = new ParticleEffectAsset();
+        asset.Load(document);
+
+        Assert.Equal(new[] { "gravity", "particle", "move", "draw" }, asset.Emitters[0].Modules.Select(module => module.Type.Key));
+        Assert.Equal(new Vector3(0f, -9.81f, 0f), asset.Emitters[0].FindModule<GravityModule>().Acceleration);
+
+        document["version"] = 10;
+        Assert.Equal("emitters[0].modules: requires particle version 11.",
+            Assert.Throws<Newtonsoft.Json.JsonSerializationException>(() => new ParticleEffectAsset().Load(document)).Message);
     }
 
     [Fact]

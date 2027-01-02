@@ -9,7 +9,10 @@ namespace CasaEngine.Framework.Particles.Authoring;
 /// </summary>
 public sealed class ParticleEffectAsset : ObjectBase
 {
-    public const int CurrentVersion = 10;
+    public const int CurrentVersion = ModuleStackVersion;
+
+    /// <summary>The version that holds the module stack of each emitter (ADR-0656). The editor writes this one.</summary>
+    internal const int ModuleStackVersion = 11;
     internal const int LegacyWriteVersion = 2;
 
     /// <summary>The version that adds the intensity of the colour keys of a gradient (ADR-0397).</summary>

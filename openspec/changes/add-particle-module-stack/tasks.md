@@ -53,11 +53,17 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
   - Résultat (2027-01-02) : `DrawModule` (fixe), `FlipbookModule`, `RibbonModule` (ancien `ParticleTrailModule`). Références de jeu, paquets et octets écrits identiques ; 3136 tests ciblés (graphiques compris) et 1 ignoré, puis 15 tests de pile. Deux solutions sans erreur. Éditeur non lancé.
   - La conversion ajoute un module `flipbook` dès que le réglage lu diffère de celui qu'un émetteur sans module écrit, courbe comprise.
   - Mesure en Release contre 1.2, trois alternances, médiane en µs par pas, 0 octet alloué : simple 20,16 → 18,09 ; courbes 49,08 → 50,86 (+3,6 %) ; quatre forces 68,99 → 67,67 ; sol 28,03 → 26,58 ; rubans 44,25 → 43,71 ; 10 000 particules 238,20 → 215,88.
-- [ ] ⏳ 1.6 Écrire et lire la version N (D4), supprimer l'ancienne écriture, convertir les anciens fichiers au chargement. Mettre à jour les scripts de `Tools/` et les tests d'octets concernés.
+- [x] ✅ 1.6 Écrire et lire la version N (D4), supprimer l'ancienne écriture, convertir les anciens fichiers au chargement. Mettre à jour les scripts de `Tools/` et les tests d'octets concernés.
   - Dépend de : 1.5.
   - Fichiers : `ParticleEffectAssetJsonSerializer.cs`, `ParticleEffectAssetJsonWriter.cs`, `ParticleEffectAsset.cs`.
   - Validation : scénarios « Format de la pile » ; scénarios « Enregistrer un ancien fichier sans changer l'image » sur tout le jeu de fichiers de 1.1, versions 2 et 3 comprises : lu, écrit, relu, mêmes empreintes ; aucun fichier de `Projects/` modifié.
   - Commit : `feat(particles): write the module stack in the particle format`
+  - La description des réglages (D6) est dans `EmitterModuleSettings` ; le lecteur et l'écriture la suivent tous deux, un réglage inconnu est refusé avec son chemin.
+  - L'écriture ne produit que la version 11. `MigrateToCurrent`, membre public, est supprimé : rupture d'API à signaler.
+  - La gravité d'un ancien fichier devient l'accélération produit de la gravité par son facteur ; un produit nul est gardé, le signe du zéro change sinon la lecture de deux échantillons.
+  - Les tests de byte à byte contre l'ancienne écriture sont supprimés ; les anciennes versions sont produites pour les tests par `FixedGroupParticleDocument`, copie figée de l'ancienne écriture. Les empreintes de lecture sont inchangées.
+  - Les scripts de `Tools/` gardent leur version ancienne, convertie au chargement : les faire écrire en version 11 changerait les fichiers de `Projects/` à la prochaine exécution. Seuls leurs commentaires changent.
+  - Validation : 3161 tests ciblés réussis, 1 ignoré ; les deux solutions compilent sans erreur ; `check_docs --strict` et `openspec validate --strict` sans écart. Éditeur non lancé ; performance non remesurée (seuls le chargement et l'écriture changent).
 
 ## 2. Éditeur
 

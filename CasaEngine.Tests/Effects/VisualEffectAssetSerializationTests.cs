@@ -1,3 +1,4 @@
+﻿using CasaEngine.Tests.Particles;
 using CasaEngine.EditorServices.Effects;
 using CasaEngine.EditorServices.Particles;
 using CasaEngine.Engine.Environment;
@@ -347,7 +348,7 @@ public sealed class VisualEffectAssetSerializationTests
         emitter.GetOrAddModule<MeshRotationModule>().YawDegrees = new DiscreteFloatRange(0, 90, 4);
         particleAsset.Emitters.Add(emitter);
         var particleJson = new JObject();
-        ParticleEffectAssetJsonWriter.Save(particleAsset, particleJson);
+        FixedGroupParticleDocument.Save(particleAsset, particleJson);
         Assert.Equal(3, (int)particleJson["version"]!);
 
         var asset = new VisualEffectAsset();

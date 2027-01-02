@@ -1,4 +1,4 @@
-using CasaEngine.Core.Serialization;
+﻿using CasaEngine.Core.Serialization;
 using CasaEngine.EditorServices.Particles;
 using System;
 using System.Collections.Generic;
@@ -738,37 +738,37 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         BuildBurstGroup(emission, emitter, emitterIndex);
 
         var shape = group.Group(ShapeGroup.Id, ShapeGroup.Label);
-        shape.Property("shape", CreateProperty("Shape", () => settings.Shape.ShapeType, value => settings.Shape.ShapeType = value, ShapeDefaults.ShapeType), "Shape");
-        shape.Property("shapearc", CreateFloat("Shape Arc", () => settings.Shape.ArcDegrees, 0.01f, 360f, 1f, value => settings.Shape.ArcDegrees = value, ShapeDefaults.ArcDegrees), "Shape Arc");
-        shape.Property("shaperotation", CreateVector3("Shape Rotation", () => settings.Shape.RotationDegrees, value => settings.Shape.RotationDegrees = value, ShapeDefaults.RotationDegrees, -3600f, 3600f, 1d), "Shape Rotation");
-        shape.Property("directionfromangle", CreateProperty("Direction From Angle", () => settings.Shape.DirectionFromAngle, value => settings.Shape.DirectionFromAngle = value, ShapeDefaults.DirectionFromAngle), "Direction From Angle");
+        shape.Property("shape", CreateProperty("Shape", () => settings.Shape.ShapeType, value => settings.EditShape.ShapeType = value, ShapeDefaults.ShapeType), "Shape");
+        shape.Property("shapearc", CreateFloat("Shape Arc", () => settings.Shape.ArcDegrees, 0.01f, 360f, 1f, value => settings.EditShape.ArcDegrees = value, ShapeDefaults.ArcDegrees), "Shape Arc");
+        shape.Property("shaperotation", CreateVector3("Shape Rotation", () => settings.Shape.RotationDegrees, value => settings.EditShape.RotationDegrees = value, ShapeDefaults.RotationDegrees, -3600f, 3600f, 1d), "Shape Rotation");
+        shape.Property("directionfromangle", CreateProperty("Direction From Angle", () => settings.Shape.DirectionFromAngle, value => settings.EditShape.DirectionFromAngle = value, ShapeDefaults.DirectionFromAngle), "Direction From Angle");
 
         var initialization = group.Group(InitializationGroup.Id, InitializationGroup.Label);
         initialization.Property("lifetimemin", CreateFloat("Lifetime Min", () => settings.Particle.Lifetime.Min, 0.001f, 3600f, 0.1f, value => settings.Particle.Lifetime = new FloatRange(value, settings.Particle.Lifetime.Max), ParticleDefaults.Lifetime.Min), "Lifetime Min");
         initialization.Property("lifetimemax", CreateFloat("Lifetime Max", () => settings.Particle.Lifetime.Max, 0.001f, 3600f, 0.1f, value => settings.Particle.Lifetime = new FloatRange(settings.Particle.Lifetime.Min, value), ParticleDefaults.Lifetime.Max), "Lifetime Max");
         initialization.Property("speedmin", CreateFloat("Speed Min", () => settings.Particle.Speed.Min, 0f, 100000f, 0.1f, value => settings.Particle.Speed = new FloatRange(value, settings.Particle.Speed.Max), ParticleDefaults.Speed.Min), "Speed Min");
         initialization.Property("speedmax", CreateFloat("Speed Max", () => settings.Particle.Speed.Max, 0f, 100000f, 0.1f, value => settings.Particle.Speed = new FloatRange(settings.Particle.Speed.Min, value), ParticleDefaults.Speed.Max), "Speed Max");
-        initialization.Property("velocityaddmin", CreateVector3("Velocity Add Min", () => settings.AddedVelocity.Velocity.Min, value => settings.AddedVelocity.Velocity = new Vector3Range(value, settings.AddedVelocity.Velocity.Max), AddedVelocityDefaults.Velocity.Min, -100000f, 100000f, 0.1d), "Velocity Add Min");
-        initialization.Property("velocityaddmax", CreateVector3("Velocity Add Max", () => settings.AddedVelocity.Velocity.Max, value => settings.AddedVelocity.Velocity = new Vector3Range(settings.AddedVelocity.Velocity.Min, value), AddedVelocityDefaults.Velocity.Max, -100000f, 100000f, 0.1d), "Velocity Add Max");
+        initialization.Property("velocityaddmin", CreateVector3("Velocity Add Min", () => settings.AddedVelocity.Velocity.Min, value => settings.EditAddedVelocity.Velocity = new Vector3Range(value, settings.AddedVelocity.Velocity.Max), AddedVelocityDefaults.Velocity.Min, -100000f, 100000f, 0.1d), "Velocity Add Min");
+        initialization.Property("velocityaddmax", CreateVector3("Velocity Add Max", () => settings.AddedVelocity.Velocity.Max, value => settings.EditAddedVelocity.Velocity = new Vector3Range(settings.AddedVelocity.Velocity.Min, value), AddedVelocityDefaults.Velocity.Max, -100000f, 100000f, 0.1d), "Velocity Add Max");
         BuildGrid(initialization, "meshyaw", "Mesh Yaw (degrees)", "Off: no additional yaw about simulation Y.",
-            () => settings.MeshRotation.YawDegrees, value => settings.MeshRotation.YawDegrees = value);
+            () => settings.MeshRotation.YawDegrees, value => settings.EditMeshRotation.YawDegrees = value);
         bool isMesh = settings.Draw.RenderMode == ParticleRenderMode.Mesh;
         if (isMesh)
         {
             AddVector3RangeRows(initialization, "meshrotation", "Mesh Rotation", "degrees", 3600f, 1d,
                 "The X, Y and Z angles each particle draws at birth, on top of its yaw.",
-                () => settings.MeshRotation.RotationDegrees, value => settings.MeshRotation.RotationDegrees = value);
+                () => settings.MeshRotation.RotationDegrees, value => settings.EditMeshRotation.RotationDegrees = value);
             AddVector3RangeRows(initialization, "meshangularvelocity", "Mesh Angular Velocity", "degrees/s", 100000f, 5d,
                 "The direction of the drawn vector is the axis the model turns around, its length the speed.",
-                () => settings.MeshRotation.AngularVelocity, value => settings.MeshRotation.AngularVelocity = value);
+                () => settings.MeshRotation.AngularVelocity, value => settings.EditMeshRotation.AngularVelocity = value);
         }
 
         BuildGrid(initialization, "velocityxgrid", "Velocity X Grid (m/s)", "Off: use the continuous X range above.",
-            () => settings.AddedVelocity.XGrid, value => settings.AddedVelocity.XGrid = value);
+            () => settings.AddedVelocity.XGrid, value => settings.EditAddedVelocity.XGrid = value);
         BuildGrid(initialization, "velocityygrid", "Velocity Y Grid (m/s)", "Off: use the continuous Y range above.",
-            () => settings.AddedVelocity.YGrid, value => settings.AddedVelocity.YGrid = value);
+            () => settings.AddedVelocity.YGrid, value => settings.EditAddedVelocity.YGrid = value);
         BuildGrid(initialization, "velocityzgrid", "Velocity Z Grid (m/s)", "Off: use the continuous Z range above.",
-            () => settings.AddedVelocity.ZGrid, value => settings.AddedVelocity.ZGrid = value);
+            () => settings.AddedVelocity.ZGrid, value => settings.EditAddedVelocity.ZGrid = value);
         initialization.Property("sizemin", CreateVector2("Size Min", () => settings.Particle.Size.Min, value => settings.Particle.Size = new Vector2Range(value, settings.Particle.Size.Max), ParticleDefaults.Size.Min), "Size Min");
         initialization.Property("sizemax", CreateVector2("Size Max", () => settings.Particle.Size.Max, value => settings.Particle.Size = new Vector2Range(settings.Particle.Size.Min, value), ParticleDefaults.Size.Max), "Size Max");
         initialization.Property("uniformsize", CreateProperty("Uniform Size", () => settings.Particle.UniformSize, value => settings.Particle.UniformSize = value, ParticleDefaults.UniformSize), "Uniform Size");
@@ -784,9 +784,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         var simulation = group.Group(SimulationGroup.Id, SimulationGroup.Label);
         simulation.Property("damping", CreateVector3("Damping", () => settings.Damping, value => settings.Damping = value, Vector3.Zero, 0f, 100000f, 0.1d), "Damping");
         simulation.Property("gravity", CreateVector3("Gravity", () => settings.Gravity, value => settings.Gravity = value,
-            new Vector3(0f, -9.81f, 0f), -float.MaxValue, float.MaxValue, 0.1), "Gravity (m/s²)");
-        simulation.Property("gravityscale", CreateFloat("Gravity Factor", () => settings.GravityScale, -float.MaxValue, float.MaxValue, 0.1f,
-            value => settings.GravityScale = value, 0f), "Gravity Factor", "Unitless. Zero disables gravity.");
+            Vector3.Zero, -float.MaxValue, float.MaxValue, 0.1), "Gravity (m/s²)", "Zero disables gravity.");
         simulation.Property("space", CreateProperty("Simulation Space", () => emitter.SimulationSpace,
             value => emitter.SimulationSpace = value, Defaults.SimulationSpace, refreshInspector: true),
             "Simulation Space", "World is required for ground collision and for sub-emitter targets.");
@@ -849,13 +847,13 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                 .WithEditorKey(TextureEditorKey),
             "Texture");
         rendering.Property("blend", CreateProperty("Blend", () => settings.Draw.BlendMode, value => settings.Draw.BlendMode = value, DrawDefaults.BlendMode), "Blend");
-        rendering.Property("flipbookcolumns", CreateInt("Flipbook Columns", () => settings.Flipbook.Columns, 1, 64, value => settings.Flipbook.Columns = value, FlipbookDefaults.Columns), "Flipbook Columns");
-        rendering.Property("flipbookrows", CreateInt("Flipbook Rows", () => settings.Flipbook.Rows, 1, 64, value => settings.Flipbook.Rows = value, FlipbookDefaults.Rows), "Flipbook Rows");
-        rendering.Property("flipbookframes", CreateInt("Flipbook Frames", () => settings.Flipbook.FrameCount, 1, 4096, value => settings.Flipbook.FrameCount = value, FlipbookDefaults.FrameCount), "Flipbook Frames");
-        rendering.Property("randomframe", CreateProperty("Random Frame", () => settings.Flipbook.RandomStartFrame, value => settings.Flipbook.RandomStartFrame = value, FlipbookDefaults.RandomStartFrame), "Random Frame");
+        rendering.Property("flipbookcolumns", CreateInt("Flipbook Columns", () => settings.Flipbook.Columns, 1, 64, value => settings.EditFlipbook.Columns = value, FlipbookDefaults.Columns), "Flipbook Columns");
+        rendering.Property("flipbookrows", CreateInt("Flipbook Rows", () => settings.Flipbook.Rows, 1, 64, value => settings.EditFlipbook.Rows = value, FlipbookDefaults.Rows), "Flipbook Rows");
+        rendering.Property("flipbookframes", CreateInt("Flipbook Frames", () => settings.Flipbook.FrameCount, 1, 4096, value => settings.EditFlipbook.FrameCount = value, FlipbookDefaults.FrameCount), "Flipbook Frames");
+        rendering.Property("randomframe", CreateProperty("Random Frame", () => settings.Flipbook.RandomStartFrame, value => settings.EditFlipbook.RandomStartFrame = value, FlipbookDefaults.RandomStartFrame), "Random Frame");
         BuildFlipbookRowRows(rendering, emitter);
-        rendering.Property("flipxprobability", CreateFloat("Flip X Probability", () => settings.Flip.XProbability, 0f, 1f, 0.05f, value => settings.Flip.XProbability = value, FlipDefaults.XProbability), "Flip X Probability");
-        rendering.Property("flipyprobability", CreateFloat("Flip Y Probability", () => settings.Flip.YProbability, 0f, 1f, 0.05f, value => settings.Flip.YProbability = value, FlipDefaults.YProbability), "Flip Y Probability");
+        rendering.Property("flipxprobability", CreateFloat("Flip X Probability", () => settings.Flip.XProbability, 0f, 1f, 0.05f, value => settings.EditFlip.XProbability = value, FlipDefaults.XProbability), "Flip X Probability");
+        rendering.Property("flipyprobability", CreateFloat("Flip Y Probability", () => settings.Flip.YProbability, 0f, 1f, 0.05f, value => settings.EditFlip.YProbability = value, FlipDefaults.YProbability), "Flip Y Probability");
         rendering.Property("cameraoffset", CreateFloat("Camera Offset", () => settings.Draw.CameraOffset, -1000f, 1000f, 0.05f, value => settings.Draw.CameraOffset = value, DrawDefaults.CameraOffset), "Camera Offset");
         string pivotError = null;
         rendering.Property("billboardpivot", new InspectorProperty<Vector2>(() => settings.Draw.BillboardPivot, value =>
@@ -876,12 +874,12 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             .WithIsEnabled(() => settings.Draw.RenderMode != ParticleRenderMode.Mesh)
             .WithErrorMessage(() => pivotError),
             "Billboard Pivot (size fractions)", "Anchored point from the center: +X right, +Y up; (0, -0.5) anchors the bottom edge. Follows the flipped image.");
-        rendering.Property("flipbookfps", CreateFloat("Flipbook FPS", () => settings.Flipbook.FramesPerSecond, 0f, 240f, 1f, value => settings.Flipbook.FramesPerSecond = value, FlipbookDefaults.FramesPerSecond), "Flipbook FPS");
+        rendering.Property("flipbookfps", CreateFloat("Flipbook FPS", () => settings.Flipbook.FramesPerSecond, 0f, 240f, 1f, value => settings.EditFlipbook.FramesPerSecond = value, FlipbookDefaults.FramesPerSecond), "Flipbook FPS");
 
         BuildTrail(group.Group(TrailGroup.Id, TrailGroup.Label), emitter, path + "/" + TrailGroup.Id);
 
         var curves = group.Group(CurvesGroup.Id, CurvesGroup.Label);
-        AddCurveRow(curves, curvesPath, "flipbookcurve", "Flipbook Curve", settings.Flipbook.FrameOverLifetime, value => settings.Flipbook.FrameOverLifetime = value);
+        AddCurveRow(curves, curvesPath, "flipbookcurve", "Flipbook Curve", settings.Flipbook.FrameOverLifetime, value => settings.EditFlipbook.FrameOverLifetime = value);
         AddGradientRow(curves, curvesPath, "startgradient", "Start Gradient", settings.Particle.StartColor, value => settings.Particle.StartColor = value, atBirth: true);
         AddCurveRow(curves, curvesPath, "sizecurve", "Size Curve", settings.SizeOverLifetime, value => settings.SizeOverLifetime = value);
         AddCurveRow(curves, curvesPath, "alphacurve", "Alpha Curve", settings.AlphaOverLifetime, value => settings.AlphaOverLifetime = value);
@@ -918,6 +916,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                         animationError = null;
                         ApplyChange(() =>
                         {
+                            FlipbookModule flipbook = settings.EditFlipbook;
                             flipbook.Animation = value;
                             if (value == ParticleFlipbookAnimation.WholeSheet)
                             {
@@ -935,10 +934,10 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             "flipbookrowmode",
             CreateProperty("Flipbook Row Mode", () => settings.Flipbook.RowMode, value =>
                 {
-                    settings.Flipbook.RowMode = value;
+                    settings.EditFlipbook.RowMode = value;
                     if (value == ParticleFlipbookRowMode.Random)
                     {
-                        settings.Flipbook.Row = 0;
+                        settings.EditFlipbook.Row = 0;
                     }
                 }, FlipbookDefaults.RowMode, refreshInspector: true)
                 .WithIsEnabled(() => settings.Flipbook.Animation == ParticleFlipbookAnimation.SingleRow),
@@ -947,7 +946,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         rendering.Property(
             "flipbookrow",
             CreateInt("Flipbook Row", () => settings.Flipbook.Row, 0, 63,
-                    value => settings.Flipbook.Row = Math.Min(value, Math.Max(1, settings.Flipbook.Rows) - 1), FlipbookDefaults.Row)
+                    value => settings.EditFlipbook.Row = Math.Min(value, Math.Max(1, settings.Flipbook.Rows) - 1), FlipbookDefaults.Row)
                 .WithIsEnabled(() => settings.Flipbook is { Animation: ParticleFlipbookAnimation.SingleRow, RowMode: ParticleFlipbookRowMode.Fixed }),
             "Flipbook Row",
             "Single Row with a fixed row only. From 0, the top row, to the rows minus one.");
@@ -1530,7 +1529,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                     return;
                 }
 
-                new ParticleEmitterSettings(_particleAsset.Emitters[emitterIndex]).Bursts.Add(new ParticleBurst());
+                new ParticleEmitterSettings(_particleAsset.Emitters[emitterIndex]).EditBursts.Add(new ParticleBurst());
             },
             "Add Burst",
             refreshInspector: true);
@@ -1547,15 +1546,15 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             return "A burst must be inside its emitter cycle, including either edge.";
         }
 
-        var bursts = new ParticleEmitterSettings(emitter).Bursts;
+        var settings = new ParticleEmitterSettings(emitter);
         if (burstIndex is int index)
         {
-            ApplyChange(() => bursts[index].Time = time, "Move Burst", refreshInspector: true);
+            ApplyChange(() => settings.EditBursts[index].Time = time, "Move Burst", refreshInspector: true);
         }
         else
         {
-            ApplyChange(() => bursts.Add(new ParticleBurst { Time = time }), "Add Burst", refreshInspector: true);
-            Selection.Select(GetBurstId(emitterIndex, bursts.Count - 1));
+            ApplyChange(() => settings.EditBursts.Add(new ParticleBurst { Time = time }), "Add Burst", refreshInspector: true);
+            Selection.Select(GetBurstId(emitterIndex, settings.Bursts.Count - 1));
         }
 
         return null;
@@ -1893,7 +1892,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                 // The rows shown depend on the space.
                 return TryApplyEnum<ParticleSimulationSpace>(rawValue, value => emitter.SimulationSpace = value, "Simulation Space", out statusMessage, refreshInspector: true);
             case "shape":
-                return TryApplyEnum<ParticleShapeType>(rawValue, value => settings.Shape.ShapeType = value, "Shape", out statusMessage);
+                return TryApplyEnum<ParticleShapeType>(rawValue, value => settings.EditShape.ShapeType = value, "Shape", out statusMessage);
             case "lifetimemin":
                 return TryApplyFloat(rawValue, 0.001f, value => settings.Particle.Lifetime = new FloatRange(value, settings.Particle.Lifetime.Max), "Lifetime Min", out statusMessage);
             case "lifetimemax":
@@ -1916,26 +1915,26 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
                 return TryApplyGuid(rawValue, value => settings.Draw.TextureAssetId = value, "Texture", out statusMessage);
             case "flipbookcolumns":
             case "atlascolumns":
-                return TryApplyInt(rawValue, 1, value => settings.Flipbook.Columns = value, "Flipbook Columns", out statusMessage);
+                return TryApplyInt(rawValue, 1, value => settings.EditFlipbook.Columns = value, "Flipbook Columns", out statusMessage);
             case "flipbookrows":
             case "atlasrows":
-                return TryApplyInt(rawValue, 1, value => settings.Flipbook.Rows = value, "Flipbook Rows", out statusMessage);
+                return TryApplyInt(rawValue, 1, value => settings.EditFlipbook.Rows = value, "Flipbook Rows", out statusMessage);
             case "flipbookframes":
             case "flipbookframecount":
             case "framecount":
-                return TryApplyInt(rawValue, 1, value => settings.Flipbook.FrameCount = value, "Flipbook Frames", out statusMessage);
+                return TryApplyInt(rawValue, 1, value => settings.EditFlipbook.FrameCount = value, "Flipbook Frames", out statusMessage);
             case "randomframe":
             case "randomstartframe":
             case "flipbookrandomstart":
-                return TryApplyBoolean(rawValue, value => settings.Flipbook.RandomStartFrame = value, "Random Frame", out statusMessage);
+                return TryApplyBoolean(rawValue, value => settings.EditFlipbook.RandomStartFrame = value, "Random Frame", out statusMessage);
             case "flipbookfps":
             case "framespersecond":
-                return TryApplyFloat(rawValue, 0.0f, value => settings.Flipbook.FramesPerSecond = value, "Flipbook FPS", out statusMessage);
+                return TryApplyFloat(rawValue, 0.0f, value => settings.EditFlipbook.FramesPerSecond = value, "Flipbook FPS", out statusMessage);
             case "flipbookcurve":
             case "frameoverlifetime":
             case "flipbookcurvepreset":
                 return TryApplyFloatCurvePreset(rawValue, path + "/flipbookcurve", settings.Flipbook.FrameOverLifetime,
-                    value => settings.Flipbook.FrameOverLifetime = value, "Flipbook Curve", out statusMessage);
+                    value => settings.EditFlipbook.FrameOverLifetime = value, "Flipbook Curve", out statusMessage);
             case "color":
             case "startcolor":
                 return TryApplyColor(rawValue, value =>

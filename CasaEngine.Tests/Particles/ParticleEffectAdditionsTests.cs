@@ -1,5 +1,4 @@
-using CasaEngine.EditorServices.Particles;
-using CasaEngine.Framework.Application.Components;
+﻿using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Rendering;
@@ -276,7 +275,7 @@ public class ParticleEffectAdditionsTests
     {
         var node = new JObject();
 
-        ParticleEffectAssetJsonWriter.Save(CreateAsset(flipX: 0.0f), node);
+        FixedGroupParticleDocument.Save(CreateAsset(flipX: 0.0f), node);
 
         Assert.Null(node["seed"]);
         var emitter = (JObject)node["emitters"]![0]!;
@@ -292,7 +291,7 @@ public class ParticleEffectAdditionsTests
         asset.Emitters[0].GetOrAddModule<FlipModule>().YProbability = 0.75f;
         asset.Emitters[0].FindModule<DrawModule>().CameraOffset = 0.125f;
         var node = new JObject();
-        ParticleEffectAssetJsonWriter.Save(asset, node);
+        FixedGroupParticleDocument.Save(asset, node);
 
         var loaded = new ParticleEffectAsset();
         loaded.Load(node);
@@ -302,47 +301,8 @@ public class ParticleEffectAdditionsTests
         Assert.Equal(0.75f, loaded.Emitters[0].GetOrAddModule<FlipModule>().YProbability);
         Assert.Equal(0.125f, loaded.Emitters[0].FindModule<DrawModule>().CameraOffset);
         var again = new JObject();
-        ParticleEffectAssetJsonWriter.Save(loaded, again);
+        FixedGroupParticleDocument.Save(loaded, again);
         Assert.True(JToken.DeepEquals(node, again));
-    }
-
-    [Theory]
-    [InlineData("SmokePuff_Minimal.particle")]
-    [InlineData("SparkBurst_Additive.particle")]
-    [InlineData("FireLoop_Minimal.particle")]
-    public void Serialization_ExistingParticleFile_IsReadAndWrittenBackIdentically(string fileName)
-    {
-        string path = Path.Combine(FindRepositoryRoot(), "Projects", "SampleProject", "Particles", fileName);
-        JObject original = JObject.Parse(File.ReadAllText(path));
-        var asset = new ParticleEffectAsset();
-        asset.Load(original);
-        var written = new JObject();
-        ParticleEffectAssetJsonWriter.Save(asset, written);
-
-        // Nothing the file says changes, nothing of the additions appears, and a second pass writes the same text.
-        // (The writer completes what a file leaves out, such as a missing flipbook: that is not new.)
-        Assert.Equal(1u, asset.Seed);
-        Assert.Null(written["seed"]);
-        foreach (JToken emitter in (JArray)written["emitters"]!)
-        {
-            Assert.Null(emitter["flip"]);
-            Assert.Null(emitter["renderer"]!["camera_offset"]);
-
-            // Nor the keys of ADR-0356.
-            Assert.Null(emitter["shape"]!["arc_degrees"]);
-            Assert.Null(emitter["shape"]!["rotation_degrees"]);
-            Assert.Null(emitter["shape"]!["direction_from_angle"]);
-            Assert.Null(emitter["initial"]!["velocity_add"]);
-            Assert.Null(emitter["initial"]!["uniform_size"]);
-            Assert.Null(emitter["simulation"]!["damping"]);
-        }
-
-        AssertFileValuesKept(original, JObject.Parse(written.ToString()), "$");
-        var reloaded = new ParticleEffectAsset();
-        reloaded.Load(JObject.Parse(written.ToString()));
-        var rewritten = new JObject();
-        ParticleEffectAssetJsonWriter.Save(reloaded, rewritten);
-        Assert.True(JToken.DeepEquals(JObject.Parse(written.ToString()), JObject.Parse(rewritten.ToString())));
     }
 
     [Fact]
@@ -425,7 +385,7 @@ public class ParticleEffectAdditionsTests
         Assert.Empty(asset.Validate());
 
         var written = new JObject();
-        ParticleEffectAssetJsonWriter.Save(asset, written);
+        FixedGroupParticleDocument.Save(asset, written);
         AssertFileValuesKept(original, JObject.Parse(written.ToString()), "$");
         foreach (string key in new[] { "arc_degrees", "rotation_degrees", "direction_from_angle" })
         {
@@ -438,7 +398,7 @@ public class ParticleEffectAdditionsTests
         var reloaded = new ParticleEffectAsset();
         reloaded.Load(JObject.Parse(written.ToString()));
         var rewritten = new JObject();
-        ParticleEffectAssetJsonWriter.Save(reloaded, rewritten);
+        FixedGroupParticleDocument.Save(reloaded, rewritten);
         Assert.True(JToken.DeepEquals(JObject.Parse(written.ToString()), JObject.Parse(rewritten.ToString())));
     }
 

@@ -35,7 +35,7 @@ This guide is for people who make a game. The internals (runtime pools, packet e
 - Several emitters per effect, each with its own pool, timing and render state.
 - Continuous emission by rate and one-shot bursts, with a fractional accumulator so a low frame rate loses no particle.
 - Five emission shapes, optionally from the shell (surface) only.
-- Random start values from ranges; gravity (`Gravity * GravityScale`), drag, and curves for size, alpha and velocity over life; a colour gradient over life, whose colour keys may have an intensity above 1 (HDR colour, [ADR-0397](../decisions/0397-hdr-colours-for-effect-meshes-and-particles.md), see [particle-system-features.md](particle-system-features.md#hdr-colour)).
+- Random start values from ranges; gravity, drag, and curves for size, alpha and velocity over life; a colour gradient over life, whose colour keys may have an intensity above 1 (HDR colour, [ADR-0397](../decisions/0397-hdr-colours-for-effect-meshes-and-particles.md), see [particle-system-features.md](particle-system-features.md#hdr-colour)).
 - Flipbook (sprite sheet) animation: a grid of `Columns` by `Rows`, `FrameCount` frames, optional random start frame, either a fixed `FramesPerSecond` or a `FrameOverLifetime` curve.
 - Four blend modes (`Alpha`, `Additive`, `Multiply`, `Subtractive`), depth test and depth write per emitter, and ordering by render queue, layer and (optionally) distance to the camera.
 - Playback control (`Play`, `Pause`, `Stop`, `Restart`), manual `Emit(count)`, a simulation speed and an emission scale, and a colour tint on the component.
@@ -102,22 +102,22 @@ The editor presets and the demo use `World`.
 
 ### The `.particle` file
 
-A JSON file: `id`, `name`, `type` (`ParticleEffectAsset`), `version`, `schema_version`, `seed` (only when it is not 1), `emitters`. Each emitter has `name`, `enabled`, `duration`, `looping`, `start_delay`, `max_particles`, then the objects `emission`, `shape`, `initial`, `simulation` and `renderer`. Keys are snake_case and enums are written by name. The complete key table is in [particle-system-features.md](particle-system-features.md#serialization); an example is `Projects/SampleProject/Particles/SparkBurst_Additive.particle`.
+A JSON file: `id`, `name`, `type` (`ParticleEffectAsset`), `version`, `schema_version`, `seed` (only when it is not 1), `emitters`. Each emitter has `name`, `enabled`, `duration`, `looping`, `start_delay`, `max_particles`, `simulation_space` and `modules`, the list of its [modules](particle-system-features.md#the-module-stack). Keys are snake_case and enums are written by name. The complete key table, and the fixed objects of the versions up to 10, are in [particle-system-features.md](particle-system-features.md#serialization); `Projects/SampleProject/Particles/SparkBurst_Additive.particle` is an example of an older file.
 
 Every missing key falls back to the default of the matching property, silently.
 
 #### Versions
 
-`ParticleEffectAsset.CurrentVersion` is 8 (the motion and drawing modules of 2026-12: see the key table). Saving writes the lowest version that holds the content, from 2 to 8; which keys need which version is listed in [particle-system-features.md](particle-system-features.md#serialization). Only `version` is read; `schema_version` is written with the same value and never read. Loading:
+`ParticleEffectAsset.CurrentVersion` is 11 (the module stack). Saving always writes it. Only `version` is read; `schema_version` is written with the same value and never read. Loading:
 
-- a file with `version` from 1 to 8 loads. A version 1 file is converted by nothing: `version` and `schema_version` are rewritten to 2 in memory, and it gets the default flipbook (1 by 1, one frame), which is the same as having none. A key that needs a higher version than the file declares is refused;
+- a file with `version` from 1 to 11 loads. A version up to 10 is converted into a stack, in memory. A version 1 file is read as 2, and gets no flipbook, which is the same as one cell. A key that needs a higher version than the file declares is refused;
 - an entry of `emitters` that is not an object is refused with its rank (`emitters[1]: expected an object.`), so that saving cannot remove it;
 - an entry of `bursts` or of a curve or gradient key list that is not an object is ignored with a warning that names it, and the next save drops it;
 - a file with no `version` key is read as version 2 (`ParticleEffectAsset.LegacyWriteVersion`);
-- a file with a `version` above 8 is refused with `InvalidOperationException` "Particle effect asset version N is newer than supported version 8.", and a version of 0 or below with "Particle effect asset version N is not valid: versions start at 1.". That message only reaches the log, wrapped with the file name by the loader; the entity then fails to enter the world with a different exception (D15, see [Limitations](#limitations));
+- a file with a `version` above 11 is refused with `InvalidOperationException` "Particle effect asset version N is newer than supported version 11.", and a version of 0 or below with "Particle effect asset version N is not valid: versions start at 1.". That message only reaches the log, wrapped with the file name by the loader; the entity then fails to enter the world with a different exception (D15, see [Limitations](#limitations));
 - nothing is logged when a version 1 file is read. `Projects/SampleProject/Particles/SmokePuff_Minimal.particle` and `SparkBurst_Additive.particle` are version 1 files that load this way.
 
-This is a version number, not a transformation: in memory every loaded asset reports version 8. See D12 in [the review](../audits/retrodoc-review-particles.md) (written before the version-less case changed) and, for the meaning of the "V1" and "V2" words in the older documents, [particle-system-v1-v2-migration.md](particle-system-v1-v2-migration.md).
+In memory every loaded asset reports version 11. See D12 in [the review](../audits/retrodoc-review-particles.md) (written before the version-less case changed) and, for the meaning of the "V1" and "V2" words in the older documents, [particle-system-v1-v2-migration.md](particle-system-v1-v2-migration.md).
 
 ## Required components
 
@@ -249,7 +249,7 @@ Limits:
 
 - Nothing is drawn: no emitter in the file, `PlayOnStart` false and no `Play` call, or the entity is disabled.
 - A `max_particles` of 0 or less in a `.particle` gives no effect and one error in the log. An effect given by code with `SetParticleEffectAsset` still throws `ArgumentOutOfRangeException` "Emitter max particles must be greater than zero.".
-- `InvalidOperationException` "IAssetLoader can't load <path>" when the entity enters the world: the loader returned `null` for the `.particle` file. The cause (malformed JSON, a version above 8 such as "Particle effect asset version N is newer than supported version 8.", an unknown enum name) is only in the log, with the file name. An unknown asset id gives "Asset not found with id" instead (D15).
+- `InvalidOperationException` "IAssetLoader can't load <path>" when the entity enters the world: the loader returned `null` for the `.particle` file. The cause (malformed JSON, a version above 11 such as "Particle effect asset version N is newer than supported version 11.", an unknown enum name) is only in the log, with the file name. An unknown asset id gives "Asset not found with id" instead (D15).
 - Magenta and white quads: the texture id is empty or the texture failed to load (D3).
 - A non-looping burst emitter keeps looping: the component has `LoopingOverride` set to `true` ("Loop" in the inspector).
 - `ArgumentOutOfRangeException` from `SimulationSpeed` or `EmissionScale`: the value is not finite or is negative.

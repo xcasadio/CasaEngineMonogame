@@ -1,5 +1,4 @@
-using CasaEngine.EditorServices.Particles;
-using CasaEngine.Framework.Particles;
+﻿using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Particles.Serialization;
@@ -280,7 +279,7 @@ public class ParticleStartVelocityTests
         var plain = new ParticleEffectAsset();
         plain.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() } });
         var plainNode = new JObject();
-        ParticleEffectAssetJsonWriter.Save(plain, plainNode);
+        FixedGroupParticleDocument.Save(plain, plainNode);
         Assert.Null(plainNode["emitters"]![0]!["initial"]!["velocity_add"]);
 
         var asset = new ParticleEffectAsset();
@@ -288,13 +287,13 @@ public class ParticleStartVelocityTests
         emitter.GetOrAddModule<AddVelocityModule>().Velocity = new Vector3Range(new Vector3(-1.0f, 0.5f, 0.0f), new Vector3(1.0f, 2.5f, 0.25f));
         asset.Emitters.Add(emitter);
         var node = new JObject();
-        ParticleEffectAssetJsonWriter.Save(asset, node);
+        FixedGroupParticleDocument.Save(asset, node);
 
         var loaded = new ParticleEffectAsset();
         loaded.Load(node);
         Assert.Equal(emitter.GetOrAddModule<AddVelocityModule>().Velocity, loaded.Emitters[0].GetOrAddModule<AddVelocityModule>().Velocity);
         var again = new JObject();
-        ParticleEffectAssetJsonWriter.Save(loaded, again);
+        FixedGroupParticleDocument.Save(loaded, again);
         Assert.True(JToken.DeepEquals(node, again));
     }
 
@@ -377,7 +376,7 @@ public class ParticleStartVelocityTests
         var plain = new ParticleEffectAsset();
         plain.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() } });
         var plainNode = new JObject();
-        ParticleEffectAssetJsonWriter.Save(plain, plainNode);
+        FixedGroupParticleDocument.Save(plain, plainNode);
         Assert.Null(plainNode["emitters"]![0]!["initial"]!["uniform_size"]);
 
         var asset = new ParticleEffectAsset();
@@ -385,13 +384,13 @@ public class ParticleStartVelocityTests
         emitter.FindModule<ParticleModule>().UniformSize = true;
         asset.Emitters.Add(emitter);
         var node = new JObject();
-        ParticleEffectAssetJsonWriter.Save(asset, node);
+        FixedGroupParticleDocument.Save(asset, node);
 
         var loaded = new ParticleEffectAsset();
         loaded.Load(node);
         Assert.True(loaded.Emitters[0].FindModule<ParticleModule>().UniformSize);
         var again = new JObject();
-        ParticleEffectAssetJsonWriter.Save(loaded, again);
+        FixedGroupParticleDocument.Save(loaded, again);
         Assert.True(JToken.DeepEquals(node, again));
     }
 

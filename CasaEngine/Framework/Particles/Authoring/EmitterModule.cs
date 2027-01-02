@@ -15,7 +15,7 @@ public enum EmitterModuleGroup
 /// <summary>What a module type is: its key in a file, its name in the editor, its group and how many an emitter takes.</summary>
 public sealed class EmitterModuleType
 {
-    private EmitterModuleType(string key, string label, EmitterModuleGroup group, bool allowsMany, bool isFixed, Func<EmitterModule> create)
+    private EmitterModuleType(string key, string label, EmitterModuleGroup group, bool allowsMany, bool isFixed, Func<EmitterModule> create, EmitterModuleSetting[] settings)
     {
         Key = key;
         Label = label;
@@ -23,6 +23,7 @@ public sealed class EmitterModuleType
         AllowsMany = allowsMany;
         IsFixed = isFixed;
         Create = create;
+        Settings = settings;
     }
 
     public string Key { get; }
@@ -39,53 +40,56 @@ public sealed class EmitterModuleType
     /// <summary>A new module of this type, with its defaults.</summary>
     public Func<EmitterModule> Create { get; }
 
-    public static EmitterModuleType Rate { get; } = new("rate", "Rate", EmitterModuleGroup.Emission, true, false, static () => new RateModule());
+    /// <summary>The settings of a module of this type, in the order a file writes them.</summary>
+    public IReadOnlyList<EmitterModuleSetting> Settings { get; }
 
-    public static EmitterModuleType Bursts { get; } = new("bursts", "Bursts", EmitterModuleGroup.Emission, true, false, static () => new BurstsModule());
+    public static EmitterModuleType Rate { get; } = new("rate", "Rate", EmitterModuleGroup.Emission, true, false, static () => new RateModule(), EmitterModuleSettings.Rate);
 
-    public static EmitterModuleType Particle { get; } = new("particle", "Particle", EmitterModuleGroup.Birth, false, true, static () => new ParticleModule());
+    public static EmitterModuleType Bursts { get; } = new("bursts", "Bursts", EmitterModuleGroup.Emission, true, false, static () => new BurstsModule(), EmitterModuleSettings.Bursts);
 
-    public static EmitterModuleType Shape { get; } = new("shape", "Shape", EmitterModuleGroup.Birth, false, false, static () => new ShapeModule());
+    public static EmitterModuleType Particle { get; } = new("particle", "Particle", EmitterModuleGroup.Birth, false, true, static () => new ParticleModule(), EmitterModuleSettings.Particle);
 
-    public static EmitterModuleType AddVelocity { get; } = new("add_velocity", "Add Velocity", EmitterModuleGroup.Birth, true, false, static () => new AddVelocityModule());
+    public static EmitterModuleType Shape { get; } = new("shape", "Shape", EmitterModuleGroup.Birth, false, false, static () => new ShapeModule(), EmitterModuleSettings.Shape);
 
-    public static EmitterModuleType Flip { get; } = new("flip", "Flip", EmitterModuleGroup.Birth, false, false, static () => new FlipModule());
+    public static EmitterModuleType AddVelocity { get; } = new("add_velocity", "Add Velocity", EmitterModuleGroup.Birth, true, false, static () => new AddVelocityModule(), EmitterModuleSettings.AddVelocity);
 
-    public static EmitterModuleType Gravity { get; } = new("gravity", "Gravity", EmitterModuleGroup.Forces, true, false, static () => new GravityModule());
+    public static EmitterModuleType Flip { get; } = new("flip", "Flip", EmitterModuleGroup.Birth, false, false, static () => new FlipModule(), EmitterModuleSettings.Flip);
 
-    public static EmitterModuleType Attraction { get; } = new("attraction", "Attraction", EmitterModuleGroup.Forces, true, false, static () => new AttractionModule());
+    public static EmitterModuleType Gravity { get; } = new("gravity", "Gravity", EmitterModuleGroup.Forces, true, false, static () => new GravityModule(), EmitterModuleSettings.Gravity);
 
-    public static EmitterModuleType Vortex { get; } = new("vortex", "Vortex", EmitterModuleGroup.Forces, true, false, static () => new VortexModule());
+    public static EmitterModuleType Attraction { get; } = new("attraction", "Attraction", EmitterModuleGroup.Forces, true, false, static () => new AttractionModule(), EmitterModuleSettings.ForceFromPointOrAxis);
 
-    public static EmitterModuleType Directional { get; } = new("directional", "Directional", EmitterModuleGroup.Forces, true, false, static () => new DirectionalModule());
+    public static EmitterModuleType Vortex { get; } = new("vortex", "Vortex", EmitterModuleGroup.Forces, true, false, static () => new VortexModule(), EmitterModuleSettings.ForceAroundAxis);
 
-    public static EmitterModuleType Drag { get; } = new("drag", "Drag", EmitterModuleGroup.Forces, false, false, static () => new DragModule());
+    public static EmitterModuleType Directional { get; } = new("directional", "Directional", EmitterModuleGroup.Forces, true, false, static () => new DirectionalModule(), EmitterModuleSettings.Directional);
 
-    public static EmitterModuleType Move { get; } = new("move", "Move", EmitterModuleGroup.Move, false, true, static () => new MoveModule());
+    public static EmitterModuleType Drag { get; } = new("drag", "Drag", EmitterModuleGroup.Forces, false, false, static () => new DragModule(), EmitterModuleSettings.Drag);
 
-    public static EmitterModuleType SpeedOverLife { get; } = new("speed_over_life", "Speed over Life", EmitterModuleGroup.Move, true, false, static () => new SpeedOverLifeModule());
+    public static EmitterModuleType Move { get; } = new("move", "Move", EmitterModuleGroup.Move, false, true, static () => new MoveModule(), EmitterModuleSettings.Move);
 
-    public static EmitterModuleType Ground { get; } = new("ground", "Ground Collision", EmitterModuleGroup.Move, false, false, static () => new GroundModule());
+    public static EmitterModuleType SpeedOverLife { get; } = new("speed_over_life", "Speed over Life", EmitterModuleGroup.Move, true, false, static () => new SpeedOverLifeModule(), EmitterModuleSettings.SpeedOverLife);
 
-    public static EmitterModuleType Orbit { get; } = new("orbit", "Orbit", EmitterModuleGroup.AfterMove, true, false, static () => new OrbitModule());
+    public static EmitterModuleType Ground { get; } = new("ground", "Ground Collision", EmitterModuleGroup.Move, false, false, static () => new GroundModule(), EmitterModuleSettings.Ground);
 
-    public static EmitterModuleType Radial { get; } = new("radial", "Radial", EmitterModuleGroup.AfterMove, true, false, static () => new RadialModule());
+    public static EmitterModuleType Orbit { get; } = new("orbit", "Orbit", EmitterModuleGroup.AfterMove, true, false, static () => new OrbitModule(), EmitterModuleSettings.ForceAroundAxis);
 
-    public static EmitterModuleType Damping { get; } = new("damping", "Damping", EmitterModuleGroup.AfterMove, false, false, static () => new DampingModule());
+    public static EmitterModuleType Radial { get; } = new("radial", "Radial", EmitterModuleGroup.AfterMove, true, false, static () => new RadialModule(), EmitterModuleSettings.ForceFromPointOrAxis);
 
-    public static EmitterModuleType SizeOverLife { get; } = new("size_over_life", "Size over Life", EmitterModuleGroup.Look, true, false, static () => new SizeOverLifeModule());
+    public static EmitterModuleType Damping { get; } = new("damping", "Damping", EmitterModuleGroup.AfterMove, false, false, static () => new DampingModule(), EmitterModuleSettings.Damping);
 
-    public static EmitterModuleType AlphaOverLife { get; } = new("alpha_over_life", "Alpha over Life", EmitterModuleGroup.Look, true, false, static () => new AlphaOverLifeModule());
+    public static EmitterModuleType SizeOverLife { get; } = new("size_over_life", "Size over Life", EmitterModuleGroup.Look, true, false, static () => new SizeOverLifeModule(), EmitterModuleSettings.SizeOverLife);
 
-    public static EmitterModuleType ColorOverLife { get; } = new("color_over_life", "Color over Life", EmitterModuleGroup.Look, true, false, static () => new ColorOverLifeModule());
+    public static EmitterModuleType AlphaOverLife { get; } = new("alpha_over_life", "Alpha over Life", EmitterModuleGroup.Look, true, false, static () => new AlphaOverLifeModule(), EmitterModuleSettings.AlphaOverLife);
 
-    public static EmitterModuleType MeshRotation { get; } = new("mesh_rotation", "Mesh Rotation", EmitterModuleGroup.Birth, false, false, static () => new MeshRotationModule());
+    public static EmitterModuleType ColorOverLife { get; } = new("color_over_life", "Color over Life", EmitterModuleGroup.Look, true, false, static () => new ColorOverLifeModule(), EmitterModuleSettings.ColorOverLife);
 
-    public static EmitterModuleType Draw { get; } = new("draw", "Draw", EmitterModuleGroup.Drawing, false, true, static () => new DrawModule());
+    public static EmitterModuleType MeshRotation { get; } = new("mesh_rotation", "Mesh Rotation", EmitterModuleGroup.Birth, false, false, static () => new MeshRotationModule(), EmitterModuleSettings.MeshRotation);
 
-    public static EmitterModuleType Flipbook { get; } = new("flipbook", "Flipbook", EmitterModuleGroup.Drawing, false, false, static () => new FlipbookModule());
+    public static EmitterModuleType Draw { get; } = new("draw", "Draw", EmitterModuleGroup.Drawing, false, true, static () => new DrawModule(), EmitterModuleSettings.Draw);
 
-    public static EmitterModuleType Ribbon { get; } = new("ribbon", "Ribbon", EmitterModuleGroup.Drawing, false, false, static () => new RibbonModule());
+    public static EmitterModuleType Flipbook { get; } = new("flipbook", "Flipbook", EmitterModuleGroup.Drawing, false, false, static () => new FlipbookModule(), EmitterModuleSettings.Flipbook);
+
+    public static EmitterModuleType Ribbon { get; } = new("ribbon", "Ribbon", EmitterModuleGroup.Drawing, false, false, static () => new RibbonModule(), EmitterModuleSettings.Ribbon);
 
     /// <summary>Every type, in the order of the groups. The list is closed: a plugin cannot add one.</summary>
     public static IReadOnlyList<EmitterModuleType> All { get; } =

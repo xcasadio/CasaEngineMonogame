@@ -5,33 +5,16 @@ namespace CasaEngine.Framework.Particles.Authoring;
 /// <summary>A constant acceleration, in the axes of the simulation. The gravities of a stack add up.</summary>
 public sealed class GravityModule : EmitterModule
 {
-    // The current format and its editor hold an acceleration and a factor; the module is their product until the format of the stack.
-    internal Vector3 Vector = new(0.0f, -9.81f, 0.0f);
-    internal float Factor = 1.0f;
-
     public override EmitterModuleType Type => EmitterModuleType.Gravity;
 
     /// <summary>In m/s².</summary>
-    public Vector3 Acceleration
-    {
-        get => Vector * Factor;
-        set
-        {
-            Vector = value;
-            Factor = 1.0f;
-        }
-    }
+    public Vector3 Acceleration { get; set; } = new(0.0f, -9.81f, 0.0f);
 
     internal override void Validate(List<string> errors, string label)
     {
-        if (!float.IsFinite(Vector.X) || !float.IsFinite(Vector.Y) || !float.IsFinite(Vector.Z))
+        if (!float.IsFinite(Acceleration.X) || !float.IsFinite(Acceleration.Y) || !float.IsFinite(Acceleration.Z))
         {
             errors.Add($"{label} gravity must be finite.");
-        }
-
-        if (!float.IsFinite(Factor))
-        {
-            errors.Add($"{label} gravity scale must be finite.");
         }
     }
 }

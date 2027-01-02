@@ -1,4 +1,4 @@
-using CasaEngine.EditorServices.Particles;
+﻿using CasaEngine.EditorServices.Particles;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
@@ -356,7 +356,7 @@ public class ParticleSubEmitterTests
     }
 
     [Fact]
-    public void SubEmissionAloneWritesV3AndReferencesSurviveRenamingAndReordering()
+    public void SubEmissionIsWrittenAndReferencesSurviveRenamingAndReordering()
     {
         var (asset, source, target) = CreateEffect(ParticleEventKind.Birth, 2);
         var unrelated = CreateEmitter();
@@ -364,8 +364,8 @@ public class ParticleSubEmitterTests
         source.Name = "Renamed";
         asset.Emitters.Reverse();
         JObject document = Save(asset);
-        Assert.Equal(3, (int)document["version"]!);
-        Assert.Equal(3, (int)document["schema_version"]!);
+        Assert.Equal(ParticleEffectAsset.CurrentVersion, (int)document["version"]!);
+        Assert.Equal(ParticleEffectAsset.CurrentVersion, (int)document["schema_version"]!);
         Assert.Null(document["emitters"]![0]!["emitter_id"]);
         Assert.Equal(target.EmitterId.ToString(), (string)document["emitters"]![1]!["emitter_id"]);
         Assert.Equal(source.EmitterId.ToString(), (string)document["emitters"]![2]!["emitter_id"]);
@@ -378,15 +378,14 @@ public class ParticleSubEmitterTests
         Assert.Equal(4, instance.Emit(1));
         Assert.Equal(2, instance.Emitters[1].AliveCount);
 
-        document["version"] = 2;
+        var older = new JObject();
+        FixedGroupParticleDocument.Save(loaded, older);
+        older["version"] = 2;
         Assert.Contains("sub-emission requires particle version 3",
-            Assert.Throws<JsonSerializationException>(() => new ParticleEffectAsset().Load(document)).Message);
+            Assert.Throws<JsonSerializationException>(() => new ParticleEffectAsset().Load(older)).Message);
 
         loaded.Emitters[2].SubEmitters.Clear();
-        var legacy = Save(loaded);
-        Assert.Equal(2, (int)legacy["version"]!);
-        Assert.Equal(2, (int)legacy["schema_version"]!);
-        Assert.All(legacy["emitters"]!, emitter =>
+        Assert.All(Save(loaded)["emitters"]!, emitter =>
         {
             Assert.Null(emitter["emitter_id"]);
             Assert.Null(emitter["subemitters"]);

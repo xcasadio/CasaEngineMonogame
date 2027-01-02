@@ -1,5 +1,4 @@
-using CasaEngine.EditorServices.Particles;
-using CasaEngine.Framework.Particles;
+﻿using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Particles.Serialization;
@@ -357,7 +356,7 @@ public class ParticleShapeSamplerTests
         var plain = new ParticleEffectAsset();
         plain.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() } });
         var plainNode = new JObject();
-        ParticleEffectAssetJsonWriter.Save(plain, plainNode);
+        FixedGroupParticleDocument.Save(plain, plainNode);
         var plainShape = (JObject)plainNode["emitters"]![0]!["shape"]!;
         Assert.Null(plainShape["arc_degrees"]);
         Assert.Null(plainShape["rotation_degrees"]);
@@ -371,7 +370,7 @@ public class ParticleShapeSamplerTests
         emitter.GetOrAddModule<ShapeModule>().DirectionFromAngle = true;
         asset.Emitters.Add(emitter);
         var node = new JObject();
-        ParticleEffectAssetJsonWriter.Save(asset, node);
+        FixedGroupParticleDocument.Save(asset, node);
 
         var loaded = new ParticleEffectAsset();
         loaded.Load(node);
@@ -379,7 +378,7 @@ public class ParticleShapeSamplerTests
         Assert.Equal(new Vector3(90.0f, 15.0f, -5.0f), loaded.Emitters[0].GetOrAddModule<ShapeModule>().RotationDegrees);
         Assert.True(loaded.Emitters[0].GetOrAddModule<ShapeModule>().DirectionFromAngle);
         var again = new JObject();
-        ParticleEffectAssetJsonWriter.Save(loaded, again);
+        FixedGroupParticleDocument.Save(loaded, again);
         Assert.True(JToken.DeepEquals(node, again));
     }
 
