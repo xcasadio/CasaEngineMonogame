@@ -111,10 +111,11 @@ Tailles : S petite, M moyenne, L grande.
   - Documentation : nouveau guide `material-graphs.md` dans `docs/engine/`, avec le format, index.
   - Commit : `feat(materials): read and write material graphs`
   - Fait. Un nœud `number`, `color` ou `texture` est un réglage ; `texture` porte aussi son filtrage (`filter`, `wrap`).
-- [ ] ⏳ 2.2 (M) Décrire les 20 types de nœuds une seule fois (ports, types, défauts, libellés) et valider un graphe : liaisons, boucles, limites (D7, D10).
+- [x] ✅ 2.2 (M) Décrire les 20 types de nœuds une seule fois (ports, types, défauts, libellés) et valider un graphe : liaisons, boucles, limites (D7, D10).
   - Dépend de : 2.1.
   - Tests : table de toutes les liaisons permises et refusées ; boucle ; 16 et 17 textures ; nœud non relié non compté.
   - Commit : `feat(materials): describe and validate material graph nodes`
+  - Fait. Les nœuds de calcul prennent le type de ce qui les alimente ; `combine` a trois sorties (`vector2`, `vector3`, `color`). La clé d'un réglage est un nom de code (elle entre dans le nom du paramètre).
 - [ ] ⏳ 2.3 (L) Traduire en `.fx` et `.matdef` : ordre stable, gabarit recopié, lignes nommées, correspondance entre ligne et nœud (D8).
   - Dépend de : 2.2.
   - Tests : fichiers de référence pour chaque nœud et pour les deux graphes de l'exemple ; mêmes octets en culture française ; scénario « Contrôle automatique » ; image de chaque nœud comparée à une valeur calculée (`[GpuFact]`) ; graphe équivalent à `UnlitTexture` identique au pixel.

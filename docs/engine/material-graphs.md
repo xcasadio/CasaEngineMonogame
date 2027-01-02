@@ -1,7 +1,7 @@
 # Material graphs (`.materialgraph`)
 
 > **Status:** Partial
-> **Verified against:** `18d4bb5b3` with the change that adds the file reader and writer
+> **Verified against:** `18d4bb5b3` with the changes that add the file reader, writer and validation
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** A material graph is a JSON file of boxes and wires that will produce the effect and the `.matdef` file of a material type. This page covers the file. Nothing generates the effect yet, and the editor has no screen for graphs.
 > **Code:** `CasaEngine.EditorServices/MaterialGraphs/`
@@ -35,6 +35,32 @@ A `.matdef` file ([material-definitions.md](material-definitions.md)) still need
 - `number`, `color` and `texture` are settings of the materials. They take `key`, `name` and `default`; `number` also `min` and `max`; `texture` also `empty_texture`, `filter` (`Linear` or `Point`) and `wrap` (`Wrap` or `Clamp`).
 - A value typed on an input is a number, a vector (`x`, `y`, `z`, `w`) or a colour (`r`, `g`, `b`, `a`).
 
+## Nodes, ports and wires
+
+`MaterialGraphNodeDescription` describes each type once. A name in the tables is the stable name of a port.
+
+| Type | Inputs (value when nothing feeds it) | Outputs |
+| --- | --- | --- |
+| `surface` | `color` (white), `emissive` (black), `opacity` (1), `opacity_mask` (1) | none |
+| `uv`, `time`, `vertex_color`, `world_position` | none | `uv`, `time`, `color`, `position` |
+| `fresnel` | `power` (5) | `value` |
+| `number`, `color` | none | `value`, `color` |
+| `texture` | `uv` (the mesh) | `color` |
+| `panner` | `uv` (the mesh), `speed` (0.1, 0) | `uv` |
+| `noise` | `uv` (the mesh), `scale` (8) | `value` |
+| `add`, `subtract` | `a` (0), `b` (0) | `value` |
+| `multiply` | `a` (1), `b` (1) | `value` |
+| `lerp` | `a` (0), `b` (1), `t` (0.5) | `value` |
+| `invert`, `saturate` | `value` (0) | `value` |
+| `step` | `edge` (0.5), `value` (0) | `value` |
+| `smoothstep` | `min` (0), `max` (1), `value` (0) | `value` |
+| `split` | `value` (0) | `r`, `g`, `b`, `a` |
+| `combine` | `r`, `g`, `b` (0), `a` (1) | `vector2`, `vector3`, `color` |
+
+A wire joins equal types. A number is also copied over a vector or a colour. Every other change of size is refused: use `split` and `combine`. The math nodes, `lerp` (but `t`) and `split` take the type of what feeds them, and two different sizes cannot be mixed. An input takes one wire, and wires cannot go round in a loop.
+
+`MaterialGraphValidation` checks a graph without compiling it. It blocks the generation for a refused wire, a loop, an unknown port, a `key` that is not a letter followed by letters, digits or `_` (64 at most) or that is used twice, bad bounds, and more than 16 textures. It only warns above 6 textures or 16 settings, and when `opacity_mask` is wired, because the shadow stays solid. Only the nodes that reach `surface` are counted and generated.
+
 ## Reading and writing
 
 `MaterialGraphJsonSerializer` writes the nodes, links and comments in the order of their ids, numbers in the invariant culture and `\n` line ends: the same graph gives the same bytes.
@@ -43,7 +69,6 @@ A file with a newer version or an unknown node type is read with a `ReadOnlyReas
 
 ## Limits
 
-- The ports and the wiring rules are not checked yet.
 - No effect is generated yet.
 
 ## Links
