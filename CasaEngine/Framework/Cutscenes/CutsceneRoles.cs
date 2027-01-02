@@ -81,6 +81,7 @@ public static class CutsceneRoles
             SetTextureFlipbookCutsceneActionData setTextureFlipbook => setTextureFlipbook.EntityName,
             AnimateTransformCutsceneActionData animateTransform => animateTransform.EntityName,
             CameraShakeCutsceneActionData cameraShake => cameraShake.EntityName,
+            SetParticleParameterCutsceneActionData particleParameter => particleParameter.EntityName,
             CameraShotCutsceneActionData cameraShot => cameraShot.EntityName,
             PlayEffectCutsceneActionData playEffect => playEffect.EntityName,
             PlaySoundCutsceneActionData playSound => playSound.EntityName,

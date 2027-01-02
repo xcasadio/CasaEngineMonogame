@@ -103,7 +103,7 @@ public static partial class VisualEffectAssetJsonSerializer
                 continue;
             }
 
-            VisualEffectElement? element = LoadElement(elementNode, path, errors);
+            VisualEffectElement? element = LoadElement(elementNode, path, version, errors);
             if (elementNode["velocity_frame"] != null)
             {
                 string framePath = Join(path, "velocity_frame");
@@ -521,7 +521,7 @@ public static partial class VisualEffectAssetJsonSerializer
         }
     }
 
-    private static VisualEffectElement? LoadElement(JObject node, string path, List<VisualEffectValidationMessage> errors)
+    private static VisualEffectElement? LoadElement(JObject node, string path, int version, List<VisualEffectValidationMessage> errors)
     {
         string? typeName = ReadString(node, "type", path, errors);
         VisualEffectElement element;
@@ -531,7 +531,7 @@ public static partial class VisualEffectAssetJsonSerializer
                 element = LoadMesh(node, path, errors);
                 break;
             case "particles":
-                element = LoadParticles(node, path, errors);
+                element = LoadParticles(node, path, version, errors);
                 break;
             case "bound_meshes":
                 element = LoadBoundMeshes(node, path, errors);
@@ -745,9 +745,9 @@ public static partial class VisualEffectAssetJsonSerializer
         return morph;
     }
 
-    private static VisualEffectParticlesElement LoadParticles(JObject node, string path, List<VisualEffectValidationMessage> errors)
+    private static VisualEffectParticlesElement LoadParticles(JObject node, string path, int version, List<VisualEffectValidationMessage> errors)
     {
-        return new VisualEffectParticlesElement
+        var element = new VisualEffectParticlesElement
         {
             ParticleAssetId = ReadGuid(node, "particle", path, errors) ?? Guid.Empty,
             CameraOffsetParameter = ReadString(node, "camera_offset_parameter", path, errors),
@@ -756,6 +756,108 @@ public static partial class VisualEffectAssetJsonSerializer
             Path = ReadPath(node, path, errors),
             VelocityFrame = ReadVelocityFrame(node, path, errors),
         };
+        ReadParticleParameters(node, element, path, version, errors);
+        return element;
+    }
+
+    private static void ReadParticleParameters(JObject node, VisualEffectParticlesElement element, string path, int version,
+        List<VisualEffectValidationMessage> errors)
+    {
+        if (node["parameters"] is not { } token)
+        {
+            return;
+        }
+
+        string parametersPath = Join(path, "parameters");
+        if (version < VisualEffectAsset.ParticleParameterVersion)
+        {
+            AddError(errors, parametersPath, $"requires visual effect version {VisualEffectAsset.ParticleParameterVersion}.");
+            return;
+        }
+
+        if (token is not JObject parameters)
+        {
+            AddError(errors, parametersPath, $"must be an object, but is {Describe(token)}.");
+            return;
+        }
+
+        foreach (JProperty property in parameters.Properties())
+        {
+            string entryPath = Join(parametersPath, property.Name);
+            if (ReadParticleParameter(property.Value, entryPath, errors) is { } parameter)
+            {
+                element.Parameters[property.Name] = parameter;
+            }
+        }
+    }
+
+    private static VisualEffectParticleParameter? ReadParticleParameter(JToken token, string path, List<VisualEffectValidationMessage> errors)
+    {
+        if (token is not JObject node || node.Count != 1)
+        {
+            AddError(errors, path, $"must be an object with value, parameter or parameters, but is {Describe(token)}.");
+            return null;
+        }
+
+        JProperty property = node.Properties().First();
+        switch (property.Name)
+        {
+            case "value":
+                if (ReadParticleConstant(property.Value) is { } value)
+                {
+                    return new VisualEffectParticleParameter { Value = value };
+                }
+
+                AddError(errors, Join(path, "value"), $"must be a number, x, y and z, or r, g, b and a, but is {Describe(property.Value)}.");
+                return null;
+            case "parameter":
+                return ReadString(node, "parameter", path, errors) is { } name ? new VisualEffectParticleParameter { Parameter = name } : null;
+            case "parameters":
+                var names = new List<string>();
+                ReadStringList(node, "parameters", path, errors, names);
+                if (names.Count is 3 or 4)
+                {
+                    return new VisualEffectParticleParameter { Parameters = names.ToArray() };
+                }
+
+                AddError(errors, Join(path, "parameters"), "must name three parameters for a vector or four for a colour.");
+                return null;
+            default:
+                AddError(errors, Join(path, property.Name), "is not a key of a particle parameter.");
+                return null;
+        }
+    }
+
+    private static float[]? ReadParticleConstant(JToken token)
+    {
+        if (TryGetNumber(token, out double number))
+        {
+            return [(float)number];
+        }
+
+        if (token is not JObject node)
+        {
+            return null;
+        }
+
+        string[] keys = node.ContainsKey("r") ? ["r", "g", "b", "a"] : ["x", "y", "z"];
+        if (node.Count != keys.Length)
+        {
+            return null;
+        }
+
+        var values = new float[keys.Length];
+        for (int index = 0; index < keys.Length; index++)
+        {
+            if (node[keys[index]] is not { } component || !TryGetNumber(component, out double read))
+            {
+                return null;
+            }
+
+            values[index] = (float)read;
+        }
+
+        return values;
     }
 
     private static EffectVelocityFrameData? ReadVelocityFrame(JObject node, string path, List<VisualEffectValidationMessage> errors)

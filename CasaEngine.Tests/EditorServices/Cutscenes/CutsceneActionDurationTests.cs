@@ -37,6 +37,7 @@ public sealed class CutsceneActionDurationTests
         { CutsceneActionTypes.FadeEntity, "seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.TintGroup, "seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.CameraShake, "seconds", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.SetParticleParameter, "duration", CutsceneDurationUnit.Seconds },
     };
 
     [Theory]

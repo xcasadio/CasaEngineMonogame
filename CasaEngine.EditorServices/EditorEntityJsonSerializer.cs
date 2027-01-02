@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices.Animations;
 using CasaEngine.EditorServices.Materials;
@@ -1027,6 +1028,21 @@ internal static class EditorEntityJsonSerializer
         var colorTintNode = new JObject();
         component.ColorTint.Save(colorTintNode);
         node.Add("color_tint", colorTintNode);
+
+        if (component.ParameterOverrides.Count > 0)
+        {
+            var parameters = new JObject();
+            foreach ((string name, var value) in component.ParameterOverrides.OrderBy(static entry => entry.Key, StringComparer.Ordinal))
+            {
+                parameters.Add(name, value.Type switch
+                {
+                    ParticleParameterType.Number => value.Number,
+                    ParticleParameterType.Vector => new JObject { ["x"] = value.Vector.X, ["y"] = value.Vector.Y, ["z"] = value.Vector.Z },
+                    _ => new JObject { ["r"] = value.Color.R, ["g"] = value.Color.G, ["b"] = value.Color.B, ["a"] = value.Color.A },
+                });
+            }
+            node.Add("parameters", parameters);
+        }
     }
 
     private static void SavePhysicsBaseComponent(PhysicsBaseComponent component, JObject node)

@@ -694,6 +694,11 @@ public sealed partial class VisualEffectRuntime
             }
         }
 
+        if (!GiveParticleParameters(component, particles, path, out failure))
+        {
+            return false;
+        }
+
         if (particles.CameraOffsetParameter != null && _parameters.TryGetValue(particles.CameraOffsetParameter, out float cameraOffset))
         {
             component.RuntimeInstance.CameraOffsetOverride = cameraOffset;
@@ -713,6 +718,58 @@ public sealed partial class VisualEffectRuntime
 
         DrawOnRenderClock(state);
         return true;
+    }
+
+    // ADR-0657: what the element gives the parameters of its particle effect, once, when the effect starts.
+    private bool GiveParticleParameters(ParticleSystemComponent component, VisualEffectParticlesElement particles, string path, out string failure)
+    {
+        foreach ((string name, VisualEffectParticleParameter given) in particles.Parameters)
+        {
+            ParticleParameter declared = component.ParticleEffectAsset.FindParameter(name);
+            int length = given.Value?.Length ?? given.Parameters?.Length ?? 1;
+            int expected = declared?.Type switch { ParticleParameterType.Number => 1, ParticleParameterType.Vector => 3, ParticleParameterType.Color => 4, _ => 0 };
+            if (declared == null)
+            {
+                failure = $"{path}.parameters.{name}: the particle effect {particles.ParticleAssetId} declares no parameter of this name.";
+                return false;
+            }
+
+            if (length != expected)
+            {
+                failure = $"{path}.parameters.{name}: does not fit a {declared.Type.ToString().ToLowerInvariant()} parameter.";
+                return false;
+            }
+
+            switch (declared.Type)
+            {
+                case ParticleParameterType.Number:
+                    component.SetParameter(name, GivenComponent(given, 0, declared.DefaultNumber));
+                    break;
+                case ParticleParameterType.Vector:
+                    component.SetParameter(name, new Vector3(GivenComponent(given, 0, declared.DefaultVector.X),
+                        GivenComponent(given, 1, declared.DefaultVector.Y), GivenComponent(given, 2, declared.DefaultVector.Z)));
+                    break;
+                default:
+                    Vector4 color = declared.DefaultColor.ToVector4();
+                    component.SetParameter(name, new Color(new Vector4(GivenComponent(given, 0, color.X), GivenComponent(given, 1, color.Y),
+                        GivenComponent(given, 2, color.Z), GivenComponent(given, 3, color.W))));
+                    break;
+            }
+        }
+
+        failure = null;
+        return true;
+    }
+
+    private float GivenComponent(VisualEffectParticleParameter given, int index, float fallback)
+    {
+        if (given.Value is { } value)
+        {
+            return value[index];
+        }
+
+        string name = given.Parameters != null ? given.Parameters[index] : given.Parameter;
+        return !string.IsNullOrEmpty(name) && _parameters.TryGetValue(name, out float read) && float.IsFinite(read) ? read : fallback;
     }
 
     // ADR-0412: a particle of World simulation has one absolute position for every view. An emitter that collides with the ground is of

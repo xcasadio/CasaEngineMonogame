@@ -1,7 +1,7 @@
 # Particles
 
 > **Status:** Implemented
-> **Verified against:** `bbb01da66`; the colours of the demo and of the presets against `6f76fd28f`; the loop of a particle component against `3ecfed651` + this change (tests); the names of the modules, with the editor captures, against `94a190943` + this change
+> **Verified against:** `bbb01da66`; the colours of the demo and of the presets against `6f76fd28f`; the loop of a particle component against `3ecfed651` + this change (tests); the names of the modules, with the editor captures, against `94a190943` + this change; the parameter steps (ADR-0657) against `b261046c0` + this change (demo, tests)
 > **Verification:** code, manual check missing
 > **Summary:** Run `ParticleSystemDemo` (a looping fire, spark bursts and smoke puffs) from a temporary copy of its output folder and read how it builds an effect in code; then, in the editor on a temporary copy of `SpriteCutsceneSample`, create a fire effect from a preset, change it, undo, save it and put it on an entity.
 > **Code:** `CasaEngine.Demos/Demos/ParticleSystemDemo.cs`, `CasaEngine.Demos/DemosGame.cs` (`CASAENGINE_START_DEMO`, `CASAENGINE_CAPTURE_SCREENSHOT_PATH`), `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs`, `CasaEngine/Framework/Particles/Authoring/ParticleEffectAsset.cs`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, `CasaEngine.Editor/Remote/EditorRemoteParticleCommands.cs`, `Projects/SpriteCutsceneSample`
@@ -74,6 +74,21 @@ cp -r Projects/SpriteCutsceneSample <copy>/
 15. Close the editor. The replay ended the process by its id. The copy is thrown away: the saved `TutFire.particle` is in the copy only.
 
 What the replay did not see: the effect running in the world viewport. The world of the sample has a 2D camera and the fire preset is a few tenths of a unit wide, so the drop was checked by the component list only, not on screen. Steps 8 (the folder menu), 10 to 14 by hand (typing, clicking, dragging) and the Edit menu were not replayed by a person or by mouse input.
+
+### Part C: one effect, several values
+
+16. Run the demo `Particle modules` on its state 10, which plays one `.particle` file on two entities (bash, from `<copy>/demos`):
+
+    ```bash
+    CASAENGINE_START_DEMO="Particle modules" CASAENGINE_PARTICLE_MODULES_STATE=10 ./CasaEngine.Demos.exe
+    ```
+
+    The fountain on the left keeps its own values (fewer particles, a blue tint); the density of the one on the right rises and falls, set by the game.
+17. In the editor, open an effect, select the effect name in **System Overview**, then click **Add Parameter** in the **Parameters** category and rename it `density`.
+18. Select the module **Rate** and choose `density` in **Multiply by parameter**. Move **Preview Value** of the parameter to see the preview change.
+19. Save, then select an entity that plays the effect: its **Parameters** section gives it a density of its own, which is saved with the world. See [particles-editor.md](../editor/particles-editor.md#parameters).
+
+Steps 17 to 19 were replayed with the remote commands `particle.add_parameter`, `particle.set_property` (`emitter0.modules[N].bindings.rate`) and `particle.set_entity_parameter`, not by mouse.
 
 ## Editor actions
 

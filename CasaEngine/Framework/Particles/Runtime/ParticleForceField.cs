@@ -12,14 +12,18 @@ internal sealed class ParticleForceField
     /// <summary>Closer than this to the centre or the axis (world units), a particle has no direction to them: the force does nothing.</summary>
     private const float MinimumDistance = 1e-6f;
 
-    private readonly struct Placed(ForceModule force)
+    private struct Placed(ForceModule force)
     {
         public readonly ParticleForceType Type = force.ForceType;
         public readonly bool FromAxis = !force.ReadsFrom || force.From == ParticleForceOrigin.Axis;
-        public readonly FloatRange Strength = force.Strength;
-        public readonly FloatCurve OverLifetime = force.OverLifetime;
-        public readonly Vector3 LocalCenter = force.Center;
-        public readonly Vector3 LocalAxis = Vector3.Normalize(force.Axis);
+        public FloatRange Strength = force.Strength;
+        public FloatCurve OverLifetime = force.OverLifetime;
+        public Vector3 LocalCenter = force.Center;
+        public Vector3 LocalAxis = Normalized(force.Axis);
+
+        /// <summary>What the parameters bound to the strength and to its curve multiply them by (ADR-0657).</summary>
+        public float Factor = 1.0f;
+
         public readonly bool IsWorldDirection = force.ForceType == ParticleForceType.Directional && force.Space == ParticleSimulationSpace.World;
     }
 
@@ -55,6 +59,22 @@ internal sealed class ParticleForceField
         }
     }
 
+    // A parameter can give a force an axis of length zero: it then has no direction, and does nothing along it.
+    private static Vector3 Normalized(Vector3 axis) => axis == Vector3.Zero ? Vector3.Zero : Vector3.Normalize(axis);
+
+    /// <summary>Reads again a force whose module is bound to parameters, before it is placed for the coming step.</summary>
+    public void Refresh(int index, ForceModule force, float factor)
+    {
+        ref Placed placed = ref _forces[index];
+        placed.Strength = force.Strength;
+        placed.OverLifetime = force.OverLifetime;
+        placed.LocalCenter = force.Center;
+        placed.LocalAxis = Normalized(force.Axis);
+        placed.Factor = factor;
+        _centers[index] = placed.LocalCenter;
+        _axes[index] = placed.LocalAxis;
+    }
+
     /// <summary>
     /// Places the forces of a world-space emitter for the coming step. The axes turn with the emission: by
     /// <paramref name="emissionRotation"/> when there is one, otherwise by the matrix without its scale.
@@ -70,7 +90,7 @@ internal sealed class ParticleForceField
             }
 
             _centers[index] = Vector3.Transform(force.LocalCenter, worldMatrix);
-            _axes[index] = Vector3.Normalize(emissionRotation is { } rotation
+            _axes[index] = Normalized(emissionRotation is { } rotation
                 ? Vector3.Transform(force.LocalAxis, rotation)
                 : ParticleEmitterProgram.RotateWithoutScale(force.LocalAxis, worldMatrix));
         }
@@ -153,7 +173,7 @@ internal sealed class ParticleForceField
             if (force.Type == ParticleForceType.Directional)
             {
                 excess += _axes[index] * (_strengths[particleIndex * _forces.Length + index]
-                    * force.OverLifetime.RampAverage(fromLife, toLife) * seconds * seconds);
+                    * force.Factor * force.OverLifetime.RampAverage(fromLife, toLife) * seconds * seconds);
             }
         }
 
@@ -234,5 +254,5 @@ internal sealed class ParticleForceField
     }
 
     private float GetStrength(int particleIndex, int index, float fromLife, float toLife)
-        => _strengths[particleIndex * _forces.Length + index] * _forces[index].OverLifetime.Average(fromLife, toLife);
+        => _strengths[particleIndex * _forces.Length + index] * _forces[index].Factor * _forces[index].OverLifetime.Average(fromLife, toLife);
 }

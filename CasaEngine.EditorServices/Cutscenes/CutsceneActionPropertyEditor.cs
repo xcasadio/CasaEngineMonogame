@@ -110,6 +110,7 @@ public static class CutsceneActionPropertyEditor
             TintGroupCutsceneActionData tintGroup => tintGroup.FormatErrors,
             AnimateTransformCutsceneActionData animateTransform => animateTransform.FormatErrors,
             CameraShakeCutsceneActionData cameraShake => cameraShake.FormatErrors,
+            SetParticleParameterCutsceneActionData particleParameter => particleParameter.FormatErrors,
             _ => null,
         };
     }
@@ -384,6 +385,14 @@ public static class CutsceneActionPropertyEditor
                 Number<FadeEntityCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
                 NullableChoice<FadeEntityCutsceneActionData, RiggedMaterialBlendMode>("blend", a => a.Blend, (a, v) => a.Blend = v),
                 NullableChoice<FadeEntityCutsceneActionData, SkinnedBlendLayering>("layering", a => a.Layering, (a, v) => a.Layering = v),
+            ],
+            [CutsceneActionTypes.SetParticleParameter] =
+            [
+                Text<SetParticleParameterCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Text<SetParticleParameterCutsceneActionData>("parameter", a => a.Parameter, (a, v) => a.Parameter = v),
+                NullableNumber<SetParticleParameterCutsceneActionData>("value", a => a.Value, (a, v) => a.Value = v),
+                Number<SetParticleParameterCutsceneActionData>("duration", a => a.Duration, (a, v) => a.Duration = v).Within(0),
+                Flag<SetParticleParameterCutsceneActionData>("wait", a => a.Wait, (a, v) => a.Wait = v).OmittedAtDefault(),
             ],
             [CutsceneActionTypes.SetTextureFlipbook] =
             [

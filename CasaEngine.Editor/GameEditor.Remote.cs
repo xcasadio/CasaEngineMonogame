@@ -679,6 +679,12 @@ public partial class GameEditor
             return panel.TryApplyPropertyValue(address, rawValue, out warning, out error);
         }
 
+        public bool TryAddParticleParameter(Guid assetId, string name, string type, out string error)
+            => TryGetOpenParticlePanel(assetId, out var panel, out error) && panel.TryAddParameterByName(name, type, out error);
+
+        public bool TryRemoveParticleParameter(Guid assetId, string name, out string error)
+            => TryGetOpenParticlePanel(assetId, out var panel, out error) && panel.TryRemoveParameterByName(name, out error);
+
         public bool TryAddParticleModule(Guid assetId, int emitterIndex, string typeKey, out int moduleIndex, out string error)
         {
             moduleIndex = -1;

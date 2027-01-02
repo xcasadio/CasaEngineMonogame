@@ -16,12 +16,12 @@ namespace CasaEngine.Editor.Controls;
 // the Inspector, named by an address, one history entry each.
 public sealed partial class ParticleAssetInspectorPanel
 {
-    private const string AddressForms = "asset.name, asset.seed, emitterN.<setting> or emitterN.modules[M].<setting>";
+    private const string AddressForms = "asset.name, asset.seed, parameters[N].<key>, emitterN.<setting>, emitterN.modules[M].<setting> or emitterN.modules[M].bindings.<setting>";
     private const float CurveValueLimit = 100000f;
     private const int MaxNameLength = 128;
 
     private static readonly System.Text.RegularExpressions.Regex Address = new(
-        @"^(?:asset|emitter(?<emitter>\d{1,6})(?:\.modules\[(?<module>\d{1,6})\])?)\.(?<key>[A-Za-z_]+)$",
+        @"^(?:asset|parameters\[(?<parameter>\d{1,6})\]|emitter(?<emitter>\d{1,6})(?:\.modules\[(?<module>\d{1,6})\](?<binding>\.bindings)?)?)\.(?<key>[A-Za-z_]+)$",
         System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>
@@ -54,7 +54,11 @@ public sealed partial class ParticleAssetInspectorPanel
 
         _lastChangeFailure = null;
         string key = match.Groups["key"].Value;
-        if (!match.Groups["emitter"].Success)
+        if (match.Groups["parameter"].Success)
+        {
+            error = SetParameterValue(address, int.Parse(match.Groups["parameter"].Value, CultureInfo.InvariantCulture), key, rawValue);
+        }
+        else if (!match.Groups["emitter"].Success)
         {
             error = SetEffectValue(address, key, rawValue);
         }
@@ -72,7 +76,11 @@ public sealed partial class ParticleAssetInspectorPanel
             else
             {
                 int moduleIndex = int.Parse(match.Groups["module"].Value, CultureInfo.InvariantCulture);
-                if (TryGetModule(emitterIndex, moduleIndex, out ParticleEmitterDefinition emitter, out EmitterModule module))
+                if (match.Groups["binding"].Success)
+                {
+                    error = SetBindingValue(address, emitterIndex, moduleIndex, key, rawValue);
+                }
+                else if (TryGetModule(emitterIndex, moduleIndex, out ParticleEmitterDefinition emitter, out EmitterModule module))
                 {
                     // Asked before the change: the answer depends on the module still being on.
                     string dependency = key == "enabled" && module.Enabled && bool.TryParse(rawValue, out bool enabled) && !enabled
@@ -148,7 +156,7 @@ public sealed partial class ParticleAssetInspectorPanel
             return false;
         }
 
-        warning = EmitterModuleStackEditing.GetDependencyWarning(emitter, module);
+        warning = GetRemovalWarning(emitter, module);
         _lastChangeFailure = null;
         RemoveModule(emitterIndex, moduleIndex);
         error = _lastChangeFailure;

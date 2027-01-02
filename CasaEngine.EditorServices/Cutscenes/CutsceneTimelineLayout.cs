@@ -184,8 +184,10 @@ public sealed class CutsceneTimelineLayout
         double? loopEndSeconds,
         IReadOnlyDictionary<CutsceneActionData, double>? containerStarts = null,
         bool loopVaries = false,
-        IReadOnlyList<CutsceneTimelineKey>? keys = null)
+        IReadOnlyList<CutsceneTimelineKey>? keys = null,
+        double flowSeconds = 0)
     {
+        FlowSeconds = flowSeconds;
         Keys = keys ?? [];
         LoopVaries = loopVaries;
         _containerStarts = containerStarts;
@@ -202,6 +204,11 @@ public sealed class CutsceneTimelineLayout
     public IReadOnlyList<CutsceneTimelineItem> Items { get; }
 
     public double DurationSeconds { get; }
+
+    /// <summary>
+    /// How long the flow of the root action takes: when the play ends. An action that nothing waits for may be drawn past it.
+    /// </summary>
+    public double FlowSeconds { get; }
 
     /// <summary>The points and keys of the movement actions, in the order of the actions, of their kinds and of their indexes.</summary>
     public IReadOnlyList<CutsceneTimelineKey> Keys { get; }

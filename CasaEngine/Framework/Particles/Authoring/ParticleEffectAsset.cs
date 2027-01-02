@@ -9,9 +9,12 @@ namespace CasaEngine.Framework.Particles.Authoring;
 /// </summary>
 public sealed class ParticleEffectAsset : ObjectBase
 {
-    public const int CurrentVersion = ModuleStackVersion;
+    public const int CurrentVersion = ParameterVersion;
 
-    /// <summary>The version that holds the module stack of each emitter (ADR-0656). The editor writes this one.</summary>
+    /// <summary>The version that adds the parameters of an effect and their bindings (ADR-0657). Written only for an effect that has one.</summary>
+    internal const int ParameterVersion = 12;
+
+    /// <summary>The version that holds the module stack of each emitter (ADR-0656). The editor writes it for an effect without parameters.</summary>
     internal const int ModuleStackVersion = 11;
     internal const int LegacyWriteVersion = 2;
 
@@ -41,6 +44,23 @@ public sealed class ParticleEffectAsset : ObjectBase
     public uint Seed { get; set; } = DefaultSeed;
 
     public List<ParticleEmitterDefinition> Emitters { get; } = new();
+
+    /// <summary>The values this effect declares by name (ADR-0657).</summary>
+    public List<ParticleParameter> Parameters { get; } = new();
+
+    /// <summary>The parameter of that name, or null.</summary>
+    public ParticleParameter FindParameter(string name)
+    {
+        for (int index = 0; index < Parameters.Count; index++)
+        {
+            if (string.Equals(Parameters[index].Name, name, StringComparison.Ordinal))
+            {
+                return Parameters[index];
+            }
+        }
+
+        return null;
+    }
 
     public override void Load(JObject element) => Load(element, allowIncompleteConfiguration: false);
 
@@ -76,12 +96,92 @@ public sealed class ParticleEffectAsset : ObjectBase
             emitter.Validate(errors, emitterIndex);
         }
 
+        if (GetParameterError() is { } parameterError)
+        {
+            errors.Add(parameterError);
+        }
+
         if (ResolveSubEmitters(out _, out _) is { } subEmitterError)
         {
             errors.Add(subEmitterError);
         }
 
         return errors.Count == 0 ? Array.Empty<string>() : errors.ToArray();
+    }
+
+    // The first wrong declaration or binding, with its path in the file, or null.
+    internal string GetParameterError()
+    {
+        for (int index = 0; index < Parameters.Count; index++)
+        {
+            ParticleParameter parameter = Parameters[index];
+            if (parameter == null)
+            {
+                return $"parameters[{index}]: expected a parameter.";
+            }
+
+            if (parameter.GetDeclarationError() is { } error)
+            {
+                return $"parameters[{index}].{error}";
+            }
+
+            if (FindParameter(parameter.Name) != parameter)
+            {
+                return $"parameters[{index}].name: '{parameter.Name}' is declared twice.";
+            }
+        }
+
+        for (int emitterIndex = 0; emitterIndex < Emitters.Count; emitterIndex++)
+        {
+            List<EmitterModule> modules = Emitters[emitterIndex]?.Modules;
+            for (int moduleIndex = 0; moduleIndex < modules?.Count; moduleIndex++)
+            {
+                if (GetBindingError(modules[moduleIndex]) is { } error)
+                {
+                    return $"emitters[{emitterIndex}].modules[{moduleIndex}].bindings.{error}";
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private string GetBindingError(EmitterModule module)
+    {
+        foreach ((string key, ParticleParameterBinding binding) in module.Bindings)
+        {
+            EmitterModuleSetting setting = null;
+            foreach (EmitterModuleSetting candidate in module.Type.Settings)
+            {
+                if (candidate.Key == key)
+                {
+                    setting = candidate;
+                    break;
+                }
+            }
+
+            if (setting == null)
+            {
+                return $"{key}: is not a setting of a {module.Type.Key} module.";
+            }
+
+            if (!setting.IsBindable)
+            {
+                return $"{key}: this setting cannot be bound to a parameter.";
+            }
+
+            if (FindParameter(binding.Parameter) is not { } parameter)
+            {
+                return $"{key}.parameter: the effect declares no parameter '{binding.Parameter}'.";
+            }
+
+            if (!setting.Accepts(parameter.Type, binding.Mode))
+            {
+                return $"{key}: a {parameter.Type.ToString().ToLowerInvariant()} parameter cannot {binding.Mode.ToString().ToLowerInvariant()} this setting.";
+            }
+        }
+
+        return null;
     }
 
     internal string ResolveSubEmitters(out ResolvedParticleSubEmitter[][] routes, out bool[] targets)

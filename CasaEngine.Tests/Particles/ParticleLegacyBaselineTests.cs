@@ -199,8 +199,8 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
 
         var saved = new JObject();
         ParticleEffectAssetJsonWriter.Save(asset, saved);
-        Assert.Equal(ParticleEffectAsset.CurrentVersion, (int)saved["version"]!);
-        Assert.Equal(ParticleEffectAsset.CurrentVersion, (int)saved["schema_version"]!);
+        Assert.Equal(ParticleEffectAsset.ModuleStackVersion, (int)saved["version"]!);
+        Assert.Equal(ParticleEffectAsset.ModuleStackVersion, (int)saved["schema_version"]!);
         var reloaded = new ParticleEffectAsset();
         reloaded.Load(saved);
         AssertHistoricalEmitter(reloaded);

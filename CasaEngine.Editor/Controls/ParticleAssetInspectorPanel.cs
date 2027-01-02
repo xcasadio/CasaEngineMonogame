@@ -65,6 +65,9 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
     internal SystemOverviewCanvas SystemOverview { get; private set; }
     private MGTextBlock _headerText;
     private MGTextBlock _sourceText;
+
+    /// <summary>The source, id and version lines of the header. For tests.</summary>
+    internal string SourceText => _sourceText?.Text;
     private MGTextBlock _statusText;
     private MGTextBlock _problemsText;
     private MGInspector _inspector;
@@ -288,6 +291,8 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
         // Text typed but not committed yet belongs to the document it was typed for, not to the one being loaded.
         _inspector?.CommitPendingEdit();
         _particleAsset = particleAsset;
+        _trialValues.Clear();
+        _particlePreview?.SetParameterValues(_trialValues);
         Selection.Reset();
         BuildSelectionProjection();
         Selection.Publish();
@@ -556,6 +561,7 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
                 CreateInt("Seed", () => (int)Math.Min(_particleAsset.Seed, int.MaxValue), 0, int.MaxValue, value => _particleAsset.Seed = (uint)value, (int)ParticleEffectAsset.DefaultSeed),
                 "Seed");
 
+            BuildParameters(builder);
         }
 
         var emitters = builder.Category("emitters", $"Emitters ({_particleAsset.Emitters.Count})");
@@ -778,6 +784,9 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
 
     internal void RemoveEmitter(int emitterIndex)
     {
+        var removedRules = 0;
+        List<string> ruleOwners = [];
+        _lastChangeFailure = null;
         ApplyChange(
             () =>
             {
@@ -786,11 +795,34 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
                     return;
                 }
 
+                Guid removedId = _particleAsset.Emitters[emitterIndex].EmitterId;
                 Selection.Remove(EmitterPrefix, _particleAsset.Emitters.Count, emitterIndex);
                 _particleAsset.Emitters.RemoveAt(emitterIndex);
+
+                // A rule whose target is gone would refuse the save: it leaves in the same change.
+                if (removedId == Guid.Empty)
+                {
+                    return;
+                }
+
+                for (var index = 0; index < _particleAsset.Emitters.Count; index++)
+                {
+                    ParticleEmitterDefinition emitter = _particleAsset.Emitters[index];
+                    int removed = emitter.SubEmitters.RemoveAll(rule => rule.TargetEmitterId == removedId);
+                    if (removed > 0)
+                    {
+                        removedRules += removed;
+                        ruleOwners.Add(EmitterTitle(emitter, index));
+                    }
+                }
             },
             "Remove Emitter",
             refreshInspector: true);
+
+        if (removedRules > 0 && _lastChangeFailure == null)
+        {
+            SetStatus($"Removed {removedRules} sub-emitter rule(s) that targeted the removed emitter, from: {string.Join(", ", ruleOwners)}. Undo puts everything back.");
+        }
     }
 
     internal void MoveEmitter(int emitterIndex, int delta)
@@ -930,6 +962,14 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
     {
         if (_particleAsset == null)
         {
+            return;
+        }
+
+        // A play session suspends the history: a change it could not record must not reach the effect.
+        if (TryGetHistoryContext(out _) && EditorHistoryService.Current.RefuseWhileSuspended(BuildParticleCommandDescription(label)))
+        {
+            _lastChangeFailure = $"Failed to update {label}: the effect cannot be edited during a play session.";
+            SetStatus(_lastChangeFailure);
             return;
         }
 
@@ -1114,7 +1154,7 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
         {
             string id = _particleAsset.AssetId != Guid.Empty ? _particleAsset.AssetId.ToString() : _particleAsset.Id.ToString();
             string source = string.IsNullOrWhiteSpace(_loadedRelativePath) ? "<unsaved>" : _loadedRelativePath;
-            _sourceText.Text = $"Source: {FTTokenizer.EscapeMarkdown(source)}\nId: {id}  Version: {_particleAsset.Version}";
+            _sourceText.Text = $"Source: {FTTokenizer.EscapeMarkdown(source)}\nId: {id}  Version: {ParticleEffectAssetJsonWriter.GetWrittenVersion(_particleAsset)}";
         }
     }
 
@@ -1129,6 +1169,9 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
             ? string.Empty
             : IsDirty ? "Modified" : string.Empty;
     }
+
+    /// <summary>The text of the status line, for tests.</summary>
+    internal string StatusMessage => _statusText?.Text;
 
     private void SetStatus(string message)
     {

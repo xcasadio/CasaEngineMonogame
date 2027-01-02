@@ -20,7 +20,8 @@ namespace CasaEngine.Demos.Demos;
 /// the stretched billboard and state 6 the ribbon behind each particle (<see cref="RibbonModule"/>, ADR-0409). State 7 is
 /// the directional force (ADR-0548) in two emitters that turn: in their axes, then in those of the world. State 9 is the module
 /// stack (ADR-0656): one rising spiral with its orbit and radial forces in both orders, then with a module doubled, then with
-/// one switched off.
+/// one switched off. State 10 is the parameters of an effect (ADR-0657): one file, two entities, one with its own values and
+/// one whose density the game changes.
 /// </summary>
 /// <remarks>
 /// <c>CASAENGINE_PARTICLE_MODULES_STATE=&lt;state number&gt;</c> starts the demo in that state, for a capture
@@ -37,6 +38,9 @@ public sealed class ParticleModulesDemo : Demo
     private static readonly Guid Debris = new("6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7b01");
     private static readonly Guid Dart = new("6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7b02");
     private static readonly Guid Halo = new("6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7b03");
+
+    // Content/Particles/parameter_fountain.particle: parameters "density" (rate) and "tint" (start colour).
+    private static readonly Guid ParameterFountain = new("7b1f4c9e-2d63-4a58-9c0e-6a1d3f5b8e24");
 
     private static readonly Color LightBackground = new(214, 217, 223);
     private static readonly Color DarkBackground = new(18, 20, 26);
@@ -96,6 +100,15 @@ public sealed class ParticleModulesDemo : Demo
             cut.FindModule<RadialModule>().Enabled = false;
             demo.Play(new Vector3(2.1f, 0.1f, 0f), cut);
         }),
+        new("parameters: one effect, its own values on the left, a density the game changes on the right", DarkBackground, demo =>
+        {
+            var own = new ParticleSystemComponent();
+            own.ParameterOverrides["density"] = ParticleParameterValue.From(0.5f);
+            own.ParameterOverrides["tint"] = ParticleParameterValue.From(new Color(90, 170, 255));
+            demo.PlayAsset(new Vector3(-1.5f, 0.1f, 0f), "Own values", own);
+
+            demo._breathing = demo.PlayAsset(new Vector3(1.5f, 0.1f, 0f), "Changed by the game", new ParticleSystemComponent());
+        }),
     };
 
     private const float TurnsPerSecond = 0.25f;
@@ -103,6 +116,8 @@ public sealed class ParticleModulesDemo : Demo
     private readonly List<Entity> _entities = new();
     private readonly List<Entity> _turning = new();
     private float _turn;
+    private ParticleSystemComponent? _breathing;
+    private float _breath;
     private CasaEngineGame? _game;
     private int _state;
 
@@ -114,7 +129,8 @@ public sealed class ParticleModulesDemo : Demo
         "particles around a centre or an axis. Mesh particles tumble, follow their path or face the camera. Stretched billboards " +
         "draw rain and speed lines, and a ribbon shows where each particle passed, along straight segments or a smooth curve. " +
         "A directional force pushes like a jet that turns with its emitter, or like a wind that does not. The last state shows " +
-        "what the stack of modules changes: the order of two forces, a module used twice and a module switched off.";
+        "what the stack of modules changes: the order of two forces, a module used twice and a module switched off. Parameters " +
+        "give one effect different values on each entity, and let the game change them while it plays.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new[]
     {
@@ -133,6 +149,7 @@ public sealed class ParticleModulesDemo : Demo
         "Smoothed ribbon: the same fast circle with few points, broken on the left and round on the right.",
         "Module stack: white where the two orders of the forces agree, green and pink where they part; the doubled orbit winds the " +
         "yellow spiral tighter; with the radial force off, the blue sparks stay on their small circle.",
+        "Parameters: the blue fountain stays sparse with the values of its entity; the orange one thins out and thickens again.",
     };
 
     public override string DocumentationPath => "docs/engine/particle-system-features.md";
@@ -161,12 +178,20 @@ public sealed class ParticleModulesDemo : Demo
         {
             entity.RootComponent.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.Backward, _turn * MathHelper.TwoPi);
         }
+
+        if (_breathing != null)
+        {
+            // Between 0.2 and 3.8, one cycle every four seconds. SetParameter allocates nothing.
+            _breath = (_breath + (float)gameTime.ElapsedGameTime.TotalSeconds) % 4f;
+            _breathing.SetParameter("density", 2f - 1.8f * MathF.Cos(_breath * MathHelper.PiOver2));
+        }
     }
 
     public override void Clean()
     {
         _entities.Clear();
         _turning.Clear();
+        _breathing = null;
         _game = null;
     }
 
@@ -181,6 +206,8 @@ public sealed class ParticleModulesDemo : Demo
 
         _entities.Clear();
         _turning.Clear();
+        _breathing = null;
+        _breath = 0f;
 
         // A plain background and a white ambient light: the colours on screen are the ones of the particles.
         WorldEnvironmentSettings environment = world.EnvironmentSettings;
@@ -206,6 +233,18 @@ public sealed class ParticleModulesDemo : Demo
         _game!.GameManager.CurrentWorld.AddEntity(entity);
         _entities.Add(entity);
         return entity;
+    }
+
+    /// <summary>Plays the effect of the demo content that declares parameters: both entities share the asset.</summary>
+    private ParticleSystemComponent PlayAsset(Vector3 position, string name, ParticleSystemComponent component)
+    {
+        component.PlayOnStart = true;
+        component.ParticleEffectAssetId = ParameterFountain;
+        component.LocalPosition = position;
+        var entity = new Entity { Name = name, RootComponent = component };
+        _game!.GameManager.CurrentWorld.AddEntity(entity);
+        _entities.Add(entity);
+        return component;
     }
 
     private void BuildSubtractive()

@@ -181,19 +181,20 @@ public sealed class VisualEffectMeshMotionFormatTests
         string message = Assert.Throws<InvalidOperationException>(() => Load(FullMesh(version: version))).Message;
         Assert.Contains($"version {version} is not supported", message, StringComparison.Ordinal);
         Assert.Contains("a feature this engine does not have", message, StringComparison.Ordinal);
-        Assert.Contains("up to 12 and from 14 to 17", message, StringComparison.Ordinal);
+        Assert.Contains("up to 12 and from 14 to 18", message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Version18_IsNewerThanTheReader()
+    public void Version19_IsNewerThanTheReader()
     {
         Assert.True(VisualEffectAssetJsonSerializer.CanMigrate(9));
         Assert.True(VisualEffectAssetJsonSerializer.CanMigrate(14));
         Assert.True(VisualEffectAssetJsonSerializer.CanMigrate(15));
         Assert.True(VisualEffectAssetJsonSerializer.CanMigrate(16));
         Assert.True(VisualEffectAssetJsonSerializer.CanMigrate(17));
-        Assert.False(VisualEffectAssetJsonSerializer.CanMigrate(18));
-        Assert.Contains("supported version 17", Assert.Throws<InvalidOperationException>(() => Load(FullMesh(version: 18))).Message);
+        Assert.True(VisualEffectAssetJsonSerializer.CanMigrate(18));
+        Assert.False(VisualEffectAssetJsonSerializer.CanMigrate(19));
+        Assert.Contains("supported version 18", Assert.Throws<InvalidOperationException>(() => Load(FullMesh(version: 19))).Message);
     }
 
     [Fact]

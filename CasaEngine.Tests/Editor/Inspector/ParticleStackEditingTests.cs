@@ -478,7 +478,7 @@ public sealed class ParticleStackEditingTests : IDisposable
 
                 Assert.True(panel.TrySaveLoadedAsset(out string? error, force: true), profile.Name + ": " + error);
                 string saved = File.ReadAllText(path);
-                Assert.Equal(ParticleEffectAsset.CurrentVersion, JObject.Parse(saved).Value<int>("version"));
+                Assert.Equal(ParticleEffectAsset.ModuleStackVersion, JObject.Parse(saved).Value<int>("version"));
                 Assert.Equal(reference.Play(document.Json), reference.Play(saved));
                 compared++;
             }

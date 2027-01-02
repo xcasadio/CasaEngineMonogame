@@ -203,6 +203,7 @@ public partial class ParticleAssetInspectorPanel
             if (IsRowShown(emitter, module, setting.Key))
             {
                 AddSettingRows(group, emitter, emitterIndex, moduleIndex, path, module, defaults, setting);
+                AddBindingRows(group, emitterIndex, moduleIndex, module, setting);
             }
         }
     }
@@ -798,7 +799,7 @@ public partial class ParticleAssetInspectorPanel
             return;
         }
 
-        string warning = EmitterModuleStackEditing.GetDependencyWarning(emitter, module);
+        string warning = GetRemovalWarning(emitter, module);
         int count = emitter.Modules.Count;
         _lastChangeFailure = null;
         ApplyChange(() =>
@@ -821,6 +822,14 @@ public partial class ParticleAssetInspectorPanel
         _lastChangeFailure = null;
         ApplyChange(() => module.Enabled = enabled, $"{module.Type.Label} Enabled", refreshInspector: true);
         Warn(module, "switched off", warning);
+    }
+
+    // What no longer works without a module, its links to parameters included.
+    private string GetRemovalWarning(ParticleEmitterDefinition emitter, EmitterModule module)
+    {
+        string dependency = EmitterModuleStackEditing.GetDependencyWarning(emitter, module);
+        string parameters = GetParameterWarning(module);
+        return dependency == null ? parameters : parameters == null ? dependency : $"{dependency}; {parameters}";
     }
 
     // A warning in the status line, which does not stop the change.

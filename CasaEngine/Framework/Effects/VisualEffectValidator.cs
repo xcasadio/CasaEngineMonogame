@@ -288,6 +288,8 @@ public static partial class VisualEffectValidator
                     ValidateParameterReference(asset, particles.CameraOffsetParameter, $"{path}.camera_offset_parameter", result);
                 }
 
+                ValidateParticleParameters(asset, particles, path, result);
+
                 ValidateAnchor(asset, particles.Anchor, $"{path}.anchor", result);
                 if (particles.Anchor is { Capture: not null })
                 {
@@ -1160,6 +1162,44 @@ public static partial class VisualEffectValidator
         for (int index = 0; index < names.Count; index++)
         {
             ValidateParameterReference(asset, names[index], $"{path}[{index}]", result);
+        }
+    }
+
+    // The types are those of the particle effect, read when the effect starts; the form and the names are checked here.
+    private static void ValidateParticleParameters(VisualEffectAsset asset, VisualEffectParticlesElement particles, string path,
+        VisualEffectValidationResult result)
+    {
+        foreach ((string name, VisualEffectParticleParameter parameter) in particles.Parameters)
+        {
+            string entryPath = $"{path}.parameters.{name}";
+            int forms = (parameter.Value != null ? 1 : 0) + (parameter.Parameter != null ? 1 : 0) + (parameter.Parameters != null ? 1 : 0);
+            if (forms != 1)
+            {
+                result.AddError(entryPath, "needs exactly one of value, parameter and parameters.");
+            }
+            else if (parameter.Value is { } value && (value.Length is not (1 or 3 or 4) || Array.Exists(value, static v => !float.IsFinite(v))))
+            {
+                result.AddError($"{entryPath}.value", "must hold one, three or four finite numbers.");
+            }
+            else if (parameter.Parameter is { } single)
+            {
+                ValidateParameterReference(asset, single, $"{entryPath}.parameter", result);
+            }
+            else if (parameter.Parameters is { } names)
+            {
+                if (names.Length is not (3 or 4))
+                {
+                    result.AddError($"{entryPath}.parameters", "must name three parameters for a vector or four for a colour.");
+                }
+
+                for (int index = 0; index < names.Length; index++)
+                {
+                    if (!string.IsNullOrEmpty(names[index]))
+                    {
+                        ValidateParameterReference(asset, names[index], $"{entryPath}.parameters[{index}]", result);
+                    }
+                }
+            }
         }
     }
 

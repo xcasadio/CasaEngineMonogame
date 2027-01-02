@@ -75,31 +75,35 @@ internal sealed class ParticleEmitterProgram
     // The direction of the emission of the last particle initialized, in the space of the simulation.
     private Vector3 _emissionDirection;
 
-    public ParticleEmitterProgram(ParticleEmitterDefinition definition)
+    /// <param name="definition">The emitter, whose settings of its own are read while playing.</param>
+    /// <param name="stack">The emitter whose modules are compiled: <paramref name="definition"/>, or the one of the instance
+    /// when parameters are bound (ADR-0657).</param>
+    public ParticleEmitterProgram(ParticleEmitterDefinition definition, ParticleEmitterDefinition stack = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         _definition = definition;
-        _particle = definition.FindModule<ParticleModule>();
-        _shape = definition.FindEnabled<ShapeModule>();
-        _velocityAdds = definition.GetEnabled<AddVelocityModule>();
-        _flip = definition.FindEnabled<FlipModule>();
-        _meshRotation = definition.FindEnabled<MeshRotationModule>();
-        _draw = definition.Draw;
-        _flipbook = definition.FindEnabled<FlipbookModule>();
-        _gravities = definition.GetEnabled<GravityModule>();
-        _drag = definition.FindEnabled<DragModule>();
-        _speeds = definition.GetEnabled<SpeedOverLifeModule>();
-        _ground = definition.FindEnabled<GroundModule>();
-        _damping = definition.FindEnabled<DampingModule>();
-        _sizes = definition.GetEnabled<SizeOverLifeModule>();
-        _colors = definition.GetEnabled<ColorOverLifeModule>();
-        _alphas = definition.GetEnabled<AlphaOverLifeModule>();
-        ForceModule[] forces = definition.GetEnabled<ForceModule>();
+        stack ??= definition;
+        _particle = stack.FindModule<ParticleModule>();
+        _shape = stack.FindEnabled<ShapeModule>();
+        _velocityAdds = stack.GetEnabled<AddVelocityModule>();
+        _flip = stack.FindEnabled<FlipModule>();
+        _meshRotation = stack.FindEnabled<MeshRotationModule>();
+        _draw = stack.Draw;
+        _flipbook = stack.FindEnabled<FlipbookModule>();
+        _gravities = stack.GetEnabled<GravityModule>();
+        _drag = stack.FindEnabled<DragModule>();
+        _speeds = stack.GetEnabled<SpeedOverLifeModule>();
+        _ground = stack.FindEnabled<GroundModule>();
+        _damping = stack.FindEnabled<DampingModule>();
+        _sizes = stack.GetEnabled<SizeOverLifeModule>();
+        _colors = stack.GetEnabled<ColorOverLifeModule>();
+        _alphas = stack.GetEnabled<AlphaOverLifeModule>();
+        ForceModule[] forces = stack.GetEnabled<ForceModule>();
         if (forces.Length > 0)
         {
             _forces = new ParticleForceField(forces, definition.MaxParticles);
         }
-        MeshMotion = ParticleMeshMotion.Create(definition);
+        MeshMotion = ParticleMeshMotion.Create(definition, stack);
         if (_draw is { RenderMode: ParticleRenderMode.Mesh, MeshAlignment: ParticleMeshAlignment.Velocity }
             or { RenderMode: ParticleRenderMode.StretchedBillboard })
         {
@@ -182,6 +186,9 @@ internal sealed class ParticleEmitterProgram
 
         return passes.ToArray();
     }
+
+    /// <summary>Reads the parameters into the modules of the instance, at the start of a step.</summary>
+    internal void ApplyParameters(ParticleModuleBinder binder) => binder.Apply(_forces);
 
     /// <summary>Places what a step reads from the matrix of the emitter; called once before the particles of the step.</summary>
     internal void BeginStep(Matrix worldMatrix, Quaternion? worldEmissionRotation)

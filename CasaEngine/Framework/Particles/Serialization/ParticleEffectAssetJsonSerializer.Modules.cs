@@ -12,7 +12,7 @@ public static partial class ParticleEffectAssetJsonSerializer
     // The objects of the versions before the stack, which the stack replaces.
     private static readonly string[] FixedGroupKeys = { "emission", "shape", "initial", "flip", "simulation", "collision", "renderer", "trail" };
 
-    private static readonly string[] EffectKeys = { "id", "name", "type", "version", "schema_version", "seed", "emitters" };
+    private static readonly string[] EffectKeys = { "id", "name", "type", "version", "schema_version", "seed", "parameters", "emitters" };
 
     private static readonly string[] EmitterKeys =
         { "name", "enabled", "duration", "looping", "start_delay", "max_particles", "simulation_space", "modules", "emitter_id", "subemitters" };
@@ -29,7 +29,7 @@ public static partial class ParticleEffectAssetJsonSerializer
         }
     }
 
-    private static void LoadStack(ParticleEmitterDefinition emitter, JObject node, int emitterIndex)
+    private static void LoadStack(ParticleEmitterDefinition emitter, JObject node, int version, int emitterIndex)
     {
         string path = $"emitters[{emitterIndex}]";
         foreach (string key in FixedGroupKeys)
@@ -61,7 +61,7 @@ public static partial class ParticleEffectAssetJsonSerializer
         emitter.Modules.Clear();
         for (int index = 0; index < entries.Count; index++)
         {
-            emitter.Modules.Add(LoadModule(entries[index], $"{path}.modules[{index}]"));
+            emitter.Modules.Add(LoadModule(entries[index], version, $"{path}.modules[{index}]"));
         }
 
         // The modules every emitter has are there even when the file does not name them.
@@ -129,7 +129,7 @@ public static partial class ParticleEffectAssetJsonSerializer
         };
     }
 
-    private static EmitterModule LoadModule(JToken token, string path)
+    private static EmitterModule LoadModule(JToken token, int version, string path)
     {
         if (token is not JObject node)
         {
@@ -166,6 +166,12 @@ public static partial class ParticleEffectAssetJsonSerializer
                 module.Enabled = ReadBoolean(property.Value, settingPath);
                 continue;
             }
+            if (property.Name == "bindings")
+            {
+                RequireParameters(version, settingPath);
+                LoadBindings(module, property.Value, settingPath);
+                continue;
+            }
 
             EmitterModuleSetting setting = null;
             foreach (EmitterModuleSetting candidate in type.Settings)
@@ -187,6 +193,111 @@ public static partial class ParticleEffectAssetJsonSerializer
         }
 
         return module;
+    }
+
+    private static void RequireParameters(int version, string path)
+    {
+        if (version < ParticleEffectAsset.ParameterVersion)
+        {
+            throw new JsonSerializationException($"{path}: requires particle version {ParticleEffectAsset.ParameterVersion}.");
+        }
+    }
+
+    private static void LoadParameters(ParticleEffectAsset asset, JObject node, int version)
+    {
+        asset.Parameters.Clear();
+        if (node["parameters"] is not { } token)
+        {
+            return;
+        }
+
+        RequireParameters(version, "parameters");
+        if (token is not JArray entries)
+        {
+            throw new JsonSerializationException("parameters: expected an array of parameters.");
+        }
+
+        for (int index = 0; index < entries.Count; index++)
+        {
+            asset.Parameters.Add(LoadParameter(entries[index], $"parameters[{index}]"));
+        }
+    }
+
+    private static ParticleParameter LoadParameter(JToken token, string path)
+    {
+        if (token is not JObject node)
+        {
+            throw new JsonSerializationException($"{path}: expected an object.");
+        }
+
+        RefuseOtherKeys(node, path, "name", "type", "default", "min", "max");
+        var parameter = new ParticleParameter
+        {
+            Name = node["name"] is { Type: JTokenType.String } name
+                ? name.Value<string>()
+                : throw new JsonSerializationException($"{path}.name: expected a parameter name."),
+            Type = (node["type"] is { Type: JTokenType.String } type ? type.Value<string>() : null) switch
+            {
+                "number" => ParticleParameterType.Number,
+                "vector" => ParticleParameterType.Vector,
+                "color" => ParticleParameterType.Color,
+                _ => throw new JsonSerializationException($"{path}.type: expected number, vector or color."),
+            },
+        };
+
+        JToken value = node["default"] ?? throw new JsonSerializationException($"{path}.default: is missing.");
+        switch (parameter.Type)
+        {
+            case ParticleParameterType.Number:
+                parameter.DefaultNumber = ReadFiniteFloat(value, $"{path}.default");
+                break;
+            case ParticleParameterType.Vector:
+                parameter.DefaultVector = ReadStackVector3(value, $"{path}.default");
+                break;
+            default:
+                parameter.DefaultColor = ReadStackColor(value, $"{path}.default");
+                break;
+        }
+
+        if (node["min"] is { } minimum)
+        {
+            parameter.Minimum = ReadFiniteFloat(minimum, $"{path}.min");
+        }
+        if (node["max"] is { } maximum)
+        {
+            parameter.Maximum = ReadFiniteFloat(maximum, $"{path}.max");
+        }
+
+        return parameter;
+    }
+
+    private static void LoadBindings(EmitterModule module, JToken token, string path)
+    {
+        if (token is not JObject node)
+        {
+            throw new JsonSerializationException($"{path}: expected an object.");
+        }
+
+        foreach (JProperty property in node.Properties())
+        {
+            string bindingPath = $"{path}.{property.Name}";
+            if (property.Value is not JObject binding)
+            {
+                throw new JsonSerializationException($"{bindingPath}: expected an object with parameter and mode.");
+            }
+
+            RefuseOtherKeys(binding, bindingPath, "parameter", "mode");
+            string parameter = binding["parameter"] is { Type: JTokenType.String } name
+                ? name.Value<string>()
+                : throw new JsonSerializationException($"{bindingPath}.parameter: expected a parameter name.");
+            ParticleBindingMode mode = (binding["mode"] is { Type: JTokenType.String } read ? read.Value<string>() : null) switch
+            {
+                "multiply" => ParticleBindingMode.Multiply,
+                "replace" => ParticleBindingMode.Replace,
+                _ => throw new JsonSerializationException($"{bindingPath}.mode: expected multiply or replace."),
+            };
+            module.Bindings[property.Name] = new ParticleParameterBinding(parameter, mode);
+        }
     }
 
     internal static object ReadValue(EmitterModuleSetting setting, JToken token, string path)

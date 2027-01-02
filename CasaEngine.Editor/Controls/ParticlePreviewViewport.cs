@@ -674,8 +674,51 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
     private void ResetSimulation()
     {
         _particleComponent.SetParticleEffectAsset(_particleAsset);
+        ApplyParameterValues();
         _particleComponent.Play();
         _previewStep = -1;
+    }
+
+    private IReadOnlyDictionary<string, ParticleParameterValue> _parameterValues;
+
+    /// <summary>
+    /// The values the preview plays the parameters of the effect with, in place of their defaults (ADR-0657): a state of the view.
+    /// The particles already born keep what they were born with.
+    /// </summary>
+    internal void SetParameterValues(IReadOnlyDictionary<string, ParticleParameterValue> values)
+    {
+        _parameterValues = values;
+        ApplyParameterValues();
+    }
+
+    private void ApplyParameterValues()
+    {
+        if (_particleComponent == null || _particleAsset == null || _parameterValues == null)
+        {
+            return;
+        }
+
+        foreach (ParticleParameter parameter in _particleAsset.Parameters)
+        {
+            if (!_parameterValues.TryGetValue(parameter.Name, out ParticleParameterValue value) || value.Type != parameter.Type)
+            {
+                _particleComponent.ResetParameter(parameter.Name);
+                continue;
+            }
+
+            switch (parameter.Type)
+            {
+                case ParticleParameterType.Number:
+                    _particleComponent.SetParameter(parameter.Name, value.Number);
+                    break;
+                case ParticleParameterType.Vector:
+                    _particleComponent.SetParameter(parameter.Name, value.Vector);
+                    break;
+                default:
+                    _particleComponent.SetParameter(parameter.Name, value.Color);
+                    break;
+            }
+        }
     }
 
     internal void PlayPreview()

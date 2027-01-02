@@ -724,6 +724,25 @@ public sealed class EffectVelocityFrameData
     public bool Follow { get; set; } = true;
 }
 
+/// <summary>
+/// What a visual effect gives one parameter of its particles: exactly one of a constant, a parameter of the effect for a number,
+/// or one parameter of the effect for each component of a vector or a colour.
+/// </summary>
+public sealed class VisualEffectParticleParameter
+{
+    /// <summary>The constant: one number, x, y and z of a vector, or r, g, b and a of a colour from 0 to 1. Null otherwise.</summary>
+    public float[]? Value { get; set; }
+
+    /// <summary>The parameter of the effect that gives a number, or null.</summary>
+    public string? Parameter { get; set; }
+
+    /// <summary>
+    /// The parameter of the effect of each component, three for a vector and four for a colour (a colour component from 0 to 1);
+    /// an empty name keeps the default of that component. Null otherwise.
+    /// </summary>
+    public string[]? Parameters { get; set; }
+}
+
 /// <summary>A particle system (<c>.particle</c>) played by the effect.</summary>
 public sealed class VisualEffectParticlesElement : VisualEffectElement, IVisualEffectPathElement
 {
@@ -734,6 +753,12 @@ public sealed class VisualEffectParticlesElement : VisualEffectElement, IVisualE
 
     /// <summary>The play parameter that replaces the camera offset of the renderer of the particles (ADR-0351 P9), or null.</summary>
     public string? CameraOffsetParameter { get; set; }
+
+    /// <summary>
+    /// What the effect gives the parameters of its particle effect, by their name (ADR-0657), read when the effect starts. A
+    /// parameter it does not name keeps its default.
+    /// </summary>
+    public Dictionary<string, VisualEffectParticleParameter> Parameters { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Where the particles are emitted, or null to take the anchor of the action.</summary>
     public EffectAnchorData? Anchor { get; set; }
