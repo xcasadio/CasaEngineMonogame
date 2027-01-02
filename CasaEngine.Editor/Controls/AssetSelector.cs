@@ -142,7 +142,7 @@ public class AssetSelector : MGStackPanel
         }
     }
 
-    protected override void OnThemeChanged(MGTheme previousTheme, MGTheme currentTheme)
+    protected internal override void OnThemeChanged(MGTheme previousTheme, MGTheme currentTheme)
     {
         base.OnThemeChanged(previousTheme, currentTheme);
         // The name block gets the font of the theme after this call.
