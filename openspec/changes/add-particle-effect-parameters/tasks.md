@@ -56,10 +56,11 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
   - Commit : `feat(editor): set particle parameters on entities and effects`
   - Résultat (2027-01-02) : section « Parameters » du composant de particules (retour au défaut = aucune valeur gardée par l'entité ; écrire la valeur par défaut revient au même), source par paramètre sur l'élément `particles` (défaut, constante, paramètre de l'effet visuel), commande `particle.set_entity_parameter`. Corrigé au passage : à distance, `null` était lu comme un argument absent, donc délier un réglage par `particle.set_property` échouait (test rouge puis vert). Tests éditeur : 922 réussis ; les deux solutions compilent. Éditeur essayé sur une copie de SampleProject, captures `particules-parametres-2` à `5`.
 
-- [ ] ⏳ 2.3 Avertir, dans la validation de la cutscene, d'un `SetParticleParameter` non attendu dont la durée dépasse la fin de la séquence.
+- [x] ✅ 2.3 Avertir, dans la validation de la cutscene, d'un `SetParticleParameter` non attendu dont la durée dépasse la fin de la séquence.
   - Dépend de : 1.4.
   - Validation : tests de l'avertissement et de son absence ; la cutscene reste jouable.
   - Commit : `feat(cutscenes): warn about a particle change that outlasts its sequence`
+  - Résultat (2027-01-02) : avertissement dans la liste de validation de la cutscene (`CutsceneReadOnlyDocumentBuilder`), « fin de séquence » lue comme la fin de la lecture, puisque c'est là que la valeur saute. Aucun avertissement quand cette fin ne se connaît pas avant de jouer (boucle sans fin, tirage au hasard, action de durée inconnue pas terminée au début du changement), quand la cutscene a déjà une erreur, ni pour une action dans une boucle autre qu'en comptant son dernier tour. Tests cutscenes et particules : 5716 réussis, 1 ignoré ; non essayé à l'écran.
 
 ## 3. Démo, documents, essai
 

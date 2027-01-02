@@ -27,6 +27,11 @@ public static class CutsceneReadOnlyDocumentBuilder
             CheckDialogueLines(asset.RootAction, "root_action", findDialogue, validationResult);
         }
 
+        if (asset.RootAction != null && validationResult.IsValid)
+        {
+            CutsceneParticleOverrunCheck.Check(asset.RootAction, validationResult);
+        }
+
         return new CutsceneReadOnlyDocument(
             string.IsNullOrWhiteSpace(asset.Name) ? "<unnamed cutscene>" : asset.Name,
             asset.FileName ?? string.Empty,
