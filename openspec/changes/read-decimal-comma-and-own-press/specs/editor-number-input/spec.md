@@ -24,3 +24,10 @@ La valeur écrite à côté d'un curseur de l'Inspector SHALL utiliser le point,
 #### Scenario: PC en culture française
 - **WHEN** l'Inspector montre un curseur de valeur 0,5
 - **THEN** le texte écrit est « 0.50 »
+
+### Requirement: Saisie identique sur une sélection
+Un texte tapé ou collé sur une sélection SHALL la remplacer et placer le curseur après, même s'il est identique au texte sélectionné.
+
+#### Scenario: Même chiffre
+- **WHEN** tout le texte « 5 » est sélectionné et l'utilisateur tape « 5 » puis « 0 »
+- **THEN** le champ contient « 50 »

@@ -10,7 +10,7 @@ Périmètre approuvé par l'auteur le 2027-01-02. Branche créée depuis `main` 
 - [x] ✅ 6. `fix` : corrections de la revue du 2027-01-02 (entiers sans aucune virgule, axes des vecteurs, « Zoom steps per notch » lu à la validation). Validation : tests rouges puis verts.
 - [x] ✅ 7. `fix(editor)` : le nombre tapé dans « Zoom steps per notch » est pris au changement d'onglet, à la fermeture du panneau et à la sortie de l'éditeur ; test d'Entrée. Validation : tests rouges puis verts (la sortie de l'éditeur est testée par la même suite d'appels, `OnExiting` n'est pas joué).
 - [x] ✅ 8. `feat` : sélecteur de couleur (aperçu en direct, clic dehors qui garde, Échap qui remet, une seule entrée d'annulation, fenêtre entière). Validation : tests MGUI et moteur ; essai dans l'éditeur en tâche 11.
-- [ ] ⏳ 9. `fix(textbox)` MGUI : un texte identique retapé sur une sélection enlève la sélection. Validation : test rouge puis vert.
+- [x] ✅ 9. `fix(textbox)` MGUI : un texte identique retapé sur une sélection enlève la sélection. Validation : test rouge puis vert.
 - [ ] ⏳ 10. `fix(editor)` : Échap dans un champ entier en cours de saisie remet la valeur d'avant. Validation : test rouge puis vert.
 - [ ] ⏳ 11. Essai dans l'éditeur (`input.replay`, captures), bundle MGUI, arrêt pour relecture.
 
