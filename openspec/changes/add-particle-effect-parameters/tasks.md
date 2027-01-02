@@ -84,6 +84,8 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
   - Commit : `docs(openspec): record the trial of the particle effect parameters`
   - Résultat (2027-01-02) : essai joué sur une copie, captures `particules-parametres-essai-*.png` ; déclaration, lien, deux entités, `.vfx` (constante), avertissement de cutscene et résultat en jeu vérifiés. Restent la suite complète par groupes et la relecture indépendante de la phase 3, non faites par ce worker (tests ciblés seulement, règles du lot), et le choix d'une couleur au sélecteur dans un `.vfx`, que les gestes injectés n'ont pas validé.
 
+  **Suite complète.** Lot jour 8 (`integration/day-lot-8`, `714da9676`, MGUI `140f9ae5`), 2027-01-02 : suite complète par groupes sous le chien de garde, MGUI 6089 tests réussis (24 groupes), moteur 26065 réussis et 1 mesure non lancée (43 groupes), aucun échec. Les tâches encore ouvertes le restent.
+
 ## Points ouverts
 
 - **Q1. Trois types suffisent-ils ?** Conseil : oui. Une texture en paramètre touche au regroupement des dessins ; à faire si un jeu le demande.

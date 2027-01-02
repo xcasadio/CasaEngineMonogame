@@ -124,6 +124,8 @@ Relecture : `revue-particle-module-stack-phase2-2027-01-02.md`.
   **Suite complète.** Lot jour 7 (`integration/day-lot-7`, `d161c091a`, MGUI `13ba663b`), 2027-01-02 : suite complète par groupes sous le chien de garde, MGUI 6002 tests réussis (24 groupes), moteur 25928 réussis et 1 mesure non lancée (43 groupes), aucun échec ; les deux solutions 0 erreur, `openspec validate --all` 130/130, `check_docs.py --strict` 0.
   - Suites de la relecture (2027-01-02) : retirer un émetteur retire les règles de sous-émetteur qui le visent, et une modification pendant un Play est refusée au lieu de rester en mémoire hors de l'historique (reproduite par un test, puis corrigée). Aucune commande à distance ne retire un émetteur ; les commandes de module passent par la même voie et rendent l'erreur pendant un Play.
 
+  **Suite complète.** Lot jour 8 (`integration/day-lot-8`, `714da9676`, MGUI `140f9ae5`), 2027-01-02 : suite complète par groupes sous le chien de garde, MGUI 6089 tests réussis (24 groupes), moteur 26065 réussis et 1 mesure non lancée (43 groupes), aucun échec. Les tâches encore ouvertes le restent.
+
 ## Points ouverts
 
 Aucun.
