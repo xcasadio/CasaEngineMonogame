@@ -224,13 +224,7 @@ public class ParticleRuntimeBoundsTests
     [Fact]
     public void OpeningWaitsForVisibleParticlesAndPausesTheCataloguedEffects()
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root != null && !File.Exists(Path.Combine(root.FullName, "CasaEngine.MonoGame.sln")))
-        {
-            root = root.Parent;
-        }
-
-        Assert.NotNull(root);
+        string root = TestRepository.FindRoot();
         foreach (string relative in new[]
         {
             Path.Combine("SkinnedAnimationSample", "Particles", "PreviewSparks.particle"),
@@ -238,7 +232,7 @@ public class ParticleRuntimeBoundsTests
         })
         {
             var asset = new ParticleEffectAsset();
-            asset.Load(JObject.Parse(File.ReadAllText(Path.Combine(root.FullName, "Projects", relative))));
+            asset.Load(JObject.Parse(File.ReadAllText(Path.Combine(root, "Projects", relative))));
             var instance = new ParticleRuntimeInstance(asset, asset.Seed);
             instance.Play();
 

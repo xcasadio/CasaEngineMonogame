@@ -122,7 +122,7 @@ public class ParticleEffectAssetJsonSerializerTests
     [Fact]
     public void SampleProjectParticleAssets_LoadThroughAssetContentManager()
     {
-        string repositoryRoot = FindRepositoryRoot();
+        string repositoryRoot = TestRepository.FindRoot();
         string sampleProjectPath = Path.Combine(repositoryRoot, "Projects", "SampleProject");
         string? oldProjectPath = EngineEnvironment.ProjectPath;
 
@@ -456,21 +456,5 @@ public class ParticleEffectAssetJsonSerializerTests
 
         Assert.DoesNotContain("newer", exception.Message);
         Assert.Contains($"version {version}", exception.Message);
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Could not locate CasaEngineMonogame repository root.");
     }
 }

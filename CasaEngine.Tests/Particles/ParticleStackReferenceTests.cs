@@ -30,7 +30,7 @@ namespace CasaEngine.Tests.Particles;
 /// </summary>
 public sealed class ParticleStackReferenceTests
 {
-    private static readonly string ReferenceFile = Path.Combine(Root(), "CasaEngine.Tests", "Particles", "ParticleStackReferences.txt");
+    private static readonly string ReferenceFile = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Tests", "Particles", "ParticleStackReferences.txt");
 
     private static string CaptureFolder => Environment.GetEnvironmentVariable("CASA_PARTICLE_CAPTURE");
 
@@ -42,10 +42,10 @@ public sealed class ParticleStackReferenceTests
         var actual = new List<(string Key, ulong Hash)>();
         var details = new StringBuilder();
         var reference = new ParticleStackReference();
-        foreach (string path in Directory.EnumerateFiles(Path.Combine(Root(), "Projects"), "*.particle", SearchOption.AllDirectories)
+        foreach (string path in Directory.EnumerateFiles(Path.Combine(TestRepository.FindRoot(), "Projects"), "*.particle", SearchOption.AllDirectories)
                      .OrderBy(p => p.Replace('\\', '/'), StringComparer.Ordinal))
         {
-            string name = "project:" + Path.GetRelativePath(Path.Combine(Root(), "Projects"), path).Replace('\\', '/');
+            string name = "project:" + Path.GetRelativePath(Path.Combine(TestRepository.FindRoot(), "Projects"), path).Replace('\\', '/');
             JObject file = JObject.Parse(File.ReadAllText(path));
             // A model of the project is not loaded here: the mesh emitters keep their particles and rotations.
             ulong hash = reference.Play(file.ToString());
@@ -101,7 +101,7 @@ public sealed class ParticleStackReferenceTests
     public void ProjectFiles_SavedInTheStackFormat_PlayAsTheOriginal()
     {
         var reference = new ParticleStackReference();
-        foreach (string path in Directory.EnumerateFiles(Path.Combine(Root(), "Projects"), "*.particle", SearchOption.AllDirectories))
+        foreach (string path in Directory.EnumerateFiles(Path.Combine(TestRepository.FindRoot(), "Projects"), "*.particle", SearchOption.AllDirectories))
         {
             string json = File.ReadAllText(path);
             string saved = Save(json);
@@ -224,7 +224,7 @@ public sealed class ParticleStackReferenceTests
     [Fact]
     public void WrittenDocuments_CoverEveryKeyOfTheReader()
     {
-        string source = File.ReadAllText(Path.Combine(Root(), "CasaEngine", "Framework", "Particles", "Serialization", "ParticleEffectAssetJsonSerializer.cs"));
+        string source = File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Framework", "Particles", "Serialization", "ParticleEffectAssetJsonSerializer.cs"));
         var read = Regex.Matches(source, "(?:\\[|Read(?:Float|Bool|StretchKey|Channel)\\()\"([a-z0-9_]+)\"")
             .Select(match => match.Groups[1].Value)
             .ToHashSet(StringComparer.Ordinal);
@@ -304,19 +304,6 @@ public sealed class ParticleStackReferenceTests
         model.RootNode.Children.Add(new StaticModelNode { MeshIndex = 0 });
         model.Meshes.Add(mesh);
         return model;
-    }
-
-    private static string Root()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-        }
-
-        throw new InvalidOperationException("Repository root not found.");
     }
 
     private sealed class ModelLoader(StaticModel model) : IAssetLoader

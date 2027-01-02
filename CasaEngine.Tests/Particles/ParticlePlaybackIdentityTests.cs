@@ -114,7 +114,7 @@ public class ParticlePlaybackIdentityTests
             case "Circle_Local":
                 return new List<ParticleEmitterDefinition> { CreateCircle(radius: 0.5f, ParticleSimulationSpace.Local) };
             default:
-                string path = Path.Combine(FindRepositoryRoot(), "Projects", "SampleProject", "Particles", caseName + ".particle");
+                string path = Path.Combine(TestRepository.FindRoot(), "Projects", "SampleProject", "Particles", caseName + ".particle");
                 var asset = new ParticleEffectAsset();
                 asset.Load(JObject.Parse(File.ReadAllText(path)));
                 return new List<ParticleEmitterDefinition>(asset.Emitters);
@@ -183,21 +183,5 @@ public class ParticlePlaybackIdentityTests
             hash ^= (value >> shift) & 0xFFu;
             hash *= 1099511628211UL;
         }
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new InvalidOperationException("Repository root not found.");
     }
 }

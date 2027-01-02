@@ -95,25 +95,9 @@ public class ParticleSampleDustTrailTests
 
     private static ParticleEffectAsset LoadSample()
     {
-        string path = Path.Combine(FindRepositoryRoot(), "Projects", "SampleProject", "Particles", "DustTrail_Minimal.particle");
+        string path = Path.Combine(TestRepository.FindRoot(), "Projects", "SampleProject", "Particles", "DustTrail_Minimal.particle");
         var asset = new ParticleEffectAsset();
         asset.Load(JObject.Parse(File.ReadAllText(path)));
         return asset;
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new InvalidOperationException("Repository root not found.");
     }
 }

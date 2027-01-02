@@ -41,7 +41,7 @@ public sealed class LegacyCameraEntityDataTests
     [InlineData("Projects/SampleProject/Entities/camera.entity")]
     public void TheSavedCamera_GivesTheViewAndTheProjectionRecordedBeforeTheMigration(string relativePath)
     {
-        CameraComponent camera = LoadCamera(JObject.Parse(File.ReadAllText(Path.Combine(FindRepositoryRoot(), relativePath))));
+        CameraComponent camera = LoadCamera(JObject.Parse(File.ReadAllText(Path.Combine(TestRepository.FindRoot(), relativePath))));
 
         AssertTerms(ExpectedView, camera.ViewMatrix, "view");
         AssertTerms(ExpectedProjection, camera.ProjectionMatrix, "projection");
@@ -53,7 +53,7 @@ public sealed class LegacyCameraEntityDataTests
     public void TheSavedCamera_WrittenBackByTheEditor_GivesTheSameViewAndProjection(string relativePath)
     {
         var entity = new Entity();
-        entity.Load(JObject.Parse(File.ReadAllText(Path.Combine(FindRepositoryRoot(), relativePath))));
+        entity.Load(JObject.Parse(File.ReadAllText(Path.Combine(TestRepository.FindRoot(), relativePath))));
         entity.Initialize();
 
         var written = new JObject();
@@ -98,7 +98,4 @@ public sealed class LegacyCameraEntityDataTests
                 $"{what}, term {index}: expected {expected[index]}, actual {actualTerms[index]}");
         }
     }
-
-    /// <summary>Kept for the particle and effect tests, being changed on another branch.</summary>
-    internal static string FindRepositoryRoot() => TestRepository.FindRoot();
 }

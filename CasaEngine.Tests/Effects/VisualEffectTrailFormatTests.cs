@@ -426,7 +426,7 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
     [Fact]
     public void ProjectEffects_AreWrittenBackWithTheBytesOfTheBaseCommit()
     {
-        string root = FindRepositoryRoot();
+        string root = TestRepository.FindRoot();
         string[] files = Directory.GetFiles(Path.Combine(root, "Projects"), "*.vfx", SearchOption.AllDirectories);
         Array.Sort(files, StringComparer.Ordinal);
         Assert.Equal(BaseWrites.Keys.Concat(WrittenSamples.Keys).OrderBy(name => name, StringComparer.Ordinal), files.Select(Path.GetFileName));
@@ -458,16 +458,5 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
             Assert.True(EditorAssetJsonSerializer.TrySerialize(reloaded, out JObject again));
             Assert.Equal(written, again.ToString(Formatting.Indented));
         }
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("The repository root was not found.");
     }
 }
