@@ -199,6 +199,19 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void A_Command_Reads_A_Decimal_Comma_And_An_Integer_Refuses_It()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+
+        Assert.True(panel.TryApplyPropertyValue("emitter0.duration", "1,5", out var error), error);
+        Assert.Equal(1.5f, panel.LoadedAsset.Emitters[0].Duration);
+        int max = panel.LoadedAsset.Emitters[0].MaxParticles;
+        Assert.False(panel.TryApplyPropertyValue("emitter0.max_particles", "1,5", out _));
+        Assert.Equal(max, panel.LoadedAsset.Emitters[0].MaxParticles);
+    }
+
+    [Fact]
     public void A_Command_Sets_The_Simulation_Space_As_One_Undoable_Entry()
     {
         var rig = Open();

@@ -40,6 +40,7 @@ internal sealed class EditorOptionalColorValueEditor : InspectorValueEditor<Colo
             VerticalAlignment = VerticalAlignment.Center,
             Visibility = Visibility.Collapsed,
         };
+        EditorColorPicks.Configure(_field);
         _field.ValueChanged += (_, e) =>
         {
             if (!_isShowing && e.NewValue is { } value)
@@ -63,7 +64,15 @@ internal sealed class EditorOptionalColorValueEditor : InspectorValueEditor<Colo
     public override bool IsEditing => _field.Popup.IsOpen;
 
     // The inspector gives the same editor to another object: the colour of the first one is not its business.
-    protected override void OnUnbinding() => _lastColor = Color.Black;
+    protected override void OnUnbinding()
+    {
+        if (_field.Popup.IsOpen)
+        {
+            _ = _field.Popup.CommitAndClose();
+        }
+
+        _lastColor = Color.Black;
+    }
 
     protected override void Show(Color? value)
     {

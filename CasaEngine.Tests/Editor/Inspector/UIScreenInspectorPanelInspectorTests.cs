@@ -166,6 +166,18 @@ public sealed class UIScreenInspectorPanelInspectorTests : IDisposable
     }
 
     [Fact]
+    public void ADecimalCommaIsWrittenWithAPoint_AndAnIntegerRefusesIt()
+    {
+        var rig = Open();
+
+        Assert.True(rig.Property<string>("appearance/Opacity").TrySetValue("0,5"));
+        Assert.Equal("0.5", rig.TextBlock.Properties["Opacity"].SerializedValue);
+
+        Assert.False(rig.Property<string>("textblock/FontSize").TrySetValue("1,5"));
+        Assert.Equal("12", rig.TextBlock.Properties["FontSize"].SerializedValue);
+    }
+
+    [Fact]
     public void ATextTypedInAField_IsWrittenWhenValidated_PatchesThePreview_AndIsOneUndoStepUntilTheFocusLeaves()
     {
         var rig = Open();

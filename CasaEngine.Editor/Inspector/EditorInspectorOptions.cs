@@ -6,6 +6,7 @@ using CasaEngine.Editor.Controls;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Editor.Runtime;
+using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
 using Microsoft.Xna.Framework;
 
@@ -118,6 +119,12 @@ public static class EditorInspectorOptions
     public static InspectorEditorRegistry CreateEditorRegistry()
     {
         InspectorEditorRegistry registry = InspectorEditorRegistry.CreateDefault();
+        RegisterColorEditor<Color>(registry, null);
+        RegisterColorEditor<Color>(registry, InspectorEditorRegistry.ColorEditorKey);
+        RegisterColorEditor<Vector3>(registry, InspectorEditorRegistry.ColorEditorKey);
+        RegisterColorEditor<Vector4>(registry, InspectorEditorRegistry.ColorEditorKey);
+        RegisterColorEditor<System.Numerics.Vector3>(registry, InspectorEditorRegistry.ColorEditorKey);
+        RegisterColorEditor<System.Numerics.Vector4>(registry, InspectorEditorRegistry.ColorEditorKey);
         registry.Register<Guid>(AssetEditorKey, EditorAssetValueEditor.Create);
         registry.Register<float>(SliderEditorKey, window => new EditorSliderValueEditor<float>(window));
         registry.Register<int>(SliderEditorKey, window => new EditorSliderValueEditor<int>(window));
@@ -130,6 +137,15 @@ public static class EditorInspectorOptions
         registry.Register<byte?>(window => new EditorOptionalNumberValueEditor<byte>(window));
         return registry;
     }
+
+    // The colour editor of MGUI, with its field made a colour field of the editor.
+    private static void RegisterColorEditor<T>(InspectorEditorRegistry registry, string editorKey)
+        => registry.Register(typeof(T), editorKey, window =>
+        {
+            var editor = new InspectorColorEditor<T>(window);
+            EditorColorPicks.Configure((MGColorField)editor.Element);
+            return editor;
+        });
 
     // Same rule as ComponentEditorBase.IsColorLikeProperty.
     private static bool HasColorIndicator(string value)

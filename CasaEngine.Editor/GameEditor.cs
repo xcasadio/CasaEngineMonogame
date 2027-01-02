@@ -49,6 +49,7 @@ using CasaEngine.Framework.Input;
 
 using FontStashSharp;
 using MGUI.Backend.MonoGame;
+using CasaEngine.Editor.Inspector;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Docking.Controls;
@@ -1732,6 +1733,8 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void StartPlaySession(EditorPlayOptions options, Func<bool> updateScripts)
     {
+        // Before the history is suspended: the pick is an entry of the edited world.
+        EditorColorPicks.CommitOpen();
         try
         {
             if (_firstWorldToOpen != null && _editorRuntime != null)
@@ -3627,6 +3630,7 @@ public partial class GameEditor : Game, IObservableUpdate
     /// then saves. Under automation nothing is asked, and those documents are refused by their save.</summary>
     private void RequestSaveProject()
     {
+        EditorColorPicks.CommitOpen();
         bool canSave = _playModeService?.IsPlaySessionActive != true
                        && !string.IsNullOrWhiteSpace(EditorProjectSession.CurrentProjectFilePath);
         if (_automationOptions.HasAutomation || !canSave)
@@ -4544,6 +4548,11 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        // A number field read when it is left still holds the typed text: leave it before the preferences are written.
+        CommitFocusedTextBox(_desktop);
+        // The question of the exit has already kept it when something asked; an exit under automation asks nothing.
+        EditorColorPicks.CommitOpen();
+
         // A question raised by the last save stays on screen: quitting again leaves.
         if (CompleteMaterialGraphGenerations() && !_automationOptions.HasAutomation)
         {
@@ -4572,6 +4581,8 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void CommitPendingNames()
     {
+        // A colour still being picked is a change too: its entry is made before the documents are read or written.
+        EditorColorPicks.CommitOpen();
         _entityDetailsPanel?.CommitPendingName();
         _entityAssetInspectorPanel?.CommitPendingName();
         CommitMaterialGraphEdits();
@@ -9384,6 +9395,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void OnEditorSelectionChanged(Entity entity)
     {
+        EditorColorPicks.CommitOpen();
         if (_isSynchronizingSelection)
         {
             return;
@@ -9406,6 +9418,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void OnEditorWorldSelectionChanged(Framework.Scene.World.World world)
     {
+        EditorColorPicks.CommitOpen();
         if (_isSynchronizingSelection)
         {
             return;
@@ -9428,6 +9441,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void OnEditorComponentSelectionChanged(EntityComponent component)
     {
+        EditorColorPicks.CommitOpen();
         Logs.WriteTrace($"[WorldSelection] ComponentSelectionChanged entity={DescribeEntity(component?.Owner)} component={DescribeComponent(component)}");
         RefreshWorldSelectionViews();
         if (_editorContext.ActiveDocument?.Kind == EditorDocumentKind.World)
@@ -9788,10 +9802,14 @@ public partial class GameEditor : Game, IObservableUpdate
                 _desktop,
                 _playModeService?.IsPlaySessionActive == true,
                 _worldViewportPanel?.MainView is { } mainView && _editorRuntime?.InputComponent.InputRouter?.KeyboardFocusViewId == mainView.Id);
+            bool wasPickingColor = EditorColorPicks.IsOpen;
             _desktop.Update();
+            // Read before Update, which may close the picker of a field gone from the screen without any click.
+            bool colorPickTakesPointer = EditorColorPicks.TakesViewportPointer(wasPickingColor, _windowInputSource.GetSnapshot().MouseState);
+            EditorColorPicks.Update();
             FollowPointerPress();
             editorShellCapturesKeyboard = IsEditorShellCapturingKeyboard();
-            editorShellBlocksViewportPointer = IsEditorShellBlockingViewportPointer(_desktop);
+            editorShellBlocksViewportPointer = colorPickTakesPointer || IsEditorShellBlockingViewportPointer(_desktop);
             if (editorShellCapturesKeyboard)
             {
                 _editorRuntime?.InputComponent.InputRouter?.ClearKeyboardFocus();

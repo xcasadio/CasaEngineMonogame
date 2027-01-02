@@ -1237,9 +1237,7 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
             if (separatorIndex >= 0)
             {
                 string valueText = trimmedValue[(separatorIndex + 1)..].Trim();
-                if (!float.TryParse(valueText, NumberStyles.Float, CultureInfo.InvariantCulture, out constantValue)
-                    || float.IsNaN(constantValue)
-                    || float.IsInfinity(constantValue))
+                if (!EditorNumberText.TryReadFloat(valueText, out constantValue))
                 {
                     statusMessage = $"Unable to parse curve constant value '{valueText}'.";
                     return false;

@@ -1,4 +1,5 @@
 using System;
+using CasaEngine.Editor.Inspector;
 using Microsoft.Xna.Framework;
 using MGUI.Core.UI;
 
@@ -25,6 +26,7 @@ public class ColorEditor : MGColorField
         VerticalAlignment = VerticalAlignment.Center;
 
         base.ValueChanged += OnBaseValueChanged;
+        EditorColorPicks.Configure(this);
     }
 
     private static ColorPickerOptions CreateOptions(Color initialColor)

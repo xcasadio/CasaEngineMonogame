@@ -960,7 +960,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
                 break;
 
             case MaterialPropertyType.Float:
-                if (float.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out float floatValue))
+                if (EditorNumberText.TryReadFloat(trimmed, out float floatValue))
                 {
                     value = MaterialValue.FromFloat(floatValue);
                     return true;

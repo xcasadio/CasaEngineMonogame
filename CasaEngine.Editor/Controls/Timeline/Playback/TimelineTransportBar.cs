@@ -1,5 +1,6 @@
 #nullable enable
 
+using CasaEngine.Editor.Inspector;
 using System;
 using System.Globalization;
 using CasaEngine.EditorServices.Cutscenes;
@@ -409,7 +410,7 @@ internal sealed class TimelineTransportBar
 
     private bool TryParseTime(string text, ITimelineTransport transport, out double seconds)
     {
-        if (!double.TryParse(text?.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double value) || !double.IsFinite(value))
+        if (!EditorNumberText.TryReadDouble(text, out double value))
         {
             seconds = 0;
             return false;

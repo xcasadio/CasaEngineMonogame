@@ -1,3 +1,4 @@
+using CasaEngine.Editor.Inspector;
 using System;
 using System.Globalization;
 using MGUI.Core.UI;
@@ -30,7 +31,7 @@ internal static class MGElementPropertyApplier
         {
             // ── Appearance ────────────────────────────────────────────────
             case "Opacity":
-                if (float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var opacity))
+                if (EditorNumberText.TryReadFloat(value, out var opacity))
                 {
                     element.Opacity = Math.Clamp(opacity, 0f, 1f);
                     return true;

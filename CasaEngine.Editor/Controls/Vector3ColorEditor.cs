@@ -1,4 +1,5 @@
 using System;
+using CasaEngine.Editor.Inspector;
 using Microsoft.Xna.Framework;
 using MGUI.Core.UI;
 
@@ -33,6 +34,7 @@ public class Vector3ColorEditor : MGColorField
         VerticalAlignment = VerticalAlignment.Center;
 
         base.ValueChanged += OnBaseValueChanged;
+        EditorColorPicks.Configure(this);
     }
 
     private static ColorPickerOptions CreateOptions(Vector3 initialValue)

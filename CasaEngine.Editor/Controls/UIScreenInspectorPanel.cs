@@ -563,6 +563,12 @@ public sealed class UIScreenInspectorPanel
                 raw =>
                 {
                     raw ??= string.Empty;
+                    // A decimal typed with a comma is written with a point: the screen file is read with the invariant culture.
+                    if (desc.ValueType == typeof(float) || desc.ValueType == typeof(float?))
+                    {
+                        raw = EditorNumberText.WithDecimalPoint(raw.Trim());
+                    }
+
                     var error = Validate(raw, desc.ValueType);
                     if (error == null)
                     {

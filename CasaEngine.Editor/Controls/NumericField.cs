@@ -1,10 +1,13 @@
 using System;
 using System.Globalization;
+using CasaEngine.Editor.Inspector;
 using MGUI.Core.UI;
 using Thickness = MonoGame.Extended.Thickness;
 using MGUI.Core.UI.Containers;
 using MGUI.Shared.Helpers;
+using MGUI.Shared.Input.Keyboard;
 using MGUI.Shared.Input.Mouse;
+using Microsoft.Xna.Framework.Input;
 
 namespace CasaEngine.Editor.Controls;
 
@@ -21,6 +24,7 @@ public class NumericField : MGStackPanel
 
     private float _value;
     private bool _suppressTextChanged;
+    private bool _hasFocus;
 
     // -------------------------------------------------------------------------
     // Properties
@@ -53,6 +57,12 @@ public class NumericField : MGStackPanel
 
     public event EventHandler<float> ValueChanged;
 
+    internal MGTextBox TextBox => _textBox;
+
+    /// <summary>The field holds an integer: a typed text that is not one ("1,5") is refused. While the field has the keyboard focus its
+    /// text is read only when Enter is pressed or the field is left, and Escape puts the value back, so that the "1" typed before a refused comma changes nothing.</summary>
+    internal bool IsInteger { get; set; }
+
     // -------------------------------------------------------------------------
     // Constructor
     // -------------------------------------------------------------------------
@@ -83,7 +93,7 @@ public class NumericField : MGStackPanel
         _downButton.PreferredWidth = 20;
 
         // Text box
-        _textBox = new MGTextBox(window)
+        _textBox = new NumberTextBox(window, OnFocusChanged, TryCancelTyping)
         {
             MinWidth = 60,
             HasStableTextFootprint = true,
@@ -93,6 +103,7 @@ public class NumericField : MGStackPanel
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
         _textBox.TextChanged += OnTextBoxTextChanged;
+        _textBox.KeyboardHandler.Pressed += OnKeyPressed;
 
         // Scroll wheel on text box
         _textBox.MouseHandler.Scrolled += OnScrolled;
@@ -143,12 +154,12 @@ public class NumericField : MGStackPanel
 
     private void OnTextBoxTextChanged(object sender, EventArgs<string> e)
     {
-        if (_suppressTextChanged)
+        if (_suppressTextChanged || (IsInteger && _hasFocus))
         {
             return;
         }
 
-        if (float.TryParse(e.NewValue, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed))
+        if (TryRead(e.NewValue, out float parsed))
         {
             float clamped = Math.Clamp(parsed, Min, Max);
             if (_value != clamped)
@@ -160,6 +171,64 @@ public class NumericField : MGStackPanel
         // Invalid text: silently ignore — value stays unchanged
     }
 
+    private bool TryRead(string text, out float value)
+    {
+        if (!IsInteger)
+        {
+            return EditorNumberText.TryReadFloat(text, out value);
+        }
+
+        bool read = EditorNumberText.TryReadInt(text, out int integer);
+        value = integer;
+        return read;
+    }
+
+    private void OnFocusChanged(bool gained)
+    {
+        _hasFocus = gained;
+        if (gained)
+        {
+            return;
+        }
+
+        if (IsInteger)
+        {
+            CommitText();
+        }
+        else if (_textBox.Text.Contains(','))
+        {
+            // A field that is left shows its value with a point, whatever separator was typed, and a refused comma goes away.
+            SetValue(_value, notify: false);
+        }
+    }
+
+    private void OnKeyPressed(object sender, BaseKeyPressedEventArgs e)
+    {
+        if (IsInteger && _hasFocus && e.Key == Keys.Enter && (!e.IsHandled || ReferenceEquals(e.HandledBy, _textBox)))
+        {
+            CommitText();
+            e.SetHandledBy(_textBox, false);
+        }
+    }
+
+    // Escape on an integer being typed: the number is not taken yet, put the value of before back.
+    private bool TryCancelTyping()
+    {
+        if (!IsInteger || !_hasFocus || string.Equals(_textBox.Text, _value.ToString("G7", CultureInfo.InvariantCulture), StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        SetValue(_value, notify: false);
+        return true;
+    }
+
+    // Takes the typed text of an integer field, or puts the value back when it is not an integer.
+    private void CommitText()
+    {
+        SetValue(TryRead(_textBox.Text, out float parsed) ? parsed : _value, notify: true);
+    }
+
     private void OnScrolled(object sender, BaseMouseScrolledEventArgs e)
     {
         if (!AcceptsMouseScrollWheel)
@@ -169,5 +238,18 @@ public class NumericField : MGStackPanel
 
         float delta = e.ScrollWheelDelta > 0 ? Step : -Step;
         SetValue(_value + delta, notify: true);
+    }
+
+    /// <summary>The box of the field, which says when it gets or loses the keyboard focus.</summary>
+    private sealed class NumberTextBox(MGWindow window, Action<bool> focusChanged, Func<bool> tryCancelTyping) : MGTextBox(window)
+    {
+        public override bool TryHandleNavigationAction(UINavigationAction action)
+            => (action == UINavigationAction.Cancel && tryCancelTyping()) || base.TryHandleNavigationAction(action);
+
+        protected internal override void OnKeyboardFocusChanged(bool gained)
+        {
+            base.OnKeyboardFocusChanged(gained);
+            focusChanged(gained);
+        }
     }
 }

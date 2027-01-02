@@ -52,6 +52,7 @@ The editor records one command per user intent.
 Examples:
 
 - A gizmo drag becomes one reversible transform command.
+- A slider drag and a colour pick are gestures (`BeginGesture`, `EndGesture`): everything executed until the end is one entry per context. `CancelGesture` takes the changes back and adds no entry; a cancelled or unchanged colour pick uses it.
 - A committed text edit becomes one history entry, not one entry per keystroke.
 - Multi-property UI resize and drag interactions are grouped.
 - Content browser operations batch all impacted filesystem and asset-catalog changes into one command.
