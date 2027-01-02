@@ -195,6 +195,7 @@ Plan approuvé le 2027-01-01, avec ces quatre réponses :
   - Avis du relecteur (`E:/temp-ai/CasaEngineMonogame/revue-material-graph-etape0-2027-01-02.md`) : (a), une tâche MGUI avant 3.2 qui garde dans l'élément la forme intérieure et la découpe arrondie, ne calcule rien quand le pinceau est nul, dessine le bord de `MGRectangle` sans créer de pinceau et limite le cache global ; garder 0 octet comme but, relever le temps à 4 ms pour 60 nœuds et garder 2 ms pour 30 ; remesurer en Release. La suppression des allocations ne suffira sans doute pas à ramener 60 nœuds à 2 ms.
   - Au choix de l'auteur : (a) ce correctif ; (b) accepter le coût et relever les seuils ; (c) autre. Aucun code MGUI avant sa réponse ; 0.3 et 3.1 restent bloquées. Les étapes 1 et 2 ne sont pas bloquées (D12).
   - Pour 3.2, quelle que soit la réponse : Ctrl+Z avec le graphe sous le clavier annule aussi dans l'éditeur (`TryGetHistoryShortcut`, `CasaEngine.Editor/GameEditor.cs`). Commencer par un test rouge.
+- O2 (relecture de l'étape 1) : une valeur hors des bornes d'un type de projet est-elle ignorée (le défaut s'applique, comme aujourd'hui, et l'enregistrement suivant la perd) ou ramenée à la borne la plus proche (avis du relecteur) ? Posée à l'auteur par le coordinateur ; le code n'a pas changé. Les valeurs par objet suivent la même règle : hors bornes, elles sont ignorées et la valeur du matériau s'applique. Ne bloque pas l'étape 2.
 
 ## Workflow follow-up
 

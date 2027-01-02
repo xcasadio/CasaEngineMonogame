@@ -43,7 +43,7 @@ The build and test commands are in [AGENTS.md](../../AGENTS.md) section 6.
 | `Projects/PluginSample/Plugins/Spinner/Source/Spinner.Editor/Spinner.Editor.csproj` | not declared | `net9.0-windows` | Editor module of the same plugin (component editor, panel, menu command). | editor |
 | `CasaEngine.Tests/CasaEngine.Tests.csproj` | not declared | `net9.0-windows` | The xunit test project. | none |
 
-"Not declared" means the `.csproj` has no `OutputType` element. `Projects/` holds 27 folders; only six contain a `.csproj`: the five sample games and gameplay libraries above, and `PluginSample` for its plugin. The others are game projects made of data. The demos and samples are the subject of system S33.
+"Not declared" means the `.csproj` has no `OutputType` element. `Projects/` holds 28 folders; only six contain a `.csproj`: the five sample games and gameplay libraries above, and `PluginSample` for its plugin. The others are game projects made of data. The demos and samples are the subject of system S33.
 
 Three facts about unused or unreachable projects, seen in the project files:
 

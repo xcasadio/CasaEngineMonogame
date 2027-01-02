@@ -1,7 +1,7 @@
 # Material Hot Reload Flow
 
 > **Status:** Implemented
-> **Verified against:** `b254d97dd`; the texture holds of the material preview against `0db646e96` with the change that releases them; the platform and the ownership of the built-in shader reload against `25a917204` with the change that fixes them (not seen in the running editor); the errors in the Logs tab against `d40b934eb` with the change that fixes their review findings, include cycles included (tests, not seen in the running editor); the compiler and the positions it writes against `d545fb0b0` with the change that makes them; the reload of the cached models, the view worlds and the sleeping worlds against `de27566ca` + the change that adds it (tests, not tried in the editor); the reload of the `.matdef` files against `4526ea663` with the change that adds it (tests, not tried in the editor)
+> **Verified against:** `b254d97dd`; the texture holds of the material preview against `0db646e96` with the change that releases them; the platform and the ownership of the built-in shader reload against `25a917204` with the change that fixes them (not seen in the running editor); the errors in the Logs tab against `d40b934eb` with the change that fixes their review findings, include cycles included (tests, not seen in the running editor); the compiler and the positions it writes against `d545fb0b0` with the change that makes them; the reload of the cached models, the view worlds and the sleeping worlds against `de27566ca` + the change that adds it (tests, not tried in the editor); the reload of the `.matdef` files against `4526ea663` with the change that adds it (tests; in the editor on a copy of `MaterialGraphSample`, 2027-01-02: a parameter added and a broken file)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** End-to-end path of a saved `.material` from the editor save event to the refreshed runtime views, the isolated preview path, and the separate shader source (`.fx` / `.fxh`) hot reload.
 > **Code:** `CasaEngine.Editor/GameEditor.cs`, `CasaEngine/Framework/Application/CasaEngineGame.cs`, `CasaEngine.Editor/Runtime/EditorShaderSourceHotReloadService.cs`, `CasaEngine.Editor/Controls/MaterialPreviewViewport.cs`
@@ -79,7 +79,6 @@ Scope limit: only the shaders of `BuiltInShaderCatalog.RuntimeShaders` are watch
 
 Defects of the code as it stands, from [the review of the system](../audits/retrodoc-review-materials-and-shaders.md):
 
-- **D6 (question).** A project effect replaced through `AssetContentManager.Replace` does not reach a `ShaderWrapper` that `ShaderManager` already holds for the same id, so a material that names it keeps the old effect until its manager is recreated.
 - **D12 (question).** The built-in shader compile runs on the game thread, from `ProcessPendingChanges`: the editor waits for `mgfxc` to finish.
 - **D16 (question).** `MaterialCache.Invalidate` releases the texture holds of a material even if a draw still uses the runtime material it built.
 - The built-in shaders are compiled for `DesktopGL`, the platform of the editor, whatever `Content.mgcb` says. A reload disposes only what the engine made: the effect a `ShaderWrapper` received from an earlier reload and the own clones of the sky, sprite and line renderers, never an effect of the content manager. The reload was not seen in a running editor.
