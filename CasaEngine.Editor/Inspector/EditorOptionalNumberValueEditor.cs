@@ -124,9 +124,8 @@ internal sealed class EditorOptionalNumberValueEditor<T> : InspectorValueEditor<
             {
                 Commit(null);
             }
-            // Same reading as the other number fields of the Inspector: "1,5" is 1.5, not 15 (MGUI ADR-0053).
-            else if (T.TryParse(InspectorNumberEditor<T>.Normalize(text), NumberStyles.Float | NumberStyles.AllowThousands,
-                         CultureInfo.InvariantCulture, out T value) && !T.IsNaN(value))
+            // Same reading as the other number fields of the Inspector (MGUI ADR-0053 and ADR-0079).
+            else if (InspectorNumberEditor<T>.TryRead(text, out T value))
             {
                 Commit(value);
             }

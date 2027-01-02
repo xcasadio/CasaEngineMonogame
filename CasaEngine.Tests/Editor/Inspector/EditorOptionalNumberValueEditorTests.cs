@@ -56,11 +56,20 @@ public sealed class EditorOptionalNumberValueEditorTests
             }
         }
 
-        public void Focus()
+        public void Focus() => Focus(Box);
+
+        public void Focus(MGTextBox box)
         {
-            _desktop.QueueFocusedKeyboardHandler(Box, KeyboardFocusSource.Programmatic);
+            _desktop.QueueFocusedKeyboardHandler(box, KeyboardFocusSource.Programmatic);
             Frames();
-            Assert.Same(Box, _desktop.FocusedKeyboardHandler);
+            Assert.Same(box, _desktop.FocusedKeyboardHandler);
+        }
+
+        public MGInspector Replace(InspectorTree tree)
+        {
+            _inspector.Tree = tree;
+            Frames();
+            return _inspector;
         }
 
         public void Leave()
@@ -115,6 +124,44 @@ public sealed class EditorOptionalNumberValueEditorTests
         Assert.Equal(0, rig.Writes);
         Assert.Equal("4", rig.Box.Text);
         Assert.Equal($"'{typed}' is not a number.", rig.Error);
+    }
+
+    [Theory]
+    [InlineData("1,5")]
+    [InlineData("0,5")]
+    public void AnIntegerBox_RefusesADecimalComma(string typed)
+    {
+        var editor = IntegerRig.Open(4);
+
+        editor.Type(typed);
+
+        Assert.Equal(4, editor.Value);
+    }
+
+    private sealed class IntegerRig
+    {
+        private readonly Rig _frames = new(null);
+        public int? Value;
+        private MGInspector _inspector;
+
+        public static IntegerRig Open(int value)
+        {
+            var rig = new IntegerRig { Value = value };
+            var builder = new InspectorBuilder();
+            builder.Category("Move").Property("X", new InspectorProperty<int?>(() => rig.Value, v => { rig.Value = v; return true; }));
+            rig._inspector = rig._frames.Replace(builder.Build());
+            return rig;
+        }
+
+        public void Type(string text)
+        {
+            Assert.True(_inspector.Tree.TryFind("Move/X", out InspectorNode node));
+            Assert.True(_inspector.TryGetRow(node, out InspectorRow row));
+            var box = InspectorAdoptionAssert.TextBoxOf(row.Editor);
+            _frames.Focus(box);
+            box.SetText(text);
+            _frames.Leave();
+        }
     }
 
     [Fact]
