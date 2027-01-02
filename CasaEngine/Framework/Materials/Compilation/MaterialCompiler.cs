@@ -421,7 +421,15 @@ public sealed class MaterialCompiler
             }
             else
             {
-                material.SetValue(i, effectiveValues[key]);
+                var value = effectiveValues[key];
+                // The type may have been read again, with narrower bounds, after the material was.
+                if (value.TryGetFloat(out float number))
+                {
+                    value = MaterialValue.FromFloat(MaterialValueBounds.Clamp(
+                        definition.Properties[i], number, materialAsset.Id, materialAsset.Name, fromObject: false));
+                }
+
+                material.SetValue(i, value);
             }
         }
 

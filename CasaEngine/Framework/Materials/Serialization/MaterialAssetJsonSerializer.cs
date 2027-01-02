@@ -74,11 +74,19 @@ public static class MaterialAssetJsonSerializer
         {
             reason = "the type has no such parameter";
         }
-        else if (MaterialValueJsonSerializer.TryLoad(propertyDefinition.ValueType, propertyNode.Value, out var value, out reason)
-                 && propertyDefinition.IsValueCompatible(value, out reason))
+        else if (MaterialValueJsonSerializer.TryLoad(propertyDefinition.ValueType, propertyNode.Value, out var value, out reason))
         {
-            materialAsset.SetPropertyValue(propertyDefinition.Key, value);
-            return;
+            if (value.TryGetFloat(out float number))
+            {
+                value = MaterialValue.FromFloat(MaterialValueBounds.Clamp(
+                    propertyDefinition, number, materialAsset.Id, materialAsset.Name, fromObject: false));
+            }
+
+            if (propertyDefinition.IsValueCompatible(value, out reason))
+            {
+                materialAsset.SetPropertyValue(propertyDefinition.Key, value);
+                return;
+            }
         }
 
         if (MaterialDefinitionRegistry.ShouldWarnIgnoredValue(materialAsset.Id, propertyNode.Name))

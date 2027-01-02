@@ -1,6 +1,11 @@
+using System.Globalization;
+using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
 using CasaEngine.EditorServices.Materials;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Materials.Compilation;
+using CasaEngine.Framework.Materials.Definitions;
+using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Materials.Serialization;
 using CasaEngine.Tests.Application;
 using Microsoft.Xna.Framework;
@@ -220,14 +225,78 @@ public sealed class ProjectMaterialDefinitionTests : IDisposable
         Assert.Same(valid, MaterialDefinitionRegistry.GetRequiredById(DefinitionId.ToString()));
     }
 
-    [Fact]
-    public void AValueOutsideTheBounds_FallsBackToTheDefault()
+    [Theory]
+    [InlineData(20f, 8f)]
+    [InlineData(0f, 0.5f)]
+    public void AValueOutsideTheBounds_IsBroughtToTheNearestOne_AndSaidOnce(float read, float kept)
     {
         Publish(Shield);
+        using var warnings = new Warnings();
 
-        var material = LoadMaterial("""{ "power": 20 }""");
+        var material = LoadMaterial($$"""{ "power": {{read.ToString(CultureInfo.InvariantCulture)}} }""");
+        var written = new JObject();
+        MaterialAssetJsonWriter.Save(material, written);
 
-        Assert.Equal(MaterialValue.FromFloat(3f), material.GetPropertyValueOrDefault("power"));
+        Assert.Equal(kept, written["properties"]!["power"]!.Value<float>());
+        Assert.Equal(MaterialValue.FromFloat(kept), material.GetPropertyValueOrDefault("power"));
+        var warning = Assert.Single(warnings.Of("power"));
+        Assert.Contains("shield", warning);
+        Assert.Contains($"{read.ToString(CultureInfo.InvariantCulture)} was read", warning);
+        Assert.Contains($"{kept.ToString(CultureInfo.InvariantCulture)} is used", warning);
+    }
+
+    [Fact]
+    public void AnObjectValueOutsideTheBounds_IsBroughtToTheNearestOne_SaidOnce_WithoutFurtherAllocation()
+    {
+        Publish(Shield);
+        var material = LoadMaterial("""{ "power": 4 }""");
+        var instance = new MaterialInstanceData();
+        instance.SetPropertyOverride("power", MaterialValue.FromFloat(0f));
+        var block = new MaterialPropertyBlock();
+        using var warnings = new Warnings();
+
+        MaterialInstancePropertyBlockMapper.Apply(block, material, instance);
+        MaterialInstancePropertyBlockMapper.Apply(block, material, instance);
+
+        // The block boxes its values: a value out of bounds must cost no more than one inside them.
+        var inside = new MaterialInstanceData();
+        inside.SetPropertyOverride("power", MaterialValue.FromFloat(2f));
+        var insideBlock = new MaterialPropertyBlock();
+        MaterialInstancePropertyBlockMapper.Apply(insideBlock, material, inside);
+
+        Assert.Equal(AllocatedByApplying(insideBlock, material, inside), AllocatedByApplying(block, material, instance));
+        Assert.True(block.TryGetFloat("P_power", out float power));
+        Assert.Equal(0.5f, power);
+        var warning = Assert.Single(warnings.Of("power"));
+        Assert.Contains("0 was read", warning);
+        Assert.Contains("0.5 is used", warning);
+    }
+
+    private static long AllocatedByApplying(MaterialPropertyBlock block, MaterialAsset material, MaterialInstanceData instance)
+    {
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 100; i++)
+        {
+            MaterialInstancePropertyBlockMapper.Apply(block, material, instance);
+        }
+
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+
+    // The bounds of a type that is read again may be narrower than a value the material already holds.
+    [Fact]
+    public void BoundsNarrowedAfterTheMaterialWasRead_BindItsValueToo()
+    {
+        Publish(Shield);
+        var material = LoadMaterial("""{ "power": 7 }""");
+        File.WriteAllText(Path.Combine(_folder, "shield.matdef"), Shield.Replace("\"max\": 8", "\"max\": 5"));
+        Assert.True(MaterialDefinitionRegistry.ReloadProjectDefinition(DefinitionId, out _));
+        using var warnings = new Warnings();
+
+        var runtime = (ParameterMaterial)new MaterialCompiler().CompileRuntimeMaterial(material, new AssetContentManager());
+
+        Assert.Equal(5f, runtime.ValueAt(1).X);
+        Assert.Contains("7 was read", Assert.Single(warnings.Of("power")));
     }
 
     [Fact]
@@ -306,5 +375,38 @@ public sealed class ProjectMaterialDefinitionTests : IDisposable
         Assert.Equal(first.Surface, second.Surface);
         Assert.Equal(first.TwoSided, second.TwoSided);
         Assert.Equal(first.Parameters, second.Parameters);
+    }
+
+    private sealed class Warnings : ILogger, IDisposable
+    {
+        private readonly List<string> _messages = [];
+
+        public Warnings() => Logs.AddLogger(this);
+
+        public IEnumerable<string> Of(string setting) => _messages.Where(message => message.Contains($"'{setting}'"));
+
+        public void Dispose() => Logs.RemoveLogger(this);
+
+        public void WriteWarning(string msg) => _messages.Add(msg);
+
+        public void WriteError(string msg)
+        {
+        }
+
+        public void Close()
+        {
+        }
+
+        public void WriteTrace(string msg)
+        {
+        }
+
+        public void WriteDebug(string msg)
+        {
+        }
+
+        public void WriteInfo(string msg)
+        {
+        }
     }
 }

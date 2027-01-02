@@ -32,7 +32,7 @@ Tailles : S petite, M moyenne, L grande.
     | Image, quinze cas | 0 pixel différent | 0 | passe |
 
     La médiane sous 1,5 s autorise l'Apply automatique (D9).
-- [ ] ⚠️ 0.3 (S) Relire et essayer `MGGraphView` avec 30 puis 60 nœuds dans un panneau d'essai non livré (D12). Noter ici les mesures, les défauts et l'effet sur l'étape 3.
+- [x] ✅ 0.3 (S) Relire et essayer `MGGraphView` avec 30 puis 60 nœuds dans un panneau d'essai non livré (D12). Noter ici les mesures, les défauts et l'effet sur l'étape 3.
   - Dépend de : 0.2 réussie.
   - Tests : suite `Graph` de MGUI ; allocation et temps par image mesurés ; rejeu d'entrées et captures.
   - Commit : `docs(openspec): record the trial of the graph control`
@@ -137,8 +137,27 @@ Tailles : S petite, M moyenne, L grande.
 
 ## 3. Éditeur
 
+- [x] ✅ 1.7 (S) Ramener à la borne la plus proche une valeur hors des bornes d'un type de projet, avec un avertissement (O2).
+  - Tests : matériau, valeur par objet, bornes resserrées après la lecture ; un avertissement par matériau et par réglage. Seuls les réglages `Float` ont des bornes.
+  - Documentation : `material-definitions.md`.
+  - Commit : `fix(materials): clamp an out of bounds value instead of ignoring it`
+- [x] ✅ 3.0 (M) MGUI, avant l'écran des nœuds (O1) : garder dans l'élément la forme intérieure et la découpe arrondie, ne rien calculer pour un pinceau nul, dessiner le bord de `MGRectangle` sans créer de pinceau, borner le cache global de `MGBoxGeometryBuilder`.
+  - D'abord mesurer que le cache grossit quand la vue se déplace. Rendu identique au pixel près. Puis remesurer 30 et 60 nœuds en Release : 0 octet au repos, 2 ms et 4 ms ; seuil manqué : arrêt et chiffres.
+  - Tests : MGUI ; cache borné, 0 octet, mêmes pixels.
+  - Commit : MGUI (branche dédiée, ADR MGUI 0076 si une décision le demande), puis `chore(mgui): update the box geometry cache`
+  - Fait le 2027-01-02 : MGUI `f3dab6a8` (branche `perf/graph-draw-allocations`), ADR MGUI 0076. Le cache grossissait bien : de 65 à 11 327 entrées (30 nœuds) et de 125 à 23 143 (60 nœuds) après 200 pas de déplacement ; il est maintenant vidé à 4096. Deux causes d'allocation s'ajoutaient à celles de la relecture : `MGOverlayPanel` retriait ses enfants à chaque dessin (976 octets même sans nœud).
+  - Éditeur en Release, mêmes machine et panneau d'essai qu'en 0.3 (panneau temporaire, non livré), autres lots actifs :
+
+    | Nœuds | Octets par image au repos, avant → après | Temps par image, médiane après (étendue des relevés) | Seuil |
+    | --- | --- | --- | --- |
+    | 30 | 119 776 → 0 | 1,9 ms (1,7 à 2,8) | 2 ms |
+    | 60 | 238 576 → 0 | 3,9 ms (3,4 à 4,9) | 4 ms |
+
+  - Le temps n'a pas changé : en alternant les deux binaires, avant et après se recouvrent. Les seuils tiennent en médiane, avec très peu de marge, et un relevé sous charge est monté à 7 ms. Rendu identique au pixel près à 30 et à 60 nœuds (0 pixel différent).
+  - Tests : MGUI 6008 réussis (trois passages), éditeur, Content Browser et UI de CasaEngine 5974 réussis, les deux solutions construites.
+
 - [ ] ⏳ 3.1 (M) Ajouter à MGUI les quatre points de D11, et les correctifs trouvés en 0.3. Commit dans le sous-module, puis mise à jour de la référence.
-  - Dépend de : 0.3, 2.5.
+  - Dépend de : 0.3, 2.5, 3.0.
   - Fichiers : `MGUI/MGUI.Core/UI/MGGraphControls.cs`, `MGUI/MGUI.Core/UI/Graph/`.
   - Tests : suite `Graph` de MGUI, comportement par défaut inchangé, un test par ajout. Guide `graph-view-v1-guide.md` à jour.
   - Commit : `feat(graph): let a host supply type rules and history` (MGUI), `chore(mgui): update the graph control` (ici)
@@ -193,16 +212,15 @@ Plan approuvé le 2027-01-01, avec ces quatre réponses :
 3. Seuils d'arrêt de l'étape 0 : ceux de D1, dont 5 s de compilation en médiane, +10 % d'instructions et un seul pixel différent.
 4. Dans un groupe teinté, la teinte multiplie la couleur du graphe (D5).
 
+Réponses du 2027-01-02, après les étapes 1 et 2 (captures acceptées) :
+
+- O1 : une petite tâche MGUI (3.0) avant l'écran des nœuds, qui garde dans l'élément la forme intérieure et la découpe arrondie et borne le cache global. Seuil de temps relevé à 4 ms pour 60 nœuds (2 ms pour 30), 0 octet par image au repos.
+- O2 : une valeur hors des bornes est ramenée à la borne la plus proche, avec un avertissement qui nomme le fichier, le réglage, la valeur lue et la valeur retenue, pour le matériau comme pour les valeurs par objet.
+
 ## Points ouverts
 
-- O1 (0.3, D12) : `MGGraphView` alloue 3 960 octets par nœud visible et par image au repos (à 30 comme à 60 nœuds), et coûte environ 2 ms pour 30 nœuds, 4 ms pour 60 (Release, moyenne). Le seuil de D12 (0 octet, 2 ms) est dépassé.
-  - Cause, à la lecture (relecture du 2027-01-02, non confirmée par une mesure) : `MGBoxGeometryBuilder.Build` a déjà un cache ; ce sont `BuildInteriorFillGeometry`, sans cache, appelé à chaque image pour le fond, la couche du dessus et la découpe arrondie d'un nœud, la copie des points de cette découpe, et deux pinceaux créés par `MGRectangle.DrawSelf` pour les pastilles. Le texte de l'essai ci-dessus, qui accuse `Build`, est faux.
-  - À confirmer aussi : le cache global de `Build` n'a pas de limite et sa clé contient la position ; déplacer la vue y ajouterait des entrées sans fin (`CachedGeometryCount` à mesurer pendant un déplacement). À corriger avant 3.2 quelle que soit la réponse.
-  - Avis du relecteur (`E:/temp-ai/CasaEngineMonogame/revue-material-graph-etape0-2027-01-02.md`) : (a), une tâche MGUI avant 3.2 qui garde dans l'élément la forme intérieure et la découpe arrondie, ne calcule rien quand le pinceau est nul, dessine le bord de `MGRectangle` sans créer de pinceau et limite le cache global ; garder 0 octet comme but, relever le temps à 4 ms pour 60 nœuds et garder 2 ms pour 30 ; remesurer en Release. La suppression des allocations ne suffira sans doute pas à ramener 60 nœuds à 2 ms.
-  - Au choix de l'auteur : (a) ce correctif ; (b) accepter le coût et relever les seuils ; (c) autre. Aucun code MGUI avant sa réponse ; 0.3 et 3.1 restent bloquées. Les étapes 1 et 2 ne sont pas bloquées (D12).
-  - Pour 3.2, quelle que soit la réponse : Ctrl+Z avec le graphe sous le clavier annule aussi dans l'éditeur (`TryGetHistoryShortcut`, `CasaEngine.Editor/GameEditor.cs`). Commencer par un test rouge.
-- O2 (relecture de l'étape 1) : une valeur hors des bornes d'un type de projet est-elle ignorée (le défaut s'applique, comme aujourd'hui, et l'enregistrement suivant la perd) ou ramenée à la borne la plus proche (avis du relecteur) ? Posée à l'auteur par le coordinateur ; le code n'a pas changé. Les valeurs par objet suivent la même règle : hors bornes, elles sont ignorées et la valeur du matériau s'applique. Ne bloque pas l'étape 2.
-
+- O1 (0.3, D12) : réglé, voir « Réponses de l'auteur ». Analyse : relecture `E:/temp-ai/CasaEngineMonogame/revue-material-graph-etape0-2027-01-02.md`.
+- O2 (relecture de l'étape 1) : réglé, voir « Réponses de l'auteur ».
 - O3 (2.4) : réglé après la relecture de l'étape 2. La copie d'un `.materialgraph` dans le Content Browser vide les deux identifiants ; quand deux graphes du projet nomment les mêmes fichiers générés, l'enregistrement écrit le `.materialgraph` et refuse le `.fx` et le `.matdef`, avec un message propre à la copie et un autre au nom repris d'un graphe renommé (« Enregistrement sûr », sans exception).
 
 ## Relecture de l'étape 2
