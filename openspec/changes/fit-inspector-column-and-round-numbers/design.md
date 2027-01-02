@@ -38,7 +38,12 @@ La dernière colonne est le texte que le champ montre aujourd'hui (`ToString` in
 
 ## Double-clic
 
-- La largeur visée est le plus grand, sur les lignes visibles à un seul niveau et à un nom, de : retrait de la ligne + flèche + largeur mesurée du nom entier. Les titres de catégorie n'ont pas de colonne de valeur et ne comptent pas. Les noms des lignes à deux niveaux disposent déjà de toute la largeur et ne comptent pas.
+- La largeur visée est le plus grand, sur les lignes dépliées et filtrées à un nom qui gardent ce nom à côté de la valeur à cette largeur, de : retrait de la ligne + flèche + largeur mesurée du nom entier. Les titres de catégorie n'ont pas de colonne de valeur et ne comptent pas. Les noms des lignes à deux niveaux disposent déjà de toute la largeur et ne comptent pas.
 - La valeur est écrite dans `LabelColumnWidth`, que les bornes existantes limitent ; l'événement existant fait la mémorisation.
 - Un double-clic sans mouvement ne démarre pas de glissement. Pas d'allocation hors du geste.
 - La forme des lignes est recalculée à la mise à jour suivante, comme après un glissement : une colonne plus large peut faire passer un vecteur sur deux niveaux.
+
+## Réalisation
+
+- Un curseur placé à la fin par un clic reste à la fin quand le texte complet remplace le texte arrondi.
+- Le nombre optionnel du moteur emploie la même règle, interne à MGUI : `CasaEngine.Editor` est ajouté à `InternalsVisibleTo`, sans API publique nouvelle ; `AssetSelector.OnThemeChanged` devient `protected internal`.
