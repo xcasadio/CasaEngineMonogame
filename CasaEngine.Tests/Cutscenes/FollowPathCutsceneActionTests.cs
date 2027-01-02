@@ -240,14 +240,8 @@ public sealed class FollowPathCutsceneActionTests
     [Fact]
     public void TheSampleCutsceneWithAPath_IsSavedAsItWas()
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !Directory.Exists(Path.Combine(directory.FullName, "Projects", "WalkMeshSample")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
-        string text = File.ReadAllText(Path.Combine(directory.FullName, "Projects", "WalkMeshSample", "Cutscenes", "walk.cutscene"));
+        string directory = TestRepository.FindRoot();
+        string text = File.ReadAllText(Path.Combine(directory, "Projects", "WalkMeshSample", "Cutscenes", "walk.cutscene"));
         var asset = new CutsceneAsset();
         asset.Load(JObject.Parse(text));
         var saved = new JObject();

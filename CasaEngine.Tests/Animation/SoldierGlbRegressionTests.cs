@@ -15,7 +15,7 @@ public class SoldierGlbRegressionTests
     public void Soldier_LoadsMultiSkinSkeletonClipsAndYUpBindPose()
     {
         string path = Path.Combine(
-            FindRepositoryRoot(), "CasaEngine.Demos", "Content", "SkinnedMesh", "Soldier.glb");
+            TestRepository.FindRoot(), "CasaEngine.Demos", "Content", "SkinnedMesh", "Soldier.glb");
         Assert.True(File.Exists(path), $"missing {path}");
 
         var rigged = new GltfRiggedModelReader().LoadAsset(path);
@@ -41,19 +41,5 @@ public class SoldierGlbRegressionTests
         Assert.InRange(size.Y, 1.5f, 2.2f);
         Assert.True(size.Y > size.Z, "Soldier should be standing (Y) not lying (Z).");
         Assert.InRange(min.Y, -0.05f, 0.05f); // feet at the model origin
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-            directory = directory.Parent;
-        }
-        throw new DirectoryNotFoundException("repo root not found");
     }
 }

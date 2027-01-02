@@ -99,21 +99,5 @@ public sealed class LayeredWorldSampleDataTests
     private static JObject Root(JObject world, string entityName) =>
         (JObject)world["entity_references"]!.Single(reference => (string)reference["entity"]!["name"]! == entityName)["entity"]!["root_component"]!;
 
-    private static string ProjectPath() => Path.Combine(FindRepositoryRoot(), "Projects", "BufferedResolutionSample");
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
-    }
+    private static string ProjectPath() => Path.Combine(TestRepository.FindRoot(), "Projects", "BufferedResolutionSample");
 }

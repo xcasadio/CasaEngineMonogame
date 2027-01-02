@@ -39,14 +39,8 @@ internal sealed class PreviewCaptureRuntime : IDisposable
         Pipeline = new RenderPipeline(device, [Renderers.Static, Renderers.Skinned, Renderers.Sprites, Renderers.Particles], _spriteBatch);
         Pipeline.SetCaptureCoverageEffect(GpuDeviceHost.Instance.Game.Content.Load<Effect>(BuiltInShaderCatalog.CaptureCoverageContentName));
 
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root != null && !File.Exists(Path.Combine(root.FullName, "CasaEngine.MonoGame.sln")))
-        {
-            root = root.Parent;
-        }
-
-        Assert.NotNull(root);
-        string sample = Path.Combine(root.FullName, "Projects", "SkinnedAnimationSample");
+        string root = TestRepository.FindRoot();
+        string sample = Path.Combine(root, "Projects", "SkinnedAnimationSample");
         var entries = Assert.IsType<JArray>(JObject.Parse(File.ReadAllText(Path.Combine(sample, "AssetInfos.json")))["asset_infos"]);
         _infos = entries.Cast<JObject>().Select(data =>
         {

@@ -40,7 +40,7 @@ public sealed class SkeletonAttachPointMarkTests
     [Fact]
     public void ASkeletonWithoutAMark_KeepsItsBytes()
     {
-        string file = Path.Combine(LegacyCameraEntityDataTests.FindRepositoryRoot(), "Projects", "SkinnedAnimationSample", "Models", "Soldier.skeleton");
+        string file = Path.Combine(TestRepository.FindRoot(), "Projects", "SkinnedAnimationSample", "Models", "Soldier.skeleton");
         string before = File.ReadAllText(file);
         JObject source = JObject.Parse(before);
         var asset = new SkeletonAsset();

@@ -23,7 +23,7 @@ namespace CasaEngine.Tests.Physics;
 /// </summary>
 public class RpgDemoCollisionKeyframesTests
 {
-    private static readonly string RepositoryRoot = GetRepositoryRoot();
+    private static readonly string RepositoryRoot = TestRepository.FindRoot();
     private static readonly string TileSetsDirectory = Path.Combine(RepositoryRoot, "Projects", "RPGDemo", "TileSets");
 
     [Fact]
@@ -295,22 +295,6 @@ public class RpgDemoCollisionKeyframesTests
         }
 
         return times.Count;
-    }
-
-    private static string GetRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new InvalidOperationException("Repository root not found from " + AppContext.BaseDirectory);
     }
 
     private static void SetPrivateField(object target, string fieldName, object value)

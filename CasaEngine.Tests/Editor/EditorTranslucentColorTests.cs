@@ -23,7 +23,7 @@ public sealed class EditorTranslucentColorTests
     [Fact]
     public void NoEditorColourHasAComponentAboveItsAlpha()
     {
-        string root = RepositoryRoot();
+        string root = TestRepository.FindRoot();
         var wrong = new List<string>();
         foreach (string file in Directory.EnumerateFiles(Path.Combine(root, "CasaEngine.Editor"), "*.cs", SearchOption.AllDirectories))
         {
@@ -48,18 +48,5 @@ public sealed class EditorTranslucentColorTests
         }
 
         Assert.True(wrong.Count == 0, "Not premultiplied:" + Environment.NewLine + string.Join(Environment.NewLine, wrong));
-    }
-
-    private static string RepositoryRoot()
-    {
-        for (DirectoryInfo? folder = new(AppContext.BaseDirectory); folder != null; folder = folder.Parent)
-        {
-            if (File.Exists(Path.Combine(folder.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return folder.FullName;
-            }
-        }
-
-        throw new InvalidOperationException("The repository was not found above " + AppContext.BaseDirectory);
     }
 }

@@ -97,7 +97,7 @@ public class BloomShaderCoverageTests
     [Fact]
     public void ContentPipeline_IncludesBloomShader()
     {
-        string mgcb = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Content.mgcb"));
+        string mgcb = File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Content", "Content.mgcb"));
 
         Assert.Contains("#begin Shaders/Bloom.fx", mgcb, StringComparison.Ordinal);
         Assert.Contains("/build:Shaders/Bloom.fx", mgcb, StringComparison.Ordinal);
@@ -117,9 +117,9 @@ public class BloomShaderCoverageTests
     public void RenderPipeline_HoldsAndReloadsTheBloomShader()
     {
         string source = File.ReadAllText(Path.Combine(
-            FindRepositoryRoot(), "CasaEngine", "Framework", "Rendering", "RenderPipeline.cs"));
+            TestRepository.FindRoot(), "CasaEngine", "Framework", "Rendering", "RenderPipeline.cs"));
         string game = File.ReadAllText(Path.Combine(
-            FindRepositoryRoot(), "CasaEngine", "Framework", "Application", "CasaEngineGame.cs"));
+            TestRepository.FindRoot(), "CasaEngine", "Framework", "Application", "CasaEngineGame.cs"));
 
         Assert.Contains("ShaderWrapper _bloomShader", source, StringComparison.Ordinal);
         Assert.Contains("case BuiltInShaderCatalog.BloomContentName:", game, StringComparison.Ordinal);
@@ -130,7 +130,7 @@ public class BloomShaderCoverageTests
     public void BloomRenderer_UsesTheFormatOfTheSceneTargetAndNoDepth_AndSkipsAColorTarget()
     {
         string renderer = File.ReadAllText(Path.Combine(
-            FindRepositoryRoot(), "CasaEngine", "Framework", "Rendering", "PostProcess", "BloomRenderer.cs"));
+            TestRepository.FindRoot(), "CasaEngine", "Framework", "Rendering", "PostProcess", "BloomRenderer.cs"));
 
         Assert.Contains("var format = hdrTarget.Format;", renderer, StringComparison.Ordinal);
         Assert.Contains("pool.Acquire(width, height, format, DepthFormat.None)", renderer, StringComparison.Ordinal);
@@ -144,7 +144,7 @@ public class BloomShaderCoverageTests
     public void RenderHdrView_AppliesTheBloomBetweenTheSceneAndTheTonemapping()
     {
         string source = File.ReadAllText(Path.Combine(
-            FindRepositoryRoot(), "CasaEngine", "Framework", "Rendering", "RenderPipeline.cs"));
+            TestRepository.FindRoot(), "CasaEngine", "Framework", "Rendering", "RenderPipeline.cs"));
         int start = source.IndexOf("private void RenderHdrView(", StringComparison.Ordinal);
         Assert.True(start >= 0);
         string body = source[start..];
@@ -162,22 +162,6 @@ public class BloomShaderCoverageTests
 
     private static string ReadShader()
     {
-        return File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Shaders", "Bloom.fx"));
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
+        return File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Content", "Shaders", "Bloom.fx"));
     }
 }

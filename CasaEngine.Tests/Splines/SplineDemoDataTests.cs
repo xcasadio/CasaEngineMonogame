@@ -9,7 +9,7 @@ namespace CasaEngine.Tests.Splines;
 public class SplineDemoDataTests
 {
     private static string DemoFile
-        => Path.Combine(DemoScreenXamlTests.RepositoryRoot(), "CasaEngine.Demos", "Content", "Splines", "demo.spline");
+        => Path.Combine(TestRepository.FindRoot(), "CasaEngine.Demos", "Content", "Splines", "demo.spline");
 
     [Fact]
     public void TheDemoFile_HoldsWhatTheDemoShows()

@@ -76,7 +76,7 @@ public class FxaaShaderCoverageTests
     [Fact]
     public void ContentPipeline_IncludesFxaaShader()
     {
-        string mgcb = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Content.mgcb"));
+        string mgcb = File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Content", "Content.mgcb"));
 
         Assert.Contains("#begin Shaders/Fxaa.fx", mgcb, StringComparison.Ordinal);
         Assert.Contains("/build:Shaders/Fxaa.fx", mgcb, StringComparison.Ordinal);
@@ -177,27 +177,11 @@ public class FxaaShaderCoverageTests
 
     private static string ReadSource(params string[] relative)
     {
-        return File.ReadAllText(Path.Combine(new[] { FindRepositoryRoot(), "CasaEngine" }.Concat(relative).ToArray()));
+        return File.ReadAllText(Path.Combine(new[] { TestRepository.FindRoot(), "CasaEngine" }.Concat(relative).ToArray()));
     }
 
     private static string ReadShader()
     {
-        return File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Shaders", "Fxaa.fx"));
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
+        return File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Content", "Shaders", "Fxaa.fx"));
     }
 }

@@ -89,23 +89,7 @@ public class ColorAdjustmentPipelineTests
 
     private static string ReadRenderPipeline()
     {
-        return File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Framework", "Rendering", "RenderPipeline.cs"))
+        return File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Framework", "Rendering", "RenderPipeline.cs"))
             .Replace("\r\n", "\n", StringComparison.Ordinal);
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
     }
 }

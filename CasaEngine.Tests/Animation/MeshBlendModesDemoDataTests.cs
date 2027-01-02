@@ -16,7 +16,7 @@ public class MeshBlendModesDemoDataTests
     [Fact]
     public void TheModelAssetAndItsGltfFile_AreCataloguedAndCopiedWithTheDemoContent()
     {
-        string content = Path.Combine(DemoScreenXamlTests.RepositoryRoot(), "CasaEngine.Demos", "Content");
+        string content = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Demos", "Content");
         var catalog = JObject.Parse(File.ReadAllText(Path.Combine(content, "AssetInfos.json")))["asset_infos"]!;
         var model = JObject.Parse(File.ReadAllText(Path.Combine(content, "SkinnedMesh", "blend_discs.model")));
 
@@ -33,7 +33,7 @@ public class MeshBlendModesDemoDataTests
     [Fact]
     public void ThePlaneIsOpaqueGrey_TheLeftDiscSubtractsRed_AndTheRightDiscAddsBlue_AtHalfAlpha()
     {
-        string path = Path.Combine(DemoScreenXamlTests.RepositoryRoot(), "CasaEngine.Demos", "Content", "SkinnedMesh", "blend_discs.gltf");
+        string path = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Demos", "Content", "SkinnedMesh", "blend_discs.gltf");
         RiggedModel model = new GltfRiggedModelReader().LoadAsset(path);
         Assert.NotNull(model);
         Assert.Equal(3, model.Meshes.Length);

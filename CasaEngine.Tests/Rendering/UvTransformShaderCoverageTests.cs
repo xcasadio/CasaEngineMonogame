@@ -56,13 +56,7 @@ public class UvTransformShaderCoverageTests
 
     private static string LoadShaderSource(string shaderFileName)
     {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
-        return File.ReadAllText(Path.Combine(directory!.FullName, "CasaEngine", "Content", "Shaders", shaderFileName)).Replace("\r\n", "\n");
+        string directory = TestRepository.FindRoot();
+        return File.ReadAllText(Path.Combine(directory, "CasaEngine", "Content", "Shaders", shaderFileName)).Replace("\r\n", "\n");
     }
 }

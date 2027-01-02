@@ -90,19 +90,13 @@ public sealed class DateLikeTextTests : IDisposable
     [Fact]
     public void NoReadOfTheEngineOrTheEditor_TurnsTextsIntoDates()
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root != null && !File.Exists(Path.Combine(root.FullName, "CasaEngine.MonoGame.sln")))
-        {
-            root = root.Parent;
-        }
-
-        Assert.NotNull(root);
+        string root = TestRepository.FindRoot();
         var found = new[] { "CasaEngine", "CasaEngine.EditorServices", "CasaEngine.Editor", "CasaEngine.Demos" }
-            .SelectMany(project => Directory.EnumerateFiles(Path.Combine(root.FullName, project), "*.cs", SearchOption.AllDirectories))
+            .SelectMany(project => Directory.EnumerateFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories))
             .Where(path => !path.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar)
                            && !path.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar))
             .Where(path => TurnsTextsIntoDates(File.ReadAllLines(path)))
-            .Select(path => Path.GetRelativePath(root.FullName, path))
+            .Select(path => Path.GetRelativePath(root, path))
             .ToList();
 
         Assert.True(found.Count == 0, "Use JsonHelper.ParseObject in:\n" + string.Join("\n", found));

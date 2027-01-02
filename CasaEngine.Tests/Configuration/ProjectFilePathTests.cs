@@ -10,7 +10,7 @@ public sealed class ProjectFilePathTests
     [Fact]
     public void NoProjectFileOfTheRepositoryHoldsAnAbsolutePath()
     {
-        var root = DemoScreenXamlTests.RepositoryRoot();
+        var root = TestRepository.FindRoot();
         var separator = Path.DirectorySeparatorChar;
         var files = Directory.EnumerateFiles(Path.Combine(root, "Projects"), "*.json", SearchOption.AllDirectories)
             .Append(Path.Combine(root, "CasaEngine.Demos", "Content", "DemosGame.json"))

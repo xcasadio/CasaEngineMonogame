@@ -13,13 +13,9 @@ public sealed class CutscenePreviewKeyboardTests
     [Fact]
     public void TheCutscenePreviews_ReleaseTheirInputOnAClickElsewhere()
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(root!.FullName, "CasaEngine.Editor.MonoGame.sln")))
-        {
-            root = root.Parent;
-        }
+        string root = TestRepository.FindRoot();
 
-        string source = File.ReadAllText(Path.Combine(root.FullName, "CasaEngine.Editor/GameEditor.cs"));
+        string source = File.ReadAllText(Path.Combine(root, "CasaEngine.Editor/GameEditor.cs"));
         int start = source.IndexOf("private void HookViewportInputCoordination()", StringComparison.Ordinal);
         int end = source.IndexOf("private void QueueProjectOpen", start, StringComparison.Ordinal);
         string hook = source[start..end];

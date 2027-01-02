@@ -75,13 +75,7 @@ public class DebugViewShaderCoverageTests
 
     private static string ReadSource(params string[] relative)
     {
-        DirectoryInfo directory = new(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
-        return File.ReadAllText(Path.Combine(new[] { directory.FullName, "CasaEngine" }.Concat(relative).ToArray()));
+        string directory = TestRepository.FindRoot();
+        return File.ReadAllText(Path.Combine(new[] { directory, "CasaEngine" }.Concat(relative).ToArray()));
     }
 }

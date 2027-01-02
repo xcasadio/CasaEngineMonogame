@@ -18,7 +18,7 @@ public class SkinnedTintBlendDemoDataTests
     [Fact]
     public void TheCentreOfTheModelIsTheOpaqueGreyPlaneAlone_AndTheDiscsAreBlendedByTheirAsset()
     {
-        string path = Path.Combine(DemoScreenXamlTests.RepositoryRoot(), "CasaEngine.Demos", "Content", "SkinnedMesh", "blend_discs.gltf");
+        string path = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Demos", "Content", "SkinnedMesh", "blend_discs.gltf");
         RiggedModel model = new GltfRiggedModelReader().LoadAsset(path);
         Assert.NotNull(model);
         Assert.Equal(3, model.Meshes.Length);
@@ -44,7 +44,7 @@ public class SkinnedTintBlendDemoDataTests
     [Fact]
     public void ThePlane_HasNoTexture_AndReadsTheSameTexelEverywhere_SoAOneByOneTextureIsEnough()
     {
-        string path = Path.Combine(DemoScreenXamlTests.RepositoryRoot(), "CasaEngine.Demos", "Content", "SkinnedMesh", "blend_discs.gltf");
+        string path = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Demos", "Content", "SkinnedMesh", "blend_discs.gltf");
         RiggedModel model = new GltfRiggedModelReader().LoadAsset(path);
 
         // The demo puts a 1 x 1 texture of a known texel on the plane at run time (ADR-0296): the plane carries none, and every vertex
@@ -58,7 +58,7 @@ public class SkinnedTintBlendDemoDataTests
     [Fact]
     public void TheDemoActions_AreInTheInputConfiguration()
     {
-        string path = Path.Combine(DemoScreenXamlTests.RepositoryRoot(), "CasaEngine.Demos", "Content", "demos-input.buttonsMapping");
+        string path = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Demos", "Content", "demos-input.buttonsMapping");
         var buttons = (JArray)JObject.Parse(File.ReadAllText(path))["buttons"]!;
 
         var next = buttons.Single(button => (string)button["name"]! == "SkinnedTintBlend.Next");
@@ -86,7 +86,7 @@ public class SkinnedTintBlendDemoDataTests
     {
         // The demo is not compiled in the test project: its state list is read from its source. The alpha state of ADR-0316 is the fifth,
         // the hidden entity the sixth, as AlphaState and HiddenState say.
-        string path = Path.Combine(DemoScreenXamlTests.RepositoryRoot(), "CasaEngine.Demos", "Demos", "SkinnedTintBlendDemo.cs");
+        string path = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Demos", "Demos", "SkinnedTintBlendDemo.cs");
         string source = File.ReadAllText(path);
         int start = source.IndexOf("StateLabels =", StringComparison.Ordinal);
         int end = source.IndexOf("};", start, StringComparison.Ordinal);

@@ -157,20 +157,7 @@ public sealed class CutsceneOutlinerPanelTests : IDisposable
     }
 
     private static string FindSampleCutscene()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return Path.Combine(directory.FullName, "Projects", "SpriteCutsceneSample", "Cutscenes", "loop.cutscene");
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
-    }
+        => Path.Combine(TestRepository.FindRoot(), "Projects", "SpriteCutsceneSample", "Cutscenes", "loop.cutscene");
 
     [Fact]
     public void TheTree_ReflectsTheAssetOfTheSampleCutscene()

@@ -122,7 +122,7 @@ public class ProjectScreenAssetTests
     public void EverySampleProjectScreen_LoadsAndShowsItsContent(string screenName)
     {
         var (desktop, runtime) = HeadlessUiTestHarness.NewDesktop(1280, 720);
-        var envelopePath = Path.Combine(FindRepositoryRoot(), "Projects", "SampleProject", "Screens", screenName + ".uiscreen");
+        var envelopePath = Path.Combine(TestRepository.FindRoot(), "Projects", "SampleProject", "Screens", screenName + ".uiscreen");
 
         var window = UIScreenLoader.Load(desktop, ReadEnvelope(envelopePath), envelopePath);
         desktop.Windows.Add(window);
@@ -144,7 +144,7 @@ public class ProjectScreenAssetTests
     [InlineData("menu-popup.uiscreen")]
     public void EverySampleMenuScreen_PassesTheChecksOfADataDrivenScreen(string fileName)
     {
-        var projectPath = Path.Combine(FindRepositoryRoot(), "Projects", "SampleProject");
+        var projectPath = Path.Combine(TestRepository.FindRoot(), "Projects", "SampleProject");
         var catalog = JObject.Parse(File.ReadAllText(Path.Combine(projectPath, "AssetInfos.json")))["asset_infos"]!;
         bool IsCatalogued(string key, string value, string assetType)
             => catalog.Any(info => (string?)info[key] == value && (string?)info["asset_type"] == assetType);
@@ -189,7 +189,7 @@ public class ProjectScreenAssetTests
     [InlineData("splash")]
     public void ThePixelSampleScreens_PassTheChecksOfADataDrivenScreen(string screenName)
     {
-        var projectPath = Path.Combine(FindRepositoryRoot(), "Projects", "PixelUiSample");
+        var projectPath = Path.Combine(TestRepository.FindRoot(), "Projects", "PixelUiSample");
         var catalog = JObject.Parse(File.ReadAllText(Path.Combine(projectPath, "AssetInfos.json")))["asset_infos"]!;
         var project = JObject.Parse(File.ReadAllText(Path.Combine(projectPath, "PixelUiSample.json")));
         JToken? Find(string key, string value, string assetType)
@@ -260,7 +260,7 @@ public class ProjectScreenAssetTests
     [Fact]
     public void ThePixelSampleMapping_PassesTheChecksOfTheUI()
     {
-        var projectPath = Path.Combine(FindRepositoryRoot(), "Projects", "PixelUiSample");
+        var projectPath = Path.Combine(TestRepository.FindRoot(), "Projects", "PixelUiSample");
         var catalog = JObject.Parse(File.ReadAllText(Path.Combine(projectPath, "AssetInfos.json")))["asset_infos"]!;
         var project = JObject.Parse(File.ReadAllText(Path.Combine(projectPath, "PixelUiSample.json")));
 
@@ -288,22 +288,5 @@ public class ProjectScreenAssetTests
     }
 
     private static string RpgDemoScreensDirectory()
-        => Path.Combine(FindRepositoryRoot(), "Projects", "RPGDemo", "Screens");
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
-    }
+        => Path.Combine(TestRepository.FindRoot(), "Projects", "RPGDemo", "Screens");
 }

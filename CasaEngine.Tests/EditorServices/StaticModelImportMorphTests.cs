@@ -123,7 +123,7 @@ public sealed class StaticModelImportMorphTests : IDisposable
     [InlineData("bursting-crystal", 2, 36)]
     public void TheMorphSample_IsTheImportOfItsSource(string name, int targets, int vertices)
     {
-        string folder = Path.Combine(FindRepositoryRoot(), "Projects", "SkinnedAnimationSample", "Models", "EffectElements");
+        string folder = Path.Combine(TestRepository.FindRoot(), "Projects", "SkinnedAnimationSample", "Models", "EffectElements");
         string source = Path.Combine(_directory, "shape.gltf");
         File.Copy(Path.Combine(folder, name + ".gltf"), source);
         Assert.True(EditorAssetImportService.ImportFile(source, source));
@@ -163,17 +163,6 @@ public sealed class StaticModelImportMorphTests : IDisposable
             => target.Positions.Length > 0 && Entry(target, vertex) is >= 0 and int entry ? target.Positions[entry] : Vector3.Zero;
         static StaticMorphColorDelta Paint(StaticMorphTarget target, int vertex)
             => target.Colors.Length > 0 && Entry(target, vertex) is >= 0 and int entry ? target.Colors[entry] : default;
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("The repository root was not found.");
     }
 
     [Fact]

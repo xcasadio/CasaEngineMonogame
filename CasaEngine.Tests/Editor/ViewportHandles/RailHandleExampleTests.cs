@@ -19,7 +19,7 @@ public sealed class RailHandleExampleTests
     [Fact]
     public void TheDocument_ShowsTheCompiledExample()
     {
-        string root = FindRepositoryRoot();
+        string root = TestRepository.FindRoot();
         string source = Read(root, "CasaEngine.Tests/Editor/ViewportHandles/RailHandleExample.cs");
         string document = Read(root, "docs/architecture/viewport-component-handles.md");
 
@@ -82,16 +82,5 @@ public sealed class RailHandleExampleTests
     {
         int from = text.IndexOf(start, StringComparison.Ordinal) + start.Length;
         return text[from..text.IndexOf(end, from, StringComparison.Ordinal)];
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        string? directory = AppContext.BaseDirectory;
-        while (directory != null && !File.Exists(Path.Combine(directory, "CasaEngine.MonoGame.sln")))
-        {
-            directory = Path.GetDirectoryName(directory);
-        }
-
-        return directory ?? throw new InvalidOperationException("The repository root was not found.");
     }
 }

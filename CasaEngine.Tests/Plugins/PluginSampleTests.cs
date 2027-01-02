@@ -119,13 +119,9 @@ public sealed class PluginSampleTests : IClassFixture<PluginSampleTests.ShippedS
 
         private static string FindSample()
         {
-            var folder = new DirectoryInfo(AppContext.BaseDirectory);
-            while (folder != null && !File.Exists(Path.Combine(folder.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                folder = folder.Parent;
-            }
+            string folder = TestRepository.FindRoot();
 
-            return Path.Combine(folder!.FullName, "Projects", "PluginSample");
+            return Path.Combine(folder, "Projects", "PluginSample");
         }
     }
 

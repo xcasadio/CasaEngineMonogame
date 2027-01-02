@@ -81,7 +81,7 @@ public class TileMapWorldWorkingCopyTests
         // Source guard, same shape as MonoGameBasicEffectUsageTests: the behaviour above is only worth
         // anything if the one production loader actually asks for a copy, and a component-level montage
         // would need a live Game just to reach that line.
-        string repositoryRoot = FindRepositoryRoot();
+        string repositoryRoot = TestRepository.FindRoot();
         string componentPath = Path.Combine(
             repositoryRoot, "CasaEngine", "Framework", "Scene", "Entities", "Components", "TileMapComponent.cs");
 
@@ -97,21 +97,5 @@ public class TileMapWorldWorkingCopyTests
             "CreateWorldWorkingCopy()",
             source.Substring(loadIndex, Math.Min(200, source.Length - loadIndex)),
             StringComparison.Ordinal);
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (Directory.Exists(Path.Combine(directory.FullName, "CasaEngine", "Framework")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new InvalidOperationException("repository root not found from " + AppContext.BaseDirectory);
     }
 }

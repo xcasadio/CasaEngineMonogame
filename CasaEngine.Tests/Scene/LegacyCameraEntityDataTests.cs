@@ -99,19 +99,6 @@ public sealed class LegacyCameraEntityDataTests
         }
     }
 
-    internal static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
-    }
+    /// <summary>Kept for the particle and effect tests, being changed on another branch.</summary>
+    internal static string FindRepositoryRoot() => TestRepository.FindRoot();
 }

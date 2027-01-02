@@ -27,7 +27,7 @@ public sealed class EditorExtensibilityContractTests
     [Fact]
     public void Contract_ExposesOnlyDocumentedTypes()
     {
-        var folder = Path.Combine(GetRepositoryRoot(), "CasaEngine.Editor.Extensibility");
+        var folder = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Editor.Extensibility");
 
         foreach (var type in Contract.GetExportedTypes())
         {
@@ -47,9 +47,6 @@ public sealed class EditorExtensibilityContractTests
 
         Assert.Equal(new[] { "editor EntityComponent", "panel tools", "menu Reset", "asset .rules" }, context.Registered);
     }
-
-    private static string GetRepositoryRoot([CallerFilePath] string path = "")
-        => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, "..", ".."));
 
     private sealed class SamplePlugin : IEditorPlugin
     {

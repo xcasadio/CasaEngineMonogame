@@ -730,7 +730,7 @@ public class EditorAssetImportServiceTests
             EngineEnvironment.ProjectPath = tempDirectory;
             EditorAssetCatalogService.Clear();
 
-            string sourcePath = Path.Combine(FindRepositoryRoot(), "CasaEngine.Demos", "Content", "SkinnedMesh", "Soldier.glb");
+            string sourcePath = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Demos", "Content", "SkinnedMesh", "Soldier.glb");
             string glbPath = Path.Combine(tempDirectory, "Soldier.glb");
             File.Copy(sourcePath, glbPath);
 
@@ -766,7 +766,7 @@ public class EditorAssetImportServiceTests
             EditorAssetCatalogService.Clear();
 
             // A rigged, animated non-glTF source: the Soldier glb re-exported as COLLADA by Assimp.
-            string riggedGlbPath = Path.Combine(FindRepositoryRoot(), "CasaEngine.Demos", "Content", "SkinnedMesh", "Soldier.glb");
+            string riggedGlbPath = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Demos", "Content", "SkinnedMesh", "Soldier.glb");
             string sourcePath = Path.Combine(tempDirectory, "Soldier.dae");
             using (var context = new Assimp.AssimpContext())
             {
@@ -1083,22 +1083,6 @@ public class EditorAssetImportServiceTests
     {
         var wrapper = JObject.Parse(File.ReadAllText(wrapperPath));
         return AssetCatalog.Get(Guid.Parse(wrapper["texture_asset_id"]!.Value<string>()!))!.FileName;
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
     }
 
     private static string CreateTempDirectory()

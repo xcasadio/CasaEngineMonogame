@@ -109,25 +109,9 @@ public class SkinnedMeshComponentBoundsDirtyTests
 
     private static RiggedModel LoadSoldier()
     {
-        string path = Path.Combine(FindRepositoryRoot(), "CasaEngine.Demos", "Content", "SkinnedMesh", "Soldier.glb");
+        string path = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Demos", "Content", "SkinnedMesh", "Soldier.glb");
         RiggedModel model = new GltfRiggedModelReader().LoadAsset(path);
         Assert.NotNull(model);
         return model;
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (Directory.Exists(Path.Combine(directory.FullName, "CasaEngine", "Framework")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new InvalidOperationException("repository root not found from " + AppContext.BaseDirectory);
     }
 }

@@ -20,7 +20,7 @@ public class EngineIconTests
     [Fact]
     public void TheIcon_HoldsEverySize()
     {
-        byte[] icon = File.ReadAllBytes(Path.Combine(RepositoryRoot(), "Branding", "CasaEngine.ico"));
+        byte[] icon = File.ReadAllBytes(Path.Combine(TestRepository.FindRoot(), "Branding", "CasaEngine.ico"));
 
         int count = BitConverter.ToUInt16(icon, 4);
         // A directory entry is 16 bytes after the 6 bytes of the header; 0 stands for 256.
@@ -34,25 +34,12 @@ public class EngineIconTests
     {
         foreach (string program in Programs)
         {
-            string text = File.ReadAllText(Path.Combine(RepositoryRoot(), program));
+            string text = File.ReadAllText(Path.Combine(TestRepository.FindRoot(), program));
 
             Assert.True(text.Contains("Branding\\CasaEngine.ico</ApplicationIcon>", StringComparison.Ordinal),
                 $"{program} does not use the engine icon.");
             Assert.True(text.Contains("<EmbeddedResource Include=\"$(ApplicationIcon)\" LogicalName=\"Icon.bmp\" />", StringComparison.Ordinal),
                 $"{program} leaves the MonoGame logo on its window.");
         }
-    }
-
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
-        return directory!.FullName;
     }
 }

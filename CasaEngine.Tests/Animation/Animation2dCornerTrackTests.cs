@@ -287,7 +287,7 @@ public class Animation2dCornerTrackTests
     [Fact]
     public void RealFileOfToday_IsRewrittenByteForByte()
     {
-        var fixturePath = Path.Combine(GetRepositoryRoot(), "CasaEngine.Tests", "Animation", "Fixtures", "bankalundra_0_anim1_down.anim2d");
+        var fixturePath = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Tests", "Animation", "Fixtures", "bankalundra_0_anim1_down.anim2d");
         Assert.True(File.Exists(fixturePath), $"Fixture not found: {fixturePath}");
         var original = File.ReadAllBytes(fixturePath);
 
@@ -516,22 +516,6 @@ public class Animation2dCornerTrackTests
         var property = typeof(TTarget).GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
         Assert.NotNull(property);
         property!.SetValue(target, value);
-    }
-
-    private static string GetRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new InvalidOperationException("Repository root (CasaEngine.MonoGame.sln) not found from " + AppContext.BaseDirectory);
     }
 
     private sealed class TestSceneComponent : SceneComponent

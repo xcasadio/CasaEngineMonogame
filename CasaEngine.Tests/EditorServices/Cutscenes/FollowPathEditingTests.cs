@@ -230,7 +230,7 @@ public sealed class FollowPathEditingTests
     [Fact]
     public void AnExistingCutscene_IsSavedAsItWas_BeforeAndAfterAnUndoneEdit()
     {
-        string text = File.ReadAllText(System.IO.Path.Combine(RepositoryRoot(), "Projects", "WalkMeshSample", "Cutscenes", "walk.cutscene"));
+        string text = File.ReadAllText(System.IO.Path.Combine(TestRepository.FindRoot(), "Projects", "WalkMeshSample", "Cutscenes", "walk.cutscene"));
         CutsceneEditSession session = CutsceneEditSession.Load(JObject.Parse(text));
         string expected = text.ReplaceLineEndings("\n").TrimEnd();
         Assert.Equal(expected, Saved(session).ReplaceLineEndings("\n"));
@@ -241,17 +241,5 @@ public sealed class FollowPathEditingTests
         _history.Undo();
 
         Assert.Equal(expected, Saved(session).ReplaceLineEndings("\n"));
-    }
-
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !Directory.Exists(System.IO.Path.Combine(directory.FullName, "Projects", "WalkMeshSample")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
-        return directory.FullName;
     }
 }

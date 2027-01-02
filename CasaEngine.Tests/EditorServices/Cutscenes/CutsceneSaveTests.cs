@@ -16,7 +16,7 @@ public sealed class CutsceneSaveTests
     {
         foreach (string path in FindRepositoryCutsceneFiles())
         {
-            yield return [Path.GetRelativePath(FindRepositoryRoot(), path).Replace('\\', '/')];
+            yield return [Path.GetRelativePath(TestRepository.FindRoot(), path).Replace('\\', '/')];
         }
     }
 
@@ -39,7 +39,7 @@ public sealed class CutsceneSaveTests
     [MemberData(nameof(RepositoryFiles))]
     public void ARepositoryFile_SavesAndReloadsWithoutLoss_AndSavesTheSameTextTwice(string relativePath)
     {
-        var source = JObject.Parse(File.ReadAllText(Path.Combine(FindRepositoryRoot(), relativePath)));
+        var source = JObject.Parse(File.ReadAllText(Path.Combine(TestRepository.FindRoot(), relativePath)));
 
         var first = CutsceneEditSession.Load(source);
         Assert.True(EditorAssetJsonSerializer.TrySerialize(first.Asset, out var savedFirst));
@@ -57,7 +57,7 @@ public sealed class CutsceneSaveTests
     [MemberData(nameof(RepositoryFiles))]
     public void ARepositoryFile_HasNoLoadLoss_AndTheGuardAcceptsIt(string relativePath)
     {
-        var source = JObject.Parse(File.ReadAllText(Path.Combine(FindRepositoryRoot(), relativePath)));
+        var source = JObject.Parse(File.ReadAllText(Path.Combine(TestRepository.FindRoot(), relativePath)));
 
         var session = CutsceneEditSession.Load(source);
 
@@ -403,26 +403,10 @@ public sealed class CutsceneSaveTests
             _ => [],
         };
 
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine.MonoGame.sln was not found above the test assembly.");
-    }
-
     /// <summary>The cutscenes of the sources: Projects/*/Cutscenes and CasaEngine.Demos/Content/Cutscenes, never a bin or obj copy.</summary>
     private static List<string> FindRepositoryCutsceneFiles()
     {
-        string root = FindRepositoryRoot();
+        string root = TestRepository.FindRoot();
         var files = new List<string>();
 
         foreach (string project in Directory.GetDirectories(Path.Combine(root, "Projects")))

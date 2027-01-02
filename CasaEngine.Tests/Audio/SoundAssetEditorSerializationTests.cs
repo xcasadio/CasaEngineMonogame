@@ -70,21 +70,7 @@ public class SoundAssetEditorSerializationTests
     }
 
     private static string DemoAudioDirectory()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            var candidate = Path.Combine(directory.FullName, "CasaEngine.Demos", "Content", "Audio");
-            if (Directory.Exists(candidate))
-            {
-                return candidate;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine.Demos/Content/Audio not found above the test output.");
-    }
+        => Path.Combine(TestRepository.FindRoot(), "CasaEngine.Demos", "Content", "Audio");
 
     public static IEnumerable<object[]> DemoSoundFiles()
     {

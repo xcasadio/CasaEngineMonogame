@@ -686,7 +686,7 @@ public class Animation2dAuthoringDataTests
     public void LegacyDemoAnim2d_CanBeSerializedToCanonicalComposedFormat()
     {
         var assetPath = Path.Combine(
-            FindRepositoryRoot(),
+            TestRepository.FindRoot(),
             "CasaEngine.Demos",
             "Content",
             "TileSets",
@@ -1012,7 +1012,7 @@ public class Animation2dAuthoringDataTests
     public void ConvertedAnim2d_LoadsSingleSpritePartAndTrack()
     {
         var assetPath = Path.Combine(
-            FindRepositoryRoot(),
+            TestRepository.FindRoot(),
             "Projects",
             "RPGDemo",
             "TileSets",
@@ -1044,7 +1044,7 @@ public class Animation2dAuthoringDataTests
     public void SampleComposedAnim2d_LoadsPartsTracksAndEvents()
     {
         var assetPath = Path.Combine(
-            FindRepositoryRoot(),
+            TestRepository.FindRoot(),
             "Projects",
             "RPGDemo",
             "TileSets",
@@ -1068,21 +1068,5 @@ public class Animation2dAuthoringDataTests
         Assert.True(sampler.RuntimeState.TryGetPart("weapon", out var weaponState));
         Assert.Equal(new Vector2(26f, -4f), weaponState.Position);
         Assert.Equal(-5, weaponState.DrawOrder);
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
     }
 }

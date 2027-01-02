@@ -45,7 +45,7 @@ public class ShippedFontsTests
     {
         foreach (string project in ContentProjects)
         {
-            var copies = ReadCopies(Path.Combine(RepositoryRoot(), project));
+            var copies = ReadCopies(Path.Combine(TestRepository.FindRoot(), project));
             foreach (var (source, destination) in copies)
             {
                 if (Path.GetExtension(destination).ToLowerInvariant() is ".ttf" or ".otf")
@@ -129,22 +129,5 @@ public class ShippedFontsTests
         }
 
         return null;
-    }
-
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
     }
 }

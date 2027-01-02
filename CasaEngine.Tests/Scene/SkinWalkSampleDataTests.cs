@@ -71,5 +71,5 @@ public sealed class SkinWalkSampleDataTests
         Assert.All(effect["elements"]!, element => Assert.True(entries.ContainsKey(Guid.Parse((string)element["particle"]!))));
     }
 
-    private static string ProjectPath() => Path.Combine(LegacyCameraEntityDataTests.FindRepositoryRoot(), "Projects", "SkinnedAnimationSample");
+    private static string ProjectPath() => Path.Combine(TestRepository.FindRoot(), "Projects", "SkinnedAnimationSample");
 }

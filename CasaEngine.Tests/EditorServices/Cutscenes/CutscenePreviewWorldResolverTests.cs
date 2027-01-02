@@ -100,14 +100,8 @@ public sealed class CutscenePreviewWorldResolverTests : IDisposable
     [Fact]
     public void TheSampleKeepsItsDemoButPlaysAndScrubsTheUnboundCutsceneInAFreshNeutralWorld()
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root != null && !File.Exists(Path.Combine(root.FullName, "CasaEngine.MonoGame.sln")))
-        {
-            root = root.Parent;
-        }
-
-        Assert.NotNull(root);
-        string sample = Path.Combine(root.FullName, "Projects", "SkinnedAnimationSample");
+        string root = TestRepository.FindRoot();
+        string sample = Path.Combine(root, "Projects", "SkinnedAnimationSample");
         var entries = Assert.IsType<JArray>(JObject.Parse(File.ReadAllText(Path.Combine(sample, "AssetInfos.json")))["asset_infos"]);
         var worlds = entries.Where(entry => (string?)entry["asset_type"] == "world").Select(entry =>
         {

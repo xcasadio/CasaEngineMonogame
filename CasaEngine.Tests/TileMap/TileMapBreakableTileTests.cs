@@ -222,7 +222,7 @@ public class TileMapBreakableTileTests
     internal static TileMapFixture BuildTileMapFixture(bool enabled = true, Action<TileMapData, TileSetData> arrange = null,
         Action<TileMapComponent> place = null)
     {
-        var root = FindRepoRoot();
+        var root = TestRepository.FindRoot();
         var physicsWorld = new PhysicsWorld(useExternalViewManagement: false);
         var world = new World();
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
@@ -297,17 +297,6 @@ public class TileMapBreakableTileTests
     }
 
     internal static int FirstGrassTileIndex(TileMapFixture fixture) => fixture.GrassLayerData.tiles.IndexOf(GrassTileId);
-
-    private static string FindRepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "Directory.Packages.props")))
-        {
-            dir = dir.Parent;
-        }
-
-        return dir!.FullName;
-    }
 
     private static T GetField<T>(object target, string name)
         => (T)target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(target)!;
@@ -480,7 +469,7 @@ public class TileMapBreakableTileTests
         var cell = FirstGrassTileIndex(fixture);
         var second = new TileSetData();
         second.Load(Newtonsoft.Json.Linq.JObject.Parse(
-            File.ReadAllText(Path.Combine(FindRepoRoot(), "Projects/RPGDemo/Maps/tile1.tileset"))));
+            File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "Projects/RPGDemo/Maps/tile1.tileset"))));
         fixture.TileSet.GetTileData(GrassTileId).IsBreakable = false;
         second.GetTileData(GrassTileId).IsBreakable = true;
         GetField<List<TileSetData>>(fixture.Component, "_tileSets").Add(second);

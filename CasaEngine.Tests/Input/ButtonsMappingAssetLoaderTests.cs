@@ -27,7 +27,7 @@ public class ButtonsMappingAssetLoaderTests
     [Fact]
     public void AssetLoader_LoadsRealRPGDemoButtonsMappingFile()
     {
-        var repoRoot = FindRepoRoot();
+        var repoRoot = TestRepository.FindRoot();
         var filePath = Path.Combine(repoRoot, "Projects", "RPGDemo", "buttonsMapping.buttonsMapping");
 
         var jsonDocument = JObject.Parse(File.ReadAllText(filePath));
@@ -53,7 +53,7 @@ public class ButtonsMappingAssetLoaderTests
             EngineEnvironment.ProjectPath = projectDirectory;
             EditorAssetCatalogService.Clear();
 
-            var repoRoot = FindRepoRoot();
+            var repoRoot = TestRepository.FindRoot();
             var sourceFilePath = Path.Combine(repoRoot, "Projects", "RPGDemo", "buttonsMapping.buttonsMapping");
             var sourceDocument = JObject.Parse(File.ReadAllText(sourceFilePath));
             Guid assetId = Guid.Parse(sourceDocument["id"]!.Value<string>()!);
@@ -88,7 +88,7 @@ public class ButtonsMappingAssetLoaderTests
     public void AMappingWithoutTheRepeatFields_LoadsNulls_AndDoesNotGainThemWhenSaved()
     {
         var mapping = new ButtonsMapping();
-        mapping.Load(JObject.Parse(File.ReadAllText(Path.Combine(FindRepoRoot(), "Projects", "RPGDemo", "buttonsMapping.buttonsMapping"))));
+        mapping.Load(JObject.Parse(File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "Projects", "RPGDemo", "buttonsMapping.buttonsMapping"))));
 
         Assert.Null(mapping.RepeatInitialDelayMs);
         Assert.Null(mapping.RepeatIntervalMs);
@@ -140,7 +140,7 @@ public class ButtonsMappingAssetLoaderTests
     public void AnEntryWithoutAdditionalBindings_HasNone_AndDoesNotGainTheKeyWhenSaved()
     {
         var mapping = new ButtonsMapping();
-        mapping.Load(JObject.Parse(File.ReadAllText(Path.Combine(FindRepoRoot(), "Projects", "RPGDemo", "buttonsMapping.buttonsMapping"))));
+        mapping.Load(JObject.Parse(File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "Projects", "RPGDemo", "buttonsMapping.buttonsMapping"))));
 
         Assert.All(mapping.Buttons, button => Assert.Empty(button.AdditionalBindings));
 
@@ -359,16 +359,5 @@ public class ButtonsMappingAssetLoaderTests
         string directory = Path.Combine(Path.GetTempPath(), "CasaEngineMonogame", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         return directory;
-    }
-
-    private static string FindRepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "Directory.Packages.props")))
-        {
-            dir = dir.Parent;
-        }
-
-        return dir!.FullName;
     }
 }

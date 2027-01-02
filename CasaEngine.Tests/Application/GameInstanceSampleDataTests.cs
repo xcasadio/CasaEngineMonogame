@@ -66,13 +66,7 @@ public class GameInstanceSampleDataTests
 
     private static string PathOf(string file)
     {
-        var folder = new DirectoryInfo(AppContext.BaseDirectory);
-        while (folder != null && !File.Exists(Path.Combine(folder.FullName, "CasaEngine.MonoGame.sln")))
-        {
-            folder = folder.Parent;
-        }
-
-        Assert.NotNull(folder);
-        return Path.Combine(folder.FullName, "Projects", "GameInstanceSample", file.Replace('\\', Path.DirectorySeparatorChar));
+        string folder = TestRepository.FindRoot();
+        return Path.Combine(folder, "Projects", "GameInstanceSample", file.Replace('\\', Path.DirectorySeparatorChar));
     }
 }

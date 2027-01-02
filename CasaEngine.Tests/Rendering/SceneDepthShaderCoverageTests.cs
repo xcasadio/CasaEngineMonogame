@@ -275,22 +275,6 @@ public class SceneDepthShaderCoverageTests
 
     private static string ReadSource(params string[] relative)
     {
-        return File.ReadAllText(Path.Combine(new[] { FindRepositoryRoot(), "CasaEngine" }.Concat(relative).ToArray()));
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
+        return File.ReadAllText(Path.Combine(new[] { TestRepository.FindRoot(), "CasaEngine" }.Concat(relative).ToArray()));
     }
 }

@@ -188,7 +188,7 @@ public class WorldDataMessagesTests : IDisposable
     [Fact]
     public void TheDefaultWorldOfTheDemos_Loads()
     {
-        string path = Path.Combine(FindRepositoryRoot(), "CasaEngine.Demos", "Content", "DefaultWorld.world");
+        string path = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Demos", "Content", "DefaultWorld.world");
 
         var world = new World();
         world.Load(JObject.Parse(File.ReadAllText(path)));
@@ -217,22 +217,6 @@ public class WorldDataMessagesTests : IDisposable
             errors.Stopped = true;
             Directory.Delete(directory, recursive: true);
         }
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
     }
 
     private sealed class ErrorCapture : ILogger

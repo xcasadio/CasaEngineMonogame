@@ -274,7 +274,7 @@ public class IblCacheTests
 public class IblCacheCoverageTests
 {
     private static string Read(params string[] relative) =>
-        File.ReadAllText(Path.Combine([FindRepositoryRoot(), "CasaEngine", "Framework", .. relative])).Replace("\r\n", "\n");
+        File.ReadAllText(Path.Combine([TestRepository.FindRoot(), "CasaEngine", "Framework", .. relative])).Replace("\r\n", "\n");
 
     [Fact]
     public void TheResolverAndItsResolvedValue_KnowNothingOfTheIblCache()
@@ -302,7 +302,7 @@ public class IblCacheCoverageTests
     [Fact]
     public void OnlyTheRenderPipeline_FlushesTheCache()
     {
-        string root = Path.Combine(FindRepositoryRoot(), "CasaEngine", "Framework");
+        string root = Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Framework");
         foreach (string file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
         {
             if (Path.GetFileName(file) is "RenderPipeline.cs" or "IblCache.cs")
@@ -331,21 +331,5 @@ public class IblCacheCoverageTests
         int declared = binder.IndexOf("shader.HasParameter(ShaderParameterNames.HasIbl)", StringComparison.Ordinal);
         int request = binder.IndexOf("TryResolveImageBasedLighting(in environment, ibl", StringComparison.Ordinal);
         Assert.True(declared > 0 && request > declared);
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
     }
 }

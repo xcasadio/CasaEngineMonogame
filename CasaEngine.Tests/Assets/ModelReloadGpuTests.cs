@@ -456,7 +456,7 @@ public sealed class ModelReloadGpuTests
 
         public ModelProject()
         {
-            string repository = LegacyCameraEntityDataTests.FindRepositoryRoot();
+            string repository = TestRepository.FindRoot();
             Add(Path.Combine(repository, "Projects", "BufferedResolutionSample"), "box-", "Models", "Images");
             Add(Path.Combine(repository, "Projects", "SkinnedAnimationSample"), "Soldier", "Models");
             // The box of the sample has no material: give it the textured one that sits next to it.

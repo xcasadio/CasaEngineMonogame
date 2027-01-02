@@ -62,7 +62,7 @@ public class TonemapShaderCoverageTests
     [Fact]
     public void ContentPipeline_IncludesTonemapShader()
     {
-        string mgcb = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Content.mgcb"));
+        string mgcb = File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Content", "Content.mgcb"));
 
         Assert.Contains("#begin Shaders/Tonemap.fx", mgcb, StringComparison.Ordinal);
         Assert.Contains("/build:Shaders/Tonemap.fx", mgcb, StringComparison.Ordinal);
@@ -82,9 +82,9 @@ public class TonemapShaderCoverageTests
     public void RenderPipeline_HoldsAndReloadsTheTonemapShader()
     {
         string source = File.ReadAllText(Path.Combine(
-            FindRepositoryRoot(), "CasaEngine", "Framework", "Rendering", "RenderPipeline.cs"));
+            TestRepository.FindRoot(), "CasaEngine", "Framework", "Rendering", "RenderPipeline.cs"));
         string game = File.ReadAllText(Path.Combine(
-            FindRepositoryRoot(), "CasaEngine", "Framework", "Application", "CasaEngineGame.cs"));
+            TestRepository.FindRoot(), "CasaEngine", "Framework", "Application", "CasaEngineGame.cs"));
 
         Assert.Contains("ShaderWrapper _tonemapShader", source, StringComparison.Ordinal);
         Assert.Contains("case BuiltInShaderCatalog.TonemapContentName:", game, StringComparison.Ordinal);
@@ -151,22 +151,6 @@ public class TonemapShaderCoverageTests
 
     private static string ReadShader()
     {
-        return File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Shaders", "Tonemap.fx"));
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
+        return File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Content", "Shaders", "Tonemap.fx"));
     }
 }

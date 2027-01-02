@@ -33,7 +33,7 @@ public class AllocationWindowGuardTests
     [Fact]
     public void NoZeroAllocationWindow_OpensWithADirectCounterRead()
     {
-        string testsRoot = Path.Combine(FindRepositoryRoot(), "CasaEngine.Tests");
+        string testsRoot = Path.Combine(TestRepository.FindRoot(), "CasaEngine.Tests");
         var found = new List<string>();
         foreach (string path in Directory.EnumerateFiles(testsRoot, "*.cs", SearchOption.AllDirectories))
         {
@@ -221,21 +221,5 @@ public class AllocationWindowGuardTests
             AccessorDeclarationSyntax accessor => accessor.Keyword.ValueText,
             _ => "?",
         };
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
     }
 }

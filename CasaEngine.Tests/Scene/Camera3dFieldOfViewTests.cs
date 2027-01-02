@@ -65,7 +65,7 @@ public sealed class Camera3dFieldOfViewTests
     [InlineData("Projects/SampleProject/Entities/camera.entity")]
     public void TheSavedCameras_LoadWithFortyFiveDegrees(string relativePath)
     {
-        var entity = JObject.Parse(File.ReadAllText(Path.Combine(FindRepositoryRoot(), relativePath)));
+        var entity = JObject.Parse(File.ReadAllText(Path.Combine(TestRepository.FindRoot(), relativePath)));
         var camera = Assert.IsType<PerspectiveCameraComponent>(
             ElementFactory.LoadComponent<SceneComponent>((JObject)entity["root_component"]!));
         camera.OnScreenResized(1024, 768);
@@ -74,21 +74,5 @@ public sealed class Camera3dFieldOfViewTests
 
         Assert.Equal(MathHelper.PiOver4, camera.FieldOfView, Tolerance);
         Assert.Equal(MathHelper.PiOver4, VerticalFieldOfView(camera), Tolerance);
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
     }
 }

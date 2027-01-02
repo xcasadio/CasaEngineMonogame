@@ -64,12 +64,8 @@ public sealed class ViewKeyboardReleaseTests
     // Read in the sources: the editor needs a window and a device.
     private static string EditorFolder()
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(root!.FullName, "CasaEngine.Editor.MonoGame.sln")))
-        {
-            root = root.Parent;
-        }
+        string root = TestRepository.FindRoot();
 
-        return Path.Combine(root.FullName, "CasaEngine.Editor");
+        return Path.Combine(root, "CasaEngine.Editor");
     }
 }

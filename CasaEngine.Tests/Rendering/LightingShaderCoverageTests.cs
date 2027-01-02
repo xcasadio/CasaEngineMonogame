@@ -430,24 +430,8 @@ public class LightingShaderCoverageTests
 
     private static string LoadShaderSource(string shaderFileName)
     {
-        string shaderPath = Path.Combine(FindRepositoryRoot(), "CasaEngine", "Content", "Shaders", shaderFileName);
+        string shaderPath = Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Content", "Shaders", shaderFileName);
         return File.ReadAllText(shaderPath);
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
     }
 
     [Theory]

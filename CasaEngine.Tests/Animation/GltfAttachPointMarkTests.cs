@@ -100,7 +100,7 @@ public sealed class GltfAttachPointMarkTests
     [InlineData("Projects/SkinnedAnimationSample/Models/AttachPoints/attach-point-rig.gltf", 2)]
     public void AFileWithoutTheKey_KeepsTheRuleOfThePalette(string file, int boneCount)
     {
-        RiggedModel model = new GltfRiggedModelReader().LoadAsset(Path.Combine(CasaEngine.Tests.Scene.LegacyCameraEntityDataTests.FindRepositoryRoot(), file));
+        RiggedModel model = new GltfRiggedModelReader().LoadAsset(Path.Combine(TestRepository.FindRoot(), file));
         Assert.NotNull(model);
 
         Assert.Equal(boneCount, model.SkeletonDefinition.Joints.Count(joint => joint.IsSkeletonBone));

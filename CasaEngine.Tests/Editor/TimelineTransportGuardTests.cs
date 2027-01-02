@@ -38,13 +38,7 @@ public sealed class TimelineTransportGuardTests
 
     private static string Source(string file)
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root != null && !File.Exists(Path.Combine(root.FullName, "CasaEngine.MonoGame.sln")))
-        {
-            root = root.Parent;
-        }
-
-        Assert.NotNull(root);
-        return Path.Combine(root.FullName, "CasaEngine.Editor", "Controls", file);
+        string root = TestRepository.FindRoot();
+        return Path.Combine(root, "CasaEngine.Editor", "Controls", file);
     }
 }

@@ -136,31 +136,15 @@ public class ColorPipelineBindingTests
     [Fact]
     public void TheShadowColourAndTheClearColour_AreDecodedByTheirOwners()
     {
-        string binder = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Framework", "Rendering", "Shaders", "ForwardLightBinder.cs"));
+        string binder = File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Framework", "Rendering", "Shaders", "ForwardLightBinder.cs"));
         Assert.Contains("shadowTintColor = PrepareColor(shadows.Settings.ShadowColor, decodeColors);", binder);
 
-        string pipeline = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "CasaEngine", "Framework", "Rendering", "RenderPipeline.cs")).Replace("\r\n", "\n");
+        string pipeline = File.ReadAllText(Path.Combine(TestRepository.FindRoot(), "CasaEngine", "Framework", "Rendering", "RenderPipeline.cs")).Replace("\r\n", "\n");
         Assert.Contains("ColorSpace.Decode(resolvedClearColor), 1.0f, 0);", pipeline);
         Assert.Contains("resolvedEnvironment = resolvedEnvironment with { LinearColorActive = true };", pipeline);
 
         // The decode applies to the colour only: black and white are fixed points.
         Assert.Equal(Vector4.UnitW, ColorSpace.Decode(Color.Black));
         Assert.Equal(Vector4.One, ColorSpace.Decode(Color.White));
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
     }
 }

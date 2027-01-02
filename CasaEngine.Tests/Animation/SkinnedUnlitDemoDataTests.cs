@@ -13,7 +13,7 @@ namespace CasaEngine.Tests.Animation;
 [Collection(ProjectEnvironmentCollection.Name)]
 public class SkinnedUnlitDemoDataTests
 {
-    private static string Content => Path.Combine(DemoScreenXamlTests.RepositoryRoot(), "CasaEngine.Demos", "Content");
+    private static string Content => Path.Combine(TestRepository.FindRoot(), "CasaEngine.Demos", "Content");
 
     [Fact]
     public void TheModelAssetAndItsGltfFile_AreCataloguedAndCopiedWithTheDemoContent()

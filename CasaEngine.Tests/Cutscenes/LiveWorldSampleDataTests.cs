@@ -269,22 +269,5 @@ public class LiveWorldSampleDataTests
     private static JToken Catalog()
         => JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "AssetInfos.json")))["asset_infos"]!;
 
-    private static string ProjectPath() => Path.Combine(FindRepositoryRoot(), "Projects", "SpriteCutsceneSample");
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
-    }
+    private static string ProjectPath() => Path.Combine(TestRepository.FindRoot(), "Projects", "SpriteCutsceneSample");
 }

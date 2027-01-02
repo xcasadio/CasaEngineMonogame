@@ -106,23 +106,7 @@ public class ColorPipelineRendererTests
 
     private static string LoadSource(params string[] relativeSegments)
     {
-        string path = Path.Combine(new[] { FindRepositoryRoot(), "CasaEngine" }.Concat(relativeSegments).ToArray());
+        string path = Path.Combine(new[] { TestRepository.FindRoot(), "CasaEngine" }.Concat(relativeSegments).ToArray());
         return File.ReadAllText(path).Replace("\r\n", "\n");
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
     }
 }

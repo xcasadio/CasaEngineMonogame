@@ -251,7 +251,7 @@ public class OrientedSpriteSampleDataTests
         var catalog = Catalog();
         var scriptName = (string)Entities()["camera"]["script_class_name"]!;
         var dllName = (string)project["GameplayDllName"]!;
-        var root = FindRepositoryRoot();
+        var root = TestRepository.FindRoot();
         var source = File.ReadAllText(Path.Combine(root, "Projects", "CasaEngine.PerspectiveCameraSample", "PictureOffsetKeys.cs"));
         var projectFile = File.ReadAllText(Path.Combine(root, "Projects", "CasaEngine.PerspectiveCameraSample", "CasaEngine.PerspectiveCameraSample.csproj"));
         var gitignore = File.ReadAllText(Path.Combine(root, ".gitignore"));
@@ -448,22 +448,5 @@ public class OrientedSpriteSampleDataTests
     private static JToken Catalog()
         => JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "AssetInfos.json")))["asset_infos"]!;
 
-    private static string ProjectPath() => Path.Combine(FindRepositoryRoot(), "Projects", ProjectFolder);
-
-    private static string FindRepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-
-        while (directory != null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("CasaEngine repository root was not found.");
-    }
+    private static string ProjectPath() => Path.Combine(TestRepository.FindRoot(), "Projects", ProjectFolder);
 }

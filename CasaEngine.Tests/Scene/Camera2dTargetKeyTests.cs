@@ -92,7 +92,7 @@ public sealed class Camera2dTargetKeyTests : IDisposable
     [Fact]
     public void NoDataFileOfTheRepository_KeepsATargetKeyUnderA2dCamera()
     {
-        string root = LegacyCameraEntityDataTests.FindRepositoryRoot();
+        string root = TestRepository.FindRoot();
         var offenders = new List<string>();
 
         foreach (string directory in new[] { Path.Combine(root, "Projects"), Path.Combine(root, "CasaEngine.Demos", "Content") })
