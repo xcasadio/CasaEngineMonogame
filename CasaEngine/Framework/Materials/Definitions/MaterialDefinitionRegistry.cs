@@ -17,6 +17,7 @@ public static class MaterialDefinitionRegistry
     private static readonly Dictionary<Guid, MaterialDefinition> ProjectDefinitions = new();
     private static readonly Dictionary<Guid, string> ProjectFailures = new();
     private static readonly HashSet<(Guid, string)> WarnedValues = new();
+    private static readonly HashSet<(Guid, string, bool)> WarnedClamps = new();
 
     static MaterialDefinitionRegistry()
     {
@@ -99,6 +100,7 @@ public static class MaterialDefinitionRegistry
             ProjectDefinitions.Clear();
             ProjectFailures.Clear();
             WarnedValues.Clear();
+            WarnedClamps.Clear();
         }
     }
 
@@ -114,6 +116,7 @@ public static class MaterialDefinitionRegistry
             ProjectDefinitions.Remove(assetId, out var previous);
             ProjectFailures.Remove(assetId);
             WarnedValues.Clear();
+            WarnedClamps.Clear();
 
             if (TryGetProjectDefinition(assetId.ToString(), out _, out failure))
             {
@@ -127,6 +130,15 @@ public static class MaterialDefinitionRegistry
             }
 
             return false;
+        }
+    }
+
+    // A tuple key: a value out of bounds is met at every draw, which must not allocate.
+    internal static bool ShouldWarnClampedValue(Guid materialAssetId, string key, bool fromObject)
+    {
+        lock (Sync)
+        {
+            return WarnedClamps.Add((materialAssetId, key, fromObject));
         }
     }
 

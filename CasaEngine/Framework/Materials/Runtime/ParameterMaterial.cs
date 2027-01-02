@@ -51,6 +51,8 @@ public sealed class ParameterMaterial : MaterialBase
 
     internal void SetTexture(int index, Texture2D texture) => _textures[index] = texture;
 
+    internal Vector4 ValueAt(int index) => _values[index];
+
     public override bool SupportsVariantTechniqueSelection => false;
 
     public override MaterialShaderCapabilities GetShaderCapabilities()

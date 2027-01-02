@@ -341,7 +341,7 @@ public sealed class ParameterMaterialGpuTests : IDisposable
     }
 
     [GpuFact]
-    public void AValueOfAnObjectOfAnotherTypeOrOutsideTheBounds_IsIgnoredAndWarnedOnce()
+    public void AValueOfAnObjectOfAnotherTypeIsIgnored_OneOutsideTheBoundsIsClamped_BothWarnedOnce()
     {
         File.WriteAllText(Path.Combine(_folder, "flat.matdef"), Definition.Replace("\"default\": 1", "\"default\": 1, \"max\": 8"));
         var asset = new MaterialAsset(DefinitionId.ToString()) { Name = "m" };
@@ -352,8 +352,13 @@ public sealed class ParameterMaterialGpuTests : IDisposable
         Logs.AddLogger(logger);
         try
         {
-            Assert.True(MaterialInstancePropertyBlockMapper.Create(asset, overrides).IsEmpty);
-            Assert.True(MaterialInstancePropertyBlockMapper.Create(asset, overrides).IsEmpty);
+            for (int i = 0; i < 2; i++)
+            {
+                var block = MaterialInstancePropertyBlockMapper.Create(asset, overrides);
+                Assert.True(block.TryGetFloat("P_power", out float power));
+                Assert.Equal(8f, power);
+                Assert.False(block.TryGetFloat("P_color", out _));
+            }
         }
         finally
         {

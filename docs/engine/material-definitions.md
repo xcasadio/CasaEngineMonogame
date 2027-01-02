@@ -58,12 +58,12 @@ Every project type is drawn by one runtime class, `ParameterMaterial`, through t
 - **Values.** All of them are written at each draw: `float` for `Float`, `bool` for `Boolean`, `float4` for `Color` (display values), `float2`, `float3` and `float4` for the vectors, a texture for `Texture`. A parameter declared with another type (a `Boolean` on a `float`, a vector on integers, an array) is not written. Neither is a `shader_parameter` the effect does not have, because it is misspelled or because the compiler removed an unused one. Both are reported once, with the `.matdef` file and the field. The engine names are written only when their declared type takes the value. A texture that is not set is a one-pixel white or black image (`empty_texture`, white by default).
 - **Engine values.** The effect may declare `WorldViewProj`, `World`, `WorldInverseTranspose`, `MaterialTime` and the other names of `ShaderParameterNames` it needs. `MaterialTime` is `World.ScaledTime` of the world that draws, in seconds, as a `float`: after ten hours its precision is about 4 ms.
 - **Sampling.** A `sampler_state` written in the effect applies to its draw only: the renderer puts the previous sampling back.
-- **Per object.** An entity can override every parameter but the textures (`MaterialInstanceData`), without changing the material. A value of another type or outside the bounds is ignored with a warning, and the value of the material applies.
+- **Per object.** An entity can override every parameter but the textures (`MaterialInstanceData`), without changing the material. A value of another type is ignored with a warning, and the value of the material applies; a number outside the bounds is brought to the nearest one.
 - **Shadows.** The material casts the solid shadow of its model and fills the scene depth, even where its effect drops pixels.
 
 ## When the type changes
 
-For a project type only, a value of a `.material` whose key the type no longer has, whose type is not the declared one, or which is outside the bounds, is ignored and the default applies. One warning is written for each material and key. The value is gone when the material is saved. Renaming a parameter's `name` loses nothing. Built-in types still refuse an unknown key.
+For a project type only, a value of a `.material` whose key the type no longer has, or whose type is not the declared one, is ignored and the default applies. The value is gone when the material is saved. A number outside the bounds is brought to the nearest one, which the next save writes; this holds too for a material already read when the bounds of its type are narrowed. One warning is written for each material and key; for a number out of bounds it names the file of the material, the parameter, the number read and the number used. Renaming a parameter's `name` loses nothing. Built-in types still refuse an unknown key.
 
 ## Limits
 

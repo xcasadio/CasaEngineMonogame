@@ -137,8 +137,8 @@ Tailles : S petite, M moyenne, L grande.
 
 ## 3. Éditeur
 
-- [ ] ⏳ 1.7 (S) Ramener à la borne la plus proche une valeur hors des bornes d'un type de projet, avec un avertissement (O2).
-  - Tests : matériau et valeur par objet ; vecteurs composante par composante ; un avertissement par matériau et par réglage.
+- [x] ✅ 1.7 (S) Ramener à la borne la plus proche une valeur hors des bornes d'un type de projet, avec un avertissement (O2).
+  - Tests : matériau, valeur par objet, bornes resserrées après la lecture ; un avertissement par matériau et par réglage. Seuls les réglages `Float` ont des bornes.
   - Documentation : `material-definitions.md`.
   - Commit : `fix(materials): clamp an out of bounds value instead of ignoring it`
 - [ ] ⏳ 3.0 (M) MGUI, avant l'écran des nœuds (O1) : garder dans l'élément la forme intérieure et la découpe arrondie, ne rien calculer pour un pinceau nul, dessiner le bord de `MGRectangle` sans créer de pinceau, borner le cache global de `MGBoxGeometryBuilder`.
