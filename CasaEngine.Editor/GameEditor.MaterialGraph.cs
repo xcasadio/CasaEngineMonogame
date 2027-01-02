@@ -15,6 +15,7 @@ using CasaEngine.Framework.Configuration;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Docking.Controls;
 using MGUI.Core.UI.Docking.DockLayout;
+using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Editor;
 
@@ -45,7 +46,8 @@ public partial class GameEditor
         bool created = false;
         if (!_materialGraphPanels.TryGetValue(panelId, out var panel))
         {
-            panel = new MaterialGraphPanel(_mainWindow, _editorHistory, MaterialGraphContext(panelId));
+            panel = new MaterialGraphPanel(_mainWindow, _editorHistory, MaterialGraphContext(panelId),
+                createPreview: () => new MaterialGraphPreview(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource));
             if (!panel.TryLoad(fullPath, out string loadError))
             {
                 panel.Dispose();
@@ -209,11 +211,11 @@ public partial class GameEditor
             },
             () => TrySaveMaterialGraphDocument(panelId, panel));
 
-    private void UpdateMaterialGraphs()
+    private void UpdateMaterialGraphs(GameTime gameTime)
     {
         foreach (var panel in _materialGraphPanels.Values)
         {
-            panel.Update();
+            panel.Update(gameTime);
         }
     }
 

@@ -1,10 +1,10 @@
 # Material graph editor
 
 > **Status:** Partial
-> **Verified against:** `c322595c2` + this change
+> **Verified against:** `82e855e96` + this change
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The document of a `.materialgraph` file: opening, creating, wiring and saving a graph, and what a save generates.
-> **Code:** `CasaEngine.Editor/GameEditor.MaterialGraph.cs`, `CasaEngine.Editor/Controls/MaterialGraphPanel.cs`, `CasaEngine.Editor/Controls/MaterialGraphInspector.cs`, `CasaEngine.Editor/Controls/MaterialGraphDocumentMapper.cs`, `CasaEngine.Editor/Controls/MaterialGraphCommandStack.cs`, `CasaEngine.Editor/Controls/MaterialGraphCompatibility.cs`
+> **Code:** `CasaEngine.Editor/GameEditor.MaterialGraph.cs`, `CasaEngine.Editor/Controls/MaterialGraphPanel.cs`, `CasaEngine.Editor/Controls/MaterialGraphInspector.cs`, `CasaEngine.Editor/Controls/MaterialGraphDocumentMapper.cs`, `CasaEngine.Editor/Controls/MaterialGraphCommandStack.cs`, `CasaEngine.Editor/Controls/MaterialGraphCompatibility.cs`, `CasaEngine.Editor/Controls/MaterialGraphPanel.Preview.cs`, `CasaEngine.Editor/Controls/MaterialGraphPreview.cs`
 
 ## Objective
 
@@ -23,7 +23,13 @@ Opening a graph that is already open activates its tab and keeps its changes. A 
 
 ## Interface
 
-One tab per graph, named after the file, with `*` when it has unsaved changes. The tab holds the node graph with a faint grid that nodes snap to. A graph that is read only shows the reason above the graph.
+One tab per graph, named after the file, with `*` when it has unsaved changes. The tab holds, from top to bottom:
+
+- a toolbar: `Apply`, `Auto apply`, the shape of the preview (`Sphere`, `Cube`, `Plane`), `Code`, then the added pixel instructions, the textures out of 16 and the settings;
+- the node graph, with a faint grid that nodes snap to, and the 3D preview on its right;
+- the errors and warnings, each with the node and, when known, the port.
+
+A graph that is read only shows the reason above the graph.
 
 ## Panels
 
@@ -38,6 +44,14 @@ The Hierarchy panel is empty. The Inspector shows the values of the selected nod
 - Delete, copy and paste nodes and comments. A pasted setting node gets a key of its own. The surface node cannot be deleted or copied.
 - Edit a comment: double-click it.
 - Middle-drag moves the view, the mouse wheel zooms.
+
+## Preview
+
+The preview shows the last graph that compiled, and shows the missing material before the first one. A value of a setting (`Number`, `Color` default) shows at the next frame. Anything that changes the effect (a node, a wire, a value typed on an input, the surface mode, the faces, a texture node's filter, wrap or empty texture) shows after a compilation: `Apply`, or half a second after the last change while `Auto apply` is on, which it is when the graph opens. A compilation writes only under `.cache/material-graphs`: the files of the project and the world change at the save. Textures are empty in the preview, since a material chooses them. `Code` shows the effect of the preview instead of the graph, read only.
+
+## Errors and cost
+
+An error of the graph is shown without compiling: the node has a red border and the message names it. An error of the compiler is put on the node that wrote the faulty line, and one outside the lines of the graph is reported as a defect of the template. In both cases the preview keeps the last valid effect. Above 16 textures the graph is neither compiled nor generated. More than 6 textures, 128 added instructions or 16 settings only warn, as does a wired `Opacity Mask`: the shadow stays solid, and `cast_shadows` set to `false` in a material removes it. The instruction count is the one of the compiled program, not a duration.
 
 ## Editable properties
 
@@ -85,16 +99,20 @@ Each gesture is one entry of the history of the open graph: Ctrl+Z, the Edit men
 
 ## Limitations
 
-- No preview, no `Apply`, no errors shown on the nodes and no cost counter. They are planned by the `add-material-graph` change. Bounds that exclude the default are only reported at the save.
+- `Auto apply`, the shape and `Code` are not remembered between two openings.
 - A graph renamed, moved or deleted while open is not followed: its save is refused with a message. Give the file its old name and place back, then save; closing without saving loses the changes.
 - No remote command edits a graph.
-- Not checked in the running editor: creation from the folder menu, paste, comments, the questions asked after a save and on close.
+- Not checked in the running editor: creation from the folder menu, paste, comments, `Apply` with `Auto apply` off, the `Plane` shape, a compiler error.
 
 ## Screenshots
 
 ![A graph with a Number setting wired to a noise](../images/editor/material-graph-editor-graph.png)
 
-The `Shield` graph of `Projects/MaterialGraphSample` after a `Number` node was wired to a noise and saved. The graph is larger than the tab: part of it is outside the view.
+The `Shield` graph of `Projects/MaterialGraphSample` with its preview. The graph is larger than the tab: part of it is outside the view.
+
+![A node in error](../images/editor/material-graph-editor-error.png)
+
+A colour wired to the `Power` of a `Fresnel`: the node is bordered in red, the message is under the graph, and the preview shows the missing material since nothing compiled yet.
 
 ![The Inspector of a Number setting](../images/editor/material-graph-editor-inspector.png)
 

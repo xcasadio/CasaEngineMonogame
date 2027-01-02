@@ -19,7 +19,7 @@ namespace CasaEngine.Tests.Editor;
 
 /// <summary>The document of a material graph, on a headless view: its history is the one of the editor (design D11).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
-public sealed class MaterialGraphPanelTests : IDisposable
+public sealed partial class MaterialGraphPanelTests : IDisposable
 {
     private static readonly EditorHistoryContext Context = new(EditorHistoryContextKind.MaterialGraph, "graph-tests-1");
     private static readonly EditorHistoryContext OtherContext = new(EditorHistoryContextKind.MaterialGraph, "graph-tests-2");

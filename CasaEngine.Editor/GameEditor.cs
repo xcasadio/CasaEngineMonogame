@@ -3490,6 +3490,11 @@ public partial class GameEditor : Game, IObservableUpdate
                 materialViewportPanel.ReleaseInputIfOutside(e.Position);
             }
 
+            foreach (var materialGraphPanel in _materialGraphPanels.Values)
+            {
+                materialGraphPanel.Preview?.ReleaseInputIfOutside(e.Position);
+            }
+
             foreach (var entityAssetEditorPanel in _entityAssetEditorPanels.Values)
             {
                 entityAssetEditorPanel.ReleaseInputIfOutside(e.Position);
@@ -9645,7 +9650,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _loggerEditor?.AppendPending();
         UpdatePublication();
         UpdateScriptBuild();
-        UpdateMaterialGraphs();
+        UpdateMaterialGraphs(gameTime);
 
         using (EditorPerformanceProbe.BeginPhase("Input.CaptureAndPreview"))
         {
@@ -9882,6 +9887,11 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var materialViewportPanel in _materialViewportPanels.Values)
             {
                 materialViewportPanel.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksViewportPointer);
+            }
+
+            foreach (var materialGraphPanel in _materialGraphPanels.Values)
+            {
+                materialGraphPanel.Preview?.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksViewportPointer);
             }
         }
 
@@ -13994,6 +14004,10 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var materialViewportPanel in _materialViewportPanels.Values)
             {
                 materialViewportPanel.DrawViewport(gameTime);
+            }
+            foreach (var materialGraphPanel in _materialGraphPanels.Values)
+            {
+                materialGraphPanel.Preview?.DrawViewport(gameTime);
             }
             foreach (var entityAssetEditorPanel in _entityAssetEditorPanels.Values)
             {

@@ -26,7 +26,7 @@ internal sealed record MaterialGraphGeneration(MaterialGraphBuild Build, Materia
 /// The document of a <c>.materialgraph</c> file: the graph view, its history and its save. A save writes the graph at once
 /// and compiles beside the game thread; <see cref="Update"/> writes the effect and the material type when they are ready.
 /// </summary>
-internal sealed class MaterialGraphPanel : IDisposable
+internal sealed partial class MaterialGraphPanel : IDisposable
 {
     private readonly MGWindow _window;
     private readonly MaterialGraphDocumentMapper _mapper = new();
@@ -47,12 +47,15 @@ internal sealed class MaterialGraphPanel : IDisposable
     private MaterialGraphBuild _lastBuild;
 
     public MaterialGraphPanel(MGWindow window, EditorHistoryService history, EditorHistoryContext context,
-        Func<MaterialGraph, string, string, CancellationToken, Task<MaterialGraphBuild>> build = null)
+        Func<MaterialGraph, string, string, CancellationToken, Task<MaterialGraphBuild>> build = null,
+        Func<MaterialGraphPreview> createPreview = null)
     {
         _window = window ?? throw new ArgumentNullException(nameof(window));
         _build = build ?? MaterialGraphBuild.CreateAsync;
         Commands = new MaterialGraphCommandStack(history, context, () => _readOnlyReason != null);
         Inspector = new MaterialGraphInspector(this, window);
+        _preview = createPreview?.Invoke();
+        AutoApply = _preview != null;
     }
 
     /// <summary>The generated files are written, or the reason they are not is known.</summary>
@@ -116,7 +119,29 @@ internal sealed class MaterialGraphPanel : IDisposable
             _content.TryAddChild(new MGTextBlock(_window, _readOnlyReason) { WrapText = true, Margin = new MonoGame.Extended.Thickness(6) }, Dock.Top);
         }
 
-        _content.TryAddChild(View, Dock.Bottom);
+        _content.TryAddChild(CreateToolbar(), Dock.Top);
+        _messages = new MGTextBlock(_window, string.Join("\n", Messages), AllowsInlineFormatting: false)
+        {
+            WrapText = true,
+            Margin = new MonoGame.Extended.Thickness(6, 2),
+        };
+        var messageScroll = new MGScrollViewer(_window) { MaxHeight = 96 };
+        messageScroll.SetContent(_messages);
+        _content.TryAddChild(messageScroll, Dock.Bottom);
+        if (_preview != null)
+        {
+            var preview = _preview.CreateContent();
+            preview.PreferredWidth = 340;
+            _content.TryAddChild(preview, Dock.Right);
+        }
+
+        _center = new MGBorder(_window)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+        };
+        _center.SetContent(View);
+        _content.TryAddChild(_center, Dock.Bottom);
         return _content;
     }
 
@@ -152,7 +177,10 @@ internal sealed class MaterialGraphPanel : IDisposable
         }
 
         _document.Compatibility = new MaterialGraphCompatibility(_mapper);
-        _document.GraphChanged += (_, _) => Inspector.Invalidate();
+        _document.GraphChanged += (_, _) => OnGraphChanged();
+        // The first update checks the graph, and compiles it for the preview without waiting.
+        _changed = true;
+        _changedAt = 0;
         if (_view != null)
         {
             _view.Document = _document;
@@ -284,13 +312,15 @@ internal sealed class MaterialGraphPanel : IDisposable
     }
 
     /// <summary>Called on the game thread each update: writes what a finished compilation gave.</summary>
-    public void Update()
+    public void Update(GameTime gameTime = null)
     {
         Inspector.Update();
         if (_pending is { IsCompleted: true })
         {
             CompleteGeneration();
         }
+
+        UpdatePreview(gameTime);
     }
 
     /// <summary>Waits for the compilation of the last save, so that closing or leaving loses nothing of it.</summary>
@@ -353,6 +383,12 @@ internal sealed class MaterialGraphPanel : IDisposable
         }
 
         _previousIds = null;
+        // What was saved is what the preview shows, unless a later Apply is still compiling.
+        if (_applying == null)
+        {
+            Show(build);
+        }
+
         Generated?.Invoke(this, new MaterialGraphGeneration(build, result));
     }
 
@@ -376,6 +412,9 @@ internal sealed class MaterialGraphPanel : IDisposable
 
     public void Dispose()
     {
+        _preview?.Dispose();
+        _preview = null;
+        CancelApply();
         CompleteGeneration();
         CancelGeneration();
         Generated = null;

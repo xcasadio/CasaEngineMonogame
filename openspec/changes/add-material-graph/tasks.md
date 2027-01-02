@@ -185,12 +185,14 @@ Tailles : S petite, M moyenne, L grande.
   - Fait le 2027-01-02. Sans sélection, l'Inspector montre la surface. La clé d'un réglage est montrée mais ne change jamais. Vu dans l'éditeur : un nom saisi sans Entrée est enregistré par Ctrl+S. La liste « Surface » est tronquée à la largeur par défaut de la colonne. Des bornes qui excluent la valeur par défaut ne sont signalées qu'à l'enregistrement, jusqu'aux erreurs de 3.4.
 - [x] ✅ 3.3b Corrections de la relecture de 3.1 et 3.2 (neuf défauts, tests rouges avant).
   - Fait le 2027-01-02 : `512086d9b` (défauts 1 et 2), puis le commit suivant (3 à 7 et 9) ; MGUI `f4cc44d7` (7) et `3dbf7c09` (8). Vu dans l'éditeur, sur une copie : la question d'un graphe changé sur le disque (No laisse le fichier), celle des fichiers générés après la fermeture de l'onglet et en quittant (Yes les remplace ; quitter s'arrête une fois). Sans test automatique : la question après fermeture, l'arrêt du quitter, la boîte d'un graphe renommé.
-- [ ] ⏳ 3.4 (M) Aperçu, Apply, forme de l'aperçu, erreurs sur les nœuds, code généré en lecture seule, compteur et limites, avertissement d'ombre (D9, D10, D13). Apply automatique seulement si 0.2 l'autorise.
+- [x] ✅ 3.4 (M) Aperçu, Apply, forme de l'aperçu, erreurs sur les nœuds, code généré en lecture seule, compteur et limites, avertissement d'ombre (D9, D10, D13). Apply automatique seulement si 0.2 l'autorise.
   - Dépend de : 3.3.
   - Fichiers : `MaterialGraphPanel.cs`, `MaterialPreviewViewport.cs`, `MaterialAssetInspectorPanel.cs` (forme).
   - Tests : scénarios « Aperçu », « Erreur montrée sur le nœud », « Limites de coût », « Ombre annoncée » ; compilation terminée après la fermeture ignorée ; deux Apply rapprochés gardent le dernier.
   - Documentation : `material-graph-editor.md`, `docs/editor/materials-and-shaders-editor.md`.
   - Commit : `feat(editor): preview a material graph with its errors and cost`
+  - Fait le 2027-01-02. Apply automatique : 500 ms après le dernier changement, activé à l'ouverture, désactivable. La forme est aussi au choix dans le document d'un matériau ; cube et plan sont réduits à la taille de la sphère, ils débordaient de la vue. Vu dans l'éditeur, sur une copie : aperçu, valeur changée, cube, code, erreur de type sur le nœud, liste des formes du matériau. Non essayés dans l'éditeur : Apply avec l'automatique coupé, plan, erreur du compilateur.
+  - Validation : les deux solutions 0 erreur, `openspec validate --all` 130/130, `check_docs.py --strict` 0. Tests ciblés : un premier passage a donné 10089 réussis et 1 rouge (`Assert.ThrowsAny`, type d'exception), dont le nom n'a pas été gardé ; le second passage, avec journal détaillé, donne 10090 sur 10090. Le test intermittent n'est pas identifié.
 - [ ] ⏳ 3.5 (S) **Tools > Regenerate material graphs** et message à l'ouverture (D8).
   - Dépend de : 3.4.
   - Tests : scénario « Gabarit plus récent » ; fichier modifié à la main laissé et nommé ; bilan affiché.

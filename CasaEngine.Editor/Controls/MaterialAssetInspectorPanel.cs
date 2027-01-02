@@ -112,6 +112,10 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
             WrapText = true,
         };
 
+        var shapeSelector = _materialPreview == null
+            ? null
+            : MaterialPreviewViewport.CreateShapeSelector(_window, () => _materialPreview.Shape, shape => _materialPreview.Shape = shape);
+
         // The properties: one inspector, kept for the panel's lifetime, with its own scrolling and search.
         _inspector = new MGInspector(_window)
         {
@@ -126,6 +130,12 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         _root.TryAddChild(_headerText, Dock.Top);
         _root.TryAddChild(_sourceText, Dock.Top);
         _root.TryAddChild(_statusText, Dock.Top);
+        if (shapeSelector != null)
+        {
+            shapeSelector.Margin = new Thickness(8, 0, 8, 6);
+            _root.TryAddChild(shapeSelector, Dock.Top);
+        }
+
         _root.TryAddChild(_inspector, Dock.Top);
 
         RefreshInspector();

@@ -447,6 +447,30 @@ public sealed class MaterialCompiler
         return material;
     }
 
+    // A material of a type that no file declares, for a preview: every value is the default, every texture is empty.
+    internal static ParameterMaterial CreatePreviewMaterial(ProjectMaterialDefinition type, Guid effectId)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+
+        var definition = new MaterialDefinition(effectId.ToString(), type);
+        var values = new Dictionary<string, MaterialValue>(StringComparer.OrdinalIgnoreCase);
+        var textures = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
+        foreach (var property in definition.Properties)
+        {
+            if (property.ValueType == MaterialPropertyType.Texture)
+            {
+                textures.Add(property.Key, null);
+            }
+            else
+            {
+                values.Add(property.Key, property.GetDefaultMaterialValue());
+            }
+        }
+
+        var asset = new MaterialAsset { Name = definition.DisplayName, ShaderAssetId = effectId };
+        return CreateParameterMaterial(asset, definition, values, textures);
+    }
+
     private static UnlitTextureMaterial CreateUnlitTextureMaterial(
         MaterialAsset materialAsset,
         MaterialDefinition definition,
