@@ -54,12 +54,15 @@ Tailles : S petite, M moyenne, L grande.
 
 ## 1. Réglages de matériau sans C#
 
-- [ ] ⏳ 1.1 (M) Lire, valider et enregistrer les types de projet : `.matdef`, chargement à la demande par le registre, clés ignorées avec avertissement (D2, D3).
+- [x] ✅ 1.1 (M) Lire, valider et enregistrer les types de projet : `.matdef`, chargement à la demande par le registre, clés ignorées avec avertissement (D2, D3).
   - Dépend de : 0.2 réussie.
   - Fichiers : `Framework/Materials/Definitions/`, `Serialization/MaterialAssetJsonSerializer.cs`, `Constants.cs` ; écriture dans `CasaEngine.EditorServices/Materials/`.
   - Tests : scénarios « Fichier de définition », « Matériaux existants inchangés », « Réglage retiré ou changé de type » ; zéro réglage ; changement de projet ; aller-retour.
   - Documentation : nouveau guide `material-definitions.md` dans `docs/engine/`, index.
   - Commit : `feat(materials): define a material type in a project file`
+  - Fait le 2027-01-02. Les 24 `.material` de `Projects/`, lus puis réécrits avant et après le changement, donnent les mêmes octets.
+  - Deux points que D2 et D3 ne disaient pas : une valeur hors des bornes d'un type de projet est ignorée comme une valeur du mauvais type ; un réglage sans `default` vaut 0 ramené dans les bornes, `false`, blanc, le vecteur nul ou aucune texture.
+  - Le mode de surface (`MaterialSurfaceMode`) passe du gabarit au runtime, qui en a besoin.
 - [ ] ⏳ 1.2 (M) Dessiner ces matériaux : `ParameterMaterial`, mode de surface, temps du monde, textures vides, filtrage, valeurs par objet (D5, D6).
   - Dépend de : 1.1.
   - Fichiers : `Framework/Materials/Runtime/`, `Compilation/MaterialCompiler.cs`, `MaterialRenderStateResolver.cs`, `MaterialInstancePropertyBlockMapper.cs`, `Framework/Rendering/Draw/`, `StaticMeshRendererComponent.cs`.

@@ -1,0 +1,200 @@
+using CasaEngine.Core.Serialization;
+using CasaEngine.EditorServices.Materials;
+using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Materials.Serialization;
+using CasaEngine.Tests.Application;
+using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
+using Xunit;
+
+namespace CasaEngine.Tests.Rendering;
+
+[Collection(ProjectEnvironmentCollection.Name)]
+public sealed class ProjectMaterialDefinitionTests : IDisposable
+{
+    private static readonly Guid DefinitionId = new("6f3a1c52-0d7e-4e1a-9a10-2b6a5c1d9e01");
+    private static readonly Guid ShaderId = new("6f3a1c52-0d7e-4e1a-9a10-2b6a5c1d9e02");
+
+    private readonly string _folder = Directory.CreateTempSubdirectory("casa-matdef").FullName;
+    private readonly string _previousProjectPath = EngineEnvironment.ProjectPath;
+
+    public ProjectMaterialDefinitionTests()
+    {
+        AssetCatalog.ClearInternal();
+        EngineEnvironment.ProjectPath = _folder;
+    }
+
+    public void Dispose()
+    {
+        AssetCatalog.ClearInternal();
+        EngineEnvironment.ProjectPath = _previousProjectPath;
+        Directory.Delete(_folder, true);
+    }
+
+    private const string Shield = """
+        {
+          "version": 1,
+          "name": "Energy shield",
+          "shader_asset_id": "6f3a1c52-0d7e-4e1a-9a10-2b6a5c1d9e02",
+          "surface": "Transparent",
+          "two_sided": false,
+          "parameters": [
+            { "key": "color", "name": "Shield color", "type": "Color", "shader_parameter": "P_color", "default": { "r": 64, "g": 160, "b": 255, "a": 255 } },
+            { "key": "power", "name": "Edge width", "type": "Float", "shader_parameter": "P_power", "default": 3, "min": 0.5, "max": 8 },
+            { "key": "pattern", "name": "Pattern", "type": "Texture", "shader_parameter": "P_pattern", "empty_texture": "White" }
+          ]
+        }
+        """;
+
+    private void Publish(string json, Guid? id = null, string fileName = "shield.matdef")
+    {
+        File.WriteAllText(Path.Combine(_folder, fileName), json);
+        AssetCatalog.AddInternal(id ?? DefinitionId, fileName, fileName);
+    }
+
+    private static MaterialAsset LoadMaterial(string properties)
+    {
+        var material = new MaterialAsset();
+        material.Load(JsonHelper.ParseObject(
+            $$"""
+            { "id": "{{Guid.NewGuid()}}", "name": "shield", "definition_id": "{{DefinitionId}}", "queue": "Transparent",
+              "properties": {{properties}} }
+            """));
+        return material;
+    }
+
+    [Fact]
+    public void AMaterialOfAProjectType_ReadsItsValuesAndTheDefaults()
+    {
+        Publish(Shield);
+
+        var material = LoadMaterial("""{ "power": 5 }""");
+
+        var definition = material.GetRequiredDefinition();
+        Assert.Equal("Energy shield", definition.DisplayName);
+        Assert.Equal(ShaderId, definition.Project.ShaderAssetId);
+        Assert.Equal(MaterialSurfaceMode.Transparent, definition.Project.Surface);
+        Assert.False(definition.Project.TwoSided);
+        Assert.Equal(MaterialValue.FromFloat(5f), material.GetPropertyValueOrDefault("power"));
+        Assert.Equal(MaterialValue.FromColor(new Color(64, 160, 255, 255)), material.GetPropertyValueOrDefault("color"));
+        Assert.Equal(MaterialValue.FromTextureId(Guid.Empty), material.GetPropertyValueOrDefault("pattern"));
+        Assert.Empty(material.Validate());
+        Assert.Same(definition, MaterialDefinitionRegistry.GetRequiredById(DefinitionId.ToString().ToUpperInvariant()));
+        Assert.DoesNotContain(MaterialDefinitionRegistry.All, other => other.Project != null);
+    }
+
+    [Fact]
+    public void ATypeWithoutAnyParameter_IsAccepted()
+    {
+        Publish("""{ "version": 1, "name": "Flat", "shader_asset_id": "6f3a1c52-0d7e-4e1a-9a10-2b6a5c1d9e02" }""");
+
+        var definition = MaterialDefinitionRegistry.GetRequiredById(DefinitionId.ToString());
+
+        Assert.Empty(definition.Properties);
+        Assert.Null(definition.Project.Surface);
+        Assert.Null(definition.Project.TwoSided);
+    }
+
+    [Fact]
+    public void ARemovedParameterOrAValueOfAnotherType_LeavesTheOtherValuesAndIsNotSavedAgain()
+    {
+        Publish(Shield);
+
+        var material = LoadMaterial("""{ "power": true, "gone": 2, "color": { "r": 1, "g": 2, "b": 3, "a": 4 } }""");
+
+        Assert.Equal(MaterialValue.FromFloat(3f), material.GetPropertyValueOrDefault("power"));
+        Assert.Equal(MaterialValue.FromColor(new Color(1, 2, 3, 4)), material.GetPropertyValueOrDefault("color"));
+        var node = new JObject();
+        MaterialAssetJsonWriter.Save(material, node);
+        Assert.Equal(new[] { "color" }, ((JObject)node["properties"]!).Properties().Select(property => property.Name));
+        Assert.Equal(DefinitionId.ToString(), node["definition_id"]!.Value<string>());
+    }
+
+    [Fact]
+    public void AValueOutsideTheBounds_FallsBackToTheDefault()
+    {
+        Publish(Shield);
+
+        var material = LoadMaterial("""{ "power": 20 }""");
+
+        Assert.Equal(MaterialValue.FromFloat(3f), material.GetPropertyValueOrDefault("power"));
+    }
+
+    [Fact]
+    public void EachIgnoredValue_IsWarnedOncePerMaterialAndKey()
+    {
+        var material = Guid.NewGuid();
+
+        Assert.True(MaterialDefinitionRegistry.ShouldWarnIgnoredValue(material, "gone"));
+        Assert.False(MaterialDefinitionRegistry.ShouldWarnIgnoredValue(material, "gone"));
+        Assert.True(MaterialDefinitionRegistry.ShouldWarnIgnoredValue(material, "other"));
+        Assert.True(MaterialDefinitionRegistry.ShouldWarnIgnoredValue(Guid.NewGuid(), "gone"));
+    }
+
+    [Fact]
+    public void ABuiltInType_StillRefusesAnUnknownKey()
+    {
+        var material = new MaterialAsset();
+
+        Assert.Throws<KeyNotFoundException>(() => material.Load(JsonHelper.ParseObject(
+            $$"""{ "id": "{{Guid.NewGuid()}}", "name": "m", "definition_id": "unlit-texture", "properties": { "gone": 1 } }""")));
+    }
+
+    [Fact]
+    public void AnotherProject_ForgetsTheTypes()
+    {
+        Publish(Shield);
+        var first = MaterialDefinitionRegistry.GetRequiredById(DefinitionId.ToString());
+
+        AssetCatalog.ClearInternal();
+
+        Assert.False(MaterialDefinitionRegistry.TryGetById(DefinitionId.ToString(), out _));
+        Publish(Shield.Replace("Energy shield", "Other shield"));
+        var second = MaterialDefinitionRegistry.GetRequiredById(DefinitionId.ToString());
+        Assert.NotSame(first, second);
+        Assert.Equal("Other shield", second.DisplayName);
+    }
+
+    [Theory]
+    [InlineData("\"version\": 1", "\"version\": 2", "version")]
+    [InlineData("\"key\": \"power\"", "\"key\": \"COLOR\"", "parameters[1].key")]
+    [InlineData("\"type\": \"Float\"", "\"type\": \"Matrix\"", "parameters[1].type")]
+    [InlineData("\"type\": \"Float\"", "\"type\": \"Enum\"", "parameters[1].type")]
+    [InlineData("P_power", "FogColor", "parameters[1].shader_parameter")]
+    [InlineData("P_power", "MaterialTime", "parameters[1].shader_parameter")]
+    [InlineData("P_power", "Alpha", "parameters[1].shader_parameter")]
+    [InlineData("P_power", "P_color", "parameters[1].shader_parameter")]
+    [InlineData("\"default\": 3", "\"default\": true", "parameters[1].default")]
+    [InlineData("\"default\": 3", "\"default\": 9", "parameters[1].default")]
+    [InlineData("\"min\": 0.5", "\"min\": 80", "parameters[1].min")]
+    [InlineData("\"surface\": \"Transparent\"", "\"surface\": \"Glass\"", "surface")]
+    public void AFileWithAMistake_IsRefusedAndTheMessageNamesTheFileAndTheField(string search, string replacement, string field)
+    {
+        Publish(Shield.Replace(search, replacement));
+
+        var exception = Assert.Throws<InvalidDataException>(() => MaterialDefinitionRegistry.GetRequiredById(DefinitionId.ToString()));
+
+        Assert.Contains("shield.matdef", exception.Message);
+        Assert.Contains($"'{field}'", exception.Message);
+        Assert.False(MaterialDefinitionRegistry.TryGetById(DefinitionId.ToString(), out _));
+    }
+
+    [Fact]
+    public void ReadingWritingAndReadingAgain_GivesTheSameBytes()
+    {
+        var first = ProjectMaterialDefinitionJsonSerializer.Load(JsonHelper.ParseObject(Shield), "shield.matdef");
+        var written = new JObject();
+        ProjectMaterialDefinitionJsonWriter.Save(first, written);
+
+        var second = ProjectMaterialDefinitionJsonSerializer.Load(JsonHelper.ParseObject(written.ToString()), "shield.matdef");
+        var writtenAgain = new JObject();
+        ProjectMaterialDefinitionJsonWriter.Save(second, writtenAgain);
+
+        Assert.Equal(written.ToString(), writtenAgain.ToString());
+        Assert.Equal(first.Name, second.Name);
+        Assert.Equal(first.ShaderAssetId, second.ShaderAssetId);
+        Assert.Equal(first.Surface, second.Surface);
+        Assert.Equal(first.TwoSided, second.TwoSided);
+        Assert.Equal(first.Parameters, second.Parameters);
+    }
+}

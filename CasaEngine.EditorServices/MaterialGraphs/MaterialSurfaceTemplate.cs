@@ -2,15 +2,6 @@ using System.Text;
 
 namespace CasaEngine.EditorServices.MaterialGraphs;
 
-/// <summary>How a surface covers what is behind it.</summary>
-public enum MaterialSurfaceMode
-{
-    Opaque,
-    Masked,
-    Transparent,
-    Additive,
-}
-
 /// <summary>What a surface puts into the template.</summary>
 /// <param name="Mode">How the surface covers what is behind it.</param>
 /// <param name="Parameters">HLSL declarations of the parameters and textures the body reads.</param>

@@ -1,3 +1,9 @@
+using CasaEngine.Core.Logging;
+using CasaEngine.Core.Serialization;
+using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Materials.Serialization;
+using Newtonsoft.Json;
+
 namespace CasaEngine.Framework.Materials.Definitions;
 
 public static class MaterialDefinitionRegistry
@@ -7,6 +13,11 @@ public static class MaterialDefinitionRegistry
     private static readonly Dictionary<string, MaterialDefinition> DefinitionsById = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<Type, MaterialDefinition> DefinitionsByRuntimeType = new();
     private static IReadOnlyList<MaterialDefinition> DefinitionsSnapshot = Array.Empty<MaterialDefinition>();
+
+    // The types of the .matdef files of the project, read on first demand and dropped with the catalog.
+    private static readonly Dictionary<Guid, MaterialDefinition> ProjectDefinitions = new();
+    private static readonly Dictionary<Guid, string> ProjectFailures = new();
+    private static readonly HashSet<(Guid, string)> WarnedValues = new();
 
     static MaterialDefinitionRegistry()
     {
@@ -74,7 +85,74 @@ public static class MaterialDefinitionRegistry
 
         lock (Sync)
         {
-            return DefinitionsById.TryGetValue(id, out definition!);
+            return DefinitionsById.TryGetValue(id, out definition!) || TryGetProjectDefinition(id, out definition, out _);
+        }
+    }
+
+    /// <summary>
+    /// Forgets the types read from <c>.matdef</c> files: they are read again on the next demand. Called when the asset catalog
+    /// is cleared or loaded.
+    /// </summary>
+    public static void ForgetProjectDefinitions()
+    {
+        lock (Sync)
+        {
+            ProjectDefinitions.Clear();
+            ProjectFailures.Clear();
+            WarnedValues.Clear();
+        }
+    }
+
+    internal static bool ShouldWarnIgnoredValue(Guid materialAssetId, string key)
+    {
+        lock (Sync)
+        {
+            return WarnedValues.Add((materialAssetId, key));
+        }
+    }
+
+    // The id of a project type is the asset id of its .matdef file. A file that cannot be read is reported once.
+    private static bool TryGetProjectDefinition(string id, out MaterialDefinition definition, out string failure)
+    {
+        definition = null;
+        failure = null;
+        if (!Guid.TryParse(id, out var assetId))
+        {
+            return false;
+        }
+
+        var assetInfo = AssetCatalog.Get(assetId);
+        if (assetInfo == null
+            || !Path.GetExtension(assetInfo.FileName).Equals(Constants.FileNameExtensions.MaterialDefinition, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (ProjectDefinitions.TryGetValue(assetId, out definition))
+        {
+            return true;
+        }
+
+        if (ProjectFailures.TryGetValue(assetId, out failure))
+        {
+            return false;
+        }
+
+        var fileName = Path.Combine(EngineEnvironment.ResolveProjectPath(EngineEnvironment.ProjectPath), assetInfo.FileName);
+        try
+        {
+            var node = JsonHelper.ParseObject(File.ReadAllText(fileName));
+            var project = ProjectMaterialDefinitionJsonSerializer.Load(node, assetInfo.FileName);
+            definition = new MaterialDefinition(assetId.ToString(), project);
+            ProjectDefinitions.Add(assetId, definition);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or ArgumentException)
+        {
+            failure = $"Material definition '{assetInfo.FileName}' cannot be read: {exception.Message}";
+            ProjectFailures.Add(assetId, failure);
+            Logs.WriteError(failure);
+            return false;
         }
     }
 
@@ -93,6 +171,14 @@ public static class MaterialDefinitionRegistry
         if (TryGetById(id, out var definition))
         {
             return definition;
+        }
+
+        lock (Sync)
+        {
+            if (!TryGetProjectDefinition(id, out _, out var failure) && failure != null)
+            {
+                throw new InvalidDataException(failure);
+            }
         }
 
         throw new KeyNotFoundException($"Unknown material definition '{id}'.");

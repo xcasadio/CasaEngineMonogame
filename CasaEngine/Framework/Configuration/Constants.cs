@@ -30,6 +30,7 @@ public static class Constants
         public const string SkeletonAnimation = ".skeletonAnim";
         public const string RetargetProfile = ".retargetProfile";
         public const string Material = ".material";
+        public const string MaterialDefinition = ".matdef";
         public const string Environment = ".environment";
         public const string Shader = ".shader";
         public const string Particle = ".particle";

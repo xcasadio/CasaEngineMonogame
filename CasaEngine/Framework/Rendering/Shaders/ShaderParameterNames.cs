@@ -30,6 +30,8 @@ public static class ShaderParameterNames
     public const string ReflectionMultiplyBase = "ReflectionMultiplyBase";
     public const string ReflectionMultiplyFactor = "ReflectionMultiplyFactor";
     public const string Alpha = "Alpha";
+    /// <summary>The scaled time of the world, for the effect of a project material type (ADR-0659).</summary>
+    public const string MaterialTime = "MaterialTime";
     public const string AlphaCutoff = "AlphaCutoff";
     public const string OpacityTexture = "OpacityTexture";
     internal const string SkinnedSourceCoverage = "SkinnedSourceCoverage";

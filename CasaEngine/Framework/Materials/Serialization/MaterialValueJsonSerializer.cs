@@ -26,6 +26,25 @@ public static class MaterialValueJsonSerializer
         };
     }
 
+    /// <summary>True when <paramref name="token"/> has the shape a value of <paramref name="type"/> is written with.</summary>
+    internal static bool IsTokenOfType(MaterialPropertyType type, JToken token)
+        => type switch
+        {
+            MaterialPropertyType.Float => token.Type is JTokenType.Integer or JTokenType.Float,
+            MaterialPropertyType.Integer => token.Type == JTokenType.Integer,
+            MaterialPropertyType.Boolean => token.Type == JTokenType.Boolean,
+            MaterialPropertyType.Color => IsObjectOfSize(token, 4),
+            MaterialPropertyType.Vector2 => IsObjectOfSize(token, 2),
+            MaterialPropertyType.Vector3 => IsObjectOfSize(token, 3),
+            MaterialPropertyType.Vector4 => IsObjectOfSize(token, 4),
+            MaterialPropertyType.Texture => token.Type == JTokenType.Null
+                || (token.Type == JTokenType.String && Guid.TryParse(token.Value<string>(), out _)),
+            _ => token.Type == JTokenType.String,
+        };
+
+    private static bool IsObjectOfSize(JToken token, int size)
+        => token is JObject node && node.Count == size;
+
     public static MaterialValue LoadTyped(JObject node)
     {
         ArgumentNullException.ThrowIfNull(node);
