@@ -1295,7 +1295,7 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
     [Fact]
     public void Choosing_The_Bone_Already_Written_In_A_Sample_Effect_Saves_The_Same_Bytes()
     {
-        string sample = Path.Combine(CasaEngine.Tests.Scene.LegacyCameraEntityDataTests.FindRepositoryRoot(), "Projects", "SkinnedAnimationSample", "Effects", "HandSparkPreview.vfx");
+        string sample = Path.Combine(TestRepository.FindRoot(), "Projects", "SkinnedAnimationSample", "Effects", "HandSparkPreview.vfx");
         string path = Path.Combine(_projectDirectory, "joints.vfx");
         File.Copy(sample, path);
         Assert.True(VisualEffectAssetInspectorPanel.TryLoadAsset(path, out VisualEffectAsset? effect, out string error), error);

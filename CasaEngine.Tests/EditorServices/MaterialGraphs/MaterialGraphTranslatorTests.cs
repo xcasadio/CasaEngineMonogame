@@ -73,7 +73,7 @@ public sealed partial class MaterialGraphTranslatorTests
             CultureInfo.CurrentCulture = previous;
         }
 
-        var file = Path.Combine(LegacyCameraEntityDataTests.FindRepositoryRoot(),
+        var file = Path.Combine(TestRepository.FindRoot(),
             "CasaEngine.Tests", "EditorServices", "MaterialGraphs", "Golden", name + ".txt");
         if (System.Environment.GetEnvironmentVariable("CASAENGINE_UPDATE_GOLDEN") == "1")
         {

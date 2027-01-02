@@ -22,7 +22,7 @@ namespace CasaEngine.Tests.Rendering;
 public sealed class MaterialGraphSampleTests : IDisposable
 {
     private readonly string _previousProjectPath = EngineEnvironment.ProjectPath;
-    private readonly string _root = Path.Combine(LegacyCameraEntityDataTests.FindRepositoryRoot(), "Projects", "MaterialGraphSample");
+    private readonly string _root = Path.Combine(TestRepository.FindRoot(), "Projects", "MaterialGraphSample");
 
     public MaterialGraphSampleTests()
     {

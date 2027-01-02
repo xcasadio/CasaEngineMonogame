@@ -186,7 +186,7 @@ public sealed class ParticleContactSampleTests(ITestOutputHelper output)
     [InlineData(60, 6)]
     public void WeakBounceSampleShowsOneAutomaticAndTwoExplicitContacts(int cadence, int firstContact)
     {
-        string project = Path.Combine(LegacyCameraEntityDataTests.FindRepositoryRoot(), "Projects", "SkinnedAnimationSample");
+        string project = Path.Combine(TestRepository.FindRoot(), "Projects", "SkinnedAnimationSample");
         JToken catalogue = JObject.Parse(File.ReadAllText(Path.Combine(project, "AssetInfos.json")))["asset_infos"]!;
         JToken effectEntry = Assert.Single(catalogue, entry => (string)entry["name"]! == "ParticleRestSpeed");
         JToken[] elements = ReadAsset(effectEntry)["elements"]!.ToArray();
@@ -268,7 +268,7 @@ public sealed class ParticleContactSampleTests(ITestOutputHelper output)
 
     private static ParticleEffectAsset Load(string name)
     {
-        string path = Path.Combine(LegacyCameraEntityDataTests.FindRepositoryRoot(), "Projects", "SkinnedAnimationSample", "Particles", name + ".particle");
+        string path = Path.Combine(TestRepository.FindRoot(), "Projects", "SkinnedAnimationSample", "Particles", name + ".particle");
         var asset = new ParticleEffectAsset();
         asset.Load(JObject.Parse(File.ReadAllText(path)));
         Assert.Empty(asset.Validate());

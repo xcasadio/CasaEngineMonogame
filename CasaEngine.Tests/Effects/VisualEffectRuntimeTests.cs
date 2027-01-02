@@ -1118,7 +1118,7 @@ public sealed partial class VisualEffectRuntimeTests
     {
         const int cadence = 15;
         const string handName = "mixamorig:LeftHand";
-        string sample = Path.Combine(LegacyCameraEntityDataTests.FindRepositoryRoot(), "Projects", "SkinnedAnimationSample");
+        string sample = Path.Combine(TestRepository.FindRoot(), "Projects", "SkinnedAnimationSample");
         JToken entries = JObject.Parse(File.ReadAllText(Path.Combine(sample, "AssetInfos.json")))["asset_infos"]!;
         var effect = new VisualEffectAsset();
         var sparks = new ParticleEffectAsset();
