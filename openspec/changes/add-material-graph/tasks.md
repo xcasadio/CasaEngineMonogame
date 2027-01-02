@@ -146,6 +146,7 @@ Tailles : S petite, M moyenne, L grande.
   - Dépend de : 3.1.
   - Fichiers : `CasaEngine.Editor/Controls/MaterialGraphPanel.cs` et `GameEditor.MaterialGraph.cs`, nouveaux ; menu du Content Browser.
   - Ctrl+Z, voir O1 : le graphe ne doit annuler que dans son document ; test rouge d'abord, vert après.
+  - Fichiers partagés (O3) : quand l'enregistrement refuse de générer, proposer dans l'écran « Générer ses propres fichiers », qui vide les deux identifiants du graphe ouvert et enregistre. Cela suffit quand la copie a un autre nom ou un autre dossier ; pour le nom repris d'un graphe renommé, seul un autre nom convient.
   - Tests : scénario « Annulation du graphe » pour chaque geste ; raccourcis de l'éditeur non pris ; deux graphes ouverts ; ouvrir sans modifier n'écrit rien.
   - Documentation : nouveau guide `material-graph-editor.md` dans `docs/editor/`, index ; `docs/editor/graph_node_architecture_recommendation.md` et ses notes.
   - Commit : `feat(editor): edit material graphs`
@@ -201,11 +202,13 @@ Plan approuvé le 2027-01-01, avec ces quatre réponses :
   - Pour 3.2, quelle que soit la réponse : Ctrl+Z avec le graphe sous le clavier annule aussi dans l'éditeur (`TryGetHistoryShortcut`, `CasaEngine.Editor/GameEditor.cs`). Commencer par un test rouge.
 - O2 (relecture de l'étape 1) : une valeur hors des bornes d'un type de projet est-elle ignorée (le défaut s'applique, comme aujourd'hui, et l'enregistrement suivant la perd) ou ramenée à la borne la plus proche (avis du relecteur) ? Posée à l'auteur par le coordinateur ; le code n'a pas changé. Les valeurs par objet suivent la même règle : hors bornes, elles sont ignorées et la valeur du matériau s'applique. Ne bloque pas l'étape 2.
 
-- O3 (2.4) : réglé après la relecture de l'étape 2. La copie d'un `.materialgraph` dans le Content Browser vide les deux identifiants ; deux graphes du projet qui nomment les mêmes fichiers générés sont refusés à l'enregistrement, rien n'est écrit (pas même le graphe, une exception à « Enregistrement sûr »).
+- O3 (2.4) : réglé après la relecture de l'étape 2. La copie d'un `.materialgraph` dans le Content Browser vide les deux identifiants ; quand deux graphes du projet nomment les mêmes fichiers générés, l'enregistrement écrit le `.materialgraph` et refuse le `.fx` et le `.matdef`, avec un message propre à la copie et un autre au nom repris d'un graphe renommé (« Enregistrement sûr », sans exception).
 
 ## Relecture de l'étape 2
 
 Les neuf défauts de la relecture du 2027-01-02 sont corrigés : copie d'un graphe (1), identifiants repris des fichiers voisins catalogués (2), clé inconnue refusée (3), fichier plus récent ouvert en lecture seule (4), nombres non finis (5), clé finissant par un saut de ligne (6), couple `.matdef` et `.fx` (7), graphe compilé et graphe écrit identiques (8), tableaux d'un effet et référence dans `overview.md` (9).
+
+Relecture des corrections : le `.materialgraph` est écrit même quand la génération est refusée (le travail en cours n'est plus perdu), et un voisin illisible faute de droits n'arrête plus l'enregistrement.
 
 ## Workflow follow-up
 
