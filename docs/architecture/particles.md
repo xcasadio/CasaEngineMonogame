@@ -161,7 +161,7 @@ The component keys are written by `EditorEntityJsonSerializer.SaveParticleSystem
 
 ## Extension points
 
-None designed for contributors. `ParticleEmitterProgram` and its passes (`ParticlePass`) are `internal` and built from the emitter definition; there is no module list in the asset and no registry. A new asset type could be added through `AssetLoaderRegistry`. The unbuilt stackable-module direction is in [../engine/particle-system-v1-v2-migration-design-notes.md](../engine/particle-system-v1-v2-migration-design-notes.md).
+None designed for contributors. The asset holds a stack of modules ([ADR-0656](../decisions/0656-a-particle-emitter-is-a-stack-of-modules.md)) whose list of types is closed (`EmitterModuleType.All`); `ParticleEmitterProgram` and its passes (`ParticlePass`) are `internal` and built from that stack when the runtime is built. There is no registry. A new asset type could be added through `AssetLoaderRegistry`.
 
 ## Performance constraints
 
@@ -176,10 +176,10 @@ Rules of `AGENTS.md` section 9.3, as the code stands:
 
 - Three-layer split: authoring data (`Authoring/`), runtime state (`Runtime/`), render data (`Rendering/`).
 - Object pool with a free list and an alive list (`ParticleEmitterRuntime`).
-- Strategy seam, internal only: `IParticleEmitterInitializeModule`, `IParticleEmitterUpdateModule`.
+- Compiled passes, internal only: `ParticleEmitterProgram` turns the stack into `ParticlePass` arrays, one virtual call per module and per step, none per particle.
 - Flushable renderer: `ParticleRendererComponent : DrawableGameComponent, IViewFlushableRenderer`, fed by `Submit` and drained by `Flush`.
 - Counted asset handle (ADR-0037).
-- Duplicates the review lists (before the merge of `main`), as facts: three readers of a `.particle` with different error handling (X1); `NormalizeOrFallback` copied in `ParticleShapeSampler` and `FixedParticleEmitterRuntimeModules` (X2); the same keyed linear interpolation three times in `FloatCurve.Evaluate`, `ColorGradient.EvaluateColor` and `EvaluateAlpha` (X3); validation of `SimulationSpeed` and `EmissionScale` and the elapsed-milliseconds helper copied at several levels (X4); two per-byte colour multiplications (X5); and a candidate overlap between `ParticleRenderPacketSorter` and `SortKeyGenerator` (C1). See [the review](../audits/retrodoc-review-particles.md).
+- Duplicates the review lists (before the merge of `main`), as facts: three readers of a `.particle` with different error handling (X1); `NormalizeOrFallback` copied in `ParticleShapeSampler` and `ParticleEmitterProgram` (X2); the same keyed linear interpolation three times in `FloatCurve.Evaluate`, `ColorGradient.EvaluateColor` and `EvaluateAlpha` (X3); validation of `SimulationSpeed` and `EmissionScale` and the elapsed-milliseconds helper copied at several levels (X4); two per-byte colour multiplications (X5); and a candidate overlap between `ParticleRenderPacketSorter` and `SortKeyGenerator` (C1). See [the review](../audits/retrodoc-review-particles.md).
 
 ## Related ADRs
 

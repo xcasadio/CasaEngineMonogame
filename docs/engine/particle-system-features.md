@@ -3,10 +3,10 @@
 > **Status:** Partial
 > **Verified against:** `008bbaffc`, plus the demo and documentation task of the same plan and [discrete spawn sampling](../tasks/particle-events-tasks.md); the loop of the component, the disabled emitter and the always visible effect against `984095ee5` (code); the shared order of the particle effects (ADR-0590) against `7488816f8` + this change (tests)
 > **Verification:** manual check missing
-> **Summary:** The CPU billboard particle system: `.particle` effect assets, fixed authoring modules, runtime pools, render packets, `ParticleSystemComponent`, the additions used by visual effects (seed, random flip, camera offset, exact step playback driven by an owner, shape arc and orientation, per-axis start velocity and damping, uniform start size), and the editor tools around them. Stackable modules, GPU simulation and the other roadmap items are in the design notes.
+> **Summary:** The CPU billboard particle system: `.particle` effect assets, a stack of modules per emitter, runtime pools, render packets, `ParticleSystemComponent`, the additions used by visual effects (seed, random flip, camera offset, exact step playback driven by an owner, shape arc and orientation, per-axis start velocity and damping, uniform start size), and the editor tools around them. GPU simulation and the other roadmap items are in the design notes.
 > **Code:** `CasaEngine/Framework/Particles/`, `ParticleSystemComponent`, `ParticleRendererComponent`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`
 
-The system has three layers: authoring data (`ParticleEffectAsset`), runtime state (`ParticleRuntimeInstance`) and rendering (`ParticleRenderPacket` extraction plus `ParticleRendererComponent`). Everything is CPU based. The V1-to-V2 direction (modules compiled into an internal runtime pipeline) is in [particle-system-v1-v2-migration.md](particle-system-v1-v2-migration.md); the unbuilt specification (stackable modules, GPU, general collisions, lit particles, overrides, budgets) is in [particle-system-features-design-notes.md](particle-system-features-design-notes.md).
+The system has three layers: authoring data (`ParticleEffectAsset`), runtime state (`ParticleRuntimeInstance`) and rendering (`ParticleRenderPacket` extraction plus `ParticleRendererComponent`). Everything is CPU based. Each emitter is a stack of modules, compiled into passes when a runtime is built; the unbuilt specification (GPU, general collisions, lit particles, overrides, budgets) is in [particle-system-features-design-notes.md](particle-system-features-design-notes.md).
 
 ## Architecture
 
@@ -95,7 +95,7 @@ Instance members: `Play`, `Pause`, `Stop(clearParticles)`, `Restart(clearParticl
 
 `Step` allocates nothing and returns the number of particles born. `Update(dt)` is unchanged.
 
-### Spawning (`FixedParticleEmitterRuntimeModules`)
+### Spawning (`ParticleEmitterProgram`)
 
 Position and direction come from `ParticleShapeSampler.Sample`:
 
@@ -296,9 +296,9 @@ The instance captures events by value, up to three per source pool slot per call
 
 If the target pool is full, existing children are left alive and extra births are counted in `ParticleRuntimeInstance.RejectedSubEmitterBirthCount`. Clear, or a stop or restart that clears particles, resets the counter. Routes are resolved once when the runtime is created. Missing or duplicate identifiers, `Local` targets, self-links and chains are invalid.
 
-### Internal module seam
+### Compiled passes
 
-`ParticleEmitterRuntime` runs its spawn and update through the internal interfaces `IParticleEmitterInitializeModule` and `IParticleEmitterUpdateModule` (`Runtime/ParticleRuntimeModuleInterfaces.cs`), implemented by one `FixedParticleEmitterRuntimeModules` built from the emitter definition. They are not public and there is no module list in the asset.
+A `ParticleEmitterRuntime` compiles the stack of its definition into an internal `ParticleEmitterProgram` when it is built: one pass per module that has work, run over the living particles. Which modules exist is read then; a setting changed while the effect plays is followed only if its module was already there.
 
 ## Rendering
 

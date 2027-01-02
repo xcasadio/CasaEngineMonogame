@@ -147,7 +147,7 @@ At the end of part B: the file `Particles/TutFire.particle` of the copy holds th
 - Part A: compare the window with the picture above; the fire flickers, so its exact shape differs from one capture to the next.
 - Step 10: the tab title ends with ` *` and `particle.get` (or the Inspector) reads 40.
 - Step 11: after the undo, **Rate** reads 24 again.
-- Step 13: read the saved file: `jq '.emitters[0] | {rate: .emission.rate_over_time, blend: .renderer.blend_mode}' <copy>/SpriteCutsceneSample/Particles/TutFire.particle` gives `{"rate":40.0,"blend":"Alpha"}`.
+- Step 13: read the saved file: `jq '.emitters[0].modules | {rate: (.[] | select(.type == "rate") | .rate), blend: (.[] | select(.type == "draw") | .blend_mode)}' <copy>/SpriteCutsceneSample/Particles/TutFire.particle` gives `{"rate":40.0,"blend":"Alpha"}`.
 - Step 14: `casa-editor call entity.get '{"entity_id":"<id>"}' --pid <pid>` lists the component `Particle System`; `casa-editor call world.entities --pid <pid>` shows it with the placement `child`.
 
 ## Screenshots

@@ -4,7 +4,7 @@
 > **Verified against:** `2c6f8cae`
 > **Verification:** code
 > **Summary:** Specification passages for the particle system that the code does not contain: stackable modules, GPU simulation, overrides, advanced editor features, modern-engine feature catalogue, performance budgets and the roadmap beyond the fixed-module CPU V1.
-> **Code:** none yet; the built V1 is described in [particle-system-features.md](particle-system-features.md) and the V2 direction in [particle-system-v1-v2-migration.md](particle-system-v1-v2-migration.md)
+> **Code:** none yet; what is built is described in [particle-system-features.md](particle-system-features.md)
 
 These passages are taken from the original functional specification. They describe what the code does not contain. When a passage overlaps a feature that is already built (flipbook, presets, undo/redo, hot reload), the description in the main document prevails.
 

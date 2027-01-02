@@ -32,8 +32,8 @@ Ajouté depuis la « V1 » : rendu `Mesh` et sa rotation, quads étirés, rubans
 
 | Document | Ce qui est faux aujourd'hui |
 | --- | --- |
-| `docs/engine/particle-system-v1-v2-migration.md` | Version « currently 2 », trois mélanges, et « none of it exists » pour les collisions, sous-émetteurs, rubans, quads étirés, maillages et attracteurs. Une version absente serait lue comme `CurrentVersion` ; elle l'est comme 2. |
-| `docs/engine/particle-system-v1-v2-migration-design-notes.md` | Propose un champ `modules` à côté des champs fixes : deux chemins, refusés ici. |
+| Le guide de migration V1/V2 (supprimé depuis) | Version « currently 2 », trois mélanges, et « none of it exists » pour les collisions, sous-émetteurs, rubans, quads étirés, maillages et attracteurs. Une version absente serait lue comme `CurrentVersion` ; elle l'est comme 2. |
+| Ses notes de conception (supprimées depuis) | Propose un champ `modules` à côté des champs fixes : deux chemins, refusés ici. |
 | `docs/engine/particle-system-features-design-notes.md` | Décrit comme à faire des éléments livrés (rubans, quads étirés, maillages, collision de plan, attraction). |
 | `docs/engine/particles.md`, `docs/architecture/particles.md` | Version 8, écriture « from 2 to 8 » ; `particles.md` dit à deux endroits le contraire sur l'asset illisible (D15). |
 | `docs/editor/particles-editor.md` | « Version: 7 » pour tout fichier ; le panneau affiche la version courante, 10. |
