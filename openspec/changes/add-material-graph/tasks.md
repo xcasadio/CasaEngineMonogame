@@ -32,10 +32,25 @@ Tailles : S petite, M moyenne, L grande.
     | Image, quinze cas | 0 pixel différent | 0 | passe |
 
     La médiane sous 1,5 s autorise l'Apply automatique (D9).
-- [ ] ⏳ 0.3 (S) Relire et essayer `MGGraphView` avec 30 puis 60 nœuds dans un panneau d'essai non livré (D12). Noter ici les mesures, les défauts et l'effet sur l'étape 3.
+- [ ] ⚠️ 0.3 (S) Relire et essayer `MGGraphView` avec 30 puis 60 nœuds dans un panneau d'essai non livré (D12). Noter ici les mesures, les défauts et l'effet sur l'étape 3.
   - Dépend de : 0.2 réussie.
   - Tests : suite `Graph` de MGUI ; allocation et temps par image mesurés ; rejeu d'entrées et captures.
   - Commit : `docs(openspec): record the trial of the graph control`
+  - Essai du 2027-01-02, même machine, MGUI `13ba663b`, éditeur 1600 × 900, panneau d'essai temporaire (non livré, retiré), nœuds à deux entrées et une sortie reliés en chaîne. Suite `Graph` de MGUI : 122 tests passés. Temps : processeur de `Update` + `Draw` de l'élément (moyenne, Release) ; le GPU n'est pas mesuré.
+
+    | Nœuds visibles | Temps par image | Octets alloués par image au repos | Seuil D12 |
+    | --- | --- | --- | --- |
+    | 0 (témoin) | 0,03 ms | 976 | - |
+    | 30 | 1,9 à 2,1 ms | 119 776 | 2 ms : à la limite ; 0 octet : dépassé |
+    | 60 | 3,9 à 4,1 ms | 238 576 | 2 ms et 0 octet : dépassés |
+
+    En Debug : 3,6 ms et 8,4 ms. Les octets viennent du dessin (`Update` n'alloue rien) et ne viennent pas des fils. En Debug, à 60 nœuds, des coins droits à la place des coins arrondis font passer de 238 576 à 58 864 octets et de 8,4 à 6,3 ms : le dessin d'un bord arrondi de MGUI (`MGBoxGeometryBuilder.Build`) reconstruit ses tableaux à chaque image. Les 59 Ko restants sont dans le dessin ordinaire des éléments de MGUI. Après un zoom avant (25 nœuds visibles sur 30), le coût baisse : seuls les nœuds visibles comptent.
+  - Fonctionne : zoom à la molette, déplacement au bouton du milieu, tirage d'un fil vers le vide avec palette filtrée par type, palette au clic droit et création d'un nœud, suppression, annulation avec Ctrl+Z.
+  - Défauts relevés :
+    - Ctrl+Z avec le graphe sous le clavier annule dans le graphe **et** dans l'historique de l'éditeur : un renommage d'entité fait avant a été défait par la même frappe. L'éditeur lit le clavier à chaque image (`TryReadHistoryShortcut`, `CasaEngine.Editor/GameEditor.cs`) sans savoir que le graphe a pris la frappe. Défaut localisé, à corriger avec 3.2, où le graphe prend l'historique de l'éditeur.
+    - Avec le thème de l'éditeur, la grille et les fils sont d'un blanc très vif, et les fils qui remontent font de larges boucles.
+  - Lecture du code : les quatre points de D11 sont confirmés (règles de types instanciées en dur, historique propre au contrôle, aucune commande de propriété de nœud).
+  - Effet sur l'étape 3 : aucun défaut de conception vu ; le budget de D12 n'est pas tenu, la décision est dans « Points ouverts ».
 
 ## 1. Réglages de matériau sans C#
 
@@ -163,7 +178,7 @@ Plan approuvé le 2027-01-01, avec ces quatre réponses :
 
 ## Points ouverts
 
-Aucun.
+- O1 (0.3, D12) : `MGGraphView` alloue environ 4 Ko par nœud visible et par image, et coûte environ 2 ms pour 30 nœuds, 4 ms pour 60 (Release). Le seuil de D12 (0 octet, 2 ms) est dépassé ; le coût est dans le dessin général de MGUI (bords arrondis surtout), pas dans la conception du graphe. Au choix de l'auteur : (a) ajouter avant 3.2 une tâche MGUI qui met en cache la géométrie des bords arrondis, puis remesurer ; (b) accepter ce coût pour un panneau d'édition et relever le seuil ; (c) autre. Les étapes 1 et 2 ne sont pas bloquées (D12).
 
 ## Workflow follow-up
 
