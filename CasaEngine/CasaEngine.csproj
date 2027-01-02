@@ -36,6 +36,7 @@
 	</ItemGroup>
 	<ItemGroup>
 	  <ProjectReference Include="..\MGUI\MGUI.FontStashSharp\MGUI.FontStashSharp.csproj" />
+	  <ProjectReference Include="..\MGUI\MGUI.MonoGame.LegacyRenderer\MGUI.MonoGame.LegacyRenderer.csproj" />
 	  <ProjectReference Include="..\MGUI\MGUI.Core\MGUI.Core.csproj" />
 	  <ProjectReference Include="..\MGUI\MGUI.Shared\MGUI.Shared.csproj" />
 	</ItemGroup>

@@ -205,6 +205,6 @@ internal static class MaterialInspectorEditors
 
         protected override void ShowMixed() => Show(Guid.Empty);
 
-        public override void SetReadOnly(bool isReadOnly) => _selector.IsEnabled = !isReadOnly;
+        public override void SetReadOnly(bool isReadOnly) => _selector.IsReadOnly = isReadOnly;
     }
 }

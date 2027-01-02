@@ -33,6 +33,19 @@ public sealed class FollowPathCutsceneActionData : CutsceneActionData
     /// </summary>
     public float? YawOffsetDegrees { get; set; }
 
+    /// <summary>The shape of the trajectory between the points; <see cref="FollowPathShape.Linear"/> (default) is not written.</summary>
+    public FollowPathShape Shape { get; set; }
+
+    /// <summary>The ends of the path that start or finish at rest; <see cref="FollowPathEase.None"/> (default) is not written.</summary>
+    public FollowPathEase Ease { get; set; }
+
+    /// <summary>
+    /// With <see cref="FollowPathOrientation.Path"/>, the seconds over which the entity turns from one direction to the next,
+    /// centred on the change; 0 (default, not written) follows the direction of the trajectory at every instant. Finite and not
+    /// negative, which the validator checks.
+    /// </summary>
+    public float TurnSeconds { get; set; }
+
     /// <summary>
     /// What the loader found malformed, by JSON key: a key left out stays null and is not listed here.
     /// The validator reports these.
@@ -59,4 +72,29 @@ public enum FollowPathOrientation
 
     /// <summary>The entity faces the horizontal direction of the segment it is on, plus the yaw offset.</summary>
     Path,
+}
+
+/// <summary>The shape of the trajectory of a <see cref="FollowPathCutsceneActionData"/> (ADR-0638).</summary>
+public enum FollowPathShape
+{
+    /// <summary>A straight line from each point to the next.</summary>
+    Linear,
+
+    /// <summary>A curve through all the points, with no angle between two segments.</summary>
+    Smooth,
+}
+
+/// <summary>The ends of a <see cref="FollowPathCutsceneActionData"/> where the speed starts or finishes at zero (ADR-0638).</summary>
+public enum FollowPathEase
+{
+    None,
+
+    /// <summary>The path starts at rest.</summary>
+    In,
+
+    /// <summary>The path finishes at rest.</summary>
+    Out,
+
+    /// <summary>The path starts and finishes at rest.</summary>
+    InOut,
 }

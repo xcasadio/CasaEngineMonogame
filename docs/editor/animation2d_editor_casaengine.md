@@ -79,7 +79,7 @@ The preview (`RebuildPreviewState`) rebuilds a composition from the animation, r
 | Edit a field | Inspector | Changes the value; see "Editable properties". |
 | Search | Inspector search box | The search box of the Inspector control, described in [editor-inspector.md](editor-inspector.md); its filtering was not driven here. |
 
-An insert that cannot proceed, or an identical event at the same time, is refused with a message of the panel; see "Limitations" (the message is not shown).
+Two events are identical when name, sprite, part and sound are equal and their times are within 0.0001 s. Identical events make one: a move, or a change of type or sprite, that makes an event identical to another one keeps the other one; events that differ, even by the sound alone, all stay. An insert that cannot proceed, or the insert, duplication or paste of an identical event, is refused with a message of the panel; see "Limitations" (the message is not shown).
 
 ## Editable properties
 
@@ -170,7 +170,7 @@ History uses the native asset serializer so that non-editable data such as `coll
 - **Keyframes out of order in a file are not detected (D6).** See [the review](../audits/retrodoc-review-animation2d.md).
 - **A part without a resolved sprite logs an error at every frame (D3).** A part whose sprite id is empty, or whose sprite failed to load, makes the preview log at each draw. See [the review](../audits/retrodoc-review-animation2d.md).
 - **Two texts of the timeline panel are rebuilt at every update (D18)**: the time text and the zoom text. See [the review](../audits/retrodoc-review-animation2d.md).
-- **The validation messages are never shown.** `BuildValidationMessages` has no caller, and neither have `SaveLoadedAsset`, `ReloadLoadedAsset` and `AddAnimationEvent` (D24); the design notes keep the idea. See [the review](../audits/retrodoc-review-animation2d.md).
+- **The validation messages are never shown.** `BuildValidationMessages` has no caller (D24); the design notes keep the idea. See [the review](../audits/retrodoc-review-animation2d.md).
 - Not checked: the mouse and keyboard operations of this document other than selection and drag in the timeline (menus, **Play**, **Insert**, the Inspector fields, `File > Save`, undo and redo), the effect of the shortcuts `Ctrl+C`, `Ctrl+D` and `Ctrl+V` when the timeline has the focus, and the preview of a sprite that cannot be loaded.
 - `manual check missing`: a manual session should confirm the operations above on a copy of a sample.
 

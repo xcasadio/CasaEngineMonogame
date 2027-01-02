@@ -14,6 +14,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Tests.Cutscenes;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Xunit;
 using static CasaEngine.Tests.Effects.VisualEffectRenderClockBaselineTests;
 
@@ -740,6 +741,91 @@ public sealed class VisualEffectRenderClockTests
         }
     }
 
+    // ADR-0409: the head of a line is where what it follows is drawn, between two steps.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheHeadOfALine_IsWhereWhatItFollowsIsDrawn(bool followsAMesh)
+    {
+        var scene = new TrackedScene();
+        var line = new VisualEffectTrailElement
+        {
+            Mode = VisualEffectTrailMode.Line,
+            SegmentLifetimeSeconds = 100.0,
+            Anchor = followsAMesh ? null : new EffectAnchorData { Target = "Body" },
+            SourceElement = followsAMesh ? "Ball" : null,
+        };
+        Entity trail;
+        Entity mesh = null;
+        var renderer = new ParticleRendererComponent(scene.Fixture.Game);
+        if (followsAMesh)
+        {
+            VisualEffectMeshElement ball = scene.Mesh(start: 0, end: null, new EffectAnchorData { Target = "Body" });
+            ball.Name = "Ball";
+            int before = scene.Fixture.Elements().Length;
+            scene.Play(ball, line);
+            mesh = scene.Element(before);
+            trail = scene.Element(before + 1);
+        }
+        else
+        {
+            trail = scene.PlayOne(line);
+        }
+
+        var component = (EffectTrailComponent)trail.RootComponent!;
+        scene.Fixture.World.SetCurrentRenderFrame(new RenderFrame(Matrix.Identity, Matrix.Identity, new Vector3(0f, 10f, 0f), new Rectangle(0, 0, 64, 64)));
+        scene.Frame();
+        scene.Frame();
+        scene.Frame();
+        scene.Clock.Advance(StepSeconds / 2d);
+
+        Vector3 followed = default;
+        scene.Drawn(() =>
+        {
+            followed = (followsAMesh ? mesh.RootComponent : scene.Body).WorldMatrixWithScale.Translation;
+            component.Draw(0f);
+        });
+
+        Assert.NotEqual(scene.Body.LocalPosition, followed);
+        Assert.Equal(1, ((List<ParticleRenderPacket>)TrailRendererPackets.GetValue(renderer)!).Count);
+        ReadOnlySpan<VertexPositionColorTexture> head = renderer.ExplicitQuads.Get(0);
+        Vector3 headCentre = (head[0].Position + head[3].Position) * 0.5f;
+        Assert.True(Vector3.Distance(followed, headCentre) <= 1e-4f, $"Expected the head at {followed}, got {headCentre}.");
+    }
+
+    // T-1: between two steps the head has left the place of the drawn step; the line still goes through it.
+    [Fact]
+    public void ALine_BetweenTwoSteps_StillGoesThroughThePlaceOfTheStepItDraws()
+    {
+        var scene = new TrackedScene();
+        var line = new VisualEffectTrailElement
+        {
+            Mode = VisualEffectTrailMode.Line,
+            SegmentLifetimeSeconds = 100.0,
+            MinVertexDistance = 0f,
+            Anchor = new EffectAnchorData { Target = "Body" },
+        };
+        var renderer = new ParticleRendererComponent(scene.Fixture.Game);
+        var component = (EffectTrailComponent)scene.PlayOne(line).RootComponent!;
+        scene.Fixture.World.SetCurrentRenderFrame(new RenderFrame(Matrix.Identity, Matrix.Identity, new Vector3(0f, 10f, 0f), new Rectangle(0, 0, 64, 64)));
+        scene.Frame();
+        scene.Frame();
+        scene.Frame();
+        Vector3 ofTheStep = default;
+        scene.Drawn(() => ofTheStep = scene.Body.WorldMatrixWithScale.Translation);
+        scene.Clock.Advance(StepSeconds / 2d);
+
+        scene.Drawn(() =>
+        {
+            Assert.NotEqual(ofTheStep, scene.Body.WorldMatrixWithScale.Translation);
+            component.Draw(0f);
+        });
+
+        ReadOnlySpan<VertexPositionColorTexture> head = renderer.ExplicitQuads.Get(0);
+        Vector3 second = (head[1].Position + head[2].Position) * 0.5f;
+        Assert.True(Vector3.Distance(ofTheStep, second) <= 1e-4f, $"Expected the line through {ofTheStep}, got {second}.");
+    }
+
     private static StaticModelEffectDraw Draw(Entity element) => ((StaticModelComponent)element.RootComponent!).EffectDraw!;
 
     private static float DrawnOpacity(TrackedScene scene, Entity element)
@@ -784,6 +870,18 @@ public sealed class VisualEffectRenderClockTests
         public RenderInterpolationClock Clock { get; }
 
         public CutsceneDirector Director { get; }
+
+        /// <summary><see cref="Frame"/>, and the bytes the step of the director and the commit allocated.</summary>
+        public long FrameMeasuringTheStep()
+        {
+            Clock.Advance(StepSeconds);
+            _step++;
+            MoveBody(Body, _step);
+            long start = AllocationWindow.Start();
+            Director.Step();
+            Clock.Commit();
+            return GC.GetAllocatedBytesForCurrentThread() - start;
+        }
 
         /// <summary>Advances the clock, moves the body, steps the director, then commits.</summary>
         public void Frame(double advance = StepSeconds)
@@ -866,5 +964,106 @@ public sealed class VisualEffectRenderClockTests
         public void WriteInfo(string msg) { }
         public void WriteWarning(string msg) => Warnings.Add(msg);
         public void WriteError(string msg) { }
+    }
+
+    private static VisualEffectTrailElement SmoothedJitteredLine() => new()
+    {
+        Mode = VisualEffectTrailMode.Line,
+        SegmentLifetimeSeconds = 100.0,
+        MinVertexDistance = 0f,
+        // More than the body moves in a step.
+        Jitter = 2f,
+        JitterIntervalSeconds = 1f / Rate,
+        Smoothing = new RibbonSmoothing { MaxSegmentLength = 100f },
+        Anchor = new EffectAnchorData { Target = "Body" },
+    };
+
+    private static (TrackedScene Scene, EffectTrailComponent Component, ParticleRendererComponent Renderer) DrawnSmoothedLine()
+    {
+        var scene = new TrackedScene();
+        var renderer = new ParticleRendererComponent(scene.Fixture.Game);
+        var component = (EffectTrailComponent)scene.PlayOne(SmoothedJitteredLine()).RootComponent!;
+        scene.Fixture.World.SetCurrentRenderFrame(new RenderFrame(Matrix.Identity, Matrix.Identity, new Vector3(0f, 10f, 0f), new Rectangle(0, 0, 64, 64)));
+        scene.Frame();
+        scene.Frame();
+        scene.Frame();
+        return (scene, component, renderer);
+    }
+
+    private static Vector3[] CornersOf(ParticleRendererComponent renderer)
+        => Enumerable.Range(0, renderer.ExplicitQuads.Count)
+            .SelectMany(quad => renderer.ExplicitQuads.Get(quad).ToArray().Select(corner => corner.Position)).ToArray();
+
+    // T-3, between two steps: a head that has just left the place of the step opens no piece of ribbon to the side.
+    [Fact]
+    public void ASmoothedJitteredLine_BetweenTwoSteps_HasAHeadStretchNoLongerThanTheWayOfTheHead()
+    {
+        (TrackedScene scene, EffectTrailComponent component, ParticleRendererComponent renderer) = DrawnSmoothedLine();
+        Vector3 ofTheStep = default;
+        scene.Drawn(() => ofTheStep = scene.Body.WorldMatrixWithScale.Translation);
+        scene.Clock.Advance(StepSeconds / 20d);
+
+        Vector3 followed = default;
+        scene.Drawn(() =>
+        {
+            followed = scene.Body.WorldMatrixWithScale.Translation;
+            component.Draw(0f);
+        });
+
+        float way = Vector3.Distance(ofTheStep, followed);
+        Assert.True(way > 0f);
+        ReadOnlySpan<VertexPositionColorTexture> head = renderer.ExplicitQuads.Get(0);
+        float stretch = Vector3.Distance((head[0].Position + head[3].Position) * 0.5f, (head[1].Position + head[2].Position) * 0.5f);
+        Assert.True(stretch <= 2f * way, $"{stretch} m for a head {way} m away");
+    }
+
+    // The host pauses: no step, and the render clock does not advance.
+    [Fact]
+    public void ASmoothedJitteredLine_OnARenderClock_DrawsTheSameCurveWhilePaused()
+    {
+        (TrackedScene scene, EffectTrailComponent component, ParticleRendererComponent renderer) = DrawnSmoothedLine();
+        scene.Clock.Advance(StepSeconds / 2d);
+        scene.Drawn(() => component.Draw(0f));
+        Vector3[] before = CornersOf(renderer);
+        Assert.NotEmpty(before);
+
+        for (int frame = 0; frame < 5; frame++)
+        {
+            scene.Clock.Advance(0d);
+            renderer.ClearSubmissions();
+            scene.Drawn(() => component.Draw(0f));
+            Assert.Equal(before, CornersOf(renderer));
+        }
+    }
+
+    [Fact]
+    public void ASmoothedLine_WithAMovingHeadOnARenderClock_FollowsIt_AndDrawsWithoutAllocating()
+    {
+        (TrackedScene scene, EffectTrailComponent component, ParticleRendererComponent renderer) = DrawnSmoothedLine();
+        Action draw = () => component.Draw(0f);
+        long allocated = 0;
+        Vector3 previous = default;
+        for (int frame = 0; frame < 40; frame++)
+        {
+            long stepBytes = scene.FrameMeasuringTheStep();
+            scene.Clock.Advance(StepSeconds / 2d);
+            renderer.ClearSubmissions();
+            scene.Clock.OpenRenderScope();
+            long start = AllocationWindow.Start();
+            draw();
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+            Vector3 followed = scene.Body.WorldMatrixWithScale.Translation;
+            scene.Clock.CloseRenderScope();
+            // The first frames warm the code up.
+            allocated += frame < 20 ? 0 : stepBytes + bytes;
+
+            Assert.NotEqual(previous, followed);
+            previous = followed;
+            // The head is on what it follows (ADR-0409), whatever the jitter.
+            ReadOnlySpan<VertexPositionColorTexture> head = renderer.ExplicitQuads.Get(0);
+            Assert.InRange(Vector3.Distance(followed, (head[0].Position + head[3].Position) * 0.5f), 0f, 1e-4f);
+        }
+
+        Assert.Equal(0, allocated);
     }
 }

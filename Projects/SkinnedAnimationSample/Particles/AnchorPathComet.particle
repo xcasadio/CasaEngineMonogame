@@ -9,8 +9,8 @@
     {
       "name": "AnchorPathComet",
       "enabled": true,
-      "duration": 2.0,
-      "looping": true,
+      "duration": 0.93333334,
+      "looping": false,
       "start_delay": 0.0,
       "max_particles": 128,
       "emission": {

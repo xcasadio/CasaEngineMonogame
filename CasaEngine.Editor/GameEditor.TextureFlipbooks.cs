@@ -277,40 +277,22 @@ public partial class GameEditor
         out string fullPath,
         out string relativePath,
         out string errorMessage)
-    {
-        fullPath = string.Empty;
-        relativePath = string.Empty;
-        errorMessage = null;
-        if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
-        {
-            errorMessage = $"Cannot create the texture flipbooks asset because folder '{folderPath}' does not exist.";
-            return false;
-        }
-
-        try
-        {
-            const string baseName = "NewTextureFlipbooks";
-            fullPath = Path.Combine(folderPath, baseName + Constants.FileNameExtensions.TextureFlipbooks);
-            for (int suffix = 2; File.Exists(fullPath); suffix++)
+        => TryCreateAssetFile(
+            folderPath,
+            "the texture flipbooks asset",
+            static folder => CreateUniqueAssetPath(folder, "NewTextureFlipbooks", Constants.FileNameExtensions.TextureFlipbooks),
+            (assetName, relativeName) =>
             {
-                fullPath = Path.Combine(folderPath, $"{baseName}_{suffix}{Constants.FileNameExtensions.TextureFlipbooks}");
-            }
+                var asset = new TextureFlipbooksAsset { Name = assetName, FileName = relativeName };
+                if (flipbooks != null)
+                {
+                    asset.SetFlipbooks(flipbooks);
+                }
 
-            relativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
-            var asset = new TextureFlipbooksAsset { Name = Path.GetFileNameWithoutExtension(fullPath), FileName = relativePath };
-            if (flipbooks != null)
-            {
-                asset.SetFlipbooks(flipbooks);
-            }
-
-            SaveNewAssetFile(fullPath, relativePath, asset, EditorAssetSaveSource.TextureFlipbooksEditorPanel);
-            return true;
-        }
-        catch (Exception exception)
-        {
-            Logs.WriteException(exception);
-            errorMessage = exception.Message;
-            return false;
-        }
-    }
+                return asset;
+            },
+            EditorAssetSaveSource.TextureFlipbooksEditorPanel,
+            out fullPath,
+            out relativePath,
+            out errorMessage);
 }

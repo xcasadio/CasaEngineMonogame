@@ -30,7 +30,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0014](0014-generic-timeline-base-for-the-editor.md) | Generic timeline base for the editor | Accepted (decision 2 superseded by ADR-0135) | 2026-06-13 |
 | [ADR-0015](0015-animation2d-editor-v1.md) | Animation2D editor V1 | Accepted | 2026-09-06 (backfill) |
 | [ADR-0016](0016-ui-screen-editor-v1.md) | UI screen editor V1 | Accepted | 2026-09-06 (backfill) |
-| [ADR-0017](0017-mgui-backend-extensibility.md) | MGUI backend extensibility, Apos.Shapes and NvgSharp behind CasaEngine contracts | Accepted | 2026-09-06 (backfill) |
+| [ADR-0017](0017-mgui-backend-extensibility.md) | MGUI backend extensibility, Apos.Shapes and NvgSharp behind CasaEngine contracts | Accepted, amended by ADR-0639 | 2026-09-06 (backfill) |
 | [ADR-0018](0018-play-in-editor-session-model.md) | Play-in-editor session model | Accepted | 2026-09-06 (backfill) |
 | [ADR-0019](0019-gltf-import-migration.md) | glTF import migration | Accepted | 2026-09-06 (backfill) |
 | [ADR-0020](0020-cutscenes-v1-on-the-world-coroutine-manager.md) | Cutscenes V1 on the World coroutine manager | Accepted | 2026-09-06 (backfill) |
@@ -597,6 +597,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0634](0634-sounds-a-whole-world-did-not-use-are-freed.md) | Sounds a whole world did not use are freed at the next world change | Accepted | 2027-01-01 |
 | [ADR-0636](0636-starting-a-process-is-bounded.md) | Starting a process is bounded, in a project of its own | Accepted | 2027-01-01 |
 | [ADR-0637](0637-a-freed-static-model-releases-its-gpu-buffers.md) | A freed static model releases its GPU buffers | Accepted | 2027-01-01 |
+| [ADR-0638](0638-cutscene-paths-are-edited-in-the-preview-and-can-be-smooth.md) | Cutscene paths are edited in the preview and can be smooth | Accepted | 2027-01-01 |
+| [ADR-0639](0639-the-engine-draws-its-ui-with-the-drawing-code-of-mgui.md) | The engine draws its UI with the drawing code of MGUI | Accepted | 2027-01-01 |
 | [ADR-0648](0648-a-texture-flipbook-can-hold-a-named-image.md) | A texture flipbook can hold a named image | Accepted | 2027-01-01 |
 | [ADR-0649](0649-texture-flipbooks-can-be-shared-by-an-asset.md) | Texture flipbooks can be shared by an asset | Accepted | 2027-01-01 |
 | [ADR-0658](0658-a-project-file-can-define-a-material-type.md) | A project file can define a material type | Accepted | 2027-01-01 |

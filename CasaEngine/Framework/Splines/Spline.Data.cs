@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using static CasaEngine.Core.Math.Extensions.MathUtils;
 
 namespace CasaEngine.Framework.Splines;
 

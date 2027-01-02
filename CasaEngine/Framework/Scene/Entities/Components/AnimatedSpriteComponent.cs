@@ -247,11 +247,17 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
     public override void Update(float elapsedTime)
     {
-        if (!Owner.World.ExecutionPolicy.UpdateAnimatedSprites)
+        // A policy that stops the sprites stops this one, not the components below it.
+        if (Owner.World.ExecutionPolicy.UpdateAnimatedSprites)
         {
-            return;
+            UpdateAnimation(elapsedTime);
         }
 
+        base.Update(elapsedTime);
+    }
+
+    private void UpdateAnimation(float elapsedTime)
+    {
         if (CurrentAnimation != null && !IsPlaybackPaused)
         {
             var wasFinished = _currentCompositionSampler?.IsFinished == true;
@@ -287,8 +293,6 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         {
             UpdateCollisionTimeline();
         }
-
-        base.Update(elapsedTime);
     }
 
     public bool SeekCurrentAnimation(float timeSeconds)

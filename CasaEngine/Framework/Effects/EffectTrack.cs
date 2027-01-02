@@ -41,13 +41,22 @@ public enum EffectTrackInterpolation
 
     /// <summary>Constant deceleration to rest (ADR-0437): <c>1 - (1 - t) * (1 - t)</c>, the way up of a jump.</summary>
     Decelerate,
+
+    /// <summary>
+    /// A monotone cubic through the keys (ADR-0638): the speed does not jump at the keys between two such segments, and each
+    /// component stays between the values of the two keys. Allowed in a cutscene only: a visual effect refuses it.
+    /// </summary>
+    Smooth,
 }
 
 /// <summary>The names and the weights of the curves of a track, shared by every format that has keyed tracks.</summary>
 public static class EffectTrackInterpolations
 {
-    /// <summary>The names of the curves in a file, as a message lists them.</summary>
+    /// <summary>The names of the curves of a visual effect file, as a message lists them.</summary>
     public const string NamesText = "step, linear, ease, accelerate, decelerate";
+
+    /// <summary>The names of the curves of a cutscene file, which also takes <see cref="EffectTrackInterpolation.Smooth"/>.</summary>
+    public const string CutsceneNamesText = NamesText + ", smooth";
 
     /// <summary>The name of a curve in a file.</summary>
     public static string GetName(EffectTrackInterpolation interpolation)
@@ -59,6 +68,7 @@ public static class EffectTrackInterpolations
             EffectTrackInterpolation.Ease => "ease",
             EffectTrackInterpolation.Accelerate => "accelerate",
             EffectTrackInterpolation.Decelerate => "decelerate",
+            EffectTrackInterpolation.Smooth => "smooth",
             _ => throw new ArgumentOutOfRangeException(nameof(interpolation), interpolation, "Unknown track interpolation."),
         };
     }
@@ -81,7 +91,8 @@ public static class EffectTrackInterpolations
 
     /// <summary>
     /// The part of the way made at <paramref name="t"/>, the part of the time from 0 to 1 (clamped): exactly 0 at 0 and, but for
-    /// a step, which holds until the end, exactly 1 at 1.
+    /// a step, which holds until the end, exactly 1 at 1. <see cref="EffectTrackInterpolation.Smooth"/> depends on the
+    /// neighbouring keys, so it has no weight of its own and reads here as linear: <see cref="EffectTrack"/> computes it.
     /// </summary>
     public static double GetWeight(EffectTrackInterpolation interpolation, double t)
     {
@@ -334,6 +345,10 @@ public sealed class EffectTrack
         {
             value = _keys[index].Value;
         }
+        else if (CurveOf(index) == EffectTrackInterpolation.Smooth)
+        {
+            value = EvaluateSmooth(index, time, stepsPerSecond);
+        }
         else
         {
             double t0 = KeyTime(index, stepsPerSecond);
@@ -346,6 +361,59 @@ public sealed class EffectTrack
         }
 
         return IsContinuousKind() ? Apply(value, multiplier) : value;
+    }
+
+    // A monotone cubic between the keys index and index + 1, component by component. A neighbouring segment read with another
+    // curve does not count: at the edge of a run of smooth segments the slope is that of the edge segment.
+    private Vector4 EvaluateSmooth(int index, double time, int stepsPerSecond)
+    {
+        bool hasBefore = index > 0 && CurveOf(index - 1) == EffectTrackInterpolation.Smooth;
+        bool hasAfter = index + 2 < _keys.Count && CurveOf(index + 1) == EffectTrackInterpolation.Smooth;
+        double t0 = KeyTime(index, stepsPerSecond);
+        double t1 = KeyTime(index + 1, stepsPerSecond);
+        double span = t1 - t0;
+        double spanBefore = hasBefore ? t0 - KeyTime(index - 1, stepsPerSecond) : 0.0;
+        double spanAfter = hasAfter ? KeyTime(index + 2, stepsPerSecond) - t1 : 0.0;
+        Vector4 from = _keys[index].Value;
+        Vector4 to = _keys[index + 1].Value;
+        Vector4 before = hasBefore ? _keys[index - 1].Value : from;
+        Vector4 after = hasAfter ? _keys[index + 2].Value : to;
+        double u = (time - t0) / span;
+
+        return new Vector4(
+            Smooth(before.X, from.X, to.X, after.X, spanBefore, span, spanAfter, u),
+            Smooth(before.Y, from.Y, to.Y, after.Y, spanBefore, span, spanAfter, u),
+            Smooth(before.Z, from.Z, to.Z, after.Z, spanBefore, span, spanAfter, u),
+            Smooth(before.W, from.W, to.W, after.W, spanBefore, span, spanAfter, u));
+
+        // A span of zero before or after says that there is no smooth neighbour on that side.
+        static float Smooth(double before, double from, double to, double after, double spanBefore, double span, double spanAfter, double u)
+        {
+            double slope = (to - from) / span;
+            double start = spanBefore > 0.0 ? Between(spanBefore, (from - before) / spanBefore, span, slope) : slope;
+            double end = spanAfter > 0.0 ? Between(span, slope, spanAfter, (after - to) / spanAfter) : slope;
+            double u2 = u * u;
+            double u3 = u2 * u;
+            double value = (2 * u3 - 3 * u2 + 1) * from
+                + (u3 - 2 * u2 + u) * span * start
+                + (-2 * u3 + 3 * u2) * to
+                + (u3 - u2) * span * end;
+            return (float)Math.Clamp(value, Math.Min(from, to), Math.Max(from, to));
+        }
+
+        // The slope at a key between two smooth segments: their weighted harmonic mean, zero where the value turns back or
+        // holds, which keeps each segment monotone.
+        static double Between(double spanBefore, double slopeBefore, double spanAfter, double slopeAfter)
+        {
+            if (slopeBefore * slopeAfter <= 0.0)
+            {
+                return 0.0;
+            }
+
+            double weightBefore = 2.0 * spanAfter + spanBefore;
+            double weightAfter = spanAfter + 2.0 * spanBefore;
+            return (weightBefore + weightAfter) / (weightBefore / slopeBefore + weightAfter / slopeAfter);
+        }
     }
 
     private double KeyTime(int index, int stepsPerSecond)

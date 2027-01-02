@@ -21,10 +21,10 @@ using Xunit.Abstractions;
 namespace CasaEngine.Tests.UI.Backend;
 
 /// <summary>
-/// Real-GPU proof that a <see cref="CasaDrawTransaction"/> that was re-armed is, for what can be observed, a new transaction built with the same
+/// Real-GPU proof that a <see cref="DrawTransaction"/> that was re-armed is, for what can be observed, a new transaction built with the same
 /// arguments at the same moment: the same scenario is played on a new transaction and on a re-armed one (on two runtimes, so that neither sees
-/// the render target pool of the other), and each step is compared on <see cref="CasaDrawTransaction.CurrentSettings"/>,
-/// <see cref="CasaDrawTransaction.PreviousSettings"/>, <see cref="CasaDrawTransaction.CurrentClipBounds"/>, <see cref="CasaDrawTransaction.ClipDiagnostics"/>
+/// the render target pool of the other), and each step is compared on <see cref="DrawTransaction.CurrentSettings"/>,
+/// <see cref="DrawTransaction.PreviousSettings"/>, <see cref="IUIRenderContext.CurrentClipBounds"/>, <see cref="DrawTransaction.ClipDiagnostics"/>
 /// and the state of the <see cref="GraphicsDevice"/>, then on the pixels. All GPU work goes through <see cref="GpuDeviceHost"/>.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]
@@ -115,7 +115,7 @@ public class DrawTransactionRearmGpuTests
             Device.ScissorRectangle = new Rectangle(0, 0, viewportSize.X, viewportSize.Y);
         }
 
-        public void Take(string name, CasaDrawTransaction transaction)
+        public void Take(string name, DrawTransaction transaction)
         {
             RenderTargetBinding[] bindings = Device.GetRenderTargets();
             string target = bindings.Length == 0 ? "backbuffer"
@@ -125,7 +125,7 @@ public class DrawTransactionRearmGpuTests
                 name,
                 transaction.CurrentSettings,
                 transaction.PreviousSettings,
-                transaction.CurrentClipBounds,
+                ((IUIRenderContext)transaction).CurrentClipBounds,
                 transaction.ClipDiagnostics,
                 new DeviceState(Device.RasterizerState, Device.BlendState, Device.DepthStencilState, Device.SamplerStates[0], Device.ScissorRectangle,
                     Device.Viewport, target)));
@@ -177,12 +177,12 @@ public class DrawTransactionRearmGpuTests
                 new List<Vector2> { new(30, 150), new(150, 150), new(30, 230) },
                 new List<int> { 0, 1, 2 }));
 
-    private static object ClipManagerOf(CasaDrawTransaction transaction)
-        => typeof(CasaDrawTransaction).GetProperty("ClipManager", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(transaction);
+    private static object ClipManagerOf(DrawTransaction transaction)
+        => typeof(DrawTransaction).GetProperty("ClipManager", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(transaction);
 
     /// <summary>A mask clip: the resolver of the backend never picks the mask strategy for the capabilities it has, so it is pushed on the manager
     /// directly, the way the stencil and scissor strategies are.</summary>
-    private static ClipHandle PushMaskClip(CasaDrawTransaction transaction)
+    private static ClipHandle PushMaskClip(DrawTransaction transaction)
     {
         ClipDefinition definition = GeometryClip();
         object manager = ClipManagerOf(transaction);
@@ -190,15 +190,15 @@ public class DrawTransactionRearmGpuTests
         return (ClipHandle)push.Invoke(manager, new object[] { new ClipResolveResult(definition, definition, ClipStrategy.Mask, true) });
     }
 
-    private static void FillSprites(CasaDrawTransaction transaction, float x, float y, Color color)
+    private static void FillSprites(DrawTransaction transaction, float x, float y, Color color)
         => transaction.FillRectangle(Vector2.Zero, new RectangleF(x, y, 60, 40), color);
 
-    private static void FillPrimitives(CasaDrawTransaction transaction, float x, float y, Color color)
+    private static void FillPrimitives(DrawTransaction transaction, float x, float y, Color color)
         => transaction.FillRectangle(Vector2.Zero, new RectangleF(x, y, 60, 40), color, DrawContext.Primitives);
 
     /// <summary>Draws in both contexts, through scissor, no-clip, stencil and mask clips, and changes the settings, recording a step after each
     /// call. Everything it opens it disposes.</summary>
-    private static void PlayScenario(CasaDrawTransaction transaction, Lab lab)
+    private static void PlayScenario(DrawTransaction transaction, Lab lab)
     {
         lab.Take("start", transaction);
         FillSprites(transaction, 5, 5, Color.Red);
@@ -253,7 +253,7 @@ public class DrawTransactionRearmGpuTests
         mask.Dispose();
         lab.Take("mask clip disposed", transaction);
 
-        transaction.EndCurrentContext();
+        transaction.ForceBeginDraw(DrawContext.None);
         lab.Take("end", transaction);
     }
 
@@ -272,7 +272,7 @@ public class DrawTransactionRearmGpuTests
         public bool PreviousDeferBegin { get; init; } = true;
         public DrawContext PreviousDefaultContext { get; init; } = DrawContext.Sprites;
         /// <summary>The first use: runs on the transaction, which it may re-arm itself, and leaves behind what the case is about.</summary>
-        public Action<CasaDrawTransaction, Lab> PreviousUse { get; init; }
+        public Action<DrawTransaction, Lab> PreviousUse { get; init; }
     }
 
     /// <summary>The second use of a runtime by a new transaction: a first transaction, built with the arguments of the first use, is used and
@@ -283,13 +283,13 @@ public class DrawTransactionRearmGpuTests
         CasaDesktopRuntime runtime = CreateRuntime();
         using Lab lab = new();
         lab.ResetDevice(testCase.PreviousViewportSize ?? testCase.ViewportSize);
-        CasaDrawTransaction previous = new(runtime, testCase.PreviousInitial ?? testCase.Initial, testCase.PreviousDeferBegin, testCase.PreviousDefaultContext);
+        DrawTransaction previous = new(runtime.Renderer, testCase.PreviousInitial ?? testCase.Initial, testCase.PreviousDeferBegin, testCase.PreviousDefaultContext);
         testCase.PreviousUse?.Invoke(previous, lab);
-        previous.EndCurrentContext();
+        previous.ForceBeginDraw(DrawContext.None);
         lab.Steps.Clear();
 
         lab.ResetDevice(testCase.ViewportSize);
-        CasaDrawTransaction transaction = new(runtime, testCase.Initial, testCase.DeferBegin, testCase.DefaultContext);
+        DrawTransaction transaction = new(runtime.Renderer, testCase.Initial, testCase.DeferBegin, testCase.DefaultContext);
         PlayScenario(transaction, lab);
         return (lab.Steps, lab.ReadPixels());
     }
@@ -301,9 +301,9 @@ public class DrawTransactionRearmGpuTests
         CasaDesktopRuntime runtime = CreateRuntime();
         using Lab lab = new();
         lab.ResetDevice(testCase.PreviousViewportSize ?? testCase.ViewportSize);
-        CasaDrawTransaction transaction = new(runtime, testCase.PreviousInitial ?? testCase.Initial, testCase.PreviousDeferBegin, testCase.PreviousDefaultContext);
+        DrawTransaction transaction = new(runtime.Renderer, testCase.PreviousInitial ?? testCase.Initial, testCase.PreviousDeferBegin, testCase.PreviousDefaultContext);
         testCase.PreviousUse?.Invoke(transaction, lab);
-        transaction.EndCurrentContext();
+        transaction.ForceBeginDraw(DrawContext.None);
         lab.Steps.Clear();
 
         //  What the first use left on the device stays on it when a transaction is re-armed, as it does when a new one is built: both are
@@ -397,7 +397,7 @@ public class DrawTransactionRearmGpuTests
             {
                 ClipHandle left = transaction.PushRectangleClip(new Rectangle(50, 50, 40, 40), true);
                 FillSprites(transaction, 55, 55, Color.Red);
-                Assert.Equal(new Rectangle(50, 50, 40, 40), transaction.CurrentClipBounds);
+                Assert.Equal(new Rectangle(50, 50, 40, 40), ((IUIRenderContext)transaction).CurrentClipBounds);
                 GC.KeepAlive(left);
             },
         });
@@ -456,10 +456,10 @@ public class DrawTransactionRearmGpuTests
                 CasaDesktopRuntime runtime = CreateRuntime();
                 using Lab lab = new();
                 lab.ResetDevice(new Point(TargetWidth, TargetHeight));
-                CasaDrawTransaction transaction = new(runtime, DrawSettings.Default, true);
+                DrawTransaction transaction = new(runtime.Renderer, DrawSettings.Default, true);
 
                 PushMaskClip(transaction).Dispose();
-                transaction.EndCurrentContext();
+                transaction.ForceBeginDraw(DrawContext.None);
                 Assert.Equal(new ClipDiagnosticsSnapshot(0, 0, 1, 0, 1, 0), transaction.ClipDiagnostics);
 
                 lab.ResetDevice(new Point(TargetWidth, TargetHeight));
@@ -467,7 +467,7 @@ public class DrawTransactionRearmGpuTests
                 Assert.Equal(new ClipDiagnosticsSnapshot(0, 0, 0, 0, 0, 0), transaction.ClipDiagnostics);
 
                 PushMaskClip(transaction).Dispose();
-                transaction.EndCurrentContext();
+                transaction.ForceBeginDraw(DrawContext.None);
                 Assert.Equal(new ClipDiagnosticsSnapshot(0, 0, 1, 0, 1, 1), transaction.ClipDiagnostics);
             }
             finally
@@ -511,16 +511,16 @@ public class DrawTransactionRearmGpuTests
                 CasaDesktopRuntime runtime = CreateRuntime();
                 using Lab lab = new();
                 lab.ResetDevice(new Point(TargetWidth, TargetHeight));
-                CasaDrawTransaction transaction = new(runtime, initial, true);
+                DrawTransaction transaction = new(runtime.Renderer, initial, true);
                 DrawSettings firstNoClipSettings;
                 using (transaction.PushRectangleClip(null, false))
                 {
                     firstNoClipSettings = transaction.CurrentSettings;
                 }
 
-                transaction.EndCurrentContext();
+                transaction.ForceBeginDraw(DrawContext.None);
                 transaction.Rearm(other, true);
-                transaction.EndCurrentContext();
+                transaction.ForceBeginDraw(DrawContext.None);
                 transaction.Rearm(initial, true);
                 using (transaction.PushRectangleClip(null, false))
                 {
@@ -528,7 +528,7 @@ public class DrawTransactionRearmGpuTests
                     Assert.Equal(firstNoClipSettings, transaction.CurrentSettings);
                 }
 
-                transaction.EndCurrentContext();
+                transaction.ForceBeginDraw(DrawContext.None);
             }
             finally
             {
@@ -548,7 +548,7 @@ public class DrawTransactionRearmGpuTests
                 CasaDesktopRuntime runtime = CreateRuntime();
                 using Lab lab = new();
                 lab.ResetDevice(new Point(TargetWidth, TargetHeight));
-                CasaDrawTransaction transaction = new(runtime, initial, true);
+                DrawTransaction transaction = new(runtime.Renderer, initial, true);
                 DrawSettings previousDefault = null;
                 DrawSettings noClipSettings = null;
                 for (int use = 0; use < 4; use++)
@@ -582,7 +582,7 @@ public class DrawTransactionRearmGpuTests
                         }
                     }
 
-                    transaction.EndCurrentContext();
+                    transaction.ForceBeginDraw(DrawContext.None);
                     Assert.Same(initial, transaction.CurrentSettings);
                 }
             }
@@ -642,17 +642,17 @@ public class DrawTransactionRearmGpuTests
                 CasaDesktopRuntime runtime = CreateRuntime();
                 using Lab lab = new();
                 lab.ResetDevice(new Point(TargetWidth, TargetHeight));
-                CasaDrawTransaction transaction = new(runtime, DrawSettings.Default, true);
+                DrawTransaction transaction = new(runtime.Renderer, DrawSettings.Default, true);
                 FillSprites(transaction, 5, 5, Color.Red);
-                runtime.SpriteBatch.End();
+                runtime.Renderer.SpriteBatch.End();
 
                 transaction.Rearm(DrawSettings.Default, false);
                 FillSprites(transaction, 5, 5, Color.Red);
-                transaction.EndCurrentContext();
+                transaction.ForceBeginDraw(DrawContext.None);
 
                 transaction.Rearm(DrawSettings.Default, true);
                 FillPrimitives(transaction, 5, 5, Color.Red);
-                transaction.EndCurrentContext();
+                transaction.ForceBeginDraw(DrawContext.None);
             }
             finally
             {
@@ -692,7 +692,7 @@ public class DrawTransactionRearmGpuTests
         GpuDeviceHost.Instance.Invoke(() =>
         {
             DrawSettings initial = DrawSettings.Default;
-            CasaDrawTransaction transaction = new(CreateRuntime(), initial, true);
+            DrawTransaction transaction = new(CreateRuntime().Renderer, initial, true);
             Assert.Throws<ArgumentNullException>(() => transaction.Rearm(null, false));
             Assert.Same(initial, transaction.CurrentSettings);
             Assert.Equal(DrawSettings.Default, transaction.PreviousSettings);
@@ -710,7 +710,7 @@ public class DrawTransactionRearmGpuTests
         private int _elapsedMilliseconds;
 
         public MGDesktop Desktop { get; }
-        public CasaDrawTransaction Transaction { get; }
+        public DrawTransaction Transaction { get; }
 
         public Harness()
         {
@@ -734,7 +734,7 @@ public class DrawTransactionRearmGpuTests
             panel.TryAddChild(slider);
             window.SetContent(panel);
 
-            Transaction = new CasaDrawTransaction(runtime, _settings, true);
+            Transaction = new DrawTransaction(runtime.Renderer, _settings, true);
             Frame();
             Frame();
         }
@@ -753,7 +753,7 @@ public class DrawTransactionRearmGpuTests
         {
             Transaction.Rearm(_settings, true);
             Desktop.Draw(Transaction);
-            Transaction.EndCurrentContext();
+            Transaction.ForceBeginDraw(DrawContext.None);
         }
 
         public void Frame()
@@ -782,7 +782,7 @@ public class DrawTransactionRearmGpuTests
                 using Lab lab = new();
                 lab.ResetDevice(new Point(TargetWidth, TargetHeight));
                 DrawSettings initial = DrawSettings.Default;
-                CasaDrawTransaction transaction = new(runtime, initial, true);
+                DrawTransaction transaction = new(runtime.Renderer, initial, true);
 
                 void Frame()
                 {
@@ -796,7 +796,7 @@ public class DrawTransactionRearmGpuTests
                         }
                     }
 
-                    transaction.EndCurrentContext();
+                    transaction.ForceBeginDraw(DrawContext.None);
                 }
 
                 for (int i = 0; i < WarmupIterations; i++)

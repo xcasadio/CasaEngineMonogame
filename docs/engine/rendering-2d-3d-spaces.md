@@ -295,7 +295,7 @@ What it does with it (`DefaultRuntimeViewBootstrapper.CreateDefaultView`, `CasaE
 - the game no longer sets the zoom of the camera: the engine owns it.
 
 Content in world units (backgrounds, cellular layers, fades) is sized by the view of the camera and does not change.
-The MGUI interface is local to the view, clips included: `CasaDrawTransaction` shifts each clip rectangle by the origin of the
+The MGUI interface is local to the view, clips included: the draw transaction of MGUI shifts each clip rectangle by the origin of the
 view when it writes it into the scissor of the device (in absolute pixels of the buffer) and brings it back when reading it, and the scissor of the
 device is reset to the whole buffer at each `ClientSizeChanged` (ADR-0054); a XAML screen that places its window from the bounds of its desktop
 recomputes them in `XamlUIScreenBase.OnScreenBoundsChanged(Rectangle)`, called by `UIRoot.Update` (through

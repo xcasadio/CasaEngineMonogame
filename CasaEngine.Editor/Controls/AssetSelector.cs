@@ -11,15 +11,36 @@ namespace CasaEngine.Editor.Controls;
 
 /// <summary>
 /// Displays the name of a selected asset and a Browse button that opens a
-/// picker window listing all assets from <see cref="AssetCatalog"/>.
+/// picker window listing all assets from <see cref="AssetCatalog"/>. A selector stretched on the width of its parent
+/// keeps the button whole: a name that does not fit ends with an ellipsis and is shown in full in its tooltip.
 /// </summary>
 public class AssetSelector : MGStackPanel
 {
+    private const char Ellipsis = '\u2026';
+    private const int NameMinWidth = 80;
+    private const int ButtonWidth = 28;
+    private const string NoneName = "None";
+    private const float ReadOnlyNameOpacity = 0.5f;
+
     private readonly MGWindow _parentWindow;
     private readonly MGTextBlock _assetNameBlock;
     private readonly MGButton _browseButton;
 
     private Guid _assetId = Guid.Empty;
+
+    // The name as plain text, the markup around it and the whole text with that markup.
+    private string _name = NoneName;
+    private string _prefix = "[i]";
+    private string _suffix = "[/i]";
+    private string _fullText = "[i]None[/i]";
+    private bool _escapeName;
+
+    // The room the name was last fitted to: fitting again to the same room does nothing, and allocates nothing.
+    private int? _fittedWidth;
+
+    private bool _isNameOutdated;
+    private MGToolTip _fullNameToolTip;
+    private MGTextBlock _fullNameToolTipText;
 
     // -------------------------------------------------------------------------
     // Properties
@@ -38,6 +59,17 @@ public class AssetSelector : MGStackPanel
 
             _assetId = value;
             UpdateDisplayName();
+        }
+    }
+
+    /// <summary>A read-only selector cannot browse. It stays enabled, so a cut name can still be read in its tooltip.</summary>
+    public bool IsReadOnly
+    {
+        get => !_browseButton.IsEnabled;
+        set
+        {
+            _browseButton.IsEnabled = !value;
+            _assetNameBlock.Opacity = value ? ReadOnlyNameOpacity : 1f;
         }
     }
 
@@ -60,10 +92,10 @@ public class AssetSelector : MGStackPanel
         _parentWindow = window;
         Spacing = 4;
 
-        _assetNameBlock = new MGTextBlock(window, "[i]None[/i]")
+        _assetNameBlock = new MGTextBlock(window, _fullText)
         {
             VerticalAlignment = VerticalAlignment.Center,
-            MinWidth = 80,
+            MinWidth = NameMinWidth,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
 
@@ -85,10 +117,37 @@ public class AssetSelector : MGStackPanel
                 HorizontalAlignment = HorizontalAlignment.Center
             });
         }
-        _browseButton.PreferredWidth = 28;
+        _browseButton.PreferredWidth = ButtonWidth;
 
         TryAddChild(_assetNameBlock);
         TryAddChild(_browseButton);
+
+        OnLayoutBoundsChanged += (_, e) =>
+        {
+            // Raised inside the layout pass: the name is cut at the next update.
+            if (e.NewValue.Width != e.PreviousValue.Width)
+            {
+                _isNameOutdated = true;
+            }
+        };
+    }
+
+    public override void UpdateSelf(ElementUpdateArgs UA)
+    {
+        base.UpdateSelf(UA);
+        if (_isNameOutdated)
+        {
+            _isNameOutdated = false;
+            FitName();
+        }
+    }
+
+    protected override void OnThemeChanged(MGTheme previousTheme, MGTheme currentTheme)
+    {
+        base.OnThemeChanged(previousTheme, currentTheme);
+        // The name block gets the font of the theme after this call.
+        _fittedWidth = null;
+        _isNameOutdated = true;
     }
 
     // -------------------------------------------------------------------------
@@ -97,15 +156,109 @@ public class AssetSelector : MGStackPanel
 
     private void UpdateDisplayName()
     {
+        _escapeName = false;
+        _prefix = _suffix = string.Empty;
         if (_assetId == Guid.Empty)
         {
-            _assetNameBlock.Text = "[i]None[/i]";
+            _name = NoneName;
+            _prefix = "[i]";
+            _suffix = "[/i]";
+        }
+        else if (AssetCatalog.Get(_assetId) is { } info)
+        {
+            _name = info.Name ?? string.Empty;
+            _escapeName = true;
         }
         else
         {
-            var info = AssetCatalog.Get(_assetId);
             // A Guid takes no width specifier: the short id is the first group of its "D" form.
-            _assetNameBlock.Text = info != null ? FTTokenizer.EscapeMarkdown(info.Name) : $"[c=Orange]Unknown ({_assetId.ToString("D")[..8]}…)[/c]";
+            _name = $"Unknown ({_assetId.ToString("D")[..8]}\u2026)";
+            _prefix = "[c=Orange]";
+            _suffix = "[/c]";
+        }
+
+        _fullText = Markup(_name);
+        _fittedWidth = null;
+        FitName();
+    }
+
+    private string Markup(string name) => string.Concat(_prefix, _escapeName ? FTTokenizer.EscapeMarkdown(name) : name, _suffix);
+
+    /// <summary>Cuts the name to the room the button leaves, and shows the whole name in the tooltip then.</summary>
+    internal void FitName()
+    {
+        // A selector as wide as its content cannot learn the room of its parent from its own width.
+        var width = HorizontalAlignment == HorizontalAlignment.Stretch ? LayoutBounds.Width : 0;
+        var available = width <= 0 ? -1
+            : Math.Max(0, width - HorizontalPadding - BorderThickness.Width - Spacing
+                - Math.Max(ButtonWidth, _browseButton.LayoutBounds.Width) - _browseButton.Margin.Width
+                - _assetNameBlock.HorizontalPadding);
+        if (_fittedWidth == available)
+        {
+            return;
+        }
+
+        _fittedWidth = available;
+        _assetNameBlock.MinWidth = available < 0 ? NameMinWidth : Math.Min(NameMinWidth, available);
+
+        var isItalic = _prefix == "[i]";
+        if (available < 0 || _assetNameBlock.MeasureText(_name, false, isItalic).X <= available)
+        {
+            _assetNameBlock.Text = _fullText;
+            _assetNameBlock.ToolTip = null;
+            return;
+        }
+
+        // The longest start of the name that leaves room for the ellipsis.
+        var low = 0;
+        var high = _name.Length - 1;
+        while (low < high)
+        {
+            var middle = (low + high + 1) / 2;
+            if (_assetNameBlock.MeasureText(CutName(_name, middle), false, isItalic).X <= available)
+            {
+                low = middle;
+            }
+            else
+            {
+                high = middle - 1;
+            }
+        }
+
+        // Not even the ellipsis fits: the button keeps the room.
+        var cut = CutName(_name, low);
+        _assetNameBlock.Text = _assetNameBlock.MeasureText(cut, false, isItalic).X <= available ? Markup(cut) : string.Empty;
+        ShowFullNameToolTip();
+    }
+
+    private static string CutName(string name, int length)
+    {
+        if (length > 0 && char.IsHighSurrogate(name[length - 1]))
+        {
+            length--;
+        }
+
+        return string.Concat(name.AsSpan(0, length).TrimEnd(), stackalloc char[] { Ellipsis });
+    }
+
+    private void ShowFullNameToolTip()
+    {
+        if (_fullNameToolTip == null)
+        {
+            _fullNameToolTip = new MGToolTip(_parentWindow, _assetNameBlock, 0, 0) { ShowDelayOverride = TimeSpan.FromMilliseconds(400) };
+            _fullNameToolTipText = new MGTextBlock(_parentWindow, _name, null, null, false) { Margin = new Thickness(6, 4, 6, 4) };
+            _fullNameToolTip.SetContent(_fullNameToolTipText);
+        }
+
+        if (_fullNameToolTipText.Text != _name)
+        {
+            _fullNameToolTipText.Text = _name;
+        }
+
+        if (_assetNameBlock.ToolTip != _fullNameToolTip)
+        {
+            _fullNameToolTip.ApplySizeToContent(SizeToContent.WidthAndHeight, 40, 24, 520, 360, false);
+            _assetNameBlock.ToolTip = _fullNameToolTip;
         }
     }
 

@@ -767,8 +767,8 @@ public sealed class GltfRiggedModelReader
 
     private static void BuildBounds(RiggedModel.RiggedModelMesh mesh, VertexPositionTextureNormalTangentWeights[] vertices)
     {
-        var min = Vector3.Zero;
-        var max = Vector3.Zero;
+        var min = vertices.Length > 0 ? vertices[0].Position : Vector3.Zero;
+        var max = min;
         var centroid = Vector3.Zero;
 
         foreach (var vertex in vertices)

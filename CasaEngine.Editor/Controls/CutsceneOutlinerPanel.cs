@@ -246,15 +246,8 @@ internal sealed partial class CutsceneOutlinerPanel
 
     private MGButton CreateButton(string label, Action onClick)
     {
-        var button = new MGButton(_window, _ => onClick())
-        {
-            Padding = new Thickness(12, 3, 12, 3),
-        };
-        button.SetContent(new MGTextBlock(_window, label)
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
+        MGButton button = EditorPanelControls.CreateTextButton(_window, label, onClick);
+        button.Padding = new Thickness(12, 3, 12, 3);
         return button;
     }
 

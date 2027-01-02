@@ -1,5 +1,6 @@
 using CasaEngine.Core.Time;
 using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Scene.CharacterMotion;
@@ -468,6 +469,64 @@ public sealed class WalkMeshSampleDataTests
         // The controller walks again from where the walk left the player.
         var (_, arrived, _) = rig.Go(rig.Player, new Vector3(6f, -3f, 0f));
         Assert.True(arrived);
+    }
+
+    [Fact]
+    public void PlayingTheStroll_LeadsTheGuideAlongTheCurve_AndTurnsItIntoItsWay()
+    {
+        var rig = CreateRig();
+        // The world of the sample is Z up (space_policy identity_3d_z_up): the turn of the path is about Z.
+        using var physicsWorld = new PhysicsWorld(useExternalViewManagement: false, spacePolicy: new Identity3dZUpSimulationSpacePolicy());
+        typeof(World).GetProperty(nameof(World.PhysicsWorld))!.SetValue(rig.World, physicsWorld);
+        var node = EntityNodes()[WalkMeshSampleData.GuideName]["root_component"]!["coordinates"]!;
+        var guide = new Entity { Name = WalkMeshSampleData.GuideName, RootComponent = new TestSceneComponent() };
+        guide.RootComponent.Position = new Vector3((float)node["position"]!["x"]!, (float)node["position"]!["y"]!, (float)node["position"]!["z"]!);
+        guide.RootComponent.Orientation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathHelper.PiOver2);
+        rig.World.AddEntity(guide);
+        rig.World.Update(FrameTime.FromElapsedTime(0f));
+        var stroll = new CutsceneAsset();
+        stroll.Load(JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "Cutscenes", "stroll.cutscene"))));
+        var action = Assert.IsType<FollowPathCutsceneActionData>(stroll.RootAction);
+
+        Assert.Empty(CutsceneValidator.Validate(stroll).Messages);
+        Assert.Equal(guide.RootComponent!.Position, action.Points[0].Position!.Value);
+
+        rig.World.CutsceneDirector.Play(stroll);
+        rig.Run(30 * 10);
+
+        Assert.Equal(CutsceneRuntimeState.Completed, rig.World.CutsceneDirector.GetDebugSnapshot().State);
+        Assert.Equal(action.Points[^1].Position!.Value, guide.RootComponent.Position);
+        // The last segment goes to +X and a little to +Y: the arrow ends turned that way, level.
+        var forward = Vector3.Transform(Vector3.Forward, guide.RootComponent.Orientation);
+        Assert.True(forward.X > 0.8f, forward.ToString());
+        Assert.Equal(0f, forward.Z, Tolerance);
+    }
+
+    [Fact]
+    public void TheGuide_NeverSinksIntoTheFloorOfItsPath()
+    {
+        var rig = CreateRig();
+        var scale = EntityNodes()[WalkMeshSampleData.GuideName]["root_component"]!["coordinates"]!["scale"]!;
+        // Turned a quarter turn about X: its height is its local Y, its length its local Z.
+        float halfHeight = (float)scale["y"]! / 2f;
+        float halfLength = (float)scale["z"]! / 2f;
+        var stroll = new CutsceneAsset();
+        stroll.Load(JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "Cutscenes", "stroll.cutscene"))));
+        var action = (FollowPathCutsceneActionData)stroll.RootAction!;
+        var path = new CutscenePath();
+        path.SetPoints(action.Points, action.Shape, action.Ease, Vector3.UnitZ, action.TurnSeconds);
+
+        for (double time = path.StartSeconds; time <= path.EndSeconds; time += 1d / 30d)
+        {
+            Vector3 center = path.PositionAt(time);
+            Assert.True(path.TryGetHeading(time, out Vector3 heading));
+            for (int end = -1; end <= 1; end++)
+            {
+                Vector3 place = center + heading * (halfLength * end);
+                float floor = rig.Sample(new Vector3(place.X, place.Y, center.Z + 0.5f)).GroundHeight;
+                Assert.True(center.Z - halfHeight >= floor - 0.02f, $"at {time:0.00} s, end {end}: bottom {center.Z - halfHeight} under the floor {floor}");
+            }
+        }
     }
 
     private static CutsceneAsset LoadWalk()

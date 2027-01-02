@@ -1,7 +1,7 @@
 namespace CasaEngine.Framework.Particles.Authoring;
 
 /// <summary>
-/// One-shot emission burst in normalized emitter playback time.
+/// One-shot emission burst. <see cref="Time"/> is in seconds from the start of an emitter cycle.
 /// </summary>
 public sealed class ParticleBurst
 {

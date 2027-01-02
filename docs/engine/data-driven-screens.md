@@ -186,7 +186,7 @@ An `Image` takes a `BlendType` (MGUI's ADR-0024). `Subtractive` takes the color 
 
 `Subtractive` ignores the alpha of the texture: every texel with a color subtracts, whatever its alpha. So an image that mixes opaque and subtractive texels is two sprites stacked as above, each with the other's texels transparent black. In `Projects/PixelUiSample`, a shade of 112 on a background of (208, 176, 128) gives (96, 64, 16) exactly, under a window scaled by 3.
 
-The blend state is CasaEngine's: `CasaMonoGameRenderInterop.BlendMap` maps `BlendType.Subtractive` to `BlendFunction.ReverseSubtract` with `One` and `One` for the color, and to `Add` with `Zero` and `One` for the alpha, which keeps the destination alpha. The test `CasaMonoGameRenderInteropTests.Subtractive_TakesTheSourceFromTheDestination_AndKeepsTheDestinationAlpha` checks those values. The `BlendType` attribute of `Image` itself is MGUI's (MGUI ADR-0024).
+The blend state is the one of the drawing code of MGUI: `MonoGameRenderInterop.BlendMap` maps `BlendType.Subtractive` to `BlendFunction.ReverseSubtract` with `One` and `One` for the color, and to `Add` with `Zero` and `One` for the alpha, which keeps the destination alpha. The test `MguiBlendStateTableTests.Subtractive_TakesTheSourceFromTheDestination_AndKeepsTheDestinationAlpha` checks those values. The `BlendType` attribute of `Image` itself is MGUI's (MGUI ADR-0024).
 
 > **Unverified:** that pixel result (96, 64, 16) is a Launcher measurement, not covered by a test and not repeated. That the color saturates at 0 is the clamp of the GPU blend unit; it was not read or measured here. Question: does the Subtractive blend of this image read (96, 64, 16) on the current build and GPU?
 

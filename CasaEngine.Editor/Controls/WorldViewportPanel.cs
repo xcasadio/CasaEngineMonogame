@@ -150,6 +150,21 @@ public class WorldViewportPanel : IDisposable
         }
     }
 
+    /// <summary>
+    /// The handles a preview declares for its own document (ADR-0638), null by default; set before the content is created, in a
+    /// view without editor overlays. The owner keeps and disposes them. Not
+    /// for the view that edits the world, which has <see cref="ShowsComponentHandles"/>.
+    /// </summary>
+    internal IViewportHandleSource PreviewHandles
+    {
+        get => _previewHandles;
+        set
+        {
+            _previewHandles = value;
+            _gizmoController.Handles = value;
+        }
+    }
+
     /// <summary>The handles of this view, or null when it does not show any.</summary>
     internal ViewportHandleController ComponentHandles => _handles;
 
@@ -339,6 +354,7 @@ public class WorldViewportPanel : IDisposable
     private EditorJointWireOverlayRenderer _jointWireOverlayRenderer;
     private EditorHandleOverlayRenderer _handleOverlayRenderer;
     private ViewportHandleController _handles;
+    private IViewportHandleSource _previewHandles;
     private bool _wasLeftButtonDown;
     private EditorLightBillboardOverlayRenderer _lightBillboardOverlayRenderer;
     private EditorCameraBillboardOverlayRenderer _cameraBillboardOverlayRenderer;
@@ -403,7 +419,7 @@ public class WorldViewportPanel : IDisposable
         _windowInputSource = windowInputSource;
         _gizmoController = new EditorViewportGizmoController(editorRuntime);
         _gizmoController.CanDraw = ShouldSynchronizeGizmo;
-        _releaseViewInputAction = () => _editorRuntime.GameManager.ViewManager.ReleaseInput();
+        _releaseViewInputAction = () => ReleaseInputOf(_editorRuntime.GameManager.ViewManager, _renderView);
         _gizmoController.SelectedEntityChanged += OnGizmoSelectedEntityChanged;
         _gizmoController.DeleteEntitiesRequested += OnGizmoDeleteEntitiesRequested;
         _gizmoController.ActiveModeChanged += OnGizmoActiveModeChanged;
@@ -1076,7 +1092,7 @@ public class WorldViewportPanel : IDisposable
 
         if (isBlockedByEditorModal && _renderView != null)
         {
-            _editorRuntime.GameManager.ViewManager.ReleaseInput();
+            ReleaseInputOf(_editorRuntime.GameManager.ViewManager, _renderView);
             router?.ClearKeyboardFocus(_renderView.Id);
         }
 
@@ -1564,8 +1580,13 @@ public class WorldViewportPanel : IDisposable
     private void SynchronizeHandleSelection() => _handles?.SetSelection(_selectedEntity, _selectedComponent);
 
     private void RefreshComponentHandles()
-        => _handles?.Refresh(ViewportHandleRules.AreHandlesAvailable(
+    {
+        _handles?.Refresh(ViewportHandleRules.AreHandlesAvailable(
             isRequestedByView: ShowEditorOverlays && _renderView != null, _isPlayModeActive, HasWorldOverride, IsCameraPilotActive));
+        _previewHandles?.Refresh(ViewportHandleRules.AreHandlesAvailable(
+            isRequestedByView: _renderView != null, _isPlayModeActive, HasWorldOverride,
+            IsCameraPilotActive || IsLookingThroughCamera, hasOwnSource: true));
+    }
 
     private bool TryProjectToView(Vector3 worldPosition, out Vector2 screenPosition)
     {
@@ -2078,6 +2099,37 @@ public class WorldViewportPanel : IDisposable
         _draggedItems = null;
         _materialDrop.Clear();
         ShowDropTargetText(string.Empty);
+    }
+
+    /// <summary>
+    /// The point of a preview under a ray of its view, where <paramref name="standing"/> would stand (ADR-0638). A front 2D view
+    /// has no ground: the point is in the plane of <paramref name="depth"/>. Else the surface under the ray, or the grid across
+    /// the vertical axis of the world, and the entity on it by the bottom of its box; false when the ray meets neither in reach.
+    /// </summary>
+    internal bool TryPickGround(in Ray ray, float depth, Entity standing, out Vector3 point)
+    {
+        point = default;
+        if (_renderWorldOverride is not { } world || ActiveCamera is not { } camera)
+        {
+            return false;
+        }
+
+        var axis = ViewportUpAxisResolver.Resolve(world.SpacePolicyName, GameSettings.PhysicsEngineSettings.SpacePolicy, out _);
+        Vector3 up = axis == ViewportUpAxis.Z ? Vector3.UnitZ : Vector3.UnitY;
+        float? surface = ViewportEntityPicker.NearestSurfaceDistance(
+            world, in ray, false, Matrix.Invert(camera.ViewMatrix),
+            MovesParallaxLayers ? RenderFrameFactory.From(camera, _surface.ViewportRect) : null, standing);
+        Vector3 origin = Vector3.Zero;
+        BoundingBox? bounds = null;
+        if (standing?.RootComponent is { } root && EditorDrawnBounds.TryGetSolidBounds(standing, out BoundingBox drawn))
+        {
+            origin = root.WorldMatrixWithScale.Translation;
+            bounds = drawn;
+        }
+
+        Vector3 target = _cameraOrbit?.Target ?? _cameraController.Target;
+        return EditorDropPlacement.OnGround(
+            in ray, UseFront2dCamera, depth, surface, up, Vector3.Distance(ray.Position, target), origin, bounds, out point);
     }
 
     private bool TryGetDropRay(Point screenPosition, out Ray ray)
@@ -2782,6 +2834,12 @@ public class WorldViewportPanel : IDisposable
             _jointWireOverlayRenderer ??= new EditorJointWireOverlayRenderer(_editorRuntime.Content);
             _jointPostUiOverlay ??= new JointPostUiOverlay(this);
             _renderView.RegisterPostUIOverlay(_jointPostUiOverlay);
+
+            // The handles of a preview (ADR-0638) are drawn the same way, last, so that nothing hides them.
+            if (_previewHandles != null)
+            {
+                _renderView.RegisterPostUIOverlay(new HandlePostUiOverlay(this));
+            }
         }
 
         EnsureEditorGizmo(world);
@@ -3289,20 +3347,34 @@ public class WorldViewportPanel : IDisposable
 
         if (_viewportHost.SelfOrParentWindow?.HasModalWindow == true)
         {
-            _editorRuntime.GameManager.ViewManager.ReleaseInput();
+            ReleaseInputOf(_editorRuntime.GameManager.ViewManager, _renderView);
             _editorRuntime.InputComponent.InputRouter?.ClearKeyboardFocus(_renderView.Id);
             return;
         }
 
         // Guard: treat detached (background-tab) viewport as if it has no bounds,
         // so clicks in the document area correctly release input / clear keyboard focus.
-        if (GetViewportScreenBounds().Contains(screenPosition))
+        if (IsOnView(_viewportHost, GetViewportScreenBounds(), screenPosition))
         {
             return;
         }
 
-        _editorRuntime.GameManager.ViewManager.ReleaseInput();
+        ReleaseInputOf(_editorRuntime.GameManager.ViewManager, _renderView);
         _editorRuntime.InputComponent.InputRouter?.ClearKeyboardFocus(_renderView.Id);
+    }
+
+    /// <summary>True when <paramref name="screenPosition"/> is on the visible surface of a view: inside
+    /// <paramref name="screenBounds"/> (empty for a hidden tab) and not under a window drawn over it, such as a floating
+    /// panel.</summary>
+    internal static bool IsOnView(MGElement viewportHost, Rectangle screenBounds, Point screenPosition)
+        => screenBounds.Contains(screenPosition) && ((IMouseViewport)viewportHost).IsInside(screenPosition.ToVector2());
+
+    internal static void ReleaseInputOf(ViewManager views, RenderView view)
+    {
+        if (view != null && views.InputCaptureView == view)
+        {
+            views.ReleaseInput();
+        }
     }
 
     private World GetRenderWorld()
@@ -4025,6 +4097,13 @@ public class WorldViewportPanel : IDisposable
             _handleOverlayRenderer?.Draw(
                 graphicsDevice, in frame, _handles.Items, _handles.Lines, _handles.SelectedTarget, _handles.Selection.Handle);
         }
+        else if (_previewHandles is { } preview && (preview.Items.Count > 0 || preview.Lines.Count > 0))
+        {
+            _handleOverlayRenderer ??= new EditorHandleOverlayRenderer(_editorRuntime.Content);
+            preview.TryGetSelectedHandle(out IViewportHandleContent selected, out _);
+            _handleOverlayRenderer.Draw(
+                graphicsDevice, in frame, preview.Items, preview.Lines, selected, preview.Selection.Handle, preview.Marks);
+        }
     }
 
     // The joints, when the "Joints" button is on, and the joints the selection cites, which are drawn even with it off (ADR-0381).
@@ -4048,6 +4127,12 @@ public class WorldViewportPanel : IDisposable
     {
         public void Draw(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)
             => owner.DrawJointOverlay(graphicsDevice, view, in frame);
+    }
+
+    private sealed class HandlePostUiOverlay(WorldViewportPanel owner) : IPostUIOverlay
+    {
+        public void Draw(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)
+            => owner.RenderEditorHandles(graphicsDevice, view, frame);
     }
 
     private void RenderEditorUiOverlay(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
@@ -4122,7 +4207,8 @@ public class WorldViewportPanel : IDisposable
 
     private bool ShouldSynchronizeGizmo()
     {
-        return EditorPreviewViewRules.ShouldShowGizmo(HasWorldOverride, EnablePreviewGizmo);
+        return EditorPreviewViewRules.ShouldShowGizmo(HasWorldOverride, EnablePreviewGizmo)
+            || (_previewHandles != null && !IsLookingThroughCamera);
     }
 
     private World TryGetSelectionWorld()

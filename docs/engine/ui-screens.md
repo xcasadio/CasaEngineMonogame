@@ -293,12 +293,11 @@ Each item that comes from the review links to [the review of the system](../audi
 - **Allocations in drawing and input.** `ViewRenderHost.GetMouseState` runs a LINQ `FirstOrDefault` with a capturing lambda at each read. Gradient fills, circle and ellipse strokes, mask clips and `UIRoot.IsPointerOverUI` also allocate. See D6, D7 and D18, and [Performance constraints](../architecture/ui-screens.md#performance-constraints).
 - **`TryResolveImage` has no cache and grows its hold lists.** Resolving the same sprite name again adds to the held lists until the provider is disposed. See D14.
 - **A disposed font can stay registered.** `UIFontRegistry.OnFontDisposed` keeps an entry that still has holders. See D16.
-- **Stale comments.** Two `TODO` comments in `CasaDrawTransaction` describe things that are implemented. See D17.
 - **State of the device after the UI.** Whether the backend or the caller must leave the `GraphicsDevice` in a clean state between the UI and the post-UI overlays is an open question for the author. See D23.
 - **Which path writes a `.uiscreen`.** `UIScreenAsset` only has `Load`. `EditorAssetJsonSerializer.SaveUIScreenAsset` writes the envelope, and the screen editor's `UIScreenPreviewPanel.TrySaveDocument` writes the XAML file, and the `world_attachments` key of the `.uiscreen` when it changed (ADR-0435). It refuses to write an envelope that has a malformed field. Whether such a field is lost when `SaveUIScreenAsset` rewrites the envelope is an open question for the author. See D24.
 - **Preview resolution.** The runtime reads `preview_resolution` and ignores it. The editor preview starts a newly opened asset at that size (`UIScreenPreviewPanel.LoadAsset`, ADR-0277), while the `screen-editor` spec says the preview does not use it. The two sources disagree. See D4 and [the screen-editor spec](../../openspec/specs/screen-editor/spec.md).
 - **`FirstScreenName` applies to every project.** A name that designates no screen asset stops the game when the first world loads, also in a project with a gameplay DLL (`OpenFirstScreen`, `AcquireScreenAsset`).
-- **Partial backend functions.** `CasaDrawTransaction` throws `NotImplementedException` in four methods when the rasterizer culls faces; those are guards, and every rasterizer of the backend uses `CullMode.None`, so they are not reached. See [Errors in the architecture document](../architecture/ui-screens.md#errors).
+- **Partial backend functions.** The draw transaction of MGUI throws `NotImplementedException` in its primitives when the rasterizer culls faces; those are guards, and every rasterizer of the backend uses `CullMode.None`, so they are not reached. See [Errors in the architecture document](../architecture/ui-screens.md#errors).
 
 ## Performance
 

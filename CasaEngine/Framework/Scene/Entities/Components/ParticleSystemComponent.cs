@@ -614,8 +614,8 @@ public class ParticleSystemComponent : SceneComponent
                 }
                 if (emitter.Trails is { } trails)
                 {
-                    // One packet for each ribbon, one quad between two of its points (ADR-0409).
-                    int ribbonQuads = checked(trails.Capacity * (trails.MaxPoints - 1));
+                    // One packet for each ribbon, one quad between two of its points (ADR-0409) or for each piece of its curve (ADR-0418).
+                    int ribbonQuads = checked(trails.Capacity * trails.MaxQuads);
                     packets = checked(packets + trails.Capacity);
                     quads = checked(quads + ribbonQuads);
                     explicitQuads = checked(explicitQuads + ribbonQuads);

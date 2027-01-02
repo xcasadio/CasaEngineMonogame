@@ -164,7 +164,7 @@ A world block, as in `Projects/BufferedResolutionSample/FitWorld.world`:
 
 ## Required components
 
-- A camera is a `SceneComponent`: it is the root component of its entity, or a child of another scene component. The default view takes the first camera found on a root entity of the world (`DefaultRuntimeViewBootstrapper.BootstrapViews` reads `world.Entities` and `Entity.GetComponent<CameraComponent>()`, which does not look into child entities): a camera held only by a child entity is not found and the runtime creates a default camera instead, and a camera that is not active can be taken. The search of the rebinding of ADR-0260 (`ActiveCameraSearch`) does look into child entities and keeps active cameras only. D17 of [the review](../audits/retrodoc-review-cameras-and-views.md).
+- A camera is a `SceneComponent`: it is the root component of its entity, or a child of another scene component. The default view takes an active camera: the one of the first root entity whose first camera is active, else the first active camera found in the hierarchy, child entities included (`ActiveCameraSearch`, as the rebinding of ADR-0260). With no active camera the runtime creates a default camera and logs a warning.
 - A behaviour component (orbit, follow, track) is a component of the same entity as the camera. `OrbitCameraComponent` and `Follow2dCameraComponent` find it with `Owner.GetComponent<CameraComponent>()`; `CameraTrackComponent` needs a `PerspectiveCameraComponent`. They expect a camera with no parent.
 - `ScriptArcBallCamera` needs an `OrbitCameraComponent` and a perspective camera on its entity; on an entity with no orbit it does nothing.
 - `CameraTrackComponent.clock` names an entity whose root component is a loaded `VideoSpriteComponent`.
@@ -172,7 +172,7 @@ A world block, as in `Projects/BufferedResolutionSample/FitWorld.world`:
 ## Visible lifecycle
 
 1. A world loads. Its cameras read their data and, once in the world, take the window size and a valid depth range (`CameraComponent.InitializeWithWorld`).
-2. The game manager clears the views and asks the runtime view bootstrapper for a default one: it looks for the first root entity that holds a camera (active or not, child entities not searched, D17 of [the review](../audits/retrodoc-review-cameras-and-views.md)), or creates a default camera, then builds one view over the layout area of the window (or the fitted image of a virtual resolution, or a render target for a buffered mode). The view gets a UI runtime.
+2. The game manager clears the views and asks the runtime view bootstrapper for a default one: it takes an active camera (a root entity first, then the children), or creates a default camera, then builds one view over the layout area of the window (or the fitted image of a virtual resolution, or a render target for a buffered mode). The view gets a UI runtime.
 3. Each frame, the world updates, then the views whose cameras went inactive are moved to an active camera. Then every view that is due is drawn: render-target views first, then back-buffer views; for each, the scene, then its UI and overlays, then the debug overlay, then its presenter.
 4. A window resize resizes cameras and surfaces: a single view takes the layout area, several views with `AutoLayoutMode` are laid out again, a buffered view keeps its target size and only the presented rectangle changes, except in `NativeFit`, whose target follows the window. Every view is then invalidated.
 5. A world change clears the views; the UI runtimes, and the target owned by a buffered default view, are released with them.
@@ -281,7 +281,7 @@ Loading a camera never stops on one value ([ADR-0500](../decisions/0500-a-bad-va
 
 Defects of [the review](../audits/retrodoc-review-cameras-and-views.md) that touch the behaviour described here:
 
-- **Unused hosts, D8.** `RenderTargetHost`, `BackBufferHost` and `TexturePresenter` have no caller outside the tests. To show a view in the window, use `VirtualResolutionPresenter`.
+- **Unused hosts, D8.** `RenderTargetHost` and `TexturePresenter` have no caller outside the tests. To show a view in the window, use `VirtualResolutionPresenter`.
 - **Loading.** A missing or wrong camera value takes its default and is warned about with the camera, its entity and the key; see [Messages of a camera file](#messages-of-a-camera-file).
 - **Camera data, D15.** The view distance is not stored: `CameraComponent.Load` computes it as `max_depth - min_depth`, and the `view_distance` key of older files is not read ([ADR-0529](../decisions/0529-old-keys-of-the-project-files.md)). The window size replaces the viewport of a camera in a world, but a save writes the authored position and size: those of the file, or, for a camera without them, the ones it first got from the window. The depth range is written as it is now.
 - **Ray position, D13 (open question).** `ViewManager.ViewToWorldRay` takes a view-local point and `RayHelper` also subtracts the `x` and `y` of the camera viewport read from the file; with a non-zero `x` or `y` in the file the ray is shifted.
@@ -292,7 +292,6 @@ Defects of [the review](../audits/retrodoc-review-cameras-and-views.md) that tou
 - **Viewport navigation, D11.** `ViewportCameraState.ApplyTo` writes five orbit properties, each of which poses the camera.
 - **Input path, D10.** `ViewManager.SynchronizeHostStates` uses LINQ when the active view stops being presented.
 - **Follow camera, D16 (open question).** The copy constructor of `Follow2dCameraComponent` copies `Target`, so a clone made after the target was resolved follows the entity of the original.
-- **Demo text, D18.** The description of `RenderToTextureDemo` says the texture is shown "on a quad inside the main scene"; the demo draws a thumbnail with a `SpriteBatch` after the pipeline (its summary comment and the screenshot above agree on the thumbnail). See [the review](../audits/retrodoc-review-cameras-and-views.md).
 - **`OnDemand` on the back buffer, D19 (open question).** `RenderPipeline.Render` skips a view that is not due (`ShouldRenderThisFrame`), and no code copies or keeps the pixels of a skipped `BackBufferSurface` view. In `ViewManagerSandbox`, whose views all use `BackBufferSurface`, the `OnDemand` quadrant (`dirty=False`) was white at 3 s and at 8 s, while the demo text says "An on-demand view keeps its last image until you press Space.". Whether the back buffer keeps its content between two frames depends on MonoGame and the driver and was not read. See [the review](../audits/retrodoc-review-cameras-and-views.md).
 - Not verified: the editor hosts (`MguiViewportViewHost`, `PreviewHost`) with a `ResolutionScale` other than 1; whether `GraphicsDevice.GetRenderTargets()` allocates at each capture of `GraphicsStateGuard` (D14, depends on MonoGame); the exception type thrown by a missing key (D5, depends on Newtonsoft).
 

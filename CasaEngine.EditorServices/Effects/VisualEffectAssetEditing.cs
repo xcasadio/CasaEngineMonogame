@@ -3,6 +3,7 @@
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework;
@@ -834,7 +835,7 @@ public static partial class VisualEffectAssetEditing
     {
         ArgumentNullException.ThrowIfNull(element);
 
-        return EffectTrackEditing.TrySetInterpolation(element.Tracks, property, interpolation);
+        return interpolation != EffectTrackInterpolation.Smooth && EffectTrackEditing.TrySetInterpolation(element.Tracks, property, interpolation);
     }
 
     /// <summary>
@@ -1069,6 +1070,110 @@ public static partial class VisualEffectAssetEditing
         }
     }
 
+    /// <summary>The role the editor gives the anchor of a trail that gets one back (ADR-0409).</summary>
+    private const string DefaultTrailTarget = "$actor";
+
+    /// <summary>
+    /// Changes the mode of a trail (ADR-0409) in one edit. A band keeps of the anchor what its format reads, gets an anchor in place
+    /// of a source element, and gets a tip when base and tip do not give it a width.
+    /// </summary>
+    public static bool TrySetTrailMode(VisualEffectAsset asset, int index, VisualEffectTrailMode mode, out string error)
+        => TryEditTrail(asset, index, trail =>
+        {
+            trail.Mode = mode;
+            if (mode != VisualEffectTrailMode.Band)
+            {
+                return;
+            }
+
+            EffectAnchorData anchor = trail.Anchor;
+            trail.Anchor = new EffectAnchorData
+            {
+                Target = anchor?.Target ?? DefaultTrailTarget,
+                ChildPath = anchor?.ChildPath,
+                Bone = anchor?.Bone,
+            };
+            if (anchor != null)
+            {
+                trail.Anchor.BonePoseSample = anchor.BonePoseSample;
+            }
+
+            trail.SourceElement = null;
+            if (trail.Base == trail.Tip)
+            {
+                trail.Tip = trail.Base + Vector3.UnitY;
+            }
+        }, out error);
+
+    /// <summary>
+    /// Makes a line follow the element <paramref name="name"/> instead of its anchor (ADR-0409), or an anchor again when the name is
+    /// empty.
+    /// </summary>
+    public static bool TrySetTrailSource(VisualEffectAsset asset, int index, string name, out string error)
+        => TryEditTrail(asset, index, trail =>
+        {
+            trail.SourceElement = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+            trail.Anchor = trail.SourceElement != null ? null : trail.Anchor ?? new EffectAnchorData { Target = DefaultTrailTarget };
+        }, out error);
+
+    /// <summary>
+    /// Renames the element at <paramref name="index"/>, and with it the lines that follow it (ADR-0409). A name that those lines
+    /// could not tell from another one is refused; an element that no line follows takes any name.
+    /// </summary>
+    public static bool TryRenameElement(VisualEffectAsset asset, int index, string name, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        if (index < 0 || index >= asset.Elements.Count)
+        {
+            error = "There is no element at this place.";
+            return false;
+        }
+
+        VisualEffectElement renamed = asset.Elements[index];
+        string old = renamed.Name;
+        var followers = new List<VisualEffectTrailElement>();
+
+        // A reference by a name two elements have designates neither: nothing says which one it meant.
+        if (!string.IsNullOrEmpty(old) && asset.Elements.Count(element => string.Equals(element.Name, old, StringComparison.Ordinal)) == 1)
+        {
+            followers.AddRange(asset.Elements.OfType<VisualEffectTrailElement>()
+                .Where(trail => trail != renamed && string.Equals(trail.SourceElement, old, StringComparison.Ordinal)));
+        }
+
+        if (followers.Count > 0)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                error = $"A line follows '{old}': the element needs a name.";
+                return false;
+            }
+
+            if (asset.Elements.Any(element => element != renamed && string.Equals(element.Name, name, StringComparison.Ordinal)))
+            {
+                error = $"A line follows '{old}', and another element is already named '{name}'.";
+                return false;
+            }
+        }
+
+        // Nor may it take the name another element is followed by.
+        if (!string.Equals(name, old, StringComparison.Ordinal)
+            && asset.Elements.OfType<VisualEffectTrailElement>().Any(trail => string.Equals(trail.SourceElement, name, StringComparison.Ordinal))
+            && asset.Elements.Any(element => element != renamed && string.Equals(element.Name, name, StringComparison.Ordinal)))
+        {
+            error = $"A line follows '{name}': no other element can take this name.";
+            return false;
+        }
+
+        renamed.Name = name;
+        foreach (VisualEffectTrailElement follower in followers)
+        {
+            follower.SourceElement = name;
+        }
+
+        error = string.Empty;
+        return true;
+    }
+
     private static void CopyTrail(VisualEffectTrailElement source, VisualEffectTrailElement target)
     {
         target.Name = source.Name;
@@ -1077,6 +1182,24 @@ public static partial class VisualEffectAssetEditing
         target.Tracks.Clear();
         target.Tracks.AddRange(source.Tracks);
         target.Anchor = CopyAnchor(source.Anchor);
+        target.Mode = source.Mode;
+        target.Smoothing = source.Smoothing is { } smoothing
+            ? new RibbonSmoothing { MaxSegmentLength = smoothing.MaxSegmentLength, MaxSubdivisions = smoothing.MaxSubdivisions }
+            : null;
+        target.SourceElement = source.SourceElement;
+        target.Width = source.Width;
+        var widths = new FloatCurve();
+        foreach (FloatCurveKey key in source.WidthOverTrail.Keys)
+        {
+            widths.AddKey(key.Time, key.Value);
+        }
+
+        target.WidthOverTrail = widths;
+        target.MinVertexDistance = source.MinVertexDistance;
+        target.Alignment = source.Alignment;
+        target.WidthAxis = source.WidthAxis;
+        target.Jitter = source.Jitter;
+        target.JitterIntervalSeconds = source.JitterIntervalSeconds;
         target.Base = source.Base;
         target.Tip = source.Tip;
         target.TextureAssetId = source.TextureAssetId;

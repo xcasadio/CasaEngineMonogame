@@ -136,7 +136,7 @@ internal sealed class EditorHandleOverlayCollector : IDisposable
     }
 
     /// <summary>Removes the handles of a target whose provider threw, until the selection changes.</summary>
-    public void MarkFailed(IViewportHandleTarget target)
+    public void MarkFailed(IViewportHandleContent target)
     {
         for (int index = 0; index < _entries.Count; index++)
         {

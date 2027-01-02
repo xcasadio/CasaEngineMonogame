@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <None Include="Audio\Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="EditorServices\Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

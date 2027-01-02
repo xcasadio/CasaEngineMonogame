@@ -724,9 +724,7 @@ public static class ParticleEffectAssetJsonSerializer
         trail.DrawParticle = ReadBool("draw_particle", trail.DrawParticle);
         if (node["max_points"] is { } points)
         {
-            trail.MaxPoints = points.Type == JTokenType.Integer && int.TryParse(points.ToString(Formatting.None), NumberStyles.Integer, CultureInfo.InvariantCulture, out int count)
-                ? count
-                : throw new JsonSerializationException($"{path}.max_points: expected an integer.");
+            trail.MaxPoints = ReadInteger(points, $"{path}.max_points");
         }
         if (node["width_over_trail"] is { } width)
         {
@@ -755,6 +753,10 @@ public static class ParticleEffectAssetJsonSerializer
         {
             trail.WidthAxis = ReadFiniteVector3(axis, $"{path}.width_axis");
         }
+        if (node["smoothing"] is { } smoothing)
+        {
+            trail.Smoothing = LoadRibbonSmoothing(smoothing, $"{path}.smoothing");
+        }
         return trail;
 
         float ReadFloat(string key, float fallback)
@@ -765,6 +767,30 @@ public static class ParticleEffectAssetJsonSerializer
                 : value.Type == JTokenType.Boolean ? value.Value<bool>()
                 : throw new JsonSerializationException($"{path}.{key}: expected true or false.");
     }
+
+    private static RibbonSmoothing LoadRibbonSmoothing(JToken token, string path)
+    {
+        if (token is not JObject node)
+        {
+            throw new JsonSerializationException($"{path}: expected an object.");
+        }
+
+        var smoothing = new RibbonSmoothing();
+        if (node["max_segment_length"] is { } length)
+        {
+            smoothing.MaxSegmentLength = ReadFiniteFloat(length, $"{path}.max_segment_length");
+        }
+        if (node["max_subdivisions"] is { } subdivisions)
+        {
+            smoothing.MaxSubdivisions = ReadInteger(subdivisions, $"{path}.max_subdivisions");
+        }
+        return smoothing;
+    }
+
+    private static int ReadInteger(JToken token, string path)
+        => token.Type == JTokenType.Integer && int.TryParse(token.ToString(Formatting.None), NumberStyles.Integer, CultureInfo.InvariantCulture, out int value)
+            ? value
+            : throw new JsonSerializationException($"{path}: expected an integer.");
 
     private static bool TryReadFiniteComponent(JToken token, out float value)
     {

@@ -4,8 +4,8 @@ namespace CasaEngine.Framework.Input;
 
 /// <summary>
 /// Snapshot of the engine input routing decision for the current frame.
-/// Priority order is always: modal UI, captured view, pointer-hovered view,
-/// keyboard-focused view, then fallback input.
+/// Priority order is always: modal UI, captured view, view whose UI holds the pointer,
+/// pointer-hovered view, keyboard-focused view, then fallback input.
 /// </summary>
 public readonly record struct InputRoutingState(
     ViewId TargetViewId,

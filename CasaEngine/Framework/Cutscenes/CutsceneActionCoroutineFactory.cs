@@ -86,7 +86,7 @@ internal static class CutsceneActionCoroutineFactory
             case NavigateToCutsceneActionData navigateToAction:
                 if (!TryStartNavigateTo(navigateToAction, world, owner, out NavigationAgentComponent navigationAgent, out string failureReason))
                 {
-                    owner.MarkRuntimeFailure(failureReason, playToken);
+                    FailPlay(owner, failureReason, playToken);
                     yield break;
                 }
 
@@ -98,7 +98,7 @@ internal static class CutsceneActionCoroutineFactory
                     owner.UpdateNavigationAction(navigationAgent, navigationInstruction.State, navigationInstruction.StopReason);
                     if (!navigationInstruction.ReachedDestination)
                     {
-                        owner.MarkRuntimeFailure(navigationInstruction.StopReason, playToken);
+                        FailPlay(owner, navigationInstruction.StopReason, playToken);
                         yield break;
                     }
                 }
@@ -1497,6 +1497,10 @@ internal static class CutsceneActionCoroutineFactory
         private readonly Vector3 _startForward;
         private readonly float _yawOffset;
 
+        // The trajectory of a path with a shape, an ease or a turn time (ADR-0638); null for a path without them, which keeps
+        // its linear computation below, to the bit.
+        private readonly CutscenePath _path;
+
         public FollowPathDrive(FollowPathCutsceneActionData action, SceneComponent root, CharacterControllerComponent controller, Vector3 up, Vector3 startForward)
         {
             _action = action;
@@ -1518,6 +1522,12 @@ internal static class CutsceneActionCoroutineFactory
                 _positions[index] = point.Position.GetValueOrDefault();
                 _events[index] = point.Event;
             }
+
+            if (action.Shape != FollowPathShape.Linear || action.Ease != FollowPathEase.None || (_orients && action.TurnSeconds > 0f))
+            {
+                _path = new CutscenePath();
+                _path.SetPoints(action.Points, action.Shape, action.Ease, up, action.TurnSeconds);
+            }
         }
 
         /// <summary>
@@ -1530,7 +1540,7 @@ internal static class CutsceneActionCoroutineFactory
         /// </summary>
         public bool Advance(double time, CutsceneDirector owner, int playToken)
         {
-            Vector3 position = PositionAt(time);
+            Vector3 position = _path?.PositionAt(time) ?? PositionAt(time);
             if (_controller != null)
             {
                 _controller.Teleport(position);
@@ -1543,7 +1553,7 @@ internal static class CutsceneActionCoroutineFactory
 
             if (_orients)
             {
-                Orient();
+                Orient(time);
             }
 
             // On a game-driven clock, the event of a point is raised on the step StepsFor gives its time, by the same thousandth
@@ -1625,20 +1635,32 @@ internal static class CutsceneActionCoroutineFactory
         /// Turns the entity about the vertical axis so that its forward axis, plus the offset, follows the horizontal direction of
         /// the segment the last time fell in (the first one before the time of the first point, the last one after the time of
         /// the last point), by the rule of FaceEntity. A segment with no horizontal length, or a path of one point, leaves the
-        /// orientation as it is.
+        /// orientation as it is. A path with a shape, an ease or a turn time takes the direction of its trajectory instead
+        /// (<see cref="CutscenePath.TryGetHeading"/>).
         /// </summary>
-        private void Orient()
+        private void Orient(double time)
         {
             if (_times.Length < 2)
             {
                 return;
             }
 
-            Vector3 direction = _positions[_segment + 1] - _positions[_segment];
-            direction -= _up * Vector3.Dot(direction, _up);
-            if (direction.LengthSquared() < PlanarEpsilonSquared)
+            Vector3 direction;
+            if (_path != null)
             {
-                return;
+                if (!_path.TryGetHeading(time, out direction))
+                {
+                    return;
+                }
+            }
+            else
+            {
+                direction = _positions[_segment + 1] - _positions[_segment];
+                direction -= _up * Vector3.Dot(direction, _up);
+                if (direction.LengthSquared() < PlanarEpsilonSquared)
+                {
+                    return;
+                }
             }
 
             float yaw = MathF.Atan2(Vector3.Dot(_up, Vector3.Cross(_startForward, direction)), Vector3.Dot(_startForward, direction)) + _yawOffset;
@@ -3525,18 +3547,32 @@ internal static class CutsceneActionCoroutineFactory
             return false;
         }
 
-        Vector3 up = ResolveUp(world);
-        Vector3 forward = Vector3.Transform(Vector3.Forward, entity.RootComponent.Orientation);
-        forward -= up * Vector3.Dot(forward, up);
-        if (action.Orient == FollowPathOrientation.Path && forward.LengthSquared() < PlanarEpsilonSquared)
+        if (action.Orient == FollowPathOrientation.Path && GetPathOrientationRefusal(world, entity, action.EntityName) is { } refusal)
         {
-            failure = $"FollowPath: the forward axis of entity '{action.EntityName}' is parallel to the vertical axis of the world, so no turn about it can orient the entity along the path.";
+            failure = refusal;
             return false;
         }
 
+        Vector3 up = ResolveUp(world);
+        Vector3 forward = GetHorizontalForward(entity, up);
         drive = new FollowPathDrive(action, entity.RootComponent, entity.GetComponent<CharacterControllerComponent>(), up, forward);
         failure = null;
         return true;
+    }
+
+    /// <summary>
+    /// Why <paramref name="entity"/> cannot be turned along a path, or null. Its turns about the vertical axis keep the answer,
+    /// so an editor can tell it before the action starts. The entity must have a root component.
+    /// </summary>
+    internal static string GetPathOrientationRefusal(World world, Entity entity, string entityName)
+        => GetHorizontalForward(entity, ResolveUp(world)).LengthSquared() < PlanarEpsilonSquared
+            ? $"FollowPath: the forward axis of entity '{entityName}' is parallel to the vertical axis of the world, so no turn about it can orient the entity along the path."
+            : null;
+
+    private static Vector3 GetHorizontalForward(Entity entity, Vector3 up)
+    {
+        Vector3 forward = Vector3.Transform(Vector3.Forward, entity.RootComponent.Orientation);
+        return forward - up * Vector3.Dot(forward, up);
     }
 
     /// <summary>

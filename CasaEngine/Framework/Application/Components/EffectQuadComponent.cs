@@ -55,7 +55,7 @@ public class EffectQuadComponent : DrawableGameComponent
     {
         if (Service.QuadCount > 0 && _game?.SpriteRendererComponent != null)
         {
-            Submit(_game.SpriteRendererComponent, ResolveScissorRectangle());
+            Submit(_game.SpriteRendererComponent, LayerDrawResources.ResolveScissorRectangle(_game));
         }
 
         base.Draw(gameTime);
@@ -181,30 +181,6 @@ public class EffectQuadComponent : DrawableGameComponent
                 quad.Mode,
                 scissorRectangle);
         }
-    }
-
-    private Rectangle ResolveScissorRectangle()
-    {
-        GraphicsDevice graphicsDevice;
-        try
-        {
-            // Same guard as CellularLayerComponent: a headless/partially constructed Game can throw from the GraphicsDevice getter
-            // itself rather than returning null - either way, no device means fall back to the pixel-size rectangle below.
-            graphicsDevice = _game?.GraphicsDevice;
-        }
-        catch (System.Exception)
-        {
-            graphicsDevice = null;
-        }
-
-        if (graphicsDevice != null)
-        {
-            return graphicsDevice.ScissorRectangle;
-        }
-
-        var width = _game?.ScreenSizeWidth ?? 0;
-        var height = _game?.ScreenSizeHeight ?? 0;
-        return new Rectangle(0, 0, width, height);
     }
 
     protected override void Dispose(bool disposing)

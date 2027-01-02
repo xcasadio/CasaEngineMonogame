@@ -17,7 +17,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.ContentBrowser;
 
-public class GridViewVirtualizationTests
+public partial class GridViewVirtualizationTests
 {
     [Fact]
     public void ScrollToBottom_RealizesLastContentItem()

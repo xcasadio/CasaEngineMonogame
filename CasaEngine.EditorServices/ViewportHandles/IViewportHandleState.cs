@@ -2,8 +2,8 @@
 namespace CasaEngine.EditorServices.ViewportHandles;
 
 /// <summary>
-/// The complete, immutable content edited by a <see cref="IViewportHandleTarget"/>. It refers to the edited asset or
-/// component, never to the target nor to the viewport: the editor history keeps it after the target is gone.
+/// The complete, immutable content edited by a <see cref="IViewportHandleContent"/>. It refers to the edited asset or
+/// component, never to the handles nor to the viewport: the editor history keeps it after the target is gone.
 /// </summary>
 public interface IViewportHandleState
 {

@@ -56,7 +56,6 @@ CodeGraph was not used for this document; the lists above come from `rg` and fro
 | `MonoGameWindowInputSource` | Reads MonoGame keyboard and mouse, merges keys known from window events, queues typed text and dropped files. |
 | `FrameCachedWindowInputSource` | Takes one snapshot per frame from an inner source, stamps it with a frame id, and returns it to every reader until the next capture. Can queue a snapshot override. |
 | `ProjectedMouseInputSource` | Wraps a source and replaces the mouse state with a projected one (inactive position -1,-1 when the projection gives null). |
-| `Win32WindowInputSource` | A second source on `user32`; no instance exists (D9). |
 | `InputComponent` | The `GameComponent` that, once per frame, picks the keyboard and mouse state, feeds the managers and updates the mappings. Holds the `InputRouter` and the `InputMappingManager`. |
 | `KeyboardManager`, `MouseManager`, `GamePadManager` / `GamePad` | Current and previous state of a device, with just-pressed, released and delta reads. `GamePadManager` owns four `GamePad`. |
 | `IKeyboardStateProvider`, `IMouseStateProvider`, `IGamePadStateProvider` and their implementations | Relays to MonoGame, replaceable by `InputComponent.SetProviders`. |
@@ -69,7 +68,7 @@ CodeGraph was not used for this document; the lists above come from `rg` and fro
 | `InputRoutingState`, `InputRoutingReason`, `ViewInputContext` | The decision and the context handed out. |
 | `PlayerInput` | Per-player facade with three gates (input enabled, routed view, UI capture or block). |
 | `HiddenPresses` | The keys and pad buttons the UI used, kept out of the managers until their release on the device (ADR-0569). |
-| `InputConfigurations`, `ButtonConfiguration`, `ButtonMapper`, `CommandButton` | Caller-less code (D7). |
+| `ButtonConfiguration`, `ButtonMapper`, `CommandButton` | Caller-less code (D7). |
 
 ## Entry points
 
@@ -154,7 +153,6 @@ Step by step:
    | 5 | The keyboard-focus view, when enabled, visible and registered; a stale focus is cleared. | `KeyboardFocus` |
    | 6 | No target. | `Fallback` when a fallback source exists, else `None` |
 
-   The comment on `InputRoutingState` lists five levels and omits the UI pointer capture of rule 3 (D16 in [the review](../audits/retrodoc-review-input.md)).
 3. **Context.** With a target view that has a registered source, the router makes that view active (`ViewManager.SetActive`), reads that source's snapshot, and builds the local mouse state: the position minus the view's screen bounds, or the virtual pixel for a view that shows a buffered target (`CreateLocalMouseState`, ADR-0087). The screen bounds come from `IViewScreenBoundsHost.ScreenBounds`, else `VirtualResolutionPresenter.PresentedRect`, else the surface viewport. With no target and a fallback source, the context has an empty view id, empty bounds and the unchanged window position (`IsFallback` is true).
 4. **Wheel delta.** `CreateInputContext` computes `VerticalWheelDelta` and `HorizontalWheelDelta` against the mouse state of the previous target, kept only when that target is the same view (or the fallback both times). A view or the fallback that becomes the target again receives a zero delta on its first frame: the wheel turned while another target had the pointer is not given to it. The stored state is also forgotten on a frame with no target and by `UnregisterViewInput` of that view.
 5. **No target and no fallback, or a target without a registered source.** `TryDispatchContext` returns false. `InputComponent` then gives empty keyboard and mouse states when any source is registered (`HasAnyRegisteredInputSources`), and reads the raw providers otherwise (D11: a modal or captured view that has no registered source takes the empty branch even when a fallback exists).
@@ -177,7 +175,6 @@ Step by step:
 - Allocations in the frame path:
   - `InputMappingManager.GetButtonState` and `PlayerInput.GetButtonState` return a new reference-type `ButtonState` (D4).
   - `InputRouter.TryDispatchContext` allocates nothing in the code read: the contexts and routing states are `record struct`.
-  - `Win32WindowInputSource` allocates a list and an array per keyboard read (D9); it is not instantiated.
 - The text and file queues (`_textInputEvents`, `_fileDropPaths`) are lists that are cleared by `DrainTextInput` and `DrainDroppedFiles`; if no one drains them they grow.
 
 ## Threading
@@ -223,7 +220,7 @@ Extension `.buttonsMapping` (`Constants.FileNameExtensions.ButtonsMapping`), cat
 AGENTS.md section 9.3 forbids allocation in `Update` paths. In the code read:
 
 - Followed: the managers read states into reused buffers; `IsAnyKeyJustPressed` and `KeyboardLayout.FromQwertyPosition` do not allocate; the router and contexts are structs and dictionaries are only read; the mouse and keyboard managers keep value-type states.
-- Broken: `GetButtonState` allocates a class instance and does three linear searches per call (D4); it is called from script code such as `ScriptSign.OnHit`. `Win32WindowInputSource` allocates per read, with no instance (D9). `MonoGameWindowInputSource` grows a dictionary without bound (D15).
+- Broken: `GetButtonState` allocates a class instance and does three linear searches per call (D4); it is called from script code such as `ScriptSign.OnHit`. `MonoGameWindowInputSource` grows a dictionary without bound (D15).
 - `CasaEngineGame.Update` itself allocates around input (`Views.ToArray()`, a LINQ list for the world UIs); that is in the application loop, not the input system.
 - The facade's availability checks cost a dictionary lookup and a view lookup per read.
 
@@ -235,8 +232,7 @@ AGENTS.md section 9.3 forbids allocation in `Update` paths. In the code read:
 - **Priority resolver.** `InputRouter.ResolveRoutingState`, one result record (`InputRoutingState`) per frame.
 - **Poll, not events.** All state is polled; no input event is raised.
 - **Duplicates and dead code listed by the review, as facts:**
-  - X2: two window sources (`MonoGameWindowInputSource`, `Win32WindowInputSource`); the second has no instance (D9).
-  - X3: two systems of button mapping, `InputConfigurations` with `ButtonConfiguration`, `ButtonMapper` and `CommandButton` (no caller, D7) and `ButtonsMapping` with `InputMapping`, `InputMappingManager` and `KeyButton`.
+  - X3: two systems of button mapping, `ButtonConfiguration`, `ButtonMapper` and `CommandButton` (no caller, D7) and `ButtonsMapping` with `InputMapping`, `InputMappingManager` and `KeyButton`.
   - X4: a property per button next to `ButtonPressed(Buttons)` and `ButtonJustPressed` on `GamePad` and `MouseManager`.
   - X5: the lookup of a mapping by name is written four times in `InputMappingManager`.
   - C2: `KeyboardManager` and `MouseManager` next to MGUI's trackers. C3: "pressed this frame" of a mapping is written in `DemoInput.WasPressed`, `InputMappingManager.IsJustPressed` and `CutsceneInputWatch.Run`.

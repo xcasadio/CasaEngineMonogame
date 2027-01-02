@@ -40,7 +40,7 @@ public sealed class CutsceneClipboard
         for (int index = 0; index < session.LoadLosses.Count; index++)
         {
             var loss = session.LoadLosses[index];
-            if (loss.Action != null && CutsceneActionTree.Contains(action, loss.Action))
+            if (loss.IsInForce && loss.Action != null && CutsceneActionTree.Contains(action, loss.Action))
             {
                 return "This action holds a value of the file that a copy would lose: edit that field first.";
             }

@@ -857,6 +857,14 @@ public static class CutsceneValidator
         ReportFormatError("seconds", action.FormatErrors, path, actionName, result);
         ReportFormatError("orient", action.FormatErrors, path, actionName, result);
         ReportFormatError("yaw_offset_degrees", action.FormatErrors, path, actionName, result);
+        ReportFormatError("shape", action.FormatErrors, path, actionName, result);
+        ReportFormatError("ease", action.FormatErrors, path, actionName, result);
+        ReportFormatError("turn_seconds", action.FormatErrors, path, actionName, result);
+        if (!float.IsFinite(action.TurnSeconds) || action.TurnSeconds < 0f)
+        {
+            result.AddError(path, $"FollowPath.turn_seconds must be a finite number greater than or equal to zero, but is {action.TurnSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
+        }
+
         if (action.FormatErrors.ContainsKey("points"))
         {
             ReportFormatError("points", action.FormatErrors, path, actionName, result);

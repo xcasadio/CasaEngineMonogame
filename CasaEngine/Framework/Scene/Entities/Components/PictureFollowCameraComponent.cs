@@ -8,6 +8,7 @@ using CasaEngine.Framework.Scene.Interpolation;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Newtonsoft.Json.Linq;
+using static CasaEngine.Core.Math.Extensions.MathUtils;
 
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
@@ -746,6 +747,4 @@ public class PictureFollowCameraComponent : EntityComponent, IPictureShift, IRen
         => float.IsFinite(value.X) && float.IsFinite(value.Y)
             ? value
             : throw new ArgumentOutOfRangeException(nameof(value), value, "A bound of the picture must be finite.");
-
-    private static bool IsFinite(Vector3 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
 }

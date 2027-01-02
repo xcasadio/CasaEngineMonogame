@@ -1,9 +1,9 @@
 # CasaEngine MGUI backend
 
 > **Status:** Implemented
-> **Verified against:** `6ca39ee7d`; the warning of an image that does not load against `c9cd00865` + this change; the draw allocations (gradient, circle, ellipse, mask clip) against `0262ecd7d` + this change
+> **Verified against:** `6ca39ee7d`; the warning of an image that does not load against `c9cd00865` + this change; the draw allocations (gradient, circle, ellipse, mask clip) against `0262ecd7d` + this change; the shared drawing code against `087ffa215` + this change
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** How the engine and the editor boot MGUI through the CasaEngine-owned MonoGame backend (`CasaDesktopRuntime`, `CasaDrawTransaction`, clip and surface adapters) and what the text and desktop frame allocate.
+> **Summary:** How the engine and the editor boot MGUI through the CasaEngine-owned MonoGame backend (`CasaDesktopRuntime`, which draws with the transaction of MGUI, and surface adapters) and what the text and desktop frame allocate.
 > **Code:** `CasaEngine/Framework/UI/Backend/MonoGame/`, `CasaEngine/Framework/UI/UIRoot.cs`, `CasaEngine/Framework/UI/ViewRenderHost.cs`, `CasaEngine/Framework/UI/UIWorldProjection.cs`
 
 The per-view UI that sits on this backend (screens, stack, update and draw order) is described in [UI screens](ui-screens.md).
@@ -19,19 +19,19 @@ The per-view UI that sits on this backend (screens, stack, update and draw order
 | MainRenderer responsibility | CasaEngine equivalent | State |
 | --- | --- | --- |
 | Host / raw input / surface | `ViewRenderHost`, `CasaGameRenderHost`, `CasaRenderSurfaceAdapter`, `CasaBackBufferSurface` | adapted |
-| GraphicsDevice / SpriteBatch / PrimitiveBatch | `CasaDesktopRuntime` | ported |
-| ContentManager / FontManager / AssetProvider / TextEngine | `CasaDesktopRuntime`, `CasaUIAssetProvider`, `FontStashSharpTextEngine` wiring | adapted |
-| RegisterView | `CasaDesktopRuntime` (no list of views is kept: `UnregisterView`, `Views`, `UpdateViews` and `DrawViews` were removed, ADR-0097) | adapted |
-| ScrollMarker / solid color cache / circle cache | `CasaDesktopRuntime` utility texture caches | ported |
-| Draw transaction | `CasaDrawTransaction` | ported |
-| Rectangle / stencil / mask clipping | `CasaClipManager`, `CasaRenderTargetPool` | ported |
+| GraphicsDevice / SpriteBatch / PrimitiveBatch | `MainRenderer` of MGUI, built by `CasaDesktopRuntime` | shared |
+| ContentManager / FontManager / AssetProvider / TextEngine | `FontManager` and `TextEngine` are those of `MainRenderer`; `CasaDesktopRuntime` keeps the `ContentManager` of `CasaUIAssetProvider` | adapted |
+| RegisterView | `CasaDesktopRuntime` (no list of views is kept and the engine registers none on `MainRenderer`, ADR-0097) | adapted |
+| ScrollMarker / solid color cache / circle cache | `MainRenderer` | shared |
+| Draw transaction | `DrawTransaction` of MGUI | shared |
+| Rectangle / stencil / mask clipping | `ClipManager` and `RenderTargetPool` of MGUI | shared |
 | Runtime bootstrap | `UIRoot` + `CasaMonoGameBackendBootstrap` | adapted |
 | Editor bootstrap | `CasaEngine.Editor/GameEditor.cs` + `CasaGameRenderHost<GameEditor>` | adapted |
 | World-space / offscreen surface | `UIRoot`, `WorldUIComponent`, `CasaRenderSurfaceAdapter` | adapted |
 
 ## Allocation-free text
 
-`CasaDrawTransaction` draws a `ReadOnlySpan<char>` through the text engine without allocating (MGUI ADR-0026), like the `string` overload for the same characters. With `FontStashSharpTextEngine`, the engine the runtime and the editor wire, an `MGTextBlock` whose text changes every frame can therefore be changed, measured and drawn with zero allocation (the block is proven on MGUI's test engines, the engine overloads on a real GPU: there is no single end-to-end test of both).
+The draw transaction draws a `ReadOnlySpan<char>` through the text engine without allocating (MGUI ADR-0026), like the `string` overload for the same characters. With `FontStashSharpTextEngine`, the engine the runtime and the editor wire, an `MGTextBlock` whose text changes every frame can therefore be changed, measured and drawn with zero allocation (the block is proven on MGUI's test engines, the engine overloads on a real GPU: there is no single end-to-end test of both).
 
 Use `SetText(ReadOnlySpan<char>)` for a text that changes every frame (HUD counter, value label, telemetry), from a buffer the caller keeps:
 
@@ -51,12 +51,12 @@ if (score.TryFormat(_scoreChars, out int written))
 
 ## Allocation-free desktop frame
 
-Drawing a desktop through `CasaDrawTransaction` allocates nothing in the frame that was measured, which uses rectangle clips and no gradient fill, circle or ellipse stroke, mask clip or polygon fill (those are covered below): a window with a title bar holding an `MGStackPanel`, an `MGTextBlock` and an `MGSlider`, updated and drawn on a real GPU with `FontStashSharpTextEngine`, costs zero bytes per frame at rest and while the slider is dragged.
+Drawing a desktop through the transaction of a `CasaDesktopRuntime` allocates nothing in the frame that was measured, which uses rectangle clips and no gradient fill, circle or ellipse stroke, mask clip or polygon fill (those are covered below): a window with a title bar holding an `MGStackPanel`, an `MGTextBlock` and an `MGSlider`, updated and drawn on a real GPU with `FontStashSharpTextEngine`, costs zero bytes per frame at rest and while the slider is dragged.
 
-- The transaction keeps its scissor clip scopes and re-arms them (`ClipScope.ResetRectangle`, MGUI ADR-0027). A `ClipScope` reference must not be disposed again after the clip was released: the scope may already serve a newer clip, which the second `Dispose` would release.
+- The transaction keeps one slot per clip and hands out `ClipHandle` values (MGUI ADR-0031): a handle released twice, or kept after a re-arm, restores nothing.
 - **The device is given back (MGUI ADR-0069).** `Dispose` restores the render targets, viewport, scissor rectangle and device states the caller had when the transaction was opened.
-- **One transaction per runtime (ADR-0097).** `CasaDesktopRuntime` creates its `CasaDrawTransaction` once and `BeginDrawTransaction` opens it again, in the state of a new transaction, at each frame; `Dispose` closes it. One is open at a time (a second request throws `InvalidOperationException`) and a transaction is not to be used after its `Dispose`: the next request hands the same object to the next draw. The shape renderer of `CreateShapeRenderer` is created once per runtime, not once per frame. The runtime keeps no list of views (`UnregisterView`, `Views`, `UpdateViews` and `DrawViews` were removed) and the constructor of `CasaDrawTransaction` is internal. A real frame (`MGDesktop.Update()` then `MGDesktop.Draw()`, the call `UIRoot` and the editor make; `UIRoot` also calls `MGDesktop.ValidateLayout()` in `UIRoot.Draw`, just before `MGDesktop.Draw()`, after the screens and the worlds, ADR-0309 and ADR-0312) allocates 0 bytes at rest and during a drag. The desktop keeps its default draw settings instead of building them at each frame.
-- Once their settings and buffers exist, the stencil clip, `SetDrawSettingsTemporary`, `SetTransformTemporary` with a transform that keeps its value, the gradient fill (`FillQuadrilateralLinearClamp`), `StrokeCircle` and `StrokeEllipse` in the Primitives context and the mask clip allocate nothing: the derived settings are kept, the outline points are written in one buffer of the shape renderer, and a mask clip reuses the object that holds what it restores. A transform whose value is new at each use still creates one `DrawSettings`.
+- **One transaction per runtime (ADR-0097).** `CasaDesktopRuntime.BeginDrawTransaction` returns the transaction its `MainRenderer` keeps, in the state of a new transaction, at each frame; `Dispose` closes it. One is open at a time (a second request throws `InvalidOperationException`) and a transaction is not to be used after its `Dispose`: the next request hands the same object to the next draw. The runtime keeps no list of views. A real frame (`MGDesktop.Update()` then `MGDesktop.Draw()`, the call `UIRoot` and the editor make; `UIRoot` also calls `MGDesktop.ValidateLayout()` in `UIRoot.Draw`, just before `MGDesktop.Draw()`, after the screens and the worlds, ADR-0309 and ADR-0312) allocates 0 bytes at rest and during a drag. The desktop keeps its default draw settings instead of building them at each frame.
+- Once their settings and buffers exist, the stencil clip, `SetDrawSettingsTemporary`, `SetTransformTemporary` with a transform that keeps its value, the gradient fill (`FillQuadrilateralLinearClamp`), `StrokeCircle` and `StrokeEllipse` in the Primitives context and the mask clip allocate nothing: the derived settings are kept, the outline points are written in one buffer of the transaction, and a mask clip reuses the object that holds what it restores. A transform whose value is new at each use still creates one `DrawSettings`.
 - Still allocating, from the code: `StrokeAndFillPolygon` calls `Vertices.ToList()` when the vertices are not already an `IReadOnlyList`. `StrokeCircle` and `StrokeEllipse` in the Sprites context draw through MonoGame.Extended and were not measured. See also D5, D8 and D23 of [the review of the UI screens](../audits/retrodoc-review-ui-screens.md).
 - What MGUI itself guarantees, and the controls that still allocate, is listed in `MGUI/Docs/layout-architecture.md`, section "Image du bureau sans allocation".
 - Proof on the engine side: `CasaEngine.Tests/UI/Backend/DesktopFrameGpuAllocationTests.cs` (real GPU; zero bytes per frame on a kept transaction and on the real path, frozen pixel hashes, which are specific to the GPU and driver they were taken on; the failures of the transaction of the runtime are covered there too).

@@ -166,27 +166,13 @@ public static class EditorScriptBuildService
             ChildProcess.KeepFromBuildServers(startInfo);
         }
 
-        var output = new StringBuilder();
-        void Receive(object sender, DataReceivedEventArgs line)
-        {
-            if (line.Data != null)
-            {
-                lock (output)
-                {
-                    output.AppendLine(line.Data);
-                }
-            }
-        }
+        var output = new ProcessOutput();
 
         Process compilation;
         try
         {
             // Bounded, and cancellable: Windows may never finish creating a process (ADR-0636).
-            compilation = (starter ?? ProcessStarter.Shared).Start(startInfo, cancellation, prepared =>
-            {
-                prepared.OutputDataReceived += Receive;
-                prepared.ErrorDataReceived += Receive;
-            });
+            compilation = (starter ?? ProcessStarter.Shared).Start(startInfo, cancellation, output.Collect);
         }
         catch (Exception ex) when (ex is Win32Exception or ProcessStartTimeoutException)
         {
@@ -231,11 +217,7 @@ public static class EditorScriptBuildService
         }
 
         ReadLastOutput(process);
-        string received;
-        lock (output)
-        {
-            received = output.ToString();
-        }
+        string received = output.Received;
 
         var errors = ExtractErrors(received);
 
@@ -243,7 +225,7 @@ public static class EditorScriptBuildService
         {
             if (errors.Count == 0)
             {
-                errors.Add(DescribeExit(process.ExitCode, received));
+                errors.Add(DescribeExit(process.ExitCode, output.ErrorsFirst));
             }
 
             foreach (var error in errors)

@@ -44,7 +44,7 @@ public partial class MaterialDemo : Demo
     public override string Title => "Material system demo";
 
     public override string Description =>
-        "The material system on a row of spheres and panels: unlit and lit materials, per-instance colours, " +
+        "The material system on a ring of shapes: unlit and lit materials, per-instance colours, " +
         "alpha-test cutout, normal map, transparency, environment reflection and an explicit light rig " +
         "(directional, point and spot).";
 
@@ -56,8 +56,8 @@ public partial class MaterialDemo : Demo
     public override IReadOnlyList<string> Highlights { get; } = new[]
     {
         "The tint changes per instance (MaterialPropertyBlock): the spheres share one material.",
-        "Cutout and transparent panels sort correctly against the opaque scene.",
-        "The reflection on the glossy spheres comes from the scene's environment cubemap.",
+        "The cutout panel and the glass cube have their own render queues (alpha-test and transparent).",
+        "The reflective sphere takes its reflection from the scene's environment cubemap.",
     };
 
     public override string DocumentationPath => "docs/engine/materials-workflow.md";

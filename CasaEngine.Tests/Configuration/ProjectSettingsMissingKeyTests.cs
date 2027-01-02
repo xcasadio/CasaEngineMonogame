@@ -52,6 +52,27 @@ public sealed class ProjectSettingsMissingKeyTests : IDisposable
     }
 
     [Theory]
+    [InlineData("IsFixedTimeStep", "\"maybe\"")]
+    [InlineData("IsAudioMuted", "{ }")]
+    [InlineData("IsMasterLimiterEnabled", "\"maybe\"")]
+    [InlineData("FixedStepsPerSecond", "\"fast\"")]
+    [InlineData("DebugWidth", "\"wide\"")]
+    [InlineData("AudioBackend", "[ ]")]
+    [InlineData("WindowTitle", "{ }")]
+    public void ASettingOfTheWrongType_NamesTheFileAndTheKey(string key, string value)
+    {
+        JObject project = CompleteProject();
+        project[key] = JToken.Parse(value);
+        string fileName = Path.Combine(_directory, "Game.json");
+        File.WriteAllText(fileName, project.ToString());
+
+        var exception = Assert.Throws<InvalidDataException>(() => ProjectSettingsHelper.Load(fileName));
+
+        Assert.Contains("Game.json", exception.Message);
+        Assert.Contains($"'{key}'", exception.Message);
+    }
+
+    [Theory]
     [InlineData("{ \"WindowTitle\": ")]
     [InlineData("{ \"WindowTitle\": \"a\", \"ProjectName\": \"b\", \"FirstScreenName\": \"\", \"IsFixedTimeStep\": \"maybe\" }")]
     public void AProjectThatCannotBeRead_NamesItsFile(string text)

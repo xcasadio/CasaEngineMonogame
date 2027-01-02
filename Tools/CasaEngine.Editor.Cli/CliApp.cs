@@ -19,6 +19,7 @@ public static class CliApp
 
     /// <summary>Longest wait for the pipe and the handshake; <c>--timeout</c> below it shortens it.</summary>
     public static readonly TimeSpan MaxConnectTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan TimerSlack = TimeSpan.FromMilliseconds(100);
 
     private static readonly JsonSerializerOptions OutputOptions = new(RemoteProtocol.JsonOptions) { WriteIndented = true };
 
@@ -114,9 +115,10 @@ public static class CliApp
                 {
                     results.Add(new { command = step.Command, error = ex.Error });
                     await WriteResultsAsync(output, arguments.Verb, results);
-                    // The same reason covers the editor's own limit on a command, which waiting longer would not move.
+                    // The same reason covers the editor's own limit on a command, which waiting longer would not move. The
+                    // asked wait is the cause only once it has passed in full, give or take the timers.
                     if (ex.Error.Data?.Reason != RemoteErrorReasons.Timeout
-                        || Stopwatch.GetElapsedTime(asked) < arguments.TimeoutFor(step.Command) * 0.95)
+                        || Stopwatch.GetElapsedTime(asked) < arguments.TimeoutFor(step.Command) - TimerSlack)
                     {
                         return CommandFailed;
                     }

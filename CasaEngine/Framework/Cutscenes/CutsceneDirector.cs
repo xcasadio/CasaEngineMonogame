@@ -910,15 +910,7 @@ public sealed class CutsceneDirector
             ReportMissingShotParameters(asset, cameraShot.Focus, path);
         }
 
-        List<CutsceneActionData> children = action switch
-        {
-            SequenceCutsceneActionData sequence => sequence.Actions,
-            ParallelCutsceneActionData parallel => parallel.Actions,
-            RepeatCutsceneActionData repeat => repeat.Actions,
-            AtCutsceneActionData at => at.Actions,
-            RandomChoiceCutsceneActionData choice => choice.Actions,
-            _ => null,
-        };
+        List<CutsceneActionData> children = CutsceneValidator.GetChildren(action);
 
         if (children == null)
         {
@@ -964,15 +956,7 @@ public sealed class CutsceneDirector
             _lastValidation.AddError(path, $"{action.Type} of cutscene '{asset.Name}' cannot play on a game-driven clock: {reason} (it follows the world's time).");
         }
 
-        List<CutsceneActionData> children = action switch
-        {
-            SequenceCutsceneActionData sequence => sequence.Actions,
-            ParallelCutsceneActionData parallel => parallel.Actions,
-            RepeatCutsceneActionData repeat => repeat.Actions,
-            AtCutsceneActionData at => at.Actions,
-            RandomChoiceCutsceneActionData choice => choice.Actions,
-            _ => null,
-        };
+        List<CutsceneActionData> children = CutsceneValidator.GetChildren(action);
 
         if (children == null)
         {

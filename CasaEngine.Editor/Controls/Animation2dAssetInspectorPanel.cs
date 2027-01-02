@@ -11,6 +11,7 @@ using CasaEngine.Editor.Styling;
 using CasaEngine.Editor.Controls.Timeline;
 using CasaEngine.Editor.Controls.Timeline.Playback;
 using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.Animations;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Animations;
@@ -106,7 +107,8 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         Vector2 Vector2Value,
         bool BoolValue,
         int IntValue,
-        float FloatValue);
+        float FloatValue,
+        AnimationEventSoundAsset Sound = null);
 
     private sealed class TimelineClipboardItem
     {
@@ -166,6 +168,15 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         public bool IsEditable { get; }
     }
+
+    private readonly record struct TrackKeyframeValue(
+        float TimeSeconds,
+        string Text,
+        Guid SpriteAssetId = default,
+        Vector2 Vector2Value = default,
+        bool BoolValue = false,
+        int IntValue = 0,
+        float FloatValue = 0f);
 
     private sealed class TimelineDisplayEventItem
     {
@@ -479,8 +490,8 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         _previewWorldDriver?.Tick(gameTime);
 
-        // Le monde de preview tourne sous GameplayExecutionPolicies.EditorPreview : les
-        // AnimatedSpriteComponent ne s'auto-avancent pas. La lecture est donc pilotee ici.
+        // The preview world runs under GameplayExecutionPolicies.EditorPreview, where the
+        // AnimatedSpriteComponent components do not advance by themselves. Playback is driven here.
         if (_transport.IsPlaying)
         {
             if (_previewSpriteComponent == null)
@@ -844,22 +855,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             });
     }
 
-    private void SaveLoadedAsset()
-    {
-        if (!TrySaveLoadedAsset(out string errorMessage) && !string.IsNullOrWhiteSpace(errorMessage))
-        {
-            SetStatus(errorMessage);
-        }
-    }
-
-    private void ReloadLoadedAsset()
-    {
-        if (!ReloadFromDisk())
-        {
-            SetStatus("Unable to reload Animation2D asset.");
-        }
-    }
-
     private void ApplyAnimationType(AnimationType animationType)
     {
         ExecuteHistoryMutation("Update animation type", () => ApplyAnimationTypeCore(animationType));
@@ -874,18 +869,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         _animationData.AnimationType = animationType;
         MarkEdited("Updated animation type.");
-    }
-
-    private void AddAnimationEvent()
-    {
-        if (_animationData == null)
-        {
-            return;
-        }
-
-        _animationData.Events.Add(new AnimationEventAsset(0f, "NewEvent", Guid.Empty, ResolveSelectedLaneTargetPartId()));
-        MarkEdited("Added animation event.");
-        RefreshInspector();
     }
 
     private void ApplyPartName(Animation2dPartData part, string value)
@@ -1043,44 +1026,57 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         }
     }
 
-    private static void SortGuidKeyframes(List<Animation2dGuidKeyframeData> keyframes)
+    private static TrackKeyframeValue DescribeBoolKeyframe(Animation2dBoolKeyframeData keyframe)
     {
-        keyframes.Sort(static (left, right) => left.TimeSeconds.CompareTo(right.TimeSeconds));
+        return new TrackKeyframeValue(keyframe.TimeSeconds, keyframe.Value.ToString(CultureInfo.InvariantCulture), BoolValue: keyframe.Value);
     }
 
-    private static void SortVector2Keyframes(List<Animation2dVector2KeyframeData> keyframes)
+    private void AddTrackKeyframeEvents<TKeyframe>(
+        Animation2dTrackData track,
+        int trackIndex,
+        int laneIndex,
+        List<TKeyframe> keyframes,
+        Func<TKeyframe, TrackKeyframeValue> describe)
     {
-        keyframes.Sort(static (left, right) => left.TimeSeconds.CompareTo(right.TimeSeconds));
+        string laneLabel = _timelineDisplayLanes[laneIndex].Label;
+        string trackItemLabel = GetTimelineTrackEventLabel(track.Property);
+
+        for (var keyframeIndex = 0; keyframeIndex < keyframes.Count; keyframeIndex++)
+        {
+            TrackKeyframeValue value = describe(keyframes[keyframeIndex]);
+            _timelineDisplayEvents.Add(new TimelineDisplayEventItem(
+                new AnimationEventAsset(value.TimeSeconds, trackItemLabel, value.SpriteAssetId, track.TargetPartId),
+                TimelineDisplayEventSourceKind.TrackKeyframe,
+                laneIndex,
+                laneLabel,
+                track.Property,
+                trackIndex,
+                keyframeIndex,
+                valueText: value.Text,
+                vector2Value: value.Vector2Value,
+                boolValue: value.BoolValue,
+                intValue: value.IntValue,
+                floatValue: value.FloatValue));
+        }
     }
 
-    private static void SortBoolKeyframes(List<Animation2dBoolKeyframeData> keyframes)
-    {
-        keyframes.Sort(static (left, right) => left.TimeSeconds.CompareTo(right.TimeSeconds));
-    }
+    private static float TimeOf(Animation2dGuidKeyframeData keyframe) => keyframe.TimeSeconds;
 
-    private static void SortIntKeyframes(List<Animation2dIntKeyframeData> keyframes)
-    {
-        keyframes.Sort(static (left, right) => left.TimeSeconds.CompareTo(right.TimeSeconds));
-    }
+    private static float TimeOf(Animation2dVector2KeyframeData keyframe) => keyframe.TimeSeconds;
 
-    private static void SortFloatKeyframes(List<Animation2dFloatKeyframeData> keyframes)
+    private static float TimeOf(Animation2dBoolKeyframeData keyframe) => keyframe.TimeSeconds;
+
+    private static float TimeOf(Animation2dIntKeyframeData keyframe) => keyframe.TimeSeconds;
+
+    private static float TimeOf(Animation2dFloatKeyframeData keyframe) => keyframe.TimeSeconds;
+
+    private static void SortKeyframes<TKeyframe>(List<TKeyframe> keyframes, Func<TKeyframe, float> timeOf)
     {
-        keyframes.Sort(static (left, right) => left.TimeSeconds.CompareTo(right.TimeSeconds));
+        keyframes.Sort((left, right) => timeOf(left).CompareTo(timeOf(right)));
     }
 
     private MGButton CreateButton(string label, Action onClick)
-    {
-        var button = new MGButton(_window, _ => onClick())
-        {
-            PreferredWidth = 92,
-        };
-        button.SetContent(new MGTextBlock(_window, label)
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        return button;
-    }
+        => EditorPanelControls.CreateTextButton(_window, label, onClick, 92);
 
     private void MarkEdited(string message)
     {
@@ -1102,10 +1098,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
     private void SetStatus(string message)
     {
-        if (_statusText != null)
-        {
-            _statusText.Text = FTTokenizer.EscapeMarkdown(message);
-        }
+        EditorPanelControls.ShowStatus(_statusText, message);
     }
 
     private MGElement CreateTimelinePanel()
@@ -1135,7 +1128,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             MaximumPixelsPerSecond = TimelineBasePixelsPerSecond * TimelineMaximumZoomFactor,
         };
         _timelineControl.EditPolicy = new Animation2dTimelineEditPolicy();
-        // Snapping reste desactive par defaut pour conserver le comportement time-based actuel.
+        // Snapping stays off by default to keep the current time-based behaviour.
         _timelineControl.SnapSettings.IsEnabled = false;
         _timelineControl.Transport = _transport;
         _transportBar.Timeline = _timelineControl;
@@ -1541,23 +1534,6 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         return false;
     }
 
-    private string ResolveSelectedLaneTargetPartId()
-    {
-        if (TryGetSelectedLane(out TimelineDisplayLane lane)
-            && lane.SourceKind == TimelineDisplayLaneSourceKind.TrackKeyframes
-            && !string.IsNullOrWhiteSpace(lane.TargetPartId))
-        {
-            return lane.TargetPartId;
-        }
-
-        if (_animationData != null && _animationData.Parts.Count == 1)
-        {
-            return _animationData.Parts[0].Id;
-        }
-
-        return string.Empty;
-    }
-
     private bool TryGetSelectedEvent(out TimelineDisplayEventItem animationEvent)
     {
         if (_animationData == null || _selectedEventIndex < 0 || _selectedEventIndex >= _timelineDisplayEvents.Count)
@@ -1596,111 +1572,35 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
                 continue;
             }
 
-            string laneLabel = _timelineDisplayLanes[laneIndex].Label;
-            string trackItemLabel = GetTimelineTrackEventLabel(track.Property);
-
             switch (track.Property)
             {
                 case Animation2dTrackProperty.Sprite:
-                    for (var keyframeIndex = 0; keyframeIndex < track.SpriteKeyframes.Count; keyframeIndex++)
-                    {
-                        Animation2dGuidKeyframeData keyframe = track.SpriteKeyframes[keyframeIndex];
-                        _timelineDisplayEvents.Add(new TimelineDisplayEventItem(
-                            new AnimationEventAsset(keyframe.TimeSeconds, trackItemLabel, keyframe.Value, track.TargetPartId),
-                            TimelineDisplayEventSourceKind.TrackKeyframe,
-                            laneIndex,
-                            laneLabel,
-                            track.Property,
-                            trackIndex,
-                            keyframeIndex,
-                            valueText: keyframe.Value.ToString("D")));
-                    }
+                    AddTrackKeyframeEvents(track, trackIndex, laneIndex, track.SpriteKeyframes, static keyframe => new TrackKeyframeValue(
+                        keyframe.TimeSeconds, keyframe.Value.ToString("D"), SpriteAssetId: keyframe.Value));
                     break;
 
                 case Animation2dTrackProperty.Position:
-                    for (var keyframeIndex = 0; keyframeIndex < track.PositionKeyframes.Count; keyframeIndex++)
-                    {
-                        Animation2dVector2KeyframeData keyframe = track.PositionKeyframes[keyframeIndex];
-                        _timelineDisplayEvents.Add(new TimelineDisplayEventItem(
-                            new AnimationEventAsset(keyframe.TimeSeconds, trackItemLabel, Guid.Empty, track.TargetPartId),
-                            TimelineDisplayEventSourceKind.TrackKeyframe,
-                            laneIndex,
-                            laneLabel,
-                            track.Property,
-                            trackIndex,
-                            keyframeIndex,
-                            valueText: FormatVector2(keyframe.Value),
-                            vector2Value: keyframe.Value));
-                    }
+                    AddTrackKeyframeEvents(track, trackIndex, laneIndex, track.PositionKeyframes, static keyframe => new TrackKeyframeValue(
+                        keyframe.TimeSeconds, FormatVector2(keyframe.Value), Vector2Value: keyframe.Value));
                     break;
 
                 case Animation2dTrackProperty.Visible:
-                    for (var keyframeIndex = 0; keyframeIndex < track.VisibleKeyframes.Count; keyframeIndex++)
-                    {
-                        Animation2dBoolKeyframeData keyframe = track.VisibleKeyframes[keyframeIndex];
-                        _timelineDisplayEvents.Add(new TimelineDisplayEventItem(
-                            new AnimationEventAsset(keyframe.TimeSeconds, trackItemLabel, Guid.Empty, track.TargetPartId),
-                            TimelineDisplayEventSourceKind.TrackKeyframe,
-                            laneIndex,
-                            laneLabel,
-                            track.Property,
-                            trackIndex,
-                            keyframeIndex,
-                            valueText: keyframe.Value.ToString(CultureInfo.InvariantCulture),
-                            boolValue: keyframe.Value));
-                    }
+                    AddTrackKeyframeEvents(track, trackIndex, laneIndex, track.VisibleKeyframes, DescribeBoolKeyframe);
                     break;
 
                 case Animation2dTrackProperty.DrawOrder:
-                    for (var keyframeIndex = 0; keyframeIndex < track.DrawOrderKeyframes.Count; keyframeIndex++)
-                    {
-                        Animation2dIntKeyframeData keyframe = track.DrawOrderKeyframes[keyframeIndex];
-                        _timelineDisplayEvents.Add(new TimelineDisplayEventItem(
-                            new AnimationEventAsset(keyframe.TimeSeconds, trackItemLabel, Guid.Empty, track.TargetPartId),
-                            TimelineDisplayEventSourceKind.TrackKeyframe,
-                            laneIndex,
-                            laneLabel,
-                            track.Property,
-                            trackIndex,
-                            keyframeIndex,
-                            valueText: keyframe.Value.ToString(CultureInfo.InvariantCulture),
-                            intValue: keyframe.Value));
-                    }
+                    AddTrackKeyframeEvents(track, trackIndex, laneIndex, track.DrawOrderKeyframes, static keyframe => new TrackKeyframeValue(
+                        keyframe.TimeSeconds, keyframe.Value.ToString(CultureInfo.InvariantCulture), IntValue: keyframe.Value));
                     break;
 
                 case Animation2dTrackProperty.FlipX:
                 case Animation2dTrackProperty.FlipY:
-                    for (var keyframeIndex = 0; keyframeIndex < track.FlipKeyframes.Count; keyframeIndex++)
-                    {
-                        Animation2dBoolKeyframeData keyframe = track.FlipKeyframes[keyframeIndex];
-                        _timelineDisplayEvents.Add(new TimelineDisplayEventItem(
-                            new AnimationEventAsset(keyframe.TimeSeconds, trackItemLabel, Guid.Empty, track.TargetPartId),
-                            TimelineDisplayEventSourceKind.TrackKeyframe,
-                            laneIndex,
-                            laneLabel,
-                            track.Property,
-                            trackIndex,
-                            keyframeIndex,
-                            valueText: keyframe.Value.ToString(CultureInfo.InvariantCulture),
-                            boolValue: keyframe.Value));
-                    }
+                    AddTrackKeyframeEvents(track, trackIndex, laneIndex, track.FlipKeyframes, DescribeBoolKeyframe);
                     break;
 
                 case Animation2dTrackProperty.Rotation:
-                    for (var keyframeIndex = 0; keyframeIndex < track.RotationKeyframes.Count; keyframeIndex++)
-                    {
-                        Animation2dFloatKeyframeData keyframe = track.RotationKeyframes[keyframeIndex];
-                        _timelineDisplayEvents.Add(new TimelineDisplayEventItem(
-                            new AnimationEventAsset(keyframe.TimeSeconds, trackItemLabel, Guid.Empty, track.TargetPartId),
-                            TimelineDisplayEventSourceKind.TrackKeyframe,
-                            laneIndex,
-                            laneLabel,
-                            track.Property,
-                            trackIndex,
-                            keyframeIndex,
-                                valueText: FormatFloat(keyframe.Value),
-                                floatValue: keyframe.Value));
-                    }
+                    AddTrackKeyframeEvents(track, trackIndex, laneIndex, track.RotationKeyframes, static keyframe => new TrackKeyframeValue(
+                        keyframe.TimeSeconds, FormatFloat(keyframe.Value), FloatValue: keyframe.Value));
                     break;
             }
         }
@@ -2001,7 +1901,8 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
                     Vector2.Zero,
                     false,
                     0,
-                    0f), laneIndex, true);
+                    0f,
+                    pastedEvent.Sound), laneIndex, true);
                 return;
 
             case TimelineDisplayEventSourceKind.TrackKeyframe:
@@ -2448,7 +2349,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         }
 
         var keyframes = _animationData.Tracks[trackIndex].SpriteKeyframes;
-        int existingIndex = FindGuidKeyframeIndexAtTime(keyframes, timeSeconds);
+        int existingIndex = FindKeyframeIndexAtTime(keyframes, TimeOf, timeSeconds);
         if (existingIndex >= 0 && keyframes[existingIndex].Value == spriteAssetId)
         {
             SetStatus("An identical sprite keyframe already exists at this time.");
@@ -2464,7 +2365,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             keyframes.Add(new Animation2dGuidKeyframeData(timeSeconds, spriteAssetId));
         }
 
-        SortGuidKeyframes(keyframes);
+        SortKeyframes(keyframes, TimeOf);
         FinalizeTimelineMutation(existingIndex >= 0 ? "Updated sprite keyframe." : isInsert ? "Added sprite keyframe." : "Duplicated sprite keyframe.", new TimelineDisplayEventLocator(TimelineDisplayEventSourceKind.TrackKeyframe, property, trackIndex, _animationData.Tracks[trackIndex].TargetPartId, property.ToString(), spriteAssetId, timeSeconds, Vector2.Zero, false, 0, 0f), laneIndex, true);
     }
 
@@ -2476,7 +2377,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         }
 
         var keyframes = _animationData.Tracks[trackIndex].PositionKeyframes;
-        int existingIndex = FindVector2KeyframeIndexAtTime(keyframes, timeSeconds);
+        int existingIndex = FindKeyframeIndexAtTime(keyframes, TimeOf, timeSeconds);
         if (existingIndex >= 0 && keyframes[existingIndex].Value == value)
         {
             SetStatus("An identical position keyframe already exists at this time.");
@@ -2492,7 +2393,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             keyframes.Add(new Animation2dVector2KeyframeData(timeSeconds, value));
         }
 
-        SortVector2Keyframes(keyframes);
+        SortKeyframes(keyframes, TimeOf);
         FinalizeTimelineMutation(existingIndex >= 0 ? "Updated position keyframe." : isInsert ? "Added position keyframe." : "Duplicated position keyframe.", new TimelineDisplayEventLocator(TimelineDisplayEventSourceKind.TrackKeyframe, property, trackIndex, _animationData.Tracks[trackIndex].TargetPartId, property.ToString(), Guid.Empty, timeSeconds, value, false, 0, 0f), laneIndex, true);
     }
 
@@ -2507,7 +2408,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             ? _animationData.Tracks[trackIndex].VisibleKeyframes
             : _animationData.Tracks[trackIndex].FlipKeyframes;
 
-        int existingIndex = FindBoolKeyframeIndexAtTime(keyframes, timeSeconds);
+        int existingIndex = FindKeyframeIndexAtTime(keyframes, TimeOf, timeSeconds);
         if (existingIndex >= 0 && keyframes[existingIndex].Value == value)
         {
             SetStatus($"An identical {property} keyframe already exists at this time.");
@@ -2523,7 +2424,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             keyframes.Add(new Animation2dBoolKeyframeData(timeSeconds, value));
         }
 
-        SortBoolKeyframes(keyframes);
+        SortKeyframes(keyframes, TimeOf);
         FinalizeTimelineMutation(existingIndex >= 0 ? $"Updated {property} keyframe." : isInsert ? $"Added {property} keyframe." : $"Duplicated {property} keyframe.", new TimelineDisplayEventLocator(TimelineDisplayEventSourceKind.TrackKeyframe, property, trackIndex, _animationData.Tracks[trackIndex].TargetPartId, property.ToString(), Guid.Empty, timeSeconds, Vector2.Zero, value, 0, 0f), laneIndex, true);
     }
 
@@ -2535,7 +2436,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         }
 
         var keyframes = _animationData.Tracks[trackIndex].DrawOrderKeyframes;
-        int existingIndex = FindIntKeyframeIndexAtTime(keyframes, timeSeconds);
+        int existingIndex = FindKeyframeIndexAtTime(keyframes, TimeOf, timeSeconds);
         if (existingIndex >= 0 && keyframes[existingIndex].Value == value)
         {
             SetStatus("An identical draw order keyframe already exists at this time.");
@@ -2551,7 +2452,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             keyframes.Add(new Animation2dIntKeyframeData(timeSeconds, value));
         }
 
-        SortIntKeyframes(keyframes);
+        SortKeyframes(keyframes, TimeOf);
         FinalizeTimelineMutation(existingIndex >= 0 ? "Updated draw order keyframe." : isInsert ? "Added draw order keyframe." : "Duplicated draw order keyframe.", new TimelineDisplayEventLocator(TimelineDisplayEventSourceKind.TrackKeyframe, property, trackIndex, _animationData.Tracks[trackIndex].TargetPartId, property.ToString(), Guid.Empty, timeSeconds, Vector2.Zero, false, value, 0f), laneIndex, true);
     }
 
@@ -2563,7 +2464,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         }
 
         var keyframes = _animationData.Tracks[trackIndex].RotationKeyframes;
-        int existingIndex = FindFloatKeyframeIndexAtTime(keyframes, timeSeconds);
+        int existingIndex = FindKeyframeIndexAtTime(keyframes, TimeOf, timeSeconds);
         if (existingIndex >= 0 && Math.Abs(keyframes[existingIndex].Value - value) < 0.0001f)
         {
             SetStatus("An identical rotation keyframe already exists at this time.");
@@ -2579,7 +2480,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             keyframes.Add(new Animation2dFloatKeyframeData(timeSeconds, value));
         }
 
-        SortFloatKeyframes(keyframes);
+        SortKeyframes(keyframes, TimeOf);
         FinalizeTimelineMutation(existingIndex >= 0 ? "Updated rotation keyframe." : isInsert ? "Added rotation keyframe." : "Duplicated rotation keyframe.", new TimelineDisplayEventLocator(TimelineDisplayEventSourceKind.TrackKeyframe, property, trackIndex, _animationData.Tracks[trackIndex].TargetPartId, property.ToString(), Guid.Empty, timeSeconds, Vector2.Zero, false, 0, value), laneIndex, true);
     }
 
@@ -2598,26 +2499,24 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         RefreshInspector();
     }
 
-    private bool ContainsPersistedEvent(AnimationEventAsset candidate)
+    private bool ContainsPersistedEvent(AnimationEventAsset candidate) => FindSameEvent(candidate, -1) >= 0;
+
+    private int FindSameEvent(AnimationEventAsset candidate, int exceptIndex)
     {
         if (_animationData == null)
         {
-            return false;
+            return -1;
         }
 
         for (var index = 0; index < _animationData.Events.Count; index++)
         {
-            AnimationEventAsset animationEvent = _animationData.Events[index];
-            if (animationEvent.TimeSeconds == candidate.TimeSeconds
-                && string.Equals(animationEvent.EventName, candidate.EventName, StringComparison.Ordinal)
-                && animationEvent.SpriteAssetId == candidate.SpriteAssetId
-                && string.Equals(animationEvent.TargetPartId, candidate.TargetPartId, StringComparison.Ordinal))
+            if (index != exceptIndex && AnimationEventListEdits.IsSame(_animationData.Events[index], candidate))
             {
-                return true;
+                return index;
             }
         }
 
-        return false;
+        return -1;
     }
 
     private bool TryResolveInsertionTargetPartId(int contextLaneIndex, out string targetPartId)
@@ -2955,63 +2854,11 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         }
     }
 
-    private static int FindGuidKeyframeIndexAtTime(List<Animation2dGuidKeyframeData> keyframes, float timeSeconds)
+    private static int FindKeyframeIndexAtTime<TKeyframe>(List<TKeyframe> keyframes, Func<TKeyframe, float> timeOf, float timeSeconds)
     {
         for (var index = 0; index < keyframes.Count; index++)
         {
-            if (Math.Abs(keyframes[index].TimeSeconds - timeSeconds) < TimelineControlMetrics.Epsilon)
-            {
-                return index;
-            }
-        }
-
-        return -1;
-    }
-
-    private static int FindVector2KeyframeIndexAtTime(List<Animation2dVector2KeyframeData> keyframes, float timeSeconds)
-    {
-        for (var index = 0; index < keyframes.Count; index++)
-        {
-            if (Math.Abs(keyframes[index].TimeSeconds - timeSeconds) < TimelineControlMetrics.Epsilon)
-            {
-                return index;
-            }
-        }
-
-        return -1;
-    }
-
-    private static int FindBoolKeyframeIndexAtTime(List<Animation2dBoolKeyframeData> keyframes, float timeSeconds)
-    {
-        for (var index = 0; index < keyframes.Count; index++)
-        {
-            if (Math.Abs(keyframes[index].TimeSeconds - timeSeconds) < TimelineControlMetrics.Epsilon)
-            {
-                return index;
-            }
-        }
-
-        return -1;
-    }
-
-    private static int FindIntKeyframeIndexAtTime(List<Animation2dIntKeyframeData> keyframes, float timeSeconds)
-    {
-        for (var index = 0; index < keyframes.Count; index++)
-        {
-            if (Math.Abs(keyframes[index].TimeSeconds - timeSeconds) < TimelineControlMetrics.Epsilon)
-            {
-                return index;
-            }
-        }
-
-        return -1;
-    }
-
-    private static int FindFloatKeyframeIndexAtTime(List<Animation2dFloatKeyframeData> keyframes, float timeSeconds)
-    {
-        for (var index = 0; index < keyframes.Count; index++)
-        {
-            if (Math.Abs(keyframes[index].TimeSeconds - timeSeconds) < TimelineControlMetrics.Epsilon)
+            if (Math.Abs(timeOf(keyframes[index]) - timeSeconds) < TimelineControlMetrics.Epsilon)
             {
                 return index;
             }
@@ -3261,9 +3108,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             return;
         }
 
-        var updatedEvent = animationEvent with { EventName = eventName };
-        _animationData.Events[selectedEvent.EventIndex] = updatedEvent;
-        FinalizeSelectedEventEdit("Updated event type.", CreateLocator(selectedEvent, updatedEvent.TimeSeconds, updatedEvent.SpriteAssetId, selectedEvent.Vector2Value, selectedEvent.BoolValue, selectedEvent.IntValue, selectedEvent.FloatValue, updatedEvent.EventName));
+        ReplaceSelectedPersistedEvent(selectedEvent, animationEvent with { EventName = eventName }, false, "Updated event type.");
     }
 
     private void ApplyPersistedSelectedEventTime(TimelineDisplayEventItem selectedEvent, float timeSeconds)
@@ -3279,10 +3124,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             return;
         }
 
-        var updatedEvent = animationEvent with { TimeSeconds = timeSeconds };
-        _animationData.Events[selectedEvent.EventIndex] = updatedEvent;
-        SortAnimationEvents(_animationData.Events);
-        FinalizeSelectedEventEdit("Updated event time.", CreateLocator(selectedEvent, updatedEvent.TimeSeconds, updatedEvent.SpriteAssetId, selectedEvent.Vector2Value, selectedEvent.BoolValue, selectedEvent.IntValue, selectedEvent.FloatValue));
+        ReplaceSelectedPersistedEvent(selectedEvent, animationEvent with { TimeSeconds = timeSeconds }, true, "Updated event time.");
     }
 
     private void ApplyPersistedSelectedEventSprite(TimelineDisplayEventItem selectedEvent, Guid spriteAssetId)
@@ -3298,9 +3140,28 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             return;
         }
 
-        var updatedEvent = animationEvent with { SpriteAssetId = spriteAssetId };
-        _animationData.Events[selectedEvent.EventIndex] = updatedEvent;
-        FinalizeSelectedEventEdit("Updated event sprite.", CreateLocator(selectedEvent, updatedEvent.TimeSeconds, updatedEvent.SpriteAssetId, selectedEvent.Vector2Value, selectedEvent.BoolValue, selectedEvent.IntValue, selectedEvent.FloatValue));
+        ReplaceSelectedPersistedEvent(selectedEvent, animationEvent with { SpriteAssetId = spriteAssetId }, false, "Updated event sprite.");
+    }
+
+    // Made identical to another event, it would only be raised twice: the other one is kept, and selected.
+    private void ReplaceSelectedPersistedEvent(TimelineDisplayEventItem selectedEvent, AnimationEventAsset updatedEvent, bool sort, string message)
+    {
+        int twin = FindSameEvent(updatedEvent, selectedEvent.EventIndex);
+        AnimationEventAsset kept = twin < 0 ? updatedEvent : _animationData.Events[twin];
+        if (twin >= 0)
+        {
+            _animationData.Events.RemoveAt(selectedEvent.EventIndex);
+        }
+        else
+        {
+            _animationData.Events[selectedEvent.EventIndex] = updatedEvent;
+            if (sort)
+            {
+                SortAnimationEvents(_animationData.Events);
+            }
+        }
+
+        FinalizeSelectedEventEdit(message, CreateLocator(selectedEvent, kept.TimeSeconds, kept.SpriteAssetId, selectedEvent.Vector2Value, selectedEvent.BoolValue, selectedEvent.IntValue, selectedEvent.FloatValue, kept.EventName));
     }
 
     private void ApplyTrackSelectedEventTime(TimelineDisplayEventItem selectedEvent, float timeSeconds)
@@ -3323,7 +3184,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
                     return;
                 }
 
-                MovePositionKeyframe(track.PositionKeyframes, selectedEvent.KeyframeIndex, timeSeconds, selectedEvent.Vector2Value);
+                MoveKeyframe(track.PositionKeyframes, selectedEvent.KeyframeIndex, new Animation2dVector2KeyframeData(timeSeconds, selectedEvent.Vector2Value), TimeOf);
                 FinalizeSelectedEventEdit("Updated keyframe time.", CreateLocator(selectedEvent, timeSeconds, Guid.Empty, selectedEvent.Vector2Value, false, 0, 0f));
                 break;
 
@@ -3333,7 +3194,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
                     return;
                 }
 
-                MoveBoolKeyframe(track.VisibleKeyframes, selectedEvent.KeyframeIndex, timeSeconds, selectedEvent.BoolValue);
+                MoveKeyframe(track.VisibleKeyframes, selectedEvent.KeyframeIndex, new Animation2dBoolKeyframeData(timeSeconds, selectedEvent.BoolValue), TimeOf);
                 FinalizeSelectedEventEdit("Updated keyframe time.", CreateLocator(selectedEvent, timeSeconds, Guid.Empty, Vector2.Zero, selectedEvent.BoolValue, 0, 0f));
                 break;
 
@@ -3343,7 +3204,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
                     return;
                 }
 
-                MoveIntKeyframe(track.DrawOrderKeyframes, selectedEvent.KeyframeIndex, timeSeconds, selectedEvent.IntValue);
+                MoveKeyframe(track.DrawOrderKeyframes, selectedEvent.KeyframeIndex, new Animation2dIntKeyframeData(timeSeconds, selectedEvent.IntValue), TimeOf);
                 FinalizeSelectedEventEdit("Updated keyframe time.", CreateLocator(selectedEvent, timeSeconds, Guid.Empty, Vector2.Zero, false, selectedEvent.IntValue, 0f));
                 break;
 
@@ -3354,7 +3215,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
                     return;
                 }
 
-                MoveBoolKeyframe(track.FlipKeyframes, selectedEvent.KeyframeIndex, timeSeconds, selectedEvent.BoolValue);
+                MoveKeyframe(track.FlipKeyframes, selectedEvent.KeyframeIndex, new Animation2dBoolKeyframeData(timeSeconds, selectedEvent.BoolValue), TimeOf);
                 FinalizeSelectedEventEdit("Updated keyframe time.", CreateLocator(selectedEvent, timeSeconds, Guid.Empty, Vector2.Zero, selectedEvent.BoolValue, 0, 0f));
                 break;
 
@@ -3364,7 +3225,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
                     return;
                 }
 
-                MoveFloatKeyframe(track.RotationKeyframes, selectedEvent.KeyframeIndex, timeSeconds, selectedEvent.FloatValue);
+                MoveKeyframe(track.RotationKeyframes, selectedEvent.KeyframeIndex, new Animation2dFloatKeyframeData(timeSeconds, selectedEvent.FloatValue), TimeOf);
                 FinalizeSelectedEventEdit("Updated keyframe time.", CreateLocator(selectedEvent, timeSeconds, Guid.Empty, Vector2.Zero, false, 0, selectedEvent.FloatValue));
                 break;
         }
@@ -3391,8 +3252,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             return;
         }
 
-        keyframes[selectedEvent.KeyframeIndex] = new Animation2dGuidKeyframeData(timeSeconds, keyframe.Value);
-        SortGuidKeyframes(keyframes);
+        MoveKeyframe(keyframes, selectedEvent.KeyframeIndex, new Animation2dGuidKeyframeData(timeSeconds, keyframe.Value), TimeOf);
         FinalizeSelectedEventEdit("Updated keyframe time.", CreateLocator(selectedEvent, timeSeconds, keyframe.Value, selectedEvent.Vector2Value, selectedEvent.BoolValue, selectedEvent.IntValue, selectedEvent.FloatValue));
     }
 
@@ -3583,7 +3443,8 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
                 continue;
             }
 
-            if (candidate.SourceKind == TimelineDisplayEventSourceKind.PersistedEvent && candidate.Event.SpriteAssetId != locator.SpriteAssetId)
+            if (candidate.SourceKind == TimelineDisplayEventSourceKind.PersistedEvent
+                && (candidate.Event.SpriteAssetId != locator.SpriteAssetId || !Equals(candidate.Event.Sound, locator.Sound)))
             {
                 continue;
             }
@@ -3635,7 +3496,8 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             vector2Value,
             boolValue,
             intValue,
-            floatValue);
+            floatValue,
+            selectedEvent.Event.Sound);
     }
 
     private static void SortAnimationEvents(List<AnimationEventAsset> events)
@@ -3673,68 +3535,20 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         return $"{selectedEvent.LaneLabel} / {typeLabel}";
     }
 
-    private static void MovePositionKeyframe(List<Animation2dVector2KeyframeData> keyframes, int keyframeIndex, float timeSeconds, Vector2 value)
+    private static void MoveKeyframe<TKeyframe>(List<TKeyframe> keyframes, int keyframeIndex, TKeyframe keyframe, Func<TKeyframe, float> timeOf)
     {
-        int existingIndex = FindVector2KeyframeIndexAtTime(keyframes, timeSeconds);
+        int existingIndex = FindKeyframeIndexAtTime(keyframes, timeOf, timeOf(keyframe));
         if (existingIndex >= 0 && existingIndex != keyframeIndex)
         {
-            keyframes[existingIndex] = new Animation2dVector2KeyframeData(timeSeconds, value);
-            keyframes.RemoveAt(keyframeIndex > existingIndex ? keyframeIndex : keyframeIndex + 1);
+            keyframes[existingIndex] = keyframe;
+            keyframes.RemoveAt(keyframeIndex);
         }
         else
         {
-            keyframes[keyframeIndex] = new Animation2dVector2KeyframeData(timeSeconds, value);
+            keyframes[keyframeIndex] = keyframe;
         }
 
-        SortVector2Keyframes(keyframes);
-    }
-
-    private static void MoveBoolKeyframe(List<Animation2dBoolKeyframeData> keyframes, int keyframeIndex, float timeSeconds, bool value)
-    {
-        int existingIndex = FindBoolKeyframeIndexAtTime(keyframes, timeSeconds);
-        if (existingIndex >= 0 && existingIndex != keyframeIndex)
-        {
-            keyframes[existingIndex] = new Animation2dBoolKeyframeData(timeSeconds, value);
-            keyframes.RemoveAt(keyframeIndex > existingIndex ? keyframeIndex : keyframeIndex + 1);
-        }
-        else
-        {
-            keyframes[keyframeIndex] = new Animation2dBoolKeyframeData(timeSeconds, value);
-        }
-
-        SortBoolKeyframes(keyframes);
-    }
-
-    private static void MoveIntKeyframe(List<Animation2dIntKeyframeData> keyframes, int keyframeIndex, float timeSeconds, int value)
-    {
-        int existingIndex = FindIntKeyframeIndexAtTime(keyframes, timeSeconds);
-        if (existingIndex >= 0 && existingIndex != keyframeIndex)
-        {
-            keyframes[existingIndex] = new Animation2dIntKeyframeData(timeSeconds, value);
-            keyframes.RemoveAt(keyframeIndex > existingIndex ? keyframeIndex : keyframeIndex + 1);
-        }
-        else
-        {
-            keyframes[keyframeIndex] = new Animation2dIntKeyframeData(timeSeconds, value);
-        }
-
-        SortIntKeyframes(keyframes);
-    }
-
-    private static void MoveFloatKeyframe(List<Animation2dFloatKeyframeData> keyframes, int keyframeIndex, float timeSeconds, float value)
-    {
-        int existingIndex = FindFloatKeyframeIndexAtTime(keyframes, timeSeconds);
-        if (existingIndex >= 0 && existingIndex != keyframeIndex)
-        {
-            keyframes[existingIndex] = new Animation2dFloatKeyframeData(timeSeconds, value);
-            keyframes.RemoveAt(keyframeIndex > existingIndex ? keyframeIndex : keyframeIndex + 1);
-        }
-        else
-        {
-            keyframes[keyframeIndex] = new Animation2dFloatKeyframeData(timeSeconds, value);
-        }
-
-        SortFloatKeyframes(keyframes);
+        SortKeyframes(keyframes, timeOf);
     }
 
     private static string GetTimelineTrackEventLabel(Animation2dTrackProperty property)

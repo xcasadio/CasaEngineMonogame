@@ -142,6 +142,42 @@ public sealed class ParticleTrailFormatTests
     }
 
     [Fact]
+    public void ItsSmoothing_IsWrittenWhole_AndReadBack()
+    {
+        ParticleEffectAsset asset = Asset(new ParticleTrailModule { Smoothing = new RibbonSmoothing { MaxSegmentLength = 0.02f, MaxSubdivisions = 4 } });
+        Assert.Empty(asset.Validate());
+
+        JObject saved = Save(asset);
+        Assert.Equal("""{"max_segment_length":0.02,"max_subdivisions":4}""", saved["emitters"]![0]!["trail"]!["smoothing"]!.ToString(Formatting.None));
+        var loaded = new ParticleEffectAsset();
+        loaded.Load(saved);
+        Assert.Equal((0.02f, 4), (loaded.Emitters[0].Trail.Smoothing.MaxSegmentLength, loaded.Emitters[0].Trail.Smoothing.MaxSubdivisions));
+        Assert.True(JToken.DeepEquals(saved, Save(loaded)));
+
+        saved["version"] = 7;
+        Assert.Equal("emitters[0].trail: requires particle version 8.", LoadError(saved));
+    }
+
+    [Theory]
+    [InlineData("3", ": expected an object.")]
+    [InlineData("{\"max_segment_length\":0}", ".max_segment_length must be finite and greater than zero.")]
+    [InlineData("{\"max_segment_length\":-1}", ".max_segment_length must be finite and greater than zero.")]
+    [InlineData("{\"max_segment_length\":\"far\"}", ".max_segment_length: expected a finite single-precision number.")]
+    [InlineData("{\"max_subdivisions\":1}", ".max_subdivisions must be from 2 to 16, but is 1.")]
+    [InlineData("{\"max_subdivisions\":17}", ".max_subdivisions must be from 2 to 16, but is 17.")]
+    [InlineData("{\"max_subdivisions\":2.5}", ".max_subdivisions: expected an integer.")]
+    [InlineData("{}", ".max_subdivisions: 500 ribbons of 32 points in 8 pieces make 128000 points, above the limit of 65536 for an emitter.")]
+    public void ABadSmoothing_IsRefusedWithItsPath(string value, string message)
+    {
+        ParticleEffectAsset asset = Asset(new ParticleTrailModule { MaxPoints = 32 });
+        asset.Emitters[0].MaxParticles = 500;
+        JObject node = Save(asset);
+        node["emitters"]![0]!["trail"]!["smoothing"] = JToken.Parse(value);
+
+        Assert.Equal("emitters[0].trail.smoothing" + message, LoadError(node));
+    }
+
+    [Fact]
     public void ARibbonThatOutlivesItsParticle_CountsTwiceInTheBudget()
     {
         ParticleEffectAsset asset = Asset(new ParticleTrailModule { MaxPoints = 64 });

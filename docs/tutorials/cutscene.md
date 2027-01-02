@@ -1,7 +1,7 @@
 # Cutscene
 
 > **Status:** Implemented
-> **Verified against:** `512461fb2`
+> **Verified against:** `512461fb2`; smooth and eased paths (ADR-0638) against `be594a370`
 > **Verification:** code, editor, manual check missing
 > **Summary:** Open an existing cutscene in the editor, read its action tree, change a wait, add an action, undo, play the preview, and save, on a copy of `Projects/SpriteCutsceneSample`. The steps that need typing or the mouse are written from the code and marked not replayed.
 > **Code:** `Projects/SpriteCutsceneSample/Cutscenes/stagger.cutscene`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenCutsceneAsset`), `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs`, `CutsceneOutlinerPanel.cs`, `CutsceneTimelinePanel.cs`, `CasaEngine.Editor/CutsceneEditOperation.cs`, `CasaEngine.EditorServices/Cutscenes/CutsceneSaveGuard.cs`
@@ -74,6 +74,8 @@ cp -r Projects/SpriteCutsceneSample <copy>/SpriteCutsceneSample
 
 8. **Declare and bind a role.** If you followed the steps, no action is selected since step 5: the undo removed the selected `FadeScreen`, and the redo selects nothing (`CutsceneAssetInspectorPanel.RaiseDocumentChanged`). The Inspector then already shows the cutscene view with a `Roles` category. If an action is selected, right-click in the tree where there is no row, then close the menu that opens: that right click clears the selection (`CutsceneOutlinerPanel`). A left click does not clear it, and the empty area of the panel under the status line of the tree is not part of the tree: a right click there opens no menu. Type a name such as `orb` in the empty row and press `Add` (or Enter). Then, in the `entity` field of an action, choose `$orb`. A role has no entity yet: the binding is the `Cutscene Binding` component of an entity of a demonstration world (its `Roles` rows list the entity names of that world), and the preview uses the first binding of the cutscene found in the preview world.
    Not replayed: the automation cannot type in the `Roles` row, and `SpriteCutsceneSample` declares no role. The text comes from the code (`CutsceneDetailsPanel.AddRolesCategory`, `CutsceneBindingComponentEditor`). An existing example with roles and a binding is `Projects/SkinnedAnimationSample` (`Cutscenes/Approach.cutscene` and `DemoWorld.world`), which was read but not opened here.
+
+**Moving an entity in the preview.** The steps above use no movement action. To trace one, add a `FollowPath` in the Hierarchy, choose its `entity` in the Inspector, press `Go to action start` then `Start at the entity`, turn `Add points: on` and click on the ground for each point. See [Paths in the preview](../editor/cutscene-editor.md#paths-in-the-preview). These steps were replayed on a copy of `Projects/WalkMeshSample`, not on the sample of this tutorial. To round the corners of the path and soften its start and stop, set `Shape` to `Smooth` and `Ease` to `InOut`; `Projects/WalkMeshSample/Cutscenes/stroll.cutscene` is an example.
 
 ## Editor actions
 

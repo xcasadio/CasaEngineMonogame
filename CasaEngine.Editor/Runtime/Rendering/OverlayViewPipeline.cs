@@ -14,10 +14,8 @@ namespace CasaEngine.Framework.Rendering;
 /// Each overlay step is a virtual method so derived classes can selectively
 /// override individual stages.
 ///
-/// Active under the EDITOR compilation symbol only.
-/// The pipeline itself is always compiled but the editor-only components
-/// (GridComponent, GizmoComponent, AxisComponent) are invoked indirectly via
-/// the injected action delegates so this assembly does not depend on them.
+/// The overlay steps call action delegates that the editor host sets, so the pipeline
+/// does not depend on the components that draw them.
 /// </summary>
 public class OverlayViewPipeline : IViewRenderPipeline
 {

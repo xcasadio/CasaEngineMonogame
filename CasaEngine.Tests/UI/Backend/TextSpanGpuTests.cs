@@ -12,7 +12,7 @@ using Xunit;
 namespace CasaEngine.Tests.UI.Backend;
 
 /// <summary>
-/// Real-GPU proof that <see cref="CasaDrawTransaction"/> draws a span of characters (MGUI ADR-0026) exactly like the string with the
+/// Real-GPU proof that <see cref="DrawTransaction"/> draws a span of characters (MGUI ADR-0026) exactly like the string with the
 /// same characters, and without allocating. The text engine is FontStashSharp on <c>LiberationSans-Regular.ttf</c>, the engine the editor and the games
 /// use. All GPU work goes through <see cref="GpuDeviceHost"/>.
 /// </summary>
@@ -59,8 +59,8 @@ public class TextSpanGpuTests
         return runtime;
     }
 
-    private static CasaDrawTransaction CreateTransaction(CasaDesktopRuntime runtime)
-        => (CasaDrawTransaction)runtime.BeginDrawTransaction(MGUI.Shared.Rendering.DrawSettings.Default, deferBegin: true);
+    private static DrawTransaction CreateTransaction(CasaDesktopRuntime runtime)
+        => (DrawTransaction)runtime.BeginDrawTransaction(MGUI.Shared.Rendering.DrawSettings.Default, deferBegin: true);
 
     [GpuFact]
     public void DrawTextViaEngine_OfASpan_DrawsThePixelsOfTheSameString()
@@ -91,7 +91,7 @@ public class TextSpanGpuTests
             try
             {
                 //  A first transaction grows the sprite batch to more items than the measured one draws, and rasterizes the glyphs.
-                using (CasaDrawTransaction warmup = CreateTransaction(runtime))
+                using (DrawTransaction warmup = CreateTransaction(runtime))
                 {
                     for (int i = 0; i < WarmupIterations; i++)
                     {
@@ -99,7 +99,7 @@ public class TextSpanGpuTests
                     }
                 }
 
-                using CasaDrawTransaction dt = CreateTransaction(runtime);
+                using DrawTransaction dt = CreateTransaction(runtime);
                 //  The first draw begins the batch: it is outside the measured window.
                 dt.DrawTextViaEngine(font, buffer.AsSpan(), new Vector2(2, 2), Color.White, font.DrawOrigin, font.ExactScale);
 
@@ -119,13 +119,13 @@ public class TextSpanGpuTests
         Assert.Equal(0, allocated);
     }
 
-    private static Color[] Render(CasaDesktopRuntime runtime, Action<CasaDrawTransaction> draw)
+    private static Color[] Render(CasaDesktopRuntime runtime, Action<DrawTransaction> draw)
     {
         GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
         using RenderTarget2D target = new(device, TargetWidth, TargetHeight, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
         device.SetRenderTarget(target);
         device.Clear(Color.Black);
-        using (CasaDrawTransaction dt = CreateTransaction(runtime))
+        using (DrawTransaction dt = CreateTransaction(runtime))
         {
             draw(dt);
         }

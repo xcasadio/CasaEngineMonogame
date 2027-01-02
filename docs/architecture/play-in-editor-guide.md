@@ -129,7 +129,7 @@ The play-smoke actions run in `Update` before the hosted update, at the point a 
 
 `edit World -> EditorEntityJsonSerializer.SaveWorld -> JObject`, once per session, then, each time the game loads the edited world, `JObject -> new World().Load(copy of the JObject) -> LoadContent and BeginPlay`. The reverse path does not exist: nothing flows from the play world back to the edit world. The camera flow is `GameManager.UpdateWorld -> IGameHost.BindWorld -> EditorGameHost -> WorldViewportPanel.ShowPlayWorld and RenderView.Camera`, for every world of the session.
 
-`EditorGameHost.BindWorld` takes the first `CameraComponent` of the root entities of the world, else `CreateDefaultCamera()`, without testing whether it is active; `DefaultRuntimeViewBootstrapper.BootstrapViews` applies the same rule (X1 in the review). It also gives the view a new interface and the look of its mode: the one of the editor for the open world, the default one of a game for the full game.
+`EditorGameHost.BindWorld` takes the camera of `DefaultRuntimeViewBootstrapper.FindStartCamera`, else `CreateDefaultCamera()`, as the game does. It also gives the view a new interface and the look of its mode: the one of the editor for the open world, the default one of a game for the full game.
 
 D8: `Capture` calls `SaveWorld`, which writes `InitialLocalTransform` into each world reference of the edit world, so the capture is not read-only, contrary to the comment of `EditorWorldPlaySnapshot`. The same capture runs for a script reload (`PrepareWorldsForScriptReload`).
 

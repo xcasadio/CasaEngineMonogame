@@ -17,13 +17,13 @@ using WindingOrder = MonoGame.Extended.Triangulation.WindingOrder;
 namespace CasaEngine.Tests.UI.Backend;
 
 /// <summary>
-/// T1.1 of the plan "end of the zero allocation of the drawing", on the real GPU, in the engine backend (<c>CasaLegacyShapeRenderer2D</c>): <see cref="CasaDrawTransaction.StrokePolygon"/> and <see cref="CasaDrawTransaction.StrokeAndFillPolygon"/> allocate
+/// T1.1 of the plan "end of the zero allocation of the drawing", on the real GPU, through a <c>CasaDesktopRuntime</c>, which draws with the transaction of MGUI: <see cref="DrawTransaction.StrokePolygon"/> and <see cref="DrawTransaction.StrokeAndFillPolygon"/> allocate
 /// nothing when the vertices come as an array or as a list, for three shapes (a triangle, a seven-vertex arrow and a 32-segment ellipse, the shapes of <see cref="FillPolygonGpuTests"/>, each in both windings), with the
 /// lines centred on the vertices or inside them, with the winding given or computed, in the primitives context and in the sprites context. Each configuration runs <see cref="WarmupIterations"/> calls, then
 /// <see cref="MeasuredIterations"/> are measured; the number asserted is the total of the measured calls (T0.1 measured 84000 to 316000 bytes over the 500 calls of the rows that allocated, 140000 in the centred rows).<para/>
 /// The contour that goes through the sprites context with the lines inside the vertices ends in MonoGame.Extended's <c>SpriteBatch.DrawPolygon</c>, which allocates nothing (measured alone too) and neither
 /// modifies nor keeps the list it receives (proved below, so that the polygon of the caller, or a view of it, can be handed to it). <c>StrokeAndFillPolygon</c> has no context to choose: it fills in the primitives
-/// context and strokes in the primitives context, whatever the context that is current. <c>CasaDrawTransaction.StrokeAndFillPolygon</c> hands the winding it receives to
+/// context and strokes in the primitives context, whatever the context that is current. <c>DrawTransaction.StrokeAndFillPolygon</c> hands the winding it receives to
 /// <c>StrokePolygon</c> (the MGUI backend always passes <c>null</c>).<para/>
 /// What the contour draws is unchanged: <see cref="OldStrokePolygon"/> is a literal copy of the lines of <c>StrokePolygon</c> before T1.1 (the iterator <c>SelectConsecutivePairs(true)</c>, the closed array
 /// <c>Vertices.Append(Vertices[0]).ToArray()</c>, the copy <c>Vertices.ToArray()</c>), and the vertices that the <see cref="PrimitiveBatch"/> receives from the new code are compared with it bit for bit, on the whole
@@ -117,11 +117,11 @@ public class StrokePolygonGpuTests
     private static CasaDesktopRuntime CreateRenderer()
         => CasaMonoGameBackendBootstrap.Create(new TestRenderHost(GpuDeviceHost.Instance.Game)).Runtime;
 
-    private static CasaDrawTransaction BeginTransaction(CasaDesktopRuntime runtime)
-        => (CasaDrawTransaction)runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
+    private static DrawTransaction BeginTransaction(CasaDesktopRuntime runtime)
+        => (DrawTransaction)runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
 
     /// <summary>Clears a target, opens a transaction, runs the drawing, ends the batch and reads the pixels back.</summary>
-    private static Color[] Render(CasaDesktopRuntime renderer, Action<CasaDrawTransaction> draw)
+    private static Color[] Render(CasaDesktopRuntime renderer, Action<DrawTransaction> draw)
     {
         GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
         using RenderTarget2D target = new(device, TargetSize, TargetSize, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
@@ -129,7 +129,7 @@ public class StrokePolygonGpuTests
         try
         {
             device.Clear(ClearOptions.Target | ClearOptions.Stencil | ClearOptions.DepthBuffer, Color.Black, 1.0f, 0);
-            using (CasaDrawTransaction dt = BeginTransaction(renderer))
+            using (DrawTransaction dt = BeginTransaction(renderer))
             {
                 dt.ForceBeginDraw(DrawContext.Primitives);
                 draw(dt);
@@ -152,7 +152,7 @@ public class StrokePolygonGpuTests
         return cleared;
     }
 
-    private static bool DrawsSomething(CasaDesktopRuntime renderer, Action<CasaDrawTransaction> draw)
+    private static bool DrawsSomething(CasaDesktopRuntime renderer, Action<DrawTransaction> draw)
     {
         foreach (Color pixel in Render(renderer, draw))
         {
@@ -184,16 +184,16 @@ public class StrokePolygonGpuTests
     //  The reference: the contour as it was drawn before T1.1
     //  --------------------------------------------------------------------------------------------------------------------------------------
 
-    /// <summary>The body of <c>CasaDrawTransaction.FillTrianglePrimitiveCore</c> (its checks left out): what the old contour handed to the batch.</summary>
+    /// <summary>The body of <c>DrawTransaction.FillTrianglePrimitiveCore</c> (its checks left out): what the old contour handed to the batch.</summary>
     private static void OldFillTrianglePrimitive(CasaDesktopRuntime renderer, Vector2 Origin, Vector2 v0, Vector2 v1, Vector2 v2, Color Color)
     {
-        renderer.PrimitiveBatch.AddVertex(v0 + Origin, Color, PrimitiveType.TriangleList);
-        renderer.PrimitiveBatch.AddVertex(v1 + Origin, Color, PrimitiveType.TriangleList);
-        renderer.PrimitiveBatch.AddVertex(v2 + Origin, Color, PrimitiveType.TriangleList);
+        renderer.Renderer.PrimitiveBatch.AddVertex(v0 + Origin, Color, PrimitiveType.TriangleList);
+        renderer.Renderer.PrimitiveBatch.AddVertex(v1 + Origin, Color, PrimitiveType.TriangleList);
+        renderer.Renderer.PrimitiveBatch.AddVertex(v2 + Origin, Color, PrimitiveType.TriangleList);
     }
 
-    /// <summary>A literal copy of <c>CasaLegacyShapeRenderer2D.StrokePolygon</c> as it was before T1.1 (the lines are the old ones; <c>StrokeLineSegment</c>, which is unchanged, is the product's).</summary>
-    private static void OldStrokePolygon(CasaDesktopRuntime renderer, CasaDrawTransaction dt, Vector2 Origin, IReadOnlyList<Vector2> Vertices, Color Color, float Thickness, bool CenterLinesOnVertices, WindingOrder? Order, DrawContext Ctx)
+    /// <summary>A literal copy of the <c>StrokePolygon</c> of the former engine shape renderer as it was before T1.1 (the lines are the old ones; <c>StrokeLineSegment</c>, which is unchanged, is the product's).</summary>
+    private static void OldStrokePolygon(CasaDesktopRuntime renderer, DrawTransaction dt, Vector2 Origin, IReadOnlyList<Vector2> Vertices, Color Color, float Thickness, bool CenterLinesOnVertices, WindingOrder? Order, DrawContext Ctx)
     {
         dt.ForceBeginDraw(Ctx);
 
@@ -212,7 +212,7 @@ public class StrokePolygonGpuTests
             switch (Ctx)
             {
                 case DrawContext.Sprites:
-                    renderer.SpriteBatch.DrawPolygon(Origin, Triangulator.EnsureWindingOrder(Vertices.ToArray(), WindingOrder.CounterClockwise), Color, Thickness, 0.0f);
+                    renderer.Renderer.SpriteBatch.DrawPolygon(Origin, Triangulator.EnsureWindingOrder(Vertices.ToArray(), WindingOrder.CounterClockwise), Color, Thickness, 0.0f);
                     break;
                 case DrawContext.Primitives:
                     var Edges = Vertices.SelectConsecutivePairs(true);
@@ -243,7 +243,7 @@ public class StrokePolygonGpuTests
     }
 
     /// <summary>The old <c>StrokeAndFillPolygon</c>: the fill (unchanged) then the old contour in the primitives context, with the winding received (the engine backend passes it on).</summary>
-    private static void OldStrokeAndFillPolygon(CasaDesktopRuntime renderer, CasaDrawTransaction dt, Vector2 Origin, IReadOnlyList<Vector2> Vertices, Color StrokeColor, Color FillColor, float StrokeThickness, bool CenterLinesOnVertices, WindingOrder? Order)
+    private static void OldStrokeAndFillPolygon(CasaDesktopRuntime renderer, DrawTransaction dt, Vector2 Origin, IReadOnlyList<Vector2> Vertices, Color StrokeColor, Color FillColor, float StrokeThickness, bool CenterLinesOnVertices, WindingOrder? Order)
     {
         if (!CenterLinesOnVertices && StrokeColor == FillColor)
         {
@@ -279,7 +279,7 @@ public class StrokePolygonGpuTests
         return GC.GetAllocatedBytesForCurrentThread() - before;
     }
 
-    private sealed record Config(string Key, Action<CasaDrawTransaction> Call, DrawContext Context);
+    private sealed record Config(string Key, Action<DrawTransaction> Call, DrawContext Context);
 
     private static IEnumerable<Config> Configs(CasaDesktopRuntime renderer)
     {
@@ -307,7 +307,7 @@ public class StrokePolygonGpuTests
 
             //  SpriteBatch.DrawPolygon alone, on the counter-clockwise polygon that StrokePolygon hands to it.
             Vector2[] counterClockwise = Triangulator.EnsureWindingOrder((Vector2[])array.Clone(), WindingOrder.CounterClockwise);
-            yield return new Config($"SpriteBatch.DrawPolygon alone, {shapeName}", dt => renderer.SpriteBatch.DrawPolygon(Origin, counterClockwise, StrokeColor, Thickness, 0.0f), DrawContext.Sprites);
+            yield return new Config($"SpriteBatch.DrawPolygon alone, {shapeName}", dt => renderer.Renderer.SpriteBatch.DrawPolygon(Origin, counterClockwise, StrokeColor, Thickness, 0.0f), DrawContext.Sprites);
         }
     }
 
@@ -336,7 +336,7 @@ public class StrokePolygonGpuTests
             try
             {
                 device.Clear(ClearOptions.Target | ClearOptions.Stencil | ClearOptions.DepthBuffer, Color.Black, 1.0f, 0);
-                using CasaDrawTransaction dt = BeginTransaction(renderer);
+                using DrawTransaction dt = BeginTransaction(renderer);
                 foreach (Config config in configs)
                 {
                     dt.ForceBeginDraw(config.Context);
@@ -414,7 +414,7 @@ public class StrokePolygonGpuTests
                 Render(renderer, dt =>
                 {
                     dt.ForceBeginDraw(DrawContext.Sprites);
-                    renderer.SpriteBatch.DrawPolygon(Origin, vertices, StrokeColor, Thickness, 0.0f);
+                    renderer.Renderer.SpriteBatch.DrawPolygon(Origin, vertices, StrokeColor, Thickness, 0.0f);
                     dt.StrokePolygon(Origin, vertices, StrokeColor, Thickness, false, null, DrawContext.Sprites);
                 });
                 Assert.Equal(before, vertices);
@@ -597,7 +597,7 @@ public class StrokePolygonGpuTests
         GpuDeviceHost.Instance.Invoke(() =>
         {
             CasaDesktopRuntime renderer = CreateRenderer();
-            PrimitiveBatch batch = renderer.PrimitiveBatch;
+            PrimitiveBatch batch = renderer.Renderer.PrimitiveBatch;
             PrimitiveBatchProbe.AssertReadable(batch);
 
             List<PolygonCorpus.Case> corpus = CorpusPlusSmallPolygons();

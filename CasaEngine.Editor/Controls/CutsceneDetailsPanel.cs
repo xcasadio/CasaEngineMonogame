@@ -14,6 +14,7 @@ using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Dialogue.Assets;
 using CasaEngine.Framework.Effects;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
@@ -63,6 +64,10 @@ internal sealed class CutsceneDetailsPanel
     private bool _isFlushing;
     private string _builtRolesKey = string.Empty;
     private string _builtTracksKey = string.Empty;
+    private string _builtPointsKey = string.Empty;
+    private string? _revealId;
+    private int _revealDelayFrames;
+    private string? _unfoldedForChoice;
     private string _builtJointsKey = string.Empty;
     private string _builtDialogueKey = string.Empty;
     private bool _builtWaitDelays;
@@ -129,6 +134,7 @@ internal sealed class CutsceneDetailsPanel
         };
         _root.TryAddChild(_header, Dock.Top);
         _root.TryAddChild(_inspector, Dock.Top);
+        _inspector.OnEndUpdate += (_, _) => RevealChosenKey();
 
         Rebuild();
         return _root;
@@ -158,6 +164,7 @@ internal sealed class CutsceneDetailsPanel
             _document.SessionReplacing -= OnSessionReplacing;
             _document.DocumentChanged -= OnDocumentChanged;
             _document.SelectionChanged -= OnSelectionChanged;
+            _document.SelectedKeyChanged -= OnSelectedKeyChanged;
             _document.RuntimeDisplayChanged -= OnRuntimeDisplayChanged;
             _document.PreviewWorldChanged -= OnPreviewWorldChanged;
         }
@@ -169,6 +176,7 @@ internal sealed class CutsceneDetailsPanel
             _document.SessionReplacing += OnSessionReplacing;
             _document.DocumentChanged += OnDocumentChanged;
             _document.SelectionChanged += OnSelectionChanged;
+            _document.SelectedKeyChanged += OnSelectedKeyChanged;
             _document.RuntimeDisplayChanged += OnRuntimeDisplayChanged;
             _document.PreviewWorldChanged += OnPreviewWorldChanged;
         }
@@ -209,6 +217,100 @@ internal sealed class CutsceneDetailsPanel
         CommitPendingText();
     }
 
+    private void OnSelectedKeyChanged(CutsceneAssetInspectorPanel document)
+    {
+        string? unfoldedBefore = _unfoldedForChoice;
+        string? id = ExpandSelectedKey();
+        if (id == null)
+        {
+            return;
+        }
+
+        // A group that choosing opened, and that starts folded, folds again when another key is chosen. Those of the user stay.
+        if (unfoldedBefore != null && unfoldedBefore != id)
+        {
+            if (_inspector!.Tree.TryFind(unfoldedBefore, out InspectorNode previous))
+            {
+                _inspector.SetExpanded(previous, false);
+            }
+
+            if (_unfoldedForChoice == unfoldedBefore)
+            {
+                _unfoldedForChoice = null;
+            }
+        }
+
+        // The rows are laid out by the next frame: the scroll waits for it. A choice made by a button arrives during an update,
+        // whose end must not count, hence two frames.
+        _revealId = id;
+        _revealDelayFrames = 2;
+    }
+
+    // The group of the chosen key is unfolded (ADR-0638), even when the user had folded it. Returns its id, or null without one.
+    private string? ExpandSelectedKey()
+    {
+        if (_inspector == null || _document?.SelectedKey is not { } key || !ReferenceEquals(key.Action, _builtFor))
+        {
+            return null;
+        }
+
+        string id = key.Kind == CutsceneMovementKeyKind.Point
+            ? FollowPathPointRows.GroupId(key.Index)
+            : string.Create(CultureInfo.InvariantCulture, $"tracks/track_{VisualEffectProperties.GetName(CutsceneAssetInspectorPanel.GetTrackProperty(key.Kind))}/key{key.Index}");
+        if (!_inspector.Tree.TryFind(id, out InspectorNode node))
+        {
+            return null;
+        }
+
+        if (!node.IsExpandedByDefault && !_inspector.IsExpanded(node))
+        {
+            _unfoldedForChoice = id;
+        }
+
+        for (InspectorNode? current = node; current != null; current = current.Parent)
+        {
+            _inspector.SetExpanded(current, true);
+        }
+
+        return id;
+    }
+
+    // Called on each frame of the Inspector; does nothing until a choice asks for it, and waits for the end of a drag.
+    private void RevealChosenKey()
+    {
+        if (_revealId == null || _window.GetDesktop().InputTracker.Mouse.CurrentState.LeftButton == ButtonState.Pressed)
+        {
+            return;
+        }
+
+        if (_revealDelayFrames-- > 0)
+        {
+            return;
+        }
+
+        string id = _revealId;
+        _revealId = null;
+        if (_inspector == null || !_inspector.Tree.TryFind(id, out InspectorNode node))
+        {
+            return;
+        }
+
+        // The button at the end of the group, or of its track, is the only element of the group the tree hands out. Coming down to it
+        // from the top leaves the whole group above it in view.
+        for (InspectorNode? current = node; current != null; current = current.Parent)
+        {
+            for (int index = current.Children.Count - 1; index >= 0; index--)
+            {
+                if (current.Children[index].CustomElement is { } element)
+                {
+                    _inspector.ScrollViewer.ScrollToTop();
+                    _inspector.ScrollViewer.EnsureElementVisible(element);
+                    return;
+                }
+            }
+        }
+    }
+
     private void OnDocumentChanged(CutsceneAssetInspectorPanel document)
     {
         if (_isFlushing)
@@ -224,6 +326,7 @@ internal sealed class CutsceneDetailsPanel
             && string.Equals(GetRolesKey(document), _builtRolesKey, StringComparison.Ordinal)
             && string.Equals(GetJointsKey(document, selected), _builtJointsKey, StringComparison.Ordinal)
             && string.Equals(GetTracksKey(selected), _builtTracksKey, StringComparison.Ordinal)
+            && string.Equals(GetPointsKey(selected), _builtPointsKey, StringComparison.Ordinal)
             && string.Equals(GetDialogueKey(document, selected), _builtDialogueKey, StringComparison.Ordinal)
             && IsDelayingWait(document.Session, selected) == _builtWaitDelays
             && ReferenceEquals(GetChoice(document.Session, selected), _builtChoice))
@@ -254,6 +357,12 @@ internal sealed class CutsceneDetailsPanel
         }
 
         RebuildIfJointChoicesChanged(document);
+
+        // The orientation refusal depends on the entity of the preview world.
+        if (document.SelectedAction is FollowPathCutsceneActionData path && ReferenceEquals(path, _builtFor) && document.Session is { } session)
+        {
+            FillMessages(session, path);
+        }
     }
 
     /// <summary>
@@ -371,6 +480,23 @@ internal sealed class CutsceneDetailsPanel
     // Building
     // ---------------------------------------------------------------------------------------------------------------------
 
+    // What the rows of the points are made of: their number and their times, and why they cannot be edited.
+    private static string GetPointsKey(CutsceneActionData action)
+    {
+        if (action is not FollowPathCutsceneActionData path)
+        {
+            return string.Empty;
+        }
+
+        var key = new System.Text.StringBuilder(FollowPathEditing.GetEditRefusal(path));
+        foreach (FollowPathPoint point in path.Points)
+        {
+            key.Append(CultureInfo.InvariantCulture, $"|{point.Time:R}");
+        }
+
+        return key.ToString();
+    }
+
     private void Rebuild()
     {
         if (_header == null || _inspector == null)
@@ -395,6 +521,7 @@ internal sealed class CutsceneDetailsPanel
         _builtJointsKey = string.Empty;
         _builtDialogueKey = string.Empty;
         _builtTracksKey = string.Empty;
+        _builtPointsKey = string.Empty;
         _builtJointsWorld = _document?.PreviewWorld;
         _builtJointsBinding = _document?.PreviewBinding;
 
@@ -419,6 +546,7 @@ internal sealed class CutsceneDetailsPanel
 
         DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);
         _inspector.Tree = builder.Build();
+        ExpandSelectedKey();
     }
 
     private void BuildCutsceneView(CutsceneAssetInspectorPanel document, CutsceneEditSession session, InspectorBuilder builder)
@@ -447,6 +575,11 @@ internal sealed class CutsceneDetailsPanel
         for (int index = 0; index < session.LoadLosses.Count; index++)
         {
             var loss = session.LoadLosses[index];
+            if (!loss.IsInForce)
+            {
+                continue;
+            }
+
             AddMessage(validationStack, $"Load loss: {loss.Path} ({loss.Key}) - {loss.Message}");
             any = true;
         }
@@ -564,6 +697,18 @@ internal sealed class CutsceneDetailsPanel
             }
         }
 
+        if (_document != null && (action is FollowPathCutsceneActionData
+            || action is AnimateTransformCutsceneActionData moving && moving.FindTrack(VisualEffectProperty.Position) != null))
+        {
+            var preview = builder.Category("path", "Path");
+            preview.CustomRow("go", PathButton("Go to action start", document => document.GoToActionStart(action)), spansRow: true);
+            if (action is FollowPathCutsceneActionData started)
+            {
+                preview.CustomRow("start_at", PathButton("Start at the entity", document => document.StartAtEntity(started)), spansRow: true);
+                preview.CustomRow("distribute", PathButton("Distribute times by distance", document => document.DistributeTimes(started)), spansRow: true);
+            }
+        }
+
         if (action is AnimateTransformCutsceneActionData animate)
         {
             _builtTracksKey = GetTracksKey(action);
@@ -571,10 +716,44 @@ internal sealed class CutsceneDetailsPanel
                 .Build(builder.Category("tracks", "Tracks"), animate.Tracks, GetAddableTracks(animate));
         }
 
+        if (action is FollowPathCutsceneActionData path && _document != null)
+        {
+            _builtPointsKey = GetPointsKey(action);
+            new FollowPathPointRows(_window, _document, path, ShowRefusal, () => _inspector?.RefreshValues())
+                .Build(builder.Category("points", "Points"));
+        }
+
         var messages = builder.Category("messages", "Messages");
         _messagesStack = NewStack();
         messages.CustomRow("list", _messagesStack, spansRow: true);
         FillMessages(session, action);
+    }
+
+    private MGButton PathButton(string label, Func<CutsceneAssetInspectorPanel, string?> run)
+    {
+        var button = new MGButton(_window, _ =>
+        {
+            if (_document is { } document && run(document) is { } refusal)
+            {
+                ShowRefusal(refusal);
+                document.ShowMessage(refusal);
+            }
+        });
+        button.SetContent(new MGTextBlock(_window, label)
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        return button;
+    }
+
+    // A button has no row of its own to show the reason under.
+    private void ShowRefusal(string refusal)
+    {
+        if (_messagesStack != null)
+        {
+            AddMessage(_messagesStack, refusal);
+        }
     }
 
     private static List<VisualEffectProperty> GetAddableTracks(AnimateTransformCutsceneActionData action)
@@ -626,6 +805,8 @@ internal sealed class CutsceneDetailsPanel
 
             return Edit(property, "Set a key of", tracks => EffectTrackEditing.TrySetKeyValue(tracks, property, keyIndex, value, out string error) ? null : error);
         }
+
+        public bool AllowsSmoothCurve => true;
 
         public string? ChangeTrack(VisualEffectProperty property, string label, Func<List<VisualEffectPropertyTrack>, string?> change, bool rebuild)
             => Edit(property, "Change the track of", change);
@@ -1052,11 +1233,18 @@ internal sealed class CutsceneDetailsPanel
         for (int index = 0; index < session.LoadLosses.Count; index++)
         {
             var loss = session.LoadLosses[index];
-            if (ReferenceEquals(loss.Action, action))
+            if (loss.IsInForce && ReferenceEquals(loss.Action, action))
             {
                 AddMessage(_messagesStack, $"Load loss: {loss.Key} - {loss.Message}");
                 any = true;
             }
+        }
+
+        if (_document != null && action is FollowPathCutsceneActionData followPath
+            && CutsceneFollowPathChecks.GetOrientationRefusal(_document.PreviewWorld, _document.PreviewBinding, followPath) is { } refusal)
+        {
+            AddMessage(_messagesStack, refusal);
+            any = true;
         }
 
         if (!any)
@@ -1089,7 +1277,7 @@ internal sealed class CutsceneDetailsPanel
         {
             for (int index = 0; index < losses.Count; index++)
             {
-                if (ReferenceEquals(losses[index].Action, action) && string.Equals(losses[index].Key, key, StringComparison.Ordinal))
+                if (losses[index].IsInForce && ReferenceEquals(losses[index].Action, action) && string.Equals(losses[index].Key, key, StringComparison.Ordinal))
                 {
                     return true;
                 }

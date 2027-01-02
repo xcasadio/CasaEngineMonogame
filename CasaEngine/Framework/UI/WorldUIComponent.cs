@@ -45,7 +45,7 @@ public sealed class WorldUIComponent : IDisposable
             width,
             height,
             SurfaceFormat.Color,
-            DepthFormat.Depth24);
+            DepthFormat.Depth24Stencil8);
         Resolution = new Point(width, height);
     }
 

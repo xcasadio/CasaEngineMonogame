@@ -34,7 +34,7 @@ The runtime loads, enters, updates, draws and releases entities. It never writes
 
 Crossings of the line, as the code has them:
 
-- `CasaEngine` exposes its internals to `CasaEngine.EditorServices`, `CasaEngine.Tests` and `CasaEngine.AposShapes` (`InternalsVisibleTo.*.cs`). `World.AddEntityReferenceImmediate` and `World.RemoveEntityImmediate` are `internal` and are called by `EditorWorldEditingService`.
+- `CasaEngine` exposes its internals to `CasaEngine.EditorServices`, `CasaEngine.Remote` and `CasaEngine.Tests` (`InternalsVisibleTo.*.cs`). `World.AddEntityReferenceImmediate` and `World.RemoveEntityImmediate` are `internal` and are called by `EditorWorldEditingService`.
 - `EditorEntityJsonSerializer` reads the entity list through the `internal` property `World.EntityReferences`.
 - `SceneComponent` implements `ITransformableObject`, an interface the runtime owns so that the editor gizmo can adapt it without referring to the gizmo project.
 - Runtime code does not refer to editor types.
@@ -237,7 +237,7 @@ Format and keys of `.world`, `.entity` and component nodes are in the engine gui
 - `ObjectBase.Load` reads `id` and `name`; after loading an asset, `AssetContentManager` overwrites `Name` with the catalog name and sets `AssetId` and `FileName`.
 - The writer picks a component writer by a `switch` on the runtime type of the component (`SaveComponentCore`), falling back to the scene component writer; it also writes `[SerializedProperty]` properties. `ShouldSaveComponent` skips a component whose type has `[Browsable(false)]`.
 - Compatibility keys that are read and no longer written: `coordinates`, `initial_coordinates`, `game_mode_asset_id`, `hud_classClass`, `updates_enabled`. The editor writes `root_component` as the string `"null"` for an entity without a root. Reading `updates_enabled` writes one warning per entity that has it, which gives the old value and the setting that keeps it ([ADR-0529](../decisions/0529-old-keys-of-the-project-files.md)).
-- Nothing is written for child entities (D18). A disabled entity is written with `is_enabled: false`, and in its reference when it is placed from an asset ([ADR-0583](../decisions/0583-a-disabled-entity-is-saved-as-disabled.md)). No version number is written in a `.world` or `.entity`. See [the review](../audits/retrodoc-review-world-and-entities.md), D18.
+- Child entities are written under `children`, at any depth, and read back with their parent. A disabled entity is written with `is_enabled: false`, and in its reference when it is placed from an asset ([ADR-0583](../decisions/0583-a-disabled-entity-is-saved-as-disabled.md)). No version number is written in a `.world` or `.entity`.
 - A `.world` written by the editor does not contain the collision field, obstacle probe, segment triggers, ground regions, solids or execution policy override (not serialized, per the comments on the members).
 
 ## Asset pipeline
@@ -250,7 +250,7 @@ Format and keys of `.world`, `.entity` and component nodes are in the engine gui
 
 - A load failure inside `AssetLoader<T>` is logged with the file name and turned into an `InvalidOperationException` by the manager (`IAssetLoader can't load <path>`). The identifiers and the keys of the world, entity, scene component, entity reference and player startup settings readers are read by name (`JsonHelper.ReadRequired`, `ReadOptional`, `ReadOptionalText`, `ReadOptionalList`, ADR-0500): refused only when nothing can stand for them, else default and a warning. A scene component learns the entity name of its warnings from `Entity.LoadingEntity`, set while the entity reads its components. Other keys still give a null reference or a Newtonsoft exception without the key name (D5). The checks that name the world or the entity and the key are `DemoWorldFlag.Read`, `WorldVirtualResolutionReader` and `is_visible` in `Entity.Load`.
 - Script type names that do not resolve: `ScriptTypeResolutionException`, completed with the file name by `World.InternalAddEntities` for an inline entity; tolerated (logged, object created without script) in the editor preview.
-- Entry failures: rollback and log (ADR-0251). Exit: `OnDisable` and `OnEndPlay` exceptions are logged and the exit continues (ADR-0257, ADR-0258); `Detach` exceptions are not tolerated except in a rollback, so a `Detach` that throws stops `ClearEntitiesCore` and the steps that follow it in `Clear` (D14).
+- Entry failures: rollback and log (ADR-0251). Exit: `OnDisable` and `OnEndPlay` exceptions are logged and the exit continues (ADR-0257, ADR-0258); a `Detach` that throws does not stop `Clear`: the other entities leave, what the world holds is released, then the first error is thrown.
 - Misuse of the hierarchy: `AddChild`, `RemoveChild`, `AddChildComponent` and `RemoveChildComponent` check only the double listing (ADR-0076); a node with two parents, a cycle or a removal of a non-child is accepted, and `RemoveChild` of a non-child still raises `ChildRemoved` (D7).
 - `ChildActorComponent` holds an `Actor` that nothing sets: its box is empty (D17). `SpawnEntity<T>(Guid)` casts the clone to `T` (D17).
 - The cleanup of the editor panel after a failed open (`EntityAssetEditorPanel.TryLoadAsset` swallows exceptions, a panel stays registered when its tab could not be created) is in the editor guide (D6, D20).
@@ -295,7 +295,7 @@ Duplicates listed by the review, stated as facts:
 
 - X1: `LoadCopy<Entity>(id).Clone()` is written in `World.SpawnEntity<T>` (twice), `EntityReference.Load(AssetContentManager)` and `EntityReference.CreateFromAssetInfo`: the copy is cloned and discarded.
 - X2: the entry sequence exists in `InternalAddEntities`, `AddEntityReferenceImmediate` and `OnEntityChildAdded`; the exit sequence in the `toRemove` loop of `Update`, `ClearEntitiesCore`, `RemoveEntityImmediate`, `OnEntityChildRemoved` and `RollBackFailedEntry`, with different orders and differences (`ClearEntitiesCore` raises no `EntityRemoved`; the child entry does not index the child, as ADR-0152 states).
-- X3: `SegmentTriggerSystem` and `GroundRegionSystem` (character systems, named only) share an event mechanism and a binary search written twice, and `IsFinite(Vector3)` appears in `GroundRegionSystem` and in `SolidRegistry`.
+- X3: `SegmentTriggerSystem` and `GroundRegionSystem` (character systems, named only) share an event mechanism and a binary search written twice; their `IsFinite(Vector3)` test is `MathUtils.IsFinite`.
 - X4: `EntityPolicySet.DynamicTransformAnimated` and `DynamicGeometryAnimated` hold the same four values (used by `CharacterControllerComponent` and `SkinnedMeshComponent`).
 - X5: `Entity._componentsForUpdate` is written together with `_components` and holds the same elements in the same order.
 - X6: the walk over the drawable descendants for the bounds, in `TransformComponent` and in `SceneComponent.ExpandByDrawableDescendants`.

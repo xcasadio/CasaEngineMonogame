@@ -196,6 +196,50 @@ public sealed class CutsceneAssetInspectorPanelTests : IDisposable
         rig.Harness.AdvanceFrame(32);
     }
 
+    private static JObject PathActions() => new()
+    {
+        ["type"] = "Sequence",
+        ["actions"] = new JArray
+        {
+            new JObject
+            {
+                ["type"] = "FollowPath",
+                ["entity"] = "Walker",
+                ["points"] = new JArray
+                {
+                    new JObject { ["time"] = 0.0, ["position"] = new JObject { ["x"] = 0.0, ["y"] = 0.0, ["z"] = 0.0 } },
+                    new JObject { ["time"] = 1.0, ["position"] = new JObject { ["x"] = 1.0, ["y"] = 0.0, ["z"] = 0.0 } },
+                },
+            },
+            new JObject { ["type"] = "Wait", ["seconds"] = 1.5 },
+        },
+    };
+
+    [Fact]
+    public void AChosenKey_ChoosesItsAction_AndGoesWhenItsPointOrItsActionGoes()
+    {
+        var rig = Open(PathActions());
+        var actions = ((SequenceCutsceneActionData)rig.Session.Asset.RootAction!).Actions;
+        var path = (FollowPathCutsceneActionData)actions[0];
+        var key = new CutsceneMovementKey(path, CutsceneMovementKeyKind.Point, 2);
+
+        Assert.False(rig.Panel.SelectKey(key));
+        Assert.Null(rig.Panel.SetFollowPathPoints(path, FollowPathEditing.Append(path.Points), "Add a point"));
+        Assert.True(rig.Panel.SelectKey(key));
+        Assert.Same(path, rig.Panel.SelectedAction);
+        Assert.Equal(key, rig.Panel.SelectedKey);
+        Assert.True(rig.Panel.IsDirty);
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Null(rig.Panel.SelectedKey);
+        Assert.Same(path, rig.Panel.SelectedAction);
+
+        Assert.True(rig.Panel.SelectKey(key with { Index = 0 }));
+        Assert.True(rig.Panel.SelectAction(actions[1]));
+        Assert.Null(rig.Panel.SelectedKey);
+    }
+
     [Fact]
     public void TheDetailsPanel_ShowsOneTypedFieldPerPropertyOfTheSelectedAction_WithTheTextOfTheValue()
     {

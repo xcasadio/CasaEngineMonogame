@@ -131,13 +131,13 @@ Not applicable: no format is read or written by these systems. Definitions are s
 
 ## Asset pipeline
 
-Layer and quad pictures are texture assets named by `Guid`. The components acquire them through `AssetContentManager.Acquire<CasaEngine.Framework.Assets.Textures.Texture>` and call `Load`. The effect of the feedback pass is loaded by the game (`EffectLoader`, see [project-effect-cache.md](../engine/project-effect-cache.md)); the pass never compiles. Content of `CasaEngine.Demos/Content/PsxBackdropLayers/` (five PNG) is declared in `CasaEngine.Demos.csproj` and referenced by no code (the review attaches it to another system).
+Layer and quad pictures are texture assets named by `Guid`. The components acquire them through `AssetContentManager.Acquire<CasaEngine.Framework.Assets.Textures.Texture>` and call `Load`. The effect of the feedback pass is loaded by the game (`EffectLoader`, see [project-effect-cache.md](../engine/project-effect-cache.md)); the pass never compiles. Content of `CasaEngine.Demos/Content/PsxBackdropLayers/` (five PNG) is referenced by no code and not copied to the output (the review attaches it to another system).
 
 ## Errors
 
 - **Missing texture id.** `ScrollingLayerComponent`, `CellularLayerComponent` and `EffectQuadComponent` catch a loader that throws (an id absent from the catalog) and log one warning with the cause for each resolution; the layer, frame or sheet is skipped like a null texture.
 - **No configuration.** `ScrollingLayerService._configuration` has no default. While `HasCanvas` is false, `Advance` consumes the pending frame, moves no layer and warns once (re-armed by `SetConfiguration`), and `Submit` draws no layer.
-- **Swallowed device exception (D5).** `ResolveScissorRectangle`, `GetOrCreateWhiteTexture` and `GetOrCreatePixelTexture` in the four components catch every exception of the `GraphicsDevice` getter and continue without a log, at every `Update`. The stated reason is a game without a device in tests. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D5.
+- **Swallowed device exception (D5).** `LayerDrawResources` (the scissor and the white pixel of the layer components) and `ScreenEffectComponent.ResolveScissorRectangle` catch every exception of the `GraphicsDevice` getter and continue without a log, at every `Update`. The stated reason is a game without a device in tests. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D5.
 - **Overwritten injection (D6).** `ResolveTextures` of the scrolling and cellular components does not record the layers version. A caller that supplies its own textures through it has them replaced at the next `Update`, which also resets the per-tick state. `EffectQuadComponent.ResolveTextures` records its version. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D6.
 - **Unwired random source.** `CellularLayerComponent.WarnOnceAndReturnZero` logs one warning (a static flag, once per process) and returns 0.
 - Other failures: invalid veil arguments throw `ArgumentOutOfRangeException` or `ArgumentNullException` at the call; a feedback effect `null` throws `ArgumentNullException` in `Start`; an ineligible feedback view logs one warning per start (`RenderPipeline.Render`); a failed frozen capture logs one warning (`FrozenFrameService.FailCapture`).
@@ -165,9 +165,8 @@ Hot paths: `Update` of the components, `Advance`, `Submit`, the render of the vi
 - **Pure decision classes**: `FrameCapturePlanner`, `ScreenFeedbackPlanner`, the static pure functions of the layer services; tested without a GPU.
 - **Post-UI overlay**: `IPostUIOverlay` with an order.
 - **Duplicates listed by the review** (stated as facts, not fixed):
-  - X1: `ResolveScissorRectangle` is written four times (`ScrollingLayerComponent`, `CellularLayerComponent`, `EffectQuadComponent`, `ScreenEffectComponent`); the fix made for the veil (`ResolveOverlayScissor`, commit `43e61d795`) did not reach the three others.
-  - X2: texture resolution with counted handles is written three times with differences (only `EffectQuadComponent` catches loader exceptions, records its version and skips a loaded resource).
-  - X3: a 1 x 1 white pixel is created in `ScrollingLayerComponent` and in `ScreenEffectComponent`.
+  - X1: the scissor of the three layer components is `LayerDrawResources.ResolveScissorRectangle`; `ScreenEffectComponent` keeps its own, and the fix made for the veil (`ResolveOverlayScissor`, commit `43e61d795`) did not reach the layer one.
+  - X2: the two layer components share `LayerTextures` for the counted handles; `EffectQuadComponent` keeps its own loading (it alone catches loader exceptions, records its version and skips a loaded resource).
   - X4: the two layer services share the push contract and the V-animation cadence loop; the code says they are "a parallel pair, not an extension" and the period rules differ on purpose.
   - X5: an opaque copy of a whole target through `SpriteBatch` is written five times (`FrameRetention`, `ScreenFeedbackPass`, `FrozenFrameComponent`, `RenderPipeline.Render` twice).
   - X6: the choice between the PSX mode and `Blend` is written twice in each layer `Submit`.

@@ -97,7 +97,7 @@ public class SkeletalAnimationBlendingDemo : Demo
         "The cross-fade buttons of the panel take the character from one gait to the next.",
     };
 
-    public override string DocumentationPath => "docs/engine/animation-blend-demo.md";
+    public override string DocumentationPath => "docs/engine/skeletal-animation.md";
 
     public override CameraComponent CreateCamera(CasaEngineGame game)
     {

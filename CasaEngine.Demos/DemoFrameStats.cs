@@ -9,7 +9,7 @@ namespace CasaEngine.Demos;
 
 /// <summary>
 /// Cost instrument of the demos (plan T10.2), switched on by <c>CASAENGINE_DEMO_FRAME_STATS=1</c>. It adds up, over the updates
-/// <see cref="FirstFrame"/> (included) to <see cref="LastFrame"/> (excluded), which is <see cref="MeasuredFrames"/> images, the CPU
+/// <see cref="FirstFrame"/> (excluded) to <see cref="LastFrame"/> (included), which is <see cref="MeasuredFrames"/> images, the CPU
 /// time of <c>Update</c>, the CPU time of <c>Draw</c> and the wall time between two images, and writes a single log line at the
 /// end. Nothing is allocated or logged per image: the start is after the IBL generations of the demos.
 /// </summary>

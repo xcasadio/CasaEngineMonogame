@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using static CasaEngine.Core.Math.Extensions.MathUtils;
 
 namespace CasaEngine.Framework.Splines;
 
@@ -326,9 +327,6 @@ public sealed partial class Spline
             throw new ArgumentException($"A spline point must be finite, given {point}.", nameof(point));
         }
     }
-
-    private static bool IsFinite(Vector3 value)
-        => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
 
     private static bool SameBits(in SplinePoint left, in SplinePoint right)
         => SameBits(left.Position, right.Position)

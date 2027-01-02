@@ -900,18 +900,7 @@ internal sealed partial class AnimationClipPreviewPanel : ITimelineTransport, ID
     }
 
     private MGButton CreateButton(string label, Action onClick)
-    {
-        var button = new MGButton(_window, _ => onClick())
-        {
-            PreferredWidth = 90,
-        };
-        button.SetContent(new MGTextBlock(_window, label)
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        return button;
-    }
+        => EditorPanelControls.CreateTextButton(_window, label, onClick, 90);
 
     private void EnsurePreviewSceneCreated()
     {

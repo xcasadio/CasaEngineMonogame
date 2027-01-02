@@ -80,6 +80,33 @@ public sealed partial class VisualEffectRuntimeTests
     }
 
     [Fact]
+    public void AnOriginShiftOfTheGroup_MovesTheSamplesOfATrail()
+    {
+        var fixture = new Fixture();
+        SkinnedMeshComponent actor = fixture.AddActor("Actor", new Vector3(1f, 0f, 0f));
+        CutsceneDirector director = fixture.Director();
+        int id = director.PlayEffect(Effect(10.0, Trail(bone: null)));
+        Assert.True(id > 0, director.LastEffectFailure);
+        director.Step();
+        director.Step();
+
+        var offset = new Vector3(100f, 0f, -50f);
+        fixture.World.ShiftEntities(fixture.World.Entities.Where(entity => entity.IsEffectElement).ToList(), offset);
+        actor.LocalPosition += offset;   // the fixture's actor is not attached to the world: it is moved by hand
+        director.Step();
+
+        Assert.Equal(new Vector3(101f, 0f, -50f), actor.Position);
+        EffectTrailSamples samples = Samples(director, id);
+        Assert.Equal(4, samples.Logic.Count);
+        for (int age = 0; age < samples.Logic.Count; age++)
+        {
+            samples.Get(samples.Logic, age, out Vector3 basePosition, out Vector3 tipPosition, out _);
+            Assert.True(Vector3.Distance(new Vector3(101f, 0f, -50f), basePosition) <= 1e-4f, $"base {age}: {basePosition}");
+            Assert.True(Vector3.Distance(new Vector3(101f, 0f, -51f), tipPosition) <= 1e-4f, $"tip {age}: {tipPosition}");
+        }
+    }
+
+    [Fact]
     public void ATrailWithoutABone_SamplesTheRootOfItsEntity()
     {
         var fixture = new Fixture();

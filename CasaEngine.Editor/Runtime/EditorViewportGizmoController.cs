@@ -414,7 +414,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
     {
         _clickCycle.Reset();
         CancelManipulation();
-        _handles?.Selection.Clear();
+        _handles?.WorldReplaced();
         _selectedTransformable = null;
         _selectionWorld = world;
         _gizmo.Clear();
@@ -584,6 +584,13 @@ internal sealed class EditorViewportGizmoController : IDisposable
             _clickCycle.Reset();
         }
 
+        if (isKeyboardFocused && !_isDraggingHandle && _activeManipulation == null
+            && EditorViewportGizmoInput.IsNewKeyPress(keyboardState, _previousKeyboardState, Keys.Escape)
+            && _handles?.CancelMode() == true)
+        {
+            escape = ViewportEscapeStep.None;
+        }
+
         if (escape == ViewportEscapeStep.CancelGesture)
         {
             CancelManipulation();
@@ -599,7 +606,8 @@ internal sealed class EditorViewportGizmoController : IDisposable
         _deleteKeyBelongsToHandles = EditorViewportGizmoInput.KeepsDeleteForHandles(
             keyboardState, _deleteKeyBelongsToHandles, isHandleSelected);
         string handleAction = EditorViewportGizmoInput.ReadHandleAction(
-            keyboardState, _previousKeyboardState, isKeyboardFocused, _isHandleInGizmo, _isDraggingHandle);
+            keyboardState, _previousKeyboardState, isKeyboardFocused,
+            _isHandleInGizmo || (_handles is { HidesGizmo: true } && _handles.TryGetSelectedHandle(out _, out _)), _isDraggingHandle);
         if (handleAction != null)
         {
             _handles.ExecuteAction(handleAction);
@@ -680,7 +688,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
             keyboardState,
             leftJustPressed,
             navigationResult,
-            AllowSelectionPicking && !isLeftButtonBlocked);
+            (AllowSelectionPicking || _handles != null) && !isLeftButtonBlocked);
 
         var pointer = new Vector2(mouseState.X, mouseState.Y);
         if (leftJustPressed)
@@ -774,6 +782,14 @@ internal sealed class EditorViewportGizmoController : IDisposable
         var pointer = new Vector2(mouseState.X, mouseState.Y);
         if (TrySelectHandle(keyboardState, pointer, in pickView))
         {
+            return;
+        }
+
+        // A view with handles of its own and no entity selection, such as the preview of a cutscene, stops here.
+        if (!AllowSelectionPicking)
+        {
+            _handles?.PickedBeside(RayHelper.CalculateRayFromScreenCoordinate(
+                pointer, pickView.Projection, pickView.View, pickView.Viewport));
             return;
         }
 
@@ -875,7 +891,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
         }
 
         ViewportHandleItem item = _handles.Items[index];
-        _handles.Selection.Select(item.Target.Component, item.Handle.Id);
+        _handles.Selection.Select(item.Target, item.Handle.Id);
         return true;
     }
 
@@ -1024,9 +1040,9 @@ internal sealed class EditorViewportGizmoController : IDisposable
             return;
         }
 
-        IViewportHandleTarget target = null;
+        IViewportHandleContent target = null;
         ViewportHandle handle = default;
-        bool hasHandle = _handles != null && _handles.TryGetSelectedHandle(out target, out handle);
+        bool hasHandle = _handles is { HidesGizmo: false } && _handles.TryGetSelectedHandle(out target, out handle);
         if (_isDraggingHandle
             && (!hasHandle || !ReferenceEquals(_handles.Session.Target, target) || _handles.Session.Handle != handle.Id))
         {
@@ -1076,7 +1092,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
         _pressTookHandle = true;
         _clickCycle.Reset();
-        if (_handles.TryGetSelectedHandle(out IViewportHandleTarget target, out ViewportHandle handle)
+        if (_handles.TryGetSelectedHandle(out IViewportHandleContent target, out ViewportHandle handle)
             && _handles.Session.Arm(target, handle.Id))
         {
             _handleTransformable.Follow(target, in handle);

@@ -43,7 +43,7 @@ public partial class GameEditor
         width = Math.Max(1, GraphicsDevice.PresentationParameters.BackBufferWidth);
         height = Math.Max(1, GraphicsDevice.PresentationParameters.BackBufferHeight);
 
-        using var renderTarget = new RenderTarget2D(GraphicsDevice, width, height, false, SurfaceFormat.Color, DepthFormat.None);
+        using var renderTarget = new RenderTarget2D(GraphicsDevice, width, height, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
         var previousTargets = GraphicsDevice.GetRenderTargets();
         GraphicsDevice.SetRenderTarget(renderTarget);
         try
@@ -571,7 +571,8 @@ public partial class GameEditor
             }
             else
             {
-                // Sounds have no history (ADR-0093).
+                // Sound documents are not offered to the remote history (ADR-0093): the sound panel records its
+                // changes in the editor history (ADR-0315), where Edit > Undo reaches them.
                 return false;
             }
 

@@ -321,7 +321,7 @@ public static partial class VisualEffectValidator
 
                 break;
             case VisualEffectTrailElement trail:
-                ValidateTrail(trail, path, result);
+                ValidateTrail(asset, trail, path, result);
                 break;
             case VisualEffectGroupTintElement groupTint:
                 if (string.IsNullOrWhiteSpace(groupTint.Group))
@@ -427,22 +427,44 @@ public static partial class VisualEffectValidator
         }
     }
 
-    private static void ValidateTrail(VisualEffectTrailElement trail, string path, VisualEffectValidationResult result)
+    private static void ValidateTrail(VisualEffectAsset asset, VisualEffectTrailElement trail, string path, VisualEffectValidationResult result)
     {
-        ValidateTrailAnchor(trail.Anchor, $"{path}.anchor", result);
-
-        if (!IsFinite(trail.Base))
+        if (!Enum.IsDefined(trail.Mode))
         {
-            result.AddError($"{path}.base", "must be three finite numbers.");
+            result.AddError($"{path}.mode", $"{(int)trail.Mode} is not a mode of a trail: use band or line.");
         }
 
-        if (!IsFinite(trail.Tip))
+        if (trail.Mode == VisualEffectTrailMode.Line)
         {
-            result.AddError($"{path}.tip", "must be three finite numbers.");
+            ValidateTrailLine(asset, trail, path, result);
         }
-        else if (IsFinite(trail.Base) && trail.Base == trail.Tip)
+        else
         {
-            result.AddError($"{path}.tip", "must differ from base: the width of the ribbon is the distance from base to tip.");
+            ValidateTrailAnchor(trail.Anchor, $"{path}.anchor", result);
+            if (trail.SourceElement != null)
+            {
+                result.AddError($"{path}.source_element", "is only used with mode line.");
+            }
+
+            if (!IsFinite(trail.Base))
+            {
+                result.AddError($"{path}.base", "must be three finite numbers.");
+            }
+
+            if (!IsFinite(trail.Tip))
+            {
+                result.AddError($"{path}.tip", "must be three finite numbers.");
+            }
+            else if (IsFinite(trail.Base) && trail.Base == trail.Tip)
+            {
+                result.AddError($"{path}.tip", "must differ from base: the width of the ribbon is the distance from base to tip.");
+            }
+        }
+
+        if (trail.Smoothing?.GetConfigurationError() is { } smoothingError)
+        {
+            int keyEnd = smoothingError.IndexOf(' ', StringComparison.Ordinal);
+            result.AddError($"{path}.smoothing.{smoothingError[..keyEnd]}", smoothingError[(keyEnd + 1)..]);
         }
 
         if (trail.TextureAssetId == Guid.Empty)
@@ -471,9 +493,9 @@ public static partial class VisualEffectValidator
             result.AddError($"{path}.max_samples", $"{trail.MaxSamples} is not from {VisualEffectTrailElement.MinSamples} to {VisualEffectTrailElement.MaxSamplesLimit}.");
         }
 
-        if (trail.Blend is not (RiggedMaterialBlendMode.Alpha or RiggedMaterialBlendMode.Additive))
+        if (!Enum.IsDefined(trail.Blend))
         {
-            result.AddError($"{path}.blend", "a trail element is drawn alpha or additive.");
+            result.AddError($"{path}.blend", $"{(int)trail.Blend} is not a blend mode.");
         }
 
         if (trail.AgeColorStart.HasValue != trail.AgeColorEnd.HasValue)
@@ -492,7 +514,135 @@ public static partial class VisualEffectValidator
         }
     }
 
-    // ADR-0380: a trail follows a single target, optionally one of its bones; it takes no anchor from the action.
+    // ADR-0409: a line has a width of its own and follows an anchor, as a mesh does, or another element.
+    private static void ValidateTrailLine(VisualEffectAsset asset, VisualEffectTrailElement trail, string path, VisualEffectValidationResult result)
+    {
+        if (!(float.IsFinite(trail.Width) && trail.Width > 0f))
+        {
+            result.AddError($"{path}.width", "must be a finite number of metres greater than zero.");
+        }
+
+        if (trail.WidthOverTrail is not { Count: > 0 })
+        {
+            result.AddError($"{path}.width_over_trail", "needs at least one key.");
+        }
+        else
+        {
+            for (int index = 0; index < trail.WidthOverTrail.Keys.Count; index++)
+            {
+                if (!(trail.WidthOverTrail.Keys[index].Value >= 0f))
+                {
+                    result.AddError($"{path}.width_over_trail.keys[{index}].value", "must be zero or more.");
+                }
+            }
+        }
+
+        if (!(float.IsFinite(trail.MinVertexDistance) && trail.MinVertexDistance >= 0f))
+        {
+            result.AddError($"{path}.min_vertex_distance", "must be a finite number of metres, zero or more.");
+        }
+
+        if (!Enum.IsDefined(trail.Alignment))
+        {
+            result.AddError($"{path}.alignment", "must be camera or axis.");
+        }
+
+        if (!IsFinite(trail.WidthAxis) || trail.WidthAxis == Vector3.Zero)
+        {
+            result.AddError($"{path}.width_axis", "must be three finite numbers, not all zero.");
+        }
+
+        if (!(float.IsFinite(trail.Jitter) && trail.Jitter >= 0f))
+        {
+            result.AddError($"{path}.jitter", "must be a finite number of metres, zero or more.");
+        }
+
+        if (!(float.IsFinite(trail.JitterIntervalSeconds) && trail.JitterIntervalSeconds >= 0f))
+        {
+            result.AddError($"{path}.jitter_interval_seconds", "must be a finite number, zero or more.");
+        }
+
+        if (trail.SourceElement != null)
+        {
+            if (trail.Anchor != null)
+            {
+                result.AddError($"{path}.anchor", "is exclusive with source_element: a line follows one of the two.");
+            }
+
+            ValidateTrailSource(asset, trail, $"{path}.source_element", result);
+            return;
+        }
+
+        string anchorPath = $"{path}.anchor";
+        if (trail.Anchor is not { } anchor)
+        {
+            result.AddError(anchorPath, "a line needs an anchor or source_element.");
+            return;
+        }
+
+        ValidateAnchor(asset, anchor, anchorPath, result);
+        if (anchor.Camera != null)
+        {
+            result.AddError($"{anchorPath}.camera", "is not supported by a line: the frame of a camera has no place in the world.");
+        }
+
+        if (anchor.Capture != null)
+        {
+            result.AddError($"{anchorPath}.capture", "is only supported on mesh elements.");
+        }
+
+        if (!anchor.Follow)
+        {
+            result.AddError($"{anchorPath}.follow", "cannot be false on a line: nothing would move.");
+        }
+    }
+
+    private static void ValidateTrailSource(VisualEffectAsset asset, VisualEffectTrailElement trail, string path, VisualEffectValidationResult result)
+    {
+        int first = -1;
+        for (int index = 0; index < asset.Elements.Count; index++)
+        {
+            if (!string.Equals(asset.Elements[index].Name, trail.SourceElement, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (first >= 0)
+            {
+                result.AddError(path, $"'{trail.SourceElement}' names elements[{first}] and elements[{index}]: it must name one element.");
+                return;
+            }
+
+            first = index;
+        }
+
+        if (first < 0 || string.IsNullOrEmpty(trail.SourceElement))
+        {
+            result.AddError(path, $"'{trail.SourceElement}' names no element of the effect.");
+            return;
+        }
+
+        EffectAnchorData? anchor;
+        switch (asset.Elements[first])
+        {
+            case VisualEffectMeshElement mesh:
+                anchor = mesh.Anchor;
+                break;
+            case VisualEffectParticlesElement particles:
+                anchor = particles.Anchor;
+                break;
+            default:
+                result.AddError(path, $"'{trail.SourceElement}' is not a mesh or particles element.");
+                return;
+        }
+
+        if (anchor?.Camera != null)
+        {
+            result.AddError(path, $"'{trail.SourceElement}' is anchored to the camera: its frame has no place in the world.");
+        }
+    }
+
+    // ADR-0380: a band follows a single target, optionally one of its bones; it takes no anchor from the action.
     private static void ValidateTrailAnchor(EffectAnchorData? anchor, string path, VisualEffectValidationResult result)
     {
         if (anchor == null)
@@ -1097,11 +1247,6 @@ public static partial class VisualEffectValidator
             {
                 result.AddError($"{path}.keys[{index}].v", $"{key.Value.X} is not a value of {VisualEffectProperties.GetName(property)}: use {VisualEffectProperties.GetEnumValueNamesText(property)}.");
             }
-            else if (elementType == VisualEffectElementType.Trail && property == VisualEffectProperty.Blend
-                && (int)MathF.Round(key.Value.X) == (int)RiggedMaterialBlendMode.Subtractive)
-            {
-                result.AddError($"{path}.keys[{index}].v", "a trail element is drawn alpha or additive.");
-            }
             else if (property is VisualEffectProperty.DissolveAmount or VisualEffectProperty.DissolveEdgeWidth
                 && !(key.Value.X >= 0f && key.Value.X <= 1f))
             {
@@ -1143,6 +1288,18 @@ public static partial class VisualEffectValidator
             {
                 result.AddError($"{path}.keys[{index}].v", beamError);
             }
+        }
+
+        // The smooth curve belongs to the cutscenes (ADR-0638): no version of the visual effect format holds it.
+        bool smooth = track.Interpolation == EffectTrackInterpolation.Smooth;
+        for (int index = 0; index < track.KeyCount; index++)
+        {
+            smooth |= track.Keys[index].Interpolation == EffectTrackInterpolation.Smooth;
+        }
+
+        if (smooth)
+        {
+            result.AddError($"{path}.interpolation", $"must be one of {EffectTrackInterpolations.NamesText}, but is \"smooth\".");
         }
 
         bool steppedKind = track.Kind is EffectTrackKind.Boolean or EffectTrackKind.Enum;

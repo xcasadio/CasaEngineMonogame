@@ -29,7 +29,7 @@ The older steering behaviours, the graph search stack and the decision and learn
 
 Everything is runtime. No file of `CasaEngine.Editor` or `CasaEngine.EditorServices` names a navigation or steering type (`rg` on the type names of the two routes). The editor reaches these components only through generic code:
 
-- The add-component list (`EntityDetailsPanel.BuildAddableComponentTypes`) offers every `EntityComponent` with a parameterless constructor and without `[Browsable(false)]`. None of the components of the system is marked (`rg Browsable` in `AI/` finds nothing), so the seven concrete ones are offered.
+- The add-component list (`EditorWorldOperations.ComponentTypes`) offers every `EntityComponent` with a parameterless constructor and without `[Browsable(false)]`. None of the components of the system is marked (`rg Browsable` in `AI/` finds nothing), so the seven concrete ones are offered.
 - The save writes the marked properties of each component and, for the two agents, a `settings` or `query` block (see [Serialization](#serialization)).
 
 ## Dependencies
@@ -170,7 +170,7 @@ The system has no asset type. The grid comes from `TileMapData` and `TileSetData
 - Constructors and setters check their arguments and throw `ArgumentOutOfRangeException` (grid size, cell size, cell cost, cell index, path index, debug budget) or `ArgumentNullException`.
 - A tile map property that does not parse, an unknown layer name, an out-of-range tileset index and a missing tile id throw `InvalidOperationException` with the key or the id, but not the map name.
 - The driver throws `InvalidOperationException` from `BeginNavigation` when the entity has no controller.
-- A failed search is a return value: `TryFindPath` returns `false`, `RequestPath()` returns `false` and drops the path and the destination. No message is logged: the folder contains no logging call. For `NavigateTo`, the cutscene factory builds the failure reason ([the cutscene review](../audits/retrodoc-review-cutscenes.md), D6, notes that it is not logged).
+- A failed search is a return value: `TryFindPath` returns `false`, `RequestPath()` returns `false` and drops the path and the destination. No message is logged: the folder contains no logging call. For `NavigateTo`, the cutscene factory builds the failure reason and logs it (`Cutscene action failed: <reason>`).
 
 ## Extension points
 

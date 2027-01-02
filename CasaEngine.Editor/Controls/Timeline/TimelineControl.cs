@@ -1000,7 +1000,7 @@ internal class TimelineControl : MGGrid
     /// <summary>True when a drag of <paramref name="itemId"/> moves a group: several items are selected and it is one of them.</summary>
     internal bool MovesGroup(Guid itemId)
     {
-        return MultiSelectEnabled && ViewState.ExtraSelectedItemIds.Count > 0 && IsItemSelected(itemId);
+        return MultiSelectEnabled && ViewState.ExtraSelectedItemIds.Count > 0 && IsItemSelected(itemId) && FindItem(itemId) is not { MovesAlone: true };
     }
 
     internal void CommitDraggedItemResize(Guid itemId, float newStartTime, float newDuration)

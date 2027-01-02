@@ -288,7 +288,7 @@ The editor serializes the component through `EditorEntityJsonSerializer`. The ed
 - **Cone and compound shapes cannot be bodies.** `BepuShapeCache` accepts only box, sphere, capsule and cylinder; a `Cone` or a `Shape3dCompound` made by code throws `ArgumentOutOfRangeException` when a body is built. A body with several volumes uses several fixtures. Both are also refused at the save of an entity, a world or an animation, and at the load ([ADR-0534](../decisions/0534-every-collision-shape-is-saved-or-refused.md)).
 - **`ContactPoint` hashing (D15)** is not consistent with its equality.
 - **Gravity (D8).** The default is -9.87, while the character settings and the particle emitter use 9.81 and [collision-2d-3d-architecture-design-notes.md](collision-2d-3d-architecture-design-notes.md) writes -9.81 in a proposed preset.
-- The dead code (D17) has no effect: `EventCollisionArgs`, `PhysicsBaseComponent.ReCreatePhysicsObject`, `PhysicsEngineFlags.CollisionsOnly`.
+- The dead code (D17) has no effect: `PhysicsBaseComponent.ReCreatePhysicsObject`, `PhysicsEngineFlags.CollisionsOnly`.
 - **Sprite volume matrix (D5).** The public world-axis overload of `SpriteCollisionHelper.UpdateBodyTransformation` passes the backend a matrix that carries the scale, where `BepuConversions` expects one without. No engine component calls it since ADR-0432. Turned and scaled together, the body gets a wrong orientation: at 45° and a scale of 3 it reads back turned by about 92° and stretched. The effect on contacts was not measured ([D5 of the review](../audits/retrodoc-review-physics-and-collision.md)).
 - Not verified: `TopDownElevationDemo`, `TriangleCollisionFieldDemo`.
 

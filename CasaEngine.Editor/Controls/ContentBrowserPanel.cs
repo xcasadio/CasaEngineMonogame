@@ -1653,6 +1653,15 @@ public class ContentBrowserPanel
             return;
         }
 
+        // A drag of items is given up: nothing is dropped at the release.
+        var dragDrop = _window.GetDesktop()?.DragDropManager;
+        if (e.Key == Keys.Escape && dragDrop?.IsDragging == true)
+        {
+            dragDrop.CancelDrag();
+            e.SetHandledBy(sender as MGElement ?? _contentViewHost, true);
+            return;
+        }
+
         var selected = GetSelectedItem();
         if (selected == null)
         {

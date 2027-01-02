@@ -175,6 +175,12 @@ director on a game-driven clock of 15 steps per second (`CutsceneDirector.PlayEf
   of the box by the camera offset `impact_offset`); and, from step 2, sparks (`particles`, 15 per second for 14 steps, so one per step
   from step 2 to step 15, each living 8 steps, flipped in X and in Y with probability 0.5, drawn from the seed 7 passed as the play
   parameter `seed`). The effect lasts 24 steps, until the last spark has died.
+- Top, `ProjectileRibbon` ([ADR-0409](../decisions/0409-particle-ribbons-and-stretched-billboards.md)): a small glowing ball (`mesh`)
+  crosses the view from left to right along an arc in 16 steps, followed by a ribbon (`trail` in mode `line` with
+  `source_element`) that starts on the ball, thins out, jitters, fades from yellow to red and dies out 0.4 s after the ball ended.
+- Front, `ArcSmoothing` ([ADR-0418](../decisions/0418-smoothed-trails.md)): two small balls describe half a circle of 1 m of
+  radius in six steps of 30 degrees. The line behind the left one is made of straight segments; the one behind the right one has
+  `smoothing` and is round, through the same samples.
 - Space plays again, S pauses and resumes the clock, R advances it by one step while it is paused.
 - Check: the log (`log.txt` in `CasaEngine.Demos/`) and the screen give one line per step. Pause or step through the first 15 steps.
   At steps 0, 7 and 14 the parent and child opacities are `1/1`, `1/0.5` and `1/0`. While visible, the marker has the same world X
@@ -280,13 +286,13 @@ Set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute folder of `Projects/SkinnedAni
 
 ### Effect element samples
 
-The effects below, of `Projects/SkinnedAnimationSample`, are written by one script, `Tools/generate-effect-element-samples.py`. Each plays in the editor preview with **AnchorPoseRig** as **Preview entity** and **Soldier_Run** as **Preview clip**, at 15 steps per second, and in **Visual effect asset demo**: set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute sample folder and `CASAENGINE_VFX_SAMPLE_EFFECT` to the name of the effect; `CASAENGINE_EFFECT_DEMO_PAUSE_STEP` and `CASAENGINE_EFFECT_DEMO_CAMERA` work as for the sample above. Author acceptance is pending for all of them.
+The effects below, of `Projects/SkinnedAnimationSample`, are written by one script, `Tools/generate-effect-element-samples.py`. Each plays in the editor preview with **AnchorPoseRig** as **Preview entity** and **Soldier_Run** as **Preview clip**, at 15 steps per second, and in **Visual effect asset demo**: set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute sample folder and `CASAENGINE_VFX_SAMPLE_EFFECT` to the name of the effect; `CASAENGINE_EFFECT_DEMO_PAUSE_STEP` and `CASAENGINE_EFFECT_DEMO_CAMERA` work as for the sample above. The author accepted LightningStrikes, HandArc and AnchorPath on 2027-01-01; acceptance of the others is pending.
 
 - **BackgroundSky** ([ADR-0415](../decisions/0415-effect-meshes-draw-in-the-background-layer.md)), camera `0,1.2,-4,0,1.1,4`: a dusk sky fades in over the background of the view in 9 steps, then a tunnel of light opens in front of it from step 15 and turns; both stay behind the soldier and the ground, although the wall of the tunnel is nearer than they are. The tunnel fades out by step 54, the sky by step 57.
 - **TextureFlow** ([ADR-0414](../decisions/0414-effect-meshes-animate-their-texture-coordinates-and-take-a-run-time-texture.md)), camera `0,1.5,-3.6,0,1.1,0`: two panels beside the soldier whose arrows go up. On the panel at +X they move by the same distance at every step, 4/30 of a tile; on the panel at −X they start still and end twice as fast. Both have gone up by four tiles at the end.
 - **MorphShapes** ([ADR-0410](../decisions/0410-effect-meshes-play-morph-targets-read-from-gltf.md)), camera `0,2.2,-4.2,0,0.8,0`: at +X a disc is a star at step 6, held to step 12, a square at step 18, held to step 24, a clover at step 30, held to the end. Around the soldier a grid waves and loops every second without a jump. At −X a crystal stays whole for 12 steps, then its faces fly apart while they turn to a clear orange; the smaller one below, the same model, starts at step 9 and plays twice as fast.
 - **CameraFrame** ([ADR-0412](../decisions/0412-effect-elements-face-the-camera-or-sit-in-its-frame.md)), with one view, then with `CASAENGINE_EFFECT_DEMO_SPLIT=1`, which adds a second view whose camera is turned by 110 degrees: in each view the halos of the two hands are round, the one of the left hand turning in the plane of the image, and the green disc above the soldier stays upright. The bright edge of the veil touches the four sides of each view from step 9 to step 21. The emblem at the bottom turns without being skewed, and the blue sparks stay in front of the camera.
-- **AnchorPath** ([ADR-0411](../decisions/0411-effect-elements-travel-between-two-anchors.md)), camera `6.5,3,-2,0,1,-1.7`; the demo adds three posts, `$first`, `$second` and `$third`. A dart flies from the left hand to the first post in 18 steps: it points up at the start, level at the top of its arc, down at the arrival. A blue orb sways from the right hand to the second post at 3 m/s, without any sway at both ends, and stays there until step 39. An orange charge grows midway between the two hands, which run. From step 24 a green comet goes in a curve to the centre of the three posts and leaves its particles behind it. In the editor, the three posts are one entity: choose a **Preview end entity**.
+- **AnchorPath** ([ADR-0411](../decisions/0411-effect-elements-travel-between-two-anchors.md)), camera `6.5,3,-2,0,1,-1.7`; the demo adds three posts, `$first`, `$second` and `$third`. A dart flies from the left hand to the first post in 18 steps: it points up at the start, level at the top of its arc, down at the arrival. A blue orb sways from the right hand to the second post at 3 m/s, without any sway at both ends, and stays there until step 39. An orange charge grows midway between the two hands, which run. From step 24 a green comet goes in a curve to the centre of the three posts and leaves its particles behind it; the emission stops at the arrival, on step 38, and the last particles fade out by step 46. In the editor, the three posts are one entity: choose a **Preview end entity**.
 - **LightningStrikes** ([ADR-0416](../decisions/0416-visual-effect-beam-element.md)), camera `0,4,-14,0,3.5,0`: ten bolts fall around the soldier in under two seconds, one every 0.12 s. Each is drawn from the sky to the ground in 0.2 s, has three branches at most as it grows, carries a shimmer downwards and fades out by 0.6 s. No two bolts are alike, and each play of the demo gives new ones (`random_seed`); the editor preview keeps the same ones until **Seed** changes.
 - **HandArc** ([ADR-0416](../decisions/0416-visual-effect-beam-element.md)), camera `0,1.4,-2.2,0,1.1,0`: two electric arcs join the two hands and follow the run. Their ends stay on the hands while the bends move smoothly; the thin arc strays further than the bright one.
 
@@ -300,7 +306,7 @@ Set `CASAENGINE_VFX_CAPTURE_SAMPLE` to the absolute folder of `Projects/SkinnedA
 
 Check that at steps 13, 37 and 49 nothing blinks: neither an empty image, nor the original and its picture together. The picture has no shadow, and the ground gets none from the soldiers while it is raised. The screen and `log.txt` give, at each step, who is shown. `CASAENGINE_EFFECT_DEMO_PAUSE_STEP=<n>` holds the first play at that step, up to 49; the image held is the one the render clock draws at the start of that step, so what changes at step 13 is seen at 14. Space replays, S pauses or resumes, R advances one step while paused.
 
-In the editor, open one of the three effects with **AnchorPoseRig** as **Preview entity**; for `CaptureGround`, choose **Floor** as **Captured stand-in**. Checked on 2026-12-25 with the first play held at steps 13, 14, 20, 26, 32, 37, 38, 48 and 49, and with the second play running. Author acceptance is pending.
+In the editor, open one of the three effects with **AnchorPoseRig** as **Preview entity**; for `CaptureGround`, choose **Floor** as **Captured stand-in**. Checked on 2026-12-25 with the first play held at steps 13, 14, 20, 26, 32, 37, 38, 48 and 49, and with the second play running. The author accepted it on 2027-01-01.
 
 ### Catalogued dissolve
 
@@ -446,7 +452,7 @@ $env:CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS = '1500'
 dotnet run --project CasaEngine.Demos/CasaEngine.Demos.csproj -c Debug --no-build
 ```
 
-Run from the repository root, this command stops with a `DirectoryNotFoundException` on `Content\DemosGame.json` (tried on 2026-12-23 at `ccaa3ad81`; D2 of [the review](../audits/retrodoc-review-demos-and-samples.md)): the demos read their project file from the current folder. Set the same variables and start `CasaEngine.Demos.exe` from its output folder instead, as [demos-main-menu.md](demos-main-menu.md) does.
+Run from the repository root, this command stops with a `DirectoryNotFoundException` on `Content\DemosGame.json` (tried on 2026-12-23 at `ccaa3ad81`; D2 of [the review](../audits/retrodoc-review-demos-and-samples.md)): the demos read their project file from the current folder at that commit (they read it from the folder of the executable since the fix of D2). Set the same variables and start `CasaEngine.Demos.exe` from its output folder instead, as [demos-main-menu.md](demos-main-menu.md) does.
 
 ## Skinned mesh demo
 
@@ -842,3 +848,5 @@ in one state, for a capture.
 - **State 7, directional force (ADR-0548).** Both emitters turn, one turn in four seconds. Check: on the left the orange jet sweeps
   around, counterclockwise, and its sparks bend behind it; on the right the blue sparks start from an arc that turns, and
   always leave to the right and slightly up, faster and faster.
+- **State 8, smoothed ribbon (ADR-0418).** Check: both sides show the same fast circle with a point every sixth of a turn or so;
+  on the left the ribbon has visible corners, on the right it is round, and both end at the same place.

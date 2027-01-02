@@ -1,3 +1,8 @@
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Application.Components.Physics;
+using CasaEngine.Engine.Physics;
+using CasaEngine.Core.Time;
 using CasaEngine.Editor;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
@@ -126,7 +131,7 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
     }
 
     /// <summary>A cutscene with one Wait of 1.5 s, bound to a details panel; the history starts empty.</summary>
-    private Rig Open()
+    private Rig Open(JObject? action = null)
     {
         var document = new JObject
         {
@@ -138,7 +143,7 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
             ["root_action"] = new JObject
             {
                 ["type"] = "Sequence",
-                ["actions"] = new JArray { new JObject { ["type"] = "Wait", ["seconds"] = 1.5 } },
+                ["actions"] = new JArray { action ?? new JObject { ["type"] = "Wait", ["seconds"] = 1.5 } },
             },
         };
         string fullPath = Path.Combine(_projectDirectory, "Details.cutscene");
@@ -186,6 +191,31 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
 
     private static IEnumerable<string> Texts(MGElement? element)
         => element == null ? [] : element.TraverseVisualTree().OfType<MGTextBlock>().Select(text => text.Text ?? string.Empty);
+
+    // M-3: a loss of one point holds while that point is as loaded, for every reader of the losses.
+    [Fact]
+    public void TheLossOfAnEditedPoint_IsNoLongerReported_AndItsActionCanBeCopied()
+    {
+        var rig = Open(JObject.Parse("""
+            { "type": "FollowPath", "entity": "Walker", "points": [
+              { "time": 0, "position": { "x": 0, "y": 0, "z": 0 }, "speed": 3 },
+              { "time": 1, "position": { "x": 1, "y": 0, "z": 0 } } ] }
+            """));
+        var path = (FollowPathCutsceneActionData)rig.Root.Actions[0];
+        rig.Document.SelectAction(path);
+        Assert.Contains(Texts(rig.Details.Content), text => text.Contains("Load loss"));
+        Assert.Equal(1, rig.Document.IssueCount);
+
+        Assert.Null(rig.Document.SetFollowPathPoints(
+            path, FollowPathEditing.TrySetPosition(path.Points, 0, new Vector3(9f, 0f, 0f), out _)!, "Move"));
+
+        Assert.Equal(0, rig.Document.IssueCount);
+        Assert.DoesNotContain(Texts(rig.Details.Content), text => text.Contains("Load loss"));
+        Assert.Null(CutsceneClipboard.GetCopyRefusal(rig.Session, path));
+        Assert.Null(InsertCutsceneActionCommand.GetDuplicateRefusal(rig.Session, path));
+        rig.Document.SelectAction(null);
+        Assert.DoesNotContain(Texts(rig.Details.Content), text => text.Contains("Load loss"));
+    }
 
     [Fact]
     public void TheViewIsOneInspector_WithItsCategories_AndNoHandMadeRowOutsideIt()
@@ -307,10 +337,135 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         Assert.Equal(VisualEffectAssetEditing.DefaultKeySpacingSeconds, animate.DurationSeconds);
 
         ClearHistory();
-        Assert.True(InspectorAdoptionAssert.Property<EffectKeyCurve>(rig.Inspector, "tracks/track_scale/key0/curve").TrySetValue(EffectKeyCurve.Accelerate));
+        Assert.True(InspectorAdoptionAssert.Property<CutsceneKeyCurve>(rig.Inspector, "tracks/track_scale/key0/curve").TrySetValue(CutsceneKeyCurve.Accelerate));
         Assert.Equal(EffectTrackInterpolation.Accelerate, Scale().Keys[0].Interpolation);
         UndoTheOnlyEntry();
         Assert.Null(Scale().Keys[0].Interpolation);
+    }
+
+    [Fact]
+    public void ThePointsOfAFollowPath_AreEditedOneByOne_EachInOneHistoryEntry()
+    {
+        var rig = Open();
+        var path = rig.Add<FollowPathCutsceneActionData>(CutsceneActionTypes.FollowPath);
+        Assert.Equal(["properties", "path", "points", "messages"], InspectorAdoptionAssert.CategoryIds(rig.Inspector));
+        Assert.True(InspectorAdoptionAssert.HasNode(rig.Inspector, "points/point1/position"));
+
+        ClearHistory();
+        Assert.True(InspectorAdoptionAssert.Property<Vector3>(rig.Inspector, "points/point1/position").TrySetValue(new Vector3(4f, 0f, 2f)));
+        Assert.Equal(new Vector3(4f, 0f, 2f), path.Points[1].Position);
+        Assert.Equal(Vector3.Zero, path.Points[0].Position);
+        UndoTheOnlyEntry();
+        Assert.Equal(Vector3.UnitX, path.Points[1].Position);
+
+        ClearHistory();
+        Assert.True(InspectorAdoptionAssert.Property<float>(rig.Inspector, "points/point1/time").TrySetValue(2.5f));
+        Assert.Equal(2.5f, path.Points[1].Time);
+        UndoTheOnlyEntry();
+
+        ClearHistory();
+        Assert.True(InspectorAdoptionAssert.Property<string>(rig.Inspector, "points/point0/event").TrySetValue("step"));
+        Assert.Equal("step", path.Points[0].Event!.Name);
+        UndoTheOnlyEntry();
+        Assert.Null(path.Points[0].Event);
+
+        // Out of order: refused under its row, nothing written.
+        ClearHistory();
+        var time = InspectorAdoptionAssert.Property<float>(rig.Inspector, "points/point1/time");
+        Assert.False(time.TrySetValue(0f));
+        Assert.Equal("The time must be greater than 0 s, the time of the point before it.", time.ErrorMessage);
+        Assert.Equal(1f, path.Points[1].Time);
+        Assert.False(CanUndo());
+    }
+
+    [Fact]
+    public void TypingOneComponentOfAPoint_KeepsTheTwoOthersAsTheFileHoldsThem()
+    {
+        var rig = Open();
+        var path = rig.Add<FollowPathCutsceneActionData>(CutsceneActionTypes.FollowPath);
+        var held = new Vector3(1f, 0.123456f, -0.654321f);
+        Assert.Null(rig.Document.SetFollowPathPoints(path, FollowPathEditing.TrySetPosition(path.Points, 1, held, out _)!, "Set"));
+
+        Assert.True(InspectorAdoptionAssert.Property<Vector3>(rig.Inspector, "points/point1/position").TrySetValue(new Vector3(2.00004f, held.Y, held.Z)));
+
+        Assert.Equal(new Vector3(2f, held.Y, held.Z), path.Points[1].Position);
+    }
+
+    [Fact]
+    public void ChoosingAPointOfALongPath_UnfoldsItAndScrollsToIt_AndLeavesTheGroupsOfTheUser()
+    {
+        var rig = Open();
+        var path = rig.Add<FollowPathCutsceneActionData>(CutsceneActionTypes.FollowPath);
+        var points = FollowPathEditing.Copy(path.Points);
+        while (points.Count < 60)
+        {
+            points = FollowPathEditing.Append(points);
+        }
+
+        Assert.Null(rig.Document.SetFollowPathPoints(path, points, "Set"));
+        rig.Harness.AdvanceFrame(16);
+
+        bool IsOpen(int index)
+        {
+            Assert.True(rig.Inspector.Tree.TryFind("points/point" + index, out InspectorNode node));
+            return rig.Inspector.IsExpanded(node);
+        }
+
+        void Choose(int index)
+        {
+            Assert.True(rig.Document.SelectKey(new CutsceneMovementKey(path, CutsceneMovementKeyKind.Point, index)));
+            for (int frame = 0; frame < 4; frame++)
+            {
+                rig.Harness.AdvanceFrame(32 + (16 * frame));
+            }
+        }
+
+        Assert.DoesNotContain(Enumerable.Range(0, 60), IsOpen);
+        Assert.True(rig.Inspector.Tree.TryFind("points/point2", out InspectorNode openedByTheUser));
+        rig.Inspector.SetExpanded(openedByTheUser, true);
+
+        Choose(50);
+        Assert.True(IsOpen(50));
+        float offset = rig.Inspector.ScrollViewer.VerticalOffset;
+        Assert.True(offset > 0f);
+
+        Choose(48);
+        Assert.True(IsOpen(48));
+        Assert.False(IsOpen(50));
+        Assert.True(IsOpen(2));
+
+        // A point added and chosen in the same frame, as a button of the preview does, is in view once the rows are rebuilt.
+        var longer = FollowPathEditing.TryInsertAt(path.Points, 5.5f, out int added, out _)!;
+        Assert.Null(rig.Document.SetFollowPathPoints(path, longer, "Insert"));
+        Choose(added);
+        float afterInsert = rig.Inspector.ScrollViewer.VerticalOffset;
+        Assert.True(rig.Document.SelectKey(null));
+        rig.Inspector.ScrollViewer.ScrollToTop();
+        Choose(added);
+        Assert.Equal(rig.Inspector.ScrollViewer.VerticalOffset, afterInsert);
+
+        // Nothing is chosen anew: the view stays where the user puts it.
+        rig.Inspector.ScrollViewer.ScrollToTop();
+        rig.Harness.AdvanceFrame(200);
+        Assert.Equal(0f, rig.Inspector.ScrollViewer.VerticalOffset);
+    }
+
+    [Fact]
+    public void AChosenPoint_IsUnfolded_AndMalformedPointsHaveNoRow()
+    {
+        var rig = Open();
+        var path = rig.Add<FollowPathCutsceneActionData>(CutsceneActionTypes.FollowPath);
+        Assert.True(rig.Inspector.Tree.TryFind("points/point1", out InspectorNode node));
+        rig.Inspector.SetExpanded(node, false);
+
+        Assert.True(rig.Document.SelectKey(new CutsceneMovementKey(path, CutsceneMovementKeyKind.Point, 1)));
+        Assert.True(rig.Inspector.IsExpanded(node));
+
+        path.FormatErrors["points"] = "points is wrong";
+        Assert.NotNull(rig.Document.SetFollowPathPoints(path, FollowPathEditing.Append(path.Points), "Add a point"));
+        rig.Details.CommitPendingText();
+        Assert.False(InspectorAdoptionAssert.HasNode(rig.Inspector, "points/point0"));
+        Assert.Equal(2, path.Points.Count);
     }
 
     [Fact]
@@ -572,6 +727,51 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         Assert.True(rig.Document.IsDirty);
         Assert.Same(wait, rig.Details.BuiltFor);
         Assert.Equal("9", rig.TextBox("seconds").Text);
+    }
+
+    [Fact]
+    public void APathOrientationTheEngineWouldRefuse_IsSaidAsSoonAsItIsChosen()
+    {
+        var rig = Open(new JObject
+        {
+            ["type"] = "FollowPath",
+            ["entity"] = "box",
+            ["points"] = new JArray { new JObject { ["time"] = 0, ["position"] = new JObject { ["x"] = 0, ["y"] = 0, ["z"] = 0 } } },
+        });
+        using var physicsWorld = new PhysicsWorld(useExternalViewManagement: false, spacePolicy: new Identity3dZUpSimulationSpacePolicy());
+        var world = new CasaEngine.Framework.Scene.World.World();
+        typeof(CasaEngine.Framework.Scene.World.World).GetProperty("PhysicsWorld")!.SetValue(world, physicsWorld);
+        var box = new Entity { Name = "box", RootComponent = new PlainSceneComponent() };
+        world.AddEntity(box);
+        world.Update(FrameTime.FromElapsedTime(0f));
+        var action = rig.Root.Actions[0];
+        Assert.True(rig.Document.SelectAction(action));
+        const string reason = "is parallel to the vertical axis of the world";
+
+        rig.Document.SetPreviewWorldForTests(world, CutscenePreviewBinding.None);
+        Assert.DoesNotContain(Texts(rig.Details.MessagesStack), text => text.Contains(reason, StringComparison.Ordinal));
+
+        var orient = CutsceneActionPropertyEditor.FindProperty(action, "orient")!;
+        Assert.Null(rig.Document.SetProperty(action, orient, FollowPathOrientation.Path));
+        Assert.Contains(Texts(rig.Details.MessagesStack), text => text.Contains(reason, StringComparison.Ordinal));
+
+        // A forward axis that lies in the plane can be turned.
+        box.RootComponent.Orientation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathHelper.PiOver2);
+        rig.Document.SetPreviewWorldForTests(world, CutscenePreviewBinding.None);
+        Assert.DoesNotContain(Texts(rig.Details.MessagesStack), text => text.Contains(reason, StringComparison.Ordinal));
+    }
+
+    private sealed class PlainSceneComponent : SceneComponent
+    {
+        public PlainSceneComponent()
+        {
+        }
+
+        private PlainSceneComponent(PlainSceneComponent other) : base(other)
+        {
+        }
+
+        public override PlainSceneComponent Clone() => new(this);
     }
 
     [Fact]

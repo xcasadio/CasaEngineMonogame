@@ -18,7 +18,7 @@ public static class WorldEnvironmentJsonWriter
 
         element["type"] = settings.Type.ToString();
         element["background_mode"] = settings.BackgroundMode.ToString();
-        element["background_color"] = SaveColor(settings.BackgroundColor);
+        element["background_color"] = JsonValueWriter.SaveColor(settings.BackgroundColor);
         element["environment_asset_id"] = settings.EnvironmentAssetId.ToString();
         element["procedural_sky"] = ProceduralSkySettingsJsonWriter.Save(settings.ProceduralSky);
         element["physical_atmosphere"] = PhysicalAtmosphereSettingsJsonWriter.Save(settings.PhysicalAtmosphere);
@@ -26,7 +26,7 @@ public static class WorldEnvironmentJsonWriter
         element["panorama_cubemap_size"] = settings.PanoramaCubemapSize;
         element["background_cubemap_asset_id"] = settings.BackgroundCubemapAssetId.ToString();
         element["specular_cubemap_asset_id"] = settings.SpecularEnvironmentCubemapAssetId.ToString();
-        element["ambient_color"] = SaveVector3(settings.AmbientColor);
+        element["ambient_color"] = JsonValueWriter.SaveVector3(settings.AmbientColor);
         element["ambient_intensity"] = settings.AmbientIntensity;
         element["specular_intensity"] = settings.SpecularIntensity;
 
@@ -259,26 +259,5 @@ public static class WorldEnvironmentJsonWriter
         {
             element.Remove(key);
         }
-    }
-
-    private static JObject SaveColor(Color value)
-    {
-        return new JObject
-        {
-            ["r"] = value.R,
-            ["g"] = value.G,
-            ["b"] = value.B,
-            ["a"] = value.A,
-        };
-    }
-
-    private static JObject SaveVector3(Vector3 value)
-    {
-        return new JObject
-        {
-            ["x"] = value.X,
-            ["y"] = value.Y,
-            ["z"] = value.Z,
-        };
     }
 }

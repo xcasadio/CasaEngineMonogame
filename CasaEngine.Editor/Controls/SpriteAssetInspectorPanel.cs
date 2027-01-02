@@ -346,11 +346,6 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
         }
     }
 
-    private void ReloadLoadedAsset()
-    {
-        ReloadFromDisk();
-    }
-
     private void RefreshInspector()
     {
         if (_inspector == null)
@@ -732,18 +727,7 @@ internal sealed class SpriteAssetInspectorPanel : IDisposable
     }
 
     private MGButton CreateButton(string label, Action onClick)
-    {
-        var button = new MGButton(_window, _ => onClick())
-        {
-            PreferredWidth = 120,
-        };
-        button.SetContent(new MGTextBlock(_window, label)
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        return button;
-    }
+        => EditorPanelControls.CreateTextButton(_window, label, onClick, 120);
 
     private static string FormatAssetReference(Guid assetId)
     {
