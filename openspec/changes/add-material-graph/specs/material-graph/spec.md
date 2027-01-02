@@ -54,7 +54,7 @@ Changer la valeur d'un réglage, ou créer un matériau de plus, SHALL ne lancer
 
 ### Requirement: Règles de liaison
 
-L'éditeur et le traducteur SHALL appliquer la même règle : types égaux, ou un nombre recopié sur un vecteur ou une couleur. Une boucle, un second lien sur une entrée et toute autre conversion SHALL être refusés avec le nœud et le port.
+L'éditeur et le traducteur SHALL appliquer la même règle : types égaux, ou un nombre recopié sur un vecteur ou une couleur. Une boucle et toute autre conversion SHALL être refusées avec le nœud et le port. Dans l'éditeur, un fil tiré vers une entrée déjà branchée SHALL remplacer l'ancien ; un graphe lu avec deux liens sur une même entrée SHALL être refusé avec le nœud et le port.
 
 #### Scenario: Couleur vers nombre
 
@@ -65,6 +65,11 @@ L'éditeur et le traducteur SHALL appliquer la même règle : types égaux, ou u
 
 - **WHEN** un fil est tiré vers une entrée déjà branchée
 - **THEN** il remplace l'ancien, et une annulation rend l'ancien
+
+#### Scenario: Deux liens sur une entrée dans le fichier
+
+- **WHEN** un fichier de graphe porte deux liens sur une même entrée
+- **THEN** la génération est refusée avec le nœud et le port
 
 ### Requirement: Limites de coût
 
