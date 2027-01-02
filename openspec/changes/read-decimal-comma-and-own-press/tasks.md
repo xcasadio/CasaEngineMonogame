@@ -15,6 +15,8 @@ Périmètre approuvé par l'auteur le 2027-01-02. Branche créée depuis `main` 
 - [x] ✅ 11. Essai dans l'éditeur (`input.replay`, captures `couleur-lot9-*.png`), bundle MGUI, arrêt pour relecture. Vu : matériau, clé de dégradé, clé de `.vfx`, teinte ambiante du monde ; pas d'écran de graphe avec champ de couleur sur cette branche, et aucun champ de couleur dans les préférences.
 - [x] ✅ 12. `fix(editor)` : revue du sélecteur (sortie et `project.save` avec le sélecteur ouvert, commande à distance pendant le choix, bande blanche masquée, clic dehors dans la vue 3D : il traversait jusqu'à la vue et changeait la sélection, il ne fait plus que fermer le sélecteur). Validation : tests rouges puis verts.
 
+  **Suite complète.** Lot jour 9 (`integration/day-lot-9`, `2cbe37f33`, MGUI `0421eae0d`), 2027-01-02 : suite complète par groupes sous le chien de garde, MGUI 6135 tests réussis (24 groupes), moteur 26197 réussis et 1 mesure non lancée (43 groupes), aucun échec. Les tâches encore ouvertes le restent.
+
 ## Points ouverts
 
 Aucun.

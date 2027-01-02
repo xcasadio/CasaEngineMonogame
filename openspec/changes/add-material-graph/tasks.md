@@ -237,6 +237,8 @@ Réponses du 2027-01-02, après les étapes 1 et 2 (captures acceptées) :
 
   **Suite complète.** Lot jour 8 (`integration/day-lot-8`, `714da9676`, MGUI `140f9ae5`), 2027-01-02 : suite complète par groupes sous le chien de garde, MGUI 6089 tests réussis (24 groupes), moteur 26065 réussis et 1 mesure non lancée (43 groupes), aucun échec. Les tâches encore ouvertes le restent.
 
+  **Suite complète.** Lot jour 9 (`integration/day-lot-9`, `2cbe37f33`, MGUI `0421eae0d`), 2027-01-02 : suite complète par groupes sous le chien de garde, MGUI 6135 tests réussis (24 groupes), moteur 26197 réussis et 1 mesure non lancée (43 groupes), aucun échec. Les tâches encore ouvertes le restent.
+
 ## Points ouverts
 
 - O1 (0.3, D12) : réglé, voir « Réponses de l'auteur ». Analyse : relecture `E:/temp-ai/CasaEngineMonogame/revue-material-graph-etape0-2027-01-02.md`.
