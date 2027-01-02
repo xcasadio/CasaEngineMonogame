@@ -104,12 +104,13 @@ Tailles : S petite, M moyenne, L grande.
 
 ## 2. Traducteur, sans écran
 
-- [ ] ⏳ 2.1 (M) Modèle du graphe, lecture et écriture de `.materialgraph`, lecture seule d'un fichier inconnu (D7).
+- [x] ✅ 2.1 (M) Modèle du graphe, lecture et écriture de `.materialgraph`, lecture seule d'un fichier inconnu (D7).
   - Dépend de : 1.2.
   - Fichiers : `CasaEngine.EditorServices/MaterialGraphs/`.
   - Tests : scénarios « Fichier du graphe » ; culture française ; un fichier par erreur.
   - Documentation : nouveau guide `material-graphs.md` dans `docs/engine/`, avec le format, index.
   - Commit : `feat(materials): read and write material graphs`
+  - Fait. Un nœud `number`, `color` ou `texture` est un réglage ; `texture` porte aussi son filtrage (`filter`, `wrap`).
 - [ ] ⏳ 2.2 (M) Décrire les 20 types de nœuds une seule fois (ports, types, défauts, libellés) et valider un graphe : liaisons, boucles, limites (D7, D10).
   - Dépend de : 2.1.
   - Tests : table de toutes les liaisons permises et refusées ; boucle ; 16 et 17 textures ; nœud non relié non compté.
