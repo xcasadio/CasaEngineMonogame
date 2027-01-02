@@ -200,13 +200,13 @@ A drag in progress is an interactive edit of the history ([ADR-0441](../decision
 
 The Delete key is read by `EditorViewportGizmoController.Update` through `EditorViewportGizmoInput.ReadDeleteKey`: a new press, with the keyboard focus on the view and no gizmo handle held with the left button, so a held key deletes once and a drag is never retargeted to the parent. In the frames that skip the gizmo update (Play, pilot, preview without a gizmo), `TrackKeyboard` keeps the last keyboard state. The controller then calls `RequestDeleteSelection`, which raises `DeleteEntitiesRequested`. `WorldViewportPanel` turns the deletion off while a preview world is shown (`AllowDeleteSelection`), which includes the view of the entity asset editor.
 
-Delete from the viewport (`WorldViewportPanel.DeleteEntities`) is separate from `EditorWorldOperations.DeleteEntity`, and supports several entities in one entry ([X3](../audits/retrodoc-review-world-editing.md)). It is ignored while a preview world is shown.
+Delete from the viewport goes through `EditorWorldOperations.DeleteEntities`, which takes several entities in one entry; `EditorWorldOperations.DeleteEntity` is the single-entity delete of the Hierarchy. The viewport ignores it while a preview world is shown.
 
 Shortcuts for duplicate, copy, cut and paste: `GameEditor.ExecuteDuplicate`, `ExecuteCopy`, `ExecuteCut` and `ExecutePaste` act on the cutscene or on the last active UI screen only. After a UI-screen node was selected and the world activated, Ctrl+D, Ctrl+X and Ctrl+V change the UI screen document, not the world; no shortcut copies, cuts, pastes or duplicates an entity ([D9](../audits/retrodoc-review-world-editing.md)). The entity duplicate exists in the Hierarchy menu only.
 
 ### Asset drop
 
-`WorldViewportPanel.OnViewportDrop` calls `DropAssets` with the dragged Content Browser items; `CanDropAssets` refuses when a preview world is shown, no world is loaded, the catalog is not loaded, or no item resolves. Accepted extensions: the static model, entity and particle extensions (`IsSupportedDropExtension`). `TryResolveDroppableAsset` converts the file path to an `AssetInfo` through `AssetCatalog` (`GetByFileName` with both separators, a `Content\` prefix trim, and a full scan of `AssetCatalog.AssetInfos`).
+`WorldViewportPanel.OnViewportDrop` calls `DropAssets` with the dragged Content Browser items; `CanDropAssets` refuses when a preview world is shown, no world is loaded, the catalog is not loaded, or no item resolves. Accepted extensions: the static model, entity and particle extensions (`IsSupportedDropExtension`). `TryResolveDroppableAsset` converts the file path to an `AssetInfo` through `EditorAssetLookup`, which searches `AssetCatalog` (`GetByFileName` with both separators, a `Content\` prefix trim, and a full scan of `AssetCatalog.AssetInfos`).
 
 - One `.particle` dropped while an entity is selected goes to that entity (`DropParticleAssetOnEntity`: update or add a particle system component).
 - Otherwise each item creates an entity: `CreateStaticModelEntity` (a `StaticModelComponent` as root), `CreateParticleEntity`, or `CreateEntityAssetEntity` (`EntityReference.CreateFromAssetInfo`). The entities are placed from the camera target (the 2D target in a 2D view), 2.5 units apart along the right axis of the 3D orbit camera (`GetDropSpawnPosition`); in a 2D view that axis comes from the hidden 3D orbit, and the 2D units are pixels ([D25](../audits/retrodoc-review-world-editing.md)).
@@ -306,11 +306,8 @@ Hot paths here: `WorldViewportPanel.UpdateInput`, `EditorViewportGizmoController
 
 Duplicates listed by [the review](../audits/retrodoc-review-world-editing.md), as facts:
 
-- X2: dropping a `.particle` on an entity exists three times (`EntitiesPanel`, `WorldViewportPanel`, `EditorWorldOperations.DropParticleAsset`).
-- X3: delete of entities exists twice (`WorldViewportPanel.DeleteEntities`, `EditorWorldOperations.DeleteEntity`).
 - X4: rename exists twice (`EntityDetailsPanel.OnEntityNameChanged`, `EditorWorldOperations.RenameEntity`).
 - X5: the material override of a slot is written twice (`StaticModelComponentEditor`, `EditorWorldOperations.SetMaterialOverride`).
-- X6: the resolution of a dropped file to an asset is written twice (`EntitiesPanel`, `WorldViewportPanel`).
 - X7: the entity tree is built by `EntitiesPanel` and by `EntityAssetHierarchyPanel`.
 - X8: "compare, then a command that sets the new value and returns the old one" is written six times (`ComponentEditorBase.ApplyValueChange`, `EditorInspectorValueWriter.Write`, `EntityDetailsPanel.ApplyWorldEnvironmentChange`, `ApplyEntityPolicyChange`, `CreateWorldAssetProperty`, `EditorWorldOperations.SetProperty`).
 - C1 and C2 (two Euler conversions; three unique-name rules) are candidates in the review.

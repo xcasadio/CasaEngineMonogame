@@ -140,7 +140,7 @@ public sealed class EditorEntityFlagsRestoreTests : IDisposable
     }
 
     /// <summary>
-    /// What <c>WorldViewportPanel.DeleteEntities</c> does (<c>EntityWorldPlacement</c> per entity, <c>Leave</c> on execute,
+    /// What <c>EditorWorldOperations.DeleteEntities</c> does (<c>EntityWorldPlacement</c> per entity, <c>Leave</c> on execute,
     /// <c>Enter</c> on undo): returns the two directions.
     /// </summary>
     private (Action Delete, Action Undo) ViewportDelete(params Entity[] entities)
