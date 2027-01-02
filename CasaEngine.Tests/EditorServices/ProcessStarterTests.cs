@@ -104,7 +104,12 @@ public sealed class ProcessStarterTests : IDisposable
     {
         ProcessStarter starter = Starter(TimeSpan.FromSeconds(30));
         CancelAStart(starter);
-        _ = Task.Delay(Short).ContinueWith(_ => _windows.Set(), TaskScheduler.Default);
+        // On a thread of its own: a busy thread pool would answer after the grace of the next start.
+        new Thread(() =>
+        {
+            Thread.Sleep(Short);
+            _windows.Set();
+        }) { IsBackground = true }.Start();
 
         using Process next = starter.Start(Endless());
 
@@ -132,7 +137,7 @@ public sealed class ProcessStarterTests : IDisposable
     public async Task ACancelledStart_StillNotBackAfterTheTimeLimit_IsAStuckWindows()
     {
         ProcessStarter starter = Starter(Short);
-        CancelAStart(starter, TimeSpan.FromMilliseconds(20));
+        CancelAStart(starter);
         await Task.Delay(Short * 2);
 
         var refusal = Assert.Throws<ProcessStartTimeoutException>(() => starter.Start(Endless()));
@@ -140,10 +145,12 @@ public sealed class ProcessStarterTests : IDisposable
         Assert.Contains("Restart the PC", refusal.Message);
     }
 
-    private static void CancelAStart(ProcessStarter starter, TimeSpan? after = null)
+    // Cancelled once the start is under way and before it is waited for. A timer would run late on a busy machine, after the
+    // time limit, or early, before the start is asked.
+    private static void CancelAStart(ProcessStarter starter)
     {
-        using var cancellation = new CancellationTokenSource(after ?? Short);
-        Assert.ThrowsAny<OperationCanceledException>(() => starter.Start(Endless(), cancellation.Token));
+        using var cancellation = new CancellationTokenSource();
+        Assert.ThrowsAny<OperationCanceledException>(() => starter.Start(Endless(), cancellation.Token, _ => cancellation.Cancel()));
     }
 
     // The late process is seen to exit a moment before the start that bore it is over.
