@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.IO;
+using System.Text.RegularExpressions;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Controls.Timeline.Playback;
 using CasaEngine.Engine.Environment;
@@ -53,6 +55,23 @@ public sealed class ParticleTransportTests : IDisposable
         for (int update = 0; update < 100 && _preview.IsSeeking; update++)
         {
             _preview.Update(Tick);
+        }
+    }
+
+    [Fact]
+    public void TheOpeningStatus_WritesTheTimeWithAPoint_WhateverTheCultureOfTheMachine()
+    {
+        CultureInfo previous = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
+        try
+        {
+            Load(looping: false);
+
+            Assert.Contains(_preview.GetAutomationStateSnapshot(), line => Regex.IsMatch(line, @"First visible particles at \d+\.\d{2} s\.$"));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
         }
     }
 
