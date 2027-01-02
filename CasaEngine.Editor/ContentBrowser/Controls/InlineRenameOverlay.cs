@@ -81,6 +81,7 @@ public sealed class InlineRenameOverlay
         popupWindow.WindowMouseHandler.ReleasedOutside += OnPopupReleasedOutside;
         textBox.KeyboardHandler.Pressed += OnTextBoxKeyPressed;
         textBox.OnEndUpdate += OnTextBoxEndUpdate;
+        textBox.TextChanged += OnTextBoxTextChanged;
 
         _parentWindow.AddNestedWindow(popupWindow);
 
@@ -152,7 +153,7 @@ public sealed class InlineRenameOverlay
     {
         if (e.IsLMB)
         {
-            TryCommit();
+            TryCommit(_textBox?.Text);
         }
     }
 
@@ -163,30 +164,32 @@ public sealed class InlineRenameOverlay
             return;
         }
 
-        switch (e.Key)
+        if (e.Key == Keys.Escape)
         {
-            case Keys.Enter:
-                // Enter is used up whatever the outcome: the field closes, with a message when the name is refused.
-                var textBox = _textBox;
-                TryCommit();
-                e.SetHandledBy(textBox, true);
-                break;
-
-            case Keys.Escape:
-                Cancel();
-                e.SetHandledBy(_textBox, true);
-                break;
+            var textBox = _textBox;
+            Cancel();
+            e.SetHandledBy(textBox, true);
         }
     }
 
-    private bool TryCommit()
+    // The text box writes Enter in its text before anyone else sees the key: the line break is what says to commit,
+    // and the name is the one typed before it.
+    private void OnTextBoxTextChanged(object sender, MGUI.Shared.Helpers.EventArgs<string> e)
     {
-        if (_item == null || _textBox == null || _commitRename == null)
+        if (_textBox != null && ReferenceEquals(_textBox, sender) && e.NewValue.Contains('\n'))
+        {
+            TryCommit(e.PreviousValue);
+        }
+    }
+
+    private bool TryCommit(string typedName)
+    {
+        if (_item == null || _textBox == null || _commitRename == null || typedName == null)
         {
             return false;
         }
 
-        var proposedName = _textBox.Text.Trim();
+        var proposedName = typedName.Trim();
         var validationError = ValidateName(_item, proposedName);
         if (validationError != null)
         {
@@ -266,6 +269,7 @@ public sealed class InlineRenameOverlay
             {
                 _textBox.KeyboardHandler.Pressed -= OnTextBoxKeyPressed;
                 _textBox.OnEndUpdate -= OnTextBoxEndUpdate;
+                _textBox.TextChanged -= OnTextBoxTextChanged;
             }
 
             _popupWindow.TryCloseWindow();

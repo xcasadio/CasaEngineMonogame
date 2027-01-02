@@ -104,9 +104,45 @@ public class InlineRenameOverlayTests
         Assert.Equal("hero.png".Length, textBox.CurrentSelection.Value.EndIndex);
     }
 
+    [Fact]
+    public void Enter_CommitsTheTypedName_WithoutAddingALineBreak()
+    {
+        string? committed = null;
+        string? refused = null;
+        (ContentBrowserViewTestHarness harness, _, int frameMs) = ShowRenameOverFocusedElement((_, name) =>
+        {
+            committed = name;
+            return true;
+        }, reason => refused = reason);
+
+        harness.AdvanceFrame(frameMs += 16, pressedKeys: new[] { Keys.X });
+        harness.AdvanceFrame(frameMs += 16);
+        harness.AdvanceFrame(frameMs += 16, pressedKeys: new[] { Keys.Enter });
+        harness.AdvanceFrame(frameMs + 16);
+
+        Assert.Null(refused);
+        Assert.Equal("x.png", committed);
+    }
+
+    [Fact]
+    public void Enter_WithoutTyping_ClosesAndKeepsTheName()
+    {
+        bool committed = false;
+        string? refused = null;
+        (ContentBrowserViewTestHarness harness, MGTextBox textBox, int frameMs) = ShowRenameOverFocusedElement((_, _) => committed = true, reason => refused = reason);
+
+        harness.AdvanceFrame(frameMs += 16, pressedKeys: new[] { Keys.Enter });
+        harness.AdvanceFrame(frameMs + 16);
+
+        Assert.False(committed);
+        Assert.Null(refused);
+        Assert.NotSame(textBox, harness.Desktop.FocusedKeyboardHandler);
+    }
+
     /// <summary>Opens the rename popup while another element holds keyboard focus, as the asset list does when F2 is pressed,
     /// then advances the frames that lay the popup out.</summary>
-    private static (ContentBrowserViewTestHarness Harness, MGTextBox TextBox, int FrameMs) ShowRenameOverFocusedElement()
+    private static (ContentBrowserViewTestHarness Harness, MGTextBox TextBox, int FrameMs) ShowRenameOverFocusedElement(
+        Func<ContentItem, string, bool>? commit = null, Action<string>? refused = null)
     {
         ContentBrowserViewTestHarness harness = ContentBrowserViewTestHarness.Create();
         MGButton previousFocus = new(harness.Window, static _ => { });
@@ -117,8 +153,8 @@ public class InlineRenameOverlayTests
         harness.AdvanceFrame(32);
         Assert.Same(previousFocus, harness.Desktop.FocusedKeyboardHandler);
 
-        InlineRenameOverlay overlay = new(harness.Window);
-        overlay.Show(new ContentItem(@"D:\TestAssets\hero.png", false), new Rectangle(10, 10, 120, 20), static (_, _) => true, focusAfterClose: previousFocus);
+        InlineRenameOverlay overlay = new(harness.Window) { Refused = refused };
+        overlay.Show(new ContentItem(@"D:\TestAssets\hero.png", false), new Rectangle(10, 10, 120, 20), commit ?? (static (_, _) => true), focusAfterClose: previousFocus);
         MGTextBox textBox = GetRequiredPrivateField<MGTextBox>(overlay, "_textBox");
 
         harness.AdvanceFrame(48);
