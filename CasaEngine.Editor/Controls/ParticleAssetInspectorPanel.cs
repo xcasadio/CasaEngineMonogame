@@ -65,6 +65,9 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
     internal SystemOverviewCanvas SystemOverview { get; private set; }
     private MGTextBlock _headerText;
     private MGTextBlock _sourceText;
+
+    /// <summary>The source, id and version lines of the header. For tests.</summary>
+    internal string SourceText => _sourceText?.Text;
     private MGTextBlock _statusText;
     private MGTextBlock _problemsText;
     private MGInspector _inspector;
@@ -1151,7 +1154,7 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
         {
             string id = _particleAsset.AssetId != Guid.Empty ? _particleAsset.AssetId.ToString() : _particleAsset.Id.ToString();
             string source = string.IsNullOrWhiteSpace(_loadedRelativePath) ? "<unsaved>" : _loadedRelativePath;
-            _sourceText.Text = $"Source: {FTTokenizer.EscapeMarkdown(source)}\nId: {id}  Version: {_particleAsset.Version}";
+            _sourceText.Text = $"Source: {FTTokenizer.EscapeMarkdown(source)}\nId: {id}  Version: {ParticleEffectAssetJsonWriter.GetWrittenVersion(_particleAsset)}";
         }
     }
 

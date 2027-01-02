@@ -1824,6 +1824,18 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void The_Version_Shown_Is_The_One_A_Save_Writes()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        Assert.EndsWith("Version: 11", panel.SourceText);
+        Assert.Null(panel.AddParameter(out _, requested: "density"));
+        Assert.EndsWith("Version: 12", panel.SourceText);
+        Stack().Undo();
+        Assert.EndsWith("Version: 11", panel.SourceText);
+    }
+
+    [Fact]
     public void A_Preview_Value_Follows_Undo_Of_A_Rename_Or_Of_A_Type_Change()
     {
         var rig = Open();

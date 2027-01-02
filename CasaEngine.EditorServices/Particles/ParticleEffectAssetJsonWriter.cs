@@ -22,7 +22,7 @@ public static class ParticleEffectAssetJsonWriter
         node["type"] = nameof(ParticleEffectAsset);
         var subEmitterTargets = GetSubEmitterTargets(asset);
         // An effect without a parameter is written in the version it was before parameters existed (ADR-0657).
-        ParticleEffectAssetJsonSerializer.WriteVersion(node, UsesParameters(asset) ? ParticleEffectAsset.ParameterVersion : ParticleEffectAsset.ModuleStackVersion);
+        ParticleEffectAssetJsonSerializer.WriteVersion(node, GetWrittenVersion(asset));
 
         // Additive keys (ADR-0351): written only when they differ from their default, so an effect that does not use them
         // is written exactly as before.
@@ -62,9 +62,12 @@ public static class ParticleEffectAssetJsonWriter
     }
 
     // A binding without a parameter is a draft of the editor: it is kept in version 12 too.
-    private static bool UsesParameters(ParticleEffectAsset asset)
+    /// <summary>The version a save of this effect writes: an effect without a parameter keeps the one without them.</summary>
+    public static int GetWrittenVersion(ParticleEffectAsset asset)
         => asset.Parameters.Count > 0
-            || asset.Emitters.Exists(static emitter => emitter.Modules.Exists(static module => module.Bindings.Count > 0));
+            || asset.Emitters.Exists(static emitter => emitter.Modules.Exists(static module => module.Bindings.Count > 0))
+                ? ParticleEffectAsset.ParameterVersion
+                : ParticleEffectAsset.ModuleStackVersion;
 
     private static JObject SaveParameter(ParticleParameter parameter)
     {
