@@ -1,6 +1,6 @@
 # ADR-0657: A particle effect declares typed parameters
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2027-01-01
 - **Source**: this chantier: [OpenSpec change `add-particle-effect-parameters`](../../openspec/changes/add-particle-effect-parameters/design.md)
 

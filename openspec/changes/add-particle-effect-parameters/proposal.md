@@ -57,7 +57,7 @@ Aucune.
 - **Editor** : `particles-editor.md`, `cutscene-editor.md`, `editor-remote-control.md`.
 - **Architecture** : `docs/architecture/particles.md`.
 - **Tutorials** : une étape dans `docs/tutorials/particles.md`.
-- **ADR** : [ADR-0657](../../../docs/decisions/0657-a-particle-effect-declares-typed-parameters.md), `Proposed`.
+- **ADR** : [ADR-0657](../../../docs/decisions/0657-a-particle-effect-declares-typed-parameters.md), `Accepted`.
 - **Screenshots** : les paramètres dans l'Inspector de l'effet et dans celui d'une entité.
 - **Examples** : un état de `ParticleModulesDemo` et son `.particle`.
 - **Documentation validation** : ligne S19 de `docs/documentation-coverage.md`, `python -I Tools/check_docs.py --strict`, relecture indépendante.

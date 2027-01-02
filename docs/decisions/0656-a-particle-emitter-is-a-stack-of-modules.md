@@ -1,6 +1,6 @@
 # ADR-0656: A particle emitter is a stack of modules
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2027-01-01
 - **Source**: this chantier: [OpenSpec change `add-particle-module-stack`](../../openspec/changes/add-particle-module-stack/design.md)
 

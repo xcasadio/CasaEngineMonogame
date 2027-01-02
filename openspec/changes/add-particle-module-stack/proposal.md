@@ -75,7 +75,7 @@ Aucune : `openspec/specs/` n'a pas encore de spec de particules.
 - **Editor** : `docs/editor/particles-editor.md`, `docs/editor/editor-remote-control.md`.
 - **Architecture** : `docs/architecture/particles.md` (passes, ordre, mémoire, point d'extension).
 - **Tutorials** : `docs/tutorials/particles.md`.
-- **ADR** : [ADR-0656](../../../docs/decisions/0656-a-particle-emitter-is-a-stack-of-modules.md), `Proposed`.
+- **ADR** : [ADR-0656](../../../docs/decisions/0656-a-particle-emitter-is-a-stack-of-modules.md), `Accepted`.
 - **Screenshots** : `docs/images/editor/particles-editor-document.png` refaite ; une capture de la pile.
 - **Examples** : un état de `ParticleModulesDemo` et son `.particle`.
 - **Documentation validation** : ligne S19 de `docs/documentation-coverage.md`, `python -I Tools/check_docs.py --strict`, relecture indépendante.
