@@ -94,6 +94,36 @@ public sealed class SetParticleParameterCutsceneActionTests
     }
 
     [Fact]
+    public void A_Failed_Play_Gives_The_Final_Value_At_Once()
+    {
+        World world = new();
+        ParticleSystemComponent particles = AddEmitter(world, "Fire");
+        SetParticleParameterCutsceneActionData action = Action("Fire", 3f, 10f);
+        action.Wait = false;
+
+        Play(world, new SequenceCutsceneActionData { Actions = { action, new WaitCutsceneActionData { Seconds = 0.5f }, Action("Ghost", 0f, 0f) } });
+        Ticks(world, 0.25f, 1f);
+
+        Assert.Equal(CutsceneRuntimeState.Failed, State(world));
+        Assert.Equal(3f, Value(particles));
+    }
+
+    [Fact]
+    public void A_Replaced_Play_Gives_The_Final_Value_Before_The_Next_One_Starts()
+    {
+        World world = new();
+        ParticleSystemComponent particles = AddEmitter(world, "Fire");
+        Play(world, Action("Fire", 3f, 10f));
+        Ticks(world, 0.25f, 1f);
+
+        Play(world, Action("Fire", 0f, 10f));
+        Assert.Equal(3f, Value(particles));
+        Ticks(world, 0.25f, 5.25f);
+
+        Assert.Equal(1.5f, Value(particles), 5);
+    }
+
+    [Fact]
     public void A_Change_That_Is_Not_Waited_For_Goes_On_With_The_Sequence_And_Ends_With_The_Play()
     {
         World world = new();

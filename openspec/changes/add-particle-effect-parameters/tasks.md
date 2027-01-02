@@ -37,8 +37,9 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
   - Validation : un test rouge avant, vert après, pour chacun.
   - Commit : `fix(particles): keep bound values from stopping a rotation, breaking a ribbon or hiding a bad entity value`
   - Résultat (2027-01-02) : une rotation de modèle liée existe quelle que soit la valeur de départ ; un axe de ruban ramené à zéro donne un ruban sans largeur, fini ; une valeur d'entité mal formée nomme le composant et le paramètre. Les trois tests étaient rouges avant. Tests des particules réussis.
-- [ ] ⏳ 1.6 Tester la fin d'une lecture de cutscene sur échec et sur remplacement (défaut 7).
+- [x] ✅ 1.6 Tester la fin d'une lecture de cutscene sur échec et sur remplacement (défaut 7).
   - Commit : `test(cutscenes): cover a failed and a replaced play for a particle change`
+  - Résultat (2027-01-02) : les deux cas sont testés et conformes ; 24 tests de l'action réussis.
 
 ## 2. Éditeur
 
