@@ -93,6 +93,10 @@ Ctrl+S or `File > Save` writes the graph at once, then compiles its effect in th
 - A graph file changed by another program while the graph is open is not overwritten without a question: Ctrl+S, `File > Save` and the save asked on close or quit ask first, and `No` keeps the file. A change made while the effect compiles is kept as well, and nothing is generated until the next save. The remote command `project.save` does not ask and does not overwrite.
 - Closing a modified graph asks to save it, as for the other documents ([editor-message-boxes.md](editor-message-boxes.md)).
 
+## Regenerating after an engine update
+
+A generated effect holds a copy of the material template, so it keeps working when the engine changes. Opening a project rewrites nothing: when graphs come from an older template, a message and the log give their number. `Tools > Regenerate material graphs` compiles them one after the other and writes their files, then says how many were regenerated. A generated file changed by hand is kept and named, and so is a graph that does not compile, with its reason. The command works on the files on disk, not on unsaved changes of an open graph.
+
 ## Undo and redo
 
 Each gesture is one entry of the history of the open graph: Ctrl+Z, the Edit menu and the remote command `history.undo` undo it. While a graph is the active document, undo does not change the world or another graph. A read-only graph accepts no change.

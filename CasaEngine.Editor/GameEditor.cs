@@ -755,6 +755,9 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void BuildToolsMenu(MGContextMenu menu)
     {
+        var regenerate = menu.AddButton("Regenerate material graphs", _ => RegenerateMaterialGraphs());
+        regenerate.IsEnabled = CanRegenerateMaterialGraphs;
+        menu.AddSeparator();
         MGContextMenuToggle remoteToggle = menu.AddCheckBox("Remote Control", _remoteControl?.IsRunning == true);
         remoteToggle.OnToggled += (_, isChecked) =>
         {
@@ -865,6 +868,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _automationSaveProjectRecords = null;
         _automationDiagnosticsCaptured = false;
         PresentLoadedProject();
+        ReportOutdatedMaterialGraphs();
         TryOpenStartupAssetIfRequested();
     }
 

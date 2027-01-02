@@ -28,6 +28,8 @@ public partial class GameEditor
 
     private int _materialGraphQuestions;
 
+    private MaterialGraphRegeneration _materialGraphRegeneration;
+
     private bool TryGetMaterialGraphPanel(string panelId, out MaterialGraphPanel panel)
     {
         panel = null;
@@ -217,6 +219,55 @@ public partial class GameEditor
         {
             panel.Update(gameTime);
         }
+
+        UpdateMaterialGraphRegeneration();
+    }
+
+    private bool CanRegenerateMaterialGraphs
+        => _materialGraphRegeneration == null && !string.IsNullOrWhiteSpace(EngineEnvironment.ProjectPath);
+
+    // Opening a project rewrites nothing: the author is told, and asks for it.
+    private void ReportOutdatedMaterialGraphs()
+    {
+        int count = MaterialGraphRegeneration.FindOutdated().Count;
+        if (count == 0)
+        {
+            return;
+        }
+
+        string message = $"{count} material graph(s) of this project were generated from an older template. Their effects still "
+            + "work. Tools > Regenerate material graphs updates them.";
+        Logs.WriteWarning(message);
+        if (!_automationOptions.HasAutomation)
+        {
+            _messageBoxes.ShowMessage("Material Graph", message);
+        }
+    }
+
+    private void RegenerateMaterialGraphs()
+    {
+        var outdated = MaterialGraphRegeneration.FindOutdated();
+        if (outdated.Count == 0)
+        {
+            _messageBoxes.ShowMessage("Material Graph", "No material graph needs to be regenerated.");
+            return;
+        }
+
+        _materialGraphRegeneration = new MaterialGraphRegeneration(outdated);
+    }
+
+    private void UpdateMaterialGraphRegeneration()
+    {
+        if (_materialGraphRegeneration == null || !_materialGraphRegeneration.Update())
+        {
+            return;
+        }
+
+        string summary = _materialGraphRegeneration.Summary;
+        _materialGraphRegeneration = null;
+        Logs.WriteInfo(summary);
+        _contentBrowserPanel?.Refresh();
+        _messageBoxes.ShowMessage("Material Graph", summary);
     }
 
     /// <summary>True when finishing the compilations asked the author something.</summary>

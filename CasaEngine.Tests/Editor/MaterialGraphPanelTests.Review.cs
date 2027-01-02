@@ -193,6 +193,23 @@ public sealed partial class MaterialGraphPanelTests
         Assert.Contains("old name", shown);
     }
 
+    [Fact]
+    public void OpeningAProjectWithGraphsOfAnOlderTemplate_SaysHowMany_AndWritesNothing()
+    {
+        Generated("Shield.materialgraph");
+        string effect = Path.Combine(_folder, "Shield.fx");
+        File.WriteAllText(effect, System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(effect), "// template: \\d+", "// template: 0"));
+        string older = File.ReadAllText(effect);
+        var (editor, harness) = Editor();
+
+        Invoke(editor, "ReportOutdatedMaterialGraphs");
+
+        string shown = string.Join("\n", Overlay(harness).TraverseVisualTree<MGTextBlock>().Select(block => block.Text));
+        Assert.Contains("1 material graph(s)", shown);
+        Assert.Contains("Regenerate material graphs", shown);
+        Assert.Equal(older, File.ReadAllText(effect));
+    }
+
     // The editor itself needs a game: only the fields its graph documents use are set.
     private (GameEditor Editor, ContentBrowserViewTestHarness Harness) Editor()
     {

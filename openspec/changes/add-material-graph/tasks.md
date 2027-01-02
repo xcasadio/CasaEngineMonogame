@@ -195,10 +195,11 @@ Tailles : S petite, M moyenne, L grande.
   - Validation : les deux solutions 0 erreur, `openspec validate --all` 130/130, `check_docs.py --strict` 0. Tests ciblés : un premier passage a donné 10089 réussis et 1 rouge (`Assert.ThrowsAny`, type d'exception), dont le nom n'a pas été gardé ; le second passage, avec journal détaillé, donne 10090 sur 10090. Le test intermittent n'est pas identifié.
 - [x] ✅ 3.4b Corrections de la relecture de 3.4 (`revue-graphe-34-2027-01-02.md`).
   - Fait le 2027-01-02, après la fusion de `main` (lot 8, MGUI `140f9ae5`). Défauts 1 à 4 : l'Apply automatique ne valide plus le texte en cours de frappe ; un graphe impossible à compiler garde la demande jusqu'à sa correction ; les erreurs de validation ne sont plus gardées comme erreurs du compilateur ; une copie de même nom dans un autre dossier se voit proposer ses fichiers. Mineurs 5 à 8 : rien n'est écrit si le graphe a été renommé pendant la compilation ; une compilation plus ancienne ne remplace plus l'aperçu ; l'aperçu ne garde que deux effets (sans test : il faut un appareil graphique) ; « Replace them? » a `No` par défaut (sans test, vu dans l'éditeur en 3.7). Tests ajoutés pour les anciens défauts 5 (la boîte) et 6 (la question après la fermeture). 6 tests rouges avant, verts après ; `MaterialGraph` : 223/223.
-- [ ] ⏳ 3.5 (S) **Tools > Regenerate material graphs** et message à l'ouverture (D8).
+- [x] ✅ 3.5 (S) **Tools > Regenerate material graphs** et message à l'ouverture (D8).
   - Dépend de : 3.4.
   - Tests : scénario « Gabarit plus récent » ; fichier modifié à la main laissé et nommé ; bilan affiché.
   - Documentation : `material-graph-editor.md`.
+  - Fait le 2027-01-02. `MaterialGraphRegeneration` (EditorServices) compile hors du fil du jeu et écrit comme un enregistrement ; seuls les graphes d'un gabarit plus ancien sont refaits. Un fichier généré modifié à la main est gardé et nommé dans le bilan, sans question. 5 tests ; `MaterialGraph` : 228/228. La boîte à l'ouverture et la commande du menu sont essayées dans l'éditeur en 3.7.
   - Commit : `feat(editor): regenerate material graphs on demand`
 - [ ] ⏳ 3.6 (M) Commandes à distance du graphe (D15).
   - Dépend de : 3.4.
