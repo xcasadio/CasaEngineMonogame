@@ -1,7 +1,8 @@
 # Tâches
 
-Rien n'est commencé : l'auteur approuve d'abord le plan. Branche à créer depuis `main` après le lot 6.
+Plan approuvé par l'auteur le 2027-01-02. Branche créée depuis `main` (`0655d5558`), MGUI depuis `develop` (`13ba663b`).
 
+- [ ] ⏳ 0. `fix(inspector)` MGUI : N1 (le trait se décale de 1 à 2 px sur un nom coupé, la marge intérieure du texte n'était pas retirée) et N2 (le test d'allocation tolérait 64 octets par tour) de la relecture du 2027-01-02. Validation : test rouge puis vert, tests de `MGUI.Tests/Inspector`.
 - [ ] ⏳ 1. `test(inspector)` + `feat(inspector)` MGUI : double-clic sur le trait. Validation : tests rouges puis verts de `MGUI.Tests/Inspector`, build des deux solutions, essai par rejeu d'entrées avec captures.
 - [ ] ⏳ 2. `feat(inspector)` MGUI : arrondi à l'affichage, texte complet au focus ; tests « aucune écriture » (clic, tabulation, validation en attente) et valeurs de la maquette. Validation : tests MGUI, build, capture avant et après.
 - [ ] ⏳ 3. `feat(inspector)` moteur : `EditorOptionalNumberValueEditor` et référence du sous-module. Validation : tests `Editor.Inspector`, build.
@@ -9,6 +10,8 @@ Rien n'est commencé : l'auteur approuve d'abord le plan. Branche à créer depu
 
 ## Points ouverts
 
-- Arrondi : six chiffres significatifs (proposé) ou un nombre fixe de décimales (trois ou quatre) ?
-- Double-clic : « visible » proposé comme les lignes affichées par l'arbre (dépliées et filtrées), même hors de la zone de défilement. Seulement celles à l'écran ?
-- Les textes en lecture seule et les éditeurs hors `MGInspector` restent-ils hors périmètre ?
+Aucun. Réponses de l'auteur (2027-01-02) :
+
+- Arrondi : six chiffres significatifs.
+- Double-clic : toutes les lignes dépliées et filtrées, même hors de la zone de défilement.
+- Les textes en lecture seule et les éditeurs hors `MGInspector` restent hors périmètre.
