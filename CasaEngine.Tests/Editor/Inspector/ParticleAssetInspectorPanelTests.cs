@@ -5,6 +5,7 @@ using CasaEngine.Editor.ContentBrowser.Services;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Controls.Timeline;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Remote;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Styling;
@@ -107,9 +108,9 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         public ParticleEmitterDefinition Emitter(int index) => Asset.Emitters[index];
     }
 
-    private Rig Open(int emitterCount = 2, bool duplicateNames = false, string historyId = HistoryId, EmitterModuleType[]? modules = null)
+    private Rig Open(int emitterCount = 2, bool duplicateNames = false, string historyId = HistoryId, EmitterModuleType[]? modules = null, int width = 900)
     {
-        var harness = ContentBrowserViewTestHarness.Create(900, 3000, surfaceHeight: 3000);
+        var harness = ContentBrowserViewTestHarness.Create(width, 3000, surfaceHeight: 3000, surfaceWidth: Math.Max(640, width));
         var asset = new ParticleEffectAsset { Name = "Fire" };
         for (int index = 0; index < emitterCount; index++)
         {
@@ -836,7 +837,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         harness.AdvanceFrame(32, Point.Zero);
 
         var curveEditor = CustomRow(rig, "emitters/emitter0/size_over_life/curve/editor");
-        var valueField = curveEditor.GetVisualTreeChildren(true, true).OfType<MGStackPanel>()
+        var valueField = curveEditor.GetVisualTreeChildren(true, true).OfType<MGWrapPanel>()
             .SelectMany(row => row.GetVisualTreeChildren(true, true).OfType<NumericField>())
             .First(field => field.Label == "V");
         var textBox = Assert.Single(valueField.GetVisualTreeChildren(true, true).OfType<MGTextBox>());
@@ -1795,6 +1796,27 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Equal(Vector3.Zero, restored.GetOrAddModule<DampingModule>().Damping);
         Assert.False(restored.FindModule<ParticleModule>().UniformSize);
         Assert.False(rig.Panel.IsDirty);
+    }
+
+    [Theory]
+    [InlineData(320)]
+    [InlineData(250)]
+    public void Curve_And_Gradient_Editors_Wrap_So_That_Nothing_Is_Cut(int width)
+    {
+        var rig = Open(emitterCount: 1, modules: [EmitterModuleType.SizeOverLife, EmitterModuleType.ColorOverLife], width: width);
+        foreach (string setting in new[] { "size_over_life/curve", "color_over_life/gradient" })
+        {
+            Assert.True(rig.Panel.Selection.Select(IdOf(rig, $"emitters/emitter0/{setting}")));
+            Layout(rig);
+            MGElement editor = CustomRow(rig, $"emitters/emitter0/{setting}/editor");
+
+            MGElement[] controls = editor.TraverseVisualTree<MGElement>().Where(element => element is MGButton or NumericField).ToArray();
+
+            Assert.NotEmpty(controls);
+            Assert.All(controls, control => Assert.True(
+                control.LayoutBounds.Width > 0 && control.ActualLayoutBounds.Width == control.LayoutBounds.Width && control.LayoutBounds.Right <= width,
+                $"{setting}: {(control is MGButton { Content: MGTextBlock text } ? text.Text : control.GetType().Name)} is cut: {control.LayoutBounds}, shown {control.ActualLayoutBounds}"));
+        }
     }
 
     [Fact]
