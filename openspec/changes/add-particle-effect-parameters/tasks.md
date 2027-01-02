@@ -78,10 +78,11 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
   - Validation : `python -I Tools/check_docs.py --strict`, `openspec validate add-particle-effect-parameters --strict`.
   - Commit : `docs(particles): describe the effect parameters`
   - Résultat (2027-01-02) : guides moteur (particles, particle-system-features, visual-effects, cutscenes et référence des actions), guides éditeur (particules, cutscenes, contrôle à distance), architecture, tutoriel (partie C), couverture, ADR-0657, deux captures dans `docs/images/editor/`. Les trois phrases fausses relevées par la relecture de la phase 1 sont corrigées, ainsi que le nombre d'actions de cutscene (46). Les deux choix confirmés par l'auteur, le défaut qui suit ensuite le défaut de l'effet et le renommage signalé à la lecture seule pour une cutscene sont écrits. Au passage, défaut corrigé à part (`b261046c0`) : l'Inspector affichait la version 12 pour un effet enregistré en 11. `check_docs.py --strict` : 0 violation ; `openspec validate --strict` : valide. La relecture indépendante des documents n'est pas faite par ce worker.
-- [ ] ⏳ 3.3 Jouer l'essai : déclarer un paramètre, le lier, régler deux entités, le changer depuis un `.vfx` et une cutscene, annuler, enregistrer, relire. Relecture indépendante et suite complète par groupes sous le chien de garde.
+- [ ] 🧪 3.3 Jouer l'essai : déclarer un paramètre, le lier, régler deux entités, le changer depuis un `.vfx` et une cutscene, annuler, enregistrer, relire. Relecture indépendante et suite complète par groupes sous le chien de garde.
   - Dépend de : 3.2.
   - Validation : captures et compte rendu pour l'auteur.
   - Commit : `docs(openspec): record the trial of the particle effect parameters`
+  - Résultat (2027-01-02) : essai joué sur une copie, captures `particules-parametres-essai-*.png` ; déclaration, lien, deux entités, `.vfx` (constante), avertissement de cutscene et résultat en jeu vérifiés. Restent la suite complète par groupes et la relecture indépendante de la phase 3, non faites par ce worker (tests ciblés seulement, règles du lot), et le choix d'une couleur au sélecteur dans un `.vfx`, que les gestes injectés n'ont pas validé.
 
 ## Points ouverts
 
