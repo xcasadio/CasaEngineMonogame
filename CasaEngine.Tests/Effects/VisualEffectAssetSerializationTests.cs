@@ -566,6 +566,18 @@ public sealed class VisualEffectAssetSerializationTests
         Assert.True(asset.Validate().IsValid);
     }
 
+    /// <summary>ADR-0638: the smooth curve belongs to the cutscenes.</summary>
+    [Fact]
+    public void Load_TheSmoothCurveOfTheCutscenes_IsRefusedAsAnUnknownOne()
+    {
+        VisualEffectAsset asset = LoadOneElement($$"""
+            { "type": "mesh", "model": "{{ModelId}}", "tracks": { "opacity": { "interpolation": "smooth", "keys": [ { "t": 0, "v": 1, "interpolation": "smooth" } ] } } }
+            """);
+
+        AssertError(asset.Validate(), "elements[0].tracks.opacity.interpolation", "one of step, linear, ease, accelerate, decelerate");
+        AssertError(asset.Validate(), "elements[0].tracks.opacity.keys[0].interpolation", "one of step, linear, ease, accelerate, decelerate");
+    }
+
     [Fact]
     public void Load_UnknownInterpolation_IsReportedWithItsPath()
     {

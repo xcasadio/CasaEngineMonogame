@@ -1,7 +1,7 @@
 # Cutscenes
 
 > **Status:** Implemented
-> **Verified against:** `0d8e0c04b`; durations in seconds, the version 2 format and the upgrade of version 1 files (ADR-0392) against `5a4351c74`; the format errors of a malformed value against `e249e3dc2 + this change`; the random branches and delays (ADR-0544) against `a533e0905`; the exceptions of `ExitOnInput` against `e10b685a6` + this change
+> **Verified against:** `0d8e0c04b`; durations in seconds, the version 2 format and the upgrade of version 1 files (ADR-0392) against `5a4351c74`; the format errors of a malformed value against `e249e3dc2 + this change`; the random branches and delays (ADR-0544) against `a533e0905`; the exceptions of `ExitOnInput` against `e10b685a6` + this change; smooth and eased paths (ADR-0638) against `be594a370`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How to make a game play a cutscene: the `.cutscene` asset, the 45 actions, roles and play parameters, starting, stopping and ending a play, how time is counted, what is checked at load and at play, and what the code does not do.
 > **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneActionTypes`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `ICutsceneEffectHost`, `CutsceneRuntimeState`, `CutsceneDebugSnapshot`, `Serialization/CutsceneAssetJsonSerializer`), `CasaEngine/Framework/Assets/Loaders/CutsceneAssetLoader.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`
@@ -138,6 +138,7 @@ director.Step();
 ## Verified examples
 
 - Demo `CutsceneGesturesDemo` (title "Cutscene gestures demo", `CasaEngine.Demos/Demos/CutsceneGesturesDemo.cs`): launched from a copy of the build output of `CasaEngine.Demos` with the environment variable `CASAENGINE_START_DEMO="Cutscene gestures demo"` and `CASAENGINE_CAPTURE_SCREENSHOT_PATH` set, current directory = the copy. The log of that run shows both plays (world director and extra director) raising `arrived`, `hit` and `done` at the same times (0.94 s, 1.65 s, 2.45 s on the first lap) and starting again. The sound was not checked, and the screenshot was not kept.
+- Curved path: `Projects/WalkMeshSample/Cutscenes/stroll.cutscene` (`shape` `Smooth`, `ease` `InOut`, `orient` `Path`, `turn_seconds` 0.4), played by the key `C` of the sample. Run in the launcher on 2027-01-01 on a copy where it was the startup cutscene, not by the key.
 - Tests: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~Cutscene"`: 2158 passed, 0 failed, 0 skipped.
 - Not run for this page: `CutsceneMoveToDemo`, `CutsceneNavigateToDemo`, `CutsceneRolesDemo`, `CutsceneManualClockDemo` and the sample projects of the reference page. A run of `CutsceneNavigateToDemo` is described in "Verified examples" of [ai-navigation.md](ai-navigation.md).
 

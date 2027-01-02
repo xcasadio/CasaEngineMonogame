@@ -317,6 +317,11 @@ public sealed class EntityAssetEditorPanel : IDisposable
         _viewportPanel?.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksPointer);
     }
 
+    public void ReleaseInputIfOutside(Point position)
+    {
+        _viewportPanel?.ReleaseInputIfOutside(position);
+    }
+
     public void DrawViewport(GameTime gameTime)
     {
         _viewportPanel?.DrawViewport(gameTime);

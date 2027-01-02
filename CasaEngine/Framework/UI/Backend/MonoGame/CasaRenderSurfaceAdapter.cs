@@ -1,5 +1,5 @@
 using CasaEngine.Framework.Rendering;
-using CasaEngine.Framework.UI.Backend.MonoGame.Assets;
+using MGUI.Shared.Assets;
 using Microsoft.Xna.Framework.Graphics;
 using MGUI.Shared.Rendering;
 
@@ -9,7 +9,7 @@ public sealed class CasaRenderSurfaceAdapter : IUISurface, ICasaSurfaceTargetPro
 {
     private readonly IRenderSurface _surface;
     private RenderTarget2D _cachedRenderTarget;
-    private CasaMonoGameRenderTarget _cachedAdapter;
+    private MonoGameRenderTarget _cachedAdapter;
 
     public CasaRenderSurfaceAdapter(IRenderSurface surface)
     {
@@ -34,7 +34,7 @@ public sealed class CasaRenderSurfaceAdapter : IUISurface, ICasaSurfaceTargetPro
         if (!ReferenceEquals(_cachedRenderTarget, renderTarget))
         {
             _cachedRenderTarget = renderTarget;
-            _cachedAdapter = new CasaMonoGameRenderTarget(renderTarget);
+            _cachedAdapter = new MonoGameRenderTarget(renderTarget);
         }
 
         return CasaSurfaceTargetDescriptor.CreateRenderTarget(GetBounds(), _cachedAdapter!);

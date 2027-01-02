@@ -11,6 +11,7 @@ using CasaEngine.Editor.Styling;
 using CasaEngine.Editor.Controls.Timeline;
 using CasaEngine.Editor.Controls.Timeline.Playback;
 using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.Animations;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Animations;
@@ -106,7 +107,8 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         Vector2 Vector2Value,
         bool BoolValue,
         int IntValue,
-        float FloatValue);
+        float FloatValue,
+        AnimationEventSoundAsset Sound = null);
 
     private sealed class TimelineClipboardItem
     {
@@ -1899,7 +1901,8 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
                     Vector2.Zero,
                     false,
                     0,
-                    0f), laneIndex, true);
+                    0f,
+                    pastedEvent.Sound), laneIndex, true);
                 return;
 
             case TimelineDisplayEventSourceKind.TrackKeyframe:
@@ -2496,26 +2499,24 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
         RefreshInspector();
     }
 
-    private bool ContainsPersistedEvent(AnimationEventAsset candidate)
+    private bool ContainsPersistedEvent(AnimationEventAsset candidate) => FindSameEvent(candidate, -1) >= 0;
+
+    private int FindSameEvent(AnimationEventAsset candidate, int exceptIndex)
     {
         if (_animationData == null)
         {
-            return false;
+            return -1;
         }
 
         for (var index = 0; index < _animationData.Events.Count; index++)
         {
-            AnimationEventAsset animationEvent = _animationData.Events[index];
-            if (animationEvent.TimeSeconds == candidate.TimeSeconds
-                && string.Equals(animationEvent.EventName, candidate.EventName, StringComparison.Ordinal)
-                && animationEvent.SpriteAssetId == candidate.SpriteAssetId
-                && string.Equals(animationEvent.TargetPartId, candidate.TargetPartId, StringComparison.Ordinal))
+            if (index != exceptIndex && AnimationEventListEdits.IsSame(_animationData.Events[index], candidate))
             {
-                return true;
+                return index;
             }
         }
 
-        return false;
+        return -1;
     }
 
     private bool TryResolveInsertionTargetPartId(int contextLaneIndex, out string targetPartId)
@@ -3107,9 +3108,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             return;
         }
 
-        var updatedEvent = animationEvent with { EventName = eventName };
-        _animationData.Events[selectedEvent.EventIndex] = updatedEvent;
-        FinalizeSelectedEventEdit("Updated event type.", CreateLocator(selectedEvent, updatedEvent.TimeSeconds, updatedEvent.SpriteAssetId, selectedEvent.Vector2Value, selectedEvent.BoolValue, selectedEvent.IntValue, selectedEvent.FloatValue, updatedEvent.EventName));
+        ReplaceSelectedPersistedEvent(selectedEvent, animationEvent with { EventName = eventName }, false, "Updated event type.");
     }
 
     private void ApplyPersistedSelectedEventTime(TimelineDisplayEventItem selectedEvent, float timeSeconds)
@@ -3125,10 +3124,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             return;
         }
 
-        var updatedEvent = animationEvent with { TimeSeconds = timeSeconds };
-        _animationData.Events[selectedEvent.EventIndex] = updatedEvent;
-        SortAnimationEvents(_animationData.Events);
-        FinalizeSelectedEventEdit("Updated event time.", CreateLocator(selectedEvent, updatedEvent.TimeSeconds, updatedEvent.SpriteAssetId, selectedEvent.Vector2Value, selectedEvent.BoolValue, selectedEvent.IntValue, selectedEvent.FloatValue));
+        ReplaceSelectedPersistedEvent(selectedEvent, animationEvent with { TimeSeconds = timeSeconds }, true, "Updated event time.");
     }
 
     private void ApplyPersistedSelectedEventSprite(TimelineDisplayEventItem selectedEvent, Guid spriteAssetId)
@@ -3144,9 +3140,28 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             return;
         }
 
-        var updatedEvent = animationEvent with { SpriteAssetId = spriteAssetId };
-        _animationData.Events[selectedEvent.EventIndex] = updatedEvent;
-        FinalizeSelectedEventEdit("Updated event sprite.", CreateLocator(selectedEvent, updatedEvent.TimeSeconds, updatedEvent.SpriteAssetId, selectedEvent.Vector2Value, selectedEvent.BoolValue, selectedEvent.IntValue, selectedEvent.FloatValue));
+        ReplaceSelectedPersistedEvent(selectedEvent, animationEvent with { SpriteAssetId = spriteAssetId }, false, "Updated event sprite.");
+    }
+
+    // Made identical to another event, it would only be raised twice: the other one is kept, and selected.
+    private void ReplaceSelectedPersistedEvent(TimelineDisplayEventItem selectedEvent, AnimationEventAsset updatedEvent, bool sort, string message)
+    {
+        int twin = FindSameEvent(updatedEvent, selectedEvent.EventIndex);
+        AnimationEventAsset kept = twin < 0 ? updatedEvent : _animationData.Events[twin];
+        if (twin >= 0)
+        {
+            _animationData.Events.RemoveAt(selectedEvent.EventIndex);
+        }
+        else
+        {
+            _animationData.Events[selectedEvent.EventIndex] = updatedEvent;
+            if (sort)
+            {
+                SortAnimationEvents(_animationData.Events);
+            }
+        }
+
+        FinalizeSelectedEventEdit(message, CreateLocator(selectedEvent, kept.TimeSeconds, kept.SpriteAssetId, selectedEvent.Vector2Value, selectedEvent.BoolValue, selectedEvent.IntValue, selectedEvent.FloatValue, kept.EventName));
     }
 
     private void ApplyTrackSelectedEventTime(TimelineDisplayEventItem selectedEvent, float timeSeconds)
@@ -3237,8 +3252,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             return;
         }
 
-        keyframes[selectedEvent.KeyframeIndex] = new Animation2dGuidKeyframeData(timeSeconds, keyframe.Value);
-        SortKeyframes(keyframes, TimeOf);
+        MoveKeyframe(keyframes, selectedEvent.KeyframeIndex, new Animation2dGuidKeyframeData(timeSeconds, keyframe.Value), TimeOf);
         FinalizeSelectedEventEdit("Updated keyframe time.", CreateLocator(selectedEvent, timeSeconds, keyframe.Value, selectedEvent.Vector2Value, selectedEvent.BoolValue, selectedEvent.IntValue, selectedEvent.FloatValue));
     }
 
@@ -3429,7 +3443,8 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
                 continue;
             }
 
-            if (candidate.SourceKind == TimelineDisplayEventSourceKind.PersistedEvent && candidate.Event.SpriteAssetId != locator.SpriteAssetId)
+            if (candidate.SourceKind == TimelineDisplayEventSourceKind.PersistedEvent
+                && (candidate.Event.SpriteAssetId != locator.SpriteAssetId || !Equals(candidate.Event.Sound, locator.Sound)))
             {
                 continue;
             }
@@ -3481,7 +3496,8 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
             vector2Value,
             boolValue,
             intValue,
-            floatValue);
+            floatValue,
+            selectedEvent.Event.Sound);
     }
 
     private static void SortAnimationEvents(List<AnimationEventAsset> events)

@@ -1,3 +1,8 @@
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Application.Components.Physics;
+using CasaEngine.Engine.Physics;
+using CasaEngine.Core.Time;
 using CasaEngine.Editor;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
@@ -207,6 +212,7 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         Assert.Equal(0, rig.Document.IssueCount);
         Assert.DoesNotContain(Texts(rig.Details.Content), text => text.Contains("Load loss"));
         Assert.Null(CutsceneClipboard.GetCopyRefusal(rig.Session, path));
+        Assert.Null(InsertCutsceneActionCommand.GetDuplicateRefusal(rig.Session, path));
         rig.Document.SelectAction(null);
         Assert.DoesNotContain(Texts(rig.Details.Content), text => text.Contains("Load loss"));
     }
@@ -331,7 +337,7 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         Assert.Equal(VisualEffectAssetEditing.DefaultKeySpacingSeconds, animate.DurationSeconds);
 
         ClearHistory();
-        Assert.True(InspectorAdoptionAssert.Property<EffectKeyCurve>(rig.Inspector, "tracks/track_scale/key0/curve").TrySetValue(EffectKeyCurve.Accelerate));
+        Assert.True(InspectorAdoptionAssert.Property<CutsceneKeyCurve>(rig.Inspector, "tracks/track_scale/key0/curve").TrySetValue(CutsceneKeyCurve.Accelerate));
         Assert.Equal(EffectTrackInterpolation.Accelerate, Scale().Keys[0].Interpolation);
         UndoTheOnlyEntry();
         Assert.Null(Scale().Keys[0].Interpolation);
@@ -721,6 +727,51 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         Assert.True(rig.Document.IsDirty);
         Assert.Same(wait, rig.Details.BuiltFor);
         Assert.Equal("9", rig.TextBox("seconds").Text);
+    }
+
+    [Fact]
+    public void APathOrientationTheEngineWouldRefuse_IsSaidAsSoonAsItIsChosen()
+    {
+        var rig = Open(new JObject
+        {
+            ["type"] = "FollowPath",
+            ["entity"] = "box",
+            ["points"] = new JArray { new JObject { ["time"] = 0, ["position"] = new JObject { ["x"] = 0, ["y"] = 0, ["z"] = 0 } } },
+        });
+        using var physicsWorld = new PhysicsWorld(useExternalViewManagement: false, spacePolicy: new Identity3dZUpSimulationSpacePolicy());
+        var world = new CasaEngine.Framework.Scene.World.World();
+        typeof(CasaEngine.Framework.Scene.World.World).GetProperty("PhysicsWorld")!.SetValue(world, physicsWorld);
+        var box = new Entity { Name = "box", RootComponent = new PlainSceneComponent() };
+        world.AddEntity(box);
+        world.Update(FrameTime.FromElapsedTime(0f));
+        var action = rig.Root.Actions[0];
+        Assert.True(rig.Document.SelectAction(action));
+        const string reason = "is parallel to the vertical axis of the world";
+
+        rig.Document.SetPreviewWorldForTests(world, CutscenePreviewBinding.None);
+        Assert.DoesNotContain(Texts(rig.Details.MessagesStack), text => text.Contains(reason, StringComparison.Ordinal));
+
+        var orient = CutsceneActionPropertyEditor.FindProperty(action, "orient")!;
+        Assert.Null(rig.Document.SetProperty(action, orient, FollowPathOrientation.Path));
+        Assert.Contains(Texts(rig.Details.MessagesStack), text => text.Contains(reason, StringComparison.Ordinal));
+
+        // A forward axis that lies in the plane can be turned.
+        box.RootComponent.Orientation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathHelper.PiOver2);
+        rig.Document.SetPreviewWorldForTests(world, CutscenePreviewBinding.None);
+        Assert.DoesNotContain(Texts(rig.Details.MessagesStack), text => text.Contains(reason, StringComparison.Ordinal));
+    }
+
+    private sealed class PlainSceneComponent : SceneComponent
+    {
+        public PlainSceneComponent()
+        {
+        }
+
+        private PlainSceneComponent(PlainSceneComponent other) : base(other)
+        {
+        }
+
+        public override PlainSceneComponent Clone() => new(this);
     }
 
     [Fact]

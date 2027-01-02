@@ -279,7 +279,7 @@ public partial class CasaEngineGame : Game, IObservableUpdate
             graphicsDeviceManager.SynchronizeWithVerticalRetrace = projectSettings.VSyncEnabled;
             graphicsDeviceManager.PreferMultiSampling = false;
             graphicsDeviceManager.PreferredBackBufferFormat = SurfaceFormat.Color;
-            graphicsDeviceManager.PreferredDepthStencilFormat = DepthFormat.Depth24;
+            graphicsDeviceManager.PreferredDepthStencilFormat = DepthFormat.Depth24Stencil8;
             graphicsDeviceManager.GraphicsProfile = GraphicsProfile.HiDef;
         }
         else

@@ -92,17 +92,17 @@ public sealed class FollowPathCutsceneActionRuntimeTests
         Vector3 last = new(1.3f, 0.7f, -2.9f);
         FollowPathCutsceneActionData Make() => Path("Walker", (0f, Vector3.Zero), (0.4f, new Vector3(1f, 0f, 0f)), (1f, new Vector3(1f, 0f, -1f)), (1.5f, last));
 
-        Dictionary<int, Vector3> at30 = SampleEverySixthOfASecond(Make(), 1f / 30f, out Vector3 end30);
-        Dictionary<int, Vector3> at144 = SampleEverySixthOfASecond(Make(), 1f / 144f, out Vector3 end144);
+        var at30 = SampleEverySixthOfASecond(Make(), 1f / 30f, out Vector3 end30);
+        var at144 = SampleEverySixthOfASecond(Make(), 1f / 144f, out Vector3 end144);
 
         Assert.Equal(at30.Keys.Order(), at144.Keys.Order());
         Assert.True(at30.Count >= 8);
         foreach (int sixth in at30.Keys)
         {
-            AssertVector(at30[sixth], at144[sixth]);
+            AssertVector(at30[sixth].Position, at144[sixth].Position);
         }
 
-        AssertVector(new Vector3(5f / 6f, 0f, 0f), at30[2]);
+        AssertVector(new Vector3(5f / 6f, 0f, 0f), at30[2].Position);
         Assert.Equal(last, end30);
         Assert.Equal(last, end144);
     }
@@ -293,6 +293,90 @@ public sealed class FollowPathCutsceneActionRuntimeTests
             director.Step();
             AssertVector(path.PositionAt(step / 60d), walker.RootComponent!.Position);
         }
+    }
+
+    /// <summary>ADR-0638: a smooth, eased path with a turn time is played from the same computation as the one drawn.</summary>
+    [Fact]
+    public void ASmoothEasedPath_IsPlayedAsCutscenePathGivesIt_AtEveryStep()
+    {
+        World world = new();
+        Entity walker = AddWalker(world, "Walker", Vector3.Zero);
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(60);
+        FollowPathCutsceneActionData action = Smooth(Path("Walker",
+            (0f, Vector3.Zero), (0.5f, new Vector3(2f, 0f, 0f)), (1f, new Vector3(2f, 1f, -2f)), (1.5f, new Vector3(-1f, 1f, -2f))));
+        var path = new CutscenePath();
+        path.SetPoints(action.Points, action.Shape, action.Ease, Vector3.Up, action.TurnSeconds);
+
+        director.Play(Asset(action));
+        for (int step = 0; step < 90; step++)
+        {
+            director.Step();
+            AssertVector(path.PositionAt(step / 60d), walker.RootComponent!.Position);
+            Assert.True(path.TryGetHeading(step / 60d, out Vector3 heading));
+            AssertVector(heading, Forward(walker));
+        }
+
+        director.Step();
+        director.Step();
+        Assert.Equal(CutsceneRuntimeState.Completed, director.GetDebugSnapshot().State);
+        Assert.Equal(new Vector3(-1f, 1f, -2f), walker.RootComponent!.Position);
+    }
+
+    [Fact]
+    public void ASmoothEasedPath_DoesNotDependOnTheRateOfTheUpdates()
+    {
+        FollowPathCutsceneActionData Action() => Smooth(Path("Walker",
+            (0f, Vector3.Zero), (0.5f, new Vector3(2f, 0f, 0f)), (1f, new Vector3(2f, 0f, -3f))));
+
+        var slow = SampleEverySixthOfASecond(Action(), 1f / 30f, out Vector3 slowEnd);
+        var fast = SampleEverySixthOfASecond(Action(), 1f / 144f, out Vector3 fastEnd);
+
+        Assert.Equal(slowEnd, fastEnd);
+        Assert.NotEmpty(slow.Keys.Intersect(fast.Keys));
+        foreach (int sixth in slow.Keys.Intersect(fast.Keys))
+        {
+            AssertVector(slow[sixth].Position, fast[sixth].Position);
+            AssertVector(slow[sixth].Forward, fast[sixth].Forward);
+        }
+    }
+
+    [Fact]
+    public void TheFollowingUpdatesOfASmoothEasedPath_AllocateNothing()
+    {
+        World world = new();
+        AddWalker(world, "Walker", Vector3.Zero);
+        FollowPathCutsceneActionData action = Smooth(Path("Walker",
+            (0f, Vector3.Zero), (1f, new Vector3(1f, 0f, 0f)), (2f, new Vector3(1f, 0f, 1f)), (100f, new Vector3(5f, 0f, 5f))));
+        action.Points[2].Event = new EventCutsceneActionData { Name = "step" };
+        Play(world, action);
+        for (int index = 0; index < 5; index++)
+        {
+            Tick(world);
+        }
+
+        var frameTimes = new FrameTime[100];
+        for (int index = 0; index < frameTimes.Length; index++)
+        {
+            frameTimes[index] = NextFrameTime();
+        }
+
+        long before = AllocationWindow.Start();
+        for (int index = 0; index < frameTimes.Length; index++)
+        {
+            world.RuntimeSystems.Update(frameTimes[index]);
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(CutsceneRuntimeState.Playing, State(world));
+    }
+
+    private static FollowPathCutsceneActionData Smooth(FollowPathCutsceneActionData action)
+    {
+        action.Shape = FollowPathShape.Smooth;
+        action.Ease = FollowPathEase.InOut;
+        action.TurnSeconds = 0.25f;
+        action.Orient = FollowPathOrientation.Path;
+        return action;
     }
 
     [Fact]
@@ -518,14 +602,14 @@ public sealed class FollowPathCutsceneActionRuntimeTests
     }
 
     /// <summary>
-    /// Plays <paramref name="action"/> at <paramref name="delta"/> seconds an update, and keeps the position each update poses
+    /// Plays <paramref name="action"/> at <paramref name="delta"/> seconds an update, and keeps the pose each update gives
     /// when the time it read is a whole number of sixths of a second, keyed by that number.
     /// </summary>
-    private Dictionary<int, Vector3> SampleEverySixthOfASecond(FollowPathCutsceneActionData action, float delta, out Vector3 end)
+    private Dictionary<int, (Vector3 Position, Vector3 Forward)> SampleEverySixthOfASecond(FollowPathCutsceneActionData action, float delta, out Vector3 end)
     {
         World world = new();
         Entity walker = AddWalker(world, "Walker", Vector3.Zero);
-        var samples = new Dictionary<int, Vector3>();
+        var samples = new Dictionary<int, (Vector3 Position, Vector3 Forward)>();
         world.CutsceneDirector.Play(Asset(action));
         Start(world);
         while (State(world) == CutsceneRuntimeState.Playing)
@@ -536,7 +620,7 @@ public sealed class FollowPathCutsceneActionRuntimeTests
             int nearest = (int)Math.Round(sixths);
             if (Math.Abs(sixths - nearest) < 1e-4 && State(world) == CutsceneRuntimeState.Playing)
             {
-                samples[nearest] = walker.RootComponent!.Position;
+                samples[nearest] = (walker.RootComponent!.Position, Forward(walker));
             }
         }
 

@@ -8,12 +8,13 @@ public class CasaMguiBackendOwnershipTests
     private static readonly string RepoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
 
     [Fact]
-    public void CasaEngineProject_DoesNotReference_MguiMonoGameProject()
+    public void CasaEngineProject_ReferencesTheDrawingCodeOfMgui_NotItsContractsProject()
     {
         string projectText = File.ReadAllText(Path.Combine(RepoRoot, "CasaEngine", "CasaEngine.csproj"));
 
         Assert.DoesNotContain("MGUI.MonoGame.Integration.csproj", projectText, StringComparison.Ordinal);
-        Assert.DoesNotContain("MGUI.MonoGame.LegacyRenderer.csproj", projectText, StringComparison.Ordinal);
+        //  The drawing code of MGUI lives there (ADR-0639); the contracts project comes with the MGUI projects that already reference it.
+        Assert.Contains("MGUI.MonoGame.LegacyRenderer.csproj", projectText, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -75,9 +76,9 @@ public class CasaMguiBackendOwnershipTests
     [Fact]
     public void PrimitiveContext_Passes_ResolvedBlendState_To_PrimitiveBatch()
     {
-        string controllerText = File.ReadAllText(Path.Combine(RepoRoot, "CasaEngine", "Framework", "UI", "Backend", "MonoGame", "CasaDrawStateController.cs"));
+        string transactionText = ReadMguiDrawingSource("DrawTransaction.cs");
 
-        Assert.Matches(new Regex(@"PrimitiveBatch\.Begin\(\s*ref\s+\w+\s*,\s*ref\s+\w+\s*,\s*CurrentBlendState\s*\)", RegexOptions.CultureInvariant), controllerText);
+        Assert.Matches(new Regex(@"PrimitiveBatch\.Begin\(\s*\w+\s*,\s*CurrentSettings\.Transform\s*,\s*CurrentBlendState\s*\)", RegexOptions.CultureInvariant), transactionText);
 
         // Without an explicit blend state, MonoGame.Extended's PrimitiveBatch draws with NonPremultiplied and paints the
         // ColorWriteDisable stencil clip geometry of rounded borders over their content.
@@ -85,7 +86,6 @@ public class CasaMguiBackendOwnershipTests
         string[] sourceRoots =
         {
             Path.Combine(RepoRoot, "CasaEngine"),
-            Path.Combine(RepoRoot, "CasaEngine.AposShapes"),
             Path.Combine(RepoRoot, "CasaEngine.Editor"),
         };
 
@@ -175,7 +175,7 @@ public class CasaMguiBackendOwnershipTests
         string[] expectedFragments =
         {
             "## Target layering",
-            "`IShapeRenderer2D`",
+            "`MainRenderer.CreateForDrawingOnly`",
             "`OverlayViewPipeline` still exposes a dedicated vector overlay stage that runs before MGUI composition.",
             "## Surface target model",
             "## Validation matrix",
@@ -190,46 +190,33 @@ public class CasaMguiBackendOwnershipTests
     }
 
     [Fact]
-    public void PackageIsolation_UsesAposInOptionalBackend_AndNvgInEditorOnly()
+    public void PackageIsolation_KeepsAposOutOfTheEngine_AndNvgInEditorOnly()
     {
         string engineProject = File.ReadAllText(Path.Combine(RepoRoot, "CasaEngine", "CasaEngine.csproj"));
-        string aposBackendProject = File.ReadAllText(Path.Combine(RepoRoot, "CasaEngine.AposShapes", "CasaEngine.AposShapes.csproj"));
         string editorProject = File.ReadAllText(Path.Combine(RepoRoot, "CasaEngine.Editor", "CasaEngine.Editor.csproj"));
 
         Assert.DoesNotContain("Apos.Shapes", engineProject, StringComparison.Ordinal);
-        Assert.Contains("Apos.Shapes", aposBackendProject, StringComparison.Ordinal);
         Assert.DoesNotContain("NvgSharp", engineProject, StringComparison.Ordinal);
         Assert.Contains("NvgSharp", editorProject, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void BackendOptions_ExposeAposFactoryHelper()
+    public void DesktopRuntime_DrawsWithTheTransactionOfMgui_AndTheBackendHasNoDrawingCodeOfItsOwn()
     {
-        string optionsFile = File.ReadAllText(Path.Combine(RepoRoot, "CasaEngine", "Framework", "UI", "Backend", "MonoGame", "CasaMonoGameBackendOptions.cs"));
+        string backend = Path.Combine(RepoRoot, "CasaEngine", "Framework", "UI", "Backend", "MonoGame");
+        string runtime = File.ReadAllText(Path.Combine(backend, "CasaDesktopRuntime.cs"));
 
-        Assert.Contains("CasaEngine.AposShapes", optionsFile, StringComparison.Ordinal);
-        Assert.Contains("CreateOptionalAposShapeRenderer", optionsFile, StringComparison.Ordinal);
-    }
+        Assert.Contains("MainRenderer.CreateForDrawingOnly", runtime, StringComparison.Ordinal);
+        Assert.Contains("Renderer.BeginDrawTransaction", runtime, StringComparison.Ordinal);
 
-    [Fact]
-    public void CasaDrawTransaction_PublicPrimitiveEntryPoints_RouteThroughShapeRenderer()
-    {
-        string drawTransaction = File.ReadAllText(Path.Combine(RepoRoot, "CasaEngine", "Framework", "UI", "Backend", "MonoGame", "CasaDrawTransaction.cs"));
+        //  Every primitive entry point is the one of MGUI: no file of the backend opens a batch or implements the drawing context.
+        Regex ownDrawing = new(@"IUIDrawContext|IMonoGameDrawContext\s*,|class\s+\w*(DrawTransaction|ShapeRenderer|ClipManager)|SpriteBatch\.Begin\(", RegexOptions.CultureInvariant);
+        List<string> violations = EnumerateSourceFiles(new[] { backend })
+            .Where(filePath => ownDrawing.IsMatch(File.ReadAllText(filePath)))
+            .Select(filePath => Path.GetRelativePath(RepoRoot, filePath))
+            .ToList();
 
-        string[] expectedFragments =
-        {
-            "=> ShapeRenderer.FillRectangle",
-            "=> ShapeRenderer.StrokeRectangle",
-            "=> ShapeRenderer.StrokeAndFillCircle",
-            "=> ShapeRenderer.StrokeLineSegment",
-            "=> ShapeRenderer.FillTriangle",
-            "=> ShapeRenderer.FillQuadrilateralLinearClamp",
-        };
-
-        foreach (string fragment in expectedFragments)
-        {
-            Assert.Contains(fragment, drawTransaction, StringComparison.Ordinal);
-        }
+        Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
     }
 
     [Fact]
@@ -246,36 +233,41 @@ public class CasaMguiBackendOwnershipTests
     }
 
     [Fact]
-    public void ClipManager_Delegates_Strategies_To_DedicatedExecutors()
+    public void ClipManager_Handles_Each_Strategy_Apart()
     {
-        string clipManager = File.ReadAllText(Path.Combine(RepoRoot, "CasaEngine", "Framework", "UI", "Backend", "MonoGame", "Clipping", "CasaClipManager.cs"));
+        string clipManager = ReadMguiDrawingSource("Clipping", "ClipManager.cs");
 
-        Assert.Contains("CasaScissorClipExecutor", clipManager, StringComparison.Ordinal);
-        Assert.Contains("CasaStencilClipExecutor", clipManager, StringComparison.Ordinal);
-        Assert.Contains("CasaMaskClipExecutor", clipManager, StringComparison.Ordinal);
+        Assert.Contains("ClipStrategy.Scissor => PushScissor(resolution)", clipManager, StringComparison.Ordinal);
+        Assert.Contains("ClipStrategy.Stencil => PushStencil(resolution)", clipManager, StringComparison.Ordinal);
+        Assert.Contains("ClipStrategy.Mask => PushMask(resolution)", clipManager, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void RenderTargetService_EndsCurrentContext_BeforeSwitchingTargets()
+    public void SetRenderTarget_EndsCurrentContext_BeforeSwitchingTargets()
     {
-        string renderTargetService = File.ReadAllText(Path.Combine(RepoRoot, "CasaEngine", "Framework", "UI", "Backend", "MonoGame", "CasaRenderTargetService.cs"));
+        string transaction = ReadMguiDrawingSource("DrawTransaction.cs");
+        int start = transaction.IndexOf("public void SetRenderTarget(RenderTarget2D New, Color? ClearColor)", StringComparison.Ordinal);
+        Assert.True(start >= 0, "The transaction should switch render targets itself.");
 
-        int endContextIndex = renderTargetService.IndexOf("_owner.EndCurrentContext();", StringComparison.Ordinal);
-        int setTargetIndex = renderTargetService.IndexOf("_owner.GraphicsDevice.SetRenderTarget(renderTarget);", StringComparison.Ordinal);
+        int endContextIndex = transaction.IndexOf("EndDraw(CurrentContext);", start, StringComparison.Ordinal);
+        int setTargetIndex = transaction.IndexOf("GraphicsDevice.SetRenderTarget(New);", start, StringComparison.Ordinal);
 
-        Assert.True(endContextIndex >= 0, "The render target service should end the active draw context before switching targets.");
-        Assert.True(setTargetIndex >= 0, "The render target service should set the new render target explicitly.");
+        Assert.True(endContextIndex >= 0, "The active draw context should be ended before switching targets.");
+        Assert.True(setTargetIndex >= 0, "The new render target should be set explicitly.");
         Assert.True(endContextIndex < setTargetIndex, "The active draw context must be ended before GraphicsDevice.SetRenderTarget is called.");
     }
 
     [Fact]
-    public void MaskClipExecutor_UsesTemporaryRenderTargetPool_And_ReturnsTargets()
+    public void MaskClip_UsesTemporaryRenderTargetPool_And_ReturnsTargets()
     {
-        string maskExecutor = File.ReadAllText(Path.Combine(RepoRoot, "CasaEngine", "Framework", "UI", "Backend", "MonoGame", "Clipping", "CasaMaskClipExecutor.cs"));
+        string clipManager = ReadMguiDrawingSource("Clipping", "ClipManager.cs");
 
-        Assert.Contains("RenderTargetPool.Rent", maskExecutor, StringComparison.Ordinal);
-        Assert.Contains("RenderTargetPool.Return", maskExecutor, StringComparison.Ordinal);
+        Assert.Contains("RentTemporaryRenderTarget(", clipManager, StringComparison.Ordinal);
+        Assert.Contains("ReturnTemporaryRenderTarget(", clipManager, StringComparison.Ordinal);
     }
+
+    private static string ReadMguiDrawingSource(params string[] relativePath)
+        => File.ReadAllText(Path.Combine(RepoRoot, "MGUI", "MGUI.MonoGame.Integration", "Rendering", Path.Combine(relativePath)));
 
     private static List<string> CollectForbiddenTokenViolations(IEnumerable<string> sourceRoots, IEnumerable<string> forbiddenTokens)
     {

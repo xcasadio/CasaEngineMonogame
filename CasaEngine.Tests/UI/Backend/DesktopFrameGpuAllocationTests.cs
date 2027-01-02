@@ -21,7 +21,7 @@ namespace CasaEngine.Tests.UI.Backend;
 /// Real-GPU proof that a desktop frame drawn by the engine backend allocates nothing: the default window (title bar) holding an
 /// <see cref="MGStackPanel"/> with an <see cref="MGTextBlock"/> and an <see cref="MGSlider"/> (the <c>Full</c> fixture of the MGUI desktop
 /// frame measurements), updated by an <see cref="MGDesktop"/> on a <see cref="CasaDesktopRuntime"/> and drawn through a
-/// <see cref="CasaDrawTransaction"/> with the FontStashSharp text engine. All GPU work goes through <see cref="GpuDeviceHost"/>.<para/>
+/// <see cref="DrawTransaction"/> with the FontStashSharp text engine. All GPU work goes through <see cref="GpuDeviceHost"/>.<para/>
 /// What is proven at zero: the update and the draw of that fixture, at rest and during a drag of the slider thumb that leaves the label text
 /// unchanged, on a transaction created once, and on the real path, where <see cref="MGDesktop.Draw(float, DrawSettings)"/> asks the runtime for
 /// the one transaction it owns (ADR-0097). See also <see cref="TheStencilClip_TheTemporaryChanges_AndTheFrame_AllocateNothing"/>.
@@ -79,7 +79,7 @@ public class DesktopFrameGpuAllocationTests
 
         public CasaDesktopRuntime Runtime { get; }
         public MGDesktop Desktop { get; }
-        public CasaDrawTransaction Transaction { get; }
+        public DrawTransaction Transaction { get; }
         public MGSlider Slider { get; }
 
         public Harness(bool holdTheTransaction = true)
@@ -107,7 +107,7 @@ public class DesktopFrameGpuAllocationTests
 
             if (holdTheTransaction)
             {
-                Transaction = (CasaDrawTransaction)Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
+                Transaction = (DrawTransaction)Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
             }
 
             Frame(Outside, ButtonState.Released);
@@ -134,7 +134,7 @@ public class DesktopFrameGpuAllocationTests
             }
 
             Desktop.Draw(Transaction);
-            Transaction.EndCurrentContext();
+            Transaction.ForceBeginDraw(DrawContext.None);
         }
 
         public void Frame(Point position, ButtonState left)
@@ -310,7 +310,7 @@ public class DesktopFrameGpuAllocationTests
             try
             {
                 Harness harness = new();
-                CasaDrawTransaction dt = harness.Transaction;
+                DrawTransaction dt = harness.Transaction;
                 Rectangle full = new(0, 0, TargetWidth, TargetHeight);
                 Rectangle outer = new(10, 10, 200, 100);
                 Rectangle inner = new(50, 20, 300, 50);
@@ -323,7 +323,7 @@ public class DesktopFrameGpuAllocationTests
                 ClipHandle first = dt.PushRectangleClip(outer, true);
                 Assert.True(dt.CurrentSettings.UsesScissorTest);
                 Assert.Equal(outer, device.ScissorRectangle);
-                Assert.Equal(outer, dt.CurrentClipBounds);
+                Assert.Equal(outer, ((IUIRenderContext)dt).CurrentClipBounds);
                 Assert.Equal(ClipStrategy.Scissor, first.Resolution.Strategy);
                 Assert.Equal(outer, first.Resolution.Effective.Shape.Bounds);
                 Assert.True(first.Resolution.Effective.IntersectWithCurrentClip);
@@ -338,7 +338,7 @@ public class DesktopFrameGpuAllocationTests
 
                 ClipHandle removed = dt.PushRectangleClip(null, false);
                 Assert.False(dt.CurrentSettings.UsesScissorTest);
-                Assert.Null(dt.CurrentClipBounds);
+                Assert.Null(((IUIRenderContext)dt).CurrentClipBounds);
                 Assert.Equal(full, device.ScissorRectangle);
                 Assert.Equal(ClipStrategy.None, removed.Resolution.Strategy);
 
@@ -364,7 +364,7 @@ public class DesktopFrameGpuAllocationTests
                 using (dt.PushRectangleClip(inner, false))
                 {
                     Assert.Equal(inner, device.ScissorRectangle);
-                    Assert.Equal(inner, dt.CurrentClipBounds);
+                    Assert.Equal(inner, ((IUIRenderContext)dt).CurrentClipBounds);
                 }
 
                 Assert.Equal(full, device.ScissorRectangle);
@@ -577,7 +577,7 @@ public class DesktopFrameGpuAllocationTests
                 using RenderTarget2D target = CreateTarget(device);
                 DrawSettings changed = DrawSettings.Default with { BlendType = BlendType.Opaque };
 
-                CasaDrawTransaction first = (CasaDrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: false);
+                DrawTransaction first = (DrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: false);
                 first.SetDrawSettings(changed);
                 using (first.PushRectangleClip(new Rectangle(10, 10, 50, 50), true))
                 {
@@ -588,14 +588,14 @@ public class DesktopFrameGpuAllocationTests
                 first.Dispose();
 
                 DrawSettings initial = DrawSettings.Default with { SamplerType = SamplerType.LinearClamp };
-                CasaDrawTransaction second = (CasaDrawTransaction)harness.Runtime.BeginDrawTransaction(initial, deferBegin: true);
+                DrawTransaction second = (DrawTransaction)harness.Runtime.BeginDrawTransaction(initial, deferBegin: true);
                 Assert.Same(first, second);
                 Assert.Same(initial, second.CurrentSettings);
                 Assert.Equal(DrawSettings.Default, second.PreviousSettings);
                 Assert.Equal(0, second.ClipDiagnostics.ScissorClipCount);
                 second.Dispose();
 
-                CasaDrawTransaction third = (CasaDrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: false);
+                DrawTransaction third = (DrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: false);
                 Assert.Same(first, third);
                 third.Dispose();
             }
@@ -652,16 +652,16 @@ public class DesktopFrameGpuAllocationTests
             try
             {
                 Harness harness = new(holdTheTransaction: false);
-                CasaDrawTransaction known = (CasaDrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
+                DrawTransaction known = (DrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
                 known.Dispose();
 
                 using RenderTarget2D target = CreateTarget(device);
-                CasaDrawTransaction failing = (CasaDrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: false);
+                DrawTransaction failing = (DrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: false);
                 failing.DrawTextureTo(failing.WhitePixel, null, new Rectangle(0, 0, 64, 64));
                 Assert.Throws<ArgumentNullException>(() => failing.DrawTextureTo((Texture2D)null, null, new Rectangle(0, 0, 8, 8)));
                 failing.Dispose();
 
-                CasaDrawTransaction next = (CasaDrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
+                DrawTransaction next = (DrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
                 bool sameObject = ReferenceEquals(known, failing) && ReferenceEquals(known, next);
                 next.Dispose();
 
@@ -690,13 +690,13 @@ public class DesktopFrameGpuAllocationTests
             try
             {
                 Harness harness = new(holdTheTransaction: false);
-                CasaDrawTransaction known = (CasaDrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
+                DrawTransaction known = (DrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
                 known.Dispose();
 
                 using RenderTarget2D target = CreateTarget(device);
-                CasaDrawTransaction failing = (CasaDrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: false);
+                DrawTransaction failing = (DrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: false);
                 failing.DrawTextureTo(failing.WhitePixel, null, new Rectangle(0, 0, 64, 64));
-                harness.Runtime.SpriteBatch.End();
+                harness.Runtime.Renderer.SpriteBatch.End();
                 bool threw = false;
                 try
                 {
@@ -707,7 +707,7 @@ public class DesktopFrameGpuAllocationTests
                     threw = true;
                 }
 
-                CasaDrawTransaction next = (CasaDrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
+                DrawTransaction next = (DrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
                 bool sameObject = ReferenceEquals(known, failing) && ReferenceEquals(known, next);
                 next.Dispose();
 
@@ -738,10 +738,10 @@ public class DesktopFrameGpuAllocationTests
             {
                 //  The first request of a runtime.
                 CasaDesktopRuntime fresh = CasaMonoGameBackendBootstrap.Create(new TestRenderHost(GpuDeviceHost.Instance.Game)).Runtime;
-                fresh.SpriteBatch.Begin();
+                fresh.Renderer.SpriteBatch.Begin();
                 Exception first = Assert.ThrowsAny<Exception>(() => fresh.BeginDrawTransaction(DrawSettings.Default, deferBegin: false));
                 Assert.DoesNotContain("already open", first.Message, StringComparison.OrdinalIgnoreCase);
-                fresh.SpriteBatch.End();
+                fresh.Renderer.SpriteBatch.End();
                 IUIDrawTransaction afterFirst = fresh.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
                 afterFirst.Dispose();
                 IUIDrawTransaction again = fresh.BeginDrawTransaction(DrawSettings.Default, deferBegin: false);
@@ -752,10 +752,10 @@ public class DesktopFrameGpuAllocationTests
                 Harness harness = new(holdTheTransaction: false);
                 IUIDrawTransaction known = harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
                 known.Dispose();
-                harness.Runtime.SpriteBatch.Begin();
+                harness.Runtime.Renderer.SpriteBatch.Begin();
                 Exception later = Assert.ThrowsAny<Exception>(() => harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: false));
                 Assert.DoesNotContain("already open", later.Message, StringComparison.OrdinalIgnoreCase);
-                harness.Runtime.SpriteBatch.End();
+                harness.Runtime.Renderer.SpriteBatch.End();
 
                 using RenderTarget2D target = CreateTarget(device);
                 IUIDrawTransaction next = harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
@@ -787,7 +787,7 @@ public class DesktopFrameGpuAllocationTests
             try
             {
                 Harness harness = new();
-                CasaDrawTransaction dt = harness.Transaction;
+                DrawTransaction dt = harness.Transaction;
                 ClipGeometry geometry = new(
                     new List<Vector2> { new(10, 10), new(100, 10), new(10, 100) },
                     new List<int> { 0, 1, 2 });
@@ -847,14 +847,14 @@ public class DesktopFrameGpuAllocationTests
             try
             {
                 Harness harness = new();
-                CasaDrawTransaction dt = harness.Transaction;
+                DrawTransaction dt = harness.Transaction;
                 long gradientBytes = Measure(() => dt.FillQuadrilateralLinearClamp(Vector2.Zero, new Vector2(0, 0), Color.Red,
                     new Vector2(50, 0), Color.Green, new Vector2(50, 50), Color.Blue, new Vector2(0, 50), Color.White));
                 long circleBytes = Measure(() => dt.StrokeCircle(new Vector2(100, 100), Color.White, 40, 3, 32, DrawContext.Primitives));
                 long ellipseBytes = Measure(() => dt.StrokeEllipse(new Vector2(200, 100), 40, 20, Color.White, 3, 32, DrawContext.Primitives));
 
                 //  The resolver of the backend never picks the mask strategy, so the clip is pushed on the manager directly.
-                object manager = typeof(CasaDrawTransaction).GetProperty("ClipManager", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(dt);
+                object manager = typeof(DrawTransaction).GetProperty("ClipManager", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(dt);
                 Func<ClipResolveResult, ClipHandle> pushMask = manager.GetType().GetMethod("PushMask", BindingFlags.Instance | BindingFlags.NonPublic)
                     .CreateDelegate<Func<ClipResolveResult, ClipHandle>>(manager);
                 ClipDefinition definition = ClipDefinition.ArbitraryGeometry(new Rectangle(10, 10, 90, 90),
@@ -892,7 +892,7 @@ public class DesktopFrameGpuAllocationTests
             try
             {
                 Harness harness = new();
-                CasaDrawTransaction dt = harness.Transaction;
+                DrawTransaction dt = harness.Transaction;
                 IUIRenderContext context = dt;
                 DrawSettings changed = dt.CurrentSettings with { BlendType = BlendType.Opaque };
                 DrawSettings changedAgain = dt.CurrentSettings with { BlendType = BlendType.Additive };
@@ -933,7 +933,7 @@ public class DesktopFrameGpuAllocationTests
             try
             {
                 Harness harness = new();
-                CasaDrawTransaction dt = harness.Transaction;
+                DrawTransaction dt = harness.Transaction;
                 IUIRenderContext context = dt;
                 DrawSettings initial = dt.CurrentSettings;
                 DrawSettings first = initial with { BlendType = BlendType.Opaque };
@@ -975,7 +975,7 @@ public class DesktopFrameGpuAllocationTests
                 DrawStateHandle targetBeforeRearm = dt.SetRenderTargetTemporary(other, null);
                 device.SetRenderTarget(target);
                 dt.Dispose();
-                CasaDrawTransaction rearmed = (CasaDrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
+                DrawTransaction rearmed = (DrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
                 Assert.Same(dt, rearmed);
                 DrawSettings rearmedSettings = rearmed.CurrentSettings;
                 DrawStateHandle afterRearm = rearmed.SetDrawSettingsTemporary(second);
@@ -1008,7 +1008,7 @@ public class DesktopFrameGpuAllocationTests
             try
             {
                 Harness harness = new();
-                CasaDrawTransaction dt = harness.Transaction;
+                DrawTransaction dt = harness.Transaction;
                 IUIRenderContext context = dt;
                 Matrix outer = Matrix.CreateTranslation(1, 2, 0);
                 Matrix inner = Matrix.CreateScale(2);
@@ -1029,7 +1029,7 @@ public class DesktopFrameGpuAllocationTests
                 dt.Dispose();
                 long acrossRearmBytes = Measure(() =>
                 {
-                    CasaDrawTransaction rearmed = (CasaDrawTransaction)harness.Runtime.BeginDrawTransaction(RearmSettings[RearmIndex++ & 1], deferBegin: true);
+                    DrawTransaction rearmed = (DrawTransaction)harness.Runtime.BeginDrawTransaction(RearmSettings[RearmIndex++ & 1], deferBegin: true);
                     rearmed.SetTransformTemporary(outer).Dispose();
                     rearmed.Dispose();
                 });
@@ -1061,7 +1061,7 @@ public class DesktopFrameGpuAllocationTests
             try
             {
                 Harness harness = new();
-                CasaDrawTransaction dt = harness.Transaction;
+                DrawTransaction dt = harness.Transaction;
                 Rectangle first = new(10, 10, 100, 100);
                 Rectangle second = new(20, 30, 40, 50);
                 Rectangle start = device.ScissorRectangle;
@@ -1083,7 +1083,7 @@ public class DesktopFrameGpuAllocationTests
 
                 ClipHandle beforeRearm = dt.PushRectangleClip(first, false);
                 dt.Dispose();
-                CasaDrawTransaction rearmed = (CasaDrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
+                DrawTransaction rearmed = (DrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: true);
                 Assert.Same(dt, rearmed);
                 Assert.False(beforeRearm.IsActive);
                 ClipHandle afterRearm = rearmed.PushRectangleClip(second, false);
@@ -1138,7 +1138,7 @@ public class DesktopFrameGpuAllocationTests
         using RenderTarget2D target = new(device, 128, 128, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
         device.SetRenderTarget(target);
         device.Clear(ClearOptions.Target | ClearOptions.Stencil | ClearOptions.DepthBuffer, Color.CornflowerBlue, 1.0f, 0);
-        CasaDrawTransaction dt = (CasaDrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default with { RasterizerType = RasterizerType.Solid },
+        DrawTransaction dt = (DrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default with { RasterizerType = RasterizerType.Solid },
             deferBegin: false);
         try
         {
@@ -1210,7 +1210,7 @@ public class DesktopFrameGpuAllocationTests
     {
         GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
         using RenderTarget2D target = CreateTarget(device);
-        CasaDrawTransaction dt = (CasaDrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: false);
+        DrawTransaction dt = (DrawTransaction)harness.Runtime.BeginDrawTransaction(DrawSettings.Default, deferBegin: false);
         try
         {
                 Matrix outer = Matrix.CreateTranslation(20, 10, 0);

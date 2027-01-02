@@ -949,6 +949,21 @@ public static class CutsceneAssetJsonWriter
         {
             node["yaw_offset_degrees"] = yawOffsetDegrees;
         }
+
+        if (action.Shape != FollowPathShape.Linear)
+        {
+            node["shape"] = action.Shape.ToString();
+        }
+
+        if (action.Ease != FollowPathEase.None)
+        {
+            node["ease"] = action.Ease.ToString();
+        }
+
+        if (action.TurnSeconds != 0f)
+        {
+            node["turn_seconds"] = action.TurnSeconds;
+        }
     }
 
     // A value at its default is not written, nor an empty text.

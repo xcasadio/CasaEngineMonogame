@@ -197,7 +197,9 @@ public static class AnimationEventListEdits
         return new AnimationEventListEdit(Sort(result), [id], null, true);
     }
 
-    private static bool IsSame(AnimationEventAsset left, AnimationEventAsset right)
+    /// <summary>The one rule of the editors: two events are the same when everything is equal, sound included, and their
+    /// times are the same instant. The same event is kept once; events that differ, even by the sound alone, all stay.</summary>
+    internal static bool IsSame(AnimationEventAsset left, AnimationEventAsset right)
         => Math.Abs(left.TimeSeconds - right.TimeSeconds) < SameInstant
            && (left with { TimeSeconds = right.TimeSeconds }).Equals(right);
 

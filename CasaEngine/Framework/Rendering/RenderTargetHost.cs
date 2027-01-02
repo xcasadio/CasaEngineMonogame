@@ -39,14 +39,14 @@ public sealed class RenderTargetHost : IViewHost
     /// <param name="width">Initial texture width in pixels.</param>
     /// <param name="height">Initial texture height in pixels.</param>
     /// <param name="surfaceFormat">Texture format. Default: Color.</param>
-    /// <param name="depthFormat">Depth buffer format. Default: Depth24.</param>
+    /// <param name="depthFormat">Depth buffer format. Default: Depth24Stencil8.</param>
     public RenderTargetHost(
         ViewId        viewId,
         GraphicsDevice graphicsDevice,
         int            width,
         int            height,
         SurfaceFormat  surfaceFormat = SurfaceFormat.Color,
-        DepthFormat    depthFormat   = DepthFormat.Depth24)
+        DepthFormat    depthFormat   = DepthFormat.Depth24Stencil8)
     {
         ViewId   = viewId;
         _surface = new RenderTargetSurface(graphicsDevice, width, height, surfaceFormat, depthFormat);

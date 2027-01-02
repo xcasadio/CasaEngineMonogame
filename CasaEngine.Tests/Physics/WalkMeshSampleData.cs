@@ -86,6 +86,19 @@ internal static class WalkMeshSampleData
     public const string StepEventName = "step";
     public const double WalkPointInterval = 0.5;
 
+    // The curved path (ADR-0638): a smooth FollowPath of the guide, an arrow with no controller that the script plays on C.
+    public const string GuideName = "guide";
+    public const string StrollCutsceneFile = "Cutscenes/stroll.cutscene";
+    public const string StrollCutsceneName = "stroll-cutscene";
+    public const double GuideHeight = 0.35;
+
+    /// <summary>The time and floor position of each point of the curved path, in order; the guide starts on the first.</summary>
+    public static readonly (double Time, double X, double Y, double Floor)[] StrollPoints =
+    [
+        (0.0, -7.5, -3.4, 0), (1.75, -3.0, -3.2, 0), (3.0, -0.8, -2.4, 0), (3.9, -0.8, -0.7, 0), (4.5, 0.0, 0.0, 0),
+        (5.1, 1.0, 0.0, 0.5), (6.3, 3.0, 0.0, 1.5), (6.9, 4.0, 0.0, 2.0), (8.5, 6.5, 0.8, 2.0),
+    ];
+
     /// <summary>The floor positions of the walk, in order; the first is the start of the player.</summary>
     public static readonly (double X, double Y)[] WalkFloorPoints =
     [
@@ -196,6 +209,7 @@ internal static class WalkMeshSampleData
     public static readonly Guid WalkCutsceneId = Id(40);
     public static readonly Guid StepWavId = Id(41);
     public static readonly Guid StepSoundId = Id(42);
+    public static readonly Guid StrollCutsceneId = Id(43);
 
     public static Guid ImageId(int color) => Id(10 + color * 3);
 
@@ -421,7 +435,7 @@ internal static class WalkMeshSampleData
     }
 
     /// <summary>The names of the entities of the world, in order.</summary>
-    public static string[] EntityNames => ["camera", "field", "player", "follower", "patrol", "pillar", "ladder", .. Scenery.Select(decor => decor.Name)];
+    public static string[] EntityNames => ["camera", "field", "player", "follower", "patrol", "pillar", "ladder", GuideName, .. Scenery.Select(decor => decor.Name)];
 
     public static byte[] BuildWorld()
     {
@@ -447,6 +461,10 @@ internal static class WalkMeshSampleData
             EntityReference(4, "patrol", BoxRoot(PatrolStart, (0.6, 0.6, 0.8), 1), Controller(2.5, false, true), Solid(0.35, 0.5, true)),
             EntityReference(5, "pillar", BoxRoot(PillarPosition, (0.8, 0.8, 2.0), 3), Solid(0.5, 1.2, true)),
             EntityReference(6, "ladder", BoxRoot(LadderPolePosition, (0.12, 0.12, 3.0), 3)),
+            // Turned a quarter turn about X: its forward axis (-Z) is then +Y, horizontal, so that orient: Path can turn it.
+            EntityReference(7, GuideName, BoxRoot(
+                (StrollPoints[0].X, StrollPoints[0].Y, StrollPoints[0].Floor + GuideHeight), (0.5, 0.3, 0.6), ColorIndex("gate"),
+                Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathHelper.PiOver2))),
         };
 
         var slope = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)-RampAngle);
@@ -501,6 +519,35 @@ internal static class WalkMeshSampleData
             ["version"] = 2,
             ["schema_version"] = 2,
             ["root_action"] = new JObject { ["type"] = "FollowPath", ["entity"] = "player", ["points"] = points },
+        };
+        return Utf8(cutscene.ToString(Formatting.Indented) + "\n");
+    }
+
+    public static byte[] BuildStrollCutscene()
+    {
+        var points = new JArray();
+        foreach (var (time, x, y, floor) in StrollPoints)
+        {
+            points.Add(new JObject { ["time"] = R(time), ["position"] = Vec(x, y, floor + GuideHeight) });
+        }
+
+        var cutscene = new JObject
+        {
+            ["id"] = StrollCutsceneId.ToString(),
+            ["name"] = StrollCutsceneName,
+            ["type"] = "CutsceneAsset",
+            ["version"] = 2,
+            ["schema_version"] = 2,
+            ["root_action"] = new JObject
+            {
+                ["type"] = "FollowPath",
+                ["entity"] = GuideName,
+                ["orient"] = "Path",
+                ["shape"] = "Smooth",
+                ["ease"] = "InOut",
+                ["turn_seconds"] = 0.4,
+                ["points"] = points,
+            },
         };
         return Utf8(cutscene.ToString(Formatting.Indented) + "\n");
     }
@@ -606,6 +653,7 @@ internal static class WalkMeshSampleData
             Info(CollisionMeshId, CollisionMeshName, "Meshes\\field.collisionMesh", "collisionmesh"),
             Info(BoxModelId, "box-model", "Models\\box.staticModel", "staticmodel"),
             Info(WalkCutsceneId, WalkCutsceneName, "Cutscenes\\walk.cutscene", "cutscene"),
+            Info(StrollCutsceneId, StrollCutsceneName, "Cutscenes\\stroll.cutscene", "cutscene"),
             Info(StepWavId, "step-wav", "Audio\\step.wav", "wav"),
             Info(StepSoundId, "step-sound", "Audio\\step.sound", "sound"),
         };
@@ -652,6 +700,7 @@ internal static class WalkMeshSampleData
             [WorldFile] = BuildWorld(),
             ["Meshes/field.collisionMesh"] = BuildCollisionMesh(),
             [WalkCutsceneFile] = BuildWalkCutscene(),
+            [StrollCutsceneFile] = BuildStrollCutscene(),
             ["Audio/step.wav"] = BuildStepWav(),
             ["Audio/step.sound"] = BuildStepSound(),
         };

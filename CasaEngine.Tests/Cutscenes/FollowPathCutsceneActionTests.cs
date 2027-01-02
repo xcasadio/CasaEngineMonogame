@@ -100,6 +100,73 @@ public sealed class FollowPathCutsceneActionTests
         Assert.Equal("$walker", CutsceneRoles.GetEntityReference(declared.RootAction!));
     }
 
+    [Fact]
+    public void SaveLoad_OfTheShapeTheEaseAndTheTurnTime_RoundTripsThem()
+    {
+        FollowPathCutsceneActionData action = Load("""
+            {
+              "type": "FollowPath", "entity": "Walker", "shape": "Smooth", "ease": "InOut", "turn_seconds": 0.25,
+              "points": [ { "time": 0, "position": { "x": 0, "y": 0, "z": 0 } } ]
+            }
+            """);
+
+        Assert.Equal(FollowPathShape.Smooth, action.Shape);
+        Assert.Equal(FollowPathEase.InOut, action.Ease);
+        Assert.Equal(0.25f, action.TurnSeconds);
+
+        var node = new JObject();
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = action }, node);
+        Assert.Equal(2, node["version"]!.Value<int>());
+        var root = (JObject)node["root_action"]!;
+        Assert.Equal("Smooth", root["shape"]!.ToString());
+        Assert.Equal("InOut", root["ease"]!.ToString());
+        Assert.Equal(0.25f, root["turn_seconds"]!.Value<float>());
+
+        var copy = Assert.IsType<FollowPathCutsceneActionData>(CutsceneActionCatalog.Clone(action));
+        Assert.Equal((action.Shape, action.Ease, action.TurnSeconds), (copy.Shape, copy.Ease, copy.TurnSeconds));
+    }
+
+    [Fact]
+    public void SaveLoad_WritesNoneOfThemAtItsDefault_EvenWhenTheFileSpellsItOut()
+    {
+        FollowPathCutsceneActionData action = Load("""
+            {
+              "type": "FollowPath", "entity": "Walker", "shape": "Linear", "ease": "None", "turn_seconds": 0,
+              "points": [ { "time": 0, "position": { "x": 0, "y": 0, "z": 0 } } ]
+            }
+            """);
+
+        var node = new JObject();
+        CutsceneAssetJsonWriter.Save(new CutsceneAsset { RootAction = action }, node);
+
+        Assert.Equal(["type", "entity", "points"], ((JObject)node["root_action"]!).Properties().Select(property => property.Name).ToArray());
+    }
+
+    [Fact]
+    public void Validate_RefusesAShapeOrAnEaseOrATurnTimeThatIsWrong()
+    {
+        const string Points = """ "points": [ { "time": 0, "position": { "x": 0, "y": 0, "z": 0 } } ] }""";
+        (string Field, string Message)[] cases =
+        [
+            ("\"shape\": \"Round\"", "FollowPath.shape must be one of Linear, Smooth"),
+            ("\"ease\": 1", "FollowPath.ease must be one of None, In, Out, InOut"),
+            ("\"turn_seconds\": -1", "FollowPath.turn_seconds must be a finite number greater than or equal to zero, but is -1."),
+            ("\"turn_seconds\": \"slow\"", "FollowPath.turn_seconds must be a number"),
+        ];
+
+        foreach ((string field, string message) in cases)
+        {
+            CutsceneValidationMessage error = Assert.Single(ValidateAction(JObject.Parse($"{{ \"type\": \"FollowPath\", \"entity\": \"Walker\", {field}, {Points}")));
+
+            Assert.Equal("root_action", error.Path);
+            Assert.StartsWith(message, error.Message);
+        }
+
+        var action = Action("Walker");
+        action.TurnSeconds = float.NaN;
+        Assert.StartsWith("FollowPath.turn_seconds", Assert.Single(new CutsceneAsset { RootAction = action }.Validate().Messages).Message);
+    }
+
     [Theory]
     [InlineData("""{ "type": "FollowPath", "points": [ { "time": 0, "position": { "x": 0, "y": 0, "z": 0 } } ] }""", "root_action", "FollowPath.entity is required.")]
     [InlineData("""{ "type": "FollowPath", "entity": "Walker" }""", "root_action", "FollowPath.points must hold at least one point.")]
@@ -167,6 +234,26 @@ public sealed class FollowPathCutsceneActionTests
             """);
 
         Assert.True(new CutsceneAsset { RootAction = action }.Validate().IsValid);
+    }
+
+    /// <summary>The sample file of the engine that holds a path: reading and saving it writes the same text.</summary>
+    [Fact]
+    public void TheSampleCutsceneWithAPath_IsSavedAsItWas()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory != null && !Directory.Exists(Path.Combine(directory.FullName, "Projects", "WalkMeshSample")))
+        {
+            directory = directory.Parent;
+        }
+
+        Assert.NotNull(directory);
+        string text = File.ReadAllText(Path.Combine(directory.FullName, "Projects", "WalkMeshSample", "Cutscenes", "walk.cutscene"));
+        var asset = new CutsceneAsset();
+        asset.Load(JObject.Parse(text));
+        var saved = new JObject();
+        CutsceneAssetJsonWriter.Save(asset, saved);
+
+        Assert.Equal(text.ReplaceLineEndings("\n").TrimEnd(), saved.ToString().ReplaceLineEndings("\n"));
     }
 
     private static FollowPathCutsceneActionData Action(string entity)

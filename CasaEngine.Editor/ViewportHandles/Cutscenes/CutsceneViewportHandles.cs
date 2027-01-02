@@ -241,7 +241,8 @@ internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposab
 
     private string? AddPointAt(FollowPathCutsceneActionData action, float time)
     {
-        List<FollowPathPoint>? points = FollowPathEditing.TryInsertAt(action.Points, time, out int index, out string error);
+        List<FollowPathPoint>? points = FollowPathEditing.TryInsertAt(
+            action.Points, time, out int index, out string error, (_content as FollowPathHandleContent)?.DrawnPath);
         if (points == null)
         {
             return Report(error);
@@ -364,6 +365,11 @@ internal sealed class CutsceneViewportHandles : IViewportHandleSource, IDisposab
     // The parent may move with the playhead. During a replay the last pose stays, until the replay measures it again.
     private void UpdateFrame()
     {
+        if (_content is FollowPathHandleContent path)
+        {
+            path.SetUp(_document.PreviewUp);
+        }
+
         if (_content is not AnimateTransformHandleContent content)
         {
             return;

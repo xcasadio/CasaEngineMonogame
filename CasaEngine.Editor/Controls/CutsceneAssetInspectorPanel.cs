@@ -2462,6 +2462,36 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         return points == null ? error : SetFollowPathPoints(action, points, "Start FollowPath at the entity");
     }
 
+    /// <summary>The vertical axis of the world of the preview, by the rule of the cutscene actions (ADR-0303).</summary>
+    internal Vector3 PreviewUp => PreviewWorld?.PhysicsWorld?.SpacePolicy?.Up ?? Vector3.Up;
+
+    /// <summary>
+    /// Gives the points between the first and the last one the times of a regular speed, as one entry of the history. Returns
+    /// why it is refused, or null.
+    /// </summary>
+    internal string? DistributeTimes(FollowPathCutsceneActionData action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        // The curve turns about the vertical axis of the world: without the world of the cutscene, the times would be those of
+        // another curve than the one the game plays.
+        bool neutral = !_hasPreviewWorldForTests && _preview?.IsNeutralWorld == true;
+        if (action.Shape == FollowPathShape.Smooth && (PreviewWorld == null || neutral))
+        {
+            return "Choose the preview world of the cutscene first: the curve of a smooth path depends on its vertical axis.";
+        }
+
+        var points = FollowPathEditing.TryDistributeTimes(action.Points, action.Shape, PreviewUp, out string error);
+        if (points == null)
+        {
+            return error;
+        }
+
+        return FollowPathEditing.AreSame(action.Points, points)
+            ? null
+            : SetFollowPathPoints(action, points, "Distribute the times of FollowPath");
+    }
+
     /// <summary>The time of the timeline at which an action first starts, 0 when it has no bar.</summary>
     internal double GetActionStartSeconds(CutsceneActionData action)
         => FindPrimaryItem(BuildTimelineLayout(_session?.Asset.RootAction), action)?.StartSeconds ?? 0d;

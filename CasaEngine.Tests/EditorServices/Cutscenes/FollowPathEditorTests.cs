@@ -43,7 +43,7 @@ public sealed class FollowPathEditorTests
 
         var properties = CutsceneActionPropertyEditor.GetProperties(action);
 
-        Assert.Equal(["entity", "seconds", "orient", "yaw_offset_degrees"], properties.Select(property => property.Key).ToArray());
+        Assert.Equal(["entity", "seconds", "orient", "yaw_offset_degrees", "shape", "ease", "turn_seconds"], properties.Select(property => property.Key).ToArray());
         Assert.Equal(CutsceneActionPropertySemantic.Entity, properties[0].Semantic);
         Assert.Equal(CutsceneActionPropertyKind.Enum, properties[2].Kind);
         Assert.Null(CutsceneActionPropertyEditor.FindProperty(action, "points"));
@@ -127,7 +127,7 @@ public sealed class FollowPathEditorTests
         Assert.Equal(CutsceneActionTypes.FollowPath, document.RootAction!.Type);
         Assert.Equal(
             [
-                "entity=$walker", "points=3", "seconds=1", "orient=Path", "yaw_offset_degrees=90",
+                "entity=$walker", "points=3", "seconds=1", "orient=Path", "yaw_offset_degrees=90", "shape=Linear", "ease=None", "turn_seconds=0",
                 "points[0]=0 s at 0, 0, 0", "points[1]=0.5 s at 1, 0, -2.5  event step: left", "points[2]=1 s at 1, 1, 1  event halt",
             ],
             document.RootAction.Properties.Select(property => $"{property.Name}={property.Value}").ToArray());

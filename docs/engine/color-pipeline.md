@@ -134,7 +134,7 @@ For the demos, the harness variables `CASAENGINE_DEMO_COLOR_PIPELINE`, `CASAENGI
 - **Mipmaps are averaged in encoded space (open point O4).** The mip chain (ADR-0101) is built from display values; a high-contrast texture is slightly darker in `LinearHdr` when minified.
 - **Emissive colours are treated as display colours.** `EmissiveColor` is decoded like any colour, so an emissive colour is a display colour (at most 1 per channel), not a radiance that can exceed 1; a material cannot yet emit more than white.
 - **3D lines are covered by a text test only.** `Line3dRendererComponent` binds the constant (proved by a test on the shader text); no demo draws 3D lines in the measurement scene.
-- **`TexturedPrimitive.fx` is shared with the UI backend.** The particle renderer uses its own clone of the effect and binds the constant; the MGUI backend keeps its own instance and never binds it, so the interface keeps its display colours.
+- **`TexturedPrimitive.fx` has one user, the particle renderer.** It uses its own clone of the effect and binds the constant. The interface is drawn by MGUI and keeps its display colours (ADR-0639).
 - **`DebugSolidColor.fx` is not decoded.** Nothing draws with it since the gizmo of the editor was replaced (ADR-0598).
 - **`LegacySkyCube.fx` is bound only by a game.** The engine does not draw it; it exposes `ColorPipelineIsLinear`, and a game drawing it in `LinearHdr` must bind the constant.
 - **Format fallback.** If the device refuses `HalfVector4`, the pipeline falls back to `HdrBlendable`, then to `Color`, logged once. With `Color` the target clips above 1 and cannot hold a decoded dark value: the image is then neither HDR nor accurate in the darks.

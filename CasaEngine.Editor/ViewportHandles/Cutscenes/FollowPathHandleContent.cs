@@ -22,10 +22,14 @@ internal sealed class FollowPathHandleContent : ICutsceneMovementContent
 
     public const double MarkSeconds = 0.1;
 
+    /// <summary>The lines drawn for a segment of a curve.</summary>
+    public const int CurveSteps = 16;
+
     private readonly CutsceneEditSession _session;
     private readonly FollowPathCutsceneActionData _action;
     private List<FollowPathPoint> _draft = [];
     private Vector3 _startPosition;
+    private Vector3 _up = Vector3.Up;
     private bool _isDrawable;
     private bool _isEditing;
     private long _version;
@@ -47,6 +51,19 @@ internal sealed class FollowPathHandleContent : ICutsceneMovementContent
     /// <summary>The draft as a path, which the drawn lines and marks follow.</summary>
     public CutscenePath Path { get; } = new();
 
+    /// <summary><see cref="Path"/> when the points have their times and positions, else null.</summary>
+    public CutscenePath? DrawnPath => _isDrawable ? Path : null;
+
+    /// <summary>The vertical axis of the world of the preview, which the shape of a smooth path depends on.</summary>
+    public void SetUp(Vector3 up)
+    {
+        if (_up != up)
+        {
+            _up = up;
+            Redraw();
+        }
+    }
+
     public long Version => _version;
 
     public ViewportSharedAsset? SharedAsset => null;
@@ -63,11 +80,11 @@ internal sealed class FollowPathHandleContent : ICutsceneMovementContent
         }
 
         _draft = FollowPathEditing.Copy(_action.Points);
-        // A point without a time or a position has no place: nothing is drawn until the file is corrected.
+        // A point without a finite time or position has no place: nothing is drawn until the file is corrected.
         _isDrawable = _draft.Count > 0;
         for (int index = 0; index < _draft.Count; index++)
         {
-            _isDrawable &= _draft[index].Time.HasValue && _draft[index].Position.HasValue;
+            _isDrawable &= FollowPathEditing.HasPlace(_draft[index]);
         }
 
         Redraw();
@@ -96,7 +113,17 @@ internal sealed class FollowPathHandleContent : ICutsceneMovementContent
 
         for (int index = 1; index < _draft.Count; index++)
         {
-            lines.Add(new ViewportHandleLine(_draft[index - 1].Position!.Value, _draft[index].Position!.Value, ViewportHandleLineStyle.Normal));
+            // A linear path goes straight from a point to the next one, whatever its ease.
+            int steps = _action.Shape == FollowPathShape.Smooth ? CurveSteps : 1;
+            double from = _draft[index - 1].Time!.Value;
+            double span = _draft[index].Time!.Value - from;
+            Vector3 start = _draft[index - 1].Position!.Value;
+            for (int step = 1; step <= steps; step++)
+            {
+                Vector3 end = step == steps ? _draft[index].Position!.Value : Path.PositionAt(from + span * step / steps);
+                lines.Add(new ViewportHandleLine(start, end, ViewportHandleLineStyle.Normal));
+                start = end;
+            }
         }
     }
 
@@ -195,7 +222,7 @@ internal sealed class FollowPathHandleContent : ICutsceneMovementContent
     {
         if (_isDrawable)
         {
-            Path.SetPoints(_draft);
+            Path.SetPoints(_draft, _action.Shape, _action.Ease, _up);
         }
 
         _version++;
