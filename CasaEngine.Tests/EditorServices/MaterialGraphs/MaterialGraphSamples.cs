@@ -251,7 +251,7 @@ internal static class MaterialGraphSamples
             graph.Nodes.Single(node => node.Id == id).Position = new Vector2(x, y);
             if (comment != null)
             {
-                graph.Comments.Add(new MaterialGraphComment("about_" + id, comment, new Vector2(x, y - 48f), new Vector2(192f, 40f)));
+                graph.Comments.Add(new MaterialGraphComment("about_" + id, comment, new Vector2(x, y - 48f), new Vector2(192f, 48f)));
             }
         }
 

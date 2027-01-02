@@ -12,7 +12,9 @@ public sealed partial class MaterialGraphPanelTests
     [Fact]
     public void AGraphRenamedInTheContentBrowserWhileOpen_IsSavedInItsNewFile()
     {
-        var (panel, oldPath, newPath) = OpenThenRename((_, _, _, _) => new TaskCompletionSource<MaterialGraphBuild>().Task);
+        // A finished compilation: closing the panel waits for a pending one.
+        var (panel, oldPath, newPath) = OpenThenRename((graph, file, folder, _) =>
+            Task.FromResult(MaterialGraphBuild.Create(graph, file, folder, source => [1, 2, 3])));
 
         Add(panel, MaterialGraphNodeTypes.Time);
         Assert.True(panel.TrySave(out string error), error);
@@ -21,6 +23,11 @@ public sealed partial class MaterialGraphPanelTests
         Assert.Contains("\"time\"", File.ReadAllText(newPath));
         Assert.Equal("New.materialgraph", panel.RelativePath);
         Assert.Equal(newPath, panel.FullPath);
+
+        panel.Update();
+
+        Assert.True(File.Exists(Path.ChangeExtension(newPath, ".fx")));
+        Assert.False(File.Exists(Path.ChangeExtension(oldPath, ".fx")));
     }
 
     [Fact]
