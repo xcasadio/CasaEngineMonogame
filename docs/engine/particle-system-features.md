@@ -1,7 +1,7 @@
 # CasaEngine — Particle system
 
 > **Status:** Partial
-> **Verified against:** `008bbaffc`, plus the demo and documentation task of the same plan and [discrete spawn sampling](../tasks/particle-events-tasks.md); the loop of the component, the disabled emitter and the always visible effect against `984095ee5` (code); the shared order of the particle effects (ADR-0590) against `7488816f8` + this change (tests)
+> **Verified against:** `008bbaffc`, plus the demo and documentation task of the same plan and [discrete spawn sampling](../tasks/particle-events-tasks.md); the loop of the component, the disabled emitter and the always visible effect against `984095ee5` (code); the shared order of the particle effects (ADR-0590) against `7488816f8` + this change (tests); the module stack and the table of the C# members against `94a190943` + this change
 > **Verification:** manual check missing
 > **Summary:** The CPU billboard particle system: `.particle` effect assets, a stack of modules per emitter, runtime pools, render packets, `ParticleSystemComponent`, the additions used by visual effects (seed, random flip, camera offset, exact step playback driven by an owner, shape arc and orientation, per-axis start velocity and damping, uniform start size), and the editor tools around them. GPU simulation and the other roadmap items are in the design notes.
 > **Code:** `CasaEngine/Framework/Particles/`, `ParticleSystemComponent`, `ParticleRendererComponent`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`
@@ -147,7 +147,7 @@ Code written for the fixed groups of a definition reads modules instead. `M<T>()
 
 | Before | Now |
 |---|---|
-| `Name`, `EmitterId`, `SubEmitters`, `Enabled`, `Duration`, `Looping`, `StartDelay`, `MaxParticles` | unchanged |
+| `Name`, `EmitterId`, `SubEmitters`, `Enabled`, `Duration`, `Looping`, `StartDelay`, `MaxParticles`, `ClearMeshRotation()` | unchanged |
 | `Emission.RateOverTime` | `M<RateModule>().Rate` |
 | `Emission.Bursts` | `M<BurstsModule>().Bursts` |
 | `Shape.*` | `M<ShapeModule>()`, same names |

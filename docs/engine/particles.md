@@ -1,7 +1,7 @@
 # Particles
 
 > **Status:** Partial
-> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`; the loading of an invalid effect against `76fc251fb` + this change; the warning of a missing particle texture against `59674e243` + this change; the loading of an unreadable effect against `2c0093922` + this change; the loop of a particle component against `3ecfed651` + this change (tests); the disabled emitter against `c2f9c54ca` + this change (tests); Always Visible against `31d5ba755` + this change (tests); the shared order of the particle effects (ADR-0590) against `7488816f8` + this change (tests)
+> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`; the loading of an invalid effect against `76fc251fb` + this change; the warning of a missing particle texture against `59674e243` + this change; the loading of an unreadable effect against `2c0093922` + this change; the loop of a particle component against `3ecfed651` + this change (tests); the disabled emitter against `c2f9c54ca` + this change (tests); Always Visible against `31d5ba755` + this change (tests); the shared order of the particle effects (ADR-0590) against `7488816f8` + this change (tests); the module stack and the demo state 9 against `94a190943` + this change
 > **Verification:** code, manual check missing
 > **Summary:** How to make a game play CPU billboard particle effects: the `.particle` asset (emitters, modules, curves, gradients, bursts, flipbook), the simulation space, `ParticleSystemComponent`, and the `.particle` file format with its versions. Several authored fields are stored but have no effect at runtime; they are listed under Limitations.
 > **Code:** `CasaEngine/Framework/Particles/` (`Authoring/`, `Runtime/`, `Rendering/`, `Serialization/`), `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs`, `CasaEngine/Framework/Application/Components/ParticleRendererComponent.cs`, `CasaEngine/Framework/Assets/Loaders/ParticleEffectAssetLoader.cs`
@@ -33,6 +33,7 @@ This guide is for people who make a game. The internals (runtime pools, packet e
 ## Features
 
 - Several emitters per effect, each with its own pool, timing and render state.
+- Each emitter is a stack of modules: some can be used several times, most can be switched off, and the forces act in the order of the stack ([the module stack](particle-system-features.md#the-module-stack)).
 - Continuous emission by rate and one-shot bursts, with a fractional accumulator so a low frame rate loses no particle.
 - Five emission shapes, optionally from the shell (surface) only.
 - Random start values from ranges; gravity, drag, and curves for size, alpha and velocity over life; a colour gradient over life, whose colour keys may have an intensity above 1 (HDR colour, [ADR-0397](../decisions/0397-hdr-colours-for-effect-meshes-and-particles.md), see [particle-system-features.md](particle-system-features.md#hdr-colour)).
@@ -188,11 +189,12 @@ Each emitter loops as its effect says. `ParticleSystemComponent.LoopingOverride`
   ![Particle system demo: sparks and dust trail at the left, the fire at the centre, a smoke puff at the right edge](../images/engine/particles-demo.png)
 
   The capture was taken 1.5 s after the start: the sparks and the dust trail at the left, the additive fire at the centre of a dark ground under a blue background, and the white smoke puff at the right edge.
+- `ParticleModulesDemo` (title "Particle modules"), state 9: one spiral with its orbit and radial forces in both orders, with a second orbit module, and with the radial module switched off; the same emitters are in `Projects/SampleProject/Particles/Spiral_ModuleStack.particle` ([what to check](demos-check-notes.md#particle-modules-demo)).
 - Tests: before the merge of `main`, `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~CasaEngine.Tests.Particles"` gave 105 passed, 0 failed. The tests of `CasaEngine.Tests/Particles/` have changed since and were not run again.
 
 ## Editor integration
 
-`.particle` assets open in the Particle Inspector with a live preview, and a `.particle` item can be dropped on an entity to create or update its `ParticleSystemComponent`. Some authoring fields have no row in the Inspector. See [../editor/particles-editor.md](../editor/particles-editor.md).
+`.particle` assets open in the Particle Inspector with a live preview, and a `.particle` item can be dropped on an entity to create or update its `ParticleSystemComponent`. The editor shows the module stack and one row per setting. See [../editor/particles-editor.md](../editor/particles-editor.md).
 
 ## Constraints
 

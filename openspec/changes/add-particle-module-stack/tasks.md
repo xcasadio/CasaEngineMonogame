@@ -110,11 +110,12 @@ Relecture : `revue-particle-module-stack-phase2-2027-01-02.md`.
   - Validation : démo lancée et capturée.
   - Commit : `feat(demos): show a particle module stack`
   - Résultat (2027-01-02) : état 9 de `ParticleModulesDemo` et `Spiral_ModuleStack.particle` (les quatre variantes, les deux dernières coupées), avec sa référence de lecture. Démo lancée et capturée. L'écart entre les deux ordres reste petit (quelques pixels) : c'est l'effet réel d'un pas à 60 Hz. 1156 tests des particules réussis, 1 ignoré.
-- [ ] ⏳ 3.2 Mettre à jour les documents de « Documentation Impact » et y livrer la table des anciens et nouveaux membres C# (D8), dans `docs/engine/particle-system-features.md`.
+- [x] ✅ 3.2 Mettre à jour les documents de « Documentation Impact » et y livrer la table des anciens et nouveaux membres C# (D8), dans `docs/engine/particle-system-features.md`.
   - Dépend de : 2.2, 3.1.
   - Fichiers : ceux de la proposition.
   - Validation : chaque ancien membre public a une ligne et chaque nouveau nom existe dans le code ; `python -I Tools/check_docs.py --strict`, `openspec validate add-particle-module-stack --strict`.
   - Commit : `docs(particles): describe the module stack`
+  - Résultat (2027-01-02) : les documents avaient suivi les phases 1 et 2 ; restaient les notes de conception (réduites à ce qui n’existe pas), le guide du moteur (pile et démo), la table des membres (`ClearMeshRotation` ajouté) et les captures : document `Sparks` et préréglage du tutoriel refaits, capture de la pile ajoutée. `check_docs --strict` et `openspec validate --strict` sans écart.
 - [ ] ⏳ 3.3 Jouer l'essai : ouvrir un ancien effet de version 2 et un de version 3, les enregistrer et comparer leur image ; ajouter, couper, déplacer, annuler, enregistrer, relire, voir en jeu. Comparer les images d'anciens effets avant et après. Relecture indépendante et suite complète par groupes sous le chien de garde.
   - Dépend de : 3.2.
   - Validation : captures et compte rendu pour l'auteur.

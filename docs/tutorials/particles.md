@@ -1,7 +1,7 @@
 # Particles
 
 > **Status:** Implemented
-> **Verified against:** `bbb01da66`; the colours of the demo and of the presets against `6f76fd28f`; the loop of a particle component against `3ecfed651` + this change (tests)
+> **Verified against:** `bbb01da66`; the colours of the demo and of the presets against `6f76fd28f`; the loop of a particle component against `3ecfed651` + this change (tests); the names of the modules, with the editor captures, against `94a190943` + this change
 > **Verification:** code, manual check missing
 > **Summary:** Run `ParticleSystemDemo` (a looping fire, spark bursts and smoke puffs) from a temporary copy of its output folder and read how it builds an effect in code; then, in the editor on a temporary copy of `SpriteCutsceneSample`, create a fire effect from a preset, change it, undo, save it and put it on an entity.
 > **Code:** `CasaEngine.Demos/Demos/ParticleSystemDemo.cs`, `CasaEngine.Demos/DemosGame.cs` (`CASAENGINE_START_DEMO`, `CASAENGINE_CAPTURE_SCREENSHOT_PATH`), `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs`, `CasaEngine/Framework/Particles/Authoring/ParticleEffectAsset.cs`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, `CasaEngine.Editor/Remote/EditorRemoteParticleCommands.cs`, `Projects/SpriteCutsceneSample`

@@ -1,9 +1,9 @@
 # CasaEngine — Particle system: design notes
 
 > **Status:** Design only
-> **Verified against:** `2c6f8cae`
+> **Verified against:** `2c6f8cae`; the modules listed as not built against `94a190943` + this change
 > **Verification:** code
-> **Summary:** Specification passages for the particle system that the code does not contain: stackable modules, GPU simulation, overrides, advanced editor features, modern-engine feature catalogue, performance budgets and the roadmap beyond the fixed-module CPU V1.
+> **Summary:** Specification passages for the particle system that the code does not contain: new modules, effect parameters, GPU simulation, overrides, advanced editor features, modern-engine feature catalogue, performance budgets and the roadmap beyond the CPU module stack.
 > **Code:** none yet; what is built is described in [particle-system-features.md](particle-system-features.md)
 
 These passages are taken from the original functional specification. They describe what the code does not contain. When a passage overlaps a feature that is already built (flipbook, presets, undo/redo, hot reload), the description in the main document prevails.
@@ -18,29 +18,9 @@ These passages are taken from the original functional specification. They descri
 - Optional V1 custom data: `float Custom0`, `float Custom1`.
 - Rotation over lifetime (only the constant `AngularVelocity` exists).
 - Culling: `AlwaysVisible` option wired to the camera culling, and simulation pause when the effect is culled (the `AlwaysVisible` flag is stored and exposed but no culling code reads it).
-- `ParticleMaterial` (texture, blend mode, optional shader/effect): the emitter render module carries these fields directly, without a material object.
+- `ParticleMaterial` (texture, blend mode, optional shader/effect): the `draw` module carries these fields directly, without a material object.
 - Reuse of `ParticleRuntimeInstance` through a pool for frequent effects.
 - 2D sprite rendering distinct from the 3D billboard: `ParticleRenderMode.Sprite` exists in the enum and is serialized, but the renderer always draws camera-facing billboards.
-
----
-
-## Stackable modules
-
-### ParticleModifier / Module
-
-Behavior block applied to the particles.
-
-Examples:
-
-- `GravityModifier`;
-- `DragModifier`;
-- `ColorOverLifetimeModifier`;
-- `SizeOverLifetimeModifier`;
-- `VelocityOverLifetimeModifier`;
-- `RotationOverLifetimeModifier`;
-- `CollisionModifier`.
-
-For V1, the modifiers can be coded as simple properties. For the advanced versions, they become stackable modules as in modern engines.
 
 ---
 
@@ -85,7 +65,7 @@ A dedicated window must contain:
 | - Flash                 |                                     |
 +-------------------------+-------------------------------------+
 | Properties / Modules                                          |
-| Emission / Shape / Initial / Simulation / Renderer             |
+| Emission / Birth / Update / Drawing                           |
 +---------------------------------------------------------------+
 | Timeline / Bursts / Events / Debug stats                       |
 +---------------------------------------------------------------+
@@ -171,44 +151,16 @@ Goal: make the system comfortable and reliable. Remaining features:
 - deterministic mode with seed;
 - detailed profiling.
 
-## 7.3 V2 — Modular system
+## 7.3 V2 — Extensible system
 
-Goal: move from a fixed-property system to an extensible system.
+The stack of modules, its order in the editor and the switch of each module are built ([features](particle-system-features.md#the-module-stack)). Not built:
 
-Features:
-
-- stackable modules;
-- module categories: Spawn, Initialize, Update, Render;
-- module order visible in the editor;
-- per-module enable/disable;
 - module presets;
 - exposed parameters;
 - blackboard/parameters system;
 - gameplay bindings: intensity, color, size, direction;
 - custom C# modules;
 - editor/runtime extension API.
-
-Stack example:
-
-```text
-Emitter: Sparks
-  Spawn
-    - Rate Over Time
-    - Burst At Time
-  Initialize Particle
-    - Set Lifetime
-    - Set Position From Cone
-    - Set Velocity Random
-    - Set Color Random Gradient
-  Update Particle
-    - Gravity
-    - Drag
-    - Color Over Lifetime
-    - Size Over Lifetime
-    - Kill When Below Plane
-  Render
-    - Sprite Billboard Renderer
-```
 
 ## 7.4 V2.5 — Composite effects and events
 
@@ -288,14 +240,11 @@ Features:
 
 ## 8. Advanced features to plan
 
-### 8.1 Modern modules
+### 8.1 Modules not built
 
 #### Spawn modules
 
-- Rate over time.
 - Rate over distance.
-- Burst.
-- Spawn from event.
 - Spawn from mesh.
 - Spawn from texture mask.
 - Spawn from spline/path.
@@ -303,48 +252,23 @@ Features:
 
 #### Initialize modules
 
-- Lifetime.
-- Position.
-- Velocity.
 - Acceleration.
-- Color.
-- Alpha.
-- Size.
-- Rotation.
 - Mass.
 - Custom data.
-- Random frame.
 - Random material variant.
 
 #### Update modules
 
-- Gravity.
-- Drag.
-- Force.
-- Vortex.
-- Attractor.
-- Repulsor.
 - Turbulence.
 - Curl noise.
-- Collision.
-- Kill by age.
 - Kill by distance.
 - Kill by bounds.
-- Color over lifetime.
-- Size over lifetime.
-- Velocity over lifetime.
 - Rotation over lifetime.
-- Texture frame over lifetime.
 - Custom curve over lifetime.
 
 #### Render modules
 
-- Sprite billboard.
-- Stretched billboard.
 - Velocity aligned billboard.
-- Mesh renderer.
-- Ribbon renderer.
-- Trail renderer.
 - Decal renderer.
 - Light renderer.
 - UI renderer.
@@ -586,27 +510,6 @@ Advanced features:
 ---
 
 ## 11. Modern editor UX
-
-### 11.1 Property organization
-
-The editor must avoid a huge flat panel.
-
-Recommended organization:
-
-```text
-Particle Effect
-  General
-  Parameters
-  Emitters
-    Emitter: Smoke
-      General
-      Emission
-      Shape
-      Initial
-      Simulation
-      Renderer
-      Debug
-```
 
 ### 11.2 Search and filters
 
