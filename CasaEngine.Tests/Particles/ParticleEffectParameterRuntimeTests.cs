@@ -198,7 +198,7 @@ public sealed class ParticleEffectParameterRuntimeTests
             instance.Step(StepsPerSecond);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int step = 0; step < 60; step++)
         {
             instance.Parameters.TrySet("scale", values[step & 1]);
