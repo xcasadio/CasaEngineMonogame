@@ -64,10 +64,11 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 
 ## 3. Démo, documents, essai
 
-- [ ] ⏳ 3.1 Ajouter à `ParticleModulesDemo` un état où deux entités jouent le même effet avec des valeurs différentes, l'une changée en cours de jeu, et son `.particle`.
+- [x] ✅ 3.1 Ajouter à `ParticleModulesDemo` un état où deux entités jouent le même effet avec des valeurs différentes, l'une changée en cours de jeu, et son `.particle`.
   - Dépend de : 2.1.
   - Validation : démo lancée et capturée.
   - Commit : `feat(demos): show particle effect parameters`
+  - Résultat (2027-01-02) : état 10 de la démo, `Content/Particles/parameter_fountain.particle` (paramètres `density` et `tint`) joué par deux entités, l'une avec ses valeurs, l'autre dont le jeu fait varier la densité. Démo lancée et capturée.
 - [ ] ⏳ 3.2 Mettre à jour les documents de « Documentation Impact ».
   - Dépend de : 1.4, 2.2, 3.1.
   - Validation : `python -I Tools/check_docs.py --strict`, `openspec validate add-particle-effect-parameters --strict`.
