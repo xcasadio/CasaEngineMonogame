@@ -80,7 +80,7 @@ In a world, a selected entity (or a selected particle component) with an effect 
 | **White**, **Fire**, **Smoke**, **Magic**, **Spark**, **Ember**, **Reset** | Toolbar of a gradient | Replaces the gradient by a preset. **Reset** gives the same as **White**. **Start Gradient** has no **Fire**, **Smoke** or **Magic** button: these gradients are transparent at time 0, the only time a start gradient is read. |
 | **Add Color** | "Color Keys" row of a gradient | Appends a colour key at time 1 with the colour and the intensity of the last key (white, intensity 1, when there is none). |
 | **Add Alpha** | "Alpha Keys" row of a gradient | Appends an alpha key at time 1 with the alpha of the last key (1 when there is none). |
-| **Remove** | End of each key row | Removes that key. |
+| **Remove** | End of each key row | Removes that key. Greyed on the only key of a curve, which needs one; a gradient may lose all its keys. |
 | Edit a field | Inspector | Changes the value; see "Editable properties". |
 | Search | Inspector search box | The search box of the Inspector control, described in [editor-inspector.md](editor-inspector.md); its filtering was not driven here. |
 
@@ -204,7 +204,7 @@ Each change made through the Inspector is one entry of the editor history, in th
 ## Screenshots
 
 - `particles-editor-document.png` (shown above): the `Sparks` effect of a copy of `SpriteCutsceneSample` as it opens, paused on the first visible particle, drawn with the fallback texture. Loop is on in the playback bar; a looping preview shows no duration.
-- No screenshot shows the System Overview, the Particle Timeline, a curve, a gradient, a burst group or an effect on an entity in a world: the Inspector cannot be scrolled by automation. Manual screenshots to take: the Inspector scrolled to a **Size Curve** group and a **Color Lifetime** group, a **Bursts** group with a burst, and a world viewport with a selected entity that carries an effect (shape wire and bounding box).
+- No screenshot shows the System Overview, the Particle Timeline, a curve, a gradient, a burst group or an effect on an entity in a world: the Inspector cannot be scrolled by automation. Manual screenshots to take: the Inspector on a **Size over Life** module and on a **Color over Life** module, on a **Bursts** module with a burst, and a world viewport with a selected entity that carries an effect (shape wire and bounding box).
 
 ## Links
 
