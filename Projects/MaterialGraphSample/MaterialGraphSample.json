@@ -1,0 +1,15 @@
+{
+  "WindowTitle": "Material Graph Sample",
+  "ProjectName": "MaterialGraphSample",
+  "FirstScreenName": "",
+  "AllowUserResizing": true,
+  "IsFixedTimeStep": false,
+  "IsMouseVisible": true,
+  "FirstWorldLoaded": "MaterialWorld.world",
+  "GameplayDllName": "",
+  "ExternalToolsDirectory": "ExternalTools",
+  "DebugIsFullScreen": false,
+  "DebugHeight": 540,
+  "DebugWidth": 960,
+  "VSyncEnabled": true
+}

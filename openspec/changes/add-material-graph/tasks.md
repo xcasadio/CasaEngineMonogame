@@ -71,33 +71,34 @@ Tailles : S petite, M moyenne, L grande.
   - Commit : `feat(materials): draw the materials of a project type`
   - Fait le 2027-01-02. Tests GPU avec un `.fx` écrit à la main : deux matériaux dans les deux ordres, valeur par objet, temps du monde, filtrage rendu au dessin suivant (rouge sans la restauration), `Bind` sans allocation. `CasaEngine.Tests.Rendering` et les tests du gabarit : 3183 passés, dont les images des matériaux intégrés.
   - Choix d'écriture : le filtrage de chaque emplacement est gardé avant un effet propre à un matériau et rétabli après, au lieu d'oublier l'état de `RenderStateCache` ; un paramètre d'effet d'une autre forme que le réglage n'est pas écrit et un avertissement le dit ; un effet écrit à la main sans les noms de technique est dessiné avec sa première technique.
-- [ ] 🧪 1.3 (M) Recharger dans l'éditeur un `.matdef` modifié et un `.fx` ou `.matdef` ajouté, sans rouvrir le projet ; garder la dernière définition valide.
+- [x] ✅ 1.3 (M) Recharger dans l'éditeur un `.matdef` modifié et un `.fx` ou `.matdef` ajouté, sans rouvrir le projet ; garder la dernière définition valide.
   - Dépend de : 1.2.
   - Fichiers : `EditorProjectEffectService.cs`, `ProjectEffectSet.cs`, `MaterialDependencyIndex.cs`, `CasaEngineGame.cs`.
   - Tests : scénarios « Réglage ajouté » et « Fichier cassé » ; effet ajouté puis retiré ; matériaux enfants redessinés.
   - Documentation : `docs/engine/material-hot-reload-flow.md`, `docs/engine/project-effect-cache.md`, dont la limite sur un effet ajouté.
   - Commit : `feat(editor): reload project material types`
   - Fait, tests verts. L'attente de `mgfxc` est bornée à 2 minutes (`ProcessLauncher.DefaultRunTimeout`, motif de `CasaEngine.Processes`).
-  - 🧪 : le branchement dans l'éditeur ouvert (Inspector relu, vues redessinées) n'est pas encore essayé ; essai prévu avec l'exemple de 1.6.
-- [ ] 🧪 1.4 (M) Éditer et créer : lignes de l'Inspector dans l'ordre du fichier, états fixés par le type en lecture seule, temps qui avance dans l'aperçu, « Create Material » sur un `.matdef`, `material.create` et `material.set_render_states` (D15).
+  - Essayé le 2027-01-02 dans l'éditeur, sur une copie de l'exemple de 1.6 : réglage ajouté au `.matdef`, sa ligne apparaît sans réouverture ; fichier cassé, erreur au journal et dernière définition gardée.
+- [x] ✅ 1.4 (M) Éditer et créer : lignes de l'Inspector dans l'ordre du fichier, états fixés par le type en lecture seule, temps qui avance dans l'aperçu, « Create Material » sur un `.matdef`, `material.create` et `material.set_render_states` (D15).
   - Dépend de : 1.3.
   - Fichiers : `MaterialDefinitionEditorRegistry.cs`, `MaterialAssetInspectorPanel.cs`, `MaterialPreviewViewport.cs`, menu du Content Browser, `EditorRemoteMaterialCommands.cs`.
   - Tests : lignes, bornes, annulation, enregistrement ; création sans écraser un fichier ; refus à distance ; `cast_shadows` à la création (D13).
   - Documentation : `docs/editor/materials-and-shaders-editor.md`, `docs/editor/content-browser.md`, `docs/editor/editor-remote-control.md`.
   - Commit : `feat(editor): create and edit materials of a project type`
   - Fait, tests verts. Les états fixés par le type sont écrits sous le nom de la définition (« Set by the type »), sans ligne modifiable.
-  - 🧪 : essai dans l'éditeur (lignes, aperçu animé, menu « Create Material ») prévu avec l'exemple de 1.6.
+  - Essayé le 2027-01-02 dans l'éditeur, sur la copie : lignes de l'Inspector, aperçu animé, « Create Material » sur `Bands.matdef`.
 - [x] ✅ 1.5 (S) Publier et suivre les dépendances (D14). Les deux extensions sont déclarées dès maintenant.
   - Dépend de : 1.1.
   - Fichiers : `PublishExclusions.cs`, `AssetFileFormats.cs`.
   - Tests : contenu du dossier publié, catalogue sans graphe, avertissement à la suppression d'un `.matdef` utilisé.
   - Documentation : `docs/engine/publishing-a-game.md`.
   - Commit : `feat(publishing): ship project material types`
-- [ ] ⏳ 1.6 (S) Créer `Projects/MaterialGraphSample` avec un `.fx` écrit à la main, son `.matdef` et trois matériaux. L'essayer dans l'éditeur et publié.
+- [x] ✅ 1.6 (S) Créer `Projects/MaterialGraphSample` avec un `.fx` écrit à la main, son `.matdef` et trois matériaux. L'essayer dans l'éditeur et publié.
   - Dépend de : 1.4, 1.5.
   - Tests : chargement de l'exemple ; essai complet, captures ; jeu publié lancé.
   - Documentation : README de l'exemple, `docs/engine/materials-workflow.md`, `docs/engine/materials-sources-of-truth.md`, ligne S12, `check_docs --strict`.
   - Commit : `docs(materials): demonstrate materials without code`
+  - Essai du 2027-01-02, sur une copie : éditeur et Play, puis publication. Le jeu publié affiche les trois matériaux et les bandes bougent ; il porte `Bands.mgfxc`, ni `Bands.fx` ni `.materialgraph`. Dans l'éditeur, hors Play, le temps du monde n'avance pas : les bandes ne bougent qu'en Play et dans l'aperçu.
 
 **Point de livraison** : l'étape 1 sert seule.
 

@@ -63,6 +63,12 @@ This document describes the material workflow of CasaEngineMonogame, from the au
    - `MaterialBase.Bind(...)` pushes the parameters,
    - the `MaterialPropertyBlock` is applied last, for the per-instance overrides.
 
+## Project material types
+
+A project declares its own material types in `.matdef` files: settings with their defaults, the surface they describe and the effect that draws them, without C# code. A `.material` of such a type is compiled like the others, into a `ParameterMaterial` that pushes the settings to the effect by name. The guide is [material-definitions.md](material-definitions.md).
+
+`Projects/MaterialGraphSample` is the example: one type, an effect written by hand and three materials. On 2027-01-02, on a copy, it was opened in the editor and published: the published game shows the three materials and ships the compiled effect, not its source.
+
 ## Draw order
 
 `StaticMeshRendererComponent.Flush` sorts its items by a 64-bit `SortKey` (queue, then shader, material and mesh for the opaque and alpha-test queues; queue, then reversed distance, shader, material and mesh for the transparent ones), then by `RenderItem.SubmissionIndex`, the rank in which the item was added (ADR-0125). The order is therefore fully determined by what is submitted and in which order: the sort is not stable, but equal keys cannot tie. The material and mesh parts of the key are ids given by order of first appearance in the frame (`RenderItemOrder`), not identity hashes or the random `MaterialBase.Id` of a generated material, so two runs that submit the same things in the same order draw in the same order.

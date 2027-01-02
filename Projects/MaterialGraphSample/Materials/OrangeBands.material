@@ -1,0 +1,24 @@
+{
+  "id": "3a7e0005-9d24-4c61-b0a5-6e2f1c8a4b10",
+  "name": "OrangeBands",
+  "definition_id": "3a7e0003-9d24-4c61-b0a5-6e2f1c8a4b10",
+  "shader_asset_id": "00000000-0000-0000-0000-000000000000",
+  "is_transparent": false,
+  "queue": "Opaque",
+  "cast_shadows": false,
+  "receive_shadows": false,
+  "blend_state": "Opaque",
+  "depth_stencil_state": "Default",
+  "rasterizer_state": "CullCounterClockwise",
+  "sampler_state": "AnisotropicClamp",
+  "properties": {
+    "color": {
+      "r": 255,
+      "g": 140,
+      "b": 40,
+      "a": 255
+    },
+    "count": 6,
+    "speed": -1
+  }
+}
