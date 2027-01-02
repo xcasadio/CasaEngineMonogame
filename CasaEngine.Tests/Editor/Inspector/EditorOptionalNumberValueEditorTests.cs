@@ -36,6 +36,16 @@ public sealed class EditorOptionalNumberValueEditorTests
             Frames();
         }
 
+        public string Error
+        {
+            get
+            {
+                Assert.True(_inspector.Tree.TryFind("Move/X", out InspectorNode node));
+                Assert.True(_inspector.TryGetRow(node, out InspectorRow row));
+                return row.ErrorMessage;
+            }
+        }
+
         public MGTextBox Box
         {
             get
@@ -66,6 +76,45 @@ public sealed class EditorOptionalNumberValueEditorTests
                 HeadlessUiTestHarness.AdvanceFrame(_runtime, _desktop, _time += 16);
             }
         }
+    }
+
+    // As in the other number fields of the Inspector (MGUI ADR-0053): a single comma without a point is the decimal separator.
+    [Theory]
+    [InlineData("1,5", 1.5f)]
+    [InlineData("1.5", 1.5f)]
+    [InlineData("-0,25", -0.25f)]
+    [InlineData(" 2,75 ", 2.75f)]
+    [InlineData("1,000", 1f)]
+    [InlineData("1,000.5", 1000.5f)]
+    [InlineData("1,000,000", 1000000f)]
+    public void ATypedText_IsReadAsInTheOtherNumberFields(string typed, float expected)
+    {
+        var rig = new Rig(4f);
+        rig.Focus();
+
+        rig.Box.SetText(typed);
+        rig.Leave();
+
+        Assert.Equal(expected, rig.Value);
+        Assert.Null(rig.Error);
+    }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("1 000")]
+    [InlineData("1,2,5x")]
+    public void AnUnreadableText_IsRefusedAndWritesNothing(string typed)
+    {
+        var rig = new Rig(4f);
+        rig.Focus();
+
+        rig.Box.SetText(typed);
+        rig.Leave();
+
+        Assert.Equal(4f, rig.Value);
+        Assert.Equal(0, rig.Writes);
+        Assert.Equal("4", rig.Box.Text);
+        Assert.Equal($"'{typed}' is not a number.", rig.Error);
     }
 
     [Fact]
