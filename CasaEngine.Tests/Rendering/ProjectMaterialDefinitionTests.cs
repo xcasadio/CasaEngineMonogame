@@ -181,6 +181,45 @@ public sealed class ProjectMaterialDefinitionTests : IDisposable
         Assert.Equal(DefinitionId.ToString(), node["definition_id"]!.Value<string>());
     }
 
+    [Theory]
+    [InlineData("Color", """{ "x": 1, "y": 2, "z": 3, "w": 4 }""")]
+    [InlineData("Vector4", """{ "r": 1, "g": 2, "b": 3, "a": 4 }""")]
+    [InlineData("Color", """{ "r": 300, "g": 2, "b": 3, "a": 4 }""")]
+    [InlineData("Color", """{ "r": "red", "g": 2, "b": 3, "a": 4 }""")]
+    [InlineData("Vector2", """{ "x": 1, "z": 2 }""")]
+    [InlineData("Vector3", """{ "x": 1, "y": {}, "z": 2 }""")]
+    [InlineData("Float", "99999999999999999999")]
+    public void AValueWrittenForAnotherType_LeavesTheMaterialReadable(string type, string written)
+    {
+        Publish(Shield.Replace("\"type\": \"Color\"", $"\"type\": \"{type}\"")
+            .Replace(", \"default\": { \"r\": 64, \"g\": 160, \"b\": 255, \"a\": 255 }", string.Empty));
+
+        var material = LoadMaterial($$"""{ "color": {{written}}, "power": 5 }""");
+
+        Assert.Equal(MaterialValue.FromFloat(5f), material.GetPropertyValueOrDefault("power"));
+        var node = new JObject();
+        MaterialAssetJsonWriter.Save(material, node);
+        Assert.Equal(new[] { "power" }, ((JObject)node["properties"]!).Properties().Select(property => property.Name));
+    }
+
+    [Theory]
+    [InlineData("\"version\": 1", "\"version\": 99999999999", "version")]
+    [InlineData("\"version\": 1", "\"version\": 99999999999999999999", "version")]
+    [InlineData("\"max\": 8", "\"max\": 99999999999999999999", "parameters[1].max")]
+    [InlineData("\"default\": 3", "\"default\": 99999999999999999999", "parameters[1].default")]
+    public void ANumberTooLargeInTheFile_KeepsTheLastValidType(string search, string replacement, string field)
+    {
+        Publish(Shield);
+        var valid = MaterialDefinitionRegistry.GetRequiredById(DefinitionId.ToString());
+        File.WriteAllText(Path.Combine(_folder, "shield.matdef"), Shield.Replace(search, replacement));
+
+        Assert.False(MaterialDefinitionRegistry.ReloadProjectDefinition(DefinitionId, out var failure));
+
+        Assert.Contains("shield.matdef", failure);
+        Assert.Contains($"'{field}'", failure);
+        Assert.Same(valid, MaterialDefinitionRegistry.GetRequiredById(DefinitionId.ToString()));
+    }
+
     [Fact]
     public void AValueOutsideTheBounds_FallsBackToTheDefault()
     {

@@ -33,17 +33,41 @@ public static class MaterialValueJsonSerializer
             MaterialPropertyType.Float => token.Type is JTokenType.Integer or JTokenType.Float,
             MaterialPropertyType.Integer => token.Type == JTokenType.Integer,
             MaterialPropertyType.Boolean => token.Type == JTokenType.Boolean,
-            MaterialPropertyType.Color => IsObjectOfSize(token, 4),
-            MaterialPropertyType.Vector2 => IsObjectOfSize(token, 2),
-            MaterialPropertyType.Vector3 => IsObjectOfSize(token, 3),
-            MaterialPropertyType.Vector4 => IsObjectOfSize(token, 4),
+            MaterialPropertyType.Color => IsObjectOf(token, "r", "g", "b", "a"),
+            MaterialPropertyType.Vector2 => IsObjectOf(token, "x", "y"),
+            MaterialPropertyType.Vector3 => IsObjectOf(token, "x", "y", "z"),
+            MaterialPropertyType.Vector4 => IsObjectOf(token, "x", "y", "z", "w"),
             MaterialPropertyType.Texture => token.Type == JTokenType.Null
                 || (token.Type == JTokenType.String && Guid.TryParse(token.Value<string>(), out _)),
             _ => token.Type == JTokenType.String,
         };
 
-    private static bool IsObjectOfSize(JToken token, int size)
-        => token is JObject node && node.Count == size;
+    private static bool IsObjectOf(JToken token, params string[] fields)
+        => token is JObject node && node.Count == fields.Length && Array.TrueForAll(fields, node.ContainsKey);
+
+    /// <summary>Reads a value written by hand: false, with the reason, when <paramref name="token"/> is not one of <paramref name="type"/>.</summary>
+    internal static bool TryLoad(MaterialPropertyType type, JToken token, out MaterialValue value, out string reason)
+    {
+        value = null;
+        reason = $"it is not a value of type '{type}'";
+        if (!IsTokenOfType(type, token))
+        {
+            return false;
+        }
+
+        try
+        {
+            value = Load(type, token);
+            reason = null;
+            return true;
+        }
+        catch (Exception exception) when (exception is ArgumentException or FormatException or InvalidCastException
+                                           or InvalidOperationException or OverflowException or NullReferenceException)
+        {
+            reason += $": {exception.Message}";
+            return false;
+        }
+    }
 
     public static MaterialValue LoadTyped(JObject node)
     {

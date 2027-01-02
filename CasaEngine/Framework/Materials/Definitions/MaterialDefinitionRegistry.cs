@@ -2,7 +2,6 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Materials.Serialization;
-using Newtonsoft.Json;
 
 namespace CasaEngine.Framework.Materials.Definitions;
 
@@ -175,7 +174,8 @@ public static class MaterialDefinitionRegistry
             ProjectDefinitions.Add(assetId, definition);
             return true;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or ArgumentException)
+        // Whatever a file of the project holds, it is reported and refused: it never stops the editor or the game.
+        catch (Exception exception)
         {
             failure = $"Material definition '{assetInfo.FileName}' cannot be read: {exception.Message}";
             ProjectFailures.Add(assetId, failure);

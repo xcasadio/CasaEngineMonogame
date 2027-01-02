@@ -14,8 +14,8 @@ public static class ProjectMaterialDefinitionJsonSerializer
     {
         ArgumentNullException.ThrowIfNull(node);
 
-        var version = Required(node, "version", JTokenType.Integer, fileName, "version").Value<int>();
-        if (version != ProjectMaterialDefinition.CurrentVersion)
+        var version = Required(node, "version", JTokenType.Integer, fileName, "version");
+        if (version is not JValue { Value: long and ProjectMaterialDefinition.CurrentVersion })
         {
             throw Refuse(fileName, "version", $"version {version} is not supported (this engine reads version {ProjectMaterialDefinition.CurrentVersion}).");
         }
@@ -117,21 +117,9 @@ public static class ProjectMaterialDefinitionJsonSerializer
     }
 
     private static MaterialValue LoadDefault(MaterialPropertyType type, JToken token, string fileName, string path)
-    {
-        if (MaterialValueJsonSerializer.IsTokenOfType(type, token))
-        {
-            try
-            {
-                return MaterialValueJsonSerializer.Load(type, token);
-            }
-            catch (Exception exception) when (exception is ArgumentException or FormatException or InvalidOperationException or OverflowException or NullReferenceException)
-            {
-                throw Refuse(fileName, path, $"not a value of type '{type}': {exception.Message}");
-            }
-        }
-
-        throw Refuse(fileName, path, $"not a value of type '{type}'.");
-    }
+        => MaterialValueJsonSerializer.TryLoad(type, token, out var value, out var reason)
+            ? value
+            : throw Refuse(fileName, path, $"{reason}.");
 
     private static float? Number(JObject node, string field, MaterialPropertyType type, string fileName, string path)
     {
@@ -145,7 +133,8 @@ public static class ProjectMaterialDefinitionJsonSerializer
             throw Refuse(fileName, path, "only a Float parameter has bounds.");
         }
 
-        if (token.Type is not (JTokenType.Integer or JTokenType.Float))
+        // An integer too large for a long is a BigInteger, which does not convert.
+        if (token is not JValue { Value: long or double })
         {
             throw Refuse(fileName, path, "a number is expected.");
         }
