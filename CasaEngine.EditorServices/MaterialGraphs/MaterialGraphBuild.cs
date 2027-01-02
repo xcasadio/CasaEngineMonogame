@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using CasaEngine.Core.Serialization;
 using CasaEngine.EditorServices.Materials;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Shaders;
@@ -199,7 +200,7 @@ public sealed partial class MaterialGraphBuild
     // What the graph computes: neither the places of the boxes, nor the notes, nor the ids of the generated files.
     private static string GraphHash(MaterialGraph graph)
     {
-        var root = JObject.Parse(MaterialGraphJsonSerializer.Save(graph));
+        var root = JsonHelper.ParseObject(MaterialGraphJsonSerializer.Save(graph));
         root.Remove("comments");
         root.Remove("shader_asset_id");
         root.Remove("definition_asset_id");

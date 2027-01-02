@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using CasaEngine.EditorServices.Particles;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Particles;
@@ -435,7 +436,7 @@ public sealed partial class ParticleAssetInspectorPanel
         {
             JToken token = setting.Choices != null || type == typeof(Guid)
                 ? new JValue(text)
-                : JToken.Parse(text);
+                : ReadValueText(text);
             if (token.Type == JTokenType.Null && setting.IsOptional)
             {
                 return true;
@@ -455,6 +456,19 @@ public sealed partial class ParticleAssetInspectorPanel
         }
 
         return false;
+    }
+
+    // Like JToken.Parse, but a text stays a text even when it looks like a date (ADR-0535).
+    private static JToken ReadValueText(string text)
+    {
+        using var reader = new JsonTextReader(new StringReader(text)) { DateParseHandling = DateParseHandling.None };
+        JToken token = JToken.Load(reader);
+        while (reader.Read())
+        {
+            // Only comments may follow the value: anything else makes the reader throw.
+        }
+
+        return token;
     }
 
     // The bounds and the refusals of the rows of the Inspector.
