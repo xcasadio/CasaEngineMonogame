@@ -65,7 +65,7 @@ Un nom vide laisse la composante à sa valeur par défaut. Un paramètre absent 
 
 ### D5. L'action de cutscene
 
-`SetParticleParameter` : `entity`, `parameter`, `value`, `duration` (secondes, 0 par défaut), `wait`. Elle règle un paramètre de type nombre, de la valeur présente à `value` selon le temps écoulé. Un jeu passe une cutscene en arrêtant sa lecture : toute fin de lecture (terminée, arrêtée, échouée, remplacée) donne aussitôt `value` à un changement commencé ; une action pas encore atteinte n'est pas appliquée. L'éditeur avertit, sans bloquer, d'une action non attendue dont la durée dépasse la fin de la séquence. L'entité doit avoir un seul composant de particules ; sinon l'action échoue avec un message. La valeur reste après la cutscene, comme pour les autres actions qui règlent une entité.
+`SetParticleParameter` : `entity`, `parameter`, `value`, `duration` (secondes, 0 par défaut), `wait`. Elle règle un paramètre de type nombre, de la valeur présente à `value` selon le temps écoulé. Un jeu passe une cutscene en arrêtant sa lecture : toute fin de lecture (terminée, arrêtée, échouée, remplacée) donne aussitôt `value` à un changement commencé ; une action pas encore atteinte n'est pas appliquée. L'éditeur avertit, sans bloquer, d'une action non attendue dont la durée dépasse la fin de la séquence ; il se tait quand cette fin ne se connaît pas avant de jouer, ou quand une action suivante reprend le même paramètre de la même entité. L'entité doit avoir un seul composant de particules ; sinon l'action échoue avec un message. La valeur reste après la cutscene, comme pour les autres actions qui règlent une entité.
 
 ### D6. Ce qui change pour un convertisseur
 

@@ -46,6 +46,34 @@ public sealed class CutsceneParticleOverrunWarningTests
     }
 
     [Fact]
+    public void AChangeTakenOverByALaterOne_IsNotReported()
+    {
+        Assert.Empty(Warnings(Change(10f), Wait(2f), Change(0f), Wait(1f)));
+        Assert.Empty(Warnings(Change(10f), Change(1f), Wait(1f)));
+
+        var other = new SetParticleParameterCutsceneActionData { EntityName = "Torch", Parameter = "heat", Value = 1f };
+        Assert.Equal(new[] { "root_action.actions[0]" }, Warnings(Change(10f), Wait(2f), other, Wait(1f)));
+    }
+
+    [Fact]
+    public void NothingIsReported_WhenAnActionOfUnknownLengthRunsBesideTheChange()
+    {
+        var late = new SequenceCutsceneActionData();
+        late.Actions.Add(Wait(5f));
+        late.Actions.Add(Change(3f));
+        var parallel = new ParallelCutsceneActionData();
+        parallel.Actions.Add(new WaitSignalCutsceneActionData { Name = "go" });
+        parallel.Actions.Add(late);
+
+        Assert.Empty(Warnings(parallel, Wait(1f)));
+    }
+
+    [Fact]
+    public void AChangeAfterAnActionOfUnknownLength_IsStillNamed()
+        => Assert.Equal(new[] { "root_action.actions[1]" },
+            Warnings(new WaitSignalCutsceneActionData { Name = "go" }, Change(3f), Wait(1f)));
+
+    [Fact]
     public void NothingIsReported_WhenTheEndCannotBeKnownBeforePlaying()
     {
         Assert.Empty(Warnings(Change(3f), new WaitSignalCutsceneActionData { Name = "go" }));

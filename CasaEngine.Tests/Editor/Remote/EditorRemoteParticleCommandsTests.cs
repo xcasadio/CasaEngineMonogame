@@ -211,6 +211,13 @@ public sealed class EditorRemoteParticleCommandsTests : IDisposable
             $"{{\"asset\":\"{id}\",\"property\":\"emitter0.modules[1].bindings.rate\",\"value\":null}}").RootElement));
 
         Assert.Equal("null", Assert.Single(_host.ParticleSets).Item3);
+
+        foreach (string limit in new[] { "min", "max" })
+        {
+            Ok(Call("particle.set_property", JsonDocument.Parse(
+                $"{{\"asset\":\"{id}\",\"property\":\"parameters[0].{limit}\",\"value\":null}}").RootElement));
+            Assert.Equal("null", _host.ParticleSets[^1].Item3);
+        }
     }
 
     [Fact]
@@ -276,6 +283,14 @@ public sealed class EditorRemoteParticleCommandsTests : IDisposable
         Assert.Empty(component.ParameterOverrides);
         Assert.True(Ok(Call("history.undo")).GetProperty("done").GetBoolean());
         Assert.Equal(2.5f, component.ParameterOverrides["density"].Number);
+
+        // A value the entity keeps for a name the effect no longer declares can only be removed.
+        component.ParameterOverrides["gone"] = ParticleParameterValue.From(3f);
+        Assert.Equal(RemoteErrorCodes.InvalidParams, Call("particle.set_entity_parameter", new { entity_id = id, parameter = "gone", value = 1 }).Error!.Code);
+        Ok(Call("particle.set_entity_parameter", JsonDocument.Parse($"{{\"entity_id\":\"{id}\",\"parameter\":\"gone\",\"value\":null}}").RootElement));
+        Assert.False(component.ParameterOverrides.ContainsKey("gone"));
+        Assert.True(Ok(Call("history.undo")).GetProperty("done").GetBoolean());
+        Assert.Equal(3f, component.ParameterOverrides["gone"].Number);
     }
 
     [Fact]

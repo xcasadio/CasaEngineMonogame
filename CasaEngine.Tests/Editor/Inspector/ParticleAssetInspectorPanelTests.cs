@@ -1824,6 +1824,58 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void A_Preview_Value_Follows_Undo_Of_A_Rename_Or_Of_A_Type_Change()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        Assert.Null(panel.AddParameter(out _, requested: "density"));
+        Assert.True(panel.Selection.Select(panel.Selection.GetId("asset")));
+        Assert.True(Prop<float>(rig, "parameters/parameter0/trial").TrySetValue(3f));
+
+        Assert.Null(panel.RenameParameter("density", "flow"));
+        Assert.Equal(3f, Prop<float>(rig, "parameters/parameter0/trial").GetValue());
+        Stack().Undo();
+        Assert.Equal(3f, Prop<float>(rig, "parameters/parameter0/trial").GetValue());
+
+        Assert.Null(panel.SetParameterType("density", ParticleParameterType.Vector));
+        Assert.Equal(Vector3.One * 0f, Prop<Vector3>(rig, "parameters/parameter0/trial").GetValue() - rig.Asset.Parameters[0].DefaultVector);
+        Stack().Undo();
+        Assert.Equal(3f, Prop<float>(rig, "parameters/parameter0/trial").GetValue());
+
+        Bind(rig, EmitterModuleType.Rate, "rate", "density");
+        Assert.NotNull(panel.SetParameterType("density", ParticleParameterType.Color));
+        Assert.Equal(3f, Prop<float>(rig, "parameters/parameter0/trial").GetValue());
+
+        // A new parameter that takes a name left behind starts without a trial value.
+        Assert.Null(panel.AddParameter(out _, requested: "flow"));
+        Assert.Equal(rig.Asset.Parameters[1].DefaultNumber, Prop<float>(rig, "parameters/parameter1/trial").GetValue());
+    }
+
+    [Fact]
+    public void A_Refused_Choice_Of_Parameter_Leaves_The_List_On_The_Real_Link()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        Assert.Null(panel.AddParameter(out _, requested: "a"));
+        Assert.Null(panel.AddParameter(out _, requested: "b"));
+        Bind(rig, EmitterModuleType.Rate, "rate", "a");
+        var combo = Assert.IsType<MGComboBox<string>>(CustomRow(rig, "emitters/emitter0/rate/rate_parameter"));
+
+        EditorHistoryService.Current.IsSuspended = true;
+        try
+        {
+            combo.SelectedItem = "b";
+        }
+        finally
+        {
+            EditorHistoryService.Current.IsSuspended = false;
+        }
+
+        Assert.Equal("a", Binding(rig, EmitterModuleType.Rate, "rate").Parameter);
+        Assert.Equal("a", combo.SelectedItem);
+    }
+
+    [Fact]
     public void The_Rows_Of_A_Parameter_And_Of_A_Bound_Setting_Are_Shown()
     {
         var rig = Open();

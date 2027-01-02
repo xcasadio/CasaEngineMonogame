@@ -37,7 +37,7 @@ public readonly record struct ParticleParameterValue
     public static ParticleParameterValue From(Color value) => new(ParticleParameterType.Color, 0f, default, value);
 
     /// <summary>The default an effect declares, brought back between the limits of the parameter.</summary>
-    internal static ParticleParameterValue DefaultOf(ParticleParameter parameter)
+    public static ParticleParameterValue DefaultOf(ParticleParameter parameter)
         => parameter.Type switch
         {
             ParticleParameterType.Number => From(parameter.Limit(parameter.DefaultNumber)),

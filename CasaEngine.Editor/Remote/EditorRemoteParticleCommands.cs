@@ -91,7 +91,7 @@ internal static class EditorRemoteParticleCommands
 
         registry.Register(new RemoteCommand(
             "particle.set_property",
-            "Sets a particle value through the particle panel's undo history (history.undo with context = the particle id). Address: 'asset.name', 'asset.seed', 'parameters[N].<key>' (name, type, default, min, max), 'emitterN.modules[M].bindings.<setting>' (value {\"parameter\":\"name\",\"mode\":\"multiply\"|\"replace\"}, or null to unbind), 'emitterN.<setting>' (name, enabled, duration, start_delay, looping, max_particles, simulation_space) or 'emitterN.modules[M].<setting>' (a key particle.get lists, or enabled). The value is written as in a .particle file; a curve or a gradient also takes the name of a preset. Bounded like the inspector fields. The answer of a module switched off warns of what no longer works without it.",
+            "Sets a particle value through the particle panel's undo history (history.undo with context = the particle id). Address: 'asset.name', 'asset.seed', 'parameters[N].<key>' (name, type, default, min, max), 'emitterN.modules[M].bindings.<setting>' (value {\"parameter\":\"name\",\"mode\":\"multiply\"|\"replace\"}, or null to unbind; null also removes a min or a max), 'emitterN.<setting>' (name, enabled, duration, start_delay, looping, max_particles, simulation_space) or 'emitterN.modules[M].<setting>' (a key particle.get lists, or enabled). The value is written as in a .particle file; a curve or a gradient also takes the name of a preset. Bounded like the inspector fields. The answer of a module switched off warns of what no longer works without it.",
             "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + ",\"property\":{\"type\":\"string\"},\"value\":{}},\"required\":[\"asset\",\"property\",\"value\"],\"additionalProperties\":false}",
             readOnly: false,
             destructive: false,
@@ -100,7 +100,10 @@ internal static class EditorRemoteParticleCommands
                 RequireEditable(host);
                 RemoteAssetReference asset = OpenParticle(call, host);
                 string property = call.GetString("property", 128);
-                JsonElement value = property.Contains(".bindings.", StringComparison.Ordinal) ? ValueOrNull(call) : call.GetArgument("value");
+                bool removable = property.Contains(".bindings.", StringComparison.Ordinal)
+                    || (property.StartsWith("parameters[", StringComparison.Ordinal)
+                        && (property.EndsWith(".min", StringComparison.Ordinal) || property.EndsWith(".max", StringComparison.Ordinal)));
+                JsonElement value = removable ? ValueOrNull(call) : call.GetArgument("value");
                 // An object, an array or null is the text of the file; the rest reads as for the other set_property commands.
                 string raw = value.ValueKind is JsonValueKind.Object or JsonValueKind.Array or JsonValueKind.Null
                     ? CheckLength(value.GetRawText())
@@ -273,14 +276,30 @@ internal static class EditorRemoteParticleCommands
                 }
 
                 string name = call.GetString("parameter", 128);
-                ParticleParameter parameter = components[0].ParticleEffectAsset?.FindParameter(name)
-                    ?? throw new RemoteArgumentException($"The particle effect of the entity declares no parameter '{name}'.");
+                ParticleEffectAsset effect = components[0].ParticleEffectAsset;
+                ParticleParameter parameter = effect?.FindParameter(name);
                 JsonElement given = ValueOrNull(call);
-                ParticleParameterValue value = given.ValueKind == JsonValueKind.Null
-                    ? EditorParticleParameterOverrides.DefaultOf(parameter)
-                    : ReadValue(parameter, given);
-                EditorWorldOperations.SetParticleParameter(
-                    EditorRemoteEditCommands.WorldContext, components[0], parameter, value, $"Set particle parameter {name}");
+                string description = $"Set particle parameter {name}";
+                if (parameter == null)
+                {
+                    if (given.ValueKind != JsonValueKind.Null || !components[0].ParameterOverrides.ContainsKey(name))
+                    {
+                        throw new RemoteArgumentException(effect == null
+                            ? "The particle system component of the entity has no effect loaded."
+                            : $"The particle effect of the entity declares no parameter '{name}'.");
+                    }
+
+                    EditorWorldOperations.RemoveParticleParameter(EditorRemoteEditCommands.WorldContext, components[0], name, description);
+                }
+                else
+                {
+                    ParticleParameterValue value = given.ValueKind == JsonValueKind.Null
+                        ? ParticleParameterValue.DefaultOf(parameter)
+                        : ReadValue(parameter, given);
+                    EditorWorldOperations.SetParticleParameter(
+                        EditorRemoteEditCommands.WorldContext, components[0], parameter, value, description);
+                }
+
                 host.RefreshWorldViews();
                 call.Succeed(new { component_id = components[0].Id, parameter = name });
             }));

@@ -64,6 +64,10 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 
 ## 3. Démo, documents, essai
 
+- [x] ✅ 3.0 Corriger les six défauts mineurs de la relecture de la phase 2.
+  - Validation : tests rouges avant, verts après, quand le défaut est testable.
+  - Commit : `fix(particles): fix the defects of the effect parameter review`
+  - Résultat (2027-01-02) : A, une limite `min` ou `max` se retire à distance avec `null` ; B, plus d'avertissement de cutscene quand une action suivante reprend le paramètre, ni quand une action de durée inconnue tourne à côté ; C, la valeur d'essai de l'aperçu suit l'annulation d'un renommage ou d'un changement de type ; D, la liste « Multiply by parameter » revient au lien réel après un choix refusé ; E, une valeur d'entité que l'effet n'utilise pas se retire (bouton dans l'Inspector, `null` à distance), une entrée d'historique ; F, résumés XML remis en place, `ParticleParameterValue.DefaultOf` rendu public au lieu d'être répété, message à distance propre quand aucun effet n'est chargé. Les tests de A à E étaient rouges avant. 5722 tests particules et cutscenes verts, 1 ignoré (sans `ParticleStackReferenceTests`). Le bouton de retrait de E n'est pas testé : il faut une fenêtre ; l'opération l'est par la commande à distance.
 - [x] ✅ 3.1 Ajouter à `ParticleModulesDemo` un état où deux entités jouent le même effet avec des valeurs différentes, l'une changée en cours de jeu, et son `.particle`.
   - Dépend de : 2.1.
   - Validation : démo lancée et capturée.
@@ -89,6 +93,11 @@ Réponses de l'auteur aux questions de la relecture de la phase 1 (2027-01-02), 
 - Un changement non attendu encore en cours à la fin normale saute à sa valeur finale ; l'éditeur avertit quand sa durée dépasse la fin de la séquence (tâche 2.3).
 - Une action pas encore commencée n'est pas appliquée à l'arrêt.
 - Vecteur et couleur depuis une cutscene : plus tard.
+
+Choix confirmés par l'auteur après la phase 2 (2027-01-02), clos :
+
+- Écrire la valeur par défaut d'un paramètre sur une entité retire sa valeur propre : l'entité suit ensuite le défaut de l'effet.
+- L'avertissement de cutscene se tait quand la fin ne se connaît pas.
 
 ## Workflow follow-up
 

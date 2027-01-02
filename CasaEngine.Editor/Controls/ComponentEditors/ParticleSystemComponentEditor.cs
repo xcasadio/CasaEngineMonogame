@@ -18,6 +18,7 @@ namespace CasaEngine.Editor.Controls.ComponentEditors;
 public sealed class ParticleSystemComponentEditor : TransformComponentEditor
 {
     private ParticleRuntimeInstance _shownRuntime;
+    private int _shownUnused;
 
     private ParticleSystemComponent Particles => (ParticleSystemComponent)Component;
 
@@ -26,12 +27,14 @@ public sealed class ParticleSystemComponentEditor : TransformComponentEditor
     {
     }
 
-    public override bool NeedsRebuild => !ReferenceEquals(_shownRuntime, Particles.RuntimeInstance);
+    // A value nothing reads can be removed, and undoing brings it back: both change the rows.
+    public override bool NeedsRebuild => !ReferenceEquals(_shownRuntime, Particles.RuntimeInstance) || _shownUnused != CountUnused();
 
     protected override void AddAdditionalSections(InspectorBuilder builder)
     {
         base.AddAdditionalSections(builder);
         _shownRuntime = Particles.RuntimeInstance;
+        _shownUnused = CountUnused();
 
         IReadOnlyList<ParticleParameter> parameters = Particles.ParticleEffectAsset?.Parameters;
         if (parameters == null)
@@ -39,10 +42,11 @@ public sealed class ParticleSystemComponentEditor : TransformComponentEditor
             return;
         }
 
-        string unused = string.Join(", ", Particles.ParameterOverrides
-            .Where(entry => Particles.ParticleEffectAsset.FindParameter(entry.Key)?.Type != entry.Value.Type)
+        string[] unused = Particles.ParameterOverrides
+            .Where(entry => IsUnused(entry.Key, entry.Value))
             .Select(entry => entry.Key)
-            .OrderBy(name => name, StringComparer.Ordinal));
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
         if (parameters.Count == 0 && unused.Length == 0)
         {
             return;
@@ -56,13 +60,45 @@ public sealed class ParticleSystemComponentEditor : TransformComponentEditor
 
         if (unused.Length > 0)
         {
-            category.CustomRow("unused", CreateMessage($"Kept with the entity and not used by the effect: {unused}."), spansRow: true);
+            category.CustomRow("unused", CreateMessage($"Kept with the entity and not used by the effect: {string.Join(", ", unused)}."), spansRow: true);
+            // The buttons need a window; without one (the tests) only the message is listed.
+            if (Window != null)
+            {
+                foreach (string name in unused)
+                {
+                    category.CustomRow("unused_" + name, EditorPanelControls.CreateTextButton(Window, $"Remove '{name}'",
+                        () => EditorWorldOperations.RemoveParticleParameter(
+                            EffectiveHistoryContext, Particles, name, BuildComponentCommandDescription(name))), spansRow: true);
+                }
+            }
         }
+    }
+
+    private bool IsUnused(string name, ParticleParameterValue value)
+        => Particles.ParticleEffectAsset.FindParameter(name)?.Type != value.Type;
+
+    private int CountUnused()
+    {
+        if (Particles.ParticleEffectAsset == null)
+        {
+            return 0;
+        }
+
+        int count = 0;
+        foreach (KeyValuePair<string, ParticleParameterValue> entry in Particles.ParameterOverrides)
+        {
+            if (IsUnused(entry.Key, entry.Value))
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     private void AddParameterRow(InspectorNodeBuilder category, ParticleParameter parameter)
     {
-        ParticleParameterValue declared = EditorParticleParameterOverrides.DefaultOf(parameter);
+        ParticleParameterValue declared = ParticleParameterValue.DefaultOf(parameter);
         switch (parameter.Type)
         {
             case ParticleParameterType.Number:

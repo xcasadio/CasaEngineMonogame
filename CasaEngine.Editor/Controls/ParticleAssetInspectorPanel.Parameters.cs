@@ -111,7 +111,9 @@ public sealed partial class ParticleAssetInspectorPanel
 
     private InspectorProperty<T> TrialProperty<T>(string name, Func<T> declared, Func<ParticleParameterValue, T> read, Func<T, ParticleParameterValue> write)
         => new InspectorProperty<T>(
-                () => _trialValues.TryGetValue(name, out ParticleParameterValue value) ? read(value) : declared(),
+                () => _trialValues.TryGetValue(name, out ParticleParameterValue value) && value.Type == _particleAsset.FindParameter(name)?.Type
+                    ? read(value)
+                    : declared(),
                 value =>
                 {
                     if (EqualityComparer<T>.Default.Equals(value, declared()))
@@ -157,8 +159,18 @@ public sealed partial class ParticleAssetInspectorPanel
         combo.SelectedItem = bound ? binding.Parameter : NoParameter;
         combo.SelectedItemChanged += (_, args) =>
         {
-            ParticleBindingMode mode = module.Bindings.TryGetValue(setting.Key, out ParticleParameterBinding present) ? present.Mode : ParticleBindingMode.Multiply;
-            SetBinding(emitterIndex, moduleIndex, setting.Key, args.NewValue == NoParameter ? null : args.NewValue, mode);
+            bool linked = module.Bindings.TryGetValue(setting.Key, out ParticleParameterBinding present);
+            string current = linked ? present.Parameter : NoParameter;
+            if (args.NewValue == current)
+            {
+                return;
+            }
+
+            ParticleBindingMode mode = linked ? present.Mode : ParticleBindingMode.Multiply;
+            if (SetBinding(emitterIndex, moduleIndex, setting.Key, args.NewValue == NoParameter ? null : args.NewValue, mode) != null)
+            {
+                combo.SelectedItem = current;
+            }
         };
         group.CustomRow(setting.Key + "_parameter", combo, "Multiply by parameter", spansRow: false);
 
@@ -199,7 +211,15 @@ public sealed partial class ParticleAssetInspectorPanel
         }
 
         var added = new ParticleParameter { Name = name, Type = type };
-        return Apply(() => _particleAsset.Parameters.Add(added), "Add Parameter");
+        string failure = Apply(() => _particleAsset.Parameters.Add(added), "Add Parameter");
+        if (failure == null)
+        {
+            // A trial value kept for the undo of a parameter that had this name is not the one of the new parameter.
+            _trialValues.Remove(name);
+            _particlePreview?.SetParameterValues(_trialValues);
+        }
+
+        return failure;
     }
 
     internal string RenameParameter(string name, string newName)
@@ -234,9 +254,18 @@ public sealed partial class ParticleAssetInspectorPanel
                 }
             }
         }, "Rename Parameter");
-        if (failure == null && _trialValues.Remove(name, out ParticleParameterValue trial))
+        if (failure == null)
         {
-            _trialValues[newName] = trial;
+            // The old name keeps its value, which an undo of the rename finds again.
+            if (_trialValues.TryGetValue(name, out ParticleParameterValue trial))
+            {
+                _trialValues[newName] = trial;
+            }
+            else
+            {
+                _trialValues.Remove(newName);
+            }
+
             _particlePreview?.SetParameterValues(_trialValues);
         }
 
@@ -269,7 +298,6 @@ public sealed partial class ParticleAssetInspectorPanel
             return Refused($"'{name}' cannot become a {type.ToString().ToLowerInvariant()}: {string.Join(", ", refusing)} could not read it. Unbind them first.");
         }
 
-        _trialValues.Remove(name);
         return Apply(() =>
         {
             parameter.Type = type;
@@ -292,13 +320,7 @@ public sealed partial class ParticleAssetInspectorPanel
             return Refused($"'{name}' is read by {string.Join(", ", users)}: unbind them before removing it.");
         }
 
-        string failure = Apply(() => _particleAsset.Parameters.Remove(parameter), "Remove Parameter");
-        if (failure == null)
-        {
-            _trialValues.Remove(name);
-        }
-
-        return failure;
+        return Apply(() => _particleAsset.Parameters.Remove(parameter), "Remove Parameter");
     }
 
     /// <summary>Binds a setting of a module to a parameter, or unbinds it with a null name.</summary>

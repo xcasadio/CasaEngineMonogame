@@ -372,10 +372,6 @@ internal static class EditorWorldOperations
     }
 
     /// <summary>
-    /// Puts a particle asset on an entity, as dropping it on the entity does (ADR-0093 P6): an existing particle system
-    /// component takes the asset, otherwise a new one is attached. One undoable entry; returns the component.
-    /// </summary>
-    /// <summary>
     /// Gives a particle component its value of a parameter, as one history entry; the default of the effect removes the value
     /// of the entity. Returns false when the history refuses changes.
     /// </summary>
@@ -406,6 +402,29 @@ internal static class EditorWorldOperations
         return true;
     }
 
+    /// <summary>
+    /// Removes a value a particle component keeps for a parameter, whatever the effect declares, as one history entry.
+    /// Returns false when the component keeps none or the history refuses changes.
+    /// </summary>
+    public static bool RemoveParticleParameter(EditorHistoryContext context, ParticleSystemComponent component, string name, string description)
+    {
+        ParticleParameterValue? previous = EditorParticleParameterOverrides.Stored(component, name);
+        if (previous == null || EditorHistoryService.Current.RefuseWhileSuspended(description))
+        {
+            return false;
+        }
+
+        EditorHistoryService.Current.Execute(context, new EditorDelegateCommand(
+            description,
+            () => EditorParticleParameterOverrides.Apply(component, name, null),
+            () => EditorParticleParameterOverrides.Apply(component, name, previous)));
+        return true;
+    }
+
+    /// <summary>
+    /// Puts a particle asset on an entity, as dropping it on the entity does (ADR-0093 P6): an existing particle system
+    /// component takes the asset, otherwise a new one is attached. One undoable entry; returns the component.
+    /// </summary>
     public static ParticleSystemComponent DropParticleAsset(
         EditorHistoryContext context,
         Entity entity,

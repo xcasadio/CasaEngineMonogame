@@ -160,7 +160,7 @@ internal sealed partial class VisualEffectAssetInspectorPanel
 
     private static float[] ComponentsOf(ParticleParameter parameter)
     {
-        ParticleParameterValue value = EditorParticleParameterOverrides.DefaultOf(parameter);
+        ParticleParameterValue value = ParticleParameterValue.DefaultOf(parameter);
         Vector4 color = value.Color.ToVector4();
         return parameter.Type switch
         {

@@ -13,22 +13,11 @@ namespace CasaEngine.EditorServices.Particles;
 /// <summary>The parameter values an entity keeps for its particle effect, as the editor changes them (ADR-0657).</summary>
 public static class EditorParticleParameterOverrides
 {
-    public static ParticleParameterValue DefaultOf(ParticleParameter parameter)
-    {
-        ArgumentNullException.ThrowIfNull(parameter);
-        return parameter.Type switch
-        {
-            ParticleParameterType.Number => ParticleParameterValue.From(parameter.Limit(parameter.DefaultNumber)),
-            ParticleParameterType.Vector => ParticleParameterValue.From(parameter.DefaultVector),
-            _ => ParticleParameterValue.From(parameter.DefaultColor),
-        };
-    }
-
     /// <summary>What the entity plays: its own value when it has one of the right type, else the default of the effect.</summary>
     public static ParticleParameterValue ValueOf(ParticleSystemComponent component, ParticleParameter parameter)
         => component.ParameterOverrides.TryGetValue(parameter.Name, out ParticleParameterValue value) && value.Type == parameter.Type
             ? value
-            : DefaultOf(parameter);
+            : ParticleParameterValue.DefaultOf(parameter);
 
     /// <summary>What the entity keeps for a value: nothing when it is the default of the effect; a number within its limits.</summary>
     public static ParticleParameterValue? ToStored(ParticleParameter parameter, ParticleParameterValue value)
@@ -38,7 +27,7 @@ public static class EditorParticleParameterOverrides
             value = ParticleParameterValue.From(parameter.Limit(value.Number));
         }
 
-        return value == DefaultOf(parameter) ? null : value;
+        return value == ParticleParameterValue.DefaultOf(parameter) ? null : value;
     }
 
     public static ParticleParameterValue? Stored(ParticleSystemComponent component, string name)

@@ -85,6 +85,12 @@ L'action `SetParticleParameter` SHALL mener un paramètre de type nombre du comp
 - **WHEN** une action non attendue dure plus que ce qui reste de la séquence
 - **THEN** la validation de la cutscene donne un avertissement qui la nomme
 
+#### Scenario: pas d'avertissement à tort
+
+- **GIVEN** un changement non attendu plus long que la suite de la séquence
+- **WHEN** la fin ne se connaît pas avant de jouer, ou une action suivante reprend le même paramètre de la même entité
+- **THEN** la validation ne donne pas cet avertissement
+
 ### Requirement: Édition des paramètres
 
 L'éditeur SHALL permettre d'ajouter, renommer, régler et retirer un paramètre, de lier un réglage et de donner une valeur à une entité, chaque action étant une entrée d'annulation. Retirer un paramètre lié MUST être refusé avec la liste des liens. Les mêmes actions SHALL exister à distance.

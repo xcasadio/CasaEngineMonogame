@@ -700,7 +700,7 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
 
         foreach (ParticleParameter parameter in _particleAsset.Parameters)
         {
-            if (!_parameterValues.TryGetValue(parameter.Name, out ParticleParameterValue value))
+            if (!_parameterValues.TryGetValue(parameter.Name, out ParticleParameterValue value) || value.Type != parameter.Type)
             {
                 _particleComponent.ResetParameter(parameter.Name);
                 continue;
