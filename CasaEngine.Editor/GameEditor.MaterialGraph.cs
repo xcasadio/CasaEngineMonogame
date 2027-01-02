@@ -30,6 +30,9 @@ public partial class GameEditor
 
     private MaterialGraphRegeneration _materialGraphRegeneration;
 
+    // A remote save reads what was refused from the panel: a box would wait for nobody.
+    private bool _isQuietMaterialGraphSave;
+
     private bool TryGetMaterialGraphPanel(string panelId, out MaterialGraphPanel panel)
     {
         panel = null;
@@ -203,6 +206,46 @@ public partial class GameEditor
         }
     }
 
+    private MaterialGraphPanel OpenMaterialGraphDocument(string fullPath)
+        => TryOpenMaterialGraphAsset(fullPath)
+            ? _materialGraphPanels[EditorPanelIds.MaterialGraphDocumentPrefix + CreateAssetPreviewDocumentKey(fullPath)]
+            : null;
+
+    private bool SaveMaterialGraphQuietly(MaterialGraphPanel panel, out string error)
+    {
+        error = null;
+        string panelId = _materialGraphPanels.First(pair => ReferenceEquals(pair.Value, panel)).Key;
+        panel.CommitPendingEdit();
+        _isQuietMaterialGraphSave = true;
+        try
+        {
+            if (_editorDirtyState.IsDirty(MaterialGraphContext(panelId)))
+            {
+                if (!panel.TrySave(out error))
+                {
+                    return false;
+                }
+
+                _editorDirtyState.MarkSaved(MaterialGraphContext(panelId));
+                UpdateDockPanelTitle(panelId, GetMaterialGraphDocumentTitle(panelId));
+            }
+
+            panel.CompleteGeneration();
+            return true;
+        }
+        finally
+        {
+            _isQuietMaterialGraphSave = false;
+        }
+    }
+
+    private bool TryGetMaterialGraphContext(string fullPath, out EditorHistoryContext context)
+    {
+        string panelId = EditorPanelIds.MaterialGraphDocumentPrefix + CreateAssetPreviewDocumentKey(fullPath);
+        context = MaterialGraphContext(panelId);
+        return _materialGraphPanels.ContainsKey(panelId);
+    }
+
     private EditorSavableDocument CreateMaterialGraphSavableDocument(string panelId, MaterialGraphPanel panel)
         => new(panelId, "Material Graph", Path.GetFileNameWithoutExtension(panel.FullPath),
             () =>
@@ -294,6 +337,11 @@ public partial class GameEditor
         if (result.Written.Count > 0)
         {
             _contentBrowserPanel?.Refresh();
+        }
+
+        if (_isQuietMaterialGraphSave)
+        {
+            return;
         }
 
         if (!build.Succeeded)

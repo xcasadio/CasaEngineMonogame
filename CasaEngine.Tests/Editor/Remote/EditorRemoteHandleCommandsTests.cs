@@ -262,7 +262,7 @@ public sealed class EditorRemoteHandleCommandsTests
         using var without = new EditorRemoteControl(_host, Path.GetTempPath());
 
         // The count is written in docs/editor/editor-remote-control.md.
-        Assert.Equal(76, JsonSerializer.SerializeToElement(with.Registry.Describe()).EnumerateObject().First().Value.GetArrayLength());
-        Assert.Equal(70, JsonSerializer.SerializeToElement(without.Registry.Describe()).EnumerateObject().First().Value.GetArrayLength());
+        Assert.Equal(85, JsonSerializer.SerializeToElement(with.Registry.Describe()).EnumerateObject().First().Value.GetArrayLength());
+        Assert.Equal(79, JsonSerializer.SerializeToElement(without.Registry.Describe()).EnumerateObject().First().Value.GetArrayLength());
     }
 }

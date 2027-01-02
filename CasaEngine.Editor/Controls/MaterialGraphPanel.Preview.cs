@@ -56,6 +56,11 @@ internal sealed partial class MaterialGraphPanel
 
     public string CostText { get; private set; } = string.Empty;
 
+    /// <summary>The textures and the settings that reach the surface.</summary>
+    public int TextureCount { get; private set; }
+
+    public int SettingCount { get; private set; }
+
     /// <summary>
     /// Compiles the graph as it is now for the preview; the latest request wins. False when the graph cannot be compiled:
     /// its errors are on its nodes, and the preview keeps the last valid effect.
@@ -249,8 +254,8 @@ internal sealed partial class MaterialGraphPanel
         }
 
         Messages = messages;
-        int textures = _validation.Reached.Count(node => node.Type == MaterialGraphNodeTypes.Texture);
-        int settings = _validation.Reached.Count(node => MaterialGraphNodeTypes.IsParameter(node.Type));
+        int textures = TextureCount = _validation.Reached.Count(node => node.Type == MaterialGraphNodeTypes.Texture);
+        int settings = SettingCount = _validation.Reached.Count(node => MaterialGraphNodeTypes.IsParameter(node.Type));
         string instructions = AppliedBuild == null ? "-" : AppliedBuild.AddedInstructions.ToString(System.Globalization.CultureInfo.InvariantCulture);
         CostText = $"Added instructions: {instructions}   Textures: {textures}/{MaterialGraphValidation.MaxTextures}   Settings: {settings}";
 

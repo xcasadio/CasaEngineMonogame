@@ -225,6 +225,27 @@ internal sealed class RemoteTestHost : IEditorRemoteHost
         return "panel_" + type + "_test";
     }
 
+    /// <summary>The graph documents of the material graph commands; none without one.</summary>
+    public Func<string, MaterialGraphPanel> GraphOpener { get; set; }
+
+    public Dictionary<string, CasaEngine.Editor.History.EditorHistoryContext> GraphContexts { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public MaterialGraphPanel OpenMaterialGraph(string fullPath) => GraphOpener?.Invoke(fullPath);
+
+    public bool SaveMaterialGraph(MaterialGraphPanel panel, out string error)
+    {
+        if (!panel.TrySave(out error))
+        {
+            return false;
+        }
+
+        panel.CompleteGeneration();
+        return true;
+    }
+
+    public bool TryGetMaterialGraphHistoryContext(string fullPath, out CasaEngine.Editor.History.EditorHistoryContext context)
+        => GraphContexts.TryGetValue(fullPath, out context);
+
     /// <summary>Asset ids whose history context the host does not give, even for a registered entity asset.</summary>
     public HashSet<Guid> AssetsWithoutHistoryContext { get; } = new();
 

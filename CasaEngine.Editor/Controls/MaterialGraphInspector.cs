@@ -321,7 +321,7 @@ internal sealed class MaterialGraphInspector
            || _panel.Commands.Execute(_panel.View.Document, new SetNodePropertyCommand(node.Id, key, value));
 
     /// <summary>The name of a setting is also the title of its node.</summary>
-    private sealed class RenameCommand : IGraphCommand
+    internal sealed class RenameCommand : IGraphCommand
     {
         private readonly Guid _nodeId;
         private readonly string _name;

@@ -201,11 +201,12 @@ Tailles : S petite, M moyenne, L grande.
   - Documentation : `material-graph-editor.md`.
   - Fait le 2027-01-02. `MaterialGraphRegeneration` (EditorServices) compile hors du fil du jeu et écrit comme un enregistrement ; seuls les graphes d'un gabarit plus ancien sont refaits. Un fichier généré modifié à la main est gardé et nommé dans le bilan, sans question. 5 tests ; `MaterialGraph` : 228/228. La boîte à l'ouverture et la commande du menu sont essayées dans l'éditeur en 3.7.
   - Commit : `feat(editor): regenerate material graphs on demand`
-- [ ] ⏳ 3.6 (M) Commandes à distance du graphe (D15).
+- [x] ✅ 3.6 (M) Commandes à distance du graphe (D15).
   - Dépend de : 3.4.
   - Fichiers : `CasaEngine.Editor/Remote/`.
   - Tests : chaque commande, ses refus et son annulation ; scénario « Construire le bouclier ».
   - Documentation : `docs/editor/editor-remote-control.md`.
+  - Fait le 2027-01-02. Neuf commandes `material_graph.*`. `history.undo`/`.redo` acceptent en plus le fichier `.materialgraph` comme `context` : un graphe n'a pas d'identifiant d'asset, et le guide disait à tort (3.2) qu'elles l'annulaient déjà. `material_graph.save` ne pose aucune question et rend les fichiers gardés ou refusés. 4 tests (bouclier construit de zéro, annulation, refus, erreurs) ; `MaterialGraph` et `Remote` : 927/927 au second passage, le premier ayant échoué sur le seul compte de commandes (76 → 85).
   - Commit : `feat(remote): edit material graphs`
 - [ ] ⏳ 3.7 (M) Essayer et expliquer : bouclier construit de zéro par rejeu d'entrées, trois variantes, une erreur corrigée, annulation complète, publication. Tutoriel et captures.
   - Dépend de : 3.5, 3.6.

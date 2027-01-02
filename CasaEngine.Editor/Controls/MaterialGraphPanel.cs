@@ -78,6 +78,9 @@ internal sealed partial class MaterialGraphPanel : IDisposable
 
     public bool IsGenerating => _pending != null;
 
+    /// <summary>What the last save generated, or null before its compilation ends.</summary>
+    public MaterialGraphGeneration LastGeneration { get; private set; }
+
     public MGGraphView View
     {
         get
@@ -253,6 +256,7 @@ internal sealed partial class MaterialGraphPanel : IDisposable
         }
 
         var graph = ToGraph();
+        LastGeneration = null;
         try
         {
             if (HasExternalConflict())
@@ -400,7 +404,8 @@ internal sealed partial class MaterialGraphPanel : IDisposable
             Show(build, request);
         }
 
-        Generated?.Invoke(this, new MaterialGraphGeneration(build, result));
+        LastGeneration = new MaterialGraphGeneration(build, result);
+        Generated?.Invoke(this, LastGeneration);
     }
 
     private void WriteGraphFile(MaterialGraph graph)

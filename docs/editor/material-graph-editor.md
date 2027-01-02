@@ -99,13 +99,13 @@ A generated effect holds a copy of the material template, so it keeps working wh
 
 ## Undo and redo
 
-Each gesture is one entry of the history of the open graph: Ctrl+Z, the Edit menu and the remote command `history.undo` undo it. While a graph is the active document, undo does not change the world or another graph. A read-only graph accepts no change.
+Each gesture is one entry of the history of the open graph: Ctrl+Z and the Edit menu undo it, and so does the remote command `history.undo` with `context` = the `.materialgraph` file. While a graph is the active document, undo does not change the world or another graph. A read-only graph accepts no change.
 
 ## Limitations
 
 - `Auto apply`, the shape and `Code` are not remembered between two openings.
 - A graph renamed, moved or deleted while open is not followed: its save is refused with a message. Give the file its old name and place back, then save; closing without saving loses the changes. A compilation that ends after the rename writes nothing.
-- No remote command edits a graph.
+- A remote client edits a graph with the `material_graph.*` commands of [editor-remote-control.md](editor-remote-control.md); it cannot move a node, edit a comment or replace generated files changed by hand.
 - Not checked in the running editor: creation from the folder menu, paste, comments, `Apply` with `Auto apply` off, the `Plane` shape, a compiler error.
 
 ## Screenshots

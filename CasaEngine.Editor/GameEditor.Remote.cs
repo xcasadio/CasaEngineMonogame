@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.Editor.Workspaces;
@@ -528,6 +529,13 @@ public partial class GameEditor
             return AssetCatalog.GetByFileName(relative)
                 ?? AssetCatalog.GetByFileName(relative.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
         }
+
+        public MaterialGraphPanel OpenMaterialGraph(string fullPath) => _editor.OpenMaterialGraphDocument(fullPath);
+
+        public bool SaveMaterialGraph(MaterialGraphPanel panel, out string error) => _editor.SaveMaterialGraphQuietly(panel, out error);
+
+        public bool TryGetMaterialGraphHistoryContext(string fullPath, out EditorHistoryContext context)
+            => _editor.TryGetMaterialGraphContext(fullPath, out context);
 
         public bool TryGetAssetHistoryContext(Guid assetId, out EditorHistoryContext context)
         {
