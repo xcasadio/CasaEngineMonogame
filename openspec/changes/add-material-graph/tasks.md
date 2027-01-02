@@ -165,7 +165,7 @@ Tailles : S petite, M moyenne, L grande.
   - Fichiers : `MGUI/MGUI.Core/UI/MGGraphControls.cs`, `MGUI/MGUI.Core/UI/Graph/`.
   - Tests : suite `Graph` de MGUI, comportement par défaut inchangé, un test par ajout. Guide `graph-view-v1-guide.md` à jour.
   - Commit : `feat(graph): let a host supply type rules and history` (MGUI), `chore(mgui): update the graph control` (ici)
-  - Fait le 2027-01-02 : MGUI `72e31f06` (branche `feat/graph-host-hooks`, sur celle de 3.0), ADR MGUI 0077. Les quatre ajouts de D11, plus un cinquième nécessaire à 3.2 : un nœud marqué permanent (le nœud `surface`) ne se supprime ni ne se copie. L'annulation d'un débranchement ne revalide plus le fil. Les couleurs de grille et de fil vues en 0.3 se règlent dans l'éditeur (3.2), pas dans MGUI.
+  - Fait le 2027-01-02 : MGUI `72e31f06` (branche `feat/graph-host-hooks`, sur celle de 3.0), ADR MGUI 0078 (numéro 0077 à l'origine, déjà pris par les curseurs ; `3dbf7c09`). La bordure d'erreur d'un nœud, utile à 3.4, est ajoutée par `db79a601`. Les quatre ajouts de D11, plus un cinquième nécessaire à 3.2 : un nœud marqué permanent (le nœud `surface`) ne se supprime ni ne se copie. L'annulation d'un débranchement ne revalide plus le fil. Les couleurs de grille et de fil vues en 0.3 se règlent dans l'éditeur (3.2), pas dans MGUI.
   - Tests : MGUI `Graph` 131 réussis, `Architecture` 2446 réussis ; les deux solutions construites.
 - [x] ✅ 3.2 (L) Ouvrir, créer et enregistrer un graphe comme document : palette des 20 nœuds, commentaires, copier-coller, historique de l'éditeur, question à la fermeture, lecture seule (D11).
   - Dépend de : 3.1.
