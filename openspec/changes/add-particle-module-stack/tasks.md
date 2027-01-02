@@ -65,6 +65,17 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
   - Les scripts de `Tools/` gardent leur version ancienne, convertie au chargement : les faire écrire en version 11 changerait les fichiers de `Projects/` à la prochaine exécution. Seuls leurs commentaires changent.
   - Validation : 3161 tests ciblés réussis, 1 ignoré ; les deux solutions compilent sans erreur ; `check_docs --strict` et `openspec validate --strict` sans écart. Éditeur non lancé ; performance non remesurée (seuls le chargement et l'écriture changent).
 
+### Défauts de la relecture de la phase 1
+
+Relecture : `revue-particle-module-stack-phase1-2027-01-02.md`. Le défaut 4 (l'éditeur ne montre que le premier module de chaque type) est traité par la tâche 2.1.
+
+- [x] ✅ D1 Lire courbes, dégradés et objets imbriqués de la version 11 sans rien laisser tomber ; une courbe sans clé d'un ancien fichier est convertie en une courbe constante à 0, qui se lit de même.
+- [ ] ⏳ D2 Refuser une clé inconnue de la racine ou d'un émetteur en version 11.
+- [ ] ⏳ D3 Donner les chemins d'erreur de la version 11 avec le rang du module.
+- [ ] ⏳ D5 Livrer la table des membres C# (D8) dans la documentation.
+- [ ] ⏳ D6 Mettre à jour les documents restés sur l'ancien modèle, dont la commande `jq` du tutoriel, essayée.
+- [ ] ⏳ D7 Donner le message, et non une référence nulle, quand un module fixe a été retiré par du code.
+
 ## 2. Éditeur
 
 - [ ] ⏳ 2.1 Montrer la pile dans l'Inspector et System Overview, avec toutes les actions et une ligne par réglage ; timeline avec plusieurs modules `bursts` ; préréglages.

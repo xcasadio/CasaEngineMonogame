@@ -1,0 +1,77 @@
+using CasaEngine.EditorServices.Particles;
+using CasaEngine.Framework.Particles.Authoring;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Xunit;
+
+namespace CasaEngine.Tests.Particles;
+
+/// <summary>Version 11 refuses what it would otherwise drop at the next save.</summary>
+public sealed class ParticleStackStrictReadingTests
+{
+    [Theory]
+    [InlineData("size_over_life", "curve", "3", "curve: expected an object with keys.")]
+    [InlineData("size_over_life", "curve", "{\"keys\":[]}", "curve.keys: expected at least one key.")]
+    [InlineData("size_over_life", "curve", "{\"keys\":[3]}", "curve.keys[0]: expected an object with time and value.")]
+    [InlineData("size_over_life", "curve", "{\"keys\":[{\"time\":0.5}]}", "curve.keys[0].value: expected a finite single-precision number.")]
+    [InlineData("size_over_life", "curve", "{\"keys\":[{\"time\":0,\"vlaue\":1}]}", "curve.keys[0].vlaue: is not a key of this object.")]
+    [InlineData("size_over_life", "curve", "{\"keys\":[{\"time\":0,\"value\":1}],\"loop\":true}", "curve.loop: is not a key of this object.")]
+    [InlineData("color_over_life", "gradient", "{\"colour_keys\":[]}", "gradient.colour_keys: is not a key of this object.")]
+    [InlineData("color_over_life", "gradient", "{\"color_keys\":[3]}", "gradient.color_keys[0]: expected an object.")]
+    [InlineData("color_over_life", "gradient", "{\"color_keys\":[{\"time\":0}]}", "gradient.color_keys[0].color: expected an object with r, g, b and a.")]
+    [InlineData("color_over_life", "gradient", "{\"color_keys\":[{\"time\":0,\"color\":{\"r\":1,\"g\":2,\"b\":3,\"a\":4,\"h\":5}}]}", "gradient.color_keys[0].color.h: is not a key of this object.")]
+    [InlineData("color_over_life", "gradient", "{\"alpha_keys\":[{\"time\":0}]}", "gradient.alpha_keys[0].alpha: expected a finite single-precision number.")]
+    [InlineData("color_over_life", "gradient", "{\"alpha_keys\":[{\"time\":0,\"alpha\":1,\"a\":1}]}", "gradient.alpha_keys[0].a: is not a key of this object.")]
+    [InlineData("particle", "lifetime", "{\"min\":1,\"max\":2,\"mean\":1}", "lifetime.mean: is not a key of this object.")]
+    [InlineData("particle", "size", "{\"min\":{\"x\":1,\"y\":1,\"z\":1},\"max\":{\"x\":1,\"y\":1}}", "size.min.z: is not a key of this object.")]
+    [InlineData("gravity", "acceleration", "{\"x\":0,\"y\":1,\"z\":0,\"w\":0}", "acceleration.w: is not a key of this object.")]
+    [InlineData("bursts", "bursts", "[{\"time\":0,\"count\":3}]", "bursts[0].count: is not a key of this object.")]
+    public void AValueThatWouldBeLost_IsRefusedWithItsPath(string type, string setting, string value, string message)
+    {
+        var module = new JObject { ["type"] = type, [setting] = JToken.Parse(value) };
+
+        var error = Assert.Throws<JsonSerializationException>(() => new ParticleEffectAsset().Load(Document(module)));
+
+        Assert.Equal("emitters[0].modules[0]." + message, error.Message);
+    }
+
+    [Fact]
+    public void AnEmptyCurveOfAnOlderFile_IsSavedAsOneThatReadsTheSameAndCanBeReadBack()
+    {
+        var older = new JObject
+        {
+            ["id"] = Guid.NewGuid().ToString(),
+            ["name"] = "Older",
+            ["version"] = 3,
+            ["emitters"] = new JArray(new JObject { ["simulation"] = new JObject { ["size_over_lifetime"] = new JObject { ["keys"] = new JArray() } } }),
+        };
+        var asset = new ParticleEffectAsset();
+        asset.Load(older);
+
+        var saved = new JObject();
+        ParticleEffectAssetJsonWriter.Save(asset, saved);
+        var loaded = new ParticleEffectAsset();
+        loaded.Load(saved);
+
+        Assert.Equal(0f, loaded.Emitters[0].FindModule<SizeOverLifeModule>().Curve.Evaluate(0.5f));
+    }
+
+    [Fact]
+    public void AnEmptyCurveSetByCode_IsNotWritten()
+    {
+        var asset = new ParticleEffectAsset();
+        asset.Load(Document(new JObject { ["type"] = "size_over_life" }));
+        asset.Emitters[0].FindModule<SizeOverLifeModule>().Curve.Clear();
+
+        Assert.Throws<InvalidOperationException>(() => ParticleEffectAssetJsonWriter.Save(asset, new JObject()));
+    }
+
+    private static JObject Document(JObject module)
+        => new()
+        {
+            ["id"] = Guid.NewGuid().ToString(),
+            ["name"] = "Document",
+            ["version"] = ParticleEffectAsset.CurrentVersion,
+            ["emitters"] = new JArray(new JObject { ["modules"] = new JArray(module) }),
+        };
+}

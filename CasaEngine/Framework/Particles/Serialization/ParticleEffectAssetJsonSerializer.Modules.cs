@@ -159,48 +159,55 @@ public static partial class ParticleEffectAssetJsonSerializer
         }
         if (type == typeof(Vector2))
         {
-            return ReadFiniteVector2(token, path);
+            return ReadStackVector2(token, path);
         }
         if (type == typeof(Vector3))
         {
-            return ReadFiniteVector3(token, path);
+            return ReadStackVector3(token, path);
         }
         if (type == typeof(FloatRange))
         {
+            RefuseOtherKeys(token, path, "min", "max");
             return ReadFiniteRange(token, path);
         }
         if (type == typeof(Vector2Range))
         {
+            RefuseOtherKeys(token, path, "min", "max");
             return token is JObject range
-                ? new Vector2Range(ReadFiniteVector2(range["min"], $"{path}.min"), ReadFiniteVector2(range["max"], $"{path}.max"))
+                ? new Vector2Range(ReadStackVector2(range["min"], $"{path}.min"), ReadStackVector2(range["max"], $"{path}.max"))
                 : throw new JsonSerializationException($"{path}: expected an object with min and max.");
         }
         if (type == typeof(Vector3Range))
         {
+            RefuseOtherKeys(token, path, "min", "max");
+            if (token is JObject range)
+            {
+                RefuseOtherKeys(range["min"], $"{path}.min", "x", "y", "z");
+                RefuseOtherKeys(range["max"], $"{path}.max", "x", "y", "z");
+            }
+
             return ReadFiniteVector3Range(token, path, ParticleEffectAsset.ModuleStackVersion);
         }
         if (type == typeof(DiscreteFloatRange))
         {
+            RefuseOtherKeys(token, path, "origin", "step", "count");
             return LoadDiscreteRange(token, path, ParticleEffectAsset.ModuleStackVersion);
         }
         if (type == typeof(FloatCurve))
         {
-            return token is JObject { } curve && curve["keys"] is JArray
-                ? LoadFloatCurve(curve, null)
-                : throw new JsonSerializationException($"{path}: expected an object with keys.");
+            return ReadStackCurve(token, path);
         }
         if (type == typeof(ColorGradient))
         {
-            return token is JObject gradient
-                ? LoadColorGradient(gradient, new ColorGradient(), ParticleEffectAsset.ModuleStackVersion, path)
-                : throw new JsonSerializationException($"{path}: expected an object with color_keys and alpha_keys.");
+            return ReadStackGradient(token, path);
         }
         if (type == typeof(Color))
         {
-            return ReadColor(token, path);
+            return ReadStackColor(token, path);
         }
         if (type == typeof(RibbonSmoothing))
         {
+            RefuseOtherKeys(token, path, "max_segment_length", "max_subdivisions");
             return LoadRibbonSmoothing(token, path);
         }
         if (type == typeof(List<ParticleBurst>))
@@ -209,6 +216,123 @@ public static partial class ParticleEffectAssetJsonSerializer
         }
 
         throw new InvalidOperationException($"{path}: no reader for a setting of type {type.Name}.");
+    }
+
+    // A key the reader ignores would be gone from the file at the next save.
+    private static void RefuseOtherKeys(JToken token, string path, params string[] keys)
+    {
+        if (token is not JObject node)
+        {
+            return;
+        }
+
+        foreach (JProperty property in node.Properties())
+        {
+            if (Array.IndexOf(keys, property.Name) < 0)
+            {
+                throw new JsonSerializationException($"{path}.{property.Name}: is not a key of this object.");
+            }
+        }
+    }
+
+    private static Vector2 ReadStackVector2(JToken token, string path)
+    {
+        RefuseOtherKeys(token, path, "x", "y");
+        return ReadFiniteVector2(token, path);
+    }
+
+    private static Vector3 ReadStackVector3(JToken token, string path)
+    {
+        RefuseOtherKeys(token, path, "x", "y", "z");
+        return ReadFiniteVector3(token, path);
+    }
+
+    private static Color ReadStackColor(JToken token, string path)
+    {
+        RefuseOtherKeys(token, path, "r", "g", "b", "a");
+        return ReadColor(token, path);
+    }
+
+    // Every key of a curve is read whole: a missing time or value would be written back as 0.
+    private static FloatCurve ReadStackCurve(JToken token, string path)
+    {
+        if (token is not JObject node || node["keys"] is not JArray keys)
+        {
+            throw new JsonSerializationException($"{path}: expected an object with keys.");
+        }
+
+        RefuseOtherKeys(node, path, "keys");
+        if (keys.Count == 0)
+        {
+            throw new JsonSerializationException($"{path}.keys: expected at least one key.");
+        }
+
+        var curve = new FloatCurve();
+        for (int index = 0; index < keys.Count; index++)
+        {
+            string keyPath = $"{path}.keys[{index}]";
+            if (keys[index] is not JObject key)
+            {
+                throw new JsonSerializationException($"{keyPath}: expected an object with time and value.");
+            }
+
+            RefuseOtherKeys(key, keyPath, "time", "value");
+            curve.AddKey(ReadFiniteFloat(key["time"], $"{keyPath}.time"), ReadFiniteFloat(key["value"], $"{keyPath}.value"));
+        }
+
+        return curve;
+    }
+
+    // A list of keys may be empty or absent: a gradient without colour keys is white, one without alpha keys keeps their alpha.
+    private static ColorGradient ReadStackGradient(JToken token, string path)
+    {
+        if (token is not JObject node)
+        {
+            throw new JsonSerializationException($"{path}: expected an object with color_keys and alpha_keys.");
+        }
+
+        RefuseOtherKeys(node, path, "color_keys", "alpha_keys");
+        var gradient = new ColorGradient();
+        JArray colorKeys = ReadKeyList("color_keys");
+        for (int index = 0; index < colorKeys?.Count; index++)
+        {
+            string keyPath = $"{path}.color_keys[{index}]";
+            JObject key = ReadKey(colorKeys[index], keyPath, "time", "color", "intensity");
+            Color color = ReadStackColor(key["color"], $"{keyPath}.color");
+            float intensity = 1.0f;
+            if (key["intensity"] is { } read
+                && (!TryReadFiniteComponent(read, out intensity) || !ColorGradientKey.IsValidIntensity(intensity)))
+            {
+                throw new JsonSerializationException($"{keyPath}.intensity: must be a finite number, 0 or more.");
+            }
+
+            gradient.AddColorKey(ReadFiniteFloat(key["time"], $"{keyPath}.time"), color, intensity);
+        }
+
+        JArray alphaKeys = ReadKeyList("alpha_keys");
+        for (int index = 0; index < alphaKeys?.Count; index++)
+        {
+            string keyPath = $"{path}.alpha_keys[{index}]";
+            JObject key = ReadKey(alphaKeys[index], keyPath, "time", "alpha");
+            gradient.AddAlphaKey(ReadFiniteFloat(key["time"], $"{keyPath}.time"), ReadFiniteFloat(key["alpha"], $"{keyPath}.alpha"));
+        }
+
+        return gradient;
+
+        JArray ReadKeyList(string name)
+            => node[name] is not { } list ? null
+                : list as JArray ?? throw new JsonSerializationException($"{path}.{name}: expected an array of keys.");
+
+        static JObject ReadKey(JToken entry, string keyPath, params string[] keys)
+        {
+            if (entry is not JObject key)
+            {
+                throw new JsonSerializationException($"{keyPath}: expected an object.");
+            }
+
+            RefuseOtherKeys(key, keyPath, keys);
+            return key;
+        }
     }
 
     private static bool ReadBoolean(JToken token, string path)
@@ -235,6 +359,7 @@ public static partial class ParticleEffectAssetJsonSerializer
                 throw new JsonSerializationException($"{burstPath}: expected an object.");
             }
 
+            RefuseOtherKeys(node, burstPath, "time", "count_min", "count_max");
             var burst = new ParticleBurst();
             if (node["time"] is { } time)
             {

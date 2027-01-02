@@ -15,7 +15,7 @@ A particle emitter has fixed settings, computed in a fixed order by one class (`
 - Each random draw has a fixed rank, whatever the place of its module; a module type may draw at two ranks. The five force types are one draw family, drawn in stack order whatever their type, as the force list is today. Conversion, writing and the editor keep the relative order of forces across groups.
 - The stack is compiled into passes over the living particles: one virtual call per module and step, none per particle. One loop alone ages, moves, collides and kills, as today.
 - `.particle` version 11 holds a `modules` list. Older versions are converted when they load and play the same bits. Saving always writes version 11. The fixed properties of the C# API are removed, and so is `ParticleEffectAssetJsonSerializer.MigrateToCurrent`, which stamped the current version on a document without converting it.
-- Each module type describes its settings once; the reader and the writer follow that description, and a version 11 file is refused on a key that is not a setting of its module, so that a save cannot drop it silently.
+- Each module type describes its settings once; the reader and the writer follow that description, and a version 11 file is refused on a key that is not a setting of its module, so that a save cannot drop it silently. The objects a setting holds (curve, gradient, range, vector, colour, burst) are read as strictly: a curve needs at least one key, and each key all its values.
 - Gravity is one acceleration: the vector and the factor of the older versions are multiplied when they load.
 - The list of module types is closed. Plugins cannot add one yet.
 

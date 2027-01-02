@@ -1054,7 +1054,8 @@ public static partial class ParticleEffectAssetJsonSerializer
             curve.AddKey(keyNode["time"]?.GetSingle() ?? 0.0f, keyNode["value"]?.GetSingle() ?? 0.0f);
         }
 
-        return curve;
+        // A curve without a key is 0 everywhere. The stack format needs a key, so it is converted into one that says so.
+        return curve.Count > 0 ? curve : FloatCurve.Constant(0.0f);
     }
 
     private static ColorGradient LoadColorGradient(JObject node, ColorGradient fallback, int version, string path)
