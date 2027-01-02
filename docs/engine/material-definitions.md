@@ -3,7 +3,7 @@
 > **Status:** Partial
 > **Verified against:** `4526ea663` with the change that reloads the files in the editor
 > **Verification:** code, build, tests, manual check missing
-> **Summary:** A project declares a material type in a JSON file: its parameters, its effect and, if wanted, how its surface is drawn. This page covers the file, how it is read, how its materials are drawn and what happens to a `.material` when the type changes. Editing it in the Inspector is not implemented yet.
+> **Summary:** A project declares a material type in a JSON file: its parameters, its effect and, if wanted, how its surface is drawn. This page covers the file, how it is read, how its materials are drawn and what happens to a `.material` when the type changes. The editor shows its rows and creates materials from it ([materials-and-shaders-editor.md](../editor/materials-and-shaders-editor.md#materials-of-a-project-type)).
 > **Code:** `CasaEngine/Framework/Materials/Definitions/`, `CasaEngine/Framework/Materials/Serialization/ProjectMaterialDefinitionJsonSerializer.cs`, `CasaEngine/Framework/Materials/Runtime/ParameterMaterial.cs`, `CasaEngine.EditorServices/Materials/ProjectMaterialDefinitionJsonWriter.cs`, `CasaEngine.Editor/Runtime/EditorProjectEffectService.cs`
 
 ## Objective
@@ -70,7 +70,7 @@ For a project type only, a value of a `.material` whose key the type no longer h
 - Static models only.
 - Shadows and the scene depth ignore what the effect cuts out; `cast_shadows` set to `false` in the `.material` removes the shadow.
 - Only the editor reads a changed file again; a game that runs keeps the types it read.
-- The editor has no rows, creation command or writer screen for these files; they are written by hand.
+- The editor has no screen to write these files; they are written by hand.
 
 ## Links
 

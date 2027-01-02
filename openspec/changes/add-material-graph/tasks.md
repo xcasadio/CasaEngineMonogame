@@ -79,12 +79,14 @@ Tailles : S petite, M moyenne, L grande.
   - Commit : `feat(editor): reload project material types`
   - Fait, tests verts. L'attente de `mgfxc` est bornée à 2 minutes (`ProcessLauncher.DefaultRunTimeout`, motif de `CasaEngine.Processes`).
   - 🧪 : le branchement dans l'éditeur ouvert (Inspector relu, vues redessinées) n'est pas encore essayé ; essai prévu avec l'exemple de 1.6.
-- [ ] ⏳ 1.4 (M) Éditer et créer : lignes de l'Inspector dans l'ordre du fichier, états fixés par le type en lecture seule, temps qui avance dans l'aperçu, « Create Material » sur un `.matdef`, `material.create` et `material.set_render_states` (D15).
+- [ ] 🧪 1.4 (M) Éditer et créer : lignes de l'Inspector dans l'ordre du fichier, états fixés par le type en lecture seule, temps qui avance dans l'aperçu, « Create Material » sur un `.matdef`, `material.create` et `material.set_render_states` (D15).
   - Dépend de : 1.3.
   - Fichiers : `MaterialDefinitionEditorRegistry.cs`, `MaterialAssetInspectorPanel.cs`, `MaterialPreviewViewport.cs`, menu du Content Browser, `EditorRemoteMaterialCommands.cs`.
   - Tests : lignes, bornes, annulation, enregistrement ; création sans écraser un fichier ; refus à distance ; `cast_shadows` à la création (D13).
   - Documentation : `docs/editor/materials-and-shaders-editor.md`, `docs/editor/content-browser.md`, `docs/editor/editor-remote-control.md`.
   - Commit : `feat(editor): create and edit materials of a project type`
+  - Fait, tests verts. Les états fixés par le type sont écrits sous le nom de la définition (« Set by the type »), sans ligne modifiable.
+  - 🧪 : essai dans l'éditeur (lignes, aperçu animé, menu « Create Material ») prévu avec l'exemple de 1.6.
 - [ ] ⏳ 1.5 (S) Publier et suivre les dépendances (D14). Les deux extensions sont déclarées dès maintenant.
   - Dépend de : 1.1.
   - Fichiers : `PublishExclusions.cs`, `AssetFileFormats.cs`.

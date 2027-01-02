@@ -245,6 +245,7 @@ public sealed class ContentItem : INotifyPropertyChanged
         { ".scene", ContentItemType.Scene },
         // Materials
         { ".material", ContentItemType.Material },
+        { ".matdef", ContentItemType.MaterialDefinition },
         // Particles
         { ".particle", ContentItemType.Particle },
         // TileMaps

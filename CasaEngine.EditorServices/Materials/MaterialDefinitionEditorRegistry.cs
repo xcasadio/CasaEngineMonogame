@@ -12,7 +12,11 @@ public sealed class MaterialDefinitionEditorRegistry
         new("Emission", "Emission", 3),
         new("UV", "UV", 4),
         new("Advanced", "Advanced", 5),
+        new(ProjectSectionKey, "Parameters", 6),
     };
+
+    // The settings of a project type are one section, in the order of its file.
+    private const string ProjectSectionKey = "Parameters";
 
     private readonly Dictionary<string, MaterialPropertyDescriptor[]> _descriptorsByDefinitionId =
         new(StringComparer.OrdinalIgnoreCase);
@@ -68,7 +72,7 @@ public sealed class MaterialDefinitionEditorRegistry
             var propertyDefinition = definition.Properties[i];
             descriptors[i] = new MaterialPropertyDescriptor(
                 propertyDefinition,
-                GetCategory(propertyDefinition),
+                definition.Project != null ? ProjectSectionKey : GetCategory(propertyDefinition),
                 GetEditorControlHint(propertyDefinition),
                 i);
         }

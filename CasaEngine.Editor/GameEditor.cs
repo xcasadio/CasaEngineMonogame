@@ -1902,6 +1902,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _contentBrowserPanel.ReimportHost = CreateModelReimportHost();
             _contentBrowserPanel.AssetSearch = new AssetDependencySearch(() => EditorProjectSession.CurrentProjectFilePath);
             _contentBrowserPanel.UnsavedDocuments = GetModifiedDocumentTitles;
+            _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.MaterialDefinition, "Create Material", CreateMaterialFromDefinition);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Particle Effect", CreateParticleAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Sound", CreateSoundAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Texture Flipbooks", CreateTextureFlipbooksAssetInFolder);
@@ -6499,6 +6500,62 @@ public partial class GameEditor : Game, IObservableUpdate
         }
     }
 
+    // A material of the type of a .matdef file, next to it.
+    private void CreateMaterialFromDefinition(ContentItem definitionItem)
+    {
+        if (definitionItem == null || definitionItem.IsDirectory || EditorHistoryService.Current.RefuseWhileSuspended("Create Material"))
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(EngineEnvironment.ProjectPath))
+        {
+            Logs.WriteWarning("Cannot create material because no project path is configured.");
+            return;
+        }
+
+        if (TryCreateMaterialFromDefinition(definitionItem.FullPath, out var fullPath, out var relativePath, out var errorMessage))
+        {
+            _contentBrowserPanel?.RecordCreatedAsset("Create Material", fullPath, AssetCatalog.GetByFileName(relativePath).Id);
+            _contentBrowserPanel?.Refresh();
+            TryOpenEditorAsset(fullPath);
+            Logs.WriteInfo($"Material created: {relativePath}");
+            return;
+        }
+
+        _contentBrowserPanel?.Refresh();
+        Logs.WriteWarning(errorMessage);
+    }
+
+    internal static bool TryCreateMaterialFromDefinition(
+        string definitionFullPath,
+        out string fullPath,
+        out string relativePath,
+        out string errorMessage)
+    {
+        string definitionRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, definitionFullPath);
+        var definition = AssetCatalog.GetByFileName(definitionRelativePath)
+                         ?? AssetCatalog.GetByFileName(definitionRelativePath.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        if (definition == null)
+        {
+            fullPath = string.Empty;
+            relativePath = string.Empty;
+            errorMessage = $"Cannot create material: '{definitionRelativePath}' is not in the asset catalog. Import it into the project first.";
+            return false;
+        }
+
+        string baseName = Path.GetFileNameWithoutExtension(definitionFullPath);
+        return TryCreateAssetFile(
+            Path.GetDirectoryName(definitionFullPath),
+            "material",
+            folder => CreateUniqueAssetPath(folder, baseName, Constants.FileNameExtensions.Material),
+            (assetName, relativeName) => ProjectMaterialCreation.Create(definition.Id.ToString(), assetName, relativeName),
+            EditorAssetSaveSource.MaterialInspectorPanel,
+            out fullPath,
+            out relativePath,
+            out errorMessage);
+    }
+
     internal static bool TryCreateGameplayModeAssetInFolder(
         string folderPath,
         out string fullPath,
@@ -9623,6 +9680,11 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         _cutsceneTimelinePanel?.Update();
+
+        foreach (var materialInspectorPanel in _materialInspectorPanels.Values)
+        {
+            materialInspectorPanel.Update(gameTime);
+        }
 
         foreach (var spriteInspectorPanel in _spriteInspectorPanels.Values)
         {

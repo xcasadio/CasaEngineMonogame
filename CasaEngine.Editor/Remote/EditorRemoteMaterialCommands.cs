@@ -4,10 +4,13 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using CasaEngine.Core.Serialization;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Remote.Protocol;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.Materials;
+using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Materials.Definitions;
 using CasaEngine.Framework.Materials.Runtime;
@@ -35,25 +38,15 @@ internal static class EditorRemoteMaterialCommands
         registry.Register(new RemoteCommand(
             "material.create",
             "Creates <folder>/<name>.material from a material definition (default 'lit-diffuse') and adds it to the asset catalog. Never overwrites a file or reuses a catalogued name.",
-            "{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"folder\":{\"type\":\"string\",\"description\":\"Existing project folder, '' for the root.\"},\"definition\":{\"type\":\"string\"}},\"required\":[\"name\",\"folder\"],\"additionalProperties\":false}",
+            "{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"folder\":{\"type\":\"string\",\"description\":\"Existing project folder, '' for the root.\"},\"definition\":{\"type\":\"string\",\"description\":\"Built-in definition id, or the asset id or project-relative file of a .matdef.\"}},\"required\":[\"name\",\"folder\"],\"additionalProperties\":false}",
             readOnly: false,
             destructive: false,
             call =>
             {
                 RequireEditable(host);
                 RemoteNewAssetFile file = EditorRemoteAssetCreation.Prepare(host.ProjectDirectory, call.GetString("folder", 260), call.GetString("name", 64), EditorRemoteAssetTypes.Material);
-                string definitionId = call.GetOptionalString("definition", 64) ?? DefaultDefinitionId;
-                if (!MaterialDefinitionRegistry.TryGetById(definitionId, out _))
-                {
-                    throw new RemoteArgumentException($"'{definitionId}' is not a material definition.");
-                }
-
-                var material = new MaterialAsset(definitionId)
-                {
-                    Name = file.Name,
-                    FileName = file.RelativeFile,
-                };
-                material.AssetId = material.Id;
+                string definitionId = ResolveDefinitionId(call.GetOptionalString("definition", 260) ?? DefaultDefinitionId);
+                MaterialAsset material = ProjectMaterialCreation.Create(definitionId, file.Name, file.RelativeFile);
                 EditorRemoteAssetCreation.Reserve(file.FullPath);
                 try
                 {
@@ -122,6 +115,9 @@ internal static class EditorRemoteMaterialCommands
                     throw new RemoteArgumentException("Give at least one render state.");
                 }
 
+                RefuseStatesSetByTheType(
+                    EditorRemoteAssets.Resolve(host.ProjectDirectory, call.GetString("asset", 260), EditorRemoteAssetTypes.Material),
+                    requested);
                 RemoteAssetReference asset = OpenMaterial(call, host);
                 MaterialAssetInspectorPanel.RenderStateSnapshot current = host.GetMaterialRenderStates(asset.Info.Id)
                     ?? throw new RemoteRefusedException(RemoteErrorReasons.Failed, $"'{asset.Info.FileName}' is not open: see logs.read.");
@@ -185,6 +181,54 @@ internal static class EditorRemoteMaterialCommands
                 host.RefreshWorldViews();
                 call.Succeed(new { changed });
             }));
+    }
+
+    private static string ResolveDefinitionId(string definition)
+    {
+        if (definition.EndsWith(Constants.FileNameExtensions.MaterialDefinition, StringComparison.OrdinalIgnoreCase))
+        {
+            string wanted = definition.Replace('\\', '/');
+            foreach (AssetInfo info in AssetCatalog.AssetInfos)
+            {
+                if (string.Equals(info.FileName.Replace('\\', '/'), wanted, StringComparison.OrdinalIgnoreCase))
+                {
+                    definition = info.Id.ToString();
+                    break;
+                }
+            }
+        }
+
+        try
+        {
+            return MaterialDefinitionRegistry.GetRequiredById(definition).Id;
+        }
+        catch (Exception exception) when (exception is KeyNotFoundException or InvalidDataException)
+        {
+            throw new RemoteArgumentException(
+                exception is InvalidDataException ? exception.Message : $"'{definition}' is not a material definition.");
+        }
+    }
+
+    // A .matdef that fixes how its surface is drawn wins over the .material: setting those states there would do nothing.
+    private static void RefuseStatesSetByTheType(RemoteAssetReference asset, MaterialAssetInspectorPanel.RenderStateSnapshot requested)
+    {
+        string definitionId = File.Exists(asset.FullPath)
+            ? JsonHelper.ParseObject(File.ReadAllText(asset.FullPath))["definition_id"]?.ToString()
+            : null;
+        if (string.IsNullOrWhiteSpace(definitionId)
+            || !MaterialDefinitionRegistry.TryGetById(definitionId, out MaterialDefinition definition)
+            || definition.Project is not { } project)
+        {
+            return;
+        }
+
+        bool surfaceRefused = project.Surface != null && (requested.BlendState != null || requested.DepthStencilState != null);
+        bool facesRefused = (project.Surface != null || project.TwoSided != null) && requested.RasterizerState != null;
+        if (surfaceRefused || facesRefused)
+        {
+            throw new RemoteArgumentException(
+                $"The material type '{definition.DisplayName}' sets these states ('surface' and 'two_sided' of its .matdef file): change them there.");
+        }
     }
 
     /// <summary>
