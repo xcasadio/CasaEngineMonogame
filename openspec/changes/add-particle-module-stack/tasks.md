@@ -90,6 +90,7 @@ Relecture : `revue-particle-module-stack-phase1-2027-01-02.md`. Le défaut 4 (l'
   - Validation : tests des commandes, bornes, annulation, adresse inconnue.
   - Commit : `feat(remote): address the modules of a particle emitter`
   - Résultat (2027-01-02) : `particle.get` rend la pile ; `add_module`, `remove_module`, `move_module` ; adresses `asset.*`, `emitterN.*`, `emitterN.modules[M].*`. Toute adresse exige son préfixe : la forme sans `emitterN.` disparaît avec les clés courtes. Une courbe ou un dégradé prend aussi un nom de préréglage. 4222 tests ciblés, puis les classes corrigées ; commandes jouées sur l'éditeur.
+  - Mesure de fin de phase 2 (2027-01-02, Release, machine libre, deux séries, µs/pas, base de 1.2 entre parenthèses) : simple 17,8 à 18,4 (20,16), courbes 50,2 à 50,9 (49,08, +2 à +4 %), quatre forces 66,5 à 67,1 (68,99), sol 25,3 à 25,6 (28,03), rubans 43,3 (44,25), 10 000 particules 209 à 212 (238,20) ; aucune allocation. Sous le seuil de 5 %.
 
 ## 3. Démo, documents, essai
 
