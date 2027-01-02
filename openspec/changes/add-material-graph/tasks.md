@@ -208,9 +208,10 @@ Tailles : S petite, M moyenne, L grande.
   - Documentation : `docs/editor/editor-remote-control.md`.
   - Fait le 2027-01-02. Neuf commandes `material_graph.*`. `history.undo`/`.redo` acceptent en plus le fichier `.materialgraph` comme `context` : un graphe n'a pas d'identifiant d'asset, et le guide disait à tort (3.2) qu'elles l'annulaient déjà. `material_graph.save` ne pose aucune question et rend les fichiers gardés ou refusés. 4 tests (bouclier construit de zéro, annulation, refus, erreurs) ; `MaterialGraph` et `Remote` : 927/927 au second passage, le premier ayant échoué sur le seul compte de commandes (76 → 85).
   - Commit : `feat(remote): edit material graphs`
-- [ ] ⏳ 3.7 (M) Essayer et expliquer : bouclier construit de zéro par rejeu d'entrées, trois variantes, une erreur corrigée, annulation complète, publication. Tutoriel et captures.
+- [x] ✅ 3.7 (M) Essayer et expliquer : bouclier construit de zéro par rejeu d'entrées, trois variantes, une erreur corrigée, annulation complète, publication. Tutoriel et captures.
   - Dépend de : 3.5, 3.6.
   - Documentation : nouveau tutoriel `material-graph.md` dans `docs/tutorials/`, captures et leur table, ligne S12, `check_docs --strict`, relecture indépendante.
+  - Fait le 2027-01-02, dans l'éditeur, sur une copie : 16 blocs et 20 liens par rejeu d'entrées, erreur de bornes corrigée, Apply avec l'automatique coupé, forme plan, annulation complète puis rétablissement, trois matériaux, publication. Non rejoués : les menus (le rejeu ne les ouvre pas : commandes à distance et ligne de commande à la place). Aucune erreur du compilateur n'a pu être provoquée depuis un graphe (582 instructions compilent). La relecture indépendante reste celle du coordinateur.
   - Commit : `docs(materials): teach the material graph`
 
 ## 4. Validation

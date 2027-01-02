@@ -1,7 +1,7 @@
 # Material graph editor
 
 > **Status:** Partial
-> **Verified against:** `770213da4` + this change
+> **Verified against:** `6bb9736ca`
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The document of a `.materialgraph` file: opening, creating, wiring and saving a graph, and what a save generates.
 > **Code:** `CasaEngine.Editor/GameEditor.MaterialGraph.cs`, `CasaEngine.Editor/Controls/MaterialGraphPanel.cs`, `CasaEngine.Editor/Controls/MaterialGraphInspector.cs`, `CasaEngine.Editor/Controls/MaterialGraphDocumentMapper.cs`, `CasaEngine.Editor/Controls/MaterialGraphCommandStack.cs`, `CasaEngine.Editor/Controls/MaterialGraphCompatibility.cs`, `CasaEngine.Editor/Controls/MaterialGraphPanel.Preview.cs`, `CasaEngine.Editor/Controls/MaterialGraphPreview.cs`
@@ -51,7 +51,7 @@ The preview shows the last graph that compiled, and shows the missing material b
 
 ## Errors and cost
 
-An error of the graph is shown without compiling: the node has a red border and the message names it. An error of the compiler is put on the node that wrote the faulty line, and one outside the lines of the graph is reported as a defect of the template. In both cases the preview keeps the last valid effect. Above 16 textures the graph is neither compiled nor generated. More than 6 textures, 128 added instructions or 16 settings only warn, as does a wired `Opacity Mask`: the shadow stays solid, and `cast_shadows` set to `false` in a material removes it. The instruction count is the one of the compiled program, not a duration.
+An error of the graph is shown without compiling: the node has a red border and the message names it. An error of the compiler is put on the node that wrote the faulty line, and one outside the lines of the graph is reported as a defect of the template. In both cases the preview keeps the last valid effect. Above 16 textures the graph is neither compiled nor generated. More than 6 textures, 128 added instructions or 16 settings only warn, as does a wired `Opacity Mask`: the shadow stays solid, and `cast_shadows` set to `false` in a material removes it. The instruction count is the one of the compiled program, not a duration, and it is that of the last compilation.
 
 ## Editable properties
 
@@ -106,7 +106,9 @@ Each gesture is one entry of the history of the open graph: Ctrl+Z and the Edit 
 - `Auto apply`, the shape and `Code` are not remembered between two openings.
 - A graph renamed, moved or deleted while open is not followed: its save is refused with a message. Give the file its old name and place back, then save; closing without saving loses the changes. A compilation that ends after the rename writes nothing.
 - A remote client edits a graph with the `material_graph.*` commands of [editor-remote-control.md](editor-remote-control.md); it cannot move a node, edit a comment or replace generated files changed by hand.
-- Not checked in the running editor: creation from the folder menu, paste, comments, `Apply` with `Auto apply` off, the `Plane` shape, a compiler error.
+- A new graph is not added to the asset catalogue; its `.fx` and `.matdef` are, at the first save that generates them. The `asset.open` remote command therefore refuses such a graph, while the `material_graph.*` commands open it.
+- The colour picker of the Inspector is confirmed with Enter: at 1600x900 its OK and Cancel buttons were not visible.
+- Not checked in the running editor: creation from the folder menu, paste, comments, `Tools > Regenerate material graphs` (the message at the opening of the project was seen). A compiler error could not be provoked from a graph: its display is covered by a test with a replaced compiler only.
 
 ## Screenshots
 
@@ -124,6 +126,7 @@ The `Edge width` setting selected: its name, its key, its default and its bounds
 
 ## Links
 
+- Tutorial: [material-graph.md](../tutorials/material-graph.md)
 - [material-graphs.md](../engine/material-graphs.md), [material-definitions.md](../engine/material-definitions.md)
 - [materials-and-shaders-editor.md](materials-and-shaders-editor.md)
 - [ADR-0659](../decisions/0659-a-material-graph-fills-an-engine-template.md)
