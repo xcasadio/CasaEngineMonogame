@@ -403,7 +403,9 @@ public sealed class MaterialCompiler
         IReadOnlyDictionary<string, MaterialValue> effectiveValues,
         IReadOnlyDictionary<string, Texture2D> resolvedTextures)
     {
-        var material = new ParameterMaterial(definition.Project);
+        var definitionAssetId = Guid.Parse(definition.Id);
+        var material = new ParameterMaterial(
+            definition.Project, definitionAssetId, AssetCatalog.Get(definitionAssetId)?.FileName ?? definition.DisplayName);
         ApplyCommonSettings(materialAsset, material, definition, effectiveValues);
         if (material.ShaderAssetId == Guid.Empty)
         {

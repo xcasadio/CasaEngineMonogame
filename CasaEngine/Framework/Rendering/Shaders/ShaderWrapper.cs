@@ -16,6 +16,7 @@ public class ShaderWrapper
     // received through ReplaceEffect is this wrapper's to dispose.
     private bool _ownsEffect;
     private readonly Dictionary<string, EffectParameter> _paramCache = new();
+    private HashSet<string> _refused;
 
     public Effect Effect => _effect;
 
@@ -37,7 +38,7 @@ public class ShaderWrapper
 
         if (ReferenceEquals(_effect, effect))
         {
-            _paramCache.Clear();
+            _paramCache.Clear(); _refused = null;
             return;
         }
 
@@ -47,7 +48,7 @@ public class ShaderWrapper
         bool ownedPreviousEffect = _ownsEffect;
         _effect = effect;
         _ownsEffect = true;
-        _paramCache.Clear();
+        _paramCache.Clear(); _refused = null;
 
         if (!string.IsNullOrWhiteSpace(currentTechniqueName))
         {
@@ -79,23 +80,56 @@ public class ShaderWrapper
 
     public bool HasTechnique(string techniqueName) => _effect.Techniques[techniqueName] != null;
 
-    // --- Typed setters (no-op if parameter doesn't exist) ---
+    private EffectParameter Taking(string name, Func<EffectParameter, bool> takes)
+    {
+        var parameter = GetParameter(name);
+        if (parameter is null || takes(parameter))
+        {
+            return parameter;
+        }
 
-    public void SetParameter(string name, float value) => GetParameter(name)?.SetValue(value);
-    public void SetParameter(string name, Vector2 value) => GetParameter(name)?.SetValue(value);
-    public void SetParameter(string name, Vector3 value) => GetParameter(name)?.SetValue(value);
-    public void SetParameter(string name, Vector4 value) => GetParameter(name)?.SetValue(value);
-    public void SetParameter(string name, Vector4[] value) => GetParameter(name)?.SetValue(value);
-    public void SetParameter(string name, Color value) => GetParameter(name)?.SetValue(value.ToVector4());
-    public void SetParameter(string name, Matrix value) => GetParameter(name)?.SetValue(value);
-    public void SetParameter(string name, Matrix[] value) => GetParameter(name)?.SetValue(value);
-    public void SetParameter(string name, Texture2D value) => GetParameter(name)?.SetValue(value);
-    public void SetParameter(string name, TextureCube value) => GetParameter(name)?.SetValue(value);
-    public void SetParameter(string name, bool value) => GetParameter(name)?.SetValue(value);
+        Refuse(name);
+        return null;
+    }
+
+    private EffectParameter TakingVector(string name, int columns)
+    {
+        var parameter = GetParameter(name);
+        if (parameter is null || EffectParameterShape.TakesVector(parameter, columns))
+        {
+            return parameter;
+        }
+
+        Refuse(name);
+        return null;
+    }
+
+    private void Refuse(string name)
+    {
+        _refused ??= new HashSet<string>();
+        if (_refused.Add(name))
+        {
+            Logs.WriteWarning($"Effect '{_effect.Name}': the type declared for '{name}' cannot take the value written to it; it is not written.");
+        }
+    }
+
+    // --- Typed setters (no-op if the parameter doesn't exist, or is declared with a type that cannot take the value) ---
+
+    public void SetParameter(string name, float value) => Taking(name, EffectParameterShape.TakesFloat)?.SetValue(value);
+    public void SetParameter(string name, Vector2 value) => TakingVector(name, 2)?.SetValue(value);
+    public void SetParameter(string name, Vector3 value) => TakingVector(name, 3)?.SetValue(value);
+    public void SetParameter(string name, Vector4 value) => TakingVector(name, 4)?.SetValue(value);
+    public void SetParameter(string name, Vector4[] value) => Taking(name, EffectParameterShape.TakesArray)?.SetValue(value);
+    public void SetParameter(string name, Color value) => TakingVector(name, 4)?.SetValue(value.ToVector4());
+    public void SetParameter(string name, Matrix value) => Taking(name, EffectParameterShape.TakesMatrix)?.SetValue(value);
+    public void SetParameter(string name, Matrix[] value) => Taking(name, EffectParameterShape.TakesArray)?.SetValue(value);
+    public void SetParameter(string name, Texture2D value) => Taking(name, EffectParameterShape.TakesTexture)?.SetValue(value);
+    public void SetParameter(string name, TextureCube value) => Taking(name, EffectParameterShape.TakesTexture)?.SetValue(value);
+    public void SetParameter(string name, bool value) => Taking(name, EffectParameterShape.TakesBoolean)?.SetValue(value);
 
     public void SetTextureParameter(string name, Texture2D value, RenderStats stats = null)
     {
-        var parameter = GetParameter(name);
+        var parameter = Taking(name, EffectParameterShape.TakesTexture);
         if (parameter is null)
         {
             return;
@@ -111,7 +145,7 @@ public class ShaderWrapper
 
     public void SetTextureCubeParameter(string name, TextureCube value, RenderStats stats = null)
     {
-        var parameter = GetParameter(name);
+        var parameter = Taking(name, EffectParameterShape.TakesTexture);
         if (parameter is null)
         {
             return;

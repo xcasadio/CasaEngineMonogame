@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Rendering.Shaders;
 
 namespace CasaEngine.Framework.Materials.Runtime;
@@ -51,7 +52,7 @@ public static class MaterialInstancePropertyBlockMapper
         var definition = materialAsset.GetRequiredDefinition();
         if (definition.Project != null)
         {
-            ApplyProjectOverrides(propertyBlock, definition, materialInstanceData);
+            ApplyProjectOverrides(propertyBlock, materialAsset, definition, materialInstanceData);
             return;
         }
 
@@ -107,6 +108,7 @@ public static class MaterialInstancePropertyBlockMapper
     // Every parameter of a project type except its textures: none of them changes the surface mode.
     private static void ApplyProjectOverrides(
         MaterialPropertyBlock propertyBlock,
+        MaterialAsset materialAsset,
         MaterialDefinition definition,
         MaterialInstanceData materialInstanceData)
     {
@@ -115,9 +117,19 @@ public static class MaterialInstancePropertyBlockMapper
         {
             var parameter = parameters[i];
             if (parameter.Type == MaterialPropertyType.Texture
-                || !materialInstanceData.TryGetPropertyOverride(parameter.Key, out var value)
-                || value.Type != parameter.Type)
+                || !materialInstanceData.TryGetPropertyOverride(parameter.Key, out var value))
             {
+                continue;
+            }
+
+            if (!definition.Properties[i].IsValueCompatible(value, out var reason))
+            {
+                if (MaterialDefinitionRegistry.ShouldWarnIgnoredValue(materialAsset.Id, $"object:{parameter.Key}"))
+                {
+                    Logs.WriteWarning(
+                        $"Material '{materialAsset.Name}' ({materialAsset.Id}): the value an object gives to '{parameter.Key}' is ignored, the value of the material applies ({reason}).");
+                }
+
                 continue;
             }
 

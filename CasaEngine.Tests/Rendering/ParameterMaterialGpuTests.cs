@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Materials.Compilation;
@@ -197,13 +198,184 @@ public sealed class ParameterMaterialGpuTests : IDisposable
         });
     }
 
-    private static byte[] Compile()
+    // Every kind of parameter a hand-written effect may declare; each is used, or the compiler removes it.
+    private const string ShapesEffect = """
+        float4x4 WorldViewProj;
+        float S_float; int S_int; bool S_bool;
+        float2 S_float2; float3 S_float3; float4 S_float4;
+        int2 S_int2; int4 S_int4;
+        float4x4 S_matrix;
+        float S_array[4];
+        Texture2D S_texture;
+        sampler S_textureSampler = sampler_state { Texture = <S_texture>; };
+
+        float4 VS(float4 position : POSITION0) : SV_POSITION { return mul(position, WorldViewProj); }
+
+        float4 PS() : COLOR0
+        {
+            float4 color = tex2D(S_textureSampler, S_float2) + S_float4 + mul(S_float4, S_matrix);
+            color.rgb += S_float3 + S_float + S_int + S_int2.x + S_int2.y + S_int4.w + S_array[0] + S_array[3];
+            if (S_bool) { color.a = 0; }
+            return color;
+        }
+
+        technique Opaque { pass P0 { VertexShader = compile vs_3_0 VS(); PixelShader = compile ps_3_0 PS(); } }
+        """;
+
+    private static readonly string[] ShapeNames =
+        ["S_float", "S_int", "S_bool", "S_float2", "S_float3", "S_float4", "S_int2", "S_int4", "S_matrix", "S_array", "S_texture"];
+
+    [GpuTheory]
+    [InlineData("Boolean", "S_float")]
+    [InlineData("Boolean", "S_int")]
+    [InlineData("Float", "S_int")]
+    [InlineData("Float", "S_array")]
+    [InlineData("Float", "S_float4")]
+    [InlineData("Vector2", "S_int2")]
+    [InlineData("Vector2", "S_float")]
+    [InlineData("Vector3", "S_float4")]
+    [InlineData("Vector4", "S_int4")]
+    [InlineData("Color", "S_float2")]
+    [InlineData("Color", "S_matrix")]
+    [InlineData("Texture", "S_float")]
+    public void AParameterDeclaredWithAnotherType_IsNotWrittenAndIsWarnedOnce(string type, string shaderParameter)
+    {
+        var warnings = BindTwice(type, shaderParameter);
+
+        var warning = Assert.Single(warnings);
+        Assert.Contains("shapes.matdef", warning);
+        Assert.Contains("'parameters[0].shader_parameter'", warning);
+        Assert.Contains(shaderParameter, warning);
+    }
+
+    [GpuTheory]
+    [InlineData("Boolean", "S_bool")]
+    [InlineData("Float", "S_float")]
+    [InlineData("Vector2", "S_float2")]
+    [InlineData("Vector3", "S_float3")]
+    [InlineData("Vector4", "S_float4")]
+    [InlineData("Color", "S_float4")]
+    [InlineData("Texture", "S_texture")]
+    public void AParameterDeclaredWithItsType_IsWritten(string type, string shaderParameter)
+        => Assert.Empty(BindTwice(type, shaderParameter));
+
+    [GpuFact]
+    public void AParameterTheEffectDoesNotHave_IsWarnedOnce()
+    {
+        var warning = Assert.Single(BindTwice("Float", "S_flaot"));
+
+        Assert.Contains("shapes.matdef", warning);
+        Assert.Contains("'parameters[0].shader_parameter'", warning);
+        Assert.Contains("S_flaot", warning);
+    }
+
+    [GpuFact]
+    public void AValueOfAnObjectOrOfTheEngineThatTheEffectCannotTake_NeverThrows()
+    {
+        byte[] code = Compile(ShapesEffect);
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var effect = new Effect(GpuDeviceHost.Instance.GraphicsDevice, code);
+            var shader = new ShaderWrapper(effect);
+            foreach (var name in ShapeNames)
+            {
+                var block = new MaterialPropertyBlock();
+                block.SetFloat(name, 1f);
+                block.Apply(shader);
+                block.SetBool(name, true);
+                block.Apply(shader);
+                block.SetVector2(name, Vector2.One);
+                block.Apply(shader);
+                block.SetVector3(name, Vector3.One);
+                block.Apply(shader);
+                block.SetVector4(name, Vector4.One);
+                block.Apply(shader);
+                block.SetMatrix(name, Matrix.Identity);
+                block.Apply(shader);
+                shader.SetParameter(name, (Texture2D)null);
+            }
+        });
+    }
+
+    [GpuFact]
+    public void AValueOfAnObjectOfAnotherTypeOrOutsideTheBounds_IsIgnoredAndWarnedOnce()
+    {
+        File.WriteAllText(Path.Combine(_folder, "flat.matdef"), Definition.Replace("\"default\": 1", "\"default\": 1, \"max\": 8"));
+        var asset = new MaterialAsset(DefinitionId.ToString()) { Name = "m" };
+        var overrides = new MaterialInstanceData();
+        overrides.SetPropertyOverride("color", MaterialValue.FromFloat(1f));
+        overrides.SetPropertyOverride("power", MaterialValue.FromFloat(50f));
+        var logger = new WarningLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            Assert.True(MaterialInstancePropertyBlockMapper.Create(asset, overrides).IsEmpty);
+            Assert.True(MaterialInstancePropertyBlockMapper.Create(asset, overrides).IsEmpty);
+        }
+        finally
+        {
+            Logs.RemoveLogger(logger);
+        }
+
+        Assert.Equal(2, logger.Warnings.Count);
+        Assert.All(logger.Warnings, warning => Assert.Contains(asset.Id.ToString(), warning));
+    }
+
+    private List<string> BindTwice(string type, string shaderParameter)
+    {
+        File.WriteAllText(Path.Combine(_folder, "shapes.matdef"), $$"""
+            { "version": 1, "name": "Shapes", "shader_asset_id": "{{ShaderId}}",
+              "parameters": [ { "key": "value", "name": "Value", "type": "{{type}}", "shader_parameter": "{{shaderParameter}}" } ] }
+            """);
+        var id = Guid.NewGuid();
+        AssetCatalog.AddInternal(id, "shapes.matdef", "shapes.matdef");
+        byte[] code = Compile(ShapesEffect);
+        var logger = new WarningLogger();
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var effect = new Effect(GpuDeviceHost.Instance.GraphicsDevice, code);
+            var shader = new ShaderWrapper(effect);
+            var context = new RenderContext { Device = GpuDeviceHost.Instance.GraphicsDevice };
+            var compiler = new MaterialCompiler();
+            var content = new AssetContentManager();
+            Logs.AddLogger(logger);
+            try
+            {
+                // Two materials of the type: the warning belongs to the file, not to a material.
+                for (int i = 0; i < 2; i++)
+                {
+                    var material = compiler.CompileRuntimeMaterial(new MaterialAsset(id.ToString()), content);
+                    material.Bind(shader, in context, Matrix.Identity);
+                    material.Bind(shader, in context, Matrix.Identity);
+                }
+            }
+            finally
+            {
+                Logs.RemoveLogger(logger);
+            }
+        });
+        return logger.Warnings;
+    }
+
+    private sealed class WarningLogger : ILogger
+    {
+        public List<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Warnings.Add(msg);
+        public void WriteError(string msg) { }
+    }
+
+    private static byte[] Compile(string source = Effect)
     {
         string root = Directory.CreateTempSubdirectory("casaengine-matdef-").FullName;
         try
         {
             string file = Path.Combine(root, "Flat.fx");
-            File.WriteAllText(file, Effect);
+            File.WriteAllText(file, source);
             return ShaderCompiler.Compile(file, string.Empty, TargetPlatform.DesktopGL).ByteCode!;
         }
         finally

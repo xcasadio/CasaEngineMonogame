@@ -84,7 +84,7 @@ public static class MaterialAssetJsonSerializer
         if (MaterialDefinitionRegistry.ShouldWarnIgnoredValue(materialAsset.Id, propertyNode.Name))
         {
             Logs.WriteWarning(
-                $"Material '{materialAsset.Name}': the value of '{propertyNode.Name}' is ignored, the default applies ({reason}).");
+                $"Material '{materialAsset.Name}' ({materialAsset.Id}): the value of '{propertyNode.Name}' is ignored, the default applies ({reason}).");
         }
     }
 }

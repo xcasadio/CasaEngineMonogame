@@ -1,4 +1,5 @@
 using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Materials.Definitions;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Shaders;
 using Microsoft.Xna.Framework;
@@ -17,13 +18,17 @@ public sealed class ParameterMaterial : MaterialBase
     private static readonly string[] AlphaTestTechniques = ["AlphaTest", "AlphaTest" + VertexColorSuffix];
     private static readonly string[] TransparentTechniques = ["Transparent", "Transparent" + VertexColorSuffix];
 
+    private readonly Guid _definitionAssetId;
+    private readonly string _definitionFile;
     private readonly IReadOnlyList<ProjectMaterialParameter> _parameters;
     private readonly Vector4[] _values;
     private readonly Texture2D[] _textures;
-    private bool[] _mismatchNoted;
+    private bool[] _mistakeNoted;
 
-    internal ParameterMaterial(ProjectMaterialDefinition definition)
+    internal ParameterMaterial(ProjectMaterialDefinition definition, Guid definitionAssetId, string definitionFile)
     {
+        _definitionAssetId = definitionAssetId;
+        _definitionFile = definitionFile;
         _parameters = definition.Parameters;
         _values = new Vector4[_parameters.Count];
         _textures = new Texture2D[_parameters.Count];
@@ -88,14 +93,9 @@ public sealed class ParameterMaterial : MaterialBase
         {
             var declared = _parameters[i];
             var parameter = shader.GetParameter(declared.ShaderParameter);
-            if (parameter == null)
+            if (parameter == null || !Accepts(parameter, declared.Type))
             {
-                continue;
-            }
-
-            if (!Accepts(parameter, declared.Type))
-            {
-                NoteMismatch(i, declared);
+                NoteMistake(i, parameter);
                 continue;
             }
 
@@ -129,28 +129,38 @@ public sealed class ParameterMaterial : MaterialBase
         }
     }
 
-    // MonoGame writes a value into the shape the effect declares: another shape would throw at every draw.
+    // The type must be the very one of the parameter: MonoGame throws on most others, and writes a part of the rest.
     private static bool Accepts(EffectParameter parameter, MaterialPropertyType type)
         => type switch
         {
-            MaterialPropertyType.Float => parameter.ParameterClass == EffectParameterClass.Scalar && parameter.ParameterType == EffectParameterType.Single,
-            MaterialPropertyType.Boolean => parameter.ParameterClass == EffectParameterClass.Scalar,
-            MaterialPropertyType.Vector2 => parameter.ParameterClass == EffectParameterClass.Vector && parameter.ColumnCount == 2,
-            MaterialPropertyType.Vector3 => parameter.ParameterClass == EffectParameterClass.Vector && parameter.ColumnCount == 3,
-            MaterialPropertyType.Texture => parameter.ParameterClass == EffectParameterClass.Object,
-            _ => parameter.ParameterClass == EffectParameterClass.Vector && parameter.ColumnCount == 4,
+            MaterialPropertyType.Float => parameter.ParameterClass == EffectParameterClass.Scalar && EffectParameterShape.TakesFloat(parameter),
+            MaterialPropertyType.Boolean => EffectParameterShape.TakesBoolean(parameter),
+            MaterialPropertyType.Vector2 => parameter.ColumnCount == 2 && EffectParameterShape.TakesVector(parameter, 2),
+            MaterialPropertyType.Vector3 => parameter.ColumnCount == 3 && EffectParameterShape.TakesVector(parameter, 3),
+            MaterialPropertyType.Texture => EffectParameterShape.TakesTexture(parameter),
+            _ => parameter.ColumnCount == 4 && EffectParameterShape.TakesVector(parameter, 4),
         };
 
-    private void NoteMismatch(int index, ProjectMaterialParameter declared)
+    // Once for the file and the parameter, whatever the number of materials: the mistake is in the .matdef or in the effect.
+    private void NoteMistake(int index, EffectParameter parameter)
     {
-        _mismatchNoted ??= new bool[_parameters.Count];
-        if (_mismatchNoted[index])
+        _mistakeNoted ??= new bool[_parameters.Count];
+        if (_mistakeNoted[index])
         {
             return;
         }
 
-        _mismatchNoted[index] = true;
+        _mistakeNoted[index] = true;
+        var declared = _parameters[index];
+        if (!MaterialDefinitionRegistry.ShouldWarnIgnoredValue(_definitionAssetId, $"shader_parameter:{declared.ShaderParameter}"))
+        {
+            return;
+        }
+
+        var reason = parameter == null
+            ? $"the effect has no parameter '{declared.ShaderParameter}': it is misspelled, or the compiler removed it because the effect does not use it"
+            : $"the effect declares '{declared.ShaderParameter}' as {parameter.ParameterClass} {parameter.ParameterType}, which cannot take the {declared.Type} of '{declared.Key}'";
         Logs.WriteWarning(
-            $"Material '{Name}': the effect declares '{declared.ShaderParameter}' with another shape than the {declared.Type} of '{declared.Key}'; it is not written.");
+            $"Material definition '{_definitionFile}', field 'parameters[{index}].shader_parameter': {reason}. The value is not written.");
     }
 }
