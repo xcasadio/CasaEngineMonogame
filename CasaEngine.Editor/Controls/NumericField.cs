@@ -60,7 +60,7 @@ public class NumericField : MGStackPanel
     internal MGTextBox TextBox => _textBox;
 
     /// <summary>The field holds an integer: a typed text that is not one ("1,5") is refused. While the field has the keyboard focus its
-    /// text is read only when Enter is pressed or the field is left, so that the "1" typed before a refused comma changes nothing.</summary>
+    /// text is read only when Enter is pressed or the field is left, and Escape puts the value back, so that the "1" typed before a refused comma changes nothing.</summary>
     internal bool IsInteger { get; set; }
 
     // -------------------------------------------------------------------------
@@ -93,7 +93,7 @@ public class NumericField : MGStackPanel
         _downButton.PreferredWidth = 20;
 
         // Text box
-        _textBox = new NumberTextBox(window, OnFocusChanged)
+        _textBox = new NumberTextBox(window, OnFocusChanged, TryCancelTyping)
         {
             MinWidth = 60,
             HasStableTextFootprint = true,
@@ -211,6 +211,18 @@ public class NumericField : MGStackPanel
         }
     }
 
+    // Escape on an integer being typed: the number is not taken yet, put the value of before back.
+    private bool TryCancelTyping()
+    {
+        if (!IsInteger || !_hasFocus || string.Equals(_textBox.Text, _value.ToString("G7", CultureInfo.InvariantCulture), StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        SetValue(_value, notify: false);
+        return true;
+    }
+
     // Takes the typed text of an integer field, or puts the value back when it is not an integer.
     private void CommitText()
     {
@@ -229,8 +241,11 @@ public class NumericField : MGStackPanel
     }
 
     /// <summary>The box of the field, which says when it gets or loses the keyboard focus.</summary>
-    private sealed class NumberTextBox(MGWindow window, Action<bool> focusChanged) : MGTextBox(window)
+    private sealed class NumberTextBox(MGWindow window, Action<bool> focusChanged, Func<bool> tryCancelTyping) : MGTextBox(window)
     {
+        public override bool TryHandleNavigationAction(UINavigationAction action)
+            => (action == UINavigationAction.Cancel && tryCancelTyping()) || base.TryHandleNavigationAction(action);
+
         protected internal override void OnKeyboardFocusChanged(bool gained)
         {
             base.OnKeyboardFocusChanged(gained);

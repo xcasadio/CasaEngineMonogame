@@ -31,3 +31,10 @@ Un texte tapé ou collé sur une sélection SHALL la remplacer et placer le curs
 #### Scenario: Même chiffre
 - **WHEN** tout le texte « 5 » est sélectionné et l'utilisateur tape « 5 » puis « 0 »
 - **THEN** le champ contient « 50 »
+
+### Requirement: Échap dans un champ entier
+Échap dans un champ entier dont le texte tapé n'est pas encore pris SHALL remettre la valeur d'avant.
+
+#### Scenario: Saisie abandonnée
+- **WHEN** l'utilisateur tape « 4 » dans « Zoom steps per notch » qui vaut 1, puis Échap
+- **THEN** le champ montre « 1 » et la valeur reste 1

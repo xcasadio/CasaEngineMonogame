@@ -71,6 +71,18 @@ public sealed class EditorPreferencesTypingTests : IDisposable
     }
 
     [Fact]
+    public void Escape_PutsTheValueOfBeforeBack()
+    {
+        _harness.AdvanceFrame(_time += 16, pressedKeys: [Keys.Escape]);
+        Frames();
+
+        Assert.Equal("1", _textBox.Text);
+        _group.SetActivePanel("other");
+        Frames();
+        Assert.Equal(1, Steps);
+    }
+
+    [Fact]
     public void AnotherTab_TakesTheTypedNumber()
     {
         _group.SetActivePanel("other");
