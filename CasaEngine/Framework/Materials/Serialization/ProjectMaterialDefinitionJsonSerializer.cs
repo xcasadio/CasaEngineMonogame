@@ -1,4 +1,5 @@
 using System.Reflection;
+using CasaEngine.Framework.Materials.Definitions;
 using CasaEngine.Framework.Rendering.Shaders;
 using Newtonsoft.Json.Linq;
 
@@ -96,6 +97,11 @@ public static class ProjectMaterialDefinitionJsonSerializer
         if (node["default"] is { } defaultToken)
         {
             defaultValue = LoadDefault(type, defaultToken, fileName, $"{path}.default");
+            if (!MaterialValueBounds.IsFinite(defaultValue))
+            {
+                throw Refuse(fileName, $"{path}.default", $"the default of '{key}' is not a finite number.");
+            }
+
             if (defaultValue.TryGetFloat(out var number) && (number < min || number > max))
             {
                 throw Refuse(fileName, $"{path}.default", $"the default of '{key}' is outside its bounds.");
@@ -139,7 +145,8 @@ public static class ProjectMaterialDefinitionJsonSerializer
             throw Refuse(fileName, path, "a number is expected.");
         }
 
-        return token.Value<float>();
+        float number = token.Value<float>();
+        return float.IsFinite(number) ? number : throw Refuse(fileName, path, "a finite number is expected.");
     }
 
     private static TEnum Named<TEnum>(JObject node, string field, string fileName, string path) where TEnum : struct, Enum

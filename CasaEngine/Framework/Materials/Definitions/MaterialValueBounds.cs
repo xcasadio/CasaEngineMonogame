@@ -1,6 +1,7 @@
 using System.Globalization;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Materials.Runtime;
 
 namespace CasaEngine.Framework.Materials.Definitions;
 
@@ -10,6 +11,30 @@ namespace CasaEngine.Framework.Materials.Definitions;
 /// </summary>
 internal static class MaterialValueBounds
 {
+    public const string NotFiniteReason = "it is not a finite number";
+
+    /// <summary>False for NaN and the infinities, alone or in a vector: no effect may be given one.</summary>
+    public static bool IsFinite(MaterialValue value)
+    {
+        if (value.TryGetFloat(out float number))
+        {
+            return float.IsFinite(number);
+        }
+
+        if (value.TryGetVector2(out var two))
+        {
+            return float.IsFinite(two.X) && float.IsFinite(two.Y);
+        }
+
+        if (value.TryGetVector3(out var three))
+        {
+            return float.IsFinite(three.X) && float.IsFinite(three.Y) && float.IsFinite(three.Z);
+        }
+
+        return !value.TryGetVector4(out var four)
+            || (float.IsFinite(four.X) && float.IsFinite(four.Y) && float.IsFinite(four.Z) && float.IsFinite(four.W));
+    }
+
     /// <summary>The number to use for <paramref name="read"/>. It allocates only when it writes the warning.</summary>
     /// <param name="fromObject">The number is the one an object gives, not the one of the material.</param>
     public static float Clamp(

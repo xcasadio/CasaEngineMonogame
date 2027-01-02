@@ -122,14 +122,16 @@ public static class MaterialInstancePropertyBlockMapper
                 continue;
             }
 
-            if (parameter.Type == MaterialPropertyType.Float && value.TryGetFloat(out var number))
+            bool finite = MaterialValueBounds.IsFinite(value);
+            if (finite && parameter.Type == MaterialPropertyType.Float && value.TryGetFloat(out var number))
             {
                 propertyBlock.SetFloat(parameter.ShaderParameter, MaterialValueBounds.Clamp(
                     definition.Properties[i], number, materialAsset.Id, materialAsset.Name, fromObject: true));
                 continue;
             }
 
-            if (!definition.Properties[i].IsValueCompatible(value, out var reason))
+            string reason = MaterialValueBounds.NotFiniteReason;
+            if (!finite || !definition.Properties[i].IsValueCompatible(value, out reason))
             {
                 if (MaterialDefinitionRegistry.ShouldWarnIgnoredValue(materialAsset.Id, $"object:{parameter.Key}"))
                 {

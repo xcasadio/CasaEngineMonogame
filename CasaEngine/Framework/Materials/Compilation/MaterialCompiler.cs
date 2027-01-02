@@ -423,7 +423,18 @@ public sealed class MaterialCompiler
             {
                 var value = effectiveValues[key];
                 // The type may have been read again, with narrower bounds, after the material was.
-                if (value.TryGetFloat(out float number))
+                if (!MaterialValueBounds.IsFinite(value))
+                {
+                    // Only code can give one: a file or an object that holds one is refused when it is read.
+                    if (MaterialDefinitionRegistry.ShouldWarnIgnoredValue(materialAsset.Id, key))
+                    {
+                        Logs.WriteWarning(
+                            $"Material '{materialAsset.Name}' ({materialAsset.Id}): the value of '{key}' is ignored, the default applies ({MaterialValueBounds.NotFiniteReason}).");
+                    }
+
+                    value = definition.Properties[i].GetDefaultMaterialValue();
+                }
+                else if (value.TryGetFloat(out float number))
                 {
                     value = MaterialValue.FromFloat(MaterialValueBounds.Clamp(
                         definition.Properties[i], number, materialAsset.Id, materialAsset.Name, fromObject: false));
