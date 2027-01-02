@@ -6,7 +6,7 @@
 
 ## Context
 
-A particle emitter has fixed settings, computed in a fixed order by one class (`FixedParticleEmitterRuntimeModules`). An author cannot add a second curve, switch a setting off or reorder anything but the forces. An older note proposed a `modules` field beside the fixed fields ([particle-system-v1-v2-migration-design-notes.md](../engine/particle-system-v1-v2-migration-design-notes.md)), which would keep two models. Game converters write `.particle` files whose drawing was accepted from pictures, so existing files must play the same bits.
+A particle emitter has fixed settings, computed in a fixed order by one class (`FixedParticleEmitterRuntimeModules`). An author cannot add a second curve, switch a setting off or reorder anything but the forces. An older note proposed a `modules` field beside the fixed fields (a migration note removed with this change), which would keep two models. Game converters write `.particle` files whose drawing was accepted from pictures, so existing files must play the same bits.
 
 ## Decision
 

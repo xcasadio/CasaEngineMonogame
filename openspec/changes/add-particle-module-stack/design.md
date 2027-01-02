@@ -130,7 +130,7 @@ Décidés par le coordinateur, l'auteur les juge sur les captures `particules-pi
 2. Retirer ou couper un module dont autre chose dépend n'est pas bloqué : la ligne d'état le dit. Aujourd'hui, c'est **Ground Collision** avec une règle de sous-émetteur **Contact** ; les paramètres d'effet suivront avec leur changement.
 3. Sans sélection, l'Inspector montre la racine : nom, graine, **Add Emitter** et problèmes, sous les mesures de l'aperçu.
 
-Écarts d'implémentation, constatés dans l'éditeur : les quatre boutons d'un module tiennent sur deux lignes à la largeur par défaut de l'Inspector ; le menu **Add Module** écrit son titre comme une entrée et grise par le texte ce qui ne peut pas être choisi.
+Écarts d'implémentation, constatés dans l'éditeur : les quatre boutons d'un module tiennent sur deux lignes à la largeur par défaut de l'Inspector ; le menu **Add Module** écrit son titre comme une entrée et grise par le texte ce qui ne peut pas être choisi ; à la largeur par défaut, l’éditeur de courbe est coupé à droite et le bouton **Remove** d’une clé est hors de vue (la correction de la largeur est hors de ce changement).
 
 ### D7. Plugins
 

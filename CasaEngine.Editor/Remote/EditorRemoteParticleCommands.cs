@@ -77,7 +77,7 @@ internal static class EditorRemoteParticleCommands
 
         registry.Register(new RemoteCommand(
             "particle.set_property",
-            "Sets a particle value through the particle panel's undo history (history.undo with context = the particle id). Address: 'asset.name', 'asset.seed', 'emitterN.<setting>' (name, enabled, duration, start_delay, looping, max_particles, simulation_space) or 'emitterN.modules[M].<setting>' (a key particle.get lists, or enabled). The value is written as in a .particle file; a curve or a gradient also takes the name of a preset. Bounded like the inspector fields.",
+            "Sets a particle value through the particle panel's undo history (history.undo with context = the particle id). Address: 'asset.name', 'asset.seed', 'emitterN.<setting>' (name, enabled, duration, start_delay, looping, max_particles, simulation_space) or 'emitterN.modules[M].<setting>' (a key particle.get lists, or enabled). The value is written as in a .particle file; a curve or a gradient also takes the name of a preset. Bounded like the inspector fields. The answer of a module switched off warns of what no longer works without it.",
             "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + ",\"property\":{\"type\":\"string\"},\"value\":{}},\"required\":[\"asset\",\"property\",\"value\"],\"additionalProperties\":false}",
             readOnly: false,
             destructive: false,
@@ -91,12 +91,12 @@ internal static class EditorRemoteParticleCommands
                 string raw = value.ValueKind is JsonValueKind.Object or JsonValueKind.Array or JsonValueKind.Null
                     ? CheckLength(value.GetRawText())
                     : EditorRemoteMaterialCommands.ToRawValue(value);
-                if (!host.TrySetParticleProperty(asset.Info.Id, property, raw, out string error))
+                if (!host.TrySetParticleProperty(asset.Info.Id, property, raw, out string warning, out string error))
                 {
                     throw new RemoteArgumentException(error);
                 }
 
-                call.Succeed(new { asset_id = asset.Info.Id, property });
+                call.Succeed(new { asset_id = asset.Info.Id, property, warning });
             }));
 
         registry.Register(new RemoteCommand(

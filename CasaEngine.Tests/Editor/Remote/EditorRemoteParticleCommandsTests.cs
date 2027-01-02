@@ -162,6 +162,16 @@ public sealed class EditorRemoteParticleCommandsTests : IDisposable
     }
 
     [Fact]
+    public void SetProperty_AnswersTheWarningOfThePanel()
+    {
+        Guid id = Catalog("Particles/Fire.particle");
+
+        JsonElement answer = Ok(Call("particle.set_property", new { asset = id.ToString(), property = "emitter0.modules[3].enabled", value = false }));
+
+        Assert.Equal("something stops", answer.GetProperty("warning").GetString());
+    }
+
+    [Fact]
     public void ModuleCommands_ReachThePanel_AndAnswerTheAddress()
     {
         Guid id = Catalog("Particles/Fire.particle");

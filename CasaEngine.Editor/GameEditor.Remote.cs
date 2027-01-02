@@ -668,14 +668,15 @@ public partial class GameEditor
                 ? panel.LoadedAsset
                 : null;
 
-        public bool TrySetParticleProperty(Guid assetId, string address, string rawValue, out string error)
+        public bool TrySetParticleProperty(Guid assetId, string address, string rawValue, out string warning, out string error)
         {
+            warning = null;
             if (!TryGetOpenParticlePanel(assetId, out var panel, out error))
             {
                 return false;
             }
 
-            return panel.TryApplyPropertyValue(address, rawValue, out error);
+            return panel.TryApplyPropertyValue(address, rawValue, out warning, out error);
         }
 
         public bool TryAddParticleModule(Guid assetId, int emitterIndex, string typeKey, out int moduleIndex, out string error)

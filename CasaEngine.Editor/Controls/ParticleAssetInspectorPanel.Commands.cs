@@ -28,7 +28,12 @@ public sealed partial class ParticleAssetInspectorPanel
     /// value as a file writes it; a curve or a gradient also takes the name of a preset.
     /// </summary>
     public bool TryApplyPropertyValue(string address, string rawValue, out string error)
+        => TryApplyPropertyValue(address, rawValue, out _, out error);
+
+    /// <summary>The same; <paramref name="warning"/> names what no longer works after the change, or is null.</summary>
+    public bool TryApplyPropertyValue(string address, string rawValue, out string warning, out string error)
     {
+        warning = null;
         if (_particleAsset == null)
         {
             error = "No particle asset loaded.";
@@ -40,7 +45,9 @@ public sealed partial class ParticleAssetInspectorPanel
         var match = Address.Match(address.Trim());
         if (!match.Success)
         {
-            error = $"'{address}' is not an address of a particle effect: use {AddressForms} (see particle.get).";
+            error = IsEmitterSetting(address.Trim())
+                ? $"'{address}' is not an address of a particle effect: an emitter setting is named with its emitter, as in 'emitter0.{address.Trim()}' (see particle.get)."
+                : $"'{address}' is not an address of a particle effect: use {AddressForms} (see particle.get).";
             return false;
         }
 
@@ -64,9 +71,19 @@ public sealed partial class ParticleAssetInspectorPanel
             else
             {
                 int moduleIndex = int.Parse(match.Groups["module"].Value, CultureInfo.InvariantCulture);
-                error = TryGetModule(emitterIndex, moduleIndex, out ParticleEmitterDefinition emitter, out EmitterModule module)
-                    ? SetModuleValue(address, emitter, emitterIndex, moduleIndex, module, key, rawValue)
-                    : $"'{address}': emitter {emitterIndex} has no module {moduleIndex}.";
+                if (TryGetModule(emitterIndex, moduleIndex, out ParticleEmitterDefinition emitter, out EmitterModule module))
+                {
+                    // Asked before the change: the answer depends on the module still being on.
+                    string dependency = key == "enabled" && module.Enabled && bool.TryParse(rawValue, out bool enabled) && !enabled
+                        ? EmitterModuleStackEditing.GetDependencyWarning(emitter, module)
+                        : null;
+                    error = SetModuleValue(address, emitter, emitterIndex, moduleIndex, module, key, rawValue);
+                    warning = error == null && _lastChangeFailure == null ? dependency : null;
+                }
+                else
+                {
+                    error = $"'{address}': emitter {emitterIndex} has no module {moduleIndex}.";
+                }
             }
         }
 
@@ -209,6 +226,10 @@ public sealed partial class ParticleAssetInspectorPanel
                 return $"'{address}' is not a setting of the effect: use asset.name or asset.seed.";
         }
     }
+
+    private static bool IsEmitterSetting(string key)
+        => key.Replace("_", string.Empty).ToLowerInvariant()
+            is "name" or "enabled" or "looping" or "duration" or "startdelay" or "maxparticles" or "simulationspace";
 
     private string SetEmitterValue(string address, ParticleEmitterDefinition emitter, string key, string rawValue)
     {

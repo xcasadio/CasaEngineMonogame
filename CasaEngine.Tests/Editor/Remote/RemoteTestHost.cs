@@ -339,9 +339,10 @@ internal sealed class RemoteTestHost : IEditorRemoteHost
 
     public CasaEngine.Framework.Particles.Authoring.ParticleEffectAsset GetParticleAsset(Guid assetId) => ParticleAsset;
 
-    public bool TrySetParticleProperty(Guid assetId, string address, string rawValue, out string error)
+    public bool TrySetParticleProperty(Guid assetId, string address, string rawValue, out string warning, out string error)
     {
         ParticleSets.Add((assetId, address, rawValue));
+        warning = address.EndsWith(".enabled", StringComparison.Ordinal) ? "something stops" : null;
         error = ParticleRefusal;
         return error == null;
     }

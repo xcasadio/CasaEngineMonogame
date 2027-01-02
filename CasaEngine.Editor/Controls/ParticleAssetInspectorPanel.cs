@@ -810,15 +810,9 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
         }, "Move Emitter", refreshInspector: true);
     }
 
-    /// <summary>Adds a burst to a bursts module; at -1, to a new bursts module of an emitter that has none.</summary>
+    /// <summary>Adds a burst to a bursts module.</summary>
     internal void AddBurst(int emitterIndex, int moduleIndex)
     {
-        if (moduleIndex < 0)
-        {
-            AddModule(emitterIndex, EmitterModuleType.Bursts);
-            moduleIndex = _particleAsset.Emitters[emitterIndex].Modules.FindIndex(static module => module is BurstsModule);
-        }
-
         if (TryGetModule(emitterIndex, moduleIndex, out _, out EmitterModule found) && found is BurstsModule bursts)
         {
             ApplyChange(() => bursts.Bursts.Add(new ParticleBurst()), "Add Burst", refreshInspector: true);

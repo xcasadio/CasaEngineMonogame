@@ -76,6 +76,16 @@ Relecture : `revue-particle-module-stack-phase1-2027-01-02.md`. Le défaut 4 (l'
 - [x] ✅ D6 Mettre à jour les documents restés sur l'ancien modèle, dont la commande `jq` du tutoriel, essayée sur un document écrit par la version 11 ; les deux documents `particle-system-v1-v2-migration*.md` sont supprimés, comme le plan le prévoit.
 - [x] ✅ D7 Donner le message, et non une référence nulle, quand un module fixe a été retiré par du code.
 
+### Défauts de la relecture de la phase 2
+
+Relecture : `revue-particle-module-stack-phase2-2027-01-02.md`.
+
+- [x] ✅ R1 Ne jamais retirer la dernière clé d'une courbe (bouton grisé) et remettre l'état d'avant quand l'historique ne peut pas prendre un changement. Les autres listes (clés de couleur et d'alpha, bursts, émetteurs) peuvent être vidées et l'effet s'enregistre encore ; voir Q8.
+- [x] ✅ R2 Tutoriel, guide de l'éditeur et couverture : modules à la place des anciens groupes, clé `rate`.
+- [x] ✅ R3 Les tests d'annulation comparent les valeurs, l'identité des modules et la sélection.
+- [x] ✅ R4 `particle.set_property` rend `warning` quand il coupe un module dont autre chose dépend.
+- [x] ✅ R5 Branche morte d'`AddBurst`, double `<summary>` et lien mort d'ADR-0656 retirés ; message d'erreur avec la bonne adresse (Q7).
+
 ## 2. Éditeur
 
 - [x] ✅ 2.1 Montrer la pile dans l'Inspector et System Overview, avec toutes les actions et une ligne par réglage ; timeline avec plusieurs modules `bursts` ; préréglages.
@@ -117,6 +127,8 @@ Relecture : `revue-particle-module-stack-phase1-2027-01-02.md`. Le défaut 4 (l'
 - **Q4. Ajouter tout de suite des modules nouveaux, comme la turbulence ou la vitesse limite ?** Conseil : juste après, un commit par module. La pile se vérifie mieux sans eux.
 - **Q5. Seuil de 5 % pour arrêter.** Conseil : le garder.
 - **Q6. Ordre des tirages des forces.** Tranché par l'auteur le 2027-01-01 : option A, les cinq types de force forment une seule famille de tirage, dans l'ordre de la pile (D2).
+- **Q7. Préfixe des réglages d'émetteur.** Depuis la tâche 2.2, `particle.set_property` exige `emitterN.` devant un réglage d'émetteur (`emitter0.max_particles`), ce que le plan ne disait pas. L'auteur est prévenu ; gardé en l'état, l'erreur donne l'adresse complète.
+- **Q8. Retirer l'émetteur visé par une règle de sous-émetteur.** La règle reste, **Problems** la signale et l'enregistrement est refusé tant qu'on n'a pas annulé, changé la cible ou retiré la règle : comportement voulu et documenté avant ce changement, gardé. Les autres modifications restent possibles. Faut-il plutôt retirer la règle avec l'émetteur ? Conseil : le décider avec l'auteur.
 
 ## Workflow follow-up
 

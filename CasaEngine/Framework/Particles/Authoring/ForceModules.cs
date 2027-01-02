@@ -90,7 +90,6 @@ public abstract class ForceModule : EmitterModule
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown force type."),
     };
 
-    /// <summary>The first configuration error of a list of forces, with the index and the type of the force, or null.</summary>
     /// <summary>What the settings of this force do not accept, or null.</summary>
     internal string GetSettingError()
         => !Enum.IsDefined(From) ? "from must be a point or an axis."
@@ -101,6 +100,7 @@ public abstract class ForceModule : EmitterModule
             : OverLifetime == null ? "over_lifetime is missing."
             : null;
 
+    /// <summary>The first configuration error of a list of forces, with the index and the type of the force, or null.</summary>
     internal static string GetConfigurationError(IReadOnlyList<ForceModule> forces)
     {
         for (int index = 0; index < forces.Count; index++)

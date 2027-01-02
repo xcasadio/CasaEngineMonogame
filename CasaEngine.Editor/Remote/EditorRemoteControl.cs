@@ -129,7 +129,8 @@ internal interface IEditorRemoteHost : IDebugRemoteHost
     CasaEngine.Framework.Particles.Authoring.ParticleEffectAsset GetParticleAsset(Guid assetId);
 
     /// <summary>Sets the value an address names in an open particle effect, through its panel's history.</summary>
-    bool TrySetParticleProperty(Guid assetId, string address, string rawValue, out string error);
+    /// <remarks><paramref name="warning"/> names what no longer works after the change, or is null.</remarks>
+    bool TrySetParticleProperty(Guid assetId, string address, string rawValue, out string warning, out string error);
 
     /// <summary>Adds a module to an emitter of an open particle effect, through its panel's history.</summary>
     bool TryAddParticleModule(Guid assetId, int emitterIndex, string typeKey, out int moduleIndex, out string error);

@@ -150,6 +150,20 @@ public sealed class ParticleStackEditingTests : IDisposable
         Assert.False(EditorHistoryService.Current.TryGet(Context, out _));
     }
 
+    [Theory]
+    [InlineData("max_particles")]
+    [InlineData("duration")]
+    [InlineData("simulation_space")]
+    public void An_Emitter_Setting_Without_Its_Emitter_Is_Refused_With_The_Right_Address(string address)
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+
+        Assert.False(panel.TryApplyPropertyValue(address, "1", out string error));
+
+        Assert.Contains($"'emitter0.{address}'", error);
+    }
+
     [Fact]
     public void Module_Commands_Are_One_Entry_Each_And_Warn_Or_Refuse()
     {
@@ -209,26 +223,44 @@ public sealed class ParticleStackEditingTests : IDisposable
         return stack;
     }
 
-    // The action is one entry of the history: undo puts the stack and the unmodified state back, redo makes it again.
+    // The action is one entry of the history: undo puts the stack, its values, the identity of its modules and the unmodified
+    // state back, redo makes it again. The selection is not part of the history: it stays while what it names is there, and
+    // goes up to the emitter otherwise.
     private static void AssertOneEntry(Rig rig, Action action)
     {
         string[] before = rig.Keys;
+        string values = ParticleAssetEditing.Capture(rig.Panel.LoadedAsset!);
+        Guid[] ids = ModuleIds();
         bool dirty = rig.Panel.IsDirty;
         action();
         string[] after = rig.Keys;
+        string valuesAfter = ParticleAssetEditing.Capture(rig.Panel.LoadedAsset!);
+        Guid[] idsAfter = ModuleIds();
+        Guid selected = rig.Panel.Selection.SelectedId;
         Assert.NotEqual(before, after);
         Assert.True(rig.Panel.IsDirty);
         Stack().Undo();
         Assert.Equal(before, rig.Keys);
+        Assert.Equal(values, ParticleAssetEditing.Capture(rig.Panel.LoadedAsset!));
+        Assert.Equal(ids, ModuleIds());
         Assert.Equal(dirty, rig.Panel.IsDirty);
+        Guid selectedAfterUndo = Selected(ids, selected);
+        Assert.Equal(selectedAfterUndo, rig.Panel.Selection.SelectedId);
         Stack().Redo();
         Assert.Equal(after, rig.Keys);
+        Assert.Equal(valuesAfter, ParticleAssetEditing.Capture(rig.Panel.LoadedAsset!));
+        Assert.Equal(idsAfter, ModuleIds());
+        Assert.Equal(Selected(idsAfter, selectedAfterUndo), rig.Panel.Selection.SelectedId);
+
+        Guid[] ModuleIds() => Enumerable.Range(0, rig.Emitter.Modules.Count).Select(index => rig.Panel.GetModuleId(0, index)).ToArray();
+
+        Guid Selected(Guid[] present, Guid previous) => present.Contains(previous) ? previous : rig.Panel.GetEmitterId(0);
     }
 
     [Fact]
     public void Each_Action_On_The_Stack_Is_One_Undoable_Entry()
     {
-        var rig = Open(new RateModule());
+        var rig = Open(new RateModule { Rate = 17f }, new GravityModule { Acceleration = new Vector3(1f, 2f, 3f) });
         using var panel = rig.Panel;
 
         AssertOneEntry(rig, () =>
@@ -236,11 +268,12 @@ public sealed class ParticleStackEditingTests : IDisposable
             Assert.True(panel.AddModule(0, EmitterModuleType.Vortex));
             Assert.Equal(panel.GetModuleId(0, rig.IndexOf(EmitterModuleType.Vortex)), panel.Selection.SelectedId);
         });
+        Set(rig, Address(rig, EmitterModuleType.Vortex, "strength"), "{\"min\":2,\"max\":5}");
         AssertOneEntry(rig, () => panel.DuplicateModule(0, rig.IndexOf(EmitterModuleType.Vortex)));
         AssertOneEntry(rig, () => panel.SetModuleEnabled(0, rig.IndexOf(EmitterModuleType.Vortex), false));
         AssertOneEntry(rig, () => panel.MoveModule(0, rig.IndexOf(EmitterModuleType.Vortex), 1));
         AssertOneEntry(rig, () => panel.RemoveModule(0, rig.IndexOf(EmitterModuleType.Vortex)));
-        Assert.Equal(new[] { "particle", "move", "draw", "rate", "vortex off" }, rig.Keys);
+        Assert.Equal(new[] { "particle", "move", "draw", "rate", "gravity", "vortex off" }, rig.Keys);
     }
 
     [Fact]
@@ -344,6 +377,16 @@ public sealed class ParticleStackEditingTests : IDisposable
         Assert.Single(Warnings());
         Stack().Undo();
         Assert.Empty(Warnings());
+
+        if (!remove)
+        {
+            // A command gets the warning in its answer too.
+            string address = Address(rig, EmitterModuleType.Ground, "enabled");
+            Assert.True(panel.TryApplyPropertyValue(address, "false", out string? warning, out string error), error);
+            Assert.Contains("Contact sub-emitter rule", warning);
+            Assert.True(panel.TryApplyPropertyValue(address, "true", out warning, out error), error);
+            Assert.Null(warning);
+        }
 
         string[] Warnings()
         {
