@@ -508,7 +508,7 @@ public sealed partial class MaterialGraphPanelTests : IDisposable
         var input = surface.Ports.First(port => port.Direction == GraphPortDirection.Input);
         bool first = document.Compatibility.AreTypesCompatible(document, output, input);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         bool second = document.Compatibility.AreTypesCompatible(document, output, input);
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
