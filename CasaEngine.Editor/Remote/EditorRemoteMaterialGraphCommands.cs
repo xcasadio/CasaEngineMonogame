@@ -177,7 +177,8 @@ internal static class EditorRemoteMaterialGraphCommands
                     written = generation?.Result.Written.Select(file => file.Replace('\\', '/')) ?? [],
                     edited_by_hand = generation?.Result.EditedByHand.Select(file => file.Replace('\\', '/')) ?? [],
                     refusal = generation?.Result.Refusal,
-                    errors = generation?.Build.Errors.Select(problem => problem.Message) ?? [],
+                    errors = (generation?.Build.Errors.Select(problem => problem.Message) ?? [])
+                        .Concat(panel.GenerationFailure is { } failure ? [failure] : Array.Empty<string>()),
                 });
             });
     }

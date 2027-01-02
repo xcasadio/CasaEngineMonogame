@@ -204,10 +204,16 @@ public partial class GameEditor
             });
     }
 
+    // Saving the graph the author is in brings its generated files up to date even when the graph is not modified: that is
+    // how the question about files changed by hand comes back after No, and after a regeneration that kept them.
+    internal static bool MaterialGraphNeedsSave(bool dirty, bool active, MaterialGraphPanel panel)
+        => dirty || (active && panel.ReadOnlyReason == null && !panel.HasExternalConflict() && File.Exists(panel.FullPath));
+
     private bool TrySaveMaterialGraphDocument(string panelId, MaterialGraphPanel panel)
     {
         panel.CommitPendingEdit();
-        if (!_editorDirtyState.IsDirty(MaterialGraphContext(panelId)))
+        bool active = ReferenceEquals(_editorContext?.ActiveDocument?.Payload, panel);
+        if (!MaterialGraphNeedsSave(_editorDirtyState.IsDirty(MaterialGraphContext(panelId)), active, panel))
         {
             return true;
         }
@@ -251,17 +257,14 @@ public partial class GameEditor
         _isQuietMaterialGraphSave = true;
         try
         {
-            if (_editorDirtyState.IsDirty(MaterialGraphContext(panelId)))
+            // Asked for this graph: saved even when not modified, so that the answer tells what this save did.
+            if (!panel.TrySave(out error))
             {
-                if (!panel.TrySave(out error))
-                {
-                    return false;
-                }
-
-                _editorDirtyState.MarkSaved(MaterialGraphContext(panelId));
-                UpdateDockPanelTitle(panelId, GetMaterialGraphDocumentTitle(panelId));
+                return false;
             }
 
+            _editorDirtyState.MarkSaved(MaterialGraphContext(panelId));
+            UpdateDockPanelTitle(panelId, GetMaterialGraphDocumentTitle(panelId));
             panel.CompleteGeneration();
             return true;
         }

@@ -107,6 +107,9 @@ internal sealed partial class MaterialGraphPanel : IDisposable
 
     public bool IsGenerating => _pending != null;
 
+    /// <summary>Why the compilation of the last save wrote nothing, outside the errors of the graph; null when it did.</summary>
+    public string GenerationFailure { get; private set; }
+
     /// <summary>What the last save generated, or null before its compilation ends.</summary>
     public MaterialGraphGeneration LastGeneration { get; private set; }
 
@@ -292,6 +295,7 @@ internal sealed partial class MaterialGraphPanel : IDisposable
 
         var graph = ToGraph();
         LastGeneration = null;
+        GenerationFailure = null;
         try
         {
             if (HasExternalConflict())
@@ -392,7 +396,10 @@ internal sealed partial class MaterialGraphPanel : IDisposable
     private static bool IsRecoverable(Exception exception) => exception is not (OutOfMemoryException or StackOverflowException);
 
     private void ReportGenerationFailure(Exception exception)
-        => Logs.WriteError($"Material graph '{RelativePath}': its effect was not generated: {exception.Message}");
+    {
+        GenerationFailure = $"Material graph '{RelativePath}': its effect was not generated: {exception.Message}";
+        Logs.WriteError(GenerationFailure);
+    }
 
     private void Write(MaterialGraphBuild build, int request, bool replaceEditedFiles)
     {
@@ -401,14 +408,16 @@ internal sealed partial class MaterialGraphPanel : IDisposable
         // Renamed, moved or deleted since the save: writing would bring the old file back, beside the new one.
         if (!TryFollowFile(out _) || build.GraphFile != RelativePath || !File.Exists(FullPath))
         {
-            Logs.WriteWarning($"Material graph '{build.GraphFile}' is no longer there: nothing was generated.");
+            GenerationFailure = $"Material graph '{build.GraphFile}' is no longer there: nothing was generated.";
+            Logs.WriteWarning(GenerationFailure);
             return;
         }
 
         // The second half writes the graph too: it must not undo a change made while the effect compiled.
         if (HasExternalConflict())
         {
-            Logs.WriteWarning($"Material graph '{RelativePath}' changed on disk while its effect compiled: nothing was generated.");
+            GenerationFailure = $"Material graph '{RelativePath}' changed on disk while its effect compiled: nothing was generated.";
+            Logs.WriteWarning(GenerationFailure);
             return;
         }
 

@@ -85,7 +85,7 @@ The `Key` of a setting is shown and cannot be changed: materials store their val
 
 ## Saving
 
-Ctrl+S or `File > Save` writes the graph at once, then compiles its effect in the background and writes the `.fx` and `.matdef` files next to it when the compilation ends. Intermediate files go to `.cache/material-graphs` in the project. A graph that was only opened is not written.
+Ctrl+S or `File > Save` writes the graph at once, then compiles its effect in the background and writes the `.fx` and `.matdef` files next to it when the compilation ends. Intermediate files go to `.cache/material-graphs` in the project. A save with a graph as the active document generates that graph even when it is not modified: this brings back the question about files changed by hand after `No` or after a regeneration, and writes a deleted effect again. Another graph that was only opened is not written.
 
 - A graph that does not compile is saved, and a message gives the errors.
 - Generated files changed by hand are kept, and the editor asks before it replaces them; `No` is the default. The question can come after the tab was closed with a save. While quitting, it stops the quit once: answer, then quit again.
@@ -107,7 +107,8 @@ Each gesture is one entry of the history of the open graph: Ctrl+Z and the Edit 
 - A graph renamed or moved in the Content Browser while open is followed by its asset id: the next save writes the new file, and its `.fx` and `.matdef` keep their names. The tab takes the new name at that save. A compilation that ends after the rename writes nothing. A graph deleted, or renamed by another program, is not followed: its save is refused with a message.
 - A remote client edits a graph with the `material_graph.*` commands of [editor-remote-control.md](editor-remote-control.md); it cannot move a node, edit a comment or replace generated files changed by hand.
 - The colour picker of the Inspector is confirmed with Enter: at 1600x900 its OK and Cancel buttons were not visible.
-- Not checked in the running editor: creation from the folder menu, paste, comments, `Tools > Regenerate material graphs` (the message at the opening of the project was seen). A compiler error could not be provoked from a graph: its display is covered by a test with a replaced compiler only.
+- A comment is drawn over the nodes it covers, which dims them.
+- A compiler error could not be provoked from a graph: its display is covered by a test with a replaced compiler only.
 
 ## Screenshots
 
