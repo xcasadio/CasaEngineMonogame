@@ -138,6 +138,59 @@ public sealed class EditorScratchFolderTests : IDisposable
     }
 
     [Fact]
+    public void ABuildThatThrows_LeavesNoFolder()
+    {
+        var service = new EditorPluginBuildService((_, folder, _) => throw new IOException($"Cannot build in {folder}."));
+        var modules = OneModule();
+
+        Assert.Throws<IOException>(() => service.Build(modules, _project.Path));
+
+        Assert.Empty(Directory.GetDirectories(Path.Combine(_project.Path, ".casaeditor", "plugin-build")));
+    }
+
+    [Fact]
+    public void ACancelledBuild_LeavesNoFolder()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var service = new EditorPluginBuildService((_, _, _) => throw new InvalidOperationException("A cancelled build must not compile."));
+        var modules = OneModule();
+
+        Assert.ThrowsAny<OperationCanceledException>(() => service.Build(modules, _project.Path, cancellation.Token));
+
+        Assert.Empty(Directory.GetDirectories(Path.Combine(_project.Path, ".casaeditor", "plugin-build")));
+    }
+
+    // A name made of the time is shared by two builds of the same millisecond, which a test cannot provoke for sure.
+    [Fact]
+    public void TheFolderOfABuild_HasANameOfItsOwn()
+    {
+        var service = new EditorPluginBuildService((_, folder, file) => new ScriptBuildResult
+        {
+            Success = true, BuildDirectory = folder, OutputAssemblyPath = Path.Combine(folder, file), Errors = Array.Empty<string>(),
+        });
+
+        var build = service.Build(OneModule(), _project.Path);
+
+        string name = Path.GetFileName(Assert.Single(Directory.GetDirectories(Path.Combine(_project.Path, ".casaeditor", "plugin-build"))));
+        Assert.True(Guid.TryParseExact(name, "N", out _), name);
+        build.Discard();
+    }
+
+    private IReadOnlyList<PluginBuildModule> OneModule()
+    {
+        _project.AddManifest("Built", new JObject
+        {
+            ["FormatVersion"] = 1,
+            ["Id"] = "Built",
+            ["Runtime"] = new JObject { ["Assembly"] = "Binaries/Runtime/Built.dll", ["Csproj"] = "Source/Built.csproj" },
+        });
+        Directory.CreateDirectory(Path.Combine(_project.Path, "Plugins", "Built", "Source"));
+        File.WriteAllText(Path.Combine(_project.Path, "Plugins", "Built", "Source", "Built.csproj"), "<Project />");
+        return EditorPluginBuildService.FindModules(_project.Settings, _project.Path);
+    }
+
+    [Fact]
     public void TheCopiesOfALoader_AreInOneFolder()
     {
         string copies = Path.Combine(_project.Path, "Copies");
