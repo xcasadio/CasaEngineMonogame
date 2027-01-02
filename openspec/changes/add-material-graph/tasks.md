@@ -157,11 +157,13 @@ Tailles : S petite, M moyenne, L grande.
   - Le 2027-01-02, le coordinateur confirme le seuil comme tenu à la médiane et demande de poursuivre : la marge faible (30 nœuds : 1,9 ms pour 2 ms ; 60 nœuds : 3,9 ms pour 4 ms) et les relevés hauts (2,8 ms, 4,9 ms, 7 ms sous charge) restent à surveiller.
   - Tests : MGUI 6008 réussis (trois passages), éditeur, Content Browser et UI de CasaEngine 5974 réussis, les deux solutions construites.
 
-- [ ] ⏳ 3.1 (M) Ajouter à MGUI les quatre points de D11, et les correctifs trouvés en 0.3. Commit dans le sous-module, puis mise à jour de la référence.
+- [x] ✅ 3.1 (M) Ajouter à MGUI les quatre points de D11, et les correctifs trouvés en 0.3. Commit dans le sous-module, puis mise à jour de la référence.
   - Dépend de : 0.3, 2.5, 3.0.
   - Fichiers : `MGUI/MGUI.Core/UI/MGGraphControls.cs`, `MGUI/MGUI.Core/UI/Graph/`.
   - Tests : suite `Graph` de MGUI, comportement par défaut inchangé, un test par ajout. Guide `graph-view-v1-guide.md` à jour.
   - Commit : `feat(graph): let a host supply type rules and history` (MGUI), `chore(mgui): update the graph control` (ici)
+  - Fait le 2027-01-02 : MGUI `72e31f06` (branche `feat/graph-host-hooks`, sur celle de 3.0), ADR MGUI 0077. Les quatre ajouts de D11, plus un cinquième nécessaire à 3.2 : un nœud marqué permanent (le nœud `surface`) ne se supprime ni ne se copie. L'annulation d'un débranchement ne revalide plus le fil. Les couleurs de grille et de fil vues en 0.3 se règlent dans l'éditeur (3.2), pas dans MGUI.
+  - Tests : MGUI `Graph` 131 réussis, `Architecture` 2446 réussis ; les deux solutions construites.
 - [ ] ⏳ 3.2 (L) Ouvrir, créer et enregistrer un graphe comme document : palette des 20 nœuds, commentaires, copier-coller, historique de l'éditeur, question à la fermeture, lecture seule (D11).
   - Dépend de : 3.1.
   - Fichiers : `CasaEngine.Editor/Controls/MaterialGraphPanel.cs` et `GameEditor.MaterialGraph.cs`, nouveaux ; menu du Content Browser.
