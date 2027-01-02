@@ -27,7 +27,7 @@ The editor shows the properties of the selected object in `MGInspector`, the MGU
 A click on a colour field opens its picker, whole on the screen, in the Inspector of every document and component, the keys of gradients and effects included (MGUI ADR-0080, `MGUI/Docs/decisions/0080-color-field-live-preview.md`; `CasaEngine.Editor/Inspector/EditorColorPicks.cs`).
 
 - The object shows the colour while it is chosen. Nothing is written to a file before a save.
-- A click outside the picker or Enter keeps the colour; Escape puts the previous one back. A drag that starts in the picker and ends outside it leaves it open.
+- A click outside the picker or Enter keeps the colour; Escape puts the previous one back. A drag that starts in the picker and ends outside it leaves it open. Over a 3D or 2D view, that click only closes the picker: it neither selects nor deselects there.
 - Everything chosen between the opening and the closing is one undo entry. A pick that is cancelled or ends on its first colour makes none.
 - The picker shows no text row: the hexadecimal text is in the field beside it.
 - Saving (Ctrl+S or `project.save`), starting Play, changing the selection, closing the panel, leaving its tab and quitting keep the colour and close the picker.

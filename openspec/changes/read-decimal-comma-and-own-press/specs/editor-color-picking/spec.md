@@ -11,6 +11,10 @@ Pendant le choix d'une couleur, l'objet édité SHALL montrer la couleur choisie
 - **WHEN** l'utilisateur choisit une couleur puis tape Échap
 - **THEN** la couleur d'avant revient
 
+#### Scenario: Clic dehors dans une vue
+- **WHEN** le sélecteur est ouvert, le monde sélectionné, et l'utilisateur clique dans la vue 3D
+- **THEN** le sélecteur se ferme en gardant la couleur et la sélection ne change pas
+
 ### Requirement: Une entrée d'annulation par choix
 Un choix de couleur SHALL faire une seule entrée d'historique, et aucune s'il est annulé ou finit sur la couleur de départ.
 

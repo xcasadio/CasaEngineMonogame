@@ -9725,11 +9725,14 @@ public partial class GameEditor : Game, IObservableUpdate
                 _desktop,
                 _playModeService?.IsPlaySessionActive == true,
                 _worldViewportPanel?.MainView is { } mainView && _editorRuntime?.InputComponent.InputRouter?.KeyboardFocusViewId == mainView.Id);
+            bool wasPickingColor = EditorColorPicks.IsOpen;
             _desktop.Update();
+            // Read before Update, which may close the picker of a field gone from the screen without any click.
+            bool colorPickTakesPointer = EditorColorPicks.TakesViewportPointer(wasPickingColor, _windowInputSource.GetSnapshot().MouseState);
             EditorColorPicks.Update();
             FollowPointerPress();
             editorShellCapturesKeyboard = IsEditorShellCapturingKeyboard();
-            editorShellBlocksViewportPointer = IsEditorShellBlockingViewportPointer(_desktop);
+            editorShellBlocksViewportPointer = colorPickTakesPointer || IsEditorShellBlockingViewportPointer(_desktop);
             if (editorShellCapturesKeyboard)
             {
                 _editorRuntime?.InputComponent.InputRouter?.ClearKeyboardFocus();

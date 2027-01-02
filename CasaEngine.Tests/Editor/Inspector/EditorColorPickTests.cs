@@ -9,6 +9,7 @@ using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using Xunit;
 
 namespace CasaEngine.Tests.Editor.Inspector;
@@ -217,6 +218,27 @@ public sealed class EditorColorPickTests : IDisposable
         new EditorPointerGestureGuard().Before(new RemoteCommand(name, "test", RemoteCommand.EmptyObjectSchema, readOnly, destructive: false, _ => { }));
 
         Assert.True(field.Popup.IsOpen);
+    }
+
+    [Theory]
+    [InlineData(ButtonState.Pressed, ButtonState.Released)]
+    [InlineData(ButtonState.Released, ButtonState.Pressed)]
+    public void The_Click_Outside_That_Closes_The_Picker_Is_Not_For_The_Viewports(ButtonState left, ButtonState right)
+    {
+        var (_, field) = Create();
+        var held = new MouseState(0, 0, 0, left, ButtonState.Released, right, ButtonState.Released, ButtonState.Released);
+        var free = new MouseState();
+        field.OpenPopup();
+
+        // Hover and wheel stay with the viewports while the picker is open.
+        Assert.False(EditorColorPicks.TakesViewportPointer(EditorColorPicks.IsOpen, free));
+        Assert.True(EditorColorPicks.TakesViewportPointer(EditorColorPicks.IsOpen, held));
+
+        // The release closes the picker: this frame is still spent on it, the next one is free.
+        bool wasOpen = EditorColorPicks.IsOpen;
+        field.Popup.CommitAndClose();
+        Assert.True(EditorColorPicks.TakesViewportPointer(wasOpen, free));
+        Assert.False(EditorColorPicks.TakesViewportPointer(EditorColorPicks.IsOpen, held));
     }
 
     [Fact]
