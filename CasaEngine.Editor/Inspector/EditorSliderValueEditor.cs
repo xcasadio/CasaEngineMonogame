@@ -9,9 +9,12 @@ namespace CasaEngine.Editor.Inspector;
 /// <summary>A slider between the minimum and maximum of the property (0 and 1 when unset); every move is written. A thumb drag is
 /// one gesture of the editor history, so the whole drag is one undo entry (ADR-0318); a click on the track is a single write.
 /// Registered under <see cref="EditorInspectorOptions.SliderEditorKey"/> for <see cref="float"/> and <see cref="int"/>: any property that carries a range can use it.</summary>
-internal sealed class EditorSliderValueEditor<T> : InspectorValueEditor<T>
+internal sealed class EditorSliderValueEditor<T> : InspectorValueEditor<T>, IInspectorStackableValueEditor
     where T : struct, INumber<T>
 {
+    /// <summary>The shortest track that a drag can set a value on.</summary>
+    private const int MinimumTrackWidth = 60;
+
     private readonly MGSlider _slider;
     private readonly EditorHistoryService _history;
     private bool _isShowing;
@@ -90,6 +93,9 @@ internal sealed class EditorSliderValueEditor<T> : InspectorValueEditor<T>
     protected override void OnUnbinding() => EndDrag();
 
     public override MGElement Element => _slider;
+
+    // MGUI ADR-0074: the row puts the name above the slider when the value column has no room for the value and a usable track.
+    int IInspectorStackableValueEditor.MinimumValueWidth => _slider.GetWidthForTrack(MinimumTrackWidth);
 
     protected override void OnBound(IInspectorProperty<T> property)
     {
