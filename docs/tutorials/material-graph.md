@@ -49,7 +49,7 @@ The sample already holds a `Shield` graph. Leave it: you build your own, `Energy
    | `Math / Add` | 1 | `energy` |
    | `Math / Saturate` | 1 | `clamped` |
 
-   The names of the last column are marks of this tutorial: only `Number`, `Color` and `Texture` have a `Name` on screen. Lay the nodes out as in the picture of [Expected result](#expected-result), where comments name the nodes that share a title, so that you can tell them apart (`Comment`, in the same menu, adds one).
+   The names of the last column are marks of this tutorial: only `Number`, `Color` and `Texture` have a `Name` on screen. Lay the nodes out as in the picture of [Expected result](#expected-result), where comments name the nodes that share a title, so that you can tell them apart (`Comment`, in the same menu, adds one; double-click it to write its text).
 
 5. Select each node and set these rows in the Inspector. Type a value, then press Enter.
 
@@ -95,7 +95,7 @@ The sample already holds a `Shield` graph. Leave it: you build your own, `Energy
 9. Make an error: select `Edge width` and set `Default` to `20`. The node is bordered in red and the line under the graph reads `Error: Edge width: The default is outside the bounds.` Set it back to `3`.
 10. Clear `Auto apply`, set `Surface` to `Opaque`: the preview does not change, and the toolbar says `Preview out of date: press Apply`. Press `Apply`: it does. Set `Surface` to `Transparent` again, press `Apply`, and check `Auto apply`.
 11. In the shape list of the toolbar, pick `Plane`, then `Sphere` again.
-12. Click an empty place of the graph and press Ctrl+Z until only the `Surface` node is left, then Ctrl+Y until the graph is back. The history keeps 100 steps. Press Ctrl+S.
+12. Click an empty place of the graph and press Ctrl+Z until only the `Surface` node is left, or until nothing more is undone, then Ctrl+Y until the graph is back. The history keeps 100 steps, which comments can exceed. Press Ctrl+S.
 13. Right-click `EnergyShield.matdef` and pick `Create Material`, three times. The editor creates and opens `EnergyShield.material`, `EnergyShield_2.material` and `EnergyShield_3.material`. Rename them `ThinRed`, `WideGold` and `FastGreen` in the Content Browser, as in step 2. The tabs keep their first names. In the tab of each material, set its parameters (pick the colour as in step 5), then press Ctrl+S: the line above the parameters names the renamed file. `Edge width` and `Flow speed` are sliders with no text box, so their values are approximate.
 
     | Material | `Shield color` | `Edge width` | `Flow speed` |

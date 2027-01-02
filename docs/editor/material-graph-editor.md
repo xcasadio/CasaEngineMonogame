@@ -1,7 +1,7 @@
 # Material graph editor
 
 > **Status:** Partial
-> **Verified against:** `6bb9736ca`
+> **Verified against:** `454d1150f`
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The document of a `.materialgraph` file: opening, creating, wiring and saving a graph, and what a save generates.
 > **Code:** `CasaEngine.Editor/GameEditor.MaterialGraph.cs`, `CasaEngine.Editor/Controls/MaterialGraphPanel.cs`, `CasaEngine.Editor/Controls/MaterialGraphInspector.cs`, `CasaEngine.Editor/Controls/MaterialGraphDocumentMapper.cs`, `CasaEngine.Editor/Controls/MaterialGraphCommandStack.cs`, `CasaEngine.Editor/Controls/MaterialGraphCompatibility.cs`, `CasaEngine.Editor/Controls/MaterialGraphPanel.Preview.cs`, `CasaEngine.Editor/Controls/MaterialGraphPreview.cs`
@@ -16,10 +16,10 @@ An open project.
 
 ## Access
 
-- Right-click a folder in the Content Browser, then `Create Material Graph`: a `NewMaterialGraph.materialgraph` file holding only the surface node is created, added to the asset catalogue and opened.
+- Right-click a folder in the grid of the Content Browser (not in the folder tree), then `Create Material Graph`: a `NewMaterialGraph.materialgraph` file holding only the surface node is created, added to the asset catalogue and opened.
 - Double-click a `.materialgraph` file in the Content Browser to open it.
 
-Opening a graph that is already open activates its tab and keeps its changes. A file that cannot be read is refused with its reason in the log. A link that names a port which does not exist opens the graph read only.
+Opening a graph that is already open activates its tab and keeps its changes. A graph deleted and created again under the same name opens in a tab of its own: the old tab keeps its changes, and cannot save them. A file that cannot be read is refused with its reason in the log. A link that names a port which does not exist opens the graph read only.
 
 ## Interface
 
@@ -42,7 +42,7 @@ The Hierarchy panel is empty. The Inspector shows the values of the selected nod
 - Connect: drag from a port to another one. A wire that the graph could not generate is refused. A second wire on an input replaces the first one.
 - Select with a click, Ctrl+click or a rectangle; drag to move.
 - Delete, copy and paste nodes and comments. A pasted setting node gets a key of its own. The surface node cannot be deleted or copied.
-- Edit a comment: double-click it.
+- Write or edit the text of a comment: double-click it.
 - Middle-drag moves the view, the mouse wheel zooms.
 
 ## Preview
@@ -88,8 +88,9 @@ The `Key` of a setting is shown and cannot be changed: materials store their val
 Ctrl+S or `File > Save` writes the graph at once, then compiles its effect in the background and writes the `.fx` and `.matdef` files next to it when the compilation ends. Intermediate files go to `.cache/material-graphs` in the project. A save with a graph as the active document generates that graph even when it is not modified: this brings back the question about files changed by hand after `No` or after a regeneration, and writes a deleted effect again. Another graph that was only opened is not written.
 
 - A graph that does not compile is saved, and a message gives the errors.
+- A refused save shows its reason in a message and in the log. A message also says when a saved graph was not generated, because its file was renamed, moved, deleted or changed while the effect compiled.
 - Generated files changed by hand are kept, and the editor asks before it replaces them; `No` is the default. The question can come after the tab was closed with a save. While quitting, it stops the quit once: answer, then quit again.
-- When the generated files belong to another graph, a message says so. A copy made outside the editor is also offered `Generate its own files` when the generated files carry the name of another graph, or its own name beside a graph of that name in another folder; the original is not. If the files of the copy's name are refused too, the copy keeps the ids it had.
+- When the generated files belong to another graph, a message says so. A copy made outside the editor is also offered `Generate its own files` when the generated files carry the name of another graph, or its own name and lie in another folder where another graph of the project names them, under that name or a new one; the original is not. If the files of the copy's name are refused too, the copy keeps the ids it had.
 - A graph file changed by another program while the graph is open is not overwritten without a question: Ctrl+S, `File > Save` and the save asked on close or quit ask first, and `No` keeps the file. A change made while the effect compiles is kept as well, and nothing is generated until the next save. The remote command `project.save` does not ask and does not overwrite.
 - Closing a modified graph asks to save it, as for the other documents ([editor-message-boxes.md](editor-message-boxes.md)).
 
@@ -104,11 +105,12 @@ Each gesture is one entry of the history of the open graph: Ctrl+Z and the Edit 
 ## Limitations
 
 - `Auto apply`, the shape and `Code` are not remembered between two openings.
-- A graph renamed or moved in the Content Browser while open is followed by its asset id: the next save writes the new file, and its `.fx` and `.matdef` keep their names. The tab takes the new name at that save. A compilation that ends after the rename writes nothing. A graph deleted, or renamed by another program, is not followed: its save is refused with a message.
+- A graph renamed or moved in the Content Browser while open is followed by its asset id: the next save writes the new file, and its `.fx` and `.matdef` keep their names. The tab takes the new name at that save. A compilation that ends after the rename writes nothing and says so. A graph deleted, or renamed by another program, is not followed: its save is refused with a message.
 - A remote client edits a graph with the `material_graph.*` commands of [editor-remote-control.md](editor-remote-control.md); it cannot move a node, edit a comment or replace generated files changed by hand.
 - The colour picker of the Inspector is confirmed with Enter: at 1600x900 its OK and Cancel buttons were not visible.
 - A comment is drawn over the nodes it covers, which dims them.
 - A compiler error could not be provoked from a graph: its display is covered by a test with a replaced compiler only.
+- The messages of a refused or skipped generation, and the tab of a graph created again after its deletion, are covered by tests only: not checked in the editor.
 
 ## Screenshots
 
