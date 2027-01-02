@@ -22,6 +22,9 @@ public sealed record MaterialSurfaceCode(
 /// </summary>
 public static class MaterialSurfaceTemplate
 {
+    /// <summary>The version written in generated effects: raise it when a change of the template should regenerate them.</summary>
+    public const int Version = 1;
+
     private const string ResourcePrefix = "CasaEngine.MaterialGraphs.";
     private const string TemplateName = "UnlitStaticMesh.fxtemplate";
 

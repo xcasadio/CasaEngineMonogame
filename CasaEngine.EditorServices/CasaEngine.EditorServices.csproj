@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CasaEngine.Processes\CasaEngine.Processes.csproj" />
+    <ProjectReference Include="..\CasaEngine.Shaders\CasaEngine.Shaders.csproj" />
     <ProjectReference Include="..\CasaEngine\CasaEngine.csproj" />
     <ProjectReference Include="..\MGUI\MGUI.Core\MGUI.Core.csproj" />
     <ProjectReference Include="..\MGUI\MGUI.Shared\MGUI.Shared.csproj" />

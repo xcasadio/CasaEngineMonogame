@@ -121,10 +121,11 @@ Tailles : S petite, M moyenne, L grande.
   - Tests : fichiers de référence pour chaque nœud et pour les deux graphes de l'exemple ; mêmes octets en culture française ; scénario « Contrôle automatique » ; image de chaque nœud comparée à une valeur calculée (`[GpuFact]`) ; graphe équivalent à `UnlitTexture` identique au pixel.
   - Documentation : `docs/architecture/materials-and-shaders.md`, liste des nœuds dans `material-graphs.md`.
   - Commit : `feat(materials): generate an effect from a material graph`
-- [ ] ⏳ 2.4 (M) Enregistrer sans risque : compiler d'abord, empreintes, fichier modifié à la main, gabarit ancien, erreur ramenée au nœud, coût (D8 à D10).
+- [x] ✅ 2.4 (M) Enregistrer sans risque : compiler d'abord, empreintes, fichier modifié à la main, gabarit ancien, erreur ramenée au nœud, coût (D8 à D10).
   - Dépend de : 2.3.
   - Tests : chaque ligne du tableau de D8 ; scénarios « Enregistrement sûr » et « Ligne fautive » ; erreur dans le gabarit ; coût égal à celui de 0.2.
   - Commit : `feat(materials): save a material graph with its generated files`
+  - Fait. La première moitié (`MaterialGraphBuild`, compilation) ne touche rien du projet et peut tourner hors du fil du jeu ; la seconde (`MaterialGraphFiles`) écrit. `CasaEngine.EditorServices` référence désormais `CasaEngine.Shaders`. La question à l'auteur avant d'écraser et le message d'un gabarit ancien sont des écrans de l'étape 3 : le service rend la liste des fichiers et la réponse.
 - [ ] ⏳ 2.5 (S) Ajouter à l'exemple le bouclier (trois matériaux) et la dissolution, sous forme de fichiers.
   - Dépend de : 2.4.
   - Tests : les fichiers générés du dépôt sont ceux que le traducteur produit ; trois variantes pour une compilation ; captures.
@@ -198,6 +199,8 @@ Plan approuvé le 2027-01-01, avec ces quatre réponses :
   - Au choix de l'auteur : (a) ce correctif ; (b) accepter le coût et relever les seuils ; (c) autre. Aucun code MGUI avant sa réponse ; 0.3 et 3.1 restent bloquées. Les étapes 1 et 2 ne sont pas bloquées (D12).
   - Pour 3.2, quelle que soit la réponse : Ctrl+Z avec le graphe sous le clavier annule aussi dans l'éditeur (`TryGetHistoryShortcut`, `CasaEngine.Editor/GameEditor.cs`). Commencer par un test rouge.
 - O2 (relecture de l'étape 1) : une valeur hors des bornes d'un type de projet est-elle ignorée (le défaut s'applique, comme aujourd'hui, et l'enregistrement suivant la perd) ou ramenée à la borne la plus proche (avis du relecteur) ? Posée à l'auteur par le coordinateur ; le code n'a pas changé. Les valeurs par objet suivent la même règle : hors bornes, elles sont ignorées et la valeur du matériau s'applique. Ne bloque pas l'étape 2.
+
+- O3 (2.4) : la copie d'un `.materialgraph` garde les identifiants de ses deux fichiers générés ; enregistrer la copie remplace ceux de l'original. D7 ne le dit pas. Proposition : la duplication dans le Content Browser (3.2) vide les deux identifiants ; une copie faite hors de l'éditeur reste à détecter. Ne bloque pas l'étape 2.
 
 ## Workflow follow-up
 
