@@ -754,6 +754,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             SubmissionOrder = info.SubmissionOrder,
             BackgroundPriority = info.BackgroundPriority,
             UvTransform = ResolveUvTransform(material, info.UvTime, info.UvOffsetOverrides, slot),
+            MaterialTime = (float)info.UvTime,
             CameraOcclusion = info.CameraOcclusion,
             CameraOccluder = info.CameraOccluder,
             Lighting = info.Lighting,

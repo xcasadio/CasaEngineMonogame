@@ -100,9 +100,9 @@ For one `RenderItem` of a static mesh, in `RenderPass.DrawItem`:
 4. If the material asks for it (`RequiresMaterialTechniqueSelection`), `SelectTechnique` on the wrapper.
 5. `ShaderBindCache.BindGlobals`: camera, lights, shadows, environment.
 6. `Material.Bind`.
-7. `ReceiveShadows`.
+7. `MaterialTime` (the scaled time of the world of the item) and `ReceiveShadows`.
 8. `PropertyOverrides.Apply` (the `MaterialPropertyBlock`).
-9. For each pass of the technique, `DrawIndexedPrimitives`.
+9. For each pass of the technique, `DrawIndexedPrimitives`. For a material with its own effect (`ShaderAssetId` set), `RenderStateCache` keeps the sampling of the sixteen slots before and puts it back after, so that a `sampler_state` of that effect does not stay for the next draw.
 
 The skinned mesh renderer has its own order (`SkinnedMeshRendererComponent`, the method that draws one mesh):
 
@@ -223,6 +223,10 @@ There is no event bus in this system. Notifications are direct calls: `GameEdito
 - Compile errors of an effect throw `InvalidOperationException("Compile shader ...")` and are reported by the editor service. The temporary file of the compile is deleted only on the normal path, stdout and stderr are decoded as ASCII (a non-ASCII path in a `Dependency:` line is corrupted), and `ProjectEffectCache.Compile` catches only `InvalidOperationException` (D11).
 - `EffectLoader` fails with `InvalidOperationException` when the derived file is absent or stale; the runtime does not try to compile.
 
+## Project material types
+
+A `.matdef` file declares a type without code (ADR-0658, [material-definitions.md](../engine/material-definitions.md)). `MaterialDefinitionRegistry` reads it on demand into a `MaterialDefinition` whose `Project` is set; these types are not indexed by runtime class and are cleared with the asset catalog. The compiler builds a `ParameterMaterial` for all of them, without a registered factory, and the override mapper writes their non-texture values generically. Their surface mode wins in `MaterialRenderStateResolver`. Their values are tolerant at load (ignored with a warning) where built-in types stay strict.
+
 ## Extension points
 
 - A new material type: a `MaterialDefinition`, a subclass of `MaterialBase`, a factory and, if per-instance values are wanted, an override mapper, registered together by `MaterialDefinitionRegistry.Register`. The compiler needs a runtime factory for the id or it throws.
@@ -234,7 +238,7 @@ There is no event bus in this system. Notifications are direct calls: `GameEdito
 
 - `RenderPass.DrawItem`, `RenderShaderSelector.Resolve` and `ShaderVariantLibrary.Get` run per draw item: no allocation, no formatted string, no new delegate. The current code breaks that rule (D1); a change must not add to it.
 - `RenderFeatureResolver` reads the vertex declaration per draw for a mesh whose flag is false (D15).
-- `RenderStateCache` sets one sampler state (slot 0); materials needing another sampler on another slot do it in their `Bind`.
+- `RenderStateCache` sets one sampler state (slot 0); materials needing another sampler on another slot do it in their `Bind`. Around the draw of a material with its own effect it saves and restores sixteen slots, in a preallocated array.
 - Compile and texture acquisition happen once per asset id, on first use; moving them off the draw path is the reason for `MaterialCache`.
 - `LitPbr.fx` uses 15 sampler slots (t0 to t14).
 - Not measured: cost of a draw item, cost of the variant resolution.

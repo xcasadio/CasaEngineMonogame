@@ -14,7 +14,7 @@ This page is the entry point. The detailed pages are listed in [Links](#links): 
 
 ## Concepts
 
-- **Material definition** (`MaterialDefinition`, `CasaEngine/Framework/Materials/Definitions/`): the schema of a material type. It has an id, a runtime class and a list of property definitions (key, type, default, bounds, legacy aliases, flags). Three are built in (`BuiltInMaterialDefinitions`): `lit-diffuse` (`LitDiffuseMaterial`), `unlit-texture` (`UnlitTextureMaterial`) and `lit-pbr` (`LitPbrMaterial`). `MaterialDefinitionRegistry.Register` adds more.
+- **Material definition** (`MaterialDefinition`, `CasaEngine/Framework/Materials/Definitions/`): the schema of a material type. It has an id, a runtime class and a list of property definitions (key, type, default, bounds, legacy aliases, flags). Three are built in (`BuiltInMaterialDefinitions`): `lit-diffuse` (`LitDiffuseMaterial`), `unlit-texture` (`UnlitTextureMaterial`) and `lit-pbr` (`LitPbrMaterial`). `MaterialDefinitionRegistry.Register` adds more. A project can also declare types without code in `.matdef` files ([material-definitions.md](material-definitions.md)).
 - **Material asset** (`MaterialAsset`, `.material`): the authored data. It names a definition, holds the property values it sets, an optional parent, the queue, the shadow flags, the shader id and the four render state names.
 - **Runtime material** (`MaterialBase` and its subclasses): the object a renderer binds. It pushes parameters to the effect (`Bind`) and may choose a technique (`SelectTechnique`).
 - **Compiled material** (`CompiledMaterial`): a read-only snapshot of the resolved values, textures, render states, features and effective shader of one asset. `MaterialCompiler` produces it together with the runtime material.

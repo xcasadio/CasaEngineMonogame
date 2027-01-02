@@ -83,6 +83,39 @@ public sealed class ProjectMaterialDefinitionTests : IDisposable
         Assert.DoesNotContain(MaterialDefinitionRegistry.All, other => other.Project != null);
     }
 
+    [Theory]
+    [InlineData("Opaque", RenderQueue.Opaque, "Opaque", "Default")]
+    [InlineData("Masked", RenderQueue.AlphaTest, "Opaque", "Default")]
+    [InlineData("Transparent", RenderQueue.Transparent, "NonPremultiplied", "Read")]
+    [InlineData("Additive", RenderQueue.Transparent, "Additive", "Read")]
+    public void TheSurfaceModeOfTheType_FixesTheStatesWhateverTheMaterialSays(string surface, RenderQueue queue, string blend, string depth)
+    {
+        Publish(Shield.Replace("\"surface\": \"Transparent\"", $"\"surface\": \"{surface}\""));
+        var material = LoadMaterial("{}");
+        material.Queue = RenderQueue.Overlay;
+        material.BlendStateName = "AlphaBlend";
+
+        var state = MaterialRenderStateResolver.Resolve(material, material.GetRequiredDefinition(), new Dictionary<string, MaterialValue>());
+
+        Assert.Equal(queue, state.Queue);
+        Assert.Equal(blend, state.BlendStateName);
+        Assert.Equal(depth, state.DepthStencilStateName);
+        Assert.Equal("CullCounterClockwise", state.RasterizerStateName);
+    }
+
+    [Fact]
+    public void WithoutASurfaceMode_TheStatesOfTheMaterialApply()
+    {
+        Publish(Shield.Replace("\"surface\": \"Transparent\",", string.Empty).Replace("\"two_sided\": false,", string.Empty));
+        var material = LoadMaterial("{}");
+        material.Queue = RenderQueue.AlphaTest;
+
+        var state = MaterialRenderStateResolver.Resolve(material, material.GetRequiredDefinition(), new Dictionary<string, MaterialValue>());
+
+        Assert.Equal(RenderQueue.AlphaTest, state.Queue);
+        Assert.Null(state.RasterizerStateName);
+    }
+
     [Fact]
     public void ATypeWithoutAnyParameter_IsAccepted()
     {

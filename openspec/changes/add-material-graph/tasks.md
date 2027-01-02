@@ -63,12 +63,14 @@ Tailles : S petite, M moyenne, L grande.
   - Fait le 2027-01-02. Les 24 `.material` de `Projects/`, lus puis réécrits avant et après le changement, donnent les mêmes octets.
   - Deux points que D2 et D3 ne disaient pas : une valeur hors des bornes d'un type de projet est ignorée comme une valeur du mauvais type ; un réglage sans `default` vaut 0 ramené dans les bornes, `false`, blanc, le vecteur nul ou aucune texture.
   - Le mode de surface (`MaterialSurfaceMode`) passe du gabarit au runtime, qui en a besoin.
-- [ ] ⏳ 1.2 (M) Dessiner ces matériaux : `ParameterMaterial`, mode de surface, temps du monde, textures vides, filtrage, valeurs par objet (D5, D6).
+- [x] ✅ 1.2 (M) Dessiner ces matériaux : `ParameterMaterial`, mode de surface, temps du monde, textures vides, filtrage, valeurs par objet (D5, D6).
   - Dépend de : 1.1.
   - Fichiers : `Framework/Materials/Runtime/`, `Compilation/MaterialCompiler.cs`, `MaterialRenderStateResolver.cs`, `MaterialInstancePropertyBlockMapper.cs`, `Framework/Rendering/Draw/`, `StaticMeshRendererComponent.cs`.
   - Tests : scénarios « Mode de surface », « Valeurs isolées », « Valeur par objet », « Temps du monde » ; images des matériaux intégrés inchangées ; zéro allocation par dessin.
   - Documentation : `material-definitions.md`, `docs/engine/materials-and-shaders.md`, `docs/architecture/materials-and-shaders.md`.
   - Commit : `feat(materials): draw the materials of a project type`
+  - Fait le 2027-01-02. Tests GPU avec un `.fx` écrit à la main : deux matériaux dans les deux ordres, valeur par objet, temps du monde, filtrage rendu au dessin suivant (rouge sans la restauration), `Bind` sans allocation. `CasaEngine.Tests.Rendering` et les tests du gabarit : 3183 passés, dont les images des matériaux intégrés.
+  - Choix d'écriture : le filtrage de chaque emplacement est gardé avant un effet propre à un matériau et rétabli après, au lieu d'oublier l'état de `RenderStateCache` ; un paramètre d'effet d'une autre forme que le réglage n'est pas écrit et un avertissement le dit ; un effet écrit à la main sans les noms de technique est dessiné avec sa première technique.
 - [ ] ⏳ 1.3 (M) Recharger dans l'éditeur un `.matdef` modifié et un `.fx` ou `.matdef` ajouté, sans rouvrir le projet ; garder la dernière définition valide.
   - Dépend de : 1.2.
   - Fichiers : `EditorProjectEffectService.cs`, `ProjectEffectSet.cs`, `MaterialDependencyIndex.cs`, `CasaEngineGame.cs`.

@@ -45,7 +45,7 @@ public sealed class MaterialDefinition
         Id = id;
         DisplayName = project.Name;
         Description = string.Empty;
-        RuntimeMaterialType = typeof(MaterialBase);
+        RuntimeMaterialType = typeof(ParameterMaterial);
         LegacyTypeNames = Array.Empty<string>();
         Project = project;
 

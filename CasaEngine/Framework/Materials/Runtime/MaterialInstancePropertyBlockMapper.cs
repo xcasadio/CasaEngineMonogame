@@ -49,6 +49,12 @@ public static class MaterialInstancePropertyBlockMapper
         }
 
         var definition = materialAsset.GetRequiredDefinition();
+        if (definition.Project != null)
+        {
+            ApplyProjectOverrides(propertyBlock, definition, materialInstanceData);
+            return;
+        }
+
         OverrideMapper mapper;
         lock (OverrideMapperLock)
         {
@@ -97,6 +103,50 @@ public static class MaterialInstancePropertyBlockMapper
             ["lit-pbr"] = static (propertyBlock, materialAsset, definition, materialInstanceData, parentResolver)
                 => ApplyLitPbrOverrides(propertyBlock, definition, materialInstanceData),
         };
+
+    // Every parameter of a project type except its textures: none of them changes the surface mode.
+    private static void ApplyProjectOverrides(
+        MaterialPropertyBlock propertyBlock,
+        MaterialDefinition definition,
+        MaterialInstanceData materialInstanceData)
+    {
+        var parameters = definition.Project.Parameters;
+        for (int i = 0; i < parameters.Count; i++)
+        {
+            var parameter = parameters[i];
+            if (parameter.Type == MaterialPropertyType.Texture
+                || !materialInstanceData.TryGetPropertyOverride(parameter.Key, out var value)
+                || value.Type != parameter.Type)
+            {
+                continue;
+            }
+
+            if (value.TryGetFloat(out var number))
+            {
+                propertyBlock.SetFloat(parameter.ShaderParameter, number);
+            }
+            else if (value.TryGetBoolean(out var flag))
+            {
+                propertyBlock.SetBool(parameter.ShaderParameter, flag);
+            }
+            else if (value.TryGetColor(out var color))
+            {
+                propertyBlock.SetColor(parameter.ShaderParameter, color);
+            }
+            else if (value.TryGetVector2(out var vector2))
+            {
+                propertyBlock.SetVector2(parameter.ShaderParameter, vector2);
+            }
+            else if (value.TryGetVector3(out var vector3))
+            {
+                propertyBlock.SetVector3(parameter.ShaderParameter, vector3);
+            }
+            else if (value.TryGetVector4(out var vector4))
+            {
+                propertyBlock.SetVector4(parameter.ShaderParameter, vector4);
+            }
+        }
+    }
 
     private static void ApplyLitDiffuseOverrides(
         MaterialPropertyBlock propertyBlock,

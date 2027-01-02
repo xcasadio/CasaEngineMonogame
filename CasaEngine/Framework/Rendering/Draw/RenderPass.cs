@@ -162,6 +162,7 @@ public abstract class RenderPass
         shaderCache.BindGlobals(shader, in context);
         item.Material.Bind(shader, in context, item.World);
         UvTransformShaderBinder.Bind(shader, in item.UvTransform);
+        shader.SetParameter(ShaderParameterNames.MaterialTime, item.MaterialTime);
         shader.SetParameter(ShaderParameterNames.ReceiveShadows, item.EffectiveReceiveShadows ? 1.0f : 0.0f);
         item.PropertyOverrides?.Apply(shader, context.Stats);
         if (depth is not null && item.PropertyOverrides is { IsEmpty: false })
@@ -176,6 +177,13 @@ public abstract class RenderPass
             && !DebugViewDraw.Whiten(shader, in item, white, device, context.Stats))
         {
             white.SkippedItems++;
+        }
+
+        // An effect of the project may set the sampling of its textures: its passes must not leave it for the next draw.
+        bool ownSampling = item.Material.ShaderAssetId != Guid.Empty;
+        if (ownSampling)
+        {
+            stateCache.SaveSamplers(device);
         }
 
         bool dithered = CameraOcclusionShaderBinder.Begin(shader, item.CameraOcclusion, device);
@@ -208,6 +216,11 @@ public abstract class RenderPass
                 }
                 device.DrawIndexedPrimitives(item.Mesh.PrimitiveType, 0, 0, primCount);
             }
+        }
+
+        if (ownSampling)
+        {
+            stateCache.RestoreSamplers(device);
         }
 
         if (dithered)

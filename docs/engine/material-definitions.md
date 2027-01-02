@@ -3,8 +3,8 @@
 > **Status:** Partial
 > **Verified against:** `48a89428c` with the change that reads `.matdef` files
 > **Verification:** code, build, tests, manual check missing
-> **Summary:** A project declares a material type in a JSON file: its parameters, its effect and, if wanted, how its surface is drawn. This page covers the file, how it is read and what happens to a `.material` when the type changes. Drawing such a material, reloading the file and editing it in the Inspector are not implemented yet.
-> **Code:** `CasaEngine/Framework/Materials/Definitions/`, `CasaEngine/Framework/Materials/Serialization/ProjectMaterialDefinitionJsonSerializer.cs`, `CasaEngine.EditorServices/Materials/ProjectMaterialDefinitionJsonWriter.cs`
+> **Summary:** A project declares a material type in a JSON file: its parameters, its effect and, if wanted, how its surface is drawn. This page covers the file, how it is read, how its materials are drawn and what happens to a `.material` when the type changes. Reloading the file and editing it in the Inspector are not implemented yet.
+> **Code:** `CasaEngine/Framework/Materials/Definitions/`, `CasaEngine/Framework/Materials/Serialization/ProjectMaterialDefinitionJsonSerializer.cs`, `CasaEngine/Framework/Materials/Runtime/ParameterMaterial.cs`, `CasaEngine.EditorServices/Materials/ProjectMaterialDefinitionJsonWriter.cs`
 
 ## Objective
 
@@ -47,13 +47,26 @@ A file is refused, with a message that names the file and the field, when: the v
 
 `MaterialDefinitionRegistry` reads a `.matdef` on the first demand of its id, through the asset catalog, and keeps it until the catalog is cleared or loaded again. A file that cannot be read is reported once; loading a material that uses it fails with the same message. Project types are not listed in `MaterialDefinitionRegistry.All`.
 
+## How its materials are drawn
+
+Every project type is drawn by one runtime class, `ParameterMaterial`, through the effect of the type. Static models only.
+
+- **States.** With a `surface`, every material of the type takes its queue, blending and depth: `Opaque` (opaque queue), `Masked` (alpha test queue), `Transparent` (transparent queue, non-premultiplied blending, depth read only), `Additive` (transparent queue, additive blending, depth read only). With `two_sided`, no face or the back faces are culled. Without them, the `.material` decides.
+- **Technique.** `Opaque`, `AlphaTest` or `Transparent` after the queue, with the suffix `_VertexColor` when the mesh has colors and the effect has that technique. An effect with other names is drawn with its first technique.
+- **Values.** All of them are written at each draw: `float` for `Float`, `bool` for `Boolean`, `float4` for `Color` (display values), `float2`, `float3` and `float4` for the vectors, a texture for `Texture`. A parameter declared with another shape is not written, and a warning says so. A texture that is not set is a one-pixel white or black image (`empty_texture`, white by default).
+- **Engine values.** The effect may declare `WorldViewProj`, `World`, `WorldInverseTranspose`, `MaterialTime` and the other names of `ShaderParameterNames` it needs. `MaterialTime` is `World.ScaledTime` of the world that draws, in seconds, as a `float`: after ten hours its precision is about 4 ms.
+- **Sampling.** A `sampler_state` written in the effect applies to its draw only: the renderer puts the previous sampling back.
+- **Per object.** An entity can override every parameter but the textures (`MaterialInstanceData`), without changing the material.
+- **Shadows.** The material casts the solid shadow of its model and fills the scene depth, even where its effect drops pixels.
+
 ## When the type changes
 
 For a project type only, a value of a `.material` whose key the type no longer has, whose type is not the declared one, or which is outside the bounds, is ignored and the default applies. One warning is written for each material and key. The value is gone when the material is saved. Renaming a parameter's `name` loses nothing. Built-in types still refuse an unknown key.
 
 ## Limits
 
-- The effect of a project type is not drawn yet: compiling such a material fails.
+- Static models only.
+- Shadows and the scene depth ignore what the effect cuts out; `cast_shadows` set to `false` in the `.material` removes the shadow.
 - A change to the file is seen only after the project is reopened.
 - The editor has no rows, creation command or writer screen for these files; they are written by hand.
 
