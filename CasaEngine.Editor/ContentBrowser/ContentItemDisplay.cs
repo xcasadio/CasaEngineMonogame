@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using CasaEngine.Editor.ContentBrowser.Models;
 using CasaEngine.Editor.Extensibility.Registries;
@@ -79,17 +80,17 @@ public static class ContentItemDisplay
 
         if (size >= giga)
         {
-            return $"{size / giga:0.0} GB";
+            return string.Create(CultureInfo.InvariantCulture, $"{size / giga:0.0} GB");
         }
 
         if (size >= mega)
         {
-            return $"{size / mega:0.0} MB";
+            return string.Create(CultureInfo.InvariantCulture, $"{size / mega:0.0} MB");
         }
 
         if (size >= kilo)
         {
-            return $"{size / kilo:0.0} KB";
+            return string.Create(CultureInfo.InvariantCulture, $"{size / kilo:0.0} KB");
         }
 
         return $"{size} B";

@@ -1,3 +1,4 @@
+using System.Globalization;
 using CasaEngine.Core.Math;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Framework.Assets.TileMap;
@@ -34,6 +35,27 @@ public sealed class TileMapInspectorPanelTests
         layer.CustomProperties["depth.role"] = "Ground";
         map.Layers.Add(layer);
         return map;
+    }
+
+    [Fact]
+    public void The_Z_Offset_Is_Written_With_A_Point_Whatever_The_Culture_Of_The_Machine()
+    {
+        CultureInfo previous = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
+        try
+        {
+            var (panel, content) = CreatePanel();
+            TileMapData map = CreateMap();
+
+            panel.Show(map, map.Layers[0], 0, isLayerVisible: true, nonEmptyTileCount: 3, collisionTileCount: 1);
+
+            MGInspector inspector = InspectorAdoptionAssert.SingleInspector(content);
+            Assert.Equal("1.5", InspectorAdoptionAssert.Property<string>(inspector, "layer/zoffset").GetValue());
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
     }
 
     [Fact]
