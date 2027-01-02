@@ -48,6 +48,15 @@ internal sealed class EditorHdrColorValueEditor : InspectorValueEditor<Vector3>
 
     protected override void ShowMixed() => Synchronize(null, isMixed: true);
 
+    // The colour is already written: a pick still open must not go on to write into the next property.
+    protected override void OnUnbinding()
+    {
+        if (_field.Popup.IsOpen)
+        {
+            _ = _field.Popup.CommitAndClose();
+        }
+    }
+
     public override void SetReadOnly(bool isReadOnly) => _field.IsReadOnly = isReadOnly;
 
     private void Synchronize(Vector3? value, bool isMixed)

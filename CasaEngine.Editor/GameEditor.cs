@@ -49,6 +49,7 @@ using CasaEngine.Framework.Input;
 
 using FontStashSharp;
 using MGUI.Backend.MonoGame;
+using CasaEngine.Editor.Inspector;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Docking.Controls;
@@ -1728,6 +1729,8 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void StartPlaySession(EditorPlayOptions options, Func<bool> updateScripts)
     {
+        // Before the history is suspended: the pick is an entry of the edited world.
+        EditorColorPicks.CommitOpen();
         try
         {
             if (_firstWorldToOpen != null && _editorRuntime != null)
@@ -3604,6 +3607,7 @@ public partial class GameEditor : Game, IObservableUpdate
     /// then saves. Under automation nothing is asked, and those documents are refused by their save.</summary>
     private void RequestSaveProject()
     {
+        EditorColorPicks.CommitOpen();
         bool canSave = _playModeService?.IsPlaySessionActive != true
                        && !string.IsNullOrWhiteSpace(EditorProjectSession.CurrentProjectFilePath);
         if (_automationOptions.HasAutomation || !canSave)
@@ -4508,6 +4512,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         // A number field read when it is left still holds the typed text: leave it before the preferences are written.
         CommitFocusedTextBox(_desktop);
+        EditorColorPicks.CommitOpen();
         _editorRuntime?.Preferences?.Flush();
         EntityDetailsPanel.SaveSharedInspectorSettings();
         _remoteControl?.Stop();
@@ -9311,6 +9316,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void OnEditorSelectionChanged(Entity entity)
     {
+        EditorColorPicks.CommitOpen();
         if (_isSynchronizingSelection)
         {
             return;
@@ -9333,6 +9339,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void OnEditorWorldSelectionChanged(Framework.Scene.World.World world)
     {
+        EditorColorPicks.CommitOpen();
         if (_isSynchronizingSelection)
         {
             return;
@@ -9355,6 +9362,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void OnEditorComponentSelectionChanged(EntityComponent component)
     {
+        EditorColorPicks.CommitOpen();
         Logs.WriteTrace($"[WorldSelection] ComponentSelectionChanged entity={DescribeEntity(component?.Owner)} component={DescribeComponent(component)}");
         RefreshWorldSelectionViews();
         if (_editorContext.ActiveDocument?.Kind == EditorDocumentKind.World)
@@ -9715,6 +9723,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 _playModeService?.IsPlaySessionActive == true,
                 _worldViewportPanel?.MainView is { } mainView && _editorRuntime?.InputComponent.InputRouter?.KeyboardFocusViewId == mainView.Id);
             _desktop.Update();
+            EditorColorPicks.Update();
             FollowPointerPress();
             editorShellCapturesKeyboard = IsEditorShellCapturingKeyboard();
             editorShellBlocksViewportPointer = IsEditorShellBlockingViewportPointer(_desktop);

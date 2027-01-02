@@ -76,6 +76,7 @@ internal sealed class EditorSliderValueEditor<T> : InspectorValueEditor<T>, IIns
             return;
         }
 
+        EditorColorPicks.CommitOpen();
         _history.BeginGesture("Drag slider");
         _isGestureOpen = true;
     }

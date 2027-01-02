@@ -8,15 +8,18 @@ Sur un PC dont le séparateur décimal est la virgule, « 1,5 » tapé dans l'é
 - Les champs entiers refusent « 1,5 » au lieu de le lire 15.
 - La valeur à côté des curseurs de l'Inspector s'écrit avec un point ; les curseurs des écrans de jeu ne changent pas.
 - Six contrôles MGUI n'agissent au relâchement que s'ils ont eux-mêmes reçu l'appui.
+- Le sélecteur de couleur montre la couleur pendant le choix ; un clic dehors ou Entrée la garde, Échap remet la précédente, un choix fait une seule entrée d'annulation, et la fenêtre reste entière à l'écran (option additive de MGUI, ADR MGUI 0080).
+- Retaper sur une sélection un texte identique enlève la sélection ; Échap dans un champ entier en cours de saisie remet la valeur d'avant.
 - Les fichiers enregistrés gardent le point ; le runtime ne change pas.
 
 ## Capabilities
 
 ### New Capabilities
 - `editor-number-input` : lecture et affichage des nombres tapés dans l'éditeur.
+- `editor-color-picking` : choix d'une couleur dans l'éditeur.
 
 ### Modified Capabilities
 
 ## Impact
 
-`CasaEngine.Editor`, sous-module `MGUI` (`MGUI.Core`), `CasaEngine.Tests`, `MGUI.Tests`, `docs/editor/`, ADR MGUI 0053 et 0079. Aucune API publique nouvelle.
+`CasaEngine.Editor`, sous-module `MGUI` (`MGUI.Core`), `CasaEngine.Tests`, `MGUI.Tests`, `docs/editor/`, ADR MGUI 0053, 0079 et 0080. API publique additive : `MGColorField.PreviewWhileEditing`, `MGColorPickerPopup.PreviewWhileEditing` (fausses par défaut, les jeux ne changent pas).

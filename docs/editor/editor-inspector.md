@@ -1,7 +1,7 @@
 # Editor inspector
 
 > **Status:** Implemented
-> **Verified against:** `354bcf49c`; the fields of the navigation and steering components against `47f7e5677` + this change; the asset picker against `d5899ecae` + this change; texture flipbooks against `d3107dd65 with the change add-held-flipbook-image`; the asset field of a narrow Inspector against `9b0d075d4` + this change; narrow rows and cut names against `9b0d075d4` + this change; rounded numbers and the splitter double-click against `0655d5558` + this change; decimal commas against `26ae6dd8d` + this change
+> **Verified against:** `354bcf49c`; the fields of the navigation and steering components against `47f7e5677` + this change; the asset picker against `d5899ecae` + this change; texture flipbooks against `d3107dd65 with the change add-held-flipbook-image`; the asset field of a narrow Inspector against `9b0d075d4` + this change; narrow rows and cut names against `9b0d075d4` + this change; rounded numbers and the splitter double-click against `0655d5558` + this change; decimal commas against `26ae6dd8d` + this change; colour picking against `80130b30f` + this change
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** Every view of the contextual Inspector dock (15 views) shows its properties in the MGUI inspector control: collapsible categories, search, one label column, a reset button, an error message under a row and saved folding. Every value committed from the Inspector of a document is one entry of the editor history.
 > **Code:** `CasaEngine.Editor/Inspector/`, `CasaEngine.Editor/Controls/AssetSelector.cs`, `CasaEngine.Editor/Controls/EditorListDialog.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/Controls/ComponentEditors/`, `CasaEngine.Editor/Controls/MaterialAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/TileMapInspectorPanel.cs`, `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `CasaEngine.Editor/Controls/TextureAssetDocumentPanel.cs`, `CasaEngine.Editor/Controls/StaticModelAssetDocumentPanel.cs`, `CasaEngine.Editor/Controls/AnimationClipPreviewPanel.cs`, `CasaEngine.Editor/Controls/SoundAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/SpriteAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/CutsceneDetailsPanel.cs`, `CasaEngine.Editor/Controls/UIScreenInspectorPanel.cs`, `CasaEngine.Editor/GameEditor.DocumentUndoSmoke.cs`, `CasaEngine/Core/Inspection/`
@@ -21,6 +21,17 @@ The editor shows the properties of the selected object in `MGInspector`, the MGU
 - An error message under a property when its value is refused (for example the cutscene and UI screen rows), and "'<text>' is not a number." under a number or vector row whose typed text is not a number (MGUI ADR-0046).
 - Every Inspector view uses the control. Document headers (title, source path, status) and the Save / Reload bars stay above it; content that is not a property (curve and gradient editors, add and remove buttons, the role rows of the cutscene document, messages) is an element of the host in a custom row of its category.
 - Every committed value is one entry of the editor history; a value that does not change adds no entry.
+
+## Choosing a colour
+
+A click on a colour field opens its picker, whole on the screen, in the Inspector of every document and component, the keys of gradients and effects included (MGUI ADR-0080, `MGUI/Docs/decisions/0080-color-field-live-preview.md`; `CasaEngine.Editor/Inspector/EditorColorPicks.cs`).
+
+- The object shows the colour while it is chosen. Nothing is written to a file before a save.
+- A click outside the picker or Enter keeps the colour; Escape puts the previous one back. A drag that starts in the picker and ends outside it leaves it open.
+- Everything chosen between the opening and the closing is one undo entry. A pick that is cancelled or ends on its first colour makes none.
+- Saving (Ctrl+S), starting Play, changing the selection, closing the panel, leaving its tab and quitting keep the colour and close the picker.
+- Ctrl+Z and Ctrl+Y do nothing while the picker is open.
+- A remote command that changes the same document while the picker is open joins the entry of the pick, and Escape takes it back with it.
 
 ## The asset field
 
@@ -112,7 +123,7 @@ Three attributes of `CasaEngine.Core.Inspection` describe how a component proper
 ## Limits
 
 - Numbers and texts are committed on Enter or when the field loses focus, not on each keystroke; a write refused during Play leaves the displayed value as it is. The message of an unreadable number stays until the next applied value, also when the user types the shown value again.
-- Only the slider has a gesture: dragging a colour or a vector records one entry per committed value.
+- The slider and the colour picker have a gesture; dragging a vector records one entry per committed value.
 - Cutscene: no `+` / `-` buttons (the reset button clears a value); an optional number without value shows empty; the other optional kinds (flag, enumeration, colour, vector) show their default value while unset. Loading another cutscene first writes the value being typed, to the cutscene it was typed for.
 - UI screen: choosing the asset that the name already designates writes nothing (intended: the value does not change).
 - Entity panel: the world and entity categories are shown only while no component is selected (intended: the component takes the panel).

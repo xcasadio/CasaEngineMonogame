@@ -277,6 +277,23 @@ public sealed class EditorHistoryService
         _gestureStacks.Clear();
     }
 
+    /// <summary>Ends the gesture and takes back what it changed, without any entry. Does nothing without a gesture.</summary>
+    public void CancelGesture()
+    {
+        if (_gestureDescription == null)
+        {
+            return;
+        }
+
+        _gestureDescription = null;
+        for (int index = 0; index < _gestureStacks.Count; index++)
+        {
+            _gestureStacks[index].CancelTransaction();
+        }
+
+        _gestureStacks.Clear();
+    }
+
     public EditorHistoryTransactionScope OpenTransaction(EditorHistoryContext context, string description)
         => GetOrCreate(context).OpenTransaction(description);
 
