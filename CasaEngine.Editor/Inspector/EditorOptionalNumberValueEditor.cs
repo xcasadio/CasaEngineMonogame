@@ -4,6 +4,7 @@ using System.Numerics;
 using CasaEngine.Editor.Controls.Cutscenes;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
+using MGUI.Shared.Helpers;
 
 namespace CasaEngine.Editor.Inspector;
 
@@ -12,13 +13,18 @@ namespace CasaEngine.Editor.Inspector;
 /// clears the value, and a text that is not a number is refused with a message under the row (MGUI ADR-0046). Registered for
 /// <see cref="float"/>?, <see cref="int"/>? and <see cref="byte"/>? by <see cref="EditorInspectorOptions.CreateEditorRegistry"/>.
 /// The limits are checked by the property, which reports a refusal as its error.
+/// A number is rounded at rest and shown whole while the box has the keyboard, as in the other number fields (MGUI ADR-0075).
 /// </summary>
 internal sealed class EditorOptionalNumberValueEditor<T> : InspectorValueEditor<T?>
     where T : struct, INumber<T>
 {
     private readonly MGTextBox _textBox;
     private CutsceneTextCommitBinding _commitBinding;
+    private readonly EventHandler<EventArgs<MGElement>> _focusChanged;
     private string _shownText = string.Empty;
+    private string? _roundedText;
+    private T? _value;
+    private MGDesktop? _subscribedDesktop;
     private bool _isCommitting;
 
     public EditorOptionalNumberValueEditor(MGWindow window)
@@ -33,6 +39,7 @@ internal sealed class EditorOptionalNumberValueEditor<T> : InspectorValueEditor<
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center,
         };
+        _focusChanged = OnFocusChanged;
     }
 
     public override MGElement Element => _textBox;
@@ -55,12 +62,20 @@ internal sealed class EditorOptionalNumberValueEditor<T> : InspectorValueEditor<
     {
         _commitBinding?.Detach();
         _commitBinding = new CutsceneTextCommitBinding(Window, _textBox, _ => CommitText());
+        // After the binding: leaving the box commits the typed text first, then rounds what is shown.
+        UnsubscribeFocus();
+        _subscribedDesktop = Window.Desktop;
+        if (_subscribedDesktop != null)
+        {
+            _subscribedDesktop.FocusedKeyboardHandlerChanged += _focusChanged;
+        }
     }
 
     protected override void OnUnbinding()
     {
         _commitBinding?.Detach();
         _commitBinding = null;
+        UnsubscribeFocus();
     }
 
     public override void CommitPendingEdit()
@@ -71,9 +86,19 @@ internal sealed class EditorOptionalNumberValueEditor<T> : InspectorValueEditor<
         }
     }
 
-    protected override void Show(T? value) => ShowText(value.HasValue ? value.Value.ToString(null, CultureInfo.InvariantCulture) : string.Empty);
+    protected override void Show(T? value)
+    {
+        _value = value;
+        _roundedText = value.HasValue ? InspectorNumberFormat.Rounded(value.Value) : null;
+        bool focused = ReferenceEquals(_textBox.GetDesktop()?.FocusedKeyboardHandler, _textBox);
+        ShowText(_roundedText == null ? string.Empty : focused ? FullText() : _roundedText);
+    }
 
-    protected override void ShowMixed() => ShowText(MixedValueText);
+    protected override void ShowMixed()
+    {
+        _roundedText = null;
+        ShowText(MixedValueText);
+    }
 
     public override void SetReadOnly(bool isReadOnly) => _textBox.IsReadonly = isReadOnly;
 
@@ -115,8 +140,38 @@ internal sealed class EditorOptionalNumberValueEditor<T> : InspectorValueEditor<
         }
     }
 
+    private string FullText() => _value!.Value.ToString(null, CultureInfo.InvariantCulture);
+
+    private void OnFocusChanged(object? sender, EventArgs<MGElement> args)
+    {
+        bool had = ReferenceEquals(args.PreviousValue, _textBox);
+        bool has = ReferenceEquals(args.NewValue, _textBox);
+        if (_roundedText == null || had == has || !string.Equals(_textBox.Text, _shownText, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        bool wasAtEnd = has && InspectorTextField.IsCaretAtEnd(_textBox);
+        ShowText(has ? FullText() : _roundedText);
+        if (wasAtEnd)
+        {
+            InspectorTextField.MoveCaretToEnd(_textBox);
+        }
+    }
+
+    private void UnsubscribeFocus()
+    {
+        if (_subscribedDesktop != null)
+        {
+            _subscribedDesktop.FocusedKeyboardHandlerChanged -= _focusChanged;
+            _subscribedDesktop = null;
+        }
+    }
+
     private void ShowText(string text)
     {
+        // An undo must not bring back an earlier text, rounded or not, that a commit would then write.
+        _textBox.ClearTextHistory();
         _shownText = text;
         if (!string.Equals(_textBox.Text, text, StringComparison.Ordinal))
         {
