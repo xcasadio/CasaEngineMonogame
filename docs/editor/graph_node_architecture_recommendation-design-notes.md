@@ -4,9 +4,9 @@
 > **Verified against:** `76fcbb6ca`
 > **Verification:** code
 > **Summary:** Recommended, not yet built, integration of node graphs in CasaEngine: editor document, domain node library, runtime representation, dialogue graph as first slice, versions plan.
-> **Code:** none yet in CasaEngine (`CasaEngine.Editor`); the MGUI baseline is in `MGUI/MGUI.Core/UI/Graph/`
+> **Code:** no dialogue graph yet in CasaEngine (`CasaEngine.Editor`); the MGUI baseline is in `MGUI/MGUI.Core/UI/Graph/`
 
-Actual state and MGUI contract: [graph_node_architecture_recommendation.md](graph_node_architecture_recommendation.md). Verification: no domain graph type, editor graph document or dialogue runtime exists in `CasaEngine`, `CasaEngine.Editor` or `CasaEngine.EditorServices` (only `MGGraphView` and the MGUI `GraphDocument` model exist).
+Actual state and MGUI contract: [graph_node_architecture_recommendation.md](graph_node_architecture_recommendation.md). Verification: no dialogue graph type or dialogue runtime exists; the material graph ([material-graph-editor.md](material-graph-editor.md)) is the one domain graph built.
 
 ## Role of CasaEngine.Editor (target)
 

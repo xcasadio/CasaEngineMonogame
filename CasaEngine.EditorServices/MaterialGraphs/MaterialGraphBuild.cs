@@ -41,6 +41,9 @@ public sealed partial class MaterialGraphBuild
 
     public bool Succeeded => Errors.Count == 0;
 
+    /// <summary>True when the errors are those of the validation of the graph: nothing was compiled.</summary>
+    public bool RefusedByValidation { get; private set; }
+
     public List<MaterialGraphError> Errors { get; } = [];
 
     public List<string> Warnings { get; } = [];
@@ -55,6 +58,12 @@ public sealed partial class MaterialGraphBuild
 
     /// <summary>The text of the <c>.matdef</c> file.</summary>
     public string Definition { get; private set; }
+
+    /// <summary>The material type the graph gives. Null when the graph has errors.</summary>
+    public ProjectMaterialDefinition Type { get; private set; }
+
+    /// <summary>The compiled effect. Null when the graph has errors.</summary>
+    public byte[] ByteCode { get; private set; }
 
     /// <summary>The instructions of the pixel program that the graph adds to the empty template. Not a duration.</summary>
     public int AddedInstructions { get; private set; }
@@ -122,6 +131,7 @@ public sealed partial class MaterialGraphBuild
         build.Warnings.AddRange(validation.Problems.Where(problem => !problem.Blocks).Select(problem => problem.Message));
         if (!validation.CanGenerate)
         {
+            build.RefusedByValidation = true;
             build.Errors.AddRange(validation.Problems.Where(problem => problem.Blocks)
                 .Select(problem => new MaterialGraphError(problem.NodeId, problem.Message)));
             return build;
@@ -165,6 +175,8 @@ public sealed partial class MaterialGraphBuild
 
         build.Effect = effect;
         build.Definition = definition;
+        build.Type = translation.Definition;
+        build.ByteCode = code;
         return build;
     }
 

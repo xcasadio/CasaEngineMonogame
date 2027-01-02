@@ -139,21 +139,34 @@ public static class MaterialGraphFiles
                 continue;
             }
 
-            try
+            if (NamesFiles(path, effectId, definitionId))
             {
-                var json = JsonHelper.ParseObject(File.ReadAllText(path));
-                if (Names(json["shader_asset_id"], effectId) || Names(json["definition_asset_id"], definitionId))
-                {
-                    return relative;
-                }
-            }
-            catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
-            {
-                Logs.WriteWarning($"Material graph '{relative}' cannot be read: {exception.Message}");
+                return relative;
             }
         }
 
         return null;
+    }
+
+    /// <summary>True when the graph file is there and names one of these generated files.</summary>
+    public static bool NamesFiles(string graphPath, Guid effectId, Guid definitionId)
+    {
+        if (!File.Exists(graphPath))
+        {
+            return false;
+        }
+
+        try
+        {
+            var json = JsonHelper.ParseObject(File.ReadAllText(graphPath));
+            return (effectId != Guid.Empty && Names(json["shader_asset_id"], effectId))
+                || (definitionId != Guid.Empty && Names(json["definition_asset_id"], definitionId));
+        }
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        {
+            Logs.WriteWarning($"Material graph '{graphPath}' cannot be read: {exception.Message}");
+            return false;
+        }
     }
 
     private static bool Names(JToken token, Guid id)

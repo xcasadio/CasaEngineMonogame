@@ -755,6 +755,9 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void BuildToolsMenu(MGContextMenu menu)
     {
+        var regenerate = menu.AddButton("Regenerate material graphs", _ => RegenerateMaterialGraphs());
+        regenerate.IsEnabled = CanRegenerateMaterialGraphs;
+        menu.AddSeparator();
         MGContextMenuToggle remoteToggle = menu.AddCheckBox("Remote Control", _remoteControl?.IsRunning == true);
         remoteToggle.OnToggled += (_, isChecked) =>
         {
@@ -865,6 +868,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _automationSaveProjectRecords = null;
         _automationDiagnosticsCaptured = false;
         PresentLoadedProject();
+        ReportOutdatedMaterialGraphs();
         TryOpenStartupAssetIfRequested();
     }
 
@@ -1907,6 +1911,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Sound", CreateSoundAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Texture Flipbooks", CreateTextureFlipbooksAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Audio Mixer", CreateAudioMixerAssetInFolder);
+            _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Material Graph", CreateMaterialGraphInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Gameplay Mode", CreateGameplayModeAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Particle Preset - Fire Loop", item => CreateParticleAssetInFolder(item, ParticleEffectPresetKind.FireLoop));
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Particle Preset - Smoke Puff", item => CreateParticleAssetInFolder(item, ParticleEffectPresetKind.SmokePuff));
@@ -2265,6 +2270,15 @@ public partial class GameEditor : Game, IObservableUpdate
                 Title = "Inspector",
                 ContentFactory = GetOrCreateStaticModelInspectorContent,
                 Refresh = _ => RefreshStaticModelViews(),
+            });
+
+            _inspectorPanelHost.Register(new ContextualPanelDefinition
+            {
+                Role = EditorPanelRole.Inspector,
+                DocumentKind = EditorDocumentKind.MaterialGraph,
+                Title = "Inspector",
+                ContentFactory = GetOrCreateMaterialGraphInspectorContent,
+                Refresh = _ => RefreshMaterialGraphInspector(),
             });
 
             _inspectorPanelHost.Register(new ContextualPanelDefinition
@@ -3383,6 +3397,10 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             ActivateSoundDocument(panel.Id, soundDocumentPanel);
         }
+        else if (TryGetMaterialGraphPanel(panel.Id, out var materialGraphPanel))
+        {
+            ActivateMaterialGraphDocument(panel.Id, materialGraphPanel);
+        }
         else if (TryGetTextureFlipbooksPanel(panel.Id, out var textureFlipbooksPanel))
         {
             ActivateTextureFlipbooksDocument(panel.Id, textureFlipbooksPanel);
@@ -3474,6 +3492,11 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var materialViewportPanel in _materialViewportPanels.Values)
             {
                 materialViewportPanel.ReleaseInputIfOutside(e.Position);
+            }
+
+            foreach (var materialGraphPanel in _materialGraphPanels.Values)
+            {
+                materialGraphPanel.Preview?.ReleaseInputIfOutside(e.Position);
             }
 
             foreach (var entityAssetEditorPanel in _entityAssetEditorPanels.Values)
@@ -3617,11 +3640,13 @@ public partial class GameEditor : Game, IObservableUpdate
 
     /// <summary>The documents whose save asks before overwriting what another program wrote.</summary>
     private IEnumerable<string> OverwritableDocumentIds()
-        => _screenPreviewPanels.Keys.Concat(_entityAssetEditorPanels.Keys);
+        => _screenPreviewPanels.Keys.Concat(_entityAssetEditorPanels.Keys).Concat(_materialGraphPanels.Keys);
 
-    /// <summary>Whether this screen or entity asset is modified and another program changed its files.</summary>
+    /// <summary>Whether this screen, entity asset or material graph is modified and another program changed its files.</summary>
     private bool IsDocumentInConflict(string panelId)
-        => _entityAssetEditorPanels.TryGetValue(panelId, out var entityPanel)
+        => TryGetMaterialGraphPanel(panelId, out var graphPanel)
+            ? IsMaterialGraphInConflict(panelId, graphPanel)
+            : _entityAssetEditorPanels.TryGetValue(panelId, out var entityPanel)
             ? IsEntityDocumentModified(panelId, entityPanel) && entityPanel.HasExternalConflict()
             : TryGetUIScreenPreviewPanel(panelId, out var previewPanel)
               && IsScreenDocumentModified(panelId)
@@ -3634,6 +3659,12 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void AskToOverwrite(string panelId, Action<bool> answered)
     {
+        if (TryGetMaterialGraphPanel(panelId, out var graphPanel))
+        {
+            AskToOverwriteMaterialGraph(graphPanel, answered);
+            return;
+        }
+
         if (_entityAssetEditorPanels.TryGetValue(panelId, out var entityPanel))
         {
             AskToOverwriteEntityAsset(entityPanel, answered);
@@ -3759,6 +3790,7 @@ public partial class GameEditor : Game, IObservableUpdate
         SaveDirtySpriteInspectors();
         SaveDirtySoundInspectors();
         SaveDirtyTextureFlipbooksDocuments();
+        SaveDirtyMaterialGraphDocuments();
         SaveDirtyAnimationClips();
         SaveDirtyParticleInspectors();
         SaveDirtyAudioMixers();
@@ -3927,6 +3959,11 @@ public partial class GameEditor : Game, IObservableUpdate
         if (TryGetSoundAssetInspectorPanel(panelId, out var soundInspectorPanel))
         {
             return soundInspectorPanel.CreateContent;
+        }
+
+        if (TryGetMaterialGraphPanel(panelId, out var materialGraphPanel))
+        {
+            return materialGraphPanel.CreateContent;
         }
 
         if (TryGetTextureFlipbooksPanel(panelId, out var textureFlipbooksPanel))
@@ -4313,6 +4350,7 @@ public partial class GameEditor : Game, IObservableUpdate
         EditorPanelIds.StaticModelAssetDocumentPrefix,
         EditorPanelIds.VisualEffectAssetDocumentPrefix,
         EditorPanelIds.AssetPreviewDocumentPrefix,
+        EditorPanelIds.MaterialGraphDocumentPrefix,
     ];
 
     private static bool IsAssetDocumentPanelId(string panelId)
@@ -4506,6 +4544,13 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        // A question raised by the last save stays on screen: quitting again leaves.
+        if (CompleteMaterialGraphGenerations() && !_automationOptions.HasAutomation)
+        {
+            args.Cancel = true;
+            return;
+        }
+
         _editorRuntime?.Preferences?.Flush();
         EntityDetailsPanel.SaveSharedInspectorSettings();
         _remoteControl?.Stop();
@@ -4529,6 +4574,7 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         _entityDetailsPanel?.CommitPendingName();
         _entityAssetInspectorPanel?.CommitPendingName();
+        CommitMaterialGraphEdits();
     }
 
     private static void LogDocumentsAbandonedByAutomatedExit(IReadOnlyList<string> titles)
@@ -4605,6 +4651,7 @@ public partial class GameEditor : Game, IObservableUpdate
         panelIds.AddRange(_particleInspectorPanels.Keys);
         panelIds.AddRange(_soundInspectorPanels.Keys);
         panelIds.AddRange(_textureFlipbooksPanels.Keys);
+        panelIds.AddRange(_materialGraphPanels.Keys);
         panelIds.AddRange(_audioMixerPanels.Keys);
         panelIds.AddRange(_cutsceneInspectorPanels.Keys);
         panelIds.AddRange(_animation2dInspectorPanels.Keys);
@@ -4772,6 +4819,7 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         CloseTextureFlipbooksDocument(panelId);
+        CloseMaterialGraphDocument(panelId);
 
         if (_soundInspectorPanels.TryGetValue(panelId, out var soundInspectorPanel))
         {
@@ -6172,6 +6220,12 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        if (TryGetMaterialGraphPanel(activeDocumentPanelId, out var materialGraphDocumentPanel))
+        {
+            ActivateMaterialGraphDocument(activeDocumentPanelId, materialGraphDocumentPanel);
+            return;
+        }
+
         if (!string.IsNullOrWhiteSpace(activeDocumentPanelId)
             && TryGetTextureFlipbooksPanel(activeDocumentPanelId, out var textureFlipbooksDocumentPanel))
         {
@@ -6414,6 +6468,9 @@ public partial class GameEditor : Game, IObservableUpdate
     /// back; the entry goes first, so that a file that cannot be deleted leaves nothing in AssetInfos.json.
     /// </summary>
     private static void SaveNewAssetFile(string fullPath, string relativePath, ObjectBase asset, EditorAssetSaveSource saveSource)
+        => WriteNewAssetFile(fullPath, relativePath, asset, () => EditorAssetWriterService.SaveAsset(relativePath, asset, saveSource));
+
+    internal static void WriteNewAssetFile(string fullPath, string relativePath, ObjectBase asset, Action write)
     {
         EditorRemoteAssetCreation.Reserve(fullPath);
         bool addedToCatalog = false;
@@ -6426,7 +6483,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 addedToCatalog = true;
             }
 
-            EditorAssetWriterService.SaveAsset(relativePath, asset, saveSource);
+            write();
         }
         catch
         {
@@ -6701,6 +6758,7 @@ public partial class GameEditor : Game, IObservableUpdate
             new AssetDocumentRoute(Constants.FileNameExtensions.Texture, TryOpenTextureAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.StaticModel, TryOpenStaticModelAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.VisualEffect, TryOpenVisualEffectAsset),
+            new AssetDocumentRoute(Constants.FileNameExtensions.MaterialGraph, TryOpenMaterialGraphAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.World, TryOpenWorldAsset),
         ];
 
@@ -8563,6 +8621,10 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             document = CreateSoundSavableDocument(panelId, soundInspectorPanel);
         }
+        else if (TryGetMaterialGraphPanel(panelId, out var materialGraphPanel))
+        {
+            document = CreateMaterialGraphSavableDocument(panelId, materialGraphPanel);
+        }
         else if (TryGetTextureFlipbooksPanel(panelId, out var textureFlipbooksPanel))
         {
             document = CreateTextureFlipbooksSavableDocument(panelId, textureFlipbooksPanel);
@@ -8641,6 +8703,11 @@ public partial class GameEditor : Game, IObservableUpdate
         foreach (var pair in _soundInspectorPanels)
         {
             documents.Add(CreateSoundSavableDocument(pair.Key, pair.Value));
+        }
+
+        foreach (var pair in _materialGraphPanels)
+        {
+            documents.Add(CreateMaterialGraphSavableDocument(pair.Key, pair.Value));
         }
 
         foreach (var pair in _textureFlipbooksPanels)
@@ -8953,6 +9020,14 @@ public partial class GameEditor : Game, IObservableUpdate
                 if (_audioMixerPanelTitles.ContainsKey(context.Id))
                 {
                     UpdateDockPanelTitle(context.Id, GetAudioMixerDocumentTitle(context.Id));
+                }
+
+                break;
+
+            case EditorHistoryContextKind.MaterialGraph:
+                if (_materialGraphPanels.ContainsKey(context.Id))
+                {
+                    UpdateDockPanelTitle(context.Id, GetMaterialGraphDocumentTitle(context.Id));
                 }
 
                 break;
@@ -9582,6 +9657,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _loggerEditor?.AppendPending();
         UpdatePublication();
         UpdateScriptBuild();
+        UpdateMaterialGraphs(gameTime);
 
         using (EditorPerformanceProbe.BeginPhase("Input.CaptureAndPreview"))
         {
@@ -9818,6 +9894,11 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var materialViewportPanel in _materialViewportPanels.Values)
             {
                 materialViewportPanel.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksViewportPointer);
+            }
+
+            foreach (var materialGraphPanel in _materialGraphPanels.Values)
+            {
+                materialGraphPanel.Preview?.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksViewportPointer);
             }
         }
 
@@ -13930,6 +14011,10 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var materialViewportPanel in _materialViewportPanels.Values)
             {
                 materialViewportPanel.DrawViewport(gameTime);
+            }
+            foreach (var materialGraphPanel in _materialGraphPanels.Values)
+            {
+                materialGraphPanel.Preview?.DrawViewport(gameTime);
             }
             foreach (var entityAssetEditorPanel in _entityAssetEditorPanels.Values)
             {

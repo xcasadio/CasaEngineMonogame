@@ -25,7 +25,7 @@ A material of a project type casts the solid shadow of its model and fills the s
 | `Materials/Dissolve.materialgraph` | A dissolve with a glowing edge: holes that open with a setting, drawn on both faces. |
 | `Materials/Dissolve.fx`, `Materials/Dissolve.matdef`, `Materials/Dissolve.material` | Its generated files and its material. |
 
-The editor has no screen for graphs yet. To regenerate the files after changing a graph, run the test `TheGeneratedFiles_AreTheOnesOfTheirGraph` with `CASAENGINE_UPDATE_SAMPLE=1` (it writes the graphs of the tests again), or call `MaterialGraphBuild` and `MaterialGraphFiles` ([material-graphs.md](../../docs/engine/material-graphs.md)).
+Open a `.materialgraph` file in the editor to see and change its graph: [material-graph-editor.md](../../docs/editor/material-graph-editor.md), and [the tutorial](../../docs/tutorials/material-graph.md) builds an energy shield like `Shield`. Comments in `Shield.materialgraph` name the nodes that share a title. Saving a graph writes its generated files again. The files of this sample are written by the test `TheGeneratedFiles_AreTheOnesOfTheirGraph` with `CASAENGINE_UPDATE_SAMPLE=1`, from the graphs of the tests.
 
 **Shadows.** A material graph has no shadow of its own yet: a masked or transparent surface would cast the solid shadow of its model, holes included. The materials of this sample have `cast_shadows` set to `false`.
 

@@ -7,6 +7,7 @@ using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices.History;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
@@ -310,7 +311,7 @@ internal static class EditorRemoteEditCommands
 
         registry.Register(new RemoteCommand(
             "history.undo",
-            "Undoes the last change of a history, whatever panel has the focus: the world (default), the open panel of a material, particle, UI screen or entity asset (context = its asset id), or the Content Browser (context content_browser: its file operations and reimports).",
+            "Undoes the last change of a history, whatever panel has the focus: the world (default), the open panel of a material, particle, UI screen or entity asset (context = its asset id) or material graph (context = its .materialgraph file), or the Content Browser (context content_browser: its file operations and reimports).",
             HistorySchema,
             readOnly: false,
             destructive: false,
@@ -318,7 +319,7 @@ internal static class EditorRemoteEditCommands
 
         registry.Register(new RemoteCommand(
             "history.redo",
-            "Redoes the last undone change of a history: the world (default), the open panel of a material, particle, UI screen or entity asset (context = its asset id), or the Content Browser (context content_browser).",
+            "Redoes the last undone change of a history: the world (default), the open panel of a material, particle, UI screen or entity asset (context = its asset id) or material graph (context = its .materialgraph file), or the Content Browser (context content_browser).",
             HistorySchema,
             readOnly: false,
             destructive: false,
@@ -343,12 +344,12 @@ internal static class EditorRemoteEditCommands
     }
 
     private const string HistorySchema =
-        "{\"type\":\"object\",\"properties\":{\"context\":{\"type\":\"string\",\"description\":\"'world' (default), 'content_browser', or the asset id of an open material, particle, UI screen or entity asset panel.\"}},\"additionalProperties\":false}";
+        "{\"type\":\"object\",\"properties\":{\"context\":{\"type\":\"string\",\"description\":\"'world' (default), 'content_browser', the asset id of an open material, particle, UI screen or entity asset panel, or the project file of an open material graph.\"}},\"additionalProperties\":false}";
 
     private static void StepHistory(RemoteCall call, IEditorRemoteHost host, bool undo)
     {
         RequireEditable(host);
-        string contextArgument = call.GetOptionalString("context", 64) ?? "world";
+        string contextArgument = call.GetOptionalString("context", 260) ?? "world";
         EditorHistoryContext context;
         if (string.Equals(contextArgument, "world", StringComparison.Ordinal))
         {
@@ -358,9 +359,18 @@ internal static class EditorRemoteEditCommands
         {
             context = EditorHistoryContext.ContentBrowser;
         }
+        else if (contextArgument.EndsWith(Constants.FileNameExtensions.MaterialGraph, StringComparison.OrdinalIgnoreCase))
+        {
+            // A graph has no asset id: its file names it.
+            string graphPath = EditorRemoteMaterialGraphCommands.ResolveGraph(host, contextArgument);
+            if (!host.TryGetMaterialGraphHistoryContext(graphPath, out context))
+            {
+                throw new RemoteRefusedException(RemoteErrorReasons.NotFound, $"No open material graph for '{contextArgument}'.");
+            }
+        }
         else if (!Guid.TryParse(contextArgument, out Guid assetId))
         {
-            throw new RemoteArgumentException("Argument 'context' must be 'world', 'content_browser' or an asset id.");
+            throw new RemoteArgumentException("Argument 'context' must be 'world', 'content_browser', an asset id or a .materialgraph file.");
         }
         else if (!host.TryGetAssetHistoryContext(assetId, out context))
         {

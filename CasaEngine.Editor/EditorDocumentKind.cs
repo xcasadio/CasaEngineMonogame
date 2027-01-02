@@ -21,4 +21,5 @@ public enum EditorDocumentKind
     VisualEffect,
     PluginAsset,
     TextureFlipbooks,
+    MaterialGraph,
 }

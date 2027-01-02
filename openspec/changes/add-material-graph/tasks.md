@@ -157,14 +157,17 @@ Tailles : S petite, M moyenne, L grande.
     | 60 | 238 576 → 0 | 3,9 ms (3,4 à 4,9) | 4 ms |
 
   - Le temps n'a pas changé : en alternant les deux binaires, avant et après se recouvrent. Les seuils tiennent en médiane, avec très peu de marge, et un relevé sous charge est monté à 7 ms. Rendu identique au pixel près à 30 et à 60 nœuds (0 pixel différent).
+  - Le 2027-01-02, le coordinateur confirme le seuil comme tenu à la médiane et demande de poursuivre : la marge faible (30 nœuds : 1,9 ms pour 2 ms ; 60 nœuds : 3,9 ms pour 4 ms) et les relevés hauts (2,8 ms, 4,9 ms, 7 ms sous charge) restent à surveiller.
   - Tests : MGUI 6008 réussis (trois passages), éditeur, Content Browser et UI de CasaEngine 5974 réussis, les deux solutions construites.
 
-- [ ] ⏳ 3.1 (M) Ajouter à MGUI les quatre points de D11, et les correctifs trouvés en 0.3. Commit dans le sous-module, puis mise à jour de la référence.
+- [x] ✅ 3.1 (M) Ajouter à MGUI les quatre points de D11, et les correctifs trouvés en 0.3. Commit dans le sous-module, puis mise à jour de la référence.
   - Dépend de : 0.3, 2.5, 3.0.
   - Fichiers : `MGUI/MGUI.Core/UI/MGGraphControls.cs`, `MGUI/MGUI.Core/UI/Graph/`.
   - Tests : suite `Graph` de MGUI, comportement par défaut inchangé, un test par ajout. Guide `graph-view-v1-guide.md` à jour.
   - Commit : `feat(graph): let a host supply type rules and history` (MGUI), `chore(mgui): update the graph control` (ici)
-- [ ] ⏳ 3.2 (L) Ouvrir, créer et enregistrer un graphe comme document : palette des 20 nœuds, commentaires, copier-coller, historique de l'éditeur, question à la fermeture, lecture seule (D11).
+  - Fait le 2027-01-02 : MGUI `72e31f06` (branche `feat/graph-host-hooks`, sur celle de 3.0), ADR MGUI 0078 (numéro 0077 à l'origine, déjà pris par les curseurs ; `3dbf7c09`). La bordure d'erreur d'un nœud, utile à 3.4, est ajoutée par `db79a601`. Les quatre ajouts de D11, plus un cinquième nécessaire à 3.2 : un nœud marqué permanent (le nœud `surface`) ne se supprime ni ne se copie. L'annulation d'un débranchement ne revalide plus le fil. Les couleurs de grille et de fil vues en 0.3 se règlent dans l'éditeur (3.2), pas dans MGUI.
+  - Tests : MGUI `Graph` 131 réussis, `Architecture` 2446 réussis ; les deux solutions construites.
+- [x] ✅ 3.2 (L) Ouvrir, créer et enregistrer un graphe comme document : palette des 20 nœuds, commentaires, copier-coller, historique de l'éditeur, question à la fermeture, lecture seule (D11).
   - Dépend de : 3.1.
   - Fichiers : `CasaEngine.Editor/Controls/MaterialGraphPanel.cs` et `GameEditor.MaterialGraph.cs`, nouveaux ; menu du Content Browser.
   - Ctrl+Z, voir O1 : le graphe ne doit annuler que dans son document ; test rouge d'abord, vert après.
@@ -172,31 +175,43 @@ Tailles : S petite, M moyenne, L grande.
   - Tests : scénario « Annulation du graphe » pour chaque geste ; raccourcis de l'éditeur non pris ; deux graphes ouverts ; ouvrir sans modifier n'écrit rien.
   - Documentation : nouveau guide `material-graph-editor.md` dans `docs/editor/`, index ; `docs/editor/graph_node_architecture_recommendation.md` et ses notes.
   - Commit : `feat(editor): edit material graphs`
-- [ ] ⏳ 3.3 (M) Inspector du nœud choisi et de la surface : valeurs, nom, bornes et défaut d'un réglage, filtrage d'une texture, mode de surface.
+  - Fait le 2027-01-02. Ctrl+Z : test rouge (« Expected 2, Actual 1 »), puis vert ; vu dans l'éditeur, une frappe n'annule que le graphe, le renommage d'entité fait avant reste. La grille et les fils sont atténués. Un graphe renommé, déplacé ou supprimé pendant qu'il est ouvert n'est pas suivi : son enregistrement est refusé. La valeur par défaut d'une entrée non branchée ne s'affiche pas avant 3.3.
+  - Non essayé dans l'éditeur : création par le menu du dossier, coller, commentaires, questions après enregistrement et à la fermeture.
+- [x] ✅ 3.3 (M) Inspector du nœud choisi et de la surface : valeurs, nom, bornes et défaut d'un réglage, filtrage d'une texture, mode de surface.
   - Dépend de : 3.2.
   - Tests : une entrée par modification ; texte en cours validé avant d'enregistrer ; renommer garde les valeurs des matériaux.
   - Documentation : `material-graph-editor.md`.
   - Commit : `feat(editor): edit the values of a material graph node`
-- [ ] ⏳ 3.4 (M) Aperçu, Apply, forme de l'aperçu, erreurs sur les nœuds, code généré en lecture seule, compteur et limites, avertissement d'ombre (D9, D10, D13). Apply automatique seulement si 0.2 l'autorise.
+  - Fait le 2027-01-02. Sans sélection, l'Inspector montre la surface. La clé d'un réglage est montrée mais ne change jamais. Vu dans l'éditeur : un nom saisi sans Entrée est enregistré par Ctrl+S. La liste « Surface » est tronquée à la largeur par défaut de la colonne. Des bornes qui excluent la valeur par défaut ne sont signalées qu'à l'enregistrement, jusqu'aux erreurs de 3.4.
+- [x] ✅ 3.3b Corrections de la relecture de 3.1 et 3.2 (neuf défauts, tests rouges avant).
+  - Fait le 2027-01-02 : `512086d9b` (défauts 1 et 2), puis le commit suivant (3 à 7 et 9) ; MGUI `f4cc44d7` (7) et `3dbf7c09` (8). Vu dans l'éditeur, sur une copie : la question d'un graphe changé sur le disque (No laisse le fichier), celle des fichiers générés après la fermeture de l'onglet et en quittant (Yes les remplace ; quitter s'arrête une fois). Sans test automatique : la question après fermeture, l'arrêt du quitter, la boîte d'un graphe renommé.
+- [x] ✅ 3.4 (M) Aperçu, Apply, forme de l'aperçu, erreurs sur les nœuds, code généré en lecture seule, compteur et limites, avertissement d'ombre (D9, D10, D13). Apply automatique seulement si 0.2 l'autorise.
   - Dépend de : 3.3.
   - Fichiers : `MaterialGraphPanel.cs`, `MaterialPreviewViewport.cs`, `MaterialAssetInspectorPanel.cs` (forme).
   - Tests : scénarios « Aperçu », « Erreur montrée sur le nœud », « Limites de coût », « Ombre annoncée » ; compilation terminée après la fermeture ignorée ; deux Apply rapprochés gardent le dernier.
   - Documentation : `material-graph-editor.md`, `docs/editor/materials-and-shaders-editor.md`.
   - Commit : `feat(editor): preview a material graph with its errors and cost`
-- [ ] ⏳ 3.5 (S) **Tools > Regenerate material graphs** et message à l'ouverture (D8).
+  - Fait le 2027-01-02. Apply automatique : 500 ms après le dernier changement, activé à l'ouverture, désactivable. La forme est aussi au choix dans le document d'un matériau ; cube et plan sont réduits à la taille de la sphère, ils débordaient de la vue. Vu dans l'éditeur, sur une copie : aperçu, valeur changée, cube, code, erreur de type sur le nœud, liste des formes du matériau. Non essayés dans l'éditeur : Apply avec l'automatique coupé, plan, erreur du compilateur.
+  - Validation : les deux solutions 0 erreur, `openspec validate --all` 130/130, `check_docs.py --strict` 0. Tests ciblés : un premier passage a donné 10089 réussis et 1 rouge (`Assert.ThrowsAny`, type d'exception), dont le nom n'a pas été gardé ; le second passage, avec journal détaillé, donne 10090 sur 10090. Le test intermittent n'est pas identifié.
+- [x] ✅ 3.4b Corrections de la relecture de 3.4 (`revue-graphe-34-2027-01-02.md`).
+  - Fait le 2027-01-02, après la fusion de `main` (lot 8, MGUI `140f9ae5`). Défauts 1 à 4 : l'Apply automatique ne valide plus le texte en cours de frappe ; un graphe impossible à compiler garde la demande jusqu'à sa correction ; les erreurs de validation ne sont plus gardées comme erreurs du compilateur ; une copie de même nom dans un autre dossier se voit proposer ses fichiers. Mineurs 5 à 8 : rien n'est écrit si le graphe a été renommé pendant la compilation ; une compilation plus ancienne ne remplace plus l'aperçu ; l'aperçu ne garde que deux effets (sans test : il faut un appareil graphique) ; « Replace them? » a `No` par défaut (sans test, vu dans l'éditeur en 3.7). Tests ajoutés pour les anciens défauts 5 (la boîte) et 6 (la question après la fermeture). 6 tests rouges avant, verts après ; `MaterialGraph` : 223/223.
+- [x] ✅ 3.5 (S) **Tools > Regenerate material graphs** et message à l'ouverture (D8).
   - Dépend de : 3.4.
   - Tests : scénario « Gabarit plus récent » ; fichier modifié à la main laissé et nommé ; bilan affiché.
   - Documentation : `material-graph-editor.md`.
+  - Fait le 2027-01-02. `MaterialGraphRegeneration` (EditorServices) compile hors du fil du jeu et écrit comme un enregistrement ; seuls les graphes d'un gabarit plus ancien sont refaits. Un fichier généré modifié à la main est gardé et nommé dans le bilan, sans question. 5 tests ; `MaterialGraph` : 228/228. La boîte à l'ouverture et la commande du menu sont essayées dans l'éditeur en 3.7.
   - Commit : `feat(editor): regenerate material graphs on demand`
-- [ ] ⏳ 3.6 (M) Commandes à distance du graphe (D15).
+- [x] ✅ 3.6 (M) Commandes à distance du graphe (D15).
   - Dépend de : 3.4.
   - Fichiers : `CasaEngine.Editor/Remote/`.
   - Tests : chaque commande, ses refus et son annulation ; scénario « Construire le bouclier ».
   - Documentation : `docs/editor/editor-remote-control.md`.
+  - Fait le 2027-01-02. Neuf commandes `material_graph.*`. `history.undo`/`.redo` acceptent en plus le fichier `.materialgraph` comme `context` : un graphe n'a pas d'identifiant d'asset, et le guide disait à tort (3.2) qu'elles l'annulaient déjà. `material_graph.save` ne pose aucune question et rend les fichiers gardés ou refusés. 4 tests (bouclier construit de zéro, annulation, refus, erreurs) ; `MaterialGraph` et `Remote` : 927/927 au second passage, le premier ayant échoué sur le seul compte de commandes (76 → 85).
   - Commit : `feat(remote): edit material graphs`
-- [ ] ⏳ 3.7 (M) Essayer et expliquer : bouclier construit de zéro par rejeu d'entrées, trois variantes, une erreur corrigée, annulation complète, publication. Tutoriel et captures.
+- [x] ✅ 3.7 (M) Essayer et expliquer : bouclier construit de zéro par rejeu d'entrées, trois variantes, une erreur corrigée, annulation complète, publication. Tutoriel et captures.
   - Dépend de : 3.5, 3.6.
   - Documentation : nouveau tutoriel `material-graph.md` dans `docs/tutorials/`, captures et leur table, ligne S12, `check_docs --strict`, relecture indépendante.
+  - Fait le 2027-01-02, dans l'éditeur, sur une copie : 16 blocs et 20 liens par rejeu d'entrées, erreur de bornes corrigée, Apply avec l'automatique coupé, forme plan, annulation complète puis rétablissement, trois matériaux, publication. Non rejoués : les menus (le rejeu ne les ouvre pas : commandes à distance et ligne de commande à la place). Aucune erreur du compilateur n'a pu être provoquée depuis un graphe (582 instructions compilent). La relecture indépendante reste celle du coordinateur.
   - Commit : `docs(materials): teach the material graph`
 
 ## 4. Validation
@@ -240,3 +255,11 @@ Relecture des corrections : le `.materialgraph` est écrit même quand la géné
 - Le plafond de 4096 formes du cache de dessin de MGUI est global (ADR MGUI 0076) : une image qui en demanderait plus viderait le cache en boucle. Un graphe de 60 nœuds en demande 125.
 - Après 4.1, l'auteur essaie et juge. S'il continue, ordre conseillé : ombres (4), éclairage (5), nœud de code (6), modèles animés (7), particules ; un changement chacun.
 - Archivage après son accord.
+
+## Lots 9 et 10 (2027-01-02)
+
+- Fait : un graphe neuf entre au catalogue ; renommé pendant qu'il est ouvert, il s'enregistre dans son nouveau fichier ; Entrée valide un nom du Content Browser ; Ctrl+S remet à jour les fichiers générés d'un graphe non modifié ; « Preview out of date » ; les blocs qu'un agrandissement du panneau fait entrer à l'écran sont dessinés (MGUI) ; exemple commenté ; tutoriel rejoué (étapes 1 à 13 dans l'éditeur, 14 en ligne de commande). Un second fil sur une entrée remplace le premier (décision de l'auteur, `spec.md`).
+- Le test du renommage bloquait le processus de test : 18 tests de la classe du panneau ne tournaient pas alors que le bilan disait « Réussi ». Corrigé ; 1537 tests ciblés sur 1537, passage « Completed ».
+- Relecture de fin : un onglet dont le fichier ne peut plus être suivi n'est plus celui d'un graphe recréé au même nom (il reste ouvert avec ses changements) ; tout enregistrement refusé s'affiche dans une boîte.
+- Mineurs de la même relecture : effet non généré après un enregistrement affiché dans une boîte, nom collé avec son saut de ligne gardé, fichiers d'une copie reconnus quand l'original a été renommé ailleurs, tests ajoutés. 1544 tests ciblés sur 1544, passage « Completed ».
+- Documentation de la même relecture : étape 12 et commentaires du tutoriel, en-tête et comportements du guide de l'éditeur, ligne S12 de la couverture. `check_docs --strict` : 0 ; `openspec validate --all` : 131 sur 131.

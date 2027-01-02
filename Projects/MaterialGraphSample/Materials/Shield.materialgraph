@@ -9,8 +9,8 @@
       "id": "base",
       "type": "lerp",
       "position": [
-        2080.0,
-        0.0
+        960.0,
+        688.0
       ],
       "inputs": {
         "a": 0.25
@@ -20,8 +20,8 @@
       "id": "cells",
       "type": "smoothstep",
       "position": [
-        1300.0,
-        0.0
+        1200.0,
+        320.0
       ],
       "inputs": {
         "max": 0.7,
@@ -32,16 +32,16 @@
       "id": "clamped",
       "type": "saturate",
       "position": [
-        1820.0,
-        0.0
+        720.0,
+        688.0
       ]
     },
     {
       "id": "color",
       "type": "color",
       "position": [
-        0.0,
-        0.0
+        720.0,
+        896.0
       ],
       "key": "color",
       "name": "Shield color",
@@ -56,40 +56,40 @@
       "id": "energy",
       "type": "add",
       "position": [
-        1560.0,
-        0.0
+        480.0,
+        688.0
       ]
     },
     {
       "id": "fast",
       "type": "panner",
       "position": [
-        520.0,
-        0.0
+        480.0,
+        432.0
       ]
     },
     {
       "id": "glow",
       "type": "multiply",
       "position": [
-        520.0,
-        160.0
+        1200.0,
+        896.0
       ]
     },
     {
       "id": "mixed",
       "type": "lerp",
       "position": [
-        1040.0,
-        0.0
+        960.0,
+        320.0
       ]
     },
     {
       "id": "noise_fast",
       "type": "noise",
       "position": [
-        780.0,
-        0.0
+        720.0,
+        432.0
       ],
       "inputs": {
         "scale": 11.0
@@ -99,8 +99,8 @@
       "id": "noise_slow",
       "type": "noise",
       "position": [
-        520.0,
-        320.0
+        720.0,
+        224.0
       ],
       "inputs": {
         "scale": 6.0
@@ -110,8 +110,8 @@
       "id": "out",
       "type": "surface",
       "position": [
-        2600.0,
-        0.0
+        1440.0,
+        784.0
       ]
     },
     {
@@ -119,7 +119,7 @@
       "type": "number",
       "position": [
         0.0,
-        160.0
+        0.0
       ],
       "key": "power",
       "name": "Edge width",
@@ -131,7 +131,7 @@
       "id": "rim",
       "type": "fresnel",
       "position": [
-        260.0,
+        240.0,
         0.0
       ]
     },
@@ -139,8 +139,8 @@
       "id": "slow",
       "type": "panner",
       "position": [
-        260.0,
-        160.0
+        480.0,
+        224.0
       ]
     },
     {
@@ -148,7 +148,7 @@
       "type": "number",
       "position": [
         0.0,
-        320.0
+        224.0
       ],
       "key": "speed",
       "name": "Flow speed",
@@ -160,8 +160,8 @@
       "id": "speed_fast",
       "type": "multiply",
       "position": [
-        260.0,
-        320.0
+        240.0,
+        432.0
       ],
       "inputs": {
         "b": -1.7
@@ -171,8 +171,8 @@
       "id": "tone",
       "type": "multiply",
       "position": [
-        2340.0,
-        0.0
+        1200.0,
+        688.0
       ]
     }
   ],
@@ -298,5 +298,150 @@
       "input": "b"
     }
   ],
-  "comments": []
+  "comments": [
+    {
+      "id": "about_base",
+      "text": "base",
+      "position": [
+        960.0,
+        640.0
+      ],
+      "size": [
+        192.0,
+        48.0
+      ]
+    },
+    {
+      "id": "about_cells",
+      "text": "cells",
+      "position": [
+        1200.0,
+        272.0
+      ],
+      "size": [
+        192.0,
+        48.0
+      ]
+    },
+    {
+      "id": "about_clamped",
+      "text": "clamped",
+      "position": [
+        720.0,
+        640.0
+      ],
+      "size": [
+        192.0,
+        48.0
+      ]
+    },
+    {
+      "id": "about_energy",
+      "text": "energy",
+      "position": [
+        480.0,
+        640.0
+      ],
+      "size": [
+        192.0,
+        48.0
+      ]
+    },
+    {
+      "id": "about_fast",
+      "text": "fast scroll",
+      "position": [
+        480.0,
+        384.0
+      ],
+      "size": [
+        192.0,
+        48.0
+      ]
+    },
+    {
+      "id": "about_glow",
+      "text": "glow",
+      "position": [
+        1200.0,
+        848.0
+      ],
+      "size": [
+        192.0,
+        48.0
+      ]
+    },
+    {
+      "id": "about_mixed",
+      "text": "mix",
+      "position": [
+        960.0,
+        272.0
+      ],
+      "size": [
+        192.0,
+        48.0
+      ]
+    },
+    {
+      "id": "about_noise_fast",
+      "text": "fast noise",
+      "position": [
+        720.0,
+        384.0
+      ],
+      "size": [
+        192.0,
+        48.0
+      ]
+    },
+    {
+      "id": "about_noise_slow",
+      "text": "slow noise",
+      "position": [
+        720.0,
+        176.0
+      ],
+      "size": [
+        192.0,
+        48.0
+      ]
+    },
+    {
+      "id": "about_slow",
+      "text": "slow scroll",
+      "position": [
+        480.0,
+        176.0
+      ],
+      "size": [
+        192.0,
+        48.0
+      ]
+    },
+    {
+      "id": "about_speed_fast",
+      "text": "speed",
+      "position": [
+        240.0,
+        384.0
+      ],
+      "size": [
+        192.0,
+        48.0
+      ]
+    },
+    {
+      "id": "about_tone",
+      "text": "tone",
+      "position": [
+        1200.0,
+        640.0
+      ],
+      "size": [
+        192.0,
+        48.0
+      ]
+    }
+  ]
 }

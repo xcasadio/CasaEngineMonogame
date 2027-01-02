@@ -238,7 +238,40 @@ internal static class MaterialGraphSamples
             .Link("color.color", "glow.b")
             .Link("glow.value", "out.emissive")
             .Link("clamped.value", "out.opacity");
+        LayOutShield(builder.Graph);
         return builder.Graph;
+    }
+
+    // The sample is read on screen: the noise on top, the composition under it, and a comment above each node whose title
+    // does not tell its part. A comment is drawn over what it covers, so none covers a node.
+    private static void LayOutShield(MaterialGraph graph)
+    {
+        void Place(string id, float x, float y, string comment = null)
+        {
+            graph.Nodes.Single(node => node.Id == id).Position = new Vector2(x, y);
+            if (comment != null)
+            {
+                graph.Comments.Add(new MaterialGraphComment("about_" + id, comment, new Vector2(x, y - 48f), new Vector2(192f, 48f)));
+            }
+        }
+
+        Place("power", 0f, 0f);
+        Place("rim", 240f, 0f);
+        Place("speed", 0f, 224f);
+        Place("slow", 480f, 224f, "slow scroll");
+        Place("speed_fast", 240f, 432f, "speed");
+        Place("fast", 480f, 432f, "fast scroll");
+        Place("noise_slow", 720f, 224f, "slow noise");
+        Place("noise_fast", 720f, 432f, "fast noise");
+        Place("mixed", 960f, 320f, "mix");
+        Place("cells", 1200f, 320f, "cells");
+        Place("energy", 480f, 688f, "energy");
+        Place("clamped", 720f, 688f, "clamped");
+        Place("base", 960f, 688f, "base");
+        Place("color", 720f, 896f);
+        Place("tone", 1200f, 688f, "tone");
+        Place("glow", 1200f, 896f, "glow");
+        Place("out", 1440f, 784f);
     }
 
     /// <summary>A dissolve: holes that open with a setting, with a glowing edge.</summary>

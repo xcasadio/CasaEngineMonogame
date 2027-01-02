@@ -3,7 +3,7 @@
 > **Status:** Partial
 > **Verified against:** `18d4bb5b3` with the changes that add the file reader, writer, validation, translation and save
 > **Verification:** code, build, tests, manual check missing
-> **Summary:** A material graph is a JSON file of boxes and wires that produces the effect and the `.matdef` file of a material type. This page covers the file and what is generated from it. The editor has no screen or command for graphs yet.
+> **Summary:** A material graph is a JSON file of boxes and wires that produces the effect and the `.matdef` file of a material type. This page covers the file and what is generated from it. The editor screen is described in [material-graph-editor.md](../editor/material-graph-editor.md).
 > **Code:** `CasaEngine.EditorServices/MaterialGraphs/`
 
 ## Objective

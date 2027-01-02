@@ -15,30 +15,31 @@ using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using MGUI.Core.UI;
 using MonoGame.Extended;
 
 namespace CasaEngine.Editor.Controls;
 
+internal enum MaterialPreviewShape
+{
+    Sphere,
+    Cube,
+    Plane,
+}
+
 internal sealed class MaterialPreviewViewport : IDisposable
 {
-    private enum PreviewPrimitiveKind
-    {
-        Sphere,
-        Cube,
-        Plane,
-    }
-
     private readonly GraphicsDevice _graphicsDevice;
     private readonly HostedEditorGameAdapter _editorRuntime;
     // A cache of its own: it holds the textures of the material and gives back those of the previous compile.
     private readonly MaterialCache _materialCache = new();
-    private readonly Dictionary<PreviewPrimitiveKind, StaticModelMesh> _meshes = new();
+    private readonly Dictionary<MaterialPreviewShape, StaticModelMesh> _meshes = new();
     private readonly PreviewWorldDriver _previewWorldDriver;
 
     private StaticModelSubMeshComponent _previewMeshComponent;
     private MaterialAsset _materialAsset;
     private MaterialBase _runtimeMaterial;
-    private PreviewPrimitiveKind _activeShape = PreviewPrimitiveKind.Sphere;
+    private MaterialPreviewShape _activeShape = MaterialPreviewShape.Sphere;
     private string _statusMessage = "Preview ready. Neutral 3-point lighting.";
     private bool _disposed;
 
@@ -66,6 +67,41 @@ internal sealed class MaterialPreviewViewport : IDisposable
         EnsurePreviewSceneCreated();
 
         RefreshMaterial();
+    }
+
+    public MaterialPreviewShape Shape
+    {
+        get => _activeShape;
+        set
+        {
+            _activeShape = value;
+            ApplyShapeToPreview();
+        }
+    }
+
+    /// <summary>Shows a material that no asset holds, as the one of a material graph being edited.</summary>
+    public void SetRuntimeMaterial(MaterialBase material)
+    {
+        _materialAsset = null;
+        _runtimeMaterial = material;
+        EnsurePreviewSceneCreated();
+        ApplyMaterialToMeshes();
+    }
+
+    /// <summary>The shape selector shown with a preview.</summary>
+    public static MGComboBox<string> CreateShapeSelector(MGWindow window, Func<MaterialPreviewShape> read, Action<MaterialPreviewShape> write)
+    {
+        var combo = new MGComboBox<string>(window) { MinWidth = 90 };
+        combo.SetItemsSource(Enum.GetNames<MaterialPreviewShape>());
+        combo.SelectedItem = read().ToString();
+        combo.SelectedItemChanged += (_, args) =>
+        {
+            if (Enum.TryParse<MaterialPreviewShape>(args.NewValue, out var shape))
+            {
+                write(shape);
+            }
+        };
+        return combo;
     }
 
     public void RefreshMaterialAsset()
@@ -165,17 +201,17 @@ internal sealed class MaterialPreviewViewport : IDisposable
         _previewWorldDriver.RefreshNow();
     }
 
-    private Quaternion GetOrientation(PreviewPrimitiveKind shape)
+    private Quaternion GetOrientation(MaterialPreviewShape shape)
     {
         return shape switch
         {
-            PreviewPrimitiveKind.Cube => Quaternion.CreateFromYawPitchRoll(-MathHelper.PiOver4, MathHelper.PiOver4 * 0.5f, 0.0f),
-            PreviewPrimitiveKind.Plane => Quaternion.CreateFromYawPitchRoll(0.0f, 0.0f, 0.0f) * Quaternion.CreateFromAxisAngle(Vector3.Right, MathHelper.PiOver2),
+            MaterialPreviewShape.Cube => Quaternion.CreateFromYawPitchRoll(-MathHelper.PiOver4, MathHelper.PiOver4 * 0.5f, 0.0f),
+            MaterialPreviewShape.Plane => Quaternion.CreateFromYawPitchRoll(0.0f, 0.0f, 0.0f) * Quaternion.CreateFromAxisAngle(Vector3.Right, MathHelper.PiOver2),
             _ => Quaternion.Identity,
         };
     }
 
-    private StaticModelMesh GetOrCreateMesh(PreviewPrimitiveKind shape)
+    private StaticModelMesh GetOrCreateMesh(MaterialPreviewShape shape)
     {
         if (_meshes.TryGetValue(shape, out var mesh))
         {
@@ -184,8 +220,9 @@ internal sealed class MaterialPreviewViewport : IDisposable
 
         GeometricPrimitive primitive = shape switch
         {
-            PreviewPrimitiveKind.Cube => new BoxPrimitive(1.8f, 1.8f, 1.8f),
-            PreviewPrimitiveKind.Plane => new PlanePrimitive(2.6f, 2.6f),
+            // Sized to take about the room of the sphere, so that none leaves a narrow view.
+            MaterialPreviewShape.Cube => new BoxPrimitive(1.2f, 1.2f, 1.2f),
+            MaterialPreviewShape.Plane => new PlanePrimitive(1.8f, 1.8f),
             _ => new SpherePrimitive(1.8f, 24),
         };
 

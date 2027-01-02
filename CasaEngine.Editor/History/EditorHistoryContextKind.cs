@@ -21,4 +21,5 @@ public enum EditorHistoryContextKind
     VisualEffect,
     PluginAsset,
     TextureFlipbooks,
+    MaterialGraph,
 }

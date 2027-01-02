@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using CasaEngine.Editor.Controls;
+using CasaEngine.Editor.History;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Log;
 using CasaEngine.Editor.Remote.Protocol;
@@ -49,6 +51,26 @@ internal interface IEditorRemoteHost : IDebugRemoteHost
 
     /// <summary>Refreshes the hierarchy, inspector and viewport after a world change made outside the panels.</summary>
     void RefreshWorldViews();
+
+    /// <summary>Opens the graph of a file in its document, or gives the one already open; null when it cannot.</summary>
+    MaterialGraphPanel OpenMaterialGraph(string fullPath) => null;
+
+    /// <summary>
+    /// Saves an open graph and waits for its compilation, without asking anything: what was refused is in
+    /// <see cref="MaterialGraphPanel.LastGeneration"/>. False, with the reason, when the graph was not written.
+    /// </summary>
+    bool SaveMaterialGraph(MaterialGraphPanel panel, out string error)
+    {
+        error = "No material graph can be saved here.";
+        return false;
+    }
+
+    /// <summary>The history of the graph open on this file.</summary>
+    bool TryGetMaterialGraphHistoryContext(string fullPath, out EditorHistoryContext context)
+    {
+        context = default;
+        return false;
+    }
 
     /// <summary>Saves the project and the world; false, with a reason, when something was not written.</summary>
     bool SaveProject(out string error);
@@ -235,6 +257,7 @@ internal sealed class EditorRemoteControl : IDisposable
         RemoteReportCommands.Register(Registry, new ReportSource(this), () => CaptureDirectory);
         EditorRemoteAssetCommands.Register(Registry, host);
         EditorRemoteMaterialCommands.Register(Registry, host);
+        EditorRemoteMaterialGraphCommands.Register(Registry, host);
         EditorRemoteParticleCommands.Register(Registry, host);
         EditorRemoteScreenCommands.Register(Registry, host);
         EditorRemoteSoundCommands.Register(Registry, host);
