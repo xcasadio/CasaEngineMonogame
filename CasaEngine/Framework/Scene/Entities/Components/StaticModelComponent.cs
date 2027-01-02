@@ -769,7 +769,7 @@ public class StaticModelComponent : PrimitiveComponent
             return null;
         }
 
-        return StaticModelMaterialOverrideResolver.ResolveForMesh(modelMesh, ShownOverrides, assetContentManager, out metrics);
+        return StaticModelMaterialOverrideResolver.ResolveForMesh(modelMesh, ShownOverrides, assetContentManager, out metrics, this);
     }
 
     private bool ShouldRefreshGeneratedMaterialOverrides(StaticModelMesh modelMesh, ISet<Guid> affectedMaterialAssetIds)

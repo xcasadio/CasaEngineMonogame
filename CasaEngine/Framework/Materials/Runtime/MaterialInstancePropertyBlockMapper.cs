@@ -1,5 +1,6 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Rendering.Shaders;
+using CasaEngine.Framework.Scene.Entities.Components;
 
 namespace CasaEngine.Framework.Materials.Runtime;
 
@@ -33,11 +34,31 @@ public static class MaterialInstancePropertyBlockMapper
         return propertyBlock;
     }
 
+    // The component that gives the values: a warning about one of them names it and its entity.
+    internal static MaterialPropertyBlock Create(
+        MaterialAsset materialAsset,
+        MaterialInstanceData materialInstanceData,
+        Func<Guid, MaterialAsset> parentResolver,
+        EntityComponent owner)
+    {
+        var propertyBlock = new MaterialPropertyBlock();
+        Apply(propertyBlock, materialAsset, materialInstanceData, parentResolver, owner);
+        return propertyBlock;
+    }
+
     public static void Apply(
         MaterialPropertyBlock propertyBlock,
         MaterialAsset materialAsset,
         MaterialInstanceData materialInstanceData,
         Func<Guid, MaterialAsset> parentResolver = null)
+        => Apply(propertyBlock, materialAsset, materialInstanceData, parentResolver, null);
+
+    private static void Apply(
+        MaterialPropertyBlock propertyBlock,
+        MaterialAsset materialAsset,
+        MaterialInstanceData materialInstanceData,
+        Func<Guid, MaterialAsset> parentResolver,
+        EntityComponent owner)
     {
         ArgumentNullException.ThrowIfNull(propertyBlock);
         ArgumentNullException.ThrowIfNull(materialAsset);
@@ -52,7 +73,7 @@ public static class MaterialInstancePropertyBlockMapper
         var definition = materialAsset.GetRequiredDefinition();
         if (definition.Project != null)
         {
-            ApplyProjectOverrides(propertyBlock, materialAsset, definition, materialInstanceData);
+            ApplyProjectOverrides(propertyBlock, materialAsset, definition, materialInstanceData, owner);
             return;
         }
 
@@ -110,7 +131,8 @@ public static class MaterialInstancePropertyBlockMapper
         MaterialPropertyBlock propertyBlock,
         MaterialAsset materialAsset,
         MaterialDefinition definition,
-        MaterialInstanceData materialInstanceData)
+        MaterialInstanceData materialInstanceData,
+        EntityComponent owner)
     {
         var parameters = definition.Project.Parameters;
         for (int i = 0; i < parameters.Count; i++)
@@ -126,17 +148,17 @@ public static class MaterialInstancePropertyBlockMapper
             if (finite && parameter.Type == MaterialPropertyType.Float && value.TryGetFloat(out var number))
             {
                 propertyBlock.SetFloat(parameter.ShaderParameter, MaterialValueBounds.Clamp(
-                    definition.Properties[i], number, materialAsset.Id, materialAsset.Name, fromObject: true));
+                    definition.Properties[i], number, materialAsset.Id, materialAsset.Name, fromObject: true, owner));
                 continue;
             }
 
             string reason = MaterialValueBounds.NotFiniteReason;
             if (!finite || !definition.Properties[i].IsValueCompatible(value, out reason))
             {
-                if (MaterialDefinitionRegistry.ShouldWarnIgnoredValue(materialAsset.Id, $"object:{parameter.Key}"))
+                if (MaterialDefinitionRegistry.ShouldWarnIgnoredValue(materialAsset.Id, $"object:{owner?.Id}:{parameter.Key}"))
                 {
                     Logs.WriteWarning(
-                        $"Material '{materialAsset.Name}' ({materialAsset.Id}): the value an object gives to '{parameter.Key}' is ignored, the value of the material applies ({reason}).");
+                        $"Material '{materialAsset.Name}' ({materialAsset.Id}): the value {MaterialValueBounds.NameOfGiver(owner)} gives to '{parameter.Key}' is ignored, the value of the material applies ({reason}).");
                 }
 
                 continue;

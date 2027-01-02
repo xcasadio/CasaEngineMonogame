@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Assets;
 
@@ -38,7 +39,8 @@ internal static class StaticModelMaterialOverrideResolver
         StaticModelMesh modelMesh,
         IReadOnlyList<MaterialSlotOverride> materialOverrides,
         AssetContentManager assetContentManager,
-        out MaterialOverrideResolutionMetrics metrics)
+        out MaterialOverrideResolutionMetrics metrics,
+        EntityComponent owner = null)
     {
         ArgumentNullException.ThrowIfNull(modelMesh);
         ArgumentNullException.ThrowIfNull(materialOverrides);
@@ -180,7 +182,8 @@ internal static class StaticModelMaterialOverrideResolver
             var propertyBlock = MaterialInstancePropertyBlockMapper.Create(
                 materialAssetForInstance,
                 slotOverride.MaterialInstanceData,
-                ResolveMaterialAsset);
+                ResolveMaterialAsset,
+                owner);
             if (propertyBlock.IsEmpty)
             {
                 return;
