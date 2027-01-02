@@ -19,7 +19,7 @@ An open project.
 - Right-click a folder in the Content Browser, then `Create Material Graph`: a `NewMaterialGraph.materialgraph` file holding only the surface node is created and opened.
 - Double-click a `.materialgraph` file in the Content Browser to open it.
 
-Opening a graph that is already open activates its tab and keeps its changes.
+Opening a graph that is already open activates its tab and keeps its changes. A file that cannot be read is refused with its reason in the log. A link that names a port which does not exist opens the graph read only.
 
 ## Interface
 
@@ -74,7 +74,7 @@ The `Key` of a setting is shown and cannot be changed: materials store their val
 Ctrl+S or `File > Save` writes the graph at once, then compiles its effect in the background and writes the `.fx` and `.matdef` files next to it when the compilation ends. Intermediate files go to `.cache/material-graphs` in the project. A graph that was only opened is not written.
 
 - A graph that does not compile is saved, and a message gives the errors.
-- Generated files changed by hand are kept, and the editor asks before it replaces them.
+- Generated files changed by hand are kept, and the editor asks before it replaces them. The question can come after the tab was closed with a save. While quitting, it stops the quit once: answer, then quit again.
 - When the generated files belong to another graph, a message says so. A copy made outside the editor, whose generated files carry the name of another graph, is also offered `Generate its own files`; the original is not. If the files of the copy's name are refused too, the copy keeps the ids it had.
 - A graph file changed by another program while the graph is open is not overwritten without a question: Ctrl+S, `File > Save` and the save asked on close or quit ask first, and `No` keeps the file. A change made while the effect compiles is kept as well, and nothing is generated until the next save. The remote command `project.save` does not ask and does not overwrite.
 - Closing a modified graph asks to save it, as for the other documents ([editor-message-boxes.md](editor-message-boxes.md)).
@@ -86,7 +86,7 @@ Each gesture is one entry of the history of the open graph: Ctrl+Z, the Edit men
 ## Limitations
 
 - No preview, no `Apply`, no errors shown on the nodes and no cost counter. They are planned by the `add-material-graph` change. Bounds that exclude the default are only reported at the save.
-- A graph renamed, moved or deleted while open is not followed: its save is refused, close it and open it again.
+- A graph renamed, moved or deleted while open is not followed: its save is refused with a message. Give the file its old name and place back, then save; closing without saving loses the changes.
 - No remote command edits a graph.
 - Not checked in the running editor: creation from the folder menu, paste, comments, the questions asked after a save and on close.
 

@@ -4535,7 +4535,13 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
-        CompleteMaterialGraphGenerations();
+        // A question raised by the last save stays on screen: quitting again leaves.
+        if (CompleteMaterialGraphGenerations() && !_automationOptions.HasAutomation)
+        {
+            args.Cancel = true;
+            return;
+        }
+
         _editorRuntime?.Preferences?.Flush();
         EntityDetailsPanel.SaveSharedInspectorSettings();
         _remoteControl?.Stop();

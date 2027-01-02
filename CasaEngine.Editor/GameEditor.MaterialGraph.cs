@@ -25,6 +25,8 @@ public partial class GameEditor
 
     private EditorDocumentViewHost _materialGraphInspectorView;
 
+    private int _materialGraphQuestions;
+
     private bool TryGetMaterialGraphPanel(string panelId, out MaterialGraphPanel panel)
     {
         panel = null;
@@ -174,6 +176,12 @@ public partial class GameEditor
         if (!panel.TrySave(out string errorMessage))
         {
             WarnSaveFailed(errorMessage);
+            // The way out is in the message, which the log alone does not show.
+            if (!File.Exists(panel.FullPath) && !_automationOptions.HasAutomation)
+            {
+                _messageBoxes.ShowMessage("Material Graph", errorMessage);
+            }
+
             return false;
         }
 
@@ -209,13 +217,17 @@ public partial class GameEditor
         }
     }
 
-    private void CompleteMaterialGraphGenerations()
+    /// <summary>True when finishing the compilations asked the author something.</summary>
+    private bool CompleteMaterialGraphGenerations()
     {
+        int questions = _materialGraphQuestions;
         // Null on the editor the tests build without running its initializers.
         foreach (var panel in _materialGraphPanels?.Values ?? Enumerable.Empty<MaterialGraphPanel>())
         {
             panel.CompleteGeneration();
         }
+
+        return _materialGraphQuestions != questions;
     }
 
     private void OnMaterialGraphGenerated(MaterialGraphPanel panel, MaterialGraphGeneration generation)
@@ -235,15 +247,19 @@ public partial class GameEditor
         {
             string errors = string.Join("\n", build.Errors.Select(error => error.Message));
             Logs.WriteWarning($"Material graph '{panel.RelativePath}' was saved, but its effect was not generated:\n{errors}");
+            _materialGraphQuestions++;
             _messageBoxes.ShowMessage("Material Graph", $"The graph was saved, but its effect was not generated:\n\n{errors}");
         }
         else if (result.EditedByHand.Count > 0)
         {
+            _materialGraphQuestions++;
+            Logs.WriteWarning($"Material graph '{panel.RelativePath}': files changed by hand were kept: {string.Join(", ", result.EditedByHand)}");
             _messageBoxes.AskYesNo("Material Graph",
                 $"These files were changed outside the graph:\n\n{string.Join("\n", result.EditedByHand)}\n\nReplace them?",
                 replace =>
                 {
-                    if (replace && _materialGraphPanels.ContainsValue(panel))
+                    // A save asked on close is answered after its tab is gone.
+                    if (replace)
                     {
                         panel.ReplaceEditedFiles();
                     }
@@ -252,7 +268,9 @@ public partial class GameEditor
         else if (result.Refusal != null)
         {
             Logs.WriteWarning(result.Refusal);
-            if (!panel.CanGenerateOwnFiles)
+            _materialGraphQuestions++;
+            // Files of its own are generated later, which only an open document does.
+            if (!panel.CanGenerateOwnFiles || !_materialGraphPanels.ContainsValue(panel))
             {
                 _messageBoxes.ShowMessage("Material Graph", result.Refusal);
                 return;

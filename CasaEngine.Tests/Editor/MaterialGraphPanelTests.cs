@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
 using CasaEngine.EditorServices.MaterialGraphs;
@@ -258,6 +259,7 @@ public sealed class MaterialGraphPanelTests : IDisposable
         Assert.False(panel.TrySave(out string error));
 
         Assert.Contains("renamed", error);
+        Assert.Contains("old name", error);
         Assert.False(File.Exists(path));
     }
 
@@ -431,6 +433,89 @@ public sealed class MaterialGraphPanelTests : IDisposable
         Assert.False(copy.HasExternalConflict());
     }
 
+    [Fact]
+    public void ALinkToAPortThatDoesNotExist_IsNeverLostBySaving()
+    {
+        var shield = MaterialGraphSamples.Shield();
+        string text = MaterialGraphJsonSerializer.Save(shield).Replace("\"input\": \"power\"", "\"input\": \"powerx\"");
+        Assert.Contains("powerx", text);
+        string path = Path.Combine(_folder, "Typo.materialgraph");
+        File.WriteAllText(path, text);
+
+        var panel = Load(path);
+
+        Assert.Contains("powerx", panel.ReadOnlyReason);
+        Assert.False(panel.TrySave(out _));
+        Assert.Equal(text, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void AFileWithTwoCommentsOfOneId_IsRefused_NotThrown()
+    {
+        var graph = new MaterialGraphBuilder().Graph;
+        graph.Comments.Add(new MaterialGraphComment("note", "a", Vector2.Zero, new Vector2(100, 100)));
+        graph.Comments.Add(new MaterialGraphComment("note", "b", Vector2.Zero, new Vector2(100, 100)));
+        string path = Write(graph, "Twice.materialgraph");
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+        using var panel = new MaterialGraphPanel(new MGWindow(desktop, 0, 0, 900, 600), _history, Context);
+
+        Assert.False(panel.TryLoad(path, out string error));
+        Assert.Contains("Twice.materialgraph", error);
+    }
+
+    [Theory]
+    [InlineData(typeof(Win32Exception))]
+    [InlineData(typeof(ArgumentException))]
+    public void ACompilationThatThrows_DoesNotReachTheEditor(Type exception)
+    {
+        string path = Write(MaterialGraphSamples.Shield(), "Shield.materialgraph");
+        var panel = Load(path, build: (_, _, _, _) =>
+            Task.FromException<MaterialGraphBuild>((Exception)Activator.CreateInstance(exception)));
+        Assert.True(panel.TrySave(out string error), error);
+
+        panel.Update();
+
+        Assert.False(panel.IsGenerating);
+    }
+
+    [Fact]
+    public void ANodeCreatedFromAWire_IsOneEntryWithIt()
+    {
+        var builder = new MaterialGraphBuilder();
+        builder.Node("n", MaterialGraphNodeTypes.Number);
+        var panel = Open(builder.Graph);
+        string before = Text(panel);
+        var number = panel.View.Document.Nodes.Single(node => node.NodeType == MaterialGraphNodeTypes.Number);
+        var definition = panel.View.NodePalette.Definitions.Single(item => item.NodeType == MaterialGraphNodeTypes.Fresnel);
+
+        Assert.NotNull(panel.View.CreateNodeFromDefinition(definition, new Vector2(300, 100), number.Ports.Single().Id));
+        Assert.Single(panel.ToGraph().Links);
+        Assert.True(_history.Undo());
+
+        Assert.Equal(before, Text(panel));
+        Assert.True(_history.Redo());
+        Assert.Single(panel.ToGraph().Links);
+    }
+
+    [Fact]
+    public void APortAlreadyChecked_IsAnsweredWithoutReadingTheGraphAgain()
+    {
+        var panel = Open(MaterialGraphSamples.Shield());
+        var document = panel.View.Document;
+        var number = document.Nodes.First(node => node.NodeType == MaterialGraphNodeTypes.Number);
+        var surface = document.Nodes.Single(node => node.NodeType == MaterialGraphNodeTypes.Surface);
+        var output = number.Ports.Single();
+        var input = surface.Ports.First(port => port.Direction == GraphPortDirection.Input);
+        bool first = document.Compatibility.AreTypesCompatible(document, output, input);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        bool second = document.Compatibility.AreTypesCompatible(document, output, input);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(first, second);
+        Assert.True(allocated < 1024, $"{allocated} bytes");
+    }
+
     private MaterialGraphPanel Generated(string file)
     {
         var panel = Load(Write(MaterialGraphSamples.Shield(), file));
@@ -475,12 +560,13 @@ public sealed class MaterialGraphPanelTests : IDisposable
         return panel;
     }
 
-    private MaterialGraphPanel Load(string path, EditorHistoryContext? context = null)
+    private MaterialGraphPanel Load(string path, EditorHistoryContext? context = null,
+        Func<MaterialGraph, string, string, CancellationToken, Task<MaterialGraphBuild>> build = null)
     {
         var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
         var window = new MGWindow(desktop, 0, 0, 900, 600);
         desktop.Windows.Add(window);
-        var panel = new MaterialGraphPanel(window, _history, context ?? Context);
+        var panel = new MaterialGraphPanel(window, _history, context ?? Context, build);
         _panels.Add(panel);
         Assert.True(panel.TryLoad(path, out string error), error);
         _history.SetActiveContext(context ?? Context);

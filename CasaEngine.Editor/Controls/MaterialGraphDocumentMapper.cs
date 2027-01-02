@@ -39,6 +39,9 @@ internal sealed class MaterialGraphDocumentMapper
     private readonly Dictionary<Guid, string> _nodeIds = new();
     private readonly Dictionary<Guid, string> _commentIds = new();
 
+    /// <summary>The first link of the last graph turned into a document that names a port which does not exist, or null.</summary>
+    public MaterialGraphLink UnreadableLink { get; private set; }
+
     public static GraphNodePalette CreatePalette()
     {
         var definitions = new List<GraphNodeDefinition>();
@@ -60,6 +63,7 @@ internal sealed class MaterialGraphDocumentMapper
         ArgumentNullException.ThrowIfNull(graph);
         _nodeIds.Clear();
         _commentIds.Clear();
+        UnreadableLink = null;
 
         var document = new GraphDocument { DisallowCycles = true };
         var nodes = new Dictionary<string, GraphNodeModel>(StringComparer.Ordinal);
@@ -82,6 +86,10 @@ internal sealed class MaterialGraphDocumentMapper
             if (source != null && target != null)
             {
                 document.AddEdge(new GraphEdgeModel(Guid.NewGuid(), from.Id, source.Id, to.Id, target.Id), validate: false);
+            }
+            else
+            {
+                UnreadableLink ??= link;
             }
         }
 

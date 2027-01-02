@@ -36,6 +36,7 @@ internal sealed class MaterialGraphPanel : IDisposable
     private GraphDocument _document = new();
     // The content last read or written: anything else on disk is another program's change.
     private string _fileVersion;
+    private string _projectPath;
     // The ids a graph had before it asked for files of its own.
     private (Guid Shader, Guid Definition)? _previousIds;
     private Guid _shaderAssetId;
@@ -130,18 +131,26 @@ internal sealed class MaterialGraphPanel : IDisposable
             FullPath = fullPath;
             _fileVersion = ReadExternalVersion();
             graph = MaterialGraphJsonSerializer.Load(File.ReadAllText(fullPath), relative);
+            _document = _mapper.ToDocument(graph);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception exception) when (IsRecoverable(exception))
         {
-            errorMessage = exception.Message;
+            errorMessage = $"Material graph '{relative}' cannot be opened: {exception.Message}";
             return false;
         }
 
         RelativePath = relative;
+        _projectPath = EngineEnvironment.ProjectPath;
         _shaderAssetId = graph.ShaderAssetId;
         _definitionAssetId = graph.DefinitionAssetId;
         _readOnlyReason = graph.ReadOnlyReason;
-        _document = _mapper.ToDocument(graph);
+        if (_readOnlyReason == null && _mapper.UnreadableLink is { } link)
+        {
+            // A save would lose the link.
+            _readOnlyReason = $"Material graph '{relative}': the link from '{link.From}.{link.Output}' to '{link.To}.{link.Input}' "
+                + "names a port that does not exist. It is shown without that link and is not saved: fix the file and open it again.";
+        }
+
         _document.Compatibility = new MaterialGraphCompatibility(_mapper);
         _document.GraphChanged += (_, _) => Inspector.Invalidate();
         if (_view != null)
@@ -174,7 +183,17 @@ internal sealed class MaterialGraphPanel : IDisposable
 
     /// <summary>What the file holds now, or null when it is gone.</summary>
     public string ReadExternalVersion()
-        => File.Exists(FullPath) ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(FullPath))) : null;
+    {
+        try
+        {
+            return File.Exists(FullPath) ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(FullPath))) : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Held by another program: what it holds is unknown, so it counts as changed.
+            return "unreadable";
+        }
+    }
 
     /// <summary>True when another program changed the file since it was read or written here.</summary>
     public bool HasExternalConflict()
@@ -198,7 +217,8 @@ internal sealed class MaterialGraphPanel : IDisposable
 
         if (!File.Exists(FullPath))
         {
-            errorMessage = $"'{RelativePath}' is no longer there: it was renamed, moved or deleted. Close this graph and open it again.";
+            errorMessage = $"'{RelativePath}' is no longer there: it was renamed, moved or deleted. Give the file its old name and "
+                + "place back, then save again. Closing this graph without saving loses its changes.";
             return false;
         }
 
@@ -217,7 +237,7 @@ internal sealed class MaterialGraphPanel : IDisposable
             string workFolder = Path.Combine(EngineEnvironment.ProjectPath, ".cache", "material-graphs");
             _pending = _build(graph, RelativePath, workFolder, _cancellation.Token);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception exception) when (IsRecoverable(exception))
         {
             errorMessage = exception.Message;
             return false;
@@ -242,12 +262,24 @@ internal sealed class MaterialGraphPanel : IDisposable
         return true;
     }
 
-    /// <summary>Writes the generated files over the ones changed by hand, which the author agreed to lose.</summary>
+    /// <summary>
+    /// Writes the generated files over the ones changed by hand, which the author agreed to lose. The answer can come after the
+    /// document is closed, but not after its project is left.
+    /// </summary>
     public void ReplaceEditedFiles()
     {
-        if (_lastBuild != null && _pending == null)
+        if (_lastBuild == null || _pending != null || _projectPath != EngineEnvironment.ProjectPath)
+        {
+            return;
+        }
+
+        try
         {
             Write(_lastBuild, replaceEditedFiles: true);
+        }
+        catch (Exception exception) when (IsRecoverable(exception))
+        {
+            ReportGenerationFailure(exception);
         }
     }
 
@@ -278,11 +310,17 @@ internal sealed class MaterialGraphPanel : IDisposable
         catch (OperationCanceledException)
         {
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception exception) when (IsRecoverable(exception))
         {
-            Logs.WriteError($"Material graph '{RelativePath}': its effect was not generated: {exception.Message}");
+            ReportGenerationFailure(exception);
         }
     }
+
+    // A file, the disk or the compiler must not close the editor and lose the other documents.
+    private static bool IsRecoverable(Exception exception) => exception is not (OutOfMemoryException or StackOverflowException);
+
+    private void ReportGenerationFailure(Exception exception)
+        => Logs.WriteError($"Material graph '{RelativePath}': its effect was not generated: {exception.Message}");
 
     private void Write(MaterialGraphBuild build, bool replaceEditedFiles)
     {

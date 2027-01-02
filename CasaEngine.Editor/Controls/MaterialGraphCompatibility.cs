@@ -13,6 +13,10 @@ internal sealed class MaterialGraphCompatibility : GraphTypeCompatibilityService
 {
     private readonly MaterialGraphDocumentMapper _mapper;
 
+    // The view asks about the hovered port at every frame of a drag, and an answer reads the whole graph.
+    private readonly Dictionary<(Guid Source, Guid Target), bool> _answers = new();
+    private GraphDocument _answeredDocument;
+
     public MaterialGraphCompatibility(MaterialGraphDocumentMapper mapper)
     {
         _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
@@ -30,6 +34,32 @@ internal sealed class MaterialGraphCompatibility : GraphTypeCompatibilityService
                    || sourcePort.ValueType == targetPort.ValueType;
         }
 
+        if (!ReferenceEquals(document, _answeredDocument))
+        {
+            if (_answeredDocument != null)
+            {
+                _answeredDocument.GraphChanged -= ForgetAnswers;
+            }
+
+            _answers.Clear();
+            _answeredDocument = document;
+            document.GraphChanged += ForgetAnswers;
+        }
+
+        if (!_answers.TryGetValue((sourcePort.Id, targetPort.Id), out bool accepted))
+        {
+            accepted = CanWire(document, source, sourcePort, target, targetPort);
+            _answers.Add((sourcePort.Id, targetPort.Id), accepted);
+        }
+
+        return accepted;
+    }
+
+    private void ForgetAnswers(object sender, EventArgs e) => _answers.Clear();
+
+    private bool CanWire(GraphDocument document, GraphNodeModel source, GraphPortModel sourcePort,
+        GraphNodeModel target, GraphPortModel targetPort)
+    {
         string output = MaterialGraphDocumentMapper.PortName(source, sourcePort.Id);
         string input = MaterialGraphDocumentMapper.PortName(target, targetPort.Id);
         if (output == null || input == null)
