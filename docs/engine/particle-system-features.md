@@ -85,10 +85,10 @@ Enums (`ParticleEnums.cs`): `ParticleBlendMode` (`Alpha`, `Additive`, `Multiply`
 
 | Mode | Settings that accept it |
 |---|---|
-| `multiply` | number settings, ranges and curves take a `number`; three-axis settings also take a `vector`; colours and gradients take a `color` or a `number` |
+| `multiply` | number settings, ranges and curves take a `number`; three-axis settings also take a `vector`; colours and gradients take only a `color` |
 | `replace` | a plain number, vector or colour setting, by a parameter of the same type. A range, a curve or a gradient cannot be replaced |
 
-Integers, toggles, lists of choices, textures, models, the blend and sort modes, bursts, ribbon smoothing, the maximum of particles, the grids and jitters and `camera_offset` cannot be linked. A range that a value brings down to a single number draws no random number any more, so the later draws of the emitter shift: the particles stay reproducible, but not the same draw for draw.
+Integers, toggles, lists of choices, textures, models, the blend and sort modes, bursts, ribbon smoothing, the maximum of particles, the discrete grids (birth velocity, mesh yaw and the jitter of the ground) and `camera_offset` cannot be linked. The `jitter` and `jitter_interval_seconds` of a ribbon are plain numbers and can be linked. A range that a value brings down to a single number draws no random number any more, so the later draws of the emitter shift: the particles stay reproducible, but not the same draw for draw.
 
 ## Runtime
 

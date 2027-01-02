@@ -101,6 +101,7 @@ The **Parameters (n)** category of the effect (nothing selected, or the effect s
 
 - **Add Parameter** adds a number named `param<n>`. Each parameter has **Name**, **Type** (`Number`, `Vector`, `Color`), **Default**, for a number **Has Minimum**, **Has Maximum** and their values, **Preview Value**, the settings that read it, and **Remove**.
 - **Preview Value** is what the preview plays with instead of the default. It is not saved and not an entry of the history; it follows the undo of a rename or of a type change.
+- The colour picker validates a choice only with **Enter** today: it has no OK button, a click outside closes it and drops the choice, and **Escape** cancels. This holds for every field that opens this picker.
 - Renaming updates every link of the effect in one undoable step. It does not follow into entities, visual effects, cutscenes or code. Removing a parameter that is read is refused, with the list of settings; so is a change of type that a link could not read.
 - On a module, a setting that can be linked has **Multiply by parameter** and, when the parameter may replace it, **Binding Mode** (`Multiply` or `Replace`). Removing a module that has a link says in the status line which link goes with it; switching a module off keeps the link.
 
