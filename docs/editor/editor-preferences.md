@@ -91,7 +91,7 @@ Windows > Editor Preferences docks the panel, or brings it to the front (see [ed
 | `camera_3d.near_plane` | Distance under which the 3D views cut what they draw, in units. A smaller value lets the camera come closer to an object, but two almost coplanar surfaces far away can flicker. The camera of the game keeps its own near plane. | 0.1 | 0.01 – 10 |
 | `camera_3d.invert_y` | Inverts look and Alt orbit. | false | — |
 | `camera_2d.pan_speed` | 2D pan multiplier (1 = the world follows the cursor). | 1 | 0.1 – 10 |
-| `camera_2d.zoom_steps_per_notch` | 2D zoom steps per wheel notch. | 1 | 1 – 5 |
+| `camera_2d.zoom_steps_per_notch` | 2D zoom steps per wheel notch. A whole number, taken when Enter is pressed or the field is left; any other text puts the value back. | 1 | 1 – 5 |
 | `camera_2d.invert_y` | Inverts the vertical 2D pan. | false | — |
 | `viewport.show_hidden_entities` | The "Hidden entities" toolbar button of the world viewport: draws, marks and picks the entities whose `is_visible` is false (ADR-0272). Set by the button, not by the panel. | true | — |
 | `viewport.show_grid` | The "Grid" toolbar button of the main view: shows or hides the grid (3D and 2D) (ADR-0275). The asset previews always draw their grid. Set by the button, not by the panel. | true | — |

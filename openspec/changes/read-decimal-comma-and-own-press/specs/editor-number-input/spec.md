@@ -8,11 +8,15 @@ Un champ décimal de l'éditeur SHALL lire un texte à une seule virgule et sans
 - **THEN** la valeur écrite est 1.5
 
 ### Requirement: Champs entiers
-Un champ entier MUST refuser « 1,5 » et ne SHALL jamais le lire 15.
+Un champ entier MUST refuser tout texte à virgule : « 1,5 » ne SHALL jamais être lu 15, ni « 1,500 » 1500.
 
 #### Scenario: Virgule dans un entier
 - **WHEN** l'utilisateur tape « 1,5 » dans un champ entier
 - **THEN** la valeur ne change pas
+
+#### Scenario: Milliers dans un entier
+- **WHEN** l'utilisateur tape « 1,500 » caractère par caractère dans « Zoom steps per notch » puis quitte le champ
+- **THEN** la valeur d'avant la saisie reste, sans avoir changé pendant la frappe
 
 ### Requirement: Valeur des curseurs
 La valeur écrite à côté d'un curseur de l'Inspector SHALL utiliser le point, quelle que soit la culture du PC.

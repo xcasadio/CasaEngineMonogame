@@ -5,7 +5,7 @@ namespace CasaEngine.Editor.Inspector;
 
 /// <summary>
 /// The reading of a number typed in the editor outside the Inspector's own number editors: the one of those editors, so that "1,5" is 1.5
-/// in a decimal field and refused by an integer one (MGUI ADR-0053 and ADR-0079).
+/// in a decimal field and refused by an integer one (MGUI ADR-0053).
 /// </summary>
 internal static class EditorNumberText
 {

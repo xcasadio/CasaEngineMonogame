@@ -7,6 +7,7 @@ Périmètre approuvé par l'auteur le 2027-01-02. Branche créée depuis `main` 
 - [x] ✅ 3. `fix(editor)` : valeur des curseurs de l'Inspector avec un point. Validation : tests rouges puis verts.
 - [x] ✅ 4. `fix(controls)` MGUI : un contrôle n'agit que sur un appui qu'il a reçu. Validation : tests rouges puis verts.
 - [x] ✅ 5. `docs` et validation : documentation de l'éditeur, ADR, builds, bundle MGUI.
+- [x] ✅ 6. `fix` : corrections de la revue du 2027-01-02 (entiers sans aucune virgule, axes des vecteurs, « Zoom steps per notch » lu à la validation). Validation : tests rouges puis verts.
 
 ## Points ouverts
 
